@@ -2547,6 +2547,8 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="categoryId"/></relationship>
         <relationship type="many" related="moqui.math.ct.ExponentialObject" short-alias="exponentials">
             <key-map field-name="categoryId"/></relationship>
+        <relationship type="many" related="moqui.math.Parameter" short-alias="parameters">
+            <key-map field-name="categoryId"/></relationship>
         <seed-data>
             <moqui.basic.EnumerationType description="Category Type" enumTypeId="CategoryType"/>
             <moqui.basic.Enumeration description="Small / finite category" enumId="CtSmall" enumTypeId="CategoryType"/>
@@ -2571,6 +2573,19 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration description="Topological Spaces with Continuous Maps" enumId="CtTop" enumTypeId="CategoryType"/>
             <moqui.basic.Enumeration description="Big Category of Small Categories + Functors" enumId="CtCat" enumTypeId="CategoryType"/>
         </seed-data>
+        <!-- A category as seed data (Tools > Data > Export, master default; ec.entity.makeDataWriter().master('default')):
+             its parameters, its objects, its morphisms with their compositions and parameter bindings. The records the
+             morphisms share (transformations, their operands, the variables and constants they read) are not children of
+             one morphism: nested under it they would take its keys on a load, so they are written on their own
+             (mantle-compliance export#ApplicabilityRules). -->
+        <master name="default">
+            <detail relationship="parameters"/>
+            <detail relationship="objects"/>
+            <detail relationship="morphisms">
+                <detail relationship="composition"><detail relationship="components"/></detail>
+                <detail relationship="parameterBindings"/>
+            </detail>
+        </master>
     </entity>
     <entity entity-name="CategoryObject" package="moqui.math.ct" cache="true">
         <description>An object of a category; optionally a polymorphic reference into any entity.
@@ -3295,8 +3310,14 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="degreeMatrixId" related="matrixId"/></relationship>
         <relationship type="one" title="LaplacianMatrix" related="moqui.math.Matrix" short-alias="laplacianMatrix">
             <key-map field-name="laplacianMatrixId" related="matrixId"/></relationship>
-        <relationship type="many" related="moqui.math.GraphVertex" short-alias="vertices"/>
-        <relationship type="many" related="moqui.math.GraphEdge" short-alias="edges"/>
+        <relationship type="many" related="moqui.math.GraphVertex" short-alias="vertices">
+            <key-map field-name="graphId"/></relationship>
+        <relationship type="many" related="moqui.math.GraphEdge" short-alias="edges">
+            <key-map field-name="graphId"/></relationship>
+        <relationship type="many" related="moqui.math.Parameter" short-alias="parameters">
+            <key-map field-name="graphId"/></relationship>
+        <relationship type="many" related="moqui.math.GraphCategory" short-alias="categoryMappings">
+            <key-map field-name="graphId"/></relationship>
         <seed-data>
             <!-- Graph Type -->
             <moqui.basic.EnumerationType description="Graph Type" enumTypeId="GraphType"/>
@@ -3335,6 +3356,17 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- Lattice graph or discrete geometric network. -->
             <moqui.basic.Enumeration description="Lattice Graph" enumId="GtLattice" enumTypeId="GraphType"/>
         </seed-data>
+        <!-- A whole graph as seed data (Tools > Data > Export, master default): its vertices, edges and parameters (of the
+             graph, a vertex or an edge), and its mappings to the objects and morphisms of a category. -->
+        <master name="default">
+            <detail relationship="vertices"/>
+            <detail relationship="edges"/>
+            <detail relationship="parameters"/>
+            <detail relationship="categoryMappings">
+                <detail relationship="vertexObjectMappings"/>
+                <detail relationship="edgeMorphismMappings"/>
+            </detail>
+        </master>
     </entity>
     <entity entity-name="GraphContent" package="moqui.math" cache="never">
         <description>Optional binary-encoded graph (GraphML, GraphSON, Protobuf, Arrow IPC).

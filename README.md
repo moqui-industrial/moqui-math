@@ -411,6 +411,21 @@ Category theory (`moqui.math.ct`) provides a technology-agnostic formal orchestr
 - **Atomic Transitions & Typed Parameter Binding (`Morphism` & `MorphismParameterBinding`)**: Operational morphisms ($f: A \to B$) map request parameters and context paths via declarative bindings to the target service (`serviceName`).
 - **Terminal Conjunctions via Universal Constructions ($A \times B$)**: Conjoint terminal states (e.g. order completed AND cash captured) are expressed as a categorical product (`UcProduct` on `UniversalConstruction`). The runtime validates both projections ($p_1$ and $p_2$) simultaneously, eliminating ad-hoc coupling between fulfillment and accounting.
 
+## Exporting a graph or a category
+
+`moqui.math.Graph` and `moqui.math.ct.Category` have an entity master `default`, so Tools > Data > Export (or
+`ec.entity.makeDataWriter().master('default')`) writes them whole as seed data that loads back:
+
+- a graph with its vertices, edges, parameters and the mappings to categories (`GraphCategory` with its vertex-object
+  and edge-morphism mappings);
+- a category with its parameters, objects and morphisms, each morphism with its composition, components and parameter
+  bindings.
+
+The relationships of the master name their key-map explicitly (`graphId`, `categoryId`): without one the writer emits
+no details. The transformations and parameters several morphisms share are not in the category's master: nested
+records inherit the same-named fields of their ancestors on load, so they are exported on their own (mantle-compliance
+`export#ApplicabilityRules` does it for a norm).
+
 ## Dependencies
 
 
