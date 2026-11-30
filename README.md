@@ -411,6 +411,14 @@ Category theory (`moqui.math.ct`) provides a technology-agnostic formal orchestr
 - **Atomic Transitions & Typed Parameter Binding (`Morphism` & `MorphismParameterBinding`)**: Operational morphisms ($f: A \to B$) map request parameters and context paths via declarative bindings to the target service (`serviceName`).
 - **Terminal Conjunctions via Universal Constructions ($A \times B$)**: Conjoint terminal states (e.g. order completed AND cash captured) are expressed as a categorical product (`UcProduct` on `UniversalConstruction`). The runtime validates both projections ($p_1$ and $p_2$) simultaneously, eliminating ad-hoc coupling between fulfillment and accounting.
 
+## State, validity and source of an element
+
+`GraphVertex`, `GraphEdge` and `Parameter` say, when it matters to the application, in what state an element is
+(`statusId`, status type `MathElement`: `MesProposed`, `MesValidated`, `MesWithdrawn`, audited on update), when it holds
+(`fromDate`, `thruDate`) and where it comes from (`sourceEnumId`, `MathSource`: a person, a document, a deterministic
+generator, an agent, a measure). Empty fields say nothing. `Parameter` keeps an audit log of every field: a parameter
+with an id that does not change between loads has the history of its value.
+
 ## Exporting a graph or a category
 
 `moqui.math.Graph` and `moqui.math.ct.Category` have an entity master `default`, so Tools > Data > Export (or

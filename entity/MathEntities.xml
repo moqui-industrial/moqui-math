@@ -283,7 +283,17 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="meshKCellId" type="id"/>
         <field name="deviceId" type="id"/>
         <field name="deviceConfigId" type="id"/>
+        <!-- the state of the element (generic): proposed, validated or withdrawn (MathElementStatus), when it holds, and where it
+             comes from (MathSource: a person, a document, a generator, an agent, a measure); empty for an element that
+             has none of these to say -->
+        <field name="statusId" type="id" enable-audit-log="update"/>
+        <field name="fromDate" type="date-time"/>
+        <field name="thruDate" type="date-time"/>
+        <field name="sourceEnumId" type="id"/>
 
+        <relationship type="one-nofk" title="MathElement" related="moqui.basic.StatusItem" short-alias="status"/>
+        <relationship type="one-nofk" title="MathSource" related="moqui.basic.Enumeration" short-alias="source">
+            <key-map field-name="sourceEnumId"/></relationship>
         <relationship type="one" related="moqui.math.ParameterDef" short-alias="parameterDef"/>
         <relationship type="one" related="moqui.basic.Uom" short-alias="uom">
             <key-map field-name="parameterUomId" related="uomId"/></relationship>
@@ -3415,7 +3425,17 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="positionVectorId" type="id">
             <description>Optional geometric or abstract position of the node,
                 if applicable (e.g., for graph layout or visualization).</description></field>
+        <!-- the state of the element (generic): proposed, validated or withdrawn (MathElementStatus), when it holds, and where it
+             comes from (MathSource: a person, a document, a generator, an agent, a measure); empty for an element that
+             has none of these to say -->
+        <field name="statusId" type="id" enable-audit-log="update"/>
+        <field name="fromDate" type="date-time"/>
+        <field name="thruDate" type="date-time"/>
+        <field name="sourceEnumId" type="id"/>
 
+        <relationship type="one-nofk" title="MathElement" related="moqui.basic.StatusItem" short-alias="status"/>
+        <relationship type="one-nofk" title="MathSource" related="moqui.basic.Enumeration" short-alias="source">
+            <key-map field-name="sourceEnumId"/></relationship>
         <relationship type="one" related="moqui.math.Graph" short-alias="graph"/>
         <relationship type="one" related="moqui.math.Vector" short-alias="positionVector">
             <key-map field-name="positionVectorId" related="vectorId"/></relationship>
@@ -3446,7 +3466,17 @@ along with this software (see the LICENSE.md file). If not, see
             <description>Precomputed geometric length or measure of the edge.</description></field>
         <field name="weight" type="number-decimal">
             <description>Optional weight or cost associated with this edge.</description></field>
+        <!-- the state of the element (generic): proposed, validated or withdrawn (MathElementStatus), when it holds, and where it
+             comes from (MathSource: a person, a document, a generator, an agent, a measure); empty for an element that
+             has none of these to say -->
+        <field name="statusId" type="id" enable-audit-log="update"/>
+        <field name="fromDate" type="date-time"/>
+        <field name="thruDate" type="date-time"/>
+        <field name="sourceEnumId" type="id"/>
 
+        <relationship type="one-nofk" title="MathElement" related="moqui.basic.StatusItem" short-alias="status"/>
+        <relationship type="one-nofk" title="MathSource" related="moqui.basic.Enumeration" short-alias="source">
+            <key-map field-name="sourceEnumId"/></relationship>
         <relationship type="one" related="moqui.math.Graph" short-alias="graph"/>
         <relationship type="one" title="GraphEdgeType" related="moqui.basic.Enumeration" short-alias="edgeType">
             <key-map field-name="edgeTypeEnumId"/></relationship>

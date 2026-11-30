@@ -17,6 +17,23 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- Category Theory Core: keep these in ordinary seed data so component data files
          and tests can rely on them before any category/morphism records are loaded. -->
+    <!-- The state of a graph element or a parameter (GraphVertex, GraphEdge, Parameter statusId) and where it comes from
+         (sourceEnumId): generic, the applications say what each means for them -->
+    <moqui.basic.StatusType statusTypeId="MathElement" description="Math element"/>
+    <moqui.basic.StatusItem statusId="MesProposed" statusTypeId="MathElement" sequenceNum="1" description="Proposed"/>
+    <moqui.basic.StatusItem statusId="MesValidated" statusTypeId="MathElement" sequenceNum="2" description="Validated"/>
+    <moqui.basic.StatusItem statusId="MesWithdrawn" statusTypeId="MathElement" sequenceNum="3" description="Withdrawn"/>
+    <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="MesProposed" toStatusId="MesValidated" transitionName="Validate"/>
+    <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="MesProposed" toStatusId="MesWithdrawn" transitionName="Withdraw"/>
+    <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="MesValidated" toStatusId="MesWithdrawn" transitionName="Withdraw"/>
+    <moqui.basic.StatusFlowTransition statusFlowId="Default" statusId="MesWithdrawn" toStatusId="MesProposed" transitionName="Propose again"/>
+    <moqui.basic.EnumerationType enumTypeId="MathSource" description="Source of a math element"/>
+    <moqui.basic.Enumeration enumId="MsrcPerson" enumTypeId="MathSource" sequenceNum="1" description="A person (an expert, the user)"/>
+    <moqui.basic.Enumeration enumId="MsrcDocument" enumTypeId="MathSource" sequenceNum="2" description="A document says it"/>
+    <moqui.basic.Enumeration enumId="MsrcGenerator" enumTypeId="MathSource" sequenceNum="3" description="A deterministic generator"/>
+    <moqui.basic.Enumeration enumId="MsrcAgent" enumTypeId="MathSource" sequenceNum="4" description="An agent (an LLM) proposed it"/>
+    <moqui.basic.Enumeration enumId="MsrcMeasure" enumTypeId="MathSource" sequenceNum="5" description="A measure or a computation"/>
+
     <moqui.basic.EnumerationType description="Category Type" enumTypeId="CategoryType"/>
     <moqui.basic.Enumeration description="Small / finite category" enumId="CtSmall" enumTypeId="CategoryType"/>
     <moqui.basic.Enumeration description="Monoidal category" enumId="CtMonoidal" enumTypeId="CategoryType"/>
