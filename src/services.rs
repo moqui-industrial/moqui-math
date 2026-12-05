@@ -247,6 +247,14 @@ pub fn run_math_model(
         Some("MmsmDirect") | None => "MmsmReference",
         Some(other) => other,
     };
+    if crate::worker_supervisor::is_worker_method(engine_id) {
+        let wp = crate::worker_supervisor::require_worker_path("")
+            .map_err(LibError::new)?;
+        let run_root = ec.factory().runtime_dir().join("math/runs");
+        let client = crate::worker_supervisor::WorkerClient::spawn(&wp, &run_root)
+            .map_err(LibError::new)?;
+        client.shutdown();
+    }
     let mut results_map = ValueMap::default();
     if let Some(provider) = reg.get(engine_id) {
         let mut plan = provider

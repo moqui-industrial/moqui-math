@@ -5,6 +5,7 @@ pub mod path_guard;
 pub mod services;
 pub mod tool;
 pub mod vocab_cache;
+pub mod worker_supervisor;
 
 use moqui_core::context::Error;
 use moqui_core::native::{NativeComponent, NativeRegistry, submit_component};

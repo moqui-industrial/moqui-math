@@ -1,0 +1,24 @@
+[workspace]
+
+[package]
+name = "moqui-math-worker"
+version = "0.1.0"
+edition = "2024"
+license = "CC0-1.0"
+description = "Isolated native execution worker for moqui-math"
+
+[features]
+default = []
+libtorch = []
+ort = []
+highs = []
+scip = []
+opencv = []
+openfoam = []
+
+[dependencies]
+math-ir = { path = "../crates/math-ir" }
+math-worker-proto = { path = "../crates/math-worker-proto" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"

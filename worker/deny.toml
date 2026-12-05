@@ -1,0 +1,12 @@
+# License & advisory policy for moqui-math-worker (T6.6)
+[licenses]
+allow = [
+    "CC0-1.0",
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+]

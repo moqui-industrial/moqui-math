@@ -98,3 +98,22 @@ feature("MathTool is accessible via ec.factory.getTool('Math')", {
         st.engines.length > 0
     }
 })
+
+feature("run#MathModel on MmsmLibTorch without installed worker reports 'worker non installato'", {
+    when() {
+        login("john.doe")
+        const src = "definition D1 : DeepLearningModel, Inference\n  let x ∈ ℝ^{2}\n  y ≔ ReLU(x)\nmodel torch_m ≔ D1 solved by LibTorch\n"
+        let err = null
+        try {
+            call("moqui.math.MathServices.run#MathModel", { text: src })
+        } catch (e) {
+            err = String(e)
+            ec.message.clearErrors()
+        }
+        return { err }
+    },
+    then({ err }) {
+        err != null
+        err.includes("worker non installato")
+    }
+})
