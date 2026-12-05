@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="MatrixAlgebra" modelName="Matrix algebra transformations"
+            modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="UcInference"/>
+    <moqui.math.Matrix matrixId="MatrixAlgebra_A" symbol="A" rows="2" cols="3"
+            domainSpaceEnumId="DimX" codomainSpaceEnumId="DimY" purposeEnumId="MpOriginal"/>
+    <moqui.math.Matrix matrixId="MatrixAlgebra_B" symbol="B" rows="3" cols="2"
+            domainSpaceEnumId="DimX" codomainSpaceEnumId="DimY" purposeEnumId="MpOriginal"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixAlgebra_B_0_0" matrixId="MatrixAlgebra_B" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="7"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixAlgebra_B_0_1" matrixId="MatrixAlgebra_B" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="8"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixAlgebra_B_1_0" matrixId="MatrixAlgebra_B" rowIndex="1" colIndex="0" componentTypeEnumId="MctCanonical" realValue="9"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixAlgebra_B_1_1" matrixId="MatrixAlgebra_B" rowIndex="1" colIndex="1" componentTypeEnumId="MctCanonical" realValue="10"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixAlgebra_B_2_0" matrixId="MatrixAlgebra_B" rowIndex="2" colIndex="0" componentTypeEnumId="MctCanonical" realValue="11"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixAlgebra_B_2_1" matrixId="MatrixAlgebra_B" rowIndex="2" colIndex="1" componentTypeEnumId="MctCanonical" realValue="12"/>
+    <moqui.math.Matrix matrixId="MatrixAlgebra_C" symbol="C" rows="2" cols="2"
+            domainSpaceEnumId="DimX" codomainSpaceEnumId="DimY" purposeEnumId="MpResult"/>
+    <moqui.math.Transformation transformationId="MatrixAlgebra_C_tf" symbol="C"
+            transformationTypeEnumId="TtMatrixProduct" resultMatrixId="MatrixAlgebra_C"/>
+    <moqui.math.TransformationOperand transformationId="MatrixAlgebra_C_tf" operandIndex="0"
+            operandTypeEnumId="TotLeftMatrix" operandMatrixId="MatrixAlgebra_A"/>
+    <moqui.math.TransformationOperand transformationId="MatrixAlgebra_C_tf" operandIndex="1"
+            operandTypeEnumId="TotRightMatrix" operandMatrixId="MatrixAlgebra_B"/>
+    <moqui.math.MathModel mathModelId="matrix_product" mathModelDefId="MatrixAlgebra" statusId="MmStatusDraft" sourceEnumId="MmsManual"/>
+</entity-facade-xml>

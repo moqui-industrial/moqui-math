@@ -1,0 +1,5 @@
+definition UnorderedForall : DeepLearningModel, Inference
+  let L = {a, b}
+  let x ∈ ℝ^{2}
+  ∀ ℓ ∈ L:
+    y ≔ x

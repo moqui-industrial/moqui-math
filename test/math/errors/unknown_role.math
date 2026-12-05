@@ -1,0 +1,3 @@
+definition UnknownRole : DeepLearningModel, Inference
+  let h ∈ ℝ^{1×4},  W ∈ ℝ^{4}
+  y ≔ LN(h; nonexistent = W)

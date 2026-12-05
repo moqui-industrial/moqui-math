@@ -1,0 +1,13 @@
+% Source: Fourer, Gay, Kernighan — "AMPL: A Modeling Language for Mathematical Programming", 2nd ed., Ch. 1 (steel.mod / steel.dat)
+% Published optimum: Total profit = 192000 (Make[bands]=6000, Make[coils]=1400)
+definition AmplSteel "AMPL Steel Production Problem" : LinearProgram, Optimisation
+
+  let PROD = {bands, coils}
+  let rate, profit, market ∈ ℝ₊^PROD,  avail ∈ ℝ₊
+
+  max_{Make ∈ ℝ^PROD, 0 ≤ Make ≤ market}  Σ_{p∈PROD} profit_p Make_p
+  s.t.
+    Time:  Σ_{p∈PROD} (1 / rate_p) Make_p ≤ avail
+
+model ampl_steel ≔ AmplSteel solved by Simplex
+  where rate = (200, 140),  profit = (25, 30),  market = (6000, 4000),  avail = 40

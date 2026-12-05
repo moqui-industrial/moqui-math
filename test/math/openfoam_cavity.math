@@ -1,0 +1,30 @@
+definition IncompressibleCavityFlow "Lid-driven cavity, laminar incompressible flow" : CFD, Analysis
+
+  Mesh.
+    let Ω = [x_min, x_max] × [y_min, y_max] × [z_min, z_max]
+    let 𝓜 = hex(Ω; cells = (n_x, n_y, n_z), grading = (g_x, g_y, g_z))
+    let ∂Ω = Γ_lid ∪ Γ_walls ∪ Γ_fb
+
+  Physical properties.
+    let ν ∈ ℝ₊ m²/s  as kinematicViscosity,   ρ ∈ ℝ₊ kg/m³  as density
+
+  Boundary conditions.
+    let U_lid ∈ ℝ m/s  as lidVelocityX
+    u = (U_lid, 0, 0)  on Γ_lid,     u = 0  on Γ_walls,     Γ_fb empty
+
+  Equations.
+    ∂u/∂t + ∇·(u ⊗ u) − ν ∇²u = −∇p     in Ω × (0, t_end]
+    ∇·u = 0                              in Ω × (0, t_end]
+
+  Solver control.
+    let Δt, t_end ∈ ℝ₊ s  as deltaT, endTime
+  Numerical scheme.
+    let tol_p ∈ ℝ₊  as residualToleranceP
+
+model CavityIcoFoam ≔ IncompressibleCavityFlow solved by OpenFoamIcoFoam
+  where ν = 0.01 m²/s,  ρ = 1000 kg/m³,  U_lid = 1 m/s,
+        Δt = 0.005 s,  t_end = 0.1 s,  tol_p = 10⁻⁶,
+        Ω = [0, 0.1] × [0, 0.1] × [0, 0.01] m,  (n_x, n_y, n_z) = (20, 20, 1),  (g_x, g_y, g_z) = (1, 2, 1)
+
+model CavityFvm ≔ CavityIcoFoam solved by Fvm
+  where tol_p = 10⁻⁴

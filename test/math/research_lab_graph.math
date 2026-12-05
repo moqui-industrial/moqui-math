@@ -1,0 +1,12 @@
+graph ResearchLab "AI Research Institute Graph"
+
+  V = { Person, Researcher, SeniorResearcher, Department,
+        Alice "Alice Cooper", Bob "Bob Martin", Charlie "Charlie Brown",
+        AIDept "Deep Learning & Neuro-Symbolic Lab" }
+
+  SeniorResearcher —subClassOf→ Researcher —subClassOf→ Person
+  Alice —type→ SeniorResearcher,   Bob —type→ Researcher,   Charlie —type→ Person,   AIDept —type→ Department
+  Alice —leads→ AIDept,   Bob —memberOf→ AIDept,   Alice —supervises→ Bob
+
+  jobTitle(Alice) = "Principal AI Scientist",   email(Alice) = "alice@moqui-ai.org"
+  jobTitle(Bob)   = "Postdoc Researcher",       location(AIDept) = "Rome Innovation Hub"

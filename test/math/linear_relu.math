@@ -1,0 +1,7 @@
+definition NeuralNetworkLayer "Linear followed by ReLU activation" : DeepLearningModel, Inference
+
+  let x ∈ ℝ^{1×4},  W ∈ ℝ^{4×8},  b ∈ ℝ^{8}
+  h ≔ x W + b        "Linear layer 1"
+  y ≔ ReLU(h)        "ReLU activation 1"
+
+model feed_forward_layer ≔ NeuralNetworkLayer

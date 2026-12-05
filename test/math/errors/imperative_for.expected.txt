@@ -1,0 +1,1 @@
+M013 2:3 imperative `for` statement is forbidden in declarative .math

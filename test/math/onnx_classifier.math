@@ -1,0 +1,8 @@
+definition OnnxClassifier : DeepLearningModel, Inference
+
+  let n, k ∈ ℕ
+  let x ∈ ℝ^{1×n}
+  f : ℝ^{1×n} → ℝ^{k}   implemented by "dan_100k_optimized.onnx" (Onnx)
+  y ≔ f(x)
+
+model onnx_classifier ≔ OnnxClassifier solved by Onnx

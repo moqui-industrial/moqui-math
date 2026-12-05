@@ -1,0 +1,18 @@
+% Source: Fourer, Gay, Kernighan — "AMPL: A Modeling Language for Mathematical Programming", 2nd ed., Ch. 20 (multmip1.mod)
+% Minimal MILP test model with binary/integer selection and capacity constraint
+% Optimum for 2-origin 2-dest fixed-charge instance below: 20*4 + 30*4 + 100 + 120 = 420
+definition AmplMultMip1 "AMPL Multi-commodity Fixed-Charge MILP" : MixedIntegerLinearProgram, Optimisation
+
+  let ORIG = {O1, O2}
+  let DEST = {D1, D2}
+  let supply ∈ ℝ₊^ORIG,  demand ∈ ℝ₊^DEST,  vcost, fcost ∈ ℝ₊^{ORIG×DEST},  limit ∈ ℝ₊^{ORIG×DEST}
+
+  min_{Trans ∈ ℝ₊^{ORIG×DEST}, Use ∈ 𝔹^{ORIG×DEST}}  Σ_{i∈ORIG} Σ_{j∈DEST} (vcost_{ij} Trans_{ij} + fcost_{ij} Use_{ij})
+  s.t.
+    Supply:  Σ_{j∈DEST} Trans_{ij} = supply_i   ∀ i ∈ ORIG
+    Demand:  Σ_{i∈ORIG} Trans_{ij} = demand_j   ∀ j ∈ DEST
+    Cap:     Trans_{ij} ≤ limit_{ij} Use_{ij}    ∀ i ∈ ORIG
+
+model ampl_multmip1 ≔ AmplMultMip1 solved by BranchAndBound
+  where supply = (4, 4),  demand = (4, 4),
+        vcost = [20 50; 60 30],  fcost = [100 100; 100 120],  limit = [4 4; 4 4]

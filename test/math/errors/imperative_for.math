@@ -1,0 +1,3 @@
+definition ImperativeFor : LinearAlgebra, Inference
+  for i in 1..3
+    x ≔ i

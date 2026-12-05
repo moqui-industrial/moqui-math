@@ -1,0 +1,10 @@
+definition DampedOscillator "Underdamped Harmonic Oscillator" : ODEs, Analysis
+
+  let ζ ∈ [0, 1],  ωₙ ∈ [0.1, 100] rad/s,  A ∈ [0, 10] m
+  let t ∈ [0, 10] s                          % independent variable
+
+  ω_d  ≔ ωₙ √(1 − ζ²)
+  x(t) ≔ A e^{−ζ ωₙ t} cos(ω_d t)
+
+model oscillator_response ≔ DampedOscillator
+  where ζ = 0.12,  ωₙ = 4 rad/s,  A = 1 m

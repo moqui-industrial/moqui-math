@@ -1,0 +1,3 @@
+definition BadShapes : LinearAlgebra, Inference
+  let A ∈ ℝ^{2×3},  B ∈ ℝ^{4×2}
+  C ≔ A B

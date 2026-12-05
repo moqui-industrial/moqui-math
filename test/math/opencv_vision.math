@@ -1,0 +1,16 @@
+definition OpenCvEdge "Gaussian Blur followed by Sobel Gradient" : ComputerVision, Inference
+
+  let I ∈ ℝ^{8×8}
+  Ĩ ≔ GaussianBlur(I)        "Gaussian Smoothing"
+  S ≔ Sobel_x(Ĩ)             "Sobel Horizontal Gradient"
+
+definition OpenCvLaplace "2D Spatial Convolution with Laplacian Kernel" : ComputerVision, Inference
+
+  let I ∈ ℝ^{8×8}
+  let K = [ 0  1  0
+            1 −4  1
+            0  1  0 ]
+  L ≔ K ∗ I                   "Laplacian Edge Sharpening"
+
+model edge_detection   ≔ OpenCvEdge    solved by OpenCv
+model laplacian_filter ≔ OpenCvLaplace solved by OpenCv

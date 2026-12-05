@@ -1,0 +1,9 @@
+definition LpModel "OR-Tools Linear Programming Example" : LinearProgram, Optimisation
+
+  max_{x, y ∈ ℝ₊}  3x + 4y
+  s.t.
+    c₀:  x + 2y ≤ 14
+    c₁:  3x − y ≥ 0
+    c₂:  x − y ≤ 2
+
+model ortools_lp ≔ LpModel solved by Simplex

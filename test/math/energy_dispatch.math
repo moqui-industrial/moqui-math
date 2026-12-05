@@ -1,0 +1,6 @@
+definition QuadraticEnergyDispatch "Bounded quadratic energy dispatch" : QuadraticProgram, Optimisation
+
+  min_{p ∈ [0, 5], e ∈ [0, 3]}  p² + 2e² − 8p − 8e
+
+model energy_dispatch ≔ QuadraticEnergyDispatch solved by InteriorPoint
+  starting from p = 1, e = 1

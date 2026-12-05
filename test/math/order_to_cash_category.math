@@ -1,0 +1,14 @@
+category OrderToCash "Parametric Order to Cash Category" : Small
+
+  objects  O₀ "Order request complete and principal authorized",
+           O₁ "Sales cart contains requested item",
+           O₂ "Checkout info set",
+           O₈ "Sales order fulfilled and completed",
+           O₉ "Payment delivered and captured"
+
+  O₁₀ = O₈ × O₉
+
+  addLine     : O₁ → O₁   ↦ mantle.order.OrderServices.add#OrderProductQuantity
+  setCheckout : O₁ → O₂   ↦ mantle.order.OrderServices.set#OrderBillingShippingInfo
+  checkCart   : O₁ → O₁   ↦ org.moqui.harness.HarnessDiagnosticServices.check#EntityRecord
+  id_{O₀}     = addLine ∘ checkCart

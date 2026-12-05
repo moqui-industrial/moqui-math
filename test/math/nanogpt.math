@@ -1,0 +1,27 @@
+definition NanoGpt "nanoGPT Autoregressive Decoder-Only Model" : DeepLearningModel, Inference
+
+  let B = 2,  T = 6,  V = 24,  D = 16,  F = 64,  H = 2
+  let L = (0, 1)                                    % ordered set of blocks
+
+  let ids, pos ∈ ℤ^{B×T},  W_te ∈ ℝ^{V×D},  W_pe ∈ ℝ^{T×D},  M ∈ ℝ^{T×T},  γ_f, β_f ∈ ℝ^D
+  let W_q⁽ˡ⁾, W_k⁽ˡ⁾, W_v⁽ˡ⁾, W_o⁽ˡ⁾ ∈ ℝ^{D×D},  W₁⁽ˡ⁾ ∈ ℝ^{F×D},  W₂⁽ˡ⁾ ∈ ℝ^{D×F},
+      b_q⁽ˡ⁾, b_k⁽ˡ⁾, b_v⁽ˡ⁾, b_o⁽ˡ⁾, b₂⁽ˡ⁾, γ₁⁽ˡ⁾, β₁⁽ˡ⁾, γ₂⁽ˡ⁾, β₂⁽ˡ⁾ ∈ ℝ^D,  b₁⁽ˡ⁾ ∈ ℝ^F     ∀ ℓ ∈ L
+
+  h⁽⁰⁾ ≔ W_te[ids] + W_pe[pos]
+
+  ∀ ℓ ∈ L:
+    a⁽ˡ⁾   ≔ MHA(LN(h⁽ˡ⁾; γ₁⁽ˡ⁾, β₁⁽ˡ⁾); W_q⁽ˡ⁾, b_q⁽ˡ⁾, W_k⁽ˡ⁾, b_k⁽ˡ⁾, W_v⁽ˡ⁾, b_v⁽ˡ⁾, W_o⁽ˡ⁾, b_o⁽ˡ⁾, mask = M, heads = H)
+    r⁽ˡ⁾   ≔ h⁽ˡ⁾ + a⁽ˡ⁾
+    h⁽ˡ⁺¹⁾ ≔ r⁽ˡ⁾ + GELU(LN(r⁽ˡ⁾; γ₂⁽ˡ⁾, β₂⁽ˡ⁾) (W₁⁽ˡ⁾)ᵀ + b₁⁽ˡ⁾) (W₂⁽ˡ⁾)ᵀ + b₂⁽ˡ⁾
+
+  logits ≔ LN(h⁽²⁾; γ_f, β_f) W_teᵀ                   % tied head
+
+model nanogpt ≔ NanoGpt solved by LibTorch
+  where pos = [0 1 2 3 4 5; 0 1 2 3 4 5]
+  where in "models/decoders/gpt_small/" verified by "checksums.json":
+    ids ← "input_ids.npy",  W_te ← "wte.npy",  W_pe ← "wpe.npy",  M ← "causal_mask.npy",
+    γ_f ← "lnf_w.npy",  β_f ← "lnf_b.npy",
+    γ₁⁽ˡ⁾ ← "b{ℓ}_ln1_w.npy",  β₁⁽ˡ⁾ ← "b{ℓ}_ln1_b.npy",  γ₂⁽ˡ⁾ ← "b{ℓ}_ln2_w.npy",  β₂⁽ˡ⁾ ← "b{ℓ}_ln2_b.npy",
+    W_q⁽ˡ⁾ ← "b{ℓ}_q_w.npy",  b_q⁽ˡ⁾ ← "b{ℓ}_q_b.npy",  W_k⁽ˡ⁾ ← "b{ℓ}_k_w.npy",  b_k⁽ˡ⁾ ← "b{ℓ}_k_b.npy",
+    W_v⁽ˡ⁾ ← "b{ℓ}_v_w.npy",  b_v⁽ˡ⁾ ← "b{ℓ}_v_b.npy",  W_o⁽ˡ⁾ ← "b{ℓ}_o_w.npy",  b_o⁽ˡ⁾ ← "b{ℓ}_o_b.npy",
+    W₁⁽ˡ⁾  ← "b{ℓ}_ff1_w.npy", b₁⁽ˡ⁾ ← "b{ℓ}_ff1_b.npy", W₂⁽ˡ⁾  ← "b{ℓ}_ff2_w.npy", b₂⁽ˡ⁾ ← "b{ℓ}_ff2_b.npy"     ∀ ℓ ∈ L

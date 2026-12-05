@@ -1,0 +1,20 @@
+definition MatrixDecompositions : LinearAlgebra, Analysis
+
+  let A = [ 4 1 0 0
+            1 4 1 0
+            0 1 4 1
+            0 0 1 4 ]
+  U Σ Vᵀ ≔ svd₄(A)              % truncated SVD, rank 4
+  d       ≔ diag(A)
+  Aᵤ      ≔ triu(A)
+  T       ≔ band_{−1,1}(A)
+  A₁₁     ≔ A[1:2, 1:2]
+  ν       ≔ ‖A‖_F
+
+  let 𝒯 ∈ ℝ^{10×10×10}
+  (𝒢; U⁽⁰⁾, U⁽¹⁾, U⁽²⁾) ≔ tucker(𝒯)
+
+  let world, tcp be coordinate systems
+  T_{world→tcp} ≔ A
+
+model matrix_decomposition_plan ≔ MatrixDecompositions
