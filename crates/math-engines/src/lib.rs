@@ -8,6 +8,7 @@ pub mod faer_provider;
 pub mod ode_provider;
 pub mod pumpkin_provider;
 pub mod tensor;
+pub mod viz;
 
 use math_ir::MathIr;
 use std::collections::HashMap;

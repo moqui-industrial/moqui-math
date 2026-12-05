@@ -1,0 +1,58 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Moqui Math (.math)",
+  "scopeName": "source.math",
+  "fileTypes": ["math"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#keywords" },
+    { "include": "#operators" },
+    { "include": "#numbers" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.percentage.math", "match": "%.*$" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.math",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [{ "name": "constant.character.escape.math", "match": "\\\\." }]
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.math",
+          "match": "\\b(definition|model|solved|by|where|starting|from|let|be|as|subject|to|in|on|empty|implemented|verified|graph|category|objects|if|then|else|or|and|not|forall|sum|prod|max|min)\\b|s\\.t\\.|∀|Σ|Π"
+        },
+        {
+          "name": "storage.type.math",
+          "match": "ℝ₊|ℝ|ℤ|ℕ|𝔹|\\b(Real|Int|Nat|Bool)\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.math",
+          "match": "≔|:=|∈|≤|≥|≠|<=|>=|!=|←|<-|→|↦|\\|->|ᵀ|⁻¹|†|⊗|⊙|∗|·|×|∘|∪|∩|∖|√|∇|∂"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.math",
+          "match": "\\b[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+|[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?\\b"
+        }
+      ]
+    }
+  }
+}
