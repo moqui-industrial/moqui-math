@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed-initial">
+    <!-- User permissions for moqui-math execution and model authoring (T1.7) -->
+    <moqui.security.UserPermission userPermissionId="MATH_MODEL_RUN" description="Run Mathematical Models"/>
+    <moqui.security.UserPermission userPermissionId="MATH_MODEL_EDIT" description="Load and Edit Mathematical Models"/>
+    <moqui.security.UserGroupPermission userGroupId="ADMIN" userPermissionId="MATH_MODEL_RUN" fromDate="0"/>
+    <moqui.security.UserGroupPermission userGroupId="ADMIN" userPermissionId="MATH_MODEL_EDIT" fromDate="0"/>
+
+    <!-- Service artifact group for moqui.math.MathServices.* -->
+    <moqui.security.ArtifactGroup artifactGroupId="MOQUI_MATH_SERVICES" description="Moqui Math Language and Execution Services"/>
+    <moqui.security.ArtifactGroupMember artifactGroupId="MOQUI_MATH_SERVICES" artifactTypeEnumId="AT_SERVICE"
+            artifactName="moqui\.math\.MathServices\..*" nameIsPattern="Y" inheritAuthz="Y"/>
+    <moqui.security.ArtifactAuthz artifactAuthzId="MOQUI_MATH_SERVICES_ADMIN" userGroupId="ADMIN"
+            artifactGroupId="MOQUI_MATH_SERVICES" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL"/>
+</entity-facade-xml>

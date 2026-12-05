@@ -225,7 +225,6 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- Physical and engineering purposes. -->
             <moqui.basic.Enumeration enumId="PpPhysical" description="Physical quantity" enumTypeId="ParameterPurpose"/>
             <moqui.basic.Enumeration enumId="PpFluidProperty" parentEnumId="PpPhysical" enumTypeId="ParameterPurpose" description="Fluid Transport/Thermodynamic Property"/>
-            <moqui.basic.Enumeration enumId="PpBoundaryCondition" parentEnumId="PpControl" enumTypeId="ParameterPurpose" description="Boundary Patch Field Specification"/>
             <moqui.basic.Enumeration enumId="PpSolverControl" parentEnumId="PpControl" enumTypeId="ParameterPurpose" description="Simulation Runtime &amp; Convergence Control"/>
             <moqui.basic.Enumeration enumId="PpNumericalScheme" parentEnumId="PpControl" enumTypeId="ParameterPurpose" description="FVM Discretization Scheme"/>
             <moqui.basic.Enumeration enumId="PpMechanical" description="Mechanical property" enumTypeId="ParameterPurpose"/>

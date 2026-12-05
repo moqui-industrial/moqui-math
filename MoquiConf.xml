@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<moqui-conf xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/moqui-conf-3.xsd">
+    <!-- moqui-math runtime configuration (T1.8); each attribute is overridden from env via moqui_conf__moqui_math__<attr>.
+         worker-path: path to moqui-math-worker binary (empty = auto-discover beside moqui binary).
+         run-root: directory for solver run artifacts.
+         data-root: directory for external tensor/model data files.
+         max-run-seconds: hard timeout for a single model run.
+         max-tensor-bytes: maximum tensor payload size in bytes.
+         worker-idle-seconds: idle timeout before shutting down a worker process. -->
+    <moqui-math worker-path="" run-root="runtime/math/runs" data-root="runtime/math/data"
+            max-run-seconds="600" max-tensor-bytes="1073741824" worker-idle-seconds="300">
+        <!-- Default method-to-engine dispatch table (Appendix B) -->
+        <method-engine method="MmsmDirect" engine="MmsmFaer"/>
+        <method-engine method="MmsmSimplex" engine="MmsmHighs"/>
+        <method-engine method="MmsmBranchAndBound" engine="MmsmHighs"/>
+        <method-engine method="MmsmInteriorPoint" engine="MmsmClarabel"/>
+        <method-engine method="MmsmCuttingPlane" engine="MmsmScip"/>
+        <method-engine method="MmsmQuasiNewton" engine="MmsmArgmin"/>
+        <method-engine method="MmsmNelderMead" engine="MmsmArgmin"/>
+        <method-engine method="MmsmSimAnn" engine="MmsmArgmin"/>
+        <method-engine method="MmsmConstraintProgramming" engine="MmsmPumpkin"/>
+        <method-engine method="MmsmOdeBdf" engine="MmsmDiffsol"/>
+        <method-engine method="MmsmOdeRungeKutta" engine="MmsmDiffsol"/>
+        <method-engine method="MmsmFvm" engine="MmsmOpenFoam"/>
+        <method-engine method="MmsmOpenFoam" engine="MmsmOpenFoam"/>
+        <method-engine method="MmsmOpenFoamIcoFoam" engine="MmsmOpenFoam"/>
+        <method-engine method="MmsmOpenFoamSimpleFoam" engine="MmsmOpenFoam"/>
+        <method-engine method="MmsmLibTorch" engine="MmsmLibTorch"/>
+        <method-engine method="MmsmOnnx" engine="MmsmOnnx"/>
+        <method-engine method="MmsmOpenCv" engine="MmsmOpenCv"/>
+    </moqui-math>
+</moqui-conf>
