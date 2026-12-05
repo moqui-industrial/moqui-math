@@ -242,8 +242,30 @@ pub fn run_math_model(
         return Err(LibError::new(format!("nessuna engine per {method}")));
     }
 
+    let reg = math_engines::ProviderRegistry::with_builtin_pure_rust();
+    let engine_id = match ir.solving_method_enum_id.as_deref() {
+        Some("MmsmDirect") | None => "MmsmReference",
+        Some(other) => other,
+    };
+    let mut results_map = ValueMap::default();
+    if let Some(provider) = reg.get(engine_id) {
+        let mut plan = provider
+            .compile(&ir, &math_engines::PlanRequest { outputs: Vec::new() })
+            .map_err(|e| LibError::new(e.to_string()))?;
+        let outs = plan
+            .execute(
+                &math_engines::Inputs::default(),
+                &math_engines::RunBudget::default(),
+            )
+            .map_err(|e| LibError::new(e.to_string()))?;
+        for (sym, td) in outs.tensors {
+            let vals: Vec<Value> = td.data.into_iter().map(Value::F64).collect();
+            results_map.insert(sym, Value::List(vals));
+        }
+    }
+
     let mut out = Parameters::new();
-    out.insert("results".to_string(), Value::Map(ValueMap::default()));
+    out.insert("results".to_string(), Value::Map(results_map));
     out.insert("diagnostics".to_string(), Value::List(Vec::new()));
     Ok(out)
 }

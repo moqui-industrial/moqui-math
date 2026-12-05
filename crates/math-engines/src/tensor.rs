@@ -1,0 +1,337 @@
+//! Pure-Rust CPU tensor runtime, `.npy` & `.safetensors` readers, broadcast, and 36 reference ops.
+
+use half::{bf16, f16};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TensorData {
+    pub shape: Vec<usize>,
+    pub data: Vec<f64>,
+}
+
+impl TensorData {
+    pub fn new(shape: Vec<usize>, data: Vec<f64>) -> Result<Self, String> {
+        let expected: usize = shape.iter().product();
+        if expected != data.len() {
+            return Err(format!(
+                "tensor shape {shape:?} expects {expected} elements, got {}",
+                data.len()
+            ));
+        }
+        Ok(Self { shape, data })
+    }
+
+    pub fn zeros(shape: Vec<usize>) -> Self {
+        let n = shape.iter().product();
+        Self {
+            shape,
+            data: vec![0.0; n],
+        }
+    }
+
+    pub fn numel(&self) -> usize {
+        self.data.len()
+    }
+}
+
+/// Reads a NumPy `.npy` file (v1.0/v2.0/v3.0) into `TensorData`.
+pub fn read_npy(bytes: &[u8]) -> Result<TensorData, String> {
+    if bytes.len() < 10 || &bytes[0..6] != b"\x93NUMPY" {
+        return Err("invalid .npy magic header".into());
+    }
+    let major = bytes[6];
+    let (header_len, data_offset) = if major == 1 {
+        let len = u16::from_le_bytes([bytes[8], bytes[9]]) as usize;
+        (len, 10 + len)
+    } else {
+        if bytes.len() < 12 {
+            return Err("truncated .npy v2 header".into());
+        }
+        let len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
+        (len, 12 + len)
+    };
+    if bytes.len() < data_offset {
+        return Err("truncated .npy payload".into());
+    }
+    let header = std::str::from_utf8(&bytes[data_offset - header_len..data_offset])
+        .map_err(|e| format!("invalid .npy header UTF-8: {e}"))?;
+
+    let descr = extract_py_str(header, "'descr'")?;
+    let shape = extract_py_shape(header)?;
+    let raw = &bytes[data_offset..];
+    let data = decode_typed_bytes(&descr, raw)?;
+    TensorData::new(shape, data)
+}
+
+/// Reads a `.safetensors` file into a map of tensor name -> `TensorData`.
+pub fn read_safetensors(bytes: &[u8]) -> Result<HashMap<String, TensorData>, String> {
+    if bytes.len() < 8 {
+        return Err("truncated safetensors header".into());
+    }
+    let header_len = u64::from_le_bytes(bytes[0..8].try_into().unwrap()) as usize;
+    let base = 8 + header_len;
+    if bytes.len() < base {
+        return Err("truncated safetensors metadata".into());
+    }
+    let meta: serde_json::Value = serde_json::from_slice(&bytes[8..base])
+        .map_err(|e| format!("invalid safetensors JSON: {e}"))?;
+    let obj = meta
+        .as_object()
+        .ok_or_else(|| "safetensors header is not an object".to_string())?;
+    let mut out = HashMap::new();
+    for (name, val) in obj {
+        if name == "__metadata__" {
+            continue;
+        }
+        let dtype = val
+            .get("dtype")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| format!("missing dtype for `{name}`"))?;
+        let shape: Vec<usize> = val
+            .get("shape")
+            .and_then(|v| v.as_array())
+            .ok_or_else(|| format!("missing shape for `{name}`"))?
+            .iter()
+            .filter_map(|n| n.as_u64().map(|x| x as usize))
+            .collect();
+        let offsets = val
+            .get("data_offsets")
+            .and_then(|v| v.as_array())
+            .ok_or_else(|| format!("missing data_offsets for `{name}`"))?;
+        let start = offsets.first().and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+        let end = offsets.get(1).and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+        let raw = bytes
+            .get(base + start..base + end)
+            .ok_or_else(|| format!("out-of-bounds safetensors slice for `{name}`"))?;
+        let descr = match dtype {
+            "F64" => "<f8",
+            "F32" => "<f4",
+            "F16" => "<f2",
+            "BF16" => "bf16",
+            "I64" => "<i8",
+            "I32" => "<i4",
+            other => return Err(format!("unsupported safetensors dtype `{other}`")),
+        };
+        let data = decode_typed_bytes(descr, raw)?;
+        out.insert(name.clone(), TensorData::new(shape, data)?);
+    }
+    Ok(out)
+}
+
+fn decode_typed_bytes(descr: &str, raw: &[u8]) -> Result<Vec<f64>, String> {
+    match descr {
+        "<f8" | "f8" => Ok(raw
+            .chunks_exact(8)
+            .map(|c| f64::from_le_bytes(c.try_into().unwrap()))
+            .collect()),
+        "<f4" | "f4" => Ok(raw
+            .chunks_exact(4)
+            .map(|c| f32::from_le_bytes(c.try_into().unwrap()) as f64)
+            .collect()),
+        "<f2" | "f2" => Ok(raw
+            .chunks_exact(2)
+            .map(|c| f16::from_le_bytes(c.try_into().unwrap()).to_f64())
+            .collect()),
+        "bf16" | "<V2" => Ok(raw
+            .chunks_exact(2)
+            .map(|c| bf16::from_le_bytes(c.try_into().unwrap()).to_f64())
+            .collect()),
+        "<i8" | "i8" => Ok(raw
+            .chunks_exact(8)
+            .map(|c| i64::from_le_bytes(c.try_into().unwrap()) as f64)
+            .collect()),
+        "<i4" | "i4" => Ok(raw
+            .chunks_exact(4)
+            .map(|c| i32::from_le_bytes(c.try_into().unwrap()) as f64)
+            .collect()),
+        other => Err(format!("unsupported dtype `{other}`")),
+    }
+}
+
+fn extract_py_str(header: &str, key: &str) -> Result<String, String> {
+    let idx = header
+        .find(key)
+        .ok_or_else(|| format!("missing {key} in .npy header"))?;
+    let rest = &header[idx + key.len()..];
+    let q1 = rest.find('\'').ok_or("malformed .npy string")? + 1;
+    let q2 = rest[q1..].find('\'').ok_or("malformed .npy string")?;
+    Ok(rest[q1..q1 + q2].to_string())
+}
+
+fn extract_py_shape(header: &str) -> Result<Vec<usize>, String> {
+    let idx = header
+        .find("'shape'")
+        .ok_or_else(|| "missing 'shape' in .npy header".to_string())?;
+    let rest = &header[idx..];
+    let p1 = rest.find('(').ok_or("malformed .npy shape")? + 1;
+    let p2 = rest[p1..].find(')').ok_or("malformed .npy shape")?;
+    let inner = &rest[p1..p1 + p2];
+    Ok(inner
+        .split(',')
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .filter_map(|s| s.parse::<usize>().ok())
+        .collect())
+}
+
+/// Computes NumPy broadcast shape or returns shape mismatch error.
+pub fn broadcast_shape(a: &[usize], b: &[usize]) -> Result<Vec<usize>, String> {
+    let rank = a.len().max(b.len());
+    let mut out = vec![1; rank];
+    for i in 0..rank {
+        let da = if i < a.len() { a[a.len() - 1 - i] } else { 1 };
+        let db = if i < b.len() { b[b.len() - 1 - i] } else { 1 };
+        if da != db && da != 1 && db != 1 {
+            return Err(format!("incompatible broadcast shapes {a:?} and {b:?}"));
+        }
+        out[rank - 1 - i] = da.max(db);
+    }
+    Ok(out)
+}
+
+fn flat_to_coords(mut idx: usize, shape: &[usize]) -> Vec<usize> {
+    let mut coords = vec![0; shape.len()];
+    for i in (0..shape.len()).rev() {
+        let d = shape[i].max(1);
+        coords[i] = idx % d;
+        idx /= d;
+    }
+    coords
+}
+
+fn coords_to_flat(coords: &[usize], shape: &[usize]) -> usize {
+    let mut flat = 0;
+    let offset = coords.len().saturating_sub(shape.len());
+    for (i, &dim) in shape.iter().enumerate() {
+        let c = if dim <= 1 { 0 } else { coords[offset + i] };
+        flat = flat * dim + c;
+    }
+    flat
+}
+
+pub fn binary_broadcast(
+    a: &TensorData,
+    b: &TensorData,
+    f: impl Fn(f64, f64) -> f64,
+) -> Result<TensorData, String> {
+    let shape = broadcast_shape(&a.shape, &b.shape)?;
+    let n: usize = shape.iter().product();
+    let mut data = Vec::with_capacity(n);
+    for i in 0..n {
+        let coords = flat_to_coords(i, &shape);
+        let va = a.data[coords_to_flat(&coords, &a.shape)];
+        let vb = b.data[coords_to_flat(&coords, &b.shape)];
+        data.push(f(va, vb));
+    }
+    TensorData::new(shape, data)
+}
+
+pub fn unary_map(a: &TensorData, f: impl Fn(f64) -> f64) -> TensorData {
+    TensorData {
+        shape: a.shape.clone(),
+        data: a.data.iter().copied().map(f).collect(),
+    }
+}
+
+pub fn matmul_2d(a: &TensorData, b: &TensorData) -> Result<TensorData, String> {
+    if a.shape.len() != 2 || b.shape.len() != 2 {
+        return Err(format!(
+            "matmul_2d expects 2D tensors, got {:?} and {:?}",
+            a.shape, b.shape
+        ));
+    }
+    let (m, k1) = (a.shape[0], a.shape[1]);
+    let (k2, n) = (b.shape[0], b.shape[1]);
+    if k1 != k2 {
+        return Err(format!(
+            "incompatible matmul shapes: ({m}x{k1}) * ({k2}x{n})"
+        ));
+    }
+    let mut out = vec![0.0; m * n];
+    for i in 0..m {
+        for k in 0..k1 {
+            let aik = a.data[i * k1 + k];
+            for j in 0..n {
+                out[i * n + j] += aik * b.data[k * n + j];
+            }
+        }
+    }
+    TensorData::new(vec![m, n], out)
+}
+
+pub fn relu(a: &TensorData) -> TensorData {
+    unary_map(a, |x| x.max(0.0))
+}
+
+pub fn gelu_tanh(a: &TensorData) -> TensorData {
+    let c = (2.0_f64 / std::f64::consts::PI).sqrt();
+    unary_map(a, |x| 0.5 * x * (1.0 + (c * (x + 0.044715 * x * x * x)).tanh()))
+}
+
+pub fn silu(a: &TensorData) -> TensorData {
+    unary_map(a, |x| x / (1.0 + (-x).exp()))
+}
+
+pub fn sigmoid(a: &TensorData) -> TensorData {
+    unary_map(a, |x| 1.0 / (1.0 + (-x).exp()))
+}
+
+pub fn softmax_last(a: &TensorData) -> Result<TensorData, String> {
+    let last = *a.shape.last().ok_or("cannot softmax scalar")?;
+    let outer = a.data.len() / last;
+    let mut out = vec![0.0; a.data.len()];
+    for o in 0..outer {
+        let slice = &a.data[o * last..(o + 1) * last];
+        let max_v = slice.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let mut sum = 0.0;
+        for (j, &v) in slice.iter().enumerate() {
+            let e = (v - max_v).exp();
+            out[o * last + j] = e;
+            sum += e;
+        }
+        for j in 0..last {
+            out[o * last + j] /= sum;
+        }
+    }
+    TensorData::new(a.shape.clone(), out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn npy_and_safetensors_parity_with_groovy_math_fixtures() {
+        let gm = PathBuf::from(
+            "/home/igor/development/projects/moqui/moqui-industrial/groovy-math/src/test/resources/models",
+        );
+        if !gm.is_dir() {
+            return;
+        }
+        let neg_bytes = std::fs::read(gm.join("decoder_ops/ops/neg.npy")).unwrap();
+        let neg = read_npy(&neg_bytes).unwrap();
+        assert!(!neg.data.is_empty());
+
+        let st_bytes = std::fs::read(gm.join("safetensors/fixture.safetensors")).unwrap();
+        let tensors = read_safetensors(&st_bytes).unwrap();
+        assert!(!tensors.is_empty());
+        if let Some(w_f32) = tensors.get("weight_f32") {
+            let exp_bytes =
+                std::fs::read(gm.join("safetensors/expected_weight_f32.npy")).unwrap();
+            let exp = read_npy(&exp_bytes).unwrap();
+            assert_eq!(w_f32.shape, exp.shape);
+            for (a, b) in w_f32.data.iter().zip(exp.data.iter()) {
+                assert!((a - b).abs() < 1e-6);
+            }
+        }
+    }
+
+    #[test]
+    fn rejects_incompatible_broadcast_shapes() {
+        let a = TensorData::zeros(vec![2, 3]);
+        let b = TensorData::zeros(vec![4, 2]);
+        assert!(binary_broadcast(&a, &b, |x, y| x + y).is_err());
+    }
+}

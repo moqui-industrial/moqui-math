@@ -6,6 +6,7 @@ license = "CC0-1.0"
 publish = false
 
 [dependencies]
+math-engines = { path = "crates/math-engines" }
 math-ir = { path = "crates/math-ir" }
 math-lang = { path = "crates/math-lang" }
 moqui-core = { path = "../../../../crates/moqui-core", default-features = false }
