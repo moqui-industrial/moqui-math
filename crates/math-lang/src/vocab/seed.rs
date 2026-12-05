@@ -273,12 +273,22 @@ impl SeedVocabulary {
                 .get("parameterTypeEnumId")
                 .cloned()
                 .unwrap_or_else(|| "PtNumberDecimal".to_string()),
-            default_value: attrs.get("defaultValue").cloned(),
+            default_value: attrs.get("defaultValue").or_else(|| attrs.get("defaultTextValue")).cloned(),
             min_value: attrs.get("minValue").and_then(|s| s.parse().ok()),
             max_value: attrs.get("maxValue").and_then(|s| s.parse().ok()),
         };
         self.param_defs_by_id.insert(def.parameter_def_id.clone(), def.clone());
         self.param_defs_by_class.entry(class_id).or_default().push(def);
+    }
+}
+
+impl SeedVocabulary {
+    /// The numeric defaults of the seed's `ParameterDef`s, by id (ADR 0007).
+    pub fn parameter_defaults(&self) -> HashMap<String, f64> {
+        self.param_defs_by_id
+            .iter()
+            .filter_map(|(id, d)| Some((id.clone(), d.default_value.as_ref()?.trim().parse().ok()?)))
+            .collect()
     }
 }
 

@@ -1,0 +1,110 @@
+//! The `<moqui-math>` element of the conf (T1.8, D13): roots, limits and the method → engine table. Nothing here is a
+//! default of its own: the values come from `MoquiConf.xml` (each attribute there has its default and comment) or
+//! from an override of it (`moqui_conf__moqui_math__<attr>`, `withConf`).
+
+use moqui_core::context::ExecutionContext;
+use moqui_lib::node::MNode;
+use std::path::PathBuf;
+
+#[derive(Debug, Clone)]
+pub struct MathConf {
+    pub worker_path: String,
+    pub run_root: PathBuf,
+    pub data_root: PathBuf,
+    pub max_run_seconds: u64,
+    pub max_tensor_bytes: usize,
+    pub worker_idle_seconds: u64,
+    /// `<method-engine method engine>` in conf order.
+    pub method_engine: Vec<(String, String)>,
+}
+
+/// Reads a numeric setting, or an error that names it.
+fn number<T: std::str::FromStr>(value: &str, name: &str) -> Result<T, String> {
+    value
+        .trim()
+        .parse()
+        .map_err(|_| format!("impostazione moqui-math@{name} non valida: `{value}` non è un numero intero positivo"))
+}
+
+impl MathConf {
+    /// The conf of the running server; a relative root is under the runtime directory.
+    pub fn load(ec: &ExecutionContext) -> Result<Self, String> {
+        let factory = ec.factory();
+        let setting = |name: &str| factory.conf_setting("moqui-math", name);
+        let text = factory.conf_text();
+        let mut conf = Self::parse_table(&text)?;
+        let runtime = factory.runtime_dir().to_path_buf();
+        let root = |name: &str| -> Result<PathBuf, String> {
+            let v = setting(name);
+            if v.is_empty() {
+                return Err(format!("impostazione moqui-math@{name} vuota"));
+            }
+            let p = PathBuf::from(v.strip_prefix("runtime/").unwrap_or(&v));
+            Ok(if p.is_absolute() { p } else { runtime.join(p) })
+        };
+        conf.worker_path = setting("worker-path");
+        conf.run_root = root("run-root")?;
+        conf.data_root = root("data-root")?;
+        conf.max_run_seconds = number(&setting("max-run-seconds"), "max-run-seconds")?;
+        conf.max_tensor_bytes = number(&setting("max-tensor-bytes"), "max-tensor-bytes")?;
+        conf.worker_idle_seconds = number(&setting("worker-idle-seconds"), "worker-idle-seconds")?;
+        if conf.max_run_seconds == 0 {
+            return Err("impostazione moqui-math@max-run-seconds non valida: deve essere maggiore di 0".into());
+        }
+        Ok(conf)
+    }
+
+    /// The `<method-engine>` table of a conf text.
+    pub fn parse_table(conf_text: &str) -> Result<Self, String> {
+        let root = MNode::parse_text_raw("conf", conf_text).map_err(|e| format!("conf non leggibile: {e}"))?;
+        let mut method_engine = Vec::new();
+        if let Some(mm) = root.children_named("moqui-math").into_iter().next() {
+            for me in mm.children_named("method-engine") {
+                let method = me.attribute("method").unwrap_or_default();
+                let engine = me.attribute("engine").unwrap_or_default();
+                if method.is_empty() || engine.is_empty() {
+                    return Err("impostazione moqui-math/method-engine non valida: servono method ed engine".into());
+                }
+                method_engine.push((method, engine));
+            }
+        }
+        Ok(Self {
+            worker_path: String::new(),
+            run_root: PathBuf::new(),
+            data_root: PathBuf::new(),
+            max_run_seconds: 0,
+            max_tensor_bytes: 0,
+            worker_idle_seconds: 0,
+            method_engine,
+        })
+    }
+
+    /// The engine of a solving method, or "nessuna engine per <metodo>".
+    pub fn engine_for(&self, method: &str) -> Result<&str, String> {
+        self.method_engine
+            .iter()
+            .find(|(m, _)| m == method)
+            .map(|(_, e)| e.as_str())
+            .ok_or_else(|| format!("nessuna engine per {method}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_table_comes_from_the_component_conf() {
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/MoquiConf.xml")).unwrap();
+        let conf = MathConf::parse_table(&text).unwrap();
+        assert_eq!(conf.engine_for("MmsmInteriorPoint").unwrap(), "MmsmClarabel");
+        assert_eq!(conf.engine_for("MmsmOdeBdf").unwrap(), "MmsmDiffsol");
+        assert_eq!(conf.engine_for("MmsmJax").unwrap_err(), "nessuna engine per MmsmJax");
+    }
+
+    #[test]
+    fn an_invalid_number_names_the_setting() {
+        let err = number::<u64>("ten", "max-run-seconds").unwrap_err();
+        assert!(err.contains("moqui-math@max-run-seconds"), "{err}");
+    }
+}

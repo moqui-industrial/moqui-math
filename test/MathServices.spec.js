@@ -27,7 +27,7 @@ feature("check#Math, translate#Math, load#Math, and get#ProviderStatus succeed f
         tr.xmlText.includes("MatrixAlgebra")
         tr.defs.includes("MatrixAlgebra")
         ld.mathModelIds.includes("m1")
-        st.engines.includes("MmsmReference")
+        st.engines.some(e => e.engine == "MmsmReference" && e.capabilities.includes("TtMatrixProduct"))
     }
 })
 

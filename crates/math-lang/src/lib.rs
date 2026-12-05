@@ -331,6 +331,25 @@ mod tests {
         ));
     }
 
+    /// `ẋ = …` is an equation on the time derivative of `x`; `starting from` gives the states in the order of the
+    /// equations; `·` between scalars is a product (Language.md 8.4, 8.6).
+    #[test]
+    fn ode_equations_give_derivatives_and_ordered_initial_state() {
+        let dir = component_dir();
+        let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
+        let src = "definition Osc : ODEs, Analysis\n  let k ∈ ℝ₊\n  let x, v ∈ ℝ\n  v̇ = −k · x\n  ẋ = v\n\
+                   model osc ≔ Osc solved by OdeRungeKutta\n  where k = 4\n  starting from x = 1, v = 0.5\n";
+        let xml = translate(src, "osc.math", &vocab, &Options::default()).unwrap_or_else(|d| panic!("{d:?}")).xml;
+        assert!(xml.contains(
+            "transformationId=\"Osc_equation_1_Op_0\" parentTransformationId=\"Osc_equation_1\" transformationTypeEnumId=\"TtTimeDerivative\""
+        ), "{xml}");
+        assert!(xml.contains("transformationId=\"Osc_equation_1_Op_0\" operandIndex=\"0\" operandTypeEnumId=\"TotSingle\" operandParameterId=\"Osc_v\""), "{xml}");
+        // v first (its equation comes first), then x
+        assert!(xml.contains("vectorComponentId=\"osc_InitialPoint_0\" vectorId=\"osc_InitialPoint\" dimensionIndex=\"0\" componentTypeEnumId=\"VctCanonical\" realValue=\"0.5\""), "{xml}");
+        assert!(xml.contains("vectorComponentId=\"osc_InitialPoint_1\" vectorId=\"osc_InitialPoint\" dimensionIndex=\"1\" componentTypeEnumId=\"VctCanonical\" realValue=\"1\""), "{xml}");
+        assert!(!xml.contains("TtVectorDot"), "{xml}");
+    }
+
     /// T2.5: every field that docs/Language.md sections 7–8 name in backticks (`numericValue`,
     /// `Parameter.numericValue`) exists in the entities of moqui-math or of the framework.
     #[test]

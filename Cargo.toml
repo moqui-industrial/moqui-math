@@ -12,6 +12,7 @@ math-lang = { path = "crates/math-lang" }
 math-worker-proto = { path = "crates/math-worker-proto" }
 moqui-core = { path = "../../../../crates/moqui-core", default-features = false }
 moqui-lib = { path = "../../../../crates/moqui-lib" }
+jiff = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"

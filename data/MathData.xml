@@ -709,4 +709,11 @@ along with this software (see the LICENSE.md file). If not, see
          declares scalar, text and temporal kinds; these two were referenced but never declared. -->
     <moqui.basic.Enumeration description="Vector Parameter" enumId="PtVector" enumCode="VECTOR" enumTypeId="ParameterType"/>
     <moqui.basic.Enumeration description="Matrix Parameter" enumId="PtMatrix" enumCode="MATRIX" enumTypeId="ParameterType"/>
+
+    <!-- Math Model Event Type: the end states of a run (Correzioni C, T4.5-T4.6). A MathModelRun has no status field
+         (D2: the schema is not changed), so its state is the type of its last event: MmetStart while it runs, then one
+         of these, or MmetDiverged when the engine fails. -->
+    <moqui.basic.Enumeration enumId="MmetCompleted" enumTypeId="MathModelEventType" description="Completed"/>
+    <moqui.basic.Enumeration enumId="MmetTimeout" enumTypeId="MathModelEventType" description="Timeout"/>
+    <moqui.basic.Enumeration enumId="MmetCancelled" enumTypeId="MathModelEventType" description="Cancelled"/>
 </entity-facade-xml>

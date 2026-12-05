@@ -19,7 +19,9 @@ No imperative loops (`for`, `while`), imperative conditionals (`if ... { ... }`)
   - Unicode subscript digits `₀..₉` and letters (`ᵢ`, `ⱼ`, `ₙ`, `ₗ`, etc.) normalize to `_...`.
   - Unicode superscripts `⁰..⁹`, `⁽`, `⁾`, `ˡ`, `⁺`, `⁻` normalize to `^(...)` or `^{...}`.
   - Postfix operators `ᵀ`, `⁻¹`, `†` normalize to transpose, inverse, pseudoinverse.
-  - Time derivatives `ẋ`, `ẍ` normalize to `dot(x)`, `ddot(x)`.
+  - Time derivatives `ẋ`, `ẍ` normalize to `dot(x)`, `ddot(x)`: a name whose first letter carries a dot above
+    (precomposed `ẋ`, `ẏ`, …, or U+0307) or, for the second derivative, a diaeresis (`ẍ` or U+0308) is the
+    derivative of the name without the mark.
 
 ### 2.2 Comments & Layout
 - Line comments begin with `%` and run to end of line.
@@ -376,7 +378,10 @@ attributes, and comments, do not count).
   `contentTypeEnumId` from the extension (`.npy` → `TCntNpy`), `contentKey` = dir + manifest. The translator
   does not read the manifest: `arrayChecksum` is filled and checked by the server before a run (T7.2).
   `{ℓ}` in a file name is the value of `ℓ`.
-- `starting from p = 1, e = 1` is the `Vector` `<model>_InitialPoint` over the unknowns in their order.
+- `starting from p = 1, e = 1` is the `Vector` `<model>_InitialPoint` over the unknowns in their order. A
+  definition without unknowns orders it by the states of its equations `ẋ = …`, in the order of the equations
+  (`ẍ = …` gives `x` then `ẋ`).
+- A model without `solved by` is run as `MmsmDirect`.
 - `model M2 ≔ M1` copies the definition, the `MathModelData` and the values of `M1` under the new model's ids,
   then applies the `where` of `M2`.
 

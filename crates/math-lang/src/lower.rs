@@ -229,6 +229,9 @@ struct DefInfo {
     model_type: Option<String>,
     constraints: usize,
     equations: usize,
+    /// ODE states in the order of the equations that give their derivative: (symbol, order of the derivative
+    /// it stands for), `ẍ = …` giving `x` and `ẋ`.
+    states: Vec<(String, usize)>,
 }
 
 /// A value given by a model.
@@ -559,6 +562,13 @@ impl<'a> Lowerer<'a> {
                         d.equations
                     };
                     let id = format!("{}_equation_{n}", self.d().id);
+                    if let Some((base, order)) = derivative_of(r) {
+                        for k in 0..order {
+                            if !self.d().states.iter().any(|(b, o)| *b == base && *o == k) {
+                                self.dm().states.push((base.clone(), k));
+                            }
+                        }
+                    }
                     let (_, idx) = self.node(r, &id, None);
                     if let Some(i) = idx {
                         self.set_attr(i, "purposeEnumId", "TpEquation".into());
@@ -2148,7 +2158,11 @@ impl<'a> Lowerer<'a> {
             BinOp::Dot => self.op(
                 id,
                 parent,
-                "TtVectorDot",
+                if self.shape_of(left).is_empty() || self.shape_of(right).is_empty() {
+                    "TtTensorMul"
+                } else {
+                    "TtVectorDot"
+                },
                 vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
             ),
             BinOp::Outer => self.op(
@@ -2943,13 +2957,22 @@ impl<'a> Lowerer<'a> {
         }
         if !info.start.is_empty() {
             let vid = format!("{name}_InitialPoint");
-            let comps: Vec<Result<f64, String>> = def
-                .unknowns
+            // over the unknowns; with none, over the ODE states in the order of their equations
+            let keys: Vec<(String, usize)> = if def.unknowns.is_empty() {
+                def.states.clone()
+            } else {
+                def.unknowns.iter().map(|u| (u.clone(), 0)).collect()
+            };
+            let comps: Vec<Result<f64, String>> = keys
                 .iter()
-                .map(|u| {
+                .map(|(u, o)| {
                     info.start
                         .iter()
-                        .find(|(n, _)| n == u)
+                        .find(|(n, _)| {
+                            crate::parser::split_time_derivative(n)
+                                .unwrap_or((0, n.clone()))
+                                == (*o, u.clone())
+                        })
                         .map(|(_, v)| *v)
                         .ok_or_else(|| u.clone())
                 })
@@ -3506,5 +3529,31 @@ pub fn print_expr(e: &ExprAst) -> String {
         } => format!("−{}", print_expr(expr)),
         ExprAst::Tuple { items, .. } => format!("({})", items.iter().map(print_expr).collect::<Vec<_>>().join(", ")),
         other => format!("{other:?}"),
+    }
+}
+
+/// `ẋ = …`: the symbol whose time derivative is the left side of an equation, and the order of the derivative.
+fn derivative_of(relation: &ExprAst) -> Option<(String, usize)> {
+    let ExprAst::Binary {
+        op: BinOp::Eq, left, ..
+    } = relation
+    else {
+        return None;
+    };
+    let mut e: &ExprAst = left;
+    let mut order = 0;
+    while let ExprAst::Call {
+        callee, data_args, ..
+    } = e
+    {
+        if callee != "TtTimeDerivative" || data_args.len() != 1 {
+            return None;
+        }
+        order += 1;
+        e = &data_args[0].value;
+    }
+    match e {
+        ExprAst::Ident { name, .. } if order > 0 => Some((name.clone(), order)),
+        _ => None,
     }
 }

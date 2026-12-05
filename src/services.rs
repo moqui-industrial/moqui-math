@@ -1,6 +1,10 @@
 //! Native `type="rust"` service implementations for `moqui.math.MathServices.*`.
 
+use crate::conf::MathConf;
 use crate::path_guard::resolve_under_root;
+use math_engines::model::ModelView;
+use math_engines::tensor::TensorData;
+use math_engines::{Inputs, MathError, Outputs, RunBudget};
 use math_ir::MathIr;
 use math_lang::vocab::seed::SeedVocabulary;
 use math_lang::{Diagnostic, Options, check, translate};
@@ -8,7 +12,9 @@ use moqui_core::context::{Error, ExecutionContext};
 use moqui_core::native::{NativeRegistry, Parameters, ServiceInfo};
 use moqui_lib::error::Error as LibError;
 use moqui_lib::object::{Value, ValueMap};
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 pub(crate) fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
     registry.service_function(moqui_core::service_location!(check_math), check_math)?;
@@ -173,6 +179,23 @@ pub fn translate_math(
     }
 }
 
+fn translation_error(diags: &[Diagnostic]) -> LibError {
+    LibError::new(diags.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("; "))
+}
+
+/// Writes the records of a translation (create or update), outside the caller's transaction.
+fn persist_records(ec: &ExecutionContext, xml: &str, label: &str) -> Result<(), LibError> {
+    let _authz = ec.disable_authz();
+    let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
+    moqui_core::entity::load_feed::load_entity_xml_text(
+        &facade,
+        label,
+        xml,
+        &moqui_core::entity::load_feed::LoadOptions::default(),
+    )?;
+    Ok(())
+}
+
 pub fn load_math(
     ec: &ExecutionContext,
     _service: &ServiceInfo<'_>,
@@ -187,16 +210,11 @@ pub fn load_math(
     let (src, file) = read_source(ec, parameters, false)?;
     let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec))
         .map_err(LibError::new)?;
-    let tr = translate(&src, &file, &vocab, &Options::default()).map_err(|diags| {
-        LibError::new(
-            diags
-                .iter()
-                .map(|d| d.to_string())
-                .collect::<Vec<_>>()
-                .join("; "),
-        )
-    })?;
+    let tr = translate(&src, &file, &vocab, &Options::default()).map_err(|d| translation_error(&d))?;
     let _ir = MathIr::from_seed_xml(&tr.xml).map_err(LibError::new)?;
+    if persist {
+        persist_records(ec, &tr.xml, &file)?;
+    }
     let mut out = Parameters::new();
     out.insert(
         "mathModelDefIds".to_string(),
@@ -210,92 +228,574 @@ pub fn load_math(
     Ok(out)
 }
 
+/// The `.math` place of a record (`file:line:col`), through the translation's source map.
+fn located(err: &MathError, source_map: &BTreeMap<String, String>) -> String {
+    match err.record.as_ref().and_then(|r| source_map.get(r)) {
+        Some(at) => format!("{at}: {}", err.message),
+        None => err.message.clone(),
+    }
+}
+
+fn to_f64(v: &Value) -> Option<f64> {
+    match v {
+        Value::I32(i) => Some(f64::from(*i)),
+        Value::I64(i) => Some(*i as f64),
+        Value::F64(f) => Some(*f),
+        Value::Decimal(d) => d.to_string().parse().ok(),
+        Value::String(s) => s.trim().parse().ok(),
+        _ => None,
+    }
+}
+
+/// A number, a list or a list of lists: its shape and its elements, row-major.
+fn numeric(v: &Value, name: &str) -> Result<TensorData, String> {
+    if let Some(x) = to_f64(v) {
+        return Ok(TensorData { shape: Vec::new(), data: vec![x] });
+    }
+    let Value::List(items) = v else {
+        return Err(format!("inputs.{name}: atteso un numero, una lista o una lista di liste"));
+    };
+    let parts: Vec<TensorData> = items.iter().map(|i| numeric(i, name)).collect::<Result<_, _>>()?;
+    let inner = parts.first().map(|p| p.shape.clone()).unwrap_or_default();
+    if parts.iter().any(|p| p.shape != inner) {
+        return Err(format!("inputs.{name}: righe di lunghezza diversa"));
+    }
+    let mut shape = vec![parts.len()];
+    shape.extend(inner);
+    Ok(TensorData { shape, data: parts.into_iter().flat_map(|p| p.data).collect() })
+}
+
+/// The caller's `inputs` (T4.2–T4.3): numbers, lists, lists of lists, set members (lists of names) and
+/// `{location}` of a `.npy` under `data-root`.
+fn read_inputs(parameters: &Parameters, conf: &MathConf) -> Result<Inputs, LibError> {
+    let mut inputs = Inputs::default();
+    let Some(Value::Map(map)) = parameters.get("inputs") else {
+        return Ok(inputs);
+    };
+    for (name, v) in map {
+        match v {
+            Value::List(items) if !items.is_empty() && items.iter().all(|i| matches!(i, Value::String(s) if s.trim().parse::<f64>().is_err())) => {
+                inputs.sets.insert(
+                    name.clone(),
+                    items.iter().filter_map(|i| i.as_str().map(str::to_string)).collect(),
+                );
+            }
+            Value::Map(m) => {
+                let loc = m
+                    .get("location")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| LibError::new(format!("inputs.{name}: una mappa deve avere location")))?;
+                std::fs::create_dir_all(&conf.data_root)
+                    .map_err(|e| LibError::new(format!("data-root non utilizzabile: {e}")))?;
+                let path = resolve_under_root(&conf.data_root, loc)?;
+                let bytes = std::fs::read(&path).map_err(|e| LibError::new(format!("inputs.{name}: {loc}: {e}")))?;
+                if bytes.len() > conf.max_tensor_bytes {
+                    return Err(LibError::new(format!(
+                        "inputs.{name}: {} byte oltre max-tensor-bytes ({})",
+                        bytes.len(),
+                        conf.max_tensor_bytes
+                    )));
+                }
+                let t = math_engines::tensor::read_npy(&bytes).map_err(|e| LibError::new(format!("inputs.{name}: {e}")))?;
+                inputs.tensors.insert(name.clone(), t);
+            }
+            _ => {
+                inputs.tensors.insert(name.clone(), numeric(v, name).map_err(LibError::new)?);
+            }
+        }
+    }
+    Ok(inputs)
+}
+
+/// A result as the caller gets it: a number, a list or nested lists.
+fn tensor_value(t: &TensorData) -> Value {
+    fn nest(shape: &[usize], data: &[f64]) -> Value {
+        match shape {
+            [] => Value::F64(data[0]),
+            [_] => Value::List(data.iter().map(|x| Value::F64(*x)).collect()),
+            [n, rest @ ..] => {
+                let step: usize = rest.iter().product();
+                Value::List((0..*n).map(|i| nest(rest, &data[i * step..(i + 1) * step])).collect())
+            }
+        }
+    }
+    if t.data.is_empty() {
+        return Value::List(Vec::new());
+    }
+    nest(&t.shape, &t.data)
+}
+
+/// Bytes of a little-endian `f8` `.npy` file.
+fn npy_bytes(t: &TensorData) -> Vec<u8> {
+    let shape = match t.shape.len() {
+        0 => "()".to_string(),
+        1 => format!("({},)", t.shape[0]),
+        _ => format!("({})", t.shape.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(", ")),
+    };
+    let mut header = format!("{{'descr': '<f8', 'fortran_order': False, 'shape': {shape}, }}");
+    while (10 + header.len() + 1) % 64 != 0 {
+        header.push(' ');
+    }
+    header.push('\n');
+    let mut out = b"\x93NUMPY\x01\x00".to_vec();
+    out.extend((header.len() as u16).to_le_bytes());
+    out.extend(header.as_bytes());
+    for x in &t.data {
+        out.extend(x.to_le_bytes());
+    }
+    out
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(bytes);
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Results up to this size go back in `results`; larger ones as a file of the run (docs/Services.md).
+const INLINE_RESULT_BYTES: usize = 64 * 1024;
+
+fn now() -> Value {
+    Value::Timestamp(jiff::Timestamp::now())
+}
+
+/// One committed write: the run's records stay when the run fails.
+fn write_value(ec: &ExecutionContext, entity: &str, fields: &[(&str, Value)], sequenced: bool) -> Result<String, LibError> {
+    let _authz = ec.disable_authz();
+    let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
+    let tx = facade.transactions_for(entity)?.scope(None)?;
+    let mut row = facade.make_value(entity)?;
+    if sequenced {
+        row.set_sequenced_id_primary(&facade)?;
+    }
+    for (f, v) in fields {
+        row.set(*f, v.clone());
+    }
+    row.create_or_update(&facade)?;
+    tx.commit()?;
+    let pk = row.get(match entity {
+        "moqui.math.MathModelRun" => "mathModelRunId",
+        "moqui.math.MathModelEvent" => "mathModelEventId",
+        _ => "",
+    });
+    Ok(pk.and_then(Value::as_str).unwrap_or_default().to_string())
+}
+
+/// A state of a run, as a `MathModelEvent` (the `MathModelRun` has no status field: D2).
+fn run_event(ec: &ExecutionContext, run_id: &str, seq: i64, event: &str, name: &str, payload: &str) -> Result<(), LibError> {
+    write_value(
+        ec,
+        "moqui.math.MathModelEvent",
+        &[
+            ("mathModelRunId", Value::string(run_id)),
+            ("eventTypeEnumId", Value::string(event)),
+            ("eventTimestamp", now()),
+            ("eventName", Value::string(name)),
+            ("eventPayload", Value::string(payload)),
+            ("sequenceNum", Value::I64(seq)),
+        ],
+        true,
+    )?;
+    Ok(())
+}
+
+/// Closes a run: end, duration, state and message.
+fn finish_run(
+    ec: &ExecutionContext,
+    run_id: &str,
+    started: Instant,
+    event: &str,
+    error: Option<&str>,
+    messages: &str,
+    results: Option<&str>,
+) -> Result<(), LibError> {
+    let mut fields = vec![
+        ("mathModelRunId", Value::string(run_id)),
+        ("endDate", now()),
+        ("runningTimeMillis", Value::F64(started.elapsed().as_secs_f64() * 1000.0)),
+        ("hasError", Value::string(if error.is_some() { "Y" } else { "N" })),
+        ("messages", Value::string(messages)),
+    ];
+    if let Some(e) = error {
+        fields.push(("errors", Value::string(e)));
+    }
+    if let Some(r) = results {
+        fields.push(("results", Value::string(r)));
+    }
+    write_value(ec, "moqui.math.MathModelRun", &fields, false)?;
+    let state = match event {
+        "MmetCompleted" => "completata",
+        "MmetTimeout" => "timeout",
+        "MmetCancelled" => "cancellata",
+        _ => "fallita",
+    };
+    run_event(ec, run_id, 2, event, state, error.unwrap_or(messages))
+}
+
+/// The engine of a model's method from `<method-engine>` (D13), and where it runs: the server's registry, else the
+/// worker when it offers it. Anything else is an error that names the engine and the alternatives.
+fn choose_engine(
+    conf: &MathConf,
+    method: &str,
+    registry: &math_engines::ProviderRegistry,
+) -> Result<(String, bool), String> {
+    let worker = crate::worker_supervisor::worker_engines(conf);
+    let available = |engine: &str| registry.get(engine).is_some() || worker.as_ref().is_ok_and(|w| w.iter().any(|e| e == engine));
+    let alternatives = || {
+        let alts: Vec<String> = conf
+            .method_engine
+            .iter()
+            .filter(|(m, e)| m != method && available(e))
+            .map(|(m, e)| format!("{m} ({e})"))
+            .collect();
+        if alts.is_empty() { "nessuna".to_string() } else { alts.join(", ") }
+    };
+    let engine = conf
+        .engine_for(method)
+        .map_err(|e| format!("{e}; metodi con un'engine disponibile: {}", alternatives()))?;
+    if registry.get(engine).is_some() {
+        return Ok((engine.to_string(), false));
+    }
+    match &worker {
+        Ok(engines) if engines.iter().any(|e| e == engine) => Ok((engine.to_string(), true)),
+        Ok(_) => Err(format!(
+            "engine {engine} (metodo {method}) non disponibile: né il server né il worker la offrono; alternative: {}",
+            alternatives()
+        )),
+        Err(why) => Err(format!(
+            "engine {engine} (metodo {method}) non disponibile: {why}; alternative: {}",
+            alternatives()
+        )),
+    }
+}
+
+/// The seed's `ParameterDef` defaults, by id (ADR 0007): engines read them, never a literal of their own.
+fn seed_defaults(vocab: &SeedVocabulary) -> HashMap<String, f64> {
+    vocab.parameter_defaults()
+}
+
+/// Why a plan gave no outputs.
+#[derive(Debug)]
+enum Stopped {
+    Failed(MathError),
+    Timeout,
+}
+
+/// Runs a plan on its own thread and waits at most `limit`; past it the plan is told to stop and its outputs, if any
+/// come later, are dropped (T4.6: no partial result).
+fn execute_with_timeout(
+    mut plan: Box<dyn math_engines::Plan>,
+    inputs: Inputs,
+    budget: RunBudget,
+    limit: Duration,
+    run_id: &str,
+) -> Result<Outputs, Stopped> {
+    let stop = budget.stop.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name(format!("math-run-{run_id}"))
+        .spawn(move || {
+            let _ = tx.send(plan.execute(&inputs, &budget));
+        })
+        .map_err(|e| Stopped::Failed(MathError::new(format!("thread della run: {e}"))))?;
+    match rx.recv_timeout(limit) {
+        Ok(r) => r.map_err(Stopped::Failed),
+        Err(_) => {
+            stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            Err(Stopped::Timeout)
+        }
+    }
+}
+
 pub fn run_math_model(
     ec: &ExecutionContext,
     _service: &ServiceInfo<'_>,
     parameters: &Parameters,
 ) -> Result<Parameters, LibError> {
     require_permission("MATH_MODEL_RUN")?;
+    if matches!(parameters.get("async"), Some(Value::Bool(true))) {
+        return Err(LibError::new("run#MathModel con async=true non è ancora implementato (T4.6): usare async=false"));
+    }
+    let conf = MathConf::load(ec).map_err(LibError::new)?;
     let (src, file) = read_source(ec, parameters, true)?;
-    let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec))
-        .map_err(LibError::new)?;
-    let tr = translate(&src, &file, &vocab, &Options::default()).map_err(|diags| {
-        LibError::new(
-            diags
-                .iter()
-                .map(|d| d.to_string())
-                .collect::<Vec<_>>()
-                .join("; "),
-        )
-    })?;
+    let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec)).map_err(LibError::new)?;
+    let tr = translate(&src, &file, &vocab, &Options::default()).map_err(|d| translation_error(&d))?;
     let ir = MathIr::from_seed_xml(&tr.xml).map_err(LibError::new)?;
+    let smap = tr.source_map.entries.clone();
+    let fail = |e: MathError| LibError::new(located(&e, &smap));
 
-    if let Some(method) = &ir.solving_method_enum_id
-        && matches!(
-            method.as_str(),
-            "MmsmJax" | "MmsmJaxJit" | "MmsmOrTools" | "MmsmPetscTao" | "MmsmJena"
-                | "MmsmFem" | "MmsmFdm" | "MmsmDg" | "MmsmSem" | "MmsmMeshless"
-                | "MmsmHeuristicGA" | "MmsmTabu" | "MmsmAugLag" | "MmsmAdmm"
-                | "MmsmLibTorchTraining"
-        )
-    {
-        return Err(LibError::new(format!("nessuna engine per {method}")));
+    let mut view = ModelView::new(&ir, None).map_err(fail)?;
+    // a model without `solved by` is evaluated directly (Language.md 8.6)
+    let method = view.method.clone().unwrap_or_else(|| "MmsmDirect".to_string());
+    let registry = crate::engines::registry();
+    let (engine, in_worker) = choose_engine(&conf, &method, &registry).map_err(LibError::new)?;
+    if in_worker {
+        return Err(LibError::new(format!(
+            "engine {engine} è del worker: l'invio di Compile/Execute al worker è il punto F, non ancora fatto"
+        )));
     }
 
-    let reg = math_engines::ProviderRegistry::with_builtin_pure_rust();
-    let engine_id = match ir.solving_method_enum_id.as_deref() {
-        Some("MmsmDirect") | None => "MmsmReference",
-        Some(other) => other,
+    let inputs = read_inputs(parameters, &conf)?;
+    view.bind_inputs(&inputs).map_err(fail)?;
+    let outputs: Vec<String> = match parameters.get("outputs") {
+        Some(Value::List(l)) => l.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+        _ => Vec::new(),
     };
-    if crate::worker_supervisor::is_worker_method(engine_id) {
-        let wp = crate::worker_supervisor::require_worker_path("")
-            .map_err(LibError::new)?;
-        let run_root = ec.factory().runtime_dir().join("math/runs");
-        let client = crate::worker_supervisor::WorkerClient::spawn(&wp, &run_root)
-            .map_err(LibError::new)?;
-        client.shutdown();
-    }
-    let mut results_map = ValueMap::default();
-    if let Some(provider) = reg.get(engine_id) {
-        let mut plan = provider
-            .compile(&ir, &math_engines::PlanRequest { outputs: Vec::new() })
-            .map_err(|e| LibError::new(e.to_string()))?;
-        let outs = plan
-            .execute(
-                &math_engines::Inputs::default(),
-                &math_engines::RunBudget::default(),
-            )
-            .map_err(|e| LibError::new(e.to_string()))?;
-        for (sym, td) in outs.tensors {
-            let vals: Vec<Value> = td.data.into_iter().map(Value::F64).collect();
-            results_map.insert(sym, Value::List(vals));
+    for o in &outputs {
+        if view.symbol(o).is_none() && o != "objective" {
+            return Err(fail(MathError::at(format!("output `{o}` non dichiarato in {}", view.def_id), &view.def_id)));
         }
     }
+    let model_id = view.model_id.clone();
+    let outputs = if outputs.is_empty() { math_engines::default_outputs(&view) } else { outputs };
+    drop(view);
 
-    let mut out = Parameters::new();
-    out.insert("results".to_string(), Value::Map(results_map));
-    out.insert("diagnostics".to_string(), Value::List(Vec::new()));
-    Ok(out)
+    // the model's records, so that the run and its results can point at them
+    persist_records(ec, &tr.xml, &file)?;
+    let source_json = match parameters.get("text") {
+        Some(Value::String(t)) if !t.is_empty() => serde_json::json!({ "text": t }),
+        _ => serde_json::json!({ "location": file }),
+    };
+    let run_parameters = serde_json::json!({
+        "source": source_json,
+        "method": method,
+        "engine": engine,
+        "outputs": outputs,
+        "inputs": parameters.get("inputs").map(moqui_lib::json::to_json),
+    });
+    let run_id = write_value(
+        ec,
+        "moqui.math.MathModelRun",
+        &[
+            ("mathModelId", Value::string(&model_id)),
+            ("startTime", now()),
+            ("parameters", Value::string(run_parameters.to_string())),
+            ("messages", Value::string(format!("engine {engine}, metodo {method}: in corso"))),
+        ],
+        true,
+    )?;
+    let started = Instant::now();
+    run_event(ec, &run_id, 1, "MmetStart", "avviata", &format!("engine {engine}, metodo {method}"))?;
+    let run_dir = conf.run_root.join(&run_id);
+    std::fs::create_dir_all(&run_dir).map_err(|e| LibError::new(format!("run-root non utilizzabile: {e}")))?;
+
+    let request = math_engines::PlanRequest {
+        model_id: Some(model_id.clone()),
+        outputs: outputs.clone(),
+        defaults: seed_defaults(&vocab),
+    };
+    let summary = format!("engine {engine}, metodo {method}");
+    let outcome = (|| -> Result<Outputs, (String, &'static str)> {
+        let provider = registry.get(&engine).expect("chosen from the registry");
+        let plan = provider.compile(&ir, &request).map_err(|e| (located(&e, &smap), "MmetDiverged"))?;
+        let budget = RunBudget::new(conf.max_run_seconds, conf.max_tensor_bytes);
+        match execute_with_timeout(plan, inputs, budget, Duration::from_secs(conf.max_run_seconds), &run_id) {
+            Ok(out) => Ok(out),
+            Err(Stopped::Failed(e)) => Err((located(&e, &smap), "MmetDiverged")),
+            Err(Stopped::Timeout) => Err((
+                format!("timeout: la run ha superato max-run-seconds ({} s)", conf.max_run_seconds),
+                "MmetTimeout",
+            )),
+        }
+    })();
+    let out = match outcome {
+        Ok(out) => out,
+        Err((message, event)) => {
+            finish_run(ec, &run_id, started, event, Some(&message), &summary, None)?;
+            return Err(LibError::new(format!("run {run_id}: {message}")));
+        }
+    };
+    // never an empty result: every requested output is there
+    if let Some(missing) = outputs.iter().find(|o| !out.tensors.contains_key(*o)) {
+        let message = format!("output `{missing}` non prodotto da {engine}");
+        finish_run(ec, &run_id, started, "MmetDiverged", Some(&message), &summary, None)?;
+        return Err(LibError::new(format!("run {run_id}: {message}")));
+    }
+
+    let mut results = ValueMap::default();
+    let mut stored = serde_json::Map::new();
+    let mut names: Vec<&String> = out.tensors.keys().collect();
+    names.sort();
+    for (n, name) in names.into_iter().enumerate() {
+        let t = &out.tensors[name];
+        let tensor_id = format!("{run_id}_Out_{}", n + 1);
+        let shape = format!("[{}]", t.shape.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(","));
+        write_value(
+            ec,
+            "moqui.math.Tensor",
+            &[
+                ("tensorId", Value::string(&tensor_id)),
+                ("symbol", Value::string(name)),
+                ("rank", Value::I64(t.shape.len() as i64)),
+                ("shape", Value::string(&shape)),
+                ("dataTypeEnumId", Value::string("DtFloat64")),
+            ],
+            false,
+        )?;
+        let bytes = t.data.len() * 8;
+        if bytes <= INLINE_RESULT_BYTES {
+            for (i, x) in t.data.iter().enumerate() {
+                write_value(
+                    ec,
+                    "moqui.math.TensorElement",
+                    &[
+                        ("tensorElementId", Value::string(format!("{tensor_id}_{i}"))),
+                        ("tensorId", Value::string(&tensor_id)),
+                        ("elementTypeEnumId", Value::string("TctDense")),
+                        ("linearIndex", Value::I64(i as i64)),
+                        ("realValue", Value::F64(*x)),
+                    ],
+                    false,
+                )?;
+            }
+            results.insert(name.clone(), tensor_value(t));
+        } else {
+            let data = npy_bytes(t);
+            let sha = sha256_hex(&data);
+            let file_name = format!("{tensor_id}.npy");
+            std::fs::write(run_dir.join(&file_name), &data)
+                .map_err(|e| LibError::new(format!("risultato {name}: {e}")))?;
+            let location = format!("{run_id}/{file_name}");
+            write_value(
+                ec,
+                "moqui.math.TensorContent",
+                &[
+                    ("tensorContentId", Value::string(&tensor_id)),
+                    ("tensorId", Value::string(&tensor_id)),
+                    ("contentLocation", Value::string(&location)),
+                    ("contentTypeEnumId", Value::string("TCntNpy")),
+                    ("arrayChecksum", Value::string(format!("sha256:{sha}"))),
+                ],
+                false,
+            )?;
+            let mut m = ValueMap::default();
+            m.insert("location".into(), Value::string(&location));
+            m.insert("shape".into(), Value::List(t.shape.iter().map(|d| Value::I64(*d as i64)).collect()));
+            m.insert("dtype".into(), Value::string("float64"));
+            m.insert("sha256".into(), Value::string(&sha));
+            results.insert(name.clone(), Value::Map(m));
+        }
+        write_value(
+            ec,
+            "moqui.math.MathModelData",
+            &[
+                ("mathModelDataId", Value::string(format!("{run_id}_Data_{}", n + 1))),
+                ("mathModelId", Value::string(&model_id)),
+                ("sequenceNum", Value::I64(n as i64 + 1)),
+                ("dataTypeEnumId", Value::string("MmdtTensor")),
+                ("purposeEnumId", Value::string("MmdpModelOutputs")),
+                ("tensorId", Value::string(&tensor_id)),
+                ("generatedByRunId", Value::string(&run_id)),
+                ("fromDate", now()),
+            ],
+            false,
+        )?;
+        stored.insert(name.clone(), serde_json::json!({ "tensorId": tensor_id, "shape": t.shape }));
+    }
+    let mut messages = summary.clone();
+    if let Some(st) = &out.status {
+        messages.push_str(&format!("; stato del solutore {st}"));
+    }
+    for m in &out.messages {
+        messages.push_str("; ");
+        messages.push_str(m);
+    }
+    finish_run(ec, &run_id, started, "MmetCompleted", None, &messages, Some(&serde_json::Value::Object(stored).to_string()))?;
+
+    let mut result = Parameters::new();
+    result.insert("results".to_string(), Value::Map(results));
+    result.insert("mathModelRunId".to_string(), Value::string(&run_id));
+    result.insert("engine".to_string(), Value::string(&engine));
+    result.insert("status".to_string(), out.status.map_or(Value::Null, Value::String));
+    result.insert("diagnostics".to_string(), Value::List(Vec::new()));
+    Ok(result)
 }
 
 pub fn get_provider_status(
-    _ec: &ExecutionContext,
+    ec: &ExecutionContext,
     _service: &ServiceInfo<'_>,
     _parameters: &Parameters,
 ) -> Result<Parameters, LibError> {
     require_permission("MATH_MODEL_RUN")?;
-    let mut out = Parameters::new();
-    let engines = vec![
-        Value::String("MmsmReference".to_string()),
-        Value::String("MmsmFaer".to_string()),
-        Value::String("MmsmClarabel".to_string()),
-        Value::String("MmsmArgmin".to_string()),
-        Value::String("MmsmPumpkin".to_string()),
-        Value::String("MmsmDiffsol".to_string()),
-    ];
-    out.insert("engines".to_string(), Value::List(engines));
+    let conf = MathConf::load(ec).map_err(LibError::new)?;
+    let registry = crate::engines::registry();
+    let worker = crate::worker_supervisor::status(&conf);
+    let mut engines = Vec::new();
+    for p in registry.providers() {
+        let mut m = ValueMap::default();
+        m.insert("engine".into(), Value::string(p.engine()));
+        m.insert("version".into(), Value::string(p.version()));
+        m.insert("process".into(), Value::string("server"));
+        m.insert(
+            "capabilities".into(),
+            Value::List(p.capabilities().iter().map(|c| Value::string(*c)).collect()),
+        );
+        engines.push(Value::Map(m));
+    }
+    for e in &worker.engines {
+        let mut m = ValueMap::default();
+        m.insert("engine".into(), Value::string(e));
+        m.insert("process".into(), Value::string("worker"));
+        engines.push(Value::Map(m));
+    }
+    let methods: Vec<Value> = conf
+        .method_engine
+        .iter()
+        .map(|(method, engine)| {
+            let mut m = ValueMap::default();
+            m.insert("method".into(), Value::string(method));
+            m.insert("engine".into(), Value::string(engine));
+            let available = registry.get(engine).is_some() || worker.engines.iter().any(|w| w == engine);
+            m.insert("available".into(), Value::Bool(available));
+            Value::Map(m)
+        })
+        .collect();
     let mut ws = ValueMap::default();
-    ws.insert("status".to_string(), Value::String("not_started".to_string()));
+    ws.insert("status".into(), Value::string(&worker.status));
+    ws.insert("path".into(), Value::string(&worker.path));
+    ws.insert("engines".into(), Value::List(worker.engines.iter().map(Value::string).collect()));
+    let mut out = Parameters::new();
+    out.insert("engines".to_string(), Value::List(engines));
+    out.insert("methods".to_string(), Value::List(methods));
     out.insert("workerStatus".to_string(), Value::Map(ws));
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A plan that works until it is told to stop.
+    struct Busy;
+
+    impl math_engines::Plan for Busy {
+        fn execute(&mut self, _inputs: &Inputs, budget: &RunBudget) -> Result<Outputs, MathError> {
+            loop {
+                budget.check()?;
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+    }
+
+    #[test]
+    fn a_plan_over_its_limit_is_a_timeout_and_is_told_to_stop() {
+        let budget = RunBudget::new(1, 1);
+        let stop = budget.stop.clone();
+        let r = execute_with_timeout(Box::new(Busy), Inputs::default(), budget, Duration::from_millis(50), "t");
+        assert!(matches!(r, Err(Stopped::Timeout)), "{r:?}");
+        assert!(stop.load(std::sync::atomic::Ordering::Relaxed));
+    }
+
+    #[test]
+    fn results_inline_or_npy_with_their_shape() {
+        let t = TensorData { shape: vec![2, 2], data: vec![1., 2., 3., 4.] };
+        let v = tensor_value(&t);
+        assert_eq!(format!("{v:?}"), format!("{:?}", Value::List(vec![
+            Value::List(vec![Value::F64(1.), Value::F64(2.)]),
+            Value::List(vec![Value::F64(3.), Value::F64(4.)]),
+        ])));
+        let npy = npy_bytes(&t);
+        assert_eq!(math_engines::tensor::read_npy(&npy).unwrap(), t);
+        assert_eq!((npy.len() - 4 * 8) % 64, 0, "the header is padded to 64 bytes");
+    }
 }

@@ -102,6 +102,32 @@ pub fn unsupported_decomposition(name: &str) -> Result<(), String> {
     Err(format!("decomposizione `{name}` non supportato da faer"))
 }
 
+/// `MmsmFaer`: the model's DAG evaluated with the reference operations (dense linear algebra in `f64`).
+pub struct FaerProvider;
+
+impl crate::MathProvider for FaerProvider {
+    fn engine(&self) -> &'static str {
+        "MmsmFaer"
+    }
+
+    fn version(&self) -> &'static str {
+        "faer 0.22"
+    }
+
+    fn capabilities(&self) -> &[&'static str] {
+        crate::eval::REFERENCE_OPERATIONS
+    }
+
+    fn compile(
+        &self,
+        ir: &math_ir::MathIr,
+        plan: &crate::PlanRequest,
+    ) -> Result<Box<dyn crate::Plan>, crate::MathError> {
+        crate::model::ModelView::new(ir, plan.model_id.as_deref())?;
+        Ok(Box::new(crate::EvalPlan { ir: ir.clone(), request: plan.clone() }))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

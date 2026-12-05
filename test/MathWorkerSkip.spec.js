@@ -15,12 +15,12 @@ feature("linear-relu via worker LibTorch (skips cleanly if worker not installed)
     when() {
         login("john.doe")
         const st = call("moqui.math.MathServices.get#ProviderStatus", {})
-        if (st.workerStatus.status == "not_started") {
+        if (!st.workerStatus.engines.includes("MmsmLibTorch")) {
             skip("moqui-math-worker / LibTorch not installed in this environment")
         }
         return { st }
     },
     then({ st }) {
-        st.workerStatus.status == "ready"
+        st.workerStatus.status == "installato"
     }
 })

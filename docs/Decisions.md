@@ -64,6 +64,40 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
   form; `MathIr` keeps every record (it used to key operands and components by their parent and lose them), and
   `seed → MathIr → seed` is tested on the whole corpus.
 
+### Point C: a service that runs
+
+- **Engine.** `run#MathModel` takes the engine of the model's method from `<method-engine>` of the conf (D13); the
+  code holds no list of methods or engines. A model without `solved by` runs as `MmsmDirect`. An engine runs in
+  the server when the registry of `src/engines.rs` has it, in the worker when the worker's `Hello` offers it;
+  otherwise the run is refused with the engine, the reason (for example `worker non installato`) and the methods
+  whose engine is available. A method absent from the table is `nessuna engine per <metodo>` with the same list.
+  An engine of the worker is refused until point F sends it `Compile`/`Execute`.
+- **Inputs and outputs (T4.2–T4.3).** `inputs` gives numbers, lists, lists of lists, members of a set (a list of
+  names) or `{location}` of a `.npy` under `data-root`. A name that is not a symbol of the definition, a computed
+  symbol, an unknown, and a symbol that has no value when the engine needs it are errors that cite the `.math`
+  file, line and column, through the translation's source map (an undeclared name cites the definition). An output
+  the engine does not produce is an error: a run never returns empty results.
+- **Runs (T4.5).** The model's records are written (create or update) before the run, so that the run and its
+  results can point at them. `MathModelRun` keeps start, end, duration, `parameters` (source, method, engine,
+  inputs, outputs), `messages`, `hasError`/`errors`. The entity has no status field and D2 forbids adding one, so
+  the state is the type of the run's last `MathModelEvent`: `MmetStart`, then `MmetCompleted`, `MmetTimeout`,
+  `MmetCancelled` (seed additions) or `MmetDiverged` on an engine error. Each result is a `Tensor`
+  `<runId>_Out_<n>` (with `symbol`) linked by a `MathModelData` with `generatedByRunId` and purpose
+  `MmdpModelOutputs`. Up to 64 KiB it returns in `results` as a number or nested lists and is stored as
+  `TensorElement`s; above, it is a `.npy` in `run-root/<runId>/` with a `TensorContent` (`arrayChecksum`
+  `sha256:…`) and returns as `{location, shape, dtype, sha256}`. The service has `transaction="ignore"` and writes
+  each record in its own transaction, so a failed run keeps its state and message.
+- **Timeout (T4.6).** The plan runs on its own thread; past `max-run-seconds` the run is `MmetTimeout`, the plan
+  is told to stop (the evaluator checks before each transformation) and nothing it gives later is stored. Tested
+  in Rust with a 50 ms limit, because the conf counts whole seconds and a one-second spec would take the
+  component past its regression budget. `async=true` is refused with a message: not done yet.
+- **Status.** `get#ProviderStatus` lists the registry's engines with version and capabilities, the worker's engines
+  from its `Hello`, the method table with whether each engine is available, and the worker's state.
+- **Language (needed by the ODE oracles of point E).** `ẋ`, `ẏ₁`, `ẍ` (precomposed, or with a combining dot or
+  diaeresis) are the time derivative of the symbol without the mark; `·` between scalars is `TtTensorMul`;
+  `starting from` on a definition without unknowns gives the initial state of the equations `ẋ = …`, in their
+  order.
+
 ## Language Design Decisions (12 Points)
 
 1. Canonical pattern recognition (`x W + b` → `TtAffine`) alongside explicit operator form.

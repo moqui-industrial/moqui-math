@@ -5,7 +5,10 @@ use math_worker_proto::{PROTOCOL, Request, RequestKind, Response, ResponseKind};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
+
+use crate::conf::MathConf;
 
 pub struct WorkerClient {
     child: Child,
@@ -117,33 +120,48 @@ impl WorkerClient {
     }
 }
 
-/// Checks if a solving method requires the external worker.
-pub fn is_worker_method(method: &str) -> bool {
-    matches!(
-        method,
-        "MmsmLibTorch"
-            | "MmsmOnnx"
-            | "MmsmOpenCv"
-            | "MmsmHighs"
-            | "MmsmScip"
-            | "MmsmSimplex"
-            | "MmsmBranchAndBound"
-            | "MmsmCuttingPlane"
-            | "MmsmFvm"
-            | "MmsmOpenFoam"
-            | "MmsmOpenFoamIcoFoam"
-            | "MmsmOpenFoamSimpleFoam"
-    )
+/// What the supervisor knows of the worker: whether it is installed, and the engines its `Hello` offered.
+#[derive(Debug, Clone, Default)]
+pub struct WorkerStatus {
+    pub status: String,
+    pub path: String,
+    pub engines: Vec<String>,
 }
 
-/// Resolves worker path or returns `"worker non installato"`.
-pub fn require_worker_path(configured: &str) -> Result<PathBuf, String> {
-    if configured.trim().is_empty() {
-        return Err("worker non installato".to_string());
+/// The last `Hello` of the worker at a path, so that a status or a choice of engine does not start it each time.
+static LAST_HELLO: Mutex<Option<(PathBuf, Vec<String>)>> = Mutex::new(None);
+
+/// The worker of the conf, or why there is none.
+pub fn require_worker_path(conf: &MathConf) -> Result<PathBuf, String> {
+    if conf.worker_path.trim().is_empty() {
+        return Err("worker non installato (moqui-math@worker-path è vuoto)".to_string());
     }
-    let p = PathBuf::from(configured);
+    let p = PathBuf::from(conf.worker_path.trim());
     if !p.exists() {
-        return Err("worker non installato".to_string());
+        return Err(format!("worker non installato ({} non esiste)", p.display()));
     }
     Ok(p)
+}
+
+/// The engines the worker offers: from its last `Hello`, else from a new one (the process stops after it).
+pub fn worker_engines(conf: &MathConf) -> Result<Vec<String>, String> {
+    let path = require_worker_path(conf)?;
+    if let Some((p, engines)) = LAST_HELLO.lock().map_err(|e| e.to_string())?.as_ref()
+        && *p == path
+    {
+        return Ok(engines.clone());
+    }
+    let client = WorkerClient::spawn(&path, &conf.run_root)?;
+    let engines = client.engines.clone();
+    client.shutdown();
+    *LAST_HELLO.lock().map_err(|e| e.to_string())? = Some((path, engines.clone()));
+    Ok(engines)
+}
+
+/// The worker's state for `get#ProviderStatus`.
+pub fn status(conf: &MathConf) -> WorkerStatus {
+    match worker_engines(conf) {
+        Ok(engines) => WorkerStatus { status: "installato".into(), path: conf.worker_path.clone(), engines },
+        Err(why) => WorkerStatus { status: why, path: conf.worker_path.clone(), engines: Vec::new() },
+    }
 }

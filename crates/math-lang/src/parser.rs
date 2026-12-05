@@ -1933,10 +1933,7 @@ impl<'a> Parser<'a> {
                     } else {
                         name
                     };
-                    ExprAst::Ident {
-                        name: full_name,
-                        span: sp,
-                    }
+                    ident_or_derivative(full_name, sp)
                 }
             }
             _ => {
@@ -1961,6 +1958,65 @@ impl<'a> Parser<'a> {
             }
         }
     }
+}
+
+/// `ẋ`, `ẏ₁`, `ẍ` (precomposed, or a letter with a combining dot above U+0307 or diaeresis U+0308): the time
+/// derivative of the symbol without the mark, `ẍ` twice (Language.md 8.4). Any other name is an identifier.
+fn ident_or_derivative(name: String, span: Span) -> ExprAst {
+    match split_time_derivative(&name) {
+        Some((order, base)) => (0..order).fold(ExprAst::Ident { name: base, span }, |inner, _| ExprAst::Call {
+            callee: "TtTimeDerivative".to_string(),
+            subscript: None,
+            data_args: vec![CallArg {
+                name: None,
+                value: inner,
+                span,
+            }],
+            role_args: Vec::new(),
+            span,
+        }),
+        None => ExprAst::Ident { name, span },
+    }
+}
+
+/// The order of a time derivative written with a dot above its first letter, and the name without the dot.
+pub(crate) fn split_time_derivative(name: &str) -> Option<(usize, String)> {
+    let mut chars = name.chars();
+    let first = chars.next()?;
+    let rest: String = chars.collect();
+    let precomposed = match first {
+        '\u{0227}' => Some(('a', 1)),
+        '\u{1E03}' => Some(('b', 1)),
+        '\u{010B}' => Some(('c', 1)),
+        '\u{1E0B}' => Some(('d', 1)),
+        '\u{0117}' => Some(('e', 1)),
+        '\u{1E1F}' => Some(('f', 1)),
+        '\u{0121}' => Some(('g', 1)),
+        '\u{1E23}' => Some(('h', 1)),
+        '\u{1E41}' => Some(('m', 1)),
+        '\u{1E45}' => Some(('n', 1)),
+        '\u{022F}' => Some(('o', 1)),
+        '\u{1E57}' => Some(('p', 1)),
+        '\u{1E59}' => Some(('r', 1)),
+        '\u{1E61}' => Some(('s', 1)),
+        '\u{1E6B}' => Some(('t', 1)),
+        '\u{1E87}' => Some(('w', 1)),
+        '\u{1E8B}' => Some(('x', 1)),
+        '\u{1E8F}' => Some(('y', 1)),
+        '\u{017C}' => Some(('z', 1)),
+        '\u{1E8D}' => Some(('x', 2)),
+        _ => None,
+    };
+    if let Some((base, order)) = precomposed {
+        return Some((order, format!("{base}{rest}")));
+    }
+    let mut tail = rest.chars();
+    let order = match tail.next()? {
+        '\u{0307}' => 1,
+        '\u{0308}' => 2,
+        _ => return None,
+    };
+    Some((order, format!("{first}{}", tail.as_str())))
 }
 
 /// Gives `unit` to every number of an interval or a product of intervals that has none.
