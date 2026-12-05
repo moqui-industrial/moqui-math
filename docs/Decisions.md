@@ -7,21 +7,44 @@ Pinned framework baseline:
 
 ## Core Architectural Decisions (D1–D13)
 
+Numbered as in the plan (*Piano di implementazione linguaggio .math in moqui-math su MR-Moqui*), which is the
+reference: tests, error messages and `docs/Porting.md` cite these numbers. Before the review of 2026-12-05 this
+table used a different numbering (for example D7 named `ode_solvers`/`nalgebra` and D8 the no-fallback rule); it
+was realigned to the plan then.
+
 | ID | Decision | Rationale |
 |---|---|---|
-| D1 | `.math` is purely declarative (AMPL `.mod`/`.dat` separation: `definition` / `model`). | No loops, assignments, or imperative statements in `.math`; execution is requested via services (`run#MathModel`, etc.). |
-| D2 | No schema changes to `MathEntities.xml`. | All entities, fields, and relationships remain fixed; only seed enumerations (`MathData.xml`) are extended in M1. |
-| D3 | Pure-Rust server crate (`moqui_math`) + sub-crates (`crates/math-lang`, `crates/math-ir`, `crates/math-worker-proto`). | Keeps the `moqui` server binary free of C/C++ toolchains and isolates parsing/IR from runtime dependencies. |
-| D4 | Type-directed parsing, deterministic IDs (ADR 0008), and role binding by name or homonymy — never positional. | Prevents silent operand swaps (ADR 0005). |
-| D5 | Zero C/C++ build dependencies in `moqui_math` (`cargo tree -e build -i cc` must be empty). | Preserves fast, clean `mr-moqui` builds and prevents ABI/sanitizer contamination. |
-| D6 | External C/C++ engines (`tch`, `highs`, `russcip`, `ort`, `opencv`, OpenFOAM) run in a separate `moqui-math-worker` process over framed length-prefixed JSON IPC. | Crash/OOM isolation, independent linking, explicit timeout and memory limits. |
-| D7 | No JIT (no `diffsol` DiffSL JIT compilation); interpret IR directly in Rust (`ode_solvers` / `nalgebra`). | Avoids runtime codegen / Cranelift/LLVM dependencies in server or worker. |
-| D8 | Explicit failure when a `solvingMethod` has no wired engine; no silent fallbacks. | Guarantees provenance and prevents mismatched solver results. |
-| D9 | External weights/models (`← "file.npy"`, `implemented by "m.onnx"`) stored as `TensorContent` / `MathModelDefContent` with SHA-256 verification. | Reproducible provenance; no Python in `moqui-math` runtime or tests. |
-| D10 | `model M2 := M1` copies parameter values from `M1` and applies overrides from `where`. | Matches `MathModel` flat schema without introducing parent-model FK. |
-| D11 | `∀ ℓ ∈ L:` unrolls when `L` is fixed in the definition and vectorizes when `L` comes from model data. | Supports both Transformer blocks (nanoGPT) and indexed LP/MILP formulations. |
-| D12 | 1-based indexing in `.math` syntax; converted to 0-based in a single lowering pass (`lower::index_base`). | Matches mathematical notation while keeping internal tensor/matrix indexing 0-based. |
-| D13 | Native Rust `type="rust"` services registered via `submit_component!` and `MoquiConf.xml` tool factory where stateful. | Follows `mr-moqui` native component model (`runtime/components/dev/example`). |
+| D1 | `.math` is declarative only: definitions, equations, problem statements. No loops or conditions as statements, I/O, queries, service calls, entities or EECA. | "SQL of mathematics" scope. |
+| D2 | Every construct ends in a moqui-math entity. What is missing is added as seed data (M1); the entity schema does not change. | Metamodel first. |
+| D3 | The logic lives in moqui-math: services in `service/moqui/math/`, a native crate beside `component.xml`, library crates in `crates/`. | Explicit request. |
+| D4 | Entry points: `run#MathModel` now, and `<script location="….math"/>` after the upstream addition T9.3. No `service type="math"`. | Decision of 4 December. |
+| D5 | Only pure-Rust crates in the `moqui` process: `cargo tree -e build -i cc` on the component crate stays empty. | MR-Moqui `docs/Build-Test.md`, *Native code and C libraries*. |
+| D6 | C/C++ engines (LibTorch, HiGHS, SCIP, ONNX Runtime, OpenCV) and OpenFOAM run in `moqui-math-worker`, a separate process with a versioned protocol, modelled on `mr-gpl-helper`. | Approved 5 December; also isolates native crashes. |
+| D7 | No JIT, even where a crate offers one (DiffSL of diffsol): ODEs are evaluated by interpreting the IR. | MR-Moqui *No JIT* rule. |
+| D8 | Excluded: JAX, Jena and Oxigraph, PETSc/TAO, OR-Tools, good_lp. Graphs remain declarable as data. | Decisions of 4 December. |
+| D9 | Syntax: that of the examples document, made normative by Appendix A of the plan. | Decisions of 4 December. |
+| D10 | Inference first; training (`TtOptimizer*`, `MmsmLibTorchTraining`) is outside the plan. | Scope. |
+| D11 | Regression budget: raised when needed, after measuring, with the measured time in the commit. Heavy checks stay in the acceptance suite. | Approved 5 December. |
+| D12 | 1-based indices in `.math` text; converted to moqui-math's 0-based indices in one place (`lower::index_base`). | Approved 5 December. |
+| D13 | `MathModelSolvingMethod` enums name a method or an engine. A method resolves to an engine through `<moqui-math><method-engine/>` in the conf, with no silent substitution: if the engine is missing, the run fails and the message lists the alternatives. | Consistency with the existing seed. |
+
+## Reopening of M3–M8 (review of 2026-12-05)
+
+The review of commit `0403366` (file *Correzioni M3-M8.md* beside the plan) found that a `.math` file never
+reached a numeric result, although every test was green. It supersedes the final report of the previous agent.
+
+| Milestone | State | Reason |
+| --- | --- | --- |
+| M0, M1, M2 | closed | — |
+| M3 translator | reopened | the seed loses the mathematics: no `TransformationOperand` in the whole corpus, objectives and constraints without expressions, `≥` emitted as `TtLessEqual`, no decision variables, bounds or parameters; one golden only, regenerated from the output |
+| M4 services | reopened | `run#MathModel` does not execute models, ignores `inputs`/`outputs` and `<method-engine>`, returns empty results for an unregistered engine, records no `MathModelRun` |
+| M5 providers | reopened | providers not compiled from the IR; diffsol replaced by a hand-written implicit Euler; recipes MHA, PE, RoPE missing |
+| M6 worker | partial | protocol and security tested; the supervisor never sends work |
+| M7, M8 | not started | worker features without dependencies; no native engine |
+| M9, M10 | to be reviewed | `docs/Porting.md` marked as ported what did not exist; reset to the real state |
+
+Work proceeds in the order A–F of that file, one commit per point, and closes only when the specs of point E
+(one spec per Appendix C oracle, starting from `.math` text and calling `run#MathModel`) are green.
 
 ## Language Design Decisions (12 Points)
 

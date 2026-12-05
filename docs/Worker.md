@@ -1,5 +1,11 @@
 # `moqui-math-worker` Architecture, Security & Deployment
 
+**State after the review of 2026-12-05 (M6 partial, M7–M8 not started; see `docs/Decisions.md`).** The protocol
+(`crates/math-worker-proto`) and the worker's path and sha256 guards are tested. The supervisor starts the worker
+and shuts it down without sending `Compile`/`Execute`, and it ignores `worker-path`. The features below declare no
+dependency yet: `worker/src/engines.rs` holds only `validate_openfoam_case`, which compares the wrong keys. The
+table lists the engines each feature is meant to carry.
+
 ## Isolation Boundary (D6)
 
 All C/C++ backed engines execute in a separate `moqui-math-worker` process, never linked into the `moqui` server binary. Communication uses line-delimited JSON (`crates/math-worker-proto`, `PROTOCOL = 1`) over stdin/stdout; tensor payloads pass via files under `run-root/<mathModelRunId>/` with SHA-256 verification.
