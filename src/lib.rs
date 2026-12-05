@@ -1,0 +1,19 @@
+//! Native MR-Moqui component for `moqui-math`: `.math` language services,
+//! execution orchestration, and `MathToolFactory`.
+
+pub mod path_guard;
+pub mod services;
+pub mod tool;
+pub mod vocab_cache;
+
+use moqui_core::context::Error;
+use moqui_core::native::{NativeComponent, NativeRegistry, submit_component};
+
+submit_component! {
+    NativeComponent { name: "moqui-math", register }
+}
+
+fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
+    services::register(registry)?;
+    tool::register(registry)
+}

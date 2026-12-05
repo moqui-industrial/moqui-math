@@ -1,0 +1,16 @@
+[package]
+name = "moqui-math"
+version = "1.1.0"
+edition = "2024"
+license = "CC0-1.0"
+publish = false
+
+[dependencies]
+math-ir = { path = "crates/math-ir" }
+math-lang = { path = "crates/math-lang" }
+moqui-core = { path = "../../../../crates/moqui-core", default-features = false }
+moqui-lib = { path = "../../../../crates/moqui-lib" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tracing = "0.1"

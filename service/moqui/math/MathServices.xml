@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+
+    <service verb="define" noun="MathSourceParameters" type="interface">
+        <description>Common .math source parameters: provide either text or location (never both).</description>
+        <in-parameters>
+            <parameter name="text"/>
+            <parameter name="location"/>
+        </in-parameters>
+    </service>
+
+    <service verb="check" noun="Math" type="rust" location="moqui_math::services::check_math">
+        <description>Validates a .math source string or location and returns diagnostics.</description>
+        <implements service="moqui.math.MathServices.define#MathSourceParameters"/>
+        <out-parameters>
+            <parameter name="diagnostics" type="List"/>
+            <parameter name="valid" type="Boolean"/>
+        </out-parameters>
+    </service>
+
+    <service verb="translate" noun="Math" type="rust" location="moqui_math::services::translate_math">
+        <description>Translates a .math source string or location into deterministic entity-facade-xml.</description>
+        <implements service="moqui.math.MathServices.define#MathSourceParameters"/>
+        <out-parameters>
+            <parameter name="xmlText"/>
+            <parameter name="sourceMap" type="Map"/>
+            <parameter name="defs" type="List"/>
+            <parameter name="models" type="List"/>
+            <parameter name="diagnostics" type="List"/>
+        </out-parameters>
+    </service>
+
+    <service verb="load" noun="Math" type="rust" location="moqui_math::services::load_math">
+        <description>Translates and optionally persists a .math model into moqui-math entities.</description>
+        <implements service="moqui.math.MathServices.define#MathSourceParameters"/>
+        <in-parameters>
+            <parameter name="persist" type="Boolean" default-value="false"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="mathModelDefIds" type="List"/>
+            <parameter name="mathModelIds" type="List"/>
+            <parameter name="diagnostics" type="List"/>
+        </out-parameters>
+    </service>
+
+    <service verb="run" noun="MathModel" type="rust" location="moqui_math::services::run_math_model">
+        <description>Runs a math model or a .math file and returns the requested symbols. Refuses callers without
+            MATH_MODEL_RUN, a model whose solving method has no engine, and a file outside the configured roots.</description>
+        <implements service="moqui.math.MathServices.define#MathSourceParameters"/>
+        <in-parameters>
+            <parameter name="mathModelId"/>
+            <parameter name="inputs" type="Map"/>
+            <parameter name="outputs" type="List"/>
+            <parameter name="async" type="Boolean" default-value="false"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="results" type="Map"/>
+            <parameter name="mathModelRunId"/>
+            <parameter name="diagnostics" type="List"/>
+        </out-parameters>
+    </service>
+
+    <service verb="get" noun="ProviderStatus" type="rust" location="moqui_math::services::get_provider_status">
+        <description>Returns available execution engines, versions, capabilities, and worker status.</description>
+        <out-parameters>
+            <parameter name="engines" type="List"/>
+            <parameter name="workerStatus" type="Map"/>
+        </out-parameters>
+    </service>
+</services>
