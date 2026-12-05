@@ -1,0 +1,67 @@
+//! Diagnostic types and error codes (`M001`–`M016`) for `.math`.
+
+use serde::{Deserialize, Serialize};
+use std::fmt;
+
+/// A character-indexed span within a `.math` source file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Span {
+    /// 1-based line number.
+    pub line: u32,
+    /// 1-based column number (in Unicode scalar values, not bytes).
+    pub col: u32,
+}
+
+impl Span {
+    pub const fn new(line: u32, col: u32) -> Self {
+        Self { line, col }
+    }
+}
+
+/// A compiler diagnostic emitted during lexing, parsing, type-checking, or lowering.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Diagnostic {
+    pub code: &'static str,
+    pub file: String,
+    pub line: u32,
+    pub col: u32,
+    pub message: String,
+}
+
+impl Diagnostic {
+    pub fn new(code: &'static str, file: impl Into<String>, span: Span, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            file: file.into(),
+            line: span.line,
+            col: span.col,
+            message: message.into(),
+        }
+    }
+}
+
+impl fmt::Display for Diagnostic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} {}:{} {}", self.code, self.line, self.col, self.message)
+    }
+}
+
+/// Standard diagnostic codes.
+pub mod codes {
+    pub const LEX_ERROR: &str = "M001";
+    pub const SYNTAX_ERROR: &str = "M002";
+    pub const UNDECLARED_SYMBOL: &str = "M003";
+    pub const SHAPE_MISMATCH: &str = "M004";
+    pub const POSITIONAL_ROLE: &str = "M005";
+    pub const UNKNOWN_ROLE: &str = "M006";
+    pub const INVALID_INDEX: &str = "M007";
+    pub const INCOMPATIBLE_UNIT: &str = "M008";
+    pub const PATH_OUTSIDE_ROOT: &str = "M009";
+    pub const UNORDERED_FORALL: &str = "M010";
+    pub const AMBIGUOUS_SUM: &str = "M011";
+    pub const UNKNOWN_OUTSIDE_OBJ: &str = "M012";
+    pub const IMPERATIVE_FORBIDDEN: &str = "M013";
+    pub const DUPLICATE_SYMBOL: &str = "M014";
+    pub const ID_COLLISION: &str = "M015";
+    pub const UNKNOWN_OPERATION: &str = "M016";
+}

@@ -1,0 +1,150 @@
+//! Type, shape, domain, and SI unit checking for `.math`.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Dim {
+    Known(usize),
+    Named(String),
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MathType {
+    Scalar { unit: Option<String> },
+    Vector { len: Dim, unit: Option<String> },
+    Matrix { rows: Dim, cols: Dim, unit: Option<String> },
+    Tensor { dims: Vec<Dim> },
+    Set { ordered: bool, items: Vec<String> },
+    Function,
+    CoordSys,
+    Unknown,
+}
+
+impl MathType {
+    pub fn unit(&self) -> Option<&str> {
+        match self {
+            MathType::Scalar { unit }
+            | MathType::Vector { unit, .. }
+            | MathType::Matrix { unit, .. } => unit.as_deref(),
+            _ => None,
+        }
+    }
+}
+
+/// Checks if two optional physical units are compatible for addition/subtraction/comparison.
+pub fn units_compatible(a: Option<&str>, b: Option<&str>) -> bool {
+    match (a, b) {
+        (Some(ua), Some(ub)) => normalize_unit(ua) == normalize_unit(ub),
+        _ => true,
+    }
+}
+
+fn normalize_unit(u: &str) -> &str {
+    u.trim()
+}
+
+/// Maps `.math` unit notation to Moqui `Uom.uomId` where known.
+pub fn unit_to_moqui_uom(unit: &str) -> Option<&'static str> {
+    match unit.trim() {
+        "m" => Some("LEN_m"),
+        "s" => Some("TF_s"),
+        "rad/s" => Some("OTH_rad_s"),
+        "m²/s" | "m^2/s" => Some("OTH_m2_s"),
+        "kg/m³" | "kg/m^3" => Some("OTH_kg_m3"),
+        "m/s" => Some("SPD_mps"),
+        "USD" => Some("USD"),
+        _ => None,
+    }
+}
+
+/// Checks matrix multiplication shape compatibility `(m x k) * (k' x n)`.
+pub fn check_matmul(lhs: &MathType, rhs: &MathType) -> Result<MathType, String> {
+    match (lhs, rhs) {
+        (
+            MathType::Matrix {
+                rows: r1,
+                cols: c1,
+                unit: u1,
+            },
+            MathType::Matrix {
+                rows: r2,
+                cols: c2,
+                unit: u2,
+            },
+        ) => {
+            if let (Dim::Known(k1), Dim::Known(k2)) = (c1, r2)
+                && k1 != k2
+            {
+                return Err(format!(
+                    "incompatible shapes for matrix product: ({}x{}) * ({}x{})",
+                    dim_str(r1),
+                    k1,
+                    k2,
+                    dim_str(c2)
+                ));
+            }
+            Ok(MathType::Matrix {
+                rows: r1.clone(),
+                cols: c2.clone(),
+                unit: u1.clone().or_else(|| u2.clone()),
+            })
+        }
+        (
+            MathType::Matrix {
+                rows,
+                cols,
+                unit: u1,
+            },
+            MathType::Vector { len, unit: u2 },
+        ) => {
+            if let (Dim::Known(c), Dim::Known(l)) = (cols, len)
+                && c != l
+            {
+                return Err(format!(
+                    "incompatible shapes for matrix-vector product: ({}x{}) * ({})",
+                    dim_str(rows),
+                    c,
+                    l
+                ));
+            }
+            Ok(MathType::Vector {
+                len: rows.clone(),
+                unit: u1.clone().or_else(|| u2.clone()),
+            })
+        }
+        (
+            MathType::Vector { len, unit: u1 },
+            MathType::Matrix {
+                rows,
+                cols,
+                unit: u2,
+            },
+        ) => {
+            if let (Dim::Known(l), Dim::Known(r)) = (len, rows)
+                && l != r
+            {
+                return Err(format!(
+                    "incompatible shapes for vector-matrix product: ({}) * ({}x{})",
+                    l,
+                    r,
+                    dim_str(cols)
+                ));
+            }
+            Ok(MathType::Vector {
+                len: cols.clone(),
+                unit: u1.clone().or_else(|| u2.clone()),
+            })
+        }
+        (MathType::Scalar { .. }, other) | (other, MathType::Scalar { .. }) => Ok(other.clone()),
+        _ => Ok(MathType::Unknown),
+    }
+}
+
+fn dim_str(d: &Dim) -> String {
+    match d {
+        Dim::Known(n) => n.to_string(),
+        Dim::Named(s) => s.clone(),
+        Dim::Unknown => "?".to_string(),
+    }
+}

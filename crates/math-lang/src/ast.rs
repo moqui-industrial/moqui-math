@@ -1,0 +1,405 @@
+//! AST definitions for `.math` with source spans on every node.
+
+use crate::diag::Span;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FileAst {
+    pub items: Vec<TopItem>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum TopItem {
+    Definition(DefinitionAst),
+    Model(ModelAst),
+    Graph(GraphAst),
+    Category(CategoryAst),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DefinitionAst {
+    pub name: String,
+    pub label: Option<String>,
+    pub model_type: String,
+    pub usage_context: String,
+    pub body: Vec<DefBodyItem>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum DefBodyItem {
+    Section {
+        heading: String,
+        stmts: Vec<StmtAst>,
+        span: Span,
+    },
+    Stmt(StmtAst),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModelAst {
+    pub name: String,
+    pub target: String,
+    pub solving_method: Option<String>,
+    pub instances: Vec<InstanceAst>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum InstanceAst {
+    Where {
+        bindings: Vec<BindingAst>,
+        span: Span,
+    },
+    WhereIn {
+        dir: String,
+        verified_by: Option<String>,
+        loads: Vec<LoadLineAst>,
+        span: Span,
+    },
+    StartingFrom {
+        bindings: Vec<BindingAst>,
+        span: Span,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BindingAst {
+    pub targets: Vec<String>,
+    pub value: ExprAst,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LoadLineAst {
+    pub loads: Vec<(String, String)>,
+    pub quantifier: Option<QuantifierAst>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct QuantifierAst {
+    pub var: String,
+    pub set: ExprAst,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum StmtAst {
+    Let {
+        decls: Vec<DeclAst>,
+        quantifier: Option<QuantifierAst>,
+        span: Span,
+    },
+    LetBe {
+        names: Vec<String>,
+        kind: String,
+        span: Span,
+    },
+    Define {
+        lhs: DefineLhs,
+        expr: ExprAst,
+        label: Option<String>,
+        span: Span,
+    },
+    Objective {
+        maximize: bool,
+        unknowns: Vec<UnknownAst>,
+        expr: ExprAst,
+        span: Span,
+    },
+    Constraints {
+        items: Vec<ConstraintAst>,
+        span: Span,
+    },
+    Forall {
+        var: String,
+        set_name: String,
+        body: Vec<StmtAst>,
+        span: Span,
+    },
+    Equation {
+        relations: Vec<ExprAst>,
+        domain_or_patch: Option<EquationScope>,
+        span: Span,
+    },
+    EmptyPatch {
+        patch: String,
+        span: Span,
+    },
+    Opaque {
+        name: String,
+        domain: DomainAst,
+        codomain: DomainAst,
+        location: String,
+        content_type: Option<String>,
+        span: Span,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum EquationScope {
+    InSet(ExprAst),
+    OnPatch(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum DeclAst {
+    Domain {
+        names: Vec<String>,
+        domain: DomainAst,
+        unit: Option<String>,
+        aliases: Vec<String>,
+        span: Span,
+    },
+    Value {
+        name: String,
+        expr: ExprAst,
+        span: Span,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum DefineLhs {
+    Single(String),
+    Function { name: String, args: Vec<String> },
+    Multi(Vec<String>),
+    Tucker { core: String, factors: Vec<String> },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UnknownAst {
+    pub names: Vec<String>,
+    pub domain: DomainAst,
+    pub bound: Option<ExprAst>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ConstraintAst {
+    pub label: Option<String>,
+    pub relation: ExprAst,
+    pub quantifier: Option<QuantifierAst>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DomainAst {
+    pub kind: DomainKind,
+    pub shape: Vec<String>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum DomainKind {
+    Real,
+    RealPos,
+    Int,
+    Nat,
+    Bool,
+    Interval(Box<ExprAst>, Box<ExprAst>),
+    Product(Vec<DomainAst>),
+    SetExpr(Box<ExprAst>),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GraphAst {
+    pub name: String,
+    pub label: Option<String>,
+    pub vertices: Vec<(String, Option<String>, Span)>,
+    pub edges: Vec<(String, String, String, Span)>,
+    pub attributes: Vec<(String, String, ExprAst, Span)>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CategoryAst {
+    pub name: String,
+    pub label: Option<String>,
+    pub cat_type: String,
+    pub objects: Vec<(String, Option<String>, Span)>,
+    pub products: Vec<(String, Vec<String>, Span)>,
+    pub morphisms: Vec<(String, String, String, Option<String>, Span)>,
+    pub compositions: Vec<(String, Vec<String>, Span)>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ExprAst {
+    Number {
+        value: f64,
+        unit: Option<String>,
+        span: Span,
+    },
+    Ident {
+        name: String,
+        span: Span,
+    },
+    StringLit {
+        value: String,
+        span: Span,
+    },
+    Tuple {
+        items: Vec<ExprAst>,
+        span: Span,
+    },
+    SetLit {
+        items: Vec<ExprAst>,
+        span: Span,
+    },
+    OrderedLit {
+        items: Vec<ExprAst>,
+        span: Span,
+    },
+    MatrixLit {
+        rows: Vec<Vec<ExprAst>>,
+        span: Span,
+    },
+    Interval {
+        low: Box<ExprAst>,
+        high: Box<ExprAst>,
+        low_closed: bool,
+        high_closed: bool,
+        span: Span,
+    },
+    Call {
+        callee: String,
+        subscript: Option<String>,
+        data_args: Vec<CallArg>,
+        role_args: Vec<CallArg>,
+        span: Span,
+    },
+    Index {
+        target: Box<ExprAst>,
+        indices: Vec<IndexSlice>,
+        span: Span,
+    },
+    Norm {
+        expr: Box<ExprAst>,
+        kind: Option<String>,
+        span: Span,
+    },
+    Abs {
+        expr: Box<ExprAst>,
+        span: Span,
+    },
+    Sqrt {
+        expr: Box<ExprAst>,
+        span: Span,
+    },
+    BigOp {
+        op: BigOpKind,
+        var: String,
+        set: Box<ExprAst>,
+        body: Box<ExprAst>,
+        span: Span,
+    },
+    Binary {
+        op: BinOp,
+        left: Box<ExprAst>,
+        right: Box<ExprAst>,
+        span: Span,
+    },
+    Unary {
+        op: UnOp,
+        expr: Box<ExprAst>,
+        span: Span,
+    },
+    Postfix {
+        op: PostfixOp,
+        expr: Box<ExprAst>,
+        span: Span,
+    },
+    If {
+        cond: Box<ExprAst>,
+        then_branch: Box<ExprAst>,
+        else_branch: Box<ExprAst>,
+        span: Span,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CallArg {
+    pub name: Option<String>,
+    pub value: ExprAst,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IndexSlice {
+    pub start: ExprAst,
+    pub end: Option<ExprAst>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BigOpKind {
+    Sum,
+    Prod,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BinOp {
+    Or,
+    And,
+    Eq,
+    Le,
+    Ge,
+    Lt,
+    Gt,
+    Ne,
+    Add,
+    Sub,
+    Mul,       // juxtaposition or *
+    Div,
+    Dot,       // ·
+    Cross,     // ×
+    Outer,     // ⊗
+    Hadamard,  // ⊙
+    Conv,      // ∗
+    Pow,       // ^
+    Union,     // ∪
+    Inter,     // ∩
+    SetDiff,   // ∖
+    Compose,   // ∘
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UnOp {
+    Neg,
+    Not,
+    Nabla,
+    Laplacian,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PostfixOp {
+    Transpose,
+    Inverse,
+    PseudoInv,
+    Factorial,
+}
+
+impl ExprAst {
+    pub fn span(&self) -> Span {
+        match self {
+            ExprAst::Number { span, .. }
+            | ExprAst::Ident { span, .. }
+            | ExprAst::StringLit { span, .. }
+            | ExprAst::Tuple { span, .. }
+            | ExprAst::SetLit { span, .. }
+            | ExprAst::OrderedLit { span, .. }
+            | ExprAst::MatrixLit { span, .. }
+            | ExprAst::Interval { span, .. }
+            | ExprAst::Call { span, .. }
+            | ExprAst::Index { span, .. }
+            | ExprAst::Norm { span, .. }
+            | ExprAst::Abs { span, .. }
+            | ExprAst::Sqrt { span, .. }
+            | ExprAst::BigOp { span, .. }
+            | ExprAst::Binary { span, .. }
+            | ExprAst::Unary { span, .. }
+            | ExprAst::Postfix { span, .. }
+            | ExprAst::If { span, .. } => *span,
+        }
+    }
+}

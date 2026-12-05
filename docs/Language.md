@@ -210,4 +210,5 @@ Every entity and field below matches `entity/MathEntities.xml`:
 
 ## 8. Performance
 
-*(Benchmark result to be recorded in T3.8.)*
+- **T3.8 (`bench_10k_lines_under_one_second`, release)**: A generated 10,000-line `.math` file (`definition BigModel` with 9,998 assignments) translates in **0.06s** (< 1.0s budget).
+- **C toolchain check**: `cargo tree -e build -i cc` is empty (`math-lang` has zero C/C++ build dependencies).

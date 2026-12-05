@@ -1,0 +1,974 @@
+//! Unicode-aware lexer for `.math` with indentation tokens, ASCII alias
+//! normalization, superscript/subscript handling, and char-based spans.
+
+use crate::diag::{Diagnostic, Span, codes};
+use serde::{Deserialize, Serialize};
+use unicode_ident::{is_xid_continue, is_xid_start};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum TokenKind {
+    // Layout
+    Newline,
+    Indent,
+    Dedent,
+    Eof,
+
+    // Identifiers & Literals
+    Ident(String),
+    Number(f64, String), // parsed value + raw text
+    StringLit(String),
+    Arrow(String),       // —label→ or -label->
+
+    // Keywords
+    Definition,
+    Model,
+    Solved,
+    By,
+    Where,
+    In,
+    Verified,
+    Starting,
+    From,
+    Let,
+    Be,
+    As,
+    SubjectTo, // "s.t." or "subject to"
+    Max,       // max_ or max
+    Min,       // min_ or min
+    On,
+    Empty,
+    Implemented,
+    Graph,
+    Category,
+    Objects,
+    If,
+    Then,
+    Else,
+    Or,
+    And,
+    Not,
+
+    // Math operators & delimiters
+    DefAssign,   // ≔ / :=
+    Eq,          // =
+    Le,          // ≤ / <=
+    Ge,          // ≥ / >=
+    Lt,          // <
+    Gt,          // >
+    Ne,          // ≠ / !=
+    Elem,        // ∈ / in
+    Forall,      // ∀ / forall
+    Sum,         // Σ / sum
+    Prod,        // Π / prod
+    LeftArrow,   // ← / <-
+    RightArrow,  // →
+    MapsTo,      // ↦ / |->
+    Plus,        // +
+    Minus,       // − / -
+    Star,        // *
+    Slash,       // /
+    Caret,       // ^
+    Underscore,  // _
+    Dot,         // · / dot
+    Cross,       // ×
+    Outer,       // ⊗ / outer
+    Hadamard,    // ⊙ / hadamard
+    Conv,        // ∗
+    Compose,     // ∘
+    Union,       // ∪
+    Inter,       // ∩
+    SetDiff,     // ∖
+    Transpose,   // ᵀ / '
+    Inverse,     // ⁻¹
+    PseudoInv,   // †
+    Bang,        // !
+    Sqrt,        // √
+    NormBar,     // ‖
+    Pipe,        // |
+    Nabla,       // ∇
+    Partial,     // ∂
+
+    LParen,
+    RParen,
+    LBracket,
+    RBracket,
+    LBrace,
+    RBrace,
+    Colon,
+    Semicolon,
+    Comma,
+    Period,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Token {
+    pub kind: TokenKind,
+    pub span: Span,
+}
+
+pub fn lex(src: &str, file: &str) -> (Vec<Token>, Vec<Diagnostic>) {
+    let mut lexer = Lexer::new(src, file);
+    lexer.run();
+    (lexer.tokens, lexer.diags)
+}
+
+struct Lexer<'a> {
+    chars: Vec<char>,
+    pos: usize,
+    line: u32,
+    col: u32,
+    file: &'a str,
+    tokens: Vec<Token>,
+    diags: Vec<Diagnostic>,
+    indent_stack: Vec<usize>,
+    bracket_depth: usize,
+    at_line_start: bool,
+}
+
+impl<'a> Lexer<'a> {
+    fn new(src: &str, file: &'a str) -> Self {
+        Self {
+            chars: src.chars().collect(),
+            pos: 0,
+            line: 1,
+            col: 1,
+            file,
+            tokens: Vec::new(),
+            diags: Vec::new(),
+            indent_stack: vec![0],
+            bracket_depth: 0,
+            at_line_start: true,
+        }
+    }
+
+    fn peek(&self) -> Option<char> {
+        self.chars.get(self.pos).copied()
+    }
+
+    fn peek_n(&self, n: usize) -> Option<char> {
+        self.chars.get(self.pos + n).copied()
+    }
+
+    fn advance(&mut self) -> Option<char> {
+        let ch = self.chars.get(self.pos).copied()?;
+        self.pos += 1;
+        if ch == '\n' {
+            self.line += 1;
+            self.col = 1;
+        } else {
+            self.col += 1;
+        }
+        Some(ch)
+    }
+
+    fn span(&self) -> Span {
+        Span::new(self.line, self.col)
+    }
+
+    fn emit(&mut self, kind: TokenKind, span: Span) {
+        self.tokens.push(Token { kind, span });
+    }
+
+    fn run(&mut self) {
+        while self.pos < self.chars.len() {
+            if self.at_line_start {
+                let mut spaces = 0usize;
+                while let Some(c) = self.peek() {
+                    if c == ' ' {
+                        spaces += 1;
+                        self.advance();
+                    } else if c == '\t' {
+                        spaces += 2;
+                        self.advance();
+                    } else if c == '\r' {
+                        self.advance();
+                    } else {
+                        break;
+                    }
+                }
+                match self.peek() {
+                    None => break,
+                    Some('\n') => {
+                        self.advance();
+                        continue;
+                    }
+                    Some('%') => {
+                        self.skip_comment();
+                        continue;
+                    }
+                    _ => {}
+                }
+                self.at_line_start = false;
+                if self.bracket_depth == 0 {
+                    let top = *self.indent_stack.last().unwrap_or(&0);
+                    let sp = self.span();
+                    if spaces > top {
+                        self.indent_stack.push(spaces);
+                        self.emit(TokenKind::Indent, sp);
+                    } else {
+                        while spaces < *self.indent_stack.last().unwrap_or(&0) {
+                            self.indent_stack.pop();
+                            self.emit(TokenKind::Dedent, sp);
+                        }
+                    }
+                }
+            }
+
+            let Some(ch) = self.peek() else {
+                break;
+            };
+            match ch {
+                ' ' | '\t' | '\r' => {
+                    self.advance();
+                }
+                '\n' => {
+                    let sp = self.span();
+                    self.advance();
+                    if self.bracket_depth == 0 {
+                        if !matches!(
+                            self.tokens.last().map(|t| &t.kind),
+                            Some(TokenKind::Newline | TokenKind::Indent | TokenKind::Dedent) | None
+                        ) {
+                            self.emit(TokenKind::Newline, sp);
+                        }
+                        self.at_line_start = true;
+                    } else if !self.tokens.is_empty()
+                        && !matches!(
+                            self.tokens.last().map(|t| &t.kind),
+                            Some(TokenKind::Newline | TokenKind::LBracket | TokenKind::Semicolon)
+                        )
+                    {
+                        // Inside matrix_lit `[ ... \n ... ]`, newline separates rows
+                        self.emit(TokenKind::Newline, sp);
+                    }
+                }
+                '%' => {
+                    self.skip_comment();
+                }
+                '"' => {
+                    self.lex_string();
+                }
+                '(' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.bracket_depth += 1;
+                    self.emit(TokenKind::LParen, sp);
+                }
+                ')' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.bracket_depth = self.bracket_depth.saturating_sub(1);
+                    self.emit(TokenKind::RParen, sp);
+                }
+                '[' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.bracket_depth += 1;
+                    self.emit(TokenKind::LBracket, sp);
+                }
+                ']' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.bracket_depth = self.bracket_depth.saturating_sub(1);
+                    self.emit(TokenKind::RBracket, sp);
+                }
+                '{' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.bracket_depth += 1;
+                    self.emit(TokenKind::LBrace, sp);
+                }
+                '}' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.bracket_depth = self.bracket_depth.saturating_sub(1);
+                    self.emit(TokenKind::RBrace, sp);
+                }
+                ',' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Comma, sp);
+                }
+                ';' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Semicolon, sp);
+                }
+                '.' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Period, sp);
+                }
+                ':' => {
+                    let sp = self.span();
+                    self.advance();
+                    if self.peek() == Some('=') {
+                        self.advance();
+                        self.emit(TokenKind::DefAssign, sp);
+                    } else {
+                        self.emit(TokenKind::Colon, sp);
+                    }
+                }
+                '≔' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::DefAssign, sp);
+                }
+                '=' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Eq, sp);
+                }
+                '<' => {
+                    let sp = self.span();
+                    self.advance();
+                    if self.peek() == Some('=') {
+                        self.advance();
+                        self.emit(TokenKind::Le, sp);
+                    } else if self.peek() == Some('-') {
+                        self.advance();
+                        self.emit(TokenKind::LeftArrow, sp);
+                    } else {
+                        self.emit(TokenKind::Lt, sp);
+                    }
+                }
+                '>' => {
+                    let sp = self.span();
+                    self.advance();
+                    if self.peek() == Some('=') {
+                        self.advance();
+                        self.emit(TokenKind::Ge, sp);
+                    } else {
+                        self.emit(TokenKind::Gt, sp);
+                    }
+                }
+                '!' => {
+                    let sp = self.span();
+                    self.advance();
+                    if self.peek() == Some('=') {
+                        self.advance();
+                        self.emit(TokenKind::Ne, sp);
+                    } else {
+                        self.emit(TokenKind::Bang, sp);
+                    }
+                }
+                '≤' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Le, sp);
+                }
+                '≥' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Ge, sp);
+                }
+                '≠' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Ne, sp);
+                }
+                '∈' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Elem, sp);
+                }
+                '∀' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Forall, sp);
+                }
+                'Σ' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Sum, sp);
+                }
+                'Π' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Prod, sp);
+                }
+                '←' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::LeftArrow, sp);
+                }
+                '→' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::RightArrow, sp);
+                }
+                '↦' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::MapsTo, sp);
+                }
+                '|' => {
+                    let sp = self.span();
+                    self.advance();
+                    if self.peek() == Some('-') && self.peek_n(1) == Some('>') {
+                        self.advance();
+                        self.advance();
+                        self.emit(TokenKind::MapsTo, sp);
+                    } else {
+                        self.emit(TokenKind::Pipe, sp);
+                    }
+                }
+                '‖' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::NormBar, sp);
+                }
+                '+' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Plus, sp);
+                }
+                '−' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Minus, sp);
+                }
+                '—' => {
+                    // Graph labeled arrow: —label→
+                    if !self.try_lex_labeled_arrow('—', '→') {
+                        let sp = self.span();
+                        self.advance();
+                        self.emit(TokenKind::Minus, sp);
+                    }
+                }
+                '-' => {
+                    // Check for ASCII -label->
+                    if !self.try_lex_ascii_arrow() {
+                        let sp = self.span();
+                        self.advance();
+                        self.emit(TokenKind::Minus, sp);
+                    }
+                }
+                '*' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Star, sp);
+                }
+                '∗' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Conv, sp);
+                }
+                '/' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Slash, sp);
+                }
+                '^' => {
+                    let sp = self.span();
+                    self.advance();
+                    if self.peek() == Some('T')
+                        && !self.peek_n(1).is_some_and(is_ident_continue_char)
+                    {
+                        self.advance();
+                        self.emit(TokenKind::Transpose, sp);
+                    } else if self.peek() == Some('-') && self.peek_n(1) == Some('1') {
+                        self.advance();
+                        self.advance();
+                        self.emit(TokenKind::Inverse, sp);
+                    } else if self.peek() == Some('+') {
+                        self.advance();
+                        self.emit(TokenKind::PseudoInv, sp);
+                    } else {
+                        self.emit(TokenKind::Caret, sp);
+                    }
+                }
+                '_' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Underscore, sp);
+                }
+                '·' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Dot, sp);
+                }
+                '×' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Cross, sp);
+                }
+                '⊗' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Outer, sp);
+                }
+                '⊙' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Hadamard, sp);
+                }
+                '∘' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Compose, sp);
+                }
+                '∪' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Union, sp);
+                }
+                '∩' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Inter, sp);
+                }
+                '∖' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::SetDiff, sp);
+                }
+                'ᵀ' | '\'' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Transpose, sp);
+                }
+                '⁻' if self.peek_n(1) == Some('¹') => {
+                    let sp = self.span();
+                    self.advance();
+                    self.advance();
+                    self.emit(TokenKind::Inverse, sp);
+                }
+                '†' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::PseudoInv, sp);
+                }
+                '√' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Sqrt, sp);
+                }
+                '∇' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Nabla, sp);
+                }
+                '∂' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Partial, sp);
+                }
+                '∨' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Or, sp);
+                }
+                '∧' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::And, sp);
+                }
+                '¬' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Not, sp);
+                }
+                '²' | '³' | '⁰' | '¹' | '⁴'..='⁹' => {
+                    // Superscript exponent after an expression: emit Caret + Number
+                    let sp = self.span();
+                    let val = superscript_digit_value(ch).unwrap_or(2) as f64;
+                    self.advance();
+                    self.emit(TokenKind::Caret, sp);
+                    self.emit(TokenKind::Number(val, val.to_string()), sp);
+                }
+                '0'..='9' => {
+                    self.lex_number();
+                }
+                c if is_ident_start_char(c) => {
+                    self.lex_ident_or_keyword();
+                }
+                other => {
+                    let sp = self.span();
+                    self.advance();
+                    self.diags.push(Diagnostic::new(
+                        codes::LEX_ERROR,
+                        self.file,
+                        sp,
+                        format!("unexpected character `{other}`"),
+                    ));
+                }
+            }
+        }
+
+        let sp = self.span();
+        if !matches!(
+            self.tokens.last().map(|t| &t.kind),
+            Some(TokenKind::Newline | TokenKind::Dedent) | None
+        ) {
+            self.emit(TokenKind::Newline, sp);
+        }
+        while self.indent_stack.len() > 1 {
+            self.indent_stack.pop();
+            self.emit(TokenKind::Dedent, sp);
+        }
+        self.emit(TokenKind::Eof, sp);
+    }
+
+    fn skip_comment(&mut self) {
+        while let Some(c) = self.peek() {
+            if c == '\n' {
+                break;
+            }
+            self.advance();
+        }
+    }
+
+    fn lex_string(&mut self) {
+        let sp = self.span();
+        self.advance(); // opening "
+        let mut s = String::new();
+        let mut closed = false;
+        while let Some(c) = self.advance() {
+            match c {
+                '"' => {
+                    closed = true;
+                    break;
+                }
+                '\\' => {
+                    if let Some(esc) = self.advance() {
+                        match esc {
+                            'n' => s.push('\n'),
+                            't' => s.push('\t'),
+                            '"' => s.push('"'),
+                            '\\' => s.push('\\'),
+                            other => s.push(other),
+                        }
+                    }
+                }
+                '\n' => {
+                    self.diags.push(Diagnostic::new(
+                        codes::LEX_ERROR,
+                        self.file,
+                        sp,
+                        "unterminated string literal",
+                    ));
+                    return;
+                }
+                other => s.push(other),
+            }
+        }
+        if !closed {
+            self.diags.push(Diagnostic::new(
+                codes::LEX_ERROR,
+                self.file,
+                sp,
+                "unterminated string literal",
+            ));
+        } else {
+            self.emit(TokenKind::StringLit(s), sp);
+        }
+    }
+
+    fn try_lex_labeled_arrow(&mut self, open: char, close: char) -> bool {
+        let save = (self.pos, self.line, self.col);
+        let sp = self.span();
+        if self.advance() != Some(open) {
+            return false;
+        }
+        let mut label = String::new();
+        while let Some(c) = self.peek() {
+            if c == close {
+                self.advance();
+                if !label.is_empty() {
+                    self.emit(TokenKind::Arrow(label), sp);
+                    return true;
+                }
+                break;
+            }
+            if c == '\n' || c == ' ' {
+                break;
+            }
+            label.push(c);
+            self.advance();
+        }
+        self.pos = save.0;
+        self.line = save.1;
+        self.col = save.2;
+        false
+    }
+
+    fn try_lex_ascii_arrow(&mut self) -> bool {
+        let save = (self.pos, self.line, self.col);
+        let sp = self.span();
+        if self.advance() != Some('-') {
+            return false;
+        }
+        let mut label = String::new();
+        while let Some(c) = self.peek() {
+            if c == '-' && self.peek_n(1) == Some('>') {
+                self.advance();
+                self.advance();
+                if !label.is_empty() {
+                    self.emit(TokenKind::Arrow(label), sp);
+                    return true;
+                }
+                break;
+            }
+            if !is_ident_continue_char(c) {
+                break;
+            }
+            label.push(c);
+            self.advance();
+        }
+        self.pos = save.0;
+        self.line = save.1;
+        self.col = save.2;
+        false
+    }
+
+    fn lex_number(&mut self) {
+        let sp = self.span();
+        let mut raw = String::new();
+        while let Some(c) = self.peek() {
+            if c.is_ascii_digit() {
+                raw.push(c);
+                self.advance();
+            } else {
+                break;
+            }
+        }
+        if self.peek() == Some('.') && self.peek_n(1).is_some_and(|c| c.is_ascii_digit()) {
+            raw.push('.');
+            self.advance();
+            while let Some(c) = self.peek() {
+                if c.is_ascii_digit() {
+                    raw.push(c);
+                    self.advance();
+                } else {
+                    break;
+                }
+            }
+        }
+        // Standard scientific notation: e-5, E+3
+        if matches!(self.peek(), Some('e' | 'E'))
+            && (self.peek_n(1).is_some_and(|c| c.is_ascii_digit())
+                || (matches!(self.peek_n(1), Some('+' | '-'))
+                    && self.peek_n(2).is_some_and(|c| c.is_ascii_digit())))
+        {
+            raw.push(self.advance().unwrap());
+            if matches!(self.peek(), Some('+' | '-')) {
+                raw.push(self.advance().unwrap());
+            }
+            while let Some(c) = self.peek() {
+                if c.is_ascii_digit() {
+                    raw.push(c);
+                    self.advance();
+                } else {
+                    break;
+                }
+            }
+        } else if matches!(self.peek(), Some('⁻' | '⁺'))
+            && self
+                .peek_n(1)
+                .is_some_and(|c| superscript_digit_value(c).is_some())
+        {
+            // Unicode superscript exponent: e.g. 10⁻⁵ = 10^(-5) = 1e-5
+            let neg = self.advance() == Some('⁻');
+            let mut exp_str = String::new();
+            while let Some(c) = self.peek() {
+                if let Some(d) = superscript_digit_value(c) {
+                    exp_str.push((b'0' + d) as char);
+                    self.advance();
+                } else {
+                    break;
+                }
+            }
+            if let (Ok(base), Ok(exp)) = (raw.parse::<f64>(), exp_str.parse::<i32>()) {
+                let signed_exp = if neg { -exp } else { exp };
+                let val = base.powi(signed_exp);
+                self.emit(TokenKind::Number(val, format!("{raw}^{signed_exp}")), sp);
+                return;
+            }
+        }
+
+        match raw.parse::<f64>() {
+            Ok(v) => self.emit(TokenKind::Number(v, raw), sp),
+            Err(_) => self.diags.push(Diagnostic::new(
+                codes::LEX_ERROR,
+                self.file,
+                sp,
+                format!("invalid numeric literal `{raw}`"),
+            )),
+        }
+    }
+
+    fn lex_ident_or_keyword(&mut self) {
+        let sp = self.span();
+        let mut raw = String::new();
+        while let Some(c) = self.peek() {
+            if is_ident_continue_char(c) {
+                raw.push(c);
+                self.advance();
+            } else if c == '_'
+                && self.peek_n(1).is_some_and(|n| {
+                    is_ident_continue_char(n) || n.is_ascii_digit() || n == '{'
+                })
+                && !matches!(raw.as_str(), "max" | "min" | "Σ" | "Π" | "sum" | "prod")
+            {
+                // Keep simple subscripted identifiers like W_q, b_1, n_x, x_min together
+                // when not inside { ... } or after max_/min_/Σ_/Π_
+                if self.peek_n(1) == Some('{') {
+                    break;
+                }
+                raw.push('_');
+                self.advance();
+                while let Some(sc) = self.peek() {
+                    if is_ident_continue_char(sc) || sc.is_ascii_digit() {
+                        raw.push(sc);
+                        self.advance();
+                    } else {
+                        break;
+                    }
+                }
+            } else {
+                break;
+            }
+        }
+
+        // Handle "s.t."
+        if raw == "s" && self.peek() == Some('.') && self.peek_n(1) == Some('t') && self.peek_n(2) == Some('.') {
+            self.advance();
+            self.advance();
+            self.advance();
+            self.emit(TokenKind::SubjectTo, sp);
+            return;
+        }
+
+        // Normalize Unicode subscripts/superscripts inside identifiers: e.g. x₁ -> x_1, γ₁ -> γ_1
+        // Keep superscript groups like ⁽ˡ⁾ or ⁽⁰⁾ attached as part of target/ident if present
+        while self.peek() == Some('⁽') {
+            raw.push(self.advance().unwrap());
+            while let Some(c) = self.advance() {
+                raw.push(c);
+                if c == '⁾' {
+                    break;
+                }
+            }
+        }
+
+        // Map keywords & ASCII aliases
+        let kind = match raw.as_str() {
+            "definition" => TokenKind::Definition,
+            "model" => TokenKind::Model,
+            "solved" => TokenKind::Solved,
+            "by" => TokenKind::By,
+            "where" => TokenKind::Where,
+            "in" => {
+                // Disambiguate `in` as Elem vs `in Ω` vs `where in "..."`
+                // Keep Keyword `In` and let parser accept both `Elem` and `In` in `∈` positions!
+                TokenKind::In
+            }
+            "verified" => TokenKind::Verified,
+            "starting" => TokenKind::Starting,
+            "from" => TokenKind::From,
+            "let" => TokenKind::Let,
+            "be" => TokenKind::Be,
+            "as" => TokenKind::As,
+            "max" => TokenKind::Max,
+            "min" => TokenKind::Min,
+            "on" => TokenKind::On,
+            "empty" => TokenKind::Empty,
+            "implemented" => TokenKind::Implemented,
+            "graph" => TokenKind::Graph,
+            "category" => TokenKind::Category,
+            "objects" => TokenKind::Objects,
+            "if" => TokenKind::If,
+            "then" => TokenKind::Then,
+            "else" => TokenKind::Else,
+            "or" => TokenKind::Or,
+            "and" => TokenKind::And,
+            "not" => TokenKind::Not,
+            "forall" => TokenKind::Forall,
+            "sum" => TokenKind::Sum,
+            "prod" => TokenKind::Prod,
+            "outer" => TokenKind::Outer,
+            "hadamard" => TokenKind::Hadamard,
+            "dot" => {
+                if self.peek() == Some('(') {
+                    TokenKind::Ident("dot".to_string())
+                } else {
+                    TokenKind::Dot
+                }
+            }
+            "union" => TokenKind::Union,
+            "inter" => TokenKind::Inter,
+            "minus" => TokenKind::SetDiff,
+            "R+" => TokenKind::Ident("ℝ₊".to_string()),
+            "Real" => TokenKind::Ident("ℝ".to_string()),
+            "Int" => TokenKind::Ident("ℤ".to_string()),
+            "Nat" => TokenKind::Ident("ℕ".to_string()),
+            "Bool" => TokenKind::Ident("𝔹".to_string()),
+            "subject" => TokenKind::Ident(raw), // parser handles `subject to`
+            _ => TokenKind::Ident(raw),
+        };
+        self.emit(kind, sp);
+    }
+}
+
+fn is_ident_start_char(c: char) -> bool {
+    is_xid_start(c)
+        || matches!(
+            c,
+            'ℝ' | 'ℤ' | 'ℕ' | '𝔹' | '𝒢' | '𝒯' | '𝓜' | 'ℓ' | 'ẋ' | 'ẍ'
+        )
+}
+
+fn is_ident_continue_char(c: char) -> bool {
+    (c != '_' && is_xid_continue(c))
+        || matches!(
+            c,
+            '#' | '₀'..='₉' | 'ᵢ' | 'ⱼ' | 'ₙ' | 'ₗ' | 'ᵤ' | 'ℓ' | '₊' | '̃' | '̂' | '̄' | '̇' | '̈'
+        )
+}
+
+fn superscript_digit_value(c: char) -> Option<u8> {
+    match c {
+        '⁰' => Some(0),
+        '¹' => Some(1),
+        '²' => Some(2),
+        '³' => Some(3),
+        '⁴' => Some(4),
+        '⁵' => Some(5),
+        '⁶' => Some(6),
+        '⁷' => Some(7),
+        '⁸' => Some(8),
+        '⁹' => Some(9),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    #[test]
+    fn lexes_superscript_exponents_and_ascii_aliases() {
+        let (toks, diags) = lex("let eps = 10⁻⁵\nx := A'\n", "test.math");
+        assert!(diags.is_empty(), "{diags:?}");
+        assert!(toks.iter().any(|t| matches!(&t.kind, TokenKind::Number(v, _) if (*v - 1e-5).abs() < 1e-12)));
+        assert!(toks.iter().any(|t| t.kind == TokenKind::DefAssign));
+        assert!(toks.iter().any(|t| t.kind == TokenKind::Transpose));
+    }
+
+    proptest! {
+        #[test]
+        fn lexer_never_panics_on_arbitrary_input(s in ".*") {
+            let (toks, diags) = lex(&s, "fuzz.math");
+            for t in &toks {
+                prop_assert!(t.span.line >= 1);
+                prop_assert!(t.span.col >= 1);
+            }
+            for d in &diags {
+                prop_assert!(d.line >= 1);
+                prop_assert!(d.col >= 1);
+            }
+        }
+    }
+}

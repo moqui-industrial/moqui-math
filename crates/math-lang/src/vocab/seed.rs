@@ -1,0 +1,427 @@
+//! Standalone XML seed vocabulary loader (`entity/MathEntities.xml` + `data/*.xml`).
+
+use super::{ParamDef, Role, TransformationInfo, Vocabulary};
+use quick_xml::Reader;
+use quick_xml::events::Event;
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::Path;
+
+#[derive(Debug, Default)]
+pub struct SeedVocabulary {
+    /// enumTypeId -> set of enumIds
+    enums: HashMap<String, HashSet<String>>,
+    /// TransformationType enumId (and short alias) -> TransformationInfo
+    transformations: HashMap<String, TransformationInfo>,
+    /// Canonical alias -> enumId (e.g. "ReLU" -> "TtTensorReLu", "LN" -> "TtLayerNorm")
+    aliases: HashMap<String, String>,
+    /// enumId -> Role (global defaults from TransformationOperandType)
+    operand_roles: HashMap<String, Role>,
+    /// (transformation_type, role_enum_id) -> overridden symbol (from EnumGroupMember.memberInfo)
+    role_symbol_overrides: HashMap<(String, String), String>,
+    /// TransformationType -> ParameterClass enumId
+    class_for_transformation: HashMap<String, String>,
+    /// ParameterClass enumId -> parent ParameterClass enumId
+    class_parents: HashMap<String, String>,
+    /// ParameterClass enumId -> ParamDefs
+    param_defs_by_class: HashMap<String, Vec<ParamDef>>,
+}
+
+impl SeedVocabulary {
+    /// Loads all XML entity seed-data and `data/*.xml` from a `moqui-math` component directory.
+    pub fn load_from_component_dir(component_dir: &Path) -> Result<Self, String> {
+        let mut vocab = Self::default();
+        vocab.register_builtin_aliases();
+
+        let entity_file = component_dir.join("entity/MathEntities.xml");
+        if entity_file.exists() {
+            vocab.ingest_xml_file(&entity_file)?;
+        }
+        let data_dir = component_dir.join("data");
+        if data_dir.is_dir() {
+            let mut entries: Vec<_> = fs::read_dir(&data_dir)
+                .map_err(|e| format!("read {}: {e}", data_dir.display()))?
+                .filter_map(|r| r.ok())
+                .map(|e| e.path())
+                .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("xml"))
+                .collect();
+            entries.sort();
+            for path in entries {
+                vocab.ingest_xml_file(&path)?;
+            }
+        }
+        Ok(vocab)
+    }
+
+    fn register_builtin_aliases(&mut self) {
+        let pairs = [
+            ("ReLU", "TtTensorReLu"),
+            ("GELU", "TtTensorGelu"),
+            ("SiLU", "TtTensorSilu"),
+            ("ELU", "TtTensorElu"),
+            ("LeakyReLU", "TtTensorLeakyReLu"),
+            ("σ", "TtTensorSigmoid"),
+            ("sigmoid", "TtTensorSigmoid"),
+            ("tanh", "TtTensorTanh"),
+            ("softmax", "TtTensorSoftmax"),
+            ("log_softmax", "TtTensorLogSoftmax"),
+            ("exp", "TtTensorExp"),
+            ("log", "TtTensorLog"),
+            ("LN", "TtLayerNorm"),
+            ("LayerNorm", "TtLayerNorm"),
+            ("RMSNorm", "TtRMSNorm"),
+            ("BatchNorm", "TtBatchNorm"),
+            ("GroupNorm", "TtGroupNorm"),
+            ("Dropout", "TtDropout"),
+            ("Embedding", "TtEmbedding"),
+            ("Attention", "TtScaledDotProductAttention"),
+            ("MHA", "TtMultiHeadAttention"),
+            ("PE", "TtPositionalEncoding"),
+            ("RoPE", "TtRotaryEmbedding"),
+            ("GaussianBlur", "TtGaussianBlur"),
+            ("Sobel", "TtSobel"),
+            ("Sobel_x", "TtSobel"),
+            ("Sobel_y", "TtSobel"),
+            ("Canny", "TtCanny"),
+            ("filter2D", "TtFilter2D"),
+            ("svd", "TtSvd"),
+            ("qr", "TtQrDecomp"),
+            ("lu", "TtLuDecomp"),
+            ("chol", "TtCholeskyDecomp"),
+            ("ldl", "TtLDLDecomp"),
+            ("eig", "TtEigenvalueDecomp"),
+            ("eigh", "TtEigh"),
+            ("schur", "TtSchurDecomp"),
+            ("hess", "TtHessenbergDecomp"),
+            ("polar", "TtPolarDecomp"),
+            ("tucker", "TtTuckerDecomp"),
+            ("diag", "TtDiagExtract"),
+            ("triu", "TtTriangularExtract"),
+            ("tril", "TtTriangularExtract"),
+            ("band", "TtBandExtract"),
+            ("tr", "TtMatrixTrace"),
+            ("cos", "TtCos"),
+            ("sin", "TtSin"),
+        ];
+        for (alias, enum_id) in pairs {
+            self.aliases.insert(alias.to_string(), enum_id.to_string());
+        }
+    }
+
+    fn ingest_xml_file(&mut self, path: &Path) -> Result<(), String> {
+        let text =
+            fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+        let mut reader = Reader::from_str(&text);
+        reader.config_mut().trim_text(true);
+        let mut buf = Vec::new();
+        loop {
+            match reader.read_event_into(&mut buf) {
+                Ok(Event::Empty(e)) | Ok(Event::Start(e)) => {
+                    let name = e.name().as_ref().to_string();
+                    let mut attrs: HashMap<String, String> = HashMap::new();
+                    for attr in e.attributes().flatten() {
+                        let k = attr.key.as_ref().to_string();
+                        let v = attr
+                            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                            .map(|s| s.into_owned())
+                            .unwrap_or_default();
+                        attrs.insert(k, v);
+                    }
+                    match name.as_str() {
+                        "moqui.basic.Enumeration" => self.ingest_enum(&attrs),
+                        "moqui.basic.EnumGroupMember" => self.ingest_enum_group_member(&attrs),
+                        "moqui.math.ParameterDef" => self.ingest_param_def(&attrs),
+                        _ => {}
+                    }
+                }
+                Ok(Event::Eof) => break,
+                Err(e) => return Err(format!("XML parse error in {}: {e}", path.display())),
+                _ => {}
+            }
+            buf.clear();
+        }
+        Ok(())
+    }
+
+    fn ingest_enum(&mut self, attrs: &HashMap<String, String>) {
+        let Some(enum_id) = attrs.get("enumId").cloned() else {
+            return;
+        };
+        let Some(enum_type_id) = attrs.get("enumTypeId").cloned() else {
+            return;
+        };
+        self.enums
+            .entry(enum_type_id.clone())
+            .or_default()
+            .insert(enum_id.clone());
+
+        match enum_type_id.as_str() {
+            "TransformationType" => {
+                let info = TransformationInfo {
+                    enum_id: enum_id.clone(),
+                    description: attrs.get("description").cloned().unwrap_or_default(),
+                    parent_enum_id: attrs.get("parentEnumId").cloned(),
+                };
+                if let Some(stripped) = enum_id.strip_prefix("Tt") {
+                    self.aliases
+                        .entry(stripped.to_string())
+                        .or_insert_with(|| enum_id.clone());
+                }
+                self.transformations.insert(enum_id, info);
+            }
+            "TransformationOperandType" => {
+                let enum_code = attrs.get("enumCode").cloned().unwrap_or_default();
+                let symbol = attrs
+                    .get("optionValue")
+                    .cloned()
+                    .unwrap_or_else(|| enum_code.clone());
+                if !enum_code.is_empty() || !symbol.is_empty() {
+                    self.operand_roles.insert(
+                        enum_id.clone(),
+                        Role {
+                            enum_id,
+                            enum_code,
+                            symbol,
+                        },
+                    );
+                }
+            }
+            "ParameterClass" => {
+                if let Some(parent) = attrs.get("parentEnumId") {
+                    self.class_parents
+                        .insert(enum_id.clone(), parent.clone());
+                }
+                if attrs.get("relatedEnumTypeId").map(|s| s.as_str()) == Some("TransformationType")
+                    && let Some(tt) = attrs.get("relatedEnumId")
+                {
+                    self.class_for_transformation
+                        .insert(tt.clone(), enum_id);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn ingest_enum_group_member(&mut self, attrs: &HashMap<String, String>) {
+        if let (Some(group), Some(role_id), Some(info)) = (
+            attrs.get("enumGroupEnumId"),
+            attrs.get("enumId"),
+            attrs.get("memberInfo"),
+        ) {
+            self.role_symbol_overrides
+                .insert((group.clone(), role_id.clone()), info.clone());
+        }
+    }
+
+    fn ingest_param_def(&mut self, attrs: &HashMap<String, String>) {
+        let Some(id) = attrs.get("parameterDefId").cloned() else {
+            return;
+        };
+        let Some(code) = attrs.get("parameterCode").cloned() else {
+            return;
+        };
+        let class_id = attrs
+            .get("classEnumId")
+            .cloned()
+            .unwrap_or_else(|| "_GLOBAL_".to_string());
+        let def = ParamDef {
+            parameter_def_id: id,
+            code,
+            param_type_enum_id: attrs
+                .get("parameterTypeEnumId")
+                .cloned()
+                .unwrap_or_else(|| "PtNumberDecimal".to_string()),
+            default_value: attrs.get("defaultValue").cloned(),
+            min_value: attrs.get("minValue").and_then(|s| s.parse().ok()),
+            max_value: attrs.get("maxValue").and_then(|s| s.parse().ok()),
+        };
+        self.param_defs_by_class
+            .entry(class_id)
+            .or_default()
+            .push(def);
+    }
+}
+
+impl Vocabulary for SeedVocabulary {
+    fn transformation(&self, name: &str) -> Option<&TransformationInfo> {
+        if let Some(info) = self.transformations.get(name) {
+            return Some(info);
+        }
+        let target = self.aliases.get(name)?;
+        self.transformations.get(target)
+    }
+
+    fn roles(&self, transformation_type: &str) -> Vec<Role> {
+        let mut out: Vec<Role> = self
+            .operand_roles
+            .values()
+            .cloned()
+            .map(|mut r| {
+                if let Some(sym) = self
+                    .role_symbol_overrides
+                    .get(&(transformation_type.to_string(), r.enum_id.clone()))
+                {
+                    r.symbol = sym.clone();
+                }
+                r
+            })
+            .collect();
+        out.sort_by(|a, b| a.enum_id.cmp(&b.enum_id));
+        out
+    }
+
+    fn parameter_defs(&self, class_enum_id: &str) -> &[ParamDef] {
+        let key = self
+            .class_for_transformation
+            .get(class_enum_id)
+            .map(|s| s.as_str())
+            .unwrap_or(class_enum_id);
+        self.param_defs_by_class
+            .get(key)
+            .map(|v| v.as_slice())
+            .unwrap_or(&[])
+    }
+
+    fn enum_exists(&self, enum_type_id: &str, enum_id: &str) -> bool {
+        self.enums
+            .get(enum_type_id)
+            .is_some_and(|set| set.contains(enum_id))
+    }
+
+    fn suggest_transformations(&self, name: &str, k: usize) -> Vec<String> {
+        let mut candidates: Vec<(usize, String)> = self
+            .aliases
+            .keys()
+            .chain(self.transformations.keys())
+            .map(|cand| (levenshtein(name, cand), cand.clone()))
+            .collect();
+        candidates.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        candidates.dedup_by(|a, b| a.1 == b.1);
+        candidates.into_iter().take(k).map(|(_, s)| s).collect()
+    }
+}
+
+fn levenshtein(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut dp: Vec<usize> = (0..=b.len()).collect();
+    for (i, &ca) in a.iter().enumerate() {
+        let mut prev = dp[0];
+        dp[0] = i + 1;
+        for (j, &cb) in b.iter().enumerate() {
+            let temp = dp[j + 1];
+            dp[j + 1] = if ca == cb {
+                prev
+            } else {
+                1 + prev.min(dp[j]).min(dp[j + 1])
+            };
+            prev = temp;
+        }
+    }
+    dp[b.len()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn component_dir() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+    }
+
+    #[test]
+    fn seed_vocab_loads_catalog_and_role_overrides() {
+        let vocab = SeedVocabulary::load_from_component_dir(&component_dir()).unwrap();
+        assert!(vocab.transformation("ReLU").is_some());
+        assert!(vocab.transformation("LN").is_some());
+        assert!(vocab.transformation("MHA").is_some());
+        assert!(vocab.transformation("filter2D").is_some());
+        assert!(vocab.enum_exists("TensorAxisPurpose", "TapIndexSet"));
+        assert!(vocab.enum_exists("MathModelSolvingMethod", "MmsmFaer"));
+
+        let ln_roles = vocab.roles("TtLayerNorm");
+        let gamma = ln_roles
+            .iter()
+            .find(|r| r.enum_id == "TotKernelTensor")
+            .unwrap();
+        let beta = ln_roles
+            .iter()
+            .find(|r| r.enum_id == "TotBiasTensor")
+            .unwrap();
+        assert_eq!(gamma.symbol, "γ");
+        assert_eq!(beta.symbol, "β");
+
+        let lin_roles = vocab.roles("TtLinear");
+        let w = lin_roles
+            .iter()
+            .find(|r| r.enum_id == "TotKernelTensor")
+            .unwrap();
+        assert_eq!(w.symbol, "W");
+    }
+
+    #[test]
+    fn unknown_transformation_suggests_top_three() {
+        let vocab = SeedVocabulary::load_from_component_dir(&component_dir()).unwrap();
+        let sugg = vocab.suggest_transformations("LayrNorm", 3);
+        assert_eq!(sugg.len(), 3);
+        assert!(sugg.iter().any(|s| s == "LayerNorm"));
+    }
+
+    #[test]
+    fn no_duplicate_enum_with_conflicting_parent() {
+        let dir = component_dir();
+        let mut seen: HashMap<String, Option<String>> = HashMap::new();
+        let mut files = vec![dir.join("entity/MathEntities.xml")];
+        if let Ok(rd) = fs::read_dir(dir.join("data")) {
+            for e in rd.flatten() {
+                if e.path().extension().and_then(|s| s.to_str()) == Some("xml") {
+                    files.push(e.path());
+                }
+            }
+        }
+        for path in files {
+            let text = fs::read_to_string(&path).unwrap();
+            let mut reader = Reader::from_str(&text);
+            let mut buf = Vec::new();
+            loop {
+                match reader.read_event_into(&mut buf) {
+                    Ok(Event::Empty(e)) | Ok(Event::Start(e))
+                        if e.name().as_ref() == "moqui.basic.Enumeration" =>
+                    {
+                        let mut id = None;
+                        let mut parent = None;
+                        for a in e.attributes().flatten() {
+                            match a.key.as_ref() {
+                                "enumId" => {
+                                    id = Some(a.normalized_value(quick_xml::XmlVersion::Implicit1_0).unwrap().into_owned());
+                                }
+                                "parentEnumId" => {
+                                    parent = Some(a.normalized_value(quick_xml::XmlVersion::Implicit1_0).unwrap().into_owned());
+                                }
+                                _ => {}
+                            }
+                        }
+                        if let Some(id) = id {
+                            if let Some(prev) = seen.get(&id) {
+                                assert_eq!(
+                                    prev, &parent,
+                                    "enumId {id} declared twice with different parentEnumId in {}",
+                                    path.display()
+                                );
+                            } else {
+                                seen.insert(id, parent);
+                            }
+                        }
+                    }
+                    Ok(Event::Eof) => break,
+                    Err(e) => panic!("XML error in {}: {e}", path.display()),
+                    _ => {}
+                }
+                buf.clear();
+            }
+        }
+    }
+}

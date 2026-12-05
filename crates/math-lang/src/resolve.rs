@@ -1,0 +1,440 @@
+//! Semantic resolution, type/shape/unit checking, and role validation.
+
+use crate::ast::*;
+use crate::catalog::resolve_named_or_homonymous;
+use crate::diag::{Diagnostic, codes};
+use crate::types::{Dim, MathType, check_matmul, units_compatible};
+use crate::vocab::Vocabulary;
+use std::collections::HashMap;
+
+#[derive(Debug, Default)]
+pub struct Scope {
+    pub symbols: HashMap<String, MathType>,
+    pub sets: HashMap<String, (bool, Vec<String>)>,
+}
+
+pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diagnostic> {
+    let mut diags = Vec::new();
+    let mut defs: HashMap<String, Scope> = HashMap::new();
+
+    for item in &ast.items {
+        match item {
+            TopItem::Definition(def) => {
+                let mut scope = Scope::default();
+                for body_item in &def.body {
+                    match body_item {
+                        DefBodyItem::Section { stmts, .. } => {
+                            for st in stmts {
+                                check_stmt(st, &mut scope, file, vocab, &mut diags);
+                            }
+                        }
+                        DefBodyItem::Stmt(st) => {
+                            check_stmt(st, &mut scope, file, vocab, &mut diags);
+                        }
+                    }
+                }
+                defs.insert(def.name.clone(), scope);
+            }
+            TopItem::Model(m) => {
+                if !defs.contains_key(&m.target) {
+                    // May reference another model; check lazily
+                }
+            }
+            TopItem::Graph(_) | TopItem::Category(_) => {}
+        }
+    }
+    diags
+}
+
+fn check_stmt(
+    stmt: &StmtAst,
+    scope: &mut Scope,
+    file: &str,
+    vocab: &dyn Vocabulary,
+    diags: &mut Vec<Diagnostic>,
+) {
+    match stmt {
+        StmtAst::Let { decls, .. } => {
+            for d in decls {
+                match d {
+                    DeclAst::Domain {
+                        names,
+                        domain,
+                        unit,
+                        ..
+                    } => {
+                        let ty = domain_to_type(domain, unit.clone(), scope);
+                        for n in names {
+                            scope.symbols.insert(n.clone(), ty.clone());
+                        }
+                    }
+                    DeclAst::Value { name, expr, .. } => {
+                        if name.starts_with('∂') {
+                            collect_patch_idents(expr, scope);
+                            scope.symbols.insert(name.clone(), MathType::Unknown);
+                            continue;
+                        }
+                        let ty = infer_expr(expr, scope, file, vocab, diags);
+                        if let ExprAst::SetLit { items, .. } = expr {
+                            let elems: Vec<String> = items
+                                .iter()
+                                .filter_map(|e| match e {
+                                    ExprAst::Ident { name, .. } => Some(name.clone()),
+                                    ExprAst::Number { value, .. } => Some(value.to_string()),
+                                    _ => None,
+                                })
+                                .collect();
+                            scope.sets.insert(name.clone(), (false, elems.clone()));
+                            scope.symbols.insert(
+                                name.clone(),
+                                MathType::Set {
+                                    ordered: false,
+                                    items: elems,
+                                },
+                            );
+                        } else if let ExprAst::Tuple { items, .. } = expr {
+                            let elems: Vec<String> = items
+                                .iter()
+                                .filter_map(|e| match e {
+                                    ExprAst::Ident { name, .. } => Some(name.clone()),
+                                    ExprAst::Number { value, .. } => Some(value.to_string()),
+                                    _ => None,
+                                })
+                                .collect();
+                            scope.sets.insert(name.clone(), (true, elems.clone()));
+                            scope.symbols.insert(
+                                name.clone(),
+                                MathType::Set {
+                                    ordered: true,
+                                    items: elems,
+                                },
+                            );
+                        } else {
+                            scope.symbols.insert(name.clone(), ty);
+                        }
+                    }
+                }
+            }
+        }
+        StmtAst::LetBe { names, .. } => {
+            for n in names {
+                scope.symbols.insert(n.clone(), MathType::CoordSys);
+            }
+        }
+        StmtAst::Define { lhs, expr, .. } => {
+            match lhs {
+                DefineLhs::Function { name, args } => {
+                    for a in args {
+                        scope
+                            .symbols
+                            .entry(a.clone())
+                            .or_insert(MathType::Scalar { unit: None });
+                    }
+                    scope.symbols.insert(name.clone(), MathType::Function);
+                }
+                DefineLhs::Single(s) => {
+                    let ty = infer_expr(expr, scope, file, vocab, diags);
+                    scope.symbols.insert(s.clone(), ty.clone());
+                    let base = crate::catalog::homonymy_base(s);
+                    if base != *s {
+                        scope.symbols.insert(base, ty);
+                    }
+                    return;
+                }
+                DefineLhs::Multi(names) => {
+                    for n in names {
+                        scope.symbols.insert(n.clone(), MathType::Unknown);
+                    }
+                }
+                DefineLhs::Tucker { core, factors } => {
+                    scope.symbols.insert(core.clone(), MathType::Unknown);
+                    for f in factors {
+                        scope.symbols.insert(f.clone(), MathType::Unknown);
+                    }
+                }
+            }
+            infer_expr(expr, scope, file, vocab, diags);
+        }
+        StmtAst::Objective { unknowns, expr, .. } => {
+            for u in unknowns {
+                let ty = domain_to_type(&u.domain, None, scope);
+                for n in &u.names {
+                    scope.symbols.insert(n.clone(), ty.clone());
+                }
+            }
+            infer_expr(expr, scope, file, vocab, diags);
+        }
+        StmtAst::Constraints { items, .. } => {
+            for c in items {
+                if let Some(q) = &c.quantifier {
+                    scope
+                        .symbols
+                        .insert(q.var.clone(), MathType::Scalar { unit: None });
+                }
+                infer_expr(&c.relation, scope, file, vocab, diags);
+            }
+        }
+        StmtAst::Forall {
+            var,
+            set_name,
+            body,
+            span,
+        } => {
+            if let Some((ordered, _)) = scope.sets.get(set_name)
+                && !ordered
+            {
+                diags.push(Diagnostic::new(
+                    codes::UNORDERED_FORALL,
+                    file,
+                    *span,
+                    format!("`∀` loop requires an ordered set, but `{set_name}` is unordered"),
+                ));
+            }
+            scope
+                .symbols
+                .insert(var.clone(), MathType::Scalar { unit: None });
+            for st in body {
+                check_stmt(st, scope, file, vocab, diags);
+            }
+        }
+        StmtAst::Equation { relations, .. } => {
+            for r in relations {
+                infer_expr(r, scope, file, vocab, diags);
+            }
+        }
+        StmtAst::EmptyPatch { .. } => {}
+        StmtAst::Opaque { name, .. } => {
+            scope.symbols.insert(name.clone(), MathType::Function);
+        }
+    }
+}
+
+fn domain_to_type(domain: &DomainAst, unit: Option<String>, scope: &Scope) -> MathType {
+    let to_dim = |s: &str| -> Dim {
+        if let Ok(n) = s.parse::<usize>() {
+            Dim::Known(n)
+        } else if let Some((_, items)) = scope.sets.get(s) {
+            Dim::Known(items.len())
+        } else {
+            Dim::Named(s.to_string())
+        }
+    };
+    match domain.shape.len() {
+        0 => MathType::Scalar { unit },
+        1 => MathType::Vector {
+            len: to_dim(&domain.shape[0]),
+            unit,
+        },
+        2 => MathType::Matrix {
+            rows: to_dim(&domain.shape[0]),
+            cols: to_dim(&domain.shape[1]),
+            unit,
+        },
+        _ => MathType::Tensor {
+            dims: domain.shape.iter().map(|s| to_dim(s)).collect(),
+        },
+    }
+}
+
+fn infer_expr(
+    expr: &ExprAst,
+    scope: &Scope,
+    file: &str,
+    vocab: &dyn Vocabulary,
+    diags: &mut Vec<Diagnostic>,
+) -> MathType {
+    match expr {
+        ExprAst::Number { unit, .. } => MathType::Scalar { unit: unit.clone() },
+        ExprAst::StringLit { .. } => MathType::Unknown,
+        ExprAst::Ident { name, span } => {
+            // Allow constants like `e`, `pi`, or declared symbols (including base-stripped)
+            if matches!(name.as_str(), "e" | "π" | "pi" | "u" | "p") {
+                return MathType::Unknown;
+            }
+            if let Some(ty) = scope.symbols.get(name) {
+                return ty.clone();
+            }
+            let base = crate::catalog::homonymy_base(name);
+            if let Some(ty) = scope.symbols.get(&base) {
+                return ty.clone();
+            }
+            // Indexed access via subscript: e.g. cost_j, amt_ij, n_min_i, or transpose W_teᵀ
+            let stripped = name.trim_end_matches('ᵀ');
+            if stripped != name
+                && let Some(ty) = scope.symbols.get(stripped)
+            {
+                return ty.clone();
+            }
+            if let Some(pos) = name.rfind('_')
+                && pos > 0
+                && let Some(ty) = scope.symbols.get(&name[..pos])
+            {
+                return MathType::Scalar {
+                    unit: ty.unit().map(|u| u.to_string()),
+                };
+            }
+            diags.push(Diagnostic::new(
+                codes::UNDECLARED_SYMBOL,
+                file,
+                *span,
+                format!("undeclared symbol `{name}`"),
+            ));
+            MathType::Unknown
+        }
+        ExprAst::MatrixLit { rows, .. } => MathType::Matrix {
+            rows: Dim::Known(rows.len()),
+            cols: Dim::Known(rows.first().map(|r| r.len()).unwrap_or(0)),
+            unit: None,
+        },
+        ExprAst::Tuple { items, .. } => MathType::Vector {
+            len: Dim::Known(items.len()),
+            unit: None,
+        },
+        ExprAst::SetLit { .. } | ExprAst::OrderedLit { .. } | ExprAst::Interval { .. } => {
+            MathType::Unknown
+        }
+        ExprAst::Index {
+            target,
+            indices,
+            span,
+        } => {
+            for idx in indices {
+                check_one_based_index(&idx.start, file, diags);
+                if let Some(end) = &idx.end {
+                    check_one_based_index(end, file, diags);
+                }
+            }
+            let _ = infer_expr(target, scope, file, vocab, diags);
+            let _ = span;
+            MathType::Unknown
+        }
+        ExprAst::Call {
+            callee,
+            data_args,
+            role_args,
+            span,
+            ..
+        } => {
+            for a in data_args {
+                infer_expr(&a.value, scope, file, vocab, diags);
+            }
+            // If callee is a declared function (e.g. x(t), f(x)), skip catalog role check
+            if scope.symbols.get(callee) == Some(&MathType::Function) {
+                return MathType::Unknown;
+            }
+            if let Some(info) = vocab.transformation(callee) {
+                for ra in role_args {
+                    infer_expr(&ra.value, scope, file, vocab, diags);
+                    let arg_sym = match &ra.value {
+                        ExprAst::Ident { name, .. } => Some(name.as_str()),
+                        _ => None,
+                    };
+                    if let Err(d) = resolve_named_or_homonymous(
+                        vocab,
+                        &info.enum_id,
+                        ra.name.as_deref(),
+                        arg_sym,
+                        file,
+                        ra.span,
+                    ) {
+                        diags.push(d);
+                    }
+                }
+            } else {
+                for ra in role_args {
+                    infer_expr(&ra.value, scope, file, vocab, diags);
+                }
+                let _ = span;
+            }
+            MathType::Unknown
+        }
+        ExprAst::Binary {
+            op,
+            left,
+            right,
+            span,
+        } => {
+            let lt = infer_expr(left, scope, file, vocab, diags);
+            let rt = infer_expr(right, scope, file, vocab, diags);
+            match op {
+                BinOp::Mul => match check_matmul(&lt, &rt) {
+                    Ok(t) => t,
+                    Err(msg) => {
+                        diags.push(Diagnostic::new(codes::SHAPE_MISMATCH, file, *span, msg));
+                        MathType::Unknown
+                    }
+                },
+                BinOp::Add | BinOp::Sub => {
+                    if !units_compatible(lt.unit(), rt.unit()) {
+                        let op_str = if *op == BinOp::Add { "+" } else { "−" };
+                        diags.push(Diagnostic::new(
+                            codes::INCOMPATIBLE_UNIT,
+                            file,
+                            *span,
+                            format!(
+                                "incompatible physical units for `{op_str}`: `{}` vs `{}`",
+                                lt.unit().unwrap_or(""),
+                                rt.unit().unwrap_or("")
+                            ),
+                        ));
+                    }
+                    lt
+                }
+                _ => lt,
+            }
+        }
+        ExprAst::Unary { expr, .. }
+        | ExprAst::Postfix { expr, .. }
+        | ExprAst::Norm { expr, .. }
+        | ExprAst::Abs { expr, .. }
+        | ExprAst::Sqrt { expr, .. } => infer_expr(expr, scope, file, vocab, diags),
+        ExprAst::BigOp { var, set, body, .. } => {
+            let mut inner = Scope {
+                symbols: scope.symbols.clone(),
+                sets: scope.sets.clone(),
+            };
+            inner
+                .symbols
+                .insert(var.clone(), MathType::Scalar { unit: None });
+            infer_expr(set, &inner, file, vocab, diags);
+            infer_expr(body, &inner, file, vocab, diags)
+        }
+        ExprAst::If {
+            cond,
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            infer_expr(cond, scope, file, vocab, diags);
+            let t = infer_expr(then_branch, scope, file, vocab, diags);
+            infer_expr(else_branch, scope, file, vocab, diags);
+            t
+        }
+    }
+}
+
+fn collect_patch_idents(expr: &ExprAst, scope: &mut Scope) {
+    match expr {
+        ExprAst::Ident { name, .. } => {
+            scope.symbols.insert(name.clone(), MathType::Unknown);
+        }
+        ExprAst::Binary { left, right, .. } => {
+            collect_patch_idents(left, scope);
+            collect_patch_idents(right, scope);
+        }
+        _ => {}
+    }
+}
+
+fn check_one_based_index(expr: &ExprAst, file: &str, diags: &mut Vec<Diagnostic>) {
+    if let ExprAst::Number { value, span, .. } = expr
+        && (*value - 0.0).abs() < 1e-12
+    {
+        diags.push(Diagnostic::new(
+            codes::INVALID_INDEX,
+            file,
+            *span,
+            "index 0 is invalid: .math uses 1-based indexing",
+        ));
+    }
+}
