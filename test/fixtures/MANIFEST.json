@@ -1,0 +1,1889 @@
+{
+  "groovy_math_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+  "count": 269,
+  "fixtures": [
+    {
+      "path": "models/decoder_ops/config.json",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 3580,
+      "sha256": "cbacb2b466ac37b0f4b934bf42a5cbcb6af46780d35c59130c013035ded79c4d"
+    },
+    {
+      "path": "models/decoder_ops/dtype/golden_bf16.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "55aa94412f49b9c5609cae25e157f7fa14fb84d8e457d3262444d42470042ae9"
+    },
+    {
+      "path": "models/decoder_ops/dtype/golden_f16.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "948853f946007c7e88bfd54337f1a53720fcff67bcb140ca64edc7bc553da225"
+    },
+    {
+      "path": "models/decoder_ops/dtype/golden_f32.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "ee50d7ac09d714bfce6d4af5be063e31afb1043d71015eb7cb06ae5818d24102"
+    },
+    {
+      "path": "models/decoder_ops/dtype/golden_f64.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 8320,
+      "sha256": "f4dc3a37006ce3e12ea685ca1386fb409743bb2fe398b045c825726e59049a59"
+    },
+    {
+      "path": "models/decoder_ops/ops/concat_swapped.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "853da94a5e9d41c959071d8fa8a4acf19945049fca693056396e6606c8c0348c"
+    },
+    {
+      "path": "models/decoder_ops/ops/dropout_eval.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "90a027a476e899c519093a360e50b12c2aba6d0412b959ea89dbb72fe8450b83"
+    },
+    {
+      "path": "models/decoder_ops/ops/emb_ids.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 224,
+      "sha256": "cc2dd149a91347ed0bcdbba8583df1c35c7d619399b685366067d7972f2bedbc"
+    },
+    {
+      "path": "models/decoder_ops/ops/emb_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1408,
+      "sha256": "c267aeb6c898f06ef413b3adbf18fc67559d61fefcddbd87d1401823edabab53"
+    },
+    {
+      "path": "models/decoder_ops/ops/embedding.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "a1cde36e5006048d39d4a26720503a5c6e4c3ae69d4c1301b768f1879e1d02a4"
+    },
+    {
+      "path": "models/decoder_ops/ops/gelu_tanh.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "4ab73b33a8cd83ccfeb8e17c141f3e917a4a3b1807fd8c42dedf94abf823c2ad"
+    },
+    {
+      "path": "models/decoder_ops/ops/ln_far_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "ba9e0c487f30ace35f855c7e4e1aa4df45b9677875cb8be060c8fa8c13666384"
+    },
+    {
+      "path": "models/decoder_ops/ops/ln_far_eps.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "1a4f43e9fefcb1476f95afda374b060e8a37c60a8906bace4ff258aff2a858ba"
+    },
+    {
+      "path": "models/decoder_ops/ops/ln_far_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "8b832721442cbe1d7727244f430cf63e39736534cf43c56b064a91af4b8f48b6"
+    },
+    {
+      "path": "models/decoder_ops/ops/mean_dim0.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 512,
+      "sha256": "d9dce701563be670eea665094c52d5860ac468b31cbbca27efe8142e9febe3f1"
+    },
+    {
+      "path": "models/decoder_ops/ops/neg.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "58a9d418875e0b006f8376b1b34b73f28f4b7285c820b8e304020e2b6ace62a6"
+    },
+    {
+      "path": "models/decoder_ops/ops/positional_encoding.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "248633ae510dfb198901bd191d8fd6d23c3973feb0ba014bd2567b8dfa228b29"
+    },
+    {
+      "path": "models/decoder_ops/ops/positional_encoding_ts100.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "e74db2df5cd43bf78d9049aad1225d4f791ff68ec7a94564830258fb4820e1e1"
+    },
+    {
+      "path": "models/decoder_ops/ops/pow3.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "1a7924a0c4f081c1933bf89a951031c52fc28379b567727a982d1c5994e766d0"
+    },
+    {
+      "path": "models/decoder_ops/ops/rms_far_eps.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "fbc3ee95e0a5b43422e393a6a9ca47b1fe1fa0481c3fbfebdf35d47fd2205d95"
+    },
+    {
+      "path": "models/decoder_ops/ops/rms_norm.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "4317682907c2e3c9f70fa9888a2e05118d888eb2b88361a6b0d38a2434fd5e65"
+    },
+    {
+      "path": "models/decoder_ops/ops/rms_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "a6ccbf7e08f921eacc07e7d658f0e30094682e80c63b0f9bcb0bbc07fda3ba80"
+    },
+    {
+      "path": "models/decoder_ops/ops/rope.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "3cc9e02a7d8ccc20ef6f4503aa980e041b4d2db2648a4edbe53d93310e2f51ff"
+    },
+    {
+      "path": "models/decoder_ops/ops/rope_theta500.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "46b26619cea830de2d21a8dcaceeb60a51609c1f6d18f1e5c7c5b447652f28f6"
+    },
+    {
+      "path": "models/decoder_ops/ops/rope_x.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "10bd3643cfc673962a180bb86c332e700cd0eb2292ad1a1b6b3db52aa16d5fdf"
+    },
+    {
+      "path": "models/decoder_ops/ops/sdpa_scale03.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "81aa7c5833dc7ec1ee5fc4fdc9972fba1b98744482d63c892f0bb3fb5f212baa"
+    },
+    {
+      "path": "models/decoder_ops/ops/softmax_dim1.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "ef4598a3611a55af2bf63ec7b7387840f30818dc7a66ee843cdcbad873b9d24d"
+    },
+    {
+      "path": "models/decoder_ops/ops/split_first.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 416,
+      "sha256": "f5a8c3f92dec6185fe2a1503abb2d9b97af6cd7bf0f4d4655eafd1e594972817"
+    },
+    {
+      "path": "models/decoder_ops/ops/split_second.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 608,
+      "sha256": "9de22da932a02bd9c476319999a6af544d92e57b2eec8ba2d697c25ebd073f20"
+    },
+    {
+      "path": "models/decoder_ops/ops/swiglu.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1280,
+      "sha256": "12bc92b8249790ce0576fd6b614e97bfd94d842df0ca2c1176b2c9eb31a20ff7"
+    },
+    {
+      "path": "models/decoder_ops/ops/swiglu_w1.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1664,
+      "sha256": "55dc31d02dbc9456d6df945b7c4e5e31e644384b104e55476ea044e87d1a5c46"
+    },
+    {
+      "path": "models/decoder_ops/ops/swiglu_w3.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1664,
+      "sha256": "22aadd9ab1c7e6c26d0d10ea8c1bbdddbb608d8c78dc88cd7d5e4041f675a1fc"
+    },
+    {
+      "path": "models/decoder_ops/ops/x.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 896,
+      "sha256": "90a027a476e899c519093a360e50b12c2aba6d0412b959ea89dbb72fe8450b83"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_ff1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "0e6260844f3a5e83a7ba35eebf02d9a3c8231f56b2eed369cfacd1040ee6e282"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_ff1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "0ac412931c2a43c46d731b75c495dae2e2e69303f3ef85568cd4fbafde3e14f6"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_ff2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "cdf8727f8609cd761cdc7e57986df06122339414ecc1bf2dc23d58180312f465"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_ff2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "9145d2e2e6a82cd7476696a42c565507c345e06b3fca4ad7fbc8264707281bfc"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_k_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "87e121c3b38b0f5a3a760d9eb80bec63f933661ae1edf9f394dc7d8403ef881e"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "24fab2d45785f6874206d27b9a34d23d47d38c8a06519a5ed582fdf2abe7b639"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_ln1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "29b646cd6c5dfd14f7d24ef531be2f9dbf91dd944df86b65ef2a26d22d418255"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_ln1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "010d538e2d88c241a2bb7cb19a061559b83f04e6497ae9174f3603fc85cf57f6"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_ln2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "6abcb423490becdc2e0ec9868d455c494f588d40c378bc1ea61b11e149996806"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_ln2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "a93d8cb8112f0e753c8668f183b5f4a1760b0194399bda3b5f659cd110b9f6f3"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_o_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "fb31d345fe4d154178e4ea0244da0336e655295921a45f0bcc46b567e0d23c0f"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_o_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "3b318b8b64bcb0d61a3c8e41b716a295664397fd92bdd093cbe786ce3d05914b"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_q_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "e14928baad1fba8d64f66d2ca4ade01397da18b488dc15ba05be480bd7cbbed3"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "95186644086154c85446742165c8c477fce378ac685cbd87560e7e20a59cb882"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_v_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "f1c23dc0261ff003c9025965df8a16bac8ef0039e59470fabf70ec9790bd7ace"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b0_v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "0aa9fad1036e5a90e3a83322e8edd64c91ab368f871a7daea74993aa6a6a4e9b"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_ff1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "beef32f2556397e712504238efd82a165c4d9feafab8a8ee561329c6d5ffd755"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_ff1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "34dba25c57a4e8f8f1d6f3cbbda18fc43bb7c8ef00146dbfd09dc1f722251a3e"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_ff2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "fdf07ddeae2b0c5980ab5b9d634e01aea8a5d1f107e28537499326488b45ecd5"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_ff2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "91b160323bbc2cd4fbb0a09a81f5013249713acc754139800ce5c10b159b53a7"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_k_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "ee8d6a7d0610f4fbff4d66d7e4e7f7054f933fcbc8f5151d385143c170ef8e93"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "83cdba617975efe79423bc1dd811b7aba03be135a2731d342db44a63bef1a3b8"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_ln1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "138aeeaa31f9e5ec08990872454110b73b5ca20324faa70b64c74e849e31e401"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_ln1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "38e1b3f49816ae08fffec27edc1f77e6c906d1cca129618a20f1be3023ad84dd"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_ln2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "07d9ad8e61f6880486616c1afb07eaab0d50aafc645276cfe673eae67460aeb3"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_ln2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "a17ee8b694f2a74c6e6b4d668ac48a1af3060c50488094c9b271dc31589a637b"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_o_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "b1591746c0cf4c2b939ebbef2edb1a298c65b4ea6554f57fe5e163c0ada4abbf"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_o_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "b7d4281abd0d91e19cdb23b3aaaa114eca3f97943466c8965194d7897145711e"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_q_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "eec552d3d219f437b6e820ca134eb8373dfe1b553b7306aa386ca97262c7e1a5"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "dbd539a5616e48125623d11801ac28e63a0f6774640b089abb2fa67afcf2f9de"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_v_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "145e2dd6684d40965fbf58adf268a64938b94d0bea4ef5b5c8f7ea9dcadb76f1"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b1_v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "044b0baa48d8634bc3545a5be87c063fb297bfe95e40d1cc667ed0d4e410aedc"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_ff1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "d725ee0a8b715d958d7c903281e2876ebf36273bfdae37d43e96642d5113907d"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_ff1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "761cd3d69e7d22ec6b51dd1fd8aadd8163802175e7bc8ee62854052503a23145"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_ff2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "10f01002939c44bf886eaf060f353ec730c9bdbee4b049fd698a0a5ebcb394b1"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_ff2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "b85589001493f737cc7810a1a24acea3c5f406de8f49e79de0cecf8bf4c40a69"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_k_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "ce1ca09c3ad906650e53ebcc24a99baee3d6e2f130add9be86172e61aec9703f"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "a269318fbe19bf520cda627b9d4eb0a508fde3ee9eece127bd818dc1f8cff136"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_ln1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "b130aeb98bf4b394b6b485c444256cb716a415344abc04b24feee472e42ead3f"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_ln1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "a99e900552221a262a86698d21a818f957c73d2d8ab9c6385cfca0b970a0fa9f"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_ln2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "25e7cf606608a9da046bf53840be6f2f28e11d787a7e2f846c59f97c6016ab11"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_ln2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "9c93ab1b7c93fcc093b79c3feab14e867c10003f7172a37aaedeccadb292ac23"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_o_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "c4386419340c25d429199b1417be628d9c48da74dee9a258c042d224339dbde4"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_o_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "c28542b33868598ffead69b4e98be8bf7f1c19a9bb46e68f49f67834ccc70c46"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_q_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "da6cf6e8ee930f638c25f4941f9028bb7200ab900a3f635ab393972209c26b68"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "419d66b4e321d225464dbe34a09daaedce66f8addb9d765a59f1986efd7c5e1c"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_v_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "c9eaf824758fa5d236efc71242b4831cf815ad4a59d3183a5e6e2d3827ca26ff"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/b2_v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "6612f5f9dd6c02c8a5adcb38ea35d3b52802fb2e6bae689fde992ac66c17dd49"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/causal_mask.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 324,
+      "sha256": "86e795a378fe6de805a5808d950696aa4095d073927cb1c571ac1fd9ac2a2ad4"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/config.json",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4986,
+      "sha256": "3250871bc35ded0438bd7ccee54cb62a325ceb07194bd2cff54079581a8d0580"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/input_ids.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 296,
+      "sha256": "307abadcf58c7b6df021d5ee2c83bab4b1d5e61916d275e2d43b9f6abc199f49"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/lnf_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "2f2d87a743a828f8ab0a7bd831f8ffa70b3e3c80d84df6cce346353208eb011c"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/lnf_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "0801387ab917ee8a26e5b948ff57060fd5f716b425e1f3375c93fa31d50aa365"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/logits.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2648,
+      "sha256": "f7b8ca7bc916b08fd8ae40bb9798f1a728f511cc19dca1a01ae1cd04c56d682c"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/wpe.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 576,
+      "sha256": "5bed2812350d939f72209d0c6b0325e7b586857b2557f4e9d2f942254a8eb52a"
+    },
+    {
+      "path": "models/decoders/gpt_seeded/wte.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2048,
+      "sha256": "fc2a17562f33be9b067d13e9b468faed27e86a2afa9b3d0c1dd5f336fbe9b827"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_ff1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "0c8c838dae736c00918ff7ef775237fb527f942ddc61dace272982d1cfdd9c8a"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_ff1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "ab23a9f52946f6154f0b2e120e7d79e999bf8084f23b2b50a9eee29c1c40ba6b"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_ff2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "96ede21d0d095e7dd9d7068ae84fff878f3227fafe062de05165125d2b20be90"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_ff2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "8bf63c50e8e3e5fdd774cf1af068d64b9d66440f6595d69b717f19be120d0773"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_k_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "6c5d533770e0f843c57a428b83f1df4140492d2df85ee5d480ea2cd81fa6896b"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "323846501b96255b49c369b9c8afcbfbeb5eadea939c45f4cfe93f94b980818d"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_ln1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "ab8c265ed58f765acfcdfd7737359b745b4c4d22394a7869e1f310f090072579"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_ln1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "35b93744867df9db99a50deb7a8958082e26ab00aacf3293953c4f354ee710ba"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_ln2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "88d01f403f1fad83e3f5c787fd94c7938531e5d6020d006343c0b201dea933b8"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_ln2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "f41fa2ba2e69df51fea96af5ad30fe39cf0ba9eaf8d08c5a47ea1a22c8e430a0"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_o_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "879c4de63d1ab89d2016b312677f640b02f0d9647f39195ea6243e34b534da04"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_o_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "46927f44dc8aa609868958fc49b180f35efdaad4a953bd66ee84a1c402a13f58"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_q_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "98b7f8ff904c3d0001fbd1191f9e1ad5a2b4b7e68a77080dcf20b43eeb0f418b"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "d22d82d21bf292fd334e1e2320154e57e0571777b64d672132871ff0be89799b"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_v_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "47acaa0fedd5e17ea3b08497ba10fc8e33e175a8a1499eb8dad70171ee12a224"
+    },
+    {
+      "path": "models/decoders/gpt_small/b0_v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "3bdae161e89988797336e0cfcb2c233f76a8bcfa9a05bc90426155b665ff8966"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_ff1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "cf8f71f76428e6939fa0698cd0f3286eeaf1c88f771be2da73aa1584868b017a"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_ff1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "319565a0642776553dde57a005e15937577f46763b81a5d0abbe67bc51a6e01a"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_ff2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "f77d99be34dadcbea12b58858bea2a7c24ec84a551f6954b9c57c46f438b0101"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_ff2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "f8d581e3ac3bc69078c4bf18f2719ce6de18cf886d4e5a9a95ae846b7ab63c99"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_k_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "1a59229a73828acaef85012a1f63aaf0f361cd99f5fb8a804a5c40c948ab64f2"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "e8366db8f2b9b580d10bc9cafd28044769804e75a4dfef801149101be416b39b"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_ln1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "3d44bfd342dfac0847f15297c97f022d846cb874ccad1cae6011ce0a1ceb6d93"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_ln1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "874f7893f9c3be43e6e5866b844c708d0939c777ffa11b6fc52fe6d0417450b8"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_ln2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "664f81de899cbf949931a990577640eb4b2efdc097a756fbb75f9e8dcc3e493a"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_ln2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "0a00eeb582e7095848bbe0bd1cc26d84fd43573859aa5e60408612ba77db6a1f"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_o_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "9942065f136c71606a3bd1d69ce5074f679de8e8c94176fd72be92c3a24f94da"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_o_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "505467515d8fbd3eea46852c7d448000c890de3af8a868a191f05f9496284940"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_q_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "a921ee316b83db9662df07c99036fbfca21c6dea4842380c831dfe37090c3f70"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "02b2b88e88e0bbacbefd9071fb309ef830fd72e6e6c767b0e345211f8b93895c"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_v_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "58776a49b33ba01631a620683f90ea7a2e4b54d1c4176b9f435d5e75286b8635"
+    },
+    {
+      "path": "models/decoders/gpt_small/b1_v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "773dc7b179c6664a2664c904ded7dcf20e9f0777718291af1ddf88606966879b"
+    },
+    {
+      "path": "models/decoders/gpt_small/causal_mask.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 272,
+      "sha256": "83f6da7c13f67a87b94e98f5dc5453bacdba92538edef20ec900dacd54d72f3d"
+    },
+    {
+      "path": "models/decoders/gpt_small/config.json",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 3594,
+      "sha256": "e80048c5f4e4bc7180f9d0ff39b1260be7e745d4a774ea8010188344d588da4e"
+    },
+    {
+      "path": "models/decoders/gpt_small/input_ids.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 224,
+      "sha256": "4c53b8d7c1291ff9b35a5e0933bc7dc0a2bc6f1d36c400a1313efad2dea83365"
+    },
+    {
+      "path": "models/decoders/gpt_small/lnf_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "e5efc67c26202db41e1d2cb0bafb15a5c103a220f79da18916c9624b332c072f"
+    },
+    {
+      "path": "models/decoders/gpt_small/lnf_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "596387174706c67391d58bb295460868d3981b5941e45aace01fada06edc5e08"
+    },
+    {
+      "path": "models/decoders/gpt_small/logits.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1280,
+      "sha256": "cccdf055e419df8232c13c4906585d9ffa013eeab7d78eae3d8f8a88a7103585"
+    },
+    {
+      "path": "models/decoders/gpt_small/wpe.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 512,
+      "sha256": "28adb2fe460ca037e891f64be982f45d1365b2b44ef4fd705fa4a700e38fd8ea"
+    },
+    {
+      "path": "models/decoders/gpt_small/wte.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1664,
+      "sha256": "b0cf68bde12101b8a7b33b52231c132afee918d54ad7212b96a84c4de989040b"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b0_down_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 3200,
+      "sha256": "49e04742434a5ce05c6c109d3c466ae5f809e5d68f30b43abb52aded6097082b"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b0_gate_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 3200,
+      "sha256": "0b404b3765335b72074f1c57529ac12a0446af6c4792518647bc6db0f8136eb8"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b0_k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "9b176c52b6d549f5d6dd22697f27f295c46d457c1dac12b37033306fd3cee044"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b0_norm1.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "36cb5536ef9487ed8c7d6777c67f7635ff580ee31eba32aa4a7e4464279e4d9e"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b0_norm2.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "7986f1ca34b3e2b196521914fb9ff2a3401a61c6c32c6ec123d42d8d0fbeb342"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b0_o_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "515bf16c0aaff3786d72e99ea8303fda814526c1c73f9efe9bef14484d2e477f"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b0_q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "482be4b489ccc0bacdb9aa5f382f579169ec55b604bd43e1d50016e9728f8bbb"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b0_up_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 3200,
+      "sha256": "8dfbd60652f7cbe396cd482e3689f7e416c9ba28a86367079111c6b34e65c2b1"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b0_v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "703b5d0eb69702f487ddfdce86ed1045aa00c9160416aa3a9aa099c86a1d3a94"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b1_down_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 3200,
+      "sha256": "70caa9786aa83cd3eeb9090c91d64f9ea09839a7f987a0857c7ccf9dd3b10de3"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b1_gate_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 3200,
+      "sha256": "c5edf9fa0866db306b7e6229e8fd14c34515fc3cfe0673c901f1b2ee3c54dfca"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b1_k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "622256412bf37005f16c85d0b27b15daeed994489378fcd13c3d83bcaaba315b"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b1_norm1.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "2e312b5be724ee0f9822fc3d1dc56c1175e073b96cecf150978a7ad45927334c"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b1_norm2.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "870ddcf058434d4daf4e8cdf817180114f8796c073fc6176f4bdd5832913cd46"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b1_o_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "66cc74ae9b143260b5a393d99179b5e4195aaf85707bd966d13cde65f7e1ff20"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b1_q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "e9879b081fdc0f5f2e8570e5dea14703a04eb164706fe65ff434678ff740b77c"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b1_up_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 3200,
+      "sha256": "fe543487a269a309f3903a27e47274a31f5dc491e750abfbdf91c3265d1f6ab4"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b1_v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "39c3b2ae8fe4d7bdcd472f7983907e4263884c66546956aa68eb76d793301c81"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b2_down_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 3200,
+      "sha256": "5ccf8d7db1d4ee30b2ffb44c4523db3223a7077a6e2dacf37cfdc50064033f54"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b2_gate_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 3200,
+      "sha256": "e0f45a13d1a371dfc45085334b98b624a085bbbb94a2f943fc177d27ba80af75"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b2_k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "50a5b08273f55b02aa342fea148f96c6d15f4a570bf547f4585e9d6c747b7cd2"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b2_norm1.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "9bf6defe782ecdcf075c0d8e9288516f3b5a4dde04518f21213819bceac222ac"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b2_norm2.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "b5a775da00a95659f5ebd32f9360e71a7858b5b5332bf202e976cdcd72b3f562"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b2_o_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "e1ea3d1807bfb0896feb4c9f6e5314ec2e0234d12fa945137a8d33b4303cae54"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b2_q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "e9ac9281ee5bd34975975558e783b2b8347027a5f5f0fa564168fdbc7eda6004"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b2_up_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 3200,
+      "sha256": "be98ff744dcb9b1efa1b99fc6cc8dec2eb648ca64ba7939619cb13e00edf0867"
+    },
+    {
+      "path": "models/decoders/llama_seeded/b2_v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "149ca887358f65da193fa466d2485de36f0d68ac78f212dc70dbb0e93f03fce5"
+    },
+    {
+      "path": "models/decoders/llama_seeded/causal_mask.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 324,
+      "sha256": "86e795a378fe6de805a5808d950696aa4095d073927cb1c571ac1fd9ac2a2ad4"
+    },
+    {
+      "path": "models/decoders/llama_seeded/config.json",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 3111,
+      "sha256": "79281cbf8f80a6f31459099a6277274bc9d984be2514b3b8b60e40e527aafedb"
+    },
+    {
+      "path": "models/decoders/llama_seeded/embed.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2048,
+      "sha256": "2252fe01e1d99c2ebb1793ae005eb4f7d9e3596e8e5699e64c8e1e2bdb9f53c3"
+    },
+    {
+      "path": "models/decoders/llama_seeded/head.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2048,
+      "sha256": "e76c18602326572b75e88ab0a72d2e775e8de1da8c1fa37cc93e17702c27f4d6"
+    },
+    {
+      "path": "models/decoders/llama_seeded/input_ids.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 296,
+      "sha256": "9ea1d6a5aed962605331cddf76dfefcdde8f929d7b8cc2f1a933e40f4ec179b4"
+    },
+    {
+      "path": "models/decoders/llama_seeded/logits.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2648,
+      "sha256": "53928675e012d215022a934856ea11053224189df70c7d3e41d01a5ec3e59a76"
+    },
+    {
+      "path": "models/decoders/llama_seeded/norm_f.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "4472020a8fc5d2b61efc207cafd073eb9edea7e587d365012cfdc6e06900a9aa"
+    },
+    {
+      "path": "models/decoders/llama_small/b0_down_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2176,
+      "sha256": "9b9d9cfe98c67fbfb668cccde08031c6209bb3f579e8c86220bbfd89e2713d86"
+    },
+    {
+      "path": "models/decoders/llama_small/b0_gate_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2176,
+      "sha256": "98ba28b919de29d2bdc619cdbf2b9648b01ab3e9718e82ca359e2f92c5214dca"
+    },
+    {
+      "path": "models/decoders/llama_small/b0_k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "92461da1aed3cb0268d8d6cad36686c90199e4eb80b23bae6ae9739e0bb49c9f"
+    },
+    {
+      "path": "models/decoders/llama_small/b0_norm1.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "49e850eb91d7879be1db5407f47a49a0fd51b53ddd8d9e22b4678a63c1f6669a"
+    },
+    {
+      "path": "models/decoders/llama_small/b0_norm2.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "47130a4262472c5e6e9f3992172600cf523a1648ff7c554cbd56b546c6988ee2"
+    },
+    {
+      "path": "models/decoders/llama_small/b0_o_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "a2867ee9a4b7e2b1c1287a5112cb99c57c4a466cfbe4c91ecc92f1164cd4ffd4"
+    },
+    {
+      "path": "models/decoders/llama_small/b0_q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "21d522857142d693fd81003ec258cf5fabe43dc535275fc3939c42930261a7f3"
+    },
+    {
+      "path": "models/decoders/llama_small/b0_up_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2176,
+      "sha256": "05aeb359f5ba755ba8b9e3a0709856b7daec96a57c650b1223a564ddfd56efab"
+    },
+    {
+      "path": "models/decoders/llama_small/b0_v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "eed3c4f8c37cf777bd6f9ab3c6fa96371d8b8beae5d659eeaffadcba4be0d62a"
+    },
+    {
+      "path": "models/decoders/llama_small/b1_down_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2176,
+      "sha256": "eac61b0c972068bedbc63726db441e9850fac8b154cf23fff88e00f818bda7c0"
+    },
+    {
+      "path": "models/decoders/llama_small/b1_gate_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2176,
+      "sha256": "b6bd7df77c58fa4440df294a9635990f2fbfe5c61a6ffa269c9c21fe35e5d2dc"
+    },
+    {
+      "path": "models/decoders/llama_small/b1_k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "0b6268e7d8ced5c344d6393793b36a5aa643dffd77d6a8414738e31ff7622aa0"
+    },
+    {
+      "path": "models/decoders/llama_small/b1_norm1.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "53a29e8fb5c6ff76511cef73bf7b1528a3eb9b418a6306c92eb16af905ca2766"
+    },
+    {
+      "path": "models/decoders/llama_small/b1_norm2.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "30b51a7079a44944738871564f5232643fdc30092c2f6b37eb5ea6e177633e41"
+    },
+    {
+      "path": "models/decoders/llama_small/b1_o_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "d806d79a5a7a516bbe92dc425c4fc7127c3ac1ac24935cd23f720c192ae6a155"
+    },
+    {
+      "path": "models/decoders/llama_small/b1_q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "576ba278007339f98803766a337218734cead64107f00f9b47d2816a2a3dc9bb"
+    },
+    {
+      "path": "models/decoders/llama_small/b1_up_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2176,
+      "sha256": "44ee752c46a515793d685472240a04941acaad16b5b705cc66ba571e8dcedd3d"
+    },
+    {
+      "path": "models/decoders/llama_small/b1_v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "d28f644d6b336b4f74ff267b034fd401a9d85e3a5cfd0f4175d72f649faead46"
+    },
+    {
+      "path": "models/decoders/llama_small/causal_mask.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 272,
+      "sha256": "83f6da7c13f67a87b94e98f5dc5453bacdba92538edef20ec900dacd54d72f3d"
+    },
+    {
+      "path": "models/decoders/llama_small/config.json",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2326,
+      "sha256": "68292547334b4b9c7b1439f6675a69fc1876b7b4fea2c0d2b5e45f840391c25d"
+    },
+    {
+      "path": "models/decoders/llama_small/embed.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1664,
+      "sha256": "d6bb4815b8ecd62bb572d584d457af2f3961c3cd46375f96bdefe8433d52d301"
+    },
+    {
+      "path": "models/decoders/llama_small/head.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1664,
+      "sha256": "bab33bb1bf83f9059ac779a27a92eef85e17da6916a2851e5536e4c3a003e8e1"
+    },
+    {
+      "path": "models/decoders/llama_small/input_ids.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 224,
+      "sha256": "838ce04acb771444f3b5f6dacdeb728f6bd5f1688c99c5a3301175dfa65f3737"
+    },
+    {
+      "path": "models/decoders/llama_small/logits.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1280,
+      "sha256": "48ba793a2fe5e928e6cb146139ddac620a5d87aa9c43dd4c3d205d8f64042dcf"
+    },
+    {
+      "path": "models/decoders/llama_small/norm_f.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 192,
+      "sha256": "8938ddde333eb0446f1787f548daa2aa37c23a7bc1dcc3e51ded98c8992fd90d"
+    },
+    {
+      "path": "models/safetensors/config.json",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 674,
+      "sha256": "ba3f277392ce319fd00e448fa46a6675a0266c1865dd18f0123c5d4f82cbb25f"
+    },
+    {
+      "path": "models/safetensors/expected_weight_bf16.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 176,
+      "sha256": "f8498d925b8819c20ff0a16f658a1624302e814fefc24997c00a6b5bb002aa38"
+    },
+    {
+      "path": "models/safetensors/expected_weight_f16.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 208,
+      "sha256": "110e2223acec7e49360a889e9d7a6a3d5737fbf621a3afc6dbaa6fcb21ee6fe0"
+    },
+    {
+      "path": "models/safetensors/expected_weight_f32.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 224,
+      "sha256": "f34b4a1a79506fbde8fd48e85cf8bb09b0c8bd612199f83ed248d57e58a32c9e"
+    },
+    {
+      "path": "models/safetensors/fixture.safetensors",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 336,
+      "sha256": "13cf4dfccdd2a7d1838a571a98ebd0cd7c53af43dcd6eeff76856f94e7c8f5fe"
+    },
+    {
+      "path": "models/transformer_block/config.json",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1682,
+      "sha256": "a42bd9a8dbbd67c008ec9085c5018928bd5bc8cb19fe48e02cc5b18e8367309c"
+    },
+    {
+      "path": "models/transformer_block/ffn1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "37d91b8081891abdabac1390caa8675d832748a1658c049598e7093780997543"
+    },
+    {
+      "path": "models/transformer_block/ffn1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 65664,
+      "sha256": "0244b5b77dc24ab0e5c95276e782036434b821c27ef97e748cd68bb570036eaf"
+    },
+    {
+      "path": "models/transformer_block/ffn2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block/ffn2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 65664,
+      "sha256": "973db1d5dcb0cd0c8c8bbd64ece7429fa83e7c4846f6184c34bf1b5d50d9d01b"
+    },
+    {
+      "path": "models/transformer_block/golden_output.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "f1e1fd07f6546d39fb1b0b13b040e72bff8d872c3c3a29fed324b7254c8908c2"
+    },
+    {
+      "path": "models/transformer_block/input.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "acf404dc75c8fa45ee7a038bf091dbd3bdb66f1fb61f22a076e594dd3e0feeb3"
+    },
+    {
+      "path": "models/transformer_block/k_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block/k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 16512,
+      "sha256": "7578b2fdb3d0dd29698d636bd4dc7b7df6f45d82418e54d7cdea45934bd61c9d"
+    },
+    {
+      "path": "models/transformer_block/ln1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block/ln1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "6780a745927e99d0124f0ae7d670237203270298fe1e697b9c6897795d64f257"
+    },
+    {
+      "path": "models/transformer_block/ln2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block/ln2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "2edf033e8201586dfa2c7ab82690fc2bace9bc817ac643b4242c8544fbf72b5f"
+    },
+    {
+      "path": "models/transformer_block/out_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block/out_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 16512,
+      "sha256": "94b71e1d10315d4f632b39f0c84f0b0eb2f96a2066f7df39f647261b5f87a582"
+    },
+    {
+      "path": "models/transformer_block/q_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block/q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 16512,
+      "sha256": "ee5e7f71edef4b0127769ad4365759402e1fd96bbf830e097a0c1546f2671ff4"
+    },
+    {
+      "path": "models/transformer_block/v_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block/v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 16512,
+      "sha256": "b41dec8531c599fc2e903c8a963518b781d2ff6e1525665a69252fbee0d04d8e"
+    },
+    {
+      "path": "models/transformer_block_config2/config.json",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1683,
+      "sha256": "2effdc1aa59daf92e754b1d6beb5ebef79749af6183d67af3e1fc3966d8d275e"
+    },
+    {
+      "path": "models/transformer_block_config2/ffn1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1664,
+      "sha256": "43a5060f22d41a5272ac3c2ff8ad8ab2eec8f71bb37c9e816380aff03afd2a32"
+    },
+    {
+      "path": "models/transformer_block_config2/ffn1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 147584,
+      "sha256": "7d399663ba0cf2a734c1344076beae8931968aaee08c06da8ce5010525de6e65"
+    },
+    {
+      "path": "models/transformer_block_config2/ffn2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 512,
+      "sha256": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912"
+    },
+    {
+      "path": "models/transformer_block_config2/ffn2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 147584,
+      "sha256": "822934f8c66614425667dc63d5e184436c94ada81f6b6dcd95bc8438ff0ed007"
+    },
+    {
+      "path": "models/transformer_block_config2/golden_output.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 7040,
+      "sha256": "bf0770152889be79dc6ff4651e807e6485b9e0ff2025edd5f2a6b0337152f879"
+    },
+    {
+      "path": "models/transformer_block_config2/input.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 7040,
+      "sha256": "6a231c8458c991e0aec0ee7396000794b886eede360cd1eef88ad0e43806a479"
+    },
+    {
+      "path": "models/transformer_block_config2/k_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 512,
+      "sha256": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912"
+    },
+    {
+      "path": "models/transformer_block_config2/k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 36992,
+      "sha256": "f9651422ca43062e5b46ce10d660ae8e2e559c3bb6beb81376471f86c158096e"
+    },
+    {
+      "path": "models/transformer_block_config2/ln1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 512,
+      "sha256": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912"
+    },
+    {
+      "path": "models/transformer_block_config2/ln1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 512,
+      "sha256": "277f60033996bdeee5909df8abe47b0404636c12fd9ee990c407ade9e1e65fba"
+    },
+    {
+      "path": "models/transformer_block_config2/ln2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 512,
+      "sha256": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912"
+    },
+    {
+      "path": "models/transformer_block_config2/ln2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 512,
+      "sha256": "731133efe843c7a59fbba5def2e7ff49636f94392c8e41a12e2cb991f01c9605"
+    },
+    {
+      "path": "models/transformer_block_config2/out_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 512,
+      "sha256": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912"
+    },
+    {
+      "path": "models/transformer_block_config2/out_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 36992,
+      "sha256": "255d2c5404ce31b4932831ee879a804c4b1c6ea16069f25deeaa199ce8a5832d"
+    },
+    {
+      "path": "models/transformer_block_config2/q_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 512,
+      "sha256": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912"
+    },
+    {
+      "path": "models/transformer_block_config2/q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 36992,
+      "sha256": "3003847c7f5874566598527a8fd3938f309b5ea944034c875881e65f76e1200c"
+    },
+    {
+      "path": "models/transformer_block_config2/v_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 512,
+      "sha256": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912"
+    },
+    {
+      "path": "models/transformer_block_config2/v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 36992,
+      "sha256": "eb3d17c7d0585c009fba2032d59f0792d6c815cf140d240d12f06430e91fd12b"
+    },
+    {
+      "path": "models/transformer_block_config3/config.json",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1683,
+      "sha256": "84417d595aff3446f340dfdf8916778b0e8a02b3361e408d930b6f45ddacf970"
+    },
+    {
+      "path": "models/transformer_block_config3/ffn1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 640,
+      "sha256": "bbfaf67af7b5d758f23d9f646ce52f9ee3e7fd28616a7dbcacbe13484c12e824"
+    },
+    {
+      "path": "models/transformer_block_config3/ffn1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 16512,
+      "sha256": "88b763ae46a7f6209122fef123a4cac84fce771d03e333c8adc164d0783ff613"
+    },
+    {
+      "path": "models/transformer_block_config3/ffn2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 256,
+      "sha256": "ea08e282dbe52d4f3e42265529b9876883c9e1639e780bd8b4dc22a45b83f0f6"
+    },
+    {
+      "path": "models/transformer_block_config3/ffn2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 16512,
+      "sha256": "8451b49c0131d46423caf7a53f87b585ca739d2dfa3b878b179ca179590b96dd"
+    },
+    {
+      "path": "models/transformer_block_config3/golden_output.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1664,
+      "sha256": "ee3d8206ceca81201f7b4d7a0ba7ac482c53691b76189e1686f8db807705825f"
+    },
+    {
+      "path": "models/transformer_block_config3/input.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1664,
+      "sha256": "1d32c817a34cf82d492094800fce0a674948bc10b65f2cfdfc652b0a6e118cca"
+    },
+    {
+      "path": "models/transformer_block_config3/k_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 256,
+      "sha256": "ea08e282dbe52d4f3e42265529b9876883c9e1639e780bd8b4dc22a45b83f0f6"
+    },
+    {
+      "path": "models/transformer_block_config3/k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "cb8d01ef84daacd53d144fc56f4e0443d914a24b6866cc335e4d4b66032362fa"
+    },
+    {
+      "path": "models/transformer_block_config3/ln1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 256,
+      "sha256": "ea08e282dbe52d4f3e42265529b9876883c9e1639e780bd8b4dc22a45b83f0f6"
+    },
+    {
+      "path": "models/transformer_block_config3/ln1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 256,
+      "sha256": "21357dbdf770ee0925100ad83307151456d502c443f1cf629ac329592fc87a82"
+    },
+    {
+      "path": "models/transformer_block_config3/ln2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 256,
+      "sha256": "ea08e282dbe52d4f3e42265529b9876883c9e1639e780bd8b4dc22a45b83f0f6"
+    },
+    {
+      "path": "models/transformer_block_config3/ln2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 256,
+      "sha256": "49de5bf9ea4f66ca0e820596062ba60b06e2cb902ee8ea74489bb2ac2991af17"
+    },
+    {
+      "path": "models/transformer_block_config3/out_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 256,
+      "sha256": "ea08e282dbe52d4f3e42265529b9876883c9e1639e780bd8b4dc22a45b83f0f6"
+    },
+    {
+      "path": "models/transformer_block_config3/out_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "8f62ec98c449ee89e8cf13e9d9ec8b390cce7d0bc567ca42625ee01f0689d6b7"
+    },
+    {
+      "path": "models/transformer_block_config3/q_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 256,
+      "sha256": "ea08e282dbe52d4f3e42265529b9876883c9e1639e780bd8b4dc22a45b83f0f6"
+    },
+    {
+      "path": "models/transformer_block_config3/q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "5c8499af4853614d054ffca6c8c6b5be1def1205f762446b494415fd733d412c"
+    },
+    {
+      "path": "models/transformer_block_config3/v_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 256,
+      "sha256": "ea08e282dbe52d4f3e42265529b9876883c9e1639e780bd8b4dc22a45b83f0f6"
+    },
+    {
+      "path": "models/transformer_block_config3/v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 4224,
+      "sha256": "ba698c390c22d2f522b129dfadb6c2cb39f1e653c77624b5045f59c613c2afce"
+    },
+    {
+      "path": "models/transformer_block_random/config.json",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1683,
+      "sha256": "0646a0790793128ac40b94e3322d23e0e6589ea6ff302aed570617aee5f9e980"
+    },
+    {
+      "path": "models/transformer_block_random/ffn1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 1152,
+      "sha256": "37d91b8081891abdabac1390caa8675d832748a1658c049598e7093780997543"
+    },
+    {
+      "path": "models/transformer_block_random/ffn1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 65664,
+      "sha256": "1e8d9a329f519eaaab57d8dbf0f64f54393e9f80cb28d63bd6047722815fbb6e"
+    },
+    {
+      "path": "models/transformer_block_random/ffn2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block_random/ffn2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 65664,
+      "sha256": "c8d691439c6a4299f95097da64d116015fb17c571ab6a4fca2338144e108ce14"
+    },
+    {
+      "path": "models/transformer_block_random/golden_output.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2176,
+      "sha256": "434333a96b90edb44242cf8c0f497040ee9f33a31936536879f09ff07a15a83c"
+    },
+    {
+      "path": "models/transformer_block_random/input.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 2176,
+      "sha256": "2fbf3f695cf59a5a679dccc3c6083d2683db31eabec86b7c61b0f8abac24f9d7"
+    },
+    {
+      "path": "models/transformer_block_random/k_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block_random/k_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 16512,
+      "sha256": "1fe0060ef396322d1a98858afe3e4ed8705573b28d798fbc03532caeb149014a"
+    },
+    {
+      "path": "models/transformer_block_random/ln1_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block_random/ln1_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "7b4952c2148e2396f24ce0fe976d92b8efda474cf41692996031cc49145f1998"
+    },
+    {
+      "path": "models/transformer_block_random/ln2_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block_random/ln2_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "4fdc9c24d12ea17a9269eb727c3faf890458b918c67e588c82291d8ea1d28d1c"
+    },
+    {
+      "path": "models/transformer_block_random/out_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block_random/out_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 16512,
+      "sha256": "a985e88ccf5388a80b1a9c4f389c3a2e8b5c61dcfc6f57c8beaec76314d00f2e"
+    },
+    {
+      "path": "models/transformer_block_random/q_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block_random/q_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 16512,
+      "sha256": "bc9bb4f4111a8b4fc6776bb08e90bbfea569b202ee5ea0ee4265fe609aa9f11f"
+    },
+    {
+      "path": "models/transformer_block_random/v_b.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 384,
+      "sha256": "16d061550427b3334c06722f8e261c93fec769e1794203cead4c9586163e5298"
+    },
+    {
+      "path": "models/transformer_block_random/v_w.npy",
+      "source_repo": "moqui-industrial/groovy-math",
+      "source_commit": "cdeca004e135b418a2b12149c92b4538dceae1f0",
+      "bytes": 16512,
+      "sha256": "5dbc40e2902d3c4a9a81e98515e2a293bc178a4889190e5cfcd0fbb4c9688320"
+    }
+  ]
+}

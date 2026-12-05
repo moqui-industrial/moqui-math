@@ -482,3 +482,11 @@ model supplies the model location; the input is the 12 start and goal
 coordinates, as with DJL. Inference stays optional: this component's model and
 ordinary moqui-device use need neither ONNX Runtime nor Mantle. See
 [Trajectory planning on MR-Moqui](https://github.com/moqui/moqui-device/tree/mr-moqui#trajectory-planning-on-mr-moqui).
+
+## `.math` Language & Execution Documentation
+
+- [Architecture & Language Decisions](docs/Decisions.md)
+- [`.math` Language Specification](docs/Language.md)
+- [Execution Providers](docs/Providers.md)
+- [`moqui-math-worker` Architecture](docs/Worker.md)
+- [Porting & Test Oracles](docs/Porting.md)
