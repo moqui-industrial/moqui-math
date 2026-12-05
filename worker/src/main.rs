@@ -3,6 +3,8 @@
 //! Speaks line-delimited JSON (`math_worker_proto`) over stdin/stdout, never opens
 //! network sockets, and confines all file reads/writes to the active `run_dir`.
 
+mod engines;
+
 use math_ir::MathIr;
 use math_worker_proto::{PROTOCOL, Request, RequestKind, Response, ResponseKind};
 use sha2::{Digest, Sha256};
