@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/ampl_steel.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     Indexed arrays are tensors whose axes reference the set's EnumerationType (T1.2). The element domain ℝ₊ of
+     a data array has no field on Tensor and is checked, not stored. A where value on an array is a new tensor
+     with parentTensorId = the declared one and every element (row-major linearIndex, 0-based indicesJson).
+     Index notation: Σ over two rank-1 operands is TtVectorDot, Σ_j a_ij x_j with j last is TtMatrixProduct,
+     a product of operands with the same indices is element-wise TtTensorMul, any other Σ is TtTensorSum with
+     ReductionDim; ∀ keeps the relation element-wise and adds no record.
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="AmplSteel" modelName="AMPL Steel Production Problem" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="AmplSteel_Source" mathModelDefId="AmplSteel" contentTypeEnumId="MmCntMath" contentLocation="ampl_steel.math" contentHash="sha256:667c75117cacfd9bd37bcfab5501e9a1c0471041241cd37cd49f888e6367f580"/>
+    <moqui.basic.EnumerationType enumTypeId="AmplSteel_PROD" description="PROD"/>
+    <moqui.basic.Enumeration enumId="AmplSteel_PROD_bands" enumTypeId="AmplSteel_PROD" enumCode="bands" description="bands" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="AmplSteel_PROD_coils" enumTypeId="AmplSteel_PROD" enumCode="coils" description="coils" sequenceNum="2"/>
+    <moqui.math.Tensor tensorId="AmplSteel_rate" symbol="rate" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplSteel_rate" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplSteel_PROD" label="PROD"/>
+    <moqui.math.Tensor tensorId="AmplSteel_profit" symbol="profit" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplSteel_profit" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplSteel_PROD" label="PROD"/>
+    <moqui.math.Tensor tensorId="AmplSteel_market" symbol="market" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplSteel_market" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplSteel_PROD" label="PROD"/>
+
+    <!-- avail ∈ ℝ₊: a scalar -->
+    <moqui.math.ParameterDef parameterDefId="AmplSteel_avail" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="avail" parameterName="avail" minValue="0"/>
+    <moqui.math.Parameter parameterId="AmplSteel_avail" parameterDefId="AmplSteel_avail" parameterAlias="avail"/>
+    <moqui.math.Tensor tensorId="AmplSteel_Make" symbol="Make" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplSteel_Make" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplSteel_PROD" label="PROD"/>
+    <moqui.math.Vector vectorId="AmplSteel_DecisionVars" name="Decision Variables" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="AmplSteel_DecisionVars_0" vectorId="AmplSteel_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="Make"/>
+    <moqui.math.Matrix matrixId="AmplSteel_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="AmplSteel_VarBounds_0_0" matrixId="AmplSteel_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="−∞"/>
+    <moqui.math.MatrixComponent matrixComponentId="AmplSteel_VarBounds_1_0" matrixId="AmplSteel_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
+    <moqui.math.Transformation transformationId="AmplSteel_Make_bounds" purposeEnumId="TpConstraint" transformationTypeEnumId="TtAnd"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_Make_bounds" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="AmplSteel_Make_bounds_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_Make_bounds" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="AmplSteel_Make_bounds_Op_1"/>
+    <moqui.math.Transformation transformationId="AmplSteel_Make_bounds_Op_0" parentTransformationId="AmplSteel_Make_bounds" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.Parameter parameterId="AmplSteel_Make_bounds_Op_0_Op_0" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_Make_bounds_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="AmplSteel_Make_bounds_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_Make_bounds_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplSteel_Make"/>
+    <moqui.math.Transformation transformationId="AmplSteel_Make_bounds_Op_1" parentTransformationId="AmplSteel_Make_bounds" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_Make_bounds_Op_1" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="AmplSteel_Make"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_Make_bounds_Op_1" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplSteel_market"/>
+    <moqui.math.Transformation transformationId="AmplSteel_objective" transformationTypeEnumId="TtMaximize"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_objective" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="AmplSteel_objective_Op_0"/>
+    <moqui.math.Transformation transformationId="AmplSteel_objective_Op_0" parentTransformationId="AmplSteel_objective" transformationTypeEnumId="TtVectorDot"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_objective_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="AmplSteel_profit"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_objective_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplSteel_Make"/>
+    <!-- Time: Σ_{p∈PROD} (1 / rate_p) Make_p ≤ avail -->
+    <moqui.math.Transformation transformationId="AmplSteel_Time" symbol="Time" purposeEnumId="TpConstraint" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_Time" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="AmplSteel_Time_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_Time" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="AmplSteel_avail"/>
+    <moqui.math.Transformation transformationId="AmplSteel_Time_Op_0" parentTransformationId="AmplSteel_Time" transformationTypeEnumId="TtVectorDot"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_Time_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="AmplSteel_Time_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_Time_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplSteel_Make"/>
+    <moqui.math.Transformation transformationId="AmplSteel_Time_Op_0_Op_0" parentTransformationId="AmplSteel_Time_Op_0" transformationTypeEnumId="TtTensorDiv"/>
+    <moqui.math.Parameter parameterId="AmplSteel_Time_Op_0_Op_0_Op_0" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_Time_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="AmplSteel_Time_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="AmplSteel_Time_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplSteel_rate"/>
+    <moqui.math.MathModel mathModelId="ampl_steel" mathModelDefId="AmplSteel" solvingMethodEnumId="MmsmSimplex"/>
+    <moqui.math.Tensor tensorId="ampl_steel_rate" parentTensorId="AmplSteel_rate" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ampl_steel_rate" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplSteel_PROD" label="PROD"/>
+    <moqui.math.TensorElement tensorElementId="ampl_steel_rate_0" tensorId="ampl_steel_rate" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="200"/>
+    <moqui.math.TensorElement tensorElementId="ampl_steel_rate_1" tensorId="ampl_steel_rate" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="140"/>
+    <moqui.math.Tensor tensorId="ampl_steel_profit" parentTensorId="AmplSteel_profit" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ampl_steel_profit" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplSteel_PROD" label="PROD"/>
+    <moqui.math.TensorElement tensorElementId="ampl_steel_profit_0" tensorId="ampl_steel_profit" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="25"/>
+    <moqui.math.TensorElement tensorElementId="ampl_steel_profit_1" tensorId="ampl_steel_profit" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="30"/>
+    <moqui.math.Tensor tensorId="ampl_steel_market" parentTensorId="AmplSteel_market" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ampl_steel_market" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplSteel_PROD" label="PROD"/>
+    <moqui.math.TensorElement tensorElementId="ampl_steel_market_0" tensorId="ampl_steel_market" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="6000"/>
+    <moqui.math.TensorElement tensorElementId="ampl_steel_market_1" tensorId="ampl_steel_market" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="4000"/>
+    <moqui.math.Parameter parameterId="ampl_steel.avail" parameterDefId="AmplSteel_avail" parameterAlias="avail" mathModelId="ampl_steel" numericValue="40"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_steel_Data_1" mathModelId="ampl_steel" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplSteel_rate"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_steel_Data_2" mathModelId="ampl_steel" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplSteel_profit"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_steel_Data_3" mathModelId="ampl_steel" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplSteel_market"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_steel_Data_4" mathModelId="ampl_steel" sequenceNum="4" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="AmplSteel_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_steel_Data_5" mathModelId="ampl_steel" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="AmplSteel_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_steel_Data_6" mathModelId="ampl_steel" sequenceNum="6" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpVarBounds" transformationId="AmplSteel_Make_bounds"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_steel_Data_7" mathModelId="ampl_steel" sequenceNum="7" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="AmplSteel_objective"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_steel_Data_8" mathModelId="ampl_steel" sequenceNum="8" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="AmplSteel_Time"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_steel_Data_9" mathModelId="ampl_steel" sequenceNum="9" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_steel_rate"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_steel_Data_10" mathModelId="ampl_steel" sequenceNum="10" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_steel_profit"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_steel_Data_11" mathModelId="ampl_steel" sequenceNum="11" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_steel_market"/>
+</entity-facade-xml>

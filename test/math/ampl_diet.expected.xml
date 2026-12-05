@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/ampl_diet.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     Indexed arrays are tensors whose axes reference the set's EnumerationType (T1.2). The element domain ℝ₊ of
+     a data array has no field on Tensor and is checked, not stored. A where value on an array is a new tensor
+     with parentTensorId = the declared one and every element (row-major linearIndex, 0-based indicesJson).
+     Index notation: Σ over two rank-1 operands is TtVectorDot, Σ_j a_ij x_j with j last is TtMatrixProduct,
+     a product of operands with the same indices is element-wise TtTensorMul, any other Σ is TtTensorSum with
+     ReductionDim; ∀ keeps the relation element-wise and adds no record.
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="AmplDiet" modelName="AMPL Diet Problem" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="AmplDiet_Source" mathModelDefId="AmplDiet" contentTypeEnumId="MmCntMath" contentLocation="ampl_diet.math" contentHash="sha256:d8e41c40361f15140d121f3e9b2602f9cdaf8313116af54444be2ba31123e8b5"/>
+    <moqui.basic.EnumerationType enumTypeId="AmplDiet_NUTR" description="NUTR"/>
+    <moqui.basic.Enumeration enumId="AmplDiet_NUTR_A" enumTypeId="AmplDiet_NUTR" enumCode="A" description="A" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="AmplDiet_NUTR_B1" enumTypeId="AmplDiet_NUTR" enumCode="B1" description="B1" sequenceNum="2"/>
+    <moqui.basic.Enumeration enumId="AmplDiet_NUTR_B2" enumTypeId="AmplDiet_NUTR" enumCode="B2" description="B2" sequenceNum="3"/>
+    <moqui.basic.Enumeration enumId="AmplDiet_NUTR_C" enumTypeId="AmplDiet_NUTR" enumCode="C" description="C" sequenceNum="4"/>
+    <moqui.basic.EnumerationType enumTypeId="AmplDiet_FOOD" description="FOOD"/>
+    <moqui.basic.Enumeration enumId="AmplDiet_FOOD_BEEF" enumTypeId="AmplDiet_FOOD" enumCode="BEEF" description="BEEF" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="AmplDiet_FOOD_CHK" enumTypeId="AmplDiet_FOOD" enumCode="CHK" description="CHK" sequenceNum="2"/>
+    <moqui.basic.Enumeration enumId="AmplDiet_FOOD_FISH" enumTypeId="AmplDiet_FOOD" enumCode="FISH" description="FISH" sequenceNum="3"/>
+    <moqui.basic.Enumeration enumId="AmplDiet_FOOD_HAM" enumTypeId="AmplDiet_FOOD" enumCode="HAM" description="HAM" sequenceNum="4"/>
+    <moqui.basic.Enumeration enumId="AmplDiet_FOOD_MCH" enumTypeId="AmplDiet_FOOD" enumCode="MCH" description="MCH" sequenceNum="5"/>
+    <moqui.basic.Enumeration enumId="AmplDiet_FOOD_MTL" enumTypeId="AmplDiet_FOOD" enumCode="MTL" description="MTL" sequenceNum="6"/>
+    <moqui.basic.Enumeration enumId="AmplDiet_FOOD_SPG" enumTypeId="AmplDiet_FOOD" enumCode="SPG" description="SPG" sequenceNum="7"/>
+    <moqui.basic.Enumeration enumId="AmplDiet_FOOD_TUR" enumTypeId="AmplDiet_FOOD" enumCode="TUR" description="TUR" sequenceNum="8"/>
+
+    <!-- let cost, f_min, f_max ∈ ℝ₊^FOOD; n_min, n_max ∈ ℝ₊^NUTR; amt ∈ ℝ₊^{NUTR×FOOD} -->
+    <moqui.math.Tensor tensorId="AmplDiet_cost" symbol="cost" rank="1" shape="[8]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_cost" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+    <moqui.math.Tensor tensorId="AmplDiet_f_min" symbol="f_min" rank="1" shape="[8]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_f_min" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+    <moqui.math.Tensor tensorId="AmplDiet_f_max" symbol="f_max" rank="1" shape="[8]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_f_max" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+    <moqui.math.Tensor tensorId="AmplDiet_n_min" symbol="n_min" rank="1" shape="[4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_n_min" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_NUTR" label="NUTR"/>
+    <moqui.math.Tensor tensorId="AmplDiet_n_max" symbol="n_max" rank="1" shape="[4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_n_max" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_NUTR" label="NUTR"/>
+    <moqui.math.Tensor tensorId="AmplDiet_amt" symbol="amt" rank="2" shape="[4,8]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_amt" axisIndex="0" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_NUTR" label="NUTR"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_amt" axisIndex="1" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+
+    <!-- min_{Buy ∈ ℝ^FOOD, f_min ≤ Buy ≤ f_max} -->
+    <moqui.math.Tensor tensorId="AmplDiet_Buy" symbol="Buy" rank="1" shape="[8]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_Buy" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+    <moqui.math.Vector vectorId="AmplDiet_DecisionVars" name="Decision Variables" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="AmplDiet_DecisionVars_0" vectorId="AmplDiet_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="Buy"/>
+    <moqui.math.Matrix matrixId="AmplDiet_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="AmplDiet_VarBounds_0_0" matrixId="AmplDiet_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="−∞"/>
+    <moqui.math.MatrixComponent matrixComponentId="AmplDiet_VarBounds_1_0" matrixId="AmplDiet_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
+    <moqui.math.Transformation transformationId="AmplDiet_Buy_bounds" purposeEnumId="TpConstraint" transformationTypeEnumId="TtAnd"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Buy_bounds" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="AmplDiet_Buy_bounds_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Buy_bounds" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="AmplDiet_Buy_bounds_Op_1"/>
+    <moqui.math.Transformation transformationId="AmplDiet_Buy_bounds_Op_0" parentTransformationId="AmplDiet_Buy_bounds" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Buy_bounds_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="AmplDiet_f_min"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Buy_bounds_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplDiet_Buy"/>
+    <moqui.math.Transformation transformationId="AmplDiet_Buy_bounds_Op_1" parentTransformationId="AmplDiet_Buy_bounds" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Buy_bounds_Op_1" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="AmplDiet_Buy"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Buy_bounds_Op_1" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplDiet_f_max"/>
+    <!-- Σ_{j∈FOOD} cost_j Buy_j -->
+    <moqui.math.Transformation transformationId="AmplDiet_objective" transformationTypeEnumId="TtMinimize"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_objective" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="AmplDiet_objective_Op_0"/>
+    <moqui.math.Transformation transformationId="AmplDiet_objective_Op_0" parentTransformationId="AmplDiet_objective" transformationTypeEnumId="TtVectorDot"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_objective_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="AmplDiet_cost"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_objective_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplDiet_Buy"/>
+    <!-- Diet_min: Σ_{j∈FOOD} amt_{ij} Buy_j ≥ n_min_i ∀ i ∈ NUTR -->
+    <moqui.math.Transformation transformationId="AmplDiet_Diet_min" symbol="Diet_min" purposeEnumId="TpConstraint" transformationTypeEnumId="TtGreaterEqual"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Diet_min" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="AmplDiet_Diet_min_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Diet_min" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplDiet_n_min"/>
+    <moqui.math.Transformation transformationId="AmplDiet_Diet_min_Op_0" parentTransformationId="AmplDiet_Diet_min" transformationTypeEnumId="TtMatrixProduct"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Diet_min_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="AmplDiet_amt"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Diet_min_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplDiet_Buy"/>
+    <!-- Diet_max: Σ_{j∈FOOD} amt_{ij} Buy_j ≤ n_max_i ∀ i ∈ NUTR -->
+    <moqui.math.Transformation transformationId="AmplDiet_Diet_max" symbol="Diet_max" purposeEnumId="TpConstraint" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Diet_max" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="AmplDiet_Diet_max_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Diet_max" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplDiet_n_max"/>
+    <moqui.math.Transformation transformationId="AmplDiet_Diet_max_Op_0" parentTransformationId="AmplDiet_Diet_max" transformationTypeEnumId="TtMatrixProduct"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Diet_max_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="AmplDiet_amt"/>
+    <moqui.math.TransformationOperand transformationId="AmplDiet_Diet_max_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplDiet_Buy"/>
+
+    <!-- model ampl_diet ≔ AmplDiet solved by Simplex, where … -->
+    <moqui.math.MathModel mathModelId="ampl_diet" mathModelDefId="AmplDiet" solvingMethodEnumId="MmsmSimplex"/>
+    <moqui.math.Tensor tensorId="ampl_diet_cost" parentTensorId="AmplDiet_cost" rank="1" shape="[8]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_cost" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_cost_0" tensorId="ampl_diet_cost" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="3.19"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_cost_1" tensorId="ampl_diet_cost" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2.59"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_cost_2" tensorId="ampl_diet_cost" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="2.29"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_cost_3" tensorId="ampl_diet_cost" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="2.89"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_cost_4" tensorId="ampl_diet_cost" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[4]" realValue="1.89"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_cost_5" tensorId="ampl_diet_cost" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[5]" realValue="1.99"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_cost_6" tensorId="ampl_diet_cost" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[6]" realValue="1.99"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_cost_7" tensorId="ampl_diet_cost" elementTypeEnumId="TctDense" linearIndex="7" indicesJson="[7]" realValue="2.49"/>
+    <moqui.math.Tensor tensorId="ampl_diet_f_min" parentTensorId="AmplDiet_f_min" rank="1" shape="[8]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_f_min" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_min_0" tensorId="ampl_diet_f_min" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_min_1" tensorId="ampl_diet_f_min" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_min_2" tensorId="ampl_diet_f_min" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_min_3" tensorId="ampl_diet_f_min" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_min_4" tensorId="ampl_diet_f_min" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[4]" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_min_5" tensorId="ampl_diet_f_min" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[5]" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_min_6" tensorId="ampl_diet_f_min" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[6]" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_min_7" tensorId="ampl_diet_f_min" elementTypeEnumId="TctDense" linearIndex="7" indicesJson="[7]" realValue="0"/>
+    <moqui.math.Tensor tensorId="ampl_diet_f_max" parentTensorId="AmplDiet_f_max" rank="1" shape="[8]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_f_max" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_max_0" tensorId="ampl_diet_f_max" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_max_1" tensorId="ampl_diet_f_max" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_max_2" tensorId="ampl_diet_f_max" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_max_3" tensorId="ampl_diet_f_max" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_max_4" tensorId="ampl_diet_f_max" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[4]" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_max_5" tensorId="ampl_diet_f_max" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[5]" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_max_6" tensorId="ampl_diet_f_max" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[6]" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_f_max_7" tensorId="ampl_diet_f_max" elementTypeEnumId="TctDense" linearIndex="7" indicesJson="[7]" realValue="100"/>
+    <moqui.math.Tensor tensorId="ampl_diet_n_min" parentTensorId="AmplDiet_n_min" rank="1" shape="[4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_n_min" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_NUTR" label="NUTR"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_n_min_0" tensorId="ampl_diet_n_min" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="700"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_n_min_1" tensorId="ampl_diet_n_min" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="700"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_n_min_2" tensorId="ampl_diet_n_min" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="700"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_n_min_3" tensorId="ampl_diet_n_min" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="700"/>
+    <moqui.math.Tensor tensorId="ampl_diet_n_max" parentTensorId="AmplDiet_n_max" rank="1" shape="[4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_n_max" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_NUTR" label="NUTR"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_n_max_0" tensorId="ampl_diet_n_max" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="10000"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_n_max_1" tensorId="ampl_diet_n_max" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="10000"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_n_max_2" tensorId="ampl_diet_n_max" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="10000"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_n_max_3" tensorId="ampl_diet_n_max" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="10000"/>
+    <moqui.math.Tensor tensorId="ampl_diet_amt" parentTensorId="AmplDiet_amt" rank="2" shape="[4,8]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_amt" axisIndex="0" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_NUTR" label="NUTR"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_amt" axisIndex="1" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_0" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="60"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_1" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="8"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_2" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="8"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_3" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[0,3]" realValue="40"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_4" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[0,4]" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_5" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[0,5]" realValue="70"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_6" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[0,6]" realValue="25"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_7" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="7" indicesJson="[0,7]" realValue="60"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_8" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="8" indicesJson="[1,0]" realValue="20"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_9" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="9" indicesJson="[1,1]" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_10" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="10" indicesJson="[1,2]" realValue="10"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_11" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="11" indicesJson="[1,3]" realValue="40"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_12" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="12" indicesJson="[1,4]" realValue="35"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_13" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="13" indicesJson="[1,5]" realValue="30"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_14" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="14" indicesJson="[1,6]" realValue="50"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_15" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="15" indicesJson="[1,7]" realValue="20"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_16" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="16" indicesJson="[2,0]" realValue="10"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_17" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="17" indicesJson="[2,1]" realValue="20"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_18" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="18" indicesJson="[2,2]" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_19" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="19" indicesJson="[2,3]" realValue="35"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_20" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="20" indicesJson="[2,4]" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_21" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="21" indicesJson="[2,5]" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_22" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="22" indicesJson="[2,6]" realValue="25"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_23" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="23" indicesJson="[2,7]" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_24" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="24" indicesJson="[3,0]" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_25" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="25" indicesJson="[3,1]" realValue="20"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_26" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="26" indicesJson="[3,2]" realValue="10"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_27" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="27" indicesJson="[3,3]" realValue="10"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_28" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="28" indicesJson="[3,4]" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_29" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="29" indicesJson="[3,5]" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_30" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="30" indicesJson="[3,6]" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="ampl_diet_amt_31" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="31" indicesJson="[3,7]" realValue="10"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_1" mathModelId="ampl_diet" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplDiet_cost"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_2" mathModelId="ampl_diet" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplDiet_f_min"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_3" mathModelId="ampl_diet" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplDiet_f_max"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_4" mathModelId="ampl_diet" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplDiet_n_min"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_5" mathModelId="ampl_diet" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplDiet_n_max"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_6" mathModelId="ampl_diet" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplDiet_amt"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_7" mathModelId="ampl_diet" sequenceNum="7" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="AmplDiet_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_8" mathModelId="ampl_diet" sequenceNum="8" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="AmplDiet_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_9" mathModelId="ampl_diet" sequenceNum="9" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpVarBounds" transformationId="AmplDiet_Buy_bounds"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_10" mathModelId="ampl_diet" sequenceNum="10" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="AmplDiet_objective"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_11" mathModelId="ampl_diet" sequenceNum="11" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="AmplDiet_Diet_min"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_12" mathModelId="ampl_diet" sequenceNum="12" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="AmplDiet_Diet_max"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_13" mathModelId="ampl_diet" sequenceNum="13" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_diet_cost"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_14" mathModelId="ampl_diet" sequenceNum="14" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_diet_f_min"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_15" mathModelId="ampl_diet" sequenceNum="15" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_diet_f_max"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_16" mathModelId="ampl_diet" sequenceNum="16" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_diet_n_min"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_17" mathModelId="ampl_diet" sequenceNum="17" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_diet_n_max"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_diet_Data_18" mathModelId="ampl_diet" sequenceNum="18" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_diet_amt"/>
+</entity-facade-xml>

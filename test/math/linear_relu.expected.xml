@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/linear_relu.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     DeepLearningModel → MmtDlModel (description "Deep‑Learning Model" without spaces and punctuation).
+     x W + b is recognised as TtAffine, not left as a product and a sum.
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="NeuralNetworkLayer" modelName="Linear followed by ReLU activation" modelTypeEnumId="MmtDlModel" usageContextEnumId="MmucInference"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="NeuralNetworkLayer_Source" mathModelDefId="NeuralNetworkLayer" contentTypeEnumId="MmCntMath" contentLocation="linear_relu.math" contentHash="sha256:2955d7822833ed79a59ce647e09cc5c048897f5ef49185aea11bbcfbc61930d5"/>
+
+    <!-- let x ∈ ℝ^{1×4}, W ∈ ℝ^{4×8}, b ∈ ℝ^{8}: inputs without value -->
+    <moqui.math.Matrix matrixId="NeuralNetworkLayer_x" rows="1" cols="4" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="x" purposeEnumId="MpInput"/>
+    <moqui.math.Matrix matrixId="NeuralNetworkLayer_W" rows="4" cols="8" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="W" purposeEnumId="MpInput"/>
+    <moqui.math.Vector vectorId="NeuralNetworkLayer_b" symbol="b" dimension="8"/>
+
+    <!-- h ≔ x W + b  "Linear layer 1": the catalog pattern x W + b is TtAffine (plan, Appendix B) with roles
+         input (TotSingle), weight (TotKernelMatrix) and bias (TotBiasVector); the string is the transformation name -->
+    <moqui.math.Matrix matrixId="NeuralNetworkLayer_h" rows="1" cols="8" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="h" purposeEnumId="MpOutput"/>
+    <moqui.math.Transformation transformationId="NeuralNetworkLayer_h" symbol="h" transformationTypeEnumId="TtAffine" name="Linear layer 1" resultMatrixId="NeuralNetworkLayer_h"/>
+    <moqui.math.TransformationOperand transformationId="NeuralNetworkLayer_h" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="NeuralNetworkLayer_x"/>
+    <moqui.math.TransformationOperand transformationId="NeuralNetworkLayer_h" operandIndex="1" operandTypeEnumId="TotKernelMatrix" operandMatrixId="NeuralNetworkLayer_W"/>
+    <moqui.math.TransformationOperand transformationId="NeuralNetworkLayer_h" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="NeuralNetworkLayer_b"/>
+
+    <!-- y ≔ ReLU(h)  "ReLU activation 1": ReLU is TtTensorReLu; h is used through its transformation -->
+    <moqui.math.Matrix matrixId="NeuralNetworkLayer_y" rows="1" cols="8" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="y" purposeEnumId="MpOutput"/>
+    <moqui.math.Transformation transformationId="NeuralNetworkLayer_y" symbol="y" transformationTypeEnumId="TtTensorReLu" name="ReLU activation 1" resultMatrixId="NeuralNetworkLayer_y"/>
+    <moqui.math.TransformationOperand transformationId="NeuralNetworkLayer_y" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="NeuralNetworkLayer_h"/>
+
+    <!-- model feed_forward_layer ≔ NeuralNetworkLayer -->
+    <moqui.math.MathModel mathModelId="feed_forward_layer" mathModelDefId="NeuralNetworkLayer"/>
+    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_1" mathModelId="feed_forward_layer" sequenceNum="1" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NeuralNetworkLayer_x"/>
+    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_2" mathModelId="feed_forward_layer" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NeuralNetworkLayer_W"/>
+    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_3" mathModelId="feed_forward_layer" sequenceNum="3" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NeuralNetworkLayer_b"/>
+    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_4" mathModelId="feed_forward_layer" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="NeuralNetworkLayer_h"/>
+    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_5" mathModelId="feed_forward_layer" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="NeuralNetworkLayer_h"/>
+    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_6" mathModelId="feed_forward_layer" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="NeuralNetworkLayer_y"/>
+    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_7" mathModelId="feed_forward_layer" sequenceNum="7" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="NeuralNetworkLayer_y"/>
+</entity-facade-xml>

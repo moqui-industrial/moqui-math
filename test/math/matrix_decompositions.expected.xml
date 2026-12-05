@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/matrix_decompositions.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     The definition has no name string, so modelName is absent. A transformation with several targets
+     (U Σ Vᵀ, 𝒢; U⁽⁰⁾…) has the id of its targets joined with "_"; its results are in MatrixDecomposition /
+     TensorDecomposition. Script letters keep a "cal" prefix (𝒯 → calT) so they never meet the plain letter.
+     A scalar result (ν) is not linked by MathModelData, which has no parameter field: its transformation is.
+     Coordinate systems take the space of the matrix that relates them (4 → EngNDEuclideanSpace), Cartesian.
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="MatrixDecompositions" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucAnalysis"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="MatrixDecompositions_Source" mathModelDefId="MatrixDecompositions" contentTypeEnumId="MmCntMath" contentLocation="matrix_decompositions.math" contentHash="sha256:f91040912202eba22952ae82238d3643d0ccd8d25f9be4fd318fa590ea29e892"/>
+
+    <!-- let A = [4 1 0 0; 1 4 1 0; 0 1 4 1; 0 0 1 4] -->
+    <moqui.math.Matrix matrixId="MatrixDecompositions_A" rows="4" cols="4" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="A" purposeEnumId="MpOriginal"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_0_0" matrixId="MatrixDecompositions_A" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="4"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_0_1" matrixId="MatrixDecompositions_A" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_0_2" matrixId="MatrixDecompositions_A" rowIndex="0" colIndex="2" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_0_3" matrixId="MatrixDecompositions_A" rowIndex="0" colIndex="3" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_1_0" matrixId="MatrixDecompositions_A" rowIndex="1" colIndex="0" componentTypeEnumId="MctCanonical" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_1_1" matrixId="MatrixDecompositions_A" rowIndex="1" colIndex="1" componentTypeEnumId="MctCanonical" realValue="4"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_1_2" matrixId="MatrixDecompositions_A" rowIndex="1" colIndex="2" componentTypeEnumId="MctCanonical" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_1_3" matrixId="MatrixDecompositions_A" rowIndex="1" colIndex="3" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_2_0" matrixId="MatrixDecompositions_A" rowIndex="2" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_2_1" matrixId="MatrixDecompositions_A" rowIndex="2" colIndex="1" componentTypeEnumId="MctCanonical" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_2_2" matrixId="MatrixDecompositions_A" rowIndex="2" colIndex="2" componentTypeEnumId="MctCanonical" realValue="4"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_2_3" matrixId="MatrixDecompositions_A" rowIndex="2" colIndex="3" componentTypeEnumId="MctCanonical" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_3_0" matrixId="MatrixDecompositions_A" rowIndex="3" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_3_1" matrixId="MatrixDecompositions_A" rowIndex="3" colIndex="1" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_3_2" matrixId="MatrixDecompositions_A" rowIndex="3" colIndex="2" componentTypeEnumId="MctCanonical" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_3_3" matrixId="MatrixDecompositions_A" rowIndex="3" colIndex="3" componentTypeEnumId="MctCanonical" realValue="4"/>
+
+    <!-- U Σ Vᵀ ≔ svd₄(A): truncated SVD of rank 4; one transformation, three results in MatrixDecomposition -->
+    <moqui.math.Matrix matrixId="MatrixDecompositions_U" rows="4" cols="4" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="U" purposeEnumId="MpSvdU"/>
+    <moqui.math.Matrix matrixId="MatrixDecompositions_Sigma" rows="4" cols="4" matrixTypeEnumId="MtDiagonal" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="Σ" purposeEnumId="MpSvdSigma"/>
+    <moqui.math.Matrix matrixId="MatrixDecompositions_V_T" rows="4" cols="4" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="Vᵀ" purposeEnumId="MpSvdV"/>
+    <moqui.math.Transformation transformationId="MatrixDecompositions_U_Sigma_V_T" symbol="U Σ Vᵀ" transformationTypeEnumId="TtSvdTruncated"/>
+    <moqui.math.TransformationOperand transformationId="MatrixDecompositions_U_Sigma_V_T" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="MatrixDecompositions_A"/>
+    <moqui.math.MatrixDecomposition transformationId="MatrixDecompositions_U_Sigma_V_T" leftMatrixId="MatrixDecompositions_U" diagMatrixId="MatrixDecompositions_Sigma" rightMatrixId="MatrixDecompositions_V_T" rankApproximation="4"/>
+
+    <!-- d ≔ diag(A) -->
+    <moqui.math.Vector vectorId="MatrixDecompositions_d" symbol="d" dimension="4"/>
+    <moqui.math.Transformation transformationId="MatrixDecompositions_d" symbol="d" transformationTypeEnumId="TtDiagExtract" resultVectorId="MatrixDecompositions_d"/>
+    <moqui.math.TransformationOperand transformationId="MatrixDecompositions_d" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="MatrixDecompositions_A"/>
+    <moqui.math.DiagonalExtraction transformationId="MatrixDecompositions_d" axisOffset="0"/>
+
+    <!-- Aᵤ ≔ triu(A) -->
+    <moqui.math.Matrix matrixId="MatrixDecompositions_A_u" rows="4" cols="4" matrixTypeEnumId="MtTriangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="Aᵤ" purposeEnumId="MpOutput"/>
+    <moqui.math.Transformation transformationId="MatrixDecompositions_A_u" symbol="Aᵤ" transformationTypeEnumId="TtMatrixUpperTriang" resultMatrixId="MatrixDecompositions_A_u"/>
+    <moqui.math.TransformationOperand transformationId="MatrixDecompositions_A_u" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="MatrixDecompositions_A"/>
+    <moqui.math.TriangularExtraction transformationId="MatrixDecompositions_A_u" extractionTypeEnumId="TetUpper" extractionOffset="0"/>
+
+    <!-- T ≔ band_{−1,1}(A): one diagonal below, one above -->
+    <moqui.math.Matrix matrixId="MatrixDecompositions_T" rows="4" cols="4" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="T" purposeEnumId="MpOutput"/>
+    <moqui.math.Transformation transformationId="MatrixDecompositions_T" symbol="T" transformationTypeEnumId="TtMatrixBandExtract" resultMatrixId="MatrixDecompositions_T"/>
+    <moqui.math.TransformationOperand transformationId="MatrixDecompositions_T" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="MatrixDecompositions_A"/>
+    <moqui.math.BandExtraction transformationId="MatrixDecompositions_T" lowerBand="1" upperBand="1"/>
+
+    <!-- A₁₁ ≔ A[1:2, 1:2]: 1-based inclusive in the text, 0-based inclusive in the record (D12) -->
+    <moqui.math.Matrix matrixId="MatrixDecompositions_A11" rows="2" cols="2" matrixTypeEnumId="MtDense" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace" symbol="A₁₁" purposeEnumId="MpOutput"/>
+    <moqui.math.Transformation transformationId="MatrixDecompositions_A11" symbol="A₁₁" transformationTypeEnumId="TtBlockMatrixExtr" resultMatrixId="MatrixDecompositions_A11"/>
+    <moqui.math.TransformationOperand transformationId="MatrixDecompositions_A11" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="MatrixDecompositions_A"/>
+    <moqui.math.BlockMatrixExtraction transformationId="MatrixDecompositions_A11" startRowBlock="0" endRowBlock="1" startColBlock="0" endColBlock="1"/>
+
+    <!-- ν ≔ ‖A‖_F: the norm order is the enum operand NoMatFrobenius; NormResult is written by the executor -->
+    <moqui.math.ParameterDef parameterDefId="MatrixDecompositions_nu" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="nu" parameterName="ν"/>
+    <moqui.math.Parameter parameterId="MatrixDecompositions_nu" parameterDefId="MatrixDecompositions_nu" parameterAlias="ν"/>
+    <moqui.math.Transformation transformationId="MatrixDecompositions_nu" symbol="ν" transformationTypeEnumId="TtNorm" resultParameterId="MatrixDecompositions_nu"/>
+    <moqui.math.TransformationOperand transformationId="MatrixDecompositions_nu" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="MatrixDecompositions_A"/>
+    <moqui.math.TransformationOperand transformationId="MatrixDecompositions_nu" operandIndex="1" operandTypeEnumId="TotEnumValue" operandEnumId="NoMatFrobenius"/>
+
+    <!-- let 𝒯 ∈ ℝ^{10×10×10}; (𝒢; U⁽⁰⁾, U⁽¹⁾, U⁽²⁾) ≔ tucker(𝒯) -->
+    <moqui.math.Tensor tensorId="MatrixDecompositions_calT" symbol="𝒯" rank="3" shape="[10,10,10]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="MatrixDecompositions_calT" axisIndex="0" axisSize="10" axisStride="100" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="MatrixDecompositions_calT" axisIndex="1" axisSize="10" axisStride="10" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="MatrixDecompositions_calT" axisIndex="2" axisSize="10" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Tensor tensorId="MatrixDecompositions_calG" symbol="𝒢" rank="3" shape="[10,10,10]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="MatrixDecompositions_calG" axisIndex="0" axisSize="10" axisStride="100" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="MatrixDecompositions_calG" axisIndex="1" axisSize="10" axisStride="10" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="MatrixDecompositions_calG" axisIndex="2" axisSize="10" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Matrix matrixId="MatrixDecompositions_U0" rows="10" cols="10" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="U⁽⁰⁾" purposeEnumId="MpOutput"/>
+    <moqui.math.Matrix matrixId="MatrixDecompositions_U1" rows="10" cols="10" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="U⁽¹⁾" purposeEnumId="MpOutput"/>
+    <moqui.math.Matrix matrixId="MatrixDecompositions_U2" rows="10" cols="10" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="U⁽²⁾" purposeEnumId="MpOutput"/>
+    <moqui.math.Transformation transformationId="MatrixDecompositions_calG_U0_U1_U2" symbol="𝒢; U⁽⁰⁾, U⁽¹⁾, U⁽²⁾" transformationTypeEnumId="TtTensorDecomp"/>
+    <moqui.math.TransformationOperand transformationId="MatrixDecompositions_calG_U0_U1_U2" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="MatrixDecompositions_calT"/>
+    <moqui.math.TensorDecomposition transformationId="MatrixDecompositions_calG_U0_U1_U2" decompositionMethodEnumId="TdmTucker" coreTensorId="MatrixDecompositions_calG" sourceTensorId="MatrixDecompositions_calT"/>
+    <moqui.math.TensorDecompositionFactor transformationId="MatrixDecompositions_calG_U0_U1_U2" modeIndex="0" factorMatrixId="MatrixDecompositions_U0"/>
+    <moqui.math.TensorDecompositionFactor transformationId="MatrixDecompositions_calG_U0_U1_U2" modeIndex="1" factorMatrixId="MatrixDecompositions_U1"/>
+    <moqui.math.TensorDecompositionFactor transformationId="MatrixDecompositions_calG_U0_U1_U2" modeIndex="2" factorMatrixId="MatrixDecompositions_U2"/>
+
+    <!-- let world, tcp be coordinate systems; T_{world→tcp} ≔ A -->
+    <moqui.math.CoordinateSystem coordinateSystemId="MatrixDecompositions_world" name="world" symbol="world" vectorSpaceEnumId="EngNDEuclideanSpace" coordinateSystemTypeEnumId="CstCartesian"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="MatrixDecompositions_tcp" name="tcp" symbol="tcp" vectorSpaceEnumId="EngNDEuclideanSpace" coordinateSystemTypeEnumId="CstCartesian"/>
+    <moqui.math.Transformation transformationId="MatrixDecompositions_T_world_to_tcp" symbol="T_{world→tcp}" purposeEnumId="TpCoordTransform" transformationTypeEnumId="TtLinearMap"/>
+    <moqui.math.TransformationOperand transformationId="MatrixDecompositions_T_world_to_tcp" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="MatrixDecompositions_A"/>
+    <moqui.math.CoordinateSystemTransformation transformationId="MatrixDecompositions_T_world_to_tcp" sourceCoordinateSystemId="MatrixDecompositions_world" targetCoordinateSystemId="MatrixDecompositions_tcp" matrixId="MatrixDecompositions_A"/>
+
+    <!-- model matrix_decomposition_plan ≔ MatrixDecompositions -->
+    <moqui.math.MathModel mathModelId="matrix_decomposition_plan" mathModelDefId="MatrixDecompositions"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_1" mathModelId="matrix_decomposition_plan" sequenceNum="1" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelCoefficients" matrixId="MatrixDecompositions_A"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_2" mathModelId="matrix_decomposition_plan" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="MatrixDecompositions_U_Sigma_V_T"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_3" mathModelId="matrix_decomposition_plan" sequenceNum="3" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="MatrixDecompositions_U"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_4" mathModelId="matrix_decomposition_plan" sequenceNum="4" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="MatrixDecompositions_Sigma"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_5" mathModelId="matrix_decomposition_plan" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="MatrixDecompositions_V_T"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_6" mathModelId="matrix_decomposition_plan" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="MatrixDecompositions_d"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_7" mathModelId="matrix_decomposition_plan" sequenceNum="7" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="MatrixDecompositions_d"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_8" mathModelId="matrix_decomposition_plan" sequenceNum="8" dataTypeEnumId="MmdtTransformation" transformationId="MatrixDecompositions_A_u"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_9" mathModelId="matrix_decomposition_plan" sequenceNum="9" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="MatrixDecompositions_A_u"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_10" mathModelId="matrix_decomposition_plan" sequenceNum="10" dataTypeEnumId="MmdtTransformation" transformationId="MatrixDecompositions_T"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_11" mathModelId="matrix_decomposition_plan" sequenceNum="11" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="MatrixDecompositions_T"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_12" mathModelId="matrix_decomposition_plan" sequenceNum="12" dataTypeEnumId="MmdtTransformation" transformationId="MatrixDecompositions_A11"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_13" mathModelId="matrix_decomposition_plan" sequenceNum="13" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="MatrixDecompositions_A11"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_14" mathModelId="matrix_decomposition_plan" sequenceNum="14" dataTypeEnumId="MmdtTransformation" transformationId="MatrixDecompositions_nu"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_15" mathModelId="matrix_decomposition_plan" sequenceNum="15" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="MatrixDecompositions_calT"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_16" mathModelId="matrix_decomposition_plan" sequenceNum="16" dataTypeEnumId="MmdtTransformation" transformationId="MatrixDecompositions_calG_U0_U1_U2"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_17" mathModelId="matrix_decomposition_plan" sequenceNum="17" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="MatrixDecompositions_calG"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_18" mathModelId="matrix_decomposition_plan" sequenceNum="18" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="MatrixDecompositions_U0"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_19" mathModelId="matrix_decomposition_plan" sequenceNum="19" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="MatrixDecompositions_U1"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_20" mathModelId="matrix_decomposition_plan" sequenceNum="20" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="MatrixDecompositions_U2"/>
+    <moqui.math.MathModelData mathModelDataId="matrix_decomposition_plan_Data_21" mathModelId="matrix_decomposition_plan" sequenceNum="21" dataTypeEnumId="MmdtTransformation" transformationId="MatrixDecompositions_T_world_to_tcp"/>
+</entity-facade-xml>

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/energy_dispatch.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     QuadraticProgram → MmtQp (description "Quadratic Program (QP)" without the parenthesis),
+     InteriorPoint → MmsmInteriorPoint. A square is TtTensorPow with the PowExponent parameter 2 (ADR 0005).
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="QuadraticEnergyDispatch" modelName="Bounded quadratic energy dispatch" modelTypeEnumId="MmtQp" usageContextEnumId="MmucOptimisation"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="QuadraticEnergyDispatch_Source" mathModelDefId="QuadraticEnergyDispatch" contentTypeEnumId="MmCntMath" contentLocation="energy_dispatch.math" contentHash="sha256:3a5097c104c73252a1dd597602cd1471a9a29233e0f32d7262214e8a9031f5f2"/>
+
+    <!-- min_{p ∈ [0, 5], e ∈ [0, 3]}: the unknowns and their interval domains -->
+    <moqui.math.Parameter parameterId="QuadraticEnergyDispatch_p" parameterDefId="OptimizationVariable" parameterAlias="p" sequenceNum="1"/>
+    <moqui.math.Parameter parameterId="QuadraticEnergyDispatch_e" parameterDefId="OptimizationVariable" parameterAlias="e" sequenceNum="2"/>
+    <moqui.math.Vector vectorId="QuadraticEnergyDispatch_DecisionVars" name="Decision Variables" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="QuadraticEnergyDispatch_DecisionVars_0" vectorId="QuadraticEnergyDispatch_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="p"/>
+    <moqui.math.VectorComponent vectorComponentId="QuadraticEnergyDispatch_DecisionVars_1" vectorId="QuadraticEnergyDispatch_DecisionVars" dimensionIndex="1" componentTypeEnumId="VctSymbolic" symbolicValue="e"/>
+    <moqui.math.Matrix matrixId="QuadraticEnergyDispatch_VarBounds" name="Variable Bounds" rows="2" cols="2" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="QuadraticEnergyDispatch_VarBounds_0_0" matrixId="QuadraticEnergyDispatch_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="QuadraticEnergyDispatch_VarBounds_0_1" matrixId="QuadraticEnergyDispatch_VarBounds" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="QuadraticEnergyDispatch_VarBounds_1_0" matrixId="QuadraticEnergyDispatch_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctCanonical" realValue="5"/>
+    <moqui.math.MatrixComponent matrixComponentId="QuadraticEnergyDispatch_VarBounds_1_1" matrixId="QuadraticEnergyDispatch_VarBounds" rowIndex="1" colIndex="1" componentTypeEnumId="MctCanonical" realValue="3"/>
+
+    <!-- objective: min p² + 2e² − 8p − 8e, read left to right: ((p² + 2e²) − 8p) − 8e -->
+    <moqui.math.Transformation transformationId="QuadraticEnergyDispatch_objective" transformationTypeEnumId="TtMinimize"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objective" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="QuadraticEnergyDispatch_objective_Op_0"/>
+    <moqui.math.Transformation transformationId="QuadraticEnergyDispatch_objective_Op_0" parentTransformationId="QuadraticEnergyDispatch_objective" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objective_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="QuadraticEnergyDispatch_objecti_b03191d2"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objective_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="QuadraticEnergyDispatch_objecti_a8bcce25"/>
+    <moqui.math.Transformation transformationId="QuadraticEnergyDispatch_objecti_b03191d2" parentTransformationId="QuadraticEnergyDispatch_objective_Op_0" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_b03191d2" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="QuadraticEnergyDispatch_objecti_bd7c0c05"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_b03191d2" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="QuadraticEnergyDispatch_objecti_67c307d1"/>
+    <moqui.math.Transformation transformationId="QuadraticEnergyDispatch_objecti_bd7c0c05" parentTransformationId="QuadraticEnergyDispatch_objecti_b03191d2" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_bd7c0c05" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="QuadraticEnergyDispatch_objecti_ce3f2318"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_bd7c0c05" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="QuadraticEnergyDispatch_objecti_376900fd"/>
+    <moqui.math.Transformation transformationId="QuadraticEnergyDispatch_objecti_ce3f2318" parentTransformationId="QuadraticEnergyDispatch_objecti_bd7c0c05" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_ce3f2318" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="QuadraticEnergyDispatch_p"/>
+    <moqui.math.Parameter parameterId="QuadraticEnergyDispatch_objecti_f0f5ed71" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_ce3f2318" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="QuadraticEnergyDispatch_objecti_f0f5ed71"/>
+    <moqui.math.Transformation transformationId="QuadraticEnergyDispatch_objecti_376900fd" parentTransformationId="QuadraticEnergyDispatch_objecti_bd7c0c05" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Parameter parameterId="QuadraticEnergyDispatch_objecti_87ed7566" parameterDefId="PdGenericDecimal" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_376900fd" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="QuadraticEnergyDispatch_objecti_87ed7566"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_376900fd" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="QuadraticEnergyDispatch_objecti_b9841947"/>
+    <moqui.math.Transformation transformationId="QuadraticEnergyDispatch_objecti_b9841947" parentTransformationId="QuadraticEnergyDispatch_objecti_376900fd" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_b9841947" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="QuadraticEnergyDispatch_e"/>
+    <moqui.math.Parameter parameterId="QuadraticEnergyDispatch_objecti_36fbe4ed" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_b9841947" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="QuadraticEnergyDispatch_objecti_36fbe4ed"/>
+    <moqui.math.Transformation transformationId="QuadraticEnergyDispatch_objecti_67c307d1" parentTransformationId="QuadraticEnergyDispatch_objecti_b03191d2" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Parameter parameterId="QuadraticEnergyDispatch_objecti_b9113d7b" parameterDefId="PdGenericDecimal" numericValue="8"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_67c307d1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="QuadraticEnergyDispatch_objecti_b9113d7b"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_67c307d1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="QuadraticEnergyDispatch_p"/>
+    <moqui.math.Transformation transformationId="QuadraticEnergyDispatch_objecti_a8bcce25" parentTransformationId="QuadraticEnergyDispatch_objective_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Parameter parameterId="QuadraticEnergyDispatch_objecti_f57955e0" parameterDefId="PdGenericDecimal" numericValue="8"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_a8bcce25" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="QuadraticEnergyDispatch_objecti_f57955e0"/>
+    <moqui.math.TransformationOperand transformationId="QuadraticEnergyDispatch_objecti_a8bcce25" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="QuadraticEnergyDispatch_e"/>
+
+    <!-- model energy_dispatch ≔ QuadraticEnergyDispatch solved by InteriorPoint, starting from p = 1, e = 1 -->
+    <moqui.math.MathModel mathModelId="energy_dispatch" mathModelDefId="QuadraticEnergyDispatch" solvingMethodEnumId="MmsmInteriorPoint"/>
+    <moqui.math.Vector vectorId="energy_dispatch_InitialPoint" name="Initial Point" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="energy_dispatch_InitialPoint_0" vectorId="energy_dispatch_InitialPoint" dimensionIndex="0" componentTypeEnumId="VctCanonical" realValue="1"/>
+    <moqui.math.VectorComponent vectorComponentId="energy_dispatch_InitialPoint_1" vectorId="energy_dispatch_InitialPoint" dimensionIndex="1" componentTypeEnumId="VctCanonical" realValue="1"/>
+    <moqui.math.MathModelData mathModelDataId="energy_dispatch_Data_1" mathModelId="energy_dispatch" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="QuadraticEnergyDispatch_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="energy_dispatch_Data_2" mathModelId="energy_dispatch" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="QuadraticEnergyDispatch_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="energy_dispatch_Data_3" mathModelId="energy_dispatch" sequenceNum="3" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="QuadraticEnergyDispatch_objective"/>
+    <moqui.math.MathModelData mathModelDataId="energy_dispatch_Data_4" mathModelId="energy_dispatch" sequenceNum="4" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpInitialCondition" vectorId="energy_dispatch_InitialPoint"/>
+</entity-facade-xml>

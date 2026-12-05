@@ -24,9 +24,7 @@ struct Parser<'a> {
 
 impl<'a> Parser<'a> {
     fn peek(&self) -> &Token {
-        self.tokens
-            .get(self.pos)
-            .unwrap_or_else(|| self.tokens.last().unwrap())
+        self.tokens.get(self.pos).unwrap_or_else(|| self.tokens.last().unwrap())
     }
 
     fn peek_n(&self, n: usize) -> Option<&Token> {
@@ -86,12 +84,8 @@ impl<'a> Parser<'a> {
             }
             _ => {
                 let sp = self.peek().span;
-                self.diags.push(Diagnostic::new(
-                    codes::SYNTAX_ERROR,
-                    self.file,
-                    sp,
-                    msg,
-                ));
+                self.diags
+                    .push(Diagnostic::new(codes::SYNTAX_ERROR, self.file, sp, msg));
                 None
             }
         }
@@ -170,9 +164,7 @@ impl<'a> Parser<'a> {
                 "expected `:` before model type",
             ));
         }
-        let model_type = self
-            .expect_ident("expected modelTypeEnumId")
-            .unwrap_or_default();
+        let model_type = self.expect_ident("expected modelTypeEnumId").unwrap_or_default();
         if !self.eat(&TokenKind::Comma) {
             self.diags.push(Diagnostic::new(
                 codes::SYNTAX_ERROR,
@@ -181,9 +173,7 @@ impl<'a> Parser<'a> {
                 "expected `,` before usageContext",
             ));
         }
-        let usage_context = self
-            .expect_ident("expected usageContextEnumId")
-            .unwrap_or_default();
+        let usage_context = self.expect_ident("expected usageContextEnumId").unwrap_or_default();
         self.sync_to_newline();
 
         let mut body = Vec::new();
@@ -440,7 +430,11 @@ impl<'a> Parser<'a> {
                 ));
                 break;
             }
-            let value = self.parse_expr_or_domain_value();
+            let mut value = self.parse_expr_or_domain_value();
+            // `Ω = [0, 0.1] × [0, 0.1] m`: the unit after a box belongs to every bound
+            if let Some(unit) = self.try_parse_unit() {
+                apply_unit(&mut value, &unit);
+            }
             out.push(BindingAst {
                 targets,
                 value,
@@ -468,10 +462,7 @@ impl<'a> Parser<'a> {
                     load_indents += 1;
                 }
             }
-            if matches!(
-                self.peek().kind,
-                TokenKind::Forall | TokenKind::Dedent | TokenKind::Eof
-            ) {
+            if matches!(self.peek().kind, TokenKind::Forall | TokenKind::Dedent | TokenKind::Eof) {
                 break;
             }
             let Some(target) = self.expect_ident("expected tensor target") else {
@@ -595,12 +586,14 @@ impl<'a> Parser<'a> {
                 let domain = self.parse_domain();
                 let unit = self.try_parse_unit();
                 let aliases = if self.eat(&TokenKind::As) {
+                    // one code per declared name: `Δt, t_end ∈ ℝ₊ s as deltaT, endTime`
                     let mut al = Vec::new();
                     while let Some(a) = self.expect_ident("expected parameterCode after `as`") {
                         al.push(a);
-                        if !self.eat(&TokenKind::Comma) {
+                        if al.len() == idents.len() || !self.at(&TokenKind::Comma) {
                             break;
                         }
+                        self.advance();
                     }
                     al
                 } else {
@@ -616,11 +609,7 @@ impl<'a> Parser<'a> {
             } else if self.eat(&TokenKind::Eq) {
                 let name = idents.into_iter().next().unwrap_or_default();
                 let expr = self.parse_expr_or_domain_value();
-                decls.push(DeclAst::Value {
-                    name,
-                    expr,
-                    span: dsp,
-                });
+                decls.push(DeclAst::Value { name, expr, span: dsp });
             } else {
                 self.diags.push(Diagnostic::new(
                     codes::SYNTAX_ERROR,
@@ -759,9 +748,7 @@ impl<'a> Parser<'a> {
         if !self.eat(&TokenKind::Elem) {
             self.eat(&TokenKind::In);
         }
-        let set_name = self
-            .expect_ident("expected set name after `∈`")
-            .unwrap_or_default();
+        let set_name = self.expect_ident("expected set name after `∈`").unwrap_or_default();
         self.eat(&TokenKind::Colon);
         self.sync_to_newline();
         let mut body = Vec::new();
@@ -792,8 +779,7 @@ impl<'a> Parser<'a> {
     fn parse_define_or_equation_or_opaque(&mut self) -> Option<StmtAst> {
         let sp = self.peek().span;
         // 1) Check `f : domain -> domain implemented by "..." (Type)`
-        if matches!(self.peek().kind, TokenKind::Ident(_))
-            && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::Colon)
+        if matches!(self.peek().kind, TokenKind::Ident(_)) && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::Colon)
         {
             let name = self.expect_ident("expected function name")?;
             self.eat(&TokenKind::Colon);
@@ -828,15 +814,11 @@ impl<'a> Parser<'a> {
             });
         }
 
-        // 2) Check `Γ_fb empty`
-        if let TokenKind::Ident(p) = &self.peek().kind
-            && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::Empty)
+        // 2) `Γ_fb empty` alone on its line
+        if matches!(self.peek().kind, TokenKind::Ident(_)) && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::Empty)
         {
-            let patch = p.clone();
-            self.advance();
-            self.advance();
-            self.sync_to_newline();
-            return Some(StmtAst::EmptyPatch { patch, span: sp });
+            let conditions = self.parse_patch_conditions(Vec::new());
+            return Some(StmtAst::PatchConditions { conditions, span: sp });
         }
 
         // 3) Check if there is a `≔` on this line before Newline/Eof -> Define!
@@ -867,45 +849,124 @@ impl<'a> Parser<'a> {
             });
         }
 
-        // 4) Equation: `rel1, rel2 [in set | on patch]`
+        // 4) Equations `rel1, rel2 [in D]`, or conditions `rel on Γ, rel on Γ, Γ empty`
         let mut relations = Vec::new();
         loop {
-            relations.push(self.parse_expr(0));
+            let rsp = self.peek().span;
+            let rel = self.parse_expr(0);
             if self.eat(&TokenKind::On) {
                 let patch = self.expect_ident("expected patch name").unwrap_or_default();
+                let first = PatchConditionAst {
+                    relation: Some(rel),
+                    patch,
+                    span: rsp,
+                };
+                let mut conditions = vec![first];
                 if self.eat(&TokenKind::Comma) {
-                    // e.g. `u = ... on Γ_lid, u = 0 on Γ_walls, Γ_fb empty`
-                    if matches!(self.peek().kind, TokenKind::Ident(_))
-                        && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::Empty)
-                    {
-                        self.advance();
-                        self.advance();
-                    } else {
-                        continue;
-                    }
+                    conditions = self.parse_patch_conditions(conditions);
                 }
                 self.sync_to_newline();
-                return Some(StmtAst::Equation {
-                    relations,
-                    domain_or_patch: Some(EquationScope::OnPatch(patch)),
-                    span: sp,
-                });
+                return Some(StmtAst::PatchConditions { conditions, span: sp });
             }
+            relations.push(rel);
             if !self.eat(&TokenKind::Comma) {
                 break;
             }
         }
-        let scope = if self.eat(&TokenKind::In) {
-            Some(EquationScope::InSet(self.parse_expr_or_domain_value()))
+        let domain = if self.eat(&TokenKind::In) {
+            Some(self.parse_product_set())
         } else {
             None
         };
         self.sync_to_newline();
         Some(StmtAst::Equation {
             relations,
-            domain_or_patch: scope,
+            domain,
             span: sp,
         })
+    }
+
+    /// The rest of a condition list after `rel on Γ,`: more `rel on Γ` or `Γ empty`, comma separated.
+    fn parse_patch_conditions(&mut self, mut conditions: Vec<PatchConditionAst>) -> Vec<PatchConditionAst> {
+        loop {
+            let csp = self.peek().span;
+            if let TokenKind::Ident(p) = &self.peek().kind
+                && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::Empty)
+            {
+                let patch = p.clone();
+                self.advance();
+                self.advance();
+                conditions.push(PatchConditionAst {
+                    relation: None,
+                    patch,
+                    span: csp,
+                });
+            } else {
+                let rel = self.parse_expr(0);
+                if !self.eat(&TokenKind::On) {
+                    self.diags.push(Diagnostic::new(
+                        codes::SYNTAX_ERROR,
+                        self.file,
+                        self.peek().span,
+                        "expected `on <patch>` after a boundary condition",
+                    ));
+                    break;
+                }
+                let patch = self.expect_ident("expected patch name").unwrap_or_default();
+                conditions.push(PatchConditionAst {
+                    relation: Some(rel),
+                    patch,
+                    span: csp,
+                });
+            }
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        self.sync_to_newline();
+        conditions
+    }
+
+    /// `Ω × (0, t_end]`: a product of sets, each a name or an interval with open or closed ends.
+    fn parse_product_set(&mut self) -> ExprAst {
+        let sp = self.peek().span;
+        let mut expr = self.parse_set_factor();
+        while self.eat(&TokenKind::Cross) {
+            let next = self.parse_set_factor();
+            expr = ExprAst::Binary {
+                op: BinOp::Cross,
+                left: Box::new(expr),
+                right: Box::new(next),
+                span: sp,
+            };
+        }
+        expr
+    }
+
+    fn parse_set_factor(&mut self) -> ExprAst {
+        if matches!(self.peek().kind, TokenKind::LBracket | TokenKind::LParen) {
+            return self.parse_interval_expr_single();
+        }
+        self.parse_expr(13)
+    }
+
+    fn parse_interval_expr_single(&mut self) -> ExprAst {
+        let sp = self.peek().span;
+        let low_closed = self.advance().kind == TokenKind::LBracket;
+        let low = self.parse_expr(0);
+        self.eat(&TokenKind::Comma);
+        let high = self.parse_expr(0);
+        let high_closed = matches!(self.peek().kind, TokenKind::RBracket);
+        if matches!(self.peek().kind, TokenKind::RBracket | TokenKind::RParen) {
+            self.advance();
+        }
+        ExprAst::Interval {
+            low: Box::new(low),
+            high: Box::new(high),
+            low_closed,
+            high_closed,
+            span: sp,
+        }
     }
 
     fn line_has_def_assign(&self) -> bool {
@@ -989,9 +1050,7 @@ impl<'a> Parser<'a> {
                 String::new()
             }
         };
-        if self.eat(&TokenKind::Underscore)
-            && self.eat(&TokenKind::LBrace)
-        {
+        if self.eat(&TokenKind::Underscore) && self.eat(&TokenKind::LBrace) {
             name.push_str("_{");
             while !matches!(self.peek().kind, TokenKind::RBrace | TokenKind::Eof) {
                 let tok = self.advance();
@@ -1038,7 +1097,10 @@ impl<'a> Parser<'a> {
                     self.eat(&TokenKind::LBrace);
                     let mut v_indents = 0usize;
                     while !matches!(self.peek().kind, TokenKind::RBrace | TokenKind::Eof) {
-                        while matches!(self.peek().kind, TokenKind::Newline | TokenKind::Indent | TokenKind::Dedent) {
+                        while matches!(
+                            self.peek().kind,
+                            TokenKind::Newline | TokenKind::Indent | TokenKind::Dedent
+                        ) {
                             match self.advance().kind {
                                 TokenKind::Indent => v_indents += 1,
                                 TokenKind::Dedent => v_indents = v_indents.saturating_sub(1),
@@ -1126,9 +1188,7 @@ impl<'a> Parser<'a> {
             None
         };
         self.eat(&TokenKind::Colon);
-        let cat_type = self
-            .expect_ident("expected categoryTypeEnumId")
-            .unwrap_or_default();
+        let cat_type = self.expect_ident("expected categoryTypeEnumId").unwrap_or_default();
         self.sync_to_newline();
         let mut objects = Vec::new();
         let mut products = Vec::new();
@@ -1246,9 +1306,7 @@ impl<'a> Parser<'a> {
             return None;
         }
         let sp = self.peek().span;
-        let var = self
-            .expect_ident("expected quantifier variable")
-            .unwrap_or_default();
+        let var = self.expect_ident("expected quantifier variable").unwrap_or_default();
         if !self.eat(&TokenKind::Elem) {
             self.eat(&TokenKind::In);
         }
@@ -1305,9 +1363,7 @@ impl<'a> Parser<'a> {
                 while !matches!(self.peek().kind, TokenKind::RBrace | TokenKind::Eof) {
                     let before = self.pos;
                     shape.push(self.parse_dim());
-                    if !self.eat(&TokenKind::Cross)
-                        && !matches!(&self.peek().kind, TokenKind::Ident(x) if x == "x")
-                    {
+                    if !self.eat(&TokenKind::Cross) && !matches!(&self.peek().kind, TokenKind::Ident(x) if x == "x") {
                         break;
                     }
                     if matches!(&self.peek().kind, TokenKind::Ident(x) if x == "x") {
@@ -1322,11 +1378,7 @@ impl<'a> Parser<'a> {
                 shape.push(self.parse_dim());
             }
         }
-        DomainAst {
-            kind,
-            shape,
-            span: sp,
-        }
+        DomainAst { kind, shape, span: sp }
     }
 
     fn parse_interval_domain(&mut self) -> DomainAst {
@@ -1361,35 +1413,46 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// A unit after a number or a domain: `m`, `rad/s`, `m²/s`, `kg/m³`, written back as `m^2/s`, `kg/m^3`.
+    /// Only known unit heads start one, so `3x` stays the product `3 x`.
     fn try_parse_unit(&mut self) -> Option<String> {
-        // Only recognize known physical/currency units so `3x` stays juxtaposition `3 * x`
-        if let TokenKind::Ident(u) = &self.peek().kind
-            && is_known_unit_head(u)
+        let TokenKind::Ident(u) = &self.peek().kind else {
+            return None;
+        };
+        if !is_known_unit_head(u) {
+            return None;
+        }
+        let mut unit = u.clone();
+        self.advance();
+        self.parse_unit_power(&mut unit);
+        while matches!(self.peek().kind, TokenKind::Slash | TokenKind::Dot)
+            && matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::Ident(n)) if is_known_unit_head(n))
         {
-            let mut unit = u.clone();
-            self.advance();
-            while matches!(self.peek().kind, TokenKind::Slash | TokenKind::Dot) {
-                let op = if self.advance().kind == TokenKind::Slash {
-                    '/'
-                } else {
-                    '·'
-                };
-                unit.push(op);
-                if let TokenKind::Ident(next) = &self.peek().kind {
-                    unit.push_str(next);
-                    self.advance();
-                }
-            }
-            if self.eat(&TokenKind::Caret)
-                && let TokenKind::Number(_, r) = &self.peek().kind
-            {
-                unit.push('^');
-                unit.push_str(r);
+            let op = if self.advance().kind == TokenKind::Slash {
+                '/'
+            } else {
+                '·'
+            };
+            unit.push(op);
+            if let TokenKind::Ident(next) = &self.peek().kind {
+                unit.push_str(next);
                 self.advance();
             }
-            return Some(unit);
+            self.parse_unit_power(&mut unit);
         }
-        None
+        Some(unit)
+    }
+
+    fn parse_unit_power(&mut self, unit: &mut String) {
+        if self.at(&TokenKind::Caret)
+            && let Some(TokenKind::Number(_, r)) = self.peek_n(1).map(|t| &t.kind)
+        {
+            let r = r.clone();
+            self.advance();
+            self.advance();
+            unit.push('^');
+            unit.push_str(&r);
+        }
     }
 
     fn parse_expr_or_domain_value(&mut self) -> ExprAst {
@@ -1475,7 +1538,8 @@ impl<'a> Parser<'a> {
                 continue;
             }
             let before = self.pos;
-            current.push(self.parse_expr(0));
+            // an element is a prefix expression: in `1 −4 1` the minus is the sign of 4
+            current.push(self.parse_expr(13));
             if self.pos == before {
                 self.advance();
             }
@@ -1606,7 +1670,9 @@ impl<'a> Parser<'a> {
             | TokenKind::LParen
             | TokenKind::Sqrt
             | TokenKind::Sum
-            | TokenKind::Prod => (BinOp::Mul, 11, 12, false),
+            | TokenKind::Prod
+            | TokenKind::Nabla
+            | TokenKind::Partial => (BinOp::Mul, 11, 12, false),
             _ => return None,
         };
         Some(op)
@@ -1894,6 +1960,27 @@ impl<'a> Parser<'a> {
                 }
             }
         }
+    }
+}
+
+/// Gives `unit` to every number of an interval or a product of intervals that has none.
+fn apply_unit(expr: &mut ExprAst, unit: &str) {
+    match expr {
+        ExprAst::Number { unit: u, .. } if u.is_none() => *u = Some(unit.to_string()),
+        ExprAst::Interval { low, high, .. } => {
+            apply_unit(low, unit);
+            apply_unit(high, unit);
+        }
+        ExprAst::Binary {
+            op: BinOp::Cross,
+            left,
+            right,
+            ..
+        } => {
+            apply_unit(left, unit);
+            apply_unit(right, unit);
+        }
+        _ => {}
     }
 }
 

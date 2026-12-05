@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/order_to_cash_category.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     A category has no MathModelDef, so no MathModelDefContent. Two factors give McBinary, three or more McNary.
+     Note: the corpus names the composite id_{O₀}, but addLine ∘ checkCart goes O₁ → O₁; the record keeps the
+     types of the composition, which is what the text computes.
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.ct.Category categoryId="OrderToCash" categoryName="Parametric Order to Cash Category" categoryTypeEnumId="CtSmall"/>
+
+    <!-- objects: objectName the ASCII symbol, objectSymbol the symbol, description the string -->
+    <moqui.math.ct.CategoryObject categoryObjectId="OrderToCash_O0" categoryId="OrderToCash" objectName="O0" objectSymbol="O₀" description="Order request complete and principal authorized"/>
+    <moqui.math.ct.CategoryObject categoryObjectId="OrderToCash_O1" categoryId="OrderToCash" objectName="O1" objectSymbol="O₁" description="Sales cart contains requested item"/>
+    <moqui.math.ct.CategoryObject categoryObjectId="OrderToCash_O2" categoryId="OrderToCash" objectName="O2" objectSymbol="O₂" description="Checkout info set"/>
+    <moqui.math.ct.CategoryObject categoryObjectId="OrderToCash_O8" categoryId="OrderToCash" objectName="O8" objectSymbol="O₈" description="Sales order fulfilled and completed"/>
+    <moqui.math.ct.CategoryObject categoryObjectId="OrderToCash_O9" categoryId="OrderToCash" objectName="O9" objectSymbol="O₉" description="Payment delivered and captured"/>
+
+    <!-- O₁₀ = O₈ × O₉: the product object, the discrete shape {0, 1}, the diagram functor onto O₈, O₉ and the UniversalConstruction -->
+    <moqui.math.ct.CategoryObject categoryObjectId="OrderToCash_O10" categoryId="OrderToCash" objectName="O10" objectSymbol="O₁₀"/>
+    <moqui.math.ct.Category categoryId="OrderToCash_O10_Shape" categoryName="O10 product shape" categoryTypeEnumId="CtDiscrete"/>
+    <moqui.math.ct.CategoryObject categoryObjectId="OrderToCash_O10_Shape_0" categoryId="OrderToCash_O10_Shape" objectName="0"/>
+    <moqui.math.ct.CategoryObject categoryObjectId="OrderToCash_O10_Shape_1" categoryId="OrderToCash_O10_Shape" objectName="1"/>
+    <moqui.math.ct.Functor functorId="OrderToCash_O10_Diagram" functorTypeEnumId="FtDiagram" functorName="O10 product diagram" sourceCategoryId="OrderToCash_O10_Shape" targetCategoryId="OrderToCash"/>
+    <moqui.math.ct.FunctorObjectMapping functorId="OrderToCash_O10_Diagram" sourceObjectId="OrderToCash_O10_Shape_0" targetObjectId="OrderToCash_O8"/>
+    <moqui.math.ct.FunctorObjectMapping functorId="OrderToCash_O10_Diagram" sourceObjectId="OrderToCash_O10_Shape_1" targetObjectId="OrderToCash_O9"/>
+    <moqui.math.ct.UniversalConstruction universalConstructionId="OrderToCash_O10" categoryId="OrderToCash" constructionTypeEnumId="UcProduct" diagramFunctorId="OrderToCash_O10_Diagram" universalObjectId="OrderToCash_O10"/>
+
+    <!-- f : A → B ↦ service -->
+    <moqui.math.ct.Morphism morphismId="OrderToCash_addLine" categoryId="OrderToCash" sourceObjectId="OrderToCash_O1" targetObjectId="OrderToCash_O1" morphismName="addLine" morphismSymbol="addLine" serviceName="mantle.order.OrderServices.add#OrderProductQuantity"/>
+    <moqui.math.ct.Morphism morphismId="OrderToCash_setCheckout" categoryId="OrderToCash" sourceObjectId="OrderToCash_O1" targetObjectId="OrderToCash_O2" morphismName="setCheckout" morphismSymbol="setCheckout" serviceName="mantle.order.OrderServices.set#OrderBillingShippingInfo"/>
+    <moqui.math.ct.Morphism morphismId="OrderToCash_checkCart" categoryId="OrderToCash" sourceObjectId="OrderToCash_O1" targetObjectId="OrderToCash_O1" morphismName="checkCart" morphismSymbol="checkCart" serviceName="org.moqui.harness.HarnessDiagnosticServices.check#EntityRecord"/>
+
+    <!-- id_{O₀} = addLine ∘ checkCart: source of checkCart, target of addLine; components in application order (right to left) -->
+    <moqui.math.ct.Morphism morphismId="OrderToCash_id_O0" categoryId="OrderToCash" sourceObjectId="OrderToCash_O1" targetObjectId="OrderToCash_O1" morphismName="id_O0" morphismSymbol="id_{O₀}"/>
+    <moqui.math.ct.MorphismComposition morphismId="OrderToCash_id_O0" compositionTypeEnumId="McBinary"/>
+    <moqui.math.ct.MorphismCompositionComponent morphismId="OrderToCash_id_O0" componentSeqId="01" componentMorphismId="OrderToCash_checkCart" sequenceNum="1"/>
+    <moqui.math.ct.MorphismCompositionComponent morphismId="OrderToCash_id_O0" componentSeqId="02" componentMorphismId="OrderToCash_addLine" sequenceNum="2"/>
+</entity-facade-xml>

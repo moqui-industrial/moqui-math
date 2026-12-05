@@ -49,18 +49,10 @@ pub fn resolve_named_or_homonymous(
     let params = vocab.parameter_defs(transformation_type);
 
     if let Some(name) = explicit_name {
-        let canonical = match name {
-            "mask" => "attnMask",
-            "heads" => "numHeads",
-            other => other,
-        };
-        if let Some(r) = roles
-            .iter()
-            .find(|r| r.enum_code == canonical || r.symbol == canonical)
-        {
+        if let Some(r) = unique_by_name(&roles, name, |r| (&r.enum_code, Some(&r.symbol))) {
             return Ok(RoleOrParamMatch::Role(r.clone()));
         }
-        if let Some(p) = params.iter().find(|p| p.code == canonical) {
+        if let Some(p) = unique_by_name(params, name, |p| (&p.code, None)) {
             return Ok(RoleOrParamMatch::Param(p.clone()));
         }
         return Err(Diagnostic::new(
@@ -74,9 +66,11 @@ pub fn resolve_named_or_homonymous(
     if let Some(sym) = arg_symbol {
         let base = homonymy_base(sym);
         let prefix_base = base.split('_').next().unwrap_or(&base);
+        // the whole symbol first (`W_q` -> TotQueryKernel), then its first part (`γ_f` -> γ)
         if let Some(r) = roles
             .iter()
-            .find(|r| r.symbol == base || r.enum_code == base || r.symbol == prefix_base)
+            .find(|r| r.symbol == base || r.enum_code == base)
+            .or_else(|| roles.iter().find(|r| r.symbol == prefix_base))
         {
             return Ok(RoleOrParamMatch::Role(r.clone()));
         }
@@ -97,6 +91,34 @@ pub fn resolve_named_or_homonymous(
         span,
         "positional argument after `;` is not permitted without role name or homonymous symbol",
     ))
+}
+
+/// The last word of a camelCase code, lower-cased: `attnMask` -> `mask`, `numHeads` -> `heads`.
+pub fn last_code_word(code: &str) -> String {
+    let start = code
+        .char_indices()
+        .rev()
+        .find(|(_, c)| c.is_uppercase())
+        .map_or(0, |(i, _)| i);
+    code[start..].to_lowercase()
+}
+
+/// A role or parameter named in a call (`mask = M`, `heads = H`): its code, its symbol, or the last
+/// word of its code, at the first of these rules that matches exactly one entry.
+fn unique_by_name<'a, T>(items: &'a [T], name: &str, key: impl Fn(&T) -> (&String, Option<&String>)) -> Option<&'a T> {
+    let rules: [&dyn Fn(&T) -> bool; 3] = [&|t| key(t).0 == name, &|t| key(t).1.is_some_and(|s| s == name), &|t| {
+        last_code_word(key(t).0) == name
+    }];
+    for rule in rules {
+        let hits: Vec<&T> = items.iter().filter(|t| rule(t)).collect();
+        if hits.len() == 1 {
+            return Some(hits[0]);
+        }
+        if hits.len() > 1 {
+            return None;
+        }
+    }
+    None
 }
 
 #[cfg(test)]

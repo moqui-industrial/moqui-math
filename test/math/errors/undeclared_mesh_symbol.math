@@ -1,0 +1,3 @@
+definition MeshTest : CFD, Analysis
+  Mesh.
+    let Ω = [x_min, x_max] × [0, 1] × [0, 1]

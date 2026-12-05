@@ -487,7 +487,9 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="contentLocation" type="text-medium"/>
         <field name="contentKey" type="text-medium"/>
         <field name="contentTypeEnumId" type="id"/>
-        <field name="arrayChecksum" type="text-short"/>
+        <field name="arrayChecksum" type="text-medium">
+            <description>Checksum of the array bytes as algorithm:hex (sha256:… needs 71 characters). Filled and checked
+                by the server from the model's manifest before a run.</description></field>
         <field name="arrayEncodingEnumId" type="id"/>
         <field name="contentDate" type="date-time" default="ec.user.nowTimestamp"/>
         <field name="description" type="text-long"/>
@@ -666,7 +668,9 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="contentLocation" type="text-medium"/>
         <field name="contentKey" type="text-medium"/>
         <field name="contentTypeEnumId" type="id"/>
-        <field name="arrayChecksum" type="text-short"/>
+        <field name="arrayChecksum" type="text-medium">
+            <description>Checksum of the array bytes as algorithm:hex (sha256:… needs 71 characters). Filled and checked
+                by the server from the model's manifest before a run.</description></field>
         <field name="arrayEncodingEnumId" type="id"/>
         <field name="contentDate" type="date-time" default="ec.user.nowTimestamp"/>
         <field name="description" type="text-long"/>
@@ -879,7 +883,9 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="contentLocation" type="text-medium"/>
         <field name="contentKey" type="text-medium"/>
         <field name="contentTypeEnumId" type="id"/>
-        <field name="arrayChecksum" type="text-short"/>
+        <field name="arrayChecksum" type="text-medium">
+            <description>Checksum of the array bytes as algorithm:hex (sha256:… needs 71 characters). Filled and checked
+                by the server from the model's manifest before a run.</description></field>
         <field name="arrayEncodingEnumId" type="id"/>
         <field name="contentDate" type="date-time" default="ec.user.nowTimestamp"/>
         <field name="description" type="text-long"/>
@@ -1163,6 +1169,9 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="resultParameterId" type="id">
             <description>Optional scalar, symbolic, enumerative or Boolean result. This complements
                 vector, matrix, tensor and function results.</description></field>
+        <field name="mathModelDefContentId" type="id">
+            <description>Content that implements an opaque function (TtOpaqueFunction), such as an .onnx file
+                declared with `implemented by`.</description></field>
 
         <relationship type="one" title="Parent" related="moqui.math.Transformation" short-alias="parent">
             <key-map field-name="parentTransformationId" related="transformationId"/></relationship>
@@ -1180,6 +1189,8 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="resultFunctionId" related="approximatedFunctionId"/></relationship>
         <relationship type="one" title="ResultParameter" related="moqui.math.Parameter" short-alias="resultParameter">
             <key-map field-name="resultParameterId" related="parameterId"/></relationship>
+        <relationship type="one" related="moqui.math.MathModelDefContent" short-alias="content">
+            <key-map field-name="mathModelDefContentId"/></relationship>
         <relationship type="many" related="moqui.math.TransformationOperand" short-alias="operands">
             <key-map field-name="transformationId"/></relationship>
         <seed-data>
@@ -2191,6 +2202,9 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="mathModelDefContentId" type="id" is-pk="true"/>
         <field name="mathModelDefId" type="id" not-null="true"/>
         <field name="contentLocation" type="text-medium"/>
+        <field name="contentHash" type="text-medium">
+            <description>Hash of the content bytes, written as algorithm:hex (for example sha256:e7f0…),
+                so a reader can check that the file at contentLocation is the one the definition was made from.</description></field>
         <field name="contentTypeEnumId" type="id"/>
         <field name="purposeEnumId" type="id"/>
         <field name="contentDate" type="date-time" default="ec.user.nowTimestamp"/>

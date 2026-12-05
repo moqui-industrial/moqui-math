@@ -91,25 +91,80 @@ impl Default for MathIr {
     }
 }
 
+/// The key of a record: its own id field (`matrixComponentId` for `MatrixComponent`), else the fields
+/// of its composite primary key, else every attribute. No two records of one entity share a key, so
+/// the IR keeps every record of the seed.
 fn primary_id_for(entity: &str, attrs: &BTreeMap<String, String>) -> String {
-    let key_order = [
-        "mathModelId",
-        "mathModelDefId",
-        "matrixId",
-        "matrixComponentId",
-        "vectorId",
-        "tensorId",
-        "transformationId",
-        "graphId",
-        "graphVertexId",
-        "categoryId",
-    ];
-    for k in key_order {
-        if let Some(v) = attrs.get(k) {
-            return v.clone();
-        }
+    let short = entity.rsplit('.').next().unwrap_or(entity);
+    let mut own = short.to_string();
+    if let Some(first) = own.get_mut(0..1) {
+        first.make_ascii_lowercase();
     }
-    format!("{entity}:{}", attrs.len())
+    own.push_str("Id");
+    if let Some(v) = attrs.get(&own) {
+        return v.clone();
+    }
+    let composite: &[&str] = match short {
+        "TransformationOperand" => &["transformationId", "operandIndex"],
+        "TensorAxis" => &["tensorId", "axisIndex"],
+        "TensorDecompositionFactor" => &["transformationId", "modeIndex"],
+        "FunctorObjectMapping" => &["functorId", "sourceObjectId"],
+        "MorphismCompositionComponent" => &["morphismId", "componentSeqId"],
+        "MatrixDecomposition"
+        | "TensorDecomposition"
+        | "DiagonalExtraction"
+        | "TriangularExtraction"
+        | "BandExtraction"
+        | "BlockMatrixExtraction"
+        | "CoordinateSystemTransformation" => &["transformationId"],
+        "MorphismComposition" => &["morphismId"],
+        "Enumeration" => &["enumId"],
+        "EnumerationType" => &["enumTypeId"],
+        _ => &[],
+    };
+    if !composite.is_empty() && composite.iter().all(|k| attrs.contains_key(*k)) {
+        return composite
+            .iter()
+            .map(|k| attrs[*k].as_str())
+            .collect::<Vec<_>>()
+            .join("|");
+    }
+    attrs
+        .iter()
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+impl MathIr {
+    /// Writes the IR back as `entity-facade-xml` (records sorted by entity and key).
+    pub fn to_seed_xml(&self) -> String {
+        let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<entity-facade-xml type=\"seed\">\n");
+        for (entity, records) in &self.entities {
+            for attrs in records.values() {
+                xml.push_str("    <");
+                xml.push_str(entity);
+                for (k, v) in attrs {
+                    xml.push(' ');
+                    xml.push_str(k);
+                    xml.push_str("=\"");
+                    for ch in v.chars() {
+                        match ch {
+                            '&' => xml.push_str("&amp;"),
+                            '<' => xml.push_str("&lt;"),
+                            '>' => xml.push_str("&gt;"),
+                            '"' => xml.push_str("&quot;"),
+                            _ => xml.push(ch),
+                        }
+                    }
+                    xml.push('"');
+                }
+                xml.push_str("/>\n");
+            }
+        }
+        xml.push_str("</entity-facade-xml>\n");
+        xml
+    }
 }
 
 #[cfg(test)]
@@ -130,5 +185,48 @@ mod tests {
         let ir2 = MathIr::from_seed_xml(&t1.xml).unwrap();
         assert_eq!(ir1.canonical_json(), ir2.canonical_json());
         assert_eq!(ir1.math_model_id.as_deref(), Some("matrix_product"));
+    }
+
+    /// The records of a seed, as `entity attr=value …` lines with sorted attributes.
+    fn record_set(xml: &str) -> std::collections::BTreeSet<String> {
+        let ir = MathIr::from_seed_xml(xml).unwrap();
+        let mut out = std::collections::BTreeSet::new();
+        for (entity, records) in &ir.entities {
+            for attrs in records.values() {
+                let a: Vec<String> = attrs.iter().map(|(k, v)| format!("{k}={v:?}")).collect();
+                out.insert(format!("{entity} {}", a.join(" ")));
+            }
+        }
+        out
+    }
+
+    fn count_records(xml: &str) -> usize {
+        xml.lines().filter(|l| l.trim_start().starts_with("<moqui.")).count()
+    }
+
+    /// seed -> MathIr -> seed keeps every record unchanged, for the whole positive corpus (Correzioni B).
+    #[test]
+    fn corpus_round_trips_through_math_ir() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..");
+        let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
+        let mut n = 0;
+        for entry in std::fs::read_dir(dir.join("test/math")).unwrap().flatten() {
+            let p = entry.path();
+            if p.extension().and_then(|s| s.to_str()) != Some("math") {
+                continue;
+            }
+            let name = p.file_name().unwrap().to_string_lossy().to_string();
+            let src = std::fs::read_to_string(&p).unwrap();
+            let xml = translate(&src, &name, &vocab, &Options::default()).unwrap().xml;
+            let ir = MathIr::from_seed_xml(&xml).unwrap();
+            let back = ir.to_seed_xml();
+            assert_eq!(count_records(&back), count_records(&xml), "{name}: records lost in MathIr");
+            assert_eq!(record_set(&back), record_set(&xml), "{name}: round trip changed records");
+            assert_eq!(MathIr::from_seed_xml(&back).unwrap().entities, ir.entities, "{name}: IR not stable");
+            n += 1;
+        }
+        assert_eq!(n, 17);
     }
 }

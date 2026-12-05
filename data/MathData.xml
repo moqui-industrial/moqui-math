@@ -194,6 +194,8 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtAvgPool2d" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="2D Adaptive Average Pooling parameters" enumId="PcAdaptiveAvgPool2d" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtAdaptiveAvgPool2d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Sobel gradient parameters" enumId="PcSobel" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtSobel" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Batch Normalization parameters" enumId="PcBatchNorm" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtBatchNorm" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Group Normalization parameters" enumId="PcGroupNorm" parentEnumId="PcOperation"
@@ -332,6 +334,14 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="bias" parameterName="1D Convolution Bias"
         defaultValue="1" minValue="0" maxValue="1"
         description="1: learnable bias vector added; 0: no bias."/>
+
+    <!-- Sobel derivative orders: Sobel_x is dx = 1, dy = 0; Sobel_y is dx = 0, dy = 1 (cv::Sobel dx, dy). -->
+    <moqui.math.ParameterDef parameterDefId="SobelDx" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSobel"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dx" parameterName="Sobel Derivative Order in x"
+        minValue="0" maxValue="2" description="Order of the derivative along x (columns)."/>
+    <moqui.math.ParameterDef parameterDefId="SobelDy" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSobel"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dy" parameterName="Sobel Derivative Order in y"
+        minValue="0" maxValue="2" description="Order of the derivative along y (rows)."/>
 
     <moqui.math.ParameterDef parameterDefId="Conv2dStride" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConv2d"
         purposeEnumId="PpMlHyperparameter" parameterCode="stride" parameterName="2D Convolution Stride"
@@ -575,6 +585,11 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.EnumGroupMember enumId="DimX" enumGroupEnumId="Eng2DEuclideanSpace"/>
     <moqui.basic.EnumGroupMember enumId="DimY" enumGroupEnumId="Eng2DEuclideanSpace"/>
 
+    <!-- N-dimensional Euclidean space: the group for a matrix side whose size is neither 2 nor 3
+         (a 5×7 weight, the 2×N bounds of N unknowns). Its dimension is the matrix rows or cols;
+         the group has no members because the axes are not named. -->
+    <moqui.basic.Enumeration description="N-dimensional Euclidean Space" enumId="EngNDEuclideanSpace" enumCode="RN" enumTypeId="EnumGroup"/>
+
     <!-- Tensor Data Type: the scalar type of a single element. The codes are the names the
          numerical libraries themselves use, so a declaration reads the same as the backend. -->
     <moqui.basic.EnumerationType description="Tensor Data Type" enumTypeId="TensorDataType"/>
@@ -641,6 +656,24 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtDivergence" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Divergence ∇·"/>
     <moqui.basic.Enumeration enumId="TtLaplacian" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Laplacian ∇²"/>
     <moqui.basic.Enumeration enumId="TtCurl" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Curl ∇×"/>
+
+    <!-- Element-wise trigonometric functions: cos and sin appear in closed forms (the damped
+         oscillator x(t) = A e^{−ζωt} cos(ω_d t)) and had no transformation type. -->
+    <moqui.basic.Enumeration enumId="TtTensorCos" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise cosine: Yᵢ = cos xᵢ"/>
+    <moqui.basic.Enumeration enumId="TtTensorSin" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise sine: Yᵢ = sin xᵢ"/>
+
+    <!-- A function whose implementation is opaque content (`f : … implemented by "m.onnx" (Onnx)`):
+         Transformation.mathModelDefContentId names the MathModelDefContent that implements it. -->
+    <moqui.basic.Enumeration enumId="TtOpaqueFunction" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Opaque Function (implemented by content)"/>
+
+    <!-- `Γ empty on a patch`: no solution across the patch (2-D case in a 3-D mesh), OpenFOAM `empty`. -->
+    <moqui.basic.Enumeration enumId="MmdpBcEmpty" parentEnumId="MmdpBoundaryCondition" enumTypeId="MathModelDataPurpose" description="Empty Boundary (no solution across the patch)"/>
+
+    <!-- Units used by .math declarations that the framework's UnitData does not have. -->
+    <moqui.basic.Enumeration description="Angular Velocity" enumId="UT_ANGULAR_VELOCITY" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Kinematic Viscosity" enumId="UT_KINEMATIC_VISCOSITY" enumTypeId="UomType"/>
+    <moqui.basic.Uom uomId="ANGVEL_rad_s" uomTypeEnumId="UT_ANGULAR_VELOCITY" abbreviation="rad/s" description="Radians per second"/>
+    <moqui.basic.Uom uomId="KVISC_m2_s" uomTypeEnumId="UT_KINEMATIC_VISCOSITY" abbreviation="m2/s" description="Square meters per second"/>
 
     <!-- Tensor Axis Purpose: indexed set axis (T1.2) -->
     <moqui.basic.Enumeration enumId="TapIndexSet" enumTypeId="TensorAxisPurpose" description="Index Set / Domain Axis"/>

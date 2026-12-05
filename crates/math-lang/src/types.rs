@@ -24,9 +24,9 @@ pub enum MathType {
 impl MathType {
     pub fn unit(&self) -> Option<&str> {
         match self {
-            MathType::Scalar { unit }
-            | MathType::Vector { unit, .. }
-            | MathType::Matrix { unit, .. } => unit.as_deref(),
+            MathType::Scalar { unit } | MathType::Vector { unit, .. } | MathType::Matrix { unit, .. } => {
+                unit.as_deref()
+            }
             _ => None,
         }
     }
@@ -42,20 +42,6 @@ pub fn units_compatible(a: Option<&str>, b: Option<&str>) -> bool {
 
 fn normalize_unit(u: &str) -> &str {
     u.trim()
-}
-
-/// Maps `.math` unit notation to Moqui `Uom.uomId` where known.
-pub fn unit_to_moqui_uom(unit: &str) -> Option<&'static str> {
-    match unit.trim() {
-        "m" => Some("LEN_m"),
-        "s" => Some("TF_s"),
-        "rad/s" => Some("OTH_rad_s"),
-        "m²/s" | "m^2/s" => Some("OTH_m2_s"),
-        "kg/m³" | "kg/m^3" => Some("OTH_kg_m3"),
-        "m/s" => Some("SPD_mps"),
-        "USD" => Some("USD"),
-        _ => None,
-    }
 }
 
 /// Checks matrix multiplication shape compatibility `(m x k) * (k' x n)`.
@@ -90,14 +76,7 @@ pub fn check_matmul(lhs: &MathType, rhs: &MathType) -> Result<MathType, String> 
                 unit: u1.clone().or_else(|| u2.clone()),
             })
         }
-        (
-            MathType::Matrix {
-                rows,
-                cols,
-                unit: u1,
-            },
-            MathType::Vector { len, unit: u2 },
-        ) => {
+        (MathType::Matrix { rows, cols, unit: u1 }, MathType::Vector { len, unit: u2 }) => {
             if let (Dim::Known(c), Dim::Known(l)) = (cols, len)
                 && c != l
             {
@@ -113,14 +92,7 @@ pub fn check_matmul(lhs: &MathType, rhs: &MathType) -> Result<MathType, String> 
                 unit: u1.clone().or_else(|| u2.clone()),
             })
         }
-        (
-            MathType::Vector { len, unit: u1 },
-            MathType::Matrix {
-                rows,
-                cols,
-                unit: u2,
-            },
-        ) => {
+        (MathType::Vector { len, unit: u1 }, MathType::Matrix { rows, cols, unit: u2 }) => {
             if let (Dim::Known(l), Dim::Known(r)) = (len, rows)
                 && l != r
             {

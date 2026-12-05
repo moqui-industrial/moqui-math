@@ -1,9 +1,15 @@
 definition IncompressibleCavityFlow "Lid-driven cavity, laminar incompressible flow" : CFD, Analysis
 
   Mesh.
+    let x_min, x_max, y_min, y_max, z_min, z_max ∈ ℝ m
+    let n_x, n_y, n_z ∈ ℕ                     % cells per direction
+    let g_x, g_y, g_z ∈ ℝ₊                    % grading per direction
     let Ω = [x_min, x_max] × [y_min, y_max] × [z_min, z_max]
     let 𝓜 = hex(Ω; cells = (n_x, n_y, n_z), grading = (g_x, g_y, g_z))
     let ∂Ω = Γ_lid ∪ Γ_walls ∪ Γ_fb
+
+  Unknowns.
+    let u ∈ ℝ^3 m/s,  p ∈ ℝ                  % velocity, kinematic pressure
 
   Physical properties.
     let ν ∈ ℝ₊ m²/s  as kinematicViscosity,   ρ ∈ ℝ₊ kg/m³  as density

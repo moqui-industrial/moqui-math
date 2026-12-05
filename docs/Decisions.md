@@ -46,6 +46,24 @@ reached a numeric result, although every test was green. It supersedes the final
 Work proceeds in the order A–F of that file, one commit per point, and closes only when the specs of point E
 (one spec per Appendix C oracle, starting from `.math` text and calling `run#MathModel`) are green.
 
+### Point B: the seed carries the whole model
+
+- **Exceptions to D2, approved by the user on 2026-12-05.** Three changes to the entities, because the seed
+  alone could not hold what the text says: `MathModelDefContent.contentHash` (sha256 of the `.math` source);
+  `Transformation.mathModelDefContentId` with its relationship, for a function implemented by a content
+  (`f : … implemented by "x.onnx" (Onnx)`, transformation type `TtOpaqueFunction`); `arrayChecksum` of
+  `VectorContent`, `MatrixContent`, `TensorContent` widened from `text-short` to `text-medium`, filled and checked
+  by the server before a run (T7.2), since the translator does not read the manifest.
+- **Seed additions (M1 style):** `EngNDEuclideanSpace`; `TtTensorCos`, `TtTensorSin`; `TtOpaqueFunction`;
+  `UT_ANGULAR_VELOCITY`, `UT_KINEMATIC_VISCOSITY` with the units `ANGVEL_rad_s` (`rad/s`) and `KVISC_m2_s`
+  (`m2/s`); `PcSobel` with `SobelDx`, `SobelDy`; `MmdpBcEmpty`.
+- **Corpus:** `openfoam_cavity.math` declares the mesh bounds, cell counts and grading it uses, and its unknowns
+  `u`, `p` (approved: an undeclared symbol is `M003`, so the corpus had to declare them); the new negative case
+  `errors/undeclared_mesh_symbol.math` keeps that rule.
+- **Goldens** are written by hand from `docs/Language.md` section 8 and compared as sets of records in canonical
+  form; `MathIr` keeps every record (it used to key operands and components by their parent and lose them), and
+  `seed → MathIr → seed` is tested on the whole corpus.
+
 ## Language Design Decisions (12 Points)
 
 1. Canonical pattern recognition (`x W + b` → `TtAffine`) alongside explicit operator form.
@@ -53,7 +71,7 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
 3. LP/MILP stored as canonical expression DAG; solver matrices derived by the executor.
 4. `∀ ℓ ∈ L:` unrolled for fixed sets, vectorized for data-driven sets.
 5. `model M ≔ M₀` copies parameters from `M₀` then applies `where` overrides.
-6. Unit symbols mapped to Moqui `Uom` IDs during lowering (`rad/s`, `m`, `s`, `m²/s`, `kg/m³`, `USD`, etc.).
+6. Unit symbols mapped to Moqui `Uom` IDs during lowering, found in the seed by abbreviation (superscripts read as digits: `m²/s` → `m2/s`).
 7. Role binding by explicit `role = arg` or symbol homonymy only (never positional).
 8. ASCII aliases always accepted (`:=`, `<=`, `>=`, `in`, `R^{...}`, `sum_{...}`, `'`, `dot(x)`, `ddot(x)`, `-label->`, `|->`).
 9. Comments start with `%`.

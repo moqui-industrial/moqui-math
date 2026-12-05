@@ -118,13 +118,15 @@ pub enum StmtAst {
         body: Vec<StmtAst>,
         span: Span,
     },
+    /// `rel, rel [in D]`: equations, with the domain they hold on.
     Equation {
         relations: Vec<ExprAst>,
-        domain_or_patch: Option<EquationScope>,
+        domain: Option<ExprAst>,
         span: Span,
     },
-    EmptyPatch {
-        patch: String,
+    /// `u = v on Γ_a, u = 0 on Γ_b, Γ_c empty`: one condition per patch.
+    PatchConditions {
+        conditions: Vec<PatchConditionAst>,
         span: Span,
     },
     Opaque {
@@ -137,10 +139,12 @@ pub enum StmtAst {
     },
 }
 
+/// A boundary condition: `relation on patch`, or `patch empty` (no relation).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum EquationScope {
-    InSet(ExprAst),
-    OnPatch(String),
+pub struct PatchConditionAst {
+    pub relation: Option<ExprAst>,
+    pub patch: String,
+    pub span: Span,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -349,18 +353,18 @@ pub enum BinOp {
     Ne,
     Add,
     Sub,
-    Mul,       // juxtaposition or *
+    Mul, // juxtaposition or *
     Div,
-    Dot,       // ·
-    Cross,     // ×
-    Outer,     // ⊗
-    Hadamard,  // ⊙
-    Conv,      // ∗
-    Pow,       // ^
-    Union,     // ∪
-    Inter,     // ∩
-    SetDiff,   // ∖
-    Compose,   // ∘
+    Dot,      // ·
+    Cross,    // ×
+    Outer,    // ⊗
+    Hadamard, // ⊙
+    Conv,     // ∗
+    Pow,      // ^
+    Union,    // ∪
+    Inter,    // ∩
+    SetDiff,  // ∖
+    Compose,  // ∘
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -179,36 +179,237 @@ From lowest to highest precedence:
 
 ## 7. Construct → `MathEntities.xml` Mapping (T2.5)
 
-Every entity and field below matches `entity/MathEntities.xml`:
+Every entity and field below exists in `entity/MathEntities.xml` (checked by the test
+`language_md_cites_only_existing_fields`). Section 8 says how each construct is filled in; the goldens
+`test/math/*.expected.xml` are its worked examples.
 
 | `.math` Construct | Entity | Fields |
 | --- | --- | --- |
-| `definition D "nome" : Tipo, Uso` | `moqui.math.MathModelDef` | `mathModelDefId`, `modelName`, `modelTypeEnumId`, `usageContextEnumId` |
-| `.math` source attachment | `moqui.math.MathModelDefContent` | `mathModelDefContentId`, `mathModelDefId`, `contentTypeEnumId` (`MmCntMath`), `contentLocation` |
-| `implemented by "m.onnx" (Onnx)` | `moqui.math.MathModelDefContent` | `mathModelDefContentId`, `mathModelDefId`, `contentTypeEnumId` (`MmCntOnnx`), `contentLocation` |
-| `model M ≔ D solved by S` | `moqui.math.MathModel` | `mathModelId`, `mathModelDefId`, `solvingMethodEnumId`, `statusId`, `sourceEnumId` |
-| `let A ∈ ℝ^{2×3}` / `B = [...]` | `moqui.math.Matrix` / `MatrixComponent` | `matrixId`, `symbol`, `rows`, `cols`, `purposeEnumId`, `domainSpaceEnumId`, `codomainSpaceEnumId`; `matrixComponentId`, `rowIndex`, `colIndex`, `realValue` |
-| `let v ∈ ℝ^3` | `moqui.math.Vector` / `VectorComponent` | `vectorId`, `symbol`, `dimensions`; `componentIndex`, `numericValue` |
-| `let 𝒯 ∈ ℝ^{10×10×10}` | `moqui.math.Tensor` / `TensorAxis` | `tensorId`, `symbol`, `rank`, `dataTypeEnumId`; `axisIndex`, `axisSize`, `axisPurposeEnumId` |
-| `W_te ← "wte.npy"` | `moqui.math.TensorContent` | `tensorContentId`, `tensorId`, `contentLocation`, `contentTypeEnumId`, `arrayChecksum` |
-| `let ζ ∈ [0, 1] as damping` | `moqui.math.ParameterDef` | `parameterDefId`, `parameterCode`, `parameterName`, `parameterTypeEnumId`, `purposeEnumId`, `minValue`, `maxValue` |
-| `where ζ = 0.12 rad/s` | `moqui.math.Parameter` | `parameterId`, `parameterDefId`, `parameterAlias`, `numericValue`, `parameterUomId` |
-| `C ≔ A B` / `ReLU(h)` / `max_{...}` | `moqui.math.Transformation` | `transformationId`, `name`, `symbol`, `transformationTypeEnumId`, `purposeEnumId`, `resultMatrixId`, `resultVectorId`, `resultTensorId`, `resultFunctionId` |
-| Operands / roles in call | `moqui.math.TransformationOperand` | `transformationId`, `operandIndex`, `operandTypeEnumId`, `operandMatrixId`, `operandVectorId`, `operandTensorId`, `operandTransformationId`, `operandParameterId` |
-| `x(t) ≔ ...` | `moqui.math.ApproximatedFunction` | `approximatedFunctionId`, `symbol`, `vectorSpaceEnumId`, `codomainTypeEnumId`, `dataStorageEnumId` |
-| `U Σ Vᵀ ≔ svd₄(A)` | `moqui.math.MatrixDecomposition` | `transformationId`, `decompositionTypeEnumId`, `rankApproximation`, `leftMatrixId`, `diagMatrixId`, `rightMatrixId` |
-| `(𝒢; U⁽⁰⁾, ...) ≔ tucker(𝒯)` | `moqui.math.TensorDecomposition` / `TensorDecompositionFactor` | `transformationId`, `decompositionTypeEnumId`, `coreTensorId`; `factorIndex`, `factorMatrixId` |
-| `diag(A)`, `triu(A)`, `band_{−1,1}(A)`, `A[1:2, 1:2]` | `DiagonalExtraction`, `TriangularExtraction`, `BandExtraction`, `BlockMatrixExtraction` | `transformationId`, `axisOffset` / `triangleTypeEnumId` / `lowerBand`, `upperBand` / `rowStart`, `rowEnd`, `colStart`, `colEnd` |
-| `ν ≔ ‖A‖_F` | `moqui.math.NormResult` | `transformationId`, `targetTypeEnumId`, `normTypeEnumId`, `normValue` |
-| `let world, tcp be coordinate systems`, `T_{world→tcp} ≔ A` | `CoordinateSystem`, `CoordinateSystemTransformation` | `coordinateSystemId`, `symbol`; `transformationId`, `sourceSystemId`, `targetSystemId`, `matrixId` |
-| `max_{x} ...`, `u = ... on Γ_lid` | `moqui.math.MathModelData` | `mathModelDataId`, `mathModelId`, `dataPurposeEnumId`, `matrixId`, `vectorId`, `parameterId`, `transformationId`, `meshGroupId` |
-| `hex(Ω; ...)` / `Γ_lid` | `moqui.math.Mesh` / `MeshGroup` | `meshId`, `meshTypeEnumId`, `purposeEnumId`; `meshGroupId`, `meshId`, `groupName` |
-| `graph G` / `V` / `u —r→ v` | `Graph`, `GraphVertex`, `GraphEdge` | `graphId`, `graphName`; `graphVertexId`, `label`; `graphEdgeId`, `fromVertexId`, `toVertexId`, `label` |
-| `category C : Small` | `Category`, `CategoryObject`, `Morphism`, `UniversalConstruction` | `categoryId`, `categoryTypeEnumId`; `objectId`, `objectName`; `morphismId`, `domainObjectId`, `codomainObjectId`, `serviceName`; `constructionTypeEnumId` |
+| `definition D "name" : Type, Use` | `moqui.math.MathModelDef` | `mathModelDefId`, `modelName`, `modelTypeEnumId`, `usageContextEnumId` |
+| the `.math` source | `moqui.math.MathModelDefContent` | `mathModelDefContentId`, `mathModelDefId`, `contentTypeEnumId`, `contentLocation`, `contentHash` |
+| `f : … implemented by "m.onnx" (Onnx)` | `moqui.math.MathModelDefContent` | `mathModelDefContentId`, `mathModelDefId`, `contentTypeEnumId`, `contentLocation` |
+| `model M ≔ D solved by S` | `moqui.math.MathModel` | `mathModelId`, `mathModelDefId`, `solvingMethodEnumId` |
+| objects of the definition, per model | `moqui.math.MathModelData` | `mathModelDataId`, `mathModelId`, `sequenceNum`, `dataTypeEnumId`, `purposeEnumId`, `vectorId`, `matrixId`, `tensorId`, `transformationId`, `approximatedFunctionId`, `meshGroupId` |
+| `let s ∈ [a, b] u as code` (scalar) | `moqui.math.ParameterDef`, `moqui.math.Parameter` | `parameterDefId`, `parameterTypeEnumId`, `parameterCode`, `parameterName`, `purposeEnumId`, `minValue`, `maxValue`, `uomTypeEnumId`; `parameterId`, `parameterDefId`, `parameterAlias`, `parameterUomId`, `numericValue` |
+| `where s = 0.12 u` | `moqui.math.Parameter` | `parameterId`, `parameterDefId`, `parameterAlias`, `mathModelId`, `numericValue`, `parameterUomId` |
+| unknowns of `max_{…}` / `min_{…}` | `moqui.math.Parameter`, `moqui.math.Vector`, `moqui.math.VectorComponent`, `moqui.math.Matrix`, `moqui.math.MatrixComponent` | `parameterId`, `parameterDefId`, `parameterAlias`; `vectorId`, `dimension`; `vectorComponentId`, `dimensionIndex`, `componentTypeEnumId`, `symbolicValue`; `matrixId`, `rows`, `cols`; `matrixComponentId`, `rowIndex`, `colIndex`, `realValue`, `symbolicValue` |
+| `let J = {a, b}`, `let L = (0, 1)` | `moqui.basic.EnumerationType`, `moqui.basic.Enumeration` | `enumTypeId`, `description`; `enumId`, `enumTypeId`, `enumCode`, `sequenceNum`, `description` |
+| `let v ∈ ℝ^3` | `moqui.math.Vector` / `VectorComponent` | `vectorId`, `symbol`, `dimension`; `vectorComponentId`, `vectorId`, `dimensionIndex`, `realValue` |
+| `let A ∈ ℝ^{2×3}` / `B = [...]` | `moqui.math.Matrix` / `MatrixComponent` | `matrixId`, `symbol`, `rows`, `cols`, `matrixTypeEnumId`, `purposeEnumId`, `domainSpaceEnumId`, `codomainSpaceEnumId`; `matrixComponentId`, `matrixId`, `rowIndex`, `colIndex`, `componentTypeEnumId`, `realValue` |
+| `let 𝒯 ∈ ℝ^{10×10×10}`, `let c ∈ ℝ^J` | `moqui.math.Tensor` / `TensorAxis` / `TensorElement` | `tensorId`, `symbol`, `rank`, `shape`, `dataTypeEnumId`, `parentTensorId`; `tensorId`, `axisIndex`, `axisSize`, `axisStride`, `axisTypeEnumId`, `purposeEnumId`, `refEntityName`, `refPkPrimaryValue`, `label`; `tensorElementId`, `tensorId`, `linearIndex`, `realValue` |
+| `W_te ← "wte.npy"` | `moqui.math.TensorContent` | `tensorContentId`, `tensorId`, `contentLocation`, `contentTypeEnumId` |
+| `C ≔ A B`, `ReLU(h)`, `max_{…} f`, `c₀: …` | `moqui.math.Transformation` | `transformationId`, `parentTransformationId`, `transformationTypeEnumId`, `purposeEnumId`, `name`, `symbol`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`, `resultParameterId` |
+| operands, roles and parameters of an operation | `moqui.math.TransformationOperand` | `transformationId`, `operandIndex`, `operandTypeEnumId`, `operandVectorId`, `operandMatrixId`, `operandTensorId`, `operandEnumId`, `operandTransformationId`, `operandParameterId` |
+| `x(t) ≔ …` | `moqui.math.ApproximatedFunction` | `approximatedFunctionId`, `name`, `purposeEnumId`, `vectorSpaceEnumId`, `codomainTypeEnumId`, `dataStorageEnumId`, `modeledTransformationId` |
+| `U Σ Vᵀ ≔ svd₄(A)` | `moqui.math.MatrixDecomposition` | `transformationId`, `leftMatrixId`, `diagMatrixId`, `rightMatrixId`, `rankApproximation` |
+| `(𝒢; U⁽⁰⁾, …) ≔ tucker(𝒯)` | `moqui.math.TensorDecomposition` / `TensorDecompositionFactor` | `transformationId`, `decompositionMethodEnumId`, `coreTensorId`, `sourceTensorId`; `transformationId`, `modeIndex`, `factorMatrixId` |
+| `diag(A)`, `triu(A)`, `band_{−1,1}(A)`, `A[1:2, 1:2]` | `moqui.math.DiagonalExtraction`, `TriangularExtraction`, `BandExtraction`, `BlockMatrixExtraction` | `transformationId`, `axisOffset`; `transformationId`, `extractionTypeEnumId`; `transformationId`, `lowerBand`, `upperBand`; `transformationId`, `startRowBlock`, `endRowBlock`, `startColBlock`, `endColBlock` |
+| `let world, tcp be coordinate systems`, `T_{world→tcp} ≔ A` | `moqui.math.CoordinateSystem`, `moqui.math.CoordinateSystemTransformation` | `coordinateSystemId`, `name`, `symbol`, `vectorSpaceEnumId`, `coordinateSystemTypeEnumId`; `transformationId`, `sourceCoordinateSystemId`, `targetCoordinateSystemId`, `matrixId` |
+| `Mesh.` section, `Γ_lid`, `u = … on Γ_lid` | `moqui.math.Graph`, `moqui.math.Mesh`, `moqui.math.MeshGroup`, `moqui.math.MathModelData` | `graphId`; `meshId`, `graphId`, `meshTypeEnumId`, `name`; `meshGroupId`, `meshId`, `groupName`; `purposeEnumId`, `meshGroupId`, `transformationId` |
+| `graph G` / `V` / `u —r→ v` / `a(v) = "…"` | `moqui.math.Graph`, `GraphVertex`, `GraphEdge`, `moqui.math.Parameter` | `graphId`, `name`, `graphTypeEnumId`; `graphVertexId`, `graphId`, `label`; `graphEdgeId`, `graphId`, `fromVertexId`, `toVertexId`, `label`, `isDirected`; `parameterId`, `parameterDefId`, `graphVertexId`, `textValue` |
+| `category C : Small` | `moqui.math.ct.Category`, `CategoryObject`, `Morphism`, `UniversalConstruction`, `MorphismComposition`, `MorphismCompositionComponent` | `categoryId`, `categoryName`, `categoryTypeEnumId`; `categoryObjectId`, `categoryId`, `objectName`, `objectSymbol`, `description`; `morphismId`, `categoryId`, `sourceObjectId`, `targetObjectId`, `morphismName`, `serviceName`; `universalConstructionId`, `constructionTypeEnumId`, `universalObjectId`; `morphismId`, `compositionTypeEnumId`; `componentSeqId`, `componentMorphismId`, `sequenceNum` |
 
 ---
 
-## 8. Performance
+## 8. Translation rules
+
+These rules are what the translator does and what a golden is checked against. A golden
+(`test/math/<name>.expected.xml`) is written by hand from them and from the entities; it is never regenerated
+from the translator's output. The test compares the set of records in canonical form (order of records and of
+attributes, and comments, do not count).
+
+### 8.1 Identifiers (ADR 0008)
+- A definition, a model, a graph and a category keep their name as id. An object declared in a definition is
+  `<Def>_<symbol>`, with the symbol written in ASCII (`ζ` → `zeta`, `ω_d` → `omega_d`, `c₀` → `c0`, `Aᵤ` → `A_u`,
+  `Vᵀ` → `V_T`). A script letter keeps the prefix `cal` (`𝒯` → `calT`, `𝓜` → `calM`), so it never meets the plain
+  letter; a letter with a tilde, hat, bar or dot adds `_tilde`, `_hat`, `_bar`, `_dot` (`Ĩ` → `I_tilde`). The object
+  and the transformation that computes it share the id (they live in different entities).
+- A transformation with several targets (`U Σ Vᵀ ≔ …`, `(𝒢; U⁽⁰⁾, …) ≔ …`) is the targets' ASCII symbols joined
+  with `_` (`<Def>_U_Sigma_V_T`).
+- A member of a family unrolled over `ℓ` is `<Def>_<base>_<ℓ>` (`W_q⁽ˡ⁾`, ℓ = 0 → `NanoGpt_W_q_0`, symbol `W_q⁽⁰⁾`).
+- An expression nested at operand `i` of transformation `T` is the transformation `T_Op_i`; a constant or an
+  operation parameter there is the `Parameter` `T_Op_i`.
+- An equation without label is `<Def>_equation_<n>`, a constraint without label `<Def>_constraint_<n>`, an
+  explicit bound `<Def>_<x>_bounds`, the value of a field on a patch `<Def>_<field>_<patch>`.
+- A value given by a model is `<model>_<symbol>` (vector, matrix, tensor, and its content record) or
+  `<model>.<parameterCode>` (scalar `Parameter`); an attribute of a graph vertex is `<vertex>.<attribute>`.
+  `MathModelData` is `<model>_Data_<n>`, numbered from 1 in emission order.
+- An id over 40 characters becomes its first 31 characters, `_` and 8 hex digits of its sha256. Ids are built
+  from the full id of their parent and shortened only when written, so the children of a shortened
+  transformation stay distinct.
+
+### 8.2 Definition and source
+- A name that stands for an enumeration (`LinearProgram`, `Optimisation`, `solved by Simplex`, `(Onnx)`,
+  `: Small`, a section heading) is resolved by the vocabulary among the enumerations of its type
+  (`MathModelType`, `MathModelUsageContext`, `MathModelSolvingMethod`, `MathModelDefContentType`,
+  `CategoryType`, `ParameterPurpose`), in this order: the `enumId`; the `enumCode`; the description without its
+  parenthesis and without spaces and punctuation (`Linear Program (LP)` → `LinearProgram` → `MmtLp`,
+  `Deep‑Learning Model` → `DeepLearningModel`); a suffix of the `enumId` that starts with a capital letter
+  (`Simplex` → `MmsmSimplex`, `Onnx` → `MmCntOnnx`). The first rule that matches exactly one enumeration decides;
+  none, or two at the same rule, is the error `M016`. No enum id is built by concatenating a prefix.
+- A section heading (`Physical properties.`) gives the `purposeEnumId` of the scalars declared under it: its words
+  joined (`PhysicalProperties`), then with the last word singular, then without the last word, until one
+  `ParameterPurpose` matches (`Physical properties` → `PpPhysical`, `Boundary conditions` → `PpBoundaryCondition`,
+  `Solver control` → `PpSolverControl`, `Mesh` → `PpMesh`). A heading that names none (`Unknowns.`,
+  `Equations.`) gives `PpMathModel`, as does a declaration outside any section.
+- Each definition has one `MathModelDefContent` `<Def>_Source` of type `MmCntMath`, with `contentLocation` the
+  file name and `contentHash` `sha256:<hex>` of the source bytes; two definitions in one file have one each.
+  A definition without a name string has no `modelName`. Graphs and categories have no `MathModelDef`, so no
+  source record.
+- A model writes `solvingMethodEnumId` only when `solved by` names one (resolved like the model type);
+  `statusId` and `sourceEnumId` are not written, since the text does not declare them.
+
+### 8.3 Declarations
+- **Scalar** (`let s ∈ D`, no shape): a `ParameterDef` `<Def>_<s>` and a `Parameter` `<Def>_<s>` with
+  `parameterAlias` = the symbol. `parameterCode` is the `as` name or the ASCII symbol; `parameterName` the
+  symbol; `parameterTypeEnumId` `PtNumberDecimal` for ℝ, ℝ₊ and real intervals, `PtNumberInteger` for ℤ, ℕ and an
+  integer constant, `PtTextIndicator` for 𝔹; `minValue`/`maxValue` from the interval (`ℝ₊` and `ℕ` give
+  `minValue="0"`); the unit gives `parameterUomId` on the `Parameter` and its `uomTypeEnumId` on the definition
+  (the `Uom` is found by abbreviation, superscripts read as digits: `m²/s` → `KVISC_m2_s`); `purposeEnumId` from
+  the section (8.2). `let B = 2` is the same with `numericValue` on the definition's `Parameter`. A scalar
+  computed by `≔` (`ω_d ≔ …`) is the same pair, without bounds, and the transformation's `resultParameterId`.
+- **Set**: `let J = {a, b}` or `(a, b)` is an `EnumerationType` `<Def>_J` (`description` the symbol) and one
+  `Enumeration` `<Def>_J_<item>` per member, with `enumCode` and `description` = the member and `sequenceNum` =
+  its position from 1.
+- **Array with numeric shape** over ℝ: rank 1 is a `Vector` (`dimension`), rank 2 a `Matrix` (`rows`, `cols`,
+  `matrixTypeEnumId="MtDense"`). A matrix side of size 2 is `Eng2DEuclideanSpace`, of size 3
+  `Eng3DEuclideanSpace`, any other size `EngNDEuclideanSpace`; `domainSpaceEnumId` is the space of the columns,
+  `codomainSpaceEnumId` that of the rows. A matrix has `purposeEnumId` `MpInput` when declared without value,
+  `MpOriginal` with value, `MpOutput` as the result of `≔`; vectors and tensors have none (their purpose types
+  have no input or output value). A dimension may be a constant declared with `let N = …`.
+- **Tensor**: rank ≥ 3, or an element domain ℤ, ℕ, 𝔹, or any axis given by a set or by a scalar without value.
+  `rank`, `shape` (`[2,3]`, `[1,n]`), `dataTypeEnumId` (`DtFloat64`, `DtInt64`, `DtBool`). One `TensorAxis` per
+  axis, row-major `axisStride`, `axisTypeEnumId="TatDense"`; an axis given by a set has `purposeEnumId="TapIndexSet"`,
+  `refEntityName="moqui.basic.EnumerationType"`, `refPkPrimaryValue` = the set's type and `label` = the set symbol
+  (T1.2); an axis given by a scalar without value has `axisSize="-1"` (dynamic, as in ONNX),
+  `purposeEnumId="TapParameter"`, `refEntityName="moqui.math.Parameter"`, `refPkPrimaryValue` = the parameter,
+  and every stride that depends on it is −1; a numeric axis has `purposeEnumId="TapFeature"`.
+- The element domain ℝ₊ of an array has no field and is checked, not stored. The unit of an array is the
+  `uomId` of the `MathModelData` that links it.
+- A vector has `vectorSpaceEnumId` only when it lives in the space of the definition's mesh: the corners of
+  the box, an unknown field and its boundary values (`Eng3DEuclideanSpace` for a 3-D box). Other vectors
+  (decision variables, weights) have none.
+- A number is written as a plain decimal, without exponent or trailing zeros (`10⁻⁶` → `0.000001`, `4.0` → `4`).
+- Values are written as components (`MatrixComponent`, `VectorComponent` with `MctCanonical`/`VctCanonical`;
+  `TensorElement` with `TctDense`, row-major `linearIndex` and `indicesJson`) with 0-based indices (D12,
+  `lower::index_base`). A component that names a symbol is `MctSymbolic`/`VctSymbolic` with `symbolicValue`.
+- `let a, b be coordinate systems` is a `CoordinateSystem` per name (`name`, `symbol`, `CstCartesian`); its
+  `vectorSpaceEnumId` is the space of the matrix that relates it to another (`T_{a→b} ≔ A`).
+- `f : D → C implemented by "file" (Type)` is a `MathModelDefContent` `<Def>_f` of that type, with
+  `contentLocation` the file and `description` the signature.
+
+### 8.4 Expressions
+- Every operation is a `Transformation` with its `TransformationOperand`s; nothing of the expression is lost.
+  A symbol defined by `≔` is used through `operandTransformationId`; a declared symbol through its object
+  (`operandMatrixId`, `operandVectorId`, `operandTensorId`, `operandParameterId`); a numeric constant through a
+  `Parameter` of `PdGenericDecimal` with `numericValue`. A nested transformation carries
+  `parentTransformationId`. The string after a definition (`h ≔ … "Linear layer 1"`) is the `name`.
+- Roles (ADR 0005): one operand is `TotSingle`; two are left and right; catalog calls bind roles by name or by
+  homonymy, never by position (`γ` → weight, `β` → bias, `W_q` → `TotQueryKernel`, `mask` → `TotMaskTensor`).
+  Homonymy tries the whole symbol first (`W_q` → `TotQueryKernel`), then its part before `_` (`γ_f` → `γ`); a
+  name given with `=` matches the role's or parameter's code, its symbol, or the last word of its code
+  (`mask` → `TotMaskTensor`, code attnMask; `heads` → `NumHeads`, code numHeads), and must match exactly one.
+  A role takes its typed variant when the operand is a matrix, vector or tensor and the seed has one
+  (`TotLeftMatrix`, `TotKernelVector`, …; `TotSingle` has none, the mask role exists only as `TotMaskTensor`),
+  and its generic one when the operand is a `Parameter` or a transformation (`TotLeft`, `TotKernel`, …).
+  An operation parameter is a `TotParameter` operand whose `Parameter` belongs to the operation's `ParameterDef`
+  (`x²` → `TtTensorPow` with `PowExponent` = 2; `heads = H` → `NumHeads` with the value of `H`; `Sobel_x` →
+  `SobelDx` = 1, `SobelDy` = 0); a parameter left out keeps the `defaultValue` of its `ParameterDef` and is not
+  written. An enumerated option is a `TotEnumValue` operand (`‖A‖_F` → `TtNorm` with `NoMatFrobenius`).
+- Catalog (plan, Appendix B): juxtaposition or `*` of two matrices is `TtMatrixProduct`; when one side is scalar
+  it is `TtTensorMul`; `⊙` is `TtTensorMul`, `/` `TtTensorDiv`, unary `−` `TtTensorNeg`, `√` `TtTensorSqrt`, `e^{…}`
+  and `exp` `TtTensorExp` (when `e` is not a declared symbol), `cos`/`sin` `TtTensorCos`/`TtTensorSin`,
+  `Aᵀ` `TtMatrixTranspose`, `⊗` `TtTensorOuter`, `∗` `TtFilter2D` (left operand the kernel `TotKernelMatrix`,
+  right the input `TotSingle`), `W[ids]` with integer indices `TtEmbedding` (weight `TotKernelMatrix`, input
+  `TotSingle`); `{…}` after `^` groups, it is not a set.
+  In a sum, a term `x W` followed by a vector `b` forms `TtAffine` (input `TotSingle`, weight `TotKernel*`, bias
+  `TotBias*`), the remaining terms are added left to right (`r + X Wᵀ + b` → `r + TtAffine(X, Wᵀ, b)`).
+- Relations keep their own enum: `=` `TtEquality`, `≤` `TtLessEqual`, `≥` `TtGreaterEqual`, `<` `TtLessThan`,
+  `>` `TtGreaterThan`, `≠` `TtNotEqual`; a chain `a ≤ x ≤ b` is `TtAnd` of the two relations.
+- Index notation is vectorized (T3.4): `a_{ij}` is the tensor `a` with its axes named by the sets of `i` and
+  `j`. `Σ_{j∈J} u_j v_j` over two rank-1 operands is `TtVectorDot`; `Σ_{j∈J} a_{ij} x_j` with `j` the last axis
+  of `a` is `TtMatrixProduct`; a product of operands with the same indices is element-wise `TtTensorMul`; any
+  other `Σ_{j∈J} e` is `TtTensorSum` of `e` with `ReductionDim` = the position of `J` among the axes of `e`
+  (nested sums from the inside out). `∀ i ∈ I` on a constraint keeps the relation element-wise and adds no record.
+- `x(t) ≔ e` is a transformation with `resultFunctionId` = an `ApproximatedFunction` `<Def>_x`
+  (`AfpNumericalFunction`, `EngNDEuclideanSpace`, `AfctScalar`, `AfdsPointTable`, `modeledTransformationId` = the
+  transformation); the argument `t` is a declared scalar. A derivative `ẋ`, `∂u/∂t` is `TtTimeDerivative`; `∇·`,
+  `∇²`, `∇` are `TtDivergence`, `TtLaplacian`, `TtGradient`.
+- Structured results: `svd_k(A)` is `TtSvdTruncated` with a `MatrixDecomposition` (`leftMatrixId`,
+  `diagMatrixId`, `rightMatrixId`, `rankApproximation`; result matrices `MpSvdU`, `MpSvdSigma`, `MpSvdV`);
+  `tucker(𝒯)` is `TtTensorDecomp` with a `TensorDecomposition` (`TdmTucker`, `coreTensorId`, `sourceTensorId`)
+  and one `TensorDecompositionFactor` per mode; `diag`, `triu`, `band_{−l,u}`, `A[r₁:r₂, c₁:c₂]` are
+  `TtDiagExtract`/`DiagonalExtraction`, `TtMatrixUpperTriang`/`TriangularExtraction` (`TetUpper`),
+  `TtMatrixBandExtract`/`BandExtraction` (`lowerBand` = l, `upperBand` = u), `TtBlockMatrixExtr`/
+  `BlockMatrixExtraction` (0-based, ends inclusive). `T_{a→b} ≔ A` is `TtLinearMap` (`TpCoordTransform`) with a
+  `CoordinateSystemTransformation`. A call of a function declared `implemented by` is `TtOpaqueFunction` with
+  `mathModelDefContentId` = its content and `name` = the function.
+
+### 8.5 Optimization
+- The objective is `<Def>_objective`, `TtMaximize`/`TtMinimize` with the expression as `TotSingle`.
+- A constraint is `<Def>_<label>` (`<Def>_constraint_<n>` without label), `purposeEnumId="TpConstraint"`,
+  `symbol` = the label.
+- Each unknown of the subscript is a `Parameter` of `OptimizationVariable` (scalar, `sequenceNum` its position)
+  or a `Tensor` (indexed), listed in order by the `Vector` `<Def>_DecisionVars` (`VctSymbolic` components). Its
+  domain gives the `Matrix` `<Def>_VarBounds` (2 × number of unknowns, row 0 lower, row 1 upper; an infinite
+  bound is the `MctSymbolic` component `+∞` or `−∞`; 𝔹 is 0 to 1); when an unknown is in ℤ or 𝔹 the `Vector`
+  `<Def>_VariableDomain` gives each unknown's `VdContinuous`, `VdInteger` or `VdBinary` as a `VctSymbolic`
+  component. An explicit bound `0 ≤ x ≤ u` is the transformation `<Def>_<x>_bounds` (`TtAnd`, `TpConstraint`).
+- Each model links, after the declarations (8.6), in this order: `MmdpDecisionVars`, `MmdpVarBounds` (matrix,
+  then bound transformations), `MmdpVariableDomain`, `MmdpObjective`, then each constraint as `MmdpEquality`
+  (for `=`) or `MmdpInequality`.
+
+### 8.6 Models
+- A model links each object of its definition through `MathModelData`, in declaration order: an input matrix,
+  vector or tensor (`MmdpModelInputs`), one with value in the definition (`MmdpModelCoefficients`), a
+  transformation (no purpose) followed by its result object (`MmdpModelOutputs`); arrays declared under
+  `Unknowns.` are `MmdpModelOutputs`. A scalar has no `MathModelData` (the entity has no parameter field): its
+  transformation is linked. Then the optimization records (8.5), then the values of the `where` (`MmdpModelParams`),
+  then `starting from` (`MmdpInitialCondition`).
+- `where s = v` on a scalar is the `Parameter` `<model>.<code>` with `mathModelId`, the definition's
+  `parameterDefId`, `parameterAlias`, `numericValue` and unit. On an array it is a new object `<model>_<s>` with
+  `parentVectorId`/`parentMatrixId`/`parentTensorId` = the definition's object, its shape fields (no `symbol`
+  or purpose: those are the parent's) and all its components.
+  `Ω = [a, b] × …` values the bounds of the box; `(n_x, n_y) = (20, 20)` values each symbol.
+- `where in "dir" verified by "manifest": s ← "file"` makes the new object `<model>_<s>` with a content record
+  (`VectorContent`, `MatrixContent`, `TensorContent`) of the same id: `contentLocation` = dir + file,
+  `contentTypeEnumId` from the extension (`.npy` → `TCntNpy`), `contentKey` = dir + manifest. The translator
+  does not read the manifest: `arrayChecksum` is filled and checked by the server before a run (T7.2).
+  `{ℓ}` in a file name is the value of `ℓ`.
+- `starting from p = 1, e = 1` is the `Vector` `<model>_InitialPoint` over the unknowns in their order.
+- `model M2 ≔ M1` copies the definition, the `MathModelData` and the values of `M1` under the new model's ids,
+  then applies the `where` of `M2`.
+
+### 8.7 Unrolling
+- A family declared with `∀ ℓ ∈ L` and a block `∀ ℓ ∈ L:` over an ordered set `L` fixed in the definition are
+  unrolled: one object and one transformation per value of `ℓ`, ℓ outer (all members for ℓ = 0, then ℓ = 1).
+  `h⁽ˡ⁺¹⁾` with ℓ = 0 is `h_1`; a use of `h⁽ˡ⁾` refers to the transformation of that iteration.
+
+### 8.8 Meshes, boundary conditions and equations
+- `𝓜 = hex(Ω; cells = (…), grading = (…))` is a `Graph` and a `Mesh` `<Def>_calM` (`MtHexahedral`; `MpCFD` in a
+  CFD definition). The box `Ω` gives the vectors `<Def>_Omega_min` and `<Def>_Omega_max` (`VctSymbolic` bounds) as
+  `boundingBoxMinVectorId`/`boundingBoxMaxVectorId`; the generator and its arguments are the mesh `topology`, as
+  JSON with the symbols the model values (`{"generator":"hex","domain":"Ω","cells":["n_x",…],"grading":[…]}`).
+- `∂Ω = Γ_a ∪ Γ_b` is one `MeshGroup` `<Def>_Gamma_a` per patch (`MgpBoundaryCondition`, `groupName` the symbol).
+- `u = v on Γ` is a vector `<Def>_u_Gamma` with the value and, per model, a `MathModelData` with `meshGroupId`
+  and `MmdpBcDirichlet`; `Γ empty` is a `MathModelData` with `meshGroupId` and `MmdpBcEmpty`.
+- An equation is a `TtEquality` with `purposeEnumId="TpEquation"`; its `in D` clause is its `description`
+  (the executor takes space from the mesh and time from the solver control parameters).
+
+### 8.9 Graphs and categories
+- `graph G "name"` is a `Graph` (`GtDirected` when every edge is an arrow); each vertex a `GraphVertex`
+  `<G>_<v>` with `label` = its string, or its name; each arrow `u —r→ v` a `GraphEdge` `<G>_<u>_<r>_<v>`
+  (`GetDirected`, `isDirected="Y"`, `label` r); a chain gives one edge per arrow. `f(v) = "…"` is a `ParameterDef`
+  `<G>_f` (`PtText`) and a `Parameter` `<G>_<v>.f` with `graphVertexId` and `textValue`.
+- `category C "name" : Type` is a `Category`; each object a `CategoryObject` `<C>_<o>` (`objectName` the ASCII
+  symbol, `objectSymbol` the symbol, `description` the string); `f : A → B ↦ service` a `Morphism` `<C>_f` with
+  `serviceName`. `P = A × B` is the object `P`, a discrete shape `Category` `<C>_P_Shape` with one object per
+  factor, a `Functor` `<C>_P_Diagram` (`FtDiagram`) mapping them to the factors, and a `UniversalConstruction`
+  `<C>_P` (`UcProduct`). `g = f ∘ h` is a `Morphism` from the source of `h` to the target of `f` with a
+  `MorphismComposition` (`McBinary` for two, `McNary` for more) whose components are in application order
+  (right to left).
+
+## 9. Performance
 
 - **T3.8 (`bench_10k_lines_under_one_second`, release)**: A generated 10,000-line `.math` file (`definition BigModel` with 9,998 assignments) translates in **0.06s** (< 1.0s budget).
 - **C toolchain check**: `cargo tree -e build -i cc` is empty (`math-lang` has zero C/C++ build dependencies).

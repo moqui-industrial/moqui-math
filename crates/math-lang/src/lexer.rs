@@ -17,7 +17,7 @@ pub enum TokenKind {
     Ident(String),
     Number(f64, String), // parsed value + raw text
     StringLit(String),
-    Arrow(String),       // —label→ or -label->
+    Arrow(String), // —label→ or -label->
 
     // Keywords
     Definition,
@@ -49,44 +49,44 @@ pub enum TokenKind {
     Not,
 
     // Math operators & delimiters
-    DefAssign,   // ≔ / :=
-    Eq,          // =
-    Le,          // ≤ / <=
-    Ge,          // ≥ / >=
-    Lt,          // <
-    Gt,          // >
-    Ne,          // ≠ / !=
-    Elem,        // ∈ / in
-    Forall,      // ∀ / forall
-    Sum,         // Σ / sum
-    Prod,        // Π / prod
-    LeftArrow,   // ← / <-
-    RightArrow,  // →
-    MapsTo,      // ↦ / |->
-    Plus,        // +
-    Minus,       // − / -
-    Star,        // *
-    Slash,       // /
-    Caret,       // ^
-    Underscore,  // _
-    Dot,         // · / dot
-    Cross,       // ×
-    Outer,       // ⊗ / outer
-    Hadamard,    // ⊙ / hadamard
-    Conv,        // ∗
-    Compose,     // ∘
-    Union,       // ∪
-    Inter,       // ∩
-    SetDiff,     // ∖
-    Transpose,   // ᵀ / '
-    Inverse,     // ⁻¹
-    PseudoInv,   // †
-    Bang,        // !
-    Sqrt,        // √
-    NormBar,     // ‖
-    Pipe,        // |
-    Nabla,       // ∇
-    Partial,     // ∂
+    DefAssign,  // ≔ / :=
+    Eq,         // =
+    Le,         // ≤ / <=
+    Ge,         // ≥ / >=
+    Lt,         // <
+    Gt,         // >
+    Ne,         // ≠ / !=
+    Elem,       // ∈ / in
+    Forall,     // ∀ / forall
+    Sum,        // Σ / sum
+    Prod,       // Π / prod
+    LeftArrow,  // ← / <-
+    RightArrow, // →
+    MapsTo,     // ↦ / |->
+    Plus,       // +
+    Minus,      // − / -
+    Star,       // *
+    Slash,      // /
+    Caret,      // ^
+    Underscore, // _
+    Dot,        // · / dot
+    Cross,      // ×
+    Outer,      // ⊗ / outer
+    Hadamard,   // ⊙ / hadamard
+    Conv,       // ∗
+    Compose,    // ∘
+    Union,      // ∪
+    Inter,      // ∩
+    SetDiff,    // ∖
+    Transpose,  // ᵀ / '
+    Inverse,    // ⁻¹
+    PseudoInv,  // †
+    Bang,       // !
+    Sqrt,       // √
+    NormBar,    // ‖
+    Pipe,       // |
+    Nabla,      // ∇
+    Partial,    // ∂
 
     LParen,
     RParen,
@@ -462,9 +462,7 @@ impl<'a> Lexer<'a> {
                 '^' => {
                     let sp = self.span();
                     self.advance();
-                    if self.peek() == Some('T')
-                        && !self.peek_n(1).is_some_and(is_ident_continue_char)
-                    {
+                    if self.peek() == Some('T') && !self.peek_n(1).is_some_and(is_ident_continue_char) {
                         self.advance();
                         self.emit(TokenKind::Transpose, sp);
                     } else if self.peek() == Some('-') && self.peek_n(1) == Some('1') {
@@ -748,8 +746,7 @@ impl<'a> Lexer<'a> {
         // Standard scientific notation: e-5, E+3
         if matches!(self.peek(), Some('e' | 'E'))
             && (self.peek_n(1).is_some_and(|c| c.is_ascii_digit())
-                || (matches!(self.peek_n(1), Some('+' | '-'))
-                    && self.peek_n(2).is_some_and(|c| c.is_ascii_digit())))
+                || (matches!(self.peek_n(1), Some('+' | '-')) && self.peek_n(2).is_some_and(|c| c.is_ascii_digit())))
         {
             raw.push(self.advance().unwrap());
             if matches!(self.peek(), Some('+' | '-')) {
@@ -764,9 +761,7 @@ impl<'a> Lexer<'a> {
                 }
             }
         } else if matches!(self.peek(), Some('⁻' | '⁺'))
-            && self
-                .peek_n(1)
-                .is_some_and(|c| superscript_digit_value(c).is_some())
+            && self.peek_n(1).is_some_and(|c| superscript_digit_value(c).is_some())
         {
             // Unicode superscript exponent: e.g. 10⁻⁵ = 10^(-5) = 1e-5
             let neg = self.advance() == Some('⁻');
@@ -806,9 +801,9 @@ impl<'a> Lexer<'a> {
                 raw.push(c);
                 self.advance();
             } else if c == '_'
-                && self.peek_n(1).is_some_and(|n| {
-                    is_ident_continue_char(n) || n.is_ascii_digit() || n == '{'
-                })
+                && self
+                    .peek_n(1)
+                    .is_some_and(|n| is_ident_continue_char(n) || n.is_ascii_digit() || n == '{')
                 && !matches!(raw.as_str(), "max" | "min" | "Σ" | "Π" | "sum" | "prod")
             {
                 // Keep simple subscripted identifiers like W_q, b_1, n_x, x_min together
@@ -912,11 +907,7 @@ impl<'a> Lexer<'a> {
 }
 
 fn is_ident_start_char(c: char) -> bool {
-    is_xid_start(c)
-        || matches!(
-            c,
-            'ℝ' | 'ℤ' | 'ℕ' | '𝔹' | '𝒢' | '𝒯' | '𝓜' | 'ℓ' | 'ẋ' | 'ẍ'
-        )
+    is_xid_start(c) || matches!(c, 'ℝ' | 'ℤ' | 'ℕ' | '𝔹' | '𝒢' | '𝒯' | '𝓜' | 'ℓ' | 'ẋ' | 'ẍ')
 }
 
 fn is_ident_continue_char(c: char) -> bool {
@@ -952,7 +943,10 @@ mod tests {
     fn lexes_superscript_exponents_and_ascii_aliases() {
         let (toks, diags) = lex("let eps = 10⁻⁵\nx := A'\n", "test.math");
         assert!(diags.is_empty(), "{diags:?}");
-        assert!(toks.iter().any(|t| matches!(&t.kind, TokenKind::Number(v, _) if (*v - 1e-5).abs() < 1e-12)));
+        assert!(
+            toks.iter()
+                .any(|t| matches!(&t.kind, TokenKind::Number(v, _) if (*v - 1e-5).abs() < 1e-12))
+        );
         assert!(toks.iter().any(|t| t.kind == TokenKind::DefAssign));
         assert!(toks.iter().any(|t| t.kind == TokenKind::Transpose));
     }

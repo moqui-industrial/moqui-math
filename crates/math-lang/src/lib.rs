@@ -54,8 +54,8 @@ pub fn translate(
     if !diags.is_empty() {
         return Err(diags);
     }
-    let ir = lower::lower_file(&ast, file, vocab)?;
-    let (xml, source_map) = emit::emit_xml(&ir, file);
+    let ir = lower::lower_file(&ast, src, file, vocab)?;
+    let (xml, source_map) = emit::emit_xml(&ir, file)?;
     Ok(Translation {
         xml,
         source_map,
@@ -72,9 +72,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn component_dir() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
     }
 
     #[test]
@@ -116,6 +114,314 @@ mod tests {
                 assert_eq!(actual, expected, "{fname}: diagnostic mismatch");
             }
         }
+    }
+
+    /// A seed file as a set of records in canonical form: entity plus sorted attributes. Order of
+    /// records and attributes, and comments, do not count.
+    fn canonical(xml: &str) -> std::collections::BTreeSet<String> {
+        use quick_xml::Reader;
+        use quick_xml::events::Event;
+        let mut out = std::collections::BTreeSet::new();
+        let mut reader = Reader::from_str(xml);
+        let mut buf = Vec::new();
+        loop {
+            match reader.read_event_into(&mut buf).expect("well-formed XML") {
+                Event::Empty(e) | Event::Start(e) => {
+                    let name = e.name().as_ref().to_string();
+                    if name == "entity-facade-xml" {
+                        continue;
+                    }
+                    let mut attrs: Vec<String> = e
+                        .attributes()
+                        .flatten()
+                        .map(|a| {
+                            let v = a
+                                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                                .expect("attribute")
+                                .into_owned();
+                            format!("{}={v:?}", a.key.as_ref())
+                        })
+                        .collect();
+                    attrs.sort();
+                    out.insert(format!("{name} {}", attrs.join(" ")));
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buf.clear();
+        }
+        out
+    }
+
+    /// Each positive corpus file translates to the records of its hand-written golden (Correzioni B).
+    #[test]
+    fn positive_corpus_matches_goldens() {
+        let dir = component_dir();
+        let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
+        let math_dir = dir.join("test/math");
+        let mut names: Vec<_> = fs::read_dir(&math_dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("math"))
+            .collect();
+        names.sort();
+        let only = std::env::var("GOLDEN").ok();
+        let mut failures = Vec::new();
+        for p in names {
+            let fname = p.file_name().unwrap().to_string_lossy().to_string();
+            if only.as_deref().is_some_and(|o| !fname.starts_with(o)) {
+                continue;
+            }
+            let golden = p.with_extension("expected.xml");
+            let expected = canonical(&fs::read_to_string(&golden).unwrap_or_else(|_| panic!("{fname}: no golden")));
+            let src = fs::read_to_string(&p).unwrap();
+            let actual = match translate(&src, &fname, &vocab, &Options::default()) {
+                Ok(t) => canonical(&t.xml),
+                Err(d) => {
+                    failures.push(format!("{fname}: {d:?}"));
+                    continue;
+                }
+            };
+            if actual != expected {
+                let missing: Vec<_> = expected.difference(&actual).collect();
+                let extra: Vec<_> = actual.difference(&expected).collect();
+                let mut msg = format!("{fname}: {} missing, {} unexpected", missing.len(), extra.len());
+                for m in missing.iter().take(40) {
+                    msg.push_str(&format!("\n  - {m}"));
+                }
+                for x in extra.iter().take(40) {
+                    msg.push_str(&format!("\n  + {x}"));
+                }
+                failures.push(msg);
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    /// Fields that point to another record of the same file, which must come earlier (seed load
+    /// order). `modeledTransformationId` is the one cycle (function <-> transformation).
+    const REFERENCES: &[(&str, &str)] = &[
+        ("parentTransformationId", "moqui.math.Transformation"),
+        ("operandTransformationId", "moqui.math.Transformation"),
+        ("operandParameterId", "moqui.math.Parameter"),
+        ("operandMatrixId", "moqui.math.Matrix"),
+        ("operandVectorId", "moqui.math.Vector"),
+        ("operandTensorId", "moqui.math.Tensor"),
+        ("resultMatrixId", "moqui.math.Matrix"),
+        ("resultVectorId", "moqui.math.Vector"),
+        ("resultTensorId", "moqui.math.Tensor"),
+        ("resultParameterId", "moqui.math.Parameter"),
+        ("resultFunctionId", "moqui.math.ApproximatedFunction"),
+        ("parentMatrixId", "moqui.math.Matrix"),
+        ("parentVectorId", "moqui.math.Vector"),
+        ("parentTensorId", "moqui.math.Tensor"),
+        ("matrixId", "moqui.math.Matrix"),
+        ("vectorId", "moqui.math.Vector"),
+        ("tensorId", "moqui.math.Tensor"),
+        ("transformationId", "moqui.math.Transformation"),
+        ("parameterDefId", "moqui.math.ParameterDef"),
+        ("mathModelDefId", "moqui.math.MathModelDef"),
+        ("mathModelId", "moqui.math.MathModel"),
+        ("mathModelDefContentId", "moqui.math.MathModelDefContent"),
+        ("meshId", "moqui.math.Mesh"),
+        ("meshGroupId", "moqui.math.MeshGroup"),
+        ("graphId", "moqui.math.Graph"),
+        ("graphVertexId", "moqui.math.GraphVertex"),
+        ("enumTypeId", "moqui.basic.EnumerationType"),
+        ("categoryId", "moqui.math.ct.Category"),
+        ("functorId", "moqui.math.ct.Functor"),
+        ("morphismId", "moqui.math.ct.Morphism"),
+        ("componentMorphismId", "moqui.math.ct.Morphism"),
+        ("sourceObjectId", "moqui.math.ct.CategoryObject"),
+        ("targetObjectId", "moqui.math.ct.CategoryObject"),
+        ("boundingBoxMinVectorId", "moqui.math.Vector"),
+        ("boundingBoxMaxVectorId", "moqui.math.Vector"),
+        ("leftMatrixId", "moqui.math.Matrix"),
+        ("diagMatrixId", "moqui.math.Matrix"),
+        ("rightMatrixId", "moqui.math.Matrix"),
+        ("coreTensorId", "moqui.math.Tensor"),
+        ("sourceTensorId", "moqui.math.Tensor"),
+        ("factorMatrixId", "moqui.math.Matrix"),
+        ("sourceCoordinateSystemId", "moqui.math.CoordinateSystem"),
+        ("targetCoordinateSystemId", "moqui.math.CoordinateSystem"),
+    ];
+
+    /// The output is the same twice, and every record comes after the records it points to.
+    #[test]
+    fn output_is_deterministic_and_parents_come_first() {
+        let dir = component_dir();
+        let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
+        for entry in fs::read_dir(dir.join("test/math")).unwrap().flatten() {
+            let p = entry.path();
+            if p.extension().and_then(|s| s.to_str()) != Some("math") {
+                continue;
+            }
+            let fname = p.file_name().unwrap().to_string_lossy().to_string();
+            let src = fs::read_to_string(&p).unwrap();
+            let ast = {
+                let (tokens, _) = lexer::lex(&src, &fname);
+                parser::parse(&tokens, &fname).0
+            };
+            let ir = lower::lower_file(&ast, &src, &fname, &vocab).unwrap();
+            let again = lower::lower_file(&ast, &src, &fname, &vocab).unwrap();
+            let line = |r: &lower::IrRecord| format!("{} {:?}", r.entity, r.attrs);
+            assert_eq!(
+                ir.records.iter().map(line).collect::<Vec<_>>(),
+                again.records.iter().map(line).collect::<Vec<_>>(),
+                "{fname}: not deterministic"
+            );
+            // primary key field of each record -> position
+            let pk = |r: &lower::IrRecord| r.attrs.first().map(|(_, v)| v.clone()).unwrap_or_default();
+            let mut defined: std::collections::HashMap<(String, String), usize> = Default::default();
+            for (i, r) in ir.records.iter().enumerate() {
+                defined.entry((r.entity.clone(), pk(r))).or_insert(i);
+            }
+            for (i, r) in ir.records.iter().enumerate() {
+                for (k, v) in r.attrs.iter().skip(1) {
+                    let Some((_, target)) = REFERENCES.iter().find(|(f, _)| f == k) else {
+                        continue;
+                    };
+                    if let Some(at) = defined.get(&(target.to_string(), v.clone())) {
+                        assert!(
+                            *at < i,
+                            "{fname}: {} {k}={v} comes before the record it points to",
+                            r.entity
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    fn one_definition(body: &str) -> String {
+        let dir = component_dir();
+        let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
+        let src = format!("definition Rel : LinearProgram, Optimisation\n{body}\n");
+        translate(&src, "rel.math", &vocab, &Options::default())
+            .unwrap_or_else(|d| panic!("{d:?}"))
+            .xml
+    }
+
+    /// Each relation keeps its own enumeration (defect 3 of the corrections).
+    #[test]
+    fn relations_keep_their_own_enum() {
+        for (op, enum_id) in [
+            ("=", "TtEquality"),
+            ("≤", "TtLessEqual"),
+            ("≥", "TtGreaterEqual"),
+            ("<", "TtLessThan"),
+            (">", "TtGreaterThan"),
+            ("≠", "TtNotEqual"),
+        ] {
+            let xml = one_definition(&format!("  max_{{x ∈ ℝ}}  x\n  s.t.\n    c:  x {op} 1"));
+            assert!(
+                xml.contains(&format!(
+                    "transformationId=\"Rel_c\" symbol=\"c\" purposeEnumId=\"TpConstraint\" transformationTypeEnumId=\"{enum_id}\""
+                )),
+                "{op}: {xml}"
+            );
+        }
+        let xml = one_definition("  max_{x ∈ ℝ}  x\n  s.t.\n    c:  0 ≤ x ≤ 1");
+        assert!(xml.contains(
+            "transformationId=\"Rel_c\" symbol=\"c\" purposeEnumId=\"TpConstraint\" transformationTypeEnumId=\"TtAnd\""
+        ));
+        assert!(xml.contains(
+            "transformationId=\"Rel_c_Op_0\" parentTransformationId=\"Rel_c\" transformationTypeEnumId=\"TtLessEqual\""
+        ));
+    }
+
+    /// T2.5: every field that docs/Language.md sections 7–8 name in backticks (`numericValue`,
+    /// `Parameter.numericValue`) exists in the entities of moqui-math or of the framework.
+    #[test]
+    fn language_doc_cites_only_existing_fields() {
+        use quick_xml::Reader;
+        use quick_xml::events::Event;
+        let dir = component_dir();
+        let mut entities: std::collections::HashSet<String> = Default::default();
+        let mut fields: std::collections::HashSet<String> = Default::default();
+        for f in [
+            dir.join("entity/MathEntities.xml"),
+            dir.join("../../base/framework/entity/BasicEntities.xml"),
+        ] {
+            let text = fs::read_to_string(&f).unwrap();
+            let mut reader = Reader::from_str(&text);
+            let mut buf = Vec::new();
+            loop {
+                match reader.read_event_into(&mut buf).unwrap() {
+                    Event::Start(e) | Event::Empty(e) => {
+                        let name = e.name().as_ref().to_string();
+                        for a in e.attributes().flatten() {
+                            let v = a
+                                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                                .unwrap()
+                                .into_owned();
+                            match (name.as_str(), a.key.as_ref()) {
+                                ("entity", "entity-name") | ("view-entity", "entity-name") => {
+                                    entities.insert(v);
+                                }
+                                ("field", "name") | ("alias", "name") => {
+                                    fields.insert(v);
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+                buf.clear();
+            }
+        }
+        let doc = fs::read_to_string(dir.join("docs/Language.md")).unwrap();
+        let start = doc.find("## 7.").expect("section 7");
+        let end = doc.find("## 9.").expect("section 9");
+        let mut bad = Vec::new();
+        for (i, chunk) in doc[start..end].split('`').enumerate() {
+            // only a backticked identifier: `parameterUomId`, `Parameter.numericValue`
+            if i % 2 == 0 || chunk.is_empty() || !chunk.chars().all(|c| c.is_ascii_alphanumeric() || c == '.') {
+                continue;
+            }
+            // file names and transliterated ids (`calM` for 𝓜) are not fields
+            if [".xml", ".math", ".npy", ".json"].iter().any(|x| chunk.ends_with(x))
+                || (chunk.starts_with("cal") && chunk.len() == 4)
+            {
+                continue;
+            }
+            if let Some(full) = chunk.strip_prefix("moqui.") {
+                // a full entity name: `moqui.math.Matrix`
+                let e = full.rsplit('.').next().unwrap_or(full);
+                if !entities.contains(e) {
+                    bad.push(format!("entity `{chunk}`"));
+                }
+                continue;
+            }
+            let lower = |s: &str| s.starts_with(|c: char| c.is_ascii_lowercase());
+            let upper = |s: &str| s.starts_with(|c: char| c.is_ascii_uppercase());
+            match chunk.split_once('.') {
+                // `Parameter.numericValue`
+                Some((e, f)) if upper(e) && lower(f) && !f.contains('.') => {
+                    if !entities.contains(e) {
+                        bad.push(format!("entity `{chunk}`"));
+                    }
+                    if !fields.contains(f) {
+                        bad.push(format!("field `{chunk}`"));
+                    }
+                }
+                // `parameterUomId`
+                None if lower(chunk) && chunk.chars().any(|c| c.is_ascii_uppercase()) && !fields.contains(chunk) => {
+                    bad.push(format!("field `{chunk}`"));
+                }
+                _ => {}
+            }
+        }
+        bad.sort();
+        bad.dedup();
+        assert!(
+            bad.is_empty(),
+            "Language.md 7–8 cites names that do not exist:\n{}",
+            bad.join("\n")
+        );
     }
 
     #[test]

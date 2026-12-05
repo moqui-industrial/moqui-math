@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/openfoam_cavity.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     The corpus file declares the mesh symbols and the unknowns u, p (strict declaration before use, decided on
+     2026-12-05). Section headings give ParameterPurpose by the enum-name rules, dropping trailing words until one
+     enum matches (Physical properties → PpPhysical); a heading that names none gives PpMathModel. Units: m²/s →
+     KVISC_m2_s, kg/m³ → DENS_kg_m3 (seed Uom by abbreviation, superscripts as digits). Boundary conditions are
+     MathModelData rows on the patch's MeshGroup: Dirichlet with the value vector, `empty` with MmdpBcEmpty.
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="IncompressibleCavityFlow" modelName="Lid-driven cavity, laminar incompressible flow" modelTypeEnumId="MmtCFD" usageContextEnumId="MmucAnalysis"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="IncompressibleCavityFlow_Source" mathModelDefId="IncompressibleCavityFlow" contentTypeEnumId="MmCntMath" contentLocation="openfoam_cavity.math" contentHash="sha256:0dbebd3da38502509bac21949fa1f62bc49ff436b06225856f819d94716f8b6c"/>
+
+    <!-- Mesh. (heading → PpMesh): bounds in m, cells in ℕ, grading in ℝ₊ -->
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_x_min" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMesh" parameterCode="x_min" parameterName="x_min" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_x_min" parameterDefId="IncompressibleCavityFlow_x_min" parameterAlias="x_min" parameterUomId="LEN_m"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_x_max" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMesh" parameterCode="x_max" parameterName="x_max" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_x_max" parameterDefId="IncompressibleCavityFlow_x_max" parameterAlias="x_max" parameterUomId="LEN_m"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_y_min" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMesh" parameterCode="y_min" parameterName="y_min" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_y_min" parameterDefId="IncompressibleCavityFlow_y_min" parameterAlias="y_min" parameterUomId="LEN_m"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_y_max" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMesh" parameterCode="y_max" parameterName="y_max" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_y_max" parameterDefId="IncompressibleCavityFlow_y_max" parameterAlias="y_max" parameterUomId="LEN_m"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_z_min" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMesh" parameterCode="z_min" parameterName="z_min" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_z_min" parameterDefId="IncompressibleCavityFlow_z_min" parameterAlias="z_min" parameterUomId="LEN_m"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_z_max" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMesh" parameterCode="z_max" parameterName="z_max" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_z_max" parameterDefId="IncompressibleCavityFlow_z_max" parameterAlias="z_max" parameterUomId="LEN_m"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_n_x" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMesh" parameterCode="n_x" parameterName="n_x" minValue="0"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_n_x" parameterDefId="IncompressibleCavityFlow_n_x" parameterAlias="n_x"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_n_y" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMesh" parameterCode="n_y" parameterName="n_y" minValue="0"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_n_y" parameterDefId="IncompressibleCavityFlow_n_y" parameterAlias="n_y"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_n_z" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMesh" parameterCode="n_z" parameterName="n_z" minValue="0"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_n_z" parameterDefId="IncompressibleCavityFlow_n_z" parameterAlias="n_z"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_g_x" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMesh" parameterCode="g_x" parameterName="g_x" minValue="0"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_g_x" parameterDefId="IncompressibleCavityFlow_g_x" parameterAlias="g_x"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_g_y" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMesh" parameterCode="g_y" parameterName="g_y" minValue="0"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_g_y" parameterDefId="IncompressibleCavityFlow_g_y" parameterAlias="g_y"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_g_z" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMesh" parameterCode="g_z" parameterName="g_z" minValue="0"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_g_z" parameterDefId="IncompressibleCavityFlow_g_z" parameterAlias="g_z"/>
+
+    <!-- Ω = [x_min, x_max] × [y_min, y_max] × [z_min, z_max]: the box is the bounding box of the mesh built on it -->
+    <moqui.math.Vector vectorId="IncompressibleCavityFlow_Omega_min" name="Ω min" dimension="3" vectorSpaceEnumId="Eng3DEuclideanSpace"/>
+    <moqui.math.VectorComponent vectorComponentId="IncompressibleCavityFlow_Omega_min_0" vectorId="IncompressibleCavityFlow_Omega_min" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x_min"/>
+    <moqui.math.VectorComponent vectorComponentId="IncompressibleCavityFlow_Omega_min_1" vectorId="IncompressibleCavityFlow_Omega_min" dimensionIndex="1" componentTypeEnumId="VctSymbolic" symbolicValue="y_min"/>
+    <moqui.math.VectorComponent vectorComponentId="IncompressibleCavityFlow_Omega_min_2" vectorId="IncompressibleCavityFlow_Omega_min" dimensionIndex="2" componentTypeEnumId="VctSymbolic" symbolicValue="z_min"/>
+    <moqui.math.Vector vectorId="IncompressibleCavityFlow_Omega_max" name="Ω max" dimension="3" vectorSpaceEnumId="Eng3DEuclideanSpace"/>
+    <moqui.math.VectorComponent vectorComponentId="IncompressibleCavityFlow_Omega_max_0" vectorId="IncompressibleCavityFlow_Omega_max" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x_max"/>
+    <moqui.math.VectorComponent vectorComponentId="IncompressibleCavityFlow_Omega_max_1" vectorId="IncompressibleCavityFlow_Omega_max" dimensionIndex="1" componentTypeEnumId="VctSymbolic" symbolicValue="y_max"/>
+    <moqui.math.VectorComponent vectorComponentId="IncompressibleCavityFlow_Omega_max_2" vectorId="IncompressibleCavityFlow_Omega_max" dimensionIndex="2" componentTypeEnumId="VctSymbolic" symbolicValue="z_max"/>
+
+    <!-- 𝓜 = hex(Ω; cells = (n_x, n_y, n_z), grading = (g_x, g_y, g_z)): a hexahedral CFD mesh and its graph; the
+         generator and its arguments are the topology, as JSON with the symbols the model values -->
+    <moqui.math.Graph graphId="IncompressibleCavityFlow_calM" name="𝓜"/>
+    <moqui.math.Mesh meshId="IncompressibleCavityFlow_calM" graphId="IncompressibleCavityFlow_calM" meshTypeEnumId="MtHexahedral" purposeEnumId="MpCFD" name="𝓜" boundingBoxMinVectorId="IncompressibleCavityFlow_Omega_min" boundingBoxMaxVectorId="IncompressibleCavityFlow_Omega_max" topology="{&quot;generator&quot;:&quot;hex&quot;,&quot;domain&quot;:&quot;Ω&quot;,&quot;cells&quot;:[&quot;n_x&quot;,&quot;n_y&quot;,&quot;n_z&quot;],&quot;grading&quot;:[&quot;g_x&quot;,&quot;g_y&quot;,&quot;g_z&quot;]}"/>
+
+    <!-- ∂Ω = Γ_lid ∪ Γ_walls ∪ Γ_fb: one MeshGroup per patch -->
+    <moqui.math.MeshGroup meshGroupId="IncompressibleCavityFlow_Gamma_lid" meshId="IncompressibleCavityFlow_calM" purposeEnumId="MgpBoundaryCondition" groupName="Γ_lid"/>
+    <moqui.math.MeshGroup meshGroupId="IncompressibleCavityFlow_Gamma_walls" meshId="IncompressibleCavityFlow_calM" purposeEnumId="MgpBoundaryCondition" groupName="Γ_walls"/>
+    <moqui.math.MeshGroup meshGroupId="IncompressibleCavityFlow_Gamma_fb" meshId="IncompressibleCavityFlow_calM" purposeEnumId="MgpBoundaryCondition" groupName="Γ_fb"/>
+
+    <!-- Unknowns. let u ∈ ℝ^3 m/s, p ∈ ℝ: the heading names no ParameterPurpose, so PpMathModel; the unit of u is on its MathModelData -->
+    <moqui.math.Vector vectorId="IncompressibleCavityFlow_u" symbol="u" dimension="3" vectorSpaceEnumId="Eng3DEuclideanSpace"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_p" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="p" parameterName="p"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_p" parameterDefId="IncompressibleCavityFlow_p" parameterAlias="p"/>
+
+    <!-- Physical properties. (→ PpPhysical) -->
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_nu" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpPhysical" parameterCode="kinematicViscosity" parameterName="ν" minValue="0" uomTypeEnumId="UT_KINEMATIC_VISCOSITY"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_nu" parameterDefId="IncompressibleCavityFlow_nu" parameterAlias="ν" parameterUomId="KVISC_m2_s"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_rho" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpPhysical" parameterCode="density" parameterName="ρ" minValue="0" uomTypeEnumId="UT_DENSITY_MEAS"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_rho" parameterDefId="IncompressibleCavityFlow_rho" parameterAlias="ρ" parameterUomId="DENS_kg_m3"/>
+
+    <!-- Boundary conditions. (→ PpBoundaryCondition): U_lid; the value of u on each patch is a vector -->
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_U_lid" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpBoundaryCondition" parameterCode="lidVelocityX" parameterName="U_lid" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_U_lid" parameterDefId="IncompressibleCavityFlow_U_lid" parameterAlias="U_lid" parameterUomId="VEL_m_s"/>
+    <moqui.math.Vector vectorId="IncompressibleCavityFlow_u_Gamma_lid" symbol="u" dimension="3" vectorSpaceEnumId="Eng3DEuclideanSpace"/>
+    <moqui.math.VectorComponent vectorComponentId="IncompressibleCavityFlow_u_Gamma_lid_0" vectorId="IncompressibleCavityFlow_u_Gamma_lid" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="U_lid"/>
+    <moqui.math.VectorComponent vectorComponentId="IncompressibleCavityFlow_u_Gamma_lid_1" vectorId="IncompressibleCavityFlow_u_Gamma_lid" dimensionIndex="1" componentTypeEnumId="VctCanonical" realValue="0"/>
+    <moqui.math.VectorComponent vectorComponentId="IncompressibleCavityFlow_u_Gamma_lid_2" vectorId="IncompressibleCavityFlow_u_Gamma_lid" dimensionIndex="2" componentTypeEnumId="VctCanonical" realValue="0"/>
+    <moqui.math.Vector vectorId="IncompressibleCavityFlow_u_Gamma_walls" dimension="3" symbol="u" vectorSpaceEnumId="Eng3DEuclideanSpace"/>
+    <moqui.math.VectorComponent vectorComponentId="IncompressibleCavityFlow_u_Gamma_walls_0" vectorId="IncompressibleCavityFlow_u_Gamma_walls" dimensionIndex="0" componentTypeEnumId="VctCanonical" realValue="0"/>
+    <moqui.math.VectorComponent vectorComponentId="IncompressibleCavityFlow_u_Gamma_walls_1" vectorId="IncompressibleCavityFlow_u_Gamma_walls" dimensionIndex="1" componentTypeEnumId="VctCanonical" realValue="0"/>
+    <moqui.math.VectorComponent vectorComponentId="IncompressibleCavityFlow_u_Gamma_walls_2" vectorId="IncompressibleCavityFlow_u_Gamma_walls" dimensionIndex="2" componentTypeEnumId="VctCanonical" realValue="0"/>
+
+    <!-- Equations. ∂u/∂t + ∇·(u ⊗ u) − ν ∇²u = −∇p in Ω × (0, t_end]; the domain clause is kept as description:
+         the executor takes space from the mesh and time from the solver control parameters -->
+    <moqui.math.Transformation transformationId="IncompressibleCavityFlow_equation_1" purposeEnumId="TpEquation" transformationTypeEnumId="TtEquality" description="in Ω × (0, t_end]"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equation_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="IncompressibleCavityFlow_equation_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equation_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="IncompressibleCavityFlow_equation_1_Op_1"/>
+    <moqui.math.Transformation transformationId="IncompressibleCavityFlow_equation_1_Op_0" parentTransformationId="IncompressibleCavityFlow_equation_1" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equation_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="IncompressibleCavityFlow_equati_091448f6"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equation_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="IncompressibleCavityFlow_equati_4f4e72a7"/>
+    <moqui.math.Transformation transformationId="IncompressibleCavityFlow_equati_091448f6" parentTransformationId="IncompressibleCavityFlow_equation_1_Op_0" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equati_091448f6" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="IncompressibleCavityFlow_equati_7a4e9520"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equati_091448f6" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="IncompressibleCavityFlow_equati_b28377df"/>
+    <moqui.math.Transformation transformationId="IncompressibleCavityFlow_equati_7a4e9520" parentTransformationId="IncompressibleCavityFlow_equati_091448f6" transformationTypeEnumId="TtTimeDerivative"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equati_7a4e9520" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="IncompressibleCavityFlow_u"/>
+    <moqui.math.Transformation transformationId="IncompressibleCavityFlow_equati_b28377df" parentTransformationId="IncompressibleCavityFlow_equati_091448f6" transformationTypeEnumId="TtDivergence"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equati_b28377df" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="IncompressibleCavityFlow_equati_d8fc804b"/>
+    <moqui.math.Transformation transformationId="IncompressibleCavityFlow_equati_d8fc804b" parentTransformationId="IncompressibleCavityFlow_equati_b28377df" transformationTypeEnumId="TtTensorOuter"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equati_d8fc804b" operandIndex="0" operandTypeEnumId="TotLeftVector" operandVectorId="IncompressibleCavityFlow_u"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equati_d8fc804b" operandIndex="1" operandTypeEnumId="TotRightVector" operandVectorId="IncompressibleCavityFlow_u"/>
+    <moqui.math.Transformation transformationId="IncompressibleCavityFlow_equati_4f4e72a7" parentTransformationId="IncompressibleCavityFlow_equation_1_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equati_4f4e72a7" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="IncompressibleCavityFlow_nu"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equati_4f4e72a7" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="IncompressibleCavityFlow_equati_d128f278"/>
+    <moqui.math.Transformation transformationId="IncompressibleCavityFlow_equati_d128f278" parentTransformationId="IncompressibleCavityFlow_equati_4f4e72a7" transformationTypeEnumId="TtLaplacian"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equati_d128f278" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="IncompressibleCavityFlow_u"/>
+    <moqui.math.Transformation transformationId="IncompressibleCavityFlow_equation_1_Op_1" parentTransformationId="IncompressibleCavityFlow_equation_1" transformationTypeEnumId="TtTensorNeg"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equation_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="IncompressibleCavityFlow_equati_f605d5cc"/>
+    <moqui.math.Transformation transformationId="IncompressibleCavityFlow_equati_f605d5cc" parentTransformationId="IncompressibleCavityFlow_equation_1_Op_1" transformationTypeEnumId="TtGradient"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equati_f605d5cc" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="IncompressibleCavityFlow_p"/>
+
+    <!-- ∇·u = 0 in Ω × (0, t_end] -->
+    <moqui.math.Transformation transformationId="IncompressibleCavityFlow_equation_2" purposeEnumId="TpEquation" transformationTypeEnumId="TtEquality" description="in Ω × (0, t_end]"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equation_2" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="IncompressibleCavityFlow_equation_2_Op_0"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_equation_2_Op_1" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equation_2" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="IncompressibleCavityFlow_equation_2_Op_1"/>
+    <moqui.math.Transformation transformationId="IncompressibleCavityFlow_equation_2_Op_0" parentTransformationId="IncompressibleCavityFlow_equation_2" transformationTypeEnumId="TtDivergence"/>
+    <moqui.math.TransformationOperand transformationId="IncompressibleCavityFlow_equation_2_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="IncompressibleCavityFlow_u"/>
+
+    <!-- Solver control. (→ PpSolverControl), Numerical scheme. (→ PpNumericalScheme) -->
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_Delta_t" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpSolverControl" parameterCode="deltaT" parameterName="Δt" minValue="0" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_Delta_t" parameterDefId="IncompressibleCavityFlow_Delta_t" parameterAlias="Δt" parameterUomId="TF_s"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_t_end" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpSolverControl" parameterCode="endTime" parameterName="t_end" minValue="0" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_t_end" parameterDefId="IncompressibleCavityFlow_t_end" parameterAlias="t_end" parameterUomId="TF_s"/>
+    <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_tol_p" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpNumericalScheme" parameterCode="residualToleranceP" parameterName="tol_p" minValue="0"/>
+    <moqui.math.Parameter parameterId="IncompressibleCavityFlow_tol_p" parameterDefId="IncompressibleCavityFlow_tol_p" parameterAlias="tol_p"/>
+
+    <!-- model CavityIcoFoam ≔ IncompressibleCavityFlow solved by OpenFoamIcoFoam, where …; Ω = box assigns its six bounds -->
+    <moqui.math.MathModel mathModelId="CavityIcoFoam" mathModelDefId="IncompressibleCavityFlow" solvingMethodEnumId="MmsmOpenFoamIcoFoam"/>
+    <moqui.math.MathModelData mathModelDataId="CavityIcoFoam_Data_1" mathModelId="CavityIcoFoam" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="IncompressibleCavityFlow_u" uomId="VEL_m_s"/>
+    <moqui.math.MathModelData mathModelDataId="CavityIcoFoam_Data_2" mathModelId="CavityIcoFoam" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpBcDirichlet" vectorId="IncompressibleCavityFlow_u_Gamma_lid" meshGroupId="IncompressibleCavityFlow_Gamma_lid"/>
+    <moqui.math.MathModelData mathModelDataId="CavityIcoFoam_Data_3" mathModelId="CavityIcoFoam" sequenceNum="3" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpBcDirichlet" vectorId="IncompressibleCavityFlow_u_Gamma_walls" meshGroupId="IncompressibleCavityFlow_Gamma_walls"/>
+    <moqui.math.MathModelData mathModelDataId="CavityIcoFoam_Data_4" mathModelId="CavityIcoFoam" sequenceNum="4" purposeEnumId="MmdpBcEmpty" meshGroupId="IncompressibleCavityFlow_Gamma_fb"/>
+    <moqui.math.MathModelData mathModelDataId="CavityIcoFoam_Data_5" mathModelId="CavityIcoFoam" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="IncompressibleCavityFlow_equation_1"/>
+    <moqui.math.MathModelData mathModelDataId="CavityIcoFoam_Data_6" mathModelId="CavityIcoFoam" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="IncompressibleCavityFlow_equation_2"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.x_min" parameterDefId="IncompressibleCavityFlow_x_min" parameterAlias="x_min" mathModelId="CavityIcoFoam" numericValue="0" parameterUomId="LEN_m"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.x_max" parameterDefId="IncompressibleCavityFlow_x_max" parameterAlias="x_max" mathModelId="CavityIcoFoam" numericValue="0.1" parameterUomId="LEN_m"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.y_min" parameterDefId="IncompressibleCavityFlow_y_min" parameterAlias="y_min" mathModelId="CavityIcoFoam" numericValue="0" parameterUomId="LEN_m"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.y_max" parameterDefId="IncompressibleCavityFlow_y_max" parameterAlias="y_max" mathModelId="CavityIcoFoam" numericValue="0.1" parameterUomId="LEN_m"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.z_min" parameterDefId="IncompressibleCavityFlow_z_min" parameterAlias="z_min" mathModelId="CavityIcoFoam" numericValue="0" parameterUomId="LEN_m"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.z_max" parameterDefId="IncompressibleCavityFlow_z_max" parameterAlias="z_max" mathModelId="CavityIcoFoam" numericValue="0.01" parameterUomId="LEN_m"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.n_x" parameterDefId="IncompressibleCavityFlow_n_x" parameterAlias="n_x" mathModelId="CavityIcoFoam" numericValue="20"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.n_y" parameterDefId="IncompressibleCavityFlow_n_y" parameterAlias="n_y" mathModelId="CavityIcoFoam" numericValue="20"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.n_z" parameterDefId="IncompressibleCavityFlow_n_z" parameterAlias="n_z" mathModelId="CavityIcoFoam" numericValue="1"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.g_x" parameterDefId="IncompressibleCavityFlow_g_x" parameterAlias="g_x" mathModelId="CavityIcoFoam" numericValue="1"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.g_y" parameterDefId="IncompressibleCavityFlow_g_y" parameterAlias="g_y" mathModelId="CavityIcoFoam" numericValue="2"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.g_z" parameterDefId="IncompressibleCavityFlow_g_z" parameterAlias="g_z" mathModelId="CavityIcoFoam" numericValue="1"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.kinematicViscosity" parameterDefId="IncompressibleCavityFlow_nu" parameterAlias="ν" mathModelId="CavityIcoFoam" numericValue="0.01" parameterUomId="KVISC_m2_s"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.density" parameterDefId="IncompressibleCavityFlow_rho" parameterAlias="ρ" mathModelId="CavityIcoFoam" numericValue="1000" parameterUomId="DENS_kg_m3"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.lidVelocityX" parameterDefId="IncompressibleCavityFlow_U_lid" parameterAlias="U_lid" mathModelId="CavityIcoFoam" numericValue="1" parameterUomId="VEL_m_s"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.deltaT" parameterDefId="IncompressibleCavityFlow_Delta_t" parameterAlias="Δt" mathModelId="CavityIcoFoam" numericValue="0.005" parameterUomId="TF_s"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.endTime" parameterDefId="IncompressibleCavityFlow_t_end" parameterAlias="t_end" mathModelId="CavityIcoFoam" numericValue="0.1" parameterUomId="TF_s"/>
+    <moqui.math.Parameter parameterId="CavityIcoFoam.residualToleranceP" parameterDefId="IncompressibleCavityFlow_tol_p" parameterAlias="tol_p" mathModelId="CavityIcoFoam" numericValue="0.000001"/>
+
+    <!-- model CavityFvm ≔ CavityIcoFoam solved by Fvm where tol_p = 10⁻⁴: a copy of CavityIcoFoam, then its where -->
+    <moqui.math.MathModel mathModelId="CavityFvm" mathModelDefId="IncompressibleCavityFlow" solvingMethodEnumId="MmsmFvm"/>
+    <moqui.math.MathModelData mathModelDataId="CavityFvm_Data_1" mathModelId="CavityFvm" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="IncompressibleCavityFlow_u" uomId="VEL_m_s"/>
+    <moqui.math.MathModelData mathModelDataId="CavityFvm_Data_2" mathModelId="CavityFvm" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpBcDirichlet" vectorId="IncompressibleCavityFlow_u_Gamma_lid" meshGroupId="IncompressibleCavityFlow_Gamma_lid"/>
+    <moqui.math.MathModelData mathModelDataId="CavityFvm_Data_3" mathModelId="CavityFvm" sequenceNum="3" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpBcDirichlet" vectorId="IncompressibleCavityFlow_u_Gamma_walls" meshGroupId="IncompressibleCavityFlow_Gamma_walls"/>
+    <moqui.math.MathModelData mathModelDataId="CavityFvm_Data_4" mathModelId="CavityFvm" sequenceNum="4" purposeEnumId="MmdpBcEmpty" meshGroupId="IncompressibleCavityFlow_Gamma_fb"/>
+    <moqui.math.MathModelData mathModelDataId="CavityFvm_Data_5" mathModelId="CavityFvm" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="IncompressibleCavityFlow_equation_1"/>
+    <moqui.math.MathModelData mathModelDataId="CavityFvm_Data_6" mathModelId="CavityFvm" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="IncompressibleCavityFlow_equation_2"/>
+    <moqui.math.Parameter parameterId="CavityFvm.x_min" parameterDefId="IncompressibleCavityFlow_x_min" parameterAlias="x_min" mathModelId="CavityFvm" numericValue="0" parameterUomId="LEN_m"/>
+    <moqui.math.Parameter parameterId="CavityFvm.x_max" parameterDefId="IncompressibleCavityFlow_x_max" parameterAlias="x_max" mathModelId="CavityFvm" numericValue="0.1" parameterUomId="LEN_m"/>
+    <moqui.math.Parameter parameterId="CavityFvm.y_min" parameterDefId="IncompressibleCavityFlow_y_min" parameterAlias="y_min" mathModelId="CavityFvm" numericValue="0" parameterUomId="LEN_m"/>
+    <moqui.math.Parameter parameterId="CavityFvm.y_max" parameterDefId="IncompressibleCavityFlow_y_max" parameterAlias="y_max" mathModelId="CavityFvm" numericValue="0.1" parameterUomId="LEN_m"/>
+    <moqui.math.Parameter parameterId="CavityFvm.z_min" parameterDefId="IncompressibleCavityFlow_z_min" parameterAlias="z_min" mathModelId="CavityFvm" numericValue="0" parameterUomId="LEN_m"/>
+    <moqui.math.Parameter parameterId="CavityFvm.z_max" parameterDefId="IncompressibleCavityFlow_z_max" parameterAlias="z_max" mathModelId="CavityFvm" numericValue="0.01" parameterUomId="LEN_m"/>
+    <moqui.math.Parameter parameterId="CavityFvm.n_x" parameterDefId="IncompressibleCavityFlow_n_x" parameterAlias="n_x" mathModelId="CavityFvm" numericValue="20"/>
+    <moqui.math.Parameter parameterId="CavityFvm.n_y" parameterDefId="IncompressibleCavityFlow_n_y" parameterAlias="n_y" mathModelId="CavityFvm" numericValue="20"/>
+    <moqui.math.Parameter parameterId="CavityFvm.n_z" parameterDefId="IncompressibleCavityFlow_n_z" parameterAlias="n_z" mathModelId="CavityFvm" numericValue="1"/>
+    <moqui.math.Parameter parameterId="CavityFvm.g_x" parameterDefId="IncompressibleCavityFlow_g_x" parameterAlias="g_x" mathModelId="CavityFvm" numericValue="1"/>
+    <moqui.math.Parameter parameterId="CavityFvm.g_y" parameterDefId="IncompressibleCavityFlow_g_y" parameterAlias="g_y" mathModelId="CavityFvm" numericValue="2"/>
+    <moqui.math.Parameter parameterId="CavityFvm.g_z" parameterDefId="IncompressibleCavityFlow_g_z" parameterAlias="g_z" mathModelId="CavityFvm" numericValue="1"/>
+    <moqui.math.Parameter parameterId="CavityFvm.kinematicViscosity" parameterDefId="IncompressibleCavityFlow_nu" parameterAlias="ν" mathModelId="CavityFvm" numericValue="0.01" parameterUomId="KVISC_m2_s"/>
+    <moqui.math.Parameter parameterId="CavityFvm.density" parameterDefId="IncompressibleCavityFlow_rho" parameterAlias="ρ" mathModelId="CavityFvm" numericValue="1000" parameterUomId="DENS_kg_m3"/>
+    <moqui.math.Parameter parameterId="CavityFvm.lidVelocityX" parameterDefId="IncompressibleCavityFlow_U_lid" parameterAlias="U_lid" mathModelId="CavityFvm" numericValue="1" parameterUomId="VEL_m_s"/>
+    <moqui.math.Parameter parameterId="CavityFvm.deltaT" parameterDefId="IncompressibleCavityFlow_Delta_t" parameterAlias="Δt" mathModelId="CavityFvm" numericValue="0.005" parameterUomId="TF_s"/>
+    <moqui.math.Parameter parameterId="CavityFvm.endTime" parameterDefId="IncompressibleCavityFlow_t_end" parameterAlias="t_end" mathModelId="CavityFvm" numericValue="0.1" parameterUomId="TF_s"/>
+    <moqui.math.Parameter parameterId="CavityFvm.residualToleranceP" parameterDefId="IncompressibleCavityFlow_tol_p" parameterAlias="tol_p" mathModelId="CavityFvm" numericValue="0.0001"/>
+</entity-facade-xml>

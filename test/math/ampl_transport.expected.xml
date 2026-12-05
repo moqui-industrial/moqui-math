@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/ampl_transport.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     Indexed arrays are tensors whose axes reference the set's EnumerationType (T1.2). The element domain ℝ₊ of
+     a data array has no field on Tensor and is checked, not stored. A where value on an array is a new tensor
+     with parentTensorId = the declared one and every element (row-major linearIndex, 0-based indicesJson).
+     Index notation: Σ over two rank-1 operands is TtVectorDot, Σ_j a_ij x_j with j last is TtMatrixProduct,
+     a product of operands with the same indices is element-wise TtTensorMul, any other Σ is TtTensorSum with
+     ReductionDim; ∀ keeps the relation element-wise and adds no record.
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="AmplTransport" modelName="AMPL Transportation Problem" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="AmplTransport_Source" mathModelDefId="AmplTransport" contentTypeEnumId="MmCntMath" contentLocation="ampl_transport.math" contentHash="sha256:f362c25d5296dab1d2917753aa852d6c1ccc39b5990a60ce3e05752dae52dc40"/>
+    <moqui.basic.EnumerationType enumTypeId="AmplTransport_ORIG" description="ORIG"/>
+    <moqui.basic.Enumeration enumId="AmplTransport_ORIG_GARY" enumTypeId="AmplTransport_ORIG" enumCode="GARY" description="GARY" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="AmplTransport_ORIG_CLEV" enumTypeId="AmplTransport_ORIG" enumCode="CLEV" description="CLEV" sequenceNum="2"/>
+    <moqui.basic.Enumeration enumId="AmplTransport_ORIG_PITT" enumTypeId="AmplTransport_ORIG" enumCode="PITT" description="PITT" sequenceNum="3"/>
+    <moqui.basic.EnumerationType enumTypeId="AmplTransport_DEST" description="DEST"/>
+    <moqui.basic.Enumeration enumId="AmplTransport_DEST_FRA" enumTypeId="AmplTransport_DEST" enumCode="FRA" description="FRA" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="AmplTransport_DEST_DET" enumTypeId="AmplTransport_DEST" enumCode="DET" description="DET" sequenceNum="2"/>
+    <moqui.basic.Enumeration enumId="AmplTransport_DEST_LAN" enumTypeId="AmplTransport_DEST" enumCode="LAN" description="LAN" sequenceNum="3"/>
+    <moqui.basic.Enumeration enumId="AmplTransport_DEST_WIN" enumTypeId="AmplTransport_DEST" enumCode="WIN" description="WIN" sequenceNum="4"/>
+    <moqui.basic.Enumeration enumId="AmplTransport_DEST_STL" enumTypeId="AmplTransport_DEST" enumCode="STL" description="STL" sequenceNum="5"/>
+    <moqui.basic.Enumeration enumId="AmplTransport_DEST_FRE" enumTypeId="AmplTransport_DEST" enumCode="FRE" description="FRE" sequenceNum="6"/>
+    <moqui.basic.Enumeration enumId="AmplTransport_DEST_LAF" enumTypeId="AmplTransport_DEST" enumCode="LAF" description="LAF" sequenceNum="7"/>
+    <moqui.math.Tensor tensorId="AmplTransport_supply" symbol="supply" rank="1" shape="[3]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplTransport_supply" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_ORIG" label="ORIG"/>
+    <moqui.math.Tensor tensorId="AmplTransport_demand" symbol="demand" rank="1" shape="[7]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplTransport_demand" axisIndex="0" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_DEST" label="DEST"/>
+    <moqui.math.Tensor tensorId="AmplTransport_cost" symbol="cost" rank="2" shape="[3,7]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplTransport_cost" axisIndex="0" axisSize="3" axisStride="7" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_ORIG" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="AmplTransport_cost" axisIndex="1" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_DEST" label="DEST"/>
+
+    <!-- min_{x ∈ ℝ₊^{ORIG×DEST}} -->
+    <moqui.math.Tensor tensorId="AmplTransport_x" symbol="x" rank="2" shape="[3,7]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="AmplTransport_x" axisIndex="0" axisSize="3" axisStride="7" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_ORIG" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="AmplTransport_x" axisIndex="1" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_DEST" label="DEST"/>
+    <moqui.math.Vector vectorId="AmplTransport_DecisionVars" name="Decision Variables" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="AmplTransport_DecisionVars_0" vectorId="AmplTransport_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
+    <moqui.math.Matrix matrixId="AmplTransport_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="AmplTransport_VarBounds_0_0" matrixId="AmplTransport_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="AmplTransport_VarBounds_1_0" matrixId="AmplTransport_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
+    <!-- Σ_{i∈ORIG} Σ_{j∈DEST} cost_{ij} x_{ij}: inner sum over DEST (axis 1), outer over ORIG (axis 0) -->
+    <moqui.math.Transformation transformationId="AmplTransport_objective" transformationTypeEnumId="TtMinimize"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_objective" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="AmplTransport_objective_Op_0"/>
+    <moqui.math.Transformation transformationId="AmplTransport_objective_Op_0" parentTransformationId="AmplTransport_objective" transformationTypeEnumId="TtTensorSum"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_objective_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="AmplTransport_objective_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="AmplTransport_objective_Op_0_Op_1" parameterDefId="ReductionDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_objective_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="AmplTransport_objective_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="AmplTransport_objective_Op_0_Op_0" parentTransformationId="AmplTransport_objective_Op_0" transformationTypeEnumId="TtTensorSum"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_objective_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="AmplTransport_objective_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="AmplTransport_objective_Op_0_Op_0_Op_1" parameterDefId="ReductionDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_objective_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="AmplTransport_objective_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="AmplTransport_objective_Op_0_Op_0_Op_0" parentTransformationId="AmplTransport_objective_Op_0_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_objective_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="AmplTransport_cost"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_objective_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplTransport_x"/>
+    <!-- Supply: Σ_{j∈DEST} x_{ij} = supply_i ∀ i ∈ ORIG -->
+    <moqui.math.Transformation transformationId="AmplTransport_Supply" symbol="Supply" purposeEnumId="TpConstraint" transformationTypeEnumId="TtEquality"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_Supply" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="AmplTransport_Supply_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_Supply" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplTransport_supply"/>
+    <moqui.math.Transformation transformationId="AmplTransport_Supply_Op_0" parentTransformationId="AmplTransport_Supply" transformationTypeEnumId="TtTensorSum"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_Supply_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="AmplTransport_x"/>
+    <moqui.math.Parameter parameterId="AmplTransport_Supply_Op_0_Op_1" parameterDefId="ReductionDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_Supply_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="AmplTransport_Supply_Op_0_Op_1"/>
+    <!-- Demand: Σ_{i∈ORIG} x_{ij} = demand_j ∀ j ∈ DEST -->
+    <moqui.math.Transformation transformationId="AmplTransport_Demand" symbol="Demand" purposeEnumId="TpConstraint" transformationTypeEnumId="TtEquality"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_Demand" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="AmplTransport_Demand_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_Demand" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="AmplTransport_demand"/>
+    <moqui.math.Transformation transformationId="AmplTransport_Demand_Op_0" parentTransformationId="AmplTransport_Demand" transformationTypeEnumId="TtTensorSum"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_Demand_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="AmplTransport_x"/>
+    <moqui.math.Parameter parameterId="AmplTransport_Demand_Op_0_Op_1" parameterDefId="ReductionDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="AmplTransport_Demand_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="AmplTransport_Demand_Op_0_Op_1"/>
+    <moqui.math.MathModel mathModelId="ampl_transport" mathModelDefId="AmplTransport" solvingMethodEnumId="MmsmSimplex"/>
+    <moqui.math.Tensor tensorId="ampl_transport_supply" parentTensorId="AmplTransport_supply" rank="1" shape="[3]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ampl_transport_supply" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_ORIG" label="ORIG"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_supply_0" tensorId="ampl_transport_supply" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1400"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_supply_1" tensorId="ampl_transport_supply" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2600"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_supply_2" tensorId="ampl_transport_supply" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="2900"/>
+    <moqui.math.Tensor tensorId="ampl_transport_demand" parentTensorId="AmplTransport_demand" rank="1" shape="[7]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ampl_transport_demand" axisIndex="0" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_DEST" label="DEST"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_demand_0" tensorId="ampl_transport_demand" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="900"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_demand_1" tensorId="ampl_transport_demand" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="1200"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_demand_2" tensorId="ampl_transport_demand" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="600"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_demand_3" tensorId="ampl_transport_demand" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="400"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_demand_4" tensorId="ampl_transport_demand" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[4]" realValue="1700"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_demand_5" tensorId="ampl_transport_demand" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[5]" realValue="1100"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_demand_6" tensorId="ampl_transport_demand" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[6]" realValue="1000"/>
+    <moqui.math.Tensor tensorId="ampl_transport_cost" parentTensorId="AmplTransport_cost" rank="2" shape="[3,7]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ampl_transport_cost" axisIndex="0" axisSize="3" axisStride="7" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_ORIG" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="ampl_transport_cost" axisIndex="1" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_DEST" label="DEST"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_0" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="39"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_1" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="14"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_2" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="11"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_3" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[0,3]" realValue="14"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_4" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[0,4]" realValue="16"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_5" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[0,5]" realValue="82"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_6" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[0,6]" realValue="8"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_7" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="7" indicesJson="[1,0]" realValue="27"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_8" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="8" indicesJson="[1,1]" realValue="9"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_9" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="9" indicesJson="[1,2]" realValue="12"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_10" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="10" indicesJson="[1,3]" realValue="9"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_11" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="11" indicesJson="[1,4]" realValue="26"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_12" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="12" indicesJson="[1,5]" realValue="95"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_13" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="13" indicesJson="[1,6]" realValue="17"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_14" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="14" indicesJson="[2,0]" realValue="24"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_15" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="15" indicesJson="[2,1]" realValue="14"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_16" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="16" indicesJson="[2,2]" realValue="17"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_17" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="17" indicesJson="[2,3]" realValue="13"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_18" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="18" indicesJson="[2,4]" realValue="28"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_19" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="19" indicesJson="[2,5]" realValue="99"/>
+    <moqui.math.TensorElement tensorElementId="ampl_transport_cost_20" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="20" indicesJson="[2,6]" realValue="20"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_1" mathModelId="ampl_transport" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplTransport_supply"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_2" mathModelId="ampl_transport" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplTransport_demand"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_3" mathModelId="ampl_transport" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplTransport_cost"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_4" mathModelId="ampl_transport" sequenceNum="4" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="AmplTransport_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_5" mathModelId="ampl_transport" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="AmplTransport_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_6" mathModelId="ampl_transport" sequenceNum="6" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="AmplTransport_objective"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_7" mathModelId="ampl_transport" sequenceNum="7" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="AmplTransport_Supply"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_8" mathModelId="ampl_transport" sequenceNum="8" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="AmplTransport_Demand"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_9" mathModelId="ampl_transport" sequenceNum="9" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_transport_supply"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_10" mathModelId="ampl_transport" sequenceNum="10" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_transport_demand"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_11" mathModelId="ampl_transport" sequenceNum="11" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_transport_cost"/>
+</entity-facade-xml>

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/production_plan.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     Order of MathModelData: declarations (inputs), then the optimization records of section 8.5, then the
+     values given by where. The where on c, u, a, b sets every element, so they are TctDense elements of
+     new tensors whose parentTensorId is the declared one (row-major linearIndex, indicesJson 0-based).
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="ProductionPlanning" modelName="Linear production planning" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ProductionPlanning_Source" mathModelDefId="ProductionPlanning" contentTypeEnumId="MmCntMath" contentLocation="production_plan.math" contentHash="sha256:9f385f238d700a0777193bd2f39c19c330f19aee6710cd789f0243c509bfe74d"/>
+
+    <!-- let J = {standard, premium}, I = {machineA, machineB} -->
+    <moqui.basic.EnumerationType enumTypeId="ProductionPlanning_J" description="J"/>
+    <moqui.basic.Enumeration enumId="ProductionPlanning_J_standard" enumTypeId="ProductionPlanning_J" enumCode="standard" description="standard" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="ProductionPlanning_J_premium" enumTypeId="ProductionPlanning_J" enumCode="premium" description="premium" sequenceNum="2"/>
+    <moqui.basic.EnumerationType enumTypeId="ProductionPlanning_I" description="I"/>
+    <moqui.basic.Enumeration enumId="ProductionPlanning_I_machineA" enumTypeId="ProductionPlanning_I" enumCode="machineA" description="machineA" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="ProductionPlanning_I_machineB" enumTypeId="ProductionPlanning_I" enumCode="machineB" description="machineB" sequenceNum="2"/>
+
+    <!-- let c, u ∈ ℝ^J, a ∈ ℝ^{I×J}, b ∈ ℝ^I: axes given by sets, so tensors -->
+    <moqui.math.Tensor tensorId="ProductionPlanning_c" symbol="c" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ProductionPlanning_c" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_J" label="J"/>
+    <moqui.math.Tensor tensorId="ProductionPlanning_u" symbol="u" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ProductionPlanning_u" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_J" label="J"/>
+    <moqui.math.Tensor tensorId="ProductionPlanning_a" symbol="a" rank="2" shape="[2,2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ProductionPlanning_a" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_I" label="I"/>
+    <moqui.math.TensorAxis tensorId="ProductionPlanning_a" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_J" label="J"/>
+    <moqui.math.Tensor tensorId="ProductionPlanning_b" symbol="b" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ProductionPlanning_b" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_I" label="I"/>
+
+    <!-- max_{x ∈ ℝ^J, 0 ≤ x ≤ u}: the unknown x is a tensor over J, domain ℝ, explicit bound 0 ≤ x ≤ u -->
+    <moqui.math.Tensor tensorId="ProductionPlanning_x" symbol="x" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ProductionPlanning_x" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_J" label="J"/>
+    <moqui.math.Vector vectorId="ProductionPlanning_DecisionVars" name="Decision Variables" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="ProductionPlanning_DecisionVars_0" vectorId="ProductionPlanning_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
+    <moqui.math.Matrix matrixId="ProductionPlanning_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="ProductionPlanning_VarBounds_0_0" matrixId="ProductionPlanning_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="−∞"/>
+    <moqui.math.MatrixComponent matrixComponentId="ProductionPlanning_VarBounds_1_0" matrixId="ProductionPlanning_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
+    <!-- 0 ≤ x ≤ u: a chain is TtAnd of its two relations -->
+    <moqui.math.Transformation transformationId="ProductionPlanning_x_bounds" purposeEnumId="TpConstraint" transformationTypeEnumId="TtAnd"/>
+    <moqui.math.TransformationOperand transformationId="ProductionPlanning_x_bounds" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ProductionPlanning_x_bounds_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ProductionPlanning_x_bounds" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ProductionPlanning_x_bounds_Op_1"/>
+    <moqui.math.Transformation transformationId="ProductionPlanning_x_bounds_Op_0" parentTransformationId="ProductionPlanning_x_bounds" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.Parameter parameterId="ProductionPlanning_x_bounds_Op_0_Op_0" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="ProductionPlanning_x_bounds_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ProductionPlanning_x_bounds_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ProductionPlanning_x_bounds_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="ProductionPlanning_x"/>
+    <moqui.math.Transformation transformationId="ProductionPlanning_x_bounds_Op_1" parentTransformationId="ProductionPlanning_x_bounds" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="ProductionPlanning_x_bounds_Op_1" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="ProductionPlanning_x"/>
+    <moqui.math.TransformationOperand transformationId="ProductionPlanning_x_bounds_Op_1" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="ProductionPlanning_u"/>
+    <!-- objective: max Σ_{j∈J} c_j x_j, two rank-1 operands → TtVectorDot -->
+    <moqui.math.Transformation transformationId="ProductionPlanning_objective" transformationTypeEnumId="TtMaximize"/>
+    <moqui.math.TransformationOperand transformationId="ProductionPlanning_objective" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ProductionPlanning_objective_Op_0"/>
+    <moqui.math.Transformation transformationId="ProductionPlanning_objective_Op_0" parentTransformationId="ProductionPlanning_objective" transformationTypeEnumId="TtVectorDot"/>
+    <moqui.math.TransformationOperand transformationId="ProductionPlanning_objective_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="ProductionPlanning_c"/>
+    <moqui.math.TransformationOperand transformationId="ProductionPlanning_objective_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="ProductionPlanning_x"/>
+    <!-- capacity: Σ_{j∈J} a_{ij} x_j ≤ b_i ∀ i ∈ I, j the last axis of a → TtMatrixProduct; element-wise over I -->
+    <moqui.math.Transformation transformationId="ProductionPlanning_capacity" symbol="capacity" purposeEnumId="TpConstraint" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="ProductionPlanning_capacity" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ProductionPlanning_capacity_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ProductionPlanning_capacity" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="ProductionPlanning_b"/>
+    <moqui.math.Transformation transformationId="ProductionPlanning_capacity_Op_0" parentTransformationId="ProductionPlanning_capacity" transformationTypeEnumId="TtMatrixProduct"/>
+    <moqui.math.TransformationOperand transformationId="ProductionPlanning_capacity_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="ProductionPlanning_a"/>
+    <moqui.math.TransformationOperand transformationId="ProductionPlanning_capacity_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="ProductionPlanning_x"/>
+
+    <!-- model production_plan ≔ ProductionPlanning solved by Simplex, where c, u, a, b: values on arrays are new tensors with the definition one as parent -->
+    <moqui.math.MathModel mathModelId="production_plan" mathModelDefId="ProductionPlanning" solvingMethodEnumId="MmsmSimplex"/>
+    <moqui.math.Tensor tensorId="production_plan_c" parentTensorId="ProductionPlanning_c" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="production_plan_c" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_J" label="J"/>
+    <moqui.math.TensorElement tensorElementId="production_plan_c_0" tensorId="production_plan_c" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="40"/>
+    <moqui.math.TensorElement tensorElementId="production_plan_c_1" tensorId="production_plan_c" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="30"/>
+    <moqui.math.Tensor tensorId="production_plan_u" parentTensorId="ProductionPlanning_u" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="production_plan_u" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_J" label="J"/>
+    <moqui.math.TensorElement tensorElementId="production_plan_u_0" tensorId="production_plan_u" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="40"/>
+    <moqui.math.TensorElement tensorElementId="production_plan_u_1" tensorId="production_plan_u" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="50"/>
+    <moqui.math.Tensor tensorId="production_plan_a" parentTensorId="ProductionPlanning_a" rank="2" shape="[2,2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="production_plan_a" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_I" label="I"/>
+    <moqui.math.TensorAxis tensorId="production_plan_a" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_J" label="J"/>
+    <moqui.math.TensorElement tensorElementId="production_plan_a_0" tensorId="production_plan_a" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="production_plan_a_1" tensorId="production_plan_a" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="production_plan_a_2" tensorId="production_plan_a" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="production_plan_a_3" tensorId="production_plan_a" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,1]" realValue="2"/>
+    <moqui.math.Tensor tensorId="production_plan_b" parentTensorId="ProductionPlanning_b" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="production_plan_b" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_I" label="I"/>
+    <moqui.math.TensorElement tensorElementId="production_plan_b_0" tensorId="production_plan_b" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="production_plan_b_1" tensorId="production_plan_b" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="80"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_1" mathModelId="production_plan" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ProductionPlanning_c"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_2" mathModelId="production_plan" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ProductionPlanning_u"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_3" mathModelId="production_plan" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ProductionPlanning_a"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_4" mathModelId="production_plan" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ProductionPlanning_b"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_5" mathModelId="production_plan" sequenceNum="5" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="ProductionPlanning_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_6" mathModelId="production_plan" sequenceNum="6" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="ProductionPlanning_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_7" mathModelId="production_plan" sequenceNum="7" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpVarBounds" transformationId="ProductionPlanning_x_bounds"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_8" mathModelId="production_plan" sequenceNum="8" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="ProductionPlanning_objective"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_9" mathModelId="production_plan" sequenceNum="9" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="ProductionPlanning_capacity"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_10" mathModelId="production_plan" sequenceNum="10" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="production_plan_c"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_11" mathModelId="production_plan" sequenceNum="11" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="production_plan_u"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_12" mathModelId="production_plan" sequenceNum="12" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="production_plan_a"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_13" mathModelId="production_plan" sequenceNum="13" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="production_plan_b"/>
+</entity-facade-xml>

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/damped_oscillator.math and docs/Language.md section 8;
+     never regenerated from the translator. Compared as a set of records in canonical form.
+
+     Scalars ζ, ωₙ, A, t are ParameterDef + Parameter pairs with interval bounds and units; ω_d ≔ … is a
+     scalar result (resultParameterId); x(t) ≔ … is an ApproximatedFunction computed by its transformation.
+     Ids over 40 characters are shortened with sha256 (ADR 0008), computed with sha256sum. -->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="DampedOscillator" modelName="Underdamped Harmonic Oscillator"
+        modelTypeEnumId="MmtODEs" usageContextEnumId="MmucAnalysis"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="DampedOscillator_Source" mathModelDefId="DampedOscillator"
+        contentTypeEnumId="MmCntMath" contentLocation="damped_oscillator.math"
+        contentHash="sha256:3ff89d5a41734f067c969db115cd65799cc916e098fa479603d254594456dcf4"/>
+
+    <!-- let ζ ∈ [0, 1],  ωₙ ∈ [0.1, 100] rad/s,  A ∈ [0, 10] m -->
+    <moqui.math.ParameterDef parameterDefId="DampedOscillator_zeta" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel"
+        parameterCode="zeta" parameterName="ζ" minValue="0" maxValue="1"/>
+    <moqui.math.Parameter parameterId="DampedOscillator_zeta" parameterDefId="DampedOscillator_zeta" parameterAlias="ζ"/>
+    <moqui.math.ParameterDef parameterDefId="DampedOscillator_omega_n" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel"
+        parameterCode="omega_n" parameterName="ωₙ" minValue="0.1" maxValue="100" uomTypeEnumId="UT_ANGULAR_VELOCITY"/>
+    <moqui.math.Parameter parameterId="DampedOscillator_omega_n" parameterDefId="DampedOscillator_omega_n" parameterAlias="ωₙ" parameterUomId="ANGVEL_rad_s"/>
+    <moqui.math.ParameterDef parameterDefId="DampedOscillator_A" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel"
+        parameterCode="A" parameterName="A" minValue="0" maxValue="10" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.math.Parameter parameterId="DampedOscillator_A" parameterDefId="DampedOscillator_A" parameterAlias="A" parameterUomId="LEN_m"/>
+    <!-- let t ∈ [0, 10] s -->
+    <moqui.math.ParameterDef parameterDefId="DampedOscillator_t" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel"
+        parameterCode="t" parameterName="t" minValue="0" maxValue="10" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.math.Parameter parameterId="DampedOscillator_t" parameterDefId="DampedOscillator_t" parameterAlias="t" parameterUomId="TF_s"/>
+
+    <!-- ω_d ≔ ωₙ √(1 − ζ²) -->
+    <moqui.math.ParameterDef parameterDefId="DampedOscillator_omega_d" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel"
+        parameterCode="omega_d" parameterName="ω_d"/>
+    <moqui.math.Parameter parameterId="DampedOscillator_omega_d" parameterDefId="DampedOscillator_omega_d" parameterAlias="ω_d"/>
+    <moqui.math.Transformation transformationId="DampedOscillator_omega_d" symbol="ω_d" transformationTypeEnumId="TtTensorMul"
+        resultParameterId="DampedOscillator_omega_d"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_omega_d" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="DampedOscillator_omega_n"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_omega_d" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="DampedOscillator_omega_d_Op_1"/>
+    <!-- √(1 − ζ²) -->
+    <moqui.math.Transformation transformationId="DampedOscillator_omega_d_Op_1" parentTransformationId="DampedOscillator_omega_d" transformationTypeEnumId="TtTensorSqrt"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_omega_d_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="DampedOscillator_omega_d_Op_1_Op_0"/>
+    <!-- 1 − ζ² -->
+    <moqui.math.Transformation transformationId="DampedOscillator_omega_d_Op_1_Op_0" parentTransformationId="DampedOscillator_omega_d_Op_1" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Parameter parameterId="DampedOscillator_omega_d_Op_1_Op_0_Op_0" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_omega_d_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="DampedOscillator_omega_d_Op_1_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_omega_d_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="DampedOscillator_omega_d_Op_1_Op_0_Op_1"/>
+    <!-- ζ² : exponent 2 is the PowExponent parameter of TtTensorPow (ADR 0005) -->
+    <moqui.math.Transformation transformationId="DampedOscillator_omega_d_Op_1_Op_0_Op_1" parentTransformationId="DampedOscillator_omega_d_Op_1_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_omega_d_Op_1_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="DampedOscillator_zeta"/>
+    <!-- DampedOscillator_omega_d_Op_1_Op_0_Op_1_Op_1 shortened -->
+    <moqui.math.Parameter parameterId="DampedOscillator_omega_d_Op_1_O_ffcf3775" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_omega_d_Op_1_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="DampedOscillator_omega_d_Op_1_O_ffcf3775"/>
+
+    <!-- x(t) ≔ A e^{−ζ ωₙ t} cos(ω_d t) -->
+    <moqui.math.ApproximatedFunction approximatedFunctionId="DampedOscillator_x" name="x" purposeEnumId="AfpNumericalFunction"
+        vectorSpaceEnumId="EngNDEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable"
+        modeledTransformationId="DampedOscillator_x"/>
+    <moqui.math.Transformation transformationId="DampedOscillator_x" symbol="x" transformationTypeEnumId="TtTensorMul"
+        resultFunctionId="DampedOscillator_x"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_x" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="DampedOscillator_x_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_x" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="DampedOscillator_x_Op_1"/>
+    <!-- A e^{…} -->
+    <moqui.math.Transformation transformationId="DampedOscillator_x_Op_0" parentTransformationId="DampedOscillator_x" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_x_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="DampedOscillator_A"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_x_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="DampedOscillator_x_Op_0_Op_1"/>
+    <!-- e^{−ζ ωₙ t} -->
+    <moqui.math.Transformation transformationId="DampedOscillator_x_Op_0_Op_1" parentTransformationId="DampedOscillator_x_Op_0" transformationTypeEnumId="TtTensorExp"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_x_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="DampedOscillator_x_Op_0_Op_1_Op_0"/>
+    <!-- (−ζ ωₙ) t -->
+    <moqui.math.Transformation transformationId="DampedOscillator_x_Op_0_Op_1_Op_0" parentTransformationId="DampedOscillator_x_Op_0_Op_1" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_x_Op_0_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="DampedOscillator_x_Op_0_Op_1_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_x_Op_0_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="DampedOscillator_t"/>
+    <!-- (−ζ) ωₙ -->
+    <moqui.math.Transformation transformationId="DampedOscillator_x_Op_0_Op_1_Op_0_Op_0" parentTransformationId="DampedOscillator_x_Op_0_Op_1_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_x_Op_0_Op_1_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="DampedOscillator_x_Op_0_Op_1_Op_69a92854"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_x_Op_0_Op_1_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="DampedOscillator_omega_n"/>
+    <!-- −ζ : DampedOscillator_x_Op_0_Op_1_Op_0_Op_0_Op_0 shortened -->
+    <moqui.math.Transformation transformationId="DampedOscillator_x_Op_0_Op_1_Op_69a92854" parentTransformationId="DampedOscillator_x_Op_0_Op_1_Op_0_Op_0" transformationTypeEnumId="TtTensorNeg"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_x_Op_0_Op_1_Op_69a92854" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="DampedOscillator_zeta"/>
+    <!-- cos(ω_d t) -->
+    <moqui.math.Transformation transformationId="DampedOscillator_x_Op_1" parentTransformationId="DampedOscillator_x" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_x_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="DampedOscillator_x_Op_1_Op_0"/>
+    <!-- ω_d t : ω_d is used through the transformation that defines it -->
+    <moqui.math.Transformation transformationId="DampedOscillator_x_Op_1_Op_0" parentTransformationId="DampedOscillator_x_Op_1" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_x_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="DampedOscillator_omega_d"/>
+    <moqui.math.TransformationOperand transformationId="DampedOscillator_x_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="DampedOscillator_t"/>
+
+    <!-- model oscillator_response ≔ DampedOscillator where ζ = 0.12, ωₙ = 4 rad/s, A = 1 m -->
+    <moqui.math.MathModel mathModelId="oscillator_response" mathModelDefId="DampedOscillator"/>
+    <moqui.math.MathModelData mathModelDataId="oscillator_response_Data_1" mathModelId="oscillator_response" sequenceNum="1"
+        dataTypeEnumId="MmdtTransformation" transformationId="DampedOscillator_omega_d"/>
+    <moqui.math.MathModelData mathModelDataId="oscillator_response_Data_2" mathModelId="oscillator_response" sequenceNum="2"
+        dataTypeEnumId="MmdtTransformation" transformationId="DampedOscillator_x"/>
+    <moqui.math.MathModelData mathModelDataId="oscillator_response_Data_3" mathModelId="oscillator_response" sequenceNum="3"
+        dataTypeEnumId="MmdtApproxFunc" purposeEnumId="MmdpModelOutputs" approximatedFunctionId="DampedOscillator_x"/>
+    <moqui.math.Parameter parameterId="oscillator_response.zeta" parameterDefId="DampedOscillator_zeta" parameterAlias="ζ"
+        mathModelId="oscillator_response" numericValue="0.12"/>
+    <moqui.math.Parameter parameterId="oscillator_response.omega_n" parameterDefId="DampedOscillator_omega_n" parameterAlias="ωₙ"
+        mathModelId="oscillator_response" numericValue="4" parameterUomId="ANGVEL_rad_s"/>
+    <moqui.math.Parameter parameterId="oscillator_response.A" parameterDefId="DampedOscillator_A" parameterAlias="A"
+        mathModelId="oscillator_response" numericValue="1" parameterUomId="LEN_m"/>
+</entity-facade-xml>

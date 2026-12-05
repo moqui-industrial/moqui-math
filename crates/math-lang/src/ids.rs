@@ -11,39 +11,33 @@ use std::collections::HashMap;
 /// into a deterministic ASCII identifier segment.
 pub fn transliterate_ascii(sym: &str) -> String {
     let mut out = String::with_capacity(sym.len() + 8);
+    // true right after a multi-letter name (`Delta`, `calM`): a following letter gets `_`.
+    let mut after_name = false;
     for ch in sym.chars() {
+        if let Some(name) = letter_name(ch) {
+            if after_name {
+                out.push('_');
+            }
+            out.push_str(name);
+            after_name = true;
+            continue;
+        }
+        if let Some((base, mark)) = marked_letter(ch) {
+            if after_name {
+                out.push('_');
+            }
+            out.push(base);
+            out.push_str(mark);
+            after_name = true;
+            continue;
+        }
+        let was_after_name = after_name;
+        after_name = false;
         match ch {
-            'α' => out.push_str("alpha"),
-            'β' => out.push_str("beta"),
-            'γ' => out.push_str("gamma"),
-            'δ' => out.push_str("delta"),
-            'ε' | 'ϵ' => out.push_str("eps"),
-            'ζ' => out.push_str("zeta"),
-            'η' => out.push_str("eta"),
-            'θ' => out.push_str("theta"),
-            'λ' => out.push_str("lambda"),
-            'μ' => out.push_str("mu"),
-            'ν' => out.push_str("nu"),
-            'ξ' => out.push_str("xi"),
-            'π' => out.push_str("pi"),
-            'ρ' => out.push_str("rho"),
-            'σ' => out.push_str("sigma"),
-            'τ' => out.push_str("tau"),
-            'φ' => out.push_str("phi"),
-            'χ' => out.push_str("chi"),
-            'ψ' => out.push_str("psi"),
-            'ω' => out.push_str("omega"),
-            'Γ' => out.push_str("Gamma"),
-            'Δ' => out.push_str("Delta"),
-            'Θ' => out.push_str("Theta"),
-            'Λ' => out.push_str("Lambda"),
-            'Σ' => out.push_str("Sigma"),
-            'Π' => out.push_str("Pi"),
-            'Ω' => out.push_str("Omega"),
-            '𝒢' => out.push('G'),
-            '𝒯' => out.push('T'),
-            '𝓜' => out.push('M'),
-            'ℓ' => out.push('l'),
+            '\u{0303}' => out.push_str("_tilde"),
+            '\u{0302}' => out.push_str("_hat"),
+            '\u{0304}' | '\u{0305}' => out.push_str("_bar"),
+            '\u{0307}' => out.push_str("_dot"),
             '₀'..='₉' => out.push((b'0' + (ch as u32 - '₀' as u32) as u8) as char),
             '⁰' => out.push('0'),
             '¹' => out.push('1'),
@@ -58,7 +52,13 @@ pub fn transliterate_ascii(sym: &str) -> String {
             'ᵀ' | '\'' => out.push_str("_T"),
             '⁽' | '⁾' | '{' | '}' => {}
             '→' => out.push_str("_to_"),
-            'a'..='z' | 'A'..='Z' | '0'..='9' | '_' => out.push(ch),
+            'a'..='z' | 'A'..='Z' => {
+                if was_after_name {
+                    out.push('_');
+                }
+                out.push(ch);
+            }
+            '0'..='9' | '_' => out.push(ch),
             '-' | '.' | ' ' => out.push('_'),
             _ => {
                 // Stable hex fallback for any other Unicode scalar
@@ -73,6 +73,142 @@ pub fn transliterate_ascii(sym: &str) -> String {
     out
 }
 
+/// Greek letters by name; script letters keep the prefix `cal` so they never meet the plain letter.
+fn letter_name(ch: char) -> Option<&'static str> {
+    Some(match ch {
+        'α' => "alpha",
+        'β' => "beta",
+        'γ' => "gamma",
+        'δ' => "delta",
+        'ε' | 'ϵ' => "eps",
+        'ζ' => "zeta",
+        'η' => "eta",
+        'θ' => "theta",
+        'κ' => "kappa",
+        'λ' => "lambda",
+        'μ' => "mu",
+        'ν' => "nu",
+        'ξ' => "xi",
+        'π' => "pi",
+        'ρ' => "rho",
+        'σ' => "sigma",
+        'τ' => "tau",
+        'φ' | 'ϕ' => "phi",
+        'χ' => "chi",
+        'ψ' => "psi",
+        'ω' => "omega",
+        'Γ' => "Gamma",
+        'Δ' => "Delta",
+        'Θ' => "Theta",
+        'Λ' => "Lambda",
+        'Ξ' => "Xi",
+        'Σ' => "Sigma",
+        'Π' => "Pi",
+        'Φ' => "Phi",
+        'Ψ' => "Psi",
+        'Ω' => "Omega",
+        'ℓ' => "l",
+        '𝒜' => "calA",
+        'ℬ' => "calB",
+        '𝒞' => "calC",
+        '𝒟' => "calD",
+        'ℰ' => "calE",
+        'ℱ' => "calF",
+        '𝒢' => "calG",
+        'ℋ' => "calH",
+        'ℐ' => "calI",
+        '𝒥' => "calJ",
+        '𝒦' => "calK",
+        'ℒ' => "calL",
+        'ℳ' | '𝓜' => "calM",
+        '𝒩' => "calN",
+        '𝒪' => "calO",
+        '𝒫' => "calP",
+        '𝒬' => "calQ",
+        'ℛ' => "calR",
+        '𝒮' => "calS",
+        '𝒯' => "calT",
+        '𝒰' => "calU",
+        '𝒱' => "calV",
+        '𝒲' => "calW",
+        '𝒳' => "calX",
+        '𝒴' => "calY",
+        '𝒵' => "calZ",
+        _ => return None,
+    })
+}
+
+/// A precomposed letter with tilde, hat, bar or dot: `Ĩ` -> (`I`, `_tilde`).
+fn marked_letter(ch: char) -> Option<(char, &'static str)> {
+    const TILDE: &[(char, char)] = &[
+        ('Ã', 'A'),
+        ('Ẽ', 'E'),
+        ('Ĩ', 'I'),
+        ('Ñ', 'N'),
+        ('Õ', 'O'),
+        ('Ũ', 'U'),
+        ('Ỹ', 'Y'),
+        ('ã', 'a'),
+        ('ẽ', 'e'),
+        ('ĩ', 'i'),
+        ('ñ', 'n'),
+        ('õ', 'o'),
+        ('ũ', 'u'),
+        ('ỹ', 'y'),
+    ];
+    const HAT: &[(char, char)] = &[
+        ('Â', 'A'),
+        ('Ê', 'E'),
+        ('Î', 'I'),
+        ('Ô', 'O'),
+        ('Û', 'U'),
+        ('Ŵ', 'W'),
+        ('Ŷ', 'Y'),
+        ('â', 'a'),
+        ('ê', 'e'),
+        ('î', 'i'),
+        ('ô', 'o'),
+        ('û', 'u'),
+        ('ŵ', 'w'),
+        ('ŷ', 'y'),
+    ];
+    const BAR: &[(char, char)] = &[
+        ('Ā', 'A'),
+        ('Ē', 'E'),
+        ('Ī', 'I'),
+        ('Ō', 'O'),
+        ('Ū', 'U'),
+        ('Ȳ', 'Y'),
+        ('ā', 'a'),
+        ('ē', 'e'),
+        ('ī', 'i'),
+        ('ō', 'o'),
+        ('ū', 'u'),
+        ('ȳ', 'y'),
+    ];
+    const DOT: &[(char, char)] = &[
+        ('Ċ', 'C'),
+        ('Ė', 'E'),
+        ('Ġ', 'G'),
+        ('İ', 'I'),
+        ('Ẋ', 'X'),
+        ('Ẏ', 'Y'),
+        ('Ż', 'Z'),
+        ('ċ', 'c'),
+        ('ė', 'e'),
+        ('ġ', 'g'),
+        ('ẋ', 'x'),
+        ('ẏ', 'y'),
+        ('ż', 'z'),
+    ];
+    for (table, mark) in [(TILDE, "_tilde"), (HAT, "_hat"), (BAR, "_bar"), (DOT, "_dot")] {
+        if let Some((_, base)) = table.iter().find(|(m, _)| *m == ch) {
+            return Some((*base, mark));
+        }
+    }
+    None
+}
+
 /// Enforces Moqui's 40-character `id` limit deterministically.
 pub fn fit_moqui_id(full_id: &str) -> String {
     if full_id.len() <= 40 {
@@ -81,10 +217,7 @@ pub fn fit_moqui_id(full_id: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(full_id.as_bytes());
     let digest = hasher.finalize();
-    let hex8 = format!(
-        "{:02x}{:02x}{:02x}{:02x}",
-        digest[0], digest[1], digest[2], digest[3]
-    );
+    let hex8 = format!("{:02x}{:02x}{:02x}{:02x}", digest[0], digest[1], digest[2], digest[3]);
     let prefix: String = full_id.chars().take(31).collect();
     format!("{prefix}_{hex8}")
 }
@@ -96,12 +229,7 @@ pub struct IdRegistry {
 }
 
 impl IdRegistry {
-    pub fn register(
-        &mut self,
-        full_id: &str,
-        file: &str,
-        span: Span,
-    ) -> Result<String, Diagnostic> {
+    pub fn register(&mut self, full_id: &str, file: &str, span: Span) -> Result<String, Diagnostic> {
         let short = fit_moqui_id(full_id);
         if let Some((prev_full, prev_span)) = self.seen.get(&short)
             && prev_full != full_id
@@ -140,5 +268,14 @@ mod tests {
         assert_eq!(transliterate_ascii("W_q"), "W_q");
         assert_eq!(transliterate_ascii("ζ"), "zeta");
         assert_eq!(transliterate_ascii("γ₁⁽ˡ⁾"), "gamma1_l");
+        assert_eq!(transliterate_ascii("ω_d"), "omega_d");
+        assert_eq!(transliterate_ascii("ωₙ"), "omega_n");
+        assert_eq!(transliterate_ascii("Δt"), "Delta_t");
+        assert_eq!(transliterate_ascii("𝒯"), "calT");
+        assert_eq!(transliterate_ascii("𝓜"), "calM");
+        assert_eq!(transliterate_ascii("Ĩ"), "I_tilde");
+        assert_eq!(transliterate_ascii("Aᵤ"), "A_u");
+        assert_eq!(transliterate_ascii("Vᵀ"), "V_T");
+        assert_eq!(transliterate_ascii("T_{world→tcp}"), "T_world_to_tcp");
     }
 }

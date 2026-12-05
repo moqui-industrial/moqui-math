@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/ortools_lp.math against entity/MathEntities.xml and
+     data/MathData.xml; never regenerated from the translator. The test compares it in canonical
+     form (xmllint c14n: comments and attribute order do not count).
+
+     The LP is stored as a DAG (language decision 3): the solver's matrices are derived by the
+     executor, not saved. Rules used here:
+     - unknowns x, y (from the subscript of max_) are Parameters of ParameterDef OptimizationVariable,
+       listed by the MmdpDecisionVars vector; their domain ℝ₊ is the MmdpVarBounds matrix
+       (row 0 lower bounds, row 1 upper bounds; +∞ is a symbolic component);
+     - a numeric literal is a Parameter of ParameterDef PdGenericDecimal with its numericValue;
+     - a nested expression at operand i of transformation T is the transformation T_Op_i, and a
+       literal there is the Parameter T_Op_i (ADR 0008);
+     - binary operands are TotLeft / TotRight, a single one TotSingle; scalar product is TtTensorMul;
+     - each relation keeps its own enum: ≤ TtLessEqual, ≥ TtGreaterEqual;
+     - LinearProgram → MmtLp, Optimisation → MmucOptimisation (seed ids); no statusId or
+       sourceEnumId, which the .math text does not declare. -->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="LpModel" modelName="OR-Tools Linear Programming Example"
+        modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="LpModel_Source" mathModelDefId="LpModel"
+        contentTypeEnumId="MmCntMath" contentLocation="ortools_lp.math"
+        contentHash="sha256:e7f08709a0ceb713d1dadb7eabbbf6b7d64001d6342aede798c1f13b7872fc60"/>
+
+    <!-- max_{x, y ∈ ℝ₊}: the unknowns -->
+    <moqui.math.Parameter parameterId="LpModel_x" parameterDefId="OptimizationVariable" parameterAlias="x" sequenceNum="1"/>
+    <moqui.math.Parameter parameterId="LpModel_y" parameterDefId="OptimizationVariable" parameterAlias="y" sequenceNum="2"/>
+    <moqui.math.Vector vectorId="LpModel_DecisionVars" name="Decision Variables" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LpModel_DecisionVars_0" vectorId="LpModel_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
+    <moqui.math.VectorComponent vectorComponentId="LpModel_DecisionVars_1" vectorId="LpModel_DecisionVars" dimensionIndex="1" componentTypeEnumId="VctSymbolic" symbolicValue="y"/>
+    <moqui.math.Matrix matrixId="LpModel_VarBounds" name="Variable Bounds" rows="2" cols="2" matrixTypeEnumId="MtRectangular"
+        domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="LpModel_VarBounds_0_0" matrixId="LpModel_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="LpModel_VarBounds_0_1" matrixId="LpModel_VarBounds" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="LpModel_VarBounds_1_0" matrixId="LpModel_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
+    <moqui.math.MatrixComponent matrixComponentId="LpModel_VarBounds_1_1" matrixId="LpModel_VarBounds" rowIndex="1" colIndex="1" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
+
+    <!-- objective: max 3x + 4y -->
+    <moqui.math.Transformation transformationId="LpModel_objective" transformationTypeEnumId="TtMaximize"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_objective" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="LpModel_objective_Op_0"/>
+    <!-- 3x + 4y -->
+    <moqui.math.Transformation transformationId="LpModel_objective_Op_0" parentTransformationId="LpModel_objective" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_objective_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="LpModel_objective_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_objective_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="LpModel_objective_Op_0_Op_1"/>
+    <!-- 3x -->
+    <moqui.math.Transformation transformationId="LpModel_objective_Op_0_Op_0" parentTransformationId="LpModel_objective_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Parameter parameterId="LpModel_objective_Op_0_Op_0_Op_0" parameterDefId="PdGenericDecimal" numericValue="3"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_objective_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="LpModel_objective_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_objective_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="LpModel_x"/>
+    <!-- 4y -->
+    <moqui.math.Transformation transformationId="LpModel_objective_Op_0_Op_1" parentTransformationId="LpModel_objective_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Parameter parameterId="LpModel_objective_Op_0_Op_1_Op_0" parameterDefId="PdGenericDecimal" numericValue="4"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_objective_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="LpModel_objective_Op_0_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_objective_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="LpModel_y"/>
+
+    <!-- c₀: x + 2y ≤ 14 -->
+    <moqui.math.Transformation transformationId="LpModel_c0" symbol="c₀" purposeEnumId="TpConstraint" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="LpModel_c0_Op_0"/>
+    <moqui.math.Parameter parameterId="LpModel_c0_Op_1" parameterDefId="PdGenericDecimal" numericValue="14"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="LpModel_c0_Op_1"/>
+    <moqui.math.Transformation transformationId="LpModel_c0_Op_0" parentTransformationId="LpModel_c0" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="LpModel_x"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="LpModel_c0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="LpModel_c0_Op_0_Op_1" parentTransformationId="LpModel_c0_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Parameter parameterId="LpModel_c0_Op_0_Op_1_Op_0" parameterDefId="PdGenericDecimal" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="LpModel_c0_Op_0_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c0_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="LpModel_y"/>
+
+    <!-- c₁: 3x − y ≥ 0 -->
+    <moqui.math.Transformation transformationId="LpModel_c1" symbol="c₁" purposeEnumId="TpConstraint" transformationTypeEnumId="TtGreaterEqual"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="LpModel_c1_Op_0"/>
+    <moqui.math.Parameter parameterId="LpModel_c1_Op_1" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="LpModel_c1_Op_1"/>
+    <moqui.math.Transformation transformationId="LpModel_c1_Op_0" parentTransformationId="LpModel_c1" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="LpModel_c1_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="LpModel_y"/>
+    <moqui.math.Transformation transformationId="LpModel_c1_Op_0_Op_0" parentTransformationId="LpModel_c1_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Parameter parameterId="LpModel_c1_Op_0_Op_0_Op_0" parameterDefId="PdGenericDecimal" numericValue="3"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c1_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="LpModel_c1_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c1_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="LpModel_x"/>
+
+    <!-- c₂: x − y ≤ 2 -->
+    <moqui.math.Transformation transformationId="LpModel_c2" symbol="c₂" purposeEnumId="TpConstraint" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c2" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="LpModel_c2_Op_0"/>
+    <moqui.math.Parameter parameterId="LpModel_c2_Op_1" parameterDefId="PdGenericDecimal" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c2" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="LpModel_c2_Op_1"/>
+    <moqui.math.Transformation transformationId="LpModel_c2_Op_0" parentTransformationId="LpModel_c2" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c2_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="LpModel_x"/>
+    <moqui.math.TransformationOperand transformationId="LpModel_c2_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="LpModel_y"/>
+
+    <!-- model ortools_lp ≔ LpModel solved by Simplex -->
+    <moqui.math.MathModel mathModelId="ortools_lp" mathModelDefId="LpModel" solvingMethodEnumId="MmsmSimplex"/>
+    <moqui.math.MathModelData mathModelDataId="ortools_lp_Data_1" mathModelId="ortools_lp" sequenceNum="1"
+        dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="LpModel_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="ortools_lp_Data_2" mathModelId="ortools_lp" sequenceNum="2"
+        dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="LpModel_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="ortools_lp_Data_3" mathModelId="ortools_lp" sequenceNum="3"
+        dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="LpModel_objective"/>
+    <moqui.math.MathModelData mathModelDataId="ortools_lp_Data_4" mathModelId="ortools_lp" sequenceNum="4"
+        dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="LpModel_c0"/>
+    <moqui.math.MathModelData mathModelDataId="ortools_lp_Data_5" mathModelId="ortools_lp" sequenceNum="5"
+        dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="LpModel_c1"/>
+    <moqui.math.MathModelData mathModelDataId="ortools_lp_Data_6" mathModelId="ortools_lp" sequenceNum="6"
+        dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="LpModel_c2"/>
+</entity-facade-xml>

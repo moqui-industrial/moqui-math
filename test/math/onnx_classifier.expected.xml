@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/onnx_classifier.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     (Onnx) → MmCntOnnx (enumCode Onnx); solved by Onnx → MmsmOnnx. The signature of f is the description of its
+     content record; the call is TtOpaqueFunction with Transformation.mathModelDefContentId (both added with
+     this point). An axis whose size is a scalar without value has axisSize −1 and purpose TapParameter, and the
+     strides that depend on it are −1, as for dynamic dimensions in ONNX.
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="OnnxClassifier" modelTypeEnumId="MmtDlModel" usageContextEnumId="MmucInference"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="OnnxClassifier_Source" mathModelDefId="OnnxClassifier" contentTypeEnumId="MmCntMath" contentLocation="onnx_classifier.math" contentHash="sha256:3f87c90873b5f0f2273d8d8c90acf2a3747b678b68d1e17075c9ae6992469ef8"/>
+
+    <!-- let n, k ∈ ℕ -->
+    <moqui.math.ParameterDef parameterDefId="OnnxClassifier_n" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" parameterCode="n" parameterName="n" minValue="0"/>
+    <moqui.math.Parameter parameterId="OnnxClassifier_n" parameterDefId="OnnxClassifier_n" parameterAlias="n"/>
+    <moqui.math.ParameterDef parameterDefId="OnnxClassifier_k" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" parameterCode="k" parameterName="k" minValue="0"/>
+    <moqui.math.Parameter parameterId="OnnxClassifier_k" parameterDefId="OnnxClassifier_k" parameterAlias="k"/>
+
+    <!-- let x ∈ ℝ^{1×n}: a dimension given by a scalar without value is size −1 (dynamic), the axis points to the Parameter -->
+    <moqui.math.Tensor tensorId="OnnxClassifier_x" symbol="x" rank="2" shape="[1,n]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="OnnxClassifier_x" axisIndex="0" axisSize="1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="OnnxClassifier_x" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapParameter" refEntityName="moqui.math.Parameter" refPkPrimaryValue="OnnxClassifier_n" label="n"/>
+
+    <!-- f : ℝ^{1×n} → ℝ^{k} implemented by "dan_100k_optimized.onnx" (Onnx) -->
+    <moqui.math.MathModelDefContent mathModelDefContentId="OnnxClassifier_f" mathModelDefId="OnnxClassifier" contentTypeEnumId="MmCntOnnx" contentLocation="dan_100k_optimized.onnx" description="f : ℝ^{1×n} → ℝ^{k}"/>
+
+    <!-- y ≔ f(x): TtOpaqueFunction with the content that implements f -->
+    <moqui.math.Tensor tensorId="OnnxClassifier_y" symbol="y" rank="1" shape="[k]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="OnnxClassifier_y" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapParameter" refEntityName="moqui.math.Parameter" refPkPrimaryValue="OnnxClassifier_k" label="k"/>
+    <moqui.math.Transformation transformationId="OnnxClassifier_y" symbol="y" transformationTypeEnumId="TtOpaqueFunction" name="f" mathModelDefContentId="OnnxClassifier_f" resultTensorId="OnnxClassifier_y"/>
+    <moqui.math.TransformationOperand transformationId="OnnxClassifier_y" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="OnnxClassifier_x"/>
+
+    <!-- model onnx_classifier ≔ OnnxClassifier solved by Onnx -->
+    <moqui.math.MathModel mathModelId="onnx_classifier" mathModelDefId="OnnxClassifier" solvingMethodEnumId="MmsmOnnx"/>
+    <moqui.math.MathModelData mathModelDataId="onnx_classifier_Data_1" mathModelId="onnx_classifier" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="OnnxClassifier_x"/>
+    <moqui.math.MathModelData mathModelDataId="onnx_classifier_Data_2" mathModelId="onnx_classifier" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="OnnxClassifier_y"/>
+    <moqui.math.MathModelData mathModelDataId="onnx_classifier_Data_3" mathModelId="onnx_classifier" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="OnnxClassifier_y"/>
+</entity-facade-xml>

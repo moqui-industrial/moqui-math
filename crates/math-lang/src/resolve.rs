@@ -46,22 +46,13 @@ pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diag
     diags
 }
 
-fn check_stmt(
-    stmt: &StmtAst,
-    scope: &mut Scope,
-    file: &str,
-    vocab: &dyn Vocabulary,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabulary, diags: &mut Vec<Diagnostic>) {
     match stmt {
         StmtAst::Let { decls, .. } => {
             for d in decls {
                 match d {
                     DeclAst::Domain {
-                        names,
-                        domain,
-                        unit,
-                        ..
+                        names, domain, unit, ..
                     } => {
                         let ty = domain_to_type(domain, unit.clone(), scope);
                         for n in names {
@@ -167,9 +158,7 @@ fn check_stmt(
         StmtAst::Constraints { items, .. } => {
             for c in items {
                 if let Some(q) = &c.quantifier {
-                    scope
-                        .symbols
-                        .insert(q.var.clone(), MathType::Scalar { unit: None });
+                    scope.symbols.insert(q.var.clone(), MathType::Scalar { unit: None });
                 }
                 infer_expr(&c.relation, scope, file, vocab, diags);
             }
@@ -190,9 +179,7 @@ fn check_stmt(
                     format!("`∀` loop requires an ordered set, but `{set_name}` is unordered"),
                 ));
             }
-            scope
-                .symbols
-                .insert(var.clone(), MathType::Scalar { unit: None });
+            scope.symbols.insert(var.clone(), MathType::Scalar { unit: None });
             for st in body {
                 check_stmt(st, scope, file, vocab, diags);
             }
@@ -202,7 +189,13 @@ fn check_stmt(
                 infer_expr(r, scope, file, vocab, diags);
             }
         }
-        StmtAst::EmptyPatch { .. } => {}
+        StmtAst::PatchConditions { conditions, .. } => {
+            for c in conditions {
+                if let Some(r) = &c.relation {
+                    infer_expr(r, scope, file, vocab, diags);
+                }
+            }
+        }
         StmtAst::Opaque { name, .. } => {
             scope.symbols.insert(name.clone(), MathType::Function);
         }
@@ -248,7 +241,7 @@ fn infer_expr(
         ExprAst::StringLit { .. } => MathType::Unknown,
         ExprAst::Ident { name, span } => {
             // Allow constants like `e`, `pi`, or declared symbols (including base-stripped)
-            if matches!(name.as_str(), "e" | "π" | "pi" | "u" | "p") {
+            if matches!(name.as_str(), "e" | "π" | "pi") {
                 return MathType::Unknown;
             }
             if let Some(ty) = scope.symbols.get(name) {
@@ -290,14 +283,13 @@ fn infer_expr(
             len: Dim::Known(items.len()),
             unit: None,
         },
-        ExprAst::SetLit { .. } | ExprAst::OrderedLit { .. } | ExprAst::Interval { .. } => {
+        ExprAst::Interval { low, high, .. } => {
+            infer_expr(low, scope, file, vocab, diags);
+            infer_expr(high, scope, file, vocab, diags);
             MathType::Unknown
         }
-        ExprAst::Index {
-            target,
-            indices,
-            span,
-        } => {
+        ExprAst::SetLit { .. } | ExprAst::OrderedLit { .. } => MathType::Unknown,
+        ExprAst::Index { target, indices, span } => {
             for idx in indices {
                 check_one_based_index(&idx.start, file, diags);
                 if let Some(end) = &idx.end {
@@ -329,14 +321,9 @@ fn infer_expr(
                         ExprAst::Ident { name, .. } => Some(name.as_str()),
                         _ => None,
                     };
-                    if let Err(d) = resolve_named_or_homonymous(
-                        vocab,
-                        &info.enum_id,
-                        ra.name.as_deref(),
-                        arg_sym,
-                        file,
-                        ra.span,
-                    ) {
+                    if let Err(d) =
+                        resolve_named_or_homonymous(vocab, &info.enum_id, ra.name.as_deref(), arg_sym, file, ra.span)
+                    {
                         diags.push(d);
                     }
                 }
@@ -348,12 +335,7 @@ fn infer_expr(
             }
             MathType::Unknown
         }
-        ExprAst::Binary {
-            op,
-            left,
-            right,
-            span,
-        } => {
+        ExprAst::Binary { op, left, right, span } => {
             let lt = infer_expr(left, scope, file, vocab, diags);
             let rt = infer_expr(right, scope, file, vocab, diags);
             match op {
@@ -393,9 +375,7 @@ fn infer_expr(
                 symbols: scope.symbols.clone(),
                 sets: scope.sets.clone(),
             };
-            inner
-                .symbols
-                .insert(var.clone(), MathType::Scalar { unit: None });
+            inner.symbols.insert(var.clone(), MathType::Scalar { unit: None });
             infer_expr(set, &inner, file, vocab, diags);
             infer_expr(body, &inner, file, vocab, diags)
         }

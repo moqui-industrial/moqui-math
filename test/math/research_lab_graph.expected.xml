@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/research_lab_graph.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     A graph has no MathModelDef, so no MathModelDefContent records its source. GtDirected because every
+     edge is an arrow. Attribute parameters are <vertex id>.<attribute> (plan T3.5, ${parentKey}.${parameterCode}).
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.Graph graphId="ResearchLab" name="AI Research Institute Graph" graphTypeEnumId="GtDirected"/>
+
+    <!-- V = {…}: a vertex label is its string, or its name when there is none -->
+    <moqui.math.GraphVertex graphVertexId="ResearchLab_Person" graphId="ResearchLab" label="Person"/>
+    <moqui.math.GraphVertex graphVertexId="ResearchLab_Researcher" graphId="ResearchLab" label="Researcher"/>
+    <moqui.math.GraphVertex graphVertexId="ResearchLab_SeniorResearcher" graphId="ResearchLab" label="SeniorResearcher"/>
+    <moqui.math.GraphVertex graphVertexId="ResearchLab_Department" graphId="ResearchLab" label="Department"/>
+    <moqui.math.GraphVertex graphVertexId="ResearchLab_Alice" graphId="ResearchLab" label="Alice Cooper"/>
+    <moqui.math.GraphVertex graphVertexId="ResearchLab_Bob" graphId="ResearchLab" label="Bob Martin"/>
+    <moqui.math.GraphVertex graphVertexId="ResearchLab_Charlie" graphId="ResearchLab" label="Charlie Brown"/>
+    <moqui.math.GraphVertex graphVertexId="ResearchLab_AIDept" graphId="ResearchLab" label="Deep Learning &amp; Neuro-Symbolic Lab"/>
+
+    <!-- u —r→ v: GraphEdge <graph>_<u>_<r>_<v>, label r; a chain a —r→ b —s→ c is two edges -->
+    <moqui.math.GraphEdge graphEdgeId="ResearchLab_SeniorResearcher_su_f5db5cdc" graphId="ResearchLab" edgeTypeEnumId="GetDirected" fromVertexId="ResearchLab_SeniorResearcher" toVertexId="ResearchLab_Researcher" isDirected="Y" label="subClassOf"/>
+    <moqui.math.GraphEdge graphEdgeId="ResearchLab_Researcher_subClassOf_Person" graphId="ResearchLab" edgeTypeEnumId="GetDirected" fromVertexId="ResearchLab_Researcher" toVertexId="ResearchLab_Person" isDirected="Y" label="subClassOf"/>
+    <moqui.math.GraphEdge graphEdgeId="ResearchLab_Alice_type_SeniorResearcher" graphId="ResearchLab" edgeTypeEnumId="GetDirected" fromVertexId="ResearchLab_Alice" toVertexId="ResearchLab_SeniorResearcher" isDirected="Y" label="type"/>
+    <moqui.math.GraphEdge graphEdgeId="ResearchLab_Bob_type_Researcher" graphId="ResearchLab" edgeTypeEnumId="GetDirected" fromVertexId="ResearchLab_Bob" toVertexId="ResearchLab_Researcher" isDirected="Y" label="type"/>
+    <moqui.math.GraphEdge graphEdgeId="ResearchLab_Charlie_type_Person" graphId="ResearchLab" edgeTypeEnumId="GetDirected" fromVertexId="ResearchLab_Charlie" toVertexId="ResearchLab_Person" isDirected="Y" label="type"/>
+    <moqui.math.GraphEdge graphEdgeId="ResearchLab_AIDept_type_Department" graphId="ResearchLab" edgeTypeEnumId="GetDirected" fromVertexId="ResearchLab_AIDept" toVertexId="ResearchLab_Department" isDirected="Y" label="type"/>
+    <moqui.math.GraphEdge graphEdgeId="ResearchLab_Alice_leads_AIDept" graphId="ResearchLab" edgeTypeEnumId="GetDirected" fromVertexId="ResearchLab_Alice" toVertexId="ResearchLab_AIDept" isDirected="Y" label="leads"/>
+    <moqui.math.GraphEdge graphEdgeId="ResearchLab_Bob_memberOf_AIDept" graphId="ResearchLab" edgeTypeEnumId="GetDirected" fromVertexId="ResearchLab_Bob" toVertexId="ResearchLab_AIDept" isDirected="Y" label="memberOf"/>
+    <moqui.math.GraphEdge graphEdgeId="ResearchLab_Alice_supervises_Bob" graphId="ResearchLab" edgeTypeEnumId="GetDirected" fromVertexId="ResearchLab_Alice" toVertexId="ResearchLab_Bob" isDirected="Y" label="supervises"/>
+
+    <!-- f(v) = "…": a ParameterDef per attribute f, a Parameter <vertex>.<f> on the vertex -->
+    <moqui.math.ParameterDef parameterDefId="ResearchLab_jobTitle" parameterTypeEnumId="PtText" purposeEnumId="PpMathModel" parameterCode="jobTitle" parameterName="jobTitle"/>
+    <moqui.math.ParameterDef parameterDefId="ResearchLab_email" parameterTypeEnumId="PtText" purposeEnumId="PpMathModel" parameterCode="email" parameterName="email"/>
+    <moqui.math.ParameterDef parameterDefId="ResearchLab_location" parameterTypeEnumId="PtText" purposeEnumId="PpMathModel" parameterCode="location" parameterName="location"/>
+    <moqui.math.Parameter parameterId="ResearchLab_Alice.jobTitle" parameterDefId="ResearchLab_jobTitle" parameterAlias="jobTitle" graphVertexId="ResearchLab_Alice" textValue="Principal AI Scientist"/>
+    <moqui.math.Parameter parameterId="ResearchLab_Alice.email" parameterDefId="ResearchLab_email" parameterAlias="email" graphVertexId="ResearchLab_Alice" textValue="alice@moqui-ai.org"/>
+    <moqui.math.Parameter parameterId="ResearchLab_Bob.jobTitle" parameterDefId="ResearchLab_jobTitle" parameterAlias="jobTitle" graphVertexId="ResearchLab_Bob" textValue="Postdoc Researcher"/>
+    <moqui.math.Parameter parameterId="ResearchLab_AIDept.location" parameterDefId="ResearchLab_location" parameterAlias="location" graphVertexId="ResearchLab_AIDept" textValue="Rome Innovation Hub"/>
+</entity-facade-xml>

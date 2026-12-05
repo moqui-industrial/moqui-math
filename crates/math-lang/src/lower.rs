@@ -1,12 +1,15 @@
-//! Lowering `.math` AST to deterministic Moqui entity records (`IrFile`).
+//! Lowering `.math` AST to deterministic Moqui entity records (`IrFile`), as `docs/Language.md`
+//! section 8 describes.
 //!
 //! All 1-based to 0-based index conversions happen exclusively in `lower::index_base`.
 
 use crate::ast::*;
-use crate::diag::{Diagnostic, Span};
-use crate::ids::{IdRegistry, transliterate_ascii};
-use crate::vocab::Vocabulary;
-use std::collections::BTreeMap;
+use crate::catalog::{RoleOrParamMatch, resolve_named_or_homonymous};
+use crate::diag::{Diagnostic, Span, codes};
+use crate::ids::transliterate_ascii;
+use crate::vocab::{Vocabulary, resolve_enum_name, unit_abbreviation};
+use sha2::{Digest, Sha256};
+use std::collections::{HashMap, HashSet};
 
 /// Single point of 1-based -> 0-based index conversion (D12).
 pub mod index_base {
@@ -17,12 +20,20 @@ pub mod index_base {
     }
 }
 
+/// One record: the entity, its attributes in emission order, its primary id (full, not shortened)
+/// and the source position it comes from.
 #[derive(Debug, Clone)]
 pub struct IrRecord {
     pub entity: String,
-    pub attrs: BTreeMap<String, String>,
+    pub attrs: Vec<(String, String)>,
     pub id: String,
     pub span: Span,
+}
+
+impl IrRecord {
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.attrs.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+    }
 }
 
 #[derive(Debug, Default)]
@@ -32,439 +43,3468 @@ pub struct IrFile {
     pub models: Vec<String>,
 }
 
-pub fn lower_file(
-    ast: &FileAst,
-    file: &str,
-    vocab: &dyn Vocabulary,
-) -> Result<IrFile, Vec<Diagnostic>> {
-    let mut ir = IrFile::default();
-    let mut ids = IdRegistry::default();
-    let mut diags = Vec::new();
-
+/// Lowers a checked file. `src` is the source text (its sha256 is the definition's `contentHash`).
+pub fn lower_file(ast: &FileAst, src: &str, file: &str, vocab: &dyn Vocabulary) -> Result<IrFile, Vec<Diagnostic>> {
+    let mut lw = Lowerer {
+        file,
+        src_hash: format!("sha256:{}", hex(&Sha256::digest(src.as_bytes()))),
+        vocab,
+        out: Vec::new(),
+        diags: Vec::new(),
+        defs: HashMap::new(),
+        models: HashMap::new(),
+        ir_defs: Vec::new(),
+        ir_models: Vec::new(),
+        span: Span::default(),
+        def: None,
+        loop_env: Vec::new(),
+    };
     for item in &ast.items {
         match item {
-            TopItem::Definition(def) => {
-                lower_definition(def, file, vocab, &mut ids, &mut ir, &mut diags);
-            }
-            TopItem::Model(m) => {
-                lower_model(m, file, &mut ids, &mut ir, &mut diags);
-            }
-            TopItem::Graph(g) => {
-                lower_graph(g, file, &mut ids, &mut ir, &mut diags);
-            }
-            TopItem::Category(c) => {
-                lower_category(c, file, &mut ids, &mut ir, &mut diags);
-            }
+            TopItem::Definition(d) => lw.definition(d),
+            TopItem::Model(m) => lw.model(m),
+            TopItem::Graph(g) => lw.graph(g),
+            TopItem::Category(c) => lw.category(c),
         }
     }
-
-    if diags.is_empty() {
-        Ok(ir)
+    if lw.diags.is_empty() {
+        Ok(IrFile {
+            records: lw.out,
+            defs: lw.ir_defs,
+            models: lw.ir_models,
+        })
     } else {
-        Err(diags)
+        Err(lw.diags)
     }
 }
 
-fn lower_definition(
-    def: &DefinitionAst,
-    file: &str,
-    vocab: &dyn Vocabulary,
-    ids: &mut IdRegistry,
-    ir: &mut IrFile,
-    diags: &mut Vec<Diagnostic>,
-) {
-    let def_id = match ids.register(&def.name, file, def.span) {
-        Ok(id) => id,
-        Err(d) => {
-            diags.push(d);
-            return;
-        }
-    };
-    ir.defs.push(def_id.clone());
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
 
-    let mut attrs = BTreeMap::new();
-    attrs.insert("mathModelDefId".into(), def_id.clone());
-    if let Some(label) = &def.label {
-        attrs.insert("modelName".into(), label.clone());
+/// A number as a plain decimal: no exponent, no trailing zeros (`1e-6` -> `0.000001`, `4.0` -> `4`).
+pub fn fmt_num(v: f64) -> String {
+    if v == v.trunc() && v.abs() < 1e15 {
+        format!("{}", v as i64)
+    } else {
+        format!("{v}")
     }
-    let mt_enum = if vocab.enum_exists("MathModelType", &def.model_type) {
-        def.model_type.clone()
-    } else {
-        format!("Mmt{}", def.model_type)
-    };
-    let uc_enum = if vocab.enum_exists("UsageContext", &def.usage_context) {
-        def.usage_context.clone()
-    } else {
-        format!("Uc{}", def.usage_context)
-    };
-    attrs.insert("modelTypeEnumId".into(), mt_enum);
-    attrs.insert("usageContextEnumId".into(), uc_enum);
+}
 
-    ir.records.push(IrRecord {
-        entity: "moqui.math.MathModelDef".into(),
-        attrs,
-        id: def_id.clone(),
-        span: def.span,
-    });
+fn space(n: i64) -> &'static str {
+    match n {
+        2 => "Eng2DEuclideanSpace",
+        3 => "Eng3DEuclideanSpace",
+        _ => "EngNDEuclideanSpace",
+    }
+}
 
-    for body_item in &def.body {
-        match body_item {
-            DefBodyItem::Section { stmts, .. } => {
-                for st in stmts {
-                    lower_stmt(&def_id, st, file, vocab, ids, ir, diags);
+fn superscript(n: i64) -> String {
+    n.to_string()
+        .chars()
+        .map(|c| match c {
+            '0' => '⁰',
+            '1' => '¹',
+            '2' => '²',
+            '3' => '³',
+            '4' => '⁴',
+            '5' => '⁵',
+            '6' => '⁶',
+            '7' => '⁷',
+            '8' => '⁸',
+            '9' => '⁹',
+            other => other,
+        })
+        .collect()
+}
+
+/// One axis of an array.
+#[derive(Debug, Clone, PartialEq)]
+enum Dim {
+    /// A fixed size.
+    N(i64),
+    /// A size given by a scalar without value (dynamic, `axisSize = -1`).
+    P { param_id: String, label: String },
+    /// An axis indexed by a set.
+    S { label: String, type_id: String, size: i64 },
+}
+
+impl Dim {
+    fn size(&self) -> i64 {
+        match self {
+            Dim::N(n) => *n,
+            Dim::S { size, .. } => *size,
+            Dim::P { .. } => -1,
+        }
+    }
+    fn label(&self) -> String {
+        match self {
+            Dim::N(n) | Dim::S { size: n, .. } => n.to_string(),
+            Dim::P { label, .. } => label.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Elem {
+    Real,
+    Int,
+    Bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum Kind {
+    Scalar,
+    Vector,
+    Matrix,
+    Tensor,
+    Set { type_id: String, members: Vec<String> },
+    Coord { record: usize },
+    Opaque { content_id: String, codomain: Vec<Dim> },
+    Function,
+    Patch,
+    Mesh,
+    Box { low: Vec<String>, high: Vec<String> },
+}
+
+/// A symbol of a definition: what it is, the id of its object, its shape and, when `≔` defines it,
+/// the transformation that computes it.
+#[derive(Debug, Clone)]
+struct Sym {
+    kind: Kind,
+    id: String,
+    shape: Vec<Dim>,
+    elem: Elem,
+    trans: Option<String>,
+    /// Scalars: the ParameterDef id, the parameter code and the unit.
+    def_id: Option<String>,
+    code: Option<String>,
+    uom: Option<String>,
+    /// A constant (`let B = 2`).
+    value: Option<f64>,
+    /// Declared with values in the definition (`let A = [...]`).
+    valued: bool,
+}
+
+impl Sym {
+    fn new(kind: Kind, id: String) -> Self {
+        Self {
+            kind,
+            id,
+            shape: Vec::new(),
+            elem: Elem::Real,
+            trans: None,
+            def_id: None,
+            code: None,
+            uom: None,
+            value: None,
+            valued: false,
+        }
+    }
+}
+
+/// A `MathModelData` of a definition, copied into each model that uses it.
+#[derive(Debug, Clone)]
+struct Link {
+    data_type: Option<&'static str>,
+    purpose: Option<String>,
+    field: &'static str,
+    id: Option<String>,
+    uom: Option<String>,
+    mesh_group: Option<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct DefInfo {
+    id: String,
+    syms: HashMap<String, Sym>,
+    /// Declared symbols in order (for model values).
+    order: Vec<String>,
+    links: Vec<Link>,
+    opt_links: Vec<Link>,
+    unknowns: Vec<String>,
+    families: HashSet<String>,
+    mesh_dim: Option<i64>,
+    mesh_id: Option<String>,
+    model_type: Option<String>,
+    constraints: usize,
+    equations: usize,
+}
+
+/// A value given by a model.
+#[derive(Debug, Clone)]
+enum Value {
+    Num(f64),
+    Array(Vec<f64>),
+    Load { location: String, key: Option<String> },
+}
+
+#[derive(Debug, Clone, Default)]
+struct ModelInfo {
+    def: String,
+    solving: Option<String>,
+    /// Symbol -> value, in the order the model gives them (copied models first).
+    values: Vec<(String, Value)>,
+    start: Vec<(String, f64)>,
+}
+
+/// An operand: a reference to an object, a transformation, a literal or an enumerated option.
+#[derive(Debug, Clone, PartialEq)]
+enum Opd {
+    Trans(String),
+    Param(String),
+    Vector(String),
+    Matrix(String),
+    Tensor(String),
+    Lit(f64),
+    Enum(String),
+}
+
+#[derive(Debug, Clone)]
+struct Val {
+    opd: Opd,
+    shape: Vec<Dim>,
+    /// Index variables naming the axes (index notation, T3.4).
+    axes: Vec<String>,
+}
+
+impl Val {
+    fn lit(v: f64) -> Self {
+        Self {
+            opd: Opd::Lit(v),
+            shape: Vec::new(),
+            axes: Vec::new(),
+        }
+    }
+}
+
+/// An operand to place: a role and either an expression or a fixed operand.
+enum Arg<'e> {
+    Expr(&'e ExprAst),
+    Fixed(Val),
+    /// An operation parameter: `ParameterDef` and value.
+    Param(String, f64),
+}
+
+/// A term of a sum after `x W + b` has been recognized as an affine map.
+enum Term<'e> {
+    Expr(&'e ExprAst),
+    Affine(&'e ExprAst, &'e ExprAst, &'e ExprAst),
+}
+
+struct Lowerer<'a> {
+    file: &'a str,
+    src_hash: String,
+    vocab: &'a dyn Vocabulary,
+    out: Vec<IrRecord>,
+    diags: Vec<Diagnostic>,
+    defs: HashMap<String, DefInfo>,
+    models: HashMap<String, ModelInfo>,
+    ir_defs: Vec<String>,
+    ir_models: Vec<String>,
+    span: Span,
+    /// The definition being lowered.
+    def: Option<DefInfo>,
+    /// `ℓ = v` while unrolling.
+    loop_env: Vec<(String, i64)>,
+}
+
+type Attrs = Vec<(&'static str, String)>;
+
+impl<'a> Lowerer<'a> {
+    // ----------------------------------------------------------------- records
+
+    fn push(&mut self, entity: &str, id: &str, attrs: Attrs) -> usize {
+        self.out.push(IrRecord {
+            entity: entity.to_string(),
+            attrs: attrs.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
+            id: id.to_string(),
+            span: self.span,
+        });
+        self.out.len() - 1
+    }
+
+    fn set_attr(&mut self, idx: usize, key: &str, value: String) {
+        let rec = &mut self.out[idx];
+        if let Some(slot) = rec.attrs.iter_mut().find(|(k, _)| k == key) {
+            slot.1 = value;
+        } else {
+            rec.attrs.push((key.to_string(), value));
+        }
+    }
+
+    fn error(&mut self, code: &'static str, msg: impl Into<String>) {
+        self.diags.push(Diagnostic::new(code, self.file, self.span, msg.into()));
+    }
+
+    fn enum_name(&mut self, enum_type: &str, name: &str) -> Option<String> {
+        match resolve_enum_name(self.vocab, enum_type, name) {
+            Ok(id) => Some(id),
+            Err(c) if c.is_empty() => {
+                self.error(
+                    codes::UNKNOWN_OPERATION,
+                    format!("`{name}` is not an enumeration of `{enum_type}`"),
+                );
+                None
+            }
+            Err(c) => {
+                self.error(
+                    codes::UNKNOWN_OPERATION,
+                    format!("`{name}` is ambiguous among `{enum_type}`: {}", c.join(", ")),
+                );
+                None
+            }
+        }
+    }
+
+    fn uom(&mut self, unit: &str) -> Option<(String, String)> {
+        let abbr = unit_abbreviation(unit);
+        match self.vocab.uom_by_abbreviation(&abbr) {
+            Some(u) => Some((u.uom_id.clone(), u.uom_type_enum_id.clone())),
+            None => {
+                self.error(
+                    codes::INCOMPATIBLE_UNIT,
+                    format!("unit `{unit}` has no Uom with abbreviation `{abbr}`"),
+                );
+                None
+            }
+        }
+    }
+
+    // ----------------------------------------------------------------- definitions
+
+    fn d(&self) -> &DefInfo {
+        self.def.as_ref().expect("inside a definition")
+    }
+
+    fn dm(&mut self) -> &mut DefInfo {
+        self.def.as_mut().expect("inside a definition")
+    }
+
+    fn definition(&mut self, def: &DefinitionAst) {
+        self.span = def.span;
+        let id = def.name.clone();
+        let mut info = DefInfo {
+            id: id.clone(),
+            ..Default::default()
+        };
+        collect_families(&def.body, &mut info.families);
+        info.model_type = Some(def.model_type.clone());
+        self.def = Some(info);
+
+        let mtype = self.enum_name("MathModelType", &def.model_type);
+        let usage = self.enum_name("MathModelUsageContext", &def.usage_context);
+        let mut a: Attrs = vec![("mathModelDefId", id.clone())];
+        if let Some(l) = &def.label {
+            a.push(("modelName", l.clone()));
+        }
+        a.extend(mtype.map(|m| ("modelTypeEnumId", m)));
+        a.extend(usage.map(|u| ("usageContextEnumId", u)));
+        self.push("moqui.math.MathModelDef", &id, a);
+        let src_id = format!("{id}_Source");
+        self.push(
+            "moqui.math.MathModelDefContent",
+            &src_id,
+            vec![
+                ("mathModelDefContentId", src_id.clone()),
+                ("mathModelDefId", id.clone()),
+                ("contentTypeEnumId", "MmCntMath".into()),
+                ("contentLocation", self.file.to_string()),
+                ("contentHash", self.src_hash.clone()),
+            ],
+        );
+
+        for item in &def.body {
+            match item {
+                DefBodyItem::Section { heading, stmts, span } => {
+                    self.span = *span;
+                    let purpose = self.section_purpose(heading);
+                    let unknowns = heading.trim().eq_ignore_ascii_case("unknowns");
+                    for s in stmts {
+                        self.stmt(s, &purpose, unknowns);
+                    }
+                }
+                DefBodyItem::Stmt(s) => self.stmt(s, "PpMathModel", false),
+            }
+        }
+        let info = self.def.take().expect("definition");
+        self.ir_defs.push(id.clone());
+        self.defs.insert(id, info);
+    }
+
+    /// `Physical properties` -> `PpPhysical` (Language.md 8.2).
+    fn section_purpose(&self, heading: &str) -> String {
+        let mut words: Vec<String> = heading
+            .split_whitespace()
+            .map(|w| {
+                let mut c = w.chars();
+                match c.next() {
+                    Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+                    None => String::new(),
+                }
+            })
+            .collect();
+        while !words.is_empty() {
+            let joined = words.concat();
+            if let Ok(id) = resolve_enum_name(self.vocab, "ParameterPurpose", &joined) {
+                return id;
+            }
+            let last = words.last().cloned().unwrap_or_default();
+            if let Some(singular) = last.strip_suffix('s') {
+                let mut w = words.clone();
+                *w.last_mut().expect("word") = singular.to_string();
+                if let Ok(id) = resolve_enum_name(self.vocab, "ParameterPurpose", &w.concat()) {
+                    return id;
                 }
             }
-            DefBodyItem::Stmt(st) => {
-                lower_stmt(&def_id, st, file, vocab, ids, ir, diags);
+            words.pop();
+        }
+        "PpMathModel".to_string()
+    }
+
+    fn stmt(&mut self, s: &StmtAst, purpose: &str, unknowns: bool) {
+        match s {
+            StmtAst::Let {
+                decls,
+                quantifier,
+                span,
+            } => {
+                self.span = *span;
+                match quantifier {
+                    Some(q) => {
+                        let values = self.set_values(&q.set);
+                        for v in values {
+                            self.loop_env.push((q.var.clone(), v));
+                            for d in decls {
+                                self.decl(d, purpose, unknowns);
+                            }
+                            self.loop_env.pop();
+                        }
+                    }
+                    None => {
+                        for d in decls {
+                            self.decl(d, purpose, unknowns);
+                        }
+                    }
+                }
+            }
+            StmtAst::LetBe { names, kind, span } => {
+                self.span = *span;
+                if kind.starts_with("coordinate") {
+                    for n in names {
+                        let id = self.obj_id(n);
+                        let rec = self.push(
+                            "moqui.math.CoordinateSystem",
+                            &id,
+                            vec![
+                                ("coordinateSystemId", id.clone()),
+                                ("name", n.clone()),
+                                ("symbol", n.clone()),
+                                ("coordinateSystemTypeEnumId", "CstCartesian".into()),
+                            ],
+                        );
+                        self.add_sym(n, Sym::new(Kind::Coord { record: rec }, id));
+                    }
+                }
+            }
+            StmtAst::Define { lhs, expr, label, span } => {
+                self.span = *span;
+                self.define(lhs, expr, label.as_deref(), purpose);
+            }
+            StmtAst::Objective {
+                maximize,
+                unknowns: unk,
+                expr,
+                span,
+            } => {
+                self.span = *span;
+                self.objective(*maximize, unk, expr);
+            }
+            StmtAst::Constraints { items, span } => {
+                self.span = *span;
+                for c in items {
+                    self.span = c.span;
+                    self.constraint(c);
+                }
+            }
+            StmtAst::Forall {
+                var,
+                set_name,
+                body,
+                span,
+            } => {
+                self.span = *span;
+                let set = ExprAst::Ident {
+                    name: set_name.clone(),
+                    span: *span,
+                };
+                for v in self.set_values(&set) {
+                    self.loop_env.push((var.clone(), v));
+                    for s in body {
+                        self.stmt(s, purpose, unknowns);
+                    }
+                    self.loop_env.pop();
+                }
+            }
+            StmtAst::Equation {
+                relations,
+                domain,
+                span,
+            } => {
+                self.span = *span;
+                for r in relations {
+                    let n = {
+                        let d = self.dm();
+                        d.equations += 1;
+                        d.equations
+                    };
+                    let id = format!("{}_equation_{n}", self.d().id);
+                    let (_, idx) = self.node(r, &id, None);
+                    if let Some(i) = idx {
+                        self.set_attr(i, "purposeEnumId", "TpEquation".into());
+                        if let Some(dom) = domain {
+                            self.set_attr(i, "description", format!("in {}", print_expr(dom)));
+                        }
+                    }
+                    self.dm().links.push(Link::trans(&id, None));
+                }
+            }
+            StmtAst::PatchConditions { conditions, span } => {
+                self.span = *span;
+                for c in conditions {
+                    self.patch_condition(c);
+                }
+            }
+            StmtAst::Opaque {
+                name,
+                domain,
+                codomain,
+                location,
+                content_type,
+                span,
+            } => {
+                self.span = *span;
+                let id = self.obj_id(name);
+                let ctype = content_type
+                    .as_deref()
+                    .and_then(|t| self.enum_name("MathModelDefContentType", t));
+                let def_id = self.d().id.clone();
+                let mut a: Attrs = vec![("mathModelDefContentId", id.clone()), ("mathModelDefId", def_id)];
+                a.extend(ctype.map(|c| ("contentTypeEnumId", c)));
+                a.push(("contentLocation", location.clone()));
+                a.push((
+                    "description",
+                    format!("{name} : {} → {}", print_domain(domain), print_domain(codomain)),
+                ));
+                self.push("moqui.math.MathModelDefContent", &id, a);
+                let cod = self.dims(&codomain.shape);
+                self.add_sym(
+                    name,
+                    Sym::new(
+                        Kind::Opaque {
+                            content_id: id.clone(),
+                            codomain: cod,
+                        },
+                        id,
+                    ),
+                );
             }
         }
     }
-}
 
-fn lower_stmt(
-    def_id: &str,
-    stmt: &StmtAst,
-    file: &str,
-    vocab: &dyn Vocabulary,
-    ids: &mut IdRegistry,
-    ir: &mut IrFile,
-    diags: &mut Vec<Diagnostic>,
-) {
-    match stmt {
-        StmtAst::Let { decls, .. } => {
-            for d in decls {
-                match d {
-                    DeclAst::Domain { names, domain, .. } => {
-                        for n in names {
-                            lower_symbol_decl(def_id, n, domain, file, ids, ir, diags);
+    fn add_sym(&mut self, name: &str, sym: Sym) {
+        let d = self.dm();
+        if !d.syms.contains_key(name) {
+            d.order.push(name.to_string());
+        }
+        d.syms.insert(name.to_string(), sym);
+    }
+
+    /// The symbol as it stands in the current iteration: `W_q⁽ˡ⁾` with ℓ = 0 is `W_q⁽⁰⁾`.
+    fn subst(&self, name: &str) -> String {
+        let mut s = name.to_string();
+        for (var, v) in &self.loop_env {
+            let sup = match var.as_str() {
+                "ℓ" | "l" => "ˡ",
+                _ => continue,
+            };
+            s = s
+                .replace(&format!("⁽{sup}⁺¹⁾"), &format!("⁽{}⁾", superscript(v + 1)))
+                .replace(&format!("⁽{sup}⁾"), &format!("⁽{}⁾", superscript(*v)));
+        }
+        s
+    }
+
+    /// `<Def>_<ascii symbol>`; a member of a family is `<Def>_<base>_<ℓ>`.
+    fn obj_id(&self, name: &str) -> String {
+        format!("{}_{}", self.d().id, self.local_id(name))
+    }
+
+    fn local_id(&self, name: &str) -> String {
+        let name = self.subst(name);
+        if let Some(open) = name.find('⁽')
+            && name.ends_with('⁾')
+        {
+            let base = &name[..open];
+            let inner = &name[open + '⁽'.len_utf8()..name.len() - '⁾'.len_utf8()];
+            if self.d().families.contains(base) {
+                return format!("{}_{}", transliterate_ascii(base), transliterate_ascii(inner));
+            }
+        }
+        transliterate_ascii(&name)
+    }
+
+    fn set_values(&mut self, set: &ExprAst) -> Vec<i64> {
+        if let ExprAst::Ident { name, .. } = set
+            && let Some(Sym {
+                kind: Kind::Set { members, .. },
+                ..
+            }) = self.d().syms.get(name)
+        {
+            return members.iter().filter_map(|m| m.parse().ok()).collect();
+        }
+        self.error(
+            codes::UNORDERED_FORALL,
+            "∀ needs an ordered set of integers fixed in the definition",
+        );
+        Vec::new()
+    }
+
+    fn dims(&mut self, shape: &[String]) -> Vec<Dim> {
+        let mut out = Vec::new();
+        for s in shape {
+            if let Ok(n) = s.parse::<i64>() {
+                out.push(Dim::N(n));
+                continue;
+            }
+            let sym = self.d().syms.get(s).cloned();
+            match sym {
+                Some(Sym {
+                    kind: Kind::Set { type_id, members },
+                    ..
+                }) => out.push(Dim::S {
+                    label: s.clone(),
+                    type_id,
+                    size: members.len() as i64,
+                }),
+                Some(Sym {
+                    kind: Kind::Scalar,
+                    value: Some(v),
+                    ..
+                }) => out.push(Dim::N(v as i64)),
+                Some(Sym {
+                    kind: Kind::Scalar, id, ..
+                }) => out.push(Dim::P {
+                    param_id: id,
+                    label: s.clone(),
+                }),
+                _ => {
+                    self.error(codes::UNDECLARED_SYMBOL, format!("undeclared dimension `{s}`"));
+                    out.push(Dim::N(0));
+                }
+            }
+        }
+        out
+    }
+
+    fn decl(&mut self, d: &DeclAst, purpose: &str, unknowns: bool) {
+        match d {
+            DeclAst::Domain {
+                names,
+                domain,
+                unit,
+                aliases,
+                span,
+            } => {
+                self.span = *span;
+                for (i, n) in names.iter().enumerate() {
+                    let n = self.subst(n);
+                    if domain.shape.is_empty() {
+                        self.scalar_decl(&n, domain, unit.as_deref(), aliases.get(i), purpose, None);
+                    } else {
+                        let shape = self.dims(&domain.shape);
+                        let elem = elem_of(&domain.kind);
+                        let link_purpose = if unknowns {
+                            "MmdpModelOutputs"
+                        } else {
+                            "MmdpModelInputs"
+                        };
+                        self.array_decl(&n, shape, elem, None, Some(link_purpose), unit.as_deref(), unknowns);
+                    }
+                }
+            }
+            DeclAst::Value { name, expr, span } => {
+                self.span = *span;
+                let name = self.subst(name);
+                self.value_decl(&name, expr, purpose);
+            }
+        }
+    }
+
+    fn scalar_decl(
+        &mut self,
+        name: &str,
+        domain: &DomainAst,
+        unit: Option<&str>,
+        alias: Option<&String>,
+        purpose: &str,
+        value: Option<f64>,
+    ) {
+        let id = self.obj_id(name);
+        let code = alias.cloned().unwrap_or_else(|| self.local_id(name));
+        let (ptype, min, max) = match &domain.kind {
+            DomainKind::Real => ("PtNumberDecimal", None, None),
+            DomainKind::RealPos => ("PtNumberDecimal", Some(0.0), None),
+            DomainKind::Int => ("PtNumberInteger", None, None),
+            DomainKind::Nat => ("PtNumberInteger", Some(0.0), None),
+            DomainKind::Bool => ("PtTextIndicator", None, None),
+            DomainKind::Interval(lo, hi) => ("PtNumberDecimal", const_num(lo), const_num(hi)),
+            _ => ("PtNumberDecimal", None, None),
+        };
+        let u = unit.and_then(|u| self.uom(u));
+        self.scalar_records(name, &id, &code, ptype, purpose, min, max, u, value);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn scalar_records(
+        &mut self,
+        name: &str,
+        id: &str,
+        code: &str,
+        ptype: &str,
+        purpose: &str,
+        min: Option<f64>,
+        max: Option<f64>,
+        u: Option<(String, String)>,
+        value: Option<f64>,
+    ) {
+        let mut a: Attrs = vec![
+            ("parameterDefId", id.to_string()),
+            ("parameterTypeEnumId", ptype.into()),
+            ("purposeEnumId", purpose.into()),
+            ("parameterCode", code.into()),
+            ("parameterName", name.into()),
+        ];
+        a.extend(min.map(|m| ("minValue", fmt_num(m))));
+        a.extend(max.map(|m| ("maxValue", fmt_num(m))));
+        a.extend(u.as_ref().map(|(_, t)| ("uomTypeEnumId", t.clone())));
+        self.push("moqui.math.ParameterDef", id, a);
+        let mut p: Attrs = vec![
+            ("parameterId", id.to_string()),
+            ("parameterDefId", id.to_string()),
+            ("parameterAlias", name.into()),
+        ];
+        p.extend(value.map(|v| ("numericValue", fmt_num(v))));
+        p.extend(u.as_ref().map(|(i, _)| ("parameterUomId", i.clone())));
+        self.push("moqui.math.Parameter", id, p);
+        let mut sym = Sym::new(Kind::Scalar, id.to_string());
+        sym.def_id = Some(id.to_string());
+        sym.code = Some(code.to_string());
+        sym.uom = u.map(|(i, _)| i);
+        sym.value = value;
+        self.add_sym(name, sym);
+    }
+
+    /// Declares a vector, matrix or tensor (Language.md 8.3) and links it.
+    #[allow(clippy::too_many_arguments)]
+    fn array_decl(
+        &mut self,
+        name: &str,
+        shape: Vec<Dim>,
+        elem: Elem,
+        values: Option<Vec<Vec<f64>>>,
+        link_purpose: Option<&str>,
+        unit: Option<&str>,
+        field: bool,
+    ) {
+        let id = self.obj_id(name);
+        let uom = unit.and_then(|u| self.uom(u)).map(|(i, _)| i);
+        let kind = array_kind(&shape, elem);
+        let mut sym = Sym::new(kind.clone(), id.clone());
+        sym.shape = shape.clone();
+        sym.elem = elem;
+        sym.valued = values.is_some();
+        match kind {
+            Kind::Vector => {
+                let mut a: Attrs = vec![
+                    ("vectorId", id.clone()),
+                    ("symbol", name.into()),
+                    ("dimension", shape[0].size().to_string()),
+                ];
+                if field && let Some(dim) = self.d().mesh_dim {
+                    a.push(("vectorSpaceEnumId", space(dim).into()));
+                }
+                self.push("moqui.math.Vector", &id, a);
+                if let Some(v) = &values {
+                    self.vector_components(&id, &v[0]);
+                }
+            }
+            Kind::Matrix => {
+                let purpose = if values.is_some() { "MpOriginal" } else { "MpInput" };
+                self.matrix_record(
+                    &id,
+                    Some(name),
+                    shape[0].size(),
+                    shape[1].size(),
+                    "MtDense",
+                    Some(purpose),
+                );
+                if let Some(v) = &values {
+                    self.matrix_components(&id, v);
+                }
+            }
+            _ => {
+                self.tensor_record(&id, Some(name), &shape, elem, None);
+                if let Some(v) = &values {
+                    let flat: Vec<f64> = v.iter().flatten().copied().collect();
+                    self.tensor_elements(&id, &shape, &flat);
+                }
+            }
+        }
+        let purpose = if values.is_some() {
+            Some("MmdpModelCoefficients")
+        } else {
+            link_purpose
+        };
+        let (dt, f) = data_field(&sym.kind);
+        self.dm().links.push(Link {
+            data_type: Some(dt),
+            purpose: purpose.map(str::to_string),
+            field: f,
+            id: Some(id),
+            uom,
+            mesh_group: None,
+        });
+        self.add_sym(name, sym);
+    }
+
+    fn matrix_record(
+        &mut self,
+        id: &str,
+        symbol: Option<&str>,
+        rows: i64,
+        cols: i64,
+        mtype: &str,
+        purpose: Option<&str>,
+    ) {
+        let mut a: Attrs = vec![("matrixId", id.to_string())];
+        a.extend(symbol.map(|s| ("symbol", s.to_string())));
+        a.push(("rows", rows.to_string()));
+        a.push(("cols", cols.to_string()));
+        a.push(("matrixTypeEnumId", mtype.into()));
+        a.extend(purpose.map(|p| ("purposeEnumId", p.to_string())));
+        a.push(("domainSpaceEnumId", space(cols).into()));
+        a.push(("codomainSpaceEnumId", space(rows).into()));
+        self.push("moqui.math.Matrix", id, a);
+    }
+
+    fn matrix_components(&mut self, id: &str, rows: &[Vec<f64>]) {
+        for (i, row) in rows.iter().enumerate() {
+            for (j, v) in row.iter().enumerate() {
+                let cid = format!("{id}_{i}_{j}");
+                self.push(
+                    "moqui.math.MatrixComponent",
+                    &cid,
+                    vec![
+                        ("matrixComponentId", cid.clone()),
+                        ("matrixId", id.into()),
+                        ("rowIndex", i.to_string()),
+                        ("colIndex", j.to_string()),
+                        ("componentTypeEnumId", "MctCanonical".into()),
+                        ("realValue", fmt_num(*v)),
+                    ],
+                );
+            }
+        }
+    }
+
+    fn vector_components(&mut self, id: &str, values: &[f64]) {
+        for (i, v) in values.iter().enumerate() {
+            let cid = format!("{id}_{i}");
+            self.push(
+                "moqui.math.VectorComponent",
+                &cid,
+                vec![
+                    ("vectorComponentId", cid.clone()),
+                    ("vectorId", id.into()),
+                    ("dimensionIndex", i.to_string()),
+                    ("componentTypeEnumId", "VctCanonical".into()),
+                    ("realValue", fmt_num(*v)),
+                ],
+            );
+        }
+    }
+
+    /// A vector whose components are symbols or numbers.
+    fn mixed_vector(
+        &mut self,
+        id: &str,
+        name: &str,
+        symbol: Option<&str>,
+        comps: &[Result<f64, String>],
+        vspace: Option<&str>,
+    ) {
+        let mut a: Attrs = vec![("vectorId", id.to_string())];
+        if !name.is_empty() {
+            a.push(("name", name.into()));
+        }
+        a.extend(symbol.map(|s| ("symbol", s.to_string())));
+        a.push(("dimension", comps.len().to_string()));
+        a.extend(vspace.map(|s| ("vectorSpaceEnumId", s.to_string())));
+        self.push("moqui.math.Vector", id, a);
+        for (i, c) in comps.iter().enumerate() {
+            let cid = format!("{id}_{i}");
+            let mut a: Attrs = vec![
+                ("vectorComponentId", cid.clone()),
+                ("vectorId", id.into()),
+                ("dimensionIndex", i.to_string()),
+            ];
+            match c {
+                Ok(v) => {
+                    a.push(("componentTypeEnumId", "VctCanonical".into()));
+                    a.push(("realValue", fmt_num(*v)));
+                }
+                Err(s) => {
+                    a.push(("componentTypeEnumId", "VctSymbolic".into()));
+                    a.push(("symbolicValue", s.clone()));
+                }
+            }
+            self.push("moqui.math.VectorComponent", &cid, a);
+        }
+    }
+
+    fn tensor_record(&mut self, id: &str, symbol: Option<&str>, shape: &[Dim], elem: Elem, parent: Option<&str>) {
+        let mut a: Attrs = vec![("tensorId", id.to_string())];
+        a.extend(parent.map(|p| ("parentTensorId", p.to_string())));
+        a.extend(symbol.map(|s| ("symbol", s.to_string())));
+        a.push(("rank", shape.len().to_string()));
+        a.push((
+            "shape",
+            format!("[{}]", shape.iter().map(Dim::label).collect::<Vec<_>>().join(",")),
+        ));
+        a.push((
+            "dataTypeEnumId",
+            match elem {
+                Elem::Real => "DtFloat64",
+                Elem::Int => "DtInt64",
+                Elem::Bool => "DtBool",
+            }
+            .into(),
+        ));
+        self.push("moqui.math.Tensor", id, a);
+        for (k, dim) in shape.iter().enumerate() {
+            let tail = &shape[k + 1..];
+            let stride = if tail.iter().any(|d| matches!(d, Dim::P { .. })) {
+                -1
+            } else {
+                tail.iter().map(Dim::size).product::<i64>()
+            };
+            let mut a: Attrs = vec![
+                ("tensorId", id.to_string()),
+                ("axisIndex", k.to_string()),
+                ("axisSize", dim.size().to_string()),
+                ("axisStride", stride.to_string()),
+                ("axisTypeEnumId", "TatDense".into()),
+            ];
+            match dim {
+                Dim::N(_) => a.push(("purposeEnumId", "TapFeature".into())),
+                Dim::S { label, type_id, .. } => {
+                    a.push(("purposeEnumId", "TapIndexSet".into()));
+                    a.push(("refEntityName", "moqui.basic.EnumerationType".into()));
+                    a.push(("refPkPrimaryValue", type_id.clone()));
+                    a.push(("label", label.clone()));
+                }
+                Dim::P { param_id, label } => {
+                    a.push(("purposeEnumId", "TapParameter".into()));
+                    a.push(("refEntityName", "moqui.math.Parameter".into()));
+                    a.push(("refPkPrimaryValue", param_id.clone()));
+                    a.push(("label", label.clone()));
+                }
+            }
+            self.push("moqui.math.TensorAxis", &format!("{id}#{k}"), a);
+        }
+    }
+
+    fn tensor_elements(&mut self, id: &str, shape: &[Dim], flat: &[f64]) {
+        let sizes: Vec<i64> = shape.iter().map(Dim::size).collect();
+        for (li, v) in flat.iter().enumerate() {
+            let mut rest = li as i64;
+            let mut idx = vec![0i64; sizes.len()];
+            for k in (0..sizes.len()).rev() {
+                let s = sizes[k].max(1);
+                idx[k] = rest % s;
+                rest /= s;
+            }
+            let eid = format!("{id}_{li}");
+            self.push(
+                "moqui.math.TensorElement",
+                &eid,
+                vec![
+                    ("tensorElementId", eid.clone()),
+                    ("tensorId", id.into()),
+                    ("elementTypeEnumId", "TctDense".into()),
+                    ("linearIndex", li.to_string()),
+                    (
+                        "indicesJson",
+                        format!("[{}]", idx.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(",")),
+                    ),
+                    ("realValue", fmt_num(*v)),
+                ],
+            );
+        }
+    }
+
+    fn value_decl(&mut self, name: &str, expr: &ExprAst, purpose: &str) {
+        match expr {
+            ExprAst::Number { value, unit, .. } => {
+                let ptype = if value.fract() == 0.0 {
+                    "PtNumberInteger"
+                } else {
+                    "PtNumberDecimal"
+                };
+                let id = self.obj_id(name);
+                let code = self.local_id(name);
+                let u = unit.as_deref().and_then(|u| self.uom(u));
+                self.scalar_records(name, &id, &code, ptype, purpose, None, None, u, Some(*value));
+            }
+            ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } | ExprAst::OrderedLit { items, .. } => {
+                let tid = self.obj_id(name);
+                let members: Vec<String> = items.iter().map(print_expr).collect();
+                self.push(
+                    "moqui.basic.EnumerationType",
+                    &tid,
+                    vec![("enumTypeId", tid.clone()), ("description", name.into())],
+                );
+                for (i, m) in members.iter().enumerate() {
+                    let eid = format!("{tid}_{}", transliterate_ascii(m));
+                    self.push(
+                        "moqui.basic.Enumeration",
+                        &eid,
+                        vec![
+                            ("enumId", eid.clone()),
+                            ("enumTypeId", tid.clone()),
+                            ("enumCode", m.clone()),
+                            ("description", m.clone()),
+                            ("sequenceNum", (i + 1).to_string()),
+                        ],
+                    );
+                }
+                self.add_sym(
+                    name,
+                    Sym::new(
+                        Kind::Set {
+                            type_id: tid.clone(),
+                            members,
+                        },
+                        tid,
+                    ),
+                );
+            }
+            ExprAst::MatrixLit { rows, .. } => {
+                let vals: Vec<Vec<f64>> = rows
+                    .iter()
+                    .map(|r| r.iter().map(|e| const_num(e).unwrap_or(0.0)).collect())
+                    .collect();
+                let shape = vec![
+                    Dim::N(vals.len() as i64),
+                    Dim::N(vals.first().map_or(0, |r| r.len()) as i64),
+                ];
+                self.array_decl(name, shape, Elem::Real, Some(vals), None, None, false);
+            }
+            ExprAst::Binary { op: BinOp::Cross, .. } => {
+                // A box `[a, b] × [c, d] × …`: the vectors of its corners.
+                let mut factors = Vec::new();
+                flatten_cross(expr, &mut factors);
+                let mut low = Vec::new();
+                let mut high = Vec::new();
+                for f in &factors {
+                    if let ExprAst::Interval { low: l, high: h, .. } = f {
+                        low.push(print_expr(l));
+                        high.push(print_expr(h));
+                    }
+                }
+                let n = low.len() as i64;
+                self.dm().mesh_dim = Some(n);
+                let base = self.obj_id(name);
+                let lo: Vec<Result<f64, String>> = low.iter().map(|s| Err(s.clone())).collect();
+                let hi: Vec<Result<f64, String>> = high.iter().map(|s| Err(s.clone())).collect();
+                self.mixed_vector(
+                    &format!("{base}_min"),
+                    &format!("{name} min"),
+                    None,
+                    &lo,
+                    Some(space(n)),
+                );
+                self.mixed_vector(
+                    &format!("{base}_max"),
+                    &format!("{name} max"),
+                    None,
+                    &hi,
+                    Some(space(n)),
+                );
+                self.add_sym(name, Sym::new(Kind::Box { low, high }, base));
+            }
+            ExprAst::Call {
+                callee,
+                data_args,
+                role_args,
+                ..
+            } if callee == "hex" => self.mesh(name, data_args, role_args),
+            ExprAst::Binary { op: BinOp::Union, .. } => {
+                let mut patches = Vec::new();
+                flatten_union(expr, &mut patches);
+                let mesh = self.d().mesh_id.clone();
+                for p in patches {
+                    let id = self.obj_id(&p);
+                    let mut a: Attrs = vec![("meshGroupId", id.clone())];
+                    a.extend(mesh.clone().map(|m| ("meshId", m)));
+                    a.push(("purposeEnumId", "MgpBoundaryCondition".into()));
+                    a.push(("groupName", p.clone()));
+                    self.push("moqui.math.MeshGroup", &id, a);
+                    self.add_sym(&p, Sym::new(Kind::Patch, id));
+                }
+            }
+            _ => {
+                let id = self.obj_id(name);
+                self.error(
+                    codes::SYNTAX_ERROR,
+                    format!("`let {name} = …` has a value the translator does not map ({id})"),
+                );
+            }
+        }
+    }
+
+    fn mesh(&mut self, name: &str, data_args: &[CallArg], role_args: &[CallArg]) {
+        let id = self.obj_id(name);
+        let domain = data_args.first().map(|a| print_expr(&a.value)).unwrap_or_default();
+        let mut topo = format!("{{\"generator\":\"hex\",\"domain\":{}", json_str(&domain));
+        for a in role_args {
+            if let Some(n) = &a.name {
+                let items: Vec<String> = match &a.value {
+                    ExprAst::Tuple { items, .. } => items.iter().map(json_value).collect(),
+                    other => vec![json_value(other)],
+                };
+                topo.push_str(&format!(",{}:[{}]", json_str(n), items.join(",")));
+            }
+        }
+        topo.push('}');
+        self.push(
+            "moqui.math.Graph",
+            &id,
+            vec![("graphId", id.clone()), ("name", name.into())],
+        );
+        let purpose = self
+            .d()
+            .model_type
+            .clone()
+            .and_then(|t| resolve_enum_name(self.vocab, "MeshPurpose", &t).ok());
+        let boxed = self.d().syms.get(&domain).map(|s| s.id.clone());
+        let mut a: Attrs = vec![
+            ("meshId", id.clone()),
+            ("graphId", id.clone()),
+            ("meshTypeEnumId", "MtHexahedral".into()),
+        ];
+        a.extend(purpose.map(|p| ("purposeEnumId", p)));
+        a.push(("name", name.into()));
+        if let Some(b) = boxed {
+            a.push(("boundingBoxMinVectorId", format!("{b}_min")));
+            a.push(("boundingBoxMaxVectorId", format!("{b}_max")));
+        }
+        a.push(("topology", topo));
+        self.push("moqui.math.Mesh", &id, a);
+        self.dm().mesh_id = Some(id.clone());
+        self.add_sym(name, Sym::new(Kind::Mesh, id));
+    }
+
+    fn patch_condition(&mut self, c: &PatchConditionAst) {
+        self.span = c.span;
+        let group = match self.d().syms.get(&c.patch) {
+            Some(s) => s.id.clone(),
+            None => {
+                self.error(codes::UNDECLARED_SYMBOL, format!("undeclared patch `{}`", c.patch));
+                return;
+            }
+        };
+        let Some(rel) = &c.relation else {
+            self.dm().links.push(Link {
+                data_type: None,
+                purpose: Some("MmdpBcEmpty".into()),
+                field: "",
+                id: None,
+                uom: None,
+                mesh_group: Some(group),
+            });
+            return;
+        };
+        let ExprAst::Binary {
+            op: BinOp::Eq,
+            left,
+            right,
+            ..
+        } = rel
+        else {
+            self.error(codes::SYNTAX_ERROR, "a boundary condition is `field = value on Γ`");
+            return;
+        };
+        let ExprAst::Ident { name: field, .. } = left.as_ref() else {
+            self.error(codes::SYNTAX_ERROR, "a boundary condition sets a field");
+            return;
+        };
+        let Some(fsym) = self.d().syms.get(field).cloned() else {
+            self.error(codes::UNDECLARED_SYMBOL, format!("undeclared field `{field}`"));
+            return;
+        };
+        let dim = fsym.shape.first().map_or(1, Dim::size) as usize;
+        let comps: Vec<Result<f64, String>> = match right.as_ref() {
+            ExprAst::Tuple { items, .. } => items
+                .iter()
+                .map(|e| const_num(e).ok_or_else(|| print_expr(e)))
+                .collect(),
+            e => {
+                let c = const_num(e).ok_or_else(|| print_expr(e));
+                vec![c; dim]
+            }
+        };
+        let id = format!("{}_{}", fsym.id, self.local_id(&c.patch));
+        let vspace = self.d().mesh_dim.map(space);
+        self.mixed_vector(&id, "", Some(field), &comps, vspace);
+        self.dm().links.push(Link {
+            data_type: Some("MmdtVector"),
+            purpose: Some("MmdpBcDirichlet".into()),
+            field: "vectorId",
+            id: Some(id),
+            uom: None,
+            mesh_group: Some(group),
+        });
+    }
+
+    // ----------------------------------------------------------------- ≔
+
+    fn define(&mut self, lhs: &DefineLhs, expr: &ExprAst, label: Option<&str>, purpose: &str) {
+        match lhs {
+            DefineLhs::Single(name) => {
+                let name = self.subst(name);
+                self.define_single(&name, expr, label, purpose);
+            }
+            DefineLhs::Function { name, args: _ } => {
+                let id = self.obj_id(name);
+                self.push(
+                    "moqui.math.ApproximatedFunction",
+                    &id,
+                    vec![
+                        ("approximatedFunctionId", id.clone()),
+                        ("name", name.clone()),
+                        ("purposeEnumId", "AfpNumericalFunction".into()),
+                        ("vectorSpaceEnumId", "EngNDEuclideanSpace".into()),
+                        ("codomainTypeEnumId", "AfctScalar".into()),
+                        ("dataStorageEnumId", "AfdsPointTable".into()),
+                        ("modeledTransformationId", id.clone()),
+                    ],
+                );
+                let (_, idx) = self.node(expr, &id, None);
+                self.top_attrs(idx, name, label, ("resultFunctionId", id.clone()));
+                let mut sym = Sym::new(Kind::Function, id.clone());
+                sym.trans = Some(id.clone());
+                self.add_sym(name, sym);
+                self.dm().links.push(Link::trans(&id, None));
+                self.dm().links.push(Link {
+                    data_type: Some("MmdtApproxFunc"),
+                    purpose: Some("MmdpModelOutputs".into()),
+                    field: "approximatedFunctionId",
+                    id: Some(id),
+                    uom: None,
+                    mesh_group: None,
+                });
+            }
+            DefineLhs::Multi(names) => self.define_svd(names, expr),
+            DefineLhs::Tucker { core, factors } => self.define_tucker(core, factors, expr),
+        }
+    }
+
+    fn top_attrs(&mut self, idx: Option<usize>, symbol: &str, label: Option<&str>, result: (&'static str, String)) {
+        if let Some(i) = idx {
+            let rec = &mut self.out[i];
+            // symbol right after the id, then name and result
+            rec.attrs.insert(1, ("symbol".into(), symbol.into()));
+            if let Some(l) = label {
+                rec.attrs.push(("name".into(), l.into()));
+            }
+            if !result.0.is_empty() {
+                rec.attrs.push((result.0.into(), result.1));
+            }
+        }
+    }
+
+    fn define_single(&mut self, name: &str, expr: &ExprAst, label: Option<&str>, purpose: &str) {
+        let id = self.obj_id(name);
+        // T_{a→b} ≔ A
+        if let Some((a, b)) = coord_pair(name)
+            && let ExprAst::Ident { name: m, .. } = expr
+        {
+            self.coord_transform(&id, name, &a, &b, m);
+            return;
+        }
+        // Structured results and extractions
+        if let Some(()) = self.extraction(&id, name, expr, label) {
+            return;
+        }
+        let shape = self.shape_of(expr);
+        let mut sym;
+        let result: (&'static str, String);
+        let mut out_link = None;
+        let kind = if shape.is_empty() {
+            Kind::Scalar
+        } else {
+            array_kind(&shape, Elem::Real)
+        };
+        match kind {
+            Kind::Scalar => {
+                let code = self.local_id(name);
+                self.scalar_records(name, &id, &code, "PtNumberDecimal", purpose, None, None, None, None);
+                sym = self.d().syms.get(name).cloned().expect("scalar");
+                result = ("resultParameterId", id.clone());
+            }
+            Kind::Vector => {
+                self.push(
+                    "moqui.math.Vector",
+                    &id,
+                    vec![
+                        ("vectorId", id.clone()),
+                        ("symbol", name.into()),
+                        ("dimension", shape[0].size().to_string()),
+                    ],
+                );
+                sym = Sym::new(Kind::Vector, id.clone());
+                result = ("resultVectorId", id.clone());
+                out_link = Some(("MmdtVector", "vectorId"));
+            }
+            Kind::Matrix => {
+                self.matrix_record(
+                    &id,
+                    Some(name),
+                    shape[0].size(),
+                    shape[1].size(),
+                    "MtDense",
+                    Some("MpOutput"),
+                );
+                sym = Sym::new(Kind::Matrix, id.clone());
+                result = ("resultMatrixId", id.clone());
+                out_link = Some(("MmdtMatrix", "matrixId"));
+            }
+            _ => {
+                self.tensor_record(&id, Some(name), &shape, Elem::Real, None);
+                sym = Sym::new(Kind::Tensor, id.clone());
+                result = ("resultTensorId", id.clone());
+                out_link = Some(("MmdtTensor", "tensorId"));
+            }
+        }
+        let (_, idx) = self.node(expr, &id, None);
+        self.top_attrs(idx, name, label, result);
+        sym.shape = shape;
+        sym.trans = Some(id.clone());
+        self.add_sym(name, sym);
+        self.dm().links.push(Link::trans(&id, None));
+        if let Some((dt, f)) = out_link {
+            self.dm().links.push(Link {
+                data_type: Some(dt),
+                purpose: Some("MmdpModelOutputs".into()),
+                field: f,
+                id: Some(id),
+                uom: None,
+                mesh_group: None,
+            });
+        }
+    }
+
+    fn coord_transform(&mut self, id: &str, name: &str, a: &str, b: &str, m: &str) {
+        let (Some(sa), Some(sb), Some(sm)) = (
+            self.d().syms.get(a).cloned(),
+            self.d().syms.get(b).cloned(),
+            self.d().syms.get(m).cloned(),
+        ) else {
+            self.error(
+                codes::UNDECLARED_SYMBOL,
+                format!("`{name}` needs two coordinate systems and a matrix"),
+            );
+            return;
+        };
+        let vspace = space(sm.shape.first().map_or(0, Dim::size));
+        for s in [&sa, &sb] {
+            if let Kind::Coord { record } = s.kind {
+                self.set_attr(record, "vectorSpaceEnumId", vspace.into());
+            }
+        }
+        self.push(
+            "moqui.math.Transformation",
+            id,
+            vec![
+                ("transformationId", id.into()),
+                ("symbol", name.into()),
+                ("purposeEnumId", "TpCoordTransform".into()),
+                ("transformationTypeEnumId", "TtLinearMap".into()),
+            ],
+        );
+        self.operand_record(id, 0, "TotSingle", &Opd::Matrix(sm.id.clone()));
+        self.push(
+            "moqui.math.CoordinateSystemTransformation",
+            id,
+            vec![
+                ("transformationId", id.into()),
+                ("sourceCoordinateSystemId", sa.id.clone()),
+                ("targetCoordinateSystemId", sb.id.clone()),
+                ("matrixId", sm.id.clone()),
+            ],
+        );
+        let mut sym = Sym::new(Kind::Matrix, id.into());
+        sym.trans = Some(id.into());
+        sym.shape = sm.shape.clone();
+        self.add_sym(name, sym);
+        self.dm().links.push(Link::trans(id, None));
+    }
+
+    /// `diag`, `triu`, `band`, `A[r₁:r₂, c₁:c₂]`, `‖A‖`: extractions with their own record.
+    fn extraction(&mut self, id: &str, name: &str, expr: &ExprAst, label: Option<&str>) -> Option<()> {
+        let (ttype, src, shape, mtype, extra): (&str, &ExprAst, Vec<Dim>, &str, (&str, Attrs)) = match expr {
+            ExprAst::Call {
+                callee,
+                subscript,
+                data_args,
+                ..
+            } if matches!(callee.as_str(), "diag" | "triu" | "tril" | "band") && data_args.len() == 1 => {
+                let src = &data_args[0].value;
+                let s = self.shape_of(src);
+                let (r, c) = (s.first().map_or(0, Dim::size), s.get(1).map_or(0, Dim::size));
+                match callee.as_str() {
+                    "diag" => (
+                        "TtDiagExtract",
+                        src,
+                        vec![Dim::N(r.min(c))],
+                        "",
+                        ("moqui.math.DiagonalExtraction", vec![("axisOffset", "0".into())]),
+                    ),
+                    "triu" | "tril" => (
+                        if callee == "triu" {
+                            "TtMatrixUpperTriang"
+                        } else {
+                            "TtMatrixLowerTriang"
+                        },
+                        src,
+                        s.clone(),
+                        "MtTriangular",
+                        (
+                            "moqui.math.TriangularExtraction",
+                            vec![
+                                (
+                                    "extractionTypeEnumId",
+                                    if callee == "triu" { "TetUpper" } else { "TetLower" }.into(),
+                                ),
+                                ("extractionOffset", "0".into()),
+                            ],
+                        ),
+                    ),
+                    _ => {
+                        let (lo, up) = band_widths(subscript.as_deref().unwrap_or("0,0"));
+                        (
+                            "TtMatrixBandExtract",
+                            src,
+                            s.clone(),
+                            "MtDense",
+                            (
+                                "moqui.math.BandExtraction",
+                                vec![("lowerBand", lo.to_string()), ("upperBand", up.to_string())],
+                            ),
+                        )
+                    }
+                }
+            }
+            ExprAst::Index { target, indices, .. } if indices.len() == 2 && indices.iter().all(|i| i.end.is_some()) => {
+                let b = |e: &ExprAst| index_base::one_to_zero(const_num(e).unwrap_or(1.0) as i64);
+                let (r0, r1) = (b(&indices[0].start), b(indices[0].end.as_ref().expect("end")));
+                let (c0, c1) = (b(&indices[1].start), b(indices[1].end.as_ref().expect("end")));
+                (
+                    "TtBlockMatrixExtr",
+                    target.as_ref(),
+                    vec![Dim::N(r1 - r0 + 1), Dim::N(c1 - c0 + 1)],
+                    "MtDense",
+                    (
+                        "moqui.math.BlockMatrixExtraction",
+                        vec![
+                            ("startRowBlock", r0.to_string()),
+                            ("endRowBlock", r1.to_string()),
+                            ("startColBlock", c0.to_string()),
+                            ("endColBlock", c1.to_string()),
+                        ],
+                    ),
+                )
+            }
+            _ => return None,
+        };
+        let result = if shape.len() == 1 {
+            self.push(
+                "moqui.math.Vector",
+                id,
+                vec![
+                    ("vectorId", id.into()),
+                    ("symbol", name.into()),
+                    ("dimension", shape[0].size().to_string()),
+                ],
+            );
+            ("resultVectorId", ("MmdtVector", "vectorId"), Kind::Vector)
+        } else {
+            self.matrix_record(
+                id,
+                Some(name),
+                shape[0].size(),
+                shape[1].size(),
+                mtype,
+                Some("MpOutput"),
+            );
+            ("resultMatrixId", ("MmdtMatrix", "matrixId"), Kind::Matrix)
+        };
+        let mut a: Attrs = vec![
+            ("transformationId", id.into()),
+            ("symbol", name.into()),
+            ("transformationTypeEnumId", ttype.into()),
+        ];
+        a.extend(label.map(|l| ("name", l.to_string())));
+        a.push((result.0, id.into()));
+        self.push("moqui.math.Transformation", id, a);
+        let v = self.leaf(src, &format!("{id}_Op_0"), id);
+        self.place(id, 0, "TotSingle", &v);
+        let mut ea: Attrs = vec![("transformationId", id.into())];
+        ea.extend(extra.1);
+        self.push(extra.0, id, ea);
+        let mut sym = Sym::new(result.2, id.into());
+        sym.shape = shape;
+        sym.trans = Some(id.into());
+        self.add_sym(name, sym);
+        self.dm().links.push(Link::trans(id, None));
+        self.dm().links.push(Link {
+            data_type: Some((result.1).0),
+            purpose: Some("MmdpModelOutputs".into()),
+            field: (result.1).1,
+            id: Some(id.into()),
+            uom: None,
+            mesh_group: None,
+        });
+        Some(())
+    }
+
+    fn define_svd(&mut self, names: &[String], expr: &ExprAst) {
+        let ExprAst::Call { callee, data_args, .. } = expr else {
+            self.error(codes::SYNTAX_ERROR, "several results need a decomposition call");
+            return;
+        };
+        let (base, rank) = split_subscript_number(callee);
+        if base != "svd" || names.len() != 3 || data_args.len() != 1 {
+            self.error(
+                codes::UNKNOWN_OPERATION,
+                format!("`{callee}` with {} results is not supported", names.len()),
+            );
+            return;
+        }
+        let src = &data_args[0].value;
+        let s = self.shape_of(src);
+        let (m, n) = (s.first().map_or(0, Dim::size), s.get(1).map_or(0, Dim::size));
+        let k = rank.unwrap_or(m.min(n));
+        let id = format!(
+            "{}_{}",
+            self.d().id,
+            names.iter().map(|n| self.local_id(n)).collect::<Vec<_>>().join("_")
+        );
+        let parts = [
+            (&names[0], m, k, "MtDense", "MpSvdU"),
+            (&names[1], k, k, "MtDiagonal", "MpSvdSigma"),
+            (&names[2], k, n, "MtDense", "MpSvdV"),
+        ];
+        let mut ids = Vec::new();
+        for (nm, r, c, mt, p) in parts {
+            let oid = self.obj_id(nm);
+            self.matrix_record(&oid, Some(nm), r, c, mt, Some(p));
+            let mut sym = Sym::new(Kind::Matrix, oid.clone());
+            sym.shape = vec![Dim::N(r), Dim::N(c)];
+            self.add_sym(nm, sym);
+            ids.push(oid);
+        }
+        let ttype = if rank.is_some() { "TtSvdTruncated" } else { "TtSvd" };
+        self.push(
+            "moqui.math.Transformation",
+            &id,
+            vec![
+                ("transformationId", id.clone()),
+                ("symbol", names.join(" ")),
+                ("transformationTypeEnumId", ttype.into()),
+            ],
+        );
+        let v = self.leaf(src, &format!("{id}_Op_0"), &id);
+        self.place(&id, 0, "TotSingle", &v);
+        let mut a: Attrs = vec![
+            ("transformationId", id.clone()),
+            ("leftMatrixId", ids[0].clone()),
+            ("diagMatrixId", ids[1].clone()),
+            ("rightMatrixId", ids[2].clone()),
+        ];
+        a.extend(rank.map(|r| ("rankApproximation", r.to_string())));
+        self.push("moqui.math.MatrixDecomposition", &id, a);
+        self.dm().links.push(Link::trans(&id, None));
+        for oid in ids {
+            self.dm().links.push(Link::output("MmdtMatrix", "matrixId", &oid));
+        }
+    }
+
+    fn define_tucker(&mut self, core: &str, factors: &[String], expr: &ExprAst) {
+        let ExprAst::Call { callee, data_args, .. } = expr else {
+            self.error(codes::SYNTAX_ERROR, "a Tucker result needs `tucker(𝒯)`");
+            return;
+        };
+        if callee != "tucker" || data_args.len() != 1 {
+            self.error(
+                codes::UNKNOWN_OPERATION,
+                format!("`{callee}` cannot give a core and factors"),
+            );
+            return;
+        }
+        let src = &data_args[0].value;
+        let shape = self.shape_of(src);
+        let id = format!(
+            "{}_{}_{}",
+            self.d().id,
+            self.local_id(core),
+            factors.iter().map(|n| self.local_id(n)).collect::<Vec<_>>().join("_")
+        );
+        let core_id = self.obj_id(core);
+        self.tensor_record(&core_id, Some(core), &shape, Elem::Real, None);
+        let mut sym = Sym::new(Kind::Tensor, core_id.clone());
+        sym.shape = shape.clone();
+        self.add_sym(core, sym);
+        let mut fids = Vec::new();
+        for (k, f) in factors.iter().enumerate() {
+            let n = shape.get(k).map_or(0, Dim::size);
+            let fid = self.obj_id(f);
+            self.matrix_record(&fid, Some(f), n, n, "MtDense", Some("MpOutput"));
+            let mut sym = Sym::new(Kind::Matrix, fid.clone());
+            sym.shape = vec![Dim::N(n), Dim::N(n)];
+            self.add_sym(f, sym);
+            fids.push(fid);
+        }
+        self.push(
+            "moqui.math.Transformation",
+            &id,
+            vec![
+                ("transformationId", id.clone()),
+                ("symbol", format!("{core}; {}", factors.join(", "))),
+                ("transformationTypeEnumId", "TtTensorDecomp".into()),
+            ],
+        );
+        let v = self.leaf(src, &format!("{id}_Op_0"), &id);
+        self.place(&id, 0, "TotSingle", &v);
+        let src_id = match &v.opd {
+            Opd::Tensor(t) => t.clone(),
+            _ => String::new(),
+        };
+        self.push(
+            "moqui.math.TensorDecomposition",
+            &id,
+            vec![
+                ("transformationId", id.clone()),
+                ("decompositionMethodEnumId", "TdmTucker".into()),
+                ("coreTensorId", core_id.clone()),
+                ("sourceTensorId", src_id),
+            ],
+        );
+        for (k, fid) in fids.iter().enumerate() {
+            self.push(
+                "moqui.math.TensorDecompositionFactor",
+                &format!("{id}#{k}"),
+                vec![
+                    ("transformationId", id.clone()),
+                    ("modeIndex", k.to_string()),
+                    ("factorMatrixId", fid.clone()),
+                ],
+            );
+        }
+        self.dm().links.push(Link::trans(&id, None));
+        self.dm().links.push(Link::output("MmdtTensor", "tensorId", &core_id));
+        for fid in fids {
+            self.dm().links.push(Link::output("MmdtMatrix", "matrixId", &fid));
+        }
+    }
+
+    // ----------------------------------------------------------------- optimization
+
+    fn objective(&mut self, maximize: bool, unknowns: &[UnknownAst], expr: &ExprAst) {
+        let def = self.d().id.clone();
+        let mut names = Vec::new();
+        let mut bounds: Vec<(Result<f64, String>, Result<f64, String>)> = Vec::new();
+        let mut domains = Vec::new();
+        let mut bound_exprs = Vec::new();
+        let mut seq = 0;
+        for u in unknowns {
+            self.span = u.span;
+            for n in &u.names {
+                seq += 1;
+                let id = self.obj_id(n);
+                let elem = elem_of(&u.domain.kind);
+                if u.domain.shape.is_empty() {
+                    self.push(
+                        "moqui.math.Parameter",
+                        &id,
+                        vec![
+                            ("parameterId", id.clone()),
+                            ("parameterDefId", "OptimizationVariable".into()),
+                            ("parameterAlias", n.clone()),
+                            ("sequenceNum", seq.to_string()),
+                        ],
+                    );
+                    self.add_sym(n, Sym::new(Kind::Scalar, id.clone()));
+                } else {
+                    let shape = self.dims(&u.domain.shape);
+                    self.tensor_record(&id, Some(n), &shape, elem, None);
+                    let mut sym = Sym::new(Kind::Tensor, id.clone());
+                    sym.shape = shape;
+                    sym.elem = elem;
+                    self.add_sym(n, sym);
+                }
+                names.push(n.clone());
+                let inf = |s: &str| Err::<f64, String>(s.to_string());
+                bounds.push(match &u.domain.kind {
+                    DomainKind::RealPos | DomainKind::Nat => (Ok(0.0), inf("+∞")),
+                    DomainKind::Bool => (Ok(0.0), Ok(1.0)),
+                    DomainKind::Interval(lo, hi) => (
+                        const_num(lo).ok_or_else(|| print_expr(lo)),
+                        const_num(hi).ok_or_else(|| print_expr(hi)),
+                    ),
+                    _ => (inf("−∞"), inf("+∞")),
+                });
+                domains.push(match u.domain.kind {
+                    DomainKind::Bool => "VdBinary",
+                    DomainKind::Int | DomainKind::Nat => "VdInteger",
+                    _ => "VdContinuous",
+                });
+                if let Some(b) = &u.bound {
+                    bound_exprs.push((n.clone(), b));
+                }
+            }
+        }
+        self.dm().unknowns = names.clone();
+        let nv = names.len() as i64;
+        let dv = format!("{def}_DecisionVars");
+        let syms: Vec<Result<f64, String>> = names.iter().map(|n| Err(n.clone())).collect();
+        self.mixed_vector(&dv, "Decision Variables", None, &syms, None);
+        let vb = format!("{def}_VarBounds");
+        self.matrix_record_named(&vb, "Variable Bounds", 2, nv, "MtRectangular");
+        for (j, (lo, hi)) in bounds.iter().enumerate() {
+            for (i, v) in [lo, hi].iter().enumerate() {
+                let cid = format!("{vb}_{i}_{j}");
+                let mut a: Attrs = vec![
+                    ("matrixComponentId", cid.clone()),
+                    ("matrixId", vb.clone()),
+                    ("rowIndex", i.to_string()),
+                    ("colIndex", j.to_string()),
+                ];
+                match v {
+                    Ok(x) => {
+                        a.push(("componentTypeEnumId", "MctCanonical".into()));
+                        a.push(("realValue", fmt_num(*x)));
+                    }
+                    Err(s) => {
+                        a.push(("componentTypeEnumId", "MctSymbolic".into()));
+                        a.push(("symbolicValue", s.clone()));
+                    }
+                }
+                self.push("moqui.math.MatrixComponent", &cid, a);
+            }
+        }
+        let mut links = vec![
+            Link::purposed("MmdtVector", "MmdpDecisionVars", "vectorId", &dv),
+            Link::purposed("MmdtMatrix", "MmdpVarBounds", "matrixId", &vb),
+        ];
+        for (n, b) in bound_exprs {
+            let id = format!("{}_bounds", self.obj_id(&n));
+            let (_, idx) = self.node(b, &id, None);
+            if let Some(i) = idx {
+                self.out[i]
+                    .attrs
+                    .insert(1, ("purposeEnumId".into(), "TpConstraint".into()));
+            }
+            links.push(Link::purposed(
+                "MmdtTransformation",
+                "MmdpVarBounds",
+                "transformationId",
+                &id,
+            ));
+        }
+        if domains.iter().any(|d| *d != "VdContinuous") {
+            let vd = format!("{def}_VariableDomain");
+            let comps: Vec<Result<f64, String>> = domains.iter().map(|d| Err(d.to_string())).collect();
+            self.mixed_vector(&vd, "Variable Domain", None, &comps, None);
+            links.push(Link::purposed("MmdtVector", "MmdpVariableDomain", "vectorId", &vd));
+        }
+        let oid = format!("{def}_objective");
+        self.push(
+            "moqui.math.Transformation",
+            &oid,
+            vec![
+                ("transformationId", oid.clone()),
+                (
+                    "transformationTypeEnumId",
+                    if maximize { "TtMaximize" } else { "TtMinimize" }.into(),
+                ),
+            ],
+        );
+        let v = self.leaf(expr, &format!("{oid}_Op_0"), &oid);
+        self.place(&oid, 0, "TotSingle", &v);
+        links.push(Link::purposed(
+            "MmdtTransformation",
+            "MmdpObjective",
+            "transformationId",
+            &oid,
+        ));
+        self.dm().opt_links.extend(links);
+    }
+
+    fn matrix_record_named(&mut self, id: &str, name: &str, rows: i64, cols: i64, mtype: &str) {
+        self.push(
+            "moqui.math.Matrix",
+            id,
+            vec![
+                ("matrixId", id.into()),
+                ("name", name.into()),
+                ("rows", rows.to_string()),
+                ("cols", cols.to_string()),
+                ("matrixTypeEnumId", mtype.into()),
+                ("domainSpaceEnumId", space(cols).into()),
+                ("codomainSpaceEnumId", space(rows).into()),
+            ],
+        );
+    }
+
+    fn constraint(&mut self, c: &ConstraintAst) {
+        let n = {
+            let d = self.dm();
+            d.constraints += 1;
+            d.constraints
+        };
+        let id = match &c.label {
+            Some(l) => self.obj_id(l),
+            None => format!("{}_constraint_{n}", self.d().id),
+        };
+        // `∀ i ∈ I` keeps the relation element-wise and adds no record
+        let (_, idx) = self.node(&c.relation, &id, None);
+        if let Some(i) = idx {
+            let rec = &mut self.out[i];
+            let mut pos = 1;
+            if let Some(l) = &c.label {
+                rec.attrs.insert(pos, ("symbol".into(), l.clone()));
+                pos += 1;
+            }
+            rec.attrs.insert(pos, ("purposeEnumId".into(), "TpConstraint".into()));
+        }
+        let purpose = if matches!(c.relation, ExprAst::Binary { op: BinOp::Eq, .. }) {
+            "MmdpEquality"
+        } else {
+            "MmdpInequality"
+        };
+        self.dm()
+            .opt_links
+            .push(Link::purposed("MmdtTransformation", purpose, "transformationId", &id));
+    }
+
+    // ----------------------------------------------------------------- expressions
+
+    /// A symbol as an operand; `a_ij` is the array `a` with axes `i`, `j`.
+    fn ident(&mut self, raw: &str) -> Option<Val> {
+        let name = self.subst(raw);
+        if let Some(s) = self.d().syms.get(&name).cloned() {
+            return Some(self.sym_val(&s, Vec::new()));
+        }
+        // index notation: <base>_<indices>
+        let mut cut = name.len();
+        while let Some(k) = name[..cut].rfind('_') {
+            let base = &name[..k];
+            let suffix: String = name[k + 1..]
+                .chars()
+                .filter(|c| !matches!(c, '{' | '}' | ','))
+                .collect();
+            if let Some(s) = self.d().syms.get(base).cloned()
+                && !suffix.is_empty()
+                && s.shape.len() == suffix.chars().count()
+                && suffix.chars().all(|c| c.is_ascii_alphabetic())
+            {
+                let axes = suffix.chars().map(|c| c.to_string()).collect();
+                return Some(self.sym_val(&s, axes));
+            }
+            cut = k;
+        }
+        None
+    }
+
+    fn sym_val(&self, s: &Sym, axes: Vec<String>) -> Val {
+        let opd = if let Some(t) = &s.trans {
+            Opd::Trans(t.clone())
+        } else {
+            match s.kind {
+                Kind::Scalar => Opd::Param(s.id.clone()),
+                Kind::Vector => Opd::Vector(s.id.clone()),
+                Kind::Matrix => Opd::Matrix(s.id.clone()),
+                _ => Opd::Tensor(s.id.clone()),
+            }
+        };
+        Val {
+            opd,
+            shape: s.shape.clone(),
+            axes,
+        }
+    }
+
+    /// Lowers `e` as the operand with id `id` of transformation `parent`: a leaf is returned as is,
+    /// anything else becomes the transformation `id`.
+    fn leaf(&mut self, e: &ExprAst, id: &str, parent: &str) -> Val {
+        self.node(e, id, Some(parent)).0
+    }
+
+    /// Lowers `e` to the transformation `id` (or a leaf operand). Returns the operand and, when a
+    /// transformation was created, the index of its record.
+    fn node(&mut self, e: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        match e {
+            ExprAst::Number { value, .. } => (Val::lit(*value), None),
+            ExprAst::Unary {
+                op: UnOp::Neg, expr, ..
+            } if const_num(expr).is_some() => (Val::lit(-const_num(expr).unwrap_or(0.0)), None),
+            ExprAst::Ident { name, .. } => {
+                if let Some(v) = self.ident(name) {
+                    return (v, None);
+                }
+                if let Some(base) = name.strip_suffix('ᵀ') {
+                    let inner = ExprAst::Ident {
+                        name: base.to_string(),
+                        span: e.span(),
+                    };
+                    return self.op(id, parent, "TtMatrixTranspose", vec![("TotSingle", Arg::Expr(&inner))]);
+                }
+                self.error(codes::UNDECLARED_SYMBOL, format!("undeclared symbol `{name}`"));
+                (Val::lit(0.0), None)
+            }
+            ExprAst::Binary { op, left, right, .. } => self.binary(*op, left, right, e, id, parent),
+            ExprAst::Unary { op, expr, .. } => {
+                let t = match op {
+                    UnOp::Neg => "TtTensorNeg",
+                    UnOp::Not => "TtNot",
+                    UnOp::Nabla => "TtGradient",
+                    UnOp::Laplacian => "TtLaplacian",
+                };
+                self.op(id, parent, t, vec![("TotSingle", Arg::Expr(expr))])
+            }
+            ExprAst::Postfix { op, expr, .. } => {
+                let t = match op {
+                    PostfixOp::Transpose => "TtMatrixTranspose",
+                    PostfixOp::Inverse => "TtMatrixInverse",
+                    PostfixOp::PseudoInv => "TtMatrixPseudoInverse",
+                    PostfixOp::Factorial => "TtFactorial",
+                };
+                self.op(id, parent, t, vec![("TotSingle", Arg::Expr(expr))])
+            }
+            ExprAst::Sqrt { expr, .. } => self.op(id, parent, "TtTensorSqrt", vec![("TotSingle", Arg::Expr(expr))]),
+            ExprAst::Abs { expr, .. } => self.op(id, parent, "TtTensorAbs", vec![("TotSingle", Arg::Expr(expr))]),
+            ExprAst::Norm { expr, kind, .. } => {
+                let mut args = vec![("TotSingle", Arg::Expr(expr.as_ref()))];
+                if let Some(k) = kind {
+                    match self.norm_order(k) {
+                        Some(en) => args.push((
+                            "TotEnumValue",
+                            Arg::Fixed(Val {
+                                opd: Opd::Enum(en),
+                                shape: Vec::new(),
+                                axes: Vec::new(),
+                            }),
+                        )),
+                        None => self.error(codes::UNKNOWN_OPERATION, format!("no norm `{k}` in NormOrder")),
+                    }
+                }
+                self.op(id, parent, "TtNorm", args)
+            }
+            ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } if items.len() == 1 => {
+                self.node(&items[0], id, parent)
+            }
+            ExprAst::Call { .. } => self.call(e, id, parent),
+            ExprAst::Index { target, indices, .. } if indices.len() == 1 && indices[0].end.is_none() => self.op(
+                id,
+                parent,
+                "TtEmbedding",
+                vec![
+                    ("TotKernel", Arg::Expr(target.as_ref())),
+                    ("TotSingle", Arg::Expr(&indices[0].start)),
+                ],
+            ),
+            ExprAst::BigOp {
+                op: BigOpKind::Sum,
+                var,
+                set: _,
+                body,
+                ..
+            } => self.sum(var, body, id, parent),
+            _ => {
+                self.error(
+                    codes::UNKNOWN_OPERATION,
+                    format!("the expression `{}` has no translation", print_expr(e)),
+                );
+                (Val::lit(0.0), None)
+            }
+        }
+    }
+
+    fn norm_order(&self, kind: &str) -> Option<String> {
+        let all = self.vocab.enums_of_type("NormOrder");
+        all.iter()
+            .find(|e| e.enum_code.as_deref() == Some(kind))
+            .or_else(|| {
+                all.iter().find(|e| {
+                    e.description
+                        .as_deref()
+                        .is_some_and(|d| d.ends_with(&format!("‖A‖_{kind}")))
+                })
+            })
+            .map(|e| e.enum_id.clone())
+    }
+
+    fn binary(
+        &mut self,
+        op: BinOp,
+        left: &ExprAst,
+        right: &ExprAst,
+        whole: &ExprAst,
+        id: &str,
+        parent: Option<&str>,
+    ) -> (Val, Option<usize>) {
+        let rel = |t: &'static str| Some(t);
+        let relation = match op {
+            BinOp::Eq => rel("TtEquality"),
+            BinOp::Le => rel("TtLessEqual"),
+            BinOp::Ge => rel("TtGreaterEqual"),
+            BinOp::Lt => rel("TtLessThan"),
+            BinOp::Gt => rel("TtGreaterThan"),
+            BinOp::Ne => rel("TtNotEqual"),
+            _ => None,
+        };
+        if let Some(t) = relation {
+            // a chain `a ≤ x ≤ b` is the conjunction of its two relations
+            if let ExprAst::Binary {
+                op: lop, right: mid, ..
+            } = left
+                && is_relation(*lop)
+            {
+                let second = ExprAst::Binary {
+                    op,
+                    left: mid.clone(),
+                    right: Box::new(right.clone()),
+                    span: whole.span(),
+                };
+                return self.op(
+                    id,
+                    parent,
+                    "TtAnd",
+                    vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(&second))],
+                );
+            }
+            return self.op(
+                id,
+                parent,
+                t,
+                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+            );
+        }
+        match op {
+            BinOp::Add => {
+                let mut terms = Vec::new();
+                flatten_add(whole, &mut terms);
+                let terms = self.affine_terms(&terms);
+                self.add_terms(&terms, id, parent)
+            }
+            BinOp::Sub => self.op(
+                id,
+                parent,
+                "TtTensorSub",
+                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+            ),
+            BinOp::Mul | BinOp::Hadamard => {
+                let t = if op == BinOp::Hadamard {
+                    "TtTensorMul"
+                } else {
+                    self.mul_type(left, right)
+                };
+                self.op(
+                    id,
+                    parent,
+                    t,
+                    vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+                )
+            }
+            BinOp::Div => self.op(
+                id,
+                parent,
+                "TtTensorDiv",
+                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+            ),
+            BinOp::Dot => self.op(
+                id,
+                parent,
+                "TtVectorDot",
+                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+            ),
+            BinOp::Outer => self.op(
+                id,
+                parent,
+                "TtTensorOuter",
+                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+            ),
+            BinOp::Conv => self.op(
+                id,
+                parent,
+                "TtFilter2D",
+                vec![("TotKernel", Arg::Expr(left)), ("TotSingle", Arg::Expr(right))],
+            ),
+            BinOp::And => self.op(
+                id,
+                parent,
+                "TtAnd",
+                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+            ),
+            BinOp::Or => self.op(
+                id,
+                parent,
+                "TtOr",
+                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+            ),
+            BinOp::Pow => {
+                if matches!(left, ExprAst::Ident { name, .. } if name == "e" && !self.d().syms.contains_key("e")) {
+                    return self.op(id, parent, "TtTensorExp", vec![("TotSingle", Arg::Expr(right))]);
+                }
+                match const_num(right) {
+                    Some(p) => self.op(
+                        id,
+                        parent,
+                        "TtTensorPow",
+                        vec![
+                            ("TotSingle", Arg::Expr(left)),
+                            ("TotParameter", Arg::Param("PowExponent".into(), p)),
+                        ],
+                    ),
+                    None => self.op(
+                        id,
+                        parent,
+                        "TtTensorPow",
+                        vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+                    ),
+                }
+            }
+            _ => {
+                self.error(
+                    codes::UNKNOWN_OPERATION,
+                    format!("the operator in `{}` has no translation", print_expr(whole)),
+                );
+                (Val::lit(0.0), None)
+            }
+        }
+    }
+
+    /// Juxtaposition: element-wise for index notation and scalars, matrix product otherwise.
+    fn mul_type(&self, left: &ExprAst, right: &ExprAst) -> &'static str {
+        let (la, ra) = (self.axes_of(left), self.axes_of(right));
+        if !la.is_empty() || !ra.is_empty() {
+            return "TtTensorMul";
+        }
+        if self.shape_of(left).is_empty() || self.shape_of(right).is_empty() {
+            "TtTensorMul"
+        } else {
+            "TtMatrixProduct"
+        }
+    }
+
+    /// `x W + b` in a sum is an affine map (plan, Appendix B).
+    fn affine_terms<'e>(&self, terms: &[&'e ExprAst]) -> Vec<Term<'e>> {
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < terms.len() {
+            if i + 1 < terms.len()
+                && let ExprAst::Binary {
+                    op: BinOp::Mul,
+                    left,
+                    right,
+                    ..
+                } = terms[i]
+                && self.mul_type(left, right) == "TtMatrixProduct"
+                && self.shape_of(terms[i + 1]).len() == 1
+            {
+                out.push(Term::Affine(left, right, terms[i + 1]));
+                i += 2;
+                continue;
+            }
+            out.push(Term::Expr(terms[i]));
+            i += 1;
+        }
+        out
+    }
+
+    fn add_terms(&mut self, terms: &[Term<'_>], id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        match terms {
+            [] => (Val::lit(0.0), None),
+            [Term::Expr(e)] => self.node(e, id, parent),
+            [Term::Affine(x, w, b)] => self.op(
+                id,
+                parent,
+                "TtAffine",
+                vec![
+                    ("TotSingle", Arg::Expr(x)),
+                    ("TotKernel", Arg::Expr(w)),
+                    ("TotBias", Arg::Expr(b)),
+                ],
+            ),
+            [init @ .., last] => {
+                let mark = self.out.len();
+                let lid = format!("{id}_Op_0");
+                let rid = format!("{id}_Op_1");
+                let (lv, _) = self.add_terms(init, &lid, Some(id));
+                let (rv, _) = self.add_terms(std::slice::from_ref(last), &rid, Some(id));
+                let shape = broadcast(&lv.shape, &rv.shape);
+                self.finish_op(
+                    mark,
+                    id,
+                    parent,
+                    "TtTensorAdd",
+                    vec![("TotLeft", lv), ("TotRight", rv)],
+                    shape,
+                )
+            }
+        }
+    }
+
+    fn call(&mut self, e: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let ExprAst::Call {
+            callee,
+            subscript: _,
+            data_args,
+            role_args,
+            ..
+        } = e
+        else {
+            unreachable!()
+        };
+        match callee.as_str() {
+            "TtTimeDerivative" | "div" => {
+                let t = if callee == "div" {
+                    "TtDivergence"
+                } else {
+                    "TtTimeDerivative"
+                };
+                let args = data_args.iter().map(|a| ("TotSingle", Arg::Expr(&a.value))).collect();
+                return self.op(id, parent, t, args);
+            }
+            _ => {}
+        }
+        // a function implemented by a content
+        if let Some(Sym {
+            kind: Kind::Opaque { content_id, codomain },
+            ..
+        }) = self.d().syms.get(callee).cloned()
+        {
+            let args = data_args.iter().map(|a| ("TotSingle", Arg::Expr(&a.value))).collect();
+            let (v, idx) = self.op(id, parent, "TtOpaqueFunction", args);
+            if let Some(i) = idx {
+                self.set_attr(i, "name", callee.clone());
+                self.set_attr(i, "mathModelDefContentId", content_id);
+            }
+            return (Val { shape: codomain, ..v }, idx);
+        }
+        let Some(info) = self.vocab.transformation(callee).cloned() else {
+            self.error(codes::UNKNOWN_OPERATION, format!("unknown operation `{callee}`"));
+            return (Val::lit(0.0), None);
+        };
+        let ttype = info.enum_id.clone();
+        let mut args: Vec<(&str, Arg<'_>)> = Vec::new();
+        for a in data_args {
+            args.push(("TotSingle", Arg::Expr(&a.value)));
+        }
+        // Sobel_x / Sobel_y: the direction is the operation's parameters
+        if let Some(dir) = callee.strip_prefix("Sobel_") {
+            let (dx, dy) = if dir == "x" { (1.0, 0.0) } else { (0.0, 1.0) };
+            args.push(("TotParameter", Arg::Param("SobelDx".into(), dx)));
+            args.push(("TotParameter", Arg::Param("SobelDy".into(), dy)));
+        }
+        let mut roles: Vec<(String, Arg<'_>)> = Vec::new();
+        // roles are kept apart so their names outlive `args`
+        for a in role_args {
+            let sym_name = match &a.value {
+                ExprAst::Ident { name, .. } => Some(name.as_str()),
+                _ => None,
+            };
+            match resolve_named_or_homonymous(self.vocab, &ttype, a.name.as_deref(), sym_name, self.file, a.span) {
+                Ok(RoleOrParamMatch::Role(r)) => roles.push((r.enum_id.clone(), Arg::Expr(&a.value))),
+                Ok(RoleOrParamMatch::Param(p)) => {
+                    let v = match &a.value {
+                        ExprAst::Ident { name, .. } => self.d().syms.get(name).and_then(|s| s.value),
+                        other => const_num(other),
+                    };
+                    match v {
+                        Some(v) => roles.push(("TotParameter".into(), Arg::Param(p.parameter_def_id.clone(), v))),
+                        None => self.error(
+                            codes::UNKNOWN_ROLE,
+                            format!("`{}` needs a value known in the definition", p.code),
+                        ),
+                    }
+                }
+                Err(d) => self.diags.push(d),
+            }
+        }
+        args.extend(
+            roles
+                .iter_mut()
+                .map(|(r, a)| (r.as_str(), std::mem::replace(a, Arg::Param(String::new(), 0.0)))),
+        );
+        self.op(id, parent, &ttype, args)
+    }
+
+    /// `Σ_{j∈J} e` (T3.4).
+    fn sum(&mut self, var: &str, body: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let res = (|| {
+            if let ExprAst::Binary {
+                op: BinOp::Mul,
+                left,
+                right,
+                ..
+            } = body
+            {
+                let (la, ra) = (self.axes_of(left), self.axes_of(right));
+                if la == [var] && ra == [var] {
+                    return self.op(
+                        id,
+                        parent,
+                        "TtVectorDot",
+                        vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+                    );
+                }
+                if la.len() == 2 && la[1] == var && ra == [var] {
+                    return self.op(
+                        id,
+                        parent,
+                        "TtMatrixProduct",
+                        vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+                    );
+                }
+            }
+            let axes = self.axes_of(body);
+            let dim = axes.iter().position(|a| a == var).unwrap_or(0) as f64;
+            self.op(
+                id,
+                parent,
+                "TtTensorSum",
+                vec![
+                    ("TotSingle", Arg::Expr(body)),
+                    ("TotParameter", Arg::Param("ReductionDim".into(), dim)),
+                ],
+            )
+        })();
+        let (mut v, idx) = res;
+        v.axes = self.axes_of_sum(var, body);
+        (v, idx)
+    }
+
+    fn axes_of_sum(&self, var: &str, body: &ExprAst) -> Vec<String> {
+        self.axes_of(body).into_iter().filter(|a| a != var).collect()
+    }
+
+    /// The index variables naming the axes of an expression in index notation.
+    fn axes_of(&self, e: &ExprAst) -> Vec<String> {
+        match e {
+            ExprAst::Ident { name, .. } => {
+                let name = self.subst(name);
+                if self.d().syms.contains_key(&name) {
+                    return Vec::new();
+                }
+                let mut cut = name.len();
+                while let Some(k) = name[..cut].rfind('_') {
+                    let base = &name[..k];
+                    let suffix: String = name[k + 1..]
+                        .chars()
+                        .filter(|c| !matches!(c, '{' | '}' | ','))
+                        .collect();
+                    if let Some(s) = self.d().syms.get(base)
+                        && !suffix.is_empty()
+                        && s.shape.len() == suffix.chars().count()
+                        && suffix.chars().all(|c| c.is_ascii_alphabetic())
+                    {
+                        return suffix.chars().map(|c| c.to_string()).collect();
+                    }
+                    cut = k;
+                }
+                Vec::new()
+            }
+            ExprAst::Binary { left, right, op, .. } if !is_relation(*op) => {
+                let mut a = self.axes_of(left);
+                for x in self.axes_of(right) {
+                    if !a.contains(&x) {
+                        a.push(x);
+                    }
+                }
+                a
+            }
+            ExprAst::Unary { expr, .. } | ExprAst::Sqrt { expr, .. } | ExprAst::Abs { expr, .. } => self.axes_of(expr),
+            ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } if items.len() == 1 => self.axes_of(&items[0]),
+            ExprAst::BigOp { var, body, .. } => self.axes_of_sum(var, body),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Creates the transformation `id` with these operands.
+    fn op(&mut self, id: &str, parent: Option<&str>, ttype: &str, args: Vec<(&str, Arg<'_>)>) -> (Val, Option<usize>) {
+        let mark = self.out.len();
+        let mut vals = Vec::new();
+        for (i, (role, arg)) in args.into_iter().enumerate() {
+            let oid = format!("{id}_Op_{i}");
+            let v = match arg {
+                Arg::Expr(e) => self.leaf(e, &oid, id),
+                Arg::Fixed(v) => v,
+                Arg::Param(def, value) => {
+                    self.push(
+                        "moqui.math.Parameter",
+                        &oid,
+                        vec![
+                            ("parameterId", oid.clone()),
+                            ("parameterDefId", def),
+                            ("numericValue", fmt_num(value)),
+                        ],
+                    );
+                    Val {
+                        opd: Opd::Param(oid.clone()),
+                        shape: Vec::new(),
+                        axes: vec!["#param".into()],
+                    }
+                }
+            };
+            vals.push((role, v));
+        }
+        let shape = self.result_shape(ttype, &vals);
+        self.finish_op(mark, id, parent, ttype, vals, shape)
+    }
+
+    fn finish_op(
+        &mut self,
+        mark: usize,
+        id: &str,
+        parent: Option<&str>,
+        ttype: &str,
+        vals: Vec<(&str, Val)>,
+        shape: Vec<Dim>,
+    ) -> (Val, Option<usize>) {
+        let mut a: Attrs = vec![("transformationId", id.into())];
+        a.extend(parent.map(|p| ("parentTransformationId", p.to_string())));
+        a.push(("transformationTypeEnumId", ttype.into()));
+        let rec = IrRecord {
+            entity: "moqui.math.Transformation".into(),
+            attrs: a.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
+            id: id.into(),
+            span: self.span,
+        };
+        // the transformation before its children, its operands after them
+        self.out.insert(mark, rec);
+        for (i, (role, v)) in vals.iter().enumerate() {
+            self.place(id, i, role, v);
+        }
+        (
+            Val {
+                opd: Opd::Trans(id.into()),
+                shape,
+                axes: Vec::new(),
+            },
+            Some(mark),
+        )
+    }
+
+    fn result_shape(&self, ttype: &str, vals: &[(&str, Val)]) -> Vec<Dim> {
+        let first = vals.first().map(|(_, v)| v.shape.clone()).unwrap_or_default();
+        match ttype {
+            "TtMatrixProduct" => {
+                let l = &vals[0].1.shape;
+                let r = &vals[1].1.shape;
+                matmul_shape(l, r)
+            }
+            "TtTensorAdd" | "TtTensorSub" | "TtTensorMul" | "TtTensorDiv" => {
+                broadcast(&vals[0].1.shape, &vals[1].1.shape)
+            }
+            "TtFilter2D" => vals[1].1.shape.clone(),
+            "TtVectorDot" | "TtNorm" | "TtTensorSum" => Vec::new(),
+            _ => first,
+        }
+    }
+
+    /// Writes operand `i` of `tid` (and the `Parameter` of a literal).
+    fn place(&mut self, tid: &str, i: usize, role: &str, v: &Val) {
+        let oid = format!("{tid}_Op_{i}");
+        let opd = match &v.opd {
+            Opd::Lit(x) => {
+                self.push(
+                    "moqui.math.Parameter",
+                    &oid,
+                    vec![
+                        ("parameterId", oid.clone()),
+                        ("parameterDefId", "PdGenericDecimal".into()),
+                        ("numericValue", fmt_num(*x)),
+                    ],
+                );
+                Opd::Param(oid.clone())
+            }
+            other => other.clone(),
+        };
+        let role = self.typed_role(role, &opd);
+        self.operand_record(tid, i, &role, &opd);
+    }
+
+    fn operand_record(&mut self, tid: &str, i: usize, role: &str, opd: &Opd) {
+        let (field, value) = match opd {
+            Opd::Trans(x) => ("operandTransformationId", x),
+            Opd::Param(x) => ("operandParameterId", x),
+            Opd::Vector(x) => ("operandVectorId", x),
+            Opd::Matrix(x) => ("operandMatrixId", x),
+            Opd::Tensor(x) => ("operandTensorId", x),
+            Opd::Enum(x) => ("operandEnumId", x),
+            Opd::Lit(_) => unreachable!("literals are placed as parameters"),
+        };
+        self.push(
+            "moqui.math.TransformationOperand",
+            &format!("{tid}#{i}"),
+            vec![
+                ("transformationId", tid.into()),
+                ("operandIndex", i.to_string()),
+                ("operandTypeEnumId", role.into()),
+                (field, value.clone()),
+            ],
+        );
+    }
+
+    /// A role takes its typed variant (`TotLeftMatrix`) when the operand is an array and the seed
+    /// has one; its generic one otherwise (Language.md 8.4).
+    fn typed_role(&self, role: &str, opd: &Opd) -> String {
+        let mut base = role.to_string();
+        if let Some(info) = self.vocab.enum_info(role)
+            && let Some(p) = &info.parent_enum_id
+        {
+            for k in ["Matrix", "Vector", "Tensor"] {
+                if role == format!("{p}{k}") {
+                    base = p.clone();
+                }
+            }
+        }
+        let kind = match opd {
+            Opd::Matrix(_) => "Matrix",
+            Opd::Vector(_) => "Vector",
+            Opd::Tensor(_) => "Tensor",
+            _ => return base,
+        };
+        let typed = format!("{base}{kind}");
+        if self.vocab.enum_info(&typed).is_some() {
+            typed
+        } else if base != role && self.vocab.enum_info(role).is_some() && role.ends_with(kind) {
+            role.to_string()
+        } else {
+            base
+        }
+    }
+
+    // ----------------------------------------------------------------- shapes
+
+    fn shape_of(&self, e: &ExprAst) -> Vec<Dim> {
+        match e {
+            ExprAst::Number { .. } => Vec::new(),
+            ExprAst::Ident { name, .. } => {
+                let n = self.subst(name);
+                if let Some(s) = self.d().syms.get(&n) {
+                    return s.shape.clone();
+                }
+                if let Some(base) = n.strip_suffix('ᵀ')
+                    && let Some(s) = self.d().syms.get(base)
+                {
+                    let mut sh = s.shape.clone();
+                    sh.reverse();
+                    return sh;
+                }
+                Vec::new()
+            }
+            ExprAst::Binary { op, left, right, .. } => {
+                let (l, r) = (self.shape_of(left), self.shape_of(right));
+                match op {
+                    BinOp::Mul => {
+                        if l.is_empty() || r.is_empty() || !self.axes_of(e).is_empty() {
+                            broadcast(&l, &r)
+                        } else {
+                            matmul_shape(&l, &r)
                         }
                     }
-                    DeclAst::Value { name, expr, span } => {
-                        if let ExprAst::MatrixLit { rows, .. } = expr {
-                            let mat_id = register_sym_id(def_id, name, file, *span, ids, diags);
-                            let r = rows.len();
-                            let c = rows.first().map(|row| row.len()).unwrap_or(0);
-                            let mut attrs = BTreeMap::new();
-                            attrs.insert("matrixId".into(), mat_id.clone());
-                            attrs.insert("symbol".into(), name.clone());
-                            attrs.insert("rows".into(), r.to_string());
-                            attrs.insert("cols".into(), c.to_string());
-                            attrs.insert("domainSpaceEnumId".into(), "DimX".into());
-                            attrs.insert("codomainSpaceEnumId".into(), "DimY".into());
-                            attrs.insert("purposeEnumId".into(), "MpOriginal".into());
-                            ir.records.push(IrRecord {
-                                entity: "moqui.math.Matrix".into(),
-                                attrs,
-                                id: mat_id.clone(),
-                                span: *span,
-                            });
-                            for (ri, row) in rows.iter().enumerate() {
-                                for (ci, cell) in row.iter().enumerate() {
-                                    if let ExprAst::Number { value, .. } = cell {
-                                        let cid = register_sym_id(
-                                            &mat_id,
-                                            &format!("{ri}_{ci}"),
-                                            file,
-                                            *span,
-                                            ids,
-                                            diags,
-                                        );
-                                        let mut cattrs = BTreeMap::new();
-                                        cattrs.insert("matrixComponentId".into(), cid.clone());
-                                        cattrs.insert("matrixId".into(), mat_id.clone());
-                                        cattrs.insert("rowIndex".into(), ri.to_string());
-                                        cattrs.insert("colIndex".into(), ci.to_string());
-                                        cattrs.insert(
-                                            "componentTypeEnumId".into(),
-                                            "MctCanonical".into(),
-                                        );
-                                        cattrs.insert("realValue".into(), value.to_string());
-                                        ir.records.push(IrRecord {
-                                            entity: "moqui.math.MatrixComponent".into(),
-                                            attrs: cattrs,
-                                            id: cid,
-                                            span: *span,
-                                        });
-                                    }
-                                }
+                    BinOp::Add | BinOp::Sub | BinOp::Hadamard | BinOp::Div => broadcast(&l, &r),
+                    BinOp::Conv => r,
+                    BinOp::Pow => l,
+                    BinOp::Outer => [l, r].concat(),
+                    _ => Vec::new(),
+                }
+            }
+            ExprAst::Unary { op, expr, .. } => match op {
+                UnOp::Nabla if self.shape_of(expr).is_empty() => {
+                    vec![Dim::N(self.d().mesh_dim.unwrap_or(3))]
+                }
+                _ => self.shape_of(expr),
+            },
+            ExprAst::Postfix {
+                op: PostfixOp::Transpose,
+                expr,
+                ..
+            } => {
+                let mut s = self.shape_of(expr);
+                s.reverse();
+                s
+            }
+            ExprAst::Postfix { expr, .. } | ExprAst::Sqrt { expr, .. } | ExprAst::Abs { expr, .. } => {
+                self.shape_of(expr)
+            }
+            ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } if items.len() == 1 => {
+                self.shape_of(&items[0])
+            }
+            ExprAst::Call { callee, data_args, .. } => {
+                if let Some(Sym {
+                    kind: Kind::Opaque { codomain, .. },
+                    ..
+                }) = self.d().syms.get(callee)
+                {
+                    return codomain.clone();
+                }
+                if callee == "div" {
+                    return Vec::new();
+                }
+                data_args.first().map(|a| self.shape_of(&a.value)).unwrap_or_default()
+            }
+            ExprAst::Index { target, indices, .. } if indices.len() == 1 && indices[0].end.is_none() => {
+                let w = self.shape_of(target);
+                let mut s = self.shape_of(&indices[0].start);
+                s.extend(w.last().cloned());
+                s
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    // ----------------------------------------------------------------- models
+
+    fn model(&mut self, m: &ModelAst) {
+        self.span = m.span;
+        let mut info = if let Some(base) = self.models.get(&m.target) {
+            base.clone()
+        } else if self.defs.contains_key(&m.target) {
+            ModelInfo {
+                def: m.target.clone(),
+                ..Default::default()
+            }
+        } else {
+            self.error(
+                codes::UNDECLARED_SYMBOL,
+                format!("`{}` is neither a definition nor a model", m.target),
+            );
+            return;
+        };
+        if let Some(s) = &m.solving_method {
+            info.solving = self.enum_name("MathModelSolvingMethod", s);
+        }
+        let def = self.defs.get(&info.def).cloned().expect("definition");
+        for inst in &m.instances {
+            match inst {
+                InstanceAst::Where { bindings, span } => {
+                    self.span = *span;
+                    for b in bindings {
+                        self.binding(&def, b, &mut info.values);
+                    }
+                }
+                InstanceAst::WhereIn {
+                    dir,
+                    verified_by,
+                    loads,
+                    span,
+                } => {
+                    self.span = *span;
+                    let key = verified_by.as_ref().map(|v| format!("{dir}{v}"));
+                    let mut plain = Vec::new();
+                    let mut family = Vec::new();
+                    for line in loads {
+                        for (s, f) in &line.loads {
+                            if line.quantifier.is_some() && s.contains('⁽') {
+                                family.push((s.clone(), f.clone(), line.quantifier.clone()));
+                            } else {
+                                plain.push((s.clone(), f.clone()));
+                            }
+                        }
+                    }
+                    for (s, f) in plain {
+                        set_value(
+                            &mut info.values,
+                            s,
+                            Value::Load {
+                                location: format!("{dir}{f}"),
+                                key: key.clone(),
+                            },
+                        );
+                    }
+                    if let Some((_, _, Some(q))) = family.first() {
+                        let values = match def.syms.get(&match &q.set {
+                            ExprAst::Ident { name, .. } => name.clone(),
+                            _ => String::new(),
+                        }) {
+                            Some(Sym {
+                                kind: Kind::Set { members, .. },
+                                ..
+                            }) => members.iter().filter_map(|m| m.parse::<i64>().ok()).collect(),
+                            _ => Vec::new(),
+                        };
+                        for v in values {
+                            for (s, f, _) in &family {
+                                let sym = s.replace("⁽ˡ⁾", &format!("⁽{}⁾", superscript(v)));
+                                let file = f.replace("{ℓ}", &v.to_string()).replace("{l}", &v.to_string());
+                                set_value(
+                                    &mut info.values,
+                                    sym,
+                                    Value::Load {
+                                        location: format!("{dir}{file}"),
+                                        key: key.clone(),
+                                    },
+                                );
+                            }
+                        }
+                    }
+                }
+                InstanceAst::StartingFrom { bindings, span } => {
+                    self.span = *span;
+                    for b in bindings {
+                        if let Some(v) = const_num(&b.value) {
+                            for t in &b.targets {
+                                info.start.retain(|(n, _)| n != t);
+                                info.start.push((t.clone(), v));
                             }
                         }
                     }
                 }
             }
         }
-        StmtAst::Define {
-            lhs,
-            expr,
-            label,
-            span,
-        } => {
-            let sym = match lhs {
-                DefineLhs::Single(s) => s.clone(),
-                DefineLhs::Function { name, .. } => name.clone(),
-                DefineLhs::Multi(v) => v.first().cloned().unwrap_or_else(|| "multi".into()),
-                DefineLhs::Tucker { core, .. } => core.clone(),
-            };
-            let tf_id = register_sym_id(def_id, &format!("{sym}_tf"), file, *span, ids, diags);
-            // Canonical pattern recognition: x W + b -> TtAffine
-            let tt_id = if is_affine_pattern(expr) {
-                "TtAffine".to_string()
-            } else {
-                infer_transformation_type(expr, vocab)
-            };
-            let mut attrs = BTreeMap::new();
-            attrs.insert("transformationId".into(), tf_id.clone());
-            attrs.insert("symbol".into(), sym);
-            attrs.insert("transformationTypeEnumId".into(), tt_id);
-            if let Some(lbl) = label {
-                attrs.insert("name".into(), lbl.clone());
+        self.emit_model(&m.name, &def, &info);
+        self.ir_models.push(m.name.clone());
+        self.models.insert(m.name.clone(), info);
+    }
+
+    fn binding(&mut self, def: &DefInfo, b: &BindingAst, values: &mut Vec<(String, Value)>) {
+        self.span = b.span;
+        // (a, b) = (1, 2)
+        if b.targets.len() > 1 {
+            if let ExprAst::Tuple { items, .. } = &b.value {
+                for (t, e) in b.targets.iter().zip(items) {
+                    if let Some(v) = const_num(e) {
+                        set_value(values, t.clone(), Value::Num(v));
+                    }
+                }
             }
-            ir.records.push(IrRecord {
-                entity: "moqui.math.Transformation".into(),
-                attrs,
-                id: tf_id,
-                span: *span,
-            });
+            return;
         }
-        StmtAst::Objective {
-            maximize,
-            span,
+        let target = &b.targets[0];
+        let Some(sym) = def.syms.get(target) else {
+            self.error(
+                codes::UNDECLARED_SYMBOL,
+                format!("`{target}` is not declared in `{}`", def.id),
+            );
+            return;
+        };
+        match (&sym.kind, &b.value) {
+            (Kind::Box { low, high }, e) => {
+                let mut factors = Vec::new();
+                flatten_cross(e, &mut factors);
+                for (k, f) in factors.iter().enumerate() {
+                    if let ExprAst::Interval { low: l, high: h, .. } = f {
+                        if let (Some(n), Some(v)) = (low.get(k), const_num(l)) {
+                            set_value(values, n.clone(), Value::Num(v));
+                        }
+                        if let (Some(n), Some(v)) = (high.get(k), const_num(h)) {
+                            set_value(values, n.clone(), Value::Num(v));
+                        }
+                    }
+                }
+            }
+            (Kind::Scalar, e) => match const_num(e) {
+                Some(v) => set_value(values, target.clone(), Value::Num(v)),
+                None => self.error(codes::SYNTAX_ERROR, format!("`{target}` needs a number")),
+            },
+            (_, ExprAst::Tuple { items, .. }) => {
+                let v = items.iter().map(|e| const_num(e).unwrap_or(0.0)).collect();
+                set_value(values, target.clone(), Value::Array(v));
+            }
+            (_, ExprAst::MatrixLit { rows, .. }) => {
+                let v = rows.iter().flatten().map(|e| const_num(e).unwrap_or(0.0)).collect();
+                set_value(values, target.clone(), Value::Array(v));
+            }
+            _ => self.error(
+                codes::SYNTAX_ERROR,
+                format!("`{target}` has a value the translator does not map"),
+            ),
+        }
+    }
+
+    fn emit_model(&mut self, name: &str, def: &DefInfo, info: &ModelInfo) {
+        let mut a: Attrs = vec![("mathModelId", name.into()), ("mathModelDefId", def.id.clone())];
+        a.extend(info.solving.clone().map(|s| ("solvingMethodEnumId", s)));
+        self.push("moqui.math.MathModel", name, a);
+        let mut links: Vec<Link> = def.links.iter().chain(def.opt_links.iter()).cloned().collect();
+        let prefix = format!("{}_", def.id);
+        for (sym_name, value) in &info.values {
+            let Some(sym) = def.syms.get(sym_name) else { continue };
+            match (value, &sym.kind) {
+                (Value::Num(v), Kind::Scalar) => {
+                    let code = sym.code.clone().unwrap_or_default();
+                    let pid = format!("{name}.{code}");
+                    let mut a: Attrs = vec![
+                        ("parameterId", pid.clone()),
+                        ("parameterDefId", sym.def_id.clone().unwrap_or_default()),
+                        ("parameterAlias", sym_name.clone()),
+                        ("mathModelId", name.into()),
+                        ("numericValue", fmt_num(*v)),
+                    ];
+                    a.extend(sym.uom.clone().map(|u| ("parameterUomId", u)));
+                    self.push("moqui.math.Parameter", &pid, a);
+                }
+                (v, kind) => {
+                    let local = sym.id.strip_prefix(&prefix).unwrap_or(&sym.id);
+                    let oid = format!("{name}_{local}");
+                    let (dt, field) = data_field(kind);
+                    match kind {
+                        Kind::Vector => {
+                            self.push(
+                                "moqui.math.Vector",
+                                &oid,
+                                vec![
+                                    ("vectorId", oid.clone()),
+                                    ("parentVectorId", sym.id.clone()),
+                                    ("dimension", sym.shape[0].size().to_string()),
+                                ],
+                            );
+                            if let Value::Array(xs) = v {
+                                self.vector_components(&oid, xs);
+                            }
+                        }
+                        Kind::Matrix => {
+                            let (r, c) = (sym.shape[0].size(), sym.shape[1].size());
+                            self.push(
+                                "moqui.math.Matrix",
+                                &oid,
+                                vec![
+                                    ("matrixId", oid.clone()),
+                                    ("rows", r.to_string()),
+                                    ("cols", c.to_string()),
+                                    ("matrixTypeEnumId", "MtDense".into()),
+                                    ("domainSpaceEnumId", space(c).into()),
+                                    ("codomainSpaceEnumId", space(r).into()),
+                                    ("parentMatrixId", sym.id.clone()),
+                                ],
+                            );
+                            if let Value::Array(xs) = v {
+                                let rows: Vec<Vec<f64>> = xs.chunks(c.max(1) as usize).map(|r| r.to_vec()).collect();
+                                self.matrix_components(&oid, &rows);
+                            }
+                        }
+                        _ => {
+                            self.tensor_record(&oid, None, &sym.shape, sym.elem, Some(&sym.id));
+                            if let Value::Array(xs) = v {
+                                self.tensor_elements(&oid, &sym.shape, xs);
+                            }
+                        }
+                    }
+                    if let Value::Load { location, key } = v {
+                        let (entity, cid_field, obj_field) = match kind {
+                            Kind::Vector => ("moqui.math.VectorContent", "vectorContentId", "vectorId"),
+                            Kind::Matrix => ("moqui.math.MatrixContent", "matrixContentId", "matrixId"),
+                            _ => ("moqui.math.TensorContent", "tensorContentId", "tensorId"),
+                        };
+                        let ext = location.rsplit('.').next().unwrap_or_default();
+                        let mut cap = ext.to_string();
+                        if let Some(f) = cap.get_mut(0..1) {
+                            f.make_ascii_uppercase();
+                        }
+                        let ctype = self.enum_name("TensorContentType", &cap);
+                        let mut a: Attrs = vec![
+                            (cid_field, oid.clone()),
+                            (obj_field, oid.clone()),
+                            ("contentLocation", location.clone()),
+                        ];
+                        a.extend(key.clone().map(|k| ("contentKey", k)));
+                        a.extend(ctype.map(|c| ("contentTypeEnumId", c)));
+                        self.push(entity, &oid, a);
+                    }
+                    links.push(Link::purposed(dt, "MmdpModelParams", field, &oid));
+                }
+            }
+        }
+        if !info.start.is_empty() {
+            let vid = format!("{name}_InitialPoint");
+            let comps: Vec<Result<f64, String>> = def
+                .unknowns
+                .iter()
+                .map(|u| {
+                    info.start
+                        .iter()
+                        .find(|(n, _)| n == u)
+                        .map(|(_, v)| *v)
+                        .ok_or_else(|| u.clone())
+                })
+                .collect();
+            self.mixed_vector(&vid, "Initial Point", None, &comps, None);
+            links.push(Link::purposed("MmdtVector", "MmdpInitialCondition", "vectorId", &vid));
+        }
+        for (n, l) in links.iter().enumerate() {
+            let did = format!("{name}_Data_{}", n + 1);
+            let mut a: Attrs = vec![
+                ("mathModelDataId", did.clone()),
+                ("mathModelId", name.into()),
+                ("sequenceNum", (n + 1).to_string()),
+            ];
+            a.extend(l.data_type.map(|d| ("dataTypeEnumId", d.to_string())));
+            a.extend(l.purpose.clone().map(|p| ("purposeEnumId", p)));
+            if let Some(id) = &l.id {
+                a.push((l.field, id.clone()));
+            }
+            a.extend(l.uom.clone().map(|u| ("uomId", u)));
+            a.extend(l.mesh_group.clone().map(|g| ("meshGroupId", g)));
+            self.push("moqui.math.MathModelData", &did, a);
+        }
+    }
+
+    // ----------------------------------------------------------------- graphs, categories
+
+    fn graph(&mut self, g: &GraphAst) {
+        self.span = g.span;
+        let gid = g.name.clone();
+        let mut a: Attrs = vec![("graphId", gid.clone())];
+        a.extend(g.label.clone().map(|l| ("name", l)));
+        if !g.edges.is_empty() {
+            a.push(("graphTypeEnumId", "GtDirected".into()));
+        }
+        self.push("moqui.math.Graph", &gid, a);
+        let vid = |v: &str| format!("{gid}_{}", transliterate_ascii(v));
+        for (v, label, span) in &g.vertices {
+            self.span = *span;
+            let id = vid(v);
+            self.push(
+                "moqui.math.GraphVertex",
+                &id,
+                vec![
+                    ("graphVertexId", id.clone()),
+                    ("graphId", gid.clone()),
+                    ("label", label.clone().unwrap_or_else(|| v.clone())),
+                ],
+            );
+        }
+        for (u, r, v, span) in &g.edges {
+            self.span = *span;
+            let id = format!(
+                "{gid}_{}_{}_{}",
+                transliterate_ascii(u),
+                transliterate_ascii(r),
+                transliterate_ascii(v)
+            );
+            self.push(
+                "moqui.math.GraphEdge",
+                &id,
+                vec![
+                    ("graphEdgeId", id.clone()),
+                    ("graphId", gid.clone()),
+                    ("edgeTypeEnumId", "GetDirected".into()),
+                    ("fromVertexId", vid(u)),
+                    ("toVertexId", vid(v)),
+                    ("isDirected", "Y".into()),
+                    ("label", r.clone()),
+                ],
+            );
+        }
+        let mut seen = HashSet::new();
+        for (f, v, value, span) in &g.attributes {
+            self.span = *span;
+            let def_id = format!("{gid}_{}", transliterate_ascii(f));
+            if seen.insert(f.clone()) {
+                self.push(
+                    "moqui.math.ParameterDef",
+                    &def_id,
+                    vec![
+                        ("parameterDefId", def_id.clone()),
+                        ("parameterTypeEnumId", "PtText".into()),
+                        ("purposeEnumId", "PpMathModel".into()),
+                        ("parameterCode", f.clone()),
+                        ("parameterName", f.clone()),
+                    ],
+                );
+            }
+            let pid = format!("{}.{f}", vid(v));
+            let text = match value {
+                ExprAst::StringLit { value, .. } => value.clone(),
+                other => print_expr(other),
+            };
+            self.push(
+                "moqui.math.Parameter",
+                &pid,
+                vec![
+                    ("parameterId", pid.clone()),
+                    ("parameterDefId", def_id),
+                    ("parameterAlias", f.clone()),
+                    ("graphVertexId", vid(v)),
+                    ("textValue", text),
+                ],
+            );
+        }
+    }
+
+    fn category(&mut self, c: &CategoryAst) {
+        self.span = c.span;
+        let cid = c.name.clone();
+        let ctype = self.enum_name("CategoryType", &c.cat_type);
+        let mut a: Attrs = vec![("categoryId", cid.clone())];
+        a.extend(c.label.clone().map(|l| ("categoryName", l)));
+        a.extend(ctype.map(|t| ("categoryTypeEnumId", t)));
+        self.push("moqui.math.ct.Category", &cid, a);
+        let oid = |o: &str| format!("{cid}_{}", transliterate_ascii(o));
+        for (o, label, span) in &c.objects {
+            self.span = *span;
+            let id = oid(o);
+            let mut a: Attrs = vec![
+                ("categoryObjectId", id.clone()),
+                ("categoryId", cid.clone()),
+                ("objectName", transliterate_ascii(o)),
+                ("objectSymbol", o.clone()),
+            ];
+            a.extend(label.clone().map(|l| ("description", l)));
+            self.push("moqui.math.ct.CategoryObject", &id, a);
+        }
+        for (p, factors, span) in &c.products {
+            self.span = *span;
+            let pid = oid(p);
+            let pname = transliterate_ascii(p);
+            self.push(
+                "moqui.math.ct.CategoryObject",
+                &pid,
+                vec![
+                    ("categoryObjectId", pid.clone()),
+                    ("categoryId", cid.clone()),
+                    ("objectName", pname.clone()),
+                    ("objectSymbol", p.clone()),
+                ],
+            );
+            let shape = format!("{pid}_Shape");
+            self.push(
+                "moqui.math.ct.Category",
+                &shape,
+                vec![
+                    ("categoryId", shape.clone()),
+                    ("categoryName", format!("{pname} product shape")),
+                    ("categoryTypeEnumId", "CtDiscrete".into()),
+                ],
+            );
+            for i in 0..factors.len() {
+                let so = format!("{shape}_{i}");
+                self.push(
+                    "moqui.math.ct.CategoryObject",
+                    &so,
+                    vec![
+                        ("categoryObjectId", so.clone()),
+                        ("categoryId", shape.clone()),
+                        ("objectName", i.to_string()),
+                    ],
+                );
+            }
+            let fid = format!("{pid}_Diagram");
+            self.push(
+                "moqui.math.ct.Functor",
+                &fid,
+                vec![
+                    ("functorId", fid.clone()),
+                    ("functorTypeEnumId", "FtDiagram".into()),
+                    ("functorName", format!("{pname} product diagram")),
+                    ("sourceCategoryId", shape.clone()),
+                    ("targetCategoryId", cid.clone()),
+                ],
+            );
+            for (i, f) in factors.iter().enumerate() {
+                self.push(
+                    "moqui.math.ct.FunctorObjectMapping",
+                    &format!("{fid}#{i}"),
+                    vec![
+                        ("functorId", fid.clone()),
+                        ("sourceObjectId", format!("{shape}_{i}")),
+                        ("targetObjectId", oid(f)),
+                    ],
+                );
+            }
+            self.push(
+                "moqui.math.ct.UniversalConstruction",
+                &pid,
+                vec![
+                    ("universalConstructionId", pid.clone()),
+                    ("categoryId", cid.clone()),
+                    ("constructionTypeEnumId", "UcProduct".into()),
+                    ("diagramFunctorId", fid.clone()),
+                    ("universalObjectId", pid.clone()),
+                ],
+            );
+        }
+        let mut ends: HashMap<String, (String, String)> = HashMap::new();
+        for (f, src, tgt, service, span) in &c.morphisms {
+            self.span = *span;
+            let id = oid(f);
+            let mut a: Attrs = vec![
+                ("morphismId", id.clone()),
+                ("categoryId", cid.clone()),
+                ("sourceObjectId", oid(src)),
+                ("targetObjectId", oid(tgt)),
+                ("morphismName", transliterate_ascii(f)),
+                ("morphismSymbol", f.clone()),
+            ];
+            a.extend(service.clone().map(|s| ("serviceName", s)));
+            self.push("moqui.math.ct.Morphism", &id, a);
+            ends.insert(f.clone(), (oid(src), oid(tgt)));
+        }
+        for (g, parts, span) in &c.compositions {
+            self.span = *span;
+            let id = oid(g);
+            // application order: right to left
+            let applied: Vec<&String> = parts.iter().rev().collect();
+            let src = applied.first().and_then(|f| ends.get(*f)).map(|e| e.0.clone());
+            let tgt = applied.last().and_then(|f| ends.get(*f)).map(|e| e.1.clone());
+            let mut a: Attrs = vec![("morphismId", id.clone()), ("categoryId", cid.clone())];
+            a.extend(src.clone().map(|s| ("sourceObjectId", s)));
+            a.extend(tgt.clone().map(|t| ("targetObjectId", t)));
+            a.push(("morphismName", transliterate_ascii(g)));
+            a.push(("morphismSymbol", g.clone()));
+            self.push("moqui.math.ct.Morphism", &id, a);
+            if let (Some(s), Some(t)) = (src, tgt) {
+                ends.insert(g.clone(), (s, t));
+            }
+            self.push(
+                "moqui.math.ct.MorphismComposition",
+                &id,
+                vec![
+                    ("morphismId", id.clone()),
+                    (
+                        "compositionTypeEnumId",
+                        if parts.len() == 2 { "McBinary" } else { "McNary" }.into(),
+                    ),
+                ],
+            );
+            for (k, f) in applied.iter().enumerate() {
+                self.push(
+                    "moqui.math.ct.MorphismCompositionComponent",
+                    &format!("{id}#{k}"),
+                    vec![
+                        ("morphismId", id.clone()),
+                        ("componentSeqId", format!("{:02}", k + 1)),
+                        ("componentMorphismId", oid(f)),
+                        ("sequenceNum", (k + 1).to_string()),
+                    ],
+                );
+            }
+        }
+    }
+}
+
+impl Link {
+    fn trans(id: &str, purpose: Option<&str>) -> Self {
+        Self {
+            data_type: Some("MmdtTransformation"),
+            purpose: purpose.map(str::to_string),
+            field: "transformationId",
+            id: Some(id.into()),
+            uom: None,
+            mesh_group: None,
+        }
+    }
+    fn output(dt: &'static str, field: &'static str, id: &str) -> Self {
+        Self::purposed(dt, "MmdpModelOutputs", field, id)
+    }
+    fn purposed(dt: &'static str, purpose: &str, field: &'static str, id: &str) -> Self {
+        Self {
+            data_type: Some(dt),
+            purpose: Some(purpose.into()),
+            field,
+            id: Some(id.into()),
+            uom: None,
+            mesh_group: None,
+        }
+    }
+}
+
+fn set_value(values: &mut Vec<(String, Value)>, name: String, v: Value) {
+    values.retain(|(n, _)| *n != name);
+    values.push((name, v));
+}
+
+fn data_field(kind: &Kind) -> (&'static str, &'static str) {
+    match kind {
+        Kind::Vector => ("MmdtVector", "vectorId"),
+        Kind::Matrix => ("MmdtMatrix", "matrixId"),
+        _ => ("MmdtTensor", "tensorId"),
+    }
+}
+
+/// Rank 1 is a vector, rank 2 a matrix; a tensor for rank ≥ 3, integer or boolean elements, or an
+/// axis given by a set or by a scalar without value.
+fn array_kind(shape: &[Dim], elem: Elem) -> Kind {
+    let plain = shape.iter().all(|d| matches!(d, Dim::N(_))) && elem == Elem::Real;
+    match shape.len() {
+        1 if plain => Kind::Vector,
+        2 if plain => Kind::Matrix,
+        _ => Kind::Tensor,
+    }
+}
+
+fn elem_of(kind: &DomainKind) -> Elem {
+    match kind {
+        DomainKind::Int | DomainKind::Nat => Elem::Int,
+        DomainKind::Bool => Elem::Bool,
+        _ => Elem::Real,
+    }
+}
+
+fn is_relation(op: BinOp) -> bool {
+    matches!(
+        op,
+        BinOp::Eq | BinOp::Le | BinOp::Ge | BinOp::Lt | BinOp::Gt | BinOp::Ne
+    )
+}
+
+fn const_num(e: &ExprAst) -> Option<f64> {
+    match e {
+        ExprAst::Number { value, .. } => Some(*value),
+        ExprAst::Unary {
+            op: UnOp::Neg, expr, ..
+        } => const_num(expr).map(|v| -v),
+        _ => None,
+    }
+}
+
+fn broadcast(l: &[Dim], r: &[Dim]) -> Vec<Dim> {
+    if l.len() >= r.len() { l.to_vec() } else { r.to_vec() }
+}
+
+fn matmul_shape(l: &[Dim], r: &[Dim]) -> Vec<Dim> {
+    if l.is_empty() || r.is_empty() {
+        return broadcast(l, r);
+    }
+    let mut s = l[..l.len() - 1].to_vec();
+    if r.len() >= 2 {
+        s.push(r[r.len() - 1].clone());
+    }
+    s
+}
+
+fn flatten_add<'e>(e: &'e ExprAst, out: &mut Vec<&'e ExprAst>) {
+    match e {
+        ExprAst::Binary {
+            op: BinOp::Add,
+            left,
+            right,
             ..
         } => {
-            let tf_id = register_sym_id(def_id, "objective", file, *span, ids, diags);
-            let mut attrs = BTreeMap::new();
-            attrs.insert("transformationId".into(), tf_id.clone());
-            attrs.insert(
-                "transformationTypeEnumId".into(),
-                if *maximize {
-                    "TtMaximize"
-                } else {
-                    "TtMinimize"
-                }
-                .into(),
-            );
-            ir.records.push(IrRecord {
-                entity: "moqui.math.Transformation".into(),
-                attrs,
-                id: tf_id,
-                span: *span,
-            });
+            flatten_add(left, out);
+            out.push(right);
         }
-        StmtAst::Constraints { items, .. } => {
-            for (idx, c) in items.iter().enumerate() {
-                let sym = c
-                    .label
-                    .clone()
-                    .unwrap_or_else(|| format!("c_{}", idx + 1));
-                let tf_id = register_sym_id(def_id, &sym, file, c.span, ids, diags);
-                let mut attrs = BTreeMap::new();
-                attrs.insert("transformationId".into(), tf_id.clone());
-                attrs.insert("symbol".into(), sym);
-                attrs.insert("transformationTypeEnumId".into(), "TtLessEqual".into());
-                attrs.insert("purposeEnumId".into(), "TpConstraint".into());
-                ir.records.push(IrRecord {
-                    entity: "moqui.math.Transformation".into(),
-                    attrs,
-                    id: tf_id,
-                    span: c.span,
-                });
-            }
+        other => out.push(other),
+    }
+}
+
+fn flatten_cross<'e>(e: &'e ExprAst, out: &mut Vec<&'e ExprAst>) {
+    match e {
+        ExprAst::Binary {
+            op: BinOp::Cross,
+            left,
+            right,
+            ..
+        } => {
+            flatten_cross(left, out);
+            flatten_cross(right, out);
         }
+        other => out.push(other),
+    }
+}
+
+fn flatten_union(e: &ExprAst, out: &mut Vec<String>) {
+    match e {
+        ExprAst::Binary {
+            op: BinOp::Union,
+            left,
+            right,
+            ..
+        } => {
+            flatten_union(left, out);
+            flatten_union(right, out);
+        }
+        ExprAst::Ident { name, .. } => out.push(name.clone()),
         _ => {}
     }
 }
 
-fn lower_symbol_decl(
-    def_id: &str,
-    name: &str,
-    domain: &DomainAst,
-    file: &str,
-    ids: &mut IdRegistry,
-    ir: &mut IrFile,
-    diags: &mut Vec<Diagnostic>,
-) {
-    let id = register_sym_id(def_id, name, file, domain.span, ids, diags);
-    if domain.shape.len() == 2 {
-        let mut attrs = BTreeMap::new();
-        attrs.insert("matrixId".into(), id.clone());
-        attrs.insert("symbol".into(), name.to_string());
-        attrs.insert(
-            "rows".into(),
-            domain.shape[0].parse::<usize>().unwrap_or(1).to_string(),
-        );
-        attrs.insert(
-            "cols".into(),
-            domain.shape[1].parse::<usize>().unwrap_or(1).to_string(),
-        );
-        attrs.insert("domainSpaceEnumId".into(), "DimX".into());
-        attrs.insert("codomainSpaceEnumId".into(), "DimY".into());
-        attrs.insert("purposeEnumId".into(), "MpOriginal".into());
-        ir.records.push(IrRecord {
-            entity: "moqui.math.Matrix".into(),
-            attrs,
-            id,
-            span: domain.span,
-        });
-    } else if domain.shape.len() == 1 {
-        let mut attrs = BTreeMap::new();
-        attrs.insert("vectorId".into(), id.clone());
-        attrs.insert("symbol".into(), name.to_string());
-        attrs.insert(
-            "dimensions".into(),
-            domain.shape[0].parse::<usize>().unwrap_or(1).to_string(),
-        );
-        ir.records.push(IrRecord {
-            entity: "moqui.math.Vector".into(),
-            attrs,
-            id,
-            span: domain.span,
-        });
+/// The families of a definition: bases of symbols declared `∀ ℓ` or used with `⁽ˡ⁾` in a block.
+fn collect_families(body: &[DefBodyItem], out: &mut HashSet<String>) {
+    fn from_name(n: &str, out: &mut HashSet<String>) {
+        if let Some(i) = n.find("⁽ˡ") {
+            out.insert(n[..i].to_string());
+        }
+    }
+    fn expr(e: &ExprAst, out: &mut HashSet<String>) {
+        match e {
+            ExprAst::Ident { name, .. } => from_name(name, out),
+            ExprAst::Binary { left, right, .. } => {
+                expr(left, out);
+                expr(right, out);
+            }
+            ExprAst::Unary { expr: x, .. }
+            | ExprAst::Postfix { expr: x, .. }
+            | ExprAst::Sqrt { expr: x, .. }
+            | ExprAst::Abs { expr: x, .. }
+            | ExprAst::Norm { expr: x, .. } => expr(x, out),
+            ExprAst::Call {
+                data_args, role_args, ..
+            } => {
+                for a in data_args.iter().chain(role_args) {
+                    expr(&a.value, out);
+                }
+            }
+            ExprAst::Index { target, .. } => expr(target, out),
+            _ => {}
+        }
+    }
+    fn stmt(s: &StmtAst, out: &mut HashSet<String>) {
+        match s {
+            StmtAst::Let { decls, .. } => {
+                for d in decls {
+                    if let DeclAst::Domain { names, .. } = d {
+                        for n in names {
+                            from_name(n, out);
+                        }
+                    }
+                }
+            }
+            StmtAst::Define { lhs, expr: e, .. } => {
+                if let DefineLhs::Single(n) = lhs {
+                    from_name(n, out);
+                }
+                expr(e, out);
+            }
+            StmtAst::Forall { body, .. } => {
+                for s in body {
+                    stmt(s, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    for item in body {
+        match item {
+            DefBodyItem::Section { stmts, .. } => {
+                for s in stmts {
+                    stmt(s, out);
+                }
+            }
+            DefBodyItem::Stmt(s) => stmt(s, out),
+        }
     }
 }
 
-fn lower_model(
-    m: &ModelAst,
-    file: &str,
-    ids: &mut IdRegistry,
-    ir: &mut IrFile,
-    diags: &mut Vec<Diagnostic>,
-) {
-    let model_id = match ids.register(&m.name, file, m.span) {
-        Ok(id) => id,
-        Err(d) => {
-            diags.push(d);
-            return;
+/// `T_{world→tcp}` -> (`world`, `tcp`).
+fn coord_pair(name: &str) -> Option<(String, String)> {
+    let inner = name.strip_prefix("T_{")?.strip_suffix('}')?;
+    let (a, b) = inner.split_once('→')?;
+    Some((a.trim().to_string(), b.trim().to_string()))
+}
+
+/// `svd₄` -> (`svd`, Some(4)).
+fn split_subscript_number(callee: &str) -> (String, Option<i64>) {
+    let mut base = String::new();
+    let mut digits = String::new();
+    for c in callee.chars() {
+        match c {
+            '₀'..='₉' => digits.push((b'0' + (c as u32 - '₀' as u32) as u8) as char),
+            _ if digits.is_empty() => base.push(c),
+            _ => {}
         }
+    }
+    let base = base.trim_end_matches('_').to_string();
+    (base, digits.parse().ok())
+}
+
+/// `band_{−l,u}` subscript `-1,1` -> (1, 1).
+fn band_widths(sub: &str) -> (i64, i64) {
+    let mut it = sub
+        .split(',')
+        .map(|s| s.trim().replace('−', "-").parse::<i64>().unwrap_or(0));
+    let l = it.next().unwrap_or(0).abs();
+    let u = it.next().unwrap_or(0).abs();
+    (l, u)
+}
+
+fn json_str(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+fn json_value(e: &ExprAst) -> String {
+    match const_num(e) {
+        Some(v) => fmt_num(v),
+        None => json_str(&print_expr(e)),
+    }
+}
+
+fn print_domain(d: &DomainAst) -> String {
+    let base = match &d.kind {
+        DomainKind::Real => "ℝ".to_string(),
+        DomainKind::RealPos => "ℝ₊".to_string(),
+        DomainKind::Int => "ℤ".to_string(),
+        DomainKind::Nat => "ℕ".to_string(),
+        DomainKind::Bool => "𝔹".to_string(),
+        DomainKind::Interval(a, b) => format!("[{}, {}]", print_expr(a), print_expr(b)),
+        DomainKind::Product(ds) => ds.iter().map(print_domain).collect::<Vec<_>>().join(" × "),
+        DomainKind::SetExpr(e) => print_expr(e),
     };
-    ir.models.push(model_id.clone());
-    let mut attrs = BTreeMap::new();
-    attrs.insert("mathModelId".into(), model_id.clone());
-    attrs.insert("mathModelDefId".into(), m.target.clone());
-    if let Some(sm) = &m.solving_method {
-        attrs.insert("solvingMethodEnumId".into(), format!("Mmsm{sm}"));
-    }
-    attrs.insert("statusId".into(), "MmStatusDraft".into());
-    attrs.insert("sourceEnumId".into(), "MmsManual".into());
-    ir.records.push(IrRecord {
-        entity: "moqui.math.MathModel".into(),
-        attrs,
-        id: model_id,
-        span: m.span,
-    });
-}
-
-fn lower_graph(
-    g: &GraphAst,
-    file: &str,
-    ids: &mut IdRegistry,
-    ir: &mut IrFile,
-    diags: &mut Vec<Diagnostic>,
-) {
-    let gid = match ids.register(&g.name, file, g.span) {
-        Ok(id) => id,
-        Err(d) => {
-            diags.push(d);
-            return;
-        }
-    };
-    let mut attrs = BTreeMap::new();
-    attrs.insert("graphId".into(), gid.clone());
-    attrs.insert("graphName".into(), g.label.clone().unwrap_or_else(|| g.name.clone()));
-    ir.records.push(IrRecord {
-        entity: "moqui.math.Graph".into(),
-        attrs,
-        id: gid.clone(),
-        span: g.span,
-    });
-    for (v, lbl, sp) in &g.vertices {
-        let vid = register_sym_id(&gid, v, file, *sp, ids, diags);
-        let mut va = BTreeMap::new();
-        va.insert("graphVertexId".into(), vid.clone());
-        va.insert("graphId".into(), gid.clone());
-        va.insert("label".into(), lbl.clone().unwrap_or_else(|| v.clone()));
-        ir.records.push(IrRecord {
-            entity: "moqui.math.GraphVertex".into(),
-            attrs: va,
-            id: vid,
-            span: *sp,
-        });
+    if d.shape.is_empty() {
+        base
+    } else {
+        format!("{base}^{{{}}}", d.shape.join("×"))
     }
 }
 
-fn lower_category(
-    c: &CategoryAst,
-    file: &str,
-    ids: &mut IdRegistry,
-    ir: &mut IrFile,
-    diags: &mut Vec<Diagnostic>,
-) {
-    let cid = match ids.register(&c.name, file, c.span) {
-        Ok(id) => id,
-        Err(d) => {
-            diags.push(d);
-            return;
-        }
-    };
-    let mut attrs = BTreeMap::new();
-    attrs.insert("categoryId".into(), cid.clone());
-    attrs.insert("categoryName".into(), c.label.clone().unwrap_or_else(|| c.name.clone()));
-    ir.records.push(IrRecord {
-        entity: "moqui.math.ct.Category".into(),
-        attrs,
-        id: cid,
-        span: c.span,
-    });
-}
-
-fn register_sym_id(
-    prefix: &str,
-    sym: &str,
-    file: &str,
-    span: Span,
-    ids: &mut IdRegistry,
-    diags: &mut Vec<Diagnostic>,
-) -> String {
-    let full = format!("{prefix}_{}", transliterate_ascii(sym));
-    match ids.register(&full, file, span) {
-        Ok(id) => id,
-        Err(d) => {
-            diags.push(d);
-            full
-        }
-    }
-}
-
-/// Recognizes `x W + b` as `TtAffine` (T3.4).
-pub fn is_affine_pattern(expr: &ExprAst) -> bool {
-    matches!(
-        expr,
-        ExprAst::Binary {
-            op: BinOp::Add,
-            left,
+/// The source form of a simple expression (domains, set members, symbols in values).
+pub fn print_expr(e: &ExprAst) -> String {
+    match e {
+        ExprAst::Number { value, unit, .. } => match unit {
+            Some(u) => format!("{} {u}", fmt_num(*value)),
+            None => fmt_num(*value),
+        },
+        ExprAst::Ident { name, .. } => name.clone(),
+        ExprAst::StringLit { value, .. } => value.clone(),
+        ExprAst::Interval {
+            low,
+            high,
+            low_closed,
+            high_closed,
             ..
-        } if matches!(left.as_ref(), ExprAst::Binary { op: BinOp::Mul, .. })
-    )
-}
-
-fn infer_transformation_type(expr: &ExprAst, vocab: &dyn Vocabulary) -> String {
-    match expr {
+        } => format!(
+            "{}{}, {}{}",
+            if *low_closed { '[' } else { '(' },
+            print_expr(low),
+            print_expr(high),
+            if *high_closed { ']' } else { ')' }
+        ),
         ExprAst::Binary {
-            op: BinOp::Mul, ..
-        } => "TtMatrixProduct".into(),
-        ExprAst::Binary {
-            op: BinOp::Add, ..
-        } => "TtTensorAdd".into(),
-        ExprAst::Binary {
-            op: BinOp::Sub, ..
-        } => "TtTensorSub".into(),
-        ExprAst::Binary {
-            op: BinOp::Conv, ..
-        } => "TtFilter2D".into(),
-        ExprAst::Call { callee, .. } => vocab
-            .transformation(callee)
-            .map(|t| t.enum_id.clone())
-            .unwrap_or_else(|| "TtMeta".into()),
-        ExprAst::Norm { .. } => "TtNorm".into(),
-        _ => "TtMeta".into(),
+            op: BinOp::Cross,
+            left,
+            right,
+            ..
+        } => format!("{} × {}", print_expr(left), print_expr(right)),
+        ExprAst::Unary {
+            op: UnOp::Neg, expr, ..
+        } => format!("−{}", print_expr(expr)),
+        ExprAst::Tuple { items, .. } => format!("({})", items.iter().map(print_expr).collect::<Vec<_>>().join(", ")),
+        other => format!("{other:?}"),
     }
 }
