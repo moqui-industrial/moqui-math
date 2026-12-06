@@ -11,9 +11,18 @@ spec({
     }
 })
 
+function counts() {
+    const n = e => ec.entity.find(e).useCache(false).count()
+    return [n("moqui.math.MathModelDef"), n("moqui.math.MathModel"), n("moqui.math.MathModelRun")].join(",")
+}
+
+// a run from text without persist writes nothing (Language.md 11.1): every oracle checks it
 function run(text, extra) {
     login("john.doe")
-    return call("moqui.math.MathServices.run#MathModel", Object.assign({ text: text }, extra || {}))
+    const before = counts()
+    const r = call("moqui.math.MathServices.run#MathModel", Object.assign({ text: text }, extra || {}))
+    if (counts() != before) throw new Error("run#MathModel senza persist ha scritto nel database")
+    return r
 }
 
 function close(a, b, tol) {

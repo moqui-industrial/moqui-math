@@ -17,13 +17,13 @@ spec({
 const FAKE_WORKER = "components/addon/moqui-math/target/debug/examples/fake_worker"
 
 function model(name) {
-    return "definition MatrixAlgebra : LinearAlgebra, Inference\n" +
+    return "definition WorkerAlgebra_" + name + " : LinearAlgebra, Inference\n" +
         "  let A ∈ ℝ^{2×3}\n" +
         "  let B = [  7  8\n" +
         "             9 10\n" +
         "            11 12 ]\n" +
         "  C ≔ A B\n" +
-        "model " + name + " ≔ MatrixAlgebra solved by LibTorch\n"
+        "model " + name + " ≔ WorkerAlgebra_" + name + " solved by LibTorch\n"
 }
 
 function failure(fn) {
@@ -50,10 +50,10 @@ feature("a LibTorch model runs in the worker with checked outputs; a worker cras
                 skip("worker finto non costruito (" + FAKE_WORKER + "): `cargo test` nel componente")
             }
             const r = call("moqui.math.MathServices.run#MathModel",
-                { text: model("worker_product"), inputs: { A: [[1, 2, 3], [4, 5, 6]] }, outputs: ["C"] })
+                { text: model("worker_product"), persist: true, replace: true, inputs: { A: [[1, 2, 3], [4, 5, 6]] }, outputs: ["C"] })
             const run = ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", r.mathModelRunId).one()
             const err = failure(() => call("moqui.math.MathServices.run#MathModel",
-                { text: model("crash_product"), inputs: { A: [[1, 2, 3], [4, 5, 6]] }, outputs: ["C"] }))
+                { text: model("crash_product"), persist: true, replace: true, inputs: { A: [[1, 2, 3], [4, 5, 6]] }, outputs: ["C"] }))
             const crashId = /run (\S+):/.exec(err)[1]
             const crash = ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", crashId).one()
             return { r, run, ev: events(r.mathModelRunId), err, crash, crashEv: events(crashId) }

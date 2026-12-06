@@ -3,6 +3,8 @@
 //! Can be constructed from `entity-facade-xml` (`list()` / `SeedVocabulary`) or
 //! from live Moqui entity records (`RecordInput`).
 
+pub mod closure;
+
 use quick_xml::Reader;
 use quick_xml::events::Event;
 use serde::{Deserialize, Serialize};
@@ -94,7 +96,7 @@ impl Default for MathIr {
 /// The key of a record: its own id field (`matrixComponentId` for `MatrixComponent`), else the fields
 /// of its composite primary key, else every attribute. No two records of one entity share a key, so
 /// the IR keeps every record of the seed.
-fn primary_id_for(entity: &str, attrs: &BTreeMap<String, String>) -> String {
+pub fn primary_id_for(entity: &str, attrs: &BTreeMap<String, String>) -> String {
     let short = entity.rsplit('.').next().unwrap_or(entity);
     let mut own = short.to_string();
     if let Some(first) = own.get_mut(0..1) {
@@ -119,6 +121,7 @@ fn primary_id_for(entity: &str, attrs: &BTreeMap<String, String>) -> String {
         | "CoordinateSystemTransformation" => &["transformationId"],
         "MorphismComposition" => &["morphismId"],
         "Enumeration" => &["enumId"],
+        "EnumGroupMember" => &["enumGroupEnumId", "enumId"],
         "EnumerationType" => &["enumTypeId"],
         _ => &[],
     };
@@ -228,5 +231,53 @@ mod tests {
             n += 1;
         }
         assert_eq!(n, 19);
+    }
+
+    /// Every record of a translated file with models is in the closure of one of its models (Language.md 11.2).
+    #[test]
+    fn corpus_closures_cover_every_record() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+        let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
+        let mut failures = Vec::new();
+        for entry in std::fs::read_dir(dir.join("test/math")).unwrap().flatten() {
+            let p = entry.path();
+            if p.extension().and_then(|s| s.to_str()) != Some("math") {
+                continue;
+            }
+            let name = p.file_name().unwrap().to_string_lossy().to_string();
+            let src = std::fs::read_to_string(&p).unwrap();
+            let ir = MathIr::from_seed_xml(&translate(&src, &name, &vocab, &Options::default()).unwrap().xml).unwrap();
+            let Some(models) = ir.entities.get("moqui.math.MathModel") else {
+                continue;
+            };
+            let mut covered = std::collections::BTreeSet::new();
+            for id in models.keys() {
+                let c = closure::closure(id, &ir).unwrap();
+                for (e, recs) in &c.entities {
+                    for (k, a) in recs {
+                        if let Some(m) = a.get("mathModelId").filter(|m| *m != id) {
+                            failures.push(format!("{name}: closure of {id} reaches {e} {k} of {m}"));
+                        }
+                    }
+                }
+                for (e, recs) in &c.entities {
+                    for k in recs.keys() {
+                        covered.insert((e.clone(), k.clone()));
+                    }
+                }
+            }
+            for (e, recs) in &ir.entities {
+                for k in recs.keys() {
+                    if !covered.contains(&(e.clone(), k.clone())) {
+                        failures.push(format!("{name}: {e} {k}"));
+                    }
+                }
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "records outside every closure:\n{}",
+            failures.join("\n")
+        );
     }
 }

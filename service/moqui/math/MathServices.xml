@@ -32,10 +32,13 @@
     </service>
 
     <service verb="load" noun="Math" type="rust" location="moqui_math::services::load_math">
-        <description>Translates and optionally persists a .math model into moqui-math entities.</description>
+        <description>Translates and optionally persists a .math model into moqui-math entities (Language.md 11): with
+            persist=true the whole translation in one transaction, an error if a MathModelDef or MathModel of the text
+            is already there, unless replace=true, which deletes the closure of each model first.</description>
         <implements service="moqui.math.MathServices.define#MathSourceParameters"/>
         <in-parameters>
             <parameter name="persist" type="Boolean" default-value="false"/>
+            <parameter name="replace" type="Boolean" default-value="false"/>
         </in-parameters>
         <out-parameters>
             <parameter name="mathModelDefIds" type="List"/>
@@ -47,11 +50,15 @@
     <service verb="run" noun="MathModel" type="rust" location="moqui_math::services::run_math_model" transaction="ignore">
         <description>Runs a math model or a .math file and returns the requested symbols. Refuses callers without
             MATH_MODEL_RUN, a model whose solving method has no engine, and a file outside the configured roots.
-            The engine is the one of the method in the conf's method-engine table; the run is a MathModelRun (state in
-            its MathModelEvent rows) and each result a MathModelData with generatedByRunId. No transaction of its own:
-            each record is written in its own, so that a failed run keeps its state and message.</description>
+            The engine is the one of the method in the conf's method-engine table. From text without persist nothing is
+            written: no MathModelRun, results in the response only (Language.md 11.1). With persist=true the model and
+            the MathModelRun are written in one transaction (replace=true as on load#Math), the run's state is in its
+            MathModelEvent rows and each result a MathModelData with generatedByRunId; each of those records is written
+            in its own transaction, so that a failed run keeps its state and message.</description>
         <implements service="moqui.math.MathServices.define#MathSourceParameters"/>
         <in-parameters>
+            <parameter name="persist" type="Boolean" default-value="false"/>
+            <parameter name="replace" type="Boolean" default-value="false"/>
             <parameter name="mathModelId"/>
             <parameter name="inputs" type="Map"/>
             <parameter name="outputs" type="List"/>

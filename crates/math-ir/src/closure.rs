@@ -1,0 +1,286 @@
+//! The closure of a model (Language.md 11.2): the records reached from its `MathModel`, read through
+//! [`RecordSource`] from the database or from an IR in memory.
+
+use crate::MathIr;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub type Attrs = BTreeMap<String, String>;
+
+/// Where the closure reads records: the entity facade in the component, an IR in tests.
+pub trait RecordSource {
+    /// The records of `entity` whose `field` is `value`.
+    fn find(&self, entity: &str, field: &str, value: &str) -> Result<Vec<Attrs>, String>;
+    /// The records of `entity` whose `field` is one of `values`.
+    fn find_in(&self, entity: &str, field: &str, values: &[String]) -> Result<Vec<Attrs>, String> {
+        let mut out = Vec::new();
+        for v in values {
+            out.extend(self.find(entity, field, v)?);
+        }
+        Ok(out)
+    }
+    /// The records of `entity` whose `field` begins with `prefix`.
+    fn find_prefix(&self, entity: &str, field: &str, prefix: &str) -> Result<Vec<Attrs>, String>;
+    /// A record of the component's seed: never part of a closure.
+    fn is_seed(&self, entity: &str, id: &str) -> bool;
+}
+
+/// The full entity name of a short one.
+fn full(short: &str) -> String {
+    match short {
+        "Enumeration" | "EnumerationType" | "EnumGroupMember" => format!("moqui.basic.{short}"),
+        _ => format!("moqui.math.{short}"),
+    }
+}
+
+/// The field that holds a record's own id (`matrixId` for `Matrix`).
+fn own_field(short: &str) -> String {
+    match short {
+        "Enumeration" => "enumId".into(),
+        "EnumerationType" => "enumTypeId".into(),
+        _ => {
+            let mut s = short.to_string();
+            if let Some(f) = s.get_mut(0..1) {
+                f.make_ascii_lowercase();
+            }
+            s + "Id"
+        }
+    }
+}
+
+/// The kind of record a field names (rule 3).
+fn target_of(field: &str) -> Option<&'static str> {
+    let is = |suffix: &str| field == suffix || field.ends_with(&capitalized(suffix));
+    Some(if is("vectorId") {
+        "Vector"
+    } else if is("matrixId") {
+        "Matrix"
+    } else if is("tensorId") {
+        "Tensor"
+    } else if is("transformationId") {
+        "Transformation"
+    } else if is("parameterId") {
+        "Parameter"
+    } else if field == "parameterDefId" {
+        "ParameterDef"
+    } else if field == "meshId" || field == "parentMeshId" {
+        "Mesh"
+    } else if field == "meshGroupId" {
+        "MeshGroup"
+    } else if field == "graphId" || field == "parentGraphId" {
+        "Graph"
+    } else if field == "graphVertexId" || field == "fromVertexId" || field == "toVertexId" {
+        "GraphVertex"
+    } else if field == "graphEdgeId" {
+        "GraphEdge"
+    } else if field == "approximatedFunctionId" {
+        "ApproximatedFunction"
+    } else if is("coordinateSystemId") || field == "parentSystemId" {
+        "CoordinateSystem"
+    } else if field == "mathModelDefId" {
+        "MathModelDef"
+    } else if field == "mathModelDefContentId" {
+        "MathModelDefContent"
+    } else {
+        return None;
+    })
+}
+
+fn capitalized(s: &str) -> String {
+    let mut c = s.to_string();
+    if let Some(f) = c.get_mut(0..1) {
+        f.make_ascii_uppercase();
+    }
+    c
+}
+
+/// The records that belong to one of kind `short` (rule 4), as (kind, field that points back).
+fn children(short: &str) -> &'static [(&'static str, &'static str)] {
+    match short {
+        "MathModelDef" => &[("MathModelDefContent", "mathModelDefId")],
+        "Vector" => &[("VectorComponent", "vectorId"), ("VectorContent", "vectorId")],
+        "Matrix" => &[("MatrixComponent", "matrixId"), ("MatrixContent", "matrixId")],
+        "Tensor" => &[
+            ("TensorAxis", "tensorId"),
+            ("TensorElement", "tensorId"),
+            ("TensorContent", "tensorId"),
+        ],
+        "Transformation" => &[
+            ("TransformationOperand", "transformationId"),
+            ("Transformation", "parentTransformationId"),
+            ("MatrixDecomposition", "transformationId"),
+            ("TensorDecomposition", "transformationId"),
+            ("TensorDecompositionFactor", "transformationId"),
+            ("DiagonalExtraction", "transformationId"),
+            ("TriangularExtraction", "transformationId"),
+            ("BandExtraction", "transformationId"),
+            ("BlockMatrixExtraction", "transformationId"),
+            ("CoordinateSystemTransformation", "transformationId"),
+        ],
+        "Mesh" => &[("MeshGroup", "meshId")],
+        "Graph" => &[("GraphVertex", "graphId"), ("GraphEdge", "graphId")],
+        "EnumerationType" => &[("Enumeration", "enumTypeId")],
+        _ => &[],
+    }
+}
+
+/// What to keep of the records a request finds.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Keep {
+    All,
+    /// a `MathModelData` that is not a run's result
+    NotGenerated,
+    /// an `Enumeration` that is a group
+    Groups,
+}
+
+type Requests = BTreeMap<(&'static str, String, Keep), BTreeSet<String>>;
+
+/// The closure of model `model_id`, as an IR: every record keyed as [`MathIr::from_seed_xml`] keys it. Read level by
+/// level, with one request per entity and field at each level.
+pub fn closure(model_id: &str, src: &dyn RecordSource) -> Result<MathIr, String> {
+    let mut ir = MathIr::new();
+    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+    let model = src.find(&full("MathModel"), "mathModelId", model_id)?;
+    if model.is_empty() {
+        return Err(format!("mathModelId {model_id} non trovato"));
+    }
+    let mut level: Vec<(&'static str, Attrs)> = model.into_iter().map(|m| ("MathModel", m)).collect();
+    while !level.is_empty() {
+        let mut req: Requests = BTreeMap::new();
+        let mut next: Vec<(&'static str, Attrs)> = Vec::new();
+        for (short, attrs) in level {
+            let entity = full(short);
+            let key = crate::primary_id_for(&entity, &attrs);
+            if !seen.insert((entity.clone(), key.clone())) {
+                continue;
+            }
+            let mut by_id = |kind: &'static str, id: &str, keep: Keep| {
+                if !src.is_seed(&full(kind), id) {
+                    req.entry((kind, own_field(kind), keep))
+                        .or_default()
+                        .insert(id.to_string());
+                }
+            };
+            let own = own_field(short);
+            // rule 3: the fields that name a record of the model's kinds
+            for (field, value) in &attrs {
+                if *field != own
+                    && !value.is_empty()
+                    && let Some(kind) = target_of(field)
+                {
+                    by_id(kind, value, Keep::All);
+                }
+            }
+            // rule 5
+            match short {
+                "TensorAxis" => match (
+                    attrs.get("refEntityName").map(String::as_str),
+                    attrs.get("refPkPrimaryValue"),
+                ) {
+                    (Some("moqui.basic.EnumerationType"), Some(id)) => by_id("EnumerationType", id, Keep::All),
+                    (Some("moqui.basic.Enumeration"), Some(id)) => by_id("Enumeration", id, Keep::All),
+                    (Some("moqui.math.Parameter"), Some(id)) => by_id("Parameter", id, Keep::All),
+                    _ => {}
+                },
+                "Vector" => {
+                    if let Some(g) = attrs.get("vectorSpaceEnumId") {
+                        by_id("Enumeration", g, Keep::Groups);
+                    }
+                }
+                "TransformationOperand" if attrs.get("operandTypeEnumId").map(String::as_str) == Some("TotIndex") => {
+                    if let Some(m) = attrs.get("operandEnumId") {
+                        by_id("Enumeration", m, Keep::All);
+                    }
+                }
+                "Enumeration" => match attrs.get("enumTypeId").map(String::as_str) {
+                    Some("EnumGroup") => {
+                        if let Some(t) = attrs.get("relatedEnumTypeId") {
+                            by_id("EnumerationType", t, Keep::All);
+                        }
+                    }
+                    Some(t) => by_id("EnumerationType", t, Keep::All),
+                    None => {}
+                },
+                "EnumGroupMember" => {
+                    if let Some(m) = attrs.get("enumId") {
+                        by_id("Enumeration", m, Keep::All);
+                    }
+                }
+                _ => {}
+            }
+            let mut by_field = |kind: &'static str, field: &str, keep: Keep| {
+                req.entry((kind, field.to_string(), keep))
+                    .or_default()
+                    .insert(key.clone());
+            };
+            // rule 4: what belongs to it
+            for (kind, field) in children(short) {
+                by_field(kind, field, Keep::All);
+            }
+            // rules 1, 2 and 5
+            match short {
+                "MathModel" => {
+                    by_field("MathModelData", "mathModelId", Keep::NotGenerated);
+                    by_field("Parameter", "mathModelId", Keep::All);
+                    by_field("MeshGroup", "mathModelId", Keep::All);
+                }
+                "MathModelDef" => {
+                    let own = src.find_prefix(&full("Parameter"), "parameterId", &format!("{key}_"))?;
+                    next.extend(
+                        own.into_iter()
+                            .filter(|p| !p.contains_key("mathModelId"))
+                            .map(|p| ("Parameter", p)),
+                    );
+                }
+                "Enumeration" if attrs.get("enumTypeId").map(String::as_str) == Some("EnumGroup") => {
+                    by_field("EnumGroupMember", "enumGroupEnumId", Keep::All);
+                }
+                _ => {}
+            }
+            ir.insert_record(entity, key, attrs);
+        }
+        for ((kind, field, keep), values) in req {
+            let values: Vec<String> = values.into_iter().collect();
+            for a in src.find_in(&full(kind), &field, &values)? {
+                let kept = match keep {
+                    Keep::All => true,
+                    Keep::NotGenerated => !a.contains_key("generatedByRunId"),
+                    Keep::Groups => a.get("enumTypeId").map(String::as_str) == Some("EnumGroup"),
+                };
+                if kept {
+                    next.push((kind, a));
+                }
+            }
+        }
+        level = next;
+    }
+    Ok(ir)
+}
+
+impl RecordSource for MathIr {
+    fn find(&self, entity: &str, field: &str, value: &str) -> Result<Vec<Attrs>, String> {
+        Ok(self
+            .entities
+            .get(entity)
+            .into_iter()
+            .flat_map(|m| m.values())
+            .filter(|a| a.get(field).map(String::as_str) == Some(value))
+            .cloned()
+            .collect())
+    }
+
+    fn find_prefix(&self, entity: &str, field: &str, prefix: &str) -> Result<Vec<Attrs>, String> {
+        Ok(self
+            .entities
+            .get(entity)
+            .into_iter()
+            .flat_map(|m| m.values())
+            .filter(|a| a.get(field).is_some_and(|v| v.starts_with(prefix)))
+            .cloned()
+            .collect())
+    }
+
+    fn is_seed(&self, _entity: &str, _id: &str) -> bool {
+        false
+    }
+}

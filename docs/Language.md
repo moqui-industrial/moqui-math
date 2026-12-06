@@ -498,3 +498,68 @@ an error without a code is stored as its text. A test checks the format for ever
 In the `inputs` a set is a list of names (its order is `sequenceNum`); data on sets are a list aligned to the
 members (a list of lists for a matrix) or a map by member name (a map of maps), which does not depend on the order
 of the keys. The `inputs` win over the `where` and are never written to the database.
+
+## 11. Persistence (`persist`, `replace`)
+
+### 11.1 What is written
+
+| Call | Database | `MathModelRun` | Results |
+| --- | --- | --- | --- |
+| `run#MathModel` from text, `persist` absent or `false` | nothing | none | in the response only; large ones under `run-root/tmp-<uuid>/`, with their `location` |
+| `run#MathModel` from text, `persist=true` | definition and model (11.3) | yes | response, and a `MathModelData` per result with `generatedByRunId` |
+| `run#MathModel` with `mathModelId` | the run and its results only | yes | as above (phase 2, section 5) |
+| `load#Math`, `persist=true` | definition and model | — | — |
+| `load#Math`, `persist=false` | nothing: translation checked, ids returned | — | — |
+
+A run from text without `persist` writes nothing because `MathModelRun.mathModelId` is a foreign key on a stored
+`MathModel`: there is no run record without the model, and no placeholder record stands in for it. Its errors read
+as in section 10 without `run <runId>: `.
+
+Writing needs `MATH_MODEL_EDIT` besides `MATH_MODEL_RUN`, as on `load#Math`: `persist=true` asks for it on both
+services. `replace=true` without `persist=true` is an error (there is nothing to replace in a call that writes nothing).
+
+Every `MathModelRun` records in its `parameters` the `contentHash` of the definition's `MathModelDefContent` it ran
+(`"contentHash": "sha256:…"`), so that a run made before a `replace` still says which source it ran.
+
+### 11.2 The closure of a model
+
+The records of a model are those reached from its `MathModel` by these links, and no others:
+
+1. the `MathModelDef` (`mathModelDefId`), its `MathModelDefContent` and its own `Parameter`s: those whose id begins
+   with `<mathModelDefId>_` and that have no `mathModelId` (the constants and physical parameters of the definition;
+   the engines find the definition's symbols by the same prefix);
+2. the model's `MathModelData` without `generatedByRunId` (a run's results are history, not the model), its
+   `Parameter`s and `MeshGroup`s with its `mathModelId`;
+3. from any record reached, each field that names a record of the model's kinds: `…VectorId`, `…MatrixId`,
+   `…TensorId`, `…TransformationId`, `…ParameterId`, `parameterDefId`, `meshId`, `meshGroupId`, `graphId`,
+   `…VertexId`, `graphEdgeId`, `approximatedFunctionId`, `…CoordinateSystemId`, `parentSystemId`;
+4. the records that belong to one reached: the components and contents of a `Vector` or `Matrix`; the axes,
+   elements and content of a `Tensor`; the operands, child transformations and decomposition or extraction
+   records of a `Transformation`; the `MeshGroup`s of a `Mesh`; the vertices and edges of a `Graph`;
+5. sets: the `EnumerationType` or the group `Enumeration` an axis with `TapIndexSet` points at, the group of a
+   `Vector`'s `vectorSpaceEnumId` when it is an `EnumGroup`, the member of a `TotIndex` operand; a group's
+   `EnumGroupMember`s, their `Enumeration`s and its `relatedEnumTypeId`; a set type's `Enumeration`s.
+
+Seed records (the component's data: `PdGenericDecimal`, `OptimizationVariable`, the seed's enumerations) are never
+part of a closure, even when a field names them. Every record the translator writes for a model is in its closure
+(phase 2, 5.2): a record that is not would never be read back.
+
+### 11.3 Writing, and a model already there
+
+- `persist=true` writes the whole translation, and for a run the `MathModelRun`, in **one transaction**: all of it
+  or none of it. The run itself runs after that transaction, outside it.
+- If a `MathModelDef` or `MathModel` of the text is already in the database: error
+  `MathModelDef ProductionPlanning, MathModel production_plan esiste già: usa replace=true per sostituirlo`.
+- `replace=true` (a parameter of `load#Math` and `run#MathModel`) deletes the closure of each model of the text
+  that is in the database, **except its `MathModel` and `MathModelDef` records**, which keep their ids (runs point at
+  the first, the first at the second) and are rewritten; then writes the new translation, in the same transaction.
+  A constraint taken out of the `.math` is then no longer in the database, and no longer run.
+  The `Enumeration`s and `EnumerationType`s of the closure that the new translation writes again (the set types,
+  their members, the model's groups) are rewritten in place instead: deleting an `Enumeration` makes the database
+  check every table that can point at one. Those the new text no longer has are deleted.
+- A definition used by a `MathModel` the text does not define is not replaced: error listing those models.
+- Past runs (`MathModelRun`, `MathModelEvent`) and their results (`MathModelData` with `generatedByRunId` and the
+  objects they point at) are never deleted. If a record of the closure cannot be deleted because something else
+  points at it, the replace fails naming the kind of record, the ids deleted together with it and the database's
+  reason, and nothing is changed.
+- Graphs and categories have no model: `persist=true` writes or updates them, `replace` does not apply.

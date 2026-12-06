@@ -4,6 +4,7 @@
 pub mod conf;
 pub mod engines;
 pub mod path_guard;
+pub mod persist;
 pub mod services;
 pub mod tool;
 pub mod vocab_cache;

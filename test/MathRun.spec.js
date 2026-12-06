@@ -1,7 +1,8 @@
 /*
  * Correzioni C (M4): run#MathModel runs the model with the engine of its method in the conf's method-engine table,
- * takes inputs and outputs, records a MathModelRun (state in its MathModelEvent rows) and stores each result as a
- * MathModelData with generatedByRunId; get#ProviderStatus comes from the real registry and worker.
+ * takes inputs and outputs and, with persist=true (Language.md 11), records a MathModelRun (state in its
+ * MathModelEvent rows) and stores each result as a MathModelData with generatedByRunId; get#ProviderStatus comes
+ * from the real registry and worker.
  */
 spec({
     setup() {
@@ -38,11 +39,11 @@ function events(runId) {
         .orderBy("sequenceNum").list().map(e => e.eventTypeEnumId)
 }
 
-feature("matrix-product: C = A B with A from inputs, exact, recorded as a run with its results", {
+feature("matrix-product: C = A B with A from inputs, exact, recorded with persist as a run with its results", {
     when() {
         login("john.doe")
         const r = call("moqui.math.MathServices.run#MathModel",
-            { text: MATRIX_PRODUCT, inputs: { A: [[1, 2, 3], [4, 5, 6]] }, outputs: ["C"] })
+            { text: MATRIX_PRODUCT, persist: true, replace: true, inputs: { A: [[1, 2, 3], [4, 5, 6]] }, outputs: ["C"] })
         const run = ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", r.mathModelRunId).one()
         const data = ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", r.mathModelRunId).list()
         const tensor = data.length == 1 ?
@@ -59,6 +60,7 @@ feature("matrix-product: C = A B with A from inputs, exact, recorded as a run wi
         run.runningTimeMillis >= 0
         run.messages.includes("engine MmsmFaer, metodo MmsmDirect")
         JSON.parse(run.parameters).engine == "MmsmFaer"
+        /^sha256:[0-9a-f]{64}$/.test(JSON.parse(run.parameters).contentHash)
         JSON.stringify(ev) == JSON.stringify(["MmetStart", "MmetCompleted"])
         data.length == 1
         data[0].mathModelId == "matrix_product"
@@ -91,11 +93,11 @@ feature("a missing value, an undeclared input and an undeclared output are error
     }
 })
 
-feature("a failed run keeps its state and message", {
+feature("a failed run recorded with persist keeps its state and message", {
     when() {
         login("john.doe")
         const err = failure(() => call("moqui.math.MathServices.run#MathModel",
-            { text: MATRIX_PRODUCT, inputs: { A: [[1, 2], [3, 4]] }, outputs: ["C"] }))
+            { text: MATRIX_PRODUCT, persist: true, replace: true, inputs: { A: [[1, 2], [3, 4]] }, outputs: ["C"] }))
         const runId = /run (\S+):/.exec(err)[1]
         const run = ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", runId).one()
         const data = ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", runId).list()
@@ -190,8 +192,11 @@ const PLAN_NO_WHERE = PLAN_WITH_FLOOR.split("  where")[0]
 feature("every run error E001–E006 reads <file>:<line>:<col>: Exxx: <message>, and a recorded run keeps it as JSON with its code", {
     when() {
         login("john.doe")
-        const go = inputs => failure(() => call("moqui.math.MathServices.run#MathModel", { text: PLAN_WITH_FLOOR, inputs }))
-        const goFree = inputs => failure(() => call("moqui.math.MathServices.run#MathModel", { text: PLAN_NO_WHERE, inputs }))
+        // recorded runs (persist=true): those that get as far as the run keep the error in MathModelRun.errors
+        const call1 = (text, inputs) => failure(() => call("moqui.math.MathServices.run#MathModel",
+            { text, inputs, persist: true, replace: true }))
+        const go = inputs => call1(PLAN_WITH_FLOOR, inputs)
+        const goFree = inputs => call1(PLAN_NO_WHERE, inputs)
         const errs = {
             E001: goFree({ I: ["machineA", "machineB"], c: [40, 30] }),
             E002: go({ J: [] }),

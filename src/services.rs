@@ -183,17 +183,31 @@ fn translation_error(diags: &[Diagnostic]) -> LibError {
     LibError::new(diags.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("; "))
 }
 
-/// Writes the records of a translation (create or update), outside the caller's transaction.
-fn persist_records(ec: &ExecutionContext, xml: &str, label: &str) -> Result<(), LibError> {
-    let _authz = ec.disable_authz();
-    let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
-    moqui_core::entity::load_feed::load_entity_xml_text(
-        &facade,
-        label,
-        xml,
-        &moqui_core::entity::load_feed::LoadOptions::default(),
-    )?;
-    Ok(())
+fn flag(parameters: &Parameters, name: &str) -> bool {
+    matches!(parameters.get(name), Some(Value::Bool(true)))
+}
+
+/// `persist` and `replace` of a call (Language.md 11.1): writing needs MATH_MODEL_EDIT, and `replace` alone is an
+/// error.
+fn writing(parameters: &Parameters) -> Result<(bool, bool), LibError> {
+    let (persist, replace) = (flag(parameters, "persist"), flag(parameters, "replace"));
+    if replace && !persist {
+        return Err(LibError::new("replace=true senza persist=true: una chiamata che non scrive non sostituisce nulla"));
+    }
+    if persist {
+        require_permission("MATH_MODEL_EDIT")?;
+    }
+    Ok((persist, replace))
+}
+
+/// The directory of a run that writes no `MathModelRun` (Language.md 11.1): `tmp-<uuid>`.
+fn tmp_run_id() -> String {
+    use std::hash::BuildHasher;
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let a = std::collections::hash_map::RandomState::new().hash_one((nanos, std::process::id()));
+    let b = std::collections::hash_map::RandomState::new().hash_one((a, std::thread::current().id()));
+    let h = format!("{a:016x}{b:016x}");
+    format!("tmp-{}-{}-4{}-{}-{}", &h[0..8], &h[8..12], &h[13..16], &h[16..20], &h[20..32])
 }
 
 pub fn load_math(
@@ -201,19 +215,18 @@ pub fn load_math(
     _service: &ServiceInfo<'_>,
     parameters: &Parameters,
 ) -> Result<Parameters, LibError> {
-    let persist = matches!(parameters.get("persist"), Some(Value::Bool(true)));
-    if persist {
-        require_permission("MATH_MODEL_EDIT")?;
-    } else {
-        require_permission("MATH_MODEL_RUN")?;
-    }
+    require_permission("MATH_MODEL_RUN")?;
+    let (persist, replace) = writing(parameters)?;
     let (src, file) = read_source(ec, parameters, false)?;
     let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec))
         .map_err(LibError::new)?;
     let tr = translate(&src, &file, &vocab, &Options::default()).map_err(|d| translation_error(&d))?;
     let _ir = MathIr::from_seed_xml(&tr.xml).map_err(LibError::new)?;
     if persist {
-        persist_records(ec, &tr.xml, &file)?;
+        let _authz = ec.disable_authz();
+        let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
+        let dir = component_dir(ec);
+        crate::persist::write_translation(&facade, &dir, &tr, &file, replace, || Ok(()))?;
     }
     let mut out = Parameters::new();
     out.insert(
@@ -545,6 +558,7 @@ pub fn run_math_model(
     parameters: &Parameters,
 ) -> Result<Parameters, LibError> {
     require_permission("MATH_MODEL_RUN")?;
+    let (persist, replace) = writing(parameters)?;
     if matches!(parameters.get("async"), Some(Value::Bool(true))) {
         return Err(LibError::new("run#MathModel con async=true non è ancora implementato (T4.6): usare async=false"));
     }
@@ -574,11 +588,10 @@ pub fn run_math_model(
         }
     }
     let model_id = view.model_id.clone();
+    let def_id = view.def_id.clone();
     let outputs = if outputs.is_empty() { math_engines::default_outputs(&view) } else { outputs };
     drop(view);
 
-    // the model's records, so that the run and its results can point at them
-    persist_records(ec, &tr.xml, &file)?;
     let source_json = match parameters.get("text") {
         Some(Value::String(t)) if !t.is_empty() => serde_json::json!({ "text": t }),
         _ => serde_json::json!({ "location": file }),
@@ -589,20 +602,51 @@ pub fn run_math_model(
         "engine": engine,
         "outputs": outputs,
         "inputs": parameters.get("inputs").map(moqui_lib::json::to_json),
+        // the source it ran, also after a replace (Language.md 11.1)
+        "contentHash": ir
+            .entities
+            .get("moqui.math.MathModelDefContent")
+            .into_iter()
+            .flat_map(|m| m.values())
+            .find(|a| a.get("mathModelDefId") == Some(&def_id))
+            .and_then(|a| a.get("contentHash")),
     });
-    let run_id = write_value(
-        ec,
-        "moqui.math.MathModelRun",
-        &[
-            ("mathModelId", Value::string(&model_id)),
-            ("startTime", now()),
-            ("parameters", Value::string(run_parameters.to_string())),
-            ("messages", Value::string(format!("engine {engine}, metodo {method}: in corso"))),
-        ],
-        true,
-    )?;
+    // with persist, the model and the run in one transaction (Language.md 11.3); without, nothing is written
+    let record_id = if persist {
+        let _authz = ec.disable_authz();
+        let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
+        let dir = component_dir(ec);
+        let id = crate::persist::write_translation(&facade, &dir, &tr, &file, replace, || {
+            write_value(
+                ec,
+                "moqui.math.MathModelRun",
+                &[
+                    ("mathModelId", Value::string(&model_id)),
+                    ("startTime", now()),
+                    ("parameters", Value::string(run_parameters.to_string())),
+                    ("messages", Value::string(format!("engine {engine}, metodo {method}: in corso"))),
+                ],
+                true,
+            )
+        })?;
+        run_event(ec, &id, 1, "MmetStart", "avviata", &format!("engine {engine}, metodo {method}"))?;
+        Some(id)
+    } else {
+        None
+    };
     let started = Instant::now();
-    run_event(ec, &run_id, 1, "MmetStart", "avviata", &format!("engine {engine}, metodo {method}"))?;
+    let run_id = record_id.clone().unwrap_or_else(tmp_run_id);
+    // a failed run's text names the run when there is one (Language.md 10)
+    let named = |message: &str| match &record_id {
+        Some(id) => format!("run {id}: {message}"),
+        None => message.to_string(),
+    };
+    // a run without a record keeps its directory only for the files of its results (Language.md 11.1)
+    let tidy = |dir: &std::path::Path| {
+        if record_id.is_none() {
+            let _ = std::fs::remove_dir(dir);
+        }
+    };
     let run_dir = conf.run_root.join(&run_id);
     std::fs::create_dir_all(&run_dir).map_err(|e| LibError::new(format!("run-root non utilizzabile: {e}")))?;
 
@@ -656,8 +700,11 @@ pub fn run_math_model(
     let out = match outcome {
         Ok(out) => out,
         Err((message, event, stored)) => {
-            finish_run(ec, &run_id, started, event, Some((&message, stored.as_deref())), &summary, None)?;
-            return Err(LibError::new(format!("run {run_id}: {message}")));
+            if record_id.is_some() {
+                finish_run(ec, &run_id, started, event, Some((&message, stored.as_deref())), &summary, None)?;
+            }
+            tidy(&run_dir);
+            return Err(LibError::new(named(&message)));
         }
     };
     // never an empty result: every requested output is there, unless the solver proved there is no solution
@@ -665,8 +712,11 @@ pub fn run_math_model(
     let no_solution = matches!(out.status.as_deref(), Some("Infeasible" | "Unbounded" | "Unsatisfiable"));
     if !no_solution && let Some(missing) = outputs.iter().find(|o| !out.tensors.contains_key(*o)) {
         let message = format!("output `{missing}` non prodotto da {engine}");
-        finish_run(ec, &run_id, started, "MmetDiverged", Some((&message, None)), &summary, None)?;
-        return Err(LibError::new(format!("run {run_id}: {message}")));
+        if record_id.is_some() {
+            finish_run(ec, &run_id, started, "MmetDiverged", Some((&message, None)), &summary, None)?;
+        }
+        tidy(&run_dir);
+        return Err(LibError::new(named(&message)));
     }
 
     let mut results = ValueMap::default();
@@ -680,8 +730,12 @@ pub fn run_math_model(
         let t = &out.tensors[name];
         let tensor_id = format!("{run_id}_Out_{}", n + 1);
         let shape = format!("[{}]", t.shape.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(","));
-        write_value(
-            ec,
+        // without persist the results are in the response only (Language.md 11.1)
+        let write = |entity: &str, fields: &[(&str, Value)]| match persist {
+            true => write_value(ec, entity, fields, false).map(drop),
+            false => Ok(()),
+        };
+        write(
             "moqui.math.Tensor",
             &[
                 ("tensorId", Value::string(&tensor_id)),
@@ -690,13 +744,11 @@ pub fn run_math_model(
                 ("shape", Value::string(&shape)),
                 ("dataTypeEnumId", Value::string("DtFloat64")),
             ],
-            false,
         )?;
         let bytes = t.data.len() * 8;
         if bytes <= INLINE_RESULT_BYTES {
             for (i, x) in t.data.iter().enumerate() {
-                write_value(
-                    ec,
+                write(
                     "moqui.math.TensorElement",
                     &[
                         ("tensorElementId", Value::string(format!("{tensor_id}_{i}"))),
@@ -705,7 +757,6 @@ pub fn run_math_model(
                         ("linearIndex", Value::I64(i as i64)),
                         ("realValue", Value::F64(*x)),
                     ],
-                    false,
                 )?;
             }
             results.insert(name.clone(), tensor_value(t));
@@ -716,8 +767,7 @@ pub fn run_math_model(
             std::fs::write(run_dir.join(&file_name), &data)
                 .map_err(|e| LibError::new(format!("risultato {name}: {e}")))?;
             let location = format!("{run_id}/{file_name}");
-            write_value(
-                ec,
+            write(
                 "moqui.math.TensorContent",
                 &[
                     ("tensorContentId", Value::string(&tensor_id)),
@@ -726,7 +776,6 @@ pub fn run_math_model(
                     ("contentTypeEnumId", Value::string("TCntNpy")),
                     ("arrayChecksum", Value::string(format!("sha256:{sha}"))),
                 ],
-                false,
             )?;
             let mut m = ValueMap::default();
             m.insert("location".into(), Value::string(&location));
@@ -735,8 +784,7 @@ pub fn run_math_model(
             m.insert("sha256".into(), Value::string(&sha));
             results.insert(name.clone(), Value::Map(m));
         }
-        write_value(
-            ec,
+        write(
             "moqui.math.MathModelData",
             &[
                 ("mathModelDataId", Value::string(format!("{run_id}_Data_{}", n + 1))),
@@ -748,7 +796,6 @@ pub fn run_math_model(
                 ("generatedByRunId", Value::string(&run_id)),
                 ("fromDate", now()),
             ],
-            false,
         )?;
         stored.insert(name.clone(), serde_json::json!({ "tensorId": tensor_id, "shape": t.shape }));
     }
@@ -760,11 +807,17 @@ pub fn run_math_model(
         messages.push_str("; ");
         messages.push_str(m);
     }
-    finish_run(ec, &run_id, started, "MmetCompleted", None, &messages, Some(&serde_json::Value::Object(stored).to_string()))?;
+    if persist {
+        let stored = serde_json::Value::Object(stored).to_string();
+        finish_run(ec, &run_id, started, "MmetCompleted", None, &messages, Some(&stored))?;
+    }
 
+    tidy(&run_dir);
     let mut result = Parameters::new();
     result.insert("results".to_string(), Value::Map(results));
-    result.insert("mathModelRunId".to_string(), Value::string(&run_id));
+    if let Some(id) = &record_id {
+        result.insert("mathModelRunId".to_string(), Value::string(id));
+    }
     result.insert("engine".to_string(), Value::string(&engine));
     result.insert("status".to_string(), out.status.map_or(Value::Null, Value::String));
     result.insert("diagnostics".to_string(), Value::List(Vec::new()));
