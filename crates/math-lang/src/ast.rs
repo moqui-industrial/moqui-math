@@ -82,6 +82,18 @@ pub struct QuantifierAst {
     pub var: String,
     pub set: ExprAst,
     pub span: Span,
+    /// The further variables of one `∀`: `∀ i ∈ I, j ∈ J` has `j ∈ J` here.
+    #[serde(default)]
+    pub also: Vec<QuantifierAst>,
+}
+
+impl QuantifierAst {
+    /// Every variable of the `∀` with its set, the first included.
+    pub fn bindings(&self) -> Vec<(&str, &ExprAst, Span)> {
+        let mut v = vec![(self.var.as_str(), &self.set, self.span)];
+        v.extend(self.also.iter().map(|q| (q.var.as_str(), &q.set, q.span)));
+        v
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

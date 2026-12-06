@@ -11,7 +11,7 @@ definition AmplMultMip1 "AMPL Multi-commodity Fixed-Charge MILP" : MixedIntegerL
   s.t.
     Supply:  Σ_{j∈DEST} Trans_{ij} = supply_i   ∀ i ∈ ORIG
     Demand:  Σ_{i∈ORIG} Trans_{ij} = demand_j   ∀ j ∈ DEST
-    Cap:     Trans_{ij} ≤ limit_{ij} Use_{ij}    ∀ i ∈ ORIG
+    Cap:     Trans_{ij} ≤ limit_{ij} Use_{ij}    ∀ i ∈ ORIG, j ∈ DEST
 
 model ampl_multmip1 ≔ AmplMultMip1 solved by BranchAndBound
   where supply = (4, 4),  demand = (4, 4),

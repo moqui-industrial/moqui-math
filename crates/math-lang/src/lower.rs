@@ -1862,6 +1862,7 @@ impl<'a> Lowerer<'a> {
                 ),
             ],
         );
+        self.check_indices(expr, None, "nell'obiettivo");
         let v = self.leaf(expr, &format!("{oid}_Op_0"), &oid);
         self.place(&oid, 0, "TotSingle", &v);
         links.push(Link::purposed(
@@ -1899,6 +1900,11 @@ impl<'a> Lowerer<'a> {
             Some(l) => self.obj_id(l),
             None => format!("{}_constraint_{n}", self.d().id),
         };
+        let what = match &c.label {
+            Some(l) => format!("nel vincolo {l}"),
+            None => format!("nel vincolo {n}"),
+        };
+        self.check_indices(&c.relation, c.quantifier.as_ref(), &what);
         // `∀ i ∈ I` keeps the relation element-wise and adds no record
         let (_, idx) = self.node(&c.relation, &id, None);
         if let Some(i) = idx {
@@ -1991,6 +1997,10 @@ impl<'a> Lowerer<'a> {
                         span: e.span(),
                     };
                     return self.op(id, parent, "TtMatrixTranspose", vec![("TotSingle", Arg::Expr(&inner))]);
+                }
+                if let Some((code, msg)) = self.element_of_set(name) {
+                    self.diags.push(Diagnostic::new(code, self.file, e.span(), msg));
+                    return (Val::lit(0.0), None);
                 }
                 self.error(codes::UNDECLARED_SYMBOL, format!("undeclared symbol `{name}`"));
                 (Val::lit(0.0), None)
@@ -2354,13 +2364,38 @@ impl<'a> Lowerer<'a> {
             args.push(("TotParameter", Arg::Param("SobelDy".into(), dy)));
         }
         let mut roles: Vec<(String, Arg<'_>)> = Vec::new();
+        // a role or parameter given twice would keep one of the two values: an error (M006)
+        let mut given: Vec<String> = Vec::new();
         // roles are kept apart so their names outlive `args`
         for a in role_args {
             let sym_name = match &a.value {
                 ExprAst::Ident { name, .. } => Some(name.as_str()),
                 _ => None,
             };
-            match resolve_named_or_homonymous(self.vocab, &ttype, a.name.as_deref(), sym_name, self.file, a.span) {
+            let found = resolve_named_or_homonymous(self.vocab, &ttype, a.name.as_deref(), sym_name, self.file, a.span);
+            let key = match &found {
+                Ok(RoleOrParamMatch::Role(r)) => Some(r.enum_id.clone()),
+                Ok(RoleOrParamMatch::Param(p)) => Some(p.parameter_def_id.clone()),
+                Err(_) => None,
+            };
+            if let Some(k) = key {
+                if given.contains(&k) {
+                    let shown = a
+                        .name
+                        .clone()
+                        .or(sym_name.map(str::to_string))
+                        .unwrap_or_else(|| k.clone());
+                    self.diags.push(Diagnostic::new(
+                        codes::UNKNOWN_ROLE,
+                        self.file,
+                        a.span,
+                        format!("ruolo `{shown}` ripetuto in `{callee}`: ogni ruolo o parametro si dà una volta sola"),
+                    ));
+                    continue;
+                }
+                given.push(k);
+            }
+            match found {
                 Ok(RoleOrParamMatch::Role(r)) => roles.push((r.enum_id.clone(), Arg::Expr(&a.value))),
                 Ok(RoleOrParamMatch::Param(p)) => {
                     let v = match &a.value {
@@ -2433,6 +2468,191 @@ impl<'a> Lowerer<'a> {
 
     fn axes_of_sum(&self, var: &str, body: &ExprAst) -> Vec<String> {
         self.axes_of(body).into_iter().filter(|a| a != var).collect()
+    }
+
+    /// `a_ij` as index notation: the symbol `a` and one index per axis (single letters, as many as its rank).
+    fn index_notation(&self, raw: &str) -> Option<(String, Vec<String>)> {
+        let name = self.subst(raw);
+        if self.d().syms.contains_key(&name) {
+            return None;
+        }
+        let mut cut = name.len();
+        while let Some(k) = name[..cut].rfind('_') {
+            let base = &name[..k];
+            let suffix: String = name[k + 1..]
+                .chars()
+                .filter(|c| !matches!(c, '{' | '}' | ','))
+                .collect();
+            if let Some(s) = self.d().syms.get(base)
+                && !suffix.is_empty()
+                && s.shape.len() == suffix.chars().count()
+                && suffix.chars().all(|c| c.is_ascii_alphabetic())
+            {
+                return Some((base.to_string(), suffix.chars().map(|c| c.to_string()).collect()));
+            }
+            cut = k;
+        }
+        None
+    }
+
+    /// `x_{premium}`, an element of a vector indexed by a set with fixed members: not a member is M007 (1.3); a
+    /// member is not translated yet, and says so instead of calling the symbol undeclared.
+    fn element_of_set(&self, name: &str) -> Option<(&'static str, String)> {
+        let k = name.rfind('_')?;
+        let (base, elem) = (&name[..k], name[k + 1..].trim_matches(|c| c == '{' || c == '}'));
+        let sym = self.d().syms.get(base)?;
+        let [Dim::S { label, .. }] = sym.shape.as_slice() else {
+            return None;
+        };
+        let Kind::Set { members, .. } = &self.d().syms.get(label)?.kind else {
+            return None;
+        };
+        if elem.is_empty() {
+            return None;
+        }
+        Some(if members.iter().any(|m| m == elem) {
+            (
+                codes::SYNTAX_ERROR,
+                format!(
+                    "{base}_{{{elem}}}: l'accesso a un elemento di {label} non è ancora tradotto; scrivi la relazione su tutto {base} con ∀"
+                ),
+            )
+        } else {
+            (
+                codes::INVALID_INDEX,
+                format!(
+                    "{base}_{{{elem}}}: {elem} non è un membro di {label} ({})",
+                    members.join(", ")
+                ),
+            )
+        })
+    }
+
+    /// F1 (Language.md 5): every index of index notation in `e` is bound by an enclosing `Σ`/`Π` or by the line's
+    /// `∀` (M017), only once (M018), and to the set of the axis it indexes (M019).
+    fn check_indices(&mut self, e: &ExprAst, quantifier: Option<&QuantifierAst>, what: &str) {
+        // (variable, its set when it is a name, where it was bound)
+        let mut bound: Vec<(String, Option<String>, Span)> = Vec::new();
+        if let Some(q) = quantifier {
+            for (var, set, span) in q.bindings() {
+                self.bind_index(&mut bound, var, set, span);
+            }
+        }
+        let from = self.diags.len();
+        self.walk_indices(e, &mut bound, what);
+        // one error per free index of the line, at its first use
+        let mut seen = std::collections::HashSet::new();
+        let mut k = from;
+        while k < self.diags.len() {
+            let d = &self.diags[k];
+            if d.code == codes::FREE_INDEX && !seen.insert(d.message.clone()) {
+                self.diags.remove(k);
+            } else {
+                k += 1;
+            }
+        }
+    }
+
+    fn bind_index(&mut self, bound: &mut Vec<(String, Option<String>, Span)>, var: &str, set: &ExprAst, span: Span) {
+        if let Some((_, _, at)) = bound.iter().find(|b| b.0 == var) {
+            let msg = format!("indice {var} già legato alla riga {}, colonna {}", at.line, at.col);
+            self.diags
+                .push(Diagnostic::new(codes::INDEX_BOUND_TWICE, self.file, span, msg));
+        }
+        let set = match set {
+            ExprAst::Ident { name, .. } => Some(name.clone()),
+            _ => None,
+        };
+        bound.push((var.to_string(), set, span));
+    }
+
+    fn walk_indices(&mut self, e: &ExprAst, bound: &mut Vec<(String, Option<String>, Span)>, what: &str) {
+        match e {
+            ExprAst::Ident { name, span } => {
+                let Some((base, axes)) = self.index_notation(name) else {
+                    return;
+                };
+                let sets: Vec<Option<String>> = self.d().syms[&base]
+                    .shape
+                    .iter()
+                    .map(|d| match d {
+                        Dim::S { label, .. } => Some(label.clone()),
+                        _ => None,
+                    })
+                    .collect();
+                for (k, ax) in axes.iter().enumerate() {
+                    match bound.iter().rev().find(|b| &b.0 == ax) {
+                        None => {
+                            let msg = format!("indice {ax} non legato {what}: aggiungi ∀ {ax} ∈ … o Σ_{{{ax}∈…}}");
+                            self.diags
+                                .push(Diagnostic::new(codes::FREE_INDEX, self.file, *span, msg));
+                        }
+                        Some((_, Some(set), _)) => {
+                            if let Some(axis_set) = &sets[k]
+                                && axis_set != set
+                            {
+                                let msg = format!("{base}: l'asse {} è indicizzato da {axis_set}, non da {set}", k + 1);
+                                self.diags
+                                    .push(Diagnostic::new(codes::INDEX_AXIS_MISMATCH, self.file, *span, msg));
+                                // one error per use: the first axis that does not match
+                                return;
+                            }
+                        }
+                        Some(_) => {}
+                    }
+                }
+            }
+            ExprAst::BigOp {
+                var, set, body, span, ..
+            } => {
+                self.walk_indices(set, bound, what);
+                self.bind_index(bound, var, set, *span);
+                self.walk_indices(body, bound, what);
+                bound.pop();
+            }
+            ExprAst::Binary { left, right, .. } => {
+                self.walk_indices(left, bound, what);
+                self.walk_indices(right, bound, what);
+            }
+            ExprAst::Unary { expr, .. }
+            | ExprAst::Postfix { expr, .. }
+            | ExprAst::Norm { expr, .. }
+            | ExprAst::Abs { expr, .. }
+            | ExprAst::Sqrt { expr, .. } => self.walk_indices(expr, bound, what),
+            ExprAst::Tuple { items, .. } | ExprAst::SetLit { items, .. } | ExprAst::OrderedLit { items, .. } => {
+                for i in items {
+                    self.walk_indices(i, bound, what);
+                }
+            }
+            ExprAst::MatrixLit { rows, .. } => {
+                for i in rows.iter().flatten() {
+                    self.walk_indices(i, bound, what);
+                }
+            }
+            ExprAst::Interval { low, high, .. } => {
+                self.walk_indices(low, bound, what);
+                self.walk_indices(high, bound, what);
+            }
+            ExprAst::Call {
+                data_args, role_args, ..
+            } => {
+                for a in data_args.iter().chain(role_args) {
+                    self.walk_indices(&a.value, bound, what);
+                }
+            }
+            ExprAst::Index { target, .. } => self.walk_indices(target, bound, what),
+            ExprAst::If {
+                cond,
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                self.walk_indices(cond, bound, what);
+                self.walk_indices(then_branch, bound, what);
+                self.walk_indices(else_branch, bound, what);
+            }
+            ExprAst::Number { .. } | ExprAst::StringLit { .. } => {}
+        }
     }
 
     /// The index variables naming the axes of an expression in index notation.
@@ -2749,11 +2969,32 @@ impl<'a> Lowerer<'a> {
                     span,
                 } => {
                     self.span = *span;
+                    // M009: data are under data-root; a path that could leave it is refused here, before the run
+                    for p in std::iter::once(dir.as_str()).chain(verified_by.iter().map(String::as_str)) {
+                        if escapes_data_root(p) {
+                            self.error(
+                                codes::PATH_OUTSIDE_ROOT,
+                                format!("percorso `{p}` fuori da data-root: usa un percorso relativo senza `..`"),
+                            );
+                        }
+                    }
+                    for line in loads {
+                        for (_, f) in &line.loads {
+                            if escapes_data_root(f) {
+                                self.span = line.span;
+                                self.error(
+                                    codes::PATH_OUTSIDE_ROOT,
+                                    format!("percorso `{f}` fuori da data-root: usa un percorso relativo senza `..`"),
+                                );
+                            }
+                        }
+                    }
+                    self.span = *span;
                     let key = verified_by.as_ref().map(|v| format!("{dir}{v}"));
                     let mut plain = Vec::new();
                     let mut family = Vec::new();
                     for line in loads {
-                        for (s, f) in &line.loads {
+                        for (s, f) in line.loads.iter().filter(|(_, f)| !escapes_data_root(f)) {
                             if line.quantifier.is_some() && s.contains('⁽') {
                                 family.push((s.clone(), f.clone(), line.quantifier.clone()));
                             } else {
@@ -2978,9 +3219,7 @@ impl<'a> Lowerer<'a> {
                     info.start
                         .iter()
                         .find(|(n, _)| {
-                            crate::parser::split_time_derivative(n)
-                                .unwrap_or((0, n.clone()))
-                                == (*o, u.clone())
+                            crate::parser::split_time_derivative(n).unwrap_or((0, n.clone())) == (*o, u.clone())
                         })
                         .map(|(_, v)| *v)
                         .ok_or_else(|| u.clone())
@@ -3464,6 +3703,12 @@ fn coord_pair(name: &str) -> Option<(String, String)> {
 }
 
 /// `svd₄` -> (`svd`, Some(4)).
+/// A path that is absolute, starts from the home directory, or climbs with `..`: it could leave data-root.
+fn escapes_data_root(p: &str) -> bool {
+    let p = p.replace('\\', "/");
+    p.starts_with('/') || p.starts_with('~') || p.get(1..2) == Some(":") || p.split('/').any(|c| c == "..")
+}
+
 fn split_subscript_number(callee: &str) -> (String, Option<i64>) {
     let mut base = String::new();
     let mut digits = String::new();
@@ -3563,10 +3808,7 @@ fn derivative_of(relation: &ExprAst) -> Option<(String, usize)> {
     };
     let mut e: &ExprAst = left;
     let mut order = 0;
-    while let ExprAst::Call {
-        callee, data_args, ..
-    } = e
-    {
+    while let ExprAst::Call { callee, data_args, .. } = e {
         if callee != "TtTimeDerivative" || data_args.len() != 1 {
             return None;
         }

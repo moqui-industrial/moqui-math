@@ -13,7 +13,7 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="AmplTransport" modelName="AMPL Transportation Problem" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="AmplTransport_Source" mathModelDefId="AmplTransport" contentTypeEnumId="MmCntMath" contentLocation="ampl_transport.math" contentHash="sha256:f362c25d5296dab1d2917753aa852d6c1ccc39b5990a60ce3e05752dae52dc40"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="AmplTransport_Source" mathModelDefId="AmplTransport" contentTypeEnumId="MmCntMath" contentLocation="ampl_transport.math" contentHash="sha256:d15bbb2ec5f09060d9049a836d03126857fd93726e392dda8b15dc5fe3c1fb9f"/>
     <moqui.basic.EnumerationType enumTypeId="AmplTransport_ORIG" description="ORIG"/>
     <moqui.basic.Enumeration enumId="AmplTransport_ORIG_GARY" enumTypeId="AmplTransport_ORIG" enumCode="GARY" description="GARY" sequenceNum="1"/>
     <moqui.basic.Enumeration enumId="AmplTransport_ORIG_CLEV" enumTypeId="AmplTransport_ORIG" enumCode="CLEV" description="CLEV" sequenceNum="2"/>

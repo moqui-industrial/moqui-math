@@ -1,0 +1,3 @@
+definition AmbiguousSigma : LinearAlgebra, Inference
+  let x ∈ ℝ^{3}
+  y ≔ Σ x

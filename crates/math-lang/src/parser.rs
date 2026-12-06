@@ -639,10 +639,20 @@ impl<'a> Parser<'a> {
         let tok = self.advance();
         let sp = tok.span;
         let maximize = tok.kind == TokenKind::Max;
-        self.eat(&TokenKind::Underscore);
+        // M012: the unknowns are declared in the subscript, `max_{x, y ∈ ℝ}`; without it there are none
+        let subscript = self.eat(&TokenKind::Underscore);
+        if !subscript {
+            let word = if maximize { "max" } else { "min" };
+            self.diags.push(Diagnostic::new(
+                codes::UNKNOWN_OUTSIDE_OBJ,
+                self.file,
+                sp,
+                format!("`{word}` senza incognite: dichiarale nel pedice, come `{word}_{{x, y ∈ ℝ}} …`"),
+            ));
+        }
         self.eat(&TokenKind::LBrace);
         let mut unknowns = Vec::new();
-        while !matches!(self.peek().kind, TokenKind::RBrace | TokenKind::Eof) {
+        while subscript && !matches!(self.peek().kind, TokenKind::RBrace | TokenKind::Eof) {
             let usp = self.peek().span;
             let mut names = Vec::new();
             while let Some(n) = self.expect_ident("expected decision variable name") {
@@ -778,6 +788,20 @@ impl<'a> Parser<'a> {
 
     fn parse_define_or_equation_or_opaque(&mut self) -> Option<StmtAst> {
         let sp = self.peek().span;
+        // `W ← "file"` loads data: only in a model's `where in "dir"`, never in a definition
+        if matches!(self.peek().kind, TokenKind::Ident(_))
+            && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::LeftArrow)
+        {
+            let at = self.peek_n(1).map(|t| t.span).unwrap_or(sp);
+            self.diags.push(Diagnostic::new(
+                codes::SYNTAX_ERROR,
+                self.file,
+                at,
+                "`←` carica un file solo nel `where in \"dir\"` di un model, non in una definizione",
+            ));
+            self.sync_to_newline();
+            return None;
+        }
         // 1) Check `f : domain -> domain implemented by "..." (Type)`
         if matches!(self.peek().kind, TokenKind::Ident(_)) && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::Colon)
         {
@@ -1311,7 +1335,32 @@ impl<'a> Parser<'a> {
             self.eat(&TokenKind::In);
         }
         let set = self.parse_expr_or_domain_value();
-        Some(QuantifierAst { var, set, span: sp })
+        // `∀ i ∈ I, j ∈ J`: more variables after a comma, each with `∈`
+        let mut also = Vec::new();
+        while self.at(&TokenKind::Comma)
+            && matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::Ident(_)))
+            && matches!(self.peek_n(2).map(|t| &t.kind), Some(TokenKind::Elem | TokenKind::In))
+        {
+            self.advance();
+            let vsp = self.peek().span;
+            let v = self.expect_ident("expected quantifier variable").unwrap_or_default();
+            if !self.eat(&TokenKind::Elem) {
+                self.eat(&TokenKind::In);
+            }
+            let set = self.parse_expr_or_domain_value();
+            also.push(QuantifierAst {
+                var: v,
+                set,
+                span: vsp,
+                also: Vec::new(),
+            });
+        }
+        Some(QuantifierAst {
+            var,
+            set,
+            span: sp,
+            also,
+        })
     }
 
     fn parse_domain(&mut self) -> DomainAst {

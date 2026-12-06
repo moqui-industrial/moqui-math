@@ -11,6 +11,8 @@ use std::collections::HashMap;
 pub struct Scope {
     pub symbols: HashMap<String, MathType>,
     pub sets: HashMap<String, (bool, Vec<String>)>,
+    /// An objective without subscript (M012): its undeclared symbols are those unknowns, not further errors.
+    pub unknowns_missing: bool,
 }
 
 pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diagnostic> {
@@ -147,6 +149,9 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
             infer_expr(expr, scope, file, vocab, diags);
         }
         StmtAst::Objective { unknowns, expr, .. } => {
+            if unknowns.is_empty() {
+                scope.unknowns_missing = true;
+            }
             for u in unknowns {
                 let ty = domain_to_type(&u.domain, None, scope);
                 for n in &u.names {
@@ -266,12 +271,23 @@ fn infer_expr(
                     unit: ty.unit().map(|u| u.to_string()),
                 };
             }
-            diags.push(Diagnostic::new(
-                codes::UNDECLARED_SYMBOL,
-                file,
-                *span,
-                format!("undeclared symbol `{name}`"),
-            ));
+            if matches!(name.as_str(), "Σ" | "Π") {
+                diags.push(Diagnostic::new(
+                    codes::AMBIGUOUS_SUM,
+                    file,
+                    *span,
+                    format!("`{name}` senza indice: una somma è `{name}_{{j∈J}} …`; `{name}` da solo è un simbolo da dichiarare"),
+                ));
+                return MathType::Unknown;
+            }
+            if !scope.unknowns_missing {
+                diags.push(Diagnostic::new(
+                    codes::UNDECLARED_SYMBOL,
+                    file,
+                    *span,
+                    format!("undeclared symbol `{name}`"),
+                ));
+            }
             MathType::Unknown
         }
         ExprAst::MatrixLit { rows, .. } => MathType::Matrix {
@@ -374,6 +390,7 @@ fn infer_expr(
             let mut inner = Scope {
                 symbols: scope.symbols.clone(),
                 sets: scope.sets.clone(),
+                unknowns_missing: scope.unknowns_missing,
             };
             inner.symbols.insert(var.clone(), MathType::Scalar { unit: None });
             infer_expr(set, &inner, file, vocab, diags);

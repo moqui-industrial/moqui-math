@@ -13,7 +13,7 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="AmplMultMip1" modelName="AMPL Multi-commodity Fixed-Charge MILP" modelTypeEnumId="MmtMilp" usageContextEnumId="MmucOptimisation"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="AmplMultMip1_Source" mathModelDefId="AmplMultMip1" contentTypeEnumId="MmCntMath" contentLocation="ampl_multmip1.math" contentHash="sha256:1dece83726c1e3a49afb9ee449ee55412dd458927915e3e6c4f2a756a5dbedc6"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="AmplMultMip1_Source" mathModelDefId="AmplMultMip1" contentTypeEnumId="MmCntMath" contentLocation="ampl_multmip1.math" contentHash="sha256:5f1d8266630af65391a89e78451ee3b05f2357f6448829fb86c3036c1a5df7b5"/>
     <moqui.basic.EnumerationType enumTypeId="AmplMultMip1_ORIG" description="ORIG"/>
     <moqui.basic.Enumeration enumId="AmplMultMip1_ORIG_O1" enumTypeId="AmplMultMip1_ORIG" enumCode="O1" description="O1" sequenceNum="1"/>
     <moqui.basic.Enumeration enumId="AmplMultMip1_ORIG_O2" enumTypeId="AmplMultMip1_ORIG" enumCode="O2" description="O2" sequenceNum="2"/>
@@ -86,7 +86,7 @@
     <moqui.math.TransformationOperand transformationId="AmplMultMip1_Demand_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="AmplMultMip1_Trans"/>
     <moqui.math.Parameter parameterId="AmplMultMip1_Demand_Op_0_Op_1" parameterDefId="ReductionDim" numericValue="0"/>
     <moqui.math.TransformationOperand transformationId="AmplMultMip1_Demand_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="AmplMultMip1_Demand_Op_0_Op_1"/>
-    <!-- Cap: Trans_{ij} ≤ limit_{ij} Use_{ij} ∀ i ∈ ORIG (element-wise over both axes) -->
+    <!-- Cap: Trans_{ij} ≤ limit_{ij} Use_{ij} ∀ i ∈ ORIG, j ∈ DEST (element-wise over both axes: one relation, no record per element) -->
     <moqui.math.Transformation transformationId="AmplMultMip1_Cap" symbol="Cap" purposeEnumId="TpConstraint" transformationTypeEnumId="TtLessEqual"/>
     <moqui.math.TransformationOperand transformationId="AmplMultMip1_Cap" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="AmplMultMip1_Trans"/>
     <moqui.math.TransformationOperand transformationId="AmplMultMip1_Cap" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="AmplMultMip1_Cap_Op_1"/>

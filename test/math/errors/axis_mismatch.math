@@ -1,0 +1,7 @@
+definition AxisMismatch : LinearProgram, Optimisation
+  let I = {m1, m2}
+  let J = {p1, p2, p3}
+  let a ∈ ℝ^{I×J},  b ∈ ℝ^I
+  max_{x ∈ ℝ₊^J}  Σ_{j∈J} x_j
+  s.t.
+    capacity:  Σ_{j∈J} a_{ji} x_j ≤ b_i    ∀ i ∈ I

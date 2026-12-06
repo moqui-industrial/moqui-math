@@ -1,0 +1,1 @@
+M019 7:24 a: l'asse 1 è indicizzato da I, non da J

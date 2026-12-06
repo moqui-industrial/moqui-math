@@ -1,0 +1,1 @@
+M006 3:20 ruolo `γ` ripetuto in `LN`: ogni ruolo o parametro si dà una volta sola

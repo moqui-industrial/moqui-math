@@ -1,5 +1,5 @@
 % Source: Fourer, Gay, Kernighan — "AMPL: A Modeling Language for Mathematical Programming", 2nd ed., Ch. 3 (transp.mod / transp.dat)
-% Published optimum: Total cost = 196200 (GARY->FRA 300, GARY->DET 600, GARY->LAN 500, CLEV->DET 600, CLEV->STL 1000, PITT->FRA 600, PITT->DET 200, PITT->LAN 100, PITT->STL 1000 — wait: standard 3-orig 7-dest transp.dat optimum = 196200)
+% Published optimum (transp.dat, 3 origins, 7 destinations): total cost = 196200; checked with an independent LP solver.
 definition AmplTransport "AMPL Transportation Problem" : LinearProgram, Optimisation
 
   let ORIG = {GARY, CLEV, PITT}

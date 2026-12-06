@@ -64,4 +64,7 @@ pub mod codes {
     pub const DUPLICATE_SYMBOL: &str = "M014";
     pub const ID_COLLISION: &str = "M015";
     pub const UNKNOWN_OPERATION: &str = "M016";
+    pub const FREE_INDEX: &str = "M017";
+    pub const INDEX_BOUND_TWICE: &str = "M018";
+    pub const INDEX_AXIS_MISMATCH: &str = "M019";
 }

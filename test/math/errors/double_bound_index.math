@@ -1,0 +1,6 @@
+definition DoubleBound : LinearProgram, Optimisation
+  let I = {a, b}
+  let b ∈ ℝ^I
+  max_{x ∈ ℝ₊^I}  Σ_{i∈I} x_i
+  s.t.
+    total:  Σ_{i∈I} x_i ≤ b_i    ∀ i ∈ I

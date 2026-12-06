@@ -1,0 +1,7 @@
+definition DataRootEscape : DeepLearningModel, Inference
+  let W ∈ ℝ^{4×4}
+  y ≔ W W
+
+model data_root_escape ≔ DataRootEscape
+  where in "weights/" verified by "checksums.json":
+    W ← "../../etc/passwd"

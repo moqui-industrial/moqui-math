@@ -1,3 +1,3 @@
 definition PositionalRole : DeepLearningModel, Inference
-  let h ∈ ℝ^{1×4},  foo ∈ ℝ^{4},  bar ∈ ℝ^{4}
-  y ≔ LN(h; foo, bar)
+  let h ∈ ℝ^{1×4},  foo ∈ ℝ^{4}
+  y ≔ LN(h; foo)

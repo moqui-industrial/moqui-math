@@ -33,11 +33,8 @@ pub struct Translation {
 
 /// Lexes, parses, and type-checks a `.math` source string.
 pub fn check(src: &str, file: &str, vocab: &dyn Vocabulary) -> Vec<Diagnostic> {
-    let (tokens, mut diags) = lexer::lex(src, file);
-    let (ast, p_diags) = parser::parse(&tokens, file);
-    diags.extend(p_diags);
-    diags.extend(resolve::check_file(&ast, file, vocab));
-    diags
+    // the whole translation: a model is valid exactly when it translates (lowering finds errors too)
+    translate(src, file, vocab, &Options::default()).err().unwrap_or_default()
 }
 
 /// Translates a `.math` source string into deterministic `entity-facade-xml`.
@@ -99,6 +96,7 @@ mod tests {
         let dir = component_dir();
         let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
         let err_dir = dir.join("test/math/errors");
+        let mut count = 0;
         for entry in fs::read_dir(&err_dir).unwrap().flatten() {
             let p = entry.path();
             if p.extension().and_then(|s| s.to_str()) == Some("math") {
@@ -108,12 +106,16 @@ mod tests {
                     .unwrap()
                     .trim()
                     .to_string();
+                // every diagnostic, one per line: exactly the expected error and no other
                 let diags = check(&src, &fname, &vocab);
                 assert!(!diags.is_empty(), "{fname}: expected error `{expected}`, got none");
-                let actual = diags[0].to_string();
-                assert_eq!(actual, expected, "{fname}: diagnostic mismatch");
+                let actual: Vec<String> = diags.iter().map(|d| d.to_string()).collect();
+                assert_eq!(actual.join("\n"), expected, "{fname}: diagnostic mismatch");
+                count += 1;
             }
         }
+        // T2.4 and phase 2, section 1.5: at least 17 negative files
+        assert!(count >= 17, "{count} negative files");
     }
 
     /// A seed file as a set of records in canonical form: entity plus sorted attributes. Order of

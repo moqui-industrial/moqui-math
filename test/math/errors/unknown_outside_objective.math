@@ -1,0 +1,4 @@
+definition UnknownOutside : LinearProgram, Optimisation
+  max  3x + 4y
+  s.t.
+    x + 2y ≤ 14

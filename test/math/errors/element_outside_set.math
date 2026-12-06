@@ -1,0 +1,6 @@
+definition ElementOutside : LinearProgram, Optimisation
+  let J = {standard}
+  let c ∈ ℝ^J
+  max_{x ∈ ℝ₊^J}  Σ_{j∈J} c_j x_j
+  s.t.
+    premium_cap:  x_{premium} ≤ 10

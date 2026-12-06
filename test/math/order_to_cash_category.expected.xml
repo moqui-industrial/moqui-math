@@ -29,13 +29,15 @@
     <moqui.math.ct.UniversalConstruction universalConstructionId="OrderToCash_O10" categoryId="OrderToCash" constructionTypeEnumId="UcProduct" diagramFunctorId="OrderToCash_O10_Diagram" universalObjectId="OrderToCash_O10"/>
 
     <!-- f : A → B ↦ service -->
-    <moqui.math.ct.Morphism morphismId="OrderToCash_addLine" categoryId="OrderToCash" sourceObjectId="OrderToCash_O1" targetObjectId="OrderToCash_O1" morphismName="addLine" morphismSymbol="addLine" serviceName="mantle.order.OrderServices.add#OrderProductQuantity"/>
+    <moqui.math.ct.Morphism morphismId="OrderToCash_addLine" categoryId="OrderToCash" sourceObjectId="OrderToCash_O0" targetObjectId="OrderToCash_O1" morphismName="addLine" morphismSymbol="addLine" serviceName="mantle.order.OrderServices.add#OrderProductQuantity"/>
     <moqui.math.ct.Morphism morphismId="OrderToCash_setCheckout" categoryId="OrderToCash" sourceObjectId="OrderToCash_O1" targetObjectId="OrderToCash_O2" morphismName="setCheckout" morphismSymbol="setCheckout" serviceName="mantle.order.OrderServices.set#OrderBillingShippingInfo"/>
     <moqui.math.ct.Morphism morphismId="OrderToCash_checkCart" categoryId="OrderToCash" sourceObjectId="OrderToCash_O1" targetObjectId="OrderToCash_O1" morphismName="checkCart" morphismSymbol="checkCart" serviceName="org.moqui.harness.HarnessDiagnosticServices.check#EntityRecord"/>
+    <moqui.math.ct.Morphism morphismId="OrderToCash_checkStore" categoryId="OrderToCash" sourceObjectId="OrderToCash_O0" targetObjectId="OrderToCash_O0" morphismName="checkStore" morphismSymbol="checkStore" serviceName="org.moqui.harness.HarnessDiagnosticServices.check#EntityRecord"/>
+    <moqui.math.ct.Morphism morphismId="OrderToCash_checkCustomer" categoryId="OrderToCash" sourceObjectId="OrderToCash_O0" targetObjectId="OrderToCash_O0" morphismName="checkCustomer" morphismSymbol="checkCustomer" serviceName="org.moqui.harness.HarnessDiagnosticServices.check#EntityRecord"/>
 
-    <!-- id_{O₀} = addLine ∘ checkCart: source of checkCart, target of addLine; components in application order (right to left) -->
-    <moqui.math.ct.Morphism morphismId="OrderToCash_id_O0" categoryId="OrderToCash" sourceObjectId="OrderToCash_O1" targetObjectId="OrderToCash_O1" morphismName="id_O0" morphismSymbol="id_{O₀}"/>
+    <!-- id_{O₀} = checkCustomer ∘ checkStore: source of checkStore, target of checkCustomer (both O₀); components in application order (right to left) -->
+    <moqui.math.ct.Morphism morphismId="OrderToCash_id_O0" categoryId="OrderToCash" sourceObjectId="OrderToCash_O0" targetObjectId="OrderToCash_O0" morphismName="id_O0" morphismSymbol="id_{O₀}"/>
     <moqui.math.ct.MorphismComposition morphismId="OrderToCash_id_O0" compositionTypeEnumId="McBinary"/>
-    <moqui.math.ct.MorphismCompositionComponent morphismId="OrderToCash_id_O0" componentSeqId="01" componentMorphismId="OrderToCash_checkCart" sequenceNum="1"/>
-    <moqui.math.ct.MorphismCompositionComponent morphismId="OrderToCash_id_O0" componentSeqId="02" componentMorphismId="OrderToCash_addLine" sequenceNum="2"/>
+    <moqui.math.ct.MorphismCompositionComponent morphismId="OrderToCash_id_O0" componentSeqId="01" componentMorphismId="OrderToCash_checkStore" sequenceNum="1"/>
+    <moqui.math.ct.MorphismCompositionComponent morphismId="OrderToCash_id_O0" componentSeqId="02" componentMorphismId="OrderToCash_checkCustomer" sequenceNum="2"/>
 </entity-facade-xml>

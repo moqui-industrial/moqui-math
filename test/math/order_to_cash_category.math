@@ -8,7 +8,12 @@ category OrderToCash "Parametric Order to Cash Category" : Small
 
   O₁₀ = O₈ × O₉
 
-  addLine     : O₁ → O₁   ↦ mantle.order.OrderServices.add#OrderProductQuantity
-  setCheckout : O₁ → O₂   ↦ mantle.order.OrderServices.set#OrderBillingShippingInfo
-  checkCart   : O₁ → O₁   ↦ org.moqui.harness.HarnessDiagnosticServices.check#EntityRecord
-  id_{O₀}     = addLine ∘ checkCart
+  addLine       : O₀ → O₁   ↦ mantle.order.OrderServices.add#OrderProductQuantity
+  setCheckout   : O₁ → O₂   ↦ mantle.order.OrderServices.set#OrderBillingShippingInfo
+  checkCart     : O₁ → O₁   ↦ org.moqui.harness.HarnessDiagnosticServices.check#EntityRecord
+  checkStore    : O₀ → O₀   ↦ org.moqui.harness.HarnessDiagnosticServices.check#EntityRecord
+  checkCustomer : O₀ → O₀   ↦ org.moqui.harness.HarnessDiagnosticServices.check#EntityRecord
+
+  % identity witness of O₀ (groovy-math examples/order-to-cash-category.groovy, IdOtcInputReady): diagnostic
+  % checks on O₀ composed, so evaluating id_{O₀} proves the context is in O₀; its parts must go from O₀ to O₀
+  id_{O₀}       = checkCustomer ∘ checkStore

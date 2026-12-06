@@ -1,0 +1,7 @@
+definition FreeIndex : MixedIntegerLinearProgram, Optimisation
+  let ORIG = {O1, O2}
+  let DEST = {D1, D2}
+  let limit ∈ ℝ₊^{ORIG×DEST}
+  min_{Trans ∈ ℝ₊^{ORIG×DEST}}  Σ_{i∈ORIG} Σ_{j∈DEST} Trans_{ij}
+  s.t.
+    Cap:  Trans_{ij} ≤ limit_{ij}    ∀ i ∈ ORIG

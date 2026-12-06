@@ -97,7 +97,7 @@ cat_stmt     = "objects" vertex { "," vertex } NL
              | ident ":" ident "→" ident [ "↦" qualified_name ] NL
              | ident "=" ident { "∘" ident } NL ;
 
-quantifier   = "∀" ident "∈" set_expr ;
+quantifier   = "∀" ident "∈" set_expr { "," ident "∈" set_expr } ;   (* ∀ i ∈ ORIG, j ∈ DEST *)
 domain       = ( "ℝ" | "ℝ₊" | "ℤ" | "ℕ" | "𝔹" ) [ "^" ( dim | "{" dim { "×" dim } "}" ) ]
              | interval { "×" interval } | set_expr ;
 interval     = ( "[" | "(" ) expr "," expr ( "]" | ")" ) ;
@@ -150,6 +150,13 @@ From lowest to highest precedence:
   - `x(t)` is function application if `x` is a declared function (`ApproximatedFunction`), otherwise multiplication.
   - `Σ` on LHS of `≔` is a declared matrix/symbol; `Σ_{j∈J}` is summation (`TtTensorSum`).
   - `(a, b)` after `let L =` is an ordered set; in expressions or `where` it is a vector.
+- **Indices (F1)**: an *index* is a single letter in index notation, `x_j`, `a_{ij}` (as many letters as the
+  symbol's axes). It is *bound* by an enclosing `Σ_{j∈J}` / `Π_{j∈J}`, or by the `∀` at the end of the line, which
+  can bind several, `∀ i ∈ ORIG, j ∈ DEST`. A free index is `M017` (not `M003`), an index bound twice `M018`, an
+  index on an axis of another set `M019`. A subscript that is not an index, `x_1` or `x_{premium}`, is an element:
+  with fixed members it must be one of them (`M007`); element access is not translated yet.
+- **Loading data**: `s ← "file"` is written only in a model's `where in "dir" verified by "manifest":`; in a
+  definition it is `M002`.
 - **1-based indexing (D12)**: All user-facing indices (`A[1:2, 1:2]`, `x[1]`, `band_{-1,1}`) are 1-based inclusive. Index `0` in 1-based indexing raises `M007`. Lowering converts to 0-based exclusively in `lower::index_base`.
 - **Role binding (ADR 0005)**: Arguments after `;` in a catalog call must match by explicit `name = expr` or by symbol homonymy (stripping superscripts/indices, e.g. `W_q⁽ˡ⁾` → `W_q`, `γ₁⁽ˡ⁾` → `γ`). Positional fallback after `;` is forbidden (`M005`).
 - **Deterministic IDs (ADR 0008)**: Top-level IDs use `<Definition>_<ASCII_symbol>`, operands `${transformationId}_Op_${i}`, axes `${tensorId}_Axis_${i}`, parameters `${parentKey}.${parameterCode}`, data `${modelId}_Data_${n}`. IDs exceeding 40 chars truncate to `<first 31 chars>_<8 hex chars of sha256(full_id)>`. Collisions emit `M015`.
@@ -165,17 +172,20 @@ From lowest to highest precedence:
 | `M003` | Undeclared symbol |
 | `M004` | Incompatible tensor/matrix shapes or broadcast mismatch |
 | `M005` | Positional argument after `;` where named or homonymous role is required |
-| `M006` | Unknown or duplicate role / parameter name in catalog call |
-| `M007` | Index out of bounds or 0-based index violation (1-based required) |
+| `M006` | Unknown role / parameter name in a catalog call, or a role / parameter given twice (`LN(x; γ = a, γ = b)`) |
+| `M007` | Index out of bounds, 0-based index (1-based required), or element not in a set with fixed members (`x_{premium}` with `J = {standard}`) |
 | `M008` | Incompatible or unknown physical unit |
-| `M009` | External file path (`←`) outside configured `data-root` |
+| `M009` | A path of `where in "dir" verified by "manifest": s ← "file"` that could leave `data-root`: absolute, from `~`, or with a `..` component (checked when translating; the run checks it again under `data-root`) |
 | `M010` | `∀` loop over an unordered set (must be ordered `(a, b)`) |
-| `M011` | Ambiguous `Σ` usage |
-| `M012` | Decision unknown declared outside `max`/`min` subscript |
+| `M011` | `Σ` or `Π` without `_{j∈J}` where no symbol of that name is declared: neither a sum nor a symbol |
+| `M012` | `max` / `min` without the subscript that declares the unknowns (`max 3x + 4y`); the undeclared unknowns are not reported again as `M003` |
 | `M013` | Imperative / procedural construct (`for`, `while`, statement `if`) forbidden |
 | `M014` | Duplicate symbol definition |
 | `M015` | Deterministic 40-char ID collision |
 | `M016` | Unknown catalog operation or enum ID |
+| `M017` | Free index: an index of index notation bound neither by an enclosing `Σ`/`Π` nor by the line's `∀` (once per index and line) |
+| `M018` | Index bound twice: a `Σ_{i∈…}` inside a line already quantified by `∀ i ∈ …`, or two nested `Σ` with the same index |
+| `M019` | Index on the wrong axis: `a ∈ ℝ^{I×J}` used as `a_{ji}` with `j ∈ J` (one error per use, at the first axis that does not match) |
 
 ---
 
