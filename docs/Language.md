@@ -40,7 +40,7 @@ Canonical formatting uses Unicode; the lexer always accepts these ASCII equivale
 | `≔` | `:=` | `∈` | `in` |
 | `∀` | `forall` | `≤`, `≥`, `≠` | `<=`, `>=`, `!=` |
 | `Σ`, `Π` | `sum`, `prod` | `ℝ`, `ℝ₊`, `ℤ`, `ℕ`, `𝔹` | `R`, `R+`, `Z`, `N`, `B` (also `Real`, `Int`, `Nat`, `Bool`) |
-| `×` | `x` (in `shape` and `set_expr`) | `ᵀ`, `⁻¹`, `†` | `'` or `^T`, `^-1`, `^+` |
+| `×` | `x` (in `shape` and `set_expr`) | `ᵀ`, `⁻¹`, `†` | `'` or `^T` (not after a number set: `ℤ^T` is ℤ over the set `T`), `^-1`, `^+` |
 | `‖x‖` | `norm(x)` | `⊗`, `⊙`, `·` | `outer`, `hadamard`, `dot` |
 | `←` | `<-` | `ẋ`, `ẍ` | `dot(x)`, `ddot(x)` |
 | `∖`, `∪`, `∩` | `minus`, `union`, `inter` | `—r→`, `↦`, `∘` | `-r->`, `\|->`, `o` |
@@ -98,7 +98,7 @@ cat_stmt     = "objects" vertex { "," vertex } NL
              | ident "=" ident { "∘" ident } NL ;
 
 quantifier   = "∀" ident "∈" set_expr { "," ident "∈" set_expr } ;   (* ∀ i ∈ ORIG, j ∈ DEST *)
-domain       = ( "ℝ" | "ℝ₊" | "ℤ" | "ℕ" | "𝔹" ) [ "^" ( dim | "{" dim { "×" dim } "}" ) ]
+domain       = ( "ℝ" | "ℝ₊" | "ℤ" | "ℤ₊" | "ℕ" | "𝔹" ) [ "^" ( dim | "{" dim { "×" dim } "}" ) ]   (* ℤ₊ = ℕ, 0 included *)
              | interval { "×" interval } | set_expr ;
 interval     = ( "[" | "(" ) expr "," expr ( "]" | ")" ) ;
 dim          = number | ident ;
@@ -369,7 +369,10 @@ attributes, and comments, do not count).
   component. An explicit bound `0 ≤ x ≤ u` is the transformation `<Def>_<x>_bounds` (`TtAnd`, `TpConstraint`).
 - Each model links, after the declarations (8.6), in this order: `MmdpDecisionVars`, `MmdpVarBounds` (matrix,
   then bound transformations), `MmdpVariableDomain`, `MmdpObjective`, then each constraint as `MmdpEquality`
-  (for `=`) or `MmdpInequality`.
+  (for `=`), `MmdpInequality`, or `MmdpConstraint` for a global constraint.
+- A global constraint is a catalog call on a constraint line: `cumulative(start; duration = d, demand = r,
+  capacity = C)` is `TtCumulative` (a `TtRelation`) with the start times as `TotSingle` and the roles
+  `TotDuration`, `TotDemand`, `TotCapacity`, each named in the call (phase 2, F5). Only a CP engine takes it.
 
 ### 8.6 Models
 - A model links each object of its definition through `MathModelData`, in declaration order: an input matrix,
@@ -381,7 +384,8 @@ attributes, and comments, do not count).
 - `where s = v` on a scalar is the `Parameter` `<model>.<code>` with `mathModelId`, the definition's
   `parameterDefId`, `parameterAlias`, `numericValue` and unit. On an array it is a new object `<model>_<s>` with
   `parentVectorId`/`parentMatrixId`/`parentTensorId` = the definition's object, its shape fields (no `symbol`
-  or purpose: those are the parent's) and all its components.
+  or purpose: those are the parent's) and all its components. As many values as the shape has elements
+  (`M004` otherwise), each a number (`M002` otherwise): never truncated, wrapped round or set to 0.
   `Ω = [a, b] × …` values the bounds of the box; `(n_x, n_y) = (20, 20)` values each symbol.
 - `where in "dir" verified by "manifest": s ← "file"` makes the new object `<model>_<s>` with a content record
   (`VectorContent`, `MatrixContent`, `TensorContent`) of the same id: `contentLocation` = dir + file,

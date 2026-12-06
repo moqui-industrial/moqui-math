@@ -117,6 +117,7 @@ impl SeedVocabulary {
             ("tr", "TtMatrixTrace"),
             ("cos", "TtTensorCos"),
             ("sin", "TtTensorSin"),
+            ("cumulative", "TtCumulative"),
         ];
         for (alias, enum_id) in pairs {
             self.aliases.insert(alias.to_string(), enum_id.to_string());

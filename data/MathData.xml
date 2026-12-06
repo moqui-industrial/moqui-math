@@ -651,6 +651,14 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.EnumGroupMember enumGroupEnumId="TtGroupNorm" enumId="TotKernelTensor" memberInfo="γ"/>
     <moqui.basic.EnumGroupMember enumGroupEnumId="TtGroupNorm" enumId="TotBiasTensor" memberInfo="β"/>
 
+    <!-- Global constraints (phase 2, F5): cumulative(start; duration = d, demand = r, capacity = C), the start
+         times being the operation's input. Each role is named in the call: its symbol is its code, so no argument
+         of another operation can bind to it by homonymy. -->
+    <moqui.basic.Enumeration enumId="TtCumulative" parentEnumId="TtRelation" enumTypeId="TransformationType" description="Cumulative resource constraint: at no time the demands of the running tasks exceed the capacity"/>
+    <moqui.basic.Enumeration description="Task durations" enumId="TotDuration" enumCode="duration" optionValue="duration" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Task resource demands" enumId="TotDemand" enumCode="demand" optionValue="demand" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Resource capacity" enumId="TotCapacity" enumCode="capacity" optionValue="capacity" enumTypeId="TransformationOperandType"/>
+
     <!-- Differential operators (T1.1) -->
     <moqui.basic.Enumeration enumId="TtTimeDerivative" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Time Derivative ∂/∂t"/>
     <moqui.basic.Enumeration enumId="TtDivergence" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Divergence ∇·"/>

@@ -1394,7 +1394,8 @@ impl<'a> Parser<'a> {
                     self.advance();
                     DomainKind::Int
                 }
-                "ℕ" | "N" => {
+                // ℤ₊ = {0, 1, 2, …} = ℕ (ℕ includes 0, Language.md 8.3)
+                "ℕ" | "N" | "ℤ₊" => {
                     self.advance();
                     DomainKind::Nat
                 }

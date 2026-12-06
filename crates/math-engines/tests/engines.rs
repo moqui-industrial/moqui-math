@@ -228,6 +228,57 @@ model knap ≔ Knap solved by ConstraintProgramming
     assert_eq!(scalar(&out, "objective"), 13.0);
 }
 
+/// Phase 2, section 2: four tasks on one resource of capacity 2. Area 3·1 + 2·1 + 2·2 + 1·1 = 10, so M ≥ 10 / 2 = 5;
+/// C in [0, 2), A in [2, 5), B in [2, 4), D in [4, 5) reaches it. The horizon H = Σ durations bounds the domains.
+const SCHEDULE: &str = "definition Scheduling \"Four tasks on one resource of capacity 2\" : Cp, Optimisation
+
+  let T = {A, B, C, D}
+  let dur, dem ∈ ℤ₊^T,  cap ∈ ℤ₊,  H ∈ ℤ₊
+
+  min_{start ∈ ℤ^T, 0 ≤ start ≤ H, M ∈ ℤ, 0 ≤ M ≤ H}  M
+  s.t.
+    ends:      start_t + dur_t ≤ M        ∀ t ∈ T
+    resource:  cumulative(start; duration = dur, demand = dem, capacity = cap)
+
+model schedule ≔ Scheduling solved by ConstraintProgramming
+  where dur = (3, 2, 2, 1),  dem = (1, 1, 2, 1),  cap = 2,  H = 8
+";
+
+#[test]
+fn pumpkin_cumulative_schedule_ends_at_5_within_capacity() {
+    let out = run_on("MmsmPumpkin", SCHEDULE, Inputs::default(), &["start", "M"]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Optimal"), "{:?}", out.messages);
+    assert_eq!(scalar(&out, "objective"), 5.0);
+    let start = &out.tensors["start"].data;
+    let (dur, dem) = ([3.0, 2.0, 2.0, 1.0], [1.0, 1.0, 2.0, 1.0]);
+    // an independent check of the plan: every task ends by 5, and at no instant the running demands exceed 2
+    for t in 0..4 {
+        assert!(start[t] >= 0.0 && start[t] + dur[t] <= 5.0, "{start:?}");
+    }
+    for instant in 0..5 {
+        let load: f64 = (0..4)
+            .filter(|&t| start[t] <= instant as f64 && (instant as f64) < start[t] + dur[t])
+            .map(|t| dem[t])
+            .sum();
+        assert!(load <= 2.0, "istante {instant}: richiesta {load} con inizi {start:?}");
+    }
+}
+
+#[test]
+fn cumulative_is_refused_by_an_engine_without_it() {
+    let err = run_on("MmsmClarabel", SCHEDULE, Inputs::default(), &[]).unwrap_err();
+    assert!(err.message.contains("TtCumulative"), "{err:?}");
+}
+
+#[test]
+fn cumulative_with_data_of_another_length_is_an_error_not_a_panic() {
+    // one duration for four tasks: Pumpkin would panic on the lengths, the provider stops first
+    let src = SCHEDULE.replace("duration = dur", "duration = cap");
+    let err = run_on("MmsmPumpkin", &src, Inputs::default(), &[]).unwrap_err();
+    assert!(err.message.contains("4 inizi, 1 durate e 4 richieste"), "{err:?}");
+    assert_eq!(err.record.as_deref(), Some("Scheduling_resource"));
+}
+
 // ── diffsol ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const OSCILLATOR: &str = "definition Oscillator \"Damped oscillator\" : ODEs, Analysis

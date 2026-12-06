@@ -462,7 +462,15 @@ impl<'a> Lexer<'a> {
                 '^' => {
                     let sp = self.span();
                     self.advance();
-                    if self.peek() == Some('T') && !self.peek_n(1).is_some_and(is_ident_continue_char) {
+                    // `ℤ^T` is a power of a number set over a set named T, not a transpose
+                    let after_number_set = matches!(
+                        self.tokens.last().map(|t| &t.kind),
+                        Some(TokenKind::Ident(n)) if n.starts_with(['ℝ', 'ℤ', 'ℕ', '𝔹', 'ℂ'])
+                    );
+                    if self.peek() == Some('T')
+                        && !after_number_set
+                        && !self.peek_n(1).is_some_and(is_ident_continue_char)
+                    {
                         self.advance();
                         self.emit(TokenKind::Transpose, sp);
                     } else if self.peek() == Some('-') && self.peek_n(1) == Some('1') {

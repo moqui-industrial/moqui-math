@@ -46,6 +46,7 @@ impl MathProvider for PumpkinProvider {
             "TtTensorSum",
             "TtVectorDot",
             "TtMatrixProduct",
+            "TtCumulative",
         ]
     }
 
@@ -184,6 +185,22 @@ impl Plan for PumpkinPlan {
                 if posted.is_err() {
                     infeasible_constant = Some(r.record.clone());
                 }
+            }
+        }
+        for c in problem.cumulatives(&mut ev)? {
+            let ints = |v: &[f64], what: &str| -> Result<Vec<i32>, MathError> {
+                v.iter().map(|x| integer(*x, what, &c.record)).collect()
+            };
+            let durations = ints(&c.durations, "la durata")?;
+            let demands = ints(&c.demands, "la richiesta")?;
+            let capacity = integer(c.capacity, "la capacità", &c.record)?;
+            let starts: Vec<DomainId> = c.starts.iter().map(|i| vars[*i]).collect();
+            if solver
+                .add_constraint(constraints::cumulative(starts, durations, demands, capacity, tag))
+                .post()
+                .is_err()
+            {
+                infeasible_constant = Some(c.record.clone());
             }
         }
         if let Some(record) = infeasible_constant {

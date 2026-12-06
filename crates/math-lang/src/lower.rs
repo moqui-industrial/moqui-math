@@ -1918,6 +1918,9 @@ impl<'a> Lowerer<'a> {
         }
         let purpose = if matches!(c.relation, ExprAst::Binary { op: BinOp::Eq, .. }) {
             "MmdpEquality"
+        } else if matches!(c.relation, ExprAst::Call { .. }) {
+            // a global constraint, `cumulative(…)`: neither an equality nor an inequality
+            "MmdpConstraint"
         } else {
             "MmdpInequality"
         };
@@ -3097,13 +3100,38 @@ impl<'a> Lowerer<'a> {
                 Some(v) => set_value(values, target.clone(), Value::Num(v)),
                 None => self.error(codes::SYNTAX_ERROR, format!("`{target}` needs a number")),
             },
-            (_, ExprAst::Tuple { items, .. }) => {
-                let v = items.iter().map(|e| const_num(e).unwrap_or(0.0)).collect();
-                set_value(values, target.clone(), Value::Array(v));
-            }
-            (_, ExprAst::MatrixLit { rows, .. }) => {
-                let v = rows.iter().flatten().map(|e| const_num(e).unwrap_or(0.0)).collect();
-                set_value(values, target.clone(), Value::Array(v));
+            (_, ExprAst::Tuple { .. }) | (_, ExprAst::MatrixLit { .. }) => {
+                let items: Vec<&ExprAst> = match &b.value {
+                    ExprAst::MatrixLit { rows, .. } => rows.iter().flatten().collect(),
+                    ExprAst::Tuple { items, .. } => items.iter().collect(),
+                    _ => Vec::new(),
+                };
+                // a value that is not a number is an error, never a 0
+                match items
+                    .iter()
+                    .map(|e| const_num(e).ok_or_else(|| print_expr(e)))
+                    .collect::<Result<Vec<f64>, _>>()
+                {
+                    // M004: as many values as the shape has elements, never truncated or wrapped round
+                    Ok(v)
+                        if sym.shape.iter().all(|d| d.size() >= 0)
+                            && sym.shape.iter().map(|d| d.size()).product::<i64>() != v.len() as i64 =>
+                    {
+                        let dims: Vec<String> = sym.shape.iter().map(|d| d.size().to_string()).collect();
+                        let want: i64 = sym.shape.iter().map(|d| d.size()).product();
+                        self.span = b.span;
+                        self.error(
+                            codes::SHAPE_MISMATCH,
+                            format!(
+                                "`{target}` ha {} valori ma la sua forma [{}] ne vuole {want}",
+                                v.len(),
+                                dims.join(", ")
+                            ),
+                        );
+                    }
+                    Ok(v) => set_value(values, target.clone(), Value::Array(v)),
+                    Err(bad) => self.error(codes::SYNTAX_ERROR, format!("`{target}`: `{bad}` non è un numero")),
+                }
             }
             _ => self.error(
                 codes::SYNTAX_ERROR,

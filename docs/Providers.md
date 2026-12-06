@@ -70,12 +70,15 @@ Operations: `TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorM
 Method `MmsmConstraintProgramming`. A CP model over integer unknowns (ℤ, ℕ, 𝔹): constraints with integer
 coefficients posted as linear `≤`, `<`, `=`, `≠`; domains from the bounds and from the constraints on one variable.
 A constant objective is a satisfaction problem, a linear one is optimised (linear SAT-UNSAT). Status
-`Satisfiable`, `Unsatisfiable`, `Optimal`, `Unknown`. Not yet: `cumulative` and the other global constraints, a
-certificate of unsatisfiability. Tests: `pumpkin_*`.
+`Satisfiable`, `Unsatisfiable`, `Optimal`, `Unknown`; an unsatisfiable model has no proof (phase 2, F5). The
+global constraint `cumulative(start; duration = d, demand = r, capacity = C)` (`TtCumulative`, linked as
+`MmdpConstraint`) is Pumpkin's cumulative: the start times an unknown, the rest integer data ≥ 0, as many
+durations and demands as tasks (checked before posting). No other engine takes it: they refuse the model at
+compile. Tests: `pumpkin_*`, `cumulative_*`.
 
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtNotEqual`, `TtLessEqual`, `TtLessThan`,
 `TtGreaterEqual`, `TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorNeg`,
-`TtTensorSum`, `TtVectorDot`, `TtMatrixProduct`
+`TtTensorSum`, `TtVectorDot`, `TtMatrixProduct`, `TtCumulative`
 
 ### `MmsmDiffsol`
 

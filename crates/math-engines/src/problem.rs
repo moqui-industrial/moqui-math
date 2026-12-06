@@ -52,6 +52,16 @@ pub struct Relation<T> {
     pub record: String,
 }
 
+/// `cumulative(start; duration, demand, capacity)`: the start times are unknowns (variables `starts`), the rest data.
+#[derive(Debug, Clone)]
+pub struct Cumulative {
+    pub starts: Vec<usize>,
+    pub durations: Vec<f64>,
+    pub demands: Vec<f64>,
+    pub capacity: f64,
+    pub record: String,
+}
+
 pub struct Problem<'v, 'a> {
     pub view: &'v ModelView<'a>,
     pub unknowns: Vec<Unknown>,
@@ -62,6 +72,8 @@ pub struct Problem<'v, 'a> {
     pub objective: Option<(Sense, String)>,
     /// Constraint transformations, bounds first.
     pub constraints: Vec<String>,
+    /// Global constraints (`MmdpConstraint`): `cumulative`, which only a CP engine takes.
+    pub globals: Vec<String>,
 }
 
 impl<'v, 'a> Problem<'v, 'a> {
@@ -127,6 +139,7 @@ impl<'v, 'a> Problem<'v, 'a> {
         let mut constraints = view.linked("MmdpVarBounds", "transformationId");
         constraints.extend(view.linked("MmdpInequality", "transformationId"));
         constraints.extend(view.linked("MmdpEquality", "transformationId"));
+        let globals = view.linked("MmdpConstraint", "transformationId");
         Ok(Self {
             view,
             unknowns,
@@ -135,6 +148,7 @@ impl<'v, 'a> Problem<'v, 'a> {
             domains,
             objective,
             constraints,
+            globals,
         })
     }
 
@@ -182,6 +196,84 @@ impl<'v, 'a> Problem<'v, 'a> {
         let mut out = Vec::new();
         for c in &self.constraints {
             self.relation(ev, c, &mut out)?;
+        }
+        Ok(out)
+    }
+
+    /// The `cumulative` constraints, read and checked: one start time per task, as many durations and demands,
+    /// all of them known non-negative numbers.
+    pub fn cumulatives<T: Elem>(&self, ev: &mut Eval<'_, '_, T>) -> Result<Vec<Cumulative>, MathError> {
+        let mut out = Vec::new();
+        for id in &self.globals {
+            let ty = self
+                .view
+                .transformation(id)
+                .and_then(|a| a.get("transformationTypeEnumId"))
+                .cloned()
+                .unwrap_or_default();
+            if ty != "TtCumulative" {
+                return Err(MathError::at(
+                    format!("vincolo globale di tipo {ty} non supportato"),
+                    id,
+                ));
+            }
+            let ops = self.view.operands(id).to_vec();
+            let role = |r: &str| {
+                ops.iter()
+                    .find(|o| o.role == r)
+                    .cloned()
+                    .ok_or_else(|| MathError::at(format!("cumulative: manca il ruolo {r}"), id))
+            };
+            let start = role("TotSingle")?;
+            let starts_of = match &start.operand {
+                Operand::Tensor(t) | Operand::Vector(t) | Operand::Parameter(t) => {
+                    self.unknowns.iter().find(|u| &u.record == t)
+                }
+                _ => None,
+            };
+            let Some(u) = starts_of else {
+                return Err(MathError::at(
+                    "cumulative: gli inizi devono essere un'incognita del modello",
+                    id,
+                ));
+            };
+            let size: usize = u.shape.iter().product();
+            let starts: Vec<usize> = (u.offset..u.offset + size).collect();
+            let mut data = |r: &str| -> Result<Vec<f64>, MathError> {
+                let t = ev.operand(&role(r)?)?;
+                t.data
+                    .iter()
+                    .map(|x| {
+                        x.as_constant()
+                            .filter(|v| v.is_finite() && *v >= 0.0)
+                            .ok_or_else(|| MathError::at(format!("cumulative: {r} deve essere un dato ≥ 0"), id))
+                    })
+                    .collect()
+            };
+            let durations = data("TotDuration")?;
+            let demands = data("TotDemand")?;
+            let capacity = data("TotCapacity")?;
+            let [capacity] = capacity[..] else {
+                return Err(MathError::at("cumulative: la capacità è un numero", id));
+            };
+            if durations.len() != starts.len() || demands.len() != starts.len() {
+                return Err(MathError::at(
+                    format!(
+                        "cumulative: {} inizi, {} durate e {} richieste: devono essere tanti quanti le attività",
+                        starts.len(),
+                        durations.len(),
+                        demands.len()
+                    ),
+                    id,
+                ));
+            }
+            out.push(Cumulative {
+                starts,
+                durations,
+                demands,
+                capacity,
+                record: id.clone(),
+            });
         }
         Ok(out)
     }

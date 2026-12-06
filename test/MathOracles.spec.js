@@ -214,6 +214,43 @@ feature("8 queens is satisfiable with a valid placement, 3 queens is unsatisfiab
     }
 })
 
+// phase 2, section 2: four tasks on one resource of capacity 2. Area 3·1 + 2·1 + 2·2 + 1·1 = 10, capacity 2, so
+// M ≥ 5; C in [0, 2), A in [2, 5), B in [2, 4), D in [4, 5) reaches it: the optimum is M = 5. The horizon
+// H = Σ durations = 8 bounds the domains (Pumpkin takes finite domains only).
+const SCHEDULE = [
+    "definition Scheduling \"Four tasks on one resource of capacity 2\" : Cp, Optimisation",
+    "",
+    "  let T = {A, B, C, D}",
+    "  let dur, dem ∈ ℤ₊^T,  cap ∈ ℤ₊,  H ∈ ℤ₊",
+    "",
+    "  min_{start ∈ ℤ^T, 0 ≤ start ≤ H, M ∈ ℤ, 0 ≤ M ≤ H}  M",
+    "  s.t.",
+    "    ends:      start_t + dur_t ≤ M        ∀ t ∈ T",
+    "    resource:  cumulative(start; duration = dur, demand = dem, capacity = cap)",
+    "",
+    "model schedule ≔ Scheduling solved by ConstraintProgramming",
+    "  where dur = (3, 2, 2, 1),  dem = (1, 1, 2, 1),  cap = 2,  H = 8",
+    ""].join("\n")
+
+feature("cumulative: four tasks on capacity 2 end at 5, and the plan never exceeds the capacity", {
+    when() {
+        const r = run(SCHEDULE, { outputs: ["start", "M"] })
+        const dur = [3, 2, 2, 1], dem = [1, 1, 2, 1], start = r.results.start
+        // checked here, not by the solver: the demand of the running tasks at each unit of time
+        const load = [0, 1, 2, 3, 4].map(t => [0, 1, 2, 3]
+            .filter(k => start[k] <= t && t < start[k] + dur[k]).reduce((sum, k) => sum + dem[k], 0))
+        return { r, start, dur, load }
+    },
+    then({ r, start, dur, load }) {
+        r.engine == "MmsmPumpkin"
+        r.status == "Optimal"
+        r.results.objective == 5
+        r.results.M == 5
+        start.every((s, k) => s >= 0 && s + dur[k] <= 5)
+        load.every(l => l <= 2)
+    }
+})
+
 // test/math/damped_oscillator.math as a first-order system for the integrator
 const OSCILLATOR = [
     "definition Oscillator \"Damped oscillator\" : ODEs, Analysis",
