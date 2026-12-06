@@ -186,6 +186,7 @@ From lowest to highest precedence:
 | `M017` | Free index: an index of index notation bound neither by an enclosing `Σ`/`Π` nor by the line's `∀` (once per index and line) |
 | `M018` | Index bound twice: a `Σ_{i∈…}` inside a line already quantified by `∀ i ∈ …`, or two nested `Σ` with the same index |
 | `M019` | Index on the wrong axis: `a ∈ ℝ^{I×J}` used as `a_{ji}` with `j ∈ J` (one error per use, at the first axis that does not match) |
+| `M020` | An integer unknown of a model `solved by ConstraintProgramming` without a finite lower and upper bound: from its domain (𝔹; ℕ gives the lower one), a bound in the subscript (`0 ≤ x ≤ H`), or a constraint on the variable alone (`1 ≤ q ≤ 8`); a CP solver takes finite domains only |
 
 ---
 

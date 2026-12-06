@@ -1,0 +1,7 @@
+definition Unbounded : Cp, Optimisation
+  min_{x, y ∈ ℤ}  x + y
+  s.t.
+    0 ≤ x ≤ 5
+    y ≥ 0
+
+model unbounded ≔ Unbounded solved by ConstraintProgramming

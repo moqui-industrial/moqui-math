@@ -232,6 +232,9 @@ struct DefInfo {
     /// ODE states in the order of the equations that give their derivative: (symbol, order of the derivative
     /// it stands for), `ẍ = …` giving `x` and `ẋ`.
     states: Vec<(String, usize)>,
+    /// Integer unknowns: whether a lower and an upper bound are known (domain, subscript bound or a constraint on
+    /// the variable alone), and where they are declared. A CP model needs both (M020).
+    int_bounds: Vec<(String, bool, bool, Span)>,
 }
 
 /// A value given by a model.
@@ -1791,12 +1794,22 @@ impl<'a> Lowerer<'a> {
                     DomainKind::Int | DomainKind::Nat => "VdInteger",
                     _ => "VdContinuous",
                 });
+                if matches!(u.domain.kind, DomainKind::Int | DomainKind::Nat) {
+                    let (lo, hi) = match &u.domain.kind {
+                        DomainKind::Nat => (true, false),
+                        _ => (false, false),
+                    };
+                    self.dm().int_bounds.push((n.clone(), lo, hi, u.span));
+                }
                 if let Some(b) = &u.bound {
                     bound_exprs.push((n.clone(), b));
                 }
             }
         }
         self.dm().unknowns = names.clone();
+        for (_, b) in &bound_exprs {
+            self.note_bounds(b);
+        }
         let nv = names.len() as i64;
         let dv = format!("{def}_DecisionVars");
         let syms: Vec<Result<f64, String>> = names.iter().map(|n| Err(n.clone())).collect();
@@ -1900,6 +1913,7 @@ impl<'a> Lowerer<'a> {
             Some(l) => self.obj_id(l),
             None => format!("{}_constraint_{n}", self.d().id),
         };
+        self.note_bounds(&c.relation);
         let what = match &c.label {
             Some(l) => format!("nel vincolo {l}"),
             None => format!("nel vincolo {n}"),
@@ -2658,6 +2672,65 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// The bounds that the relations of `e` give to an integer unknown alone: `1 ≤ q ≤ 8`, `0 ≤ x`, `x ≤ H`, `x = 3`
+    /// (the other side free of unknowns). Recorded in `int_bounds`.
+    fn note_bounds(&mut self, e: &ExprAst) {
+        let ExprAst::Binary { op, left, right, .. } = e else {
+            return;
+        };
+        if !is_relation(*op) {
+            return;
+        }
+        // a chain `a ≤ x ≤ b`: its two relations
+        if let ExprAst::Binary {
+            op: lop, right: mid, ..
+        } = left.as_ref()
+            && is_relation(*lop)
+        {
+            self.note_bounds(left);
+            let second = ExprAst::Binary {
+                op: *op,
+                left: mid.clone(),
+                right: right.clone(),
+                span: e.span(),
+            };
+            self.note_bounds(&second);
+            return;
+        }
+        let unknowns = self.d().unknowns.clone();
+        let free = |x: &ExprAst| {
+            let mut names = Vec::new();
+            idents_of(x, &mut names);
+            names.iter().all(|n| !unknowns.contains(n))
+        };
+        let alone = |x: &ExprAst| match x {
+            ExprAst::Ident { name, .. } if unknowns.contains(name) => Some(name.clone()),
+            _ => None,
+        };
+        // (unknown, gives a lower bound, gives an upper bound)
+        let found = match (alone(left), alone(right)) {
+            (Some(n), None) if free(right) => match op {
+                BinOp::Le | BinOp::Lt => Some((n, false, true)),
+                BinOp::Ge | BinOp::Gt => Some((n, true, false)),
+                BinOp::Eq => Some((n, true, true)),
+                _ => None,
+            },
+            (None, Some(n)) if free(left) => match op {
+                BinOp::Le | BinOp::Lt => Some((n, true, false)),
+                BinOp::Ge | BinOp::Gt => Some((n, false, true)),
+                BinOp::Eq => Some((n, true, true)),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some((n, lo, hi)) = found
+            && let Some(b) = self.dm().int_bounds.iter_mut().find(|b| b.0 == n)
+        {
+            b.1 |= lo;
+            b.2 |= hi;
+        }
+    }
+
     /// The index variables naming the axes of an expression in index notation.
     fn axes_of(&self, e: &ExprAst) -> Vec<String> {
         match e {
@@ -2957,6 +3030,23 @@ impl<'a> Lowerer<'a> {
             info.solving = self.enum_name("MathModelSolvingMethod", s);
         }
         let def = self.defs.get(&info.def).cloned().expect("definition");
+        // M020: a CP solver takes finite domains only, so every integer unknown needs both bounds
+        if info.solving.as_deref() == Some("MmsmConstraintProgramming") {
+            for (n, lo, hi, span) in &def.int_bounds {
+                if !(*lo && *hi) {
+                    let missing = match (lo, hi) {
+                        (false, false) => "un limite inferiore e uno superiore",
+                        (false, true) => "un limite inferiore",
+                        _ => "un limite superiore",
+                    };
+                    let msg = format!(
+                        "l'incognita intera `{n}` non ha {missing}: un modello a vincoli (ConstraintProgramming) li vuole finiti, per esempio `0 ≤ {n} ≤ H` nel pedice o un vincolo su `{n}` sola"
+                    );
+                    self.diags
+                        .push(Diagnostic::new(codes::CP_UNBOUNDED, self.file, *span, msg));
+                }
+            }
+        }
         for inst in &m.instances {
             match inst {
                 InstanceAst::Where { bindings, span } => {
@@ -3731,6 +3821,49 @@ fn coord_pair(name: &str) -> Option<(String, String)> {
 }
 
 /// `svd₄` -> (`svd`, Some(4)).
+/// The identifiers an expression uses.
+fn idents_of(e: &ExprAst, out: &mut Vec<String>) {
+    match e {
+        ExprAst::Ident { name, .. } => out.push(name.clone()),
+        ExprAst::Binary { left, right, .. } => {
+            idents_of(left, out);
+            idents_of(right, out);
+        }
+        ExprAst::Unary { expr, .. }
+        | ExprAst::Postfix { expr, .. }
+        | ExprAst::Norm { expr, .. }
+        | ExprAst::Abs { expr, .. }
+        | ExprAst::Sqrt { expr, .. } => idents_of(expr, out),
+        ExprAst::BigOp { set, body, .. } => {
+            idents_of(set, out);
+            idents_of(body, out);
+        }
+        ExprAst::Tuple { items, .. } | ExprAst::SetLit { items, .. } | ExprAst::OrderedLit { items, .. } => {
+            items.iter().for_each(|i| idents_of(i, out))
+        }
+        ExprAst::MatrixLit { rows, .. } => rows.iter().flatten().for_each(|i| idents_of(i, out)),
+        ExprAst::Interval { low, high, .. } => {
+            idents_of(low, out);
+            idents_of(high, out);
+        }
+        ExprAst::Call {
+            data_args, role_args, ..
+        } => data_args.iter().chain(role_args).for_each(|a| idents_of(&a.value, out)),
+        ExprAst::Index { target, .. } => idents_of(target, out),
+        ExprAst::If {
+            cond,
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            idents_of(cond, out);
+            idents_of(then_branch, out);
+            idents_of(else_branch, out);
+        }
+        ExprAst::Number { .. } | ExprAst::StringLit { .. } => {}
+    }
+}
+
 /// A path that is absolute, starts from the home directory, or climbs with `..`: it could leave data-root.
 fn escapes_data_root(p: &str) -> bool {
     let p = p.replace('\\', "/");

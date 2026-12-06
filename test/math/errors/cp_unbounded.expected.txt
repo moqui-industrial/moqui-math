@@ -1,0 +1,1 @@
+M020 2:8 l'incognita intera `y` non ha un limite superiore: un modello a vincoli (ConstraintProgramming) li vuole finiti, per esempio `0 ≤ y ≤ H` nel pedice o un vincolo su `y` sola
