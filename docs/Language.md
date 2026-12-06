@@ -568,3 +568,27 @@ part of a closure, even when a field names them. Every record the translator wri
   points at it, the replace fails naming the kind of record, the ids deleted together with it and the database's
   reason, and nothing is changed.
 - Graphs and categories have no model: `persist=true` writes or updates them, `replace` does not apply.
+
+### 11.4 Models on a definition already in the database
+
+- `persist=true` writes the source of each definition of the text to `dbresource://math/defs/<Def>.math` (the
+  resource facade's `DbResource`/`DbResourceFile`), also for a definition loaded from a `location`: the
+  `contentLocation` of its `MathModelDefContent` `<Def>_Source` is that address, and its `contentHash` is unchanged,
+  the `sha256` of the source. The resource holds the whole text the definition was in; the original location
+  (`<inline>.math` or the file) is the note of the resource's version. The run's `parameters` keep their `source`.
+- Each write is a new version of the resource: after a `replace` the previous source stays in its history, and the
+  `contentHash` each `MathModelRun` keeps says which version it ran.
+- The resource is written in the persist transaction (the `content` group is linked to the default one): a failed
+  persist leaves neither the source nor the model. Two exceptions, both harmless: the directories `math/` and `defs/`
+  are made in a transaction of their own and may stay, empty; a source over the resource facade's blob threshold
+  (64 KB) is stored as a content blob in its own transaction, which nothing points at if the persist fails.
+- A text whose `model` names a definition the text does not have takes it from the database: the source at the
+  `contentLocation` of its `<Def>_Source`, whose `sha256` must be its `contentHash`. Of that source only the
+  `definition <Def>` block is used. This holds for every service (`check#Math`, `translate#Math`, `load#Math`,
+  `run#MathModel`). Errors: `definizione <Def> non trovata: né nel testo né nel database`; `il sorgente di <Def> in
+  <location> non corrisponde al suo contentHash` (also for a definition persisted before this rule, whose
+  `contentLocation` is a file name: persist it again with `replace=true`).
+- Such a definition is not written again: `persist` writes the models only, "already there" (11.3) looks at the
+  models only, and `replace=true` deletes the closure of the models but for the records of the definition (those
+  the translation of its block gives). Many models, in many files, can so share one definition.
+

@@ -7,7 +7,7 @@ use math_engines::tensor::TensorData;
 use math_engines::{Inputs, MathError, Outputs, RunBudget};
 use math_ir::MathIr;
 use math_lang::vocab::seed::SeedVocabulary;
-use math_lang::{Diagnostic, Options, check, translate};
+use math_lang::{Diagnostic, Options, translate};
 use moqui_core::context::{Error, ExecutionContext};
 use moqui_core::native::{NativeRegistry, Parameters, ServiceInfo};
 use moqui_lib::error::Error as LibError;
@@ -127,7 +127,9 @@ pub fn check_math(
     let (src, file) = read_source(ec, parameters, false)?;
     let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec))
         .map_err(LibError::new)?;
-    let diags = check(&src, &file, &vocab);
+    let (stored, _) = stored_sources(ec, &src, &file)?;
+    let opts = Options { stored, ..Default::default() };
+    let diags = translate(&src, &file, &vocab, &opts).err().unwrap_or_default();
     let mut out = Parameters::new();
     out.insert("valid".to_string(), Value::Bool(diags.is_empty()));
     out.insert("diagnostics".to_string(), diags_to_value(&diags));
@@ -143,7 +145,8 @@ pub fn translate_math(
     let (src, file) = read_source(ec, parameters, false)?;
     let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec))
         .map_err(LibError::new)?;
-    match translate(&src, &file, &vocab, &Options::default()) {
+    let opts = translation_options(ec, &src, &file, false)?;
+    match translate(&src, &file, &vocab, &opts) {
         Ok(tr) => {
             let mut out = Parameters::new();
             out.insert("xmlText".to_string(), Value::String(tr.xml));
@@ -177,6 +180,61 @@ pub fn translate_math(
             ))
         }
     }
+}
+
+/// Sources from the database as (location, text), and the definitions that are not there.
+type StoredSources = (Vec<(String, String)>, Vec<String>);
+
+/// Where `persist` keeps the source of each definition (Language.md 11.4).
+pub(crate) const DEFINITION_SOURCES: &str = "dbresource://math/defs/";
+
+/// The sources of the definitions the models of `src` name and `src` does not have, from the database (Language.md
+/// 11.4), checked against their `contentHash`; and the names of those that are not there.
+fn stored_sources(ec: &ExecutionContext, src: &str, file: &str) -> Result<StoredSources, LibError> {
+    let missing = math_lang::missing_definitions(src, file);
+    if missing.is_empty() {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    let _authz = ec.disable_authz();
+    let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
+    let (mut found, mut absent) = (Vec::new(), Vec::new());
+    for def in missing {
+        let id = math_lang::ids::fit_moqui_id(&format!("{def}_Source"));
+        let content = facade
+            .find("moqui.math.MathModelDefContent")?
+            .condition(moqui_core::entity::Condition::equals("mathModelDefContentId", Value::string(&id)))
+            .use_cache(false)
+            .list()?;
+        let Some(content) = content.iter().next() else {
+            absent.push(def);
+            continue;
+        };
+        let text = |f: &str| content.get(f).and_then(Value::as_str).unwrap_or_default().to_string();
+        let (location, hash) = (text("contentLocation"), text("contentHash"));
+        let bytes = if location.starts_with("dbresource://") { facade.read_db_resource_bytes(&location)? } else { None };
+        let source = bytes.and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
+        if format!("sha256:{}", sha256_hex(source.as_bytes())) != hash {
+            return Err(LibError::new(format!(
+                "il sorgente di {def} in {location} non corrisponde al suo contentHash ({hash}): \
+                 salvalo di nuovo con persist=true, replace=true"
+            )));
+        }
+        found.push((location, source));
+    }
+    Ok((found, absent))
+}
+
+/// The options of a translation: the definitions from the database and, when it is persisted, where their sources go.
+fn translation_options(ec: &ExecutionContext, src: &str, file: &str, persist: bool) -> Result<Options, LibError> {
+    let (stored, absent) = stored_sources(ec, src, file)?;
+    if let Some(def) = absent.first() {
+        return Err(LibError::new(format!("definizione {def} non trovata: né nel testo né nel database")));
+    }
+    Ok(Options {
+        stored,
+        definition_location: persist.then(|| DEFINITION_SOURCES.to_string()),
+        ..Default::default()
+    })
 }
 
 fn translation_error(diags: &[Diagnostic]) -> LibError {
@@ -220,13 +278,14 @@ pub fn load_math(
     let (src, file) = read_source(ec, parameters, false)?;
     let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec))
         .map_err(LibError::new)?;
-    let tr = translate(&src, &file, &vocab, &Options::default()).map_err(|d| translation_error(&d))?;
+    let opts = translation_options(ec, &src, &file, persist)?;
+    let tr = translate(&src, &file, &vocab, &opts).map_err(|d| translation_error(&d))?;
     let _ir = MathIr::from_seed_xml(&tr.xml).map_err(LibError::new)?;
     if persist {
         let _authz = ec.disable_authz();
         let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
         let dir = component_dir(ec);
-        crate::persist::write_translation(&facade, &dir, &tr, &file, replace, || Ok(()))?;
+        crate::persist::write_translation(&facade, &dir, &src, &tr, &file, replace, || Ok(()))?;
     }
     let mut out = Parameters::new();
     out.insert(
@@ -565,9 +624,19 @@ pub fn run_math_model(
     let conf = MathConf::load(ec).map_err(LibError::new)?;
     let (src, file) = read_source(ec, parameters, true)?;
     let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec)).map_err(LibError::new)?;
-    let tr = translate(&src, &file, &vocab, &Options::default()).map_err(|d| translation_error(&d))?;
-    let ir = MathIr::from_seed_xml(&tr.xml).map_err(LibError::new)?;
-    let smap = tr.source_map.entries.clone();
+    let opts = translation_options(ec, &src, &file, persist)?;
+    let tr = translate(&src, &file, &vocab, &opts).map_err(|d| translation_error(&d))?;
+    // the model with its definition, also when the definition comes from the database (Language.md 11.4)
+    let mut ir = MathIr::from_seed_xml(&tr.xml).map_err(LibError::new)?;
+    for part in &tr.stored_xml {
+        for (entity, recs) in MathIr::from_seed_xml(part).map_err(LibError::new)?.entities {
+            for (key, attrs) in recs {
+                ir.insert_record(entity.clone(), key, attrs);
+            }
+        }
+    }
+    let mut smap = tr.source_map.entries.clone();
+    smap.extend(tr.stored_map.entries.clone());
     let fail = |e: MathError| LibError::new(located(&e, &smap));
 
     let mut view = ModelView::new(&ir, None).map_err(fail)?;
@@ -616,7 +685,7 @@ pub fn run_math_model(
         let _authz = ec.disable_authz();
         let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
         let dir = component_dir(ec);
-        let id = crate::persist::write_translation(&facade, &dir, &tr, &file, replace, || {
+        let id = crate::persist::write_translation(&facade, &dir, &src, &tr, &file, replace, || {
             write_value(
                 ec,
                 "moqui.math.MathModelRun",

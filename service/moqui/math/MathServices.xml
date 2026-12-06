@@ -34,7 +34,9 @@
     <service verb="load" noun="Math" type="rust" location="moqui_math::services::load_math">
         <description>Translates and optionally persists a .math model into moqui-math entities (Language.md 11): with
             persist=true the whole translation in one transaction, an error if a MathModelDef or MathModel of the text
-            is already there, unless replace=true, which deletes the closure of each model first.</description>
+            is already there, unless replace=true, which deletes the closure of each model first. The source of each
+            definition is kept at dbresource://math/defs/&lt;Def&gt;.math; a text with only models takes its definition
+            from there (Language.md 11.4) and writes the models only.</description>
         <implements service="moqui.math.MathServices.define#MathSourceParameters"/>
         <in-parameters>
             <parameter name="persist" type="Boolean" default-value="false"/>

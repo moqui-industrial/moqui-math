@@ -197,6 +197,7 @@ fn ids_of(facade: &EntityFacade, entity: &str, field: &str, ids: &[String]) -> R
 pub fn write_translation<T>(
     facade: &EntityFacade,
     component_dir: &Path,
+    src: &str,
     tr: &Translation,
     label: &str,
     replace: bool,
@@ -240,7 +241,16 @@ pub fn write_translation<T>(
                 )));
             }
             let rewritten = MathIr::from_seed_xml(&tr.xml).map_err(LibError::new)?;
-            delete_closures(facade, &seed, &found_models, &rewritten)?;
+            // the records of a definition from the database stay (Language.md 11.4)
+            let mut stored = MathIr::new();
+            for part in &tr.stored_xml {
+                for (entity, recs) in MathIr::from_seed_xml(part).map_err(LibError::new)?.entities {
+                    for (key, attrs) in recs {
+                        stored.insert_record(entity.clone(), key, attrs);
+                    }
+                }
+            }
+            delete_closures(facade, &seed, &found_models, &rewritten, &stored)?;
         }
         moqui_core::entity::load_feed::load_entity_xml_text(
             facade,
@@ -248,6 +258,11 @@ pub fn write_translation<T>(
             &tr.xml,
             &moqui_core::entity::load_feed::LoadOptions::default(),
         )?;
+        // the source of each definition of the text, a new version of its resource (Language.md 11.4)
+        for def in &tr.defs {
+            let location = format!("{}{def}.math", crate::services::DEFINITION_SOURCES);
+            facade.write_db_resource_noted(&location, src.as_bytes(), Some(&format!("da {label}")))?;
+        }
         then()
     })
 }
@@ -259,6 +274,7 @@ fn delete_closures(
     seed: &BTreeSet<(String, String)>,
     models: &[String],
     rewritten: &MathIr,
+    stored: &MathIr,
 ) -> Result<(), LibError> {
     let src = DbSource { facade, seed };
     let mut all = MathIr::new();
@@ -279,8 +295,9 @@ fn delete_closures(
             f => f.to_string(),
         };
         let again = |k: &String| {
-            entity.starts_with("moqui.basic.Enumeration")
-                && rewritten.entities.get(*entity).is_some_and(|r| r.contains_key(k))
+            stored.entities.get(*entity).is_some_and(|r| r.contains_key(k))
+                || entity.starts_with("moqui.basic.Enumeration")
+                    && rewritten.entities.get(*entity).is_some_and(|r| r.contains_key(k))
         };
         for wave in dependents_first(recs) {
             let ids: BTreeSet<&String> = wave

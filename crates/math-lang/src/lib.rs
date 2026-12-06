@@ -21,6 +21,13 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Options {
     pub data_root: Option<String>,
+    /// Sources from the database, as (location, text): the definitions the text's models name and the text does not
+    /// have are taken from them (Language.md 11.4).
+    #[serde(default)]
+    pub stored: Vec<(String, String)>,
+    /// The `contentLocation` of each definition's source, as `<prefix><Def>.math` (Language.md 11.4).
+    #[serde(default)]
+    pub definition_location: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,6 +36,36 @@ pub struct Translation {
     pub source_map: SourceMap,
     pub defs: Vec<String>,
     pub models: Vec<String>,
+    /// The records of the definitions taken from the database (Language.md 11.4), with their source map: what the
+    /// models of the text stand on, not to be written again.
+    #[serde(default)]
+    pub stored_xml: Vec<String>,
+    #[serde(default)]
+    pub stored_map: SourceMap,
+}
+
+/// The definitions the models of `src` name and `src` does not have (Language.md 11.4); empty if it does not parse.
+pub fn missing_definitions(src: &str, file: &str) -> Vec<String> {
+    let (tokens, _) = lexer::lex(src, file);
+    let (ast, _) = parser::parse(&tokens, file);
+    let have: Vec<&String> = ast
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            ast::TopItem::Definition(d) => Some(&d.name),
+            _ => None,
+        })
+        .collect();
+    let mut out: Vec<String> = Vec::new();
+    for i in &ast.items {
+        if let ast::TopItem::Model(m) = i
+            && !have.contains(&&m.target)
+            && !out.contains(&m.target)
+        {
+            out.push(m.target.clone());
+        }
+    }
+    out
 }
 
 /// Lexes, parses, and type-checks a `.math` source string.
@@ -42,22 +79,61 @@ pub fn translate(
     src: &str,
     file: &str,
     vocab: &dyn Vocabulary,
-    _opts: &Options,
+    opts: &Options,
 ) -> Result<Translation, Vec<Diagnostic>> {
     let (tokens, mut diags) = lexer::lex(src, file);
-    let (ast, p_diags) = parser::parse(&tokens, file);
+    let (mut ast, p_diags) = parser::parse(&tokens, file);
     diags.extend(p_diags);
+    // the definitions from the database go first, so that the models after them find them
+    let mut ctx = lower::Context {
+        definition_location: opts.definition_location.as_deref(),
+        ..Default::default()
+    };
+    let missing = missing_definitions(src, file);
+    let mut taken = Vec::new();
+    let mut located: std::collections::HashMap<String, &str> = Default::default();
+    for (location, text) in &opts.stored {
+        let (t, d1) = lexer::lex(text, location);
+        let (stored, d2) = parser::parse(&t, location);
+        diags.extend(d1);
+        diags.extend(d2);
+        for item in stored.items {
+            if let ast::TopItem::Definition(d) = &item
+                && missing.contains(&d.name)
+                && ctx.stored.insert(d.name.clone())
+            {
+                located.insert(d.name.clone(), location.as_str());
+                taken.push(item);
+            }
+        }
+    }
+    taken.append(&mut ast.items);
+    ast.items = taken;
     diags.extend(resolve::check_file(&ast, file, vocab));
     if !diags.is_empty() {
         return Err(diags);
     }
-    let ir = lower::lower_file(&ast, src, file, vocab)?;
+    let mut ir = lower::lower_file_with(&ast, src, file, vocab, &ctx)?;
+    let (mut stored_xml, mut stored_map) = (Vec::new(), SourceMap::default());
+    for (def, records) in std::mem::take(&mut ir.stored) {
+        let part = lower::IrFile {
+            records,
+            defs: Vec::new(),
+            models: Vec::new(),
+            stored: Vec::new(),
+        };
+        let (x, map) = emit::emit_xml(&part, located.get(&def).copied().unwrap_or(file))?;
+        stored_xml.push(x);
+        stored_map.entries.extend(map.entries);
+    }
     let (xml, source_map) = emit::emit_xml(&ir, file)?;
     Ok(Translation {
         xml,
         source_map,
         defs: ir.defs,
         models: ir.models,
+        stored_xml,
+        stored_map,
     })
 }
 
@@ -363,6 +439,40 @@ mod tests {
         let xml = translate(src, "r.math", &vocab, &Options::default()).unwrap_or_else(|d| panic!("{d:?}")).xml;
         assert!(xml.contains("parameterCode=\"t\" parameterName=\"t\" minValue=\"0\" maxValue=\"100000000000\""), "{xml}");
         assert!(xml.contains("parameterCode=\"u\" parameterName=\"u\" minValue=\"-0.5\" maxValue=\"30000000\""), "{xml}");
+    }
+
+    /// A file with only a model stands on a definition from the database (Language.md 11.4): its records and the
+    /// definition's are those of the two in one file, the definition's apart and not written again.
+    #[test]
+    fn a_model_on_a_stored_definition_is_the_model_of_the_two_in_one_file() {
+        let dir = component_dir();
+        let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
+        let stored = fs::read_to_string(dir.join("test/math/production_plan.math")).unwrap();
+        let def = stored.split("model production_plan").next().unwrap().to_string();
+        let model = "model plant_b ≔ ProductionPlanning solved by InteriorPoint\n  where J = {standard, premium},  \
+                     I = {machineA, machineB},\n        c = (50, 30),  u = (40, 50),  a = [2 1; 1 2],  b = (100, 80)\n";
+        let loc = "dbresource://math/defs/ProductionPlanning.math".to_string();
+        let opts = Options { stored: vec![(loc.clone(), stored.clone())], ..Default::default() };
+        let t = translate(model, "plant_b.math", &vocab, &opts).unwrap();
+        let both = translate(&format!("{def}{model}"), "both.math", &vocab, &Options::default()).unwrap();
+        let lines = |xml: &str| -> std::collections::BTreeSet<String> {
+            xml.lines()
+                .map(str::trim)
+                .filter(|l| l.starts_with("<moqui.") && !l.contains("MathModelDefContent"))
+                .map(str::to_string)
+                .collect()
+        };
+        assert!(t.defs.is_empty());
+        assert_eq!(t.models, vec!["plant_b".to_string()]);
+        assert!(!t.xml.contains("<moqui.math.MathModelDef "), "{}", t.xml);
+        assert!(!t.xml.contains("<moqui.math.Transformation "), "{}", t.xml);
+        assert_eq!(t.stored_xml.len(), 1);
+        let mut union = lines(&t.xml);
+        union.extend(lines(&t.stored_xml[0]));
+        assert_eq!(union, lines(&both.xml));
+        assert!(t.stored_map.entries.values().all(|at| at.starts_with(&loc)));
+        // without the stored source the model has no definition
+        assert!(translate(model, "plant_b.math", &vocab, &Options::default()).is_err());
     }
 
     /// A named argument before the `;` of a call is an error, not a value dropped into a second `TotSingle`.

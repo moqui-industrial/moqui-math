@@ -51,6 +51,13 @@ function counts() {
         n("moqui.math.MathModelRun")].join(",")
 }
 
+// Language.md 11.4: where persist keeps the source of a definition
+const SOURCES = "dbresource://math/defs/"
+
+function versions(location) {
+    return Array.from(ec.resource.getLocationReference(location).getVersionHistory()).length
+}
+
 function has(entity, field, id) {
     return ec.entity.find(entity).condition(field, id).useCache(false).count() > 0
 }
@@ -155,19 +162,22 @@ feature("a replace that cannot delete a record of the closure fails with the rec
             ec.entity.makeValue("moqui.math.Tensor").setAll({ tensorId: "persist_intruder",
                 parentTensorId: "PersistPlanning_c", rank: 1, shape: "[2]", dataTypeEnumId: "DtFloat64" }).create()
         }
-        const before = counts()
+        const source = ec.resource.getLocationReference(SOURCES + "PersistPlanning.math")
+        const before = counts() + "," + versions(SOURCES + "PersistPlanning.math")
         const err = failure(() => call("moqui.math.MathServices.load#Math", { text: NO_FLOOR, persist: true, replace: true }))
-        const after = counts()
+        const after = counts() + "," + versions(SOURCES + "PersistPlanning.math")
+        const sourceKept = source.getText() == WITH_FLOOR
         const kept = has("moqui.math.Transformation", "transformationId", "PersistPlanning_premium") &&
             has("moqui.math.Tensor", "tensorId", "persist_plan_c") &&
             has("moqui.math.TensorElement", "tensorId", "persist_plan_c")
         ec.entity.find("moqui.math.Tensor").condition("tensorId", "persist_intruder").deleteAll()
-        return { err, before, after, kept }
+        return { err, before, after, kept, sourceKept }
     },
-    then({ err, before, after, kept }) {
+    then({ err, before, after, kept, sourceKept }) {
         /replace non possibile: moqui\.math\.Tensor [^:]*PersistPlanning_c[^:]* non si può cancellare: /.test(err)
         after == before
         kept == true
+        sourceKept == true
     }
 })
 
@@ -192,5 +202,89 @@ feature("a replace of Plan leaves the constants of Plan_B, whose ids begin with 
         k != null
         k.numericValue.toNumber() == 3
         Math.abs(b.results.objective - 3) < 1e-6
+    }
+})
+
+// Language.md 11.4: a file with only models stands on a definition in the database
+function modelOnly(def, model, c) {
+    return "model " + model + " ≔ " + def + " solved by InteriorPoint\n" +
+        "  where J = {standard, premium},  I = {machineA, machineB},\n" +
+        "        c = (" + c + "),  u = (40, 50),  a = [2 1; 1 2],  b = (100, 80)\n"
+}
+
+feature("a file with only a model stands on a definition in the database: two models share it, the definition untouched", {
+    when() {
+        login("john.doe")
+        // the definition with its first model, once: then shared_b uses it too, and a replace of it is refused
+        if (!has("moqui.math.MathModelDef", "mathModelDefId", "SharedPlanning")) {
+            call("moqui.math.MathServices.load#Math", { text: plan("SharedPlanning", "shared_a", false), persist: true })
+        }
+        const before = counts()
+        const def = () => ec.entity.find("moqui.math.Transformation").condition("transformationId", "SharedPlanning_capacity")
+            .useCache(false).one()
+        const stamp = def().lastUpdatedStamp
+        const loaded = call("moqui.math.MathServices.load#Math",
+            { text: modelOnly("SharedPlanning", "shared_b", "50, 30"), persist: true, replace: true })
+        const after = counts()
+        const content = ec.entity.find("moqui.math.MathModelDefContent")
+            .condition("mathModelDefContentId", "SharedPlanning_Source").useCache(false).one()
+        // the same source for every run of the spec: the model file again, with replace, leaves the definition
+        call("moqui.math.MathServices.load#Math",
+            { text: modelOnly("SharedPlanning", "shared_b", "50, 30"), persist: true, replace: true })
+        const a = run(modelOnly("SharedPlanning", "shared_a", "40, 30"))
+        const b = run(modelOnly("SharedPlanning", "shared_b", "50, 30"))
+        return { loaded, before, after, content, a, b, same: String(def().lastUpdatedStamp) == String(stamp),
+            both: has("moqui.math.MathModel", "mathModelId", "shared_a") && has("moqui.math.MathModel", "mathModelId", "shared_b") }
+    },
+    then({ loaded, before, after, content, a, b, same, both }) {
+        loaded.mathModelDefIds.length == 0
+        loaded.mathModelIds[0] == "shared_b"
+        // no definition record written: MathModelDef and Transformation counts as before
+        after.split(",").slice(0, 1).join() == before.split(",").slice(0, 1).join()
+        after.split(",")[2] == before.split(",")[2]
+        same == true
+        both == true
+        content.contentLocation == "dbresource://math/defs/SharedPlanning.math"
+        // c = (40, 30): 2200 at (40, 20); c = (50, 30): 2600 at the same vertex
+        Math.abs(a.results.objective - 2200) < 1e-6
+        Math.abs(b.results.objective - 2600) < 1e-6
+    }
+})
+
+feature("a replace makes a new version of the definition's source and keeps the previous one in its history", {
+    when() {
+        login("john.doe")
+        const at = SOURCES + "PersistPlanning.math"
+        call("moqui.math.MathServices.load#Math", { text: WITH_FLOOR, persist: true, replace: true })
+        const n1 = versions(at)
+        call("moqui.math.MathServices.load#Math", { text: NO_FLOOR, persist: true, replace: true })
+        const ref = ec.resource.getLocationReference(at)
+        const history = Array.from(ref.getVersionHistory())
+        return { n1, n2: history.length, current: ref.getText(), previous: history.slice(1).map(v => v.getText()) }
+    },
+    then({ n1, n2, current, previous }) {
+        n2 == n1 + 1
+        current == NO_FLOOR
+        previous[0] == WITH_FLOOR
+    }
+})
+
+feature("a definition neither in the text nor in the database, and a source that is not its contentHash, are errors", {
+    when() {
+        login("john.doe")
+        const ghost = failure(() => call("moqui.math.MathServices.load#Math", { text: modelOnly("NoSuchPlanning", "ghost", "1, 1") }))
+        call("moqui.math.MathServices.load#Math", { text: plan("TamperPlanning", "tamper_a", false), persist: true, replace: true })
+        const ref = ec.resource.getLocationReference(SOURCES + "TamperPlanning.math")
+        const good = ref.getText()
+        ref.putText(good.replace("b = (100, 80)", "b = (100, 81)"))
+        const tampered = failure(() => run(modelOnly("TamperPlanning", "tamper_b", "40, 30")))
+        ref.putText(good)
+        const again = run(modelOnly("TamperPlanning", "tamper_b", "40, 30"))
+        return { ghost, tampered, again }
+    },
+    then({ ghost, tampered, again }) {
+        ghost.includes("definizione NoSuchPlanning non trovata: né nel testo né nel database")
+        tampered.includes("il sorgente di TamperPlanning in dbresource://math/defs/TamperPlanning.math non corrisponde al suo contentHash")
+        Math.abs(again.results.objective - 2200) < 1e-6
     }
 })

@@ -41,11 +41,34 @@ pub struct IrFile {
     pub records: Vec<IrRecord>,
     pub defs: Vec<String>,
     pub models: Vec<String>,
+    /// The records of the definitions taken from the database (Language.md 11.4): not written again.
+    pub stored: Vec<(String, Vec<IrRecord>)>,
+}
+
+/// What a translation takes besides its text (Language.md 11.4).
+#[derive(Debug, Default)]
+pub struct Context<'a> {
+    /// The definitions of the file that come from the database: lowered for the models, not emitted.
+    pub stored: std::collections::HashSet<String>,
+    /// The `contentLocation` of each definition's source: `<prefix><Def>.math` instead of the file's name.
+    pub definition_location: Option<&'a str>,
 }
 
 /// Lowers a checked file. `src` is the source text (its sha256 is the definition's `contentHash`).
 pub fn lower_file(ast: &FileAst, src: &str, file: &str, vocab: &dyn Vocabulary) -> Result<IrFile, Vec<Diagnostic>> {
+    lower_file_with(ast, src, file, vocab, &Context::default())
+}
+
+/// [`lower_file`] with definitions from the database and the location of the sources (Language.md 11.4).
+pub fn lower_file_with(
+    ast: &FileAst,
+    src: &str,
+    file: &str,
+    vocab: &dyn Vocabulary,
+    ctx: &Context<'_>,
+) -> Result<IrFile, Vec<Diagnostic>> {
     let mut lw = Lowerer {
+        definition_location: ctx.definition_location.map(str::to_string),
         file,
         src_hash: format!("sha256:{}", hex(&Sha256::digest(src.as_bytes()))),
         vocab,
@@ -59,8 +82,16 @@ pub fn lower_file(ast: &FileAst, src: &str, file: &str, vocab: &dyn Vocabulary) 
         def: None,
         loop_env: Vec::new(),
     };
+    let mut stored = Vec::new();
     for item in &ast.items {
         match item {
+            TopItem::Definition(d) if ctx.stored.contains(&d.name) => {
+                // lowered for the models that use it, its records kept apart
+                let from = lw.out.len();
+                lw.definition(d);
+                lw.ir_defs.retain(|x| x != &d.name);
+                stored.push((d.name.clone(), from..lw.out.len()));
+            }
             TopItem::Definition(d) => lw.definition(d),
             TopItem::Model(m) => lw.model(m),
             TopItem::Graph(g) => lw.graph(g),
@@ -68,10 +99,19 @@ pub fn lower_file(ast: &FileAst, src: &str, file: &str, vocab: &dyn Vocabulary) 
         }
     }
     if lw.diags.is_empty() {
+        let mut records = Vec::new();
+        let mut kept: Vec<(String, Vec<IrRecord>)> = stored.iter().map(|(d, _)| (d.clone(), Vec::new())).collect();
+        for (i, r) in lw.out.into_iter().enumerate() {
+            match stored.iter().position(|(_, range)| range.contains(&i)) {
+                Some(k) => kept[k].1.push(r),
+                None => records.push(r),
+            }
+        }
         Ok(IrFile {
-            records: lw.out,
+            records,
             defs: lw.ir_defs,
             models: lw.ir_models,
+            stored: kept,
         })
     } else {
         Err(lw.diags)
@@ -326,6 +366,8 @@ enum Term<'e> {
 
 struct Lowerer<'a> {
     file: &'a str,
+    /// Language.md 11.4: where the sources of the definitions are kept
+    definition_location: Option<String>,
     src_hash: String,
     vocab: &'a dyn Vocabulary,
     out: Vec<IrRecord>,
@@ -444,7 +486,13 @@ impl<'a> Lowerer<'a> {
                 ("mathModelDefContentId", src_id.clone()),
                 ("mathModelDefId", id.clone()),
                 ("contentTypeEnumId", "MmCntMath".into()),
-                ("contentLocation", self.file.to_string()),
+                (
+                    "contentLocation",
+                    match &self.definition_location {
+                        Some(prefix) => format!("{prefix}{id}.math"),
+                        None => self.file.to_string(),
+                    },
+                ),
                 ("contentHash", self.src_hash.clone()),
             ],
         );
