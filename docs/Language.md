@@ -579,9 +579,11 @@ part of a closure, even when a field names them. Every record the translator wri
 - Each write is a new version of the resource: after a `replace` the previous source stays in its history, and the
   `contentHash` each `MathModelRun` keeps says which version it ran.
 - The resource is written in the persist transaction (the `content` group is linked to the default one): a failed
-  persist leaves neither the source nor the model. Two exceptions, both harmless: the directories `math/` and `defs/`
-  are made in a transaction of their own and may stay, empty; a source over the resource facade's blob threshold
-  (64 KB) is stored as a content blob in its own transaction, which nothing points at if the persist fails.
+  persist leaves neither the source nor the model. Three exceptions, all harmless: the directories `math/` and
+  `defs/` are made in a transaction of their own and may stay, empty; a source over the resource facade's blob
+  threshold (64 KB) is stored as a content blob in its own transaction, which nothing points at if the persist fails;
+  with the `content` group on a database of its own, its commit comes first (no two-phase commit), so a commit of the
+  default group that then fails leaves one more version of the source, which no model's `contentHash` names.
 - A text whose `model` names a definition the text does not have takes it from the database: the source at the
   `contentLocation` of its `<Def>_Source`, whose `sha256` must be its `contentHash`. Of that source only the
   `definition <Def>` block is used. This holds for every service (`check#Math`, `translate#Math`, `load#Math`,

@@ -82,37 +82,24 @@ feature("run#MathModel from text without persist writes nothing: no records, no 
     }
 })
 
-feature("load#Math writes nothing without persist; with persist the definition and the model, and again is an error", {
+// one scenario for what reloads PersistPlanning: load without persist, persist, the errors on a second write, a replace
+// that takes a constraint out, and the source's version history
+feature("persist and replace of one model: nothing written without persist, an error again, replace drops a constraint and keeps runs and source versions", {
     when() {
         login("john.doe")
+        const at = SOURCES + "PersistPlanning.math"
         const before = counts()
         const dry = call("moqui.math.MathServices.load#Math", { text: plan("DryPlanning", "dry_plan", true) })
         const after = counts()
         // persist with replace, so that the state is the same on every run of the spec
-        call("moqui.math.MathServices.load#Math", { text: WITH_FLOOR, persist: true, replace: true })
+        const first = run(WITH_FLOOR, { persist: true, replace: true })
         const written = has("moqui.math.MathModelDef", "mathModelDefId", "PersistPlanning") &&
             has("moqui.math.MathModel", "mathModelId", "persist_plan") &&
             has("moqui.math.Transformation", "transformationId", "PersistPlanning_premium")
+        const n1 = versions(at)
         const again = failure(() => call("moqui.math.MathServices.load#Math", { text: WITH_FLOOR, persist: true }))
         const runAgain = failure(() => run(WITH_FLOOR, { persist: true }))
         const noPersist = failure(() => call("moqui.math.MathServices.load#Math", { text: WITH_FLOOR, replace: true }))
-        return { dry, before, after, written, again, runAgain, noPersist }
-    },
-    then({ dry, before, after, written, again, runAgain, noPersist }) {
-        dry.mathModelIds[0] == "dry_plan"
-        after == before
-        written == true
-        again.includes("MathModelDef PersistPlanning, MathModel persist_plan esiste già: usa replace=true per sostituirlo")
-        runAgain.includes("MathModelDef PersistPlanning, MathModel persist_plan esiste già")
-        noPersist.includes("replace=true senza persist=true")
-    }
-})
-
-feature("replace after taking a constraint out: it is no longer in the database and no longer run; past runs stay", {
-    when() {
-        login("john.doe")
-        const first = run(WITH_FLOOR, { persist: true, replace: true })
-        const before = has("moqui.math.Transformation", "transformationId", "PersistPlanning_premium")
         const second = run(NO_FLOOR, { persist: true, replace: true })
         const gone = ["PersistPlanning_premium", "PersistPlanning_premium_Op_0"]
             .filter(id => has("moqui.math.Transformation", "transformationId", id))
@@ -121,19 +108,35 @@ feature("replace after taking a constraint out: it is no longer in the database 
         const runs = [first, second].map(r =>
             ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", r.mathModelRunId).one())
         const results = ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", first.mathModelRunId).count()
-        return { first, second, before, gone, runs, results }
+        const ref = ec.resource.getLocationReference(at)
+        const history = Array.from(ref.getVersionHistory())
+        return { dry, before, after, first, written, n1, again, runAgain, noPersist, second, gone, runs, results,
+            n2: history.length, current: ref.getText(), previous: history.slice(1).map(v => v.getText()) }
     },
-    then({ first, second, before, gone, runs, results }) {
+    then({ dry, before, after, first, written, n1, again, runAgain, noPersist, second, gone, runs, results, n2, current,
+        previous }) {
+        // load#Math without persist writes nothing
+        dry.mathModelIds[0] == "dry_plan"
+        after == before
+        // persist writes the definition and the model; again without replace is an error
+        written == true
+        again.includes("MathModelDef PersistPlanning, MathModel persist_plan esiste già: usa replace=true per sostituirlo")
+        runAgain.includes("MathModelDef PersistPlanning, MathModel persist_plan esiste già")
+        noPersist.includes("replace=true senza persist=true")
         // 1700 with premium ≥ 30, 2200 without (the production-plan oracle)
         Math.abs(first.results.objective - 1700) < 1e-6
         Math.abs(second.results.objective - 2200) < 1e-6
-        before == true
+        // the constraint taken out is no longer in the database; the past run and its results stay
         gone.length == 0
         runs[0].mathModelId == "persist_plan"
         runs[1].mathModelId == "persist_plan"
         results > 0
         JSON.parse(runs[0].parameters).contentHash != JSON.parse(runs[1].parameters).contentHash
         /^sha256:[0-9a-f]{64}$/.test(JSON.parse(runs[0].parameters).contentHash)
+        // the replace makes a new version of the source and keeps the previous one in its history
+        n2 == n1 + 1
+        current == NO_FLOOR
+        previous[0] == WITH_FLOOR
     }
 })
 
@@ -248,24 +251,6 @@ feature("a file with only a model stands on a definition in the database: two mo
         // c = (40, 30): 2200 at (40, 20); c = (50, 30): 2600 at the same vertex
         Math.abs(a.results.objective - 2200) < 1e-6
         Math.abs(b.results.objective - 2600) < 1e-6
-    }
-})
-
-feature("a replace makes a new version of the definition's source and keeps the previous one in its history", {
-    when() {
-        login("john.doe")
-        const at = SOURCES + "PersistPlanning.math"
-        call("moqui.math.MathServices.load#Math", { text: WITH_FLOOR, persist: true, replace: true })
-        const n1 = versions(at)
-        call("moqui.math.MathServices.load#Math", { text: NO_FLOOR, persist: true, replace: true })
-        const ref = ec.resource.getLocationReference(at)
-        const history = Array.from(ref.getVersionHistory())
-        return { n1, n2: history.length, current: ref.getText(), previous: history.slice(1).map(v => v.getText()) }
-    },
-    then({ n1, n2, current, previous }) {
-        n2 == n1 + 1
-        current == NO_FLOOR
-        previous[0] == WITH_FLOOR
     }
 })
 
