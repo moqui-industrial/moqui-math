@@ -33,7 +33,11 @@ pub struct PlanRequest {
 #[derive(Debug, Clone, Default)]
 pub struct Inputs {
     pub tensors: HashMap<String, TensorData>,
+    /// The members of a set, in order (Language.md 3.4).
     pub sets: HashMap<String, Vec<String>>,
+    /// Data on sets given by member name, `{"standard": 40}` or `{"machineA": {"standard": 2}}`: each value with
+    /// its members, one per axis. Ordered by the members of the sets when the model is bound.
+    pub keyed: HashMap<String, Vec<(Vec<String>, f64)>>,
 }
 
 #[derive(Debug, Clone, Default)]

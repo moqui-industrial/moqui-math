@@ -45,6 +45,7 @@ impl MathProvider for PumpkinProvider {
             "TtTensorNeg",
             "TtTensorSum",
             "TtVectorDot",
+            "TtTensorElement",
             "TtMatrixProduct",
             "TtCumulative",
         ]

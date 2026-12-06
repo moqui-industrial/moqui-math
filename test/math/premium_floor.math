@@ -1,0 +1,12 @@
+% Phase 2, section 3: a set without members in the definition, and the element of a vector at one member
+definition PremiumFloor "Premium at least 30" : LinearProgram, Optimisation
+
+  let J be a set
+  let c, u ∈ ℝ^J
+
+  max_{x ∈ ℝ^J, 0 ≤ x ≤ u}  Σ_{j∈J} c_j x_j
+  s.t.
+    premium:  x_{premium} ≥ 30
+
+model premium_floor ≔ PremiumFloor solved by Simplex
+  where J = {standard, premium},  c = (40, 30),  u = (40, 50)

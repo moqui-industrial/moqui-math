@@ -1,0 +1,1 @@
+M010 3:3 ∀ a blocco su L, un insieme senza membri: lo srotolamento al binding (Language.md 8.7) non è ancora implementato; dai i membri nella definizione, `let L = (…)`

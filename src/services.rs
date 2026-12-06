@@ -247,6 +247,30 @@ fn to_f64(v: &Value) -> Option<f64> {
     }
 }
 
+/// A map by member name, nested one level per axis: each number with the members that lead to it.
+fn keyed(v: &Value, path: &mut Vec<String>, out: &mut Vec<(Vec<String>, f64)>, name: &str) -> Result<(), String> {
+    match v {
+        Value::Map(m) if !m.is_empty() => {
+            for (k, x) in m {
+                path.push(k.clone());
+                keyed(x, path, out, name)?;
+                path.pop();
+            }
+            Ok(())
+        }
+        _ => match to_f64(v) {
+            Some(x) if !path.is_empty() => {
+                out.push((path.clone(), x));
+                Ok(())
+            }
+            _ => Err(format!(
+                "inputs.{name}: una mappa per membro vuole numeri o mappe di numeri ({})",
+                path.join(".")
+            )),
+        },
+    }
+}
+
 /// A number, a list or a list of lists: its shape and its elements, row-major.
 fn numeric(v: &Value, name: &str) -> Result<TensorData, String> {
     if let Some(x) = to_f64(v) {
@@ -279,6 +303,12 @@ fn read_inputs(parameters: &Parameters, conf: &MathConf) -> Result<Inputs, LibEr
                     name.clone(),
                     items.iter().filter_map(|i| i.as_str().map(str::to_string)).collect(),
                 );
+            }
+            // data on sets by member name: {"standard": 40} or {"machineA": {"standard": 2}} (Language.md 3.4)
+            Value::Map(m) if !m.contains_key("location") => {
+                let mut entries = Vec::new();
+                keyed(v, &mut Vec::new(), &mut entries, name).map_err(LibError::new)?;
+                inputs.keyed.insert(name.clone(), entries);
             }
             Value::Map(m) => {
                 let loc = m

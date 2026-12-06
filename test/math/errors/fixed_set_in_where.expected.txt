@@ -1,0 +1,1 @@
+M002 7:9 `J` ha i membri fissi nella definizione: il where non li cambia

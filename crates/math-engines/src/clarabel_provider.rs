@@ -38,6 +38,7 @@ impl MathProvider for ClarabelProvider {
             "TtTensorPow",
             "TtTensorSum",
             "TtVectorDot",
+            "TtTensorElement",
             "TtMatrixProduct",
         ]
     }

@@ -25,8 +25,8 @@ against its float64 golden).
 Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
 `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtMatrixProduct`,
-`TtVectorDot`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`, `TtAffine`, `TtNorm`, `TtDiagExtract`,
-`TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtLayerNorm`, `TtRMSNorm`,
+`TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`, `TtAffine`, `TtNorm`,
+`TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtLayerNorm`, `TtRMSNorm`,
 `TtScaledDotProductAttention`, `TtMultiHeadAttention`, `TtPositionalEncoding`, `TtRotaryEmbedding`
 
 ### `MmsmFaer`
@@ -38,8 +38,9 @@ is read by the reference executor with the factors in place of their matrices. A
 
 Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
-`TtMatrixProduct`, `TtVectorDot`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`, `TtAffine`, `TtNorm`,
-`TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtSvdTruncated`
+`TtMatrixProduct`, `TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`,
+`TtAffine`, `TtNorm`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`,
+`TtSvdTruncated`
 
 ### `MmsmClarabel`
 
@@ -51,7 +52,7 @@ an infeasible or unbounded model is a status without values, not an error. Tests
 
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtAnd`, `TtTensorAdd`,
 `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`, `TtTensorSum`, `TtVectorDot`,
-`TtMatrixProduct`
+`TtTensorElement`, `TtMatrixProduct`
 
 ### `MmsmArgmin`
 
@@ -63,7 +64,7 @@ use instead. Settings `ArgminMaxIters`, `ArgminTolGrad`, `ArgminTolCost`, `Argmi
 
 Operations: `TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`,
 `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`,
-`TtTensorAbs`, `TtTensorSum`, `TtVectorDot`, `TtMatrixProduct`, `TtNorm`
+`TtTensorAbs`, `TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtNorm`
 
 ### `MmsmPumpkin`
 
@@ -78,7 +79,7 @@ compile. Tests: `pumpkin_*`, `cumulative_*`.
 
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtNotEqual`, `TtLessEqual`, `TtLessThan`,
 `TtGreaterEqual`, `TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorNeg`,
-`TtTensorSum`, `TtVectorDot`, `TtMatrixProduct`, `TtCumulative`
+`TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtCumulative`
 
 ### `MmsmDiffsol`
 

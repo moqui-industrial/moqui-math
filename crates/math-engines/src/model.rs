@@ -271,32 +271,9 @@ impl<'a> ModelView<'a> {
         self.symbols.values().find(|s| s.record == record)
     }
 
-    /// Takes the caller's inputs: each must name a declared symbol that is given, not computed or found.
+    /// Takes the caller's inputs: each must name a declared symbol that is given, not computed or found. Sets
+    /// first, so that data given by member name (`keyed`) are ordered by their members (Language.md 3.4–3.5).
     pub fn bind_inputs(&mut self, inputs: &Inputs) -> Result<(), MathError> {
-        for (name, value) in &inputs.tensors {
-            let sym = self.symbols.get(name).ok_or_else(|| {
-                MathError::at(
-                    format!("simbolo `{name}` non dichiarato in {}", self.def_id),
-                    &self.def_id,
-                )
-            })?;
-            match sym.kind {
-                SymbolKind::Computed | SymbolKind::Unknown => {
-                    return Err(MathError::at(
-                        format!("simbolo `{name}` è calcolato dal modello, non è un ingresso"),
-                        &sym.record,
-                    ));
-                }
-                SymbolKind::Set => {
-                    return Err(MathError::at(
-                        format!("simbolo `{name}` è un insieme: i suoi membri vanno dati come lista di nomi"),
-                        &sym.record,
-                    ));
-                }
-                _ => {}
-            }
-            self.inputs.insert(name.clone(), value.clone());
-        }
         for (name, members) in &inputs.sets {
             let sym = self.symbols.get(name).ok_or_else(|| {
                 MathError::at(
@@ -307,29 +284,266 @@ impl<'a> ModelView<'a> {
             if sym.kind != SymbolKind::Set {
                 return Err(MathError::at(format!("simbolo `{name}` non è un insieme"), &sym.record));
             }
+            if members.is_empty() {
+                return Err(MathError::at(format!("E002 insieme {name} vuoto"), &sym.record));
+            }
+            for (k, m) in members.iter().enumerate() {
+                if members[..k].contains(m) {
+                    return Err(MathError::at(format!("E006 {name}: {m} ripetuto"), &sym.record));
+                }
+            }
             self.sets.insert(name.clone(), members.clone());
+        }
+        for (name, value) in &inputs.tensors {
+            let sym = self.input_symbol(name)?;
+            self.inputs.insert(sym, value.clone());
+        }
+        for (name, entries) in &inputs.keyed {
+            let sym = self.input_symbol(name)?;
+            let value = self.keyed_value(&sym, entries)?;
+            self.inputs.insert(sym, value);
         }
         Ok(())
     }
 
-    /// The members of a set: the caller's, else the definition's.
-    pub fn set_members(&self, enum_type_id: &str) -> Vec<String> {
-        if let Some(sym) = self.symbol_of_record(enum_type_id)
-            && let Some(m) = self.sets.get(&sym.name)
-        {
-            return m.clone();
+    /// The symbol an input names: declared, and given rather than computed, found or a set.
+    fn input_symbol(&self, name: &str) -> Result<String, MathError> {
+        let sym = self.symbols.get(name).ok_or_else(|| {
+            MathError::at(
+                format!("simbolo `{name}` non dichiarato in {}", self.def_id),
+                &self.def_id,
+            )
+        })?;
+        match sym.kind {
+            SymbolKind::Computed | SymbolKind::Unknown => Err(MathError::at(
+                format!("simbolo `{name}` è calcolato dal modello, non è un ingresso"),
+                &sym.record,
+            )),
+            SymbolKind::Set => Err(MathError::at(
+                format!("simbolo `{name}` è un insieme: i suoi membri vanno dati come lista di nomi"),
+                &sym.record,
+            )),
+            _ => Ok(name.to_string()),
         }
-        let mut members: Vec<(i64, String)> = records(self.ir, "moqui.basic.Enumeration")
-            .filter(|(_, a)| a.get("enumTypeId").map(String::as_str) == Some(enum_type_id))
-            .map(|(id, a)| {
+    }
+
+    /// Data given by member name, ordered by the members of the sets of the array's axes (E004 when the names
+    /// are not the members).
+    fn keyed_value(&self, name: &str, entries: &[(Vec<String>, f64)]) -> Result<TensorData, MathError> {
+        let sym = &self.symbols[name];
+        let sets = self.axis_sets(&sym.record);
+        if sets.is_empty() || sets.iter().any(Option::is_none) {
+            return Err(MathError::at(
+                format!("`{name}`: una mappa per nome di membro vale solo per i dati indicizzati da insiemi"),
+                &sym.record,
+            ));
+        }
+        let sets: Vec<String> = sets.into_iter().flatten().collect();
+        let members: Vec<Vec<String>> = sets
+            .iter()
+            .map(|s| self.set_members(s).ok_or_else(|| self.no_members(s)))
+            .collect::<Result<_, _>>()?;
+        let shape: Vec<usize> = members.iter().map(Vec::len).collect();
+        let mut data = vec![f64::NAN; shape.iter().product()];
+        let mut problems: Vec<String> = Vec::new();
+        for (path, v) in entries {
+            if path.len() != sets.len() {
+                return Err(MathError::at(
+                    format!(
+                        "`{name}`: {} livelli di nomi, gli insiemi sono {}",
+                        path.len(),
+                        sets.len()
+                    ),
+                    &sym.record,
+                ));
+            }
+            let mut li = 0usize;
+            let mut ok = true;
+            for (k, m) in path.iter().enumerate() {
+                match members[k].iter().position(|x| x == m) {
+                    Some(i) => li = li * shape[k] + i,
+                    None => {
+                        let p = format!("{m} non è un membro di {}", self.set_name(&sets[k]));
+                        if !problems.contains(&p) {
+                            problems.push(p);
+                        }
+                        ok = false;
+                    }
+                }
+            }
+            if ok {
+                data[li] = *v;
+            }
+        }
+        let mut missing: Vec<String> = Vec::new();
+        for (li, x) in data.iter().enumerate() {
+            if x.is_nan() {
+                let mut rest = li;
+                let mut path = vec![String::new(); shape.len()];
+                for k in (0..shape.len()).rev() {
+                    path[k] = members[k][rest % shape[k]].clone();
+                    rest /= shape[k];
+                }
+                missing.push(format!("manca {}", path.join(",")));
+            }
+        }
+        if !missing.is_empty() || !problems.is_empty() {
+            missing.extend(problems);
+            return Err(MathError::at(
+                format!("E004 {name}: {}", missing.join("; ")),
+                &sym.record,
+            ));
+        }
+        TensorData::new(shape, data).map_err(|e| MathError::at(e, &sym.record))
+    }
+
+    /// The set of each axis of an array record (its `EnumerationType`), `None` for an axis not indexed by a set.
+    pub fn axis_sets(&self, id: &str) -> Vec<Option<String>> {
+        let mut axes: Vec<(i64, Option<String>)> = records(self.ir, "moqui.math.TensorAxis")
+            .filter(|(_, x)| x.get("tensorId").map(String::as_str) == Some(id))
+            .map(|(_, x)| {
                 (
-                    a.get("sequenceNum").and_then(|s| s.parse().ok()).unwrap_or(0),
-                    a.get("enumCode").cloned().unwrap_or_else(|| id.clone()),
+                    x.get("axisIndex").and_then(|v| v.parse().ok()).unwrap_or(0),
+                    x.get("refPkPrimaryValue")
+                        .filter(|_| x.get("purposeEnumId").map(String::as_str) == Some("TapIndexSet"))
+                        .map(|s| self.set_type(s)),
                 )
             })
             .collect();
+        axes.sort_by_key(|(i, _)| *i);
+        axes.into_iter().map(|(_, s)| s).collect()
+    }
+
+    /// The set an axis points at: its `EnumerationType`, through the group when it is a model's group (S3).
+    pub fn set_type(&self, id: &str) -> String {
+        match self.record("moqui.basic.Enumeration", id) {
+            Some(a) if a.get("enumTypeId").map(String::as_str) == Some("EnumGroup") => {
+                a.get("relatedEnumTypeId").cloned().unwrap_or_else(|| id.to_string())
+            }
+            _ => id.to_string(),
+        }
+    }
+
+    /// The symbol of a set, for messages.
+    pub fn set_name(&self, id: &str) -> String {
+        let t = self.set_type(id);
+        self.symbol_of_record(&t).map(|s| s.name.clone()).unwrap_or(t)
+    }
+
+    fn no_members(&self, id: &str) -> MathError {
+        let t = self.set_type(id);
+        MathError::at(
+            format!(
+                "E001 insieme {} senza membri: passalo nel where o negli inputs",
+                self.set_name(&t)
+            ),
+            &t,
+        )
+    }
+
+    /// The members of a set (its `EnumerationType` or a model's group), in order: the caller's, else those of the
+    /// model's group (MmdpIndexSet, S3), else the definition's fixed ones; `None` when nothing gives them.
+    pub fn set_members(&self, id: &str) -> Option<Vec<String>> {
+        let type_id = self.set_type(id);
+        if let Some(sym) = self.symbol_of_record(&type_id)
+            && let Some(m) = self.sets.get(&sym.name)
+        {
+            return Some(m.clone());
+        }
+        let code = |e: &str| {
+            self.record("moqui.basic.Enumeration", e)
+                .and_then(|a| a.get("enumCode"))
+                .cloned()
+                .unwrap_or_else(|| e.to_string())
+        };
+        for v in self.linked("MmdpIndexSet", "vectorId") {
+            let Some(g) = self
+                .record("moqui.math.Vector", &v)
+                .and_then(|a| a.get("vectorSpaceEnumId"))
+            else {
+                continue;
+            };
+            if self.set_type(g) != type_id || g == &type_id {
+                continue;
+            }
+            let mut members: Vec<(i64, String)> = records(self.ir, "moqui.basic.EnumGroupMember")
+                .filter(|(_, a)| a.get("enumGroupEnumId") == Some(g))
+                .map(|(_, a)| {
+                    (
+                        a.get("sequenceNum").and_then(|s| s.parse().ok()).unwrap_or(0),
+                        code(a.get("enumId").map(String::as_str).unwrap_or_default()),
+                    )
+                })
+                .collect();
+            members.sort();
+            return Some(members.into_iter().map(|(_, m)| m).collect());
+        }
+        // fixed in the definition: the members with their sequenceNum (a set without members has none)
+        let mut members: Vec<(i64, String)> = records(self.ir, "moqui.basic.Enumeration")
+            .filter(|(_, a)| a.get("enumTypeId").map(String::as_str) == Some(type_id.as_str()))
+            .filter_map(|(id, a)| {
+                Some((
+                    a.get("sequenceNum")?.parse().ok()?,
+                    a.get("enumCode").cloned().unwrap_or_else(|| id.clone()),
+                ))
+            })
+            .collect();
+        if members.is_empty() {
+            return None;
+        }
         members.sort();
-        members.into_iter().map(|(_, m)| m).collect()
+        Some(members.into_iter().map(|(_, m)| m).collect())
+    }
+
+    /// The position of member `enum_id` (an `Enumeration` of a set) among the set's members of this run (E005).
+    pub fn member_index(&self, enum_id: &str, vector: &str) -> Result<usize, MathError> {
+        let a = self
+            .record("moqui.basic.Enumeration", enum_id)
+            .ok_or_else(|| MathError::at(format!("membro {enum_id} non trovato"), enum_id))?;
+        let set = a.get("enumTypeId").cloned().unwrap_or_default();
+        let code = a.get("enumCode").cloned().unwrap_or_else(|| enum_id.to_string());
+        let members = self.set_members(&set).ok_or_else(|| self.no_members(&set))?;
+        members.iter().position(|m| *m == code).ok_or_else(|| {
+            let x = self
+                .symbol_of_record(vector)
+                .map(|s| s.name.clone())
+                .unwrap_or_else(|| vector.to_string());
+            MathError::at(
+                format!(
+                    "E005 {x}_{{{code}}}: {code} non è un membro di {} ({})",
+                    self.set_name(&set),
+                    members.join(", ")
+                ),
+                enum_id,
+            )
+        })
+    }
+
+    /// E003: data of a size other than the members of their sets.
+    fn size_mismatch(&self, id: &str, name: &str, given: &[usize], want: &[usize]) -> MathError {
+        let sets = self.axis_sets(id);
+        if let ([g], [w], [Some(set)]) = (given, want, sets.as_slice()) {
+            let members = self.set_members(set).unwrap_or_default();
+            return MathError::at(
+                format!(
+                    "E003 {name} ha {g} valori ma {} ha {w} membri ({})",
+                    self.set_name(set),
+                    members.join(", ")
+                ),
+                id,
+            );
+        }
+        if sets.iter().any(Option::is_some) {
+            let names: Vec<String> = sets
+                .iter()
+                .map(|s| s.as_ref().map_or_else(|| "·".into(), |s| self.set_name(s)))
+                .collect();
+            return MathError::at(
+                format!("E003 {name} ha forma {given:?} ma {} vuole {want:?}", names.join("×")),
+                id,
+            );
+        }
+        MathError::at(format!("`{name}`: attesa forma {want:?}, data {given:?}"), id)
     }
 
     pub fn transformation(&self, id: &str) -> Option<&'a Attrs> {
@@ -421,11 +635,17 @@ impl<'a> ModelView<'a> {
                 }
                 axes.iter()
                     .map(|(_, x)| {
-                        if let Some(set) = x.get("refPkPrimaryValue") {
-                            let n = self.set_members(set).len();
-                            if n > 0 {
-                                return Ok(n);
-                            }
+                        if x.get("purposeEnumId").map(String::as_str) == Some("TapIndexSet")
+                            && let Some(set) = x.get("refPkPrimaryValue")
+                        {
+                            return match self.set_members(set) {
+                                Some(m) if m.is_empty() => Err(MathError::at(
+                                    format!("E002 insieme {} vuoto", self.set_name(set)),
+                                    &self.set_type(set),
+                                )),
+                                Some(m) => Ok(m.len()),
+                                None => Err(self.no_members(set)),
+                            };
                         }
                         parse(num(x, "axisSize").map(|v| v as i64)).ok_or_else(|| self.free(id))
                     })
@@ -451,15 +671,17 @@ impl<'a> ModelView<'a> {
         if let Some(s) = &sym
             && let Some(v) = self.inputs.get(&s.name)
         {
-            let shape = self.shape(entity, id).ok();
+            let shape = match self.shape(entity, id) {
+                Ok(shape) => Some(shape),
+                // a set without members is an error, other free sizes take the input's
+                Err(e) if e.message.starts_with("E00") => return Err(e),
+                Err(_) => None,
+            };
             return match shape {
                 Some(shape) if shape.iter().product::<usize>() == v.numel() => {
                     TensorData::new(shape, v.data.clone()).map_err(|e| MathError::at(e, id))
                 }
-                Some(shape) => Err(MathError::at(
-                    format!("`{}`: attesa forma {shape:?}, data {:?}", s.name, v.shape),
-                    id,
-                )),
+                Some(shape) => Err(self.size_mismatch(id, &s.name, &v.shape, &shape)),
                 None => Ok(v.clone()),
             };
         }
@@ -474,7 +696,31 @@ impl<'a> ModelView<'a> {
             })
             .map(|(cid, _)| cid.clone());
         let source = copy.unwrap_or_else(|| id.to_string());
-        let shape = self.shape(entity, &source).or_else(|_| self.shape(entity, id))?;
+        let shape = match self.shape(entity, &source) {
+            Ok(s) => s,
+            Err(e) if e.message.starts_with("E00") => return Err(e),
+            Err(_) => self.shape(entity, id)?,
+        };
+        // the model's values were given for the members of its where; the run may give other members (E003)
+        if entity == "moqui.math.Tensor" && source != id {
+            let declared: Vec<usize> = {
+                let mut axes: Vec<(i64, usize)> = records(self.ir, "moqui.math.TensorAxis")
+                    .filter(|(_, x)| x.get("tensorId") == Some(&source))
+                    .map(|(_, x)| {
+                        (
+                            x.get("axisIndex").and_then(|v| v.parse().ok()).unwrap_or(0),
+                            num(x, "axisSize").unwrap_or(-1.0).max(0.0) as usize,
+                        )
+                    })
+                    .collect();
+                axes.sort();
+                axes.into_iter().map(|(_, n)| n).collect()
+            };
+            if declared.len() == shape.len() && declared != shape {
+                let name = sym.as_ref().map_or(id, |s| s.name.as_str());
+                return Err(self.size_mismatch(id, name, &declared, &shape));
+            }
+        }
         let n: usize = shape.iter().product();
         let mut data = vec![f64::NAN; n];
         let mut found = 0usize;

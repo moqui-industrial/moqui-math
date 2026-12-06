@@ -323,9 +323,9 @@ impl Supervisor {
 
     /// Runs `job` within `timeout`.
     pub fn run(&self, job: &Job<'_>, timeout: Duration) -> Result<Outputs, WorkerFailure> {
-        if !job.inputs.sets.is_empty() {
+        if !job.inputs.sets.is_empty() || !job.inputs.keyed.is_empty() {
             return Err(WorkerFailure::Unavailable(
-                "insiemi passati in inputs: il worker riceve solo tensori (le liste di membri restano nel server)"
+                "insiemi o dati per nome di membro in inputs: il worker riceve solo tensori (le liste di membri restano nel server)"
                     .into(),
             ));
         }

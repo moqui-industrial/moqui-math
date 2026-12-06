@@ -60,27 +60,29 @@ const PRODUCTION_SCALAR = [
     ""
 ].join("\n")
 
-// test/math/production_plan.math with the data out of the model: c, u, a, b and the sets I, J come from inputs
+// test/math/production_plan.math (phase 2, section 3): J and I are sets without members, the where gives them
 const PRODUCTION_INDEXED = [
     "definition ProductionPlanning \"Linear production planning\" : LinearProgram, Optimisation",
     "",
-    "  let J = {standard, premium}",
-    "  let I = {machineA, machineB}",
+    "  let J, I be sets",
     "  let c, u ∈ ℝ^J,  a ∈ ℝ^{I×J},  b ∈ ℝ^I",
     "",
     "  max_{x ∈ ℝ^J, 0 ≤ x ≤ u}  Σ_{j∈J} c_j x_j",
     "  s.t.",
     "    capacity:  Σ_{j∈J} a_{ij} x_j ≤ b_i      ∀ i ∈ I",
     "",
-    "model production_from_inputs ≔ ProductionPlanning solved by InteriorPoint",
+    "model production_plan ≔ ProductionPlanning solved by InteriorPoint",
+    "  where J = {standard, premium},  I = {machineA, machineB},",
+    "        c = (40, 30),  u = (40, 50),  a = [2 1; 1 2],  b = (100, 80)",
     ""
 ].join("\n")
 
-feature("production-plan: 2200 at (40, 20), scalar and indexed with I and J from inputs", {
+feature("production-plan: 2200 at (40, 20), scalar, indexed with the sets of the where, and with I and J from inputs", {
     when() {
         const scalar = run(PRODUCTION_SCALAR)
+        const indexed = run(PRODUCTION_INDEXED)
         // J in the other order, the data with it: the solution must follow the caller's members
-        const indexed = run(PRODUCTION_INDEXED, {
+        const reordered = run(PRODUCTION_INDEXED, {
             inputs: {
                 J: ["premium", "standard"],
                 I: ["machineA", "machineB"],
@@ -90,17 +92,75 @@ feature("production-plan: 2200 at (40, 20), scalar and indexed with I and J from
                 b: [100, 80]
             }
         })
-        return { scalar, indexed }
+        return { scalar, indexed, reordered }
     },
-    then({ scalar, indexed }) {
+    then({ scalar, indexed, reordered }) {
         // x₁ = 40 at its bound, machineB: 40 + 2x₂ = 80 → x₂ = 20; 40·40 + 30·20 = 2200 (machineA: 100 ≤ 100)
         close(scalar.results["x₁"], 40, 1e-6)
         close(scalar.results["x₂"], 20, 1e-6)
         close(scalar.results.objective, 2200, 1e-7)
-        // the same plan, premium first
-        close(indexed.results.x[0], 20, 1e-6)
-        close(indexed.results.x[1], 40, 1e-6)
+        close(indexed.results.x[0], 40, 1e-6)
+        close(indexed.results.x[1], 20, 1e-6)
         close(indexed.results.objective, 2200, 1e-7)
+        // the same plan, premium first
+        close(reordered.results.x[0], 20, 1e-6)
+        close(reordered.results.x[1], 40, 1e-6)
+        close(reordered.results.objective, 2200, 1e-7)
+    }
+})
+
+feature("production-plan: a third product deluxe from inputs is 2650 at (10, 20, 30), as a list and by member name", {
+    when() {
+        const list = run(PRODUCTION_INDEXED, {
+            inputs: {
+                J: ["standard", "premium", "deluxe"],
+                c: [40, 30, 55],
+                u: [40, 50, 30],
+                a: [[2, 1, 2], [1, 2, 1]]
+            }
+        })
+        // by member name, the members in reverse order: the data do not depend on the order of the keys
+        const byName = run(PRODUCTION_INDEXED, {
+            inputs: {
+                J: ["deluxe", "premium", "standard"],
+                c: { standard: 40, premium: 30, deluxe: 55 },
+                u: { standard: 40, premium: 50, deluxe: 30 },
+                a: {
+                    machineA: { standard: 2, premium: 1, deluxe: 2 },
+                    machineB: { standard: 1, premium: 2, deluxe: 1 }
+                }
+            }
+        })
+        return { list, byName }
+    },
+    then({ list, byName }) {
+        // deluxe at its bound 30 leaves machineA 100 − 2·30 = 40 and machineB 80 − 30 = 50: 2s + p = 40,
+        // s + 2p = 50 → s = 10, p = 20. Machine duals from 2yA + yB = 40, yA + 2yB = 30: yA = 50/3, yB = 20/3;
+        // deluxe gains 55 − (2·50/3 + 20/3) = 15 per unit, so it stays at its bound.
+        // 40·10 + 30·20 + 55·30 = 2650 (scipy linprog: 2650 at (10, 20, 30))
+        close(list.results.x[0], 10, 1e-6)
+        close(list.results.x[1], 20, 1e-6)
+        close(list.results.x[2], 30, 1e-6)
+        close(list.results.objective, 2650, 1e-7)
+        // the members of the run, deluxe first
+        close(byName.results.x[0], 30, 1e-6)
+        close(byName.results.x[1], 20, 1e-6)
+        close(byName.results.x[2], 10, 1e-6)
+        close(byName.results.objective, 2650, 1e-7)
+    }
+})
+
+feature("production-plan with x_{premium} ≥ 30 is 1700 at (20, 30)", {
+    when() {
+        return run(PRODUCTION_INDEXED.replace("∀ i ∈ I\n", "∀ i ∈ I\n    premium:   x_{premium} ≥ 30\n"))
+    },
+    then(r) {
+        // p = 30: machineB s + 60 ≤ 80 → s ≤ 20 (machineA s ≤ 35, u 40); along s + 2p = 80 the objective falls by
+        // 50 per unit of p, so p stays at 30: 40·20 + 30·30 = 1700 (scipy linprog: 1700 at (20, 30))
+        r.status == "Solved"
+        close(r.results.x[0], 20, 1e-6)
+        close(r.results.x[1], 30, 1e-6)
+        close(r.results.objective, 1700, 1e-7)
     }
 })
 

@@ -125,8 +125,14 @@ enum Dim {
     N(i64),
     /// A size given by a scalar without value (dynamic, `axisSize = -1`).
     P { param_id: String, label: String },
-    /// An axis indexed by a set.
-    S { label: String, type_id: String, size: i64 },
+    /// An axis indexed by a set: its size is -1 while the members are not known (a set without members, S1);
+    /// in a model's own arrays it points at the model's group of members.
+    S {
+        label: String,
+        type_id: String,
+        size: i64,
+        group: Option<String>,
+    },
 }
 
 impl Dim {
@@ -139,6 +145,7 @@ impl Dim {
     }
     fn label(&self) -> String {
         match self {
+            Dim::S { label, size, .. } if *size < 0 => label.clone(),
             Dim::N(n) | Dim::S { size: n, .. } => n.to_string(),
             Dim::P { label, .. } => label.clone(),
         }
@@ -158,13 +165,27 @@ enum Kind {
     Vector,
     Matrix,
     Tensor,
-    Set { type_id: String, members: Vec<String> },
-    Coord { record: usize },
-    Opaque { content_id: String, codomain: Vec<Dim> },
+    /// `free`: declared by `let J be a set`, the members come from each model or run.
+    Set {
+        type_id: String,
+        members: Vec<String>,
+        free: bool,
+        ordered: bool,
+    },
+    Coord {
+        record: usize,
+    },
+    Opaque {
+        content_id: String,
+        codomain: Vec<Dim>,
+    },
     Function,
     Patch,
     Mesh,
-    Box { low: Vec<String>, high: Vec<String> },
+    Box {
+        low: Vec<String>,
+        high: Vec<String>,
+    },
 }
 
 /// A symbol of a definition: what it is, the id of its object, its shape and, when `≔` defines it,
@@ -242,7 +263,12 @@ struct DefInfo {
 enum Value {
     Num(f64),
     Array(Vec<f64>),
-    Load { location: String, key: Option<String> },
+    Load {
+        location: String,
+        key: Option<String>,
+    },
+    /// The members of a set without members in the definition (`where J = {a, b}`), in order.
+    Set(Vec<String>),
 }
 
 #[derive(Debug, Clone, Default)]
@@ -316,6 +342,9 @@ struct Lowerer<'a> {
 }
 
 type Attrs = Vec<(&'static str, String)>;
+
+/// `x_{premium}`: the vector, the member's `Enumeration` id, and whether the set is without members (S1).
+type MemberAccess = (String, String, bool);
 
 impl<'a> Lowerer<'a> {
     // ----------------------------------------------------------------- records
@@ -496,7 +525,29 @@ impl<'a> Lowerer<'a> {
             }
             StmtAst::LetBe { names, kind, span } => {
                 self.span = *span;
-                if kind.starts_with("coordinate") {
+                if let Some(BeKind::Set { ordered }) = BeKind::of(kind) {
+                    // the set exists, its members are data of each model or run (Language.md 3.1)
+                    for n in names {
+                        let tid = self.obj_id(n);
+                        self.push(
+                            "moqui.basic.EnumerationType",
+                            &tid,
+                            vec![("enumTypeId", tid.clone()), ("description", n.clone())],
+                        );
+                        self.add_sym(
+                            n,
+                            Sym::new(
+                                Kind::Set {
+                                    type_id: tid.clone(),
+                                    members: Vec::new(),
+                                    free: true,
+                                    ordered,
+                                },
+                                tid,
+                            ),
+                        );
+                    }
+                } else if BeKind::of(kind) == Some(BeKind::Coordinates) {
                     for n in names {
                         let id = self.obj_id(n);
                         let rec = self.push(
@@ -670,11 +721,27 @@ impl<'a> Lowerer<'a> {
     fn set_values(&mut self, set: &ExprAst) -> Vec<i64> {
         if let ExprAst::Ident { name, .. } = set
             && let Some(Sym {
-                kind: Kind::Set { members, .. },
+                kind: Kind::Set {
+                    members, free: false, ..
+                },
                 ..
             }) = self.d().syms.get(name)
         {
             return members.iter().filter_map(|m| m.parse().ok()).collect();
+        }
+        if let ExprAst::Ident { name, .. } = set
+            && let Some(Sym {
+                kind: Kind::Set { free: true, .. },
+                ..
+            }) = self.d().syms.get(name)
+        {
+            self.error(
+                codes::UNORDERED_FORALL,
+                format!(
+                    "∀ a blocco su {name}, un insieme senza membri: lo srotolamento al binding (Language.md 8.7) non è ancora implementato; dai i membri nella definizione, `let {name} = (…)`"
+                ),
+            );
+            return Vec::new();
         }
         self.error(
             codes::UNORDERED_FORALL,
@@ -693,12 +760,15 @@ impl<'a> Lowerer<'a> {
             let sym = self.d().syms.get(s).cloned();
             match sym {
                 Some(Sym {
-                    kind: Kind::Set { type_id, members },
+                    kind: Kind::Set {
+                        type_id, members, free, ..
+                    },
                     ..
                 }) => out.push(Dim::S {
                     label: s.clone(),
                     type_id,
-                    size: members.len() as i64,
+                    size: if free { -1 } else { members.len() as i64 },
+                    group: None,
                 }),
                 Some(Sym {
                     kind: Kind::Scalar,
@@ -1007,7 +1077,7 @@ impl<'a> Lowerer<'a> {
         self.push("moqui.math.Tensor", id, a);
         for (k, dim) in shape.iter().enumerate() {
             let tail = &shape[k + 1..];
-            let stride = if tail.iter().any(|d| matches!(d, Dim::P { .. })) {
+            let stride = if tail.iter().any(|d| d.size() < 0) {
                 -1
             } else {
                 tail.iter().map(Dim::size).product::<i64>()
@@ -1021,10 +1091,20 @@ impl<'a> Lowerer<'a> {
             ];
             match dim {
                 Dim::N(_) => a.push(("purposeEnumId", "TapFeature".into())),
-                Dim::S { label, type_id, .. } => {
+                Dim::S {
+                    label, type_id, group, ..
+                } => {
                     a.push(("purposeEnumId", "TapIndexSet".into()));
-                    a.push(("refEntityName", "moqui.basic.EnumerationType".into()));
-                    a.push(("refPkPrimaryValue", type_id.clone()));
+                    match group {
+                        Some(g) => {
+                            a.push(("refEntityName", "moqui.basic.Enumeration".into()));
+                            a.push(("refPkPrimaryValue", g.clone()));
+                        }
+                        None => {
+                            a.push(("refEntityName", "moqui.basic.EnumerationType".into()));
+                            a.push(("refPkPrimaryValue", type_id.clone()));
+                        }
+                    }
                     a.push(("label", label.clone()));
                 }
                 Dim::P { param_id, label } => {
@@ -1108,6 +1188,8 @@ impl<'a> Lowerer<'a> {
                         Kind::Set {
                             type_id: tid.clone(),
                             members,
+                            free: false,
+                            ordered: matches!(expr, ExprAst::Tuple { .. } | ExprAst::OrderedLit { .. }),
                         },
                         tid,
                     ),
@@ -2015,9 +2097,56 @@ impl<'a> Lowerer<'a> {
                     };
                     return self.op(id, parent, "TtMatrixTranspose", vec![("TotSingle", Arg::Expr(&inner))]);
                 }
-                if let Some((code, msg)) = self.element_of_set(name) {
-                    self.diags.push(Diagnostic::new(code, self.file, e.span(), msg));
-                    return (Val::lit(0.0), None);
+                match self.element_of_set(name) {
+                    Some(Err((code, msg))) => {
+                        self.diags.push(Diagnostic::new(code, self.file, e.span(), msg));
+                        return (Val::lit(0.0), None);
+                    }
+                    // the element of `x` at a member: the vector and the member as an enumerated operand
+                    Some(Ok((base, member, free))) => {
+                        if free
+                            && !self
+                                .out
+                                .iter()
+                                .any(|r| r.entity == "moqui.basic.Enumeration" && r.id == member)
+                        {
+                            let (type_id, code) = {
+                                let k = name.rfind('_').unwrap_or(0);
+                                let set = match self.d().syms.get(&base).map(|s| s.shape.as_slice()) {
+                                    Some([Dim::S { type_id, .. }]) => type_id.clone(),
+                                    _ => String::new(),
+                                };
+                                (set, name[k + 1..].trim_matches(|c| c == '{' || c == '}').to_string())
+                            };
+                            // the set's type is the universe of the members ever used: the definition names this one
+                            self.push(
+                                "moqui.basic.Enumeration",
+                                &member,
+                                vec![
+                                    ("enumId", member.clone()),
+                                    ("enumTypeId", type_id),
+                                    ("enumCode", code.clone()),
+                                    ("description", code),
+                                ],
+                            );
+                        }
+                        let vector = ExprAst::Ident {
+                            name: base,
+                            span: e.span(),
+                        };
+                        let index = Val {
+                            opd: Opd::Enum(member),
+                            shape: Vec::new(),
+                            axes: Vec::new(),
+                        };
+                        return self.op(
+                            id,
+                            parent,
+                            "TtTensorElement",
+                            vec![("TotSingle", Arg::Expr(&vector)), ("TotIndex", Arg::Fixed(index))],
+                        );
+                    }
+                    None => {}
                 }
                 self.error(codes::UNDECLARED_SYMBOL, format!("undeclared symbol `{name}`"));
                 (Val::lit(0.0), None)
@@ -2512,36 +2641,39 @@ impl<'a> Lowerer<'a> {
         None
     }
 
-    /// `x_{premium}`, an element of a vector indexed by a set with fixed members: not a member is M007 (1.3); a
-    /// member is not translated yet, and says so instead of calling the symbol undeclared.
-    fn element_of_set(&self, name: &str) -> Option<(&'static str, String)> {
+    /// `x_{premium}`, the element of a vector indexed by a set: the vector and the member's `Enumeration`. A name
+    /// that is not a member of a set with fixed members is M007 (1.3); the members of a set without members are
+    /// known at the run, which checks them (E005).
+    fn element_of_set(&self, name: &str) -> Option<Result<MemberAccess, (&'static str, String)>> {
         let k = name.rfind('_')?;
         let (base, elem) = (&name[..k], name[k + 1..].trim_matches(|c| c == '{' || c == '}'));
         let sym = self.d().syms.get(base)?;
         let [Dim::S { label, .. }] = sym.shape.as_slice() else {
             return None;
         };
-        let Kind::Set { members, .. } = &self.d().syms.get(label)?.kind else {
+        let Kind::Set {
+            type_id, members, free, ..
+        } = &self.d().syms.get(label)?.kind
+        else {
             return None;
         };
-        if elem.is_empty() {
+        if elem.is_empty() || elem.contains(',') {
             return None;
         }
-        Some(if members.iter().any(|m| m == elem) {
-            (
-                codes::SYNTAX_ERROR,
-                format!(
-                    "{base}_{{{elem}}}: l'accesso a un elemento di {label} non è ancora tradotto; scrivi la relazione su tutto {base} con ∀"
-                ),
-            )
+        Some(if *free || members.iter().any(|m| m == elem) {
+            Ok((
+                base.to_string(),
+                format!("{type_id}_{}", transliterate_ascii(elem)),
+                *free,
+            ))
         } else {
-            (
+            Err((
                 codes::INVALID_INDEX,
                 format!(
                     "{base}_{{{elem}}}: {elem} non è un membro di {label} ({})",
                     members.join(", ")
                 ),
-            )
+            ))
         })
     }
 
@@ -2850,7 +2982,7 @@ impl<'a> Lowerer<'a> {
                 broadcast(&vals[0].1.shape, &vals[1].1.shape)
             }
             "TtFilter2D" => vals[1].1.shape.clone(),
-            "TtVectorDot" | "TtNorm" | "TtTensorSum" => Vec::new(),
+            "TtVectorDot" | "TtNorm" | "TtTensorSum" | "TtTensorElement" => Vec::new(),
             _ => first,
         }
     }
@@ -3172,6 +3304,43 @@ impl<'a> Lowerer<'a> {
             return;
         };
         match (&sym.kind, &b.value) {
+            (Kind::Set { free: false, .. }, _) => self.error(
+                codes::SYNTAX_ERROR,
+                format!("`{target}` ha i membri fissi nella definizione: il where non li cambia"),
+            ),
+            (
+                Kind::Set { free: true, .. },
+                ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } | ExprAst::OrderedLit { items, .. },
+            ) => {
+                let mut members: Vec<String> = Vec::new();
+                for e in items {
+                    let m = match e {
+                        ExprAst::Ident { name, .. } => name.clone(),
+                        ExprAst::Number { unit: None, .. } => print_expr(e),
+                        _ => {
+                            self.error(
+                                codes::SYNTAX_ERROR,
+                                format!("`{target}`: `{}` non è un nome di membro", print_expr(e)),
+                            );
+                            return;
+                        }
+                    };
+                    if members.contains(&m) {
+                        self.error(codes::DUPLICATE_SYMBOL, format!("{target}: {m} ripetuto"));
+                        return;
+                    }
+                    members.push(m);
+                }
+                if members.is_empty() {
+                    self.error(codes::SHAPE_MISMATCH, format!("insieme {target} vuoto"));
+                    return;
+                }
+                set_value(values, target.clone(), Value::Set(members));
+            }
+            (Kind::Set { .. }, _) => self.error(
+                codes::SYNTAX_ERROR,
+                format!("`{target}` è un insieme: i suoi membri vanno tra graffe, `{target} = {{a, b}}`"),
+            ),
             (Kind::Box { low, high }, e) => {
                 let mut factors = Vec::new();
                 flatten_cross(e, &mut factors);
@@ -3197,6 +3366,17 @@ impl<'a> Lowerer<'a> {
                     _ => Vec::new(),
                 };
                 // a value that is not a number is an error, never a 0
+                // a set without members in the definition takes them from the same where
+                let shape = model_shape(&sym.shape, values, None);
+                if let Some(Dim::S { label, .. }) = shape.iter().find(|d| matches!(d, Dim::S { size: -1, .. })) {
+                    self.error(
+                        codes::SHAPE_MISMATCH,
+                        format!(
+                            "`{target}` è su {label}, i cui membri questo where non dà: scrivi `{label} = {{…}}` prima di `{target}`"
+                        ),
+                    );
+                    return;
+                }
                 match items
                     .iter()
                     .map(|e| const_num(e).ok_or_else(|| print_expr(e)))
@@ -3204,11 +3384,11 @@ impl<'a> Lowerer<'a> {
                 {
                     // M004: as many values as the shape has elements, never truncated or wrapped round
                     Ok(v)
-                        if sym.shape.iter().all(|d| d.size() >= 0)
-                            && sym.shape.iter().map(|d| d.size()).product::<i64>() != v.len() as i64 =>
+                        if shape.iter().all(|d| d.size() >= 0)
+                            && shape.iter().map(|d| d.size()).product::<i64>() != v.len() as i64 =>
                     {
-                        let dims: Vec<String> = sym.shape.iter().map(|d| d.size().to_string()).collect();
-                        let want: i64 = sym.shape.iter().map(|d| d.size()).product();
+                        let dims: Vec<String> = shape.iter().map(|d| d.size().to_string()).collect();
+                        let want: i64 = shape.iter().map(|d| d.size()).product();
                         self.span = b.span;
                         self.error(
                             codes::SHAPE_MISMATCH,
@@ -3234,11 +3414,89 @@ impl<'a> Lowerer<'a> {
         let mut a: Attrs = vec![("mathModelId", name.into()), ("mathModelDefId", def.id.clone())];
         a.extend(info.solving.clone().map(|s| ("solvingMethodEnumId", s)));
         self.push("moqui.math.MathModel", name, a);
-        let mut links: Vec<Link> = def.links.iter().chain(def.opt_links.iter()).cloned().collect();
+        // S3: each set of the model is a group of members, reached through the space ℝ^J it indexes
+        let mut links: Vec<Link> = Vec::new();
+        for set in &def.order {
+            let Some(Sym {
+                kind: Kind::Set {
+                    type_id, members, free, ..
+                },
+                ..
+            }) = def.syms.get(set)
+            else {
+                continue;
+            };
+            let members = if *free {
+                match info.values.iter().find(|(n, _)| n == set) {
+                    Some((_, Value::Set(m))) => m.clone(),
+                    _ => continue,
+                }
+            } else {
+                members.clone()
+            };
+            let group = format!("{name}_{}", transliterate_ascii(set));
+            if *free {
+                for m in &members {
+                    let eid = format!("{type_id}_{}", transliterate_ascii(m));
+                    // the set's type is the universe of the members ever used: one record per member
+                    if !self
+                        .out
+                        .iter()
+                        .any(|r| r.entity == "moqui.basic.Enumeration" && r.id == eid)
+                    {
+                        self.push(
+                            "moqui.basic.Enumeration",
+                            &eid,
+                            vec![
+                                ("enumId", eid.clone()),
+                                ("enumTypeId", type_id.clone()),
+                                ("enumCode", m.clone()),
+                                ("description", m.clone()),
+                            ],
+                        );
+                    }
+                }
+            }
+            self.push(
+                "moqui.basic.Enumeration",
+                &group,
+                vec![
+                    ("enumId", group.clone()),
+                    ("enumTypeId", "EnumGroup".into()),
+                    ("relatedEnumTypeId", type_id.clone()),
+                    ("description", format!("{set} of {name}")),
+                ],
+            );
+            for (k, m) in members.iter().enumerate() {
+                let eid = format!("{type_id}_{}", transliterate_ascii(m));
+                self.push(
+                    "moqui.basic.EnumGroupMember",
+                    &format!("{group}#{eid}"),
+                    vec![
+                        ("enumGroupEnumId", group.clone()),
+                        ("enumId", eid),
+                        ("sequenceNum", (k + 1).to_string()),
+                    ],
+                );
+            }
+            self.push(
+                "moqui.math.Vector",
+                &group,
+                vec![
+                    ("vectorId", group.clone()),
+                    ("symbol", set.clone()),
+                    ("dimension", members.len().to_string()),
+                    ("vectorSpaceEnumId", group.clone()),
+                ],
+            );
+            links.push(Link::purposed("MmdtVector", "MmdpIndexSet", "vectorId", &group));
+        }
+        links.extend(def.links.iter().chain(def.opt_links.iter()).cloned());
         let prefix = format!("{}_", def.id);
         for (sym_name, value) in &info.values {
             let Some(sym) = def.syms.get(sym_name) else { continue };
             match (value, &sym.kind) {
+                (Value::Set(_), _) => {}
                 (Value::Num(v), Kind::Scalar) => {
                     let code = sym.code.clone().unwrap_or_default();
                     let pid = format!("{name}.{code}");
@@ -3292,9 +3550,11 @@ impl<'a> Lowerer<'a> {
                             }
                         }
                         _ => {
-                            self.tensor_record(&oid, None, &sym.shape, sym.elem, Some(&sym.id));
+                            // the model's own tensor: sizes and members from the model's groups
+                            let shape = model_shape(&sym.shape, &info.values, Some(name));
+                            self.tensor_record(&oid, None, &shape, sym.elem, Some(&sym.id));
                             if let Value::Array(xs) = v {
-                                self.tensor_elements(&oid, &sym.shape, xs);
+                                self.tensor_elements(&oid, &shape, xs);
                             }
                         }
                     }
@@ -3622,6 +3882,35 @@ impl Link {
             mesh_group: None,
         }
     }
+}
+
+/// The shape of an array in a model: a set without members takes the size the model's where gives it, -1 when
+/// it gives none; with `model`, set axes point at the model's group of the set.
+fn model_shape(shape: &[Dim], values: &[(String, Value)], model: Option<&str>) -> Vec<Dim> {
+    shape
+        .iter()
+        .map(|d| match d {
+            Dim::S {
+                label, type_id, size, ..
+            } => {
+                let given = values.iter().find_map(|(n, v)| match v {
+                    Value::Set(m) if n == label => Some(m.len() as i64),
+                    _ => None,
+                });
+                let size = if *size < 0 { given.unwrap_or(-1) } else { *size };
+                let group = model
+                    .filter(|_| size >= 0)
+                    .map(|name| format!("{name}_{}", transliterate_ascii(label)));
+                Dim::S {
+                    label: label.clone(),
+                    type_id: type_id.clone(),
+                    size,
+                    group,
+                }
+            }
+            other => other.clone(),
+        })
+        .collect()
 }
 
 fn set_value(values: &mut Vec<(String, Value)>, name: String, v: Value) {

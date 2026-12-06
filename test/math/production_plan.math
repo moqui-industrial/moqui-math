@@ -1,7 +1,6 @@
 definition ProductionPlanning "Linear production planning" : LinearProgram, Optimisation
 
-  let J = {standard, premium}          % products
-  let I = {machineA, machineB}         % machines
+  let J, I be sets                     % products, machines
   let c, u ∈ ℝ^J,  a ∈ ℝ^{I×J},  b ∈ ℝ^I
 
   max_{x ∈ ℝ^J, 0 ≤ x ≤ u}  Σ_{j∈J} c_j x_j
@@ -9,4 +8,5 @@ definition ProductionPlanning "Linear production planning" : LinearProgram, Opti
     capacity:  Σ_{j∈J} a_{ij} x_j ≤ b_i      ∀ i ∈ I
 
 model production_plan ≔ ProductionPlanning solved by Simplex
-  where c = (40, 30),  u = (40, 50),  a = [2 1; 1 2],  b = (100, 80)
+  where J = {standard, premium},  I = {machineA, machineB},
+        c = (40, 30),  u = (40, 50),  a = [2 1; 1 2],  b = (100, 80)

@@ -1,0 +1,4 @@
+definition Blocks : DeepLearningModel, Inference
+  let L be an ordered set
+  ∀ ℓ ∈ L:
+    let W⁽ˡ⁾ ∈ ℝ^{2×2}

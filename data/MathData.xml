@@ -659,6 +659,13 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Task resource demands" enumId="TotDemand" enumCode="demand" optionValue="demand" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Resource capacity" enumId="TotCapacity" enumCode="capacity" optionValue="capacity" enumTypeId="TransformationOperandType"/>
 
+    <!-- Sets (phase 2, F2, S3): the element of a vector at a member of its set, `x_{premium}`; the member is the
+         operand TotIndex, an operandEnumId on the member's Enumeration. Each set of a model is a Vector of the
+         space it indexes, linked to the model with purpose MmdpIndexSet. -->
+    <moqui.basic.Enumeration enumId="TtTensorElement" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Element of a tensor at a member of the set that indexes it"/>
+    <moqui.basic.Enumeration description="Index: the member of a set that selects an element" enumId="TotIndex" enumCode="index" optionValue="index" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Index set: the space indexed by a set of the model, whose vectorSpaceEnumId is the group of its members" enumId="MmdpIndexSet" enumTypeId="MathModelDataPurpose"/>
+
     <!-- Differential operators (T1.1) -->
     <moqui.basic.Enumeration enumId="TtTimeDerivative" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Time Derivative ∂/∂t"/>
     <moqui.basic.Enumeration enumId="TtDivergence" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Divergence ∇·"/>

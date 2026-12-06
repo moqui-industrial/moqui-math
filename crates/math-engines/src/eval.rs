@@ -435,6 +435,7 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorSoftmax",
     "TtMatrixProduct",
     "TtVectorDot",
+    "TtTensorElement",
     "TtMatrixTranspose",
     "TtTensorSum",
     "TtTensorOuter",
@@ -626,6 +627,30 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     ));
                 }
                 e(sum_of(a.data.iter().zip(&b.data).map(|(x, y)| x.mul(y))).map(Tens::scalar))
+            }
+            // x_{premium}: the element of x at a member of its set, by the members of this run (E005)
+            "TtTensorElement" => {
+                let single = need(single, "TotSingle")?;
+                let member = ops
+                    .iter()
+                    .find_map(|o| match &o.operand {
+                        Operand::Enum(m) if o.role == "TotIndex" => Some(m.clone()),
+                        _ => None,
+                    })
+                    .ok_or_else(|| MathError::at("TtTensorElement: manca l'operando TotIndex", id))?;
+                let vector = match &single.operand {
+                    Operand::Vector(v) | Operand::Tensor(v) | Operand::Matrix(v) => v.clone(),
+                    _ => String::new(),
+                };
+                let k = self.view.member_index(&member, &vector)?;
+                let a = self.operand(&single)?;
+                if a.shape.len() != 1 || k >= a.data.len() {
+                    return Err(MathError::at(
+                        format!("TtTensorElement: serve un vettore sull'insieme, forma {:?}", a.shape),
+                        id,
+                    ));
+                }
+                Ok(Tens::scalar(a.data[k].clone()))
             }
             "TtMatrixTranspose" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;

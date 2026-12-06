@@ -487,3 +487,183 @@ fn faer_refuses_tucker_by_name_at_compile() {
     );
     assert_eq!(err.record.as_deref(), Some("MatrixDecompositions_calG_U0_U1_U2"));
 }
+
+// ── Sets without members (phase 2, section 3) ──────────────────────────────────────────────────────────────────────
+
+/// test/math/production_plan.math without its where: J and I come from the run.
+fn free_plan(extra: &str, model: &str) -> String {
+    corpus("production_plan.math")
+        .replace("solved by Simplex", "solved by InteriorPoint")
+        .replace(
+            "    capacity:  Σ_{j∈J} a_{ij} x_j ≤ b_i      ∀ i ∈ I\n",
+            &format!("    capacity:  Σ_{{j∈J}} a_{{ij}} x_j ≤ b_i      ∀ i ∈ I\n{extra}"),
+        )
+        .split("model production_plan")
+        .next()
+        .unwrap()
+        .to_string()
+        + model
+}
+
+fn names(xs: &[&str]) -> Vec<String> {
+    xs.iter().map(|s| s.to_string()).collect()
+}
+
+fn t(shape: Vec<usize>, data: Vec<f64>) -> TensorData {
+    TensorData::new(shape, data).unwrap()
+}
+
+/// Two products from the where, then deluxe added by the run.
+fn deluxe_inputs() -> Inputs {
+    let mut i = Inputs::default();
+    i.sets.insert("J".into(), names(&["standard", "premium", "deluxe"]));
+    i.tensors.insert("c".into(), t(vec![3], vec![40.0, 30.0, 55.0]));
+    i.tensors.insert("u".into(), t(vec![3], vec![40.0, 50.0, 30.0]));
+    i.tensors
+        .insert("a".into(), t(vec![2, 3], vec![2.0, 1.0, 2.0, 1.0, 2.0, 1.0]));
+    i
+}
+
+fn err_of(r: Result<Outputs, MathError>) -> String {
+    match r {
+        Ok(o) => panic!("atteso un errore, ottenuto {:?}", o.tensors),
+        Err(e) => e.message,
+    }
+}
+
+#[test]
+fn clarabel_production_plan_with_premium_at_least_30_is_1700_at_20_30() {
+    // premium ≥ 30 moves the vertex: machineB s + 2p ≤ 80 with p = 30 gives s ≤ 20 (machineA 2s + p ≤ 100 gives
+    // s ≤ 35, u gives 40); along s + 2p = 80 the objective 40s + 30p falls by 50 per unit of p, so p = 30, s = 20:
+    // 40·20 + 30·30 = 1700 (scipy linprog: 1700 at (20, 30))
+    let src = corpus("production_plan.math")
+        .replace("solved by Simplex", "solved by InteriorPoint")
+        .replace("∀ i ∈ I\n", "∀ i ∈ I\n    premium:   x_{premium} ≥ 30\n");
+    let out = run_on("MmsmClarabel", &src, Inputs::default(), &[]).unwrap();
+    let x = &out.tensors["x"];
+    assert!(close(x.data[0], 20.0, 1e-6) && close(x.data[1], 30.0, 1e-6), "{x:?}");
+    assert!(close(scalar(&out, "objective"), 1700.0, 1e-7));
+}
+
+#[test]
+fn clarabel_deluxe_from_inputs_is_2650_at_10_20_30() {
+    // deluxe c = 55, u = 30, a = (2, 1): at its bound 30 it leaves machineA 100 − 60 = 40 and machineB 80 − 30 = 50;
+    // 2s + p = 40, s + 2p = 50 → s = 10, p = 20. Duals of the machines from s, p basic: 2yA + yB = 40,
+    // yA + 2yB = 30 → yA = 50/3, yB = 20/3; deluxe gains 55 − (2·50/3 + 20/3) = 15 > 0 per unit, so it stays at 30.
+    // 40·10 + 30·20 + 55·30 = 2650 (scipy linprog: 2650 at (10, 20, 30))
+    let src = corpus("production_plan.math").replace("solved by Simplex", "solved by InteriorPoint");
+    let out = run_on("MmsmClarabel", &src, deluxe_inputs(), &[]).unwrap();
+    let x = &out.tensors["x"];
+    assert_eq!(x.shape, vec![3]);
+    assert!(
+        close(x.data[0], 10.0, 1e-6) && close(x.data[1], 20.0, 1e-6) && close(x.data[2], 30.0, 1e-6),
+        "{x:?}"
+    );
+    assert!(close(scalar(&out, "objective"), 2650.0, 1e-7));
+}
+
+#[test]
+fn clarabel_deluxe_by_member_name_in_reverse_order_is_the_same_plan() {
+    let src = free_plan("", "model plan ≔ ProductionPlanning solved by InteriorPoint\n");
+    let mut i = Inputs::default();
+    i.sets.insert("J".into(), names(&["deluxe", "premium", "standard"]));
+    i.sets.insert("I".into(), names(&["machineB", "machineA"]));
+    let by_j = |v: [f64; 3]| -> Vec<(Vec<String>, f64)> {
+        ["standard", "premium", "deluxe"]
+            .iter()
+            .zip(v)
+            .map(|(m, x)| (vec![m.to_string()], x))
+            .collect()
+    };
+    i.keyed.insert("c".into(), by_j([40.0, 30.0, 55.0]));
+    i.keyed.insert("u".into(), by_j([40.0, 50.0, 30.0]));
+    i.keyed.insert(
+        "b".into(),
+        vec![(names(&["machineA"]), 100.0), (names(&["machineB"]), 80.0)],
+    );
+    let mut a = Vec::new();
+    for (m, row) in [("machineA", [2.0, 1.0, 2.0]), ("machineB", [1.0, 2.0, 1.0])] {
+        for (p, v) in ["standard", "premium", "deluxe"].iter().zip(row) {
+            a.push((names(&[m, p]), v));
+        }
+    }
+    i.keyed.insert("a".into(), a);
+    let out = run_on("MmsmClarabel", &src, i, &[]).unwrap();
+    let x = &out.tensors["x"];
+    // the members of the run, deluxe first: (30, 20, 10)
+    assert!(
+        close(x.data[0], 30.0, 1e-6) && close(x.data[1], 20.0, 1e-6) && close(x.data[2], 10.0, 1e-6),
+        "{x:?}"
+    );
+    assert!(close(scalar(&out, "objective"), 2650.0, 1e-7));
+}
+
+#[test]
+fn e001_a_set_without_members_anywhere_stops_the_run() {
+    let src = free_plan("", "model plan ≔ ProductionPlanning solved by InteriorPoint\n");
+    let mut i = Inputs::default();
+    i.sets.insert("I".into(), names(&["machineA", "machineB"]));
+    i.tensors.insert("c".into(), t(vec![2], vec![40.0, 30.0]));
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]));
+    assert!(e.starts_with("E001 insieme J senza membri"), "{e}");
+}
+
+#[test]
+fn e002_an_empty_set_stops_the_run() {
+    let src = corpus("production_plan.math").replace("solved by Simplex", "solved by InteriorPoint");
+    let mut i = Inputs::default();
+    i.sets.insert("J".into(), Vec::new());
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]));
+    assert_eq!(e, "E002 insieme J vuoto");
+}
+
+#[test]
+fn e003_data_of_the_where_for_other_members_stop_the_run() {
+    // the run adds deluxe but keeps the where's c, u for two products
+    let src = corpus("production_plan.math").replace("solved by Simplex", "solved by InteriorPoint");
+    let mut i = Inputs::default();
+    i.sets.insert("J".into(), names(&["standard", "premium", "deluxe"]));
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]));
+    assert!(
+        e.starts_with("E003 ") && e.contains("ha 2 valori ma J ha 3 membri (standard, premium, deluxe)"),
+        "{e}"
+    );
+}
+
+#[test]
+fn e004_a_map_with_names_other_than_the_members_stops_the_run() {
+    let src = corpus("production_plan.math").replace("solved by Simplex", "solved by InteriorPoint");
+    let mut i = Inputs::default();
+    i.keyed.insert(
+        "c".into(),
+        vec![(names(&["standard"]), 40.0), (names(&["premiun"]), 30.0)],
+    );
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]));
+    assert_eq!(e, "E004 c: manca premium; premiun non è un membro di J");
+}
+
+#[test]
+fn e005_an_element_at_a_member_the_run_does_not_have_stops_the_run() {
+    let src = free_plan(
+        "    premium:   x_{premium} ≥ 30\n",
+        "model plan ≔ ProductionPlanning solved by InteriorPoint\n",
+    );
+    let mut i = Inputs::default();
+    i.sets.insert("J".into(), names(&["standard", "deluxe"]));
+    i.sets.insert("I".into(), names(&["machineA", "machineB"]));
+    i.tensors.insert("c".into(), t(vec![2], vec![40.0, 55.0]));
+    i.tensors.insert("u".into(), t(vec![2], vec![40.0, 30.0]));
+    i.tensors.insert("a".into(), t(vec![2, 2], vec![2.0, 2.0, 1.0, 1.0]));
+    i.tensors.insert("b".into(), t(vec![2], vec![100.0, 80.0]));
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]));
+    assert_eq!(e, "E005 x_{premium}: premium non è un membro di J (standard, deluxe)");
+}
+
+#[test]
+fn e006_a_repeated_member_stops_the_run() {
+    let src = corpus("production_plan.math").replace("solved by Simplex", "solved by InteriorPoint");
+    let mut i = Inputs::default();
+    i.sets.insert("J".into(), names(&["standard", "premium", "standard"]));
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]));
+    assert_eq!(e, "E006 J: standard ripetuto");
+}

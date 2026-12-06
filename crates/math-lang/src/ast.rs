@@ -96,6 +96,28 @@ impl QuantifierAst {
     }
 }
 
+/// What `let a, b be …` declares.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BeKind {
+    /// `be coordinate systems`
+    Coordinates,
+    /// `be sets`, `be a set`, `be an ordered set`, `be ordered sets`: members given by the model or the run.
+    Set { ordered: bool },
+}
+
+impl BeKind {
+    /// The kind named by the words after `be`; `None` for words the language does not define.
+    pub fn of(words: &str) -> Option<Self> {
+        let w: Vec<&str> = words.split_whitespace().filter(|w| !matches!(*w, "a" | "an")).collect();
+        match w.as_slice() {
+            ["coordinate", "system" | "systems"] => Some(Self::Coordinates),
+            ["set" | "sets"] => Some(Self::Set { ordered: false }),
+            ["ordered", "set" | "sets"] => Some(Self::Set { ordered: true }),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum StmtAst {
     Let {

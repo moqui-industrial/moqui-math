@@ -1,0 +1,3 @@
+definition Plan : LinearProgram, Optimisation
+  let J be a bag
+  let c ∈ ℝ^J

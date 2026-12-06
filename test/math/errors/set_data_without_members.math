@@ -1,0 +1,7 @@
+definition Plan : LinearProgram, Optimisation
+  let J be a set
+  let c ∈ ℝ^J
+  max_{x ∈ ℝ₊^J}  Σ_{j∈J} c_j x_j
+
+model plan ≔ Plan solved by Simplex
+  where c = (40, 30)

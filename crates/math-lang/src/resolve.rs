@@ -109,11 +109,35 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                 }
             }
         }
-        StmtAst::LetBe { names, .. } => {
-            for n in names {
-                scope.symbols.insert(n.clone(), MathType::CoordSys);
+        StmtAst::LetBe { names, kind, span } => match BeKind::of(kind) {
+            Some(BeKind::Coordinates) => {
+                for n in names {
+                    scope.symbols.insert(n.clone(), MathType::CoordSys);
+                }
             }
-        }
+            // members from the model's where or the run's inputs (Language.md 3.1)
+            Some(BeKind::Set { ordered }) => {
+                for n in names {
+                    scope.sets.insert(n.clone(), (ordered, Vec::new()));
+                    scope.symbols.insert(
+                        n.clone(),
+                        MathType::Set {
+                            ordered,
+                            items: Vec::new(),
+                        },
+                    );
+                }
+            }
+            None => diags.push(Diagnostic::new(
+                codes::SYNTAX_ERROR,
+                file,
+                *span,
+                format!(
+                    "`let {} be {kind}`: dopo `be` vanno `sets`, `an ordered set` o `coordinate systems`",
+                    names.join(", ")
+                ),
+            )),
+        },
         StmtAst::Define { lhs, expr, .. } => {
             match lhs {
                 DefineLhs::Function { name, args } => {
@@ -211,7 +235,9 @@ fn domain_to_type(domain: &DomainAst, unit: Option<String>, scope: &Scope) -> Ma
     let to_dim = |s: &str| -> Dim {
         if let Ok(n) = s.parse::<usize>() {
             Dim::Known(n)
-        } else if let Some((_, items)) = scope.sets.get(s) {
+        } else if let Some((_, items)) = scope.sets.get(s)
+            && !items.is_empty()
+        {
             Dim::Known(items.len())
         } else {
             Dim::Named(s.to_string())

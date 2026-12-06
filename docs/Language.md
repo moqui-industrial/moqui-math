@@ -67,7 +67,9 @@ target       = ident [ superscript ] ;
 
 stmt         = let | define | objective | constraints | forall | equation | opaque ;
 let          = "let" decl { "," decl } [ quantifier ] NL
-             | "let" ident_list "be" word { word } NL ;
+             | "let" ident_list "be" be_kind NL ;
+be_kind      = "coordinate" ( "system" | "systems" )
+             | [ "a" | "an" ] [ "ordered" ] ( "set" | "sets" ) ;   (* other words: M002 *)
 decl         = ident_list "∈" domain [ unit ] [ "as" ident_list ]
              | ident "=" ( expr | set_lit | ordered_lit | matrix_lit | set_expr ) ;
 define       = lhs "≔" expr [ string ] NL ;
@@ -154,7 +156,13 @@ From lowest to highest precedence:
   symbol's axes). It is *bound* by an enclosing `Σ_{j∈J}` / `Π_{j∈J}`, or by the `∀` at the end of the line, which
   can bind several, `∀ i ∈ ORIG, j ∈ DEST`. A free index is `M017` (not `M003`), an index bound twice `M018`, an
   index on an axis of another set `M019`. A subscript that is not an index, `x_1` or `x_{premium}`, is an element:
-  with fixed members it must be one of them (`M007`); element access is not translated yet.
+  with fixed members it must be one of them (`M007`); in a set without members the run checks it (`E005`).
+- **Sets without members (F2)**: `let J, I be sets` (order not significant) and `let L be an ordered set` declare
+  sets whose members are data of each model (`where J = {a, b}`) or of each run (`inputs`); `let K = {a, b}` keeps
+  its members fixed. A set without members is used as any set: dimensions (`ℝ^J`, `ℝ^{I×J}`), `Σ_{j∈J}`,
+  `∀ i ∈ I`. A `where` value on data over such a set needs the set's members in the same `where`, before it
+  (`M004`); a `where` cannot change the members of a fixed set (`M002`), nor repeat a member (`M014`). A block
+  `∀ ℓ ∈ L:` on it needs `ordered` (`M010`) and is unrolled at binding (8.7), not yet implemented (`M010`).
 - **Loading data**: `s ← "file"` is written only in a model's `where in "dir" verified by "manifest":`; in a
   definition it is `M002`.
 - **1-based indexing (D12)**: All user-facing indices (`A[1:2, 1:2]`, `x[1]`, `band_{-1,1}`) are 1-based inclusive. Index `0` in 1-based indexing raises `M007`. Lowering converts to 0-based exclusively in `lower::index_base`.
@@ -170,17 +178,17 @@ From lowest to highest precedence:
 | `M001` | Lexical error (unterminated string, invalid character or literal) |
 | `M002` | Syntax / parse error |
 | `M003` | Undeclared symbol |
-| `M004` | Incompatible tensor/matrix shapes or broadcast mismatch |
+| `M004` | Incompatible tensor/matrix shapes or broadcast mismatch; a `where` value with another number of elements than the members of its sets, which for a set without members are those the same `where` gives (`where J = {a, b}` before `c = (…)`); `where J = {}` |
 | `M005` | Positional argument after `;` where named or homonymous role is required |
 | `M006` | Unknown role / parameter name in a catalog call, or a role / parameter given twice (`LN(x; γ = a, γ = b)`) |
 | `M007` | Index out of bounds, 0-based index (1-based required), or element not in a set with fixed members (`x_{premium}` with `J = {standard}`) |
 | `M008` | Incompatible or unknown physical unit |
 | `M009` | A path of `where in "dir" verified by "manifest": s ← "file"` that could leave `data-root`: absolute, from `~`, or with a `..` component (checked when translating; the run checks it again under `data-root`) |
-| `M010` | `∀` loop over an unordered set (must be ordered `(a, b)`) |
+| `M010` | `∀` loop over an unordered set (must be ordered `(a, b)`), or a block `∀ ℓ ∈ L:` over a set without members (unrolling at binding is not implemented yet) |
 | `M011` | `Σ` or `Π` without `_{j∈J}` where no symbol of that name is declared: neither a sum nor a symbol |
 | `M012` | `max` / `min` without the subscript that declares the unknowns (`max 3x + 4y`); the undeclared unknowns are not reported again as `M003` |
 | `M013` | Imperative / procedural construct (`for`, `while`, statement `if`) forbidden |
-| `M014` | Duplicate symbol definition |
+| `M014` | Duplicate symbol definition; a member repeated in `where J = {a, a}` |
 | `M015` | Deterministic 40-char ID collision |
 | `M016` | Unknown catalog operation or enum ID |
 | `M017` | Free index: an index of index notation bound neither by an enclosing `Σ`/`Π` nor by the line's `∀` (once per index and line) |
@@ -283,7 +291,10 @@ attributes, and comments, do not count).
   computed by `≔` (`ω_d ≔ …`) is the same pair, without bounds, and the transformation's `resultParameterId`.
 - **Set**: `let J = {a, b}` or `(a, b)` is an `EnumerationType` `<Def>_J` (`description` the symbol) and one
   `Enumeration` `<Def>_J_<item>` per member, with `enumCode` and `description` = the member and `sequenceNum` =
-  its position from 1.
+  its position from 1. `let J be a set` (`sets`, `an ordered set`) is the `EnumerationType` alone: the members
+  belong to each model (8.6). The set's type is the universe of the members ever used: a member named by the
+  definition (`x_{premium}`, 8.4) or by a model is an `Enumeration` `<Def>_J_<item>` of it without `sequenceNum`,
+  written once.
 - **Array with numeric shape** over ℝ: rank 1 is a `Vector` (`dimension`), rank 2 a `Matrix` (`rows`, `cols`,
   `matrixTypeEnumId="MtDense"`). A matrix side of size 2 is `Eng2DEuclideanSpace`, of size 3
   `Eng3DEuclideanSpace`, any other size `EngNDEuclideanSpace`; `domainSpaceEnumId` is the space of the columns,
@@ -294,7 +305,8 @@ attributes, and comments, do not count).
   `rank`, `shape` (`[2,3]`, `[1,n]`), `dataTypeEnumId` (`DtFloat64`, `DtInt64`, `DtBool`). One `TensorAxis` per
   axis, row-major `axisStride`, `axisTypeEnumId="TatDense"`; an axis given by a set has `purposeEnumId="TapIndexSet"`,
   `refEntityName="moqui.basic.EnumerationType"`, `refPkPrimaryValue` = the set's type and `label` = the set symbol
-  (T1.2); an axis given by a scalar without value has `axisSize="-1"` (dynamic, as in ONNX),
+  (T1.2); a set without members gives the axis `axisSize="-1"`, the axes before it `axisStride="-1"` and the
+  set symbol in `shape` (`[J]`, `[I,J]`) (S1); an axis given by a scalar without value has `axisSize="-1"` (dynamic, as in ONNX),
   `purposeEnumId="TapParameter"`, `refEntityName="moqui.math.Parameter"`, `refPkPrimaryValue` = the parameter,
   and every stride that depends on it is −1; a numeric axis has `purposeEnumId="TapFeature"`.
 - The element domain ℝ₊ of an array has no field and is checked, not stored. The unit of an array is the
@@ -317,6 +329,9 @@ attributes, and comments, do not count).
   (`operandMatrixId`, `operandVectorId`, `operandTensorId`, `operandParameterId`); a numeric constant through a
   `Parameter` of `PdGenericDecimal` with `numericValue`. A nested transformation carries
   `parentTransformationId`. The string after a definition (`h ≔ … "Linear layer 1"`) is the `name`.
+- `x_{premium}`, the element of a vector indexed by a set at one of its members, is a `TtTensorElement` with
+  the vector as `TotSingle` and the member as `TotIndex`, an `operandEnumId` on `<Def>_J_premium`. Its position is
+  taken at the run from the members of the model or of the inputs (`E005` when they do not have it).
 - Roles (ADR 0005): one operand is `TotSingle`; two are left and right; catalog calls bind roles by name or by
   homonymy, never by position (`γ` → weight, `β` → bias, `W_q` → `TotQueryKernel`, `mask` → `TotMaskTensor`).
   Homonymy tries the whole symbol first (`W_q` → `TotQueryKernel`), then its part before `_` (`γ_f` → `γ`); a
@@ -382,6 +397,16 @@ attributes, and comments, do not count).
   `Unknowns.` are `MmdpModelOutputs`. A scalar has no `MathModelData` (the entity has no parameter field): its
   transformation is linked. Then the optimization records (8.5), then the values of the `where` (`MmdpModelParams`),
   then `starting from` (`MmdpInitialCondition`).
+- **Sets of a model (S3)**: before the definition's objects, each set of the model is linked through a `Vector`
+  `<model>_<J>` of the space it indexes: `symbol` the set, no components, `dimension` = |J|,
+  `vectorSpaceEnumId` = the model's group of the members, linked by a `MathModelData` with
+  `dataTypeEnumId="MmdtVector"` and `purposeEnumId="MmdpIndexSet"`, in the definition's order of the sets. The
+  group is an `Enumeration` `<model>_<J>` with `enumTypeId="EnumGroup"`, `relatedEnumTypeId` = the set's type and
+  `description` "J of <model>", and one `EnumGroupMember` per member with `sequenceNum` its position from 1 (the
+  order aligns the data to the members, also for sets that are not ordered). A fixed set's group selects all its
+  definition members; a set without members has a group only when the model's `where J = {a, b}` gives them
+  (the members it adds to the type are written as in 8.3). The axes of the model's own tensors (`<model>_<s>`)
+  have the model's sizes and point at the group (`refEntityName="moqui.basic.Enumeration"`).
 - `where s = v` on a scalar is the `Parameter` `<model>.<code>` with `mathModelId`, the definition's
   `parameterDefId`, `parameterAlias`, `numericValue` and unit. On an array it is a new object `<model>_<s>` with
   `parentVectorId`/`parentMatrixId`/`parentTensorId` = the definition's object, its shape fields (no `symbol`
@@ -404,6 +429,9 @@ attributes, and comments, do not count).
 - A family declared with `∀ ℓ ∈ L` and a block `∀ ℓ ∈ L:` over an ordered set `L` fixed in the definition are
   unrolled: one object and one transformation per value of `ℓ`, ℓ outer (all members for ℓ = 0, then ℓ = 1).
   `h⁽ˡ⁺¹⁾` with ℓ = 0 is `h_1`; a use of `h⁽ˡ⁾` refers to the transformation of that iteration.
+- Over an ordered set without members (`let L be an ordered set`) a block cannot be unrolled when translating:
+  it is to be unrolled when the model is bound to its members (3.4 of the phase 2 plan). Not implemented yet: the
+  translator refuses the block with `M010`.
 
 ### 8.8 Meshes, boundary conditions and equations
 - `𝓜 = hex(Ω; cells = (…), grading = (…))` is a `Graph` and a `Mesh` `<Def>_calM` (`MtHexahedral`; `MpCFD` in a
@@ -433,3 +461,22 @@ attributes, and comments, do not count).
 
 - **T3.8 (`bench_10k_lines_under_one_second`, release)**: A generated 10,000-line `.math` file (`definition BigModel` with 9,998 assignments) translates in **0.06s** (< 1.0s budget).
 - **C toolchain check**: `cargo tree -e build -i cc` is empty (`math-lang` has zero C/C++ build dependencies).
+
+## 10. Run errors (E0xx)
+
+Checked when the model is bound to the run's data, before the engine solves; each stops the run and names the set
+and the data. The message starts with the code.
+
+| Code | Meaning | Example |
+| --- | --- | --- |
+| `E001` | A set without members in the `where` and in the `inputs` | `E001 insieme J senza membri: passalo nel where o negli inputs` |
+| `E002` | An empty set | `E002 insieme J vuoto` |
+| `E003` | Data of a size other than the members of their set (also the `where`'s data when the `inputs` give other members) | `E003 c ha 2 valori ma J ha 3 membri (standard, premium, deluxe)` |
+| `E004` | Data by member name whose names are not the members | `E004 c: manca deluxe; premiun non è un membro di J` |
+| `E005` | An element `x_{m}` at a member the run's set does not have | `E005 x_{premium}: premium non è un membro di J (standard, deluxe)` |
+| `E006` | A member repeated in the `inputs` | `E006 J: standard ripetuto` |
+| `E007` | A block `∀` over a set not declared `ordered` received from the data | not reachable yet: the translator refuses such a block (`M010`, 8.7) |
+
+In the `inputs` a set is a list of names (its order is `sequenceNum`); data on sets are a list aligned to the
+members (a list of lists for a matrix) or a map by member name (a map of maps), which does not depend on the order
+of the keys. The `inputs` win over the `where` and are never written to the database.

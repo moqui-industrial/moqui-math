@@ -232,6 +232,13 @@
 
     <!-- model nanogpt ≔ NanoGpt solved by LibTorch; where pos = […] -->
     <moqui.math.MathModel mathModelId="nanogpt" mathModelDefId="NanoGpt" solvingMethodEnumId="MmsmLibTorch"/>
+    <!-- the model's set (S3): L is fixed in the definition, the model's group selects its members in their order;
+         the space ℝ^L links it to the model (MmdpIndexSet) -->
+    <moqui.basic.Enumeration enumId="nanogpt_L" enumTypeId="EnumGroup" relatedEnumTypeId="NanoGpt_L" description="L of nanogpt"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="nanogpt_L" enumId="NanoGpt_L_0" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="nanogpt_L" enumId="NanoGpt_L_1" sequenceNum="2"/>
+    <moqui.math.Vector vectorId="nanogpt_L" symbol="L" dimension="2" vectorSpaceEnumId="nanogpt_L"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_1" mathModelId="nanogpt" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="nanogpt_L"/>
     <moqui.math.Tensor tensorId="nanogpt_pos" parentTensorId="NanoGpt_pos" rank="2" shape="[2,6]" dataTypeEnumId="DtInt64"/>
     <moqui.math.TensorAxis tensorId="nanogpt_pos" axisIndex="0" axisSize="2" axisStride="6" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorAxis tensorId="nanogpt_pos" axisIndex="1" axisSize="6" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
@@ -329,98 +336,98 @@
     <moqui.math.MatrixContent matrixContentId="nanogpt_W2_1" matrixId="nanogpt_W2_1" contentLocation="models/decoders/gpt_small/b1_ff2_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_b2_1" parentVectorId="NanoGpt_b2_1" dimension="16"/>
     <moqui.math.VectorContent vectorContentId="nanogpt_b2_1" vectorId="nanogpt_b2_1" contentLocation="models/decoders/gpt_small/b1_ff2_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_1" mathModelId="nanogpt" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="NanoGpt_ids"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_2" mathModelId="nanogpt" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="NanoGpt_pos"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_3" mathModelId="nanogpt" sequenceNum="3" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_te"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_4" mathModelId="nanogpt" sequenceNum="4" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_pe"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_5" mathModelId="nanogpt" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_M"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_6" mathModelId="nanogpt" sequenceNum="6" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_gamma_f"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_7" mathModelId="nanogpt" sequenceNum="7" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_beta_f"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_8" mathModelId="nanogpt" sequenceNum="8" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_q_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_9" mathModelId="nanogpt" sequenceNum="9" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_k_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_10" mathModelId="nanogpt" sequenceNum="10" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_v_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_11" mathModelId="nanogpt" sequenceNum="11" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_o_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_12" mathModelId="nanogpt" sequenceNum="12" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W1_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_13" mathModelId="nanogpt" sequenceNum="13" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W2_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_14" mathModelId="nanogpt" sequenceNum="14" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_q_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_15" mathModelId="nanogpt" sequenceNum="15" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_k_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_16" mathModelId="nanogpt" sequenceNum="16" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_v_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_17" mathModelId="nanogpt" sequenceNum="17" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_o_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_18" mathModelId="nanogpt" sequenceNum="18" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b2_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_19" mathModelId="nanogpt" sequenceNum="19" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_gamma1_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_20" mathModelId="nanogpt" sequenceNum="20" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_beta1_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_21" mathModelId="nanogpt" sequenceNum="21" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_gamma2_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_22" mathModelId="nanogpt" sequenceNum="22" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_beta2_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_23" mathModelId="nanogpt" sequenceNum="23" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b1_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_24" mathModelId="nanogpt" sequenceNum="24" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_q_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_25" mathModelId="nanogpt" sequenceNum="25" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_k_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_26" mathModelId="nanogpt" sequenceNum="26" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_v_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_27" mathModelId="nanogpt" sequenceNum="27" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_o_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_28" mathModelId="nanogpt" sequenceNum="28" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W1_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_29" mathModelId="nanogpt" sequenceNum="29" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W2_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_30" mathModelId="nanogpt" sequenceNum="30" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_q_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_31" mathModelId="nanogpt" sequenceNum="31" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_k_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_32" mathModelId="nanogpt" sequenceNum="32" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_v_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_33" mathModelId="nanogpt" sequenceNum="33" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_o_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_34" mathModelId="nanogpt" sequenceNum="34" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b2_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_35" mathModelId="nanogpt" sequenceNum="35" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_gamma1_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_36" mathModelId="nanogpt" sequenceNum="36" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_beta1_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_37" mathModelId="nanogpt" sequenceNum="37" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_gamma2_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_38" mathModelId="nanogpt" sequenceNum="38" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_beta2_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_39" mathModelId="nanogpt" sequenceNum="39" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b1_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_40" mathModelId="nanogpt" sequenceNum="40" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_h_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_41" mathModelId="nanogpt" sequenceNum="41" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_h_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_42" mathModelId="nanogpt" sequenceNum="42" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_a_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_43" mathModelId="nanogpt" sequenceNum="43" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_a_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_44" mathModelId="nanogpt" sequenceNum="44" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_r_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_45" mathModelId="nanogpt" sequenceNum="45" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_r_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_46" mathModelId="nanogpt" sequenceNum="46" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_h_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_47" mathModelId="nanogpt" sequenceNum="47" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_h_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_48" mathModelId="nanogpt" sequenceNum="48" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_a_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_49" mathModelId="nanogpt" sequenceNum="49" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_a_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_50" mathModelId="nanogpt" sequenceNum="50" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_r_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_51" mathModelId="nanogpt" sequenceNum="51" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_r_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_52" mathModelId="nanogpt" sequenceNum="52" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_h_2"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_53" mathModelId="nanogpt" sequenceNum="53" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_h_2"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_54" mathModelId="nanogpt" sequenceNum="54" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_logits"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_55" mathModelId="nanogpt" sequenceNum="55" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_logits"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_56" mathModelId="nanogpt" sequenceNum="56" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="nanogpt_pos"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_57" mathModelId="nanogpt" sequenceNum="57" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="nanogpt_ids"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_58" mathModelId="nanogpt" sequenceNum="58" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_te"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_59" mathModelId="nanogpt" sequenceNum="59" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_pe"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_60" mathModelId="nanogpt" sequenceNum="60" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_M"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_61" mathModelId="nanogpt" sequenceNum="61" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_gamma_f"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_62" mathModelId="nanogpt" sequenceNum="62" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_beta_f"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_63" mathModelId="nanogpt" sequenceNum="63" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_gamma1_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_64" mathModelId="nanogpt" sequenceNum="64" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_beta1_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_65" mathModelId="nanogpt" sequenceNum="65" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_gamma2_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_66" mathModelId="nanogpt" sequenceNum="66" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_beta2_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_67" mathModelId="nanogpt" sequenceNum="67" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_q_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_68" mathModelId="nanogpt" sequenceNum="68" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_q_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_69" mathModelId="nanogpt" sequenceNum="69" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_k_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_70" mathModelId="nanogpt" sequenceNum="70" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_k_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_71" mathModelId="nanogpt" sequenceNum="71" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_v_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_72" mathModelId="nanogpt" sequenceNum="72" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_v_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_73" mathModelId="nanogpt" sequenceNum="73" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_o_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_74" mathModelId="nanogpt" sequenceNum="74" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_o_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_75" mathModelId="nanogpt" sequenceNum="75" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W1_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_76" mathModelId="nanogpt" sequenceNum="76" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b1_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_77" mathModelId="nanogpt" sequenceNum="77" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W2_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_78" mathModelId="nanogpt" sequenceNum="78" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b2_0"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_79" mathModelId="nanogpt" sequenceNum="79" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_gamma1_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_80" mathModelId="nanogpt" sequenceNum="80" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_beta1_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_81" mathModelId="nanogpt" sequenceNum="81" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_gamma2_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_82" mathModelId="nanogpt" sequenceNum="82" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_beta2_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_83" mathModelId="nanogpt" sequenceNum="83" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_q_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_84" mathModelId="nanogpt" sequenceNum="84" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_q_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_85" mathModelId="nanogpt" sequenceNum="85" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_k_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_86" mathModelId="nanogpt" sequenceNum="86" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_k_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_87" mathModelId="nanogpt" sequenceNum="87" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_v_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_88" mathModelId="nanogpt" sequenceNum="88" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_v_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_89" mathModelId="nanogpt" sequenceNum="89" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_o_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_90" mathModelId="nanogpt" sequenceNum="90" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_o_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_91" mathModelId="nanogpt" sequenceNum="91" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W1_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_92" mathModelId="nanogpt" sequenceNum="92" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b1_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_93" mathModelId="nanogpt" sequenceNum="93" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W2_1"/>
-    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_94" mathModelId="nanogpt" sequenceNum="94" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b2_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_2" mathModelId="nanogpt" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="NanoGpt_ids"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_3" mathModelId="nanogpt" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="NanoGpt_pos"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_4" mathModelId="nanogpt" sequenceNum="4" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_te"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_5" mathModelId="nanogpt" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_pe"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_6" mathModelId="nanogpt" sequenceNum="6" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_M"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_7" mathModelId="nanogpt" sequenceNum="7" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_gamma_f"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_8" mathModelId="nanogpt" sequenceNum="8" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_beta_f"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_9" mathModelId="nanogpt" sequenceNum="9" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_q_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_10" mathModelId="nanogpt" sequenceNum="10" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_k_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_11" mathModelId="nanogpt" sequenceNum="11" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_v_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_12" mathModelId="nanogpt" sequenceNum="12" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_o_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_13" mathModelId="nanogpt" sequenceNum="13" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W1_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_14" mathModelId="nanogpt" sequenceNum="14" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W2_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_15" mathModelId="nanogpt" sequenceNum="15" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_q_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_16" mathModelId="nanogpt" sequenceNum="16" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_k_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_17" mathModelId="nanogpt" sequenceNum="17" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_v_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_18" mathModelId="nanogpt" sequenceNum="18" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_o_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_19" mathModelId="nanogpt" sequenceNum="19" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b2_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_20" mathModelId="nanogpt" sequenceNum="20" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_gamma1_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_21" mathModelId="nanogpt" sequenceNum="21" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_beta1_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_22" mathModelId="nanogpt" sequenceNum="22" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_gamma2_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_23" mathModelId="nanogpt" sequenceNum="23" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_beta2_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_24" mathModelId="nanogpt" sequenceNum="24" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b1_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_25" mathModelId="nanogpt" sequenceNum="25" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_q_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_26" mathModelId="nanogpt" sequenceNum="26" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_k_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_27" mathModelId="nanogpt" sequenceNum="27" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_v_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_28" mathModelId="nanogpt" sequenceNum="28" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_o_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_29" mathModelId="nanogpt" sequenceNum="29" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W1_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_30" mathModelId="nanogpt" sequenceNum="30" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W2_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_31" mathModelId="nanogpt" sequenceNum="31" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_q_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_32" mathModelId="nanogpt" sequenceNum="32" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_k_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_33" mathModelId="nanogpt" sequenceNum="33" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_v_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_34" mathModelId="nanogpt" sequenceNum="34" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b_o_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_35" mathModelId="nanogpt" sequenceNum="35" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b2_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_36" mathModelId="nanogpt" sequenceNum="36" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_gamma1_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_37" mathModelId="nanogpt" sequenceNum="37" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_beta1_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_38" mathModelId="nanogpt" sequenceNum="38" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_gamma2_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_39" mathModelId="nanogpt" sequenceNum="39" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_beta2_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_40" mathModelId="nanogpt" sequenceNum="40" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NanoGpt_b1_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_41" mathModelId="nanogpt" sequenceNum="41" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_h_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_42" mathModelId="nanogpt" sequenceNum="42" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_h_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_43" mathModelId="nanogpt" sequenceNum="43" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_a_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_44" mathModelId="nanogpt" sequenceNum="44" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_a_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_45" mathModelId="nanogpt" sequenceNum="45" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_r_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_46" mathModelId="nanogpt" sequenceNum="46" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_r_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_47" mathModelId="nanogpt" sequenceNum="47" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_h_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_48" mathModelId="nanogpt" sequenceNum="48" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_h_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_49" mathModelId="nanogpt" sequenceNum="49" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_a_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_50" mathModelId="nanogpt" sequenceNum="50" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_a_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_51" mathModelId="nanogpt" sequenceNum="51" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_r_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_52" mathModelId="nanogpt" sequenceNum="52" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_r_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_53" mathModelId="nanogpt" sequenceNum="53" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_h_2"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_54" mathModelId="nanogpt" sequenceNum="54" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_h_2"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_55" mathModelId="nanogpt" sequenceNum="55" dataTypeEnumId="MmdtTransformation" transformationId="NanoGpt_logits"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_56" mathModelId="nanogpt" sequenceNum="56" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="NanoGpt_logits"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_57" mathModelId="nanogpt" sequenceNum="57" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="nanogpt_pos"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_58" mathModelId="nanogpt" sequenceNum="58" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="nanogpt_ids"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_59" mathModelId="nanogpt" sequenceNum="59" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_te"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_60" mathModelId="nanogpt" sequenceNum="60" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_pe"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_61" mathModelId="nanogpt" sequenceNum="61" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_M"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_62" mathModelId="nanogpt" sequenceNum="62" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_gamma_f"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_63" mathModelId="nanogpt" sequenceNum="63" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_beta_f"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_64" mathModelId="nanogpt" sequenceNum="64" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_gamma1_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_65" mathModelId="nanogpt" sequenceNum="65" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_beta1_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_66" mathModelId="nanogpt" sequenceNum="66" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_gamma2_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_67" mathModelId="nanogpt" sequenceNum="67" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_beta2_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_68" mathModelId="nanogpt" sequenceNum="68" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_q_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_69" mathModelId="nanogpt" sequenceNum="69" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_q_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_70" mathModelId="nanogpt" sequenceNum="70" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_k_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_71" mathModelId="nanogpt" sequenceNum="71" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_k_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_72" mathModelId="nanogpt" sequenceNum="72" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_v_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_73" mathModelId="nanogpt" sequenceNum="73" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_v_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_74" mathModelId="nanogpt" sequenceNum="74" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_o_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_75" mathModelId="nanogpt" sequenceNum="75" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_o_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_76" mathModelId="nanogpt" sequenceNum="76" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W1_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_77" mathModelId="nanogpt" sequenceNum="77" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b1_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_78" mathModelId="nanogpt" sequenceNum="78" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W2_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_79" mathModelId="nanogpt" sequenceNum="79" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b2_0"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_80" mathModelId="nanogpt" sequenceNum="80" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_gamma1_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_81" mathModelId="nanogpt" sequenceNum="81" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_beta1_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_82" mathModelId="nanogpt" sequenceNum="82" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_gamma2_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_83" mathModelId="nanogpt" sequenceNum="83" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_beta2_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_84" mathModelId="nanogpt" sequenceNum="84" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_q_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_85" mathModelId="nanogpt" sequenceNum="85" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_q_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_86" mathModelId="nanogpt" sequenceNum="86" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_k_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_87" mathModelId="nanogpt" sequenceNum="87" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_k_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_88" mathModelId="nanogpt" sequenceNum="88" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_v_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_89" mathModelId="nanogpt" sequenceNum="89" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_v_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_90" mathModelId="nanogpt" sequenceNum="90" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W_o_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_91" mathModelId="nanogpt" sequenceNum="91" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b_o_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_92" mathModelId="nanogpt" sequenceNum="92" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W1_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_93" mathModelId="nanogpt" sequenceNum="93" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b1_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_94" mathModelId="nanogpt" sequenceNum="94" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="nanogpt_W2_1"/>
+    <moqui.math.MathModelData mathModelDataId="nanogpt_Data_95" mathModelId="nanogpt" sequenceNum="95" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="nanogpt_b2_1"/>
 </entity-facade-xml>

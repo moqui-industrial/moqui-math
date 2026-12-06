@@ -153,6 +153,7 @@ pub const FAER_OPERATIONS: &[&str] = &[
     "TtTensorAbs",
     "TtMatrixProduct",
     "TtVectorDot",
+    "TtTensorElement",
     "TtMatrixTranspose",
     "TtTensorSum",
     "TtTensorOuter",

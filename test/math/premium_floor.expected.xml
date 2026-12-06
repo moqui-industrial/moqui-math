@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/premium_floor.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form.
+
+     Phase 2, section 3: J is a set without members (as production_plan.expected.xml), and x_{premium} is the
+     element of x at the member premium: TtTensorElement, the vector as TotSingle and the member as TotIndex, an
+     operandEnumId on the member's Enumeration. The definition names that member in the set's type (the universe
+     of the members ever used, no sequenceNum); the model's where gives premium again and standard, and the
+     member record is written once. Which position premium has is known at the run, from the members of the
+     model's group or of the inputs (E005 if the run has no premium).
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="PremiumFloor" modelName="Premium at least 30" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="PremiumFloor_Source" mathModelDefId="PremiumFloor" contentTypeEnumId="MmCntMath" contentLocation="premium_floor.math" contentHash="sha256:6ab541ea63f533ed0c0681a646ead57c1e0ee605b77c33fb49ef1d9c18e9d780"/>
+
+    <!-- let J be a set -->
+    <moqui.basic.EnumerationType enumTypeId="PremiumFloor_J" description="J"/>
+
+    <!-- let c, u ∈ ℝ^J: free size -->
+    <moqui.math.Tensor tensorId="PremiumFloor_c" symbol="c" rank="1" shape="[J]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="PremiumFloor_c" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="PremiumFloor_J" label="J"/>
+    <moqui.math.Tensor tensorId="PremiumFloor_u" symbol="u" rank="1" shape="[J]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="PremiumFloor_u" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="PremiumFloor_J" label="J"/>
+
+    <!-- max_{x ∈ ℝ^J, 0 ≤ x ≤ u} -->
+    <moqui.math.Tensor tensorId="PremiumFloor_x" symbol="x" rank="1" shape="[J]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="PremiumFloor_x" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="PremiumFloor_J" label="J"/>
+    <moqui.math.Vector vectorId="PremiumFloor_DecisionVars" name="Decision Variables" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="PremiumFloor_DecisionVars_0" vectorId="PremiumFloor_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
+    <moqui.math.Matrix matrixId="PremiumFloor_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="PremiumFloor_VarBounds_0_0" matrixId="PremiumFloor_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="−∞"/>
+    <moqui.math.MatrixComponent matrixComponentId="PremiumFloor_VarBounds_1_0" matrixId="PremiumFloor_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
+    <moqui.math.Transformation transformationId="PremiumFloor_x_bounds" purposeEnumId="TpConstraint" transformationTypeEnumId="TtAnd"/>
+    <moqui.math.TransformationOperand transformationId="PremiumFloor_x_bounds" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PremiumFloor_x_bounds_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PremiumFloor_x_bounds" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PremiumFloor_x_bounds_Op_1"/>
+    <moqui.math.Transformation transformationId="PremiumFloor_x_bounds_Op_0" parentTransformationId="PremiumFloor_x_bounds" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.Parameter parameterId="PremiumFloor_x_bounds_Op_0_Op_0" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="PremiumFloor_x_bounds_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PremiumFloor_x_bounds_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PremiumFloor_x_bounds_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PremiumFloor_x"/>
+    <moqui.math.Transformation transformationId="PremiumFloor_x_bounds_Op_1" parentTransformationId="PremiumFloor_x_bounds" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="PremiumFloor_x_bounds_Op_1" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="PremiumFloor_x"/>
+    <moqui.math.TransformationOperand transformationId="PremiumFloor_x_bounds_Op_1" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PremiumFloor_u"/>
+
+    <!-- objective: Σ_{j∈J} c_j x_j → TtVectorDot -->
+    <moqui.math.Transformation transformationId="PremiumFloor_objective" transformationTypeEnumId="TtMaximize"/>
+    <moqui.math.TransformationOperand transformationId="PremiumFloor_objective" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="PremiumFloor_objective_Op_0"/>
+    <moqui.math.Transformation transformationId="PremiumFloor_objective_Op_0" parentTransformationId="PremiumFloor_objective" transformationTypeEnumId="TtVectorDot"/>
+    <moqui.math.TransformationOperand transformationId="PremiumFloor_objective_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="PremiumFloor_c"/>
+    <moqui.math.TransformationOperand transformationId="PremiumFloor_objective_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="PremiumFloor_x"/>
+
+    <!-- premium: x_{premium} ≥ 30; the member premium, named here, joins the set's type -->
+    <moqui.math.Transformation transformationId="PremiumFloor_premium" symbol="premium" purposeEnumId="TpConstraint" transformationTypeEnumId="TtGreaterEqual"/>
+    <moqui.math.TransformationOperand transformationId="PremiumFloor_premium" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PremiumFloor_premium_Op_0"/>
+    <moqui.math.Parameter parameterId="PremiumFloor_premium_Op_1" parameterDefId="PdGenericDecimal" numericValue="30"/>
+    <moqui.math.TransformationOperand transformationId="PremiumFloor_premium" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="PremiumFloor_premium_Op_1"/>
+    <moqui.basic.Enumeration enumId="PremiumFloor_J_premium" enumTypeId="PremiumFloor_J" enumCode="premium" description="premium"/>
+    <moqui.math.Transformation transformationId="PremiumFloor_premium_Op_0" parentTransformationId="PremiumFloor_premium" transformationTypeEnumId="TtTensorElement"/>
+    <moqui.math.TransformationOperand transformationId="PremiumFloor_premium_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="PremiumFloor_x"/>
+    <moqui.math.TransformationOperand transformationId="PremiumFloor_premium_Op_0" operandIndex="1" operandTypeEnumId="TotIndex" operandEnumId="PremiumFloor_J_premium"/>
+
+    <!-- model premium_floor ≔ PremiumFloor solved by Simplex -->
+    <moqui.math.MathModel mathModelId="premium_floor" mathModelDefId="PremiumFloor" solvingMethodEnumId="MmsmSimplex"/>
+
+    <!-- where J = {standard, premium}: standard is a new member of the type, premium is already there -->
+    <moqui.basic.Enumeration enumId="PremiumFloor_J_standard" enumTypeId="PremiumFloor_J" enumCode="standard" description="standard"/>
+    <moqui.basic.Enumeration enumId="premium_floor_J" enumTypeId="EnumGroup" relatedEnumTypeId="PremiumFloor_J" description="J of premium_floor"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="premium_floor_J" enumId="PremiumFloor_J_standard" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="premium_floor_J" enumId="PremiumFloor_J_premium" sequenceNum="2"/>
+    <moqui.math.Vector vectorId="premium_floor_J" symbol="J" dimension="2" vectorSpaceEnumId="premium_floor_J"/>
+
+    <!-- where c, u -->
+    <moqui.math.Tensor tensorId="premium_floor_c" parentTensorId="PremiumFloor_c" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="premium_floor_c" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="premium_floor_J" label="J"/>
+    <moqui.math.TensorElement tensorElementId="premium_floor_c_0" tensorId="premium_floor_c" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="40"/>
+    <moqui.math.TensorElement tensorElementId="premium_floor_c_1" tensorId="premium_floor_c" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="30"/>
+    <moqui.math.Tensor tensorId="premium_floor_u" parentTensorId="PremiumFloor_u" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="premium_floor_u" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="premium_floor_J" label="J"/>
+    <moqui.math.TensorElement tensorElementId="premium_floor_u_0" tensorId="premium_floor_u" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="40"/>
+    <moqui.math.TensorElement tensorElementId="premium_floor_u_1" tensorId="premium_floor_u" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="50"/>
+
+    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_1" mathModelId="premium_floor" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="premium_floor_J"/>
+    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_2" mathModelId="premium_floor" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PremiumFloor_c"/>
+    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_3" mathModelId="premium_floor" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PremiumFloor_u"/>
+    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_4" mathModelId="premium_floor" sequenceNum="4" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="PremiumFloor_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_5" mathModelId="premium_floor" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="PremiumFloor_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_6" mathModelId="premium_floor" sequenceNum="6" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpVarBounds" transformationId="PremiumFloor_x_bounds"/>
+    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_7" mathModelId="premium_floor" sequenceNum="7" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="PremiumFloor_objective"/>
+    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_8" mathModelId="premium_floor" sequenceNum="8" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="PremiumFloor_premium"/>
+    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_9" mathModelId="premium_floor" sequenceNum="9" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="premium_floor_c"/>
+    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_10" mathModelId="premium_floor" sequenceNum="10" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="premium_floor_u"/>
+</entity-facade-xml>
