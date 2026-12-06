@@ -3305,7 +3305,7 @@ impl<'a> Lowerer<'a> {
         };
         match (&sym.kind, &b.value) {
             (Kind::Set { free: false, .. }, _) => self.error(
-                codes::SYNTAX_ERROR,
+                codes::FIXED_SET_REDEFINED,
                 format!("`{target}` ha i membri fissi nella definizione: il where non li cambia"),
             ),
             (
@@ -3332,7 +3332,7 @@ impl<'a> Lowerer<'a> {
                     members.push(m);
                 }
                 if members.is_empty() {
-                    self.error(codes::SHAPE_MISMATCH, format!("insieme {target} vuoto"));
+                    self.error(codes::SET_WITHOUT_MEMBERS, format!("insieme {target} vuoto"));
                     return;
                 }
                 set_value(values, target.clone(), Value::Set(members));
@@ -3370,7 +3370,7 @@ impl<'a> Lowerer<'a> {
                 let shape = model_shape(&sym.shape, values, None);
                 if let Some(Dim::S { label, .. }) = shape.iter().find(|d| matches!(d, Dim::S { size: -1, .. })) {
                     self.error(
-                        codes::SHAPE_MISMATCH,
+                        codes::SET_WITHOUT_MEMBERS,
                         format!(
                             "`{target}` è su {label}, i cui membri questo where non dà: scrivi `{label} = {{…}}` prima di `{target}`"
                         ),

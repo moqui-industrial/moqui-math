@@ -228,11 +228,28 @@ pub fn load_math(
     Ok(out)
 }
 
-/// The `.math` place of a record (`file:line:col`), through the translation's source map.
+/// What `MathModelRun.errors` keeps of a run error with a code (Language.md 10): `{"code", "message", "at"}`; an
+/// error without a code is kept as its text.
+fn stored_error(err: &MathError, source_map: &BTreeMap<String, String>) -> String {
+    let at = err.record.as_ref().and_then(|r| source_map.get(r));
+    match err.code {
+        Some(code) => {
+            let mut j = serde_json::json!({ "code": code, "message": err.message });
+            if let Some(at) = at {
+                j["at"] = serde_json::Value::String(at.clone());
+            }
+            j.to_string()
+        }
+        None => located(err, source_map),
+    }
+}
+
+/// The `.math` place of a record (`file:line:col`), through the translation's source map, then the error with its
+/// code (`E005: …`, Language.md 10).
 fn located(err: &MathError, source_map: &BTreeMap<String, String>) -> String {
     match err.record.as_ref().and_then(|r| source_map.get(r)) {
-        Some(at) => format!("{at}: {}", err.message),
-        None => err.message.clone(),
+        Some(at) => format!("{at}: {err}"),
+        None => err.to_string(),
     }
 }
 
@@ -419,7 +436,8 @@ fn finish_run(
     run_id: &str,
     started: Instant,
     event: &str,
-    error: Option<&str>,
+    // the error's text and, when it differs, what MathModelRun.errors keeps (Language.md 10)
+    error: Option<(&str, Option<&str>)>,
     messages: &str,
     results: Option<&str>,
 ) -> Result<(), LibError> {
@@ -430,8 +448,8 @@ fn finish_run(
         ("hasError", Value::string(if error.is_some() { "Y" } else { "N" })),
         ("messages", Value::string(messages)),
     ];
-    if let Some(e) = error {
-        fields.push(("errors", Value::string(e)));
+    if let Some((text, stored)) = error {
+        fields.push(("errors", Value::string(stored.unwrap_or(text))));
     }
     if let Some(r) = results {
         fields.push(("results", Value::string(r)));
@@ -443,7 +461,7 @@ fn finish_run(
         "MmetCancelled" => "cancellata",
         _ => "fallita",
     };
-    run_event(ec, run_id, 2, event, state, error.unwrap_or(messages))
+    run_event(ec, run_id, 2, event, state, error.map_or(messages, |(text, _)| text))
 }
 
 /// The engine of a model's method from `<method-engine>` (D13), and where it runs: the server's registry, else the
@@ -594,11 +612,13 @@ pub fn run_math_model(
         defaults: seed_defaults(&vocab),
     };
     let summary = format!("engine {engine}, metodo {method}");
-    let outcome = (|| -> Result<Outputs, (String, &'static str)> {
+    // a failed run: its text, its event and, for a run error with a code, what MathModelRun.errors keeps
+    let diverged = |e: &MathError| (located(e, &smap), "MmetDiverged", e.code.map(|_| stored_error(e, &smap)));
+    let outcome = (|| -> Result<Outputs, (String, &'static str, Option<String>)> {
         if in_worker {
             // the worker's engine: Compile/Execute through the supervisor, files in the run's directory
             use crate::worker_supervisor::{Job, WorkerFailure};
-            let sup = crate::worker_supervisor::supervisor(&conf).map_err(|m| (m, "MmetDiverged"))?;
+            let sup = crate::worker_supervisor::supervisor(&conf).map_err(|m| (m, "MmetDiverged", None))?;
             let job = Job {
                 plan_id: run_id.clone(),
                 engine: engine.clone(),
@@ -612,29 +632,31 @@ pub fn run_math_model(
                 WorkerFailure::Timeout(_) => (
                     format!("timeout: la run ha superato max-run-seconds ({} s), worker terminato", conf.max_run_seconds),
                     "MmetTimeout",
+                    None,
                 ),
                 WorkerFailure::Refused { message, transformation_id, .. } => {
-                    (located(&MathError { message, record: transformation_id }, &smap), "MmetDiverged")
+                    diverged(&MathError { message, record: transformation_id, code: None })
                 }
-                other => (other.to_string(), "MmetDiverged"),
+                other => (other.to_string(), "MmetDiverged", None),
             });
         }
         let provider = registry.get(&engine).expect("chosen from the registry");
-        let plan = provider.compile(&ir, &request).map_err(|e| (located(&e, &smap), "MmetDiverged"))?;
+        let plan = provider.compile(&ir, &request).map_err(|e| diverged(&e))?;
         let budget = RunBudget::new(conf.max_run_seconds, conf.max_tensor_bytes);
         match execute_with_timeout(plan, inputs, budget, Duration::from_secs(conf.max_run_seconds), &run_id) {
             Ok(out) => Ok(out),
-            Err(Stopped::Failed(e)) => Err((located(&e, &smap), "MmetDiverged")),
+            Err(Stopped::Failed(e)) => Err(diverged(&e)),
             Err(Stopped::Timeout) => Err((
                 format!("timeout: la run ha superato max-run-seconds ({} s)", conf.max_run_seconds),
                 "MmetTimeout",
+                None,
             )),
         }
     })();
     let out = match outcome {
         Ok(out) => out,
-        Err((message, event)) => {
-            finish_run(ec, &run_id, started, event, Some(&message), &summary, None)?;
+        Err((message, event, stored)) => {
+            finish_run(ec, &run_id, started, event, Some((&message, stored.as_deref())), &summary, None)?;
             return Err(LibError::new(format!("run {run_id}: {message}")));
         }
     };
@@ -643,7 +665,7 @@ pub fn run_math_model(
     let no_solution = matches!(out.status.as_deref(), Some("Infeasible" | "Unbounded" | "Unsatisfiable"));
     if !no_solution && let Some(missing) = outputs.iter().find(|o| !out.tensors.contains_key(*o)) {
         let message = format!("output `{missing}` non prodotto da {engine}");
-        finish_run(ec, &run_id, started, "MmetDiverged", Some(&message), &summary, None)?;
+        finish_run(ec, &run_id, started, "MmetDiverged", Some((&message, None)), &summary, None)?;
         return Err(LibError::new(format!("run {run_id}: {message}")));
     }
 

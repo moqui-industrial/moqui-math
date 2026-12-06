@@ -80,6 +80,8 @@ pub struct MathError {
     pub message: String,
     /// The record the error is about, for the `.math` line and column through the source map.
     pub record: Option<String>,
+    /// The run error's code (`E001`…, Language.md 10), when it has one.
+    pub code: Option<&'static str>,
 }
 
 impl MathError {
@@ -87,6 +89,7 @@ impl MathError {
         Self {
             message: msg.into(),
             record: None,
+            code: None,
         }
     }
 
@@ -94,6 +97,16 @@ impl MathError {
         Self {
             message: msg.into(),
             record: Some(record.to_string()),
+            code: None,
+        }
+    }
+
+    /// A run error of the catalogue (Language.md 10), about `record`.
+    pub fn coded(code: &'static str, msg: impl Into<String>, record: &str) -> Self {
+        Self {
+            message: msg.into(),
+            record: Some(record.to_string()),
+            code: Some(code),
         }
     }
 
@@ -114,7 +127,10 @@ impl From<String> for MathError {
 
 impl std::fmt::Display for MathError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.message)
+        match self.code {
+            Some(c) => write!(f, "{c}: {}", self.message),
+            None => f.write_str(&self.message),
+        }
     }
 }
 

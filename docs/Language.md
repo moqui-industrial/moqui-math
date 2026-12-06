@@ -23,6 +23,9 @@ No imperative loops (`for`, `while`), imperative conditionals (`if ... { ... }`)
     (precomposed `ẋ`, `ẏ`, …, or U+0307) or, for the second derivative, a diaeresis (`ẍ` or U+0308) is the
     derivative of the name without the mark.
 
+- **`max_` and `min_`** are the optimisation operator only when `{` follows (`max_{x ∈ ℝ₊} …`). Otherwise the
+  underscore joins the name: `max_load`, `min_x`, `Diet_min` are identifiers.
+
 ### 2.2 Comments & Layout
 - Line comments begin with `%` and run to end of line.
 - Significant indentation (`INDENT` / `DEDENT` / `NL`) delimits bodies of `definition`, section headings, `model`, `s.t.`/`subject to`, `∀ ...:`, `graph`, and `category`.
@@ -160,8 +163,9 @@ From lowest to highest precedence:
 - **Sets without members (F2)**: `let J, I be sets` (order not significant) and `let L be an ordered set` declare
   sets whose members are data of each model (`where J = {a, b}`) or of each run (`inputs`); `let K = {a, b}` keeps
   its members fixed. A set without members is used as any set: dimensions (`ℝ^J`, `ℝ^{I×J}`), `Σ_{j∈J}`,
-  `∀ i ∈ I`. A `where` value on data over such a set needs the set's members in the same `where`, before it
-  (`M004`); a `where` cannot change the members of a fixed set (`M002`), nor repeat a member (`M014`). A block
+  `∀ i ∈ I`. A `where` value on data over such a set needs the set's members in the same `where`, before it, and
+  `where J = {}` gives none (`M021`); a `where` cannot change the members of a fixed set (`M022`), nor repeat a
+  member (`M014`). A block
   `∀ ℓ ∈ L:` on it needs `ordered` (`M010`) and is unrolled at binding (8.7), not yet implemented (`M010`).
 - **Loading data**: `s ← "file"` is written only in a model's `where in "dir" verified by "manifest":`; in a
   definition it is `M002`.
@@ -178,7 +182,7 @@ From lowest to highest precedence:
 | `M001` | Lexical error (unterminated string, invalid character or literal) |
 | `M002` | Syntax / parse error |
 | `M003` | Undeclared symbol |
-| `M004` | Incompatible tensor/matrix shapes or broadcast mismatch; a `where` value with another number of elements than the members of its sets, which for a set without members are those the same `where` gives (`where J = {a, b}` before `c = (…)`); `where J = {}` |
+| `M004` | Incompatible tensor/matrix shapes or broadcast mismatch; a `where` value with another number of elements than the members of its sets, which for a set without members are those the same `where` gives |
 | `M005` | Positional argument after `;` where named or homonymous role is required |
 | `M006` | Unknown role / parameter name in a catalog call, or a role / parameter given twice (`LN(x; γ = a, γ = b)`) |
 | `M007` | Index out of bounds, 0-based index (1-based required), or element not in a set with fixed members (`x_{premium}` with `J = {standard}`) |
@@ -195,6 +199,8 @@ From lowest to highest precedence:
 | `M018` | Index bound twice: a `Σ_{i∈…}` inside a line already quantified by `∀ i ∈ …`, or two nested `Σ` with the same index |
 | `M019` | Index on the wrong axis: `a ∈ ℝ^{I×J}` used as `a_{ji}` with `j ∈ J` (one error per use, at the first axis that does not match) |
 | `M020` | An integer unknown of a model `solved by ConstraintProgramming` without a finite lower and upper bound: from its domain (𝔹; ℕ gives the lower one), a bound in the subscript (`0 ≤ x ≤ H`), or a constraint on the variable alone (`1 ≤ q ≤ 8`); a CP solver takes finite domains only |
+| `M021` | A set without members has none in the model: a `where` value on data over `J` without `J = {a, b}` before it in the same `where`, or `where J = {}` |
+| `M022` | A `where` that gives members to a set with fixed members in the definition (`let J = {a, b}` … `where J = {a, c}`) |
 
 ---
 
@@ -465,7 +471,19 @@ attributes, and comments, do not count).
 ## 10. Run errors (E0xx)
 
 Checked when the model is bound to the run's data, before the engine solves; each stops the run and names the set
-and the data. The message starts with the code.
+and the data.
+
+**Format.** The code is a field of the engine's error (`MathError.code`); the text of the error always reads
+
+```
+[run <runId>: ]<file>:<line>:<col>: E005: x_{premium}: premium non è un membro di J (standard, deluxe)
+```
+
+the code right after the `.math` position (the position is missing when the error names no record), then `: ` and
+the message. `run <runId>: ` comes first when the run record already exists. `run#MathModel` keeps its contract: a
+failed run is a service error with this text. When the run exists, `MathModelRun.errors` is the JSON
+`{"code": "E005", "message": "x_{premium}: …", "at": "<file>:<line>:<col>"}` (`at` omitted without a position);
+an error without a code is stored as its text. A test checks the format for every code.
 
 | Code | Meaning | Example |
 | --- | --- | --- |

@@ -524,10 +524,15 @@ fn deluxe_inputs() -> Inputs {
     i
 }
 
-fn err_of(r: Result<Outputs, MathError>) -> String {
+/// The message of a run error, which must carry `code` as its field.
+fn err_of(r: Result<Outputs, MathError>, code: &str) -> String {
     match r {
         Ok(o) => panic!("atteso un errore, ottenuto {:?}", o.tensors),
-        Err(e) => e.message,
+        Err(e) => {
+            assert_eq!(e.code, Some(code), "{e}");
+            assert_eq!(e.to_string(), format!("{code}: {}", e.message));
+            e.message
+        }
     }
 }
 
@@ -604,8 +609,8 @@ fn e001_a_set_without_members_anywhere_stops_the_run() {
     let mut i = Inputs::default();
     i.sets.insert("I".into(), names(&["machineA", "machineB"]));
     i.tensors.insert("c".into(), t(vec![2], vec![40.0, 30.0]));
-    let e = err_of(run_on("MmsmClarabel", &src, i, &[]));
-    assert!(e.starts_with("E001 insieme J senza membri"), "{e}");
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E001");
+    assert!(e.starts_with("insieme J senza membri"), "{e}");
 }
 
 #[test]
@@ -613,8 +618,8 @@ fn e002_an_empty_set_stops_the_run() {
     let src = corpus("production_plan.math").replace("solved by Simplex", "solved by InteriorPoint");
     let mut i = Inputs::default();
     i.sets.insert("J".into(), Vec::new());
-    let e = err_of(run_on("MmsmClarabel", &src, i, &[]));
-    assert_eq!(e, "E002 insieme J vuoto");
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E002");
+    assert_eq!(e, "insieme J vuoto");
 }
 
 #[test]
@@ -623,9 +628,9 @@ fn e003_data_of_the_where_for_other_members_stop_the_run() {
     let src = corpus("production_plan.math").replace("solved by Simplex", "solved by InteriorPoint");
     let mut i = Inputs::default();
     i.sets.insert("J".into(), names(&["standard", "premium", "deluxe"]));
-    let e = err_of(run_on("MmsmClarabel", &src, i, &[]));
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E003");
     assert!(
-        e.starts_with("E003 ") && e.contains("ha 2 valori ma J ha 3 membri (standard, premium, deluxe)"),
+        e.ends_with("ha 2 valori ma J ha 3 membri (standard, premium, deluxe)"),
         "{e}"
     );
 }
@@ -638,8 +643,8 @@ fn e004_a_map_with_names_other_than_the_members_stops_the_run() {
         "c".into(),
         vec![(names(&["standard"]), 40.0), (names(&["premiun"]), 30.0)],
     );
-    let e = err_of(run_on("MmsmClarabel", &src, i, &[]));
-    assert_eq!(e, "E004 c: manca premium; premiun non è un membro di J");
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E004");
+    assert_eq!(e, "c: manca premium; premiun non è un membro di J");
 }
 
 #[test]
@@ -655,8 +660,8 @@ fn e005_an_element_at_a_member_the_run_does_not_have_stops_the_run() {
     i.tensors.insert("u".into(), t(vec![2], vec![40.0, 30.0]));
     i.tensors.insert("a".into(), t(vec![2, 2], vec![2.0, 2.0, 1.0, 1.0]));
     i.tensors.insert("b".into(), t(vec![2], vec![100.0, 80.0]));
-    let e = err_of(run_on("MmsmClarabel", &src, i, &[]));
-    assert_eq!(e, "E005 x_{premium}: premium non è un membro di J (standard, deluxe)");
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E005");
+    assert_eq!(e, "x_{premium}: premium non è un membro di J (standard, deluxe)");
 }
 
 #[test]
@@ -664,6 +669,23 @@ fn e006_a_repeated_member_stops_the_run() {
     let src = corpus("production_plan.math").replace("solved by Simplex", "solved by InteriorPoint");
     let mut i = Inputs::default();
     i.sets.insert("J".into(), names(&["standard", "premium", "standard"]));
-    let e = err_of(run_on("MmsmClarabel", &src, i, &[]));
-    assert_eq!(e, "E006 J: standard ripetuto");
+    let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E006");
+    assert_eq!(e, "J: standard ripetuto");
+}
+
+#[test]
+fn clarabel_load_limit_with_a_parameter_named_max_load_is_12() {
+    // max_load is a parameter, not the operator (Language.md 2.1): max x with x ≤ max_load = 12 is 12
+    let src = corpus("load_limit.math").replace("solved by Simplex", "solved by InteriorPoint");
+    let out = run_on("MmsmClarabel", &src, Inputs::default(), &[]).unwrap();
+    assert!(close(scalar(&out, "x"), 12.0, 1e-7), "{:?}", out.tensors);
+}
+
+#[test]
+fn e002_an_empty_list_for_a_set_is_an_empty_set() {
+    // JSON `J: []` reaches the engine as an empty numeric input, not as members
+    let src = corpus("production_plan.math").replace("solved by Simplex", "solved by InteriorPoint");
+    let mut i = Inputs::default();
+    i.tensors.insert("J".into(), t(vec![0], Vec::new()));
+    assert_eq!(err_of(run_on("MmsmClarabel", &src, i, &[]), "E002"), "insieme J vuoto");
 }

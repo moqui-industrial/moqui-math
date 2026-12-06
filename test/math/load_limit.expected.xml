@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/load_limit.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form.
+
+     max_load is an identifier (Language.md 2.1): max_ is the operator only before {. It is a scalar as avail in
+     ampl_steel.expected.xml; the unknown x is a scalar as in ortools_lp.expected.xml.
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="LoadLimit" modelName="Load under its maximum" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="LoadLimit_Source" mathModelDefId="LoadLimit" contentTypeEnumId="MmCntMath" contentLocation="load_limit.math" contentHash="sha256:7fb9f284bee8eeded3447f2103f919f680bf1191cb664581cbf1697ac5440761"/>
+
+    <!-- let max_load ∈ ℝ₊ -->
+    <moqui.math.ParameterDef parameterDefId="LoadLimit_max_load" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="max_load" parameterName="max_load" minValue="0"/>
+    <moqui.math.Parameter parameterId="LoadLimit_max_load" parameterDefId="LoadLimit_max_load" parameterAlias="max_load"/>
+
+    <!-- max_{x ∈ ℝ₊} x -->
+    <moqui.math.Parameter parameterId="LoadLimit_x" parameterDefId="OptimizationVariable" parameterAlias="x" sequenceNum="1"/>
+    <moqui.math.Vector vectorId="LoadLimit_DecisionVars" name="Decision Variables" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="LoadLimit_DecisionVars_0" vectorId="LoadLimit_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
+    <moqui.math.Matrix matrixId="LoadLimit_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="LoadLimit_VarBounds_0_0" matrixId="LoadLimit_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="LoadLimit_VarBounds_1_0" matrixId="LoadLimit_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
+    <moqui.math.Transformation transformationId="LoadLimit_objective" transformationTypeEnumId="TtMaximize"/>
+    <moqui.math.TransformationOperand transformationId="LoadLimit_objective" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="LoadLimit_x"/>
+
+    <!-- limit: x ≤ max_load -->
+    <moqui.math.Transformation transformationId="LoadLimit_limit" symbol="limit" purposeEnumId="TpConstraint" transformationTypeEnumId="TtLessEqual"/>
+    <moqui.math.TransformationOperand transformationId="LoadLimit_limit" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="LoadLimit_x"/>
+    <moqui.math.TransformationOperand transformationId="LoadLimit_limit" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="LoadLimit_max_load"/>
+
+    <!-- model load_limit, where max_load = 12 -->
+    <moqui.math.MathModel mathModelId="load_limit" mathModelDefId="LoadLimit" solvingMethodEnumId="MmsmSimplex"/>
+    <moqui.math.Parameter parameterId="load_limit.max_load" parameterDefId="LoadLimit_max_load" parameterAlias="max_load" mathModelId="load_limit" numericValue="12"/>
+    <moqui.math.MathModelData mathModelDataId="load_limit_Data_1" mathModelId="load_limit" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="LoadLimit_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="load_limit_Data_2" mathModelId="load_limit" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="LoadLimit_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="load_limit_Data_3" mathModelId="load_limit" sequenceNum="3" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="LoadLimit_objective"/>
+    <moqui.math.MathModelData mathModelDataId="load_limit_Data_4" mathModelId="load_limit" sequenceNum="4" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="LoadLimit_limit"/>
+</entity-facade-xml>

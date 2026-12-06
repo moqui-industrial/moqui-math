@@ -1,0 +1,11 @@
+% `max_` is the operator only before `{` (Language.md 2.1): max_load is a parameter
+definition LoadLimit "Load under its maximum" : LinearProgram, Optimisation
+
+  let max_load ∈ ℝ₊
+
+  max_{x ∈ ℝ₊}  x
+  s.t.
+    limit:  x ≤ max_load
+
+model load_limit ≔ LoadLimit solved by Simplex
+  where max_load = 12

@@ -285,16 +285,23 @@ impl<'a> ModelView<'a> {
                 return Err(MathError::at(format!("simbolo `{name}` non è un insieme"), &sym.record));
             }
             if members.is_empty() {
-                return Err(MathError::at(format!("E002 insieme {name} vuoto"), &sym.record));
+                return Err(MathError::coded("E002", format!("insieme {name} vuoto"), &sym.record));
             }
             for (k, m) in members.iter().enumerate() {
                 if members[..k].contains(m) {
-                    return Err(MathError::at(format!("E006 {name}: {m} ripetuto"), &sym.record));
+                    return Err(MathError::coded("E006", format!("{name}: {m} ripetuto"), &sym.record));
                 }
             }
             self.sets.insert(name.clone(), members.clone());
         }
         for (name, value) in &inputs.tensors {
+            // `J: []` from JSON is an empty list, read as numbers: for a set it is an empty set
+            if value.numel() == 0
+                && let Some(sym) = self.symbols.get(name)
+                && sym.kind == SymbolKind::Set
+            {
+                return Err(MathError::coded("E002", format!("insieme {name} vuoto"), &sym.record));
+            }
             let sym = self.input_symbol(name)?;
             self.inputs.insert(sym, value.clone());
         }
@@ -389,8 +396,9 @@ impl<'a> ModelView<'a> {
         }
         if !missing.is_empty() || !problems.is_empty() {
             missing.extend(problems);
-            return Err(MathError::at(
-                format!("E004 {name}: {}", missing.join("; ")),
+            return Err(MathError::coded(
+                "E004",
+                format!("{name}: {}", missing.join("; ")),
                 &sym.record,
             ));
         }
@@ -432,9 +440,10 @@ impl<'a> ModelView<'a> {
 
     fn no_members(&self, id: &str) -> MathError {
         let t = self.set_type(id);
-        MathError::at(
+        MathError::coded(
+            "E001",
             format!(
-                "E001 insieme {} senza membri: passalo nel where o negli inputs",
+                "insieme {} senza membri: passalo nel where o negli inputs",
                 self.set_name(&t)
             ),
             &t,
@@ -508,9 +517,10 @@ impl<'a> ModelView<'a> {
                 .symbol_of_record(vector)
                 .map(|s| s.name.clone())
                 .unwrap_or_else(|| vector.to_string());
-            MathError::at(
+            MathError::coded(
+                "E005",
                 format!(
-                    "E005 {x}_{{{code}}}: {code} non è un membro di {} ({})",
+                    "{x}_{{{code}}}: {code} non è un membro di {} ({})",
                     self.set_name(&set),
                     members.join(", ")
                 ),
@@ -524,9 +534,10 @@ impl<'a> ModelView<'a> {
         let sets = self.axis_sets(id);
         if let ([g], [w], [Some(set)]) = (given, want, sets.as_slice()) {
             let members = self.set_members(set).unwrap_or_default();
-            return MathError::at(
+            return MathError::coded(
+                "E003",
                 format!(
-                    "E003 {name} ha {g} valori ma {} ha {w} membri ({})",
+                    "{name} ha {g} valori ma {} ha {w} membri ({})",
                     self.set_name(set),
                     members.join(", ")
                 ),
@@ -538,8 +549,9 @@ impl<'a> ModelView<'a> {
                 .iter()
                 .map(|s| s.as_ref().map_or_else(|| "·".into(), |s| self.set_name(s)))
                 .collect();
-            return MathError::at(
-                format!("E003 {name} ha forma {given:?} ma {} vuole {want:?}", names.join("×")),
+            return MathError::coded(
+                "E003",
+                format!("{name} ha forma {given:?} ma {} vuole {want:?}", names.join("×")),
                 id,
             );
         }
@@ -639,8 +651,9 @@ impl<'a> ModelView<'a> {
                             && let Some(set) = x.get("refPkPrimaryValue")
                         {
                             return match self.set_members(set) {
-                                Some(m) if m.is_empty() => Err(MathError::at(
-                                    format!("E002 insieme {} vuoto", self.set_name(set)),
+                                Some(m) if m.is_empty() => Err(MathError::coded(
+                                    "E002",
+                                    format!("insieme {} vuoto", self.set_name(set)),
                                     &self.set_type(set),
                                 )),
                                 Some(m) => Ok(m.len()),
@@ -674,7 +687,7 @@ impl<'a> ModelView<'a> {
             let shape = match self.shape(entity, id) {
                 Ok(shape) => Some(shape),
                 // a set without members is an error, other free sizes take the input's
-                Err(e) if e.message.starts_with("E00") => return Err(e),
+                Err(e) if e.code.is_some() => return Err(e),
                 Err(_) => None,
             };
             return match shape {
@@ -698,7 +711,7 @@ impl<'a> ModelView<'a> {
         let source = copy.unwrap_or_else(|| id.to_string());
         let shape = match self.shape(entity, &source) {
             Ok(s) => s,
-            Err(e) if e.message.starts_with("E00") => return Err(e),
+            Err(e) if e.code.is_some() => return Err(e),
             Err(_) => self.shape(entity, id)?,
         };
         // the model's values were given for the members of its where; the run may give other members (E003)

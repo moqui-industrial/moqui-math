@@ -816,10 +816,10 @@ impl<'a> Lexer<'a> {
                 && self
                     .peek_n(1)
                     .is_some_and(|n| is_ident_continue_char(n) || n.is_ascii_digit() || n == '{')
-                && !matches!(raw.as_str(), "max" | "min" | "Σ" | "Π" | "sum" | "prod")
+                && !matches!(raw.as_str(), "Σ" | "Π" | "sum" | "prod")
             {
-                // Keep simple subscripted identifiers like W_q, b_1, n_x, x_min together
-                // when not inside { ... } or after max_/min_/Σ_/Π_
+                // Keep simple subscripted identifiers like W_q, b_1, n_x, x_min, max_load together; `max_{`,
+                // `min_{` stop at the brace below and are the operator (Language.md 2.1)
                 if self.peek_n(1) == Some('{') {
                     break;
                 }

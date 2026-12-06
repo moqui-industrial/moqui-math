@@ -165,3 +165,66 @@ feature("get#ProviderStatus lists the registry's engines, the method table and t
         st.workerStatus.status.includes("worker non installato")
     }
 })
+
+// test/math/production_plan.math with the extra constraint of test/math/premium_floor.math (Language.md 10)
+const PLAN_WITH_FLOOR = [
+    "definition ProductionPlanning \"Linear production planning\" : LinearProgram, Optimisation",
+    "",
+    "  let J, I be sets",
+    "  let c, u ∈ ℝ^J,  a ∈ ℝ^{I×J},  b ∈ ℝ^I",
+    "",
+    "  max_{x ∈ ℝ^J, 0 ≤ x ≤ u}  Σ_{j∈J} c_j x_j",
+    "  s.t.",
+    "    capacity:  Σ_{j∈J} a_{ij} x_j ≤ b_i      ∀ i ∈ I",
+    "    premium:   x_{premium} ≥ 30",
+    "",
+    "model production_plan ≔ ProductionPlanning solved by InteriorPoint",
+    "  where J = {standard, premium},  I = {machineA, machineB},",
+    "        c = (40, 30),  u = (40, 50),  a = [2 1; 1 2],  b = (100, 80)",
+    ""
+].join("\n")
+
+// the same without the where: J and I come from the run
+const PLAN_NO_WHERE = PLAN_WITH_FLOOR.split("  where")[0]
+
+feature("every run error E001–E006 reads <file>:<line>:<col>: Exxx: <message>, and a recorded run keeps it as JSON with its code", {
+    when() {
+        login("john.doe")
+        const go = inputs => failure(() => call("moqui.math.MathServices.run#MathModel", { text: PLAN_WITH_FLOOR, inputs }))
+        const goFree = inputs => failure(() => call("moqui.math.MathServices.run#MathModel", { text: PLAN_NO_WHERE, inputs }))
+        const errs = {
+            E001: goFree({ I: ["machineA", "machineB"], c: [40, 30] }),
+            E002: go({ J: [] }),
+            E003: go({ J: ["standard", "premium", "deluxe"] }),
+            E004: go({ c: { standard: 40, premiun: 30 } }),
+            E005: go({ J: ["standard", "deluxe"], c: [40, 55], u: [40, 30], a: [[2, 2], [1, 1]] }),
+            E006: go({ J: ["standard", "premium", "standard"] })
+        }
+        // the runs recorded before failing, with what MathModelRun.errors keeps
+        const stored = {}
+        for (const code of Object.keys(errs)) {
+            const m = /run (\S+): /.exec(errs[code])
+            if (m) {
+                const run = ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", m[1]).one()
+                stored[code] = JSON.parse(run.errors)
+            }
+        }
+        return { errs, stored }
+    },
+    then({ errs, stored }) {
+        /<inline>\.math:\d+:\d+: E001: insieme J senza membri: passalo nel where o negli inputs/.test(errs.E001)
+        /<inline>\.math:\d+:\d+: E002: insieme J vuoto/.test(errs.E002)
+        /<inline>\.math:\d+:\d+: E003: c ha 2 valori ma J ha 3 membri \(standard, premium, deluxe\)/.test(errs.E003)
+        /<inline>\.math:\d+:\d+: E004: c: manca premium; premiun non è un membro di J/.test(errs.E004)
+        /<inline>\.math:\d+:\d+: E005: x_\{premium\}: premium non è un membro di J \(standard, deluxe\)/.test(errs.E005)
+        /<inline>\.math:\d+:\d+: E006: J: standard ripetuto/.test(errs.E006)
+        // E001, E003, E005 stop a recorded run (found while building the problem); E002, E004, E006 stop the
+        // binding of the inputs, before the run exists
+        Object.keys(stored).sort().join(",") == "E001,E003,E005"
+        stored.E005.code == "E005"
+        stored.E005.message == "x_{premium}: premium non è un membro di J (standard, deluxe)"
+        /^<inline>\.math:\d+:\d+$/.test(stored.E005.at)
+        stored.E001.code == "E001"
+        stored.E003.code == "E003"
+    }
+})

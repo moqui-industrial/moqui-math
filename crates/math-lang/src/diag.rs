@@ -68,4 +68,6 @@ pub mod codes {
     pub const INDEX_BOUND_TWICE: &str = "M018";
     pub const INDEX_AXIS_MISMATCH: &str = "M019";
     pub const CP_UNBOUNDED: &str = "M020";
+    pub const SET_WITHOUT_MEMBERS: &str = "M021";
+    pub const FIXED_SET_REDEFINED: &str = "M022";
 }

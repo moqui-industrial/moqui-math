@@ -227,6 +227,6 @@ mod tests {
             assert_eq!(MathIr::from_seed_xml(&back).unwrap().entities, ir.entities, "{name}: IR not stable");
             n += 1;
         }
-        assert_eq!(n, 18);
+        assert_eq!(n, 19);
     }
 }

@@ -1,0 +1,3 @@
+definition Load : LinearProgram, Optimisation
+  let w ∈ ℝ
+  c ≔ max_load w
