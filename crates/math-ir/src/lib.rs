@@ -252,7 +252,7 @@ mod tests {
             };
             let mut covered = std::collections::BTreeSet::new();
             for id in models.keys() {
-                let c = closure::closure(id, &ir).unwrap();
+                let c = closure::closure(id, &ir, &math_lang::ids::own_parameter_ids).unwrap();
                 for (e, recs) in &c.entities {
                     for (k, a) in recs {
                         if let Some(m) = a.get("mathModelId").filter(|m| *m != id) {
@@ -279,5 +279,35 @@ mod tests {
             "records outside every closure:\n{}",
             failures.join("\n")
         );
+    }
+
+    /// `Plan_B_k` begins with `Plan_` but is not a parameter of `Plan` (Language.md 11.2, rule 1).
+    #[test]
+    fn a_definition_does_not_take_the_parameters_of_another_with_its_prefix() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+        let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
+        let text = |def: &str, model: &str, k: u32| {
+            format!(
+                "definition {def} : LinearProgram, Optimisation\n  let k = {k}\n  max_{{x ∈ ℝ₊}}  x\n  s.t.\n    \
+                 cap:  x ≤ k\n\nmodel {model} ≔ {def} solved by InteriorPoint\n"
+            )
+        };
+        let mut ir = MathIr::new();
+        for (def, model, k) in [("Plan", "plan_a", 2), ("Plan_B", "plan_b", 3)] {
+            let xml = translate(&text(def, model, k), "plan.math", &vocab, &Options::default()).unwrap().xml;
+            for (e, recs) in MathIr::from_seed_xml(&xml).unwrap().entities {
+                for (key, attrs) in recs {
+                    ir.insert_record(e.clone(), key, attrs);
+                }
+            }
+        }
+        let params = |model: &str| -> Vec<String> {
+            let c = closure::closure(model, &ir, &math_lang::ids::own_parameter_ids).unwrap();
+            c.entities.get("moqui.math.Parameter").map(|m| m.keys().cloned().collect()).unwrap_or_default()
+        };
+        let a = params("plan_a");
+        assert!(a.contains(&"Plan_k".to_string()), "{a:?}");
+        assert!(!a.iter().any(|p| p.starts_with("Plan_B")), "{a:?}");
+        assert!(params("plan_b").contains(&"Plan_B_k".to_string()));
     }
 }

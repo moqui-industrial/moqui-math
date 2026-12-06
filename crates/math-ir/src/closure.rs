@@ -137,7 +137,14 @@ type Requests = BTreeMap<(&'static str, String, Keep), BTreeSet<String>>;
 
 /// The closure of model `model_id`, as an IR: every record keyed as [`MathIr::from_seed_xml`] keys it. Read level by
 /// level, with one request per entity and field at each level.
-pub fn closure(model_id: &str, src: &dyn RecordSource) -> Result<MathIr, String> {
+///
+/// `own_ids(def, alias)` gives the ids a parameter of definition `def` with that alias can have (the translator's id
+/// rule): a definition's own parameters are those, and no other with the same prefix (rule 1).
+pub fn closure(
+    model_id: &str,
+    src: &dyn RecordSource,
+    own_ids: &dyn Fn(&str, &str) -> Vec<String>,
+) -> Result<MathIr, String> {
     let mut ir = MathIr::new();
     let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
     let model = src.find(&full("MathModel"), "mathModelId", model_id)?;
@@ -226,11 +233,14 @@ pub fn closure(model_id: &str, src: &dyn RecordSource) -> Result<MathIr, String>
                 }
                 "MathModelDef" => {
                     let own = src.find_prefix(&full("Parameter"), "parameterId", &format!("{key}_"))?;
-                    next.extend(
-                        own.into_iter()
-                            .filter(|p| !p.contains_key("mathModelId"))
-                            .map(|p| ("Parameter", p)),
-                    );
+                    let own = own.into_iter().filter(|p| {
+                        !p.contains_key("mathModelId")
+                            && match (p.get("parameterId"), p.get("parameterAlias")) {
+                                (Some(id), Some(alias)) => own_ids(&key, alias).contains(id),
+                                _ => false,
+                            }
+                    });
+                    next.extend(own.map(|p| ("Parameter", p)));
                 }
                 "Enumeration" if attrs.get("enumTypeId").map(String::as_str) == Some("EnumGroup") => {
                     by_field("EnumGroupMember", "enumGroupEnumId", Keep::All);

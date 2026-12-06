@@ -201,6 +201,7 @@ From lowest to highest precedence:
 | `M020` | An integer unknown of a model `solved by ConstraintProgramming` without a finite lower and upper bound: from its domain (𝔹; ℕ gives the lower one), a bound in the subscript (`0 ≤ x ≤ H`), or a constraint on the variable alone (`1 ≤ q ≤ 8`); a CP solver takes finite domains only |
 | `M021` | A set without members has none in the model: a `where` value on data over `J` without `J = {a, b}` before it in the same `where`, or `where J = {}` |
 | `M022` | A `where` that gives members to a set with fixed members in the definition (`let J = {a, b}` … `where J = {a, c}`) |
+| `M023` | A definition's name longer than 30 characters: the ids of its constants would be cut before `<name>_` (11.2) |
 
 ---
 
@@ -525,9 +526,13 @@ Every `MathModelRun` records in its `parameters` the `contentHash` of the defini
 
 The records of a model are those reached from its `MathModel` by these links, and no others:
 
-1. the `MathModelDef` (`mathModelDefId`), its `MathModelDefContent` and its own `Parameter`s: those whose id begins
-   with `<mathModelDefId>_` and that have no `mathModelId` (the constants and physical parameters of the definition;
-   the engines find the definition's symbols by the same prefix);
+1. the `MathModelDef` (`mathModelDefId`), its `MathModelDefContent` and its own `Parameter`s (the constants and
+   physical parameters of the definition), which no field links to it: those without `mathModelId` whose id is
+   exactly the one the id rule gives for the definition and their `parameterAlias` (`<mathModelDefId>_<alias in
+   ASCII>`, or `<…>_<base>_<index>` for a member of a family `x⁽k⁾`, fitted to 40 characters as every id). A prefix
+   alone is not enough: `Plan_B_x` (alias `x`) begins with `Plan_` but is not `Plan_x`, so it is not `Plan`'s. A
+   definition's name has at most 30 characters (`M023`), so that the fitted id still begins with `<mathModelDefId>_`
+   and the database finds the candidates by that prefix;
 2. the model's `MathModelData` without `generatedByRunId` (a run's results are history, not the model), its
    `Parameter`s and `MeshGroup`s with its `mathModelId`;
 3. from any record reached, each field that names a record of the model's kinds: `…VectorId`, `…MatrixId`,

@@ -70,4 +70,5 @@ pub mod codes {
     pub const CP_UNBOUNDED: &str = "M020";
     pub const SET_WITHOUT_MEMBERS: &str = "M021";
     pub const FIXED_SET_REDEFINED: &str = "M022";
+    pub const DEFINITION_NAME_TOO_LONG: &str = "M023";
 }

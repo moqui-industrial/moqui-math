@@ -22,6 +22,21 @@ pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diag
     for item in &ast.items {
         match item {
             TopItem::Definition(def) => {
+                if def.name.len() > crate::ids::MAX_DEFINITION_NAME {
+                    diags.push(Diagnostic::new(
+                        codes::DEFINITION_NAME_TOO_LONG,
+                        file,
+                        def.span,
+                        format!(
+                            "nome di definizione `{}` troppo lungo ({} caratteri, al più {}): gli id delle sue costanti \
+                             verrebbero troncati prima di `{}_`",
+                            def.name,
+                            def.name.len(),
+                            crate::ids::MAX_DEFINITION_NAME,
+                            def.name
+                        ),
+                    ));
+                }
                 let mut scope = Scope::default();
                 for body_item in &def.body {
                     match body_item {

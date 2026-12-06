@@ -1,0 +1,1 @@
+M023 1:1 nome di definizione `ProductionPlanningWithLongNames` troppo lungo (31 caratteri, al più 30): gli id delle sue costanti verrebbero troncati prima di `ProductionPlanningWithLongNames_`

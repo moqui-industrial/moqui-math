@@ -1,0 +1,5 @@
+definition ProductionPlanningWithLongNames : LinearProgram, Optimisation
+  let k = 2
+  max_{x ∈ ℝ₊}  x
+  s.t.
+    cap:  x ≤ k

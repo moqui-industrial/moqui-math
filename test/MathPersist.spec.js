@@ -170,3 +170,27 @@ feature("a replace that cannot delete a record of the closure fails with the rec
         kept == true
     }
 })
+
+// Language.md 11.2, rule 1: Plan_B_k begins with Plan_ but is Plan_B's
+function small(def, model, k) {
+    return "definition " + def + " : LinearProgram, Optimisation\n  let k = " + k + "\n  max_{x ∈ ℝ₊}  x\n  s.t.\n" +
+        "    cap:  x ≤ k\n\nmodel " + model + " ≔ " + def + " solved by InteriorPoint\n"
+}
+
+feature("a replace of Plan leaves the constants of Plan_B, whose ids begin with Plan_", {
+    when() {
+        login("john.doe")
+        call("moqui.math.MathServices.load#Math", { text: small("Plan_B", "plan_b", 3), persist: true, replace: true })
+        call("moqui.math.MathServices.load#Math", { text: small("Plan", "plan_a", 2), persist: true, replace: true })
+        const r = run(small("Plan", "plan_a", 5), { persist: true, replace: true })
+        const k = ec.entity.find("moqui.math.Parameter").condition("parameterId", "Plan_B_k").useCache(false).one()
+        const b = run(small("Plan_B", "plan_b", 3))
+        return { r, k, b }
+    },
+    then({ r, k, b }) {
+        Math.abs(r.results.objective - 5) < 1e-6
+        k != null
+        k.numericValue.toNumber() == 3
+        Math.abs(b.results.objective - 3) < 1e-6
+    }
+})

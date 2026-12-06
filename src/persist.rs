@@ -263,7 +263,7 @@ fn delete_closures(
     let src = DbSource { facade, seed };
     let mut all = MathIr::new();
     for m in models {
-        let c = closure(m, &src).map_err(LibError::new)?;
+        let c = closure(m, &src, &math_lang::ids::own_parameter_ids).map_err(LibError::new)?;
         for (entity, recs) in c.entities {
             for (key, attrs) in recs {
                 all.insert_record(entity.clone(), key, attrs);
