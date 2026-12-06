@@ -74,8 +74,8 @@ pub fn read_safetensors(bytes: &[u8]) -> Result<HashMap<String, TensorData>, Str
     if bytes.len() < base {
         return Err("truncated safetensors metadata".into());
     }
-    let meta: serde_json::Value = serde_json::from_slice(&bytes[8..base])
-        .map_err(|e| format!("invalid safetensors JSON: {e}"))?;
+    let meta: serde_json::Value =
+        serde_json::from_slice(&bytes[8..base]).map_err(|e| format!("invalid safetensors JSON: {e}"))?;
     let obj = meta
         .as_object()
         .ok_or_else(|| "safetensors header is not an object".to_string())?;
@@ -210,11 +210,7 @@ fn coords_to_flat(coords: &[usize], shape: &[usize]) -> usize {
     flat
 }
 
-pub fn binary_broadcast(
-    a: &TensorData,
-    b: &TensorData,
-    f: impl Fn(f64, f64) -> f64,
-) -> Result<TensorData, String> {
+pub fn binary_broadcast(a: &TensorData, b: &TensorData, f: impl Fn(f64, f64) -> f64) -> Result<TensorData, String> {
     let shape = broadcast_shape(&a.shape, &b.shape)?;
     let n: usize = shape.iter().product();
     let mut data = Vec::with_capacity(n);
@@ -244,9 +240,7 @@ pub fn matmul_2d(a: &TensorData, b: &TensorData) -> Result<TensorData, String> {
     let (m, k1) = (a.shape[0], a.shape[1]);
     let (k2, n) = (b.shape[0], b.shape[1]);
     if k1 != k2 {
-        return Err(format!(
-            "incompatible matmul shapes: ({m}x{k1}) * ({k2}x{n})"
-        ));
+        return Err(format!("incompatible matmul shapes: ({m}x{k1}) * ({k2}x{n})"));
     }
     let mut out = vec![0.0; m * n];
     for i in 0..m {
@@ -262,6 +256,11 @@ pub fn matmul_2d(a: &TensorData, b: &TensorData) -> Result<TensorData, String> {
 
 pub fn relu(a: &TensorData) -> TensorData {
     unary_map(a, |x| x.max(0.0))
+}
+
+/// `x Φ(x)` with the Gaussian CDF, as `torch.nn.GELU(approximate='none')`.
+pub fn gelu_exact(a: &TensorData) -> TensorData {
+    unary_map(a, |x| 0.5 * x * (1.0 + libm::erf(x / std::f64::consts::SQRT_2)))
 }
 
 pub fn gelu_tanh(a: &TensorData) -> TensorData {
@@ -318,8 +317,7 @@ mod tests {
         let tensors = read_safetensors(&st_bytes).unwrap();
         assert!(!tensors.is_empty());
         if let Some(w_f32) = tensors.get("weight_f32") {
-            let exp_bytes =
-                std::fs::read(gm.join("safetensors/expected_weight_f32.npy")).unwrap();
+            let exp_bytes = std::fs::read(gm.join("safetensors/expected_weight_f32.npy")).unwrap();
             let exp = read_npy(&exp_bytes).unwrap();
             assert_eq!(w_f32.shape, exp.shape);
             for (a, b) in w_f32.data.iter().zip(exp.data.iter()) {

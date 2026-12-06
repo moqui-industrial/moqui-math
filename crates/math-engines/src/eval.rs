@@ -67,7 +67,11 @@ impl Elem for f64 {
         -self
     }
     fn powf(&self, e: f64) -> Result<Self, String> {
-        Ok(if e.fract() == 0.0 && e.abs() < i32::MAX as f64 { f64::powi(*self, e as i32) } else { f64::powf(*self, e) })
+        Ok(if e.fract() == 0.0 && e.abs() < i32::MAX as f64 {
+            f64::powi(*self, e as i32)
+        } else {
+            f64::powf(*self, e)
+        })
     }
     fn apply(&self, f: Func) -> Result<Self, String> {
         Ok(func_f64(f, *self))
@@ -89,23 +93,39 @@ impl Elem for Dual {
         (self.d == 0.0).then_some(self.v)
     }
     fn add(&self, o: &Self) -> Result<Self, String> {
-        Ok(Dual { v: self.v + o.v, d: self.d + o.d })
+        Ok(Dual {
+            v: self.v + o.v,
+            d: self.d + o.d,
+        })
     }
     fn sub(&self, o: &Self) -> Result<Self, String> {
-        Ok(Dual { v: self.v - o.v, d: self.d - o.d })
+        Ok(Dual {
+            v: self.v - o.v,
+            d: self.d - o.d,
+        })
     }
     fn mul(&self, o: &Self) -> Result<Self, String> {
-        Ok(Dual { v: self.v * o.v, d: self.d * o.v + self.v * o.d })
+        Ok(Dual {
+            v: self.v * o.v,
+            d: self.d * o.v + self.v * o.d,
+        })
     }
     fn div(&self, o: &Self) -> Result<Self, String> {
-        Ok(Dual { v: self.v / o.v, d: (self.d * o.v - self.v * o.d) / (o.v * o.v) })
+        Ok(Dual {
+            v: self.v / o.v,
+            d: (self.d * o.v - self.v * o.d) / (o.v * o.v),
+        })
     }
     fn neg(&self) -> Self {
         Dual { v: -self.v, d: -self.d }
     }
     fn powf(&self, e: f64) -> Result<Self, String> {
         let v = Elem::powf(&self.v, e)?;
-        let dv = if e == 0.0 { 0.0 } else { e * Elem::powf(&self.v, e - 1.0)? };
+        let dv = if e == 0.0 {
+            0.0
+        } else {
+            e * Elem::powf(&self.v, e - 1.0)?
+        };
         Ok(Dual { v, d: dv * self.d })
     }
     fn apply(&self, f: Func) -> Result<Self, String> {
@@ -133,7 +153,11 @@ pub struct Quad {
 
 impl Quad {
     pub fn var(i: usize) -> Self {
-        Quad { c: 0.0, lin: BTreeMap::from([(i, 1.0)]), quad: BTreeMap::new() }
+        Quad {
+            c: 0.0,
+            lin: BTreeMap::from([(i, 1.0)]),
+            quad: BTreeMap::new(),
+        }
     }
     pub fn degree(&self) -> usize {
         if self.quad.values().any(|v| *v != 0.0) {
@@ -166,7 +190,10 @@ impl Quad {
 
 impl Elem for Quad {
     fn constant(v: f64) -> Self {
-        Quad { c: v, ..Default::default() }
+        Quad {
+            c: v,
+            ..Default::default()
+        }
     }
     fn as_constant(&self) -> Option<f64> {
         (self.degree() == 0).then_some(self.c)
@@ -236,17 +263,29 @@ pub struct Tens<T> {
 
 impl<T: Elem> Tens<T> {
     pub fn scalar(v: T) -> Self {
-        Tens { shape: Vec::new(), data: vec![v] }
+        Tens {
+            shape: Vec::new(),
+            data: vec![v],
+        }
     }
     pub fn from_f64(t: &TensorData) -> Self {
-        Tens { shape: t.shape.clone(), data: t.data.iter().map(|v| T::constant(*v)).collect() }
+        Tens {
+            shape: t.shape.clone(),
+            data: t.data.iter().map(|v| T::constant(*v)).collect(),
+        }
     }
     pub fn to_f64(&self) -> Option<TensorData> {
         let data: Option<Vec<f64>> = self.data.iter().map(Elem::as_constant).collect();
-        Some(TensorData { shape: self.shape.clone(), data: data? })
+        Some(TensorData {
+            shape: self.shape.clone(),
+            data: data?,
+        })
     }
     fn map(&self, f: impl Fn(&T) -> Result<T, String>) -> Result<Self, String> {
-        Ok(Tens { shape: self.shape.clone(), data: self.data.iter().map(f).collect::<Result<_, _>>()? })
+        Ok(Tens {
+            shape: self.shape.clone(),
+            data: self.data.iter().map(f).collect::<Result<_, _>>()?,
+        })
     }
 }
 
@@ -255,7 +294,9 @@ fn broadcast<T: Elem>(a: &Tens<T>, b: &Tens<T>, f: impl Fn(&T, &T) -> Result<T, 
     let n: usize = shape.iter().product();
     let index = |coords: &[usize], s: &[usize]| -> usize {
         let offset = coords.len() - s.len();
-        s.iter().enumerate().fold(0, |acc, (i, d)| acc * d + if *d == 1 { 0 } else { coords[offset + i] })
+        s.iter()
+            .enumerate()
+            .fold(0, |acc, (i, d)| acc * d + if *d == 1 { 0 } else { coords[offset + i] })
     };
     let mut data = Vec::with_capacity(n);
     let mut coords = vec![0usize; shape.len()];
@@ -281,6 +322,26 @@ fn sum_of<T: Elem>(items: impl Iterator<Item = Result<T, String>>) -> Result<T, 
 }
 
 fn matmul<T: Elem>(a: &Tens<T>, b: &Tens<T>) -> Result<Tens<T>, String> {
+    // `[…, m, k] · [k, n]`: the leading axes of the left side are a batch, as `torch.matmul`
+    if a.shape.len() > 2 && b.shape.len() == 2 {
+        let (m, k) = (a.shape[a.shape.len() - 2], a.shape[a.shape.len() - 1]);
+        let mut data = Vec::new();
+        for chunk in a.data.chunks(m * k) {
+            data.extend(
+                matmul(
+                    &Tens {
+                        shape: vec![m, k],
+                        data: chunk.to_vec(),
+                    },
+                    b,
+                )?
+                .data,
+            );
+        }
+        let mut shape = a.shape.clone();
+        *shape.last_mut().expect("rank > 2") = b.shape[1];
+        return Ok(Tens { shape, data });
+    }
     let (m, k, a_vec) = match a.shape.as_slice() {
         [m, k] => (*m, *k, false),
         [k] => (1, *k, true),
@@ -292,7 +353,10 @@ fn matmul<T: Elem>(a: &Tens<T>, b: &Tens<T>) -> Result<Tens<T>, String> {
         s => return Err(format!("prodotto matriciale: forma destra {s:?}")),
     };
     if k != k2 {
-        return Err(format!("prodotto matriciale: forme incompatibili {:?} e {:?}", a.shape, b.shape));
+        return Err(format!(
+            "prodotto matriciale: forme incompatibili {:?} e {:?}",
+            a.shape, b.shape
+        ));
     }
     let mut data = Vec::with_capacity(m * n);
     for i in 0..m {
@@ -319,7 +383,9 @@ fn reduce_sum<T: Elem>(a: &Tens<T>, dim: usize) -> Result<Tens<T>, String> {
     let mut data = Vec::with_capacity(outer * inner);
     for o in 0..outer {
         for i in 0..inner {
-            data.push(sum_of((0..size).map(|s| Ok(a.data[(o * size + s) * inner + i].clone())))?);
+            data.push(sum_of(
+                (0..size).map(|s| Ok(a.data[(o * size + s) * inner + i].clone())),
+            )?);
         }
     }
     let mut shape = a.shape.clone();
@@ -337,7 +403,10 @@ fn transpose<T: Elem>(a: &Tens<T>) -> Result<Tens<T>, String> {
                     data.push(a.data[i * n + j].clone());
                 }
             }
-            Ok(Tens { shape: vec![n, m], data })
+            Ok(Tens {
+                shape: vec![n, m],
+                data,
+            })
         }
         [_] | [] => Ok(a.clone()),
         s => Err(format!("trasposta di un tensore di forma {s:?}")),
@@ -371,15 +440,23 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorOuter",
     "TtAffine",
     "TtNorm",
+    "TtDiagExtract",
+    "TtMatrixUpperTriang",
+    "TtMatrixBandExtract",
+    "TtBlockMatrixExtr",
     "TtLayerNorm",
     "TtRMSNorm",
     "TtScaledDotProductAttention",
+    "TtMultiHeadAttention",
+    "TtPositionalEncoding",
+    "TtRotaryEmbedding",
 ];
 
 /// One walk of a model's DAG.
 pub struct Eval<'v, 'a, T: Elem> {
     pub view: &'v ModelView<'a>,
-    /// Values put in place of records (an unknown, a state, the independent variable), by record id.
+    /// Values put in place of records (an unknown, a state, the independent variable) or of transformations (a
+    /// state's derivative `ẋ` read on a right-hand side), by record id.
     pub overrides: HashMap<String, Tens<T>>,
     /// Checked before each transformation: a run out of time or cancelled stops there.
     pub stop: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
@@ -388,7 +465,12 @@ pub struct Eval<'v, 'a, T: Elem> {
 
 impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
     pub fn new(view: &'v ModelView<'a>) -> Self {
-        Self { view, overrides: HashMap::new(), stop: None, cache: HashMap::new() }
+        Self {
+            view,
+            overrides: HashMap::new(),
+            stop: None,
+            cache: HashMap::new(),
+        }
     }
 
     pub fn clear(&mut self) {
@@ -397,11 +479,19 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
 
     /// The value of transformation `id`, its operands first.
     pub fn transformation(&mut self, id: &str) -> Result<Tens<T>, MathError> {
-        if let Some(v) = self.cache.get(id) {
+        if let Some(v) = self.overrides.get(id).or_else(|| self.cache.get(id)) {
             return Ok(v.clone());
         }
         for t in self.view.topological(&[id.to_string()])? {
-            if self.stop.as_ref().is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
+            if let Some(v) = self.overrides.get(&t) {
+                self.cache.insert(t, v.clone());
+                continue;
+            }
+            if self
+                .stop
+                .as_ref()
+                .is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed))
+            {
                 return Err(MathError::new("run interrotta"));
             }
             if !self.cache.contains_key(&t) {
@@ -451,7 +541,9 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             _ => "resultTensorId",
         };
         if let Some(t) = self.view.ir.entities.get("moqui.math.Transformation").and_then(|m| {
-            m.iter().find(|(_, a)| a.get(result_field).map(String::as_str) == Some(id)).map(|(t, _)| t.clone())
+            m.iter()
+                .find(|(_, a)| a.get(result_field).map(String::as_str) == Some(id))
+                .map(|(t, _)| t.clone())
         }) {
             return self.transformation(&t);
         }
@@ -474,7 +566,10 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
     }
 
     fn node(&mut self, id: &str) -> Result<Tens<T>, MathError> {
-        let attrs = self.view.transformation(id).ok_or_else(|| MathError::at(format!("{id} non trovata"), id))?;
+        let attrs = self
+            .view
+            .transformation(id)
+            .ok_or_else(|| MathError::at(format!("{id} non trovata"), id))?;
         let ttype = attrs.get("transformationTypeEnumId").cloned().unwrap_or_default();
         let ops: Vec<OperandRef> = self.view.operands(id).to_vec();
         let left = Self::role(&ops, |r| r.contains("Left")).cloned();
@@ -525,7 +620,10 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let a = self.operand(&need(left, "sinistro")?)?;
                 let b = self.operand(&need(right, "destro")?)?;
                 if a.shape != b.shape {
-                    return Err(MathError::at(format!("TtVectorDot: forme {:?} e {:?}", a.shape, b.shape), id));
+                    return Err(MathError::at(
+                        format!("TtVectorDot: forme {:?} e {:?}", a.shape, b.shape),
+                        id,
+                    ));
                 }
                 e(sum_of(a.data.iter().zip(&b.data).map(|(x, y)| x.mul(y))).map(Tens::scalar))
             }
@@ -549,11 +647,17 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                         data.push(e(x.mul(y).map(Tens::scalar))?.data.remove(0));
                     }
                 }
-                Ok(Tens { shape: [a.shape.clone(), b.shape.clone()].concat(), data })
+                Ok(Tens {
+                    shape: [a.shape.clone(), b.shape.clone()].concat(),
+                    data,
+                })
             }
             "TtAffine" => {
                 let x = self.operand(&need(single, "TotSingle")?)?;
-                let w = self.operand(&need(Self::role(&ops, |r| r.starts_with("TotKernel")).cloned(), "TotKernel")?)?;
+                let w = self.operand(&need(
+                    Self::role(&ops, |r| r.starts_with("TotKernel")).cloned(),
+                    "TotKernel",
+                )?)?;
                 let y = e(matmul(&x, &w))?;
                 match Self::role(&ops, |r| r.starts_with("TotBias")).cloned() {
                     Some(b) => {
@@ -579,10 +683,106 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     Some(k) => Err(MathError::at(format!("TtNorm: norma {k} non supportata"), id)),
                 }
             }
-            "TtTensorReLu" | "TtTensorGelu" | "TtTensorSilu" | "TtTensorSigmoid" | "TtTensorSoftmax" | "TtLayerNorm"
-            | "TtRMSNorm" | "TtScaledDotProductAttention" => self.numeric_only(id, &ttype, &ops),
+            "TtDiagExtract" | "TtMatrixUpperTriang" | "TtMatrixBandExtract" | "TtBlockMatrixExtr" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let [r, c] = a.shape[..] else {
+                    return Err(MathError::at(
+                        format!("{ttype}: serve una matrice, forma {:?}", a.shape),
+                        id,
+                    ));
+                };
+                let ext = |entity: &str, field: &str| -> Option<i64> {
+                    self.view
+                        .record(entity, id)
+                        .and_then(|x| x.get(field))
+                        .and_then(|v| v.parse().ok())
+                };
+                let at = |i: usize, j: usize| a.data[i * c + j].clone();
+                let zero = T::constant(0.0);
+                match ttype.as_str() {
+                    "TtDiagExtract" => {
+                        let k = ext("moqui.math.DiagonalExtraction", "axisOffset").unwrap_or(0);
+                        let data: Vec<T> = (0..r)
+                            .filter_map(|i| {
+                                let j = i as i64 + k;
+                                (j >= 0 && (j as usize) < c).then(|| at(i, j as usize))
+                            })
+                            .collect();
+                        Ok(Tens {
+                            shape: vec![data.len()],
+                            data,
+                        })
+                    }
+                    "TtMatrixUpperTriang" | "TtMatrixBandExtract" => {
+                        let (lo, hi) = if ttype == "TtMatrixUpperTriang" {
+                            (0, c as i64)
+                        } else {
+                            let b = |f| {
+                                ext("moqui.math.BandExtraction", f)
+                                    .ok_or_else(|| MathError::at(format!("{ttype}: manca {f}"), id))
+                            };
+                            (b("lowerBand")?, b("upperBand")?)
+                        };
+                        let data = (0..r * c)
+                            .map(|k| {
+                                let d = (k % c) as i64 - (k / c) as i64;
+                                if -lo <= d && d <= hi {
+                                    at(k / c, k % c)
+                                } else {
+                                    zero.clone()
+                                }
+                            })
+                            .collect();
+                        Ok(Tens {
+                            shape: vec![r, c],
+                            data,
+                        })
+                    }
+                    _ => {
+                        let b = |f| {
+                            ext("moqui.math.BlockMatrixExtraction", f)
+                                .map(|v| v as usize)
+                                .ok_or_else(|| MathError::at(format!("{ttype}: manca {f}"), id))
+                        };
+                        let (r0, r1, c0, c1) = (
+                            b("startRowBlock")?,
+                            b("endRowBlock")?,
+                            b("startColBlock")?,
+                            b("endColBlock")?,
+                        );
+                        if r1 < r0 || c1 < c0 || r1 >= r || c1 >= c {
+                            return Err(MathError::at(
+                                format!("{ttype}: blocco [{r0}..{r1}, {c0}..{c1}] fuori da {r}×{c}"),
+                                id,
+                            ));
+                        }
+                        let data = (r0..=r1)
+                            .flat_map(|i| (c0..=c1).map(move |j| (i, j)))
+                            .map(|(i, j)| at(i, j))
+                            .collect();
+                        Ok(Tens {
+                            shape: vec![r1 - r0 + 1, c1 - c0 + 1],
+                            data,
+                        })
+                    }
+                }
+            }
+            "TtTensorReLu"
+            | "TtTensorGelu"
+            | "TtTensorSilu"
+            | "TtTensorSigmoid"
+            | "TtTensorSoftmax"
+            | "TtLayerNorm"
+            | "TtRMSNorm"
+            | "TtScaledDotProductAttention"
+            | "TtMultiHeadAttention"
+            | "TtPositionalEncoding"
+            | "TtRotaryEmbedding" => self.numeric_only(id, &ttype, &ops),
             "" => Err(MathError::at("transformation senza tipo", id)),
-            other => Err(MathError::at(format!("operazione {other} non supportata dall'esecutore di riferimento"), id)),
+            other => Err(MathError::at(
+                format!("operazione {other} non supportata dall'esecutore di riferimento"),
+                id,
+            )),
         }
     }
 
@@ -594,18 +794,32 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 continue;
             }
             let v = self.operand(o)?;
-            let n = v
-                .to_f64()
-                .ok_or_else(|| MathError::at(format!("{ttype} di un'espressione delle incognite non è supportata"), id))?;
+            let n = v.to_f64().ok_or_else(|| {
+                MathError::at(
+                    format!("{ttype} di un'espressione delle incognite non è supportata"),
+                    id,
+                )
+            })?;
             by_role.insert(o.role.clone(), n);
         }
         let x = by_role
             .get("TotSingle")
-            .or_else(|| by_role.iter().find(|(r, _)| r.contains("Input") || r.contains("Query")).map(|(_, v)| v))
+            .or_else(|| {
+                by_role
+                    .iter()
+                    .find(|(r, _)| r.contains("Input") || r.contains("Query"))
+                    .map(|(_, v)| v)
+            })
             .cloned()
             .ok_or_else(|| MathError::at(format!("{ttype}: manca l'operando TotSingle"), id))?;
-        let kernel = by_role.iter().find(|(r, _)| r.starts_with("TotKernel")).map(|(_, v)| v.clone());
-        let bias = by_role.iter().find(|(r, _)| r.starts_with("TotBias")).map(|(_, v)| v.clone());
+        let kernel = by_role
+            .iter()
+            .find(|(r, _)| r.starts_with("TotKernel"))
+            .map(|(_, v)| v.clone());
+        let bias = by_role
+            .iter()
+            .find(|(r, _)| r.starts_with("TotBias"))
+            .map(|(_, v)| v.clone());
         let eps = |def: &str| -> Result<f64, MathError> {
             self.param(ops, def)?
                 .or_else(|| self.view.default_of(def))
@@ -613,7 +827,46 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         };
         let out = match ttype {
             "TtTensorReLu" => Ok(crate::tensor::relu(&x)),
-            "TtTensorGelu" => Ok(crate::tensor::gelu_tanh(&x)),
+            "TtTensorGelu" => match eps("GeluApproximate")? as i64 {
+                0 => Ok(crate::tensor::gelu_exact(&x)),
+                _ => Ok(crate::tensor::gelu_tanh(&x)),
+            },
+            "TtPositionalEncoding" => crate::decomp::positional_encoding(&x, eps("PositionalEncodingMaxTimescale")?),
+            "TtRotaryEmbedding" => crate::decomp::rotary_embedding(&x, eps("RopeTheta")?),
+            "TtMultiHeadAttention" => {
+                let role = |r: &str| {
+                    by_role
+                        .get(r)
+                        .ok_or_else(|| MathError::at(format!("TtMultiHeadAttention: manca {r}"), id))
+                };
+                let biases: Vec<&TensorData> = ["TotQueryBias", "TotKeyBias", "TotValueBias", "TotOutputBias"]
+                    .iter()
+                    .filter_map(|r| by_role.get(*r))
+                    .collect();
+                let biases = match biases.len() {
+                    0 => None,
+                    4 => Some([biases[0], biases[1], biases[2], biases[3]]),
+                    n => {
+                        return Err(MathError::at(
+                            format!(
+                                "TtMultiHeadAttention: {n} dei 4 bias di proiezione; darli tutti (bias=True) o nessuno"
+                            ),
+                            id,
+                        ));
+                    }
+                };
+                let w = crate::decomp::MhaWeights {
+                    wq: role("TotQueryKernel")?,
+                    wk: role("TotKeyKernel")?,
+                    wv: role("TotValueKernel")?,
+                    wo: role("TotOutputKernel")?,
+                    biases,
+                };
+                let heads = self
+                    .param(ops, "NumHeads")?
+                    .ok_or_else(|| MathError::at("TtMultiHeadAttention: manca NumHeads", id))?;
+                crate::decomp::multi_head_attention(&x, &w, heads as usize, by_role.get("TotMaskTensor"), 0)
+            }
             "TtTensorSilu" => Ok(crate::tensor::silu(&x)),
             "TtTensorSigmoid" => Ok(crate::tensor::sigmoid(&x)),
             "TtTensorSoftmax" => crate::tensor::softmax_last(&x),
@@ -621,11 +874,18 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtRMSNorm" => crate::decomp::rms_norm(&x, kernel.as_ref(), eps("RmsNormEpsilon")?, 0),
             _ => {
                 let q = by_role.get("TotQueryTensor").cloned().unwrap_or(x.clone());
-                let k = by_role.get("TotKeyTensor").cloned().ok_or_else(|| MathError::at("manca TotKeyTensor", id))?;
-                let v = by_role.get("TotValueTensor").cloned().ok_or_else(|| MathError::at("manca TotValueTensor", id))?;
+                let k = by_role
+                    .get("TotKeyTensor")
+                    .cloned()
+                    .ok_or_else(|| MathError::at("manca TotKeyTensor", id))?;
+                let v = by_role
+                    .get("TotValueTensor")
+                    .cloned()
+                    .ok_or_else(|| MathError::at("manca TotValueTensor", id))?;
                 crate::decomp::scaled_dot_product_attention(&q, &k, &v, by_role.get("TotMaskTensor"), 0)
             }
         };
-        out.map(|t| Tens::from_f64(&t)).map_err(|m| MathError::at(format!("{ttype}: {m}"), id))
+        out.map(|t| Tens::from_f64(&t))
+            .map_err(|m| MathError::at(format!("{ttype}: {m}"), id))
     }
 }

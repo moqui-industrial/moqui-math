@@ -1,0 +1,322 @@
+//! An optimization problem as the model's records state it (Language.md 8.5): the unknowns of `<Def>_DecisionVars`
+//! with their bounds and domain, the objective `MmdpObjective`, the constraints `MmdpInequality`, `MmdpEquality`
+//! and the bound transformations of `MmdpVarBounds`. Each engine reads the expressions through [`Eval`] with the
+//! element type it needs.
+
+use crate::eval::{Elem, Eval, Tens};
+use crate::model::{ModelView, Operand, SymbolKind};
+use crate::tensor::TensorData;
+use crate::{MathError, Outputs};
+use std::collections::HashMap;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sense {
+    Minimize,
+    Maximize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Domain {
+    Continuous,
+    Integer,
+    Binary,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rel {
+    /// `g ≤ 0`
+    LessEqual,
+    /// `g < 0`
+    Less,
+    /// `g = 0`
+    Equal,
+    /// `g ≠ 0`
+    NotEqual,
+}
+
+#[derive(Debug, Clone)]
+pub struct Unknown {
+    pub name: String,
+    pub record: String,
+    pub entity: String,
+    pub shape: Vec<usize>,
+    /// Index of its first element among all the variables.
+    pub offset: usize,
+}
+
+/// One relation `g(x) rel 0`, element-wise, from the transformation `record`.
+#[derive(Debug, Clone)]
+pub struct Relation<T> {
+    pub g: Tens<T>,
+    pub rel: Rel,
+    pub record: String,
+}
+
+pub struct Problem<'v, 'a> {
+    pub view: &'v ModelView<'a>,
+    pub unknowns: Vec<Unknown>,
+    /// Number of scalar variables.
+    pub n: usize,
+    pub bounds: Vec<(f64, f64)>,
+    pub domains: Vec<Domain>,
+    pub objective: Option<(Sense, String)>,
+    /// Constraint transformations, bounds first.
+    pub constraints: Vec<String>,
+}
+
+impl<'v, 'a> Problem<'v, 'a> {
+    pub fn new(view: &'v ModelView<'a>) -> Result<Self, MathError> {
+        let names = view.linked_symbols("MmdpDecisionVars");
+        if names.is_empty() {
+            return Err(MathError::at(
+                "il modello non ha incognite (max_/min_ senza pedice)",
+                &view.def_id,
+            ));
+        }
+        let var_bounds = view.var_bounds();
+        let var_domains = view.linked_symbols("MmdpVariableDomain");
+        let mut unknowns = Vec::new();
+        let mut bounds = Vec::new();
+        let mut domains = Vec::new();
+        let mut n = 0;
+        for (k, name) in names.iter().enumerate() {
+            let sym = view
+                .symbol(name)
+                .filter(|s| s.kind == SymbolKind::Unknown)
+                .ok_or_else(|| MathError::at(format!("incognita `{name}` senza dichiarazione"), &view.def_id))?;
+            let shape = if sym.entity == "moqui.math.Parameter" {
+                Vec::new()
+            } else {
+                view.shape(&sym.entity, &sym.record)?
+            };
+            let size: usize = shape.iter().product();
+            let b = var_bounds.get(k).copied().unwrap_or((f64::NEG_INFINITY, f64::INFINITY));
+            let d = match var_domains.get(k).map(String::as_str) {
+                Some("VdInteger") => Domain::Integer,
+                Some("VdBinary") => Domain::Binary,
+                _ => Domain::Continuous,
+            };
+            for _ in 0..size {
+                bounds.push(b);
+                domains.push(d);
+            }
+            unknowns.push(Unknown {
+                name: name.clone(),
+                record: sym.record.clone(),
+                entity: sym.entity.clone(),
+                shape,
+                offset: n,
+            });
+            n += size;
+        }
+        let objective = match view.linked("MmdpObjective", "transformationId").into_iter().next() {
+            Some(t) => {
+                let ty = view
+                    .transformation(&t)
+                    .and_then(|a| a.get("transformationTypeEnumId"))
+                    .cloned();
+                let sense = match ty.as_deref() {
+                    Some("TtMinimize") => Sense::Minimize,
+                    Some("TtMaximize") => Sense::Maximize,
+                    other => return Err(MathError::at(format!("obiettivo di tipo {other:?}"), &t)),
+                };
+                Some((sense, t))
+            }
+            None => None,
+        };
+        let mut constraints = view.linked("MmdpVarBounds", "transformationId");
+        constraints.extend(view.linked("MmdpInequality", "transformationId"));
+        constraints.extend(view.linked("MmdpEquality", "transformationId"));
+        Ok(Self {
+            view,
+            unknowns,
+            n,
+            bounds,
+            domains,
+            objective,
+            constraints,
+        })
+    }
+
+    /// An evaluator with the unknowns set to `x`.
+    pub fn eval_at<T: Elem>(&self, x: &[T]) -> Eval<'v, 'a, T> {
+        let mut ev = Eval::new(self.view);
+        for u in &self.unknowns {
+            let size: usize = u.shape.iter().product();
+            ev.overrides.insert(
+                u.record.clone(),
+                Tens {
+                    shape: u.shape.clone(),
+                    data: x[u.offset..u.offset + size].to_vec(),
+                },
+            );
+        }
+        ev
+    }
+
+    /// The objective's expression (its `TotSingle`) at `x`, as a scalar.
+    pub fn objective_at<T: Elem>(&self, ev: &mut Eval<'_, '_, T>) -> Result<T, MathError> {
+        let (_, t) = self
+            .objective
+            .as_ref()
+            .ok_or_else(|| MathError::at("il modello non ha obiettivo", &self.view.def_id))?;
+        let op = self
+            .view
+            .operands(t)
+            .iter()
+            .find(|o| o.role == "TotSingle")
+            .cloned()
+            .ok_or_else(|| MathError::at("obiettivo senza espressione", t))?;
+        let v = ev.operand(&op)?;
+        if v.data.len() != 1 {
+            return Err(MathError::at(
+                format!("l'obiettivo non è uno scalare: forma {:?}", v.shape),
+                t,
+            ));
+        }
+        Ok(v.data[0].clone())
+    }
+
+    /// The constraints as `g rel 0`: `a ≤ b` is `a − b ≤ 0`, `a ≥ b` is `b − a ≤ 0`, a chain is its two relations.
+    pub fn relations<T: Elem>(&self, ev: &mut Eval<'_, '_, T>) -> Result<Vec<Relation<T>>, MathError> {
+        let mut out = Vec::new();
+        for c in &self.constraints {
+            self.relation(ev, c, &mut out)?;
+        }
+        Ok(out)
+    }
+
+    fn relation<T: Elem>(
+        &self,
+        ev: &mut Eval<'_, '_, T>,
+        id: &str,
+        out: &mut Vec<Relation<T>>,
+    ) -> Result<(), MathError> {
+        let ty = self
+            .view
+            .transformation(id)
+            .and_then(|a| a.get("transformationTypeEnumId"))
+            .cloned()
+            .unwrap_or_default();
+        let ops = self.view.operands(id).to_vec();
+        let side = |pred: &dyn Fn(&str) -> bool| ops.iter().find(|o| pred(&o.role)).cloned();
+        let (Some(l), Some(r)) = (
+            side(&|r: &str| r.contains("Left")),
+            side(&|r: &str| r.contains("Right")),
+        ) else {
+            return Err(MathError::at(format!("{ty}: servono due lati"), id));
+        };
+        if ty == "TtAnd" {
+            for o in [l, r] {
+                let Operand::Transformation(t) = &o.operand else {
+                    return Err(MathError::at("TtAnd di un operando che non è una relazione", id));
+                };
+                self.relation(ev, t, out)?;
+            }
+            return Ok(());
+        }
+        let (a, b) = (ev.operand(&l)?, ev.operand(&r)?);
+        let diff = |x: &Tens<T>, y: &Tens<T>| -> Result<Tens<T>, MathError> {
+            let shape = crate::tensor::broadcast_shape(&x.shape, &y.shape).map_err(|m| MathError::at(m, id))?;
+            let n: usize = shape.iter().product();
+            let pick = |t: &Tens<T>, i: usize| t.data[if t.data.len() == 1 { 0 } else { i }].clone();
+            if (x.data.len() != 1 && x.data.len() != n) || (y.data.len() != 1 && y.data.len() != n) {
+                return Err(MathError::at(
+                    format!("forme {:?} e {:?} non confrontabili", x.shape, y.shape),
+                    id,
+                ));
+            }
+            let data = (0..n)
+                .map(|i| pick(x, i).sub(&pick(y, i)))
+                .collect::<Result<_, _>>()
+                .map_err(|m| MathError::at(m, id))?;
+            Ok(Tens { shape, data })
+        };
+        let (g, rel) = match ty.as_str() {
+            "TtLessEqual" => (diff(&a, &b)?, Rel::LessEqual),
+            "TtLessThan" => (diff(&a, &b)?, Rel::Less),
+            "TtGreaterEqual" => (diff(&b, &a)?, Rel::LessEqual),
+            "TtGreaterThan" => (diff(&b, &a)?, Rel::Less),
+            "TtEquality" => (diff(&a, &b)?, Rel::Equal),
+            "TtNotEqual" => (diff(&a, &b)?, Rel::NotEqual),
+            other => return Err(MathError::at(format!("vincolo di tipo {other} non supportato"), id)),
+        };
+        out.push(Relation {
+            g,
+            rel,
+            record: id.to_string(),
+        });
+        Ok(())
+    }
+
+    /// The starting point: `starting from`, else 0 clamped into the bounds.
+    pub fn start(&self) -> Vec<f64> {
+        let given = self.view.linked_vector("MmdpInitialCondition");
+        let mut x = Vec::with_capacity(self.n);
+        for (k, u) in self.unknowns.iter().enumerate() {
+            let size: usize = u.shape.iter().product();
+            for i in 0..size {
+                let v = given.as_ref().and_then(|g| g.get(k).copied()).unwrap_or(0.0);
+                let (lo, hi) = self.bounds[u.offset + i];
+                x.push(v.clamp(lo, hi));
+            }
+        }
+        x
+    }
+
+    /// The outputs of a solution: each unknown with its shape, and `objective`.
+    pub fn outputs(&self, x: &[f64], status: &str) -> Result<Outputs, MathError> {
+        let mut out = Outputs {
+            status: Some(status.to_string()),
+            ..Default::default()
+        };
+        for u in &self.unknowns {
+            let size: usize = u.shape.iter().product();
+            out.tensors.insert(
+                u.name.clone(),
+                TensorData {
+                    shape: u.shape.clone(),
+                    data: x[u.offset..u.offset + size].to_vec(),
+                },
+            );
+        }
+        if self.objective.is_some() {
+            let mut ev = self.eval_at::<f64>(x);
+            let f = self.objective_at(&mut ev)?;
+            out.tensors.insert(
+                "objective".into(),
+                TensorData {
+                    shape: Vec::new(),
+                    data: vec![f],
+                },
+            );
+        }
+        Ok(out)
+    }
+
+    /// A required default of the seed (ADR 0007).
+    pub fn default(&self, def: &str) -> Result<f64, MathError> {
+        self.view
+            .default_of(def)
+            .ok_or_else(|| MathError::new(format!("il seed non dà il default di {def}")))
+    }
+}
+
+/// Values by symbol of the computed symbols a caller asked for besides the unknowns.
+pub fn computed_outputs(
+    view: &ModelView<'_>,
+    requested: &[String],
+    x_overrides: HashMap<String, Tens<f64>>,
+    out: &mut Outputs,
+) -> Result<(), MathError> {
+    let mut ev: Eval<'_, '_, f64> = Eval::new(view);
+    ev.overrides = x_overrides;
+    for name in requested {
+        if out.tensors.contains_key(name) {
+            continue;
+        }
+        let v = crate::evaluate_symbol(view, &mut ev, name)?;
+        out.tensors.insert(name.clone(), v);
+    }
+    Ok(())
+}

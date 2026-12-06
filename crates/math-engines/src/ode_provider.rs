@@ -1,171 +1,450 @@
-//! Pure-Rust ODE solver interpreting IR directly without JIT (`MmsmDiffsol`, D7, T5.8).
-//!
-//! Provides classical RK4 (for non-stiff ODEs like the damped oscillator) and
-//! adaptive/implicit backward-Euler / BDF-1 with Newton iteration (for stiff systems like Robertson).
+//! `MmsmDiffsol` (T5.8, D7): initial value problems with diffsol, without DiffSL. The system comes from the model's
+//! equations (`TpEquation`): the left side is a time derivative `ẋ` (`TtTimeDerivative` of a symbol), the right side
+//! a DAG read with [`Eval`]. A derivative of order k is brought to first order: the states are `x, ẋ, …, x⁽ᵏ⁻¹⁾`,
+//! in the order of the equations (Language.md, `starting from`). The right side is evaluated in `f64`; the
+//! Jacobian-vector product `J v` is exact, one pass with [`Dual`] numbers along `v`. `MmsmOdeBdf` is diffsol's BDF
+//! with a dense LU (stiff systems), `MmsmOdeRungeKutta` its Tsitouras 5(4).
 
-/// Integrates `dy/dt = f(t, y)` over `[t0, t1]` with fixed-step RK4.
-pub fn integrate_rk4<F>(
-    t0: f64,
-    t1: f64,
-    y0: &[f64],
-    steps: usize,
-    mut rhs: F,
-) -> Vec<(f64, Vec<f64>)>
-where
-    F: FnMut(f64, &[f64]) -> Vec<f64>,
-{
-    let h = (t1 - t0) / (steps as f64);
-    let n = y0.len();
-    let mut y = y0.to_vec();
-    let mut t = t0;
-    let mut trace = Vec::with_capacity(steps + 1);
-    trace.push((t, y.clone()));
+use crate::eval::{Dual, Elem, Eval, Tens};
+use crate::model::{ModelView, Operand};
+use crate::tensor::TensorData;
+use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget};
+use diffsol::{NalgebraLU, NalgebraMat, OdeBuilder, OdeSolverMethod, OdeSolverStopReason, Vector};
+use math_ir::MathIr;
+use std::cell::RefCell;
 
-    for _ in 0..steps {
-        let k1 = rhs(t, &y);
-        let y2: Vec<f64> = (0..n).map(|i| y[i] + 0.5 * h * k1[i]).collect();
-        let k2 = rhs(t + 0.5 * h, &y2);
-        let y3: Vec<f64> = (0..n).map(|i| y[i] + 0.5 * h * k2[i]).collect();
-        let k3 = rhs(t + 0.5 * h, &y3);
-        let y4: Vec<f64> = (0..n).map(|i| y[i] + h * k3[i]).collect();
-        let k4 = rhs(t + h, &y4);
-        for i in 0..n {
-            y[i] += (h / 6.0) * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]);
-        }
-        t += h;
-        trace.push((t, y.clone()));
+pub struct DiffsolProvider;
+
+impl MathProvider for DiffsolProvider {
+    fn engine(&self) -> &'static str {
+        "MmsmDiffsol"
     }
-    trace
+
+    fn version(&self) -> &'static str {
+        "diffsol 0.20"
+    }
+
+    fn capabilities(&self) -> &[&'static str] {
+        &[
+            "TtEquality",
+            "TtTimeDerivative",
+            "TtTensorAdd",
+            "TtTensorSub",
+            "TtTensorMul",
+            "TtTensorDiv",
+            "TtTensorNeg",
+            "TtTensorPow",
+            "TtTensorSqrt",
+            "TtTensorExp",
+            "TtTensorLog",
+            "TtTensorCos",
+            "TtTensorSin",
+            "TtTensorTanh",
+            "TtTensorAbs",
+        ]
+    }
+
+    fn compile(&self, ir: &MathIr, plan: &PlanRequest) -> Result<Box<dyn Plan>, MathError> {
+        let view = ModelView::new(ir, plan.model_id.as_deref())?;
+        match view.method.as_deref() {
+            Some("MmsmOdeBdf" | "MmsmOdeRungeKutta") => {}
+            other => {
+                return Err(MathError::at(
+                    format!("diffsol non ha un solutore per il metodo {other:?}"),
+                    &view.model_id,
+                ));
+            }
+        }
+        crate::require_capabilities(&view, self)?;
+        OdeSystem::new(&view)?;
+        Ok(Box::new(DiffsolPlan {
+            ir: ir.clone(),
+            request: plan.clone(),
+        }))
+    }
 }
 
-/// Integrates a stiff ODE `dy/dt = f(t, y)` with implicit Backward Euler + finite-difference Newton.
-pub fn integrate_bdf_stiff<F>(
-    t0: f64,
-    t1: f64,
-    y0: &[f64],
-    steps: usize,
-    mut rhs: F,
-) -> Vec<(f64, Vec<f64>)>
-where
-    F: FnMut(f64, &[f64]) -> Vec<f64>,
-{
-    let h = (t1 - t0) / (steps as f64);
-    let n = y0.len();
-    let mut y = y0.to_vec();
-    let mut t = t0;
-    let mut trace = Vec::with_capacity(steps + 1);
-    trace.push((t, y.clone()));
+struct DiffsolPlan {
+    ir: MathIr,
+    request: PlanRequest,
+}
 
-    for _ in 0..steps {
-        let t_next = t + h;
-        let y_prev = y.clone();
-        let mut y_curr = y.clone();
-        for _iter in 0..12 {
-            let f_val = rhs(t_next, &y_curr);
-            let mut g = vec![0.0; n];
-            let mut norm = 0.0;
-            for i in 0..n {
-                g[i] = y_curr[i] - y_prev[i] - h * f_val[i];
-                norm += g[i] * g[i];
-            }
-            if norm.sqrt() < 1e-12 {
-                break;
-            }
-            // Numerical Jacobian I - h * J
-            let mut mat = vec![vec![0.0; n]; n];
-            let eps = 1e-7;
-            for j in 0..n {
-                let mut y_pert = y_curr.clone();
-                y_pert[j] += eps;
-                let f_pert = rhs(t_next, &y_pert);
-                for i in 0..n {
-                    let df_ij = (f_pert[i] - f_val[i]) / eps;
-                    mat[i][j] = (if i == j { 1.0 } else { 0.0 }) - h * df_ij;
+/// One state: symbol `name` derived `order` times.
+#[derive(Debug, Clone)]
+pub struct State {
+    pub symbol: String,
+    pub record: String,
+    pub order: usize,
+}
+
+impl State {
+    /// `x`, `ẋ`, `ẍ`, then `x⁽ᵏ⁾` with combining dots.
+    pub fn name(&self) -> String {
+        match self.order {
+            0 => self.symbol.clone(),
+            1 => format!("{}\u{307}", self.symbol),
+            2 => format!("{}\u{308}", self.symbol),
+            k => format!("{}^({k})", self.symbol),
+        }
+    }
+}
+
+/// The first-order system of a model's equations.
+pub struct OdeSystem {
+    pub states: Vec<State>,
+    /// For each state, what its derivative is: the next state, or the right side of an equation.
+    derivative: Vec<Derivative>,
+    /// `TtTimeDerivative` transformations and the state they stand for on a right side.
+    derivative_nodes: Vec<(String, usize)>,
+    /// The record of `t` and its interval.
+    pub time: (String, f64, f64),
+}
+
+enum Derivative {
+    State(usize),
+    Rhs(crate::model::OperandRef, String),
+}
+
+/// `(symbol record, order)` of a chain of `TtTimeDerivative` ending in a parameter.
+fn derivative_chain(view: &ModelView<'_>, id: &str) -> Option<(String, usize)> {
+    let ty = view.transformation(id)?.get("transformationTypeEnumId")?;
+    if ty != "TtTimeDerivative" {
+        return None;
+    }
+    let op = view.operands(id).first()?;
+    match &op.operand {
+        Operand::Parameter(p) => Some((p.clone(), 1)),
+        Operand::Transformation(t) => derivative_chain(view, t).map(|(p, k)| (p, k + 1)),
+        _ => None,
+    }
+}
+
+/// Is the model a system of ODEs: does it link equations with a time derivative on the left?
+pub fn is_ode(view: &ModelView<'_>) -> bool {
+    OdeSystem::equations(view).iter().any(|(_, l, _)| l.is_some())
+}
+
+impl OdeSystem {
+    /// `(equation, (state record, order) of the left side, right side)` for each linked `TpEquation`.
+    #[allow(clippy::type_complexity)]
+    fn equations(view: &ModelView<'_>) -> Vec<(String, Option<(String, usize)>, Option<crate::model::OperandRef>)> {
+        view.linked_transformations()
+            .into_iter()
+            .filter(|t| {
+                view.transformation(t)
+                    .and_then(|a| a.get("purposeEnumId"))
+                    .map(String::as_str)
+                    == Some("TpEquation")
+            })
+            .map(|t| {
+                let ops = view.operands(&t);
+                let left = ops.iter().find(|o| o.role == "TotLeft").and_then(|o| match &o.operand {
+                    Operand::Transformation(d) => derivative_chain(view, d),
+                    _ => None,
+                });
+                let right = ops.iter().find(|o| o.role == "TotRight").cloned();
+                (t, left, right)
+            })
+            .collect()
+    }
+
+    pub fn new(view: &ModelView<'_>) -> Result<Self, MathError> {
+        let mut states: Vec<State> = Vec::new();
+        let mut rhs: Vec<(String, usize, crate::model::OperandRef, String)> = Vec::new();
+        for (t, left, right) in Self::equations(view) {
+            let Some((record, order)) = left else {
+                return Err(MathError::at(
+                    "equazione senza derivata nel tempo a sinistra: diffsol integra `ẋ = f(x, t)`",
+                    &t,
+                ));
+            };
+            let right = right.ok_or_else(|| MathError::at("equazione senza lato destro", &t))?;
+            let symbol = view
+                .symbol_of_record(&record)
+                .map(|s| s.name.clone())
+                .ok_or_else(|| MathError::at(format!("{record} non è un simbolo del modello"), &t))?;
+            for k in 0..order {
+                if !states.iter().any(|s| s.record == record && s.order == k) {
+                    states.push(State {
+                        symbol: symbol.clone(),
+                        record: record.clone(),
+                        order: k,
+                    });
                 }
             }
-            let delta = solve_small_linear(mat, &g);
-            for i in 0..n {
-                y_curr[i] -= delta[i];
+            if rhs.iter().any(|(r, o, _, _)| *r == record && *o == order) {
+                return Err(MathError::at(
+                    format!("due equazioni danno la derivata di `{symbol}`"),
+                    &t,
+                ));
+            }
+            rhs.push((record, order, right, t));
+        }
+        if states.is_empty() {
+            return Err(MathError::at(
+                "il modello non ha equazioni differenziali",
+                &view.model_id,
+            ));
+        }
+        let mut derivative = Vec::with_capacity(states.len());
+        for s in &states {
+            let next = states
+                .iter()
+                .position(|n| n.record == s.record && n.order == s.order + 1);
+            match (
+                next,
+                rhs.iter().find(|(r, o, _, _)| *r == s.record && *o == s.order + 1),
+            ) {
+                (Some(n), _) => derivative.push(Derivative::State(n)),
+                (None, Some((_, _, op, t))) => derivative.push(Derivative::Rhs(op.clone(), t.clone())),
+                (None, None) => {
+                    return Err(MathError::at(
+                        format!("nessuna equazione dà la derivata di `{}`", s.name()),
+                        &view.model_id,
+                    ));
+                }
             }
         }
-        y = y_curr;
-        t = t_next;
-        trace.push((t, y.clone()));
+        let mut derivative_nodes = Vec::new();
+        if let Some(ts) = view.ir.entities.get("moqui.math.Transformation") {
+            for id in ts.keys() {
+                if let Some((record, order)) = derivative_chain(view, id)
+                    && let Some(i) = states.iter().position(|s| s.record == record && s.order == order)
+                {
+                    derivative_nodes.push((id.clone(), i));
+                }
+            }
+        }
+        let t = view.symbol("t").ok_or_else(|| {
+            MathError::at(
+                "manca la variabile indipendente: dichiarare `let t ∈ [t₀, t₁]`",
+                &view.def_id,
+            )
+        })?;
+        let def = view
+            .parameter_def(&t.record)
+            .and_then(|d| view.record("moqui.math.ParameterDef", d));
+        let bound = |f: &str| def.and_then(|a| a.get(f)).and_then(|v| v.parse::<f64>().ok());
+        let (Some(t0), Some(t1)) = (bound("minValue"), bound("maxValue")) else {
+            return Err(MathError::at(
+                "l'intervallo di `t` non è chiuso: dichiarare `let t ∈ [t₀, t₁]`",
+                &t.record,
+            ));
+        };
+        if t1 <= t0 {
+            return Err(MathError::at(
+                format!("intervallo di `t` vuoto: [{t0}, {t1}]"),
+                &t.record,
+            ));
+        }
+        Ok(Self {
+            states,
+            derivative,
+            derivative_nodes,
+            time: (t.record.clone(), t0, t1),
+        })
     }
-    trace
+
+    /// `dy/dt` at `(t, y)`, in the element type of the caller.
+    fn rhs<T: Elem>(&self, ev: &mut Eval<'_, '_, T>, t: f64, y: &[T]) -> Result<Vec<T>, MathError> {
+        ev.clear();
+        ev.overrides.clear();
+        ev.overrides.insert(self.time.0.clone(), Tens::scalar(T::constant(t)));
+        for (s, v) in self.states.iter().zip(y) {
+            if s.order == 0 {
+                ev.overrides.insert(s.record.clone(), Tens::scalar(v.clone()));
+            }
+        }
+        for (node, i) in &self.derivative_nodes {
+            ev.overrides.insert(node.clone(), Tens::scalar(y[*i].clone()));
+        }
+        let mut dy = Vec::with_capacity(y.len());
+        for d in &self.derivative {
+            match d {
+                Derivative::State(n) => dy.push(y[*n].clone()),
+                Derivative::Rhs(op, eq) => {
+                    let v = ev.operand(op)?;
+                    if v.data.len() != 1 {
+                        return Err(MathError::at(
+                            format!("lato destro di forma {:?}: diffsol integra stati scalari", v.shape),
+                            eq,
+                        ));
+                    }
+                    dy.push(v.data[0].clone());
+                }
+            }
+        }
+        Ok(dy)
+    }
 }
 
-fn solve_small_linear(mut a: Vec<Vec<f64>>, b: &[f64]) -> Vec<f64> {
-    let n = b.len();
-    let mut rhs = b.to_vec();
-    for i in 0..n {
-        let mut piv = i;
-        for r in (i + 1)..n {
-            if a[r][i].abs() > a[piv][i].abs() {
-                piv = r;
-            }
+/// Steps `solver` to the end of the interval and samples the solution at `ts`.
+fn sample<'a, Eqn, S>(
+    mut solver: S,
+    ts: &[f64],
+    budget: &RunBudget,
+    error: &RefCell<Option<MathError>>,
+) -> Result<Vec<Vec<f64>>, MathError>
+where
+    Eqn: diffsol::OdeEquations<T = f64> + 'a,
+    S: OdeSolverMethod<'a, Eqn>,
+{
+    let fail = |e: diffsol::error::DiffsolError| {
+        error
+            .borrow_mut()
+            .take()
+            .unwrap_or_else(|| MathError::new(format!("diffsol: {e}")))
+    };
+    let t1 = *ts.last().expect("samples");
+    solver.set_stop_time(t1).map_err(fail)?;
+    let mut out = Vec::with_capacity(ts.len());
+    loop {
+        budget.check()?;
+        let reason = solver.step().map_err(fail)?;
+        if let Some(e) = error.borrow_mut().take() {
+            return Err(e);
         }
-        a.swap(i, piv);
-        rhs.swap(i, piv);
-        let div = a[i][i];
-        if div.abs() < 1e-18 {
-            continue;
+        let now = solver.state().t;
+        while out.len() < ts.len() && ts[out.len()] <= now {
+            let t = ts[out.len()];
+            let y = if t == now {
+                solver.state().y.clone_as_vec()
+            } else {
+                solver.interpolate(t).map_err(fail)?.clone_as_vec()
+            };
+            out.push(y);
         }
-        for r in (i + 1)..n {
-            let factor = a[r][i] / div;
-            for c in i..n {
-                a[r][c] -= factor * a[i][c];
-            }
-            rhs[r] -= factor * rhs[i];
+        if matches!(reason, OdeSolverStopReason::TstopReached) || out.len() == ts.len() {
+            break;
         }
     }
-    let mut x = vec![0.0; n];
-    for i in (0..n).rev() {
-        let mut s = rhs[i];
-        for c in (i + 1)..n {
-            s -= a[i][c] * x[c];
-        }
-        x[i] = if a[i][i].abs() < 1e-18 { 0.0 } else { s / a[i][i] };
+    while out.len() < ts.len() {
+        out.push(solver.state().y.clone_as_vec());
     }
-    x
+    Ok(out)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn damped_oscillator_matches_closed_form_within_1e6() {
-        // zeta = 0.12, omega_n = 4, A = 1
-        // x'' + 2*zeta*omega_n*x' + omega_n^2*x = 0, x(0) = 1, x'(0) = -zeta*omega_n
-        let zeta = 0.12_f64;
-        let omega_n = 4.0_f64;
-        let omega_d = omega_n * (1.0 - zeta * zeta).sqrt();
-        let trace = integrate_rk4(0.0, 10.0, &[1.0, -zeta * omega_n], 2000, |_t, y| {
-            vec![y[1], -2.0 * zeta * omega_n * y[1] - omega_n * omega_n * y[0]]
-        });
-        let mut max_err = 0.0_f64;
-        for (t, y) in &trace {
-            let exact = (-zeta * omega_n * t).exp() * (omega_d * t).cos();
-            max_err = max_err.max((y[0] - exact).abs());
+impl Plan for DiffsolPlan {
+    fn execute(&mut self, inputs: &Inputs, budget: &RunBudget) -> Result<Outputs, MathError> {
+        let mut view = ModelView::new(&self.ir, self.request.model_id.as_deref())?;
+        view.set_defaults(self.request.defaults.clone());
+        view.bind_inputs(inputs)?;
+        let system = OdeSystem::new(&view)?;
+        let n = system.states.len();
+        let y0 = view.linked_vector("MmdpInitialCondition").ok_or_else(|| {
+            MathError::at(
+                "manca lo stato iniziale: `starting from` con un valore per ogni stato",
+                &view.model_id,
+            )
+        })?;
+        if y0.len() != n {
+            let names: Vec<String> = system.states.iter().map(State::name).collect();
+            return Err(MathError::at(
+                format!(
+                    "lo stato iniziale ha {} valori, gli stati sono {n}: {}",
+                    y0.len(),
+                    names.join(", ")
+                ),
+                &view.model_id,
+            ));
         }
-        assert!(max_err < 1e-6, "max_err = {max_err}");
-    }
+        let default = |d: &str| {
+            view.default_of(d)
+                .ok_or_else(|| MathError::new(format!("il seed non dà il default di {d}")))
+        };
+        let (rtol, atol, count) = (
+            default("OdeRelTol")?,
+            default("OdeAbsTol")?,
+            default("OdeSampleCount")? as usize,
+        );
+        if count < 2 {
+            return Err(MathError::new("OdeSampleCount deve essere almeno 2"));
+        }
+        let (_, t0, t1) = system.time.clone();
+        let ts: Vec<f64> = (0..count)
+            .map(|i| t0 + (t1 - t0) * i as f64 / (count - 1) as f64)
+            .collect();
 
-    #[test]
-    fn stiff_robertson_problem_conserves_mass() {
-        // y1' = -0.04 y1 + 1e4 y2 y3
-        // y2' =  0.04 y1 - 1e4 y2 y3 - 3e7 y2^2
-        // y3' =  3e7 y2^2
-        let trace = integrate_bdf_stiff(0.0, 0.4, &[1.0, 0.0, 0.0], 400, |_t, y| {
-            let dy1 = -0.04 * y[0] + 1e4 * y[1] * y[2];
-            let dy3 = 3e7 * y[1] * y[1];
-            let dy2 = -dy1 - dy3;
-            vec![dy1, dy2, dy3]
-        });
-        let (_, y_end) = trace.last().unwrap();
-        let mass = y_end[0] + y_end[1] + y_end[2];
-        assert!((mass - 1.0).abs() < 1e-9, "mass = {mass}");
-        assert!(y_end[0] > 0.98 && y_end[0] < 0.99);
+        // the closures report an evaluation error here: diffsol's callbacks cannot fail
+        let error: RefCell<Option<MathError>> = RefCell::new(None);
+        let ev_f: RefCell<Eval<'_, '_, f64>> = RefCell::new(Eval::new(&view));
+        let ev_d: RefCell<Eval<'_, '_, Dual>> = RefCell::new(Eval::new(&view));
+        let rhs = |x: &[f64], _p: &[f64], t: f64, y: &mut [f64]| match system.rhs(&mut ev_f.borrow_mut(), t, x) {
+            Ok(v) => y.copy_from_slice(&v),
+            Err(e) => {
+                error.borrow_mut().get_or_insert(e);
+                y.fill(f64::NAN);
+            }
+        };
+        let jac = |x: &[f64], _p: &[f64], t: f64, v: &[f64], y: &mut [f64]| {
+            let xd: Vec<Dual> = x.iter().zip(v).map(|(x, v)| Dual { v: *x, d: *v }).collect();
+            match system.rhs(&mut ev_d.borrow_mut(), t, &xd) {
+                Ok(f) => {
+                    for (yi, fi) in y.iter_mut().zip(f) {
+                        *yi = fi.d;
+                    }
+                }
+                Err(e) => {
+                    error.borrow_mut().get_or_insert(e);
+                    y.fill(f64::NAN);
+                }
+            }
+        };
+        let init = |_p: &[f64], _t: f64, y: &mut [f64]| y.copy_from_slice(&y0);
+        let problem = OdeBuilder::<NalgebraMat<f64>>::new()
+            .t0(t0)
+            .rtol(rtol)
+            .atol([atol])
+            .rhs_implicit(rhs, jac)
+            .init(init, n)
+            .build()
+            .map_err(|e| MathError::new(format!("diffsol: {e}")))?;
+        let method = view.method.clone().unwrap_or_default();
+        let fail = |e: diffsol::error::DiffsolError| MathError::new(format!("diffsol: {e}"));
+        let (ys, note) = if method == "MmsmOdeBdf" {
+            (
+                sample(problem.bdf::<NalgebraLU<f64>>().map_err(fail)?, &ts, budget, &error)?,
+                "BDF, LU densa, J·v esatto (numeri duali)",
+            )
+        } else {
+            (
+                sample(problem.tsit45().map_err(fail)?, &ts, budget, &error)?,
+                "Tsitouras 5(4)",
+            )
+        };
+        let mut out = Outputs {
+            status: Some("Solved".into()),
+            ..Default::default()
+        };
+        out.tensors.insert(
+            "t".into(),
+            TensorData {
+                shape: vec![count],
+                data: ts,
+            },
+        );
+        for (i, s) in system.states.iter().enumerate() {
+            out.tensors.insert(
+                s.name(),
+                TensorData {
+                    shape: vec![count],
+                    data: ys.iter().map(|y| y[i]).collect(),
+                },
+            );
+        }
+        out.messages.push(format!(
+            "diffsol: {note}, rtol {rtol:e}, atol {atol:e}, {count} campioni su [{t0}, {t1}]"
+        ));
+        Ok(out)
+    }
+}
+
+/// The outputs of an ODE model when the caller names none: `t` and the states.
+pub fn ode_outputs(view: &ModelView<'_>) -> Vec<String> {
+    match OdeSystem::new(view) {
+        Ok(s) => std::iter::once("t".to_string())
+            .chain(s.states.iter().map(State::name))
+            .collect(),
+        Err(_) => Vec::new(),
     }
 }

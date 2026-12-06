@@ -2336,6 +2336,15 @@ impl<'a> Lowerer<'a> {
         let ttype = info.enum_id.clone();
         let mut args: Vec<(&str, Arg<'_>)> = Vec::new();
         for a in data_args {
+            if let Some(name) = &a.name {
+                // a name before `;` would be dropped: roles and parameters follow the `;`
+                self.span = a.span;
+                self.error(
+                    codes::UNKNOWN_ROLE,
+                    format!("`{name} = …` is a role or parameter: write it after `;`, as `{callee}(…; {name} = …)`"),
+                );
+                continue;
+            }
             args.push(("TotSingle", Arg::Expr(&a.value)));
         }
         // Sobel_x / Sobel_y: the direction is the operation's parameters
@@ -3303,6 +3312,18 @@ fn const_num(e: &ExprAst) -> Option<f64> {
         ExprAst::Unary {
             op: UnOp::Neg, expr, ..
         } => const_num(expr).map(|v| -v),
+        // `10¹¹`, `3·10⁷`, `1/2`: arithmetic of numbers is a number
+        ExprAst::Binary { op, left, right, .. } => {
+            let (a, b) = (const_num(left)?, const_num(right)?);
+            match op {
+                BinOp::Add => Some(a + b),
+                BinOp::Sub => Some(a - b),
+                BinOp::Mul | BinOp::Dot => Some(a * b),
+                BinOp::Div if b != 0.0 => Some(a / b),
+                BinOp::Pow => Some(a.powf(b)),
+                _ => None,
+            }
+        }
         _ => None,
     }
 }

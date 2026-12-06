@@ -1,0 +1,438 @@
+//! Each provider from `.math` text (Correzioni D): the DAG compiled to the engine's problem and solved.
+
+mod common;
+use common::{corpus, ir_of};
+use math_engines::tensor::TensorData;
+use math_engines::{Inputs, MathError, Outputs, PlanRequest, ProviderRegistry, RunBudget};
+use std::collections::HashMap;
+use std::path::Path;
+
+/// The seed's defaults (ADR 0007), as the service passes them.
+fn defaults() -> HashMap<String, f64> {
+    let component = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    math_lang::vocab::seed::SeedVocabulary::load_from_component_dir(&component)
+        .unwrap()
+        .parameter_defaults()
+}
+
+fn run_on(engine: &str, src: &str, inputs: Inputs, outputs: &[&str]) -> Result<Outputs, MathError> {
+    let ir = ir_of(src);
+    let req = PlanRequest {
+        outputs: outputs.iter().map(|s| s.to_string()).collect(),
+        defaults: defaults(),
+        ..Default::default()
+    };
+    let reg = ProviderRegistry::with_builtin_pure_rust();
+    let mut plan = reg
+        .get(engine)
+        .unwrap_or_else(|| panic!("{engine} non registrata"))
+        .compile(&ir, &req)?;
+    plan.execute(&inputs, &RunBudget::new(60, 1 << 30))
+}
+
+fn scalar(out: &Outputs, name: &str) -> f64 {
+    let t = out
+        .tensors
+        .get(name)
+        .unwrap_or_else(|| panic!("manca {name}: {:?}", out.tensors.keys()));
+    assert_eq!(t.data.len(), 1, "{name}: {t:?}");
+    t.data[0]
+}
+
+fn close(a: f64, b: f64, tol: f64) -> bool {
+    (a - b).abs() <= tol * (1.0 + b.abs())
+}
+
+// ── Clarabel ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn clarabel_ortools_lp_is_34_at_6_4() {
+    let src = corpus("ortools_lp.math").replace("solved by Simplex", "solved by InteriorPoint");
+    let out = run_on("MmsmClarabel", &src, Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Solved"));
+    assert!(
+        close(scalar(&out, "x"), 6.0, 1e-7) && close(scalar(&out, "y"), 4.0, 1e-7),
+        "{:?}",
+        out.tensors
+    );
+    assert!(close(scalar(&out, "objective"), 34.0, 1e-7));
+}
+
+#[test]
+fn clarabel_energy_dispatch_is_minus_24_at_4_2() {
+    let out = run_on("MmsmClarabel", &corpus("energy_dispatch.math"), Inputs::default(), &[]).unwrap();
+    assert!(
+        close(scalar(&out, "p"), 4.0, 1e-6) && close(scalar(&out, "e"), 2.0, 1e-6),
+        "{:?}",
+        out.tensors
+    );
+    assert!(close(scalar(&out, "objective"), -24.0, 1e-7));
+}
+
+const PRODUCTION_SCALAR: &str = "definition Production2 \"Two products\" : LinearProgram, Optimisation
+
+  max_{x₁ ∈ [0, 40], x₂ ∈ [0, 50]}  40 x₁ + 30 x₂
+  s.t.
+    machineA:  2 x₁ + x₂ ≤ 100
+    machineB:  x₁ + 2 x₂ ≤ 80
+
+model production2 ≔ Production2 solved by InteriorPoint
+";
+
+#[test]
+fn clarabel_production_plan_scalar_is_2200_at_40_20() {
+    let out = run_on("MmsmClarabel", PRODUCTION_SCALAR, Inputs::default(), &[]).unwrap();
+    assert!(
+        close(scalar(&out, "x₁"), 40.0, 1e-6) && close(scalar(&out, "x₂"), 20.0, 1e-6),
+        "{:?}",
+        out.tensors
+    );
+    assert!(close(scalar(&out, "objective"), 2200.0, 1e-7));
+}
+
+#[test]
+fn clarabel_production_plan_indexed_is_2200_at_40_20() {
+    let src = corpus("production_plan.math").replace("solved by Simplex", "solved by InteriorPoint");
+    let out = run_on("MmsmClarabel", &src, Inputs::default(), &[]).unwrap();
+    let x = &out.tensors["x"];
+    assert_eq!(x.shape, vec![2]);
+    assert!(close(x.data[0], 40.0, 1e-6) && close(x.data[1], 20.0, 1e-6), "{x:?}");
+    assert!(close(scalar(&out, "objective"), 2200.0, 1e-7));
+}
+
+#[test]
+fn clarabel_infeasible_is_a_status_not_an_error() {
+    let src = "definition NoPoint \"No point\" : LinearProgram, Optimisation
+
+  min_{x ∈ ℝ}  x
+  s.t.
+    low:   x ≥ 2
+    high:  x ≤ 1
+
+model nopoint ≔ NoPoint solved by InteriorPoint
+";
+    let out = run_on("MmsmClarabel", src, Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Infeasible"));
+    assert!(out.tensors.is_empty());
+}
+
+// ── argmin ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+fn rosenbrock(method: &str) -> String {
+    format!(
+        "definition Rosenbrock \"Rosenbrock\" : Nlp, Optimisation
+
+  min_{{x, y ∈ ℝ}}  (1 − x)² + 100 (y − x²)²
+
+model rosen ≔ Rosenbrock solved by {method}
+  starting from x = −1.2, y = 1
+"
+    )
+}
+
+#[test]
+fn argmin_rosenbrock_lbfgs_reaches_1_1_within_1e_6() {
+    let out = run_on("MmsmArgmin", &rosenbrock("QuasiNewton"), Inputs::default(), &[]).unwrap();
+    let (x, y) = (scalar(&out, "x"), scalar(&out, "y"));
+    assert!((x - 1.0).abs() < 1e-6 && (y - 1.0).abs() < 1e-6, "({x}, {y})");
+}
+
+#[test]
+fn argmin_rosenbrock_nelder_mead_reaches_1_1_within_1e_4() {
+    let out = run_on("MmsmArgmin", &rosenbrock("NelderMead"), Inputs::default(), &[]).unwrap();
+    let (x, y) = (scalar(&out, "x"), scalar(&out, "y"));
+    assert!((x - 1.0).abs() < 1e-4 && (y - 1.0).abs() < 1e-4, "({x}, {y})");
+}
+
+#[test]
+fn argmin_refuses_a_constrained_problem() {
+    let src = corpus("energy_dispatch.math").replace("solved by InteriorPoint", "solved by QuasiNewton");
+    let err = run_on("MmsmArgmin", &src, Inputs::default(), &[]).unwrap_err();
+    assert!(
+        err.message.contains("dominio limitato") || err.message.contains("senza vincoli"),
+        "{}",
+        err.message
+    );
+}
+
+// ── Pumpkin ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+fn sub(i: usize) -> String {
+    i.to_string()
+        .chars()
+        .map(|c| char::from_u32(0x2080 + c.to_digit(10).unwrap()).unwrap())
+        .collect()
+}
+
+/// n queens, one per column: `qᵢ` is the row of the queen of column i.
+fn queens(n: usize) -> String {
+    let vars: Vec<String> = (1..=n).map(|i| format!("q{}", sub(i))).collect();
+    let mut s = format!(
+        "definition Queens{n} \"{n} queens\" : Cp, Optimisation\n\n  min_{{{} ∈ ℤ}}  0\n  s.t.\n",
+        vars.join(", ")
+    );
+    for v in &vars {
+        s.push_str(&format!("    1 ≤ {v} ≤ {n}\n"));
+    }
+    for i in 0..n {
+        for j in i + 1..n {
+            let d = j - i;
+            s.push_str(&format!(
+                "    {a} ≠ {b}\n    {a} − {b} ≠ {d}\n    {b} − {a} ≠ {d}\n",
+                a = vars[i],
+                b = vars[j]
+            ));
+        }
+    }
+    s.push_str(&format!(
+        "\nmodel queens{n} ≔ Queens{n} solved by ConstraintProgramming\n"
+    ));
+    s
+}
+
+#[test]
+fn pumpkin_8_queens_is_satisfiable_and_the_solution_holds() {
+    let out = run_on("MmsmPumpkin", &queens(8), Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Satisfiable"));
+    let q: Vec<i64> = (1..=8).map(|i| scalar(&out, &format!("q{}", sub(i))) as i64).collect();
+    for i in 0..8 {
+        assert!((1..=8).contains(&q[i]));
+        for j in i + 1..8 {
+            assert!(q[i] != q[j] && (q[i] - q[j]).abs() != (j - i) as i64, "{q:?}");
+        }
+    }
+}
+
+#[test]
+fn pumpkin_3_queens_is_unsatisfiable() {
+    let out = run_on("MmsmPumpkin", &queens(3), Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Unsatisfiable"));
+    assert!(out.tensors.is_empty());
+}
+
+#[test]
+fn pumpkin_optimises_a_linear_objective() {
+    let src = "definition Knap \"Small knapsack\" : Cp, Optimisation
+
+  max_{a, b ∈ ℤ}  3a + 2b
+  s.t.
+    0 ≤ a ≤ 5
+    0 ≤ b ≤ 5
+    room:  2a + b ≤ 7
+
+model knap ≔ Knap solved by ConstraintProgramming
+";
+    let out = run_on("MmsmPumpkin", src, Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Optimal"));
+    // a = 1, b = 5 gives 13; a = 2, b = 3 gives 12; a = 3, b = 1 gives 11
+    assert_eq!(scalar(&out, "objective"), 13.0);
+}
+
+// ── diffsol ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const OSCILLATOR: &str = "definition Oscillator \"Damped oscillator\" : ODEs, Analysis
+
+  let ζ ∈ [0, 1],  ωₙ ∈ ℝ₊
+  let t ∈ [0, 10]
+  let x, v ∈ ℝ
+
+  ẋ = v
+  v̇ = −2 ζ ωₙ v − ωₙ² x
+
+model osc ≔ Oscillator solved by OdeRungeKutta
+  where ζ = 0.12,  ωₙ = 4
+  starting from x = 1, v = 0
+";
+
+fn oscillator_closed_form(t: f64) -> f64 {
+    // x(0) = 1, ẋ(0) = 0: x = e^{−ζωt} (cos ω_d t + ζω/ω_d sin ω_d t)
+    let (z, w) = (0.12f64, 4.0f64);
+    let wd = w * (1.0 - z * z).sqrt();
+    (-z * w * t).exp() * ((wd * t).cos() + z * w / wd * (wd * t).sin())
+}
+
+fn check_oscillator(method: &str) {
+    let src = OSCILLATOR.replace("OdeRungeKutta", method);
+    let out = run_on("MmsmDiffsol", &src, Inputs::default(), &[]).unwrap();
+    let (t, x) = (&out.tensors["t"], &out.tensors["x"]);
+    assert_eq!(t.data.len(), 101);
+    assert_eq!((t.data[0], t.data[100]), (0.0, 10.0));
+    let worst = t
+        .data
+        .iter()
+        .zip(&x.data)
+        .map(|(t, x)| (x - oscillator_closed_form(*t)).abs())
+        .fold(0.0, f64::max);
+    assert!(worst < 1e-6, "{method}: errore massimo {worst:e}");
+}
+
+#[test]
+fn diffsol_oscillator_runge_kutta_matches_the_closed_form() {
+    check_oscillator("OdeRungeKutta");
+}
+
+#[test]
+fn diffsol_oscillator_bdf_matches_the_closed_form() {
+    check_oscillator("OdeBdf");
+}
+
+const ROBERTSON: &str = "definition Robertson \"Robertson chemical kinetics\" : ODEs, Analysis
+
+  let t ∈ [0, 10¹¹]
+  let y₁, y₂, y₃ ∈ ℝ
+
+  ẏ₁ = −0.04 y₁ + 10⁴ y₂ y₃
+  ẏ₂ = 0.04 y₁ − 10⁴ y₂ y₃ − 3·10⁷ y₂²
+  ẏ₃ = 3·10⁷ y₂²
+
+model robertson ≔ Robertson solved by OdeBdf
+  starting from y₁ = 1, y₂ = 0, y₃ = 0
+";
+
+#[test]
+fn diffsol_robertson_matches_the_published_values() {
+    let fixture: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/robertson_reference.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let out = run_on("MmsmDiffsol", ROBERTSON, Inputs::default(), &[]).unwrap();
+    let ts = &out.tensors["t"].data;
+    let ys = [
+        &out.tensors["y₁"].data,
+        &out.tensors["y₂"].data,
+        &out.tensors["y₃"].data,
+    ];
+    let points = fixture["points"].as_array().expect("points");
+    assert!(!points.is_empty());
+    for p in points {
+        let t = p["t"].as_f64().unwrap();
+        let k = ts
+            .iter()
+            .position(|s| (s - t).abs() < 1e-9)
+            .unwrap_or_else(|| panic!("t = {t} non campionato"));
+        for (i, y) in p["y"].as_array().unwrap().iter().enumerate() {
+            let y = y.as_f64().unwrap();
+            let rel = (ys[i][k] - y).abs() / y.abs();
+            assert!(
+                rel < 1e-4,
+                "t = {t}, y{}: {} contro {y} (relativo {rel:e})",
+                i + 1,
+                ys[i][k]
+            );
+        }
+    }
+}
+
+#[test]
+fn diffsol_initial_state_must_cover_every_state() {
+    let src = OSCILLATOR.replace("starting from x = 1, v = 0", "starting from x = 1");
+    let err = run_on("MmsmDiffsol", &src, Inputs::default(), &[]);
+    assert!(err.is_err());
+}
+
+// ── faer and the registry ──────────────────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn faer_matrix_product_matches_reference() {
+    let mut inputs = Inputs::default();
+    inputs.tensors.insert(
+        "A".into(),
+        TensorData::new(vec![2, 3], vec![1., 2., 3., 4., 5., 6.]).unwrap(),
+    );
+    let out = run_on("MmsmFaer", &corpus("matrix_product.math"), inputs, &["C"]).unwrap();
+    assert_eq!(out.tensors["C"].data, vec![58., 64., 139., 154.]);
+}
+
+#[test]
+fn faer_frobenius_norm_is_sqrt_70() {
+    let out = run_on("MmsmFaer", &decompositions_for_faer(), Inputs::default(), &["ν"]).unwrap();
+    assert!((scalar(&out, "ν") - 70f64.sqrt()).abs() < 1e-12);
+}
+
+/// `matrix_decompositions.math` without Tucker and the coordinate map, which faer does not run.
+fn decompositions_for_faer() -> String {
+    corpus("matrix_decompositions.math")
+        .lines()
+        .filter(|l| {
+            !["𝒯", "𝒢", "coordinate systems", "T_{world"]
+                .iter()
+                .any(|k| l.contains(k))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+const A4: [f64; 16] = [4., 1., 0., 0., 1., 4., 1., 0., 0., 1., 4., 1., 0., 0., 1., 4.];
+
+#[test]
+fn faer_svd_factors_rebuild_a() {
+    let out = run_on(
+        "MmsmFaer",
+        &decompositions_for_faer(),
+        Inputs::default(),
+        &["U", "Σ", "Vᵀ"],
+    )
+    .unwrap();
+    let (u, s, vt) = (&out.tensors["U"], &out.tensors["Σ"], &out.tensors["Vᵀ"]);
+    assert_eq!(
+        (u.shape.clone(), s.shape.clone(), vt.shape.clone()),
+        (vec![4, 4], vec![4, 4], vec![4, 4])
+    );
+    for i in 0..4 {
+        for j in 0..4 {
+            let a: f64 = (0..4)
+                .map(|k| u.data[i * 4 + k] * s.data[k * 4 + k] * vt.data[k * 4 + j])
+                .sum();
+            assert!((a - A4[i * 4 + j]).abs() < 1e-12, "A[{i},{j}] = {a}");
+        }
+    }
+    // A is symmetric positive definite: its singular values are its eigenvalues 4 + 2 cos(kπ/5)
+    let mut expected: Vec<f64> = (1..=4)
+        .map(|k| 4.0 + 2.0 * (k as f64 * std::f64::consts::PI / 5.0).cos())
+        .collect();
+    expected.sort_by(|a, b| b.partial_cmp(a).unwrap());
+    for k in 0..4 {
+        assert!((s.data[k * 4 + k] - expected[k]).abs() < 1e-12);
+    }
+}
+
+#[test]
+fn faer_extractions_of_a() {
+    let out = run_on(
+        "MmsmFaer",
+        &decompositions_for_faer(),
+        Inputs::default(),
+        &["d", "Aᵤ", "T", "A₁₁"],
+    )
+    .unwrap();
+    assert_eq!(out.tensors["d"].data, vec![4., 4., 4., 4.]);
+    assert_eq!(
+        out.tensors["Aᵤ"].data,
+        vec![4., 1., 0., 0., 0., 4., 1., 0., 0., 0., 4., 1., 0., 0., 0., 4.]
+    );
+    assert_eq!(out.tensors["T"].data, A4.to_vec());
+    assert_eq!(
+        (out.tensors["A₁₁"].shape.clone(), out.tensors["A₁₁"].data.clone()),
+        (vec![2, 2], vec![4., 1., 1., 4.])
+    );
+}
+
+#[test]
+fn faer_refuses_tucker_by_name_at_compile() {
+    let err = run_on(
+        "MmsmFaer",
+        &corpus("matrix_decompositions.math"),
+        Inputs::default(),
+        &["ν"],
+    )
+    .unwrap_err();
+    assert!(
+        err.message.contains("TtTensorDecomp non è un'operazione di MmsmFaer"),
+        "{}",
+        err.message
+    );
+    assert_eq!(err.record.as_deref(), Some("MatrixDecompositions_calG_U0_U1_U2"));
+}

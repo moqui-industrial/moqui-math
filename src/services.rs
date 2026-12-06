@@ -605,8 +605,10 @@ pub fn run_math_model(
             return Err(LibError::new(format!("run {run_id}: {message}")));
         }
     };
-    // never an empty result: every requested output is there
-    if let Some(missing) = outputs.iter().find(|o| !out.tensors.contains_key(*o)) {
+    // never an empty result: every requested output is there, unless the solver proved there is no solution
+    // (an infeasible or unsatisfiable model is an answer, with its status and no values)
+    let no_solution = matches!(out.status.as_deref(), Some("Infeasible" | "Unbounded" | "Unsatisfiable"));
+    if !no_solution && let Some(missing) = outputs.iter().find(|o| !out.tensors.contains_key(*o)) {
         let message = format!("output `{missing}` non prodotto da {engine}");
         finish_run(ec, &run_id, started, "MmetDiverged", Some(&message), &summary, None)?;
         return Err(LibError::new(format!("run {run_id}: {message}")));

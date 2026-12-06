@@ -33,10 +33,10 @@ before that review the table marked 70 of 81 rows "Ported" without a test that d
 | `src/test/groovy/org/moqui/math/criteria/MathCriteriaTest.groovy` | — | abbandonato (D1) — programmatic criteria replaced by MR-Moqui entity find |
 | `src/test/groovy/org/moqui/math/defaults/EngineDefaultsTest.groovy` | `MoquiConf.xml` `<method-engine>` + `src/services.rs` | da fare (M4) — method → engine is hard-coded; `<method-engine>` is not read |
 | `src/test/groovy/org/moqui/math/defaults/NoHardcodedDefaultsTest.groovy` | `crates/math-engines` (T5.1) | da fare (M5) — no scan for numeric literals in provider code; defaults are not read from `ParameterDef` |
-| `src/test/groovy/org/moqui/math/dl/DeclaredValuesReachTheKernelTest.groovy` | `crates/math-engines` | da fare (M5) — providers are not compiled from the IR, so declared values never reach a kernel |
+| `src/test/groovy/org/moqui/math/dl/DeclaredValuesReachTheKernelTest.groovy` | `crates/math-engines` | da fare (M5) — the declared RoPE base and PE timescale are tested (`recipes.rs`, θ 500 and timescale 100); LayerNorm/RMSNorm ε, exponent, softmax and reduction axes, attention scale are not |
 | `src/test/groovy/org/moqui/math/dl/DecoderOpsParityTest.groovy` | `crates/math-engines/src/tensor.rs` | da fare (M5) — about 10 of the 36 operations exist, none checked against `decoder_ops` |
 | `src/test/groovy/org/moqui/math/dl/DecoderParityTest.groovy` | `worker` (feature `libtorch`) | da fare (M7) — the feature has no dependency; `worker/src/engines.rs` has no LibTorch code |
-| `src/test/groovy/org/moqui/math/dl/DecompositionParityTest.groovy` | `crates/math-engines/src/decomp.rs` | da fare (M5) — 3 of 6 recipes (LayerNorm, RMSNorm, SDPA); MHA, PE, RoPE missing; no parity test |
+| `src/test/groovy/org/moqui/math/dl/DecompositionParityTest.groovy` | `crates/math-engines/src/decomp.rs` | portato — the six recipes run from `.math` text; MHA (in the Pre-LN block, float64 golden), PE and RoPE (each at two parameter values) within 1e-6: `crates/math-engines/tests/recipes.rs::multi_head_attention_in_the_pre_ln_block_matches_the_float64_golden`, `crates/math-engines/tests/recipes.rs::positional_encoding_and_rope_match_groovy_math` |
 | `src/test/groovy/org/moqui/math/dl/DeepLearningParityTest.groovy` | `worker` (feature `libtorch`) | da fare (M7) — no LibTorch engine |
 | `src/test/groovy/org/moqui/math/dl/DtypeParityTest.groovy` | `crates/math-engines/src/tensor.rs` | da fare (M5) — dtype reading covered by `npy_and_safetensors_parity_with_groovy_math_fixtures`; computation parity per dtype and refusal of mixed types missing |
 | `src/test/groovy/org/moqui/math/dl/Gpt2FusedAttentionTest.groovy` | `worker` (feature `libtorch`), acceptance | da fare (M7) — no LibTorch engine |
@@ -66,8 +66,8 @@ before that review the table marked 70 of 81 rows "Ported" without a test that d
 | `src/test/groovy/org/moqui/math/dsl/MatrixProductPrototypeTest.groovy` | `test/math/matrix_product.math` | da fare (M3) — `TtMatrixProduct` has no operands |
 | `src/test/groovy/org/moqui/math/dsl/NoHardcodedDefaultsTest.groovy` | `crates/math-lang` + `crates/math-engines` | da fare (M5) — no literal scan; defaults not resolved from `ParameterDef` |
 | `src/test/groovy/org/moqui/math/dsl/NoPositionalFallbackTest.groovy` | `crates/math-engines` (operands by role) | da fare (M5) — no operand reading by role exists |
-| `src/test/groovy/org/moqui/math/dsl/PurePlanExecutionTest.groovy` | `crates/math-engines` reference executor | da fare (M5) — `ReferencePlan` runs only ReLU on the first input |
-| `src/test/groovy/org/moqui/math/dsl/ReadmeCapabilitiesTest.groovy` | `docs/Providers.md` vs `capabilities()` | da fare (M5) — no comparison test |
+| `src/test/groovy/org/moqui/math/dsl/PurePlanExecutionTest.groovy` | `crates/math-engines` reference executor | da fare (M5) — the reference executor walks the DAG; matrix product with a supplied input tested (`crates/math-engines/tests/reference.rs::matrix_product_uses_the_callers_a`); pre-populated input data and LibTorch availability (worker, M7) not |
+| `src/test/groovy/org/moqui/math/dsl/ReadmeCapabilitiesTest.groovy` | `docs/Providers.md` vs `capabilities()` | portato — `crates/math-engines/tests/providers_doc.rs::every_engine_documents_exactly_its_capabilities` |
 | `src/test/groovy/org/moqui/math/dsl/ScopedParameterTest.groovy` | `crates/math-lang` | da fare (M3) — parameters are not emitted |
 | `src/test/groovy/org/moqui/math/dsl/TimeSeriesAndParametricPathTest.groovy` | `crates/math-lang` + `test/MathModel.spec.js` | da fare (M3) — the view join is tested; declaring a time series from `.math` is not |
 | `src/test/groovy/org/moqui/math/dsl/TransformerContractTest.groovy` | `test/math/nanogpt.math` + worker | da fare (M7) |
@@ -91,14 +91,14 @@ before that review the table marked 70 of 81 rows "Ported" without a test that d
 | `src/test/groovy/org/moqui/math/onnx/OnnxRuntimeTest.groovy` | `worker` (feature `ort`) | da fare (M8) — the feature has no dependency |
 | `src/test/groovy/org/moqui/math/opencv/OpenCvPanamaTest.groovy` | `worker` (feature `opencv`) | da fare (M8) — the feature has no dependency |
 | `src/test/groovy/org/moqui/math/openfoam/OpenFoamProviderTest.groovy` | `worker` (feature `openfoam`) | da fare (M8) — only `validate_openfoam_case`, which compares the wrong keys |
-| `src/test/groovy/org/moqui/math/ortools/OrToolsProviderTest.groovy` | Clarabel (M5) + HiGHS (M8) | da fare (M5) — Clarabel oracles use matrices written in the test, not problems from `.math` |
-| `src/test/groovy/org/moqui/math/petsctao/PetscTaoNativeTest.groovy` | Clarabel QP | da fare (M5) — energy-dispatch solved only from hand-written matrices |
+| `src/test/groovy/org/moqui/math/ortools/OrToolsProviderTest.groovy` | Clarabel (M5) + HiGHS (M8) | da fare (M8) — the LP oracles run on Clarabel from `.math` (`crates/math-engines/tests/engines.rs::clarabel_ortools_lp_is_34_at_6_4`, production plan scalar and indexed); HiGHS (worker) missing |
+| `src/test/groovy/org/moqui/math/petsctao/PetscTaoNativeTest.groovy` | Clarabel QP | da fare (M5) — energy dispatch solved by Clarabel from `.math` (`crates/math-engines/tests/engines.rs::clarabel_energy_dispatch_is_minus_24_at_4_2`); calls from two threads untested |
 | `src/test/groovy/org/moqui/math/petsctao/PetscTaoPanamaTest.groovy` | — | abbandonato (D5) — Panama binding replaced by pure-Rust Clarabel and argmin |
-| `src/test/groovy/org/moqui/math/petsctao/PetscTaoProviderTest.groovy` | Clarabel + argmin | da fare (M5) — not compiled from the IR |
+| `src/test/groovy/org/moqui/math/petsctao/PetscTaoProviderTest.groovy` | Clarabel + argmin | da fare (M5) — the bounded QP is lowered from the IR to Clarabel's conic form (energy dispatch); the refusal of a non-symmetric Hessian has no test (P is built symmetric from the DAG) |
 | `src/test/groovy/org/moqui/math/pool/ConcurrentEnginePoolTest.groovy` | `src/worker_supervisor.rs` | da fare (M6) — no parallel runs through the supervisor |
 | `src/test/groovy/org/moqui/math/resilience/NativeCrashResilienceTest.groovy` | `src/worker_supervisor.rs` | da fare (M6) — crash, timeout and restart untested |
-| `src/test/groovy/org/moqui/math/spi/MathProviderRegistryTest.groovy` | `crates/math-engines` registry | da fare (M5) — the registry holds only the reference provider |
-| `src/test/groovy/org/moqui/math/spi/MathProviderTest.groovy` | `crates/math-engines` | da fare (M5) — `compile` does not read the IR |
+| `src/test/groovy/org/moqui/math/spi/MathProviderRegistryTest.groovy` | `crates/math-engines` registry | da fare (M5) — the registry holds Reference, faer, Clarabel, argmin, Pumpkin, diffsol and routes by the conf's method table; routing by declared operators and third-party engines not done |
+| `src/test/groovy/org/moqui/math/spi/MathProviderTest.groovy` | `crates/math-engines` | da fare (M5) — every provider compiles its own plan from the IR (`tests/engines.rs`); no test that a plan is refused by another provider |
 | `src/test/groovy/org/moqui/math/status/StatusFlowEngineTest.groovy` | — | abbandonato (D2) — `MathModel` uses the Moqui `StatusFlow` already in the schema |
 | `src/test/groovy/org/moqui/math/tensor/TensorValidatorTest.groovy` | `crates/math-engines/src/tensor.rs` | da fare (M5) — broadcast refusal tested by `rejects_incompatible_broadcast_shapes`; contract validation before execution untested |
 | `src/test/groovy/org/moqui/math/viz/ChartDeductionTest.groovy` | `crates/math-engines/src/viz.rs` | da fare (M9) — no chart deduction |

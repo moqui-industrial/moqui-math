@@ -350,6 +350,33 @@ mod tests {
         assert!(!xml.contains("TtVectorDot"), "{xml}");
     }
 
+    /// A run of superscript digits is one exponent, and arithmetic of numbers is a number where a number is
+    /// expected: `[0, 10¹¹]` is the interval up to 10^11 (it was 10^1^1, and a bound that was not a literal was lost).
+    #[test]
+    fn superscript_exponents_and_constant_bounds() {
+        let dir = component_dir();
+        let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
+        let src = "definition R : ODEs, Analysis\n  let t ∈ [0, 10¹¹]\n  let u ∈ [−1/2, 3·10⁷]\n  let x ∈ ℝ\n  ẋ = −x\n\
+                   model r ≔ R solved by OdeBdf\n  starting from x = 1\n";
+        let xml = translate(src, "r.math", &vocab, &Options::default()).unwrap_or_else(|d| panic!("{d:?}")).xml;
+        assert!(xml.contains("parameterCode=\"t\" parameterName=\"t\" minValue=\"0\" maxValue=\"100000000000\""), "{xml}");
+        assert!(xml.contains("parameterCode=\"u\" parameterName=\"u\" minValue=\"-0.5\" maxValue=\"30000000\""), "{xml}");
+    }
+
+    /// A named argument before the `;` of a call is an error, not a value dropped into a second `TotSingle`.
+    #[test]
+    fn a_named_argument_before_the_semicolon_is_an_error() {
+        let dir = component_dir();
+        let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
+        let src = "definition E : DeepLearningModel, Inference\n  let x ∈ ℝ^{2×6×16}\n  p ≔ PE(x, maxTimescale = 100)\n\
+                   model e ≔ E solved by Direct\n";
+        let diags = translate(src, "e.math", &vocab, &Options::default()).err().expect("an error");
+        assert!(diags.iter().any(|d| d.to_string().contains("M006") && d.to_string().contains("PE(…; maxTimescale = …)")), "{diags:?}");
+        let ok = src.replace("PE(x, maxTimescale = 100)", "PE(x; maxTimescale = 100)");
+        let xml = translate(&ok, "e.math", &vocab, &Options::default()).unwrap_or_else(|d| panic!("{d:?}")).xml;
+        assert!(xml.contains("parameterDefId=\"PositionalEncodingMaxTimescale\" numericValue=\"100\""), "{xml}");
+    }
+
     /// T2.5: every field that docs/Language.md sections 7–8 name in backticks (`numericValue`,
     /// `Parameter.numericValue`) exists in the entities of moqui-math or of the framework.
     #[test]

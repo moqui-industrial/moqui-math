@@ -3,6 +3,7 @@
 use crate::tensor::TensorData;
 use faer::Mat;
 use faer::linalg::solvers::Solve;
+use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
 pub struct SvdOutput {
@@ -46,9 +47,7 @@ pub fn frobenius_norm(t: &TensorData) -> f64 {
 
 pub fn svd(t: &TensorData, rank: Option<usize>) -> Result<SvdOutput, String> {
     let m = to_faer_mat(t)?;
-    let svd = m
-        .thin_svd()
-        .map_err(|e| format!("faer thin_svd failed: {e:?}"))?;
+    let svd = m.thin_svd().map_err(|e| format!("faer thin_svd failed: {e:?}"))?;
     let u_full = from_faer_mat(&svd.U().to_owned());
     let v_full = from_faer_mat(&svd.V().to_owned());
     let s_all: Vec<f64> = svd.S().column_vector().iter().copied().collect();
@@ -102,8 +101,13 @@ pub fn unsupported_decomposition(name: &str) -> Result<(), String> {
     Err(format!("decomposizione `{name}` non supportato da faer"))
 }
 
-/// `MmsmFaer`: the model's DAG evaluated with the reference operations (dense linear algebra in `f64`).
+/// `MmsmFaer`: dense linear algebra. The decompositions the model states (`TtSvdTruncated`, with its
+/// `MatrixDecomposition` factors) are computed by faer; the rest of the DAG is read by [`crate::eval::Eval`] with
+/// the factors in place of their matrices. A decomposition faer does not have is an error that names it.
 pub struct FaerProvider;
+
+/// Decompositions faer computes; any other `Tt…Decomp` is refused at compile time.
+const DECOMPOSITIONS: &[&str] = &["TtSvdTruncated"];
 
 impl crate::MathProvider for FaerProvider {
     fn engine(&self) -> &'static str {
@@ -115,7 +119,7 @@ impl crate::MathProvider for FaerProvider {
     }
 
     fn capabilities(&self) -> &[&'static str] {
-        crate::eval::REFERENCE_OPERATIONS
+        FAER_OPERATIONS
     }
 
     fn compile(
@@ -123,8 +127,173 @@ impl crate::MathProvider for FaerProvider {
         ir: &math_ir::MathIr,
         plan: &crate::PlanRequest,
     ) -> Result<Box<dyn crate::Plan>, crate::MathError> {
-        crate::model::ModelView::new(ir, plan.model_id.as_deref())?;
-        Ok(Box::new(crate::EvalPlan { ir: ir.clone(), request: plan.clone() }))
+        let view = crate::model::ModelView::new(ir, plan.model_id.as_deref())?;
+        crate::require_capabilities(&view, self)?;
+        Ok(Box::new(FaerPlan {
+            ir: ir.clone(),
+            request: plan.clone(),
+        }))
+    }
+}
+
+/// The reference operations and faer's decompositions, in the order of docs/Providers.md.
+pub const FAER_OPERATIONS: &[&str] = &[
+    "TtTensorAdd",
+    "TtTensorSub",
+    "TtTensorMul",
+    "TtTensorDiv",
+    "TtTensorNeg",
+    "TtTensorPow",
+    "TtTensorSqrt",
+    "TtTensorExp",
+    "TtTensorLog",
+    "TtTensorCos",
+    "TtTensorSin",
+    "TtTensorTanh",
+    "TtTensorAbs",
+    "TtMatrixProduct",
+    "TtVectorDot",
+    "TtMatrixTranspose",
+    "TtTensorSum",
+    "TtTensorOuter",
+    "TtAffine",
+    "TtNorm",
+    "TtDiagExtract",
+    "TtMatrixUpperTriang",
+    "TtMatrixBandExtract",
+    "TtBlockMatrixExtr",
+    "TtSvdTruncated",
+];
+
+struct FaerPlan {
+    ir: math_ir::MathIr,
+    request: crate::PlanRequest,
+}
+
+impl crate::Plan for FaerPlan {
+    fn execute(
+        &mut self,
+        inputs: &crate::Inputs,
+        budget: &crate::RunBudget,
+    ) -> Result<crate::Outputs, crate::MathError> {
+        use crate::MathError;
+        use crate::eval::{Eval, Tens};
+        use crate::model::{ModelView, SymbolKind};
+        let mut view = ModelView::new(&self.ir, self.request.model_id.as_deref())?;
+        view.set_defaults(self.request.defaults.clone());
+        view.bind_inputs(inputs)?;
+        let outputs = if self.request.outputs.is_empty() {
+            crate::default_outputs(&view)
+        } else {
+            self.request.outputs.clone()
+        };
+        let mut ev: Eval<'_, '_, f64> = Eval::new(&view);
+        ev.stop = Some(budget.stop.clone());
+        let mut factors: HashMap<String, TensorData> = HashMap::new();
+        for t in view.linked_transformations() {
+            let ty = view
+                .transformation(&t)
+                .and_then(|a| a.get("transformationTypeEnumId"))
+                .cloned()
+                .unwrap_or_default();
+            if ty.ends_with("Decomp") && !DECOMPOSITIONS.contains(&ty.as_str()) {
+                // computed only if an output needs it: checked below
+                continue;
+            }
+            if ty != "TtSvdTruncated" {
+                continue;
+            }
+            let d = view
+                .record("moqui.math.MatrixDecomposition", &t)
+                .ok_or_else(|| MathError::at("TtSvdTruncated senza MatrixDecomposition", &t))?;
+            let op = view
+                .operands(&t)
+                .first()
+                .cloned()
+                .ok_or_else(|| MathError::at("TtSvdTruncated senza operando", &t))?;
+            let a = ev
+                .operand(&op)?
+                .to_f64()
+                .ok_or_else(|| MathError::at("operando non numerico", &t))?;
+            let rank = d.get("rankApproximation").and_then(|v| v.parse::<usize>().ok());
+            let out = svd(&a, rank).map_err(|m| MathError::at(m, &t))?;
+            let k = out.s.len();
+            let mut sigma = vec![0.0; k * k];
+            for (i, v) in out.s.iter().enumerate() {
+                sigma[i * k + i] = *v;
+            }
+            for (field, value) in [
+                ("leftMatrixId", out.u),
+                (
+                    "diagMatrixId",
+                    TensorData {
+                        shape: vec![k, k],
+                        data: sigma,
+                    },
+                ),
+                ("rightMatrixId", out.vt),
+            ] {
+                if let Some(m) = d.get(field) {
+                    ev.overrides.insert(m.clone(), Tens::from_f64(&value));
+                    factors.insert(m.clone(), value);
+                }
+            }
+        }
+        let mut out = crate::Outputs::default();
+        for name in outputs {
+            budget.check()?;
+            let sym = view.symbol(&name).ok_or_else(|| {
+                MathError::at(
+                    format!("output `{name}` non dichiarato in {}", view.def_id),
+                    &view.def_id,
+                )
+            })?;
+            if let Some(v) = factors.get(&sym.record) {
+                out.tensors.insert(name, v.clone());
+                continue;
+            }
+            if sym.kind == SymbolKind::Array
+                && let Some((t, ty)) = self.decomposition_of(&view, &sym.record)
+            {
+                return Err(MathError::at(
+                    format!("decomposizione {ty} non supportata da faer (`{name}`)"),
+                    &t,
+                ));
+            }
+            let value = crate::evaluate_symbol(&view, &mut ev, &name)?;
+            out.tensors.insert(name, value);
+        }
+        out.messages
+            .push("faer: decomposizioni con faer, il resto del DAG con l'esecutore di riferimento".into());
+        Ok(out)
+    }
+}
+
+impl FaerPlan {
+    /// The decomposition that produces array `record`, as (transformation, type).
+    fn decomposition_of(&self, view: &crate::model::ModelView<'_>, record: &str) -> Option<(String, String)> {
+        let factor_of = |entity: &str, fields: &[&str]| -> Option<String> {
+            view.ir.entities.get(entity)?.iter().find_map(|(_, a)| {
+                fields
+                    .iter()
+                    .any(|f| a.get(*f).map(String::as_str) == Some(record))
+                    .then(|| a.get("transformationId").cloned())?
+            })
+        };
+        let t = factor_of("moqui.math.TensorDecomposition", &["coreTensorId"])
+            .or_else(|| factor_of("moqui.math.TensorDecompositionFactor", &["factorMatrixId"]))
+            .or_else(|| {
+                factor_of(
+                    "moqui.math.MatrixDecomposition",
+                    &["leftMatrixId", "diagMatrixId", "rightMatrixId"],
+                )
+            })?;
+        let ty = view
+            .transformation(&t)
+            .and_then(|a| a.get("transformationTypeEnumId"))
+            .cloned()
+            .unwrap_or_default();
+        Some((t, ty))
     }
 }
 
@@ -138,10 +307,7 @@ mod tests {
         let a = TensorData::new(
             vec![4, 4],
             vec![
-                4.0, 1.0, 0.0, 0.0,
-                1.0, 4.0, 1.0, 0.0,
-                0.0, 1.0, 4.0, 1.0,
-                0.0, 0.0, 1.0, 4.0,
+                4.0, 1.0, 0.0, 0.0, 1.0, 4.0, 1.0, 0.0, 0.0, 1.0, 4.0, 1.0, 0.0, 0.0, 1.0, 4.0,
             ],
         )
         .unwrap();
@@ -169,9 +335,7 @@ mod tests {
         let qr_out = qr(&a).unwrap();
         let qt = TensorData::new(
             vec![4, 4],
-            (0..16)
-                .map(|idx| qr_out.q.data[(idx % 4) * 4 + (idx / 4)])
-                .collect(),
+            (0..16).map(|idx| qr_out.q.data[(idx % 4) * 4 + (idx / 4)]).collect(),
         )
         .unwrap();
         let qtq = matmul_2d(&qt, &qr_out.q).unwrap();

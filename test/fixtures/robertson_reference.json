@@ -1,0 +1,10 @@
+{
+  "problem": "Robertson (ROBER) chemical kinetics: y1' = -0.04 y1 + 1e4 y2 y3, y2' = 0.04 y1 - 1e4 y2 y3 - 3e7 y2^2, y3' = 3e7 y2^2, y(0) = (1, 0, 0); the Test Set names the rate constants k1 = 0.04, k2 = 3e7, k3 = 1e4",
+  "source": "F. Mazzia, C. Magherini et al., Test Set for IVP Solvers, INdAM Bari, problem ROBER, section II.10.4, Table II.10.3 'Reference solution at the end of the integration interval', https://archimede.uniba.it/~testset/report/rober.pdf (fetched 2026-12-06)",
+  "computedBy": "RADAU on an Alphaserver DS20E in extended precision (uround 1.01e-19), as stated in the source",
+  "note": "The SUNDIALS example outputs (cvRoberts_dns, idaRoberts_dns) at t = 0.4, 4, 40 are not used: they come from solves at rtol 1e-4 and differ from each other by up to 5e-4, so they cannot be an oracle at 1e-4 relative.",
+  "relativeTolerance": 1e-4,
+  "points": [
+    { "t": 1e11, "y": [0.2083340149701255e-7, 0.8333360770334713e-13, 0.9999999791665050] }
+  ]
+}

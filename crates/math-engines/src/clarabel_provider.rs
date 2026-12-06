@@ -1,146 +1,217 @@
-//! `Clarabel` LP / QP / SOCP interior-point provider (`MmsmClarabel`, T5.5).
+//! `MmsmClarabel` (T5.5): LP and QP from the model's DAG. The objective and the constraints are read as polynomials
+//! of degree at most 2 in the unknowns ([`Quad`]) and put in Clarabel's conic form
+//! `min ½ xᵀPx + qᵀx  s.t.  A x + s = b, s ∈ K` (equalities in the zero cone, inequalities in the nonnegative cone).
 
+use crate::eval::{Elem, Quad, Tens};
+use crate::model::ModelView;
+use crate::problem::{Domain, Problem, Rel, Sense};
+use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget};
 use clarabel::algebra::CscMatrix;
-use clarabel::solver::{DefaultSettings, DefaultSolver, IPSolver, SolverStatus, SupportedConeT};
+use clarabel::solver::{DefaultSettingsBuilder, DefaultSolver, IPSolver, SolverStatus, SupportedConeT};
+use math_ir::MathIr;
+use std::collections::BTreeMap;
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct ConicResult {
-    pub status: String,
-    pub objective: Option<f64>,
-    pub x: Vec<f64>,
+pub struct ClarabelProvider;
+
+impl MathProvider for ClarabelProvider {
+    fn engine(&self) -> &'static str {
+        "MmsmClarabel"
+    }
+
+    fn version(&self) -> &'static str {
+        "clarabel 0.11"
+    }
+
+    fn capabilities(&self) -> &[&'static str] {
+        &[
+            "TtMinimize",
+            "TtMaximize",
+            "TtEquality",
+            "TtLessEqual",
+            "TtGreaterEqual",
+            "TtAnd",
+            "TtTensorAdd",
+            "TtTensorSub",
+            "TtTensorMul",
+            "TtTensorDiv",
+            "TtTensorNeg",
+            "TtTensorPow",
+            "TtTensorSum",
+            "TtVectorDot",
+            "TtMatrixProduct",
+        ]
+    }
+
+    fn compile(&self, ir: &MathIr, plan: &PlanRequest) -> Result<Box<dyn Plan>, MathError> {
+        let view = ModelView::new(ir, plan.model_id.as_deref())?;
+        crate::require_capabilities(&view, self)?;
+        Ok(Box::new(ClarabelPlan {
+            ir: ir.clone(),
+            request: plan.clone(),
+        }))
+    }
 }
 
-/// Solves `min 0.5 x^T P x + q^T x` s.t. `A x + s = b, s in K`.
-pub fn solve_conic(
-    p_csc: CscMatrix<f64>,
-    q: &[f64],
-    a_csc: CscMatrix<f64>,
-    b: &[f64],
-    cones: &[SupportedConeT<f64>],
-) -> Result<ConicResult, String> {
-    let mut settings = DefaultSettings::default();
-    settings.verbose = false;
-    settings.tol_gap_abs = 1e-10;
-    settings.tol_gap_rel = 1e-10;
-    settings.tol_feas = 1e-10;
-    let mut solver = DefaultSolver::new(&p_csc, q, &a_csc, b, cones, settings)
-        .map_err(|e| format!("Clarabel setup failed: {e:?}"))?;
-    solver.solve();
-    let status = match solver.solution.status {
-        SolverStatus::Solved => "Solved",
-        SolverStatus::PrimalInfeasible => "PrimalInfeasible",
-        SolverStatus::DualInfeasible => "DualInfeasible",
-        SolverStatus::AlmostSolved => "AlmostSolved",
-        other => {
-            return Ok(ConicResult {
-                status: format!("{other:?}"),
-                objective: None,
-                x: Vec::new(),
+struct ClarabelPlan {
+    ir: MathIr,
+    request: PlanRequest,
+}
+
+/// Columns of a sparse matrix from its entries.
+fn csc(rows: usize, cols: usize, entries: &BTreeMap<(usize, usize), f64>) -> CscMatrix<f64> {
+    let mut colptr = vec![0usize; cols + 1];
+    let mut rowval = Vec::new();
+    let mut nzval = Vec::new();
+    for c in 0..cols {
+        for ((r, _), v) in entries.range((0, c)..).filter(|((_, cc), _)| *cc == c) {
+            if *v != 0.0 {
+                rowval.push(*r);
+                nzval.push(*v);
+            }
+        }
+        colptr[c + 1] = rowval.len();
+    }
+    CscMatrix::new(rows, cols, colptr, rowval, nzval)
+}
+
+impl Plan for ClarabelPlan {
+    fn execute(&mut self, inputs: &Inputs, budget: &RunBudget) -> Result<Outputs, MathError> {
+        let mut view = ModelView::new(&self.ir, self.request.model_id.as_deref())?;
+        view.set_defaults(self.request.defaults.clone());
+        view.bind_inputs(inputs)?;
+        let problem = Problem::new(&view)?;
+        if let Some(k) = problem.domains.iter().position(|d| *d != Domain::Continuous) {
+            let u = problem
+                .unknowns
+                .iter()
+                .rev()
+                .find(|u| u.offset <= k)
+                .expect("an unknown");
+            return Err(MathError::at(
+                format!(
+                    "`{}` è intera: Clarabel risolve problemi continui (usare un metodo MILP o CP)",
+                    u.name
+                ),
+                &u.record,
+            ));
+        }
+        let n = problem.n;
+        let vars: Vec<Quad> = (0..n).map(Quad::var).collect();
+        let mut ev = problem.eval_at(&vars);
+        let (sense, objective_id) = problem
+            .objective
+            .clone()
+            .ok_or_else(|| MathError::at("nessun obiettivo", &view.def_id))?;
+        let mut f = problem.objective_at(&mut ev)?;
+        if sense == Sense::Maximize {
+            f = f.neg();
+        }
+        if f.degree() > 2 {
+            return Err(MathError::at("obiettivo di grado maggiore di 2", &objective_id));
+        }
+        let mut p = BTreeMap::new();
+        for ((i, j), v) in &f.quad {
+            // ½ xᵀPx: P upper triangular, x_i² counts twice
+            *p.entry((*i, *j)).or_default() += if i == j { 2.0 * v } else { *v };
+        }
+        let mut q = vec![0.0; n];
+        for (i, v) in &f.lin {
+            q[*i] += v;
+        }
+
+        let relations = problem.relations(&mut ev)?;
+        let mut zero_rows: Vec<(BTreeMap<usize, f64>, f64)> = Vec::new();
+        let mut nonneg_rows: Vec<(BTreeMap<usize, f64>, f64)> = Vec::new();
+        for r in &relations {
+            for g in &r.g.data {
+                if g.degree() > 1 {
+                    return Err(MathError::at(
+                        "vincolo non lineare: Clarabel accetta vincoli lineari",
+                        &r.record,
+                    ));
+                }
+                let row = (g.lin.clone(), -g.c);
+                match r.rel {
+                    Rel::Equal => zero_rows.push(row),
+                    Rel::LessEqual | Rel::Less => nonneg_rows.push(row),
+                    Rel::NotEqual => {
+                        return Err(MathError::at(
+                            "≠ non ha una forma conica: usare un metodo CP",
+                            &r.record,
+                        ));
+                    }
+                }
+            }
+        }
+        for (i, (lo, hi)) in problem.bounds.iter().enumerate() {
+            if hi.is_finite() {
+                nonneg_rows.push((BTreeMap::from([(i, 1.0)]), *hi));
+            }
+            if lo.is_finite() {
+                nonneg_rows.push((BTreeMap::from([(i, -1.0)]), -*lo));
+            }
+        }
+        let mut a = BTreeMap::new();
+        let mut b = Vec::new();
+        for (r, (row, rhs)) in zero_rows.iter().chain(nonneg_rows.iter()).enumerate() {
+            for (c, v) in row {
+                *a.entry((r, *c)).or_default() += v;
+            }
+            b.push(*rhs);
+        }
+        let mut cones = Vec::new();
+        if !zero_rows.is_empty() {
+            cones.push(SupportedConeT::ZeroConeT(zero_rows.len()));
+        }
+        if !nonneg_rows.is_empty() {
+            cones.push(SupportedConeT::NonnegativeConeT(nonneg_rows.len()));
+        }
+        budget.check()?;
+        let settings = DefaultSettingsBuilder::default()
+            .verbose(false)
+            .tol_gap_abs(problem.default("ClarabelTolGapAbs")?)
+            .tol_gap_rel(problem.default("ClarabelTolGapRel")?)
+            .tol_feas(problem.default("ClarabelTolFeas")?)
+            .max_iter(problem.default("ClarabelMaxIter")? as u32)
+            .time_limit(budget.max_run_seconds as f64)
+            .build()
+            .map_err(|e| MathError::new(format!("impostazioni Clarabel: {e:?}")))?;
+        let mut solver = DefaultSolver::new(&csc(n, n, &p), &q, &csc(b.len(), n, &a), &b, &cones, settings)
+            .map_err(|e| MathError::new(format!("Clarabel: {e:?}")))?;
+        solver.solve();
+        let status = match solver.solution.status {
+            SolverStatus::Solved => "Solved",
+            SolverStatus::AlmostSolved => "AlmostSolved",
+            SolverStatus::PrimalInfeasible | SolverStatus::AlmostPrimalInfeasible => "Infeasible",
+            SolverStatus::DualInfeasible | SolverStatus::AlmostDualInfeasible => "Unbounded",
+            other => {
+                return Err(MathError::new(format!(
+                    "Clarabel non ha risolto il problema: {other:?}"
+                )));
+            }
+        };
+        if !matches!(status, "Solved" | "AlmostSolved") {
+            return Ok(Outputs {
+                status: Some(status.into()),
+                ..Default::default()
             });
         }
-    };
-    let objective = if matches!(
-        solver.solution.status,
-        SolverStatus::Solved | SolverStatus::AlmostSolved
-    ) {
-        Some(solver.solution.obj_val)
-    } else {
-        None
-    };
-    Ok(ConicResult {
-        status: status.to_string(),
-        objective,
-        x: solver.solution.x.clone(),
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn ortools_lp_oracle() {
-        // max 3x + 4y <=> min -3x - 4y
-        // s.t. x + 2y <= 14, -3x + y <= 0, x - y <= 2, x >= 0, y >= 0
-        let p = CscMatrix::zeros((2, 2));
-        let q = [-3.0, -4.0];
-        let a = CscMatrix::from(&[
-            [1.0, 2.0],
-            [-3.0, 1.0],
-            [1.0, -1.0],
-            [-1.0, 0.0],
-            [0.0, -1.0],
-        ]);
-        let b = [14.0, 0.0, 2.0, 0.0, 0.0];
-        let cones = [SupportedConeT::NonnegativeConeT(5)];
-        let res = solve_conic(p, &q, a, &b, &cones).unwrap();
-        assert_eq!(res.status, "Solved");
-        assert!((res.x[0] - 6.0).abs() < 1e-6);
-        assert!((res.x[1] - 4.0).abs() < 1e-6);
-        assert!((-res.objective.unwrap() - 34.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn energy_dispatch_oracle() {
-        // min p^2 + 2e^2 - 8p - 8e = 0.5 * x^T [2 0; 0 4] x + [-8 -8]^T x
-        // s.t. 0 <= p <= 5, 0 <= e <= 3
-        let p = CscMatrix::from(&[[2.0, 0.0], [0.0, 4.0]]);
-        let q = [-8.0, -8.0];
-        let a = CscMatrix::from(&[
-            [1.0, 0.0],
-            [-1.0, 0.0],
-            [0.0, 1.0],
-            [0.0, -1.0],
-        ]);
-        let b = [5.0, 0.0, 3.0, 0.0];
-        let cones = [SupportedConeT::NonnegativeConeT(4)];
-        let res = solve_conic(p, &q, a, &b, &cones).unwrap();
-        assert_eq!(res.status, "Solved");
-        assert!((res.x[0] - 4.0).abs() < 1e-6);
-        assert!((res.x[1] - 2.0).abs() < 1e-6);
-        assert!((res.objective.unwrap() - (-24.0)).abs() < 1e-6);
-    }
-
-    #[test]
-    fn production_plan_oracle() {
-        // max 40s + 30p s.t. 2s + p <= 100, s + 2p <= 80, 0 <= s <= 40, 0 <= p <= 50
-        let p = CscMatrix::zeros((2, 2));
-        let q = [-40.0, -30.0];
-        let a = CscMatrix::from(&[
-            [2.0, 1.0],
-            [1.0, 2.0],
-            [1.0, 0.0],
-            [-1.0, 0.0],
-            [0.0, 1.0],
-            [0.0, -1.0],
-        ]);
-        let b = [100.0, 80.0, 40.0, 0.0, 50.0, 0.0];
-        let cones = [SupportedConeT::NonnegativeConeT(6)];
-        let res = solve_conic(p, &q, a, &b, &cones).unwrap();
-        assert_eq!(res.status, "Solved");
-        assert!((res.x[0] - 40.0).abs() < 1e-6);
-        assert!((res.x[1] - 20.0).abs() < 1e-6);
-        assert!((-res.objective.unwrap() - 2200.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn infeasible_and_unbounded_return_status_not_number() {
-        // x <= 1 and x >= 2 => PrimalInfeasible
-        let p = CscMatrix::zeros((1, 1));
-        let q = [1.0];
-        let a = CscMatrix::from(&[[1.0], [-1.0]]);
-        let b = [1.0, -2.0];
-        let res = solve_conic(p, &q, a, &b, &[SupportedConeT::NonnegativeConeT(2)]).unwrap();
-        assert_eq!(res.status, "PrimalInfeasible");
-        assert!(res.objective.is_none());
-
-        // min -x with x >= 0 => DualInfeasible (unbounded)
-        let p2 = CscMatrix::zeros((1, 1));
-        let q2 = [-1.0];
-        let a2 = CscMatrix::from(&[[-1.0]]);
-        let b2 = [0.0];
-        let res2 = solve_conic(p2, &q2, a2, &b2, &[SupportedConeT::NonnegativeConeT(1)]).unwrap();
-        assert_eq!(res2.status, "DualInfeasible");
-        assert!(res2.objective.is_none());
+        let x = solver.solution.x.clone();
+        let mut out = problem.outputs(&x, status)?;
+        out.messages
+            .push(format!("Clarabel: {} iterazioni", solver.solution.iterations));
+        let mut overrides = std::collections::HashMap::new();
+        for u in &problem.unknowns {
+            let size: usize = u.shape.iter().product();
+            overrides.insert(
+                u.record.clone(),
+                Tens {
+                    shape: u.shape.clone(),
+                    data: x[u.offset..u.offset + size].to_vec(),
+                },
+            );
+        }
+        crate::problem::computed_outputs(&view, &self.request.outputs, overrides, &mut out)?;
+        Ok(out)
     }
 }

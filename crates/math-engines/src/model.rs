@@ -161,8 +161,8 @@ impl<'a> ModelView<'a> {
             if !id.starts_with(&prefix) || a.contains_key("mathModelId") {
                 continue;
             }
-            let computed = records(self.ir, "moqui.math.Transformation")
-                .any(|(_, t)| t.get("resultParameterId") == Some(id));
+            let computed =
+                records(self.ir, "moqui.math.Transformation").any(|(_, t)| t.get("resultParameterId") == Some(id));
             let kind = if unknowns.contains(alias) {
                 SymbolKind::Unknown
             } else if computed {
@@ -333,7 +333,10 @@ impl<'a> ModelView<'a> {
     }
 
     pub fn transformation(&self, id: &str) -> Option<&'a Attrs> {
-        self.ir.entities.get("moqui.math.Transformation").and_then(|m| m.get(id))
+        self.ir
+            .entities
+            .get("moqui.math.Transformation")
+            .and_then(|m| m.get(id))
     }
 
     pub fn record(&self, entity: &str, id: &str) -> Option<&'a Attrs> {
@@ -407,7 +410,13 @@ impl<'a> ModelView<'a> {
                         .trim_matches(|c| c == '[' || c == ']')
                         .split(',')
                         .filter(|s| !s.trim().is_empty())
-                        .map(|s| s.trim().parse::<i64>().ok().and_then(|v| parse(Some(v))).ok_or_else(|| self.free(id)))
+                        .map(|s| {
+                            s.trim()
+                                .parse::<i64>()
+                                .ok()
+                                .and_then(|v| parse(Some(v)))
+                                .ok_or_else(|| self.free(id))
+                        })
                         .collect();
                 }
                 axes.iter()
@@ -426,8 +435,14 @@ impl<'a> ModelView<'a> {
     }
 
     fn free(&self, id: &str) -> MathError {
-        let name = self.symbol_of_record(id).map(|s| s.name.clone()).unwrap_or_else(|| id.to_string());
-        MathError::at(format!("la dimensione di `{name}` non è data: dare l'insieme o il valore negli inputs"), id)
+        let name = self
+            .symbol_of_record(id)
+            .map(|s| s.name.clone())
+            .unwrap_or_else(|| id.to_string());
+        MathError::at(
+            format!("la dimensione di `{name}` non è data: dare l'insieme o il valore negli inputs"),
+            id,
+        )
     }
 
     /// The value of an array record: the caller's, the model's copy, or the definition's own components.
@@ -479,7 +494,8 @@ impl<'a> ModelView<'a> {
                 let cols = shape[1];
                 for (_, c) in records(self.ir, "moqui.math.MatrixComponent") {
                     if c.get("matrixId") == Some(&source)
-                        && let (Some(r), Some(k), Some(v)) = (num(c, "rowIndex"), num(c, "colIndex"), num(c, "realValue"))
+                        && let (Some(r), Some(k), Some(v)) =
+                            (num(c, "rowIndex"), num(c, "colIndex"), num(c, "realValue"))
                         && (r as usize) * cols + (k as usize) < n
                     {
                         data[(r as usize) * cols + k as usize] = v;
@@ -501,7 +517,10 @@ impl<'a> ModelView<'a> {
         }
         if found < n {
             let name = sym.map(|s| s.name).unwrap_or_else(|| id.to_string());
-            return Err(MathError::at(format!("simbolo `{name}` senza valore: darlo negli inputs o nel where"), id));
+            return Err(MathError::at(
+                format!("simbolo `{name}` senza valore: darlo negli inputs o nel where"),
+                id,
+            ));
         }
         TensorData::new(shape, data).map_err(|e| MathError::at(e, id))
     }
@@ -530,7 +549,10 @@ impl<'a> ModelView<'a> {
             if let Some(v) = num(a, "numericValue") {
                 return Ok(v);
             }
-            return Err(MathError::at(format!("simbolo `{alias}` senza valore: darlo negli inputs o nel where"), id));
+            return Err(MathError::at(
+                format!("simbolo `{alias}` senza valore: darlo negli inputs o nel where"),
+                id,
+            ));
         }
         num(a, "numericValue").ok_or_else(|| MathError::at(format!("parametro {id} senza valore"), id))
     }
@@ -580,7 +602,9 @@ impl<'a> ModelView<'a> {
             if c.get("matrixId") != Some(&m) {
                 continue;
             }
-            let (Some(r), Some(k)) = (num(c, "rowIndex"), num(c, "colIndex")) else { continue };
+            let (Some(r), Some(k)) = (num(c, "rowIndex"), num(c, "colIndex")) else {
+                continue;
+            };
             let v = num(c, "realValue").unwrap_or_else(|| match c.get("symbolicValue").map(String::as_str) {
                 Some("−∞") | Some("-∞") => f64::NEG_INFINITY,
                 _ => f64::INFINITY,

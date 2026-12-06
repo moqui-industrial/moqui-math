@@ -1,27 +1,102 @@
 # Execution Providers (`moqui-math`)
 
-**State after the review of 2026-12-05 (M5 reopened, see `docs/Decisions.md`).** The functions below exist in
-`crates/math-engines`, but no provider is compiled from a `MathIr` yet: each solver is a standalone function, and
-its oracle test builds the problem by hand instead of reading it from a `.math` file. `run#MathModel` registers
-only the reference provider, and that one runs ReLU on its first input. This table says what exists today; the
-column "Missing" is the work of point D of `Correzioni M3-M8.md`.
+Every engine is a `MathProvider` of `crates/math-engines`: `compile(&MathIr, &PlanRequest)` reads the model's DAG
+and builds the problem the engine solves; `execute` runs it on the caller's inputs. The method of a model picks
+the engine through `<method-engine>` in `MoquiConf.xml` (point C of `Correzioni M3-M8.md`); an engine that is not
+registered is an error that names it and the alternatives.
 
-## Pure-Rust In-Process Providers (`crates/math-engines`)
+`compile` refuses a model that contains an operation the engine does not run: the error names the operation and
+its record. The operations of each engine are listed below on its `Operations:` line, and
+`tests/providers_doc.rs` checks that they are exactly the engine's `capabilities()`.
 
 All server-process engines have zero C/C++ build dependencies (`cargo tree -e build -i cc` empty).
 
-| Engine | Exists today | Test today | Missing |
-| --- | --- | --- | --- |
-| `MmsmReference` | about 10 tensor functions in `tensor.rs` (broadcast add/sub/mul/div, matmul 2-D, ReLU, GELU, SiLU, sigmoid, softmax); `.npy` and `.safetensors` readers (`bf16`/`f16`/`f32`/`f64`); recipes LayerNorm, RMSNorm, SDPA in `decomp.rs` | `npy_and_safetensors_parity_with_groovy_math_fixtures`, `rejects_incompatible_broadcast_shapes` | DAG traversal; the 36 operations; parity with `decoder_ops`; recipes MHA, PositionalEncoding, RotaryEmbedding with parity tests |
-| `MmsmFaer` | SVD, QR, Cholesky, solve, Frobenius norm | `matrix_decomposition_plan_oracles` (hand-written matrix) | `compile(&MathIr)`; LU, LDLᵀ, eigen, Schur, Hessenberg; "not supported by faer" errors |
-| `MmsmClarabel` | LP/QP through Clarabel | `ortools_lp_oracle`, `energy_dispatch_oracle`, `production_plan_oracle`, `infeasible_and_unbounded_return_status_not_number` (hand-written matrices) | conic form built from the objective and constraint DAG |
-| `MmsmArgmin` | L-BFGS, Nelder-Mead on Rosenbrock | `rosenbrock_oracles_lbfgs_and_nelder_mead` (function written in the test) | function and gradient from the IR; BFGS, simulated annealing |
-| `MmsmPumpkin` | n-queens model | `n_queens_oracles_8_sat_3_unsat` (model written in the test) | CP model from the IR; `cumulative`; a small scheduling oracle |
-| `MmsmDiffsol` | **not diffsol**: RK4 and a hand-written implicit Euler (`integrate_bdf_stiff`) | `damped_oscillator_matches_closed_form_within_1e6`, `stiff_robertson_problem_conserves_mass` (mass and `0.98 < y₁ < 0.99` only) | diffsol (without DiffSL, D7); ODE system from the IR; Robertson against published values, 1e-4 relative |
+## Pure-Rust In-Process Providers (`crates/math-engines`)
+
+### `MmsmReference`
+
+The reference executor: the DAG in topological order on `f64` (`eval.rs`). The composite operations are expanded
+by their recipes in `decomp.rs` (LayerNorm, RMSNorm, SDPA, `standard_mha`, `sinusoidal`, `rotate_half`, as the
+groovy-math decompositions). `TtTensorGelu` reads `GeluApproximate` (0, the default: exact `x Φ(x)`; 1: tanh).
+Tests: `tests/reference.rs`, `tests/recipes.rs` (parity 1e-6 with the groovy-math fixtures in
+`test/fixtures/groovy-math`: PE at timescale 10000 and 100, RoPE at θ 10000 and 500, the Pre-LN block with MHA
+against its float64 golden).
+
+Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
+`TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
+`TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtMatrixProduct`,
+`TtVectorDot`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`, `TtAffine`, `TtNorm`, `TtDiagExtract`,
+`TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtLayerNorm`, `TtRMSNorm`,
+`TtScaledDotProductAttention`, `TtMultiHeadAttention`, `TtPositionalEncoding`, `TtRotaryEmbedding`
+
+### `MmsmFaer`
+
+Method `MmsmDirect`. Dense linear algebra: the decompositions the model states are computed by faer
+(`TtSvdTruncated` with its `MatrixDecomposition` factors U, Σ, Vᵀ and `rankApproximation`), and the rest of the DAG
+is read by the reference executor with the factors in place of their matrices. A decomposition faer does not have
+(`TtTensorDecomp`, Tucker) is refused at compile. Tests: `faer_*` in `tests/engines.rs`.
+
+Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
+`TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
+`TtMatrixProduct`, `TtVectorDot`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`, `TtAffine`, `TtNorm`,
+`TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtSvdTruncated`
+
+### `MmsmClarabel`
+
+Method `MmsmInteriorPoint`. LP and QP in conic form: the objective and the constraints are read as polynomials of
+degree at most 2 in the unknowns, giving `min ½ xᵀPx + qᵀx  s.t.  Ax + s = b`, equalities in the zero cone,
+inequalities and bounds in the nonnegative cone. Settings `ClarabelTolGapAbs`, `ClarabelTolGapRel`,
+`ClarabelTolFeas`, `ClarabelMaxIter` from the seed. Status `Solved`, `AlmostSolved`, `Infeasible`, `Unbounded`;
+an infeasible or unbounded model is a status without values, not an error. Tests: `clarabel_*`.
+
+Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtAnd`, `TtTensorAdd`,
+`TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`, `TtTensorSum`, `TtVectorDot`,
+`TtMatrixProduct`
+
+### `MmsmArgmin`
+
+Methods `MmsmQuasiNewton` (L-BFGS, Moré–Thuente line search), `MmsmNelderMead`, `MmsmSimAnn`. Unconstrained
+minimization: the cost is the objective's DAG at the point, the gradient is exact (one pass with dual numbers per
+variable). A constraint, or a bounded domain with a method other than `MmsmSimAnn`, is refused with the method to
+use instead. Settings `ArgminMaxIters`, `ArgminTolGrad`, `ArgminTolCost`, `ArgminLbfgsMemory`,
+`ArgminSimplexStep`, `ArgminSimplexTol`, `ArgminAnnealTemp`, `ArgminAnnealStep`, `EngineSeed`. Tests: `argmin_*`.
+
+Operations: `TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`,
+`TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`,
+`TtTensorAbs`, `TtTensorSum`, `TtVectorDot`, `TtMatrixProduct`, `TtNorm`
+
+### `MmsmPumpkin`
+
+Method `MmsmConstraintProgramming`. A CP model over integer unknowns (ℤ, ℕ, 𝔹): constraints with integer
+coefficients posted as linear `≤`, `<`, `=`, `≠`; domains from the bounds and from the constraints on one variable.
+A constant objective is a satisfaction problem, a linear one is optimised (linear SAT-UNSAT). Status
+`Satisfiable`, `Unsatisfiable`, `Optimal`, `Unknown`. Not yet: `cumulative` and the other global constraints, a
+certificate of unsatisfiability. Tests: `pumpkin_*`.
+
+Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtNotEqual`, `TtLessEqual`, `TtLessThan`,
+`TtGreaterEqual`, `TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorNeg`,
+`TtTensorSum`, `TtVectorDot`, `TtMatrixProduct`
+
+### `MmsmDiffsol`
+
+Methods `MmsmOdeBdf` (diffsol BDF, dense LU: stiff systems) and `MmsmOdeRungeKutta` (Tsitouras 5(4)); diffsol
+0.20 with nalgebra, without DiffSL (D7). The system comes from the equations `ẋ = f(x, t)` (`TpEquation`, left side
+`TtTimeDerivative`); a derivative of order k becomes the states `x, ẋ, …`. The right side is the DAG on `f64`, the
+Jacobian-vector product is exact (dual numbers). `t` and its interval come from `let t ∈ [t₀, t₁]`; the initial
+state from `starting from`. Settings `OdeRelTol`, `OdeAbsTol`, `OdeSampleCount` (samples equally spaced on the
+interval). Outputs `t` and each state. Tests: `diffsol_*` (oscillator against its closed form within 1e-6 with both
+methods; Robertson against the published values of `test/fixtures/robertson_reference.json`).
+
+Operations: `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`,
+`TtTensorNeg`, `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`,
+`TtTensorTanh`, `TtTensorAbs`
+
+## Worker engines
+
+`MmsmHighs`, `MmsmScip`, `MmsmOpenFoam`, `MmsmLibTorch`, `MmsmOnnx`, `MmsmOpenCv` run in the worker process
+(`docs/Worker.md`, point F). Until then `run#MathModel` refuses them with a message.
 
 ## Methods without an engine (D13)
 
-The method → engine table is meant to come from `<method-engine>` in `MoquiConf.xml`. Today it is written in
-`src/services.rs`, and an engine that is not registered returns empty results without an error; point C of
-`Correzioni M3-M8.md` replaces both. Methods without an engine (`MmsmJax`, `MmsmJaxJit`, `MmsmOrTools`,
-`MmsmPetscTao`, `MmsmJena`, `MmsmFem`, `MmsmFdm`, …) already fail with `nessuna engine per <metodo>`.
+Methods not in `<method-engine>` (`MmsmJax`, `MmsmJaxJit`, `MmsmOrTools`, `MmsmPetscTao`, `MmsmJena`, `MmsmFem`,
+`MmsmFdm`, …) fail with `nessuna engine per <metodo>`.

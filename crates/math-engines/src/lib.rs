@@ -8,6 +8,7 @@ pub mod eval;
 pub mod faer_provider;
 pub mod model;
 pub mod ode_provider;
+pub mod problem;
 pub mod pumpkin_provider;
 pub mod tensor;
 pub mod viz;
@@ -54,7 +55,11 @@ pub struct RunBudget {
 
 impl RunBudget {
     pub fn new(max_run_seconds: u64, max_tensor_bytes: usize) -> Self {
-        Self { max_run_seconds, max_tensor_bytes, stop: Arc::new(AtomicBool::new(false)) }
+        Self {
+            max_run_seconds,
+            max_tensor_bytes,
+            stop: Arc::new(AtomicBool::new(false)),
+        }
     }
 
     pub fn check(&self) -> Result<(), MathError> {
@@ -75,11 +80,17 @@ pub struct MathError {
 
 impl MathError {
     pub fn new(msg: impl Into<String>) -> Self {
-        Self { message: msg.into(), record: None }
+        Self {
+            message: msg.into(),
+            record: None,
+        }
     }
 
     pub fn at(msg: impl Into<String>, record: &str) -> Self {
-        Self { message: msg.into(), record: Some(record.to_string()) }
+        Self {
+            message: msg.into(),
+            record: Some(record.to_string()),
+        }
     }
 
     /// This error, about `record` if it names none.
@@ -127,6 +138,10 @@ impl ProviderRegistry {
         let mut reg = Self::default();
         reg.register(Arc::new(ReferenceProvider));
         reg.register(Arc::new(faer_provider::FaerProvider));
+        reg.register(Arc::new(clarabel_provider::ClarabelProvider));
+        reg.register(Arc::new(argmin_provider::ArgminProvider));
+        reg.register(Arc::new(pumpkin_provider::PumpkinProvider));
+        reg.register(Arc::new(ode_provider::DiffsolProvider));
         reg
     }
 
@@ -143,8 +158,30 @@ impl ProviderRegistry {
     }
 }
 
+/// Every operation of the model's DAG is one `engine` runs: otherwise an error on the first record that is not.
+pub fn require_capabilities(view: &model::ModelView<'_>, provider: &dyn MathProvider) -> Result<(), MathError> {
+    let caps = provider.capabilities();
+    for t in view.topological(&view.linked_transformations())? {
+        let ty = view
+            .transformation(&t)
+            .and_then(|a| a.get("transformationTypeEnumId"))
+            .cloned()
+            .unwrap_or_default();
+        if !caps.contains(&ty.as_str()) {
+            return Err(MathError::at(
+                format!("{ty} non è un'operazione di {} (docs/Providers.md)", provider.engine()),
+                &t,
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// The outputs a run returns when the caller names none: the model's computed symbols and unknowns.
 pub fn default_outputs(view: &model::ModelView<'_>) -> Vec<String> {
+    if ode_provider::is_ode(view) {
+        return ode_provider::ode_outputs(view);
+    }
     view.symbols()
         .filter(|s| matches!(s.kind, model::SymbolKind::Computed | model::SymbolKind::Unknown))
         .map(|s| s.name.clone())
@@ -168,8 +205,12 @@ impl MathProvider for ReferenceProvider {
     }
 
     fn compile(&self, ir: &MathIr, plan: &PlanRequest) -> Result<Box<dyn Plan>, MathError> {
-        model::ModelView::new(ir, plan.model_id.as_deref())?;
-        Ok(Box::new(EvalPlan { ir: ir.clone(), request: plan.clone() }))
+        let view = model::ModelView::new(ir, plan.model_id.as_deref())?;
+        crate::require_capabilities(&view, self)?;
+        Ok(Box::new(EvalPlan {
+            ir: ir.clone(),
+            request: plan.clone(),
+        }))
     }
 }
 
@@ -184,7 +225,11 @@ impl Plan for EvalPlan {
         let mut view = model::ModelView::new(&self.ir, self.request.model_id.as_deref())?;
         view.set_defaults(self.request.defaults.clone());
         view.bind_inputs(inputs)?;
-        let outputs = if self.request.outputs.is_empty() { default_outputs(&view) } else { self.request.outputs.clone() };
+        let outputs = if self.request.outputs.is_empty() {
+            default_outputs(&view)
+        } else {
+            self.request.outputs.clone()
+        };
         let mut ev: eval::Eval<'_, '_, f64> = eval::Eval::new(&view);
         ev.stop = Some(budget.stop.clone());
         let mut out = Outputs::default();
@@ -203,9 +248,12 @@ pub fn evaluate_symbol(
     ev: &mut eval::Eval<'_, '_, f64>,
     name: &str,
 ) -> Result<TensorData, MathError> {
-    let sym = view
-        .symbol(name)
-        .ok_or_else(|| MathError::at(format!("output `{name}` non dichiarato in {}", view.def_id), &view.def_id))?;
+    let sym = view.symbol(name).ok_or_else(|| {
+        MathError::at(
+            format!("output `{name}` non dichiarato in {}", view.def_id),
+            &view.def_id,
+        )
+    })?;
     let value = match sym.kind {
         model::SymbolKind::Computed => {
             let t = view
@@ -222,8 +270,13 @@ pub fn evaluate_symbol(
         model::SymbolKind::Scalar => eval::Tens::scalar(view.parameter_value(&sym.record)?),
         model::SymbolKind::Array => eval::Tens::from_f64(&view.array_value(&sym.entity, &sym.record)?),
         model::SymbolKind::Set => {
-            return Err(MathError::at(format!("`{name}` è un insieme, non un valore"), &sym.record));
+            return Err(MathError::at(
+                format!("`{name}` è un insieme, non un valore"),
+                &sym.record,
+            ));
         }
     };
-    value.to_f64().ok_or_else(|| MathError::at(format!("`{name}` non ha un valore numerico"), &sym.record))
+    value
+        .to_f64()
+        .ok_or_else(|| MathError::at(format!("`{name}` non ha un valore numerico"), &sym.record))
 }

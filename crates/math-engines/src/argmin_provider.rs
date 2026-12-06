@@ -1,112 +1,256 @@
-//! `argmin` nonlinear optimization provider (`MmsmArgmin`, T5.6).
+//! `MmsmArgmin` (T5.6): unconstrained nonlinear minimization of the model's objective. The cost is the objective's
+//! DAG evaluated at the point; the gradient is exact, one forward pass with [`Dual`] numbers per variable (no
+//! finite differences). The method of the model picks the solver: `MmsmQuasiNewton` L-BFGS with a Moré–Thuente
+//! line search, `MmsmNelderMead` Nelder–Mead, `MmsmSimAnn` simulated annealing.
 
-use argmin::core::{CostFunction, Error, Executor, Gradient};
+use crate::eval::Dual;
+use crate::model::ModelView;
+use crate::problem::{Problem, Sense};
+use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget};
+use argmin::core::{CostFunction, Error, Executor, Gradient, State};
 use argmin::solver::linesearch::MoreThuenteLineSearch;
 use argmin::solver::neldermead::NelderMead;
 use argmin::solver::quasinewton::LBFGS;
+use argmin::solver::simulatedannealing::{Anneal, SimulatedAnnealing};
+use math_ir::MathIr;
+use rand::{Rng, SeedableRng};
+use std::sync::Mutex;
+use std::time::Duration;
 
-pub struct SmoothProblem<F, G> {
-    pub cost_fn: F,
-    pub grad_fn: G,
-}
+pub struct ArgminProvider;
 
-impl<F, G> CostFunction for SmoothProblem<F, G>
-where
-    F: Fn(&Vec<f64>) -> f64,
-{
-    type Param = Vec<f64>;
-    type Output = f64;
-    fn cost(&self, param: &Self::Param) -> Result<Self::Output, Error> {
-        Ok((self.cost_fn)(param))
-    }
-}
-
-impl<F, G> Gradient for SmoothProblem<F, G>
-where
-    G: Fn(&Vec<f64>) -> Vec<f64>,
-{
-    type Param = Vec<f64>;
-    type Gradient = Vec<f64>;
-    fn gradient(&self, param: &Self::Param) -> Result<Self::Gradient, Error> {
-        Ok((self.grad_fn)(param))
-    }
-}
-
-pub fn minimize_lbfgs<F, G>(
-    init: Vec<f64>,
-    cost_fn: F,
-    grad_fn: G,
-    max_iters: u64,
-) -> Result<(Vec<f64>, f64), String>
-where
-    F: Fn(&Vec<f64>) -> f64,
-    G: Fn(&Vec<f64>) -> Vec<f64>,
-{
-    let prob = SmoothProblem { cost_fn, grad_fn };
-    let ls = MoreThuenteLineSearch::new();
-    let solver = LBFGS::new(ls, 7);
-    let res = Executor::new(prob, solver)
-        .configure(|state| state.param(init).max_iters(max_iters))
-        .run()
-        .map_err(|e| format!("argmin L-BFGS failed: {e}"))?;
-    let best = res.state.best_param.ok_or("no best param")?;
-    let cost = res.state.best_cost;
-    Ok((best, cost))
-}
-
-pub fn minimize_nelder_mead<F>(
-    simplex: Vec<Vec<f64>>,
-    cost_fn: F,
-    max_iters: u64,
-) -> Result<(Vec<f64>, f64), String>
-where
-    F: Fn(&Vec<f64>) -> f64,
-{
-    let prob = SmoothProblem {
-        cost_fn,
-        grad_fn: |_: &Vec<f64>| Vec::<f64>::new(),
-    };
-    let solver = NelderMead::new(simplex);
-    let res = Executor::new(prob, solver)
-        .configure(|state| state.max_iters(max_iters))
-        .run()
-        .map_err(|e| format!("argmin Nelder-Mead failed: {e}"))?;
-    let best = res.state.best_param.ok_or("no best param")?;
-    let cost = res.state.best_cost;
-    Ok((best, cost))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn rosenbrock(x: &Vec<f64>) -> f64 {
-        (1.0 - x[0]).powi(2) + 100.0 * (x[1] - x[0] * x[0]).powi(2)
+impl MathProvider for ArgminProvider {
+    fn engine(&self) -> &'static str {
+        "MmsmArgmin"
     }
 
-    fn rosenbrock_grad(x: &Vec<f64>) -> Vec<f64> {
-        vec![
-            -2.0 * (1.0 - x[0]) - 400.0 * x[0] * (x[1] - x[0] * x[0]),
-            200.0 * (x[1] - x[0] * x[0]),
+    fn version(&self) -> &'static str {
+        "argmin 0.10"
+    }
+
+    fn capabilities(&self) -> &[&'static str] {
+        &[
+            "TtMinimize",
+            "TtMaximize",
+            "TtTensorAdd",
+            "TtTensorSub",
+            "TtTensorMul",
+            "TtTensorDiv",
+            "TtTensorNeg",
+            "TtTensorPow",
+            "TtTensorSqrt",
+            "TtTensorExp",
+            "TtTensorLog",
+            "TtTensorCos",
+            "TtTensorSin",
+            "TtTensorTanh",
+            "TtTensorAbs",
+            "TtTensorSum",
+            "TtVectorDot",
+            "TtMatrixProduct",
+            "TtNorm",
         ]
     }
 
-    #[test]
-    fn rosenbrock_oracles_lbfgs_and_nelder_mead() {
-        let (x_lbfgs, f_lbfgs) =
-            minimize_lbfgs(vec![-1.2, 1.0], rosenbrock, rosenbrock_grad, 200).unwrap();
-        assert!((x_lbfgs[0] - 1.0).abs() < 1e-6);
-        assert!((x_lbfgs[1] - 1.0).abs() < 1e-6);
-        assert!(f_lbfgs.abs() < 1e-6);
+    fn compile(&self, ir: &MathIr, plan: &PlanRequest) -> Result<Box<dyn Plan>, MathError> {
+        let view = ModelView::new(ir, plan.model_id.as_deref())?;
+        crate::require_capabilities(&view, self)?;
+        match view.method.as_deref() {
+            Some("MmsmQuasiNewton" | "MmsmNelderMead" | "MmsmSimAnn") => {}
+            other => {
+                return Err(MathError::at(
+                    format!("argmin non ha un solutore per il metodo {other:?}"),
+                    &view.model_id,
+                ));
+            }
+        }
+        Ok(Box::new(ArgminPlan {
+            ir: ir.clone(),
+            request: plan.clone(),
+        }))
+    }
+}
 
-        let (x_nm, f_nm) = minimize_nelder_mead(
-            vec![vec![-1.2, 1.0], vec![-0.5, 1.0], vec![-1.2, 0.2]],
-            rosenbrock,
-            500,
-        )
-        .unwrap();
-        assert!((x_nm[0] - 1.0).abs() < 1e-4);
-        assert!((x_nm[1] - 1.0).abs() < 1e-4);
-        assert!(f_nm.abs() < 1e-4);
+struct ArgminPlan {
+    ir: MathIr,
+    request: PlanRequest,
+}
+
+/// The objective of a problem as argmin sees it: always minimized.
+struct Objective<'p, 'v, 'a> {
+    problem: &'p Problem<'v, 'a>,
+    sign: f64,
+    rng: Mutex<rand::rngs::StdRng>,
+    step: f64,
+}
+
+impl CostFunction for Objective<'_, '_, '_> {
+    type Param = Vec<f64>;
+    type Output = f64;
+    fn cost(&self, x: &Self::Param) -> Result<f64, Error> {
+        let mut ev = self.problem.eval_at::<f64>(x);
+        let f = self.problem.objective_at(&mut ev).map_err(|e| Error::msg(e.message))?;
+        Ok(self.sign * f)
+    }
+}
+
+impl Gradient for Objective<'_, '_, '_> {
+    type Param = Vec<f64>;
+    type Gradient = Vec<f64>;
+    fn gradient(&self, x: &Self::Param) -> Result<Vec<f64>, Error> {
+        let mut g = Vec::with_capacity(x.len());
+        for i in 0..x.len() {
+            let xd: Vec<Dual> = x
+                .iter()
+                .enumerate()
+                .map(|(k, v)| Dual {
+                    v: *v,
+                    d: if k == i { 1.0 } else { 0.0 },
+                })
+                .collect();
+            let mut ev = self.problem.eval_at::<Dual>(&xd);
+            let f = self.problem.objective_at(&mut ev).map_err(|e| Error::msg(e.message))?;
+            g.push(self.sign * f.d);
+        }
+        Ok(g)
+    }
+}
+
+impl Anneal for Objective<'_, '_, '_> {
+    type Param = Vec<f64>;
+    type Output = Vec<f64>;
+    type Float = f64;
+    fn anneal(&self, x: &Vec<f64>, extent: f64) -> Result<Vec<f64>, Error> {
+        let mut rng = self.rng.lock().map_err(|e| Error::msg(e.to_string()))?;
+        let mut next = x.clone();
+        let k = rng.gen_range(0..x.len());
+        let (lo, hi) = self.problem.bounds[k];
+        next[k] = (next[k] + rng.gen_range(-1.0..1.0) * self.step * extent).clamp(lo, hi);
+        Ok(next)
+    }
+}
+
+impl Plan for ArgminPlan {
+    fn execute(&mut self, inputs: &Inputs, budget: &RunBudget) -> Result<Outputs, MathError> {
+        let mut view = ModelView::new(&self.ir, self.request.model_id.as_deref())?;
+        view.set_defaults(self.request.defaults.clone());
+        view.bind_inputs(inputs)?;
+        let problem = Problem::new(&view)?;
+        if let Some(c) = problem.constraints.first() {
+            return Err(MathError::at(
+                "argmin risolve problemi senza vincoli: usare MmsmInteriorPoint (Clarabel) per un problema vincolato",
+                c,
+            ));
+        }
+        let method = view.method.clone().unwrap_or_default();
+        if method != "MmsmSimAnn"
+            && let Some(k) = problem
+                .bounds
+                .iter()
+                .position(|(lo, hi)| lo.is_finite() || hi.is_finite())
+        {
+            let u = problem
+                .unknowns
+                .iter()
+                .rev()
+                .find(|u| u.offset <= k)
+                .expect("an unknown");
+            return Err(MathError::at(
+                format!(
+                    "`{}` ha un dominio limitato: {method} non gestisce limiti (usare MmsmSimAnn o MmsmInteriorPoint)",
+                    u.name
+                ),
+                &u.record,
+            ));
+        }
+        let sign = match problem.objective.as_ref().map(|(s, _)| *s) {
+            Some(Sense::Maximize) => -1.0,
+            _ => 1.0,
+        };
+        let seed = view.default_of("EngineSeed").unwrap_or_default() as u64;
+        let objective = Objective {
+            problem: &problem,
+            sign,
+            rng: Mutex::new(rand::rngs::StdRng::seed_from_u64(seed)),
+            step: problem.default("ArgminAnnealStep")?,
+        };
+        let x0 = problem.start();
+        let max_iters = problem.default("ArgminMaxIters")? as u64;
+        let timeout = Duration::from_secs(budget.max_run_seconds);
+        let fail = |e: Error| MathError::new(format!("argmin ({method}): {e}"));
+        let (x, iterations, note) = match method.as_str() {
+            "MmsmQuasiNewton" => {
+                let solver = LBFGS::new(
+                    MoreThuenteLineSearch::new(),
+                    problem.default("ArgminLbfgsMemory")? as usize,
+                )
+                .with_tolerance_grad(problem.default("ArgminTolGrad")?)
+                .map_err(fail)?
+                .with_tolerance_cost(problem.default("ArgminTolCost")?)
+                .map_err(fail)?;
+                let res = Executor::new(objective, solver)
+                    .configure(|s| s.param(x0).max_iters(max_iters))
+                    .timeout(timeout)
+                    .run()
+                    .map_err(fail)?;
+                let it = res.state().get_iter();
+                (
+                    res.state
+                        .best_param
+                        .clone()
+                        .ok_or_else(|| MathError::new("L-BFGS senza soluzione"))?,
+                    it,
+                    "L-BFGS, gradiente esatto (numeri duali)",
+                )
+            }
+            "MmsmNelderMead" => {
+                let step = problem.default("ArgminSimplexStep")?;
+                let mut simplex = vec![x0.clone()];
+                for i in 0..x0.len() {
+                    let mut v = x0.clone();
+                    v[i] += step;
+                    simplex.push(v);
+                }
+                let solver = NelderMead::new(simplex)
+                    .with_sd_tolerance(problem.default("ArgminSimplexTol")?)
+                    .map_err(fail)?;
+                let res = Executor::new(objective, solver)
+                    .configure(|s| s.max_iters(max_iters))
+                    .timeout(timeout)
+                    .run()
+                    .map_err(fail)?;
+                let it = res.state().get_iter();
+                (
+                    res.state
+                        .best_param
+                        .clone()
+                        .ok_or_else(|| MathError::new("Nelder-Mead senza soluzione"))?,
+                    it,
+                    "Nelder-Mead",
+                )
+            }
+            _ => {
+                let rng = rand::rngs::StdRng::seed_from_u64(seed);
+                let solver =
+                    SimulatedAnnealing::new_with_rng(problem.default("ArgminAnnealTemp")?, rng).map_err(fail)?;
+                let res = Executor::new(objective, solver)
+                    .configure(|s| s.param(x0).max_iters(max_iters))
+                    .timeout(timeout)
+                    .run()
+                    .map_err(fail)?;
+                let it = res.state().get_iter();
+                (
+                    res.state
+                        .best_param
+                        .clone()
+                        .ok_or_else(|| MathError::new("simulated annealing senza soluzione"))?,
+                    it,
+                    "simulated annealing",
+                )
+            }
+        };
+        let mut out = problem.outputs(&x, "Solved")?;
+        out.messages.push(format!("argmin: {note}, {iterations} iterazioni"));
+        Ok(out)
     }
 }

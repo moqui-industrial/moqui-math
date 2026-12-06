@@ -716,4 +716,55 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="MmetCompleted" enumTypeId="MathModelEventType" description="Completed"/>
     <moqui.basic.Enumeration enumId="MmetTimeout" enumTypeId="MathModelEventType" description="Timeout"/>
     <moqui.basic.Enumeration enumId="MmetCancelled" enumTypeId="MathModelEventType" description="Cancelled"/>
+
+    <!-- Settings of the server's solvers (ADR 0007: an engine has no numeric default of its own; Correzioni D).
+         The run reads them from the seed and passes them to the engine. -->
+    <moqui.basic.Enumeration description="Clarabel engine defaults" enumId="PcEngineClarabel" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="argmin engine defaults" enumId="PcEngineArgmin" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="diffsol engine defaults" enumId="PcEngineDiffsol" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
+    <moqui.math.ParameterDef parameterDefId="ClarabelTolGapAbs" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineClarabel"
+        purposeEnumId="PpSolverControl" parameterCode="tolGapAbs" parameterName="Clarabel Absolute Gap Tolerance" defaultTextValue="1e-10" minValue="0"
+        description="Absolute duality gap at which Clarabel stops."/>
+    <moqui.math.ParameterDef parameterDefId="ClarabelTolGapRel" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineClarabel"
+        purposeEnumId="PpSolverControl" parameterCode="tolGapRel" parameterName="Clarabel Relative Gap Tolerance" defaultTextValue="1e-10" minValue="0"
+        description="Relative duality gap at which Clarabel stops."/>
+    <moqui.math.ParameterDef parameterDefId="ClarabelTolFeas" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineClarabel"
+        purposeEnumId="PpSolverControl" parameterCode="tolFeas" parameterName="Clarabel Feasibility Tolerance" defaultTextValue="1e-10" minValue="0"
+        description="Primal and dual feasibility tolerance of Clarabel."/>
+    <moqui.math.ParameterDef parameterDefId="ClarabelMaxIter" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineClarabel"
+        purposeEnumId="PpSolverControl" parameterCode="maxIter" parameterName="Clarabel Maximum Iterations" defaultTextValue="200" minValue="0"
+        description="Interior-point iterations before Clarabel gives up."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminMaxIters" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="maxIters" parameterName="argmin Maximum Iterations" defaultTextValue="10000" minValue="0"
+        description="Iterations before an argmin solver stops."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminTolGrad" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="tolGrad" parameterName="argmin Gradient Tolerance" defaultTextValue="1e-12" minValue="0"
+        description="Gradient norm at which L-BFGS stops."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminTolCost" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="tolCost" parameterName="argmin Cost Change Tolerance" defaultTextValue="1e-20" minValue="0"
+        description="Change of the cost between iterations at which L-BFGS stops."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminLbfgsMemory" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="lbfgsMemory" parameterName="L-BFGS Memory" defaultTextValue="7" minValue="0"
+        description="Number of past updates L-BFGS keeps."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminSimplexStep" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="simplexStep" parameterName="Nelder-Mead Initial Simplex Step" defaultTextValue="0.1" minValue="0"
+        description="Offset of each vertex of the initial Nelder-Mead simplex from the starting point, per variable."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminSimplexTol" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="simplexTol" parameterName="Nelder-Mead Tolerance" defaultTextValue="1e-16" minValue="0"
+        description="Standard deviation of the simplex costs at which Nelder-Mead stops."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminAnnealTemp" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="annealTemp" parameterName="Simulated Annealing Initial Temperature" defaultTextValue="15" minValue="0"
+        description="Initial temperature of simulated annealing."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminAnnealStep" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="annealStep" parameterName="Simulated Annealing Step" defaultTextValue="0.1" minValue="0"
+        description="Largest change of one variable in a simulated annealing move."/>
+    <moqui.math.ParameterDef parameterDefId="OdeRelTol" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineDiffsol"
+        purposeEnumId="PpSolverControl" parameterCode="relTol" parameterName="ODE Relative Tolerance" defaultTextValue="1e-10" minValue="0"
+        description="Relative local error tolerance of the diffsol integrators."/>
+    <moqui.math.ParameterDef parameterDefId="OdeAbsTol" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineDiffsol"
+        purposeEnumId="PpSolverControl" parameterCode="absTol" parameterName="ODE Absolute Tolerance" defaultTextValue="1e-14" minValue="0"
+        description="Absolute local error tolerance of the diffsol integrators."/>
+    <moqui.math.ParameterDef parameterDefId="OdeSampleCount" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineDiffsol"
+        purposeEnumId="PpSolverControl" parameterCode="sampleCount" parameterName="ODE Sample Count" defaultTextValue="101" minValue="0"
+        description="Points, start and end included, at which the solution of an ODE is returned."/>
 </entity-facade-xml>

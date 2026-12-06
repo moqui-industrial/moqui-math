@@ -568,10 +568,14 @@ impl<'a> Lexer<'a> {
                     self.emit(TokenKind::Not, sp);
                 }
                 '²' | '³' | '⁰' | '¹' | '⁴'..='⁹' => {
-                    // Superscript exponent after an expression: emit Caret + Number
+                    // Superscript exponent after an expression: emit Caret + Number; a run of digits is one
+                    // number (`10¹¹` is 10^11, not 10^1^1)
                     let sp = self.span();
-                    let val = superscript_digit_value(ch).unwrap_or(2) as f64;
-                    self.advance();
+                    let mut val = 0.0;
+                    while let Some(d) = self.peek_n(0).and_then(superscript_digit_value) {
+                        val = val * 10.0 + d as f64;
+                        self.advance();
+                    }
                     self.emit(TokenKind::Caret, sp);
                     self.emit(TokenKind::Number(val, val.to_string()), sp);
                 }

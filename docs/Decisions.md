@@ -98,6 +98,38 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
   `starting from` on a definition without unknowns gives the initial state of the equations `ẋ = …`, in their
   order.
 
+### Point D: providers compiled from the IR
+
+- **One reading of the DAG.** `Eval<T>` walks the model's transformations in topological order; the element type
+  says what an engine needs from it: `f64` (reference, faer, the ODE right side), `Dual` (exact gradients for
+  argmin and the ODE Jacobian-vector product), `Quad`, a polynomial of degree ≤ 2 in the unknowns (Clarabel's
+  `P`, `q`, `A`, `b`; Pumpkin's linear constraints with integer coefficients). `Problem` (`problem.rs`) reads the
+  optimization records of Language.md 8.5 once for all three solvers. `Eval` also takes values for records and for
+  transformations, which is how unknowns, ODE states, `t` and the derivative nodes `ẋ` of a right side are set.
+- **Capabilities are enforced.** `compile` refuses a model with an operation the engine does not list, naming the
+  operation and its record (the `.math` line through the source map). `docs/Providers.md` lists each engine's
+  operations; `tests/providers_doc.rs` checks the list against `capabilities()` both ways.
+- **No solution is an answer.** Clarabel's `Infeasible`/`Unbounded` and Pumpkin's `Unsatisfiable` return the status
+  with no values; `run#MathModel` accepts a missing output only with one of these statuses.
+- **diffsol without DiffSL (D7).** diffsol 0.20 with nalgebra, closures over `Eval`. BDF for `MmsmOdeBdf`,
+  Tsitouras 5(4) for `MmsmOdeRungeKutta`. Tolerances and the number of samples are seed defaults
+  (`OdeRelTol` 1e-10, `OdeAbsTol` 1e-14, `OdeSampleCount` 101), equally spaced on `let t ∈ [t₀, t₁]`.
+- **Recipes.** MHA, PositionalEncoding and RotaryEmbedding follow the groovy-math decompositions
+  (`standard_mha`, `sinusoidal`, `rotate_half`); `TtTensorGelu` honours `GeluApproximate` (default 0, exact), where
+  it used the tanh form before. Parity is tested from `.math` text against the groovy-math goldens copied with their
+  checksums into `test/fixtures/groovy-math`. The evaluator's product accepts a batch on the left
+  (`[…, m, k] · [k, n]`, as `torch.matmul`).
+- **Robertson's oracle (decided with the user, 2026-12-06).** The published SUNDIALS outputs at t = 0.4, 4, 40 come
+  from solves at rtol 1e-4 and differ from each other by up to 5e-4, so they cannot check 1e-4. The oracle is the
+  reference of the Bari Test Set for IVP Solvers (ROBER, Table II.10.3, RADAU in extended precision) at t = 10¹¹,
+  with 1e-4 relative; diffsol's BDF is within 1e-6.
+- **Language.** Three values were lost without a word and are now right or an error:
+  - A named argument before the `;` of a call (`PE(x, maxTimescale = 100)`) became a second `TotSingle`. It is now
+    M006, with the form to use: `PE(x; maxTimescale = 100)`.
+  - A run of superscript digits was one exponent per digit, so `10¹¹` was 10^1^1 = 10. It is now one number.
+  - A bound or value written as arithmetic of numbers (`[0, 10¹¹]`, `3·10⁷`) was dropped, because only a literal
+    was read. It is now computed.
+
 ## Language Design Decisions (12 Points)
 
 1. Canonical pattern recognition (`x W + b` → `TtAffine`) alongside explicit operator form.
