@@ -145,6 +145,20 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
 - Two features of `MathServices.spec.js` (the `MmsmJax` refusal, `worker non installato` for LibTorch) were removed:
   `MathRun.spec.js` asserts the same refusals and more.
 
+### Point F: the worker
+
+- The supervisor sends `Compile`/`Execute` and checks the outputs (sha256, shape, inside the run directory); it
+  handles crash, timeout, restart with backoff, another protocol version and `worker-processes` parallel processes.
+  Protocol 2: `Compile` names the engine and the model (the worker needs the model's records for OpenFOAM).
+- `worker-path` is resolved like the roots: relative to the runtime directory unless absolute.
+- The tests use a fake worker (`examples/fake_worker.rs`), never the real one, and never one the host builds.
+- M7 and M8 stay open: `tch`, `ort`, `highs`, `russcip` and `opencv` are not dependencies of the worker, so it
+  offers no engine and `Execute` answers `ENGINE_NOT_BUILT`; their Porting.md rows stay `da fare`.
+- `validate_openfoam_case` compared group names with mesh group ids and read a field that does not exist
+  (`dataPurposeEnumId`); it now compares the boundary-condition `MeshGroup` ids with the `meshGroupId` of the
+  model's `MmdpBc*` data, with a positive test on the cavity golden and a negative one without Γ_fb.
+- A run with input sets is refused in the worker: the protocol carries tensors only.
+
 ## Language Design Decisions (12 Points)
 
 1. Canonical pattern recognition (`x W + b` → `TtAffine`) alongside explicit operator form.

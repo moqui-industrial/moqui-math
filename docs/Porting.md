@@ -77,7 +77,7 @@ before that review the table marked 70 of 81 rows "Ported" without a test that d
 | `src/test/groovy/org/moqui/math/jax/JaxPanamaTest.groovy` | — | abbandonato (D8) — JAX excluded |
 | `src/test/groovy/org/moqui/math/jena/JenaGraphAdapterTest.groovy` | — | abbandonato (D8) — Jena excluded |
 | `src/test/groovy/org/moqui/math/libtorch/LibTorchGuardRailTest.groovy` | `worker` (feature `libtorch`) | da fare (M7) — path and sha256 guards tested by `worker_hello_protocol_check_and_security_guards`; segment and shape guards need LibTorch |
-| `src/test/groovy/org/moqui/math/libtorch/LibTorchNativeLifecycleTest.groovy` | `src/worker_supervisor.rs` | da fare (M6) — the supervisor never sends `Compile`/`Execute` |
+| `src/test/groovy/org/moqui/math/libtorch/LibTorchNativeLifecycleTest.groovy` | `src/worker_supervisor.rs` | da fare (M7) — the supervisor's side (Compile/Execute, unknown plan, Release) is tested with the fake worker in `tests/worker_supervisor.rs`; the plan handles of a real LibTorch engine are not, the worker has none |
 | `src/test/groovy/org/moqui/math/libtorch/LibTorchNativeTest.groovy` | `worker` (feature `libtorch`) | da fare (M7) — no LibTorch engine |
 | `src/test/groovy/org/moqui/math/libtorch/LibTorchPanamaTest.groovy` | — | abbandonato (D6) — Panama replaced by the worker process |
 | `src/test/groovy/org/moqui/math/libtorch/LibTorchProviderTest.groovy` | `worker` + `test/MathWorkerSkip.spec.js` | da fare (M7) — the spec only skips |
@@ -90,13 +90,13 @@ before that review the table marked 70 of 81 rows "Ported" without a test that d
 | `src/test/groovy/org/moqui/math/moqui/MoquiSchemaInspectorTest.groovy` | to be decided | da fare (M10) — no destination in the plan; needs the author's decision |
 | `src/test/groovy/org/moqui/math/onnx/OnnxRuntimeTest.groovy` | `worker` (feature `ort`) | da fare (M8) — the feature has no dependency |
 | `src/test/groovy/org/moqui/math/opencv/OpenCvPanamaTest.groovy` | `worker` (feature `opencv`) | da fare (M8) — the feature has no dependency |
-| `src/test/groovy/org/moqui/math/openfoam/OpenFoamProviderTest.groovy` | `worker` (feature `openfoam`) | da fare (M8) — only `validate_openfoam_case`, which compares the wrong keys |
+| `src/test/groovy/org/moqui/math/openfoam/OpenFoamProviderTest.groovy` | `worker` (feature `openfoam`) | da fare (M8) — `validate_openfoam_case` compares `meshGroupId`s (positive and negative test in `worker/src/engines.rs`); no OpenFOAM run |
 | `src/test/groovy/org/moqui/math/ortools/OrToolsProviderTest.groovy` | Clarabel (M5) + HiGHS (M8) | da fare (M8) — the LP oracles run on Clarabel from `.math` (`crates/math-engines/tests/engines.rs::clarabel_ortools_lp_is_34_at_6_4`, production plan scalar and indexed); HiGHS (worker) missing |
 | `src/test/groovy/org/moqui/math/petsctao/PetscTaoNativeTest.groovy` | Clarabel QP | da fare (M5) — energy dispatch solved by Clarabel from `.math` (`crates/math-engines/tests/engines.rs::clarabel_energy_dispatch_is_minus_24_at_4_2`); calls from two threads untested |
 | `src/test/groovy/org/moqui/math/petsctao/PetscTaoPanamaTest.groovy` | — | abbandonato (D5) — Panama binding replaced by pure-Rust Clarabel and argmin |
 | `src/test/groovy/org/moqui/math/petsctao/PetscTaoProviderTest.groovy` | Clarabel + argmin | da fare (M5) — the bounded QP is lowered from the IR to Clarabel's conic form (energy dispatch); the refusal of a non-symmetric Hessian has no test (P is built symmetric from the DAG) |
-| `src/test/groovy/org/moqui/math/pool/ConcurrentEnginePoolTest.groovy` | `src/worker_supervisor.rs` | da fare (M6) — no parallel runs through the supervisor |
-| `src/test/groovy/org/moqui/math/resilience/NativeCrashResilienceTest.groovy` | `src/worker_supervisor.rs` | da fare (M6) — crash, timeout and restart untested |
+| `src/test/groovy/org/moqui/math/pool/ConcurrentEnginePoolTest.groovy` | `src/worker_supervisor.rs` | da fare (M7) — two parallel runs on `worker-processes=2` are tested with the fake worker (`tests/worker_supervisor.rs::two_runs_in_parallel_on_two_processes_do_not_mix`); the pool of real engines is not |
+| `src/test/groovy/org/moqui/math/resilience/NativeCrashResilienceTest.groovy` | `src/worker_supervisor.rs` | da fare (M7) — crash, hang, restart and tampered outputs are tested with the fake worker (`tests/worker_supervisor.rs`); the test's subject, bad arguments to LibTorch and OpenCV that must not crash, needs the real engines |
 | `src/test/groovy/org/moqui/math/spi/MathProviderRegistryTest.groovy` | `crates/math-engines` registry | da fare (M5) — the registry holds Reference, faer, Clarabel, argmin, Pumpkin, diffsol and routes by the conf's method table; routing by declared operators and third-party engines not done |
 | `src/test/groovy/org/moqui/math/spi/MathProviderTest.groovy` | `crates/math-engines` | da fare (M5) — every provider compiles its own plan from the IR (`tests/engines.rs`); no test that a plan is refused by another provider |
 | `src/test/groovy/org/moqui/math/status/StatusFlowEngineTest.groovy` | — | abbandonato (D2) — `MathModel` uses the Moqui `StatusFlow` already in the schema |

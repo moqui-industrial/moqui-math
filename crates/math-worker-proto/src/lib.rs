@@ -4,8 +4,8 @@ use math_ir::MathIr;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// Shared protocol version checked on `Hello`.
-pub const PROTOCOL: u32 = 1;
+/// Shared protocol version checked on `Hello`. 2: `Compile` names the engine and the model.
+pub const PROTOCOL: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,8 +38,12 @@ pub enum RequestKind {
     Hello {
         protocol: u32,
     },
+    /// `ir` holds the model's records; the worker runs model `model_id` (the only one when absent) on `engine`.
     Compile {
         plan_id: String,
+        engine: String,
+        #[serde(default)]
+        model_id: Option<String>,
         ir: MathIr,
         run_dir: String,
     },
@@ -101,6 +105,8 @@ mod tests {
                 id: 2,
                 kind: RequestKind::Compile {
                     plan_id: "p1".into(),
+                    engine: "MmsmLibTorch".into(),
+                    model_id: Some("m1".into()),
                     ir: MathIr::new(),
                     run_dir: "/tmp/run1".into(),
                 },
@@ -119,9 +125,7 @@ mod tests {
             },
             Request {
                 id: 4,
-                kind: RequestKind::Release {
-                    plan_id: "p1".into(),
-                },
+                kind: RequestKind::Release { plan_id: "p1".into() },
             },
             Request {
                 id: 5,

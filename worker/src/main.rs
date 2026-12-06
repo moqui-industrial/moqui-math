@@ -13,67 +13,16 @@ use std::io::{BufRead, Write};
 use std::path::{Component, Path, PathBuf};
 
 struct ResidentPlan {
-    #[allow(dead_code)]
+    engine: String,
+    model_id: Option<String>,
     ir: MathIr,
     run_dir: PathBuf,
 }
 
+/// The engines this build runs. None yet: the features `libtorch`, `ort`, `highs`, `scip`, `opencv`, `openfoam`
+/// have no native dependency until M7–M8, and a `Hello` must not offer an engine that `Execute` cannot run.
 fn enabled_engines() -> (Vec<String>, BTreeMap<String, Vec<String>>) {
-    let mut engines = Vec::new();
-    let mut caps = BTreeMap::new();
-    if cfg!(feature = "libtorch") {
-        engines.push("MmsmLibTorch".into());
-        caps.insert(
-            "MmsmLibTorch".into(),
-            vec![
-                "TtTensorAdd".into(),
-                "TtMatrixProduct".into(),
-                "TtTensorReLu".into(),
-                "TtTensorGelu".into(),
-                "TtLayerNorm".into(),
-                "TtMultiHeadAttention".into(),
-                "TtEmbedding".into(),
-            ],
-        );
-    }
-    if cfg!(feature = "ort") {
-        engines.push("MmsmOnnx".into());
-        caps.insert("MmsmOnnx".into(), vec!["TtMeta".into()]);
-    }
-    if cfg!(feature = "highs") {
-        engines.push("MmsmHighs".into());
-        caps.insert(
-            "MmsmHighs".into(),
-            vec!["TtMaximize".into(), "TtMinimize".into()],
-        );
-    }
-    if cfg!(feature = "scip") {
-        engines.push("MmsmScip".into());
-        caps.insert(
-            "MmsmScip".into(),
-            vec!["TtMaximize".into(), "TtMinimize".into()],
-        );
-    }
-    if cfg!(feature = "opencv") {
-        engines.push("MmsmOpenCv".into());
-        caps.insert(
-            "MmsmOpenCv".into(),
-            vec![
-                "TtFilter2D".into(),
-                "TtGaussianBlur".into(),
-                "TtSobel".into(),
-                "TtCanny".into(),
-            ],
-        );
-    }
-    if cfg!(feature = "openfoam") {
-        engines.push("MmsmOpenFoam".into());
-        caps.insert(
-            "MmsmOpenFoam".into(),
-            vec!["TtTimeDerivative".into(), "TtDivergence".into(), "TtLaplacian".into()],
-        );
-    }
-    (engines, caps)
+    (Vec::new(), BTreeMap::new())
 }
 
 fn verify_path_under(run_dir: &Path, user_file: &str) -> Result<PathBuf, String> {
@@ -81,15 +30,13 @@ fn verify_path_under(run_dir: &Path, user_file: &str) -> Result<PathBuf, String>
     if rel.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err(format!("path `{user_file}` escapes run_dir via `..`"));
     }
-    let canon_root =
-        std::fs::canonicalize(run_dir).map_err(|e| format!("invalid run_dir: {e}"))?;
+    let canon_root = std::fs::canonicalize(run_dir).map_err(|e| format!("invalid run_dir: {e}"))?;
     let cand = if rel.is_absolute() {
         rel.to_path_buf()
     } else {
         canon_root.join(rel)
     };
-    let canon = std::fs::canonicalize(&cand)
-        .map_err(|e| format!("cannot resolve `{user_file}`: {e}"))?;
+    let canon = std::fs::canonicalize(&cand).map_err(|e| format!("cannot resolve `{user_file}`: {e}"))?;
     if !canon.starts_with(&canon_root) {
         return Err(format!("path `{user_file}` resolves outside run_dir"));
     }
@@ -107,6 +54,29 @@ fn verify_sha256(path: &Path, expected_hex: &str) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// Runs a compiled plan whose inputs were verified. No engine is built yet (M7–M8): the case of an OpenFOAM model
+/// is still validated, so that a case without its boundary conditions is refused before any launch.
+fn execute(plan: &ResidentPlan) -> ResponseKind {
+    if plan.engine == "MmsmOpenFoam" {
+        let model = plan.model_id.clone().unwrap_or_default();
+        if let Err(message) = engines::validate_openfoam_case(&plan.ir, &model) {
+            return ResponseKind::Error {
+                code: "INVALID_CASE".into(),
+                message,
+                transformation_id: None,
+            };
+        }
+    }
+    ResponseKind::Error {
+        code: "ENGINE_NOT_BUILT".into(),
+        message: format!(
+            "engine {} non compilata in questo worker (dipendenza nativa assente, M7–M8)",
+            plan.engine
+        ),
+        transformation_id: None,
+    }
 }
 
 fn main() {
@@ -143,9 +113,7 @@ fn main() {
                 if protocol != PROTOCOL {
                     ResponseKind::Error {
                         code: "PROTOCOL_MISMATCH".into(),
-                        message: format!(
-                            "worker protocol {PROTOCOL} does not match server protocol {protocol}"
-                        ),
+                        message: format!("worker protocol {PROTOCOL} does not match server protocol {protocol}"),
                         transformation_id: None,
                     }
                 } else {
@@ -160,6 +128,8 @@ fn main() {
             }
             RequestKind::Compile {
                 plan_id,
+                engine,
+                model_id,
                 ir,
                 run_dir,
             } => {
@@ -170,6 +140,8 @@ fn main() {
                     plans.insert(
                         plan_id,
                         ResidentPlan {
+                            engine,
+                            model_id,
                             ir,
                             run_dir: PathBuf::from(run_dir),
                         },
@@ -185,9 +157,7 @@ fn main() {
                 if let Some(plan) = plans.get(&plan_id) {
                     let mut err_msg = None;
                     for inp in &inputs {
-                        match verify_path_under(&plan.run_dir, &inp.file)
-                            .and_then(|p| verify_sha256(&p, &inp.sha256))
-                        {
+                        match verify_path_under(&plan.run_dir, &inp.file).and_then(|p| verify_sha256(&p, &inp.sha256)) {
                             Ok(()) => {}
                             Err(e) => {
                                 err_msg = Some(e);
@@ -202,7 +172,7 @@ fn main() {
                             transformation_id: None,
                         }
                     } else {
-                        ResponseKind::Ok { outputs: vec![] }
+                        execute(plan)
                     }
                 } else {
                     ResponseKind::Error {

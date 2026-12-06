@@ -14,6 +14,8 @@ pub struct MathConf {
     pub max_run_seconds: u64,
     pub max_tensor_bytes: usize,
     pub worker_idle_seconds: u64,
+    /// Worker processes run in parallel, one request at a time each (T6.3).
+    pub worker_processes: usize,
     /// `<method-engine method engine>` in conf order.
     pub method_engine: Vec<(String, String)>,
 }
@@ -42,12 +44,22 @@ impl MathConf {
             let p = PathBuf::from(v.strip_prefix("runtime/").unwrap_or(&v));
             Ok(if p.is_absolute() { p } else { runtime.join(p) })
         };
-        conf.worker_path = setting("worker-path");
+        // a relative worker path is under the runtime directory, as the roots
+        let wp = setting("worker-path");
+        conf.worker_path = if wp.trim().is_empty() {
+            String::new()
+        } else {
+            root("worker-path")?.to_string_lossy().into_owned()
+        };
         conf.run_root = root("run-root")?;
         conf.data_root = root("data-root")?;
         conf.max_run_seconds = number(&setting("max-run-seconds"), "max-run-seconds")?;
         conf.max_tensor_bytes = number(&setting("max-tensor-bytes"), "max-tensor-bytes")?;
         conf.worker_idle_seconds = number(&setting("worker-idle-seconds"), "worker-idle-seconds")?;
+        conf.worker_processes = number(&setting("worker-processes"), "worker-processes")?;
+        if conf.worker_processes == 0 {
+            return Err("impostazione moqui-math@worker-processes non valida: deve essere almeno 1".into());
+        }
         if conf.max_run_seconds == 0 {
             return Err("impostazione moqui-math@max-run-seconds non valida: deve essere maggiore di 0".into());
         }
@@ -75,6 +87,7 @@ impl MathConf {
             max_run_seconds: 0,
             max_tensor_bytes: 0,
             worker_idle_seconds: 0,
+            worker_processes: 0,
             method_engine,
         })
     }

@@ -57,6 +57,8 @@ fn worker_hello_protocol_check_and_security_guards() {
         3,
         RequestKind::Compile {
             plan_id: "p1".into(),
+            engine: "MmsmLibTorch".into(),
+            model_id: None,
             ir: MathIr::new(),
             run_dir: tmp.to_string_lossy().into_owned(),
         },
@@ -77,7 +79,13 @@ fn worker_hello_protocol_check_and_security_guards() {
             outputs: vec![],
         },
     );
-    assert!(matches!(r_exec.kind, ResponseKind::Ok { .. }));
+    // the input passes the checks; no engine is built in this worker yet (M7–M8), and it says so
+    assert!(
+        matches!(r_exec.kind, ResponseKind::Error { ref code, ref message, .. }
+            if code == "ENGINE_NOT_BUILT" && message.contains("MmsmLibTorch")),
+        "{:?}",
+        r_exec.kind
+    );
 
     // 4. Tampered SHA256 rejected
     let r_tamper = rpc(

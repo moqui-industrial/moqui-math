@@ -64,6 +64,27 @@ pub fn read_npy(bytes: &[u8]) -> Result<TensorData, String> {
     TensorData::new(shape, data)
 }
 
+/// A `.npy` (v1, little-endian `float64`, C order) of `t`.
+pub fn write_npy(t: &TensorData) -> Vec<u8> {
+    let shape = match t.shape.len() {
+        0 => "()".to_string(),
+        1 => format!("({},)", t.shape[0]),
+        _ => format!("({})", t.shape.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(", ")),
+    };
+    let mut header = format!("{{'descr': '<f8', 'fortran_order': False, 'shape': {shape}, }}");
+    while (10 + header.len() + 1) % 64 != 0 {
+        header.push(' ');
+    }
+    header.push('\n');
+    let mut out = b"\x93NUMPY\x01\x00".to_vec();
+    out.extend((header.len() as u16).to_le_bytes());
+    out.extend(header.as_bytes());
+    for x in &t.data {
+        out.extend(x.to_le_bytes());
+    }
+    out
+}
+
 /// Reads a `.safetensors` file into a map of tensor name -> `TensorData`.
 pub fn read_safetensors(bytes: &[u8]) -> Result<HashMap<String, TensorData>, String> {
     if bytes.len() < 8 {

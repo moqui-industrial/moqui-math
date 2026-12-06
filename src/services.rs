@@ -327,23 +327,7 @@ fn tensor_value(t: &TensorData) -> Value {
 
 /// Bytes of a little-endian `f8` `.npy` file.
 fn npy_bytes(t: &TensorData) -> Vec<u8> {
-    let shape = match t.shape.len() {
-        0 => "()".to_string(),
-        1 => format!("({},)", t.shape[0]),
-        _ => format!("({})", t.shape.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(", ")),
-    };
-    let mut header = format!("{{'descr': '<f8', 'fortran_order': False, 'shape': {shape}, }}");
-    while (10 + header.len() + 1) % 64 != 0 {
-        header.push(' ');
-    }
-    header.push('\n');
-    let mut out = b"\x93NUMPY\x01\x00".to_vec();
-    out.extend((header.len() as u16).to_le_bytes());
-    out.extend(header.as_bytes());
-    for x in &t.data {
-        out.extend(x.to_le_bytes());
-    }
-    out
+    math_engines::tensor::write_npy(t)
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -529,11 +513,6 @@ pub fn run_math_model(
     let method = view.method.clone().unwrap_or_else(|| "MmsmDirect".to_string());
     let registry = crate::engines::registry();
     let (engine, in_worker) = choose_engine(&conf, &method, &registry).map_err(LibError::new)?;
-    if in_worker {
-        return Err(LibError::new(format!(
-            "engine {engine} è del worker: l'invio di Compile/Execute al worker è il punto F, non ancora fatto"
-        )));
-    }
 
     let inputs = read_inputs(parameters, &conf)?;
     view.bind_inputs(&inputs).map_err(fail)?;
@@ -586,6 +565,30 @@ pub fn run_math_model(
     };
     let summary = format!("engine {engine}, metodo {method}");
     let outcome = (|| -> Result<Outputs, (String, &'static str)> {
+        if in_worker {
+            // the worker's engine: Compile/Execute through the supervisor, files in the run's directory
+            use crate::worker_supervisor::{Job, WorkerFailure};
+            let sup = crate::worker_supervisor::supervisor(&conf).map_err(|m| (m, "MmetDiverged"))?;
+            let job = Job {
+                plan_id: run_id.clone(),
+                engine: engine.clone(),
+                model_id: Some(model_id.clone()),
+                ir: &ir,
+                inputs: &inputs,
+                outputs: &outputs,
+                run_dir: &run_dir,
+            };
+            return sup.run(&job, Duration::from_secs(conf.max_run_seconds)).map_err(|f| match f {
+                WorkerFailure::Timeout(_) => (
+                    format!("timeout: la run ha superato max-run-seconds ({} s), worker terminato", conf.max_run_seconds),
+                    "MmetTimeout",
+                ),
+                WorkerFailure::Refused { message, transformation_id, .. } => {
+                    (located(&MathError { message, record: transformation_id }, &smap), "MmetDiverged")
+                }
+                other => (other.to_string(), "MmetDiverged"),
+            });
+        }
         let provider = registry.get(&engine).expect("chosen from the registry");
         let plan = provider.compile(&ir, &request).map_err(|e| (located(&e, &smap), "MmetDiverged"))?;
         let budget = RunBudget::new(conf.max_run_seconds, conf.max_tensor_bytes);
