@@ -31,25 +31,6 @@ feature("check#Math, translate#Math, load#Math, and get#ProviderStatus succeed f
     }
 })
 
-feature("run#MathModel rejects unbacked solvingMethod MmsmJax explicitly", {
-    when() {
-        login("john.doe")
-        const src = "definition D1 : DeepLearningModel, Inference\n  let x ∈ ℝ^{2}\n  y ≔ ReLU(x)\nmodel jax_m ≔ D1 solved by Jax\n"
-        let err = null
-        try {
-            call("moqui.math.MathServices.run#MathModel", { text: src })
-        } catch (e) {
-            err = String(e)
-            ec.message.clearErrors()
-        }
-        return { err }
-    },
-    then({ err }) {
-        err != null
-        err.includes("nessuna engine per MmsmJax")
-    }
-})
-
 feature("services reject callers without MATH_MODEL_RUN and reject path traversal", {
     when() {
         login("joe@public.com")
@@ -99,21 +80,3 @@ feature("MathTool is accessible via ec.factory.getTool('Math')", {
     }
 })
 
-feature("run#MathModel on MmsmLibTorch without installed worker reports 'worker non installato'", {
-    when() {
-        login("john.doe")
-        const src = "definition D1 : DeepLearningModel, Inference\n  let x ∈ ℝ^{2}\n  y ≔ ReLU(x)\nmodel torch_m ≔ D1 solved by LibTorch\n"
-        let err = null
-        try {
-            call("moqui.math.MathServices.run#MathModel", { text: src })
-        } catch (e) {
-            err = String(e)
-            ec.message.clearErrors()
-        }
-        return { err }
-    },
-    then({ err }) {
-        err != null
-        err.includes("worker non installato")
-    }
-})

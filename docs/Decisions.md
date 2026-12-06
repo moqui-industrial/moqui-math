@@ -130,6 +130,21 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
   - A bound or value written as arithmetic of numbers (`[0, 10¹¹]`, `3·10⁷`) was dropped, because only a literal
     was read. It is now computed.
 
+### Point E: the oracles through the service
+
+- `test/MathOracles.spec.js` has one feature per oracle, each from `.math` text through `run#MathModel` with the
+  engine of its method: ortools-lp, production plan (scalar, and indexed with `I`, `J` and the data from `inputs`),
+  energy dispatch, ‖A‖_F, Rosenbrock, queens, damped oscillator, Robertson. `test/MathRun.spec.js` (point C) has
+  matrix-product, the unregistered engine, the missing permission and the recorded `MathModelRun`.
+- ortools-lp is `solved by InteriorPoint` in the spec: the corpus file says `Simplex`, which is HiGHS in the
+  worker (point F).
+- The language has no set without members: the indexed production plan declares `I` and `J` with members and the
+  spec replaces them from `inputs` (in another order, with the data permuted, so the result shows whose they are).
+- A run stores the outputs asked for (or the model's default ones) and the objective, not every tensor the engine
+  computed on the way.
+- Two features of `MathServices.spec.js` (the `MmsmJax` refusal, `worker non installato` for LibTorch) were removed:
+  `MathRun.spec.js` asserts the same refusals and more.
+
 ## Language Design Decisions (12 Points)
 
 1. Canonical pattern recognition (`x W + b` → `TtAffine`) alongside explicit operator form.

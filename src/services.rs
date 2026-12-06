@@ -616,7 +616,10 @@ pub fn run_math_model(
 
     let mut results = ValueMap::default();
     let mut stored = serde_json::Map::new();
-    let mut names: Vec<&String> = out.tensors.keys().collect();
+    // the outputs asked for (or the model's default ones) and the objective's value: what else the engine computed
+    // on the way (the time samples of an ODE when only the states are asked) is not stored
+    let mut names: Vec<&String> =
+        out.tensors.keys().filter(|n| outputs.contains(n) || n.as_str() == "objective").collect();
     names.sort();
     for (n, name) in names.into_iter().enumerate() {
         let t = &out.tensors[name];

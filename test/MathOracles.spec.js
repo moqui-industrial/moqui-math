@@ -1,0 +1,275 @@
+/*
+ * Correzioni E: one spec per oracle, each from .math text through run#MathModel, with the engine of its method in
+ * the conf. The values by hand or from their published source are in the comment of each feature.
+ */
+spec({
+    setup() {
+        ec.artifactExecution.disableAuthz()
+    },
+    cleanup() {
+        ec.artifactExecution.enableAuthz()
+    }
+})
+
+function run(text, extra) {
+    login("john.doe")
+    return call("moqui.math.MathServices.run#MathModel", Object.assign({ text: text }, extra || {}))
+}
+
+function close(a, b, tol) {
+    return Math.abs(a - b) <= tol * (1 + Math.abs(b))
+}
+
+// test/math/ortools_lp.math with `solved by InteriorPoint`: the corpus says Simplex, which is HiGHS in the worker
+const ORTOOLS_LP = [
+    "definition LpModel \"OR-Tools Linear Programming Example\" : LinearProgram, Optimisation",
+    "",
+    "  max_{x, y ∈ ℝ₊}  3x + 4y",
+    "  s.t.",
+    "    c₀:  x + 2y ≤ 14",
+    "    c₁:  3x − y ≥ 0",
+    "    c₂:  x − y ≤ 2",
+    "",
+    "model ortools_lp ≔ LpModel solved by InteriorPoint",
+    ""
+].join("\n")
+
+feature("ortools-lp: max 3x + 4y is 34 at (6, 4)", {
+    when() {
+        return run(ORTOOLS_LP)
+    },
+    then(r) {
+        // vertex of c₀ and c₂: x + 2y = 14, x − y = 2 → y = 4, x = 6; 3·6 + 4·4 = 34
+        r.engine == "MmsmClarabel"
+        r.status == "Solved"
+        close(r.results.x, 6, 1e-7)
+        close(r.results.y, 4, 1e-7)
+        close(r.results.objective, 34, 1e-7)
+    }
+})
+
+const PRODUCTION_SCALAR = [
+    "definition Production2 \"Two products\" : LinearProgram, Optimisation",
+    "",
+    "  max_{x₁ ∈ [0, 40], x₂ ∈ [0, 50]}  40 x₁ + 30 x₂",
+    "  s.t.",
+    "    machineA:  2 x₁ + x₂ ≤ 100",
+    "    machineB:  x₁ + 2 x₂ ≤ 80",
+    "",
+    "model production2 ≔ Production2 solved by InteriorPoint",
+    ""
+].join("\n")
+
+// test/math/production_plan.math with the data out of the model: c, u, a, b and the sets I, J come from inputs
+const PRODUCTION_INDEXED = [
+    "definition ProductionPlanning \"Linear production planning\" : LinearProgram, Optimisation",
+    "",
+    "  let J = {standard, premium}",
+    "  let I = {machineA, machineB}",
+    "  let c, u ∈ ℝ^J,  a ∈ ℝ^{I×J},  b ∈ ℝ^I",
+    "",
+    "  max_{x ∈ ℝ^J, 0 ≤ x ≤ u}  Σ_{j∈J} c_j x_j",
+    "  s.t.",
+    "    capacity:  Σ_{j∈J} a_{ij} x_j ≤ b_i      ∀ i ∈ I",
+    "",
+    "model production_from_inputs ≔ ProductionPlanning solved by InteriorPoint",
+    ""
+].join("\n")
+
+feature("production-plan: 2200 at (40, 20), scalar and indexed with I and J from inputs", {
+    when() {
+        const scalar = run(PRODUCTION_SCALAR)
+        // J in the other order, the data with it: the solution must follow the caller's members
+        const indexed = run(PRODUCTION_INDEXED, {
+            inputs: {
+                J: ["premium", "standard"],
+                I: ["machineA", "machineB"],
+                c: [30, 40],
+                u: [50, 40],
+                a: [[1, 2], [2, 1]],
+                b: [100, 80]
+            }
+        })
+        return { scalar, indexed }
+    },
+    then({ scalar, indexed }) {
+        // x₁ = 40 at its bound, machineB: 40 + 2x₂ = 80 → x₂ = 20; 40·40 + 30·20 = 2200 (machineA: 100 ≤ 100)
+        close(scalar.results["x₁"], 40, 1e-6)
+        close(scalar.results["x₂"], 20, 1e-6)
+        close(scalar.results.objective, 2200, 1e-7)
+        // the same plan, premium first
+        close(indexed.results.x[0], 20, 1e-6)
+        close(indexed.results.x[1], 40, 1e-6)
+        close(indexed.results.objective, 2200, 1e-7)
+    }
+})
+
+// test/math/energy_dispatch.math
+const ENERGY_DISPATCH = [
+    "definition QuadraticEnergyDispatch \"Bounded quadratic energy dispatch\" : QuadraticProgram, Optimisation",
+    "",
+    "  min_{p ∈ [0, 5], e ∈ [0, 3]}  p² + 2e² − 8p − 8e",
+    "",
+    "model energy_dispatch ≔ QuadraticEnergyDispatch solved by InteriorPoint",
+    "  starting from p = 1, e = 1",
+    ""
+].join("\n")
+
+feature("energy-dispatch: p = 4, e = 2, objective −24", {
+    when() {
+        return run(ENERGY_DISPATCH)
+    },
+    then(r) {
+        // ∂/∂p: 2p − 8 = 0, ∂/∂e: 4e − 8 = 0, both inside the bounds; 16 + 8 − 32 − 16 = −24
+        r.engine == "MmsmClarabel"
+        close(r.results.p, 4, 1e-6)
+        close(r.results.e, 2, 1e-6)
+        close(r.results.objective, -24, 1e-7)
+    }
+})
+
+const FROBENIUS = [
+    "definition Frobenius \"Frobenius norm\" : LinearAlgebra, Analysis",
+    "",
+    "  let A = [ 4 1 0 0",
+    "            1 4 1 0",
+    "            0 1 4 1",
+    "            0 0 1 4 ]",
+    "  ν ≔ ‖A‖_F",
+    "",
+    "model frobenius ≔ Frobenius",
+    ""
+].join("\n")
+
+feature("‖A‖_F of the tridiagonal 4, 1 matrix is √70", {
+    when() {
+        return run(FROBENIUS, { outputs: ["ν"] })
+    },
+    then(r) {
+        // four 4² and six 1²: 64 + 6 = 70
+        r.engine == "MmsmFaer"
+        Math.abs(r.results["ν"] - Math.sqrt(70)) < 1e-12
+    }
+})
+
+function rosenbrock(method) {
+    return [
+        "definition Rosenbrock \"Rosenbrock\" : Nlp, Optimisation",
+        "",
+        "  min_{x, y ∈ ℝ}  (1 − x)² + 100 (y − x²)²",
+        "",
+        "model rosen ≔ Rosenbrock solved by " + method,
+        "  starting from x = −1.2, y = 1",
+        ""
+    ].join("\n")
+}
+
+feature("Rosenbrock: (1, 1) within 1e-6 with L-BFGS and 1e-4 with Nelder-Mead", {
+    when() {
+        return { lbfgs: run(rosenbrock("QuasiNewton")), nm: run(rosenbrock("NelderMead")) }
+    },
+    then({ lbfgs, nm }) {
+        lbfgs.engine == "MmsmArgmin"
+        Math.abs(lbfgs.results.x - 1) < 1e-6
+        Math.abs(lbfgs.results.y - 1) < 1e-6
+        Math.abs(nm.results.x - 1) < 1e-4
+        Math.abs(nm.results.y - 1) < 1e-4
+    }
+})
+
+// n queens, one per column: qᵢ is the row of the queen of column i
+function queens(n) {
+    const sub = i => String(i).split("").map(d => String.fromCharCode(0x2080 + Number(d))).join("")
+    const q = []
+    for (let i = 1; i <= n; i++) q.push("q" + sub(i))
+    const lines = ["definition Queens" + n + " \"" + n + " queens\" : Cp, Optimisation", "",
+        "  min_{" + q.join(", ") + " ∈ ℤ}  0", "  s.t."]
+    for (const v of q) lines.push("    1 ≤ " + v + " ≤ " + n)
+    for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+            lines.push("    " + q[i] + " ≠ " + q[j])
+            lines.push("    " + q[i] + " − " + q[j] + " ≠ " + (j - i))
+            lines.push("    " + q[j] + " − " + q[i] + " ≠ " + (j - i))
+        }
+    }
+    lines.push("", "model queens" + n + " ≔ Queens" + n + " solved by ConstraintProgramming", "")
+    return { text: lines.join("\n"), names: q }
+}
+
+feature("8 queens is satisfiable with a valid placement, 3 queens is unsatisfiable", {
+    when() {
+        const eight = queens(8)
+        const r8 = run(eight.text)
+        const r3 = run(queens(3).text)
+        return { r8, rows: eight.names.map(n => r8.results[n]), r3 }
+    },
+    then({ r8, rows, r3 }) {
+        r8.engine == "MmsmPumpkin"
+        r8.status == "Satisfiable"
+        rows.length == 8
+        rows.every(r => r >= 1 && r <= 8)
+        rows.every((r, i) => rows.every((s, j) => i == j || (r != s && Math.abs(r - s) != Math.abs(i - j))))
+        r3.status == "Unsatisfiable"
+        Object.keys(r3.results).length == 0
+    }
+})
+
+// test/math/damped_oscillator.math as a first-order system for the integrator
+const OSCILLATOR = [
+    "definition Oscillator \"Damped oscillator\" : ODEs, Analysis",
+    "",
+    "  let ζ ∈ [0, 1],  ωₙ ∈ ℝ₊",
+    "  let t ∈ [0, 10]",
+    "  let x, v ∈ ℝ",
+    "",
+    "  ẋ = v",
+    "  v̇ = −2 ζ ωₙ v − ωₙ² x",
+    "",
+    "model osc ≔ Oscillator solved by OdeRungeKutta",
+    "  where ζ = 0.12,  ωₙ = 4",
+    "  starting from x = 1, v = 0",
+    ""
+].join("\n")
+
+feature("damped oscillator: x(t) within 1e-6 of the closed form on [0, 10]", {
+    when() {
+        return run(OSCILLATOR)
+    },
+    then(r) {
+        // x(0) = 1, ẋ(0) = 0: x = e^{−ζωt} (cos ω_d t + ζω/ω_d sin ω_d t), ω_d = ω √(1 − ζ²)
+        const z = 0.12, w = 4, wd = w * Math.sqrt(1 - z * z)
+        const exact = t => Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t))
+        r.engine == "MmsmDiffsol"
+        r.results.t.length == 101
+        r.results.t[100] == 10
+        r.results.t.every((t, i) => Math.abs(r.results.x[i] - exact(t)) < 1e-6)
+    }
+})
+
+const ROBERTSON = [
+    "definition Robertson \"Robertson chemical kinetics\" : ODEs, Analysis",
+    "",
+    "  let t ∈ [0, 10¹¹]",
+    "  let y₁, y₂, y₃ ∈ ℝ",
+    "",
+    "  ẏ₁ = −0.04 y₁ + 10⁴ y₂ y₃",
+    "  ẏ₂ = 0.04 y₁ − 10⁴ y₂ y₃ − 3·10⁷ y₂²",
+    "  ẏ₃ = 3·10⁷ y₂²",
+    "",
+    "model robertson ≔ Robertson solved by OdeBdf",
+    "  starting from y₁ = 1, y₂ = 0, y₃ = 0",
+    ""
+].join("\n")
+
+feature("Robertson: y(10¹¹) within 1e-4 of the Bari Test Set reference", {
+    when() {
+        return run(ROBERTSON, { outputs: ["y₁", "y₂", "y₃"] })
+    },
+    then(r) {
+        // test/fixtures/robertson_reference.json: Test Set for IVP Solvers, ROBER, Table II.10.3
+        const ref = [0.2083340149701255e-7, 0.8333360770334713e-13, 0.9999999791665050]
+        const last = ["y₁", "y₂", "y₃"].map(n => r.results[n][r.results[n].length - 1])
+        r.engine == "MmsmDiffsol"
+        last.every((y, i) => Math.abs(y - ref[i]) / ref[i] < 1e-4)
+    }
+})
