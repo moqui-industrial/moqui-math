@@ -115,6 +115,7 @@ fn children(short: &str) -> &'static [(&'static str, &'static str)] {
             ("BandExtraction", "transformationId"),
             ("BlockMatrixExtraction", "transformationId"),
             ("CoordinateSystemTransformation", "transformationId"),
+            ("ApproximatedFunction", "modeledTransformationId"),
         ],
         "Mesh" => &[("MeshGroup", "meshId")],
         "Graph" => &[("GraphVertex", "graphId"), ("GraphEdge", "graphId")],

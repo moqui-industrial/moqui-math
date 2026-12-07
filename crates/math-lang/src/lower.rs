@@ -1431,6 +1431,9 @@ impl<'a> Lowerer<'a> {
             }
             DefineLhs::Function { name, args: _ } => {
                 let id = self.obj_id(name);
+                // the analytical rule, then its numerical approximation, which points at it (Language.md 8.4)
+                let (_, idx) = self.node(expr, &id, None);
+                self.top_attrs(idx, name, label, ("", String::new()));
                 self.push(
                     "moqui.math.ApproximatedFunction",
                     &id,
@@ -1444,8 +1447,6 @@ impl<'a> Lowerer<'a> {
                         ("modeledTransformationId", id.clone()),
                     ],
                 );
-                let (_, idx) = self.node(expr, &id, None);
-                self.top_attrs(idx, name, label, ("resultFunctionId", id.clone()));
                 let mut sym = Sym::new(Kind::Function, id.clone());
                 sym.trans = Some(id.clone());
                 self.add_sym(name, sym);

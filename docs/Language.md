@@ -366,9 +366,11 @@ attributes, and comments, do not count).
   of `a` is `TtMatrixProduct`; a product of operands with the same indices is element-wise `TtTensorMul`; any
   other `Σ_{j∈J} e` is `TtTensorSum` of `e` with `ReductionDim` = the position of `J` among the axes of `e`
   (nested sums from the inside out). `∀ i ∈ I` on a constraint keeps the relation element-wise and adds no record.
-- `x(t) ≔ e` is a transformation with `resultFunctionId` = an `ApproximatedFunction` `<Def>_x`
-  (`AfpNumericalFunction`, `EngNDEuclideanSpace`, `AfctScalar`, `AfdsPointTable`, `modeledTransformationId` = the
-  transformation); the argument `t` is a declared scalar. A derivative `ẋ`, `∂u/∂t` is `TtTimeDerivative`; `∇·`,
+- `x(t) ≔ e` is the transformation of `e`, the analytical rule, and an `ApproximatedFunction` `<Def>_x`, its
+  numerical approximation (`AfpNumericalFunction`, `EngNDEuclideanSpace`, `AfctScalar`, `AfdsPointTable`), linked
+  by `modeledTransformationId` = the transformation and written after it. The transformation has no
+  `resultFunctionId`: the formula does not produce its approximation (`resultFunctionId` is for an operation whose
+  result is a function, such as an interpolation or an integration). The argument `t` is a declared scalar. A derivative `ẋ`, `∂u/∂t` is `TtTimeDerivative`; `∇·`,
   `∇²`, `∇` are `TtDivergence`, `TtLaplacian`, `TtGradient`.
 - Structured results: `svd_k(A)` is `TtSvdTruncated` with a `MatrixDecomposition` (`leftMatrixId`,
   `diagMatrixId`, `rightMatrixId`, `rankApproximation`; result matrices `MpSvdU`, `MpSvdSigma`, `MpSvdV`);
@@ -540,7 +542,8 @@ The records of a model are those reached from its `MathModel` by these links, an
    `…VertexId`, `graphEdgeId`, `approximatedFunctionId`, `…CoordinateSystemId`, `parentSystemId`;
 4. the records that belong to one reached: the components and contents of a `Vector` or `Matrix`; the axes,
    elements and content of a `Tensor`; the operands, child transformations and decomposition or extraction
-   records of a `Transformation`; the `MeshGroup`s of a `Mesh`; the vertices and edges of a `Graph`;
+   records of a `Transformation` and the `ApproximatedFunction`s that approximate it (`modeledTransformationId`);
+   the `MeshGroup`s of a `Mesh`; the vertices and edges of a `Graph`;
 5. sets: the `EnumerationType` or the group `Enumeration` an axis with `TapIndexSet` points at, the group of a
    `Vector`'s `vectorSpaceEnumId` when it is an `EnumGroup`, the member of a `TotIndex` operand; a group's
    `EnumGroupMember`s, their `Enumeration`s and its `relatedEnumTypeId`; a set type's `Enumeration`s.

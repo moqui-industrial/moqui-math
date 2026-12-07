@@ -278,7 +278,7 @@ mod tests {
     }
 
     /// Fields that point to another record of the same file, which must come earlier (seed load
-    /// order). `modeledTransformationId` is the one cycle (function <-> transformation).
+    /// order).
     const REFERENCES: &[(&str, &str)] = &[
         ("parentTransformationId", "moqui.math.Transformation"),
         ("operandTransformationId", "moqui.math.Transformation"),
@@ -291,6 +291,7 @@ mod tests {
         ("resultTensorId", "moqui.math.Tensor"),
         ("resultParameterId", "moqui.math.Parameter"),
         ("resultFunctionId", "moqui.math.ApproximatedFunction"),
+        ("modeledTransformationId", "moqui.math.Transformation"),
         ("parentMatrixId", "moqui.math.Matrix"),
         ("parentVectorId", "moqui.math.Vector"),
         ("parentTensorId", "moqui.math.Tensor"),

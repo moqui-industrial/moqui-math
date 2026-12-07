@@ -51,11 +51,7 @@
     <moqui.math.TransformationOperand transformationId="DampedOscillator_omega_d_Op_1_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="DampedOscillator_omega_d_Op_1_O_ffcf3775"/>
 
     <!-- x(t) ≔ A e^{−ζ ωₙ t} cos(ω_d t) -->
-    <moqui.math.ApproximatedFunction approximatedFunctionId="DampedOscillator_x" name="x" purposeEnumId="AfpNumericalFunction"
-        vectorSpaceEnumId="EngNDEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable"
-        modeledTransformationId="DampedOscillator_x"/>
-    <moqui.math.Transformation transformationId="DampedOscillator_x" symbol="x" transformationTypeEnumId="TtTensorMul"
-        resultFunctionId="DampedOscillator_x"/>
+    <moqui.math.Transformation transformationId="DampedOscillator_x" symbol="x" transformationTypeEnumId="TtTensorMul"/>
     <moqui.math.TransformationOperand transformationId="DampedOscillator_x" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="DampedOscillator_x_Op_0"/>
     <moqui.math.TransformationOperand transformationId="DampedOscillator_x" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="DampedOscillator_x_Op_1"/>
     <!-- A e^{…} -->
@@ -83,6 +79,10 @@
     <moqui.math.Transformation transformationId="DampedOscillator_x_Op_1_Op_0" parentTransformationId="DampedOscillator_x_Op_1" transformationTypeEnumId="TtTensorMul"/>
     <moqui.math.TransformationOperand transformationId="DampedOscillator_x_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="DampedOscillator_omega_d"/>
     <moqui.math.TransformationOperand transformationId="DampedOscillator_x_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="DampedOscillator_t"/>
+    <!-- x approximates the rule above: modeledTransformationId, no resultFunctionId on the rule (Language.md 8.4) -->
+    <moqui.math.ApproximatedFunction approximatedFunctionId="DampedOscillator_x" name="x" purposeEnumId="AfpNumericalFunction"
+        vectorSpaceEnumId="EngNDEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable"
+        modeledTransformationId="DampedOscillator_x"/>
 
     <!-- model oscillator_response ≔ DampedOscillator where ζ = 0.12, ωₙ = 4 rad/s, A = 1 m -->
     <moqui.math.MathModel mathModelId="oscillator_response" mathModelDefId="DampedOscillator"/>
