@@ -25,7 +25,7 @@ fn run_on(engine: &str, src: &str, inputs: Inputs, outputs: &[&str]) -> Result<O
     let reg = ProviderRegistry::with_builtin_pure_rust();
     let mut plan = reg
         .get(engine)
-        .unwrap_or_else(|| panic!("{engine} non registrata"))
+        .unwrap_or_else(|| panic!("{engine} not registered"))
         .compile(&ir, &req)?;
     plan.execute(&inputs, &RunBudget::new(60, 1 << 30))
 }
@@ -34,7 +34,7 @@ fn scalar(out: &Outputs, name: &str) -> f64 {
     let t = out
         .tensors
         .get(name)
-        .unwrap_or_else(|| panic!("manca {name}: {:?}", out.tensors.keys()));
+        .unwrap_or_else(|| panic!("{name} is missing: {:?}", out.tensors.keys()));
     assert_eq!(t.data.len(), 1, "{name}: {t:?}");
     t.data[0]
 }
@@ -149,7 +149,7 @@ fn argmin_refuses_a_constrained_problem() {
     let src = corpus("energy_dispatch.math").replace("solved by InteriorPoint", "solved by QuasiNewton");
     let err = run_on("MmsmArgmin", &src, Inputs::default(), &[]).unwrap_err();
     assert!(
-        err.message.contains("dominio limitato") || err.message.contains("senza vincoli"),
+        err.message.contains("bounded domain") || err.message.contains("without constraints"),
         "{}",
         err.message
     );
@@ -260,7 +260,7 @@ fn pumpkin_cumulative_schedule_ends_at_5_within_capacity() {
             .filter(|&t| start[t] <= instant as f64 && (instant as f64) < start[t] + dur[t])
             .map(|t| dem[t])
             .sum();
-        assert!(load <= 2.0, "istante {instant}: richiesta {load} con inizi {start:?}");
+        assert!(load <= 2.0, "instant {instant}: demand {load} with starts {start:?}");
     }
 }
 
@@ -275,7 +275,7 @@ fn cumulative_with_data_of_another_length_is_an_error_not_a_panic() {
     // one duration for four tasks: Pumpkin would panic on the lengths, the provider stops first
     let src = SCHEDULE.replace("duration = dur", "duration = cap");
     let err = run_on("MmsmPumpkin", &src, Inputs::default(), &[]).unwrap_err();
-    assert!(err.message.contains("4 inizi, 1 durate e 4 richieste"), "{err:?}");
+    assert!(err.message.contains("4 starts, 1 durations and 4 demands"), "{err:?}");
     assert_eq!(err.record.as_deref(), Some("Scheduling_resource"));
 }
 
@@ -314,7 +314,7 @@ fn check_oscillator(method: &str) {
         .zip(&x.data)
         .map(|(t, x)| (x - oscillator_closed_form(*t)).abs())
         .fold(0.0, f64::max);
-    assert!(worst < 1e-6, "{method}: errore massimo {worst:e}");
+    assert!(worst < 1e-6, "{method}: largest error {worst:e}");
 }
 
 #[test]
@@ -363,7 +363,7 @@ fn diffsol_robertson_matches_the_published_values() {
         let k = ts
             .iter()
             .position(|s| (s - t).abs() < 1e-9)
-            .unwrap_or_else(|| panic!("t = {t} non campionato"));
+            .unwrap_or_else(|| panic!("t = {t} not sampled"));
         for (i, y) in p["y"].as_array().unwrap().iter().enumerate() {
             let y = y.as_f64().unwrap();
             let rel = (ys[i][k] - y).abs() / y.abs();
@@ -481,7 +481,7 @@ fn faer_refuses_tucker_by_name_at_compile() {
     )
     .unwrap_err();
     assert!(
-        err.message.contains("engine MmsmFaer non supporta TtTensorDecomp"),
+        err.message.contains("engine MmsmFaer does not run TtTensorDecomp"),
         "{}",
         err.message
     );
@@ -527,7 +527,7 @@ fn deluxe_inputs() -> Inputs {
 /// The message of a run error, which must carry `code` as its field.
 fn err_of(r: Result<Outputs, MathError>, code: &str) -> String {
     match r {
-        Ok(o) => panic!("atteso un errore, ottenuto {:?}", o.tensors),
+        Ok(o) => panic!("an error was expected, got {:?}", o.tensors),
         Err(e) => {
             assert_eq!(e.code, Some(code), "{e}");
             assert_eq!(e.to_string(), format!("{code}: {}", e.message));
@@ -610,7 +610,7 @@ fn e001_a_set_without_members_anywhere_stops_the_run() {
     i.sets.insert("I".into(), names(&["machineA", "machineB"]));
     i.tensors.insert("c".into(), t(vec![2], vec![40.0, 30.0]));
     let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E001");
-    assert!(e.starts_with("insieme J senza membri"), "{e}");
+    assert!(e.starts_with("set J has no members"), "{e}");
 }
 
 #[test]
@@ -619,7 +619,7 @@ fn e002_an_empty_set_stops_the_run() {
     let mut i = Inputs::default();
     i.sets.insert("J".into(), Vec::new());
     let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E002");
-    assert_eq!(e, "insieme J vuoto");
+    assert_eq!(e, "set J is empty");
 }
 
 #[test]
@@ -630,7 +630,7 @@ fn e003_data_of_the_where_for_other_members_stop_the_run() {
     i.sets.insert("J".into(), names(&["standard", "premium", "deluxe"]));
     let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E003");
     assert!(
-        e.ends_with("ha 2 valori ma J ha 3 membri (standard, premium, deluxe)"),
+        e.ends_with("has 2 values but J has 3 members (standard, premium, deluxe)"),
         "{e}"
     );
 }
@@ -644,7 +644,7 @@ fn e004_a_map_with_names_other_than_the_members_stops_the_run() {
         vec![(names(&["standard"]), 40.0), (names(&["premiun"]), 30.0)],
     );
     let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E004");
-    assert_eq!(e, "c: manca premium; premiun non è un membro di J");
+    assert_eq!(e, "c: premium is missing; premiun is not a member of J");
 }
 
 #[test]
@@ -661,7 +661,7 @@ fn e005_an_element_at_a_member_the_run_does_not_have_stops_the_run() {
     i.tensors.insert("a".into(), t(vec![2, 2], vec![2.0, 2.0, 1.0, 1.0]));
     i.tensors.insert("b".into(), t(vec![2], vec![100.0, 80.0]));
     let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E005");
-    assert_eq!(e, "x_{premium}: premium non è un membro di J (standard, deluxe)");
+    assert_eq!(e, "x_{premium}: premium is not a member of J (standard, deluxe)");
 }
 
 #[test]
@@ -670,7 +670,7 @@ fn e006_a_repeated_member_stops_the_run() {
     let mut i = Inputs::default();
     i.sets.insert("J".into(), names(&["standard", "premium", "standard"]));
     let e = err_of(run_on("MmsmClarabel", &src, i, &[]), "E006");
-    assert_eq!(e, "J: standard ripetuto");
+    assert_eq!(e, "J: standard repeated");
 }
 
 #[test]
@@ -687,5 +687,5 @@ fn e002_an_empty_list_for_a_set_is_an_empty_set() {
     let src = corpus("production_plan.math").replace("solved by Simplex", "solved by InteriorPoint");
     let mut i = Inputs::default();
     i.tensors.insert("J".into(), t(vec![0], Vec::new()));
-    assert_eq!(err_of(run_on("MmsmClarabel", &src, i, &[]), "E002"), "insieme J vuoto");
+    assert_eq!(err_of(run_on("MmsmClarabel", &src, i, &[]), "E002"), "set J is empty");
 }

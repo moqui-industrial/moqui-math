@@ -1,1 +1,1 @@
-M017 7:11 indice j non legato nel vincolo Cap: aggiungi ∀ j ∈ … o Σ_{j∈…}
+M017 7:11 index j not bound in the constraint Cap: add ∀ j ∈ … or Σ_{j∈…}

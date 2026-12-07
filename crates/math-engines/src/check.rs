@@ -1,8 +1,8 @@
 //! The structure of a model's records, checked before the engine (Language.md 10, `E010`–`E018`): operands and
 //! links that name records that are there, the roles each operation needs and allows, and a DAG without cycles.
 
-use crate::MathError;
 use crate::model::ModelView;
+use crate::{MathError, Text, text};
 use std::collections::BTreeMap;
 
 /// The roles of one operand of an operation: any one of them.
@@ -111,11 +111,11 @@ fn slot_name(slot: Slot) -> String {
 
 /// The fields that point at a record, with its entity and how a message names it.
 const POINTERS: [(&str, &str, &str); 5] = [
-    ("Transformation", "moqui.math.Transformation", "la Transformation"),
-    ("Parameter", "moqui.math.Parameter", "il Parameter"),
-    ("Vector", "moqui.math.Vector", "il Vector"),
-    ("Matrix", "moqui.math.Matrix", "la Matrix"),
-    ("Tensor", "moqui.math.Tensor", "il Tensor"),
+    ("Transformation", "moqui.math.Transformation", "the Transformation"),
+    ("Parameter", "moqui.math.Parameter", "the Parameter"),
+    ("Vector", "moqui.math.Vector", "the Vector"),
+    ("Matrix", "moqui.math.Matrix", "the Matrix"),
+    ("Tensor", "moqui.math.Tensor", "the Tensor"),
 ];
 
 fn records<'a>(view: &ModelView<'a>, entity: &str) -> impl Iterator<Item = (&'a String, &'a BTreeMap<String, String>)> {
@@ -135,7 +135,7 @@ fn dangling(view: &ModelView<'_>) -> Result<(), MathError> {
             };
             a.get(&field)
                 .filter(|id| view.record(entity, id).is_none())
-                .map(|id| format!("{said} {id} non esiste"))
+                .map(|id| text!("${record} ${id} does not exist", record = @text!(*said), id))
         })
     };
     for (_, a) in records(view, "moqui.math.TransformationOperand") {
@@ -144,7 +144,7 @@ fn dangling(view: &ModelView<'_>) -> Result<(), MathError> {
             let index = a.get("operandIndex").cloned().unwrap_or_default();
             return Err(MathError::coded(
                 "E011",
-                format!("TransformationOperand {tid}/{index}: {m}"),
+                text!("TransformationOperand ${id}/${index}: ${problem}", id = tid, index, problem = @m),
                 &tid,
             ));
         }
@@ -154,7 +154,11 @@ fn dangling(view: &ModelView<'_>) -> Result<(), MathError> {
             && !a.contains_key("generatedByRunId")
             && let Some(m) = missing(a, "")
         {
-            return Err(MathError::coded("E011", format!("MathModelData {id}: {m}"), id));
+            return Err(MathError::coded(
+                "E011",
+                text!("MathModelData ${id}: ${problem}", id, problem = @m),
+                id,
+            ));
         }
     }
     Ok(())
@@ -182,10 +186,12 @@ fn computed_once(view: &ModelView<'_>) -> Result<(), MathError> {
     match by.into_iter().find(|(_, ts)| ts.len() > 1) {
         Some(((kind, r), ts)) => Err(MathError::coded(
             "E018",
-            format!(
-                "{kind} {r} is computed by {} transformations: {}",
-                ts.len(),
-                ts.join(", ")
+            text!(
+                "${kind} ${id} is computed by ${count} transformations: ${transformations}",
+                kind,
+                id = r,
+                count = ts.len(),
+                transformations = ts.join(", ")
             ),
             ts[0],
         )),
@@ -201,21 +207,36 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
             .map(String::as_str)
             .unwrap_or_default();
         let Some((needed, allowed)) = roles(ty) else { continue };
-        let at = |m: String| MathError::coded("E017", format!("Transformation {id} ({ty}): {m}"), id);
+        let at = |m: Text| {
+            MathError::coded(
+                "E017",
+                text!("Transformation ${id} (${operation}): ${problem}", id, operation = ty, problem = @m),
+                id,
+            )
+        };
         let mut seen: Vec<Slot> = Vec::new();
         for o in view.operands(id) {
             let Some(slot) = needed.iter().chain(allowed).find(|s| s.contains(&o.role.as_str())) else {
-                return Err(at(format!("ruolo {} sconosciuto per {ty}", o.role)));
+                return Err(at(text!(
+                    "unknown role ${role} for ${operation}",
+                    role = o.role,
+                    operation = ty
+                )));
             };
             if seen.contains(slot) && *slot != PARAMETER {
-                return Err(at(format!("ruolo {} ripetuto", o.role)));
+                return Err(at(text!("role ${role} repeated", role = o.role)));
             }
             seen.push(slot);
         }
         if let Some(slot) = needed.iter().find(|s| !seen.contains(s)) {
             return Err(MathError::coded(
                 "E010",
-                format!("Transformation {id} ({ty}): manca il ruolo {}", slot_name(slot)),
+                text!(
+                    "Transformation ${id} (${operation}): the role ${role} is missing",
+                    id,
+                    operation = ty,
+                    role = slot_name(slot)
+                ),
                 id,
             ));
         }

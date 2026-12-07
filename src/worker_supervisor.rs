@@ -10,6 +10,7 @@
 //! has the sha256 the worker gave, and has the shape it declared.
 
 use crate::conf::MathConf;
+use math_text::{Text, text};
 use math_engines::tensor::{TensorData, read_npy, write_npy};
 use math_engines::{Inputs, Outputs};
 use math_ir::MathIr;
@@ -27,9 +28,9 @@ use std::time::{Duration, Instant};
 #[derive(Debug, Clone, PartialEq)]
 pub enum WorkerFailure {
     /// No worker to run on: not installed, it would not start, or its protocol is another.
-    Unavailable(String),
+    Unavailable(Text),
     /// The process died during the run.
-    Crashed(String),
+    Crashed(Text),
     /// No reply within the run's time: the process was killed.
     Timeout(Duration),
     /// The worker answered with an error.
@@ -39,22 +40,30 @@ pub enum WorkerFailure {
         transformation_id: Option<String>,
     },
     /// An output file failed its checks (path, sha256, shape).
-    BadOutput(String),
+    BadOutput(Text),
+}
+
+impl WorkerFailure {
+    /// The failure as a message (Language.md 6.1).
+    pub fn text(&self) -> Text {
+        match self {
+            Self::Unavailable(m) => text!("worker not available: ${problem}", problem = @m.clone()),
+            Self::Crashed(m) => text!("the worker ended during the run: ${problem}", problem = @m.clone()),
+            Self::Timeout(d) => text!(
+                "the worker did not answer within ${millis} ms: process ended",
+                millis = d.as_millis()
+            ),
+            Self::Refused { code, message, .. } => {
+                text!("the worker refused the run (${code}): ${message}", code, message)
+            }
+            Self::BadOutput(m) => text!("worker output refused: ${problem}", problem = @m.clone()),
+        }
+    }
 }
 
 impl std::fmt::Display for WorkerFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Unavailable(m) => write!(f, "worker non disponibile: {m}"),
-            Self::Crashed(m) => write!(f, "il worker è terminato durante la run: {m}"),
-            Self::Timeout(d) => write!(
-                f,
-                "il worker non ha risposto entro {} ms: processo terminato",
-                d.as_millis()
-            ),
-            Self::Refused { code, message, .. } => write!(f, "il worker ha rifiutato la run ({code}): {message}"),
-            Self::BadOutput(m) => write!(f, "output del worker rifiutato: {m}"),
-        }
+        write!(f, "{}", self.text())
     }
 }
 
@@ -81,7 +90,7 @@ impl Client {
     /// Starts the worker with an empty environment in `run_root` and checks its `Hello`.
     fn spawn(conf: &SupervisorConf) -> Result<Self, WorkerFailure> {
         std::fs::create_dir_all(&conf.run_root)
-            .map_err(|e| WorkerFailure::Unavailable(format!("run-root {}: {e}", conf.run_root.display())))?;
+            .map_err(|e| WorkerFailure::Unavailable(text!("run-root ${path}: ${problem}", path = conf.run_root.display(), problem = e)))?;
         let mut child = Command::new(&conf.worker_path)
             .current_dir(&conf.run_root)
             .env_clear()
@@ -89,7 +98,7 @@ impl Client {
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
-            .map_err(|e| WorkerFailure::Unavailable(format!("avvio di {}: {e}", conf.worker_path.display())))?;
+            .map_err(|e| WorkerFailure::Unavailable(text!("start of ${path}: ${problem}", path = conf.worker_path.display(), problem = e)))?;
         let stdin = child.stdin.take().expect("piped stdin");
         let stdout = child.stdout.take().expect("piped stdout");
         let (tx, lines) = channel();
@@ -110,7 +119,7 @@ impl Client {
             last_used: Instant::now(),
         };
         let hello = client.request(RequestKind::Hello { protocol: PROTOCOL }, Duration::from_secs(10));
-        let refuse = |mut c: Client, why: String| {
+        let refuse = |mut c: Client, why: Text| {
             c.kill();
             Err(WorkerFailure::Unavailable(why))
         };
@@ -121,15 +130,19 @@ impl Client {
             }
             Ok(ResponseKind::Hello { protocol, .. }) => refuse(
                 client,
-                format!("protocollo del worker {protocol}, del server {PROTOCOL}: versioni diverse"),
+                text!(
+                    "worker protocol ${worker}, server protocol ${server}: different versions",
+                    worker = protocol,
+                    server = PROTOCOL
+                ),
             ),
             Ok(ResponseKind::Error { code, message, .. }) => {
-                refuse(client, format!("Hello rifiutato ({code}): {message}"))
+                refuse(client, text!("Hello refused (${code}): ${message}", code, message))
             }
-            Ok(other) => refuse(client, format!("risposta inattesa a Hello: {other:?}")),
+            Ok(other) => refuse(client, text!("unexpected answer to Hello: ${answer}", answer = format!("{other:?}"))),
             Err(e) => {
                 client.kill();
-                Err(WorkerFailure::Unavailable(format!("Hello senza risposta: {e}")))
+                Err(WorkerFailure::Unavailable(text!("Hello without an answer: ${problem}", problem = e)))
             }
         }
     }
@@ -148,7 +161,7 @@ impl Client {
             match self.lines.recv_timeout(left) {
                 Ok(line) => {
                     let resp: Response = serde_json::from_str(&line)
-                        .map_err(|e| WorkerFailure::Crashed(format!("risposta non leggibile `{line}`: {e}")))?;
+                        .map_err(|e| WorkerFailure::Crashed(text!("an answer that cannot be read `${line}`: ${problem}", line, problem = e)))?;
                     if resp.id == id || resp.id == 0 {
                         self.last_used = Instant::now();
                         return Ok(resp.kind);
@@ -163,10 +176,10 @@ impl Client {
         }
     }
 
-    fn exit_status(&mut self) -> String {
+    fn exit_status(&mut self) -> Text {
         match self.child.wait() {
-            Ok(s) => format!("processo uscito con {s}"),
-            Err(e) => format!("processo non più raggiungibile: {e}"),
+            Ok(s) => text!("process exited with ${status}", status = s),
+            Err(e) => text!("process no longer reachable: ${problem}", problem = e),
         }
     }
 
@@ -299,7 +312,7 @@ impl Supervisor {
         if let Some(e) = self
             .hello
             .lock()
-            .map_err(|e| WorkerFailure::Unavailable(e.to_string()))?
+            .map_err(|e| WorkerFailure::Unavailable(Text::from(e.to_string())))?
             .clone()
         {
             return Ok(e);
@@ -309,7 +322,7 @@ impl Supervisor {
         *self
             .hello
             .lock()
-            .map_err(|e| WorkerFailure::Unavailable(e.to_string()))? = Some(engines.clone());
+            .map_err(|e| WorkerFailure::Unavailable(Text::from(e.to_string())))? = Some(engines.clone());
         Ok(engines)
     }
 
@@ -324,10 +337,9 @@ impl Supervisor {
     /// Runs `job` within `timeout`.
     pub fn run(&self, job: &Job<'_>, timeout: Duration) -> Result<Outputs, WorkerFailure> {
         if !job.inputs.sets.is_empty() || !job.inputs.keyed.is_empty() {
-            return Err(WorkerFailure::Unavailable(
-                "insiemi o dati per nome di membro in inputs: il worker riceve solo tensori (le liste di membri restano nel server)"
-                    .into(),
-            ));
+            return Err(WorkerFailure::Unavailable(text!(
+                "sets or data by member name in inputs: the worker takes tensors only (the lists of members stay in the server)"
+            )));
         }
         let refs = write_inputs(job)?;
         let started = Instant::now();
@@ -337,7 +349,7 @@ impl Supervisor {
         *self
             .hello
             .lock()
-            .map_err(|e| WorkerFailure::Unavailable(e.to_string()))? = Some(client.engines.clone());
+            .map_err(|e| WorkerFailure::Unavailable(Text::from(e.to_string())))? = Some(client.engines.clone());
         let result = (|| {
             let compile = RequestKind::Compile {
                 plan_id: job.plan_id.clone(),
@@ -390,7 +402,7 @@ fn refused(kind: ResponseKind) -> Result<Vec<OutputRef>, WorkerFailure> {
             message,
             transformation_id,
         }),
-        other => Err(WorkerFailure::Crashed(format!("risposta inattesa: {other:?}"))),
+        other => Err(WorkerFailure::Crashed(text!("unexpected answer: ${answer}", answer = format!("{other:?}")))),
     }
 }
 
@@ -401,7 +413,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 /// Each input tensor as `in_<n>.npy` in the run directory, with its sha256.
 fn write_inputs(job: &Job<'_>) -> Result<Vec<InputRef>, WorkerFailure> {
     std::fs::create_dir_all(job.run_dir)
-        .map_err(|e| WorkerFailure::Unavailable(format!("directory della run {}: {e}", job.run_dir.display())))?;
+        .map_err(|e| WorkerFailure::Unavailable(text!("run directory ${path}: ${problem}", path = job.run_dir.display(), problem = e)))?;
     let mut names: Vec<&String> = job.inputs.tensors.keys().collect();
     names.sort();
     let mut refs = Vec::new();
@@ -409,7 +421,7 @@ fn write_inputs(job: &Job<'_>) -> Result<Vec<InputRef>, WorkerFailure> {
         let bytes = write_npy(&job.inputs.tensors[name]);
         let file = format!("in_{n}.npy");
         std::fs::write(job.run_dir.join(&file), &bytes)
-            .map_err(|e| WorkerFailure::Unavailable(format!("input {name}: {e}")))?;
+            .map_err(|e| WorkerFailure::Unavailable(text!("input ${name}: ${problem}", name, problem = e)))?;
         refs.push(InputRef {
             symbol: name.clone(),
             file,
@@ -423,17 +435,13 @@ fn write_inputs(job: &Job<'_>) -> Result<Vec<InputRef>, WorkerFailure> {
 fn under(run_dir: &Path, file: &str) -> Result<PathBuf, WorkerFailure> {
     let rel = Path::new(file);
     if rel.is_absolute() || rel.components().any(|c| matches!(c, Component::ParentDir)) {
-        return Err(WorkerFailure::BadOutput(format!(
-            "`{file}` non è un percorso dentro la directory della run"
-        )));
+        return Err(WorkerFailure::BadOutput(text!("`${file}` is not a path inside the run directory", file)));
     }
     let root =
-        std::fs::canonicalize(run_dir).map_err(|e| WorkerFailure::BadOutput(format!("directory della run: {e}")))?;
-    let path = std::fs::canonicalize(root.join(rel)).map_err(|e| WorkerFailure::BadOutput(format!("`{file}`: {e}")))?;
+        std::fs::canonicalize(run_dir).map_err(|e| WorkerFailure::BadOutput(text!("run directory: ${problem}", problem = e)))?;
+    let path = std::fs::canonicalize(root.join(rel)).map_err(|e| WorkerFailure::BadOutput(text!("`${file}`: ${problem}", file, problem = e)))?;
     if !path.starts_with(&root) {
-        return Err(WorkerFailure::BadOutput(format!(
-            "`{file}` esce dalla directory della run"
-        )));
+        return Err(WorkerFailure::BadOutput(text!("`${file}` leaves the run directory", file)));
     }
     Ok(path)
 }
@@ -446,19 +454,25 @@ fn read_outputs(run_dir: &Path, refs: &[OutputRef]) -> Result<Outputs, WorkerFai
     };
     for r in refs {
         let bytes = std::fs::read(under(run_dir, &r.file)?)
-            .map_err(|e| WorkerFailure::BadOutput(format!("`{}`: {e}", r.file)))?;
+            .map_err(|e| WorkerFailure::BadOutput(text!("`${file}`: ${problem}", file = r.file, problem = e)))?;
         let sha = sha256_hex(&bytes);
         if sha != r.sha256 {
-            return Err(WorkerFailure::BadOutput(format!(
-                "sha256 di `{}` ({}) diverso da quello dichiarato ({sha} ≠ {})",
-                r.file, r.symbol, r.sha256
+            return Err(WorkerFailure::BadOutput(text!(
+                "sha256 of `${file}` (${symbol}) other than the one declared (${found} ≠ ${declared})",
+                file = r.file,
+                symbol = r.symbol,
+                found = sha,
+                declared = r.sha256
             )));
         }
-        let t: TensorData = read_npy(&bytes).map_err(|e| WorkerFailure::BadOutput(format!("`{}`: {e}", r.file)))?;
+        let t: TensorData =
+            read_npy(&bytes).map_err(|e| WorkerFailure::BadOutput(text!("`${file}`: ${problem}", file = r.file, problem = e)))?;
         if t.shape != r.shape {
-            return Err(WorkerFailure::BadOutput(format!(
-                "`{}` ha forma {:?}, il worker ha dichiarato {:?}",
-                r.symbol, t.shape, r.shape
+            return Err(WorkerFailure::BadOutput(text!(
+                "`${symbol}` has shape ${shape}, the worker declared ${declared}",
+                symbol = r.symbol,
+                shape = format!("{:?}", t.shape),
+                declared = format!("{:?}", r.shape)
             )));
         }
         out.tensors.insert(r.symbol.clone(), t);
@@ -471,26 +485,26 @@ fn read_outputs(run_dir: &Path, refs: &[OutputRef]) -> Result<Outputs, WorkerFai
 static SUPERVISORS: Mutex<Vec<Arc<Supervisor>>> = Mutex::new(Vec::new());
 
 /// The worker of the conf, or why there is none.
-pub fn require_worker_path(conf: &MathConf) -> Result<PathBuf, String> {
+pub fn require_worker_path(conf: &MathConf) -> Result<PathBuf, Text> {
     if conf.worker_path.trim().is_empty() {
-        return Err("worker non installato (moqui-math@worker-path è vuoto)".to_string());
+        return Err(text!("worker not installed (moqui-math@worker-path is empty)"));
     }
     let p = PathBuf::from(conf.worker_path.trim());
     if !p.exists() {
-        return Err(format!("worker non installato ({} non esiste)", p.display()));
+        return Err(text!("worker not installed (${path} does not exist)", path = p.display()));
     }
     Ok(p)
 }
 
 /// The supervisor of the conf's worker (one per path, run root, processes and idle time).
-pub fn supervisor(conf: &MathConf) -> Result<Arc<Supervisor>, String> {
+pub fn supervisor(conf: &MathConf) -> Result<Arc<Supervisor>, Text> {
     let sc = SupervisorConf {
         worker_path: require_worker_path(conf)?,
         run_root: conf.run_root.clone(),
         processes: conf.worker_processes,
         idle: Duration::from_secs(conf.worker_idle_seconds),
     };
-    let mut all = SUPERVISORS.lock().map_err(|e| e.to_string())?;
+    let mut all = SUPERVISORS.lock().map_err(|e| Text::from(e.to_string()))?;
     if let Some(s) = all.iter().find(|s| s.conf == sc) {
         return Ok(s.clone());
     }
@@ -500,14 +514,15 @@ pub fn supervisor(conf: &MathConf) -> Result<Arc<Supervisor>, String> {
 }
 
 /// The engines the worker offers.
-pub fn worker_engines(conf: &MathConf) -> Result<Vec<String>, String> {
-    supervisor(conf)?.engines().map_err(|e| e.to_string())
+pub fn worker_engines(conf: &MathConf) -> Result<Vec<String>, Text> {
+    supervisor(conf)?.engines().map_err(|e| e.text())
 }
 
 /// What the supervisor knows of the worker: whether it is installed, and the engines its `Hello` offered.
 #[derive(Debug, Clone, Default)]
 pub struct WorkerStatus {
-    pub status: String,
+    /// `installed`, or why the worker is not available.
+    pub status: Text,
     pub path: String,
     pub engines: Vec<String>,
 }
@@ -516,7 +531,7 @@ pub struct WorkerStatus {
 pub fn status(conf: &MathConf) -> WorkerStatus {
     match worker_engines(conf) {
         Ok(engines) => WorkerStatus {
-            status: "installato".into(),
+            status: text!("installed"),
             path: conf.worker_path.clone(),
             engines,
         },

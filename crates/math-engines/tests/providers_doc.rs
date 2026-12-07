@@ -30,11 +30,11 @@ fn every_engine_documents_exactly_its_capabilities() {
         let code: BTreeSet<String> = p.capabilities().iter().map(|s| s.to_string()).collect();
         match documented(&doc, p.engine()) {
             None => problems.push(format!(
-                "{}: nessuna sezione con `Operations:` in docs/Providers.md",
+                "{}: no section with `Operations:` in docs/Providers.md",
                 p.engine()
             )),
             Some(d) if d != code => problems.push(format!(
-                "{}: solo nel codice {:?}, solo nel documento {:?}",
+                "{}: only in the code {:?}, only in the document {:?}",
                 p.engine(),
                 code.difference(&d).collect::<Vec<_>>(),
                 d.difference(&code).collect::<Vec<_>>()
@@ -49,7 +49,7 @@ fn every_engine_documents_exactly_its_capabilities() {
         .filter_map(|l| l.split('`').next())
     {
         if heading.starts_with("Mmsm") && reg.get(heading).is_none() {
-            problems.push(format!("{heading}: documentato ma non registrato"));
+            problems.push(format!("{heading}: documented but not registered"));
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));

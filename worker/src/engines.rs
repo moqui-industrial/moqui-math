@@ -35,7 +35,7 @@ pub fn validate_openfoam_case(ir: &MathIr, model_id: &str) -> Result<(), String>
     for (id, name) in &patches {
         if !covered.contains(id) {
             return Err(format!(
-                "OpenFOAM case `{model_id}`: nessuna condizione al contorno per il patch `{name}` ({id})"
+                "OpenFOAM case `{model_id}`: no boundary condition for the patch `{name}` ({id})"
             ));
         }
     }

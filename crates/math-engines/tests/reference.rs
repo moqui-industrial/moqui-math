@@ -32,7 +32,7 @@ fn matrix_product_uses_the_callers_a() {
 #[test]
 fn a_symbol_without_value_is_an_error_on_its_record() {
     let err = run(&corpus("matrix_product.math"), Inputs::default(), &["C"]).unwrap_err();
-    assert!(err.message.contains("`A` senza valore"), "{}", err.message);
+    assert!(err.message.contains("`A` has no value"), "{}", err.message);
     assert_eq!(err.record.as_deref(), Some("MatrixAlgebra_A"));
 }
 
@@ -43,7 +43,7 @@ fn an_undeclared_input_is_an_error() {
         .tensors
         .insert("Z".into(), TensorData::new(vec![], vec![1.]).unwrap());
     let err = run(&corpus("matrix_product.math"), inputs, &["C"]).unwrap_err();
-    assert!(err.message.contains("`Z` non dichiarato"), "{}", err.message);
+    assert!(err.message.contains("`Z` not declared"), "{}", err.message);
 }
 
 #[test]

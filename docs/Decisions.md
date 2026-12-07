@@ -69,8 +69,8 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
 - **Engine.** `run#MathModel` takes the engine of the model's method from `<method-engine>` of the conf (D13); the
   code holds no list of methods or engines. A model without `solved by` runs as `MmsmDirect`. An engine runs in
   the server when the registry of `src/engines.rs` has it, in the worker when the worker's `Hello` offers it;
-  otherwise the run is refused with the engine, the reason (for example `worker non installato`) and the methods
-  whose engine is available. A method absent from the table is `nessuna engine per <metodo>` with the same list.
+  otherwise the run is refused with the engine, the reason (for example `worker not installed`) and the methods
+  whose engine is available. A method absent from the table is `no engine for <method>` with the same list.
   An engine of the worker is refused until point F sends it `Compile`/`Execute`.
 - **Inputs and outputs (T4.2–T4.3).** `inputs` gives numbers, lists, lists of lists, members of a set (a list of
   names) or `{location}` of a `.npy` under `data-root`. A name that is not a symbol of the definition, a computed
@@ -142,7 +142,7 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
   spec replaces them from `inputs` (in another order, with the data permuted, so the result shows whose they are).
 - A run stores the outputs asked for (or the model's default ones) and the objective, not every tensor the engine
   computed on the way.
-- Two features of `MathServices.spec.js` (the `MmsmJax` refusal, `worker non installato` for LibTorch) were removed:
+- Two features of `MathServices.spec.js` (the `MmsmJax` refusal, `worker not installed` for LibTorch) were removed:
   `MathRun.spec.js` asserts the same refusals and more.
 
 ### Point F: the worker

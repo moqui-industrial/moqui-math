@@ -120,9 +120,9 @@ feature("persist and replace of one model: nothing written without persist, an e
         after == before
         // persist writes the definition and the model; again without replace is an error
         written == true
-        again.includes("MathModelDef PersistPlanning, MathModel persist_plan esiste già: usa replace=true per sostituirlo")
-        runAgain.includes("MathModelDef PersistPlanning, MathModel persist_plan esiste già")
-        noPersist.includes("replace=true senza persist=true")
+        again.includes("MathModelDef PersistPlanning, MathModel persist_plan already exists: use replace=true to replace it")
+        runAgain.includes("MathModelDef PersistPlanning, MathModel persist_plan already exists")
+        noPersist.includes("replace=true without persist=true")
         // 1700 with premium ≥ 30, 2200 without (the production-plan oracle)
         Math.abs(first.results.objective - 1700) < 1e-6
         Math.abs(second.results.objective - 2200) < 1e-6
@@ -150,7 +150,7 @@ feature("a definition used by a model the text does not define is not replaced",
         return { err, before, after: counts(), b: has("moqui.math.MathModel", "mathModelId", "persist_plan_b") }
     },
     then({ err, before, after, b }) {
-        err.includes("replace non possibile: la definizione PersistPlanning è usata anche da MathModel persist_plan")
+        err.includes("replace not possible: the definition PersistPlanning is also used by MathModel persist_plan")
         after == before
         b == false
     }
@@ -177,7 +177,7 @@ feature("a replace that cannot delete a record of the closure fails with the rec
         return { err, before, after, kept, sourceKept }
     },
     then({ err, before, after, kept, sourceKept }) {
-        /replace non possibile: moqui\.math\.Tensor [^:]*PersistPlanning_c[^:]* non si può cancellare: /.test(err)
+        /replace not possible: moqui\.math\.Tensor [^:]*PersistPlanning_c[^:]* cannot be deleted: /.test(err)
         after == before
         kept == true
         sourceKept == true
@@ -268,8 +268,8 @@ feature("a definition neither in the text nor in the database, and a source that
         return { ghost, tampered, again }
     },
     then({ ghost, tampered, again }) {
-        ghost.includes("definizione NoSuchPlanning non trovata: né nel testo né nel database")
-        tampered.includes("il sorgente di TamperPlanning in dbresource://math/defs/TamperPlanning.math non corrisponde al suo contentHash")
+        ghost.includes("definition NoSuchPlanning not found: neither in the text nor in the database")
+        tampered.includes("the source of TamperPlanning in dbresource://math/defs/TamperPlanning.math does not match its contentHash")
         Math.abs(again.results.objective - 2200) < 1e-6
     }
 })

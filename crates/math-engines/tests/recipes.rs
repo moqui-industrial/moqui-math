@@ -21,9 +21,9 @@ fn npy(folder: &str, rel: &str) -> TensorData {
         serde_json::from_str(&std::fs::read_to_string(dir.join("config.json")).unwrap()).unwrap();
     let expected = config["checksums"][rel]
         .as_str()
-        .unwrap_or_else(|| panic!("{rel} senza checksum"));
+        .unwrap_or_else(|| panic!("{rel} has no checksum"));
     let got: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
-    assert_eq!(got, expected, "checksum di {folder}/{rel}");
+    assert_eq!(got, expected, "checksum of {folder}/{rel}");
     read_npy(&bytes).unwrap()
 }
 

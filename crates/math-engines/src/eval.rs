@@ -3,9 +3,9 @@
 //! directional derivative (exact gradients for argmin, `J v` for diffsol), [`Quad`] keeps a polynomial of degree
 //! at most 2 in the unknowns (the conic form for Clarabel, the linear constraints for Pumpkin).
 
-use crate::MathError;
 use crate::model::{ModelView, Operand, OperandRef};
 use crate::tensor::TensorData;
+use crate::{MathError, Text, text};
 use std::collections::{BTreeMap, HashMap};
 
 /// Elementary functions an element may support.
@@ -23,13 +23,13 @@ pub enum Func {
 pub trait Elem: Clone + std::fmt::Debug {
     fn constant(v: f64) -> Self;
     fn as_constant(&self) -> Option<f64>;
-    fn add(&self, o: &Self) -> Result<Self, String>;
-    fn sub(&self, o: &Self) -> Result<Self, String>;
-    fn mul(&self, o: &Self) -> Result<Self, String>;
-    fn div(&self, o: &Self) -> Result<Self, String>;
+    fn add(&self, o: &Self) -> Result<Self, Text>;
+    fn sub(&self, o: &Self) -> Result<Self, Text>;
+    fn mul(&self, o: &Self) -> Result<Self, Text>;
+    fn div(&self, o: &Self) -> Result<Self, Text>;
     fn neg(&self) -> Self;
-    fn powf(&self, e: f64) -> Result<Self, String>;
-    fn apply(&self, f: Func) -> Result<Self, String>;
+    fn powf(&self, e: f64) -> Result<Self, Text>;
+    fn apply(&self, f: Func) -> Result<Self, Text>;
 }
 
 fn func_f64(f: Func, x: f64) -> f64 {
@@ -51,29 +51,29 @@ impl Elem for f64 {
     fn as_constant(&self) -> Option<f64> {
         Some(*self)
     }
-    fn add(&self, o: &Self) -> Result<Self, String> {
+    fn add(&self, o: &Self) -> Result<Self, Text> {
         Ok(self + o)
     }
-    fn sub(&self, o: &Self) -> Result<Self, String> {
+    fn sub(&self, o: &Self) -> Result<Self, Text> {
         Ok(self - o)
     }
-    fn mul(&self, o: &Self) -> Result<Self, String> {
+    fn mul(&self, o: &Self) -> Result<Self, Text> {
         Ok(self * o)
     }
-    fn div(&self, o: &Self) -> Result<Self, String> {
+    fn div(&self, o: &Self) -> Result<Self, Text> {
         Ok(self / o)
     }
     fn neg(&self) -> Self {
         -self
     }
-    fn powf(&self, e: f64) -> Result<Self, String> {
+    fn powf(&self, e: f64) -> Result<Self, Text> {
         Ok(if e.fract() == 0.0 && e.abs() < i32::MAX as f64 {
             f64::powi(*self, e as i32)
         } else {
             f64::powf(*self, e)
         })
     }
-    fn apply(&self, f: Func) -> Result<Self, String> {
+    fn apply(&self, f: Func) -> Result<Self, Text> {
         Ok(func_f64(f, *self))
     }
 }
@@ -92,25 +92,25 @@ impl Elem for Dual {
     fn as_constant(&self) -> Option<f64> {
         (self.d == 0.0).then_some(self.v)
     }
-    fn add(&self, o: &Self) -> Result<Self, String> {
+    fn add(&self, o: &Self) -> Result<Self, Text> {
         Ok(Dual {
             v: self.v + o.v,
             d: self.d + o.d,
         })
     }
-    fn sub(&self, o: &Self) -> Result<Self, String> {
+    fn sub(&self, o: &Self) -> Result<Self, Text> {
         Ok(Dual {
             v: self.v - o.v,
             d: self.d - o.d,
         })
     }
-    fn mul(&self, o: &Self) -> Result<Self, String> {
+    fn mul(&self, o: &Self) -> Result<Self, Text> {
         Ok(Dual {
             v: self.v * o.v,
             d: self.d * o.v + self.v * o.d,
         })
     }
-    fn div(&self, o: &Self) -> Result<Self, String> {
+    fn div(&self, o: &Self) -> Result<Self, Text> {
         Ok(Dual {
             v: self.v / o.v,
             d: (self.d * o.v - self.v * o.d) / (o.v * o.v),
@@ -119,7 +119,7 @@ impl Elem for Dual {
     fn neg(&self) -> Self {
         Dual { v: -self.v, d: -self.d }
     }
-    fn powf(&self, e: f64) -> Result<Self, String> {
+    fn powf(&self, e: f64) -> Result<Self, Text> {
         let v = Elem::powf(&self.v, e)?;
         let dv = if e == 0.0 {
             0.0
@@ -128,7 +128,7 @@ impl Elem for Dual {
         };
         Ok(Dual { v, d: dv * self.d })
     }
-    fn apply(&self, f: Func) -> Result<Self, String> {
+    fn apply(&self, f: Func) -> Result<Self, Text> {
         let x = self.v;
         let (v, dv) = match f {
             Func::Sqrt => (x.sqrt(), 0.5 / x.sqrt()),
@@ -198,13 +198,13 @@ impl Elem for Quad {
     fn as_constant(&self) -> Option<f64> {
         (self.degree() == 0).then_some(self.c)
     }
-    fn add(&self, o: &Self) -> Result<Self, String> {
+    fn add(&self, o: &Self) -> Result<Self, Text> {
         Ok(self.combine(o, 1.0))
     }
-    fn sub(&self, o: &Self) -> Result<Self, String> {
+    fn sub(&self, o: &Self) -> Result<Self, Text> {
         Ok(self.combine(o, -1.0))
     }
-    fn mul(&self, o: &Self) -> Result<Self, String> {
+    fn mul(&self, o: &Self) -> Result<Self, Text> {
         if let Some(k) = o.as_constant() {
             return Ok(self.scale(k));
         }
@@ -212,7 +212,7 @@ impl Elem for Quad {
             return Ok(o.scale(k));
         }
         if self.degree() > 1 || o.degree() > 1 {
-            return Err("polinomio di grado maggiore di 2".into());
+            return Err(text!("a polynomial of degree above 2"));
         }
         let mut out = Quad::constant(self.c * o.c);
         for (i, v) in &self.lin {
@@ -229,14 +229,16 @@ impl Elem for Quad {
         }
         Ok(out)
     }
-    fn div(&self, o: &Self) -> Result<Self, String> {
-        let k = o.as_constant().ok_or("divisione per un'espressione delle incognite")?;
+    fn div(&self, o: &Self) -> Result<Self, Text> {
+        let k = o
+            .as_constant()
+            .ok_or_else(|| text!("a division by an expression of the unknowns"))?;
         Ok(self.scale(1.0 / k))
     }
     fn neg(&self) -> Self {
         self.scale(-1.0)
     }
-    fn powf(&self, e: f64) -> Result<Self, String> {
+    fn powf(&self, e: f64) -> Result<Self, Text> {
         if let Some(c) = self.as_constant() {
             return Ok(Quad::constant(Elem::powf(&c, e)?));
         }
@@ -244,13 +246,21 @@ impl Elem for Quad {
             0.0 => Ok(Quad::constant(1.0)),
             1.0 => Ok(self.clone()),
             2.0 => self.mul(self),
-            _ => Err(format!("potenza {e} delle incognite: non è un polinomio di grado 2")),
+            _ => Err(text!(
+                "power ${exponent} of the unknowns: not a polynomial of degree 2",
+                exponent = e
+            )),
         }
     }
-    fn apply(&self, f: Func) -> Result<Self, String> {
+    fn apply(&self, f: Func) -> Result<Self, Text> {
         self.as_constant()
             .map(|c| Quad::constant(func_f64(f, c)))
-            .ok_or_else(|| format!("{f:?} delle incognite: non è un polinomio di grado 2"))
+            .ok_or_else(|| {
+                text!(
+                    "${function} of the unknowns: not a polynomial of degree 2",
+                    function = format!("{f:?}")
+                )
+            })
     }
 }
 
@@ -281,7 +291,7 @@ impl<T: Elem> Tens<T> {
             data: data?,
         })
     }
-    fn map(&self, f: impl Fn(&T) -> Result<T, String>) -> Result<Self, String> {
+    fn map(&self, f: impl Fn(&T) -> Result<T, Text>) -> Result<Self, Text> {
         Ok(Tens {
             shape: self.shape.clone(),
             data: self.data.iter().map(f).collect::<Result<_, _>>()?,
@@ -289,7 +299,7 @@ impl<T: Elem> Tens<T> {
     }
 }
 
-fn broadcast<T: Elem>(a: &Tens<T>, b: &Tens<T>, f: impl Fn(&T, &T) -> Result<T, String>) -> Result<Tens<T>, String> {
+fn broadcast<T: Elem>(a: &Tens<T>, b: &Tens<T>, f: impl Fn(&T, &T) -> Result<T, Text>) -> Result<Tens<T>, Text> {
     let shape = crate::tensor::broadcast_shape(&a.shape, &b.shape)?;
     let n: usize = shape.iter().product();
     let index = |coords: &[usize], s: &[usize]| -> usize {
@@ -313,7 +323,7 @@ fn broadcast<T: Elem>(a: &Tens<T>, b: &Tens<T>, f: impl Fn(&T, &T) -> Result<T, 
     Ok(Tens { shape, data })
 }
 
-fn sum_of<T: Elem>(items: impl Iterator<Item = Result<T, String>>) -> Result<T, String> {
+fn sum_of<T: Elem>(items: impl Iterator<Item = Result<T, Text>>) -> Result<T, Text> {
     let mut acc = T::constant(0.0);
     for x in items {
         acc = acc.add(&x?)?;
@@ -321,7 +331,7 @@ fn sum_of<T: Elem>(items: impl Iterator<Item = Result<T, String>>) -> Result<T, 
     Ok(acc)
 }
 
-fn matmul<T: Elem>(a: &Tens<T>, b: &Tens<T>) -> Result<Tens<T>, String> {
+fn matmul<T: Elem>(a: &Tens<T>, b: &Tens<T>) -> Result<Tens<T>, Text> {
     // `[…, m, k] · [k, n]`: the leading axes of the left side are a batch, as `torch.matmul`
     if a.shape.len() > 2 && b.shape.len() == 2 {
         let (m, k) = (a.shape[a.shape.len() - 2], a.shape[a.shape.len() - 1]);
@@ -345,17 +355,18 @@ fn matmul<T: Elem>(a: &Tens<T>, b: &Tens<T>) -> Result<Tens<T>, String> {
     let (m, k, a_vec) = match a.shape.as_slice() {
         [m, k] => (*m, *k, false),
         [k] => (1, *k, true),
-        s => return Err(format!("prodotto matriciale: forma sinistra {s:?}")),
+        s => return Err(text!("matrix product: left shape ${shape}", shape = format!("{s:?}"))),
     };
     let (k2, n, b_vec) = match b.shape.as_slice() {
         [k2, n] => (*k2, *n, false),
         [k2] => (*k2, 1, true),
-        s => return Err(format!("prodotto matriciale: forma destra {s:?}")),
+        s => return Err(text!("matrix product: right shape ${shape}", shape = format!("{s:?}"))),
     };
     if k != k2 {
-        return Err(format!(
-            "prodotto matriciale: forme incompatibili {:?} e {:?}",
-            a.shape, b.shape
+        return Err(text!(
+            "matrix product: shapes ${left} and ${right} do not fit",
+            left = format!("{:?}", a.shape),
+            right = format!("{:?}", b.shape)
         ));
     }
     let mut data = Vec::with_capacity(m * n);
@@ -374,7 +385,7 @@ fn matmul<T: Elem>(a: &Tens<T>, b: &Tens<T>) -> Result<Tens<T>, String> {
 }
 
 /// The shapes [`matmul`] multiplies: `[…, m, k] · [k, n]`, or a vector on either side (Language.md 10, `E014`).
-fn matmul_fits(a: &[usize], b: &[usize]) -> Result<(), String> {
+fn matmul_fits(a: &[usize], b: &[usize]) -> Result<(), Text> {
     let fits = match (a.len(), b.len()) {
         (1 | 2, 1 | 2) => a[a.len() - 1] == b[0],
         // a batch of empty matrices would split the data in chunks of 0, which panics
@@ -383,22 +394,32 @@ fn matmul_fits(a: &[usize], b: &[usize]) -> Result<(), String> {
     };
     match fits {
         true => Ok(()),
-        false => Err(format!(
-            "forme {a:?} e {b:?} non compatibili per il prodotto matriciale"
+        false => Err(text!(
+            "shapes ${left} and ${right} do not fit the matrix product",
+            left = format!("{a:?}"),
+            right = format!("{b:?}")
         )),
     }
 }
 
 /// Two shapes an element-wise operation broadcasts (Language.md 10, `E014`).
-fn broadcast_fits(a: &[usize], b: &[usize]) -> Result<(), String> {
-    crate::tensor::broadcast_shape(a, b)
-        .map(drop)
-        .map_err(|_| format!("forme {a:?} e {b:?} non compatibili"))
+fn broadcast_fits(a: &[usize], b: &[usize]) -> Result<(), Text> {
+    crate::tensor::broadcast_shape(a, b).map(drop).map_err(|_| {
+        text!(
+            "shapes ${left} and ${right} do not fit",
+            left = format!("{a:?}"),
+            right = format!("{b:?}")
+        )
+    })
 }
 
-fn reduce_sum<T: Elem>(a: &Tens<T>, dim: usize) -> Result<Tens<T>, String> {
+fn reduce_sum<T: Elem>(a: &Tens<T>, dim: usize) -> Result<Tens<T>, Text> {
     if dim >= a.shape.len() {
-        return Err(format!("ReductionDim {dim} oltre il rango {}", a.shape.len()));
+        return Err(text!(
+            "ReductionDim ${dim} beyond the rank ${rank}",
+            dim,
+            rank = a.shape.len()
+        ));
     }
     let outer: usize = a.shape[..dim].iter().product();
     let size = a.shape[dim];
@@ -416,7 +437,7 @@ fn reduce_sum<T: Elem>(a: &Tens<T>, dim: usize) -> Result<Tens<T>, String> {
     Ok(Tens { shape, data })
 }
 
-fn transpose<T: Elem>(a: &Tens<T>) -> Result<Tens<T>, String> {
+fn transpose<T: Elem>(a: &Tens<T>) -> Result<Tens<T>, Text> {
     match a.shape.as_slice() {
         [m, n] => {
             let (m, n) = (*m, *n);
@@ -432,7 +453,10 @@ fn transpose<T: Elem>(a: &Tens<T>) -> Result<Tens<T>, String> {
             })
         }
         [_] | [] => Ok(a.clone()),
-        s => Err(format!("trasposta di un tensore di forma {s:?}")),
+        s => Err(text!(
+            "transpose of a tensor of shape ${shape}",
+            shape = format!("{s:?}")
+        )),
     }
 }
 
@@ -516,7 +540,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 .as_ref()
                 .is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed))
             {
-                return Err(MathError::new("run interrotta"));
+                return Err(MathError::new("run stopped"));
             }
             if !self.cache.contains_key(&t) {
                 let v = self.node(&t).map_err(|e| e.or_at(&t))?;
@@ -530,7 +554,12 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
     pub fn operand(&mut self, o: &OperandRef) -> Result<Tens<T>, MathError> {
         let id = match &o.operand {
             Operand::Transformation(t) => return self.transformation(t),
-            Operand::Enum(e) => return Err(MathError::new(format!("l'operando enum {e} non ha un valore"))),
+            Operand::Enum(e) => {
+                return Err(MathError::new(text!(
+                    "the enum operand ${operand} has no value",
+                    operand = e
+                )));
+            }
             Operand::Parameter(p) | Operand::Vector(p) | Operand::Matrix(p) | Operand::Tensor(p) => p,
         };
         if let Some(v) = self.overrides.get(id) {
@@ -593,24 +622,45 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         let attrs = self
             .view
             .transformation(id)
-            .ok_or_else(|| MathError::at(format!("{id} non trovata"), id))?;
+            .ok_or_else(|| MathError::at(text!("${id} not found", id), id))?;
         let ttype = attrs.get("transformationTypeEnumId").cloned().unwrap_or_default();
         let ops: Vec<OperandRef> = self.view.operands(id).to_vec();
         let left = Self::role(&ops, |r| r.contains("Left")).cloned();
         let right = Self::role(&ops, |r| r.contains("Right")).cloned();
         let single = Self::role(&ops, |r| r == "TotSingle").cloned();
         let need = |o: Option<OperandRef>, what: &str| {
-            o.ok_or_else(|| MathError::at(format!("{ttype}: manca l'operando {what}"), id))
+            o.ok_or_else(|| {
+                MathError::at(
+                    text!(
+                        "${operation}: the operand ${role} is missing",
+                        operation = ttype,
+                        role = what
+                    ),
+                    id,
+                )
+            })
         };
         // what the engine's algebra cannot do (a polynomial of degree above 2 for a quadratic solver): `E013`
-        let e = |r: Result<Tens<T>, String>| {
-            r.map_err(|m| MathError::coded("E013", format!("Transformation {id} ({ttype}): {m}"), id))
+        let e = |r: Result<Tens<T>, Text>| {
+            r.map_err(|m| {
+                MathError::coded(
+                    "E013",
+                    text!("Transformation ${id} (${operation}): ${problem}", id, operation = ttype, problem = @m),
+                    id,
+                )
+            })
         };
         // shapes that do not fit the operation (Language.md 10)
-        let shape = |m: String| MathError::coded("E014", format!("Transformation {id} ({ttype}): {m}"), id);
-        let binary = |s: &mut Self, f: fn(&T, &T) -> Result<T, String>| -> Result<Tens<T>, MathError> {
-            let a = s.operand(&need(left.clone(), "sinistro")?)?;
-            let b = s.operand(&need(right.clone(), "destro")?)?;
+        let shape = |m: Text| {
+            MathError::coded(
+                "E014",
+                text!("Transformation ${id} (${operation}): ${problem}", id, operation = ttype, problem = @m),
+                id,
+            )
+        };
+        let binary = |s: &mut Self, f: fn(&T, &T) -> Result<T, Text>| -> Result<Tens<T>, MathError> {
+            let a = s.operand(&need(left.clone(), "TotLeft")?)?;
+            let b = s.operand(&need(right.clone(), "TotRight")?)?;
             broadcast_fits(&a.shape, &b.shape).map_err(shape)?;
             e(broadcast(&a, &b, f))
         };
@@ -632,7 +682,10 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let p = self.param(&ops, "PowExponent")?.ok_or_else(|| {
                     MathError::coded(
                         "E010",
-                        format!("Transformation {id} (TtTensorPow): manca il parametro PowExponent"),
+                        text!(
+                            "Transformation ${id} (TtTensorPow): the parameter PowExponent is missing",
+                            id
+                        ),
                         id,
                     )
                 })?;
@@ -655,7 +708,11 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let a = self.operand(&need(left, "sinistro")?)?;
                 let b = self.operand(&need(right, "destro")?)?;
                 if a.shape != b.shape {
-                    return Err(shape(format!("forme {:?} e {:?} non compatibili", a.shape, b.shape)));
+                    return Err(shape(text!(
+                        "shapes ${left} and ${right} do not fit",
+                        left = format!("{:?}", a.shape),
+                        right = format!("{:?}", b.shape)
+                    )));
                 }
                 e(sum_of(a.data.iter().zip(&b.data).map(|(x, y)| x.mul(y))).map(Tens::scalar))
             }
@@ -668,7 +725,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                         Operand::Enum(m) if o.role == "TotIndex" => Some(m.clone()),
                         _ => None,
                     })
-                    .ok_or_else(|| MathError::at("TtTensorElement: manca l'operando TotIndex", id))?;
+                    .ok_or_else(|| MathError::at("TtTensorElement: the operand TotIndex is missing", id))?;
                 let vector = match &single.operand {
                     Operand::Vector(v) | Operand::Tensor(v) | Operand::Matrix(v) => v.clone(),
                     _ => String::new(),
@@ -676,7 +733,10 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let k = self.view.member_index(&member, &vector)?;
                 let a = self.operand(&single)?;
                 if a.shape.len() != 1 || k >= a.data.len() {
-                    return Err(shape(format!("serve un vettore sull'insieme, forma {:?}", a.shape)));
+                    return Err(shape(text!(
+                        "a vector over the set is needed, shape ${shape}",
+                        shape = format!("{:?}", a.shape)
+                    )));
                 }
                 Ok(Tens::scalar(a.data[k].clone()))
             }
@@ -687,10 +747,14 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtTensorSum" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 match self.param(&ops, "ReductionDim")? {
-                    Some(d) if d.fract() != 0.0 => Err(shape(format!("ReductionDim {d} non è un intero"))),
-                    Some(d) if d < 0.0 || d as usize >= a.shape.len() => {
-                        Err(shape(format!("ReductionDim {d} oltre il rango {}", a.shape.len())))
+                    Some(d) if d.fract() != 0.0 => {
+                        Err(shape(text!("ReductionDim ${dim} is not a whole number", dim = d)))
                     }
+                    Some(d) if d < 0.0 || d as usize >= a.shape.len() => Err(shape(text!(
+                        "ReductionDim ${dim} beyond the rank ${rank}",
+                        dim = d,
+                        rank = a.shape.len()
+                    ))),
                     Some(d) => e(reduce_sum(&a, d as usize)),
                     None => e(sum_of(a.data.iter().cloned().map(Ok)).map(Tens::scalar)),
                 }
@@ -736,12 +800,16 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     None | Some("NoMatFrobenius") | Some("NoVecEuclidean") | Some("NoVecL2") => {
                         let s = sum_of(a.data.iter().map(|x| x.mul(x)))
                             .and_then(|s| s.apply(Func::Sqrt))
-                            .map_err(|m| MathError::at(format!("TtNorm: {m}"), id))?;
+                            .map_err(|m| MathError::at(text!("TtNorm: ${problem}", problem = @m), id))?;
                         Ok(Tens::scalar(s))
                     }
                     Some(k) => Err(MathError::coded(
                         "E013",
-                        format!("Transformation {id} (TtNorm): norma {k} non supportata"),
+                        text!(
+                            "Transformation ${id} (TtNorm): norm ${kind} not supported",
+                            id,
+                            kind = k
+                        ),
                         id,
                     )),
                 }
@@ -749,7 +817,10 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtDiagExtract" | "TtMatrixUpperTriang" | "TtMatrixBandExtract" | "TtBlockMatrixExtr" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 let [r, c] = a.shape[..] else {
-                    return Err(shape(format!("serve una matrice, forma {:?}", a.shape)));
+                    return Err(shape(text!(
+                        "a matrix is needed, shape ${shape}",
+                        shape = format!("{:?}", a.shape)
+                    )));
                 };
                 let ext = |entity: &str, field: &str| -> Option<i64> {
                     self.view
@@ -778,8 +849,12 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                             (0, c as i64)
                         } else {
                             let b = |f| {
-                                ext("moqui.math.BandExtraction", f)
-                                    .ok_or_else(|| MathError::at(format!("{ttype}: manca {f}"), id))
+                                ext("moqui.math.BandExtraction", f).ok_or_else(|| {
+                                    MathError::at(
+                                        text!("${operation}: ${role} is missing", operation = ttype, role = f),
+                                        id,
+                                    )
+                                })
                             };
                             (b("lowerBand")?, b("upperBand")?)
                         };
@@ -802,7 +877,12 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                         let b = |f| {
                             ext("moqui.math.BlockMatrixExtraction", f)
                                 .map(|v| v as usize)
-                                .ok_or_else(|| MathError::at(format!("{ttype}: manca {f}"), id))
+                                .ok_or_else(|| {
+                                    MathError::at(
+                                        text!("${operation}: ${role} is missing", operation = ttype, role = f),
+                                        id,
+                                    )
+                                })
                         };
                         let (r0, r1, c0, c1) = (
                             b("startRowBlock")?,
@@ -811,7 +891,12 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                             b("endColBlock")?,
                         );
                         if r1 < r0 || c1 < c0 || r1 >= r || c1 >= c {
-                            return Err(shape(format!("blocco [{r0}..{r1}, {c0}..{c1}] fuori da {r}×{c}")));
+                            return Err(shape(text!(
+                                "block ${block} outside ${rows}×${columns}",
+                                block = format!("[{r0}..{r1}, {c0}..{c1}]"),
+                                rows = r,
+                                columns = c
+                            )));
                         }
                         let data = (r0..=r1)
                             .flat_map(|i| (c0..=c1).map(move |j| (i, j)))
@@ -835,10 +920,18 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             | "TtMultiHeadAttention"
             | "TtPositionalEncoding"
             | "TtRotaryEmbedding" => self.numeric_only(id, &ttype, &ops),
-            "" => Err(MathError::coded("E013", format!("Transformation {id} senza tipo"), id)),
+            "" => Err(MathError::coded(
+                "E013",
+                text!("Transformation ${id} has no type", id),
+                id,
+            )),
             other => Err(MathError::coded(
                 "E013",
-                format!("l'esecutore di riferimento non supporta {other} (Transformation {id})"),
+                text!(
+                    "the reference executor does not run ${operation} (Transformation ${id})",
+                    operation = other,
+                    id
+                ),
                 id,
             )),
         }
@@ -854,7 +947,10 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             let v = self.operand(o)?;
             let n = v.to_f64().ok_or_else(|| {
                 MathError::at(
-                    format!("{ttype} di un'espressione delle incognite non è supportata"),
+                    text!(
+                        "${operation} of an expression of the unknowns is not supported",
+                        operation = ttype
+                    ),
                     id,
                 )
             })?;
@@ -869,7 +965,12 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     .map(|(_, v)| v)
             })
             .cloned()
-            .ok_or_else(|| MathError::at(format!("{ttype}: manca l'operando TotSingle"), id))?;
+            .ok_or_else(|| {
+                MathError::at(
+                    text!("${operation}: the operand TotSingle is missing", operation = ttype),
+                    id,
+                )
+            })?;
         let kernel = by_role
             .iter()
             .find(|(r, _)| r.starts_with("TotKernel"))
@@ -881,7 +982,16 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         let eps = |def: &str| -> Result<f64, MathError> {
             self.param(ops, def)?
                 .or_else(|| self.view.default_of(def))
-                .ok_or_else(|| MathError::at(format!("{ttype}: {def} non dato e senza default nel seed"), id))
+                .ok_or_else(|| {
+                    MathError::at(
+                        text!(
+                            "${operation}: ${parameter} not given and without a default in the seed",
+                            operation = ttype,
+                            parameter = def
+                        ),
+                        id,
+                    )
+                })
         };
         let out = match ttype {
             "TtTensorReLu" => Ok(crate::tensor::relu(&x)),
@@ -893,9 +1003,16 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtRotaryEmbedding" => crate::decomp::rotary_embedding(&x, eps("RopeTheta")?),
             "TtMultiHeadAttention" => {
                 let role = |r: &str| {
-                    by_role
-                        .get(r)
-                        .ok_or_else(|| MathError::at(format!("TtMultiHeadAttention: manca {r}"), id))
+                    by_role.get(r).ok_or_else(|| {
+                        MathError::at(
+                            text!(
+                                "${operation}: ${role} is missing",
+                                operation = "TtMultiHeadAttention",
+                                role = r
+                            ),
+                            id,
+                        )
+                    })
                 };
                 let biases: Vec<&TensorData> = ["TotQueryBias", "TotKeyBias", "TotValueBias", "TotOutputBias"]
                     .iter()
@@ -906,8 +1023,9 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     4 => Some([biases[0], biases[1], biases[2], biases[3]]),
                     n => {
                         return Err(MathError::at(
-                            format!(
-                                "TtMultiHeadAttention: {n} dei 4 bias di proiezione; darli tutti (bias=True) o nessuno"
+                            text!(
+                                "TtMultiHeadAttention: ${count} of the 4 projection biases; give all of them (bias=True) or none",
+                                count = n
                             ),
                             id,
                         ));
@@ -920,9 +1038,16 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     wo: role("TotOutputKernel")?,
                     biases,
                 };
-                let heads = self
-                    .param(ops, "NumHeads")?
-                    .ok_or_else(|| MathError::at("TtMultiHeadAttention: manca NumHeads", id))?;
+                let heads = self.param(ops, "NumHeads")?.ok_or_else(|| {
+                    MathError::at(
+                        text!(
+                            "${operation}: ${role} is missing",
+                            operation = "TtMultiHeadAttention",
+                            role = "NumHeads"
+                        ),
+                        id,
+                    )
+                })?;
                 crate::decomp::multi_head_attention(&x, &w, heads as usize, by_role.get("TotMaskTensor"), 0)
             }
             "TtTensorSilu" => Ok(crate::tensor::silu(&x)),
@@ -932,18 +1057,34 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtRMSNorm" => crate::decomp::rms_norm(&x, kernel.as_ref(), eps("RmsNormEpsilon")?, 0),
             _ => {
                 let q = by_role.get("TotQueryTensor").cloned().unwrap_or(x.clone());
-                let k = by_role
-                    .get("TotKeyTensor")
-                    .cloned()
-                    .ok_or_else(|| MathError::at("manca TotKeyTensor", id))?;
-                let v = by_role
-                    .get("TotValueTensor")
-                    .cloned()
-                    .ok_or_else(|| MathError::at("manca TotValueTensor", id))?;
+                let k = by_role.get("TotKeyTensor").cloned().ok_or_else(|| {
+                    MathError::at(
+                        text!(
+                            "${operation}: ${role} is missing",
+                            operation = ttype,
+                            role = "TotKeyTensor"
+                        ),
+                        id,
+                    )
+                })?;
+                let v = by_role.get("TotValueTensor").cloned().ok_or_else(|| {
+                    MathError::at(
+                        text!(
+                            "${operation}: ${role} is missing",
+                            operation = ttype,
+                            role = "TotValueTensor"
+                        ),
+                        id,
+                    )
+                })?;
                 crate::decomp::scaled_dot_product_attention(&q, &k, &v, by_role.get("TotMaskTensor"), 0)
             }
         };
-        out.map(|t| Tens::from_f64(&t))
-            .map_err(|m| MathError::at(format!("{ttype}: {m}"), id))
+        out.map(|t| Tens::from_f64(&t)).map_err(|m| {
+            MathError::at(
+                text!("${operation}: ${problem}", operation = ttype, problem = @Text::from(m)),
+                id,
+            )
+        })
     }
 }

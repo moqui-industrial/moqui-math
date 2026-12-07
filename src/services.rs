@@ -1,6 +1,7 @@
 //! Native `type="rust"` service implementations for `moqui.math.MathServices.*`.
 
 use crate::conf::MathConf;
+use crate::l10n::{fail, localized};
 use crate::path_guard::resolve_under_root;
 use math_engines::model::ModelView;
 use math_engines::tensor::TensorData;
@@ -8,6 +9,7 @@ use math_engines::{Inputs, MathError, Outputs, RunBudget};
 use math_ir::MathIr;
 use math_lang::vocab::seed::SeedVocabulary;
 use math_lang::{Diagnostic, Options, translate};
+use math_text::{Text, text};
 use moqui_core::context::{Error, ExecutionContext};
 use moqui_core::native::{NativeRegistry, Parameters, ServiceInfo};
 use moqui_lib::error::Error as LibError;
@@ -112,7 +114,7 @@ fn diags_to_value(diags: &[Diagnostic]) -> Value {
             m.insert("file".to_string(), Value::String(d.file.clone()));
             m.insert("line".to_string(), Value::I64(d.line as i64));
             m.insert("col".to_string(), Value::I64(d.col as i64));
-            m.insert("message".to_string(), Value::String(d.message.clone()));
+            m.insert("message".to_string(), Value::String(localized(&d.text)));
             Value::Map(m)
         })
         .collect();
@@ -175,7 +177,7 @@ pub fn translate_math(
             Err(LibError::new(
                 diags
                     .iter()
-                    .map(|d| d.to_string())
+                    .map(shown_diagnostic)
                     .collect::<Vec<_>>()
                     .join("; "),
             ))
@@ -215,9 +217,11 @@ fn stored_sources(ec: &ExecutionContext, src: &str, file: &str) -> Result<Stored
         let bytes = if location.starts_with("dbresource://") { facade.read_db_resource_bytes(&location)? } else { None };
         let source = bytes.and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
         if format!("sha256:{}", sha256_hex(source.as_bytes())) != hash {
-            return Err(LibError::new(format!(
-                "il sorgente di {def} in {location} non corrisponde al suo contentHash ({hash}): \
-                 salvalo di nuovo con persist=true, replace=true"
+            return Err(fail(text!(
+                "the source of ${definition} in ${location} does not match its contentHash (${hash}): save it again with persist=true, replace=true",
+                definition = def,
+                location,
+                hash
             )));
         }
         found.push((location, source));
@@ -229,7 +233,7 @@ fn stored_sources(ec: &ExecutionContext, src: &str, file: &str) -> Result<Stored
 fn translation_options(ec: &ExecutionContext, src: &str, file: &str, persist: bool) -> Result<Options, LibError> {
     let (stored, absent) = stored_sources(ec, src, file)?;
     if let Some(def) = absent.first() {
-        return Err(LibError::new(format!("definizione {def} non trovata: né nel testo né nel database")));
+        return Err(fail(text!("definition ${definition} not found: neither in the text nor in the database", definition = def)));
     }
     Ok(Options {
         stored,
@@ -239,7 +243,12 @@ fn translation_options(ec: &ExecutionContext, src: &str, file: &str, persist: bo
 }
 
 fn translation_error(diags: &[Diagnostic]) -> LibError {
-    LibError::new(diags.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("; "))
+    LibError::new(diags.iter().map(shown_diagnostic).collect::<Vec<_>>().join("; "))
+}
+
+/// A diagnostic as `Diagnostic`'s `Display` writes it, its message in the user's locale (Language.md 6.1).
+fn shown_diagnostic(d: &Diagnostic) -> String {
+    format!("{} {}:{} {}", d.code, d.line, d.col, localized(&d.text))
 }
 
 fn flag(parameters: &Parameters, name: &str) -> bool {
@@ -251,7 +260,7 @@ fn flag(parameters: &Parameters, name: &str) -> bool {
 fn writing(parameters: &Parameters) -> Result<(bool, bool), LibError> {
     let (persist, replace) = (flag(parameters, "persist"), flag(parameters, "replace"));
     if replace && !persist {
-        return Err(LibError::new("replace=true senza persist=true: una chiamata che non scrive non sostituisce nulla"));
+        return Err(fail("replace=true without persist=true: a call that writes nothing replaces nothing"));
     }
     if persist {
         require_permission("MATH_MODEL_EDIT")?;
@@ -306,6 +315,7 @@ pub fn load_math(
 /// What `MathModelRun.errors` keeps of a run error with a code (Language.md 10): `{"code", "message", "at"}`; an
 /// error without a code is kept as its text.
 fn stored_error(err: &MathError, source_map: Option<&BTreeMap<String, String>>) -> String {
+    // stored in English (Language.md 6.1)
     match err.code {
         Some(code) => {
             let mut j = serde_json::json!({ "code": code, "message": err.message });
@@ -321,17 +331,30 @@ fn stored_error(err: &MathError, source_map: Option<&BTreeMap<String, String>>) 
             }
             j.to_string()
         }
-        None => placed(err, source_map),
+        None => placed(err, source_map).to_string(),
     }
 }
 
-/// [`located`] for a run from text; for a stored model (`None`), the record in place of the .math place:
-/// `<record>: E0xx: …` (Language.md 11.5).
-fn placed(err: &MathError, source_map: Option<&BTreeMap<String, String>>) -> String {
-    match (source_map, &err.record) {
-        (Some(map), _) => located(err, map),
-        (None, Some(r)) => format!("{r}: {err}"),
-        (None, None) => err.to_string(),
+/// An error with its code: `E005: …` (Language.md 10).
+fn coded(err: &MathError) -> Text {
+    match err.code {
+        Some(code) => text!("${code}: ${message}", code, message = @err.text.clone()),
+        None => err.text.clone(),
+    }
+}
+
+/// The error with its place (Language.md 10): the `.math` place of its record through the translation's source map
+/// (`file:line:col`), or for a stored model (`None`) the record itself (11.5). Shown with
+/// [`localized`], stored with `to_string`.
+fn placed(err: &MathError, source_map: Option<&BTreeMap<String, String>>) -> Text {
+    let at = match (source_map, &err.record) {
+        (Some(map), Some(r)) => map.get(r).cloned(),
+        (None, Some(r)) => Some(r.clone()),
+        _ => None,
+    };
+    match at {
+        Some(at) => text!("${at}: ${error}", at, error = @coded(err)),
+        None => coded(err),
     }
 }
 
@@ -354,10 +377,10 @@ fn stored_model(ec: &ExecutionContext, model_id: &str) -> Result<MathIr, LibErro
     let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
     match crate::persist::read_model(&facade, &component_dir(ec), model_id)? {
         Some(ir) => Ok(ir),
-        None => Err(LibError::new(
-            MathError { message: format!("mathModelId {model_id} non trovato"), record: None, code: Some("E016") }
-                .to_string(),
-        )),
+        None => Err(fail(coded(&MathError::coded_free(
+            "E016",
+            text!("mathModelId ${id} not found", id = model_id),
+        )))),
     }
 }
 
@@ -379,15 +402,6 @@ pub fn read_math_model(
     Ok(out)
 }
 
-/// The `.math` place of a record (`file:line:col`), through the translation's source map, then the error with its
-/// code (`E005: …`, Language.md 10).
-fn located(err: &MathError, source_map: &BTreeMap<String, String>) -> String {
-    match err.record.as_ref().and_then(|r| source_map.get(r)) {
-        Some(at) => format!("{at}: {err}"),
-        None => err.to_string(),
-    }
-}
-
 fn to_f64(v: &Value) -> Option<f64> {
     match v {
         Value::I32(i) => Some(f64::from(*i)),
@@ -400,7 +414,7 @@ fn to_f64(v: &Value) -> Option<f64> {
 }
 
 /// A map by member name, nested one level per axis: each number with the members that lead to it.
-fn keyed(v: &Value, path: &mut Vec<String>, out: &mut Vec<(Vec<String>, f64)>, name: &str) -> Result<(), String> {
+fn keyed(v: &Value, path: &mut Vec<String>, out: &mut Vec<(Vec<String>, f64)>, name: &str) -> Result<(), Text> {
     match v {
         Value::Map(m) if !m.is_empty() => {
             for (k, x) in m {
@@ -415,26 +429,27 @@ fn keyed(v: &Value, path: &mut Vec<String>, out: &mut Vec<(Vec<String>, f64)>, n
                 out.push((path.clone(), x));
                 Ok(())
             }
-            _ => Err(format!(
-                "inputs.{name}: una mappa per membro vuole numeri o mappe di numeri ({})",
-                path.join(".")
+            _ => Err(text!(
+                "inputs.${name}: a map by member wants numbers or maps of numbers (${path})",
+                name,
+                path = path.join(".")
             )),
         },
     }
 }
 
 /// A number, a list or a list of lists: its shape and its elements, row-major.
-fn numeric(v: &Value, name: &str) -> Result<TensorData, String> {
+fn numeric(v: &Value, name: &str) -> Result<TensorData, Text> {
     if let Some(x) = to_f64(v) {
         return Ok(TensorData { shape: Vec::new(), data: vec![x] });
     }
     let Value::List(items) = v else {
-        return Err(format!("inputs.{name}: atteso un numero, una lista o una lista di liste"));
+        return Err(text!("inputs.${name}: a number, a list or a list of lists is expected", name));
     };
     let parts: Vec<TensorData> = items.iter().map(|i| numeric(i, name)).collect::<Result<_, _>>()?;
     let inner = parts.first().map(|p| p.shape.clone()).unwrap_or_default();
     if parts.iter().any(|p| p.shape != inner) {
-        return Err(format!("inputs.{name}: righe di lunghezza diversa"));
+        return Err(text!("inputs.${name}: rows of different lengths", name));
     }
     let mut shape = vec![parts.len()];
     shape.extend(inner);
@@ -459,30 +474,31 @@ fn read_inputs(parameters: &Parameters, conf: &MathConf) -> Result<Inputs, LibEr
             // data on sets by member name: {"standard": 40} or {"machineA": {"standard": 2}} (Language.md 3.4)
             Value::Map(m) if !m.contains_key("location") => {
                 let mut entries = Vec::new();
-                keyed(v, &mut Vec::new(), &mut entries, name).map_err(LibError::new)?;
+                keyed(v, &mut Vec::new(), &mut entries, name).map_err(fail)?;
                 inputs.keyed.insert(name.clone(), entries);
             }
             Value::Map(m) => {
                 let loc = m
                     .get("location")
                     .and_then(Value::as_str)
-                    .ok_or_else(|| LibError::new(format!("inputs.{name}: una mappa deve avere location")))?;
+                    .ok_or_else(|| fail(text!("inputs.${name}: a map must have a location", name)))?;
                 std::fs::create_dir_all(&conf.data_root)
-                    .map_err(|e| LibError::new(format!("data-root non utilizzabile: {e}")))?;
+                    .map_err(|e| fail(text!("data-root cannot be used: ${problem}", problem = e)))?;
                 let path = resolve_under_root(&conf.data_root, loc)?;
                 let bytes = std::fs::read(&path).map_err(|e| LibError::new(format!("inputs.{name}: {loc}: {e}")))?;
                 if bytes.len() > conf.max_tensor_bytes {
-                    return Err(LibError::new(format!(
-                        "inputs.{name}: {} byte oltre max-tensor-bytes ({})",
-                        bytes.len(),
-                        conf.max_tensor_bytes
+                    return Err(fail(text!(
+                        "inputs.${name}: ${bytes} bytes beyond max-tensor-bytes (${limit})",
+                        name,
+                        bytes = bytes.len(),
+                        limit = conf.max_tensor_bytes
                     )));
                 }
                 let t = math_engines::tensor::read_npy(&bytes).map_err(|e| LibError::new(format!("inputs.{name}: {e}")))?;
                 inputs.tensors.insert(name.clone(), t);
             }
             _ => {
-                inputs.tensors.insert(name.clone(), numeric(v, name).map_err(LibError::new)?);
+                inputs.tensors.insert(name.clone(), numeric(v, name).map_err(fail)?);
             }
         }
     }
@@ -591,10 +607,10 @@ fn finish_run(
     }
     write_value(ec, "moqui.math.MathModelRun", &fields, false)?;
     let state = match event {
-        "MmetCompleted" => "completata",
+        "MmetCompleted" => "completed",
         "MmetTimeout" => "timeout",
-        "MmetCancelled" => "cancellata",
-        _ => "fallita",
+        "MmetCancelled" => "cancelled",
+        _ => "failed",
     };
     run_event(ec, run_id, 2, event, state, error.map_or(messages, |(text, _)| text))
 }
@@ -605,7 +621,7 @@ fn choose_engine(
     conf: &MathConf,
     method: &str,
     registry: &math_engines::ProviderRegistry,
-) -> Result<(String, bool), String> {
+) -> Result<(String, bool), Text> {
     let worker = crate::worker_supervisor::worker_engines(conf);
     let available = |engine: &str| registry.get(engine).is_some() || worker.as_ref().is_ok_and(|w| w.iter().any(|e| e == engine));
     let alternatives = || {
@@ -615,23 +631,28 @@ fn choose_engine(
             .filter(|(m, e)| m != method && available(e))
             .map(|(m, e)| format!("{m} ({e})"))
             .collect();
-        if alts.is_empty() { "nessuna".to_string() } else { alts.join(", ") }
+        if alts.is_empty() { text!("none") } else { Text::from(alts.join(", ")) }
     };
-    let engine = conf
-        .engine_for(method)
-        .map_err(|e| format!("{e}; metodi con un'engine disponibile: {}", alternatives()))?;
+    let engine = conf.engine_for(method).map_err(|e| {
+        text!("${problem}; methods with an available engine: ${alternatives}", problem = @e, alternatives = @alternatives())
+    })?;
     if registry.get(engine).is_some() {
         return Ok((engine.to_string(), false));
     }
     match &worker {
         Ok(engines) if engines.iter().any(|e| e == engine) => Ok((engine.to_string(), true)),
-        Ok(_) => Err(format!(
-            "engine {engine} (metodo {method}) non disponibile: né il server né il worker la offrono; alternative: {}",
-            alternatives()
+        Ok(_) => Err(text!(
+            "engine ${engine} (method ${method}) not available: neither the server nor the worker offers it; alternatives: ${alternatives}",
+            engine,
+            method,
+            alternatives = @alternatives()
         )),
-        Err(why) => Err(format!(
-            "engine {engine} (metodo {method}) non disponibile: {why}; alternative: {}",
-            alternatives()
+        Err(why) => Err(text!(
+            "engine ${engine} (method ${method}) not available: ${problem}; alternatives: ${alternatives}",
+            engine,
+            method,
+            problem = @why.clone(),
+            alternatives = @alternatives()
         )),
     }
 }
@@ -664,7 +685,7 @@ fn execute_with_timeout(
         .spawn(move || {
             let _ = tx.send(plan.execute(&inputs, &budget));
         })
-        .map_err(|e| Stopped::Failed(MathError::new(format!("thread della run: {e}"))))?;
+        .map_err(|e| Stopped::Failed(MathError::new(text!("the run's thread: ${problem}", problem = e))))?;
     match rx.recv_timeout(limit) {
         Ok(r) => r.map_err(Stopped::Failed),
         Err(_) => {
@@ -687,15 +708,15 @@ pub fn run_math_model(
     };
     let (persist, replace) = match &stored_id {
         Some(_) if flag(parameters, "replace") => {
-            return Err(LibError::new("replace=true con mathModelId: non c'è un testo da scrivere"));
+            return Err(fail("replace=true with mathModelId: there is no text to write"));
         }
         Some(_) => (false, false),
         None => writing(parameters)?,
     };
     if matches!(parameters.get("async"), Some(Value::Bool(true))) {
-        return Err(LibError::new("run#MathModel con async=true non è ancora implementato (T4.6): usare async=false"));
+        return Err(fail("run#MathModel with async=true is not implemented yet (T4.6): use async=false"));
     }
-    let conf = MathConf::load(ec).map_err(LibError::new)?;
+    let conf = MathConf::load(ec).map_err(fail)?;
     let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec)).map_err(LibError::new)?;
     let (ir, text, smap) = match &stored_id {
         Some(id) => {
@@ -716,25 +737,28 @@ pub fn run_math_model(
         }
     };
     let smap = smap.as_ref();
-    let fail = |e: MathError| LibError::new(placed(&e, smap));
+    let failed = |e: MathError| fail(placed(&e, smap));
 
-    let mut view = ModelView::new(&ir, stored_id.as_deref()).map_err(fail)?;
+    let mut view = ModelView::new(&ir, stored_id.as_deref()).map_err(failed)?;
     // the structure before the engine: E010–E018 (Language.md 10)
-    math_engines::check::structure(&view).map_err(fail)?;
+    math_engines::check::structure(&view).map_err(failed)?;
     // a model without `solved by` is evaluated directly (Language.md 8.6)
     let method = view.method.clone().unwrap_or_else(|| "MmsmDirect".to_string());
     let registry = crate::engines::registry();
-    let (engine, in_worker) = choose_engine(&conf, &method, &registry).map_err(LibError::new)?;
+    let (engine, in_worker) = choose_engine(&conf, &method, &registry).map_err(fail)?;
 
     let inputs = read_inputs(parameters, &conf)?;
-    view.bind_inputs(&inputs).map_err(fail)?;
+    view.bind_inputs(&inputs).map_err(failed)?;
     let outputs: Vec<String> = match parameters.get("outputs") {
         Some(Value::List(l)) => l.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
         _ => Vec::new(),
     };
     for o in &outputs {
         if view.symbol(o).is_none() && o != "objective" {
-            return Err(fail(MathError::at(format!("output `{o}` non dichiarato in {}", view.def_id), &view.def_id)));
+            return Err(failed(MathError::at(
+                text!("output `${output}` not declared in ${definition}", output = o, definition = view.def_id),
+                &view.def_id,
+            )));
         }
     }
     let model_id = view.model_id.clone();
@@ -771,7 +795,7 @@ pub fn run_math_model(
                 ("mathModelId", Value::string(&model_id)),
                 ("startTime", now()),
                 ("parameters", Value::string(run_parameters.to_string())),
-                ("messages", Value::string(format!("engine {engine}, metodo {method}: in corso"))),
+                ("messages", Value::string(format!("engine {engine}, method {method}: running"))),
             ],
             true,
         )
@@ -792,15 +816,15 @@ pub fn run_math_model(
         (Some(_), false) => None,
     };
     if let Some(id) = &record_id {
-        run_event(ec, id, 1, "MmetStart", "avviata", &format!("engine {engine}, metodo {method}"))?;
+        run_event(ec, id, 1, "MmetStart", "started", &format!("engine {engine}, method {method}"))?;
     }
     let recorded = record_id.is_some();
     let started = Instant::now();
     let run_id = record_id.clone().unwrap_or_else(tmp_run_id);
     // a failed run's text names the run when there is one (Language.md 10)
-    let named = |message: &str| match &record_id {
-        Some(id) => format!("run {id}: {message}"),
-        None => message.to_string(),
+    let named = |message: &Text| match &record_id {
+        Some(id) => fail(text!("run ${id}: ${message}", id, message = @message.clone())),
+        None => fail(message.clone()),
     };
     // a run without a record keeps its directory only for the files of its results (Language.md 11.1)
     let tidy = |dir: &std::path::Path| {
@@ -809,17 +833,18 @@ pub fn run_math_model(
         }
     };
     let run_dir = conf.run_root.join(&run_id);
-    std::fs::create_dir_all(&run_dir).map_err(|e| LibError::new(format!("run-root non utilizzabile: {e}")))?;
+    std::fs::create_dir_all(&run_dir).map_err(|e| fail(text!("run-root cannot be used: ${problem}", problem = e)))?;
 
     let request = math_engines::PlanRequest {
         model_id: Some(model_id.clone()),
         outputs: outputs.clone(),
         defaults: seed_defaults(&vocab),
     };
-    let summary = format!("engine {engine}, metodo {method}");
+    // the run's messages are stored in English (Language.md 6.1)
+    let summary = format!("engine {engine}, method {method}");
     // a failed run: its text, its event and, for a run error with a code, what MathModelRun.errors keeps
     let diverged = |e: &MathError| (placed(e, smap), "MmetDiverged", e.code.map(|_| stored_error(e, smap)));
-    let outcome = (|| -> Result<Outputs, (String, &'static str, Option<String>)> {
+    let outcome = (|| -> Result<Outputs, (Text, &'static str, Option<String>)> {
         if in_worker {
             // the worker's engine: Compile/Execute through the supervisor, files in the run's directory
             use crate::worker_supervisor::{Job, WorkerFailure};
@@ -835,14 +860,20 @@ pub fn run_math_model(
             };
             return sup.run(&job, Duration::from_secs(conf.max_run_seconds)).map_err(|f| match f {
                 WorkerFailure::Timeout(_) => (
-                    format!("timeout: la run ha superato max-run-seconds ({} s), worker terminato", conf.max_run_seconds),
+                    text!(
+                        "timeout: the run went beyond max-run-seconds (${seconds} s), worker stopped",
+                        seconds = conf.max_run_seconds
+                    ),
                     "MmetTimeout",
                     None,
                 ),
                 WorkerFailure::Refused { message, transformation_id, .. } => {
-                    diverged(&MathError { message, record: transformation_id, code: None })
+                    diverged(&match transformation_id {
+                        Some(id) => MathError::at(message, &id),
+                        None => MathError::new(message),
+                    })
                 }
-                other => (other.to_string(), "MmetDiverged", None),
+                other => (other.text(), "MmetDiverged", None),
             });
         }
         let provider = registry.get(&engine).expect("chosen from the registry");
@@ -852,7 +883,7 @@ pub fn run_math_model(
             Ok(out) => Ok(out),
             Err(Stopped::Failed(e)) => Err(diverged(&e)),
             Err(Stopped::Timeout) => Err((
-                format!("timeout: la run ha superato max-run-seconds ({} s)", conf.max_run_seconds),
+                text!("timeout: the run went beyond max-run-seconds (${seconds} s)", seconds = conf.max_run_seconds),
                 "MmetTimeout",
                 None,
             )),
@@ -862,22 +893,22 @@ pub fn run_math_model(
         Ok(out) => out,
         Err((message, event, stored)) => {
             if record_id.is_some() {
-                finish_run(ec, &run_id, started, event, Some((&message, stored.as_deref())), &summary, None)?;
+                finish_run(ec, &run_id, started, event, Some((&message.to_string(), stored.as_deref())), &summary, None)?;
             }
             tidy(&run_dir);
-            return Err(LibError::new(named(&message)));
+            return Err(named(&message));
         }
     };
     // never an empty result: every requested output is there, unless the solver proved there is no solution
     // (an infeasible or unsatisfiable model is an answer, with its status and no values)
     let no_solution = matches!(out.status.as_deref(), Some("Infeasible" | "Unbounded" | "Unsatisfiable"));
     if !no_solution && let Some(missing) = outputs.iter().find(|o| !out.tensors.contains_key(*o)) {
-        let message = format!("output `{missing}` non prodotto da {engine}");
+        let message = text!("output `${output}` not produced by ${engine}", output = missing, engine);
         if record_id.is_some() {
-            finish_run(ec, &run_id, started, "MmetDiverged", Some((&message, None)), &summary, None)?;
+            finish_run(ec, &run_id, started, "MmetDiverged", Some((&message.to_string(), None)), &summary, None)?;
         }
         tidy(&run_dir);
-        return Err(LibError::new(named(&message)));
+        return Err(named(&message));
     }
 
     let mut results = ValueMap::default();
@@ -926,7 +957,7 @@ pub fn run_math_model(
             let sha = sha256_hex(&data);
             let file_name = format!("{tensor_id}.npy");
             std::fs::write(run_dir.join(&file_name), &data)
-                .map_err(|e| LibError::new(format!("risultato {name}: {e}")))?;
+                .map_err(|e| fail(text!("result ${name}: ${problem}", name, problem = e)))?;
             let location = format!("{run_id}/{file_name}");
             write(
                 "moqui.math.TensorContent",
@@ -962,7 +993,7 @@ pub fn run_math_model(
     }
     let mut messages = summary.clone();
     if let Some(st) = &out.status {
-        messages.push_str(&format!("; stato del solutore {st}"));
+        messages.push_str(&format!("; solver status {st}"));
     }
     for m in &out.messages {
         messages.push_str("; ");
@@ -991,7 +1022,7 @@ pub fn get_provider_status(
     _parameters: &Parameters,
 ) -> Result<Parameters, LibError> {
     require_permission("MATH_MODEL_RUN")?;
-    let conf = MathConf::load(ec).map_err(LibError::new)?;
+    let conf = MathConf::load(ec).map_err(fail)?;
     let registry = crate::engines::registry();
     let worker = crate::worker_supervisor::status(&conf);
     let mut engines = Vec::new();
@@ -1025,7 +1056,7 @@ pub fn get_provider_status(
         })
         .collect();
     let mut ws = ValueMap::default();
-    ws.insert("status".into(), Value::string(&worker.status));
+    ws.insert("status".into(), Value::string(localized(&worker.status)));
     ws.insert("path".into(), Value::string(&worker.path));
     ws.insert("engines".into(), Value::List(worker.engines.iter().map(Value::string).collect()));
     let mut out = Parameters::new();

@@ -72,7 +72,7 @@ fn execute(plan: &ResidentPlan) -> ResponseKind {
     ResponseKind::Error {
         code: "ENGINE_NOT_BUILT".into(),
         message: format!(
-            "engine {} non compilata in questo worker (dipendenza nativa assente, M7–M8)",
+            "engine {} not built in this worker (native dependency missing, M7–M8)",
             plan.engine
         ),
         transformation_id: None,

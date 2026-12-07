@@ -1,1 +1,1 @@
-M021 7:9 `c` è su J, i cui membri questo where non dà: scrivi `J = {…}` prima di `c`
+M021 7:9 `c` is over J, whose members this where does not give: write `J = {…}` before `c`

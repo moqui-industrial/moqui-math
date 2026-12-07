@@ -1478,6 +1478,7 @@ dependencies = [
  "libm",
  "math-ir",
  "math-lang",
+ "math-text",
  "proptest",
  "pumpkin-solver",
  "rand 0.8.8",
@@ -1499,10 +1500,18 @@ dependencies = [
 name = "math-lang"
 version = "0.1.0"
 dependencies = [
+ "math-text",
  "quick-xml",
  "serde",
  "sha2",
  "unicode-ident",
+]
+
+[[package]]
+name = "math-text"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

@@ -6,7 +6,7 @@
 use crate::eval::{Elem, Quad};
 use crate::model::ModelView;
 use crate::problem::{Domain, Problem, Rel, Sense};
-use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget};
+use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget, text};
 use math_ir::MathIr;
 use pumpkin_solver::Solver;
 use pumpkin_solver::constraints;
@@ -66,10 +66,11 @@ struct PumpkinPlan {
     request: PlanRequest,
 }
 
+/// `v` as an integer; `what` names it in the error (`the duration`), as a phrase of its own (Language.md 6.1).
 fn integer(v: f64, what: &str, record: &str) -> Result<i32, MathError> {
     if v.fract() != 0.0 || v.abs() > i32::MAX as f64 {
         return Err(MathError::at(
-            format!("{what} {v} non è un intero: Pumpkin accetta coefficienti interi"),
+            text!("${what} ${value} is not an integer: Pumpkin takes integer coefficients", what = @text!(what), value = v),
             record,
         ));
     }
@@ -81,7 +82,10 @@ fn linear(g: &Quad, vars: &[DomainId], record: &str) -> Result<(Vec<AffineView<D
     if g.degree() > 1 {
         return Err(MathError::coded(
             "E013",
-            format!("vincolo non lineare (Transformation {record}): Pumpkin accetta vincoli lineari"),
+            text!(
+                "non-linear constraint (Transformation ${id}): Pumpkin takes linear constraints",
+                id = record
+            ),
             record,
         ));
     }
@@ -89,9 +93,9 @@ fn linear(g: &Quad, vars: &[DomainId], record: &str) -> Result<(Vec<AffineView<D
         .lin
         .iter()
         .filter(|(_, a)| **a != 0.0)
-        .map(|(i, a)| Ok(vars[*i].scaled(integer(*a, "coefficiente", record)?)))
+        .map(|(i, a)| Ok(vars[*i].scaled(integer(*a, "the coefficient", record)?)))
         .collect::<Result<Vec<_>, MathError>>()?;
-    Ok((terms, integer(-g.c, "termine noto", record)?))
+    Ok((terms, integer(-g.c, "the constant term", record)?))
 }
 
 impl Plan for PumpkinPlan {
@@ -108,7 +112,10 @@ impl Plan for PumpkinPlan {
                 .find(|u| u.offset <= k)
                 .expect("an unknown");
             return Err(MathError::at(
-                format!("`{}` è continua: Pumpkin risolve problemi interi (ℤ, ℕ, 𝔹)", u.name),
+                text!(
+                    "`${name}` is continuous: Pumpkin solves integer problems (ℤ, ℕ, 𝔹)",
+                    name = u.name
+                ),
                 &u.record,
             ));
         }
@@ -150,9 +157,9 @@ impl Plan for PumpkinPlan {
                     .find(|u| u.offset <= i)
                     .expect("an unknown");
                 return Err(MathError::at(
-                    format!(
-                        "il dominio di `{}` non è limitato: darne i limiti nel dominio o con un vincolo",
-                        u.name
+                    text!(
+                        "the domain of `${name}` is not bounded: give its bounds in the domain or with a constraint",
+                        name = u.name
                     ),
                     &u.record,
                 ));
@@ -193,9 +200,9 @@ impl Plan for PumpkinPlan {
             let ints = |v: &[f64], what: &str| -> Result<Vec<i32>, MathError> {
                 v.iter().map(|x| integer(*x, what, &c.record)).collect()
             };
-            let durations = ints(&c.durations, "la durata")?;
-            let demands = ints(&c.demands, "la richiesta")?;
-            let capacity = integer(c.capacity, "la capacità", &c.record)?;
+            let durations = ints(&c.durations, "the duration")?;
+            let demands = ints(&c.demands, "the demand")?;
+            let capacity = integer(c.capacity, "the capacity", &c.record)?;
             let starts: Vec<DomainId> = c.starts.iter().map(|i| vars[*i]).collect();
             if solver
                 .add_constraint(constraints::cumulative(starts, durations, demands, capacity, tag))
@@ -211,7 +218,7 @@ impl Plan for PumpkinPlan {
                 ..Default::default()
             };
             out.messages
-                .push(format!("Pumpkin: insoddisfacibile già alla radice ({record})"));
+                .push(format!("Pumpkin: unsatisfiable at the root ({record})"));
             return Ok(out);
         }
         budget.check()?;
@@ -238,7 +245,7 @@ impl Plan for PumpkinPlan {
                 .sum::<i64>()
                 + rhs.unsigned_abs() as i64;
             let reach =
-                i32::try_from(reach).map_err(|_| MathError::at("obiettivo fuori dagli interi a 32 bit", &oid))?;
+                i32::try_from(reach).map_err(|_| MathError::at("objective beyond the 32-bit integers", &oid))?;
             let o = solver.new_bounded_integer(-reach, reach);
             // o = Σ a_i x_i + c
             let mut with_o = terms;
@@ -271,7 +278,7 @@ impl Plan for PumpkinPlan {
                     status: Some(status.into()),
                     ..Default::default()
                 };
-                out.messages.push(format!("Pumpkin: {status}, nessuna soluzione"));
+                out.messages.push(format!("Pumpkin: {status}, no solution"));
                 Ok(out)
             }
         }

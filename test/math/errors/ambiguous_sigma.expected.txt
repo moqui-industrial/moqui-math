@@ -1,1 +1,1 @@
-M011 3:7 `Σ` senza indice: una somma è `Σ_{j∈J} …`; `Σ` da solo è un simbolo da dichiarare
+M011 3:7 `Σ` without an index: a sum is `Σ_{j∈J} …`; `Σ` alone is a symbol to declare

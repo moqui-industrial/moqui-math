@@ -1,6 +1,8 @@
 //! Pure-Rust execution providers and registry (`MmsmReference`, `MmsmFaer`,
 //! `MmsmClarabel`, `MmsmArgmin`, `MmsmPumpkin`, `MmsmDiffsol`).
 
+pub use math_text::{Text, text};
+
 pub mod argmin_provider;
 pub mod check;
 pub mod clarabel_provider;
@@ -69,7 +71,7 @@ impl RunBudget {
 
     pub fn check(&self) -> Result<(), MathError> {
         if self.stop.load(Ordering::Relaxed) {
-            Err(MathError::new("run interrotta"))
+            Err(MathError::new("run stopped"))
         } else {
             Ok(())
         }
@@ -78,7 +80,10 @@ impl RunBudget {
 
 #[derive(Debug, Clone)]
 pub struct MathError {
+    /// The message in English.
     pub message: String,
+    /// The message as a template and its places, for the user's locale (Language.md 6.1).
+    pub text: Text,
     /// The record the error is about, for the `.math` line and column through the source map.
     pub record: Option<String>,
     /// The run error's code (`E001`…, Language.md 10), when it has one.
@@ -86,28 +91,37 @@ pub struct MathError {
 }
 
 impl MathError {
-    pub fn new(msg: impl Into<String>) -> Self {
+    pub fn new(msg: impl Into<Text>) -> Self {
+        let text = msg.into();
         Self {
-            message: msg.into(),
+            message: text.to_string(),
+            text,
             record: None,
             code: None,
         }
     }
 
-    pub fn at(msg: impl Into<String>, record: &str) -> Self {
+    pub fn at(msg: impl Into<Text>, record: &str) -> Self {
         Self {
-            message: msg.into(),
             record: Some(record.to_string()),
-            code: None,
+            ..Self::new(msg)
         }
     }
 
     /// A run error of the catalogue (Language.md 10), about `record`.
-    pub fn coded(code: &'static str, msg: impl Into<String>, record: &str) -> Self {
+    pub fn coded(code: &'static str, msg: impl Into<Text>, record: &str) -> Self {
         Self {
-            message: msg.into(),
             record: Some(record.to_string()),
             code: Some(code),
+            ..Self::new(msg)
+        }
+    }
+
+    /// A run error of the catalogue that names no record.
+    pub fn coded_free(code: &'static str, msg: impl Into<Text>) -> Self {
+        Self {
+            code: Some(code),
+            ..Self::new(msg)
         }
     }
 
@@ -191,7 +205,12 @@ pub fn require_capabilities(view: &model::ModelView<'_>, provider: &dyn MathProv
         if !caps.contains(&ty.as_str()) {
             return Err(MathError::coded(
                 "E013",
-                format!("engine {} non supporta {ty} (Transformation {t}, docs/Providers.md)", provider.engine()),
+                text!(
+                    "engine ${engine} does not run ${operation} (Transformation ${id}, docs/Providers.md)",
+                    engine = provider.engine(),
+                    operation = ty,
+                    id = t
+                ),
                 &t,
             ));
         }
@@ -272,7 +291,7 @@ pub fn evaluate_symbol(
 ) -> Result<TensorData, MathError> {
     let sym = view.symbol(name).ok_or_else(|| {
         MathError::at(
-            format!("output `{name}` non dichiarato in {}", view.def_id),
+            text!("output `${name}` not declared in ${definition}", name, definition = &view.def_id),
             &view.def_id,
         )
     })?;
@@ -280,12 +299,12 @@ pub fn evaluate_symbol(
         model::SymbolKind::Computed => {
             let t = view
                 .transformation_of(name)
-                .ok_or_else(|| MathError::at(format!("nessuna transformation calcola `{name}`"), &sym.record))?;
+                .ok_or_else(|| MathError::at(text!("no transformation computes `${name}`", name), &sym.record))?;
             ev.transformation(&t)?
         }
         model::SymbolKind::Unknown => {
             return Err(MathError::at(
-                format!("`{name}` è un'incognita: lo trova un'engine di ottimizzazione, non l'esecutore diretto"),
+                text!("`${name}` is an unknown: an optimization engine finds it, not the direct executor", name),
                 &sym.record,
             ));
         }
@@ -293,12 +312,12 @@ pub fn evaluate_symbol(
         model::SymbolKind::Array => eval::Tens::from_f64(&view.array_value(&sym.entity, &sym.record)?),
         model::SymbolKind::Set => {
             return Err(MathError::at(
-                format!("`{name}` è un insieme, non un valore"),
+                text!("`${name}` is a set, not a value", name),
                 &sym.record,
             ));
         }
     };
     value
         .to_f64()
-        .ok_or_else(|| MathError::at(format!("`{name}` non ha un valore numerico"), &sym.record))
+        .ok_or_else(|| MathError::at(text!("`${name}` has no numeric value", name), &sym.record))
 }

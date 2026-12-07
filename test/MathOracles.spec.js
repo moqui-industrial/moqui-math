@@ -22,7 +22,7 @@ function run(text, extra) {
     login("john.doe")
     const before = counts()
     const r = call("moqui.math.MathServices.run#MathModel", Object.assign({ text: text }, extra || {}))
-    if (counts() != before) throw new Error("run#MathModel senza persist ha scritto nel database")
+    if (counts() != before) throw new Error("run#MathModel without persist wrote to the database")
     return r
 }
 
@@ -46,7 +46,7 @@ function twice(text, extra) {
     const same = fromText.status == fromDb.status && a.length == b.length &&
         Object.keys(fromText.results).sort().join() == Object.keys(fromDb.results).sort().join() &&
         a.every((x, i) => Math.abs(x - b[i]) <= 1e-9 * (1 + Math.abs(x)))
-    if (!same) throw new Error(model + ": dal testo " + JSON.stringify(fromText.results) + ", dal database " + JSON.stringify(fromDb.results))
+    if (!same) throw new Error(model + ": from the text " + JSON.stringify(fromText.results) + ", from the database " + JSON.stringify(fromDb.results))
     return fromText
 }
 

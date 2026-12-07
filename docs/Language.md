@@ -203,6 +203,18 @@ From lowest to highest precedence:
 | `M022` | A `where` that gives members to a set with fixed members in the definition (`let J = {a, b}` … `where J = {a, c}`) |
 | `M023` | A definition's name longer than 30 characters: the ids of its constants would be cut before `<name>_` (11.2) |
 
+### 6.1 Messages and their language
+
+- Every message (the diagnostics `M0xx`, the run errors `E0xx`, the services' own errors) is written in English, as
+  a template whose varying parts are places `${name}`: `${element}: ${member} is not a member of ${set} (${members})`.
+- The services give it in the user's locale: the template is the `original` of a `moqui.basic.LocalizedMessage` (at
+  most 255 characters), whose `localized` text for that locale takes its place, and then the places are filled. A
+  template with no translation is given in English. A place's value is a name, a number or a shape, never
+  translated; a value that is a phrase of its own (`in the objective`) is a template too, translated the same way.
+- What is stored stays in English: `MathModelRun.errors` and `messages`. The code, the record and the place in the
+  `.math` text are the same in every language.
+- The Italian translations are data of mr-l10n (`data/it/ItMoquiMath.xml`, load type `it`).
+
 ---
 
 ## 7. Construct → `MathEntities.xml` Mapping (T2.5)
@@ -479,7 +491,7 @@ and the data.
 **Format.** The code is a field of the engine's error (`MathError.code`); the text of the error always reads
 
 ```
-[run <runId>: ]<file>:<line>:<col>: E005: x_{premium}: premium non è un membro di J (standard, deluxe)
+[run <runId>: ]<file>:<line>:<col>: E005: x_{premium}: premium is not a member of J (standard, deluxe)
 ```
 
 the code right after the `.math` position (the position is missing when the error names no record), then `: ` and
@@ -490,21 +502,21 @@ an error without a code is stored as its text. A test checks the format for ever
 
 | Code | Meaning | Example |
 | --- | --- | --- |
-| `E001` | A set without members in the `where` and in the `inputs` | `E001 insieme J senza membri: passalo nel where o negli inputs` |
-| `E002` | An empty set | `E002 insieme J vuoto` |
-| `E003` | Data of a size other than the members of their set (also the `where`'s data when the `inputs` give other members) | `E003 c ha 2 valori ma J ha 3 membri (standard, premium, deluxe)` |
-| `E004` | Data by member name whose names are not the members | `E004 c: manca deluxe; premiun non è un membro di J` |
-| `E005` | An element `x_{m}` at a member the run's set does not have | `E005 x_{premium}: premium non è un membro di J (standard, deluxe)` |
-| `E006` | A member repeated in the `inputs` | `E006 J: standard ripetuto` |
+| `E001` | A set without members in the `where` and in the `inputs` | `E001 set J has no members: give them in the where or in the inputs` |
+| `E002` | An empty set | `E002 set J is empty` |
+| `E003` | Data of a size other than the members of their set (also the `where`'s data when the `inputs` give other members) | `E003 c has 2 values but J has 3 members (standard, premium, deluxe)` |
+| `E004` | Data by member name whose names are not the members | `E004 c: deluxe is missing; premiun is not a member of J` |
+| `E005` | An element `x_{m}` at a member the run's set does not have | `E005 x_{premium}: premium is not a member of J (standard, deluxe)` |
+| `E006` | A member repeated in the `inputs` | `E006 J: standard repeated` |
 | `E007` | A block `∀` over a set not declared `ordered` received from the data | not reachable yet: the translator refuses such a block (`M010`, 8.7) |
-| `E010` | A role the operation's type needs is missing (table below), or the parameter it reads by `ParameterDef` (`PowExponent`) | `E010 Transformation MatrixAlgebra_C (TtMatrixProduct): manca il ruolo TotRight…` |
-| `E011` | An operand, or a link of the model's `MathModelData`, names a record that is not there | `E011 TransformationOperand MatrixAlgebra_C/1: la Matrix X non esiste` |
-| `E012` | A cycle in the DAG, with its path | `E012 ciclo: LpModel_c0_Op_0 → LpModel_c0 → LpModel_c0_Op_0` |
-| `E013` | An operation the chosen engine does not run, or not where it stands (an objective that is not `TtMinimize` or `TtMaximize`, a constraint that is not a relation), or of a degree it does not solve (a non-linear constraint for Clarabel, a polynomial of degree above 2) | `E013 engine MmsmClarabel non supporta TtSobel (Transformation Vision_edges)` |
-| `E014` | Shapes that do not fit the operation, a `ReductionDim` that is not an axis of its operand (also a fraction), or an objective that is not a scalar | `E014 Transformation MatrixAlgebra_C (TtMatrixProduct): forme [2, 3] e [2, 2] non compatibili` |
-| `E015` | A parameter, vector, matrix or tensor with no value that is not an unknown: not in the `inputs`, the model or the definition | `E015 Parameter LpModel_c0_Op_1 senza valore` |
-| `E016` | A `mathModelId` that is not in the database | `E016 mathModelId pippo non trovato` |
-| `E017` | A role repeated, or a role the operation's type does not have | `E017 Transformation MatrixAlgebra_C (TtMatrixProduct): ruolo TotLeft ripetuto` |
+| `E010` | A role the operation's type needs is missing (table below), or the parameter it reads by `ParameterDef` (`PowExponent`) | `E010 Transformation MatrixAlgebra_C (TtMatrixProduct): the role TotRight… is missing` |
+| `E011` | An operand, or a link of the model's `MathModelData`, names a record that is not there | `E011 TransformationOperand MatrixAlgebra_C/1: the Matrix X does not exist` |
+| `E012` | A cycle in the DAG, with its path | `E012 cycle: LpModel_c0_Op_0 → LpModel_c0 → LpModel_c0_Op_0` |
+| `E013` | An operation the chosen engine does not run, or not where it stands (an objective that is not `TtMinimize` or `TtMaximize`, a constraint that is not a relation), or of a degree it does not solve (a non-linear constraint for Clarabel, a polynomial of degree above 2) | `E013 engine MmsmClarabel does not run TtSobel (Transformation Vision_edges, docs/Providers.md)` |
+| `E014` | Shapes that do not fit the operation, a `ReductionDim` that is not an axis of its operand (also a fraction), or an objective that is not a scalar | `E014 Transformation MatrixAlgebra_C (TtMatrixProduct): shapes [2, 3] and [2, 2] do not fit the matrix product` |
+| `E015` | A parameter, vector, matrix or tensor with no value that is not an unknown: not in the `inputs`, the model or the definition | `E015 Parameter LpModel_c0_Op_1 has no value` |
+| `E016` | A `mathModelId` that is not in the database | `E016 mathModelId no_such_model not found` |
+| `E017` | A role repeated, or a role the operation's type does not have | `E017 Transformation MatrixAlgebra_C (TtMatrixProduct): role TotLeft repeated` |
 | `E018` | A record computed by more than one transformation (`resultParameterId`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`): which one gives its value is not said | `E018 Parameter Plan_total is computed by 2 transformations: Plan_a, Plan_b` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
@@ -597,7 +609,7 @@ part of a closure, even when a field names them. Every record the translator wri
 - `persist=true` writes the whole translation, and for a run the `MathModelRun`, in **one transaction**: all of it
   or none of it. The run itself runs after that transaction, outside it.
 - If a `MathModelDef` or `MathModel` of the text is already in the database: error
-  `MathModelDef ProductionPlanning, MathModel production_plan esiste già: usa replace=true per sostituirlo`.
+  `MathModelDef ProductionPlanning, MathModel production_plan already exists: use replace=true to replace it`.
 - `replace=true` (a parameter of `load#Math` and `run#MathModel`) deletes the closure of each model of the text
   that is in the database, **except its `MathModel` and `MathModelDef` records**, which keep their ids (runs point at
   the first, the first at the second) and are rewritten; then writes the new translation, in the same transaction.
@@ -632,8 +644,8 @@ part of a closure, even when a field names them. Every record the translator wri
   `definition <Def>` block is used. A `model` that names another model of the same text (`model CavityFvm ≔
   CavityIcoFoam`) stands on that model, not on the database. This holds for every service (`check#Math`,
   `translate#Math`, `load#Math`,
-  `run#MathModel`). Errors: `definizione <Def> non trovata: né nel testo né nel database`; `il sorgente di <Def> in
-  <location> non corrisponde al suo contentHash` (also for a definition persisted before this rule, whose
+  `run#MathModel`). Errors: `definition <Def> not found: neither in the text nor in the database`; `the source of <Def> in
+  <location> does not match its contentHash` (also for a definition persisted before this rule, whose
   `contentLocation` is a file name: persist it again with `replace=true`).
 - Such a definition is not written again: `persist` writes the models only, "already there" (11.3) looks at the
   models only, and `replace=true` deletes the closure of the models but for the records of the definition (those
@@ -646,7 +658,7 @@ part of a closure, even when a field names them. Every record the translator wri
   it: the records of its closure (11.2), read at every call. The component keeps no IR by `mathModelId`, so a record
   changed by hand is what the next run runs. `inputs` and `outputs` are those of a run from text.
 - The run is always recorded (11.1): a `MathModelRun` and its results, with `MATH_MODEL_RUN` only. `persist` does not
-  apply; `replace=true` is an error (`replace=true con mathModelId: non c'è un testo da scrivere`). The run's
+  apply; `replace=true` is an error (`replace=true with mathModelId: there is no text to write`). The run's
   `parameters` have `"source": {"mathModelId": "<id>"}` and the `contentHash` of the definition as stored.
 - A `mathModelId` not in the database is `E016`. The records of a closure have no `.math` place: an error names its
   record in its stead, `[run <runId>: ]<record>: E0xx: <message>`, and `MathModelRun.errors` has `"record"` in place

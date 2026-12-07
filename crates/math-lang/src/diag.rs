@@ -1,5 +1,6 @@
 //! Diagnostic types and error codes (`M001`–`M016`) for `.math`.
 
+pub use math_text::{Text, text};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -25,17 +26,23 @@ pub struct Diagnostic {
     pub file: String,
     pub line: u32,
     pub col: u32,
+    /// The message in English.
     pub message: String,
+    /// The message as a template and its places, for the user's locale (Language.md 6.1).
+    #[serde(skip)]
+    pub text: Text,
 }
 
 impl Diagnostic {
-    pub fn new(code: &'static str, file: impl Into<String>, span: Span, message: impl Into<String>) -> Self {
+    pub fn new(code: &'static str, file: impl Into<String>, span: Span, message: impl Into<Text>) -> Self {
+        let text = message.into();
         Self {
             code,
             file: file.into(),
             line: span.line,
             col: span.col,
-            message: message.into(),
+            message: text.to_string(),
+            text,
         }
     }
 }

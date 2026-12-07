@@ -6,7 +6,7 @@
 use crate::eval::Dual;
 use crate::model::ModelView;
 use crate::problem::{Problem, Sense};
-use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget};
+use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget, text};
 use argmin::core::{CostFunction, Error, Executor, Gradient, State};
 use argmin::solver::linesearch::MoreThuenteLineSearch;
 use argmin::solver::neldermead::NelderMead;
@@ -60,7 +60,10 @@ impl MathProvider for ArgminProvider {
             Some("MmsmQuasiNewton" | "MmsmNelderMead" | "MmsmSimAnn") => {}
             other => {
                 return Err(MathError::at(
-                    format!("argmin non ha un solutore per il metodo {other:?}"),
+                    text!(
+                        "argmin has no solver for the method ${method}",
+                        method = format!("{other:?}")
+                    ),
                     &view.model_id,
                 ));
             }
@@ -139,7 +142,7 @@ impl Plan for ArgminPlan {
         let problem = Problem::new(&view)?;
         if let Some(c) = problem.constraints.first() {
             return Err(MathError::at(
-                "argmin risolve problemi senza vincoli: usare MmsmInteriorPoint (Clarabel) per un problema vincolato",
+                "argmin solves problems without constraints: use MmsmInteriorPoint (Clarabel) for a constrained problem",
                 c,
             ));
         }
@@ -157,9 +160,10 @@ impl Plan for ArgminPlan {
                 .find(|u| u.offset <= k)
                 .expect("an unknown");
             return Err(MathError::at(
-                format!(
-                    "`{}` ha un dominio limitato: {method} non gestisce limiti (usare MmsmSimAnn o MmsmInteriorPoint)",
-                    u.name
+                text!(
+                    "`${name}` has a bounded domain: ${method} takes no bounds (use MmsmSimAnn or MmsmInteriorPoint)",
+                    name = u.name,
+                    method
                 ),
                 &u.record,
             ));
@@ -199,9 +203,9 @@ impl Plan for ArgminPlan {
                     res.state
                         .best_param
                         .clone()
-                        .ok_or_else(|| MathError::new("L-BFGS senza soluzione"))?,
+                        .ok_or_else(|| MathError::new(text!("${method} found no solution", method = "L-BFGS")))?,
                     it,
-                    "L-BFGS, gradiente esatto (numeri duali)",
+                    "L-BFGS, exact gradient (dual numbers)",
                 )
             }
             "MmsmNelderMead" => {
@@ -225,7 +229,7 @@ impl Plan for ArgminPlan {
                     res.state
                         .best_param
                         .clone()
-                        .ok_or_else(|| MathError::new("Nelder-Mead senza soluzione"))?,
+                        .ok_or_else(|| MathError::new(text!("${method} found no solution", method = "Nelder-Mead")))?,
                     it,
                     "Nelder-Mead",
                 )
@@ -241,17 +245,16 @@ impl Plan for ArgminPlan {
                     .map_err(fail)?;
                 let it = res.state().get_iter();
                 (
-                    res.state
-                        .best_param
-                        .clone()
-                        .ok_or_else(|| MathError::new("simulated annealing senza soluzione"))?,
+                    res.state.best_param.clone().ok_or_else(|| {
+                        MathError::new(text!("${method} found no solution", method = "simulated annealing"))
+                    })?,
                     it,
                     "simulated annealing",
                 )
             }
         };
         let mut out = problem.outputs(&x, "Solved")?;
-        out.messages.push(format!("argmin: {note}, {iterations} iterazioni"));
+        out.messages.push(format!("argmin: {note}, {iterations} iterations"));
         Ok(out)
     }
 }

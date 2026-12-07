@@ -1,9 +1,11 @@
 //! Writing a translation to the database (Language.md 11): `persist`, `replace`, and the closure of a model read
 //! back from the database.
 
+use crate::l10n::fail;
 use math_ir::MathIr;
 use math_ir::closure::{Attrs, RecordSource, closure};
 use math_lang::Translation;
+use math_text::text;
 use moqui_core::entity::{Condition, EntityFacade};
 use moqui_core::transaction::TransactionAttribute;
 use moqui_lib::error::Error as LibError;
@@ -220,9 +222,9 @@ pub fn write_translation<T>(
         if !replace && !(found_defs.is_empty() && found_models.is_empty()) {
             let mut there: Vec<String> = found_defs.iter().map(|d| format!("MathModelDef {d}")).collect();
             there.extend(found_models.iter().map(|m| format!("MathModel {m}")));
-            return Err(LibError::new(format!(
-                "{} esiste già: usa replace=true per sostituirlo",
-                there.join(", ")
+            return Err(fail(text!(
+                "${records} already exists: use replace=true to replace it",
+                records = there.join(", ")
             )));
         }
         if replace {
@@ -242,10 +244,10 @@ pub fn write_translation<T>(
                 .map(|m| m.to_string())
                 .collect();
             if !found_defs.is_empty() && !others.is_empty() {
-                return Err(LibError::new(format!(
-                    "replace non possibile: la definizione {} è usata anche da MathModel {}, che il testo non definisce",
-                    found_defs.join(", "),
-                    others.join(", ")
+                return Err(fail(text!(
+                    "replace not possible: the definition ${definitions} is also used by MathModel ${models}, which the text does not define",
+                    definitions = found_defs.join(", "),
+                    models = others.join(", ")
                 )));
             }
             let rewritten = MathIr::from_seed_xml(&tr.xml).map_err(LibError::new)?;
@@ -288,7 +290,7 @@ fn delete_closures(
     let mut all = MathIr::new();
     for m in models {
         let Some(c) = closure(m, &src, &math_lang::ids::own_parameter_ids).map_err(LibError::new)? else {
-            return Err(LibError::new(format!("mathModelId {m} non trovato")));
+            return Err(fail(text!("mathModelId ${id} not found", id = m)));
         };
         for (entity, recs) in c.entities {
             for (key, attrs) in recs {
@@ -327,9 +329,11 @@ fn delete_closures(
             });
             deleted.map_err(|e| {
                 let ids: Vec<&str> = ids.iter().map(|i| i.as_str()).collect();
-                LibError::new(format!(
-                    "replace non possibile: {entity} {} non si può cancellare: {e}",
-                    ids.join(", ")
+                fail(text!(
+                    "replace not possible: ${entity} ${ids} cannot be deleted: ${problem}",
+                    entity,
+                    ids = ids.join(", "),
+                    problem = e
                 ))
             })?;
         }

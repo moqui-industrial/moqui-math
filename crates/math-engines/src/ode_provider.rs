@@ -8,7 +8,7 @@
 use crate::eval::{Dual, Elem, Eval, Tens};
 use crate::model::{ModelView, Operand};
 use crate::tensor::TensorData;
-use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget};
+use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget, text};
 use diffsol::{NalgebraLU, NalgebraMat, OdeBuilder, OdeSolverMethod, OdeSolverStopReason, Vector};
 use math_ir::MathIr;
 use std::cell::RefCell;
@@ -50,7 +50,10 @@ impl MathProvider for DiffsolProvider {
             Some("MmsmOdeBdf" | "MmsmOdeRungeKutta") => {}
             other => {
                 return Err(MathError::at(
-                    format!("diffsol non ha un solutore per il metodo {other:?}"),
+                    text!(
+                        "diffsol has no solver for the method ${method}",
+                        method = format!("{other:?}")
+                    ),
                     &view.model_id,
                 ));
             }
@@ -154,15 +157,15 @@ impl OdeSystem {
         for (t, left, right) in Self::equations(view) {
             let Some((record, order)) = left else {
                 return Err(MathError::at(
-                    "equazione senza derivata nel tempo a sinistra: diffsol integra `ẋ = f(x, t)`",
+                    "an equation without a time derivative on the left: diffsol integrates `ẋ = f(x, t)`",
                     &t,
                 ));
             };
-            let right = right.ok_or_else(|| MathError::at("equazione senza lato destro", &t))?;
+            let right = right.ok_or_else(|| MathError::at("an equation without a right side", &t))?;
             let symbol = view
                 .symbol_of_record(&record)
                 .map(|s| s.name.clone())
-                .ok_or_else(|| MathError::at(format!("{record} non è un simbolo del modello"), &t))?;
+                .ok_or_else(|| MathError::at(text!("${id} is not a symbol of the model", id = record), &t))?;
             for k in 0..order {
                 if !states.iter().any(|s| s.record == record && s.order == k) {
                     states.push(State {
@@ -174,17 +177,14 @@ impl OdeSystem {
             }
             if rhs.iter().any(|(r, o, _, _)| *r == record && *o == order) {
                 return Err(MathError::at(
-                    format!("due equazioni danno la derivata di `{symbol}`"),
+                    text!("two equations give the derivative of `${name}`", name = symbol),
                     &t,
                 ));
             }
             rhs.push((record, order, right, t));
         }
         if states.is_empty() {
-            return Err(MathError::at(
-                "il modello non ha equazioni differenziali",
-                &view.model_id,
-            ));
+            return Err(MathError::at("the model has no differential equations", &view.model_id));
         }
         let mut derivative = Vec::with_capacity(states.len());
         for s in &states {
@@ -199,7 +199,7 @@ impl OdeSystem {
                 (None, Some((_, _, op, t))) => derivative.push(Derivative::Rhs(op.clone(), t.clone())),
                 (None, None) => {
                     return Err(MathError::at(
-                        format!("nessuna equazione dà la derivata di `{}`", s.name()),
+                        text!("no equation gives the derivative of `${name}`", name = s.name()),
                         &view.model_id,
                     ));
                 }
@@ -217,7 +217,7 @@ impl OdeSystem {
         }
         let t = view.symbol("t").ok_or_else(|| {
             MathError::at(
-                "manca la variabile indipendente: dichiarare `let t ∈ [t₀, t₁]`",
+                "the independent variable is missing: declare `let t ∈ [t₀, t₁]`",
                 &view.def_id,
             )
         })?;
@@ -227,13 +227,13 @@ impl OdeSystem {
         let bound = |f: &str| def.and_then(|a| a.get(f)).and_then(|v| v.parse::<f64>().ok());
         let (Some(t0), Some(t1)) = (bound("minValue"), bound("maxValue")) else {
             return Err(MathError::at(
-                "l'intervallo di `t` non è chiuso: dichiarare `let t ∈ [t₀, t₁]`",
+                "the interval of `t` is not closed: declare `let t ∈ [t₀, t₁]`",
                 &t.record,
             ));
         };
         if t1 <= t0 {
             return Err(MathError::at(
-                format!("intervallo di `t` vuoto: [{t0}, {t1}]"),
+                text!("the interval of `t` is empty: [${from}, ${to}]", from = t0, to = t1),
                 &t.record,
             ));
         }
@@ -266,7 +266,10 @@ impl OdeSystem {
                     let v = ev.operand(op)?;
                     if v.data.len() != 1 {
                         return Err(MathError::at(
-                            format!("lato destro di forma {:?}: diffsol integra stati scalari", v.shape),
+                            text!(
+                                "a right side of shape ${shape}: diffsol integrates scalar states",
+                                shape = format!("{:?}", v.shape)
+                            ),
                             eq,
                         ));
                     }
@@ -333,24 +336,25 @@ impl Plan for DiffsolPlan {
         let n = system.states.len();
         let y0 = view.linked_vector("MmdpInitialCondition").ok_or_else(|| {
             MathError::at(
-                "manca lo stato iniziale: `starting from` con un valore per ogni stato",
+                "the initial state is missing: `starting from` with a value for each state",
                 &view.model_id,
             )
         })?;
         if y0.len() != n {
             let names: Vec<String> = system.states.iter().map(State::name).collect();
             return Err(MathError::at(
-                format!(
-                    "lo stato iniziale ha {} valori, gli stati sono {n}: {}",
-                    y0.len(),
-                    names.join(", ")
+                text!(
+                    "the initial state has ${given} values, the states are ${count}: ${states}",
+                    given = y0.len(),
+                    count = n,
+                    states = names.join(", ")
                 ),
                 &view.model_id,
             ));
         }
         let default = |d: &str| {
             view.default_of(d)
-                .ok_or_else(|| MathError::new(format!("il seed non dà il default di {d}")))
+                .ok_or_else(|| MathError::new(text!("the seed gives no default for ${parameter}", parameter = d)))
         };
         let (rtol, atol, count) = (
             default("OdeRelTol")?,
@@ -358,7 +362,7 @@ impl Plan for DiffsolPlan {
             default("OdeSampleCount")? as usize,
         );
         if count < 2 {
-            return Err(MathError::new("OdeSampleCount deve essere almeno 2"));
+            return Err(MathError::new("OdeSampleCount must be at least 2"));
         }
         let (_, t0, t1) = system.time.clone();
         let ts: Vec<f64> = (0..count)
@@ -404,7 +408,7 @@ impl Plan for DiffsolPlan {
         let (ys, note) = if method == "MmsmOdeBdf" {
             (
                 sample(problem.bdf::<NalgebraLU<f64>>().map_err(fail)?, &ts, budget, &error)?,
-                "BDF, LU densa, J·v esatto (numeri duali)",
+                "BDF, dense LU, exact J·v (dual numbers)",
             )
         } else {
             (
@@ -433,7 +437,7 @@ impl Plan for DiffsolPlan {
             );
         }
         out.messages.push(format!(
-            "diffsol: {note}, rtol {rtol:e}, atol {atol:e}, {count} campioni su [{t0}, {t1}]"
+            "diffsol: {note}, rtol {rtol:e}, atol {atol:e}, {count} samples on [{t0}, {t1}]"
         ));
         Ok(out)
     }

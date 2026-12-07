@@ -99,16 +99,16 @@ pub fn scaled_dot_product_attention(
 /// `x Wᵀ + b` over the last axis, with `W` as `torch.nn.Linear` stores it (`[out, in]`).
 pub fn linear(x: &TensorData, w: &TensorData, b: Option<&TensorData>) -> Result<TensorData, String> {
     let [out_f, in_f] = w.shape[..] else {
-        return Err(format!("peso di forma {:?}: serve [out, in]", w.shape));
+        return Err(format!("a weight of shape {:?}: [out, in] is needed", w.shape));
     };
-    let last = *x.shape.last().ok_or("linear su uno scalare")?;
+    let last = *x.shape.last().ok_or("linear on a scalar")?;
     if last != in_f {
-        return Err(format!("linear: ultimo asse {last}, il peso attende {in_f}"));
+        return Err(format!("linear: last axis {last}, the weight expects {in_f}"));
     }
     if let Some(b) = b
         && b.data.len() != out_f
     {
-        return Err(format!("linear: bias di {} elementi, il peso dà {out_f}", b.data.len()));
+        return Err(format!("linear: a bias of {} elements, the weight gives {out_f}", b.data.len()));
     }
     let rows = x.data.len() / in_f;
     let mut data = Vec::with_capacity(rows * out_f);

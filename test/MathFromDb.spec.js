@@ -137,7 +137,7 @@ feature("a stored model runs by its mathModelId, recorded, as from its text; and
         /^sha256:/.test(JSON.parse(record.parameters).contentHash)
         // 1·70 + 2·9 + 3·11
         again.results.C[0][0] == 121
-        replace.includes("replace=true con mathModelId")
+        replace.includes("replace=true with mathModelId")
         both.includes("exactly one of `text`, `location`, or `mathModelId`")
     }
 })
@@ -161,8 +161,8 @@ feature("a stored model broken by hand fails with its code and names the record:
             .set("transformationTypeEnumId", "TtMatrixProduct").update())
         const e014 = rightOperand({ operandMatrixId: "MatrixAlgebra_A" })
         const e015 = failure(() => run({}))
-        const e016 = failure(() => call("moqui.math.MathServices.run#MathModel", { mathModelId: "pippo" }))
-        const e016read = failure(() => call("moqui.math.MathServices.read#MathModel", { mathModelId: "pippo" }))
+        const e016 = failure(() => call("moqui.math.MathServices.run#MathModel", { mathModelId: "no_such_model" }))
+        const e016read = failure(() => call("moqui.math.MathServices.read#MathModel", { mathModelId: "no_such_model" }))
         const e017 = rightOperand({ operandTypeEnumId: "TotLeft" })
         // a dangling operand: the database's foreign key refuses it before any run (E011 is for the Rust test)
         const dangling = failure(() => operand("TotRightMatrix").set("operandMatrixId", "X").update())
@@ -170,14 +170,14 @@ feature("a stored model broken by hand fails with its code and names the record:
         return { e010, e012, e013, e014, e015, e016, e016read, e017, dangling, ok }
     },
     then({ e010, e012, e013, e014, e015, e016, e016read, e017, dangling, ok }) {
-        e010.includes("MatrixAlgebra_C: E010: Transformation MatrixAlgebra_C (TtMatrixProduct): manca il ruolo TotRight…")
-        e012.includes("MatrixAlgebra_C: E012: ciclo: MatrixAlgebra_C → MatrixAlgebra_C")
-        e013.includes("MatrixAlgebra_C: E013: engine MmsmFaer non supporta TtLessEqual (Transformation MatrixAlgebra_C")
-        e014.includes("MatrixAlgebra_C: E014: Transformation MatrixAlgebra_C (TtMatrixProduct): forme [2, 3] e [2, 3]")
-        e015.includes(": E015: simbolo `A` senza valore")
-        e016.includes("E016: mathModelId pippo non trovato")
-        e016read.includes("E016: mathModelId pippo non trovato")
-        e017.includes("MatrixAlgebra_C: E017: Transformation MatrixAlgebra_C (TtMatrixProduct): ruolo TotLeft ripetuto")
+        e010.includes("MatrixAlgebra_C: E010: Transformation MatrixAlgebra_C (TtMatrixProduct): the role TotRight… is missing")
+        e012.includes("MatrixAlgebra_C: E012: cycle: MatrixAlgebra_C → MatrixAlgebra_C")
+        e013.includes("MatrixAlgebra_C: E013: engine MmsmFaer does not run TtLessEqual (Transformation MatrixAlgebra_C")
+        e014.includes("MatrixAlgebra_C: E014: Transformation MatrixAlgebra_C (TtMatrixProduct): shapes [2, 3] and [2, 3]")
+        e015.includes(": E015: symbol `A` has no value")
+        e016.includes("E016: mathModelId no_such_model not found")
+        e016read.includes("E016: mathModelId no_such_model not found")
+        e017.includes("MatrixAlgebra_C: E017: Transformation MatrixAlgebra_C (TtMatrixProduct): role TotLeft repeated")
         dangling != null
         // every change was taken back
         ok.results.C[0][0] == 58

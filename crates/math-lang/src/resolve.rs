@@ -2,7 +2,7 @@
 
 use crate::ast::*;
 use crate::catalog::resolve_named_or_homonymous;
-use crate::diag::{Diagnostic, codes};
+use crate::diag::{Diagnostic, codes, text};
 use crate::types::{Dim, MathType, check_matmul, units_compatible};
 use crate::vocab::Vocabulary;
 use std::collections::HashMap;
@@ -27,13 +27,11 @@ pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diag
                         codes::DEFINITION_NAME_TOO_LONG,
                         file,
                         def.span,
-                        format!(
-                            "nome di definizione `{}` troppo lungo ({} caratteri, al più {}): gli id delle sue costanti \
-                             verrebbero troncati prima di `{}_`",
-                            def.name,
-                            def.name.len(),
-                            crate::ids::MAX_DEFINITION_NAME,
-                            def.name
+                        text!(
+                            "definition name `${name}` too long (${length} characters, at most ${limit}): the ids of its constants would be cut before `${name}_`",
+                            name = def.name,
+                            length = def.name.len(),
+                            limit = crate::ids::MAX_DEFINITION_NAME
                         ),
                     ));
                 }
@@ -147,9 +145,10 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                 codes::SYNTAX_ERROR,
                 file,
                 *span,
-                format!(
-                    "`let {} be {kind}`: dopo `be` vanno `sets`, `an ordered set` o `coordinate systems`",
-                    names.join(", ")
+                text!(
+                    "`let ${names} be ${kind}`: after `be` come `sets`, `an ordered set` or `coordinate systems`",
+                    names = names.join(", "),
+                    kind
                 ),
             )),
         },
@@ -317,7 +316,7 @@ fn infer_expr(
                     codes::AMBIGUOUS_SUM,
                     file,
                     *span,
-                    format!("`{name}` senza indice: una somma è `{name}_{{j∈J}} …`; `{name}` da solo è un simbolo da dichiarare"),
+                    text!("`${name}` without an index: a sum is `${name}_{j∈J} …`; `${name}` alone is a symbol to declare", name),
                 ));
                 return MathType::Unknown;
             }

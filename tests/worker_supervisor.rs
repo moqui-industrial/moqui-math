@@ -23,7 +23,7 @@ fn fake_worker() -> PathBuf {
         .join(format!("fake_worker{}", std::env::consts::EXE_SUFFIX));
     assert!(
         p.exists(),
-        "{} non trovato: `cargo build --example fake_worker`, o `cargo test` che lo costruisce",
+        "{} not found: `cargo build --example fake_worker`, or `cargo test`, which builds it",
         p.display()
     );
     p
@@ -139,7 +139,7 @@ fn a_hang_is_killed_at_the_timeout() {
     let err = run(&sup, "hang_m", A1, &temp("hang-1"), Duration::from_millis(300)).unwrap_err();
     assert!(matches!(err, WorkerFailure::Timeout(_)), "{err:?}");
     assert!(t.elapsed() < Duration::from_secs(3), "{:?}", t.elapsed());
-    assert!(!alive(pid), "il processo {pid} è ancora vivo");
+    assert!(!alive(pid), "the process {pid} is still alive");
     let out = run(&sup, "plain", A1, &temp("hang-2"), Duration::from_secs(10)).unwrap();
     assert_eq!(out.tensors["C"].data, product(A1));
 }
@@ -159,7 +159,7 @@ fn another_protocol_version_is_refused_with_a_message() {
     let sup = supervisor("v99", v99, 1, Duration::from_secs(60));
     let err = sup.engines().unwrap_err();
     assert!(
-        matches!(&err, WorkerFailure::Unavailable(m) if m.contains("protocollo del worker 99") && m.contains("versioni diverse")),
+        matches!(&err, WorkerFailure::Unavailable(m) if m.to_string().contains("worker protocol 99") && m.to_string().contains("different versions")),
         "{err:?}"
     );
     assert!(sup.pids().is_empty());
@@ -187,12 +187,12 @@ fn outputs_with_a_wrong_hash_or_outside_the_run_directory_are_refused() {
     let sup = supervisor("bad", fake_worker(), 1, Duration::from_secs(60));
     let err = run(&sup, "badsha_m", A1, &temp("bad-1"), Duration::from_secs(10)).unwrap_err();
     assert!(
-        matches!(&err, WorkerFailure::BadOutput(m) if m.contains("sha256")),
+        matches!(&err, WorkerFailure::BadOutput(m) if m.to_string().contains("sha256")),
         "{err:?}"
     );
     let err = run(&sup, "escape_m", A1, &temp("bad-2"), Duration::from_secs(10)).unwrap_err();
     assert!(
-        matches!(&err, WorkerFailure::BadOutput(m) if m.contains("dentro la directory della run")),
+        matches!(&err, WorkerFailure::BadOutput(m) if m.to_string().contains("run directory")),
         "{err:?}"
     );
 }

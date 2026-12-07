@@ -98,7 +98,7 @@ pub fn solve_linear(a: &TensorData, b: &TensorData) -> Result<TensorData, String
 }
 
 pub fn unsupported_decomposition(name: &str) -> Result<(), String> {
-    Err(format!("decomposizione `{name}` non supportato da faer"))
+    Err(format!("decomposition `{name}` not supported by faer"))
 }
 
 /// `MmsmFaer`: dense linear algebra. The decompositions the model states (`TtSvdTruncated`, with its
@@ -206,16 +206,16 @@ impl crate::Plan for FaerPlan {
             }
             let d = view
                 .record("moqui.math.MatrixDecomposition", &t)
-                .ok_or_else(|| MathError::at("TtSvdTruncated senza MatrixDecomposition", &t))?;
+                .ok_or_else(|| MathError::at("TtSvdTruncated without a MatrixDecomposition", &t))?;
             let op = view
                 .operands(&t)
                 .first()
                 .cloned()
-                .ok_or_else(|| MathError::at("TtSvdTruncated senza operando", &t))?;
+                .ok_or_else(|| MathError::at("TtSvdTruncated without an operand", &t))?;
             let a = ev
                 .operand(&op)?
                 .to_f64()
-                .ok_or_else(|| MathError::at("operando non numerico", &t))?;
+                .ok_or_else(|| MathError::at("an operand that is not numeric", &t))?;
             let rank = d.get("rankApproximation").and_then(|v| v.parse::<usize>().ok());
             let out = svd(&a, rank).map_err(|m| MathError::at(m, &t))?;
             let k = out.s.len();
@@ -245,7 +245,11 @@ impl crate::Plan for FaerPlan {
             budget.check()?;
             let sym = view.symbol(&name).ok_or_else(|| {
                 MathError::at(
-                    format!("output `{name}` non dichiarato in {}", view.def_id),
+                    crate::text!(
+                        "output `${name}` not declared in ${definition}",
+                        name,
+                        definition = &view.def_id
+                    ),
                     &view.def_id,
                 )
             })?;
@@ -257,7 +261,11 @@ impl crate::Plan for FaerPlan {
                 && let Some((t, ty)) = self.decomposition_of(&view, &sym.record)
             {
                 return Err(MathError::at(
-                    format!("decomposizione {ty} non supportata da faer (`{name}`)"),
+                    crate::text!(
+                        "decomposition ${operation} not supported by faer (`${name}`)",
+                        operation = ty,
+                        name
+                    ),
                     &t,
                 ));
             }
@@ -265,7 +273,7 @@ impl crate::Plan for FaerPlan {
             out.tensors.insert(name, value);
         }
         out.messages
-            .push("faer: decomposizioni con faer, il resto del DAG con l'esecutore di riferimento".into());
+            .push("faer: decompositions with faer, the rest of the DAG with the reference executor".into());
         Ok(out)
     }
 }
@@ -377,7 +385,7 @@ mod tests {
         assert!(
             unsupported_decomposition("Jordan")
                 .unwrap_err()
-                .contains("non supportato da faer")
+                .contains("not supported by faer")
         );
     }
 }

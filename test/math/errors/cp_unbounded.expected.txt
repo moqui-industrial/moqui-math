@@ -1,1 +1,1 @@
-M020 2:8 l'incognita intera `y` non ha un limite superiore: un modello a vincoli (ConstraintProgramming) li vuole finiti, per esempio `0 ≤ y ≤ H` nel pedice o un vincolo su `y` sola
+M020 2:8 the integer unknown `y` lacks an upper bound: a constraint model (ConstraintProgramming) wants them finite, for instance `0 ≤ y ≤ H` in the subscript or a constraint on `y` alone

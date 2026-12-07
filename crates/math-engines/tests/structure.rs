@@ -131,13 +131,13 @@ fn case(model: &str) -> Case {
     cases()
         .iter()
         .find(|c| c.model == model)
-        .unwrap_or_else(|| panic!("{model} non è nel corpus"))
+        .unwrap_or_else(|| panic!("{model} is not in the corpus"))
         .clone()
 }
 
 fn err_of(case: &Case, ir: MathIr) -> MathError {
     match guarded(case, ir).unwrap() {
-        Ok(()) => panic!("{}: nessun errore", case.model),
+        Ok(()) => panic!("{}: no error", case.model),
         Err(e) => e,
     }
 }
@@ -149,7 +149,7 @@ fn operand_key(ir: &MathIr, transformation: &str, role: &str) -> String {
             a.get("transformationId").map(String::as_str) == Some(transformation) && a["operandTypeEnumId"] == role
         })
         .map(|(k, _)| k.clone())
-        .unwrap_or_else(|| panic!("{transformation} non ha {role}"))
+        .unwrap_or_else(|| panic!("{transformation} has no {role}"))
 }
 
 #[test]
@@ -178,7 +178,7 @@ fn each_code_on_a_model_broken_by_hand() {
         (e.code, e.message.as_str()),
         (
             Some("E010"),
-            "Transformation MatrixAlgebra_C (TtMatrixProduct): manca il ruolo TotRight…"
+            "Transformation MatrixAlgebra_C (TtMatrixProduct): the role TotRight… is missing"
         )
     );
 
@@ -194,7 +194,7 @@ fn each_code_on_a_model_broken_by_hand() {
     assert_eq!(e.code, Some("E011"));
     assert!(
         e.message.starts_with("TransformationOperand MatrixAlgebra_C/")
-            && e.message.ends_with(": la Matrix X non esiste"),
+            && e.message.ends_with(": the Matrix X does not exist"),
         "{}",
         e.message
     );
@@ -209,7 +209,7 @@ fn each_code_on_a_model_broken_by_hand() {
         .insert("operandTypeEnumId".into(), "TotLeft".into());
     assert_eq!(
         err_of(&mp, ir).message,
-        "Transformation MatrixAlgebra_C (TtMatrixProduct): ruolo TotLeft ripetuto"
+        "Transformation MatrixAlgebra_C (TtMatrixProduct): role TotLeft repeated"
     );
     let mut ir = mp.ir.clone();
     ir.entities
@@ -223,7 +223,7 @@ fn each_code_on_a_model_broken_by_hand() {
         (e.code, e.message.as_str()),
         (
             Some("E017"),
-            "Transformation MatrixAlgebra_C (TtMatrixProduct): ruolo TotSingle sconosciuto per TtMatrixProduct"
+            "Transformation MatrixAlgebra_C (TtMatrixProduct): unknown role TotSingle for TtMatrixProduct"
         )
     );
 
@@ -235,7 +235,7 @@ fn each_code_on_a_model_broken_by_hand() {
     let e = err_of(&mp, ir);
     assert_eq!(
         (e.code, e.message.as_str()),
-        (Some("E012"), "ciclo: MatrixAlgebra_C → MatrixAlgebra_C")
+        (Some("E012"), "cycle: MatrixAlgebra_C → MatrixAlgebra_C")
     );
 
     // E013: an operation faer does not run
@@ -250,7 +250,7 @@ fn each_code_on_a_model_broken_by_hand() {
     assert_eq!(e.code, Some("E013"), "{e}");
     assert!(
         e.message
-            .starts_with("engine MmsmFaer non supporta TtLessEqual (Transformation MatrixAlgebra_C"),
+            .starts_with("engine MmsmFaer does not run TtLessEqual (Transformation MatrixAlgebra_C"),
         "{}",
         e.message
     );
@@ -270,7 +270,7 @@ fn each_code_on_a_model_broken_by_hand() {
     assert_eq!(e.code, Some("E014"), "{e}");
     assert!(
         e.message
-            .starts_with("Transformation MatrixAlgebra_C (TtMatrixProduct): forme"),
+            .starts_with("Transformation MatrixAlgebra_C (TtMatrixProduct): shapes"),
         "{}",
         e.message
     );
@@ -308,7 +308,7 @@ fn each_code_on_a_model_broken_by_hand() {
         (e.code, e.message.as_str()),
         (
             Some("E014"),
-            "Transformation MatrixAlgebra_C (TtTensorSum): ReductionDim 0.5 non è un intero"
+            "Transformation MatrixAlgebra_C (TtTensorSum): ReductionDim 0.5 is not a whole number"
         )
     );
 
@@ -334,7 +334,7 @@ fn a_cycle_through_a_computed_record_is_e012_with_its_path() {
     let e = err_of(&mp, ir);
     assert_eq!(
         (e.code, e.message.as_str()),
-        (Some("E012"), "ciclo: MatrixAlgebra_C → MatrixAlgebra_C")
+        (Some("E012"), "cycle: MatrixAlgebra_C → MatrixAlgebra_C")
     );
 }
 
@@ -452,9 +452,9 @@ proptest! {
         let mut ir = c.ir.clone();
         mutate(&mut ir, kind, a, b);
         match guarded(c, ir) {
-            Err(why) => prop_assert!(false, "{} {} (mutazione {kind}, {a}, {b}): {why}", c.name, c.model),
+            Err(why) => prop_assert!(false, "{} {} (mutation {kind}, {a}, {b}): {why}", c.name, c.model),
             Ok(Ok(())) => {}
-            Ok(Err(e)) => prop_assert!(e.code.is_some(), "{} {} (mutazione {kind}, {a}, {b}): errore senza codice: {e}", c.name, c.model),
+            Ok(Err(e)) => prop_assert!(e.code.is_some(), "{} {} (mutation {kind}, {a}, {b}): error without a code: {e}", c.name, c.model),
         }
     }
 }

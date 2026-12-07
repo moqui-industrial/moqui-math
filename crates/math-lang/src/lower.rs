@@ -5,7 +5,7 @@
 
 use crate::ast::*;
 use crate::catalog::{RoleOrParamMatch, resolve_named_or_homonymous};
-use crate::diag::{Diagnostic, Span, codes};
+use crate::diag::{Diagnostic, Span, Text, codes, text};
 use crate::ids::transliterate_ascii;
 use crate::vocab::{Vocabulary, resolve_enum_name, unit_abbreviation};
 use sha2::{Digest, Sha256};
@@ -410,8 +410,8 @@ impl<'a> Lowerer<'a> {
         }
     }
 
-    fn error(&mut self, code: &'static str, msg: impl Into<String>) {
-        self.diags.push(Diagnostic::new(code, self.file, self.span, msg.into()));
+    fn error(&mut self, code: &'static str, msg: impl Into<Text>) {
+        self.diags.push(Diagnostic::new(code, self.file, self.span, msg));
     }
 
     fn enum_name(&mut self, enum_type: &str, name: &str) -> Option<String> {
@@ -785,8 +785,9 @@ impl<'a> Lowerer<'a> {
         {
             self.error(
                 codes::UNORDERED_FORALL,
-                format!(
-                    "∀ a blocco su {name}, un insieme senza membri: lo srotolamento al binding (Language.md 8.7) non è ancora implementato; dai i membri nella definizione, `let {name} = (…)`"
+                text!(
+                    "a block ∀ over ${set}, a set without members: unrolling at binding (Language.md 8.7) is not implemented yet; give the members in the definition, `let ${set} = (…)`",
+                    set = name
                 ),
             );
             return Vec::new();
@@ -2006,7 +2007,7 @@ impl<'a> Lowerer<'a> {
                 ),
             ],
         );
-        self.check_indices(expr, None, "nell'obiettivo");
+        self.check_indices(expr, None, &text!("in the objective"));
         let v = self.leaf(expr, &format!("{oid}_Op_0"), &oid);
         self.place(&oid, 0, "TotSingle", &v);
         links.push(Link::purposed(
@@ -2046,8 +2047,8 @@ impl<'a> Lowerer<'a> {
         };
         self.note_bounds(&c.relation);
         let what = match &c.label {
-            Some(l) => format!("nel vincolo {l}"),
-            None => format!("nel vincolo {n}"),
+            Some(l) => text!("in the constraint ${constraint}", constraint = l),
+            None => text!("in the constraint ${constraint}", constraint = n),
         };
         self.check_indices(&c.relation, c.quantifier.as_ref(), &what);
         // `∀ i ∈ I` keeps the relation element-wise and adds no record
@@ -2584,7 +2585,11 @@ impl<'a> Lowerer<'a> {
                         codes::UNKNOWN_ROLE,
                         self.file,
                         a.span,
-                        format!("ruolo `{shown}` ripetuto in `{callee}`: ogni ruolo o parametro si dà una volta sola"),
+                        text!(
+                            "role `${role}` repeated in `${operation}`: each role or parameter is given once",
+                            role = shown,
+                            operation = callee
+                        ),
                     ));
                     continue;
                 }
@@ -2693,7 +2698,7 @@ impl<'a> Lowerer<'a> {
     /// `x_{premium}`, the element of a vector indexed by a set: the vector and the member's `Enumeration`. A name
     /// that is not a member of a set with fixed members is M007 (1.3); the members of a set without members are
     /// known at the run, which checks them (E005).
-    fn element_of_set(&self, name: &str) -> Option<Result<MemberAccess, (&'static str, String)>> {
+    fn element_of_set(&self, name: &str) -> Option<Result<MemberAccess, (&'static str, Text)>> {
         let k = name.rfind('_')?;
         let (base, elem) = (&name[..k], name[k + 1..].trim_matches(|c| c == '{' || c == '}'));
         let sym = self.d().syms.get(base)?;
@@ -2718,9 +2723,12 @@ impl<'a> Lowerer<'a> {
         } else {
             Err((
                 codes::INVALID_INDEX,
-                format!(
-                    "{base}_{{{elem}}}: {elem} non è un membro di {label} ({})",
-                    members.join(", ")
+                text!(
+                    "${symbol}_{${member}}: ${member} is not a member of ${set} (${members})",
+                    symbol = base,
+                    member = elem,
+                    set = label,
+                    members = members.join(", ")
                 ),
             ))
         })
@@ -2728,7 +2736,7 @@ impl<'a> Lowerer<'a> {
 
     /// F1 (Language.md 5): every index of index notation in `e` is bound by an enclosing `Σ`/`Π` or by the line's
     /// `∀` (M017), only once (M018), and to the set of the axis it indexes (M019).
-    fn check_indices(&mut self, e: &ExprAst, quantifier: Option<&QuantifierAst>, what: &str) {
+    fn check_indices(&mut self, e: &ExprAst, quantifier: Option<&QuantifierAst>, what: &Text) {
         // (variable, its set when it is a name, where it was bound)
         let mut bound: Vec<(String, Option<String>, Span)> = Vec::new();
         if let Some(q) = quantifier {
@@ -2753,7 +2761,7 @@ impl<'a> Lowerer<'a> {
 
     fn bind_index(&mut self, bound: &mut Vec<(String, Option<String>, Span)>, var: &str, set: &ExprAst, span: Span) {
         if let Some((_, _, at)) = bound.iter().find(|b| b.0 == var) {
-            let msg = format!("indice {var} già legato alla riga {}, colonna {}", at.line, at.col);
+            let msg = text!("index ${index} already bound at line ${line}, column ${column}", index = var, line = at.line, column = at.col);
             self.diags
                 .push(Diagnostic::new(codes::INDEX_BOUND_TWICE, self.file, span, msg));
         }
@@ -2764,7 +2772,7 @@ impl<'a> Lowerer<'a> {
         bound.push((var.to_string(), set, span));
     }
 
-    fn walk_indices(&mut self, e: &ExprAst, bound: &mut Vec<(String, Option<String>, Span)>, what: &str) {
+    fn walk_indices(&mut self, e: &ExprAst, bound: &mut Vec<(String, Option<String>, Span)>, what: &Text) {
         match e {
             ExprAst::Ident { name, span } => {
                 let Some((base, axes)) = self.index_notation(name) else {
@@ -2781,7 +2789,11 @@ impl<'a> Lowerer<'a> {
                 for (k, ax) in axes.iter().enumerate() {
                     match bound.iter().rev().find(|b| &b.0 == ax) {
                         None => {
-                            let msg = format!("indice {ax} non legato {what}: aggiungi ∀ {ax} ∈ … o Σ_{{{ax}∈…}}");
+                            let msg = text!(
+                                "index ${index} not bound ${where}: add ∀ ${index} ∈ … or Σ_{${index}∈…}",
+                                index = ax,
+                                where = @what.clone()
+                            );
                             self.diags
                                 .push(Diagnostic::new(codes::FREE_INDEX, self.file, *span, msg));
                         }
@@ -2789,7 +2801,13 @@ impl<'a> Lowerer<'a> {
                             if let Some(axis_set) = &sets[k]
                                 && axis_set != set
                             {
-                                let msg = format!("{base}: l'asse {} è indicizzato da {axis_set}, non da {set}", k + 1);
+                                let msg = text!(
+                                    "${symbol}: axis ${axis} is indexed by ${axis_set}, not by ${set}",
+                                    symbol = base,
+                                    axis = k + 1,
+                                    axis_set,
+                                    set
+                                );
                                 self.diags
                                     .push(Diagnostic::new(codes::INDEX_AXIS_MISMATCH, self.file, *span, msg));
                                 // one error per use: the first axis that does not match
@@ -3216,12 +3234,14 @@ impl<'a> Lowerer<'a> {
             for (n, lo, hi, span) in &def.int_bounds {
                 if !(*lo && *hi) {
                     let missing = match (lo, hi) {
-                        (false, false) => "un limite inferiore e uno superiore",
-                        (false, true) => "un limite inferiore",
-                        _ => "un limite superiore",
+                        (false, false) => "a lower and an upper bound",
+                        (false, true) => "a lower bound",
+                        _ => "an upper bound",
                     };
-                    let msg = format!(
-                        "l'incognita intera `{n}` non ha {missing}: un modello a vincoli (ConstraintProgramming) li vuole finiti, per esempio `0 ≤ {n} ≤ H` nel pedice o un vincolo su `{n}` sola"
+                    let msg = text!(
+                        "the integer unknown `${name}` lacks ${missing}: a constraint model (ConstraintProgramming) wants them finite, for instance `0 ≤ ${name} ≤ H` in the subscript or a constraint on `${name}` alone",
+                        name = n,
+                        missing = @text!(missing)
                     );
                     self.diags
                         .push(Diagnostic::new(codes::CP_UNBOUNDED, self.file, *span, msg));
@@ -3248,7 +3268,7 @@ impl<'a> Lowerer<'a> {
                         if escapes_data_root(p) {
                             self.error(
                                 codes::PATH_OUTSIDE_ROOT,
-                                format!("percorso `{p}` fuori da data-root: usa un percorso relativo senza `..`"),
+                                text!("path `${path}` outside data-root: use a relative path without `..`", path = p),
                             );
                         }
                     }
@@ -3258,7 +3278,7 @@ impl<'a> Lowerer<'a> {
                                 self.span = line.span;
                                 self.error(
                                     codes::PATH_OUTSIDE_ROOT,
-                                    format!("percorso `{f}` fuori da data-root: usa un percorso relativo senza `..`"),
+                                    text!("path `${path}` outside data-root: use a relative path without `..`", path = f),
                                 );
                             }
                         }
@@ -3355,7 +3375,7 @@ impl<'a> Lowerer<'a> {
         match (&sym.kind, &b.value) {
             (Kind::Set { free: false, .. }, _) => self.error(
                 codes::FIXED_SET_REDEFINED,
-                format!("`{target}` ha i membri fissi nella definizione: il where non li cambia"),
+                text!("`${set}` has fixed members in the definition: the where does not change them", set = target),
             ),
             (
                 Kind::Set { free: true, .. },
@@ -3369,26 +3389,26 @@ impl<'a> Lowerer<'a> {
                         _ => {
                             self.error(
                                 codes::SYNTAX_ERROR,
-                                format!("`{target}`: `{}` non è un nome di membro", print_expr(e)),
+                                text!("`${set}`: `${member}` is not a member name", set = target, member = print_expr(e)),
                             );
                             return;
                         }
                     };
                     if members.contains(&m) {
-                        self.error(codes::DUPLICATE_SYMBOL, format!("{target}: {m} ripetuto"));
+                        self.error(codes::DUPLICATE_SYMBOL, text!("${set}: ${member} repeated", set = target, member = m));
                         return;
                     }
                     members.push(m);
                 }
                 if members.is_empty() {
-                    self.error(codes::SET_WITHOUT_MEMBERS, format!("insieme {target} vuoto"));
+                    self.error(codes::SET_WITHOUT_MEMBERS, text!("set ${set} is empty", set = target));
                     return;
                 }
                 set_value(values, target.clone(), Value::Set(members));
             }
             (Kind::Set { .. }, _) => self.error(
                 codes::SYNTAX_ERROR,
-                format!("`{target}` è un insieme: i suoi membri vanno tra graffe, `{target} = {{a, b}}`"),
+                text!("`${set}` is a set: its members go in braces, `${set} = {a, b}`", set = target),
             ),
             (Kind::Box { low, high }, e) => {
                 let mut factors = Vec::new();
@@ -3420,8 +3440,10 @@ impl<'a> Lowerer<'a> {
                 if let Some(Dim::S { label, .. }) = shape.iter().find(|d| matches!(d, Dim::S { size: -1, .. })) {
                     self.error(
                         codes::SET_WITHOUT_MEMBERS,
-                        format!(
-                            "`{target}` è su {label}, i cui membri questo where non dà: scrivi `{label} = {{…}}` prima di `{target}`"
+                        text!(
+                            "`${name}` is over ${set}, whose members this where does not give: write `${set} = {…}` before `${name}`",
+                            name = target,
+                            set = label
                         ),
                     );
                     return;
@@ -3441,15 +3463,17 @@ impl<'a> Lowerer<'a> {
                         self.span = b.span;
                         self.error(
                             codes::SHAPE_MISMATCH,
-                            format!(
-                                "`{target}` ha {} valori ma la sua forma [{}] ne vuole {want}",
-                                v.len(),
-                                dims.join(", ")
+                            text!(
+                                "`${name}` has ${given} values but its shape [${shape}] wants ${want}",
+                                name = target,
+                                given = v.len(),
+                                shape = dims.join(", "),
+                                want
                             ),
                         );
                     }
                     Ok(v) => set_value(values, target.clone(), Value::Array(v)),
-                    Err(bad) => self.error(codes::SYNTAX_ERROR, format!("`{target}`: `{bad}` non è un numero")),
+                    Err(bad) => self.error(codes::SYNTAX_ERROR, text!("`${name}`: `${value}` is not a number", name = target, value = bad)),
                 }
             }
             _ => self.error(

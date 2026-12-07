@@ -3,6 +3,7 @@
 
 pub mod conf;
 pub mod engines;
+pub mod l10n;
 pub mod path_guard;
 pub mod persist;
 pub mod services;

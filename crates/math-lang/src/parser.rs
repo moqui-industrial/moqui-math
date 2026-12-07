@@ -1,7 +1,7 @@
 //! Recursive-descent + Pratt parser for `.math` with error recovery.
 
 use crate::ast::*;
-use crate::diag::{Diagnostic, Span, codes};
+use crate::diag::{Diagnostic, Span, codes, text};
 use crate::lexer::{Token, TokenKind};
 
 pub fn parse(tokens: &[Token], file: &str) -> (FileAst, Vec<Diagnostic>) {
@@ -647,7 +647,7 @@ impl<'a> Parser<'a> {
                 codes::UNKNOWN_OUTSIDE_OBJ,
                 self.file,
                 sp,
-                format!("`{word}` senza incognite: dichiarale nel pedice, come `{word}_{{x, y ∈ ℝ}} …`"),
+                text!("`${word}` without unknowns: declare them in the subscript, as `${word}_{x, y ∈ ℝ} …`", word),
             ));
         }
         self.eat(&TokenKind::LBrace);
@@ -797,7 +797,7 @@ impl<'a> Parser<'a> {
                 codes::SYNTAX_ERROR,
                 self.file,
                 at,
-                "`←` carica un file solo nel `where in \"dir\"` di un model, non in una definizione",
+                "`←` loads a file only in the `where in \"dir\"` of a model, not in a definition",
             ));
             self.sync_to_newline();
             return None;

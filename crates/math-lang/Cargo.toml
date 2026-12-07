@@ -6,6 +6,7 @@ license = "CC0-1.0"
 description = "Pure-Rust declarative .math language parser, type-checker, and Moqui seed XML translator"
 
 [dependencies]
+math-text = { path = "../math-text" }
 quick-xml = "0.42"
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.11"

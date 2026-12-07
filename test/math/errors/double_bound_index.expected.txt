@@ -1,1 +1,1 @@
-M018 6:13 indice i già legato alla riga 6, colonna 36
+M018 6:13 index i already bound at line 6, column 36

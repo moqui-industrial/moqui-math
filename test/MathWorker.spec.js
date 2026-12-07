@@ -54,7 +54,7 @@ feature("a LibTorch model runs in the worker with checked outputs; a worker cras
         return withConf("moqui-math@worker-path", FAKE_WORKER, () => {
             const st = call("moqui.math.MathServices.get#ProviderStatus", {})
             if (!st.workerStatus.engines.includes("MmsmLibTorch")) {
-                skip("worker finto non costruito (" + FAKE_WORKER + "): `cargo test` nel componente")
+                skip("fake worker not built (" + FAKE_WORKER + "): `cargo test` in the component")
             }
             const r = call("moqui.math.MathServices.run#MathModel",
                 { text: model("worker_product", stored("WorkerAlgebra")), persist: true, replace: true, inputs: { A: [[1, 2, 3], [4, 5, 6]] }, outputs: ["C"] })
@@ -72,7 +72,7 @@ feature("a LibTorch model runs in the worker with checked outputs; a worker cras
         r.engine == "MmsmLibTorch"
         run.hasError == "N"
         JSON.stringify(ev) == JSON.stringify(["MmetStart", "MmetCompleted"])
-        err.includes("il worker è terminato durante la run")
+        err.includes("the worker ended during the run")
         crash.hasError == "Y"
         JSON.stringify(crashEv) == JSON.stringify(["MmetStart", "MmetDiverged"])
     }

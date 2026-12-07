@@ -58,7 +58,7 @@ feature("matrix-product: C = A B with A from inputs, exact, recorded with persis
         run.hasError == "N"
         run.endDate != null
         run.runningTimeMillis >= 0
-        run.messages.includes("engine MmsmFaer, metodo MmsmDirect")
+        run.messages.includes("engine MmsmFaer, method MmsmDirect")
         JSON.parse(run.parameters).engine == "MmsmFaer"
         /^sha256:[0-9a-f]{64}$/.test(JSON.parse(run.parameters).contentHash)
         JSON.stringify(ev) == JSON.stringify(["MmetStart", "MmetCompleted"])
@@ -84,12 +84,12 @@ feature("a missing value, an undeclared input and an undeclared output are error
     },
     then({ missing, undeclared, computed, output }) {
         missing.includes("<inline>.math:3:")
-        missing.includes("simbolo `A` senza valore")
+        missing.includes("symbol `A` has no value")
         undeclared.includes("<inline>.math:1:")
-        undeclared.includes("simbolo `Z` non dichiarato in MatrixAlgebra")
+        undeclared.includes("symbol `Z` not declared in MatrixAlgebra")
         computed.includes("<inline>.math:7:")
-        computed.includes("`C` è calcolato dal modello")
-        output.includes("output `W` non dichiarato")
+        computed.includes("`C` is computed by the model")
+        output.includes("output `W` not declared")
     }
 })
 
@@ -104,9 +104,9 @@ feature("a failed run recorded with persist keeps its state and message", {
         return { err, run, ev: events(runId), data }
     },
     then({ err, run, ev, data }) {
-        err.includes("attesa forma [2, 3]")
+        err.includes("expected shape [2, 3]")
         run.hasError == "Y"
-        run.errors.includes("attesa forma [2, 3]")
+        run.errors.includes("expected shape [2, 3]")
         JSON.stringify(ev) == JSON.stringify(["MmetStart", "MmetDiverged"])
         data.length == 0
     }
@@ -122,12 +122,12 @@ feature("an engine that is not available is an error naming it and the alternati
         return { simplex, jax }
     },
     then({ simplex, jax }) {
-        simplex.includes("engine MmsmHighs (metodo MmsmSimplex) non disponibile")
-        simplex.includes("worker non installato")
-        simplex.includes("alternative: ")
+        simplex.includes("engine MmsmHighs (method MmsmSimplex) not available")
+        simplex.includes("worker not installed")
+        simplex.includes("alternatives: ")
         simplex.includes("MmsmDirect (MmsmFaer)")
-        jax.includes("nessuna engine per MmsmJax")
-        jax.includes("metodi con un'engine disponibile")
+        jax.includes("no engine for MmsmJax")
+        jax.includes("methods with an available engine")
     }
 })
 
@@ -139,7 +139,7 @@ feature("an invalid max-run-seconds is an error naming the setting", {
         return { err }
     },
     then({ err }) {
-        err.includes("moqui-math@max-run-seconds non valida")
+        err.includes("moqui-math@max-run-seconds not valid")
     }
 })
 
@@ -164,7 +164,7 @@ feature("get#ProviderStatus lists the registry's engines, the method table and t
         st.engines.some(e => e.engine == "MmsmFaer" && e.process == "server" && e.capabilities.includes("TtMatrixProduct"))
         st.methods.some(m => m.method == "MmsmDirect" && m.engine == "MmsmFaer" && m.available == true)
         st.methods.some(m => m.method == "MmsmSimplex" && m.engine == "MmsmHighs" && m.available == false)
-        st.workerStatus.status.includes("worker non installato")
+        st.workerStatus.status.includes("worker not installed")
     }
 })
 
@@ -217,17 +217,17 @@ feature("every run error E001–E006 reads <file>:<line>:<col>: Exxx: <message>,
         return { errs, stored }
     },
     then({ errs, stored }) {
-        /<inline>\.math:\d+:\d+: E001: insieme J senza membri: passalo nel where o negli inputs/.test(errs.E001)
-        /<inline>\.math:\d+:\d+: E002: insieme J vuoto/.test(errs.E002)
-        /<inline>\.math:\d+:\d+: E003: c ha 2 valori ma J ha 3 membri \(standard, premium, deluxe\)/.test(errs.E003)
-        /<inline>\.math:\d+:\d+: E004: c: manca premium; premiun non è un membro di J/.test(errs.E004)
-        /<inline>\.math:\d+:\d+: E005: x_\{premium\}: premium non è un membro di J \(standard, deluxe\)/.test(errs.E005)
-        /<inline>\.math:\d+:\d+: E006: J: standard ripetuto/.test(errs.E006)
+        /<inline>\.math:\d+:\d+: E001: set J has no members: give them in the where or in the inputs/.test(errs.E001)
+        /<inline>\.math:\d+:\d+: E002: set J is empty/.test(errs.E002)
+        /<inline>\.math:\d+:\d+: E003: c has 2 values but J has 3 members \(standard, premium, deluxe\)/.test(errs.E003)
+        /<inline>\.math:\d+:\d+: E004: c: premium is missing; premiun is not a member of J/.test(errs.E004)
+        /<inline>\.math:\d+:\d+: E005: x_\{premium\}: premium is not a member of J \(standard, deluxe\)/.test(errs.E005)
+        /<inline>\.math:\d+:\d+: E006: J: standard repeated/.test(errs.E006)
         // E001, E003, E005 stop a recorded run (found while building the problem); E002, E004, E006 stop the
         // binding of the inputs, before the run exists
         Object.keys(stored).sort().join(",") == "E001,E003,E005"
         stored.E005.code == "E005"
-        stored.E005.message == "x_{premium}: premium non è un membro di J (standard, deluxe)"
+        stored.E005.message == "x_{premium}: premium is not a member of J (standard, deluxe)"
         /^<inline>\.math:\d+:\d+$/.test(stored.E005.at)
         stored.E001.code == "E001"
         stored.E003.code == "E003"

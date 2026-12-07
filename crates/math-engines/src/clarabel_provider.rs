@@ -5,7 +5,7 @@
 use crate::eval::{Elem, Quad, Tens};
 use crate::model::ModelView;
 use crate::problem::{Domain, Problem, Rel, Sense};
-use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget};
+use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget, text};
 use clarabel::algebra::CscMatrix;
 use clarabel::solver::{DefaultSettingsBuilder, DefaultSolver, IPSolver, SolverStatus, SupportedConeT};
 use math_ir::MathIr;
@@ -89,9 +89,9 @@ impl Plan for ClarabelPlan {
                 .find(|u| u.offset <= k)
                 .expect("an unknown");
             return Err(MathError::at(
-                format!(
-                    "`{}` è intera: Clarabel risolve problemi continui (usare un metodo MILP o CP)",
-                    u.name
+                text!(
+                    "`${name}` is an integer: Clarabel solves continuous problems (use a MILP or CP method)",
+                    name = u.name
                 ),
                 &u.record,
             ));
@@ -102,13 +102,13 @@ impl Plan for ClarabelPlan {
         let (sense, objective_id) = problem
             .objective
             .clone()
-            .ok_or_else(|| MathError::at("nessun obiettivo", &view.def_id))?;
+            .ok_or_else(|| MathError::at("the model has no objective", &view.def_id))?;
         let mut f = problem.objective_at(&mut ev)?;
         if sense == Sense::Maximize {
             f = f.neg();
         }
         if f.degree() > 2 {
-            return Err(MathError::at("obiettivo di grado maggiore di 2", &objective_id));
+            return Err(MathError::at("an objective of degree above 2", &objective_id));
         }
         let mut p = BTreeMap::new();
         for ((i, j), v) in &f.quad {
@@ -128,9 +128,9 @@ impl Plan for ClarabelPlan {
                 if g.degree() > 1 {
                     return Err(MathError::coded(
                         "E013",
-                        format!(
-                            "vincolo non lineare (Transformation {}): Clarabel accetta vincoli lineari",
-                            r.record
+                        text!(
+                            "non-linear constraint (Transformation ${id}): Clarabel takes linear constraints",
+                            id = r.record
                         ),
                         &r.record,
                     ));
@@ -140,10 +140,7 @@ impl Plan for ClarabelPlan {
                     Rel::Equal => zero_rows.push(row),
                     Rel::LessEqual | Rel::Less => nonneg_rows.push(row),
                     Rel::NotEqual => {
-                        return Err(MathError::at(
-                            "≠ non ha una forma conica: usare un metodo CP",
-                            &r.record,
-                        ));
+                        return Err(MathError::at("≠ has no conic form: use a CP method", &r.record));
                     }
                 }
             }
@@ -180,7 +177,7 @@ impl Plan for ClarabelPlan {
             .max_iter(problem.default("ClarabelMaxIter")? as u32)
             .time_limit(budget.max_run_seconds as f64)
             .build()
-            .map_err(|e| MathError::new(format!("impostazioni Clarabel: {e:?}")))?;
+            .map_err(|e| MathError::new(text!("Clarabel settings: ${problem}", problem = format!("{e:?}"))))?;
         let mut solver = DefaultSolver::new(&csc(n, n, &p), &q, &csc(b.len(), n, &a), &b, &cones, settings)
             .map_err(|e| MathError::new(format!("Clarabel: {e:?}")))?;
         solver.solve();
@@ -190,8 +187,9 @@ impl Plan for ClarabelPlan {
             SolverStatus::PrimalInfeasible | SolverStatus::AlmostPrimalInfeasible => "Infeasible",
             SolverStatus::DualInfeasible | SolverStatus::AlmostDualInfeasible => "Unbounded",
             other => {
-                return Err(MathError::new(format!(
-                    "Clarabel non ha risolto il problema: {other:?}"
+                return Err(MathError::new(text!(
+                    "Clarabel did not solve the problem: ${status}",
+                    status = format!("{other:?}")
                 )));
             }
         };
@@ -204,7 +202,7 @@ impl Plan for ClarabelPlan {
         let x = solver.solution.x.clone();
         let mut out = problem.outputs(&x, status)?;
         out.messages
-            .push(format!("Clarabel: {} iterazioni", solver.solution.iterations));
+            .push(format!("Clarabel: {} iterations", solver.solution.iterations));
         let mut overrides = std::collections::HashMap::new();
         for u in &problem.unknowns {
             let size: usize = u.shape.iter().product();

@@ -1,1 +1,1 @@
-M007 6:19 x_{premium}: premium non è un membro di J (standard)
+M007 6:19 x_{premium}: premium is not a member of J (standard)

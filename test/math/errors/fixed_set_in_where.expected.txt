@@ -1,1 +1,1 @@
-M022 7:9 `J` ha i membri fissi nella definizione: il where non li cambia
+M022 7:9 `J` has fixed members in the definition: the where does not change them

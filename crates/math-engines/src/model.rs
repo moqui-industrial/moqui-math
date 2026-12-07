@@ -3,7 +3,7 @@
 //! (ADR 0005: a role is found by its name, never by position).
 
 use crate::tensor::TensorData;
-use crate::{Inputs, MathError};
+use crate::{Inputs, MathError, text};
 use math_ir::MathIr;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -103,11 +103,11 @@ impl<'a> ModelView<'a> {
         let model_id = match model_id {
             Some(m) => m.to_string(),
             None if models.len() == 1 => models[0].clone(),
-            None if models.is_empty() => return Err(MathError::new("il testo non definisce nessun model")),
+            None if models.is_empty() => return Err(MathError::new("the text defines no model")),
             None => {
-                return Err(MathError::new(format!(
-                    "il testo definisce più model ({}): indicare quale eseguire",
-                    models.iter().map(|m| m.as_str()).collect::<Vec<_>>().join(", ")
+                return Err(MathError::new(text!(
+                    "the text defines more than one model (${models}): say which one to run",
+                    models = models.iter().map(|m| m.as_str()).collect::<Vec<_>>().join(", ")
                 )));
             }
         };
@@ -115,7 +115,7 @@ impl<'a> ModelView<'a> {
             .entities
             .get("moqui.math.MathModel")
             .and_then(|m| m.get(&model_id))
-            .ok_or_else(|| MathError::new(format!("model {model_id} non trovato")))?;
+            .ok_or_else(|| MathError::new(text!("model ${model} not found", model = model_id)))?;
         let def_id = model.get("mathModelDefId").cloned().unwrap_or_default();
         let method = model.get("solvingMethodEnumId").cloned();
 
@@ -296,19 +296,31 @@ impl<'a> ModelView<'a> {
         for (name, members) in &inputs.sets {
             let sym = self.symbols.get(name).ok_or_else(|| {
                 MathError::at(
-                    format!("simbolo `{name}` non dichiarato in {}", self.def_id),
+                    text!(
+                        "symbol `${name}` not declared in ${definition}",
+                        name,
+                        definition = &self.def_id
+                    ),
                     &self.def_id,
                 )
             })?;
             if sym.kind != SymbolKind::Set {
-                return Err(MathError::at(format!("simbolo `{name}` non è un insieme"), &sym.record));
+                return Err(MathError::at(text!("symbol `${name}` is not a set", name), &sym.record));
             }
             if members.is_empty() {
-                return Err(MathError::coded("E002", format!("insieme {name} vuoto"), &sym.record));
+                return Err(MathError::coded(
+                    "E002",
+                    text!("set ${set} is empty", set = name),
+                    &sym.record,
+                ));
             }
             for (k, m) in members.iter().enumerate() {
                 if members[..k].contains(m) {
-                    return Err(MathError::coded("E006", format!("{name}: {m} ripetuto"), &sym.record));
+                    return Err(MathError::coded(
+                        "E006",
+                        text!("${set}: ${member} repeated", set = name, member = m),
+                        &sym.record,
+                    ));
                 }
             }
             self.sets.insert(name.clone(), members.clone());
@@ -319,7 +331,11 @@ impl<'a> ModelView<'a> {
                 && let Some(sym) = self.symbols.get(name)
                 && sym.kind == SymbolKind::Set
             {
-                return Err(MathError::coded("E002", format!("insieme {name} vuoto"), &sym.record));
+                return Err(MathError::coded(
+                    "E002",
+                    text!("set ${set} is empty", set = name),
+                    &sym.record,
+                ));
             }
             let sym = self.input_symbol(name)?;
             self.inputs.insert(sym, value.clone());
@@ -336,17 +352,21 @@ impl<'a> ModelView<'a> {
     fn input_symbol(&self, name: &str) -> Result<String, MathError> {
         let sym = self.symbols.get(name).ok_or_else(|| {
             MathError::at(
-                format!("simbolo `{name}` non dichiarato in {}", self.def_id),
+                text!(
+                    "symbol `${name}` not declared in ${definition}",
+                    name,
+                    definition = &self.def_id
+                ),
                 &self.def_id,
             )
         })?;
         match sym.kind {
             SymbolKind::Computed | SymbolKind::Unknown => Err(MathError::at(
-                format!("simbolo `{name}` è calcolato dal modello, non è un ingresso"),
+                text!("symbol `${name}` is computed by the model, it is not an input", name),
                 &sym.record,
             )),
             SymbolKind::Set => Err(MathError::at(
-                format!("simbolo `{name}` è un insieme: i suoi membri vanno dati come lista di nomi"),
+                text!("symbol `${name}` is a set: give its members as a list of names", name),
                 &sym.record,
             )),
             _ => Ok(name.to_string()),
@@ -360,7 +380,7 @@ impl<'a> ModelView<'a> {
         let sets = self.axis_sets(&sym.record);
         if sets.is_empty() || sets.iter().any(Option::is_none) {
             return Err(MathError::at(
-                format!("`{name}`: una mappa per nome di membro vale solo per i dati indicizzati da insiemi"),
+                text!("`${name}`: a map by member name is only for data indexed by sets", name),
                 &sym.record,
             ));
         }
@@ -371,14 +391,15 @@ impl<'a> ModelView<'a> {
             .collect::<Result<_, _>>()?;
         let shape: Vec<usize> = members.iter().map(Vec::len).collect();
         let mut data = vec![f64::NAN; shape.iter().product()];
-        let mut problems: Vec<String> = Vec::new();
+        let mut problems: Vec<crate::Text> = Vec::new();
         for (path, v) in entries {
             if path.len() != sets.len() {
                 return Err(MathError::at(
-                    format!(
-                        "`{name}`: {} livelli di nomi, gli insiemi sono {}",
-                        path.len(),
-                        sets.len()
+                    text!(
+                        "`${name}`: ${levels} levels of names, the sets are ${sets}",
+                        name,
+                        levels = path.len(),
+                        sets = sets.len()
                     ),
                     &sym.record,
                 ));
@@ -389,7 +410,11 @@ impl<'a> ModelView<'a> {
                 match members[k].iter().position(|x| x == m) {
                     Some(i) => li = li * shape[k] + i,
                     None => {
-                        let p = format!("{m} non è un membro di {}", self.set_name(&sets[k]));
+                        let p = text!(
+                            "${member} is not a member of ${set}",
+                            member = m,
+                            set = self.set_name(&sets[k])
+                        );
                         if !problems.contains(&p) {
                             problems.push(p);
                         }
@@ -401,7 +426,7 @@ impl<'a> ModelView<'a> {
                 data[li] = *v;
             }
         }
-        let mut missing: Vec<String> = Vec::new();
+        let mut missing: Vec<crate::Text> = Vec::new();
         for (li, x) in data.iter().enumerate() {
             if x.is_nan() {
                 let mut rest = li;
@@ -410,14 +435,14 @@ impl<'a> ModelView<'a> {
                     path[k] = members[k][rest % shape[k]].clone();
                     rest /= shape[k];
                 }
-                missing.push(format!("manca {}", path.join(",")));
+                missing.push(text!("${member} is missing", member = path.join(",")));
             }
         }
         if !missing.is_empty() || !problems.is_empty() {
             missing.extend(problems);
             return Err(MathError::coded(
                 "E004",
-                format!("{name}: {}", missing.join("; ")),
+                text!("${name}: ${problems}", name).with_texts("problems", missing, "; "),
                 &sym.record,
             ));
         }
@@ -461,9 +486,9 @@ impl<'a> ModelView<'a> {
         let t = self.set_type(id);
         MathError::coded(
             "E001",
-            format!(
-                "insieme {} senza membri: passalo nel where o negli inputs",
-                self.set_name(&t)
+            text!(
+                "set ${set} has no members: give them in the where or in the inputs",
+                set = self.set_name(&t)
             ),
             &t,
         )
@@ -527,7 +552,7 @@ impl<'a> ModelView<'a> {
     pub fn member_index(&self, enum_id: &str, vector: &str) -> Result<usize, MathError> {
         let a = self
             .record("moqui.basic.Enumeration", enum_id)
-            .ok_or_else(|| MathError::at(format!("membro {enum_id} non trovato"), enum_id))?;
+            .ok_or_else(|| MathError::at(text!("member ${member} not found", member = enum_id), enum_id))?;
         let set = a.get("enumTypeId").cloned().unwrap_or_default();
         let code = a.get("enumCode").cloned().unwrap_or_else(|| enum_id.to_string());
         let members = self.set_members(&set).ok_or_else(|| self.no_members(&set))?;
@@ -538,10 +563,12 @@ impl<'a> ModelView<'a> {
                 .unwrap_or_else(|| vector.to_string());
             MathError::coded(
                 "E005",
-                format!(
-                    "{x}_{{{code}}}: {code} non è un membro di {} ({})",
-                    self.set_name(&set),
-                    members.join(", ")
+                text!(
+                    "${symbol}_{${member}}: ${member} is not a member of ${set} (${members})",
+                    symbol = x,
+                    member = code,
+                    set = self.set_name(&set),
+                    members = members.join(", ")
                 ),
                 enum_id,
             )
@@ -555,10 +582,13 @@ impl<'a> ModelView<'a> {
             let members = self.set_members(set).unwrap_or_default();
             return MathError::coded(
                 "E003",
-                format!(
-                    "{name} ha {g} valori ma {} ha {w} membri ({})",
-                    self.set_name(set),
-                    members.join(", ")
+                text!(
+                    "${name} has ${given} values but ${set} has ${count} members (${members})",
+                    name,
+                    given = g,
+                    set = self.set_name(set),
+                    count = w,
+                    members = members.join(", ")
                 ),
                 id,
             );
@@ -570,11 +600,25 @@ impl<'a> ModelView<'a> {
                 .collect();
             return MathError::coded(
                 "E003",
-                format!("{name} ha forma {given:?} ma {} vuole {want:?}", names.join("×")),
+                text!(
+                    "${name} has shape ${given} but ${sets} wants ${want}",
+                    name,
+                    given = format!("{given:?}"),
+                    sets = names.join("×"),
+                    want = format!("{want:?}")
+                ),
                 id,
             );
         }
-        MathError::at(format!("`{name}`: attesa forma {want:?}, data {given:?}"), id)
+        MathError::at(
+            text!(
+                "`${name}`: expected shape ${want}, given ${given}",
+                name,
+                want = format!("{want:?}"),
+                given = format!("{given:?}")
+            ),
+            id,
+        )
     }
 
     pub fn transformation(&self, id: &str) -> Option<&'a Attrs> {
@@ -644,7 +688,11 @@ impl<'a> ModelView<'a> {
                             let at = path.iter().position(|p| *p == d).expect("on the path");
                             let mut cycle = path[at..].to_vec();
                             cycle.push(d.clone());
-                            return Err(MathError::coded("E012", format!("ciclo: {}", cycle.join(" → ")), &d));
+                            return Err(MathError::coded(
+                                "E012",
+                                text!("cycle: ${path}", path = cycle.join(" → ")),
+                                &d,
+                            ));
                         }
                         pending.push(self.dependencies_last_first(&d));
                         on_path.insert(d.clone());
@@ -667,7 +715,7 @@ impl<'a> ModelView<'a> {
     pub fn shape(&self, entity: &str, id: &str) -> Result<Vec<usize>, MathError> {
         let a = self
             .record(entity, id)
-            .ok_or_else(|| MathError::at(format!("{id} non trovato"), id))?;
+            .ok_or_else(|| MathError::at(text!("${id} not found", id), id))?;
         let dim = |f: &str| num(a, f).map(|v| v as i64);
         let parse = |v: Option<i64>| -> Option<usize> { v.filter(|v| *v >= 0).map(|v| v as usize) };
         match entity {
@@ -705,7 +753,7 @@ impl<'a> ModelView<'a> {
                             return match self.set_members(set) {
                                 Some(m) if m.is_empty() => Err(MathError::coded(
                                     "E002",
-                                    format!("insieme {} vuoto", self.set_name(set)),
+                                    text!("set ${set} is empty", set = self.set_name(set)),
                                     &self.set_type(set),
                                 )),
                                 Some(m) => Ok(m.len()),
@@ -725,7 +773,10 @@ impl<'a> ModelView<'a> {
             .map(|s| s.name.clone())
             .unwrap_or_else(|| id.to_string());
         MathError::at(
-            format!("la dimensione di `{name}` non è data: dare l'insieme o il valore negli inputs"),
+            text!(
+                "the size of `${name}` is not given: give the set or the value in the inputs",
+                name
+            ),
             id,
         )
     }
@@ -830,7 +881,10 @@ impl<'a> ModelView<'a> {
             let name = sym.map(|s| s.name).unwrap_or_else(|| id.to_string());
             return Err(MathError::coded(
                 "E015",
-                format!("simbolo `{name}` senza valore: darlo negli inputs o nel where"),
+                text!(
+                    "symbol `${name}` has no value: give it in the inputs or in the where",
+                    name
+                ),
                 id,
             ));
         }
@@ -841,15 +895,19 @@ impl<'a> ModelView<'a> {
     pub fn parameter_value(&self, id: &str) -> Result<f64, MathError> {
         let a = self
             .record("moqui.math.Parameter", id)
-            .ok_or_else(|| MathError::at(format!("parametro {id} non trovato"), id))?;
+            .ok_or_else(|| MathError::at(text!("parameter ${id} not found", id), id))?;
         if let Some(alias) = a.get("parameterAlias") {
             if let Some(v) = self.inputs.get(alias) {
-                return v
-                    .data
-                    .first()
-                    .copied()
-                    .filter(|_| v.numel() == 1)
-                    .ok_or_else(|| MathError::at(format!("`{alias}` è uno scalare: dato {:?}", v.shape), id));
+                return v.data.first().copied().filter(|_| v.numel() == 1).ok_or_else(|| {
+                    MathError::at(
+                        text!(
+                            "`${name}` is a scalar: given ${shape}",
+                            name = alias,
+                            shape = format!("{:?}", v.shape)
+                        ),
+                        id,
+                    )
+                });
             }
             let def = a.get("parameterDefId");
             if let Some(v) = records(self.ir, "moqui.math.Parameter")
@@ -863,11 +921,14 @@ impl<'a> ModelView<'a> {
             }
             return Err(MathError::coded(
                 "E015",
-                format!("simbolo `{alias}` senza valore: darlo negli inputs o nel where"),
+                text!(
+                    "symbol `${name}` has no value: give it in the inputs or in the where",
+                    name = alias
+                ),
                 id,
             ));
         }
-        num(a, "numericValue").ok_or_else(|| MathError::coded("E015", format!("Parameter {id} senza valore"), id))
+        num(a, "numericValue").ok_or_else(|| MathError::coded("E015", text!("Parameter ${id} has no value", id), id))
     }
 
     /// The `parameterDefId` of a parameter.

@@ -1,1 +1,1 @@
-M012 2:3 `max` senza incognite: dichiarale nel pedice, come `max_{x, y ∈ ℝ} …`
+M012 2:3 `max` without unknowns: declare them in the subscript, as `max_{x, y ∈ ℝ} …`

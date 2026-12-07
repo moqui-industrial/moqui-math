@@ -2,6 +2,7 @@
 //! default of its own: the values come from `MoquiConf.xml` (each attribute there has its default and comment) or
 //! from an override of it (`moqui_conf__moqui_math__<attr>`, `withConf`).
 
+use math_text::{Text, text};
 use moqui_core::context::ExecutionContext;
 use moqui_lib::node::MNode;
 use std::path::PathBuf;
@@ -21,25 +22,24 @@ pub struct MathConf {
 }
 
 /// Reads a numeric setting, or an error that names it.
-fn number<T: std::str::FromStr>(value: &str, name: &str) -> Result<T, String> {
-    value
-        .trim()
-        .parse()
-        .map_err(|_| format!("impostazione moqui-math@{name} non valida: `{value}` non è un numero intero positivo"))
+fn number<T: std::str::FromStr>(value: &str, name: &str) -> Result<T, Text> {
+    value.trim().parse().map_err(|_| {
+        text!("setting moqui-math@${name} not valid: `${value}` is not a positive integer", name, value)
+    })
 }
 
 impl MathConf {
     /// The conf of the running server; a relative root is under the runtime directory.
-    pub fn load(ec: &ExecutionContext) -> Result<Self, String> {
+    pub fn load(ec: &ExecutionContext) -> Result<Self, Text> {
         let factory = ec.factory();
         let setting = |name: &str| factory.conf_setting("moqui-math", name);
         let text = factory.conf_text();
         let mut conf = Self::parse_table(&text)?;
         let runtime = factory.runtime_dir().to_path_buf();
-        let root = |name: &str| -> Result<PathBuf, String> {
+        let root = |name: &str| -> Result<PathBuf, Text> {
             let v = setting(name);
             if v.is_empty() {
-                return Err(format!("impostazione moqui-math@{name} vuota"));
+                return Err(text!("setting moqui-math@${name} is empty", name));
             }
             let p = PathBuf::from(v.strip_prefix("runtime/").unwrap_or(&v));
             Ok(if p.is_absolute() { p } else { runtime.join(p) })
@@ -58,24 +58,24 @@ impl MathConf {
         conf.worker_idle_seconds = number(&setting("worker-idle-seconds"), "worker-idle-seconds")?;
         conf.worker_processes = number(&setting("worker-processes"), "worker-processes")?;
         if conf.worker_processes == 0 {
-            return Err("impostazione moqui-math@worker-processes non valida: deve essere almeno 1".into());
+            return Err(text!("setting moqui-math@worker-processes not valid: it must be at least 1"));
         }
         if conf.max_run_seconds == 0 {
-            return Err("impostazione moqui-math@max-run-seconds non valida: deve essere maggiore di 0".into());
+            return Err(text!("setting moqui-math@max-run-seconds not valid: it must be above 0"));
         }
         Ok(conf)
     }
 
     /// The `<method-engine>` table of a conf text.
-    pub fn parse_table(conf_text: &str) -> Result<Self, String> {
-        let root = MNode::parse_text_raw("conf", conf_text).map_err(|e| format!("conf non leggibile: {e}"))?;
+    pub fn parse_table(conf_text: &str) -> Result<Self, Text> {
+        let root = MNode::parse_text_raw("conf", conf_text).map_err(|e| text!("the conf cannot be read: ${problem}", problem = e))?;
         let mut method_engine = Vec::new();
         if let Some(mm) = root.children_named("moqui-math").into_iter().next() {
             for me in mm.children_named("method-engine") {
                 let method = me.attribute("method").unwrap_or_default();
                 let engine = me.attribute("engine").unwrap_or_default();
                 if method.is_empty() || engine.is_empty() {
-                    return Err("impostazione moqui-math/method-engine non valida: servono method ed engine".into());
+                    return Err(text!("setting moqui-math/method-engine not valid: method and engine are needed"));
                 }
                 method_engine.push((method, engine));
             }
@@ -92,13 +92,13 @@ impl MathConf {
         })
     }
 
-    /// The engine of a solving method, or "nessuna engine per <metodo>".
-    pub fn engine_for(&self, method: &str) -> Result<&str, String> {
+    /// The engine of a solving method, or "no engine for <method>".
+    pub fn engine_for(&self, method: &str) -> Result<&str, Text> {
         self.method_engine
             .iter()
             .find(|(m, _)| m == method)
             .map(|(_, e)| e.as_str())
-            .ok_or_else(|| format!("nessuna engine per {method}"))
+            .ok_or_else(|| text!("no engine for ${method}", method))
     }
 }
 
@@ -112,12 +112,12 @@ mod tests {
         let conf = MathConf::parse_table(&text).unwrap();
         assert_eq!(conf.engine_for("MmsmInteriorPoint").unwrap(), "MmsmClarabel");
         assert_eq!(conf.engine_for("MmsmOdeBdf").unwrap(), "MmsmDiffsol");
-        assert_eq!(conf.engine_for("MmsmJax").unwrap_err(), "nessuna engine per MmsmJax");
+        assert_eq!(conf.engine_for("MmsmJax").unwrap_err().to_string(), "no engine for MmsmJax");
     }
 
     #[test]
     fn an_invalid_number_names_the_setting() {
-        let err = number::<u64>("ten", "max-run-seconds").unwrap_err();
+        let err = number::<u64>("ten", "max-run-seconds").unwrap_err().to_string();
         assert!(err.contains("moqui-math@max-run-seconds"), "{err}");
     }
 }

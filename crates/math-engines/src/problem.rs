@@ -6,7 +6,7 @@
 use crate::eval::{Elem, Eval, Tens};
 use crate::model::{ModelView, Operand, SymbolKind};
 use crate::tensor::TensorData;
-use crate::{MathError, Outputs};
+use crate::{MathError, Outputs, text};
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,7 +81,7 @@ impl<'v, 'a> Problem<'v, 'a> {
         let names = view.linked_symbols("MmdpDecisionVars");
         if names.is_empty() {
             return Err(MathError::at(
-                "il modello non ha incognite (max_/min_ senza pedice)",
+                "the model has no unknowns (max_/min_ without a subscript)",
                 &view.def_id,
             ));
         }
@@ -95,7 +95,7 @@ impl<'v, 'a> Problem<'v, 'a> {
             let sym = view
                 .symbol(name)
                 .filter(|s| s.kind == SymbolKind::Unknown)
-                .ok_or_else(|| MathError::at(format!("incognita `{name}` senza dichiarazione"), &view.def_id))?;
+                .ok_or_else(|| MathError::at(text!("unknown `${name}` without a declaration", name), &view.def_id))?;
             let shape = if sym.entity == "moqui.math.Parameter" {
                 Vec::new()
             } else {
@@ -133,9 +133,10 @@ impl<'v, 'a> Problem<'v, 'a> {
                     other => {
                         return Err(MathError::coded(
                             "E013",
-                            format!(
-                                "obiettivo Transformation {t} di tipo {}: l'engine vuole TtMinimize o TtMaximize",
-                                other.unwrap_or("nessuno")
+                            text!(
+                                "objective Transformation ${id} of type ${operation}: the engine wants TtMinimize or TtMaximize",
+                                id = t,
+                                operation = other.unwrap_or("none")
                             ),
                             &t,
                         ));
@@ -182,19 +183,23 @@ impl<'v, 'a> Problem<'v, 'a> {
         let (_, t) = self
             .objective
             .as_ref()
-            .ok_or_else(|| MathError::at("il modello non ha obiettivo", &self.view.def_id))?;
+            .ok_or_else(|| MathError::at("the model has no objective", &self.view.def_id))?;
         let op = self
             .view
             .operands(t)
             .iter()
             .find(|o| o.role == "TotSingle")
             .cloned()
-            .ok_or_else(|| MathError::at("obiettivo senza espressione", t))?;
+            .ok_or_else(|| MathError::at("objective without an expression", t))?;
         let v = ev.operand(&op)?;
         if v.data.len() != 1 {
             return Err(MathError::coded(
                 "E014",
-                format!("Transformation {t}: l'obiettivo non è uno scalare, forma {:?}", v.shape),
+                text!(
+                    "Transformation ${id}: the objective is not a scalar, shape ${shape}",
+                    id = t,
+                    shape = format!("{:?}", v.shape)
+                ),
                 t,
             ));
         }
@@ -224,7 +229,11 @@ impl<'v, 'a> Problem<'v, 'a> {
             if ty != "TtCumulative" {
                 return Err(MathError::coded(
                     "E013",
-                    format!("vincolo globale di tipo {ty} non supportato (Transformation {id})"),
+                    text!(
+                        "global constraint of type ${operation} not supported (Transformation ${id})",
+                        operation = ty,
+                        id
+                    ),
                     id,
                 ));
             }
@@ -233,7 +242,7 @@ impl<'v, 'a> Problem<'v, 'a> {
                 ops.iter()
                     .find(|o| o.role == r)
                     .cloned()
-                    .ok_or_else(|| MathError::at(format!("cumulative: manca il ruolo {r}"), id))
+                    .ok_or_else(|| MathError::at(text!("cumulative: the role ${role} is missing", role = r), id))
             };
             let start = role("TotSingle")?;
             let starts_of = match &start.operand {
@@ -244,7 +253,7 @@ impl<'v, 'a> Problem<'v, 'a> {
             };
             let Some(u) = starts_of else {
                 return Err(MathError::at(
-                    "cumulative: gli inizi devono essere un'incognita del modello",
+                    "cumulative: the starts must be an unknown of the model",
                     id,
                 ));
             };
@@ -257,7 +266,7 @@ impl<'v, 'a> Problem<'v, 'a> {
                     .map(|x| {
                         x.as_constant()
                             .filter(|v| v.is_finite() && *v >= 0.0)
-                            .ok_or_else(|| MathError::at(format!("cumulative: {r} deve essere un dato ≥ 0"), id))
+                            .ok_or_else(|| MathError::at(text!("cumulative: ${role} must be data ≥ 0", role = r), id))
                     })
                     .collect()
             };
@@ -265,15 +274,15 @@ impl<'v, 'a> Problem<'v, 'a> {
             let demands = data("TotDemand")?;
             let capacity = data("TotCapacity")?;
             let [capacity] = capacity[..] else {
-                return Err(MathError::at("cumulative: la capacità è un numero", id));
+                return Err(MathError::at("cumulative: the capacity is one number", id));
             };
             if durations.len() != starts.len() || demands.len() != starts.len() {
                 return Err(MathError::at(
-                    format!(
-                        "cumulative: {} inizi, {} durate e {} richieste: devono essere tanti quanti le attività",
-                        starts.len(),
-                        durations.len(),
-                        demands.len()
+                    text!(
+                        "cumulative: ${starts} starts, ${durations} durations and ${demands} demands: there must be one of each per task",
+                        starts = starts.len(),
+                        durations = durations.len(),
+                        demands = demands.len()
                     ),
                     id,
                 ));
@@ -304,7 +313,11 @@ impl<'v, 'a> Problem<'v, 'a> {
         if !crate::check::RELATIONS.contains(&ty.as_str()) {
             return Err(MathError::coded(
                 "E013",
-                format!("vincolo di tipo {ty} non supportato (Transformation {id}): serve una relazione"),
+                text!(
+                    "constraint of type ${operation} not supported (Transformation ${id}): a relation is needed",
+                    operation = ty,
+                    id
+                ),
                 id,
             ));
         }
@@ -316,7 +329,11 @@ impl<'v, 'a> Problem<'v, 'a> {
         ) else {
             return Err(MathError::coded(
                 "E010",
-                format!("Transformation {id} ({ty}): servono due lati"),
+                text!(
+                    "Transformation ${id} (${operation}): two sides are needed",
+                    id,
+                    operation = ty
+                ),
                 id,
             ));
         };
@@ -325,7 +342,7 @@ impl<'v, 'a> Problem<'v, 'a> {
                 let Operand::Transformation(t) = &o.operand else {
                     return Err(MathError::coded(
                         "E013",
-                        format!("Transformation {id} (TtAnd): un operando non è una relazione"),
+                        text!("Transformation ${id} (TtAnd): an operand is not a relation", id),
                         id,
                     ));
                 };
@@ -338,9 +355,12 @@ impl<'v, 'a> Problem<'v, 'a> {
             let unfit = || {
                 MathError::coded(
                     "E014",
-                    format!(
-                        "Transformation {id} ({ty}): forme {:?} e {:?} non confrontabili",
-                        x.shape, y.shape
+                    text!(
+                        "Transformation ${id} (${operation}): shapes ${left} and ${right} cannot be compared",
+                        id,
+                        operation = ty,
+                        left = format!("{:?}", x.shape),
+                        right = format!("{:?}", y.shape)
                     ),
                     id,
                 )
@@ -367,7 +387,11 @@ impl<'v, 'a> Problem<'v, 'a> {
             other => {
                 return Err(MathError::coded(
                     "E013",
-                    format!("vincolo di tipo {other} non supportato (Transformation {id})"),
+                    text!(
+                        "constraint of type ${operation} not supported (Transformation ${id})",
+                        operation = other,
+                        id
+                    ),
                     id,
                 ));
             }
@@ -429,7 +453,7 @@ impl<'v, 'a> Problem<'v, 'a> {
     pub fn default(&self, def: &str) -> Result<f64, MathError> {
         self.view
             .default_of(def)
-            .ok_or_else(|| MathError::new(format!("il seed non dà il default di {def}")))
+            .ok_or_else(|| MathError::new(text!("the seed gives no default for ${parameter}", parameter = def)))
     }
 }
 

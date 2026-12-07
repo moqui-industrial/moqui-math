@@ -13,7 +13,7 @@ group has a boundary-condition `MathModelData`, comparing `meshGroupId`s.
 - `worker-processes` processes (default 1), one request at a time each; a run takes a free one.
 - A process is started on demand, with an empty environment, and refused unless its `Hello` has protocol
   `PROTOCOL` (2): the message names both versions.
-- A crash fails the run (`MmetDiverged`, "il worker è terminato durante la run"); a run that exceeds
+- A crash fails the run (`MmetDiverged`, "the worker ended during the run"); a run that exceeds
   `max-run-seconds` kills the process (`MmetTimeout`). The next run starts a new process after a backoff of
   1, 2, 4 … s, up to 60 s, growing with consecutive failures.
 - A process idle for `worker-idle-seconds` is shut down.

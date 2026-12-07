@@ -9,6 +9,7 @@ publish = false
 math-engines = { path = "crates/math-engines" }
 math-ir = { path = "crates/math-ir" }
 math-lang = { path = "crates/math-lang" }
+math-text = { path = "crates/math-text" }
 math-worker-proto = { path = "crates/math-worker-proto" }
 moqui-core = { path = "../../../../crates/moqui-core", default-features = false }
 moqui-lib = { path = "../../../../crates/moqui-lib" }
