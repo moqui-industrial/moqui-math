@@ -1,6 +1,7 @@
 /*
  * Correzioni E: one spec per oracle, each from .math text through run#MathModel, with the engine of its method in
- * the conf. The values by hand or from their published source are in the comment of each feature.
+ * the conf. The values by hand or from their published source are in the comment of each feature. Each oracle's run
+ * is made twice (Language.md 11.5): from its text with persist=true, then from its mathModelId, with the same results.
  */
 spec({
     setup() {
@@ -16,13 +17,37 @@ function counts() {
     return [n("moqui.math.MathModelDef"), n("moqui.math.MathModel"), n("moqui.math.MathModelRun")].join(",")
 }
 
-// a run from text without persist writes nothing (Language.md 11.1): every oracle checks it
+// a run from text without persist writes nothing (Language.md 11.1): the runs that are not twice() check it
 function run(text, extra) {
     login("john.doe")
     const before = counts()
     const r = call("moqui.math.MathServices.run#MathModel", Object.assign({ text: text }, extra || {}))
     if (counts() != before) throw new Error("run#MathModel senza persist ha scritto nel database")
     return r
+}
+
+// the numbers of a run's results in order, without the places of large ones (a run's own directory)
+function numbers(v, out) {
+    if (typeof v === "number") out.push(v)
+    else if (Array.isArray(v)) v.forEach(x => numbers(x, out))
+    else if (v && typeof v === "object") Object.keys(v).sort().filter(k => k != "location").forEach(k => numbers(v[k], out))
+    return out
+}
+
+// the same run from its text with persist=true and from its mathModelId (Language.md 11.5): the same results, to
+// 1e-9, stricter than every oracle's tolerance; the run from text is the one the feature checks
+function twice(text, extra) {
+    login("john.doe")
+    const fromText = call("moqui.math.MathServices.run#MathModel", Object.assign({ text, persist: true, replace: true }, extra || {}))
+    const model = ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", fromText.mathModelRunId)
+        .useCache(false).one().mathModelId
+    const fromDb = call("moqui.math.MathServices.run#MathModel", Object.assign({ mathModelId: model }, extra || {}))
+    const a = numbers(fromText.results, []), b = numbers(fromDb.results, [])
+    const same = fromText.status == fromDb.status && a.length == b.length &&
+        Object.keys(fromText.results).sort().join() == Object.keys(fromDb.results).sort().join() &&
+        a.every((x, i) => Math.abs(x - b[i]) <= 1e-9 * (1 + Math.abs(x)))
+    if (!same) throw new Error(model + ": dal testo " + JSON.stringify(fromText.results) + ", dal database " + JSON.stringify(fromDb.results))
+    return fromText
 }
 
 function close(a, b, tol) {
@@ -45,7 +70,7 @@ const ORTOOLS_LP = [
 
 feature("ortools-lp: max 3x + 4y is 34 at (6, 4)", {
     when() {
-        return run(ORTOOLS_LP)
+        return twice(ORTOOLS_LP)
     },
     then(r) {
         // vertex of c₀ and c₂: x + 2y = 14, x − y = 2 → y = 4, x = 6; 3·6 + 4·4 = 34
@@ -88,7 +113,7 @@ const PRODUCTION_INDEXED = [
 
 feature("production-plan: 2200 at (40, 20), scalar, indexed with the sets of the where, and with I and J from inputs", {
     when() {
-        const scalar = run(PRODUCTION_SCALAR)
+        const scalar = twice(PRODUCTION_SCALAR)
         const indexed = run(PRODUCTION_INDEXED)
         // J in the other order, the data with it: the solution must follow the caller's members
         const reordered = run(PRODUCTION_INDEXED, {
@@ -120,7 +145,7 @@ feature("production-plan: 2200 at (40, 20), scalar, indexed with the sets of the
 
 feature("production-plan: a third product deluxe from inputs is 2650 at (10, 20, 30), as a list and by member name", {
     when() {
-        const list = run(PRODUCTION_INDEXED, {
+        const list = twice(PRODUCTION_INDEXED, {
             inputs: {
                 J: ["standard", "premium", "deluxe"],
                 c: [40, 30, 55],
@@ -161,7 +186,7 @@ feature("production-plan: a third product deluxe from inputs is 2650 at (10, 20,
 
 feature("production-plan with x_{premium} ≥ 30 is 1700 at (20, 30)", {
     when() {
-        return run(PRODUCTION_INDEXED.replace("∀ i ∈ I\n", "∀ i ∈ I\n    premium:   x_{premium} ≥ 30\n"))
+        return twice(PRODUCTION_INDEXED.replace("∀ i ∈ I\n", "∀ i ∈ I\n    premium:   x_{premium} ≥ 30\n"))
     },
     then(r) {
         // p = 30: machineB s + 60 ≤ 80 → s ≤ 20 (machineA s ≤ 35, u 40); along s + 2p = 80 the objective falls by
@@ -186,7 +211,7 @@ const ENERGY_DISPATCH = [
 
 feature("energy-dispatch: p = 4, e = 2, objective −24", {
     when() {
-        return run(ENERGY_DISPATCH)
+        return twice(ENERGY_DISPATCH)
     },
     then(r) {
         // ∂/∂p: 2p − 8 = 0, ∂/∂e: 4e − 8 = 0, both inside the bounds; 16 + 8 − 32 − 16 = −24
@@ -212,7 +237,7 @@ const FROBENIUS = [
 
 feature("‖A‖_F of the tridiagonal 4, 1 matrix is √70", {
     when() {
-        return run(FROBENIUS, { outputs: ["ν"] })
+        return twice(FROBENIUS, { outputs: ["ν"] })
     },
     then(r) {
         // four 4² and six 1²: 64 + 6 = 70
@@ -235,7 +260,7 @@ function rosenbrock(method) {
 
 feature("Rosenbrock: (1, 1) within 1e-6 with L-BFGS and 1e-4 with Nelder-Mead", {
     when() {
-        return { lbfgs: run(rosenbrock("QuasiNewton")), nm: run(rosenbrock("NelderMead")) }
+        return { lbfgs: twice(rosenbrock("QuasiNewton")), nm: twice(rosenbrock("NelderMead")) }
     },
     then({ lbfgs, nm }) {
         lbfgs.engine == "MmsmArgmin"
@@ -268,7 +293,7 @@ function queens(n) {
 feature("8 queens is satisfiable with a valid placement, 3 queens is unsatisfiable", {
     when() {
         const eight = queens(8)
-        const r8 = run(eight.text)
+        const r8 = twice(eight.text)
         const r3 = run(queens(3).text)
         return { r8, rows: eight.names.map(n => r8.results[n]), r3 }
     },
@@ -303,7 +328,7 @@ const SCHEDULE = [
 
 feature("cumulative: four tasks on capacity 2 end at 5, and the plan never exceeds the capacity", {
     when() {
-        const r = run(SCHEDULE, { outputs: ["start", "M"] })
+        const r = twice(SCHEDULE, { outputs: ["start", "M"] })
         const dur = [3, 2, 2, 1], dem = [1, 1, 2, 1], start = r.results.start
         // checked here, not by the solver: the demand of the running tasks at each unit of time
         const load = [0, 1, 2, 3, 4].map(t => [0, 1, 2, 3]
@@ -339,7 +364,7 @@ const OSCILLATOR = [
 
 feature("damped oscillator: x(t) within 1e-6 of the closed form on [0, 10]", {
     when() {
-        return run(OSCILLATOR)
+        return twice(OSCILLATOR)
     },
     then(r) {
         // x(0) = 1, ẋ(0) = 0: x = e^{−ζωt} (cos ω_d t + ζω/ω_d sin ω_d t), ω_d = ω √(1 − ζ²)
@@ -369,7 +394,7 @@ const ROBERTSON = [
 
 feature("Robertson: y(10¹¹) within 1e-4 of the Bari Test Set reference", {
     when() {
-        return run(ROBERTSON, { outputs: ["y₁", "y₂", "y₃"] })
+        return twice(ROBERTSON, { outputs: ["y₁", "y₂", "y₃"] })
     },
     then(r) {
         // test/fixtures/robertson_reference.json: Test Set for IVP Solvers, ROBER, Table II.10.3

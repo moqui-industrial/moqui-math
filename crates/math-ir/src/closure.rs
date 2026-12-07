@@ -136,8 +136,8 @@ enum Keep {
 
 type Requests = BTreeMap<(&'static str, String, Keep), BTreeSet<String>>;
 
-/// The closure of model `model_id`, as an IR: every record keyed as [`MathIr::from_seed_xml`] keys it. Read level by
-/// level, with one request per entity and field at each level.
+/// The closure of model `model_id`, as an IR: every record keyed as [`MathIr::from_seed_xml`] keys it; `None` when
+/// there is no `MathModel` with that id. Read level by level, with one request per entity and field at each level.
 ///
 /// `own_ids(def, alias)` gives the ids a parameter of definition `def` with that alias can have (the translator's id
 /// rule): a definition's own parameters are those, and no other with the same prefix (rule 1).
@@ -145,12 +145,12 @@ pub fn closure(
     model_id: &str,
     src: &dyn RecordSource,
     own_ids: &dyn Fn(&str, &str) -> Vec<String>,
-) -> Result<MathIr, String> {
+) -> Result<Option<MathIr>, String> {
     let mut ir = MathIr::new();
     let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
     let model = src.find(&full("MathModel"), "mathModelId", model_id)?;
     if model.is_empty() {
-        return Err(format!("mathModelId {model_id} non trovato"));
+        return Ok(None);
     }
     let mut level: Vec<(&'static str, Attrs)> = model.into_iter().map(|m| ("MathModel", m)).collect();
     while !level.is_empty() {
@@ -265,7 +265,7 @@ pub fn closure(
         }
         level = next;
     }
-    Ok(ir)
+    Ok(Some(ir))
 }
 
 impl RecordSource for MathIr {

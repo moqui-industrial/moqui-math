@@ -481,7 +481,7 @@ fn faer_refuses_tucker_by_name_at_compile() {
     )
     .unwrap_err();
     assert!(
-        err.message.contains("TtTensorDecomp non è un'operazione di MmsmFaer"),
+        err.message.contains("engine MmsmFaer non supporta TtTensorDecomp"),
         "{}",
         err.message
     );

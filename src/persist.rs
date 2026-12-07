@@ -85,6 +85,14 @@ impl RecordSource for DbSource<'_> {
     }
 }
 
+/// A stored model as the database has it (Language.md 11.5): its closure (11.2), read now; `None` when there is no
+/// `MathModel` with that id.
+pub fn read_model(facade: &EntityFacade, component_dir: &Path, model_id: &str) -> Result<Option<MathIr>, LibError> {
+    let seed = seed_keys(component_dir)?;
+    let src = DbSource { facade, seed: &seed };
+    closure(model_id, &src, &math_lang::ids::own_parameter_ids).map_err(LibError::new)
+}
+
 /// The order in which a closure is deleted: what points at a record goes before it.
 const DELETE_ORDER: [&str; 33] = [
     "moqui.math.TransformationOperand",
@@ -279,7 +287,9 @@ fn delete_closures(
     let src = DbSource { facade, seed };
     let mut all = MathIr::new();
     for m in models {
-        let c = closure(m, &src, &math_lang::ids::own_parameter_ids).map_err(LibError::new)?;
+        let Some(c) = closure(m, &src, &math_lang::ids::own_parameter_ids).map_err(LibError::new)? else {
+            return Err(LibError::new(format!("mathModelId {m} non trovato")));
+        };
         for (entity, recs) in c.entities {
             for (key, attrs) in recs {
                 all.insert_record(entity.clone(), key, attrs);

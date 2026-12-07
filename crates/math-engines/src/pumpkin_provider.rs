@@ -79,8 +79,9 @@ fn integer(v: f64, what: &str, record: &str) -> Result<i32, MathError> {
 /// `Σ a_i x_i + c` as Pumpkin terms and the constant moved to the right: `Σ a_i x_i ⋈ −c`.
 fn linear(g: &Quad, vars: &[DomainId], record: &str) -> Result<(Vec<AffineView<DomainId>>, i32), MathError> {
     if g.degree() > 1 {
-        return Err(MathError::at(
-            "vincolo non lineare: Pumpkin accetta vincoli lineari",
+        return Err(MathError::coded(
+            "E013",
+            format!("vincolo non lineare (Transformation {record}): Pumpkin accetta vincoli lineari"),
             record,
         ));
     }

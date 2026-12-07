@@ -468,8 +468,24 @@ component or loaded by MR-Moqui. Rust/JavaScript services or configured external
 providers execute calculations on MR-Moqui. Apache Camel and Quarkus references
 are examples of external implementations, not runtime requirements.
 
-The component itself is a portable entity model and data set. It contains no
-bundled Rust, JavaScript, Java, or Groovy calculation engine.
+On MR-Moqui the component also runs models. A model is written in the `.math`
+language ([Language.md](docs/Language.md)) and the services of
+`moqui.math.MathServices` check, translate, store and run it:
+
+- `check#Math` and `translate#Math` read a `.math` text or file and give its
+  diagnostics or its records as entity-facade-xml;
+- `load#Math` writes the records, with `persist=true` (and `replace=true` to
+  rewrite a model already there);
+- `run#MathModel` runs a model from its text, or from the database by its
+  `mathModelId`: then the records as they are now, also when changed by hand,
+  checked before the run (codes `E010`–`E018`);
+- `read#MathModel` gives the records of a stored model;
+- `get#ProviderStatus` lists the engines and the worker.
+
+The engines of the server process are pure Rust (`crates/math-engines`: the
+reference executor, Faer, Clarabel, Argmin, Pumpkin, Diffsol); LibTorch runs in
+the separate `moqui-math-worker` process. See [Providers.md](docs/Providers.md)
+and [Worker.md](docs/Worker.md).
 
 For ONNX trajectory inference, moqui-device supplies the native tool
 `TrajectoryGenerator` (the Rust port of the Groovy class

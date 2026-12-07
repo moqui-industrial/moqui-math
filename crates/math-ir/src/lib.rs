@@ -81,10 +81,115 @@ impl MathIr {
         Ok(ir)
     }
 
-    /// Deterministic canonical JSON representation for parity checks (DB vs RAM).
+    /// The records as one JSON, the same for two IRs that mean the same (Language.md 11.5): a translation and the
+    /// closure read back from the database. It normalizes what the database adds or keeps in its own way, and
+    /// nothing else:
+    /// - the entity facade's `lastUpdatedStamp` and `createdStamp`, left out;
+    /// - the fields whose default the database fills at the write ([`DB_FILLED`]: `userId`, `contentDate`,
+    ///   `fromDate`, `startTime`, `eventTimestamp`, `observedDate`), left out;
+    /// - a field equal to its entity's literal default ([`LITERAL_DEFAULTS`]), left out as if absent;
+    /// - numbers written once: `7`, `7.0` and `7.000` are `7`;
+    /// - the order of records and fields, which the maps keep sorted; a record without an id of its own is keyed
+    ///   again on its normalized fields.
+    ///
+    /// The header fields (`math_model_id`, …) are not part of it: they follow from the records.
     pub fn canonical_json(&self) -> String {
-        serde_json::to_string(self).unwrap_or_default()
+        let mut entities: BTreeMap<&str, BTreeMap<String, BTreeMap<String, String>>> = BTreeMap::new();
+        for (entity, records) in &self.entities {
+            let out = entities.entry(entity.as_str()).or_default();
+            for attrs in records.values() {
+                let kept: BTreeMap<String, String> = attrs
+                    .iter()
+                    .filter(|(k, v)| !left_out(entity, k, v))
+                    // an id is a name, never a number, whatever its characters
+                    .map(|(k, v)| match k.ends_with("Id") {
+                        true => (k.clone(), v.clone()),
+                        false => (k.clone(), canonical_number(v).unwrap_or_else(|| v.clone())),
+                    })
+                    .collect();
+                let key = primary_id_for(entity, &kept);
+                out.insert(key, kept);
+            }
+        }
+        serde_json::to_string(&entities).unwrap_or_default()
     }
+}
+
+/// Fields the database fills at the write (`default="ec.user.…"` in entity/MathEntities.xml), by entity; `*` for
+/// the stamps the entity facade writes on every entity.
+pub const DB_FILLED: [(&str, &str); 23] = [
+    ("*", "lastUpdatedStamp"),
+    ("*", "createdStamp"),
+    ("moqui.math.ParameterDef", "userId"),
+    ("moqui.math.ParameterLog", "observedDate"),
+    ("moqui.math.VectorContent", "contentDate"),
+    ("moqui.math.VectorContent", "userId"),
+    ("moqui.math.MatrixContent", "contentDate"),
+    ("moqui.math.MatrixContent", "userId"),
+    ("moqui.math.TensorContent", "contentDate"),
+    ("moqui.math.TensorContent", "userId"),
+    ("moqui.math.MathModelDefIdentification", "fromDate"),
+    ("moqui.math.MathModelDefContent", "contentDate"),
+    ("moqui.math.MathModelDefContent", "userId"),
+    ("moqui.math.MathModelRun", "startTime"),
+    ("moqui.math.MathModelRun", "userId"),
+    ("moqui.math.MathModelEvent", "eventTimestamp"),
+    ("moqui.math.MathModelData", "fromDate"),
+    ("moqui.math.GraphContent", "contentDate"),
+    ("moqui.math.GraphContent", "userId"),
+    ("moqui.math.MeshContent", "contentDate"),
+    ("moqui.math.MeshContent", "userId"),
+    ("moqui.math.ParametricPathContent", "contentDate"),
+    ("moqui.math.ParametricPathContent", "userId"),
+];
+
+/// Literal defaults of entity/MathEntities.xml (`default="0"`, `default="'N'"`), by entity and field.
+pub const LITERAL_DEFAULTS: [(&str, &str, &str); 11] = [
+    ("moqui.math.DiagonalExtraction", "axis1", "0"),
+    ("moqui.math.DiagonalExtraction", "axis2", "1"),
+    ("moqui.math.DiagonalExtraction", "axisOffset", "0"),
+    ("moqui.math.TriangularExtraction", "extractionOffset", "0"),
+    ("moqui.math.BandExtraction", "lowerBand", "0"),
+    ("moqui.math.BandExtraction", "upperBand", "0"),
+    ("moqui.math.NormResult", "keepDimensions", "N"),
+    ("moqui.math.GraphVertex", "isCutVertex", "N"),
+    ("moqui.math.GraphVertex", "notBelongToEdge", "N"),
+    ("moqui.math.MeshKCellVertex", "sequenceNum", "1"),
+    ("moqui.math.MeshKCellVertex", "isUniqueReference", "N"),
+];
+
+fn left_out(entity: &str, field: &str, value: &str) -> bool {
+    DB_FILLED.iter().any(|(e, f)| (*e == "*" || *e == entity) && *f == field)
+        || LITERAL_DEFAULTS.iter().any(|(e, f, d)| {
+            *e == entity && *f == field && (value == *d || canonical_number(value).is_some_and(|v| v == *d))
+        })
+}
+
+/// A number written once (`7.0` and `007` → `7`), or `None` for a value that is not a number. A decimal is
+/// normalized as text, so that two different numbers never become the same (no `f64`, which would round past 2^53);
+/// only a number with an exponent goes through `f64`.
+fn canonical_number(v: &str) -> Option<String> {
+    let (negative, unsigned) = match v.as_bytes().first()? {
+        b'-' => (true, &v[1..]),
+        b'+' => (false, &v[1..]),
+        _ => (false, v),
+    };
+    if unsigned.contains(['e', 'E']) {
+        let plain = unsigned.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'+' | b'-' | b'.' | b'e' | b'E'));
+        return plain.then(|| v.parse::<f64>().ok()).flatten().filter(|x| x.is_finite()).map(|x| x.to_string());
+    }
+    let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
+    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    if whole.is_empty() && fraction.is_empty() || !digits(whole) || !digits(fraction) {
+        return None;
+    }
+    let whole = match whole.trim_start_matches('0') {
+        "" => "0",
+        w => w,
+    };
+    let fraction = fraction.trim_end_matches('0');
+    let n = if fraction.is_empty() { whole.to_string() } else { format!("{whole}.{fraction}") };
+    Some(if negative && n != "0" { format!("-{n}") } else { n })
 }
 
 impl Default for MathIr {
@@ -190,6 +295,87 @@ mod tests {
         assert_eq!(ir1.math_model_id.as_deref(), Some("matrix_product"));
     }
 
+    /// [`DB_FILLED`] and [`LITERAL_DEFAULTS`] are the defaults of entity/MathEntities.xml, all of them (but
+    /// `TrajectoryRun.lastSuccessfulTrajectoryPointId`, whose default is another field).
+    #[test]
+    fn the_canonical_defaults_are_those_of_the_entities() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let xml = std::fs::read_to_string(dir.join("entity/MathEntities.xml")).unwrap();
+        let mut found = std::collections::BTreeSet::new();
+        let mut entity = String::new();
+        for part in xml.split('<') {
+            let attr = |name: &str| {
+                part.split(&format!("{name}=\"")).nth(1).and_then(|r| r.split('"').next()).map(str::to_string)
+            };
+            if part.starts_with("entity ") {
+                entity = format!("{}.{}", attr("package").unwrap(), attr("entity-name").unwrap());
+            } else if part.starts_with("field ")
+                && let Some(d) = attr("default")
+                && entity != "moqui.math.TrajectoryRun"
+            {
+                found.insert(format!("{entity} {} {}", attr("name").unwrap(), d.trim_matches('\'')));
+            }
+        }
+        let mut tables = std::collections::BTreeSet::new();
+        for (e, f) in DB_FILLED.iter().filter(|(e, _)| *e != "*") {
+            let d = if f.ends_with("userId") { "ec.user.userId" } else { "ec.user.nowTimestamp" };
+            tables.insert(format!("{e} {f} {d}"));
+        }
+        for (e, f, d) in LITERAL_DEFAULTS {
+            tables.insert(format!("{e} {f} {d}"));
+        }
+        assert_eq!(tables, found);
+    }
+
+    #[test]
+    fn the_canonical_form_leaves_out_what_the_database_adds() {
+        let a = MathIr::from_seed_xml(
+            r#"<entity-facade-xml><moqui.math.Parameter parameterId="P_k" numericValue="7"/>
+            <moqui.math.DiagonalExtraction transformationId="T" axis1="0" axisOffset="2"/>
+            <moqui.math.MathModelData mathModelDataId="m_Data_1" mathModelId="m" sequenceNum="1"/></entity-facade-xml>"#,
+        )
+        .unwrap();
+        let b = MathIr::from_seed_xml(
+            r#"<entity-facade-xml><moqui.math.Parameter parameterId="P_k" numericValue="7.000000" lastUpdatedStamp="2026-12-07 10:00:00"/>
+            <moqui.math.DiagonalExtraction transformationId="T" axisOffset="2.0" axis2="1"/>
+            <moqui.math.MathModelData mathModelDataId="m_Data_1" mathModelId="m" sequenceNum="1" fromDate="2026-12-07 10:00:00"/></entity-facade-xml>"#,
+        )
+        .unwrap();
+        assert_eq!(a.canonical_json(), b.canonical_json());
+        let c = MathIr::from_seed_xml(
+            r#"<entity-facade-xml><moqui.math.Parameter parameterId="P_k" numericValue="7.5"/></entity-facade-xml>"#,
+        )
+        .unwrap();
+        assert_ne!(a.canonical_json(), c.canonical_json());
+    }
+
+    #[test]
+    fn a_canonical_number_is_written_once_and_never_rounded() {
+        for (v, n) in [
+            ("7", "7"),
+            ("7.000", "7"),
+            ("007.50", "7.5"),
+            ("-0.0", "0"),
+            ("+3", "3"),
+            (".5", "0.5"),
+            ("1e-9", "0.000000001"),
+            ("9007199254740993", "9007199254740993"),
+        ] {
+            assert_eq!(canonical_number(v).as_deref(), Some(n), "{v}");
+        }
+        for v in ["", "-", ".", "1.2.3", "abc", "1-2", "0x10"] {
+            assert_eq!(canonical_number(v), None, "{v}");
+        }
+        // two ids that read as the same number stay two records
+        let ir = MathIr::from_seed_xml(
+            r#"<entity-facade-xml><moqui.math.Parameter parameterId="01" numericValue="1"/>
+            <moqui.math.Parameter parameterId="1" numericValue="1"/></entity-facade-xml>"#,
+        )
+        .unwrap();
+        let c: serde_json::Value = serde_json::from_str(&ir.canonical_json()).unwrap();
+        assert_eq!(c["moqui.math.Parameter"].as_object().unwrap().len(), 2);
+    }
+
     /// The records of a seed, as `entity attr=value …` lines with sorted attributes.
     fn record_set(xml: &str) -> std::collections::BTreeSet<String> {
         let ir = MathIr::from_seed_xml(xml).unwrap();
@@ -252,7 +438,7 @@ mod tests {
             };
             let mut covered = std::collections::BTreeSet::new();
             for id in models.keys() {
-                let c = closure::closure(id, &ir, &math_lang::ids::own_parameter_ids).unwrap();
+                let c = closure::closure(id, &ir, &math_lang::ids::own_parameter_ids).unwrap().unwrap();
                 for (e, recs) in &c.entities {
                     for (k, a) in recs {
                         if let Some(m) = a.get("mathModelId").filter(|m| *m != id) {
@@ -302,7 +488,7 @@ mod tests {
             }
         }
         let params = |model: &str| -> Vec<String> {
-            let c = closure::closure(model, &ir, &math_lang::ids::own_parameter_ids).unwrap();
+            let c = closure::closure(model, &ir, &math_lang::ids::own_parameter_ids).unwrap().unwrap();
             c.entities.get("moqui.math.Parameter").map(|m| m.keys().cloned().collect()).unwrap_or_default()
         };
         let a = params("plan_a");

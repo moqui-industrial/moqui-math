@@ -5,8 +5,9 @@ and builds the problem the engine solves; `execute` runs it on the caller's inpu
 the engine through `<method-engine>` in `MoquiConf.xml` (point C of `Correzioni M3-M8.md`); an engine that is not
 registered is an error that names it and the alternatives.
 
-`compile` refuses a model that contains an operation the engine does not run: the error names the operation and
-its record. The operations of each engine are listed below on its `Operations:` line, and
+`compile` refuses a model that contains an operation the engine does not run: the error (`E013`, Language.md 10)
+names the operation and its record. Before `compile`, every run checks the structure of the model's records
+(`E010`–`E018`, `crates/math-engines/src/check.rs`). The operations of each engine are listed below on its `Operations:` line, and
 `tests/providers_doc.rs` checks that they are exactly the engine's `capabilities()`.
 
 All server-process engines have zero C/C++ build dependencies (`cargo tree -e build -i cc` empty).

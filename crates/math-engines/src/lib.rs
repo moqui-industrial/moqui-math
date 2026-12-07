@@ -2,6 +2,7 @@
 //! `MmsmClarabel`, `MmsmArgmin`, `MmsmPumpkin`, `MmsmDiffsol`).
 
 pub mod argmin_provider;
+pub mod check;
 pub mod clarabel_provider;
 pub mod decomp;
 pub mod eval;
@@ -188,8 +189,9 @@ pub fn require_capabilities(view: &model::ModelView<'_>, provider: &dyn MathProv
             .cloned()
             .unwrap_or_default();
         if !caps.contains(&ty.as_str()) {
-            return Err(MathError::at(
-                format!("{ty} non è un'operazione di {} (docs/Providers.md)", provider.engine()),
+            return Err(MathError::coded(
+                "E013",
+                format!("engine {} non supporta {ty} (Transformation {t}, docs/Providers.md)", provider.engine()),
                 &t,
             ));
         }

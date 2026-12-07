@@ -51,6 +51,14 @@ pub struct OperandRef {
     pub operand: Operand,
 }
 
+/// The fields of `Transformation` that name the record it computes, with the operand field that reads that record.
+const RESULT_FIELDS: [(&str, &str); 4] = [
+    ("resultParameterId", "operandParameterId"),
+    ("resultVectorId", "operandVectorId"),
+    ("resultMatrixId", "operandMatrixId"),
+    ("resultTensorId", "operandTensorId"),
+];
+
 /// Fields of `TransformationOperand` that point at an operand, with the operand they make.
 type MakeOperand = fn(String) -> Operand;
 
@@ -70,6 +78,8 @@ pub struct ModelView<'a> {
     pub method: Option<String>,
     symbols: BTreeMap<String, Symbol>,
     operands: HashMap<String, Vec<OperandRef>>,
+    /// The transformation that computes a record, by the operand field that reads it (`operandVectorId`, …) and id.
+    results: HashMap<(&'static str, String), String>,
     /// The caller's values by symbol.
     inputs: HashMap<String, TensorData>,
     /// The caller's set members by symbol.
@@ -127,6 +137,14 @@ impl<'a> ModelView<'a> {
         for list in operands.values_mut() {
             list.sort_by_key(|o| o.index);
         }
+        let mut results = HashMap::new();
+        for (tid, a) in records(ir, "moqui.math.Transformation") {
+            for (result, operand) in RESULT_FIELDS {
+                if let Some(r) = a.get(result) {
+                    results.insert((operand, r.clone()), tid.clone());
+                }
+            }
+        }
 
         let mut view = Self {
             ir,
@@ -135,6 +153,7 @@ impl<'a> ModelView<'a> {
             method,
             symbols: BTreeMap::new(),
             operands,
+            results,
             inputs: HashMap::new(),
             sets: HashMap::new(),
             defaults: HashMap::new(),
@@ -580,33 +599,66 @@ impl<'a> ModelView<'a> {
             .map(|(id, _)| id.clone())
     }
 
-    /// The transformations under `roots`, each after the ones it reads (topological order).
+    /// The transformations a transformation reads (Language.md 10, `E012`): its operands that are transformations,
+    /// and those that compute a record it reads.
+    pub fn dependencies(&self, id: &str) -> Vec<String> {
+        self.operands(id)
+            .iter()
+            .filter_map(|o| match &o.operand {
+                Operand::Transformation(t) => Some(t.clone()),
+                Operand::Parameter(r) => self.results.get(&("operandParameterId", r.clone())).cloned(),
+                Operand::Vector(r) => self.results.get(&("operandVectorId", r.clone())).cloned(),
+                Operand::Matrix(r) => self.results.get(&("operandMatrixId", r.clone())).cloned(),
+                Operand::Tensor(r) => self.results.get(&("operandTensorId", r.clone())).cloned(),
+                Operand::Enum(_) => None,
+            })
+            .collect()
+    }
+
+    /// [`Self::dependencies`] reversed, so that popping them visits the operands in their order.
+    fn dependencies_last_first(&self, id: &str) -> Vec<String> {
+        let mut d = self.dependencies(id);
+        d.reverse();
+        d
+    }
+
+    /// The transformations under `roots`, each after the ones it reads (topological order); a cycle is `E012`, with
+    /// its path.
     pub fn topological(&self, roots: &[String]) -> Result<Vec<String>, MathError> {
         let mut order = Vec::new();
-        let mut state: HashMap<String, bool> = HashMap::new();
-        fn visit(
-            view: &ModelView<'_>,
-            id: &str,
-            state: &mut HashMap<String, bool>,
-            order: &mut Vec<String>,
-        ) -> Result<(), MathError> {
-            match state.get(id) {
-                Some(true) => return Ok(()),
-                Some(false) => return Err(MathError::at(format!("ciclo nel DAG attraverso {id}"), id)),
-                None => {}
+        let mut done: HashSet<String> = HashSet::new();
+        // depth-first without recursion: a hand-made cycle of any length must not overflow the stack
+        for root in roots {
+            if done.contains(root) {
+                continue;
             }
-            state.insert(id.to_string(), false);
-            for o in view.operands(id) {
-                if let Operand::Transformation(child) = &o.operand {
-                    visit(view, child, state, order)?;
+            let mut path: Vec<String> = vec![root.clone()];
+            // what is on the path, to find a cycle in constant time; the path itself gives its order
+            let mut on_path: HashSet<String> = HashSet::from([root.clone()]);
+            let mut pending: Vec<Vec<String>> = vec![self.dependencies_last_first(root)];
+            while let Some(next) = pending.last_mut() {
+                match next.pop() {
+                    Some(d) if done.contains(&d) => {}
+                    Some(d) => {
+                        if on_path.contains(&d) {
+                            let at = path.iter().position(|p| *p == d).expect("on the path");
+                            let mut cycle = path[at..].to_vec();
+                            cycle.push(d.clone());
+                            return Err(MathError::coded("E012", format!("ciclo: {}", cycle.join(" → ")), &d));
+                        }
+                        pending.push(self.dependencies_last_first(&d));
+                        on_path.insert(d.clone());
+                        path.push(d);
+                    }
+                    None => {
+                        pending.pop();
+                        let id = path.pop().expect("one per pending");
+                        on_path.remove(&id);
+                        done.insert(id.clone());
+                        order.push(id);
+                    }
                 }
             }
-            state.insert(id.to_string(), true);
-            order.push(id.to_string());
-            Ok(())
-        }
-        for r in roots {
-            visit(self, r, &mut state, &mut order)?;
         }
         Ok(order)
     }
@@ -776,7 +828,8 @@ impl<'a> ModelView<'a> {
         }
         if found < n {
             let name = sym.map(|s| s.name).unwrap_or_else(|| id.to_string());
-            return Err(MathError::at(
+            return Err(MathError::coded(
+                "E015",
                 format!("simbolo `{name}` senza valore: darlo negli inputs o nel where"),
                 id,
             ));
@@ -808,12 +861,13 @@ impl<'a> ModelView<'a> {
             if let Some(v) = num(a, "numericValue") {
                 return Ok(v);
             }
-            return Err(MathError::at(
+            return Err(MathError::coded(
+                "E015",
                 format!("simbolo `{alias}` senza valore: darlo negli inputs o nel where"),
                 id,
             ));
         }
-        num(a, "numericValue").ok_or_else(|| MathError::at(format!("parametro {id} senza valore"), id))
+        num(a, "numericValue").ok_or_else(|| MathError::coded("E015", format!("Parameter {id} senza valore"), id))
     }
 
     /// The `parameterDefId` of a parameter.

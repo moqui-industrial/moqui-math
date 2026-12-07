@@ -21,6 +21,7 @@ pub(crate) fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
     registry.service_function(moqui_core::service_location!(translate_math), translate_math)?;
     registry.service_function(moqui_core::service_location!(load_math), load_math)?;
     registry.service_function(moqui_core::service_location!(run_math_model), run_math_model)?;
+    registry.service_function(moqui_core::service_location!(read_math_model), read_math_model)?;
     registry.service_function(
         moqui_core::service_location!(get_provider_status),
         get_provider_status,
@@ -280,7 +281,8 @@ pub fn load_math(
         .map_err(LibError::new)?;
     let opts = translation_options(ec, &src, &file, persist)?;
     let tr = translate(&src, &file, &vocab, &opts).map_err(|d| translation_error(&d))?;
-    let _ir = MathIr::from_seed_xml(&tr.xml).map_err(LibError::new)?;
+    // what is written, in the form read#MathModel reads it back (Language.md 11.5)
+    let canonical = translation_ir(&tr)?.canonical_json();
     if persist {
         let _authz = ec.disable_authz();
         let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
@@ -297,23 +299,84 @@ pub fn load_math(
         Value::List(tr.models.into_iter().map(Value::String).collect()),
     );
     out.insert("diagnostics".to_string(), Value::List(Vec::new()));
+    out.insert("canonical".to_string(), Value::String(canonical));
     Ok(out)
 }
 
 /// What `MathModelRun.errors` keeps of a run error with a code (Language.md 10): `{"code", "message", "at"}`; an
 /// error without a code is kept as its text.
-fn stored_error(err: &MathError, source_map: &BTreeMap<String, String>) -> String {
-    let at = err.record.as_ref().and_then(|r| source_map.get(r));
+fn stored_error(err: &MathError, source_map: Option<&BTreeMap<String, String>>) -> String {
     match err.code {
         Some(code) => {
             let mut j = serde_json::json!({ "code": code, "message": err.message });
-            if let Some(at) = at {
-                j["at"] = serde_json::Value::String(at.clone());
+            match (source_map, &err.record) {
+                (Some(map), Some(r)) => {
+                    if let Some(at) = map.get(r) {
+                        j["at"] = serde_json::Value::String(at.clone());
+                    }
+                }
+                // a stored model's records have no .math place: the record in its stead (Language.md 11.5)
+                (None, Some(r)) => j["record"] = serde_json::Value::String(r.clone()),
+                _ => {}
             }
             j.to_string()
         }
-        None => located(err, source_map),
+        None => placed(err, source_map),
     }
+}
+
+/// [`located`] for a run from text; for a stored model (`None`), the record in place of the .math place:
+/// `<record>: E0xx: …` (Language.md 11.5).
+fn placed(err: &MathError, source_map: Option<&BTreeMap<String, String>>) -> String {
+    match (source_map, &err.record) {
+        (Some(map), _) => located(err, map),
+        (None, Some(r)) => format!("{r}: {err}"),
+        (None, None) => err.to_string(),
+    }
+}
+
+/// The IR of a translation, with the definitions it took from the database (Language.md 11.4).
+fn translation_ir(tr: &math_lang::Translation) -> Result<MathIr, LibError> {
+    let mut ir = MathIr::from_seed_xml(&tr.xml).map_err(LibError::new)?;
+    for part in &tr.stored_xml {
+        for (entity, recs) in MathIr::from_seed_xml(part).map_err(LibError::new)?.entities {
+            for (key, attrs) in recs {
+                ir.insert_record(entity.clone(), key, attrs);
+            }
+        }
+    }
+    Ok(ir)
+}
+
+/// A stored model as the database has it now (Language.md 11.5); `E016` when there is none.
+fn stored_model(ec: &ExecutionContext, model_id: &str) -> Result<MathIr, LibError> {
+    let _authz = ec.disable_authz();
+    let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
+    match crate::persist::read_model(&facade, &component_dir(ec), model_id)? {
+        Some(ir) => Ok(ir),
+        None => Err(LibError::new(
+            MathError { message: format!("mathModelId {model_id} non trovato"), record: None, code: Some("E016") }
+                .to_string(),
+        )),
+    }
+}
+
+/// `read#MathModel`: a stored model's closure as seed XML and in canonical form (Language.md 11.5).
+pub fn read_math_model(
+    ec: &ExecutionContext,
+    _service: &ServiceInfo<'_>,
+    parameters: &Parameters,
+) -> Result<Parameters, LibError> {
+    require_permission("MATH_MODEL_RUN")?;
+    let id = match parameters.get("mathModelId") {
+        Some(Value::String(s)) if !s.is_empty() => s.clone(),
+        _ => return Err(LibError::new("mathModelId is required")),
+    };
+    let ir = stored_model(ec, &id)?;
+    let mut out = Parameters::new();
+    out.insert("xmlText".to_string(), Value::String(ir.to_seed_xml()));
+    out.insert("canonical".to_string(), Value::String(ir.canonical_json()));
+    Ok(out)
 }
 
 /// The `.math` place of a record (`file:line:col`), through the translation's source map, then the error with its
@@ -617,29 +680,47 @@ pub fn run_math_model(
     parameters: &Parameters,
 ) -> Result<Parameters, LibError> {
     require_permission("MATH_MODEL_RUN")?;
-    let (persist, replace) = writing(parameters)?;
+    // a stored model (Language.md 11.5): read from the database, its run always recorded, no text to write
+    let stored_id = match parameters.get("mathModelId") {
+        Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
+        _ => None,
+    };
+    let (persist, replace) = match &stored_id {
+        Some(_) if flag(parameters, "replace") => {
+            return Err(LibError::new("replace=true con mathModelId: non c'è un testo da scrivere"));
+        }
+        Some(_) => (false, false),
+        None => writing(parameters)?,
+    };
     if matches!(parameters.get("async"), Some(Value::Bool(true))) {
         return Err(LibError::new("run#MathModel con async=true non è ancora implementato (T4.6): usare async=false"));
     }
     let conf = MathConf::load(ec).map_err(LibError::new)?;
-    let (src, file) = read_source(ec, parameters, true)?;
     let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec)).map_err(LibError::new)?;
-    let opts = translation_options(ec, &src, &file, persist)?;
-    let tr = translate(&src, &file, &vocab, &opts).map_err(|d| translation_error(&d))?;
-    // the model with its definition, also when the definition comes from the database (Language.md 11.4)
-    let mut ir = MathIr::from_seed_xml(&tr.xml).map_err(LibError::new)?;
-    for part in &tr.stored_xml {
-        for (entity, recs) in MathIr::from_seed_xml(part).map_err(LibError::new)?.entities {
-            for (key, attrs) in recs {
-                ir.insert_record(entity.clone(), key, attrs);
+    let (ir, text, smap) = match &stored_id {
+        Some(id) => {
+            if ["text", "location"].iter().any(|n| matches!(parameters.get(*n), Some(Value::String(s)) if !s.is_empty())) {
+                return Err(LibError::new("exactly one of `text`, `location`, or `mathModelId` must be provided"));
             }
+            (stored_model(ec, id)?, None, None)
         }
-    }
-    let mut smap = tr.source_map.entries.clone();
-    smap.extend(tr.stored_map.entries.clone());
-    let fail = |e: MathError| LibError::new(located(&e, &smap));
+        None => {
+            let (src, file) = read_source(ec, parameters, true)?;
+            let opts = translation_options(ec, &src, &file, persist)?;
+            let tr = translate(&src, &file, &vocab, &opts).map_err(|d| translation_error(&d))?;
+            // the model with its definition, also when the definition comes from the database (Language.md 11.4)
+            let ir = translation_ir(&tr)?;
+            let mut smap = tr.source_map.entries.clone();
+            smap.extend(tr.stored_map.entries.clone());
+            (ir, Some((src, file, tr)), Some(smap))
+        }
+    };
+    let smap = smap.as_ref();
+    let fail = |e: MathError| LibError::new(placed(&e, smap));
 
-    let mut view = ModelView::new(&ir, None).map_err(fail)?;
+    let mut view = ModelView::new(&ir, stored_id.as_deref()).map_err(fail)?;
+    // the structure before the engine: E010–E018 (Language.md 10)
+    math_engines::check::structure(&view).map_err(fail)?;
     // a model without `solved by` is evaluated directly (Language.md 8.6)
     let method = view.method.clone().unwrap_or_else(|| "MmsmDirect".to_string());
     let registry = crate::engines::registry();
@@ -661,9 +742,11 @@ pub fn run_math_model(
     let outputs = if outputs.is_empty() { math_engines::default_outputs(&view) } else { outputs };
     drop(view);
 
-    let source_json = match parameters.get("text") {
-        Some(Value::String(t)) if !t.is_empty() => serde_json::json!({ "text": t }),
-        _ => serde_json::json!({ "location": file }),
+    let source_json = match (&stored_id, parameters.get("text"), &text) {
+        (Some(id), _, _) => serde_json::json!({ "mathModelId": id }),
+        (None, Some(Value::String(t)), _) if !t.is_empty() => serde_json::json!({ "text": t }),
+        (None, _, Some((_, file, _))) => serde_json::json!({ "location": file }),
+        _ => serde_json::Value::Null,
     };
     let run_parameters = serde_json::json!({
         "source": source_json,
@@ -680,29 +763,38 @@ pub fn run_math_model(
             .find(|a| a.get("mathModelDefId") == Some(&def_id))
             .and_then(|a| a.get("contentHash")),
     });
-    // with persist, the model and the run in one transaction (Language.md 11.3); without, nothing is written
-    let record_id = if persist {
-        let _authz = ec.disable_authz();
-        let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
-        let dir = component_dir(ec);
-        let id = crate::persist::write_translation(&facade, &dir, &src, &tr, &file, replace, || {
-            write_value(
-                ec,
-                "moqui.math.MathModelRun",
-                &[
-                    ("mathModelId", Value::string(&model_id)),
-                    ("startTime", now()),
-                    ("parameters", Value::string(run_parameters.to_string())),
-                    ("messages", Value::string(format!("engine {engine}, metodo {method}: in corso"))),
-                ],
-                true,
-            )
-        })?;
-        run_event(ec, &id, 1, "MmetStart", "avviata", &format!("engine {engine}, metodo {method}"))?;
-        Some(id)
-    } else {
-        None
+    let start_run = || {
+        write_value(
+            ec,
+            "moqui.math.MathModelRun",
+            &[
+                ("mathModelId", Value::string(&model_id)),
+                ("startTime", now()),
+                ("parameters", Value::string(run_parameters.to_string())),
+                ("messages", Value::string(format!("engine {engine}, metodo {method}: in corso"))),
+            ],
+            true,
+        )
     };
+    // with persist, the model and the run in one transaction (Language.md 11.3); a stored model's run is always
+    // recorded (11.5); from text without persist, nothing is written
+    let record_id = match (&text, persist) {
+        (Some((src, file, tr)), true) => {
+            let _authz = ec.disable_authz();
+            let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
+            let dir = component_dir(ec);
+            Some(crate::persist::write_translation(&facade, &dir, src, tr, file, replace, start_run)?)
+        }
+        (None, _) => {
+            let _authz = ec.disable_authz();
+            Some(start_run()?)
+        }
+        (Some(_), false) => None,
+    };
+    if let Some(id) = &record_id {
+        run_event(ec, id, 1, "MmetStart", "avviata", &format!("engine {engine}, metodo {method}"))?;
+    }
+    let recorded = record_id.is_some();
     let started = Instant::now();
     let run_id = record_id.clone().unwrap_or_else(tmp_run_id);
     // a failed run's text names the run when there is one (Language.md 10)
@@ -726,7 +818,7 @@ pub fn run_math_model(
     };
     let summary = format!("engine {engine}, metodo {method}");
     // a failed run: its text, its event and, for a run error with a code, what MathModelRun.errors keeps
-    let diverged = |e: &MathError| (located(e, &smap), "MmetDiverged", e.code.map(|_| stored_error(e, &smap)));
+    let diverged = |e: &MathError| (placed(e, smap), "MmetDiverged", e.code.map(|_| stored_error(e, smap)));
     let outcome = (|| -> Result<Outputs, (String, &'static str, Option<String>)> {
         if in_worker {
             // the worker's engine: Compile/Execute through the supervisor, files in the run's directory
@@ -800,7 +892,7 @@ pub fn run_math_model(
         let tensor_id = format!("{run_id}_Out_{}", n + 1);
         let shape = format!("[{}]", t.shape.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(","));
         // without persist the results are in the response only (Language.md 11.1)
-        let write = |entity: &str, fields: &[(&str, Value)]| match persist {
+        let write = |entity: &str, fields: &[(&str, Value)]| match recorded {
             true => write_value(ec, entity, fields, false).map(drop),
             false => Ok(()),
         };
@@ -876,7 +968,7 @@ pub fn run_math_model(
         messages.push_str("; ");
         messages.push_str(m);
     }
-    if persist {
+    if recorded {
         let stored = serde_json::Value::Object(stored).to_string();
         finish_run(ec, &run_id, started, "MmetCompleted", None, &messages, Some(&stored))?;
     }

@@ -126,8 +126,12 @@ impl Plan for ClarabelPlan {
         for r in &relations {
             for g in &r.g.data {
                 if g.degree() > 1 {
-                    return Err(MathError::at(
-                        "vincolo non lineare: Clarabel accetta vincoli lineari",
+                    return Err(MathError::coded(
+                        "E013",
+                        format!(
+                            "vincolo non lineare (Transformation {}): Clarabel accetta vincoli lineari",
+                            r.record
+                        ),
                         &r.record,
                     ));
                 }

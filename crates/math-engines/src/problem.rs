@@ -130,7 +130,16 @@ impl<'v, 'a> Problem<'v, 'a> {
                 let sense = match ty.as_deref() {
                     Some("TtMinimize") => Sense::Minimize,
                     Some("TtMaximize") => Sense::Maximize,
-                    other => return Err(MathError::at(format!("obiettivo di tipo {other:?}"), &t)),
+                    other => {
+                        return Err(MathError::coded(
+                            "E013",
+                            format!(
+                                "obiettivo Transformation {t} di tipo {}: l'engine vuole TtMinimize o TtMaximize",
+                                other.unwrap_or("nessuno")
+                            ),
+                            &t,
+                        ));
+                    }
                 };
                 Some((sense, t))
             }
@@ -183,8 +192,9 @@ impl<'v, 'a> Problem<'v, 'a> {
             .ok_or_else(|| MathError::at("obiettivo senza espressione", t))?;
         let v = ev.operand(&op)?;
         if v.data.len() != 1 {
-            return Err(MathError::at(
-                format!("l'obiettivo non è uno scalare: forma {:?}", v.shape),
+            return Err(MathError::coded(
+                "E014",
+                format!("Transformation {t}: l'obiettivo non è uno scalare, forma {:?}", v.shape),
                 t,
             ));
         }
@@ -212,8 +222,9 @@ impl<'v, 'a> Problem<'v, 'a> {
                 .cloned()
                 .unwrap_or_default();
             if ty != "TtCumulative" {
-                return Err(MathError::at(
-                    format!("vincolo globale di tipo {ty} non supportato"),
+                return Err(MathError::coded(
+                    "E013",
+                    format!("vincolo globale di tipo {ty} non supportato (Transformation {id})"),
                     id,
                 ));
             }
@@ -290,18 +301,33 @@ impl<'v, 'a> Problem<'v, 'a> {
             .and_then(|a| a.get("transformationTypeEnumId"))
             .cloned()
             .unwrap_or_default();
+        if !crate::check::RELATIONS.contains(&ty.as_str()) {
+            return Err(MathError::coded(
+                "E013",
+                format!("vincolo di tipo {ty} non supportato (Transformation {id}): serve una relazione"),
+                id,
+            ));
+        }
         let ops = self.view.operands(id).to_vec();
         let side = |pred: &dyn Fn(&str) -> bool| ops.iter().find(|o| pred(&o.role)).cloned();
         let (Some(l), Some(r)) = (
             side(&|r: &str| r.contains("Left")),
             side(&|r: &str| r.contains("Right")),
         ) else {
-            return Err(MathError::at(format!("{ty}: servono due lati"), id));
+            return Err(MathError::coded(
+                "E010",
+                format!("Transformation {id} ({ty}): servono due lati"),
+                id,
+            ));
         };
         if ty == "TtAnd" {
             for o in [l, r] {
                 let Operand::Transformation(t) = &o.operand else {
-                    return Err(MathError::at("TtAnd di un operando che non è una relazione", id));
+                    return Err(MathError::coded(
+                        "E013",
+                        format!("Transformation {id} (TtAnd): un operando non è una relazione"),
+                        id,
+                    ));
                 };
                 self.relation(ev, t, out)?;
             }
@@ -309,14 +335,21 @@ impl<'v, 'a> Problem<'v, 'a> {
         }
         let (a, b) = (ev.operand(&l)?, ev.operand(&r)?);
         let diff = |x: &Tens<T>, y: &Tens<T>| -> Result<Tens<T>, MathError> {
-            let shape = crate::tensor::broadcast_shape(&x.shape, &y.shape).map_err(|m| MathError::at(m, id))?;
+            let unfit = || {
+                MathError::coded(
+                    "E014",
+                    format!(
+                        "Transformation {id} ({ty}): forme {:?} e {:?} non confrontabili",
+                        x.shape, y.shape
+                    ),
+                    id,
+                )
+            };
+            let shape = crate::tensor::broadcast_shape(&x.shape, &y.shape).map_err(|_| unfit())?;
             let n: usize = shape.iter().product();
             let pick = |t: &Tens<T>, i: usize| t.data[if t.data.len() == 1 { 0 } else { i }].clone();
             if (x.data.len() != 1 && x.data.len() != n) || (y.data.len() != 1 && y.data.len() != n) {
-                return Err(MathError::at(
-                    format!("forme {:?} e {:?} non confrontabili", x.shape, y.shape),
-                    id,
-                ));
+                return Err(unfit());
             }
             let data = (0..n)
                 .map(|i| pick(x, i).sub(&pick(y, i)))
@@ -331,7 +364,13 @@ impl<'v, 'a> Problem<'v, 'a> {
             "TtGreaterThan" => (diff(&b, &a)?, Rel::Less),
             "TtEquality" => (diff(&a, &b)?, Rel::Equal),
             "TtNotEqual" => (diff(&a, &b)?, Rel::NotEqual),
-            other => return Err(MathError::at(format!("vincolo di tipo {other} non supportato"), id)),
+            other => {
+                return Err(MathError::coded(
+                    "E013",
+                    format!("vincolo di tipo {other} non supportato (Transformation {id})"),
+                    id,
+                ));
+            }
         };
         out.push(Relation {
             g,

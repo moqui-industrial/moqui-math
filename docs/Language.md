@@ -497,6 +497,46 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E005` | An element `x_{m}` at a member the run's set does not have | `E005 x_{premium}: premium non è un membro di J (standard, deluxe)` |
 | `E006` | A member repeated in the `inputs` | `E006 J: standard ripetuto` |
 | `E007` | A block `∀` over a set not declared `ordered` received from the data | not reachable yet: the translator refuses such a block (`M010`, 8.7) |
+| `E010` | A role the operation's type needs is missing (table below), or the parameter it reads by `ParameterDef` (`PowExponent`) | `E010 Transformation MatrixAlgebra_C (TtMatrixProduct): manca il ruolo TotRight…` |
+| `E011` | An operand, or a link of the model's `MathModelData`, names a record that is not there | `E011 TransformationOperand MatrixAlgebra_C/1: la Matrix X non esiste` |
+| `E012` | A cycle in the DAG, with its path | `E012 ciclo: LpModel_c0_Op_0 → LpModel_c0 → LpModel_c0_Op_0` |
+| `E013` | An operation the chosen engine does not run, or not where it stands (an objective that is not `TtMinimize` or `TtMaximize`, a constraint that is not a relation), or of a degree it does not solve (a non-linear constraint for Clarabel, a polynomial of degree above 2) | `E013 engine MmsmClarabel non supporta TtSobel (Transformation Vision_edges)` |
+| `E014` | Shapes that do not fit the operation, a `ReductionDim` that is not an axis of its operand (also a fraction), or an objective that is not a scalar | `E014 Transformation MatrixAlgebra_C (TtMatrixProduct): forme [2, 3] e [2, 2] non compatibili` |
+| `E015` | A parameter, vector, matrix or tensor with no value that is not an unknown: not in the `inputs`, the model or the definition | `E015 Parameter LpModel_c0_Op_1 senza valore` |
+| `E016` | A `mathModelId` that is not in the database | `E016 mathModelId pippo non trovato` |
+| `E017` | A role repeated, or a role the operation's type does not have | `E017 Transformation MatrixAlgebra_C (TtMatrixProduct): ruolo TotLeft ripetuto` |
+| `E018` | A record computed by more than one transformation (`resultParameterId`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`): which one gives its value is not said | `E018 Parameter Plan_total is computed by 2 transformations: Plan_a, Plan_b` |
+
+**The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
+from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed
+twice (`E018`), the roles of each `Transformation` (`E017`, then `E010`) and the DAG (`E012`); then the engine's
+operations (`E013`). Shapes (`E014`) and values (`E015`) are checked as the engine reads them. A
+translation never fails them (a test runs the checks on every file of the corpus): they are for records written or
+changed by hand (11.5). An operand of an enumeration (`TotEnumValue`, `TotIndex`) is checked by its operation, not
+by `E011`: a norm's kind is a seed record, a member is `E005`.
+
+The roles of each operation; a role written `TotLeft…` is any of `TotLeft`, `TotLeftTensor`, `TotLeftMatrix`,
+`TotLeftVector` (and so `TotRight…`, `TotKernel…`, `TotBias…`), and two of one family are a repeated role (`E017`).
+`TotParameter` may be repeated: the parameters of an operation are told apart by their `ParameterDef`. An
+operation not in the table is checked by its engine only.
+
+| Operations | Needed (`E010`) | Also allowed |
+| --- | --- | --- |
+| `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtMatrixProduct`, `TtVectorDot`, `TtTensorOuter`, `TtLessEqual`, `TtLessThan`, `TtGreaterEqual`, `TtGreaterThan`, `TtEquality`, `TtNotEqual`, `TtAnd` | `TotLeft…`, `TotRight…` | — |
+| `TtTensorNeg`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`, `TtMatrixTranspose`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtMinimize`, `TtMaximize`, `TtTimeDerivative` | `TotSingle` | — |
+| `TtTensorPow` | `TotSingle`, `TotParameter` | — |
+| `TtTensorSum`, `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtPositionalEncoding`, `TtRotaryEmbedding`, `TtSvdTruncated`, `TtTensorDecomp`, `TtGradient`, `TtDivergence`, `TtLaplacian`, `TtLinearMap`, `TtOpaqueFunction`, `TtGaussianBlur`, `TtSobel` | `TotSingle` | `TotParameter` |
+| `TtTensorElement` | `TotSingle`, `TotIndex` | — |
+| `TtNorm` | `TotSingle` | `TotEnumValue` |
+| `TtAffine` | `TotSingle`, `TotKernel…` | `TotBias…` |
+| `TtEmbedding`, `TtFilter2D` | `TotSingle`, `TotKernel…` | `TotParameter` |
+| `TtLayerNorm`, `TtRMSNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotParameter` |
+| `TtMultiHeadAttention` | `TotSingle`, `TotQueryKernel`, `TotKeyKernel`, `TotValueKernel`, `TotOutputKernel` | `TotQueryBias`, `TotKeyBias`, `TotValueBias`, `TotOutputBias`, `TotMaskTensor`, `TotParameter` |
+| `TtScaledDotProductAttention` | `TotSingle`, `TotKeyTensor`, `TotValueTensor` | `TotQueryTensor`, `TotMaskTensor`, `TotParameter` |
+| `TtCumulative` | `TotSingle`, `TotDuration`, `TotDemand`, `TotCapacity` | — |
+
+The DAG of `E012` has an edge from a transformation to each one it reads: an operand that is a `Transformation`, or a
+`Parameter`, `Vector`, `Matrix` or `Tensor` that a transformation computes (`resultParameterId`, …).
 
 In the `inputs` a set is a list of names (its order is `sequenceNum`); data on sets are a list aligned to the
 members (a list of lists for a matrix) or a map by member name (a map of maps), which does not depend on the order
@@ -510,7 +550,7 @@ of the keys. The `inputs` win over the `where` and are never written to the data
 | --- | --- | --- | --- |
 | `run#MathModel` from text, `persist` absent or `false` | nothing | none | in the response only; large ones under `run-root/tmp-<uuid>/`, with their `location` |
 | `run#MathModel` from text, `persist=true` | definition and model (11.3) | yes | response, and a `MathModelData` per result with `generatedByRunId` |
-| `run#MathModel` with `mathModelId` | the run and its results only | yes | as above (phase 2, section 5) |
+| `run#MathModel` with `mathModelId` | the run and its results only | yes | as above (11.5) |
 | `load#Math`, `persist=true` | definition and model | — | — |
 | `load#Math`, `persist=false` | nothing: translation checked, ids returned | — | — |
 
@@ -589,7 +629,9 @@ part of a closure, even when a field names them. Every record the translator wri
   default group that then fails leaves one more version of the source, which no model's `contentHash` names.
 - A text whose `model` names a definition the text does not have takes it from the database: the source at the
   `contentLocation` of its `<Def>_Source`, whose `sha256` must be its `contentHash`. Of that source only the
-  `definition <Def>` block is used. This holds for every service (`check#Math`, `translate#Math`, `load#Math`,
+  `definition <Def>` block is used. A `model` that names another model of the same text (`model CavityFvm ≔
+  CavityIcoFoam`) stands on that model, not on the database. This holds for every service (`check#Math`,
+  `translate#Math`, `load#Math`,
   `run#MathModel`). Errors: `definizione <Def> non trovata: né nel testo né nel database`; `il sorgente di <Def> in
   <location> non corrisponde al suo contentHash` (also for a definition persisted before this rule, whose
   `contentLocation` is a file name: persist it again with `replace=true`).
@@ -597,3 +639,35 @@ part of a closure, even when a field names them. Every record the translator wri
   models only, and `replace=true` deletes the closure of the models but for the records of the definition (those
   the translation of its block gives). Many models, in many files, can so share one definition.
 
+
+### 11.5 Running a model from the database (`mathModelId`)
+
+- `run#MathModel` with `mathModelId` (one of `text`, `location`, `mathModelId`) runs the model as the database has
+  it: the records of its closure (11.2), read at every call. The component keeps no IR by `mathModelId`, so a record
+  changed by hand is what the next run runs. `inputs` and `outputs` are those of a run from text.
+- The run is always recorded (11.1): a `MathModelRun` and its results, with `MATH_MODEL_RUN` only. `persist` does not
+  apply; `replace=true` is an error (`replace=true con mathModelId: non c'è un testo da scrivere`). The run's
+  `parameters` have `"source": {"mathModelId": "<id>"}` and the `contentHash` of the definition as stored.
+- A `mathModelId` not in the database is `E016`. The records of a closure have no `.math` place: an error names its
+  record in its stead, `[run <runId>: ]<record>: E0xx: <message>`, and `MathModelRun.errors` has `"record"` in place
+  of `"at"`.
+- The structure is checked before the engine (`E010`–`E018`, section 10): a model with a missing or dangling
+  operand, a record computed twice, a cycle, an operation its engine does not run, shapes that do not fit or a
+  parameter without value is an error naming the record, never a panic, a loop or a number. A test mutates the models of the corpus at random
+  (an operand taken out, a type changed, an operand pointing at nothing, a cycle) and checks that each run ends, in
+  less than a second, with a result or with one of these codes.
+- `read#MathModel` gives a stored model's closure as seed XML (`xmlText`) and in canonical form (`canonical`);
+  `load#Math` gives the canonical form of the translation it wrote (`canonical`, with the definitions it took from
+  the database), so what is written and what is read back are compared without translating again. A test loads
+  every model of the corpus with `persist=true` and checks that the two are the same, and every oracle gives the
+  same results from its text and from its `mathModelId`.
+- The canonical form (`MathIr::canonical_json`) is the same for two IRs that mean the same: it leaves out what the
+  database adds or keeps in its own way, and nothing else:
+  - `lastUpdatedStamp` and `createdStamp`, which the entity facade writes;
+  - the fields whose default the database fills at the write (`userId`, `contentDate`, `fromDate`, `startTime`,
+    `eventTimestamp`, `observedDate`), always;
+  - a field equal to its entity's literal default (`sequenceNum` 1, `axis1` 0, `axis2` 1, `axisOffset`,
+    `extractionOffset`, `lowerBand`, `upperBand` 0, the indicators `N`), as if absent;
+  - numbers, written once (`7`, `7.0`, `007` and `7.000` are `7`), as text, so that two different numbers never
+    read as one; the value of a field whose name ends in `Id` is a name and is never read as a number;
+  - the order of records and fields, which the IR already sorts.

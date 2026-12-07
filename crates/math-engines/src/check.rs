@@ -1,0 +1,237 @@
+//! The structure of a model's records, checked before the engine (Language.md 10, `E010`–`E018`): operands and
+//! links that name records that are there, the roles each operation needs and allows, and a DAG without cycles.
+
+use crate::MathError;
+use crate::model::ModelView;
+use std::collections::BTreeMap;
+
+/// The roles of one operand of an operation: any one of them.
+type Slot = &'static [&'static str];
+
+const LEFT: Slot = &["TotLeft", "TotLeftTensor", "TotLeftMatrix", "TotLeftVector"];
+const RIGHT: Slot = &["TotRight", "TotRightTensor", "TotRightMatrix", "TotRightVector"];
+const SINGLE: Slot = &["TotSingle"];
+const PARAMETER: Slot = &["TotParameter"];
+const INDEX: Slot = &["TotIndex"];
+const ENUM_VALUE: Slot = &["TotEnumValue"];
+const KERNEL: Slot = &["TotKernel", "TotKernelTensor", "TotKernelMatrix", "TotKernelVector"];
+const BIAS: Slot = &["TotBias", "TotBiasTensor", "TotBiasMatrix", "TotBiasVector"];
+
+/// The relations: a constraint is one of them (`TtAnd` of two for a chain `a ≤ x ≤ b`).
+pub const RELATIONS: [&str; 7] = [
+    "TtLessEqual",
+    "TtLessThan",
+    "TtGreaterEqual",
+    "TtGreaterThan",
+    "TtEquality",
+    "TtNotEqual",
+    "TtAnd",
+];
+
+/// The roles an operation needs and the ones it also allows (the table of Language.md 10); `None` for an operation
+/// its engine alone checks.
+fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
+    Some(match ty {
+        "TtTensorAdd" | "TtTensorSub" | "TtTensorMul" | "TtTensorDiv" | "TtMatrixProduct" | "TtVectorDot"
+        | "TtTensorOuter" => (&[LEFT, RIGHT], &[]),
+        relation if RELATIONS.contains(&relation) => (&[LEFT, RIGHT], &[]),
+        "TtTensorNeg"
+        | "TtTensorSqrt"
+        | "TtTensorExp"
+        | "TtTensorLog"
+        | "TtTensorCos"
+        | "TtTensorSin"
+        | "TtTensorTanh"
+        | "TtTensorAbs"
+        | "TtMatrixTranspose"
+        | "TtDiagExtract"
+        | "TtMatrixUpperTriang"
+        | "TtMatrixBandExtract"
+        | "TtBlockMatrixExtr"
+        | "TtMinimize"
+        | "TtMaximize"
+        | "TtTimeDerivative" => (&[SINGLE], &[]),
+        "TtTensorPow" => (&[SINGLE, PARAMETER], &[]),
+        "TtTensorSum"
+        | "TtTensorReLu"
+        | "TtTensorGelu"
+        | "TtTensorSilu"
+        | "TtTensorSigmoid"
+        | "TtTensorSoftmax"
+        | "TtPositionalEncoding"
+        | "TtRotaryEmbedding"
+        | "TtSvdTruncated"
+        | "TtTensorDecomp"
+        | "TtGradient"
+        | "TtDivergence"
+        | "TtLaplacian"
+        | "TtLinearMap"
+        | "TtOpaqueFunction"
+        | "TtGaussianBlur"
+        | "TtSobel" => (&[SINGLE], &[PARAMETER]),
+        "TtTensorElement" => (&[SINGLE, INDEX], &[]),
+        "TtNorm" => (&[SINGLE], &[ENUM_VALUE]),
+        "TtAffine" => (&[SINGLE, KERNEL], &[BIAS]),
+        "TtEmbedding" | "TtFilter2D" => (&[SINGLE, KERNEL], &[PARAMETER]),
+        "TtLayerNorm" | "TtRMSNorm" => (&[SINGLE], &[KERNEL, BIAS, PARAMETER]),
+        "TtMultiHeadAttention" => (
+            &[
+                SINGLE,
+                &["TotQueryKernel"],
+                &["TotKeyKernel"],
+                &["TotValueKernel"],
+                &["TotOutputKernel"],
+            ],
+            &[
+                &["TotQueryBias"],
+                &["TotKeyBias"],
+                &["TotValueBias"],
+                &["TotOutputBias"],
+                &["TotMaskTensor"],
+                PARAMETER,
+            ],
+        ),
+        "TtScaledDotProductAttention" => (
+            &[SINGLE, &["TotKeyTensor"], &["TotValueTensor"]],
+            &[&["TotQueryTensor"], &["TotMaskTensor"], PARAMETER],
+        ),
+        "TtCumulative" => (&[SINGLE, &["TotDuration"], &["TotDemand"], &["TotCapacity"]], &[]),
+        _ => return None,
+    })
+}
+
+/// A slot's name in a message: `TotLeft…` for a family.
+fn slot_name(slot: Slot) -> String {
+    if slot.len() > 1 {
+        format!("{}…", slot[0])
+    } else {
+        slot[0].to_string()
+    }
+}
+
+/// The fields that point at a record, with its entity and how a message names it.
+const POINTERS: [(&str, &str, &str); 5] = [
+    ("Transformation", "moqui.math.Transformation", "la Transformation"),
+    ("Parameter", "moqui.math.Parameter", "il Parameter"),
+    ("Vector", "moqui.math.Vector", "il Vector"),
+    ("Matrix", "moqui.math.Matrix", "la Matrix"),
+    ("Tensor", "moqui.math.Tensor", "il Tensor"),
+];
+
+fn records<'a>(view: &ModelView<'a>, entity: &str) -> impl Iterator<Item = (&'a String, &'a BTreeMap<String, String>)> {
+    view.ir.entities.get(entity).into_iter().flat_map(|m| m.iter())
+}
+
+/// `E011`: an operand, or a link of the model's `MathModelData`, that names a record not there.
+fn dangling(view: &ModelView<'_>) -> Result<(), MathError> {
+    let missing = |a: &BTreeMap<String, String>, prefix: &str| {
+        POINTERS.iter().find_map(|(name, entity, said)| {
+            let field = if prefix.is_empty() {
+                let mut f = name.to_string();
+                f[..1].make_ascii_lowercase();
+                f + "Id"
+            } else {
+                format!("{prefix}{name}Id")
+            };
+            a.get(&field)
+                .filter(|id| view.record(entity, id).is_none())
+                .map(|id| format!("{said} {id} non esiste"))
+        })
+    };
+    for (_, a) in records(view, "moqui.math.TransformationOperand") {
+        if let Some(m) = missing(a, "operand") {
+            let tid = a.get("transformationId").cloned().unwrap_or_default();
+            let index = a.get("operandIndex").cloned().unwrap_or_default();
+            return Err(MathError::coded(
+                "E011",
+                format!("TransformationOperand {tid}/{index}: {m}"),
+                &tid,
+            ));
+        }
+    }
+    for (id, a) in records(view, "moqui.math.MathModelData") {
+        if a.get("mathModelId") == Some(&view.model_id)
+            && !a.contains_key("generatedByRunId")
+            && let Some(m) = missing(a, "")
+        {
+            return Err(MathError::coded("E011", format!("MathModelData {id}: {m}"), id));
+        }
+    }
+    Ok(())
+}
+
+/// The fields of `Transformation` that name the record it computes, with that record's kind.
+const RESULTS: [(&str, &str); 5] = [
+    ("resultParameterId", "Parameter"),
+    ("resultVectorId", "Vector"),
+    ("resultMatrixId", "Matrix"),
+    ("resultTensorId", "Tensor"),
+    ("resultFunctionId", "ApproximatedFunction"),
+];
+
+/// `E018`: a record that more than one transformation computes, since which one gives its value is not said.
+fn computed_once(view: &ModelView<'_>) -> Result<(), MathError> {
+    let mut by: BTreeMap<(&str, &str), Vec<&str>> = BTreeMap::new();
+    for (id, a) in records(view, "moqui.math.Transformation") {
+        for (field, kind) in RESULTS {
+            if let Some(r) = a.get(field).filter(|r| !r.is_empty()) {
+                by.entry((kind, r.as_str())).or_default().push(id);
+            }
+        }
+    }
+    match by.into_iter().find(|(_, ts)| ts.len() > 1) {
+        Some(((kind, r), ts)) => Err(MathError::coded(
+            "E018",
+            format!(
+                "{kind} {r} is computed by {} transformations: {}",
+                ts.len(),
+                ts.join(", ")
+            ),
+            ts[0],
+        )),
+        None => Ok(()),
+    }
+}
+
+/// `E017`, then `E010`: the roles of each transformation against the table.
+fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
+    for (id, a) in records(view, "moqui.math.Transformation") {
+        let ty = a
+            .get("transformationTypeEnumId")
+            .map(String::as_str)
+            .unwrap_or_default();
+        let Some((needed, allowed)) = roles(ty) else { continue };
+        let at = |m: String| MathError::coded("E017", format!("Transformation {id} ({ty}): {m}"), id);
+        let mut seen: Vec<Slot> = Vec::new();
+        for o in view.operands(id) {
+            let Some(slot) = needed.iter().chain(allowed).find(|s| s.contains(&o.role.as_str())) else {
+                return Err(at(format!("ruolo {} sconosciuto per {ty}", o.role)));
+            };
+            if seen.contains(slot) && *slot != PARAMETER {
+                return Err(at(format!("ruolo {} ripetuto", o.role)));
+            }
+            seen.push(slot);
+        }
+        if let Some(slot) = needed.iter().find(|s| !seen.contains(s)) {
+            return Err(MathError::coded(
+                "E010",
+                format!("Transformation {id} ({ty}): manca il ruolo {}", slot_name(slot)),
+                id,
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The structure of the records `view` runs (Language.md 10): `E011`, `E018`, `E017`, `E010` and `E012`, before
+/// the engine.
+pub fn structure(view: &ModelView<'_>) -> Result<(), MathError> {
+    dangling(view)?;
+    computed_once(view)?;
+    roles_of(view)?;
+    let all: Vec<String> = records(view, "moqui.math.Transformation")
+        .map(|(id, _)| id.clone())
+        .collect();
+    view.topological(&all)?;
+    Ok(())
+}

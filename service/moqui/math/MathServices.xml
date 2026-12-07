@@ -46,6 +46,8 @@
             <parameter name="mathModelDefIds" type="List"/>
             <parameter name="mathModelIds" type="List"/>
             <parameter name="diagnostics" type="List"/>
+            <parameter name="canonical"><description>The canonical form of the translation (with persist=true, of what
+                was written), to compare with read#MathModel (Language.md 11.5).</description></parameter>
         </out-parameters>
     </service>
 
@@ -56,7 +58,10 @@
             written: no MathModelRun, results in the response only (Language.md 11.1). With persist=true the model and
             the MathModelRun are written in one transaction (replace=true as on load#Math), the run's state is in its
             MathModelEvent rows and each result a MathModelData with generatedByRunId; each of those records is written
-            in its own transaction, so that a failed run keeps its state and message.</description>
+            in its own transaction, so that a failed run keeps its state and message. With mathModelId the model is the
+            one in the database, read at every call (Language.md 11.5): the run is always recorded, replace=true is an
+            error, and an error names its record in place of the .math place. Every run checks the model's structure
+            before the engine (E010-E018, Language.md 10).</description>
         <implements service="moqui.math.MathServices.define#MathSourceParameters"/>
         <in-parameters>
             <parameter name="persist" type="Boolean" default-value="false"/>
@@ -72,6 +77,18 @@
             <parameter name="engine"/>
             <parameter name="status"/>
             <parameter name="diagnostics" type="List"/>
+        </out-parameters>
+    </service>
+
+    <service verb="read" noun="MathModel" type="rust" location="moqui_math::services::read_math_model">
+        <description>A stored model as the database has it: the records of its closure (Language.md 11.2) as
+            entity-facade-xml, and their canonical form (Language.md 11.5). E016 when there is no such model.</description>
+        <in-parameters>
+            <parameter name="mathModelId" required="true"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="xmlText"/>
+            <parameter name="canonical"/>
         </out-parameters>
     </service>
 

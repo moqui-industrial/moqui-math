@@ -48,11 +48,13 @@ pub struct Translation {
 pub fn missing_definitions(src: &str, file: &str) -> Vec<String> {
     let (tokens, _) = lexer::lex(src, file);
     let (ast, _) = parser::parse(&tokens, file);
+    // a definition of the text, or a model of the text that another model stands on (`model B ≔ A`)
     let have: Vec<&String> = ast
         .items
         .iter()
         .filter_map(|i| match i {
             ast::TopItem::Definition(d) => Some(&d.name),
+            ast::TopItem::Model(m) => Some(&m.name),
             _ => None,
         })
         .collect();
@@ -440,6 +442,15 @@ mod tests {
         let xml = translate(src, "r.math", &vocab, &Options::default()).unwrap_or_else(|d| panic!("{d:?}")).xml;
         assert!(xml.contains("parameterCode=\"t\" parameterName=\"t\" minValue=\"0\" maxValue=\"100000000000\""), "{xml}");
         assert!(xml.contains("parameterCode=\"u\" parameterName=\"u\" minValue=\"-0.5\" maxValue=\"30000000\""), "{xml}");
+    }
+
+    /// A model on another model of the same text does not look for a definition in the database (Language.md 11.4):
+    /// `openfoam_cavity.math` has `model CavityFvm ≔ CavityIcoFoam`.
+    #[test]
+    fn a_model_on_a_model_of_the_text_misses_no_definition() {
+        let src = std::fs::read_to_string(component_dir().join("test/math/openfoam_cavity.math")).unwrap();
+        assert!(missing_definitions(&src, "openfoam_cavity.math").is_empty());
+        assert_eq!(missing_definitions("model b ≔ A\nmodel c ≔ b\n", "x.math"), vec!["A".to_string()]);
     }
 
     /// A file with only a model stands on a definition from the database (Language.md 11.4): its records and the

@@ -373,6 +373,29 @@ fn matmul<T: Elem>(a: &Tens<T>, b: &Tens<T>) -> Result<Tens<T>, String> {
     Ok(Tens { shape, data })
 }
 
+/// The shapes [`matmul`] multiplies: `[…, m, k] · [k, n]`, or a vector on either side (Language.md 10, `E014`).
+fn matmul_fits(a: &[usize], b: &[usize]) -> Result<(), String> {
+    let fits = match (a.len(), b.len()) {
+        (1 | 2, 1 | 2) => a[a.len() - 1] == b[0],
+        // a batch of empty matrices would split the data in chunks of 0, which panics
+        (r, 2) if r > 2 => a[r - 1] == b[0] && a[r - 2] * a[r - 1] > 0,
+        _ => false,
+    };
+    match fits {
+        true => Ok(()),
+        false => Err(format!(
+            "forme {a:?} e {b:?} non compatibili per il prodotto matriciale"
+        )),
+    }
+}
+
+/// Two shapes an element-wise operation broadcasts (Language.md 10, `E014`).
+fn broadcast_fits(a: &[usize], b: &[usize]) -> Result<(), String> {
+    crate::tensor::broadcast_shape(a, b)
+        .map(drop)
+        .map_err(|_| format!("forme {a:?} e {b:?} non compatibili"))
+}
+
 fn reduce_sum<T: Elem>(a: &Tens<T>, dim: usize) -> Result<Tens<T>, String> {
     if dim >= a.shape.len() {
         return Err(format!("ReductionDim {dim} oltre il rango {}", a.shape.len()));
@@ -579,10 +602,16 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         let need = |o: Option<OperandRef>, what: &str| {
             o.ok_or_else(|| MathError::at(format!("{ttype}: manca l'operando {what}"), id))
         };
-        let e = |r: Result<Tens<T>, String>| r.map_err(|m| MathError::at(format!("{ttype}: {m}"), id));
+        // what the engine's algebra cannot do (a polynomial of degree above 2 for a quadratic solver): `E013`
+        let e = |r: Result<Tens<T>, String>| {
+            r.map_err(|m| MathError::coded("E013", format!("Transformation {id} ({ttype}): {m}"), id))
+        };
+        // shapes that do not fit the operation (Language.md 10)
+        let shape = |m: String| MathError::coded("E014", format!("Transformation {id} ({ttype}): {m}"), id);
         let binary = |s: &mut Self, f: fn(&T, &T) -> Result<T, String>| -> Result<Tens<T>, MathError> {
             let a = s.operand(&need(left.clone(), "sinistro")?)?;
             let b = s.operand(&need(right.clone(), "destro")?)?;
+            broadcast_fits(&a.shape, &b.shape).map_err(shape)?;
             e(broadcast(&a, &b, f))
         };
         let unary = |s: &mut Self, f: Func| -> Result<Tens<T>, MathError> {
@@ -600,9 +629,13 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
             "TtTensorPow" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
-                let p = self
-                    .param(&ops, "PowExponent")?
-                    .ok_or_else(|| MathError::at("TtTensorPow: manca PowExponent", id))?;
+                let p = self.param(&ops, "PowExponent")?.ok_or_else(|| {
+                    MathError::coded(
+                        "E010",
+                        format!("Transformation {id} (TtTensorPow): manca il parametro PowExponent"),
+                        id,
+                    )
+                })?;
                 e(a.map(|x| x.powf(p)))
             }
             "TtTensorSqrt" => unary(self, Func::Sqrt),
@@ -615,16 +648,14 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtMatrixProduct" => {
                 let a = self.operand(&need(left, "sinistro")?)?;
                 let b = self.operand(&need(right, "destro")?)?;
+                matmul_fits(&a.shape, &b.shape).map_err(shape)?;
                 e(matmul(&a, &b))
             }
             "TtVectorDot" => {
                 let a = self.operand(&need(left, "sinistro")?)?;
                 let b = self.operand(&need(right, "destro")?)?;
                 if a.shape != b.shape {
-                    return Err(MathError::at(
-                        format!("TtVectorDot: forme {:?} e {:?}", a.shape, b.shape),
-                        id,
-                    ));
+                    return Err(shape(format!("forme {:?} e {:?} non compatibili", a.shape, b.shape)));
                 }
                 e(sum_of(a.data.iter().zip(&b.data).map(|(x, y)| x.mul(y))).map(Tens::scalar))
             }
@@ -645,20 +676,21 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let k = self.view.member_index(&member, &vector)?;
                 let a = self.operand(&single)?;
                 if a.shape.len() != 1 || k >= a.data.len() {
-                    return Err(MathError::at(
-                        format!("TtTensorElement: serve un vettore sull'insieme, forma {:?}", a.shape),
-                        id,
-                    ));
+                    return Err(shape(format!("serve un vettore sull'insieme, forma {:?}", a.shape)));
                 }
                 Ok(Tens::scalar(a.data[k].clone()))
             }
             "TtMatrixTranspose" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
-                e(transpose(&a))
+                transpose(&a).map_err(shape)
             }
             "TtTensorSum" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 match self.param(&ops, "ReductionDim")? {
+                    Some(d) if d.fract() != 0.0 => Err(shape(format!("ReductionDim {d} non è un intero"))),
+                    Some(d) if d < 0.0 || d as usize >= a.shape.len() => {
+                        Err(shape(format!("ReductionDim {d} oltre il rango {}", a.shape.len())))
+                    }
                     Some(d) => e(reduce_sum(&a, d as usize)),
                     None => e(sum_of(a.data.iter().cloned().map(Ok)).map(Tens::scalar)),
                 }
@@ -683,10 +715,12 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     Self::role(&ops, |r| r.starts_with("TotKernel")).cloned(),
                     "TotKernel",
                 )?)?;
+                matmul_fits(&x.shape, &w.shape).map_err(shape)?;
                 let y = e(matmul(&x, &w))?;
                 match Self::role(&ops, |r| r.starts_with("TotBias")).cloned() {
                     Some(b) => {
                         let b = self.operand(&b)?;
+                        broadcast_fits(&y.shape, &b.shape).map_err(shape)?;
                         e(broadcast(&y, &b, T::add))
                     }
                     None => Ok(y),
@@ -705,16 +739,17 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                             .map_err(|m| MathError::at(format!("TtNorm: {m}"), id))?;
                         Ok(Tens::scalar(s))
                     }
-                    Some(k) => Err(MathError::at(format!("TtNorm: norma {k} non supportata"), id)),
+                    Some(k) => Err(MathError::coded(
+                        "E013",
+                        format!("Transformation {id} (TtNorm): norma {k} non supportata"),
+                        id,
+                    )),
                 }
             }
             "TtDiagExtract" | "TtMatrixUpperTriang" | "TtMatrixBandExtract" | "TtBlockMatrixExtr" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 let [r, c] = a.shape[..] else {
-                    return Err(MathError::at(
-                        format!("{ttype}: serve una matrice, forma {:?}", a.shape),
-                        id,
-                    ));
+                    return Err(shape(format!("serve una matrice, forma {:?}", a.shape)));
                 };
                 let ext = |entity: &str, field: &str| -> Option<i64> {
                     self.view
@@ -776,10 +811,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                             b("endColBlock")?,
                         );
                         if r1 < r0 || c1 < c0 || r1 >= r || c1 >= c {
-                            return Err(MathError::at(
-                                format!("{ttype}: blocco [{r0}..{r1}, {c0}..{c1}] fuori da {r}×{c}"),
-                                id,
-                            ));
+                            return Err(shape(format!("blocco [{r0}..{r1}, {c0}..{c1}] fuori da {r}×{c}")));
                         }
                         let data = (r0..=r1)
                             .flat_map(|i| (c0..=c1).map(move |j| (i, j)))
@@ -803,9 +835,10 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             | "TtMultiHeadAttention"
             | "TtPositionalEncoding"
             | "TtRotaryEmbedding" => self.numeric_only(id, &ttype, &ops),
-            "" => Err(MathError::at("transformation senza tipo", id)),
-            other => Err(MathError::at(
-                format!("operazione {other} non supportata dall'esecutore di riferimento"),
+            "" => Err(MathError::coded("E013", format!("Transformation {id} senza tipo"), id)),
+            other => Err(MathError::coded(
+                "E013",
+                format!("l'esecutore di riferimento non supporta {other} (Transformation {id})"),
                 id,
             )),
         }
