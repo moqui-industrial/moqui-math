@@ -125,6 +125,7 @@ fn compile(w: &mut Worker, plan: &str, ir: MathIr, dir: &Path) {
         ir,
         run_dir: dir.to_string_lossy().into_owned(),
         defaults,
+        weights: vec![],
     });
     assert!(matches!(r, ResponseKind::Ok { .. }), "{r:?}");
 }
@@ -161,6 +162,7 @@ fn linear_relu_runs_through_the_protocol_as_the_reference() {
     let inputs = write_inputs(&dir, &given);
     let outputs = match w.rpc(RequestKind::Execute {
         plan_id: "p1".into(),
+        run_dir: dir.to_string_lossy().into_owned(),
         inputs,
         outputs: vec!["h".into(), "y".into()],
     }) {
@@ -211,6 +213,7 @@ fn an_engine_error_names_its_transformation() {
     let inputs = write_inputs(&dir, &[("A", values(&[2, 3], 1)), ("B", values(&[4, 2], 2))]);
     match w.rpc(RequestKind::Execute {
         plan_id: "bad".into(),
+        run_dir: dir.to_string_lossy().into_owned(),
         inputs,
         outputs: vec![],
     }) {
@@ -223,6 +226,71 @@ fn an_engine_error_names_its_transformation() {
             assert!(message.contains("do not fit the matrix product"), "{message}");
             assert_eq!(transformation_id.as_deref(), Some("Bad_C"));
         }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The output `y` of one `Execute` of `plan`.
+fn run_y(w: &mut Worker, plan: &str, dir: &Path, inputs: Vec<InputRef>) -> Vec<f64> {
+    match w.rpc(RequestKind::Execute {
+        plan_id: plan.into(),
+        run_dir: dir.to_string_lossy().into_owned(),
+        inputs,
+        outputs: vec!["y".into()],
+    }) {
+        ResponseKind::Ok { outputs } => {
+            read_npy(&std::fs::read(dir.join(&outputs[0].file)).unwrap())
+                .unwrap()
+                .data
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn the_values_a_plan_holds_are_used_by_each_execute_and_an_input_covers_them_for_its_run_only() {
+    let dir = run_dir("resident");
+    let src = std::fs::read_to_string(component().join("test/math/linear_relu.math")).unwrap();
+    let ir = ir_of(&src);
+    // W and b held by the plan, as the data files of a model; x given by each run
+    let weights = write_inputs(&dir, &[("W", values(&[4, 8], 2)), ("b", values(&[8], 3))]);
+    let weights: Vec<InputRef> = weights
+        .into_iter()
+        .map(|r| {
+            let file = format!("w_{}", r.file);
+            std::fs::rename(dir.join(&r.file), dir.join(&file)).unwrap();
+            InputRef { file, ..r }
+        })
+        .collect();
+    let mut w = Worker::start(&dir);
+    let defaults: BTreeMap<String, f64> = vocab().parameter_defaults().into_iter().collect();
+    let r = w.rpc(RequestKind::Compile {
+        plan_id: "linear_relu@k".into(),
+        engine: "MmsmLibTorch".into(),
+        model_id: None,
+        ir,
+        run_dir: dir.to_string_lossy().into_owned(),
+        defaults,
+        weights,
+    });
+    assert!(matches!(r, ResponseKind::Ok { .. }), "{r:?}");
+    let x = write_inputs(&dir, &[("x", values(&[1, 4], 1))]);
+    let first = run_y(&mut w, "linear_relu@k", &dir, x.clone());
+    assert_eq!(run_y(&mut w, "linear_relu@k", &dir, x.clone()), first);
+    // W given by the run: another result, and the plan's W again at the next run
+    let mut covered = x.clone();
+    let other_w = write_inputs(&dir, &[("x", values(&[1, 4], 1)), ("W", values(&[4, 8], 5))]);
+    covered[0] = other_w[0].clone();
+    covered.push(other_w[1].clone());
+    assert_ne!(run_y(&mut w, "linear_relu@k", &dir, covered), first);
+    let x = write_inputs(&dir, &[("x", values(&[1, 4], 1))]);
+    assert_eq!(run_y(&mut w, "linear_relu@k", &dir, x), first);
+    match w.rpc(RequestKind::Ping {}) {
+        ResponseKind::Pong {
+            resident_plans,
+            weight_files_read,
+            ..
+        } => assert_eq!((resident_plans, weight_files_read), (1, 2)),
         other => panic!("{other:?}"),
     }
 }

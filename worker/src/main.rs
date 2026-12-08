@@ -16,13 +16,40 @@ use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, Write};
 use std::path::{Component, Path, PathBuf};
 
+/// A compiled plan, kept until `Release` with its data files' values (docs/Worker.md, Resident plans).
 struct ResidentPlan {
     engine: String,
     model_id: Option<String>,
     ir: MathIr,
-    run_dir: PathBuf,
     #[cfg_attr(not(feature = "libtorch"), allow(dead_code))]
     defaults: BTreeMap<String, f64>,
+    /// The values of the model's data files, read once at `Compile`.
+    weights: math_engines::Inputs,
+}
+
+impl ResidentPlan {
+    fn bytes(&self) -> u64 {
+        self.weights.tensors.values().map(|t| t.data.len() as u64 * 8).sum()
+    }
+}
+
+/// The data files of a `Compile`, each read after its path and sha256 are checked.
+fn read_weights(run_dir: &Path, weights: &[InputRef]) -> Result<math_engines::Inputs, String> {
+    let mut values = math_engines::Inputs::default();
+    for w in weights {
+        let path = verify_path_under(run_dir, &w.file)?;
+        let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", w.file))?;
+        let actual = sha256_hex(&bytes);
+        if actual != w.sha256 {
+            return Err(format!(
+                "sha256 mismatch for {}: expected {}, got {actual}",
+                w.file, w.sha256
+            ));
+        }
+        let t = math_engines::tensor::read_npy(&bytes).map_err(|e| format!("{}: {e}", w.file))?;
+        values.tensors.insert(w.symbol.clone(), t);
+    }
+    Ok(values)
 }
 
 /// The engines this build runs, with the operations each runs. A `Hello` offers an engine only when `Execute` runs
@@ -85,25 +112,44 @@ fn refused(code: &str, message: String, transformation_id: Option<String>) -> Re
 /// run directory, each with its sha256 (docs/Worker.md).
 #[cfg_attr(not(feature = "libtorch"), allow(dead_code))]
 fn tensor_engine(
-    plan: &ResidentPlan,
+    weights: &mut math_engines::Inputs,
+    run_dir: &Path,
     inputs: &[InputRef],
     engine: impl FnOnce(
         &math_engines::Inputs,
     ) -> Result<BTreeMap<String, math_engines::tensor::TensorData>, math_engines::MathError>,
 ) -> ResponseKind {
-    let mut given = math_engines::Inputs::default();
+    // the plan's values with the run's inputs over them, given back to the plan after the run
+    let mut given = std::mem::take(weights);
+    let mut covered = Vec::new();
+    let restore =
+        |weights: &mut math_engines::Inputs, mut given: math_engines::Inputs, covered: Vec<(String, Option<_>)>| {
+            for (symbol, before) in covered {
+                match before {
+                    Some(t) => given.tensors.insert(symbol, t),
+                    None => given.tensors.remove(&symbol),
+                };
+            }
+            *weights = given;
+        };
     for i in inputs {
-        let read = verify_path_under(&plan.run_dir, &i.file)
+        let read = verify_path_under(run_dir, &i.file)
             .and_then(|p| std::fs::read(&p).map_err(|e| format!("{}: {e}", i.file)))
             .and_then(|bytes| math_engines::tensor::read_npy(&bytes).map_err(|e| format!("{}: {e}", i.file)));
         match read {
             Ok(t) => {
-                given.tensors.insert(i.symbol.clone(), t);
+                let before = given.tensors.insert(i.symbol.clone(), t);
+                covered.push((i.symbol.clone(), before));
             }
-            Err(e) => return refused("BAD_INPUT", e, None),
+            Err(e) => {
+                restore(weights, given, covered);
+                return refused("BAD_INPUT", e, None);
+            }
         }
     }
-    let out = match engine(&given) {
+    let out = engine(&given);
+    restore(weights, given, covered);
+    let out = match out {
         Ok(out) => out,
         Err(e) => return refused("ENGINE_ERROR", e.message, e.record),
     };
@@ -111,7 +157,7 @@ fn tensor_engine(
     for (n, (symbol, t)) in out.iter().enumerate() {
         let bytes = math_engines::tensor::write_npy(t);
         let file = format!("out_{n}.npy");
-        if let Err(e) = std::fs::write(plan.run_dir.join(&file), &bytes) {
+        if let Err(e) = std::fs::write(run_dir.join(&file), &bytes) {
             return refused("IO", format!("{file}: {e}"), None);
         }
         refs.push(OutputRef {
@@ -128,10 +174,10 @@ fn tensor_engine(
 /// Runs a compiled plan whose inputs were verified. The case of an OpenFOAM model is validated, so that a case
 /// without its boundary conditions is refused before any launch.
 #[allow(unused_variables)]
-fn execute(plan: &ResidentPlan, inputs: &[InputRef], outputs: &[String]) -> ResponseKind {
+fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs: &[String]) -> ResponseKind {
     #[cfg(feature = "libtorch")]
     if plan.engine == "MmsmLibTorch" {
-        return tensor_engine(plan, inputs, |given| {
+        return tensor_engine(&mut plan.weights, run_dir, inputs, |given| {
             libtorch::run(&plan.ir, plan.model_id.as_deref(), &plan.defaults, given, outputs)
         });
     }
@@ -177,6 +223,7 @@ fn main() {
     let mut stdout = std::io::stdout();
     let mut plans: HashMap<String, ResidentPlan> = HashMap::new();
     let mut cache_hits: u64 = 0;
+    let mut weight_files_read: u64 = 0;
 
     for line_res in stdin.lock().lines() {
         let Ok(line) = line_res else { break };
@@ -226,30 +273,40 @@ fn main() {
                 ir,
                 run_dir,
                 defaults,
-            } => {
-                match plans.entry(plan_id) {
-                    Entry::Occupied(_) => cache_hits += 1,
-                    Entry::Vacant(slot) => {
-                        slot.insert(ResidentPlan {
-                            engine,
-                            model_id,
-                            ir,
-                            run_dir: PathBuf::from(run_dir),
-                            defaults,
-                        });
+                weights,
+            } => match plans.entry(plan_id) {
+                Entry::Occupied(_) => {
+                    cache_hits += 1;
+                    ResponseKind::Ok { outputs: vec![] }
+                }
+                Entry::Vacant(slot) => {
+                    weight_files_read += weights.len() as u64;
+                    match read_weights(&PathBuf::from(run_dir), &weights) {
+                        Ok(values) => {
+                            slot.insert(ResidentPlan {
+                                engine,
+                                model_id,
+                                ir,
+                                defaults,
+                                weights: values,
+                            });
+                            ResponseKind::Ok { outputs: vec![] }
+                        }
+                        Err(message) => refused("SECURITY_OR_HASH_ERROR", message, None),
                     }
                 }
-                ResponseKind::Ok { outputs: vec![] }
-            }
+            },
             RequestKind::Execute {
                 plan_id,
+                run_dir,
                 inputs,
                 outputs,
             } => {
-                if let Some(plan) = plans.get(&plan_id) {
+                let run_dir = PathBuf::from(run_dir);
+                if let Some(plan) = plans.get_mut(&plan_id) {
                     let mut err_msg = None;
                     for inp in &inputs {
-                        match verify_path_under(&plan.run_dir, &inp.file).and_then(|p| verify_sha256(&p, &inp.sha256)) {
+                        match verify_path_under(&run_dir, &inp.file).and_then(|p| verify_sha256(&p, &inp.sha256)) {
                             Ok(()) => {}
                             Err(e) => {
                                 err_msg = Some(e);
@@ -264,7 +321,7 @@ fn main() {
                             transformation_id: None,
                         }
                     } else {
-                        execute(plan, &inputs, &outputs)
+                        execute(plan, &run_dir, &inputs, &outputs)
                     }
                 } else {
                     ResponseKind::Error {
@@ -281,6 +338,8 @@ fn main() {
             RequestKind::Ping {} => ResponseKind::Pong {
                 resident_plans: plans.len(),
                 cache_hits,
+                weight_files_read,
+                resident_bytes: plans.values().map(ResidentPlan::bytes).sum(),
             },
             RequestKind::Shutdown {} => {
                 should_exit = true;

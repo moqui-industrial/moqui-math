@@ -835,23 +835,38 @@ pub fn run_math_model(
     // a failed run: its text, its event and, for a run error with a code, what MathModelRun.errors keeps
     let diverged = |e: &MathError| (placed(e, smap), "MmetDiverged", e.code.map(|_| stored_error(e, smap)));
     let outcome = (|| -> Result<Outputs, (Text, &'static str, Option<String>)> {
-        // the model's data files, checked, for what the inputs do not give (Language.md 8.6, T7.2)
-        let mut inputs = inputs;
-        let loaded = crate::contents::load(&ir, &model_id, &inputs, &conf.data_root, conf.max_tensor_bytes)
-            .map_err(|e| diverged(&e))?;
-        if recorded {
-            for c in &loaded.checksums {
-                write_value(ec, c.entity, &[(c.key, Value::string(&c.id)), ("arrayChecksum", Value::string(&c.value))], false)
-                    .map_err(|e| (text!("${problem}", problem = e), "MmetDiverged", None))?;
+        // the model's data files, checked, for what the inputs do not give (Language.md 8.6, T7.2); a stored model's
+        // record gets the arrayChecksum it did not have
+        let load = |inputs: &Inputs| -> Result<HashMap<String, TensorData>, MathError> {
+            let loaded = crate::contents::load(&ir, &model_id, inputs, &conf.data_root, conf.max_tensor_bytes)?;
+            if recorded {
+                for c in &loaded.checksums {
+                    let fields = [(c.key, Value::string(&c.id)), ("arrayChecksum", Value::string(&c.value))];
+                    write_value(ec, c.entity, &fields, false).map_err(|e| MathError::new(text!("${problem}", problem = e)))?;
+                }
             }
-        }
-        inputs.tensors.extend(loaded.tensors);
+            Ok(loaded.tensors.into_iter().collect())
+        };
+        let mut inputs = inputs;
         if in_worker {
-            // the worker's engine: Compile/Execute through the supervisor, files in the run's directory
+            // the worker's engine: Compile/Execute through the supervisor, files in the run's directory; the plan stays
+            // in the worker under its key, with the data files read once (docs/Worker.md, Resident plans)
             use crate::worker_supervisor::{Job, WorkerFailure};
             let sup = crate::worker_supervisor::supervisor(&conf).map_err(|m| (m, "MmetDiverged", None))?;
+            let material = crate::contents::key_material(&ir, &model_id, &inputs, &conf.data_root, conf.max_tensor_bytes)
+                .map_err(|e| diverged(&e))?;
+            let canonical = serde_json::json!({
+                "ir": &ir,
+                "engine": &engine,
+                "defaults": request.defaults.iter().collect::<BTreeMap<_, _>>(),
+                "data": material,
+            });
+            let plan_id = format!("{model_id}@{}", sha256_hex(canonical.to_string().as_bytes()));
+            let weights = || {
+                load(&inputs).map_err(|e| WorkerFailure::Data { code: e.code, message: e.text, record: e.record })
+            };
             let job = Job {
-                plan_id: run_id.clone(),
+                plan_id,
                 engine: engine.clone(),
                 model_id: Some(model_id.clone()),
                 ir: &ir,
@@ -859,6 +874,7 @@ pub fn run_math_model(
                 outputs: &outputs,
                 defaults: &request.defaults,
                 run_dir: &run_dir,
+                weights: &weights,
             };
             return sup.run(&job, Duration::from_secs(conf.max_run_seconds)).map_err(|f| match f {
                 WorkerFailure::Timeout(_) => (
@@ -875,9 +891,13 @@ pub fn run_math_model(
                         None => MathError::new(message),
                     })
                 }
+                WorkerFailure::Data { code, message, record } => {
+                    diverged(&MathError { code, message: message.to_string(), text: message, record })
+                }
                 other => (other.text(), "MmetDiverged", None),
             });
         }
+        inputs.tensors.extend(load(&inputs).map_err(|e| diverged(&e))?);
         let provider = registry.get(&engine).expect("chosen from the registry");
         let plan = provider.compile(&ir, &request).map_err(|e| diverged(&e))?;
         let budget = RunBudget::new(conf.max_run_seconds, conf.max_tensor_bytes);

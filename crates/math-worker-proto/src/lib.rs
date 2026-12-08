@@ -5,8 +5,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Shared protocol version checked on `Hello`. 2: `Compile` names the engine and the model. 3: `Compile` carries the
-/// seed's `ParameterDef` defaults (ADR 0007), so that the worker's engines read them as the server's do.
-pub const PROTOCOL: u32 = 3;
+/// seed's `ParameterDef` defaults (ADR 0007), so that the worker's engines read them as the server's do. 4: resident
+/// plans (docs/Worker.md, T7.3): `Compile` carries the model's data files, `Execute` its run directory, `Pong` the
+/// files read and the bytes held.
+pub const PROTOCOL: u32 = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -40,6 +42,7 @@ pub enum RequestKind {
         protocol: u32,
     },
     /// `ir` holds the model's records; the worker runs model `model_id` (the only one when absent) on `engine`.
+    /// `plan_id` is the plan's key: a `Compile` of a plan the worker holds changes nothing.
     Compile {
         plan_id: String,
         engine: String,
@@ -50,9 +53,14 @@ pub enum RequestKind {
         /// The seed's defaults by `parameterDefId` (`LayerNormEpsilon`, …), for the parameters a model leaves out.
         #[serde(default, deserialize_with = "numbers")]
         defaults: BTreeMap<String, f64>,
+        /// The model's data files in `run_dir`, read once and kept with the plan.
+        #[serde(default)]
+        weights: Vec<InputRef>,
     },
     Execute {
         plan_id: String,
+        /// Where this run's inputs are and its outputs go.
+        run_dir: String,
         inputs: Vec<InputRef>,
         outputs: Vec<String>,
     },
@@ -98,6 +106,10 @@ pub enum ResponseKind {
     Pong {
         resident_plans: usize,
         cache_hits: u64,
+        /// The data files read by `Compile` since the process started.
+        weight_files_read: u64,
+        /// The bytes of the data files' values the plans hold.
+        resident_bytes: u64,
     },
     Error {
         code: String,
@@ -127,12 +139,18 @@ mod tests {
                     ir: MathIr::new(),
                     run_dir: "/tmp/run1".into(),
                     defaults: BTreeMap::from([("LayerNormEpsilon".into(), 1e-5)]),
+                    weights: vec![InputRef {
+                        symbol: "W".into(),
+                        file: "w_0.npy".into(),
+                        sha256: "def".into(),
+                    }],
                 },
             },
             Request {
                 id: 3,
                 kind: RequestKind::Execute {
                     plan_id: "p1".into(),
+                    run_dir: "/tmp/run2".into(),
                     inputs: vec![InputRef {
                         symbol: "A".into(),
                         file: "A.safetensors".into(),

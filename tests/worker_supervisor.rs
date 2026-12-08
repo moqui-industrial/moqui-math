@@ -1,13 +1,16 @@
 //! The worker supervisor against the fake worker of `examples/fake_worker.rs` (T6.3, Correzioni F): a run through
 //! Compile/Execute with outputs checked by sha256, a crash, a hang killed at the timeout, another protocol version,
-//! two runs in parallel on two processes, tampered outputs, and the stop of an idle process.
+//! two runs in parallel on two processes, tampered outputs, the stop of an idle process, and the resident plans
+//! (T7.3): a plan held is not compiled again nor are its data files read, a changed model is.
 
 use math_engines::Inputs;
 use math_engines::tensor::TensorData;
 use math_ir::MathIr;
 use math_lang::vocab::seed::SeedVocabulary;
 use math_lang::{Options, translate};
-use moqui_math::worker_supervisor::{Job, Supervisor, SupervisorConf, WorkerFailure};
+use moqui_math::worker_supervisor::{Job, MAX_RESIDENT_PLANS, Supervisor, SupervisorConf, Weights, WorkerFailure};
+use std::cell::Cell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -77,8 +80,29 @@ fn run(
     run_dir: &Path,
     timeout: Duration,
 ) -> Result<math_engines::Outputs, WorkerFailure> {
+    let none = || Ok(HashMap::new());
+    run_with(
+        sup,
+        model,
+        &format!("{model}@{}", run_dir.display()),
+        inputs(a),
+        &none,
+        run_dir,
+        timeout,
+    )
+}
+
+/// A run of plan `plan_id` whose data files are `weights`.
+fn run_with(
+    sup: &Supervisor,
+    model: &str,
+    plan_id: &str,
+    inputs: Inputs,
+    weights: Weights<'_>,
+    run_dir: &Path,
+    timeout: Duration,
+) -> Result<math_engines::Outputs, WorkerFailure> {
     let ir = ir(model);
-    let inputs = inputs(a);
     let outputs = vec!["C".to_string()];
     // the seed's defaults, as run#MathModel sends them: numbers inside a tagged request, read by a build of
     // serde_json with arbitrary_precision (this package's)
@@ -86,7 +110,7 @@ fn run(
         .unwrap()
         .parameter_defaults();
     let job = Job {
-        plan_id: format!("{model}-{}", run_dir.display()),
+        plan_id: plan_id.to_string(),
         engine: "MmsmLibTorch".into(),
         model_id: Some(model.into()),
         ir: &ir,
@@ -94,6 +118,7 @@ fn run(
         outputs: &outputs,
         defaults: &defaults,
         run_dir,
+        weights,
     };
     sup.run(&job, timeout)
 }
@@ -219,6 +244,81 @@ fn an_idle_process_is_stopped() {
 /// run `C ≔ A B` reaches the worker through the mounted run root, is computed by LibTorch and read back, each file
 /// checked by sha256. Needs the image of `podman/build-worker.sh`; run with `cargo test --test worker_supervisor
 /// -- --ignored`.
+/// `A` as the model's data file: the values of `a`, counting the reads.
+fn data(a: [f64; 6], reads: &Cell<u32>) -> impl Fn() -> Result<HashMap<String, TensorData>, WorkerFailure> + '_ {
+    move || {
+        reads.set(reads.get() + 1);
+        Ok(HashMap::from([(
+            "A".to_string(),
+            TensorData::new(vec![2, 3], a.to_vec()).unwrap(),
+        )]))
+    }
+}
+
+#[test]
+fn a_plan_held_is_not_compiled_again_and_its_data_files_are_not_read_again() {
+    let sup = supervisor("resident", fake_worker(), 1, Duration::from_secs(60));
+    let t = Duration::from_secs(10);
+    let reads = Cell::new(0);
+    let first = data(A1, &reads);
+    let out = run_with(&sup, "plain", "plain@k1", Inputs::default(), &first, &temp("res-1"), t).unwrap();
+    assert_eq!(out.tensors["C"].data, product(A1));
+    assert_eq!(sup.pongs(), vec![(1, 0, 1, 6 * 8)]);
+    // the same key: no Compile, the data the plan holds (A2 would be read if it were asked for)
+    let second = data(A2, &reads);
+    let out = run_with(&sup, "plain", "plain@k1", Inputs::default(), &second, &temp("res-2"), t).unwrap();
+    assert_eq!(out.tensors["C"].data, product(A1));
+    assert_eq!(reads.get(), 1);
+    assert_eq!(sup.pongs(), vec![(1, 0, 1, 6 * 8)]);
+    // a changed model is another key: compiled again with its files read, the old key released
+    let out = run_with(&sup, "plain", "plain@k2", Inputs::default(), &second, &temp("res-3"), t).unwrap();
+    assert_eq!(out.tensors["C"].data, product(A2));
+    assert_eq!(reads.get(), 2);
+    assert_eq!(sup.pongs(), vec![(1, 0, 2, 6 * 8)]);
+}
+
+#[test]
+fn a_process_keeps_at_most_four_plans_and_a_data_file_that_cannot_be_read_fails_the_run_only() {
+    let sup = supervisor("lru", fake_worker(), 1, Duration::from_secs(60));
+    let t = Duration::from_secs(10);
+    let reads = Cell::new(0);
+    for m in 0..MAX_RESIDENT_PLANS + 1 {
+        let model = format!("plain{m}");
+        let w = data(A1, &reads);
+        run_with(
+            &sup,
+            &model,
+            &format!("{model}@k"),
+            Inputs::default(),
+            &w,
+            &temp(&format!("lru-{m}")),
+            t,
+        )
+        .unwrap();
+    }
+    assert_eq!(sup.pongs()[0].0, MAX_RESIDENT_PLANS);
+    let broken = || {
+        Err(WorkerFailure::Data {
+            code: Some("E020"),
+            message: "x".into(),
+            record: Some("r".into()),
+        })
+    };
+    let e = run_with(
+        &sup,
+        "plain9",
+        "plain9@k",
+        Inputs::default(),
+        &broken,
+        &temp("lru-broken"),
+        t,
+    )
+    .unwrap_err();
+    assert!(matches!(e, WorkerFailure::Data { code: Some("E020"), .. }), "{e:?}");
+    // the process is still there, with its plans
+    assert_eq!(sup.pongs()[0].0, MAX_RESIDENT_PLANS);
+}
+
 #[test]
 #[ignore = "needs podman and the image localhost/moqui-math-worker:native (podman/build-worker.sh)"]
 fn the_worker_in_its_container_answers_through_the_launcher() {

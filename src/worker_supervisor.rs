@@ -7,7 +7,8 @@
 //! both cases the next run starts a new process after a backoff of 1, 2, 4, … up to 60 seconds, counted from the
 //! failures in a row. A run writes its inputs as `.npy` files in its run directory with their sha256, sends
 //! `Compile` and `Execute`, and reads the outputs back only after checking that each file is under the run directory,
-//! has the sha256 the worker gave, and has the shape it declared.
+//! has the sha256 the worker gave, and has the shape it declared. A compiled plan stays in its process with the
+//! model's data files (T7.3, docs/Worker.md): a run of a plan the process holds sends only `Execute`.
 
 use crate::conf::MathConf;
 use math_text::{Text, text};
@@ -41,6 +42,12 @@ pub enum WorkerFailure {
     },
     /// An output file failed its checks (path, sha256, shape).
     BadOutput(Text),
+    /// The model's data files could not be read for `Compile` (`E020`, `E021`).
+    Data {
+        code: Option<&'static str>,
+        message: Text,
+        record: Option<String>,
+    },
 }
 
 impl WorkerFailure {
@@ -57,6 +64,7 @@ impl WorkerFailure {
                 text!("the worker refused the run (${code}): ${message}", code, message)
             }
             Self::BadOutput(m) => text!("worker output refused: ${problem}", problem = @m.clone()),
+            Self::Data { message, .. } => message.clone(),
         }
     }
 }
@@ -84,6 +92,16 @@ struct Client {
     next_id: u64,
     engines: Vec<String>,
     last_used: Instant,
+    /// The plans the process holds, the one used last at the end.
+    resident: Vec<String>,
+}
+
+/// The plans a process keeps; past it the one used least recently is released (docs/Worker.md).
+pub const MAX_RESIDENT_PLANS: usize = 4;
+
+/// The model of a plan's key `<mathModelId>@<sha256>`.
+fn model_of(plan_id: &str) -> &str {
+    plan_id.rsplit_once('@').map_or(plan_id, |(m, _)| m)
 }
 
 impl Client {
@@ -117,6 +135,7 @@ impl Client {
             next_id: 1,
             engines: Vec::new(),
             last_used: Instant::now(),
+            resident: Vec::new(),
         };
         let hello = client.request(RequestKind::Hello { protocol: PROTOCOL }, Duration::from_secs(10));
         let refuse = |mut c: Client, why: Text| {
@@ -188,6 +207,12 @@ impl Client {
         let _ = self.child.wait();
     }
 
+    /// Releases a plan the process holds.
+    fn release(&mut self, plan_id: &str) {
+        self.resident.retain(|p| p != plan_id);
+        let _ = self.request(RequestKind::Release { plan_id: plan_id.to_string() }, Duration::from_secs(2));
+    }
+
     fn shutdown(mut self) {
         let _ = self.request(RequestKind::Shutdown {}, Duration::from_secs(2));
         self.kill();
@@ -248,8 +273,12 @@ impl Slot {
     }
 }
 
+/// The values of a model's data files by symbol, read when the plan is compiled.
+pub type Weights<'a> = &'a dyn Fn() -> Result<std::collections::HashMap<String, TensorData>, WorkerFailure>;
+
 /// One run for the worker.
 pub struct Job<'a> {
+    /// The plan's key, `<mathModelId>@<sha256 of its canonical form>` (docs/Worker.md, Resident plans).
     pub plan_id: String,
     pub engine: String,
     pub model_id: Option<String>,
@@ -260,6 +289,8 @@ pub struct Job<'a> {
     pub defaults: &'a std::collections::HashMap<String, f64>,
     /// Where the inputs are written and the worker writes its outputs.
     pub run_dir: &'a Path,
+    /// The model's data files, asked for only when the process does not hold the plan.
+    pub weights: Weights<'a>,
 }
 
 pub struct Supervisor {
@@ -336,6 +367,25 @@ impl Supervisor {
             .collect()
     }
 
+    /// What each live process answers to `Ping`: `(resident_plans, cache_hits, weight_files_read, resident_bytes)`.
+    pub fn pongs(&self) -> Vec<(usize, u64, u64, u64)> {
+        let mut all = Vec::new();
+        for slot in &self.slots {
+            let Ok(mut s) = slot.lock() else { continue };
+            let Some(c) = s.client.as_mut() else { continue };
+            if let Ok(ResponseKind::Pong {
+                resident_plans,
+                cache_hits,
+                weight_files_read,
+                resident_bytes,
+            }) = c.request(RequestKind::Ping {}, Duration::from_secs(5))
+            {
+                all.push((resident_plans, cache_hits, weight_files_read, resident_bytes));
+            }
+        }
+        all
+    }
+
     /// Runs `job` within `timeout`.
     pub fn run(&self, job: &Job<'_>, timeout: Duration) -> Result<Outputs, WorkerFailure> {
         if !job.inputs.sets.is_empty() || !job.inputs.keyed.is_empty() {
@@ -343,7 +393,7 @@ impl Supervisor {
                 "sets or data by member name in inputs: the worker takes tensors only (the lists of members stay in the server)"
             )));
         }
-        let refs = write_inputs(job)?;
+        let refs = write_tensors(job.run_dir, &job.inputs.tensors, "in")?;
         let started = Instant::now();
         let left = || timeout.saturating_sub(started.elapsed());
         let mut slot = self.slot();
@@ -353,28 +403,40 @@ impl Supervisor {
             .lock()
             .map_err(|e| WorkerFailure::Unavailable(Text::from(e.to_string())))? = Some(client.engines.clone());
         let result = (|| {
-            let compile = RequestKind::Compile {
-                plan_id: job.plan_id.clone(),
-                engine: job.engine.clone(),
-                model_id: job.model_id.clone(),
-                ir: job.ir.clone(),
-                run_dir: job.run_dir.to_string_lossy().into_owned(),
-                defaults: job.defaults.iter().map(|(k, v)| (k.clone(), *v)).collect(),
-            };
-            refused(client.request(compile, left())?)?;
+            if let Some(k) = client.resident.iter().position(|p| *p == job.plan_id) {
+                let held = client.resident.remove(k);
+                client.resident.push(held);
+            } else {
+                let weights = write_tensors(job.run_dir, &(job.weights)()?, "w")?;
+                // the model's older keys, then the plan used least recently past the limit
+                let stale: Vec<String> =
+                    client.resident.iter().filter(|p| model_of(p) == model_of(&job.plan_id)).cloned().collect();
+                for p in stale {
+                    client.release(&p);
+                }
+                while client.resident.len() >= MAX_RESIDENT_PLANS {
+                    let oldest = client.resident[0].clone();
+                    client.release(&oldest);
+                }
+                let compile = RequestKind::Compile {
+                    plan_id: job.plan_id.clone(),
+                    engine: job.engine.clone(),
+                    model_id: job.model_id.clone(),
+                    ir: job.ir.clone(),
+                    run_dir: job.run_dir.to_string_lossy().into_owned(),
+                    defaults: job.defaults.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+                    weights,
+                };
+                refused(client.request(compile, left())?)?;
+                client.resident.push(job.plan_id.clone());
+            }
             let execute = RequestKind::Execute {
                 plan_id: job.plan_id.clone(),
+                run_dir: job.run_dir.to_string_lossy().into_owned(),
                 inputs: refs,
                 outputs: job.outputs.to_vec(),
             };
-            let outputs = refused(client.request(execute, left())?)?;
-            let _ = client.request(
-                RequestKind::Release {
-                    plan_id: job.plan_id.clone(),
-                },
-                Duration::from_secs(2),
-            );
-            Ok(outputs)
+            refused(client.request(execute, left())?)
         })();
         match result {
             Ok(outputs) => {
@@ -413,17 +475,21 @@ fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Each input tensor as `in_<n>.npy` in the run directory, with its sha256.
-fn write_inputs(job: &Job<'_>) -> Result<Vec<InputRef>, WorkerFailure> {
-    std::fs::create_dir_all(job.run_dir)
-        .map_err(|e| WorkerFailure::Unavailable(text!("run directory ${path}: ${problem}", path = job.run_dir.display(), problem = e)))?;
-    let mut names: Vec<&String> = job.inputs.tensors.keys().collect();
+/// Each tensor as `<prefix>_<n>.npy` in the run directory (`in` the inputs, `w` the data files), with its sha256.
+fn write_tensors(
+    run_dir: &Path,
+    tensors: &std::collections::HashMap<String, TensorData>,
+    prefix: &str,
+) -> Result<Vec<InputRef>, WorkerFailure> {
+    std::fs::create_dir_all(run_dir)
+        .map_err(|e| WorkerFailure::Unavailable(text!("run directory ${path}: ${problem}", path = run_dir.display(), problem = e)))?;
+    let mut names: Vec<&String> = tensors.keys().collect();
     names.sort();
     let mut refs = Vec::new();
     for (n, name) in names.into_iter().enumerate() {
-        let bytes = write_npy(&job.inputs.tensors[name]);
-        let file = format!("in_{n}.npy");
-        std::fs::write(job.run_dir.join(&file), &bytes)
+        let bytes = write_npy(&tensors[name]);
+        let file = format!("{prefix}_{n}.npy");
+        std::fs::write(run_dir.join(&file), &bytes)
             .map_err(|e| WorkerFailure::Unavailable(text!("input ${name}: ${problem}", name, problem = e)))?;
         refs.push(InputRef {
             symbol: name.clone(),

@@ -11,15 +11,26 @@ use math_engines::{Inputs, MathProvider, PlanRequest, ReferenceProvider, RunBudg
 use math_ir::MathIr;
 use math_worker_proto::{OutputRef, PROTOCOL, Request, RequestKind, Response, ResponseKind};
 use sha2::{Digest, Sha256};
+use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 struct Plan {
     model_id: Option<String>,
     defaults: HashMap<String, f64>,
     ir: MathIr,
-    run_dir: PathBuf,
+    /// The values of the model's data files, read at `Compile` (docs/Worker.md, Resident plans).
+    weights: HashMap<String, math_engines::tensor::TensorData>,
+}
+
+/// A file of the run directory after its sha256.
+fn checked(run_dir: &Path, r: &math_worker_proto::InputRef) -> Result<math_engines::tensor::TensorData, ResponseKind> {
+    let bytes = std::fs::read(run_dir.join(&r.file)).map_err(|e| error("BAD_INPUT", format!("{}: {e}", r.file)))?;
+    if sha(&bytes) != r.sha256 {
+        return Err(error("SECURITY_OR_HASH_ERROR", format!("sha256 of {}", r.file)));
+    }
+    read_npy(&bytes).map_err(|e| error("BAD_INPUT", e))
 }
 
 fn sha(bytes: &[u8]) -> String {
@@ -34,7 +45,7 @@ fn error(code: &str, message: String) -> ResponseKind {
     }
 }
 
-fn execute(plan: &Plan, inputs: &[math_worker_proto::InputRef], outputs: &[String]) -> ResponseKind {
+fn execute(plan: &Plan, run_dir: &Path, inputs: &[math_worker_proto::InputRef], outputs: &[String]) -> ResponseKind {
     let model = plan.model_id.clone().unwrap_or_default();
     if model.starts_with("crash") {
         std::process::exit(3);
@@ -47,20 +58,16 @@ fn execute(plan: &Plan, inputs: &[math_worker_proto::InputRef], outputs: &[Strin
     if model.starts_with("slow") {
         std::thread::sleep(std::time::Duration::from_millis(300));
     }
-    let mut given = Inputs::default();
+    let mut given = Inputs {
+        tensors: plan.weights.clone(),
+        ..Default::default()
+    };
     for i in inputs {
-        let bytes = match std::fs::read(plan.run_dir.join(&i.file)) {
-            Ok(b) => b,
-            Err(e) => return error("BAD_INPUT", format!("{}: {e}", i.file)),
-        };
-        if sha(&bytes) != i.sha256 {
-            return error("SECURITY_OR_HASH_ERROR", format!("sha256 of {}", i.file));
-        }
-        match read_npy(&bytes) {
+        match checked(run_dir, i) {
             Ok(t) => {
                 given.tensors.insert(i.symbol.clone(), t);
             }
-            Err(e) => return error("BAD_INPUT", e),
+            Err(e) => return e,
         }
     }
     let req = PlanRequest {
@@ -88,7 +95,7 @@ fn execute(plan: &Plan, inputs: &[math_worker_proto::InputRef], outputs: &[Strin
         let t = &out.tensors[name];
         let bytes = write_npy(t);
         let file = format!("out_{n}.npy");
-        if let Err(e) = std::fs::write(plan.run_dir.join(&file), &bytes) {
+        if let Err(e) = std::fs::write(run_dir.join(&file), &bytes) {
             return error("IO", e.to_string());
         }
         let mut sha256 = sha(&bytes);
@@ -116,6 +123,7 @@ fn main() {
         .ok()
         .is_some_and(|p| p.to_string_lossy().contains("v99"));
     let mut plans: HashMap<String, Plan> = HashMap::new();
+    let (mut cache_hits, mut weight_files_read) = (0u64, 0u64);
     let mut stdout = std::io::stdout();
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
@@ -146,25 +154,40 @@ fn main() {
                 ir,
                 run_dir,
                 defaults,
+                weights,
                 ..
-            } => {
-                plans.insert(
-                    plan_id,
-                    Plan {
-                        model_id,
-                        defaults: defaults.into_iter().collect(),
-                        ir,
-                        run_dir: PathBuf::from(run_dir),
-                    },
-                );
-                ResponseKind::Ok { outputs: vec![] }
-            }
+            } => match plans.entry(plan_id) {
+                Entry::Occupied(_) => {
+                    cache_hits += 1;
+                    ResponseKind::Ok { outputs: vec![] }
+                }
+                Entry::Vacant(slot) => {
+                    weight_files_read += weights.len() as u64;
+                    let read: Result<HashMap<_, _>, _> = weights
+                        .iter()
+                        .map(|w| checked(&PathBuf::from(&run_dir), w).map(|t| (w.symbol.clone(), t)))
+                        .collect();
+                    match read {
+                        Ok(weights) => {
+                            slot.insert(Plan {
+                                model_id,
+                                defaults: defaults.into_iter().collect(),
+                                ir,
+                                weights,
+                            });
+                            ResponseKind::Ok { outputs: vec![] }
+                        }
+                        Err(e) => e,
+                    }
+                }
+            },
             RequestKind::Execute {
                 plan_id,
+                run_dir,
                 inputs,
                 outputs,
             } => match plans.get(&plan_id) {
-                Some(p) => execute(p, &inputs, &outputs),
+                Some(p) => execute(p, Path::new(&run_dir), &inputs, &outputs),
                 None => error("UNKNOWN_PLAN", plan_id),
             },
             RequestKind::Release { plan_id } => {
@@ -173,7 +196,13 @@ fn main() {
             }
             RequestKind::Ping {} => ResponseKind::Pong {
                 resident_plans: plans.len(),
-                cache_hits: 0,
+                cache_hits,
+                weight_files_read,
+                resident_bytes: plans
+                    .values()
+                    .flat_map(|p| p.weights.values())
+                    .map(|t| t.data.len() as u64 * 8)
+                    .sum(),
             },
             RequestKind::Shutdown {} => {
                 exit = true;

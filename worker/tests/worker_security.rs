@@ -64,6 +64,7 @@ fn worker_hello_protocol_check_and_security_guards() {
             ir: MathIr::new(),
             run_dir: tmp.to_string_lossy().into_owned(),
             defaults: Default::default(),
+            weights: vec![],
         },
     );
     assert!(matches!(r_comp.kind, ResponseKind::Ok { .. }));
@@ -74,6 +75,7 @@ fn worker_hello_protocol_check_and_security_guards() {
         4,
         RequestKind::Execute {
             plan_id: "p1".into(),
+            run_dir: tmp.to_string_lossy().into_owned(),
             inputs: vec![InputRef {
                 symbol: "A".into(),
                 file: "a.bin".into(),
@@ -103,6 +105,7 @@ fn worker_hello_protocol_check_and_security_guards() {
         5,
         RequestKind::Execute {
             plan_id: "p1".into(),
+            run_dir: tmp.to_string_lossy().into_owned(),
             inputs: vec![InputRef {
                 symbol: "A".into(),
                 file: "a.bin".into(),
@@ -120,6 +123,7 @@ fn worker_hello_protocol_check_and_security_guards() {
         6,
         RequestKind::Execute {
             plan_id: "p1".into(),
+            run_dir: tmp.to_string_lossy().into_owned(),
             inputs: vec![InputRef {
                 symbol: "A".into(),
                 file: "../etc/passwd".into(),

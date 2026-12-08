@@ -114,14 +114,19 @@ fn manifest(bytes: &[u8]) -> Option<HashMap<String, String>> {
     )
 }
 
-/// The files of model `model_id` in `ir` whose symbols `given` does not have, read and checked.
-pub fn load(
-    ir: &MathIr,
-    model_id: &str,
-    given: &Inputs,
-    data_root: &Path,
-    max_bytes: usize,
-) -> Result<Loaded, MathError> {
+/// A content record of the model to read: the object's symbol is not in the inputs.
+struct Pending<'a> {
+    kind: &'static Kind,
+    id: &'a String,
+    record: &'a BTreeMap<String, String>,
+    object: &'a String,
+    attrs: Option<&'a BTreeMap<String, String>>,
+    symbol: &'a String,
+    location: &'a String,
+}
+
+/// The content records of model `model_id` in `ir` whose symbols `given` does not have.
+fn pending<'a>(ir: &'a MathIr, model_id: &str, given: &Inputs) -> Vec<Pending<'a>> {
     let records = |entity: &str| ir.entities.get(entity).into_iter().flat_map(|m| m.iter());
     // the model's objects: those its MathModelData name
     let mut objects: HashMap<&str, std::collections::HashSet<&str>> = HashMap::new();
@@ -134,56 +139,126 @@ pub fn load(
             }
         }
     }
-    let mut manifests: BTreeMap<String, HashMap<String, String>> = BTreeMap::new();
-    let mut loaded = Loaded::default();
-    for k in &KINDS {
-        for (id, a) in records(k.entity) {
-            let Some(object) = a.get(k.object) else { continue };
+    let mut all = Vec::new();
+    for kind in &KINDS {
+        for (id, record) in records(kind.entity) {
+            let Some(object) = record.get(kind.object) else {
+                continue;
+            };
             if !objects
-                .get(k.object_entity)
+                .get(kind.object_entity)
                 .is_some_and(|o| o.contains(object.as_str()))
             {
                 continue;
             }
-            let attrs = ir.entities.get(k.object_entity).and_then(|m| m.get(object));
+            let attrs = ir.entities.get(kind.object_entity).and_then(|m| m.get(object));
             // the symbol is the definition object's, the model object's parent
             let symbol = attrs.and_then(|o| {
                 o.get("symbol").or_else(|| {
-                    o.get(k.parent)
-                        .and_then(|p| ir.entities.get(k.object_entity)?.get(p)?.get("symbol"))
+                    o.get(kind.parent)
+                        .and_then(|p| ir.entities.get(kind.object_entity)?.get(p)?.get("symbol"))
                 })
             });
             let Some(symbol) = symbol else { continue };
             if given.tensors.contains_key(symbol) || given.keyed.contains_key(symbol) {
                 continue;
             }
-            let Some(location) = a.get("contentLocation") else {
+            let Some(location) = record.get("contentLocation") else {
                 continue;
             };
-            let untrusted = |message: math_text::Text| MathError::coded("E020", message, object);
-            let read = |path: &str| -> Result<Vec<u8>, MathError> {
-                let unreadable = |problem: String| {
-                    untrusted(text!(
-                        "${record}: ${location} cannot be read under data-root: ${problem}",
-                        record = object,
-                        location = path,
-                        problem
-                    ))
-                };
-                let file =
-                    crate::path_guard::resolve_under_root(data_root, path).map_err(|e| unreadable(e.to_string()))?;
-                let size = std::fs::metadata(&file).map(|m| m.len() as usize).unwrap_or(0);
-                if size > max_bytes {
-                    return Err(MathError::new(text!(
-                        "${record}: ${location}: ${bytes} bytes beyond max-tensor-bytes (${limit})",
-                        record = object,
-                        location = path,
-                        bytes = size,
-                        limit = max_bytes
-                    )));
+            all.push(Pending {
+                kind,
+                id,
+                record,
+                object,
+                attrs,
+                symbol,
+                location,
+            });
+        }
+    }
+    all
+}
+
+/// The bytes of `path` under `data_root`, for the content record of `object` (`E020` when it cannot be read).
+fn read_under(data_root: &Path, object: &str, path: &str, max_bytes: usize) -> Result<Vec<u8>, MathError> {
+    let unreadable = |problem: String| {
+        MathError::coded(
+            "E020",
+            text!(
+                "${record}: ${location} cannot be read under data-root: ${problem}",
+                record = object,
+                location = path,
+                problem
+            ),
+            object,
+        )
+    };
+    let file = crate::path_guard::resolve_under_root(data_root, path).map_err(|e| unreadable(e.to_string()))?;
+    let size = std::fs::metadata(&file).map(|m| m.len() as usize).unwrap_or(0);
+    if size > max_bytes {
+        return Err(MathError::new(text!(
+            "${record}: ${location}: ${bytes} bytes beyond max-tensor-bytes (${limit})",
+            record = object,
+            location = path,
+            bytes = size,
+            limit = max_bytes
+        )));
+    }
+    std::fs::read(&file).map_err(|e| unreadable(e.to_string()))
+}
+
+/// What the data files add to the key of a resident plan (docs/Worker.md): for each file the run reads, its symbol,
+/// its location and the sha256 of its manifest. The files themselves are not read.
+pub fn key_material(
+    ir: &MathIr,
+    model_id: &str,
+    given: &Inputs,
+    data_root: &Path,
+    max_bytes: usize,
+) -> Result<String, MathError> {
+    let mut manifests: BTreeMap<&String, String> = BTreeMap::new();
+    let mut material = String::new();
+    for p in pending(ir, model_id, given) {
+        let manifest = match p.record.get("contentKey").filter(|k| !k.is_empty()) {
+            Some(key) => match manifests.get(key) {
+                Some(sha) => sha.clone(),
+                None => {
+                    let sha = sha256_hex(&read_under(data_root, p.object, key, max_bytes)?);
+                    manifests.insert(key, sha.clone());
+                    sha
                 }
-                std::fs::read(&file).map_err(|e| unreadable(e.to_string()))
-            };
+            },
+            None => String::new(),
+        };
+        material.push_str(&format!("{}\u{0}{}\u{0}{manifest}\n", p.symbol, p.location));
+    }
+    Ok(material)
+}
+
+/// The files of model `model_id` in `ir` whose symbols `given` does not have, read and checked.
+pub fn load(
+    ir: &MathIr,
+    model_id: &str,
+    given: &Inputs,
+    data_root: &Path,
+    max_bytes: usize,
+) -> Result<Loaded, MathError> {
+    let mut manifests: BTreeMap<String, HashMap<String, String>> = BTreeMap::new();
+    let mut loaded = Loaded::default();
+    for p in pending(ir, model_id, given) {
+        let Pending {
+            kind: k,
+            id,
+            record: a,
+            object,
+            attrs,
+            symbol,
+            location,
+        } = p;
+        {
+            let untrusted = |message: math_text::Text| MathError::coded("E020", message, object);
+            let read = |path: &str| read_under(data_root, object, path, max_bytes);
             let bytes = read(location)?;
             let sha = sha256_hex(&bytes);
             if let Some(key) = a.get("contentKey").filter(|k| !k.is_empty()) {

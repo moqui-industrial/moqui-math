@@ -455,6 +455,8 @@ attributes, and comments, do not count).
   narrower (a `<f4` file for ℝ, held in `float64`, is read; a `<f8` file for a `DtFloat32` tensor is not). Otherwise,
   or for an element type the server does not read, `E021`. The value read is the object's for the run, as an input of
   its symbol; its shape is checked as an input's (`E003`).
+  A model run by the worker keeps the values read in its resident plan: the next run of the same model, with the same
+  files to read and the same manifests, does not read them again (`docs/Worker.md`, Resident plans).
 - `starting from p = 1, e = 1` is the `Vector` `<model>_InitialPoint` over the unknowns in their order. A
   definition without unknowns orders it by the states of its equations `ẋ = …`, in the order of the equations
   (`ẍ = …` gives `x` then `ẋ`).

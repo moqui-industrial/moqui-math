@@ -2,8 +2,9 @@
 
 **State at phase 3, section 2 (2026-12-08; M6 done, M7–M8 open; see `docs/Decisions.md`).** The
 supervisor (`src/worker_supervisor.rs`) runs a model whose engine only the worker offers: `run#MathModel` sends
-`Compile` (engine, model id, IR, run directory, the seed's `ParameterDef` defaults) and `Execute` (inputs as
-`in_<n>.npy` with their sha256), and reads back the outputs, refusing a wrong sha256, a wrong shape or a file outside
+`Compile` (engine, model id, IR, the seed's `ParameterDef` defaults, the model's data files as `w_<n>.npy` with their
+sha256) when the plan is not resident, and `Execute` (run directory, inputs as `in_<n>.npy` with their sha256), and
+reads back the outputs, refusing a wrong sha256, a wrong shape or a file outside
 the run directory. The worker links its native libraries (LibTorch, ONNX Runtime, HiGHS, OpenCV) and runs in a
 container (below). Its engines so far: `MmsmLibTorch` (feature `libtorch`, `docs/Providers.md`). `Hello` offers an
 engine, with its operations as capabilities, only when `Execute` runs it; for the others `Execute` answers
@@ -16,22 +17,41 @@ group has a boundary-condition `MathModelData`, comparing `meshGroupId`s.
 
 - `worker-processes` processes (default 1), one request at a time each; a run takes a free one.
 - A process is started on demand, with an empty environment, and refused unless its `Hello` has protocol
-  `PROTOCOL` (3): the message names both versions.
+  `PROTOCOL` (4): the message names both versions.
 - A crash fails the run (`MmetDiverged`, "the worker ended during the run"); a run that exceeds
   `max-run-seconds` kills the process (`MmetTimeout`). The next run starts a new process after a backoff of
   1, 2, 4 … s, up to 60 s, growing with consecutive failures.
 - A process idle for `worker-idle-seconds` is shut down.
 - Input sets are not sent to the worker: such a run is refused.
 
+## Resident plans (T7.3)
+
+A compiled plan stays in the worker process with its data files (Language.md 8.6) already read, so that the next run
+of the same model sends only its inputs:
+
+- The plan's id is its key: `<mathModelId>@<sha256>` of the canonical form, that is the IR as JSON (its maps are
+  ordered), the engine, the defaults, and for each data file the run reads (those the inputs do not give) its symbol,
+  its `contentLocation` and the sha256 of its manifest. A model changed in any record, a file given by the inputs
+  in one run and not in another, or a manifest rewritten for new weights is another key, and is compiled again.
+- The supervisor knows which plans each process holds. For a key the process holds it sends only `Execute`; the
+  server does not read the data files again, and the values used are those read and checked (E020, E021) when the
+  plan was compiled. Otherwise the server reads and checks the files, writes them as `w_<n>.npy` in the run's
+  directory, and sends `Compile` with them; the worker reads each once, after its sha256, and keeps the values.
+- A new key of a model releases the plans of its older keys in that process (`Release`); a process keeps at most
+  4 plans, releasing the one used least recently. A process that ends, by the idle stop, a crash or a timeout, takes
+  its plans with it.
+- `Ping` answers with the plans held (`resident_plans`), the `Compile`s of a plan already held (`cache_hits`), the
+  data files read since the start (`weight_files_read`) and the bytes of the values held (`resident_bytes`).
+
 The tests use the fake worker of `examples/fake_worker.rs`, which `cargo test` builds: it speaks the protocol,
 computes with the reference executor, offers `MmsmLibTorch`, and misbehaves by model id (`crash`, `hang`, `slow`,
 `badsha`, `escape`) or by executable name (`v99`). `tests/worker_supervisor.rs` covers a run, a crash and restart,
-a hang killed at the timeout, another protocol version, two parallel processes, tampered outputs and the idle
-stop; `test/MathWorker.spec.js` runs a `solved by LibTorch` model through `run#MathModel` and records a crash.
+a hang killed at the timeout, another protocol version, two parallel processes, tampered outputs, the idle
+stop and the resident plans (a second run without `Compile`, a changed model compiled again); `test/MathWorker.spec.js` runs a `solved by LibTorch` model through `run#MathModel` and records a crash.
 
 ## Isolation Boundary (D6)
 
-All C/C++ backed engines execute in a separate `moqui-math-worker` process, never linked into the `moqui` server binary. Communication uses line-delimited JSON (`crates/math-worker-proto`, `PROTOCOL = 3`) over stdin/stdout; tensor payloads pass via files under `run-root/<mathModelRunId>/` with SHA-256 verification.
+All C/C++ backed engines execute in a separate `moqui-math-worker` process, never linked into the `moqui` server binary. Communication uses line-delimited JSON (`crates/math-worker-proto`, `PROTOCOL = 4`) over stdin/stdout; tensor payloads pass via files under `run-root/<mathModelRunId>/` with SHA-256 verification.
 
 ## Feature & License Table (T6.6)
 
