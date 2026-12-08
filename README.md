@@ -508,3 +508,5 @@ ordinary moqui-device use need neither ONNX Runtime nor Mantle. See
 
 The test fixtures taken from groovy-math (`src/test/resources/models/`) are listed with their byte sizes and SHA-256
 checksums in [test/fixtures/MANIFEST.json](test/fixtures/MANIFEST.json).
+The GPT-2 small reference (transformers' logits for one prompt) is in [test/fixtures/gpt2](test/fixtures/gpt2/README.md)
+with its provenance; its weights stay out of git and `test/fixtures/gpt2/fetch-weights.sh` downloads them.

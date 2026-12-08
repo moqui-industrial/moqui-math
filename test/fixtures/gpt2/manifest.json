@@ -1,0 +1,8 @@
+{
+  "checksums": {
+    "input_ids.npy": "af43b7287d12012ba87df3893b367a040f3ecb8e4a99c6349fe351e459a36e69",
+    "causal_mask.npy": "8cd3041d42ef12c05d3e7e5f254a4cf51fdebf0cd4add0589972cbb9b380397a",
+    "logits.npy": "14e93fe8d5af431721b39ec8303a5f0f953b32006b01d3ce3e531eca5ec5d01b",
+    "model.safetensors": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707"
+  }
+}

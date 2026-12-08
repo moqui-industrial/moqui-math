@@ -4378,7 +4378,7 @@ fn is_relation(op: BinOp) -> bool {
 
 /// `x[…]` that is a slice of a tensor: an axis taken whole (`:`), or ranges on a target that is not a matrix.
 fn is_tensor_slice(indices: &[IndexSlice], rank: usize) -> bool {
-    indices.iter().any(|i| i.whole) || (indices.iter().any(|i| i.end.is_some()) && rank > 2)
+    indices.iter().any(|i| i.whole) || (indices.iter().any(|i| i.end.is_some()) && rank != 2)
 }
 
 fn const_num(e: &ExprAst) -> Option<f64> {

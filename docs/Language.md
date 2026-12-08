@@ -180,8 +180,8 @@ From lowest to highest precedence:
   second, and so on: the axes are each number from 1 to the rank once (`M026`, also when the rank of `e` is known
   and is another). `x[:, :, 1:D]` is the part of a tensor between two bounds on an axis, both included, `:` the
   whole axis; a bound is a whole number known in the definition (a literal, a declared scalar, or `+`, `−` and
-  products of them: `D+1:2D`), else `M027`; outside the axis it is `M007`. A slice with two ranges of a matrix is
-  `A[r₁:r₂, c₁:c₂]` as before. The number of elements of a `reshape`, the rank of a `permute` and the bounds of a
+  products of them: `D+1:2D`), else `M027`; outside the axis it is `M007`. A vector's range is a slice too: `b[1:D]`
+  (GPT-2's fused bias). A slice with two ranges of a matrix is `A[r₁:r₂, c₁:c₂]` as before. The number of elements of a `reshape`, the rank of a `permute` and the bounds of a
   slice not known when translating are checked at the run (`E014`).
 - **1-based indexing (D12)**: All user-facing indices (`A[1:2, 1:2]`, `x[1]`, `band_{-1,1}`) are 1-based inclusive. Index `0` in 1-based indexing raises `M007`. Lowering converts to 0-based exclusively in `lower::index_base`.
 - **Role binding (ADR 0005)**: Arguments after `;` in a catalog call must match by explicit `name = expr` or by symbol homonymy (stripping superscripts/indices, e.g. `W_q⁽ˡ⁾` → `W_q`, `γ₁⁽ˡ⁾` → `γ`). Positional fallback after `;` is forbidden (`M005`). Before the `;` a catalog call has one data argument, its `TotSingle`: a second one (`Attention(Q, K, V)`) is `M024`, and the others are written after the `;` by role (`Attention(Q; K, V)`). A function declared `implemented by` takes its arguments in order, without roles.
