@@ -1,0 +1,26 @@
+{
+  "tensors": {
+    "block.weight_f32": [
+      3,
+      4
+    ],
+    "block.weight_f16": [
+      2,
+      5
+    ],
+    "block.weight_bf16": [
+      6
+    ]
+  },
+  "versions": {
+    "torch": "2.13.0+cpu",
+    "numpy": "2.4.6",
+    "safetensors": "0.8.0"
+  },
+  "checksums": {
+    "fixture.safetensors": "13cf4dfccdd2a7d1838a571a98ebd0cd7c53af43dcd6eeff76856f94e7c8f5fe",
+    "expected_weight_f32.npy": "f34b4a1a79506fbde8fd48e85cf8bb09b0c8bd612199f83ed248d57e58a32c9e",
+    "expected_weight_f16.npy": "110e2223acec7e49360a889e9d7a6a3d5737fbf621a3afc6dbaa6fcb21ee6fe0",
+    "expected_weight_bf16.npy": "f8498d925b8819c20ff0a16f658a1624302e814fefc24997c00a6b5bb002aa38"
+  }
+}

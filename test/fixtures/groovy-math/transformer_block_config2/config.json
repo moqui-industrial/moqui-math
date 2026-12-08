@@ -1,0 +1,30 @@
+{
+  "batch_size": 3,
+  "seq_len": 6,
+  "d_model": 96,
+  "num_heads": 3,
+  "d_k": 32,
+  "d_ffn": 384,
+  "eps": 1e-05,
+  "seed": 101,
+  "checksums": {
+    "input.npy": "6a231c8458c991e0aec0ee7396000794b886eede360cd1eef88ad0e43806a479",
+    "ln1_w.npy": "277f60033996bdeee5909df8abe47b0404636c12fd9ee990c407ade9e1e65fba",
+    "ln1_b.npy": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912",
+    "q_w.npy": "3003847c7f5874566598527a8fd3938f309b5ea944034c875881e65f76e1200c",
+    "q_b.npy": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912",
+    "k_w.npy": "f9651422ca43062e5b46ce10d660ae8e2e559c3bb6beb81376471f86c158096e",
+    "k_b.npy": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912",
+    "v_w.npy": "eb3d17c7d0585c009fba2032d59f0792d6c815cf140d240d12f06430e91fd12b",
+    "v_b.npy": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912",
+    "out_w.npy": "255d2c5404ce31b4932831ee879a804c4b1c6ea16069f25deeaa199ce8a5832d",
+    "out_b.npy": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912",
+    "ln2_w.npy": "731133efe843c7a59fbba5def2e7ff49636f94392c8e41a12e2cb991f01c9605",
+    "ln2_b.npy": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912",
+    "ffn1_w.npy": "7d399663ba0cf2a734c1344076beae8931968aaee08c06da8ce5010525de6e65",
+    "ffn1_b.npy": "43a5060f22d41a5272ac3c2ff8ad8ab2eec8f71bb37c9e816380aff03afd2a32",
+    "ffn2_w.npy": "822934f8c66614425667dc63d5e184436c94ada81f6b6dcd95bc8438ff0ed007",
+    "ffn2_b.npy": "8dc45abf5e20bdafb04975d62952e5e6b2aec5c9c634f45c3e594763bbc42912",
+    "golden_output.npy": "bf0770152889be79dc6ff4651e807e6485b9e0ff2025edd5f2a6b0337152f879"
+  }
+}

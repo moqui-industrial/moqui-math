@@ -18,7 +18,7 @@ definition NanoGpt "nanoGPT Autoregressive Decoder-Only Model" : DeepLearningMod
 
 model nanogpt ≔ NanoGpt solved by LibTorch
   where pos = [0 1 2 3 4 5; 0 1 2 3 4 5]
-  where in "models/decoders/gpt_small/" verified by "checksums.json":
+  where in "models/decoders/gpt_small/" verified by "config.json":
     ids ← "input_ids.npy",  W_te ← "wte.npy",  W_pe ← "wpe.npy",  M ← "causal_mask.npy",
     γ_f ← "lnf_w.npy",  β_f ← "lnf_b.npy",
     γ₁⁽ˡ⁾ ← "b{ℓ}_ln1_w.npy",  β₁⁽ˡ⁾ ← "b{ℓ}_ln1_b.npy",  γ₂⁽ˡ⁾ ← "b{ℓ}_ln2_w.npy",  β₂⁽ˡ⁾ ← "b{ℓ}_ln2_b.npy",

@@ -12,7 +12,7 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="NanoGpt" modelName="nanoGPT Autoregressive Decoder-Only Model" modelTypeEnumId="MmtDlModel" usageContextEnumId="MmucInference"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="NanoGpt_Source" mathModelDefId="NanoGpt" contentTypeEnumId="MmCntMath" contentLocation="nanogpt.math" contentHash="sha256:872fe47f7bd56a68bafb8ac2e1b52156d21b0c8ef9ba8a2b5d8927224a2c3379"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="NanoGpt_Source" mathModelDefId="NanoGpt" contentTypeEnumId="MmCntMath" contentLocation="nanogpt.math" contentHash="sha256:0bff0ce3c8268151606d397ad06eb766d2f96100a3d5b1d6f6c6d90c0daf75c1"/>
 
     <!-- let B = 2, T = 6, V = 24, D = 16, F = 64, H = 2: constants with value, integer -->
     <moqui.math.ParameterDef parameterDefId="NanoGpt_B" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" parameterCode="B" parameterName="B"/>
@@ -255,87 +255,87 @@
     <moqui.math.TensorElement tensorElementId="nanogpt_pos_10" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="10" indicesJson="[1,4]" realValue="4"/>
     <moqui.math.TensorElement tensorElementId="nanogpt_pos_11" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="11" indicesJson="[1,5]" realValue="5"/>
 
-    <!-- where in "models/decoders/gpt_small/" verified by "checksums.json": each load is a new object of the model with the definition one as
+    <!-- where in "models/decoders/gpt_small/" verified by "config.json": each load is a new object of the model with the definition one as
          parent and a content record (TCntNpy); contentKey names the manifest, arrayChecksum is filled and checked by the
          server before the run. Families are unrolled as in the definition. -->
     <moqui.math.Tensor tensorId="nanogpt_ids" parentTensorId="NanoGpt_ids" rank="2" shape="[2,6]" dataTypeEnumId="DtInt64"/>
     <moqui.math.TensorAxis tensorId="nanogpt_ids" axisIndex="0" axisSize="2" axisStride="6" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorAxis tensorId="nanogpt_ids" axisIndex="1" axisSize="6" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
-    <moqui.math.TensorContent tensorContentId="nanogpt_ids" tensorId="nanogpt_ids" contentLocation="models/decoders/gpt_small/input_ids.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.TensorContent tensorContentId="nanogpt_ids" tensorId="nanogpt_ids" contentLocation="models/decoders/gpt_small/input_ids.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W_te" rows="24" cols="16" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W_te"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W_te" matrixId="nanogpt_W_te" contentLocation="models/decoders/gpt_small/wte.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W_te" matrixId="nanogpt_W_te" contentLocation="models/decoders/gpt_small/wte.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W_pe" rows="6" cols="16" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W_pe"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W_pe" matrixId="nanogpt_W_pe" contentLocation="models/decoders/gpt_small/wpe.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W_pe" matrixId="nanogpt_W_pe" contentLocation="models/decoders/gpt_small/wpe.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_M" rows="6" cols="6" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_M"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_M" matrixId="nanogpt_M" contentLocation="models/decoders/gpt_small/causal_mask.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_M" matrixId="nanogpt_M" contentLocation="models/decoders/gpt_small/causal_mask.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_gamma_f" parentVectorId="NanoGpt_gamma_f" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_gamma_f" vectorId="nanogpt_gamma_f" contentLocation="models/decoders/gpt_small/lnf_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_gamma_f" vectorId="nanogpt_gamma_f" contentLocation="models/decoders/gpt_small/lnf_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_beta_f" parentVectorId="NanoGpt_beta_f" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_beta_f" vectorId="nanogpt_beta_f" contentLocation="models/decoders/gpt_small/lnf_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_beta_f" vectorId="nanogpt_beta_f" contentLocation="models/decoders/gpt_small/lnf_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_gamma1_0" parentVectorId="NanoGpt_gamma1_0" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_gamma1_0" vectorId="nanogpt_gamma1_0" contentLocation="models/decoders/gpt_small/b0_ln1_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_gamma1_0" vectorId="nanogpt_gamma1_0" contentLocation="models/decoders/gpt_small/b0_ln1_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_beta1_0" parentVectorId="NanoGpt_beta1_0" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_beta1_0" vectorId="nanogpt_beta1_0" contentLocation="models/decoders/gpt_small/b0_ln1_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_beta1_0" vectorId="nanogpt_beta1_0" contentLocation="models/decoders/gpt_small/b0_ln1_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_gamma2_0" parentVectorId="NanoGpt_gamma2_0" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_gamma2_0" vectorId="nanogpt_gamma2_0" contentLocation="models/decoders/gpt_small/b0_ln2_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_gamma2_0" vectorId="nanogpt_gamma2_0" contentLocation="models/decoders/gpt_small/b0_ln2_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_beta2_0" parentVectorId="NanoGpt_beta2_0" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_beta2_0" vectorId="nanogpt_beta2_0" contentLocation="models/decoders/gpt_small/b0_ln2_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_beta2_0" vectorId="nanogpt_beta2_0" contentLocation="models/decoders/gpt_small/b0_ln2_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W_q_0" rows="16" cols="16" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W_q_0"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W_q_0" matrixId="nanogpt_W_q_0" contentLocation="models/decoders/gpt_small/b0_q_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W_q_0" matrixId="nanogpt_W_q_0" contentLocation="models/decoders/gpt_small/b0_q_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_b_q_0" parentVectorId="NanoGpt_b_q_0" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_b_q_0" vectorId="nanogpt_b_q_0" contentLocation="models/decoders/gpt_small/b0_q_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_b_q_0" vectorId="nanogpt_b_q_0" contentLocation="models/decoders/gpt_small/b0_q_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W_k_0" rows="16" cols="16" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W_k_0"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W_k_0" matrixId="nanogpt_W_k_0" contentLocation="models/decoders/gpt_small/b0_k_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W_k_0" matrixId="nanogpt_W_k_0" contentLocation="models/decoders/gpt_small/b0_k_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_b_k_0" parentVectorId="NanoGpt_b_k_0" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_b_k_0" vectorId="nanogpt_b_k_0" contentLocation="models/decoders/gpt_small/b0_k_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_b_k_0" vectorId="nanogpt_b_k_0" contentLocation="models/decoders/gpt_small/b0_k_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W_v_0" rows="16" cols="16" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W_v_0"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W_v_0" matrixId="nanogpt_W_v_0" contentLocation="models/decoders/gpt_small/b0_v_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W_v_0" matrixId="nanogpt_W_v_0" contentLocation="models/decoders/gpt_small/b0_v_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_b_v_0" parentVectorId="NanoGpt_b_v_0" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_b_v_0" vectorId="nanogpt_b_v_0" contentLocation="models/decoders/gpt_small/b0_v_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_b_v_0" vectorId="nanogpt_b_v_0" contentLocation="models/decoders/gpt_small/b0_v_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W_o_0" rows="16" cols="16" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W_o_0"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W_o_0" matrixId="nanogpt_W_o_0" contentLocation="models/decoders/gpt_small/b0_o_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W_o_0" matrixId="nanogpt_W_o_0" contentLocation="models/decoders/gpt_small/b0_o_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_b_o_0" parentVectorId="NanoGpt_b_o_0" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_b_o_0" vectorId="nanogpt_b_o_0" contentLocation="models/decoders/gpt_small/b0_o_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_b_o_0" vectorId="nanogpt_b_o_0" contentLocation="models/decoders/gpt_small/b0_o_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W1_0" rows="64" cols="16" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W1_0"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W1_0" matrixId="nanogpt_W1_0" contentLocation="models/decoders/gpt_small/b0_ff1_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W1_0" matrixId="nanogpt_W1_0" contentLocation="models/decoders/gpt_small/b0_ff1_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_b1_0" parentVectorId="NanoGpt_b1_0" dimension="64"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_b1_0" vectorId="nanogpt_b1_0" contentLocation="models/decoders/gpt_small/b0_ff1_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_b1_0" vectorId="nanogpt_b1_0" contentLocation="models/decoders/gpt_small/b0_ff1_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W2_0" rows="16" cols="64" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W2_0"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W2_0" matrixId="nanogpt_W2_0" contentLocation="models/decoders/gpt_small/b0_ff2_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W2_0" matrixId="nanogpt_W2_0" contentLocation="models/decoders/gpt_small/b0_ff2_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_b2_0" parentVectorId="NanoGpt_b2_0" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_b2_0" vectorId="nanogpt_b2_0" contentLocation="models/decoders/gpt_small/b0_ff2_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_b2_0" vectorId="nanogpt_b2_0" contentLocation="models/decoders/gpt_small/b0_ff2_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_gamma1_1" parentVectorId="NanoGpt_gamma1_1" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_gamma1_1" vectorId="nanogpt_gamma1_1" contentLocation="models/decoders/gpt_small/b1_ln1_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_gamma1_1" vectorId="nanogpt_gamma1_1" contentLocation="models/decoders/gpt_small/b1_ln1_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_beta1_1" parentVectorId="NanoGpt_beta1_1" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_beta1_1" vectorId="nanogpt_beta1_1" contentLocation="models/decoders/gpt_small/b1_ln1_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_beta1_1" vectorId="nanogpt_beta1_1" contentLocation="models/decoders/gpt_small/b1_ln1_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_gamma2_1" parentVectorId="NanoGpt_gamma2_1" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_gamma2_1" vectorId="nanogpt_gamma2_1" contentLocation="models/decoders/gpt_small/b1_ln2_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_gamma2_1" vectorId="nanogpt_gamma2_1" contentLocation="models/decoders/gpt_small/b1_ln2_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_beta2_1" parentVectorId="NanoGpt_beta2_1" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_beta2_1" vectorId="nanogpt_beta2_1" contentLocation="models/decoders/gpt_small/b1_ln2_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_beta2_1" vectorId="nanogpt_beta2_1" contentLocation="models/decoders/gpt_small/b1_ln2_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W_q_1" rows="16" cols="16" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W_q_1"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W_q_1" matrixId="nanogpt_W_q_1" contentLocation="models/decoders/gpt_small/b1_q_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W_q_1" matrixId="nanogpt_W_q_1" contentLocation="models/decoders/gpt_small/b1_q_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_b_q_1" parentVectorId="NanoGpt_b_q_1" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_b_q_1" vectorId="nanogpt_b_q_1" contentLocation="models/decoders/gpt_small/b1_q_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_b_q_1" vectorId="nanogpt_b_q_1" contentLocation="models/decoders/gpt_small/b1_q_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W_k_1" rows="16" cols="16" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W_k_1"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W_k_1" matrixId="nanogpt_W_k_1" contentLocation="models/decoders/gpt_small/b1_k_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W_k_1" matrixId="nanogpt_W_k_1" contentLocation="models/decoders/gpt_small/b1_k_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_b_k_1" parentVectorId="NanoGpt_b_k_1" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_b_k_1" vectorId="nanogpt_b_k_1" contentLocation="models/decoders/gpt_small/b1_k_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_b_k_1" vectorId="nanogpt_b_k_1" contentLocation="models/decoders/gpt_small/b1_k_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W_v_1" rows="16" cols="16" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W_v_1"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W_v_1" matrixId="nanogpt_W_v_1" contentLocation="models/decoders/gpt_small/b1_v_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W_v_1" matrixId="nanogpt_W_v_1" contentLocation="models/decoders/gpt_small/b1_v_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_b_v_1" parentVectorId="NanoGpt_b_v_1" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_b_v_1" vectorId="nanogpt_b_v_1" contentLocation="models/decoders/gpt_small/b1_v_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_b_v_1" vectorId="nanogpt_b_v_1" contentLocation="models/decoders/gpt_small/b1_v_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W_o_1" rows="16" cols="16" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W_o_1"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W_o_1" matrixId="nanogpt_W_o_1" contentLocation="models/decoders/gpt_small/b1_o_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W_o_1" matrixId="nanogpt_W_o_1" contentLocation="models/decoders/gpt_small/b1_o_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_b_o_1" parentVectorId="NanoGpt_b_o_1" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_b_o_1" vectorId="nanogpt_b_o_1" contentLocation="models/decoders/gpt_small/b1_o_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_b_o_1" vectorId="nanogpt_b_o_1" contentLocation="models/decoders/gpt_small/b1_o_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W1_1" rows="64" cols="16" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W1_1"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W1_1" matrixId="nanogpt_W1_1" contentLocation="models/decoders/gpt_small/b1_ff1_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W1_1" matrixId="nanogpt_W1_1" contentLocation="models/decoders/gpt_small/b1_ff1_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_b1_1" parentVectorId="NanoGpt_b1_1" dimension="64"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_b1_1" vectorId="nanogpt_b1_1" contentLocation="models/decoders/gpt_small/b1_ff1_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_b1_1" vectorId="nanogpt_b1_1" contentLocation="models/decoders/gpt_small/b1_ff1_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Matrix matrixId="nanogpt_W2_1" rows="16" cols="64" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="NanoGpt_W2_1"/>
-    <moqui.math.MatrixContent matrixContentId="nanogpt_W2_1" matrixId="nanogpt_W2_1" contentLocation="models/decoders/gpt_small/b1_ff2_w.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.MatrixContent matrixContentId="nanogpt_W2_1" matrixId="nanogpt_W2_1" contentLocation="models/decoders/gpt_small/b1_ff2_w.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.Vector vectorId="nanogpt_b2_1" parentVectorId="NanoGpt_b2_1" dimension="16"/>
-    <moqui.math.VectorContent vectorContentId="nanogpt_b2_1" vectorId="nanogpt_b2_1" contentLocation="models/decoders/gpt_small/b1_ff2_b.npy" contentKey="models/decoders/gpt_small/checksums.json" contentTypeEnumId="TCntNpy"/>
+    <moqui.math.VectorContent vectorContentId="nanogpt_b2_1" vectorId="nanogpt_b2_1" contentLocation="models/decoders/gpt_small/b1_ff2_b.npy" contentKey="models/decoders/gpt_small/config.json" contentTypeEnumId="TCntNpy"/>
     <moqui.math.MathModelData mathModelDataId="nanogpt_Data_2" mathModelId="nanogpt" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="NanoGpt_ids"/>
     <moqui.math.MathModelData mathModelDataId="nanogpt_Data_3" mathModelId="nanogpt" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="NanoGpt_pos"/>
     <moqui.math.MathModelData mathModelDataId="nanogpt_Data_4" mathModelId="nanogpt" sequenceNum="4" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NanoGpt_W_te"/>
