@@ -78,4 +78,5 @@ pub mod codes {
     pub const SET_WITHOUT_MEMBERS: &str = "M021";
     pub const FIXED_SET_REDEFINED: &str = "M022";
     pub const DEFINITION_NAME_TOO_LONG: &str = "M023";
+    pub const SECOND_DATA_ARGUMENT: &str = "M024";
 }

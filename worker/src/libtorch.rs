@@ -48,9 +48,8 @@ pub const OPERATIONS: &[&str] = &[
     "TtMultiHeadAttention",
     "TtPositionalEncoding",
     "TtRotaryEmbedding",
+    "TtEmbedding",
 ];
-
-const F64: (Kind, Device) = (Kind::Double, Device::Cpu);
 
 fn msg(s: String) -> Text {
     Text::from(s)
@@ -96,7 +95,7 @@ pub fn run(
     } else {
         outputs.to_vec()
     };
-    let mut ev = TorchEval::new(&view);
+    let mut ev = TorchEval::new(&view, run_kind(ir)?);
     let mut out = BTreeMap::new();
     for name in outputs {
         let value = ev.symbol(&name)?;
@@ -105,17 +104,55 @@ pub fn run(
     Ok(out)
 }
 
+/// The element type of a run (docs/Providers.md): float32 when every floating-point `Tensor` record of the model
+/// declares `DtFloat32`, else float64 (a float64 among them promotes the run, as LibTorch promotes an operation).
+/// Integers and `DtBool` are data, held as the run's type. Another type is `E013`, and so is a device other than
+/// the CPU: this worker runs LibTorch on the CPU, never with a silent fallback (T7.7).
+pub fn run_kind(ir: &MathIr) -> Result<Kind, MathError> {
+    let mut float32 = false;
+    let mut float64 = false;
+    for (id, rec) in ir.entities.get("moqui.math.Tensor").into_iter().flatten() {
+        if let Some(device) = rec.get("deviceEnumId").filter(|d| d.as_str() != "DevCpu") {
+            return Err(MathError::coded(
+                "E013",
+                msg(format!(
+                    "Tensor {id}: device {device} is not available: this worker runs LibTorch on the CPU"
+                )),
+                id,
+            ));
+        }
+        match rec.get("dataTypeEnumId").map(String::as_str) {
+            Some("DtFloat32") => float32 = true,
+            None | Some("DtFloat64") => float64 = true,
+            Some(d) if d == "DtBool" || d.starts_with("DtInt") || d.starts_with("DtUint") => {}
+            Some(other) => {
+                return Err(MathError::coded(
+                    "E013",
+                    msg(format!(
+                        "Tensor {id}: data type {other} is not run by LibTorch here (float32 or float64)"
+                    )),
+                    id,
+                ));
+            }
+        }
+    }
+    Ok(if float32 && !float64 { Kind::Float } else { Kind::Double })
+}
+
 /// One walk of a model's DAG with LibTorch tensors.
 pub struct TorchEval<'v, 'a> {
     view: &'v ModelView<'a>,
     cache: HashMap<String, Tensor>,
+    /// The element type of the run (`run_kind`): every value is held in it.
+    kind: Kind,
 }
 
 impl<'v, 'a> TorchEval<'v, 'a> {
-    pub fn new(view: &'v ModelView<'a>) -> Self {
+    pub fn new(view: &'v ModelView<'a>, kind: Kind) -> Self {
         Self {
             view,
             cache: HashMap::new(),
+            kind,
         }
     }
 
@@ -177,7 +214,9 @@ impl<'v, 'a> TorchEval<'v, 'a> {
     }
 
     fn torch(&self, t: &TensorData, record: &str) -> Result<Tensor, MathError> {
-        to_torch(t).map_err(|e| MathError::at(msg(format!("LibTorch: {e}")), record))
+        to_torch(t)
+            .and_then(|x| x.f_to_kind(self.kind))
+            .map_err(|e| MathError::at(msg(format!("LibTorch: {e}")), record))
     }
 
     /// The value of one operand.
@@ -204,7 +243,9 @@ impl<'v, 'a> TorchEval<'v, 'a> {
         }
         if entity.is_empty() {
             let v = self.view.parameter_value(id)?;
-            return scalar(v).map_err(|e| MathError::at(msg(format!("LibTorch: {e}")), id));
+            return scalar(v)
+                .and_then(|x| x.f_to_kind(self.kind))
+                .map_err(|e| MathError::at(msg(format!("LibTorch: {e}")), id));
         }
         let data = self.view.array_value(entity, id)?;
         self.torch(&data, id)
@@ -303,7 +344,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 if a.dim() == 0 {
                     return Err(MathError::at(msg(format!("{op}: cannot softmax scalar")), id));
                 }
-                a.f_softmax(-1, Kind::Double).map_err(lt)
+                a.f_softmax(-1, a.kind()).map_err(lt)
             }
             "TtMatrixProduct" => {
                 let a = self.operand(&need(left, "TotLeft")?)?;
@@ -321,7 +362,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                         shape(&b)
                     )));
                 }
-                a.f_mul(&b).and_then(|p| p.f_sum(Kind::Double)).map_err(lt)
+                a.f_mul(&b).and_then(|p| p.f_sum(p.kind())).map_err(lt)
             }
             "TtTensorElement" => {
                 let single = need(single, "TotSingle")?;
@@ -361,10 +402,8 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                     Some(d) if d < 0.0 || d as usize >= a.dim() => {
                         Err(shape_err(format!("ReductionDim {d} beyond the rank {}", a.dim())))
                     }
-                    Some(d) => a
-                        .f_sum_dim_intlist([d as i64].as_slice(), false, Kind::Double)
-                        .map_err(lt),
-                    None => a.f_sum(Kind::Double).map_err(lt),
+                    Some(d) => a.f_sum_dim_intlist([d as i64].as_slice(), false, a.kind()).map_err(lt),
+                    None => a.f_sum(a.kind()).map_err(lt),
                 }
             }
             "TtTensorOuter" => {
@@ -402,7 +441,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 match kind.as_deref() {
                     None | Some("NoMatFrobenius") | Some("NoVecEuclidean") | Some("NoVecL2") => a
                         .f_mul(&a)
-                        .and_then(|s| s.f_sum(Kind::Double))
+                        .and_then(|s| s.f_sum(s.kind()))
                         .and_then(|s| s.f_sqrt())
                         .map_err(lt),
                     Some(k) => Err(MathError::coded(
@@ -455,6 +494,40 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                             .map_err(lt)
                     }
                 }
+            }
+            "TtEmbedding" => {
+                let ids = self.operand(&need(single, "TotSingle")?)?;
+                let weight_ref = need(Self::role(&ops, |r| r.starts_with("TotKernel")).cloned(), "TotKernel")?;
+                let w = self.operand(&weight_ref)?;
+                let [rows, _] = shape(&w)[..] else {
+                    return Err(shape_err(format!("a weight matrix is needed, shape {:?}", shape(&w))));
+                };
+                // the ids are data, 0-based rows of the weight (Language.md 8.4, E019)
+                let values = from_torch(&ids).map_err(lt)?;
+                if let Some(bad) = values
+                    .data
+                    .iter()
+                    .find(|v| v.fract() != 0.0 || **v < 0.0 || **v >= rows as f64)
+                {
+                    let weight = match &weight_ref.operand {
+                        Operand::Matrix(m) | Operand::Tensor(m) | Operand::Vector(m) => self
+                            .view
+                            .symbol_of_record(m)
+                            .map(|s| s.name.clone())
+                            .unwrap_or_else(|| m.clone()),
+                        _ => "the weight".to_string(),
+                    };
+                    return Err(MathError::coded(
+                        "E019",
+                        msg(format!(
+                            "Transformation {id} (TtEmbedding): id {bad} is not a row of {weight} (0 to {})",
+                            rows as i64 - 1
+                        )),
+                        id,
+                    ));
+                }
+                let ids = ids.f_to_kind(Kind::Int64).map_err(lt)?;
+                Tensor::f_embedding(&w, &ids, -1, false, false).map_err(lt)
             }
             "TtLayerNorm"
             | "TtRMSNorm"
@@ -535,7 +608,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 }
                 let y = x
                     .f_mul(&x)
-                    .and_then(|s| s.f_mean_dim([-1i64].as_slice(), true, Kind::Double))
+                    .and_then(|s| s.f_mean_dim([-1i64].as_slice(), true, s.kind()))
                     .and_then(|m| m.f_add_scalar(eps))
                     .and_then(|m| m.f_rsqrt())
                     .and_then(|r| x.f_mul(&r))
@@ -656,13 +729,14 @@ fn attention(q: &Tensor, k: &Tensor, v: &Tensor, mask: Option<&Tensor>) -> Resul
     if let Some(m) = mask {
         scores = scores.f_add(m)?;
     }
-    scores.f_softmax(-1, Kind::Double)?.f_matmul(v)
+    scores.f_softmax(-1, scores.kind())?.f_matmul(v)
 }
 
 /// `x + PE` with `PE(t, 2i) = sin(t / s^(2i/D))`, `PE(t, 2i+1) = cos(t / s^(2i/D))` (`decomp::positional_encoding`).
 fn positional_encoding(x: &Tensor, t: i64, d: i64, s: f64) -> Result<Tensor, TchError> {
-    let pos = Tensor::f_arange(t, F64)?.f_reshape([t, 1].as_slice())?;
-    let j = Tensor::f_arange(d, F64)?;
+    let on = (x.kind(), Device::Cpu);
+    let pos = Tensor::f_arange(t, on)?.f_reshape([t, 1].as_slice())?;
+    let j = Tensor::f_arange(d, on)?;
     let parity = j.f_remainder(2)?;
     let exponent = j.f_sub(&parity)?.f_div_scalar(d as f64)?;
     let angle = pos.f_div(&Tensor::f_pow_scalar(s, &exponent)?)?;
@@ -674,8 +748,9 @@ fn positional_encoding(x: &Tensor, t: i64, d: i64, s: f64) -> Result<Tensor, Tch
 /// `x cos + rotate_half(x) sin` with `angle(t, i) = t θ^(−2i/d)` on `[B, H, T, d]` (`decomp::rotary_embedding`).
 fn rotary_embedding(x: &Tensor, t: i64, d: i64, theta: f64) -> Result<Tensor, TchError> {
     let half = d / 2;
-    let pos = Tensor::f_arange(t, F64)?.f_reshape([t, 1].as_slice())?;
-    let i = Tensor::f_arange(d, F64)?.f_remainder(half)?;
+    let on = (x.kind(), Device::Cpu);
+    let pos = Tensor::f_arange(t, on)?.f_reshape([t, 1].as_slice())?;
+    let i = Tensor::f_arange(d, on)?.f_remainder(half)?;
     let inv = Tensor::f_pow_scalar(theta, &i.f_mul_scalar(-2.0 / d as f64)?)?;
     let angle = pos.f_mul(&inv)?;
     let rotated = Tensor::f_cat(&[x.f_narrow(-1, half, half)?.f_neg()?, x.f_narrow(-1, 0, half)?], -1)?;
@@ -752,15 +827,66 @@ mod tests {
         run(ir, None, &defaults(), given, &[]).unwrap_or_else(|e| panic!("LibTorch: {}", e.message))
     }
 
-    fn assert_close(name: &str, got: &TensorData, expected: &TensorData) {
-        assert_eq!(got.shape, expected.shape, "{name}: shape");
-        let worst = got
-            .data
+    fn largest_difference(got: &TensorData, expected: &TensorData) -> f64 {
+        got.data
             .iter()
             .zip(&expected.data)
             .map(|(a, b)| (a - b).abs())
-            .fold(0.0, f64::max);
+            .fold(0.0, f64::max)
+    }
+
+    fn assert_close(name: &str, got: &TensorData, expected: &TensorData) {
+        assert_eq!(got.shape, expected.shape, "{name}: shape");
+        let worst = largest_difference(got, expected);
         assert!(worst < 1e-6, "{name}: largest difference {worst:e}");
+    }
+
+    /// The model with every `Tensor` record given `field` = `value`.
+    fn with_tensors(mut ir: MathIr, field: &str, value: &str) -> MathIr {
+        for rec in ir.entities.get_mut("moqui.math.Tensor").expect("tensors").values_mut() {
+            rec.insert(field.to_string(), value.to_string());
+        }
+        ir
+    }
+
+    #[test]
+    fn a_model_of_float32_tensors_runs_in_float32_within_1e_5() {
+        let ir = ir_of(ENCODINGS);
+        let given = inputs(vec![
+            ("x", fixture("decoder_ops", "ops/x.npy")),
+            ("q", fixture("decoder_ops", "ops/rope_x.npy")),
+        ]);
+        let f64_out = torch(&ir, &given);
+        let ir32 = with_tensors(ir, "dataTypeEnumId", "DtFloat32");
+        assert_eq!(run_kind(&ir32).unwrap(), Kind::Float);
+        let expected = reference(&ir32, &given);
+        let got = run(&ir32, None, &defaults(), &given, &[]).unwrap();
+        let mut rounded = false;
+        for (name, e) in &expected {
+            let worst = largest_difference(&got[name], e);
+            assert!(worst < 1e-5, "{name} in float32: largest difference {worst:e}");
+            rounded |= largest_difference(&got[name], &f64_out[name]) > 1e-9;
+        }
+        assert!(
+            rounded,
+            "the float32 run gave the float64 values: it did not run in float32"
+        );
+    }
+
+    #[test]
+    fn a_device_other_than_the_cpu_or_a_half_type_is_e013() {
+        let given = inputs(vec![
+            ("x", values(&[2, 6, 16], 1, false)),
+            ("q", values(&[2, 2, 6, 8], 2, false)),
+        ]);
+        let cuda = with_tensors(ir_of(ENCODINGS), "deviceEnumId", "DevCuda");
+        let e = run(&cuda, None, &defaults(), &given, &[]).unwrap_err();
+        assert_eq!(e.code, Some("E013"), "{}", e.message);
+        assert!(e.message.contains("device DevCuda is not available"), "{}", e.message);
+        let half = with_tensors(ir_of(ENCODINGS), "dataTypeEnumId", "DtFloat16");
+        let e = run(&half, None, &defaults(), &given, &[]).unwrap_err();
+        assert_eq!(e.code, Some("E013"), "{}", e.message);
+        assert!(e.message.contains("data type DtFloat16"), "{}", e.message);
     }
 
     /// Every output of the model, by LibTorch and by the reference; the operations of the model are returned.
@@ -861,6 +987,7 @@ model indexed ≔ IndexedOps solved by Direct
             ]),
         ));
         seen.extend(encodings_and_block());
+        seen.extend(embedding_by_hand());
         let all: BTreeSet<String> = OPERATIONS.iter().map(|s| s.to_string()).collect();
         assert_eq!(
             all.difference(&seen).collect::<Vec<_>>(),
@@ -994,6 +1121,60 @@ model block ≔ PreLnBlock solved by Direct
         assert_eq!(e.code, expected.code, "{} / reference: {}", e.message, expected.message);
         assert_eq!(e.record, expected.record, "{}", e.message);
         assert_eq!(e.code, Some("E014"), "{}", e.message);
+    }
+
+    const EMBED: &str = "definition Embed \"Token embeddings\" : DeepLearningModel, Inference\n  let ids ∈ ℤ^{2×3},  W ∈ ℝ^{5×4}\n  h ≔ W[ids]\nmodel embed ≔ Embed solved by Direct\n";
+
+    /// `W[ids]` is not run by the reference: its rows are picked here by hand.
+    fn embedding_by_hand() -> BTreeSet<String> {
+        let ir = ir_of(EMBED);
+        let w = values(&[5, 4], 1, false);
+        let ids = [4.0, 0.0, 2.0, 2.0, 1.0, 3.0];
+        let given = inputs(vec![
+            ("W", w.clone()),
+            (
+                "ids",
+                TensorData {
+                    shape: vec![2, 3],
+                    data: ids.to_vec(),
+                },
+            ),
+        ]);
+        let got = torch(&ir, &given);
+        let expected = TensorData {
+            shape: vec![2, 3, 4],
+            data: ids
+                .iter()
+                .flat_map(|&r| w.data[r as usize * 4..r as usize * 4 + 4].to_vec())
+                .collect(),
+        };
+        assert_close("W[ids]", &got["h"], &expected);
+        BTreeSet::from(["TtEmbedding".to_string()])
+    }
+
+    #[test]
+    fn an_id_outside_the_rows_of_the_weight_is_e019() {
+        let ir = ir_of(EMBED);
+        for bad in [5.0, -1.0, 1.5] {
+            let given = inputs(vec![
+                ("W", values(&[5, 4], 1, false)),
+                (
+                    "ids",
+                    TensorData {
+                        shape: vec![2, 3],
+                        data: vec![0.0, 1.0, bad, 2.0, 3.0, 4.0],
+                    },
+                ),
+            ]);
+            let e = run(&ir, None, &defaults(), &given, &[]).unwrap_err();
+            assert_eq!(e.code, Some("E019"), "{}", e.message);
+            assert_eq!(e.record.as_deref(), Some("Embed_h"));
+            assert!(
+                e.message.contains(&format!("id {bad} is not a row of W (0 to 4)")),
+                "{}",
+                e.message
+            );
+        }
     }
 
     #[test]

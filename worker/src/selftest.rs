@@ -3,9 +3,10 @@
 //! line per library and exits with 1 when one fails. It reads no run directory and never runs as the worker.
 
 /// Each library of the build, with the result of its computation or why it failed.
+// one push per feature of the build: a `vec![…]` cannot hold the `#[cfg]`s
+#[allow(clippy::vec_init_then_push)]
 pub fn run() -> Vec<(&'static str, Result<String, String>)> {
-    // one push per feature of the build: a `vec![…]` cannot hold the `#[cfg]`s
-    #[allow(unused_mut, clippy::vec_init_then_push)]
+    #[allow(unused_mut)]
     let mut checks: Vec<(&'static str, Result<String, String>)> = Vec::new();
     #[cfg(feature = "libtorch")]
     checks.push(("libtorch", libtorch()));

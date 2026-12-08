@@ -108,18 +108,24 @@ Their operations are checked against the code by the worker's own tests (`podman
 
 Feature `libtorch` of the worker (LibTorch 2.15.0, CPU, through `tch`). The DAG is walked as the reference
 executor walks it (operands by role, parameters by their `ParameterDef`, the seed's defaults, which `Compile`
-carries), and each operation is computed by LibTorch in `float64` (`worker/src/libtorch.rs`). The composite
+carries), and each operation is computed by LibTorch (`worker/src/libtorch.rs`). The run's element type is `float32`
+when every floating-point `Tensor` record of the model declares `DtFloat32` (`dataTypeEnumId`), else `float64` (a
+`float64` tensor among them promotes the run, as LibTorch promotes an operation); every value is held in it and the
+outputs are written in `float64`. The parity is 1e-6 in `float64` and 1e-5 in `float32`. Integers and `DtBool` are
+data; another type (`DtFloat16`, `DtBFloat16`, …) is `E013`, and so is a `deviceEnumId` other than `DevCpu`: the
+worker runs LibTorch on the CPU and never falls back to it silently (T7.7). The composite
 operations are written with LibTorch's tensors after the reference's recipes; a shape that does not fit is the
 reference's `E014`, an operation it does not run `E013`, never a panic of LibTorch. Tests (in the container): every
 operation against the reference executor within 1e-6, `linear_relu` of the corpus, PE, RoPE and the Pre-LN block
-with MHA against the groovy-math float64 golden.
+with MHA against the groovy-math float64 golden. Beyond the reference: `TtEmbedding` (`W[ids]`, the ids 0-based rows
+of `W`, `E019` otherwise), checked against rows picked by hand.
 
 Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
 `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtMatrixProduct`,
 `TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`, `TtAffine`, `TtNorm`,
 `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtLayerNorm`, `TtRMSNorm`,
-`TtScaledDotProductAttention`, `TtMultiHeadAttention`, `TtPositionalEncoding`, `TtRotaryEmbedding`
+`TtScaledDotProductAttention`, `TtMultiHeadAttention`, `TtPositionalEncoding`, `TtRotaryEmbedding`, `TtEmbedding`
 
 ## Methods without an engine (D13)
 

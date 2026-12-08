@@ -1,0 +1,3 @@
+definition SecondDataArgument : DeepLearningModel, Inference
+  let Q, K, V ∈ ℝ^{4×2}
+  z ≔ Attention(Q, K, V)

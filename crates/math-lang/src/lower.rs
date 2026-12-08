@@ -2541,7 +2541,22 @@ impl<'a> Lowerer<'a> {
         };
         let ttype = info.enum_id.clone();
         let mut args: Vec<(&str, Arg<'_>)> = Vec::new();
-        for a in data_args {
+        // one data argument before `;`, its TotSingle: the others would be more TotSingle operands, read by none
+        let unnamed: Vec<&CallArg> = data_args.iter().filter(|a| a.name.is_none()).collect();
+        if let [first, second, rest @ ..] = unnamed.as_slice() {
+            self.span = second.span;
+            let others: Vec<String> = std::iter::once(second).chain(rest).map(|a| print_expr(&a.value)).collect();
+            self.error(
+                codes::SECOND_DATA_ARGUMENT,
+                text!(
+                    "`${operation}` takes one data argument before `;`: give the others by role after it, as `${example}`",
+                    operation = callee,
+                    example = format!("{callee}({}; {})", print_expr(&first.value), others.join(", "))
+                ),
+            );
+        }
+        let first = unnamed.first().copied();
+        for a in data_args.iter().filter(|a| a.name.is_some() || first.is_some_and(|f| std::ptr::eq(*a, f))) {
             if let Some(name) = &a.name {
                 // a name before `;` would be dropped: roles and parameters follow the `;`
                 self.span = a.span;

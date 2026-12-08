@@ -170,7 +170,7 @@ From lowest to highest precedence:
 - **Loading data**: `s ← "file"` is written only in a model's `where in "dir" verified by "manifest":`; in a
   definition it is `M002`.
 - **1-based indexing (D12)**: All user-facing indices (`A[1:2, 1:2]`, `x[1]`, `band_{-1,1}`) are 1-based inclusive. Index `0` in 1-based indexing raises `M007`. Lowering converts to 0-based exclusively in `lower::index_base`.
-- **Role binding (ADR 0005)**: Arguments after `;` in a catalog call must match by explicit `name = expr` or by symbol homonymy (stripping superscripts/indices, e.g. `W_q⁽ˡ⁾` → `W_q`, `γ₁⁽ˡ⁾` → `γ`). Positional fallback after `;` is forbidden (`M005`).
+- **Role binding (ADR 0005)**: Arguments after `;` in a catalog call must match by explicit `name = expr` or by symbol homonymy (stripping superscripts/indices, e.g. `W_q⁽ˡ⁾` → `W_q`, `γ₁⁽ˡ⁾` → `γ`). Positional fallback after `;` is forbidden (`M005`). Before the `;` a catalog call has one data argument, its `TotSingle`: a second one (`Attention(Q, K, V)`) is `M024`, and the others are written after the `;` by role (`Attention(Q; K, V)`). A function declared `implemented by` takes its arguments in order, without roles.
 - **Deterministic IDs (ADR 0008)**: Top-level IDs use `<Definition>_<ASCII_symbol>`, operands `${transformationId}_Op_${i}`, axes `${tensorId}_Axis_${i}`, parameters `${parentKey}.${parameterCode}`, data `${modelId}_Data_${n}`. IDs exceeding 40 chars truncate to `<first 31 chars>_<8 hex chars of sha256(full_id)>`. Collisions emit `M015`.
 
 ---
@@ -202,6 +202,7 @@ From lowest to highest precedence:
 | `M021` | A set without members has none in the model: a `where` value on data over `J` without `J = {a, b}` before it in the same `where`, or `where J = {}` |
 | `M022` | A `where` that gives members to a set with fixed members in the definition (`let J = {a, b}` … `where J = {a, c}`) |
 | `M023` | A definition's name longer than 30 characters: the ids of its constants would be cut before `<name>_` (11.2) |
+| `M024` | A catalog call with more than one data argument before the `;` (`Attention(Q, K, V)`): only the first is its `TotSingle`; the others are given by role after the `;` (`Attention(Q; K, V)`) |
 
 ### 6.1 Messages and their language
 
@@ -368,7 +369,10 @@ attributes, and comments, do not count).
   and `exp` `TtTensorExp` (when `e` is not a declared symbol), `cos`/`sin` `TtTensorCos`/`TtTensorSin`,
   `Aᵀ` `TtMatrixTranspose`, `⊗` `TtTensorOuter`, `∗` `TtFilter2D` (left operand the kernel `TotKernelMatrix`,
   right the input `TotSingle`), `W[ids]` with integer indices `TtEmbedding` (weight `TotKernelMatrix`, input
-  `TotSingle`); `{…}` after `^` groups, it is not a set.
+  `TotSingle`); `{…}` after `^` groups, it is not a set. The values of `ids` are data, token ids as a tokenizer
+  gives them: 0-based, the row of `W` they select (D12 is about the index notation of the text, not about data);
+  the result has the shape of `ids` followed by the columns of `W`. An id that is not a whole number in
+  `[0, rows of W)` is `E019`.
   In a sum, a term `x W` followed by a vector `b` forms `TtAffine` (input `TotSingle`, weight `TotKernel*`, bias
   `TotBias*`), the remaining terms are added left to right (`r + X Wᵀ + b` → `r + TtAffine(X, Wᵀ, b)`).
 - Relations keep their own enum: `=` `TtEquality`, `≤` `TtLessEqual`, `≥` `TtGreaterEqual`, `<` `TtLessThan`,
@@ -518,6 +522,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E016` | A `mathModelId` that is not in the database | `E016 mathModelId no_such_model not found` |
 | `E017` | A role repeated, or a role the operation's type does not have | `E017 Transformation MatrixAlgebra_C (TtMatrixProduct): role TotLeft repeated` |
 | `E018` | A record computed by more than one transformation (`resultParameterId`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`): which one gives its value is not said | `E018 Parameter Plan_total is computed by 2 transformations: Plan_a, Plan_b` |
+| `E019` | An id of `W[ids]` (`TtEmbedding`) that is not a whole number in `[0, rows of W)` | `E019 Transformation NanoGpt_h_0_Op_0 (TtEmbedding): id 24 is not a row of W_te (0 to 23)` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed
