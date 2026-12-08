@@ -1647,13 +1647,31 @@ impl<'a> Parser<'a> {
                     let sp = self.advance().span;
                     let mut indices = Vec::new();
                     while !matches!(self.peek().kind, TokenKind::RBracket | TokenKind::Eof) {
-                        let start = self.parse_expr(0);
-                        let end = if self.eat(&TokenKind::Colon) {
-                            Some(self.parse_expr(0))
+                        // `:` alone, the whole axis of a tensor slice
+                        if matches!(self.peek().kind, TokenKind::Colon) {
+                            let colon = self.advance().span;
+                            indices.push(IndexSlice {
+                                start: ExprAst::Number {
+                                    value: 1.0,
+                                    unit: None,
+                                    span: colon,
+                                },
+                                end: None,
+                                whole: true,
+                            });
                         } else {
-                            None
-                        };
-                        indices.push(IndexSlice { start, end });
+                            let start = self.parse_expr(0);
+                            let end = if self.eat(&TokenKind::Colon) {
+                                Some(self.parse_expr(0))
+                            } else {
+                                None
+                            };
+                            indices.push(IndexSlice {
+                                start,
+                                end,
+                                whole: false,
+                            });
+                        }
                         if !self.eat(&TokenKind::Comma) {
                             break;
                         }

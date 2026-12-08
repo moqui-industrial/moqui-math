@@ -367,6 +367,9 @@ pub struct CallArg {
 pub struct IndexSlice {
     pub start: ExprAst,
     pub end: Option<ExprAst>,
+    /// `:` alone: the whole axis of a tensor slice (`start` is then `1`, unused).
+    #[serde(default)]
+    pub whole: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

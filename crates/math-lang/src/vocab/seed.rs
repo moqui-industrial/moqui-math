@@ -94,6 +94,8 @@ impl SeedVocabulary {
             ("MHA", "TtMultiHeadAttention"),
             ("PE", "TtPositionalEncoding"),
             ("RoPE", "TtRotaryEmbedding"),
+            ("reshape", "TtTensorReshape"),
+            ("permute", "TtTensorPermute"),
             ("GaussianBlur", "TtGaussianBlur"),
             ("Sobel", "TtSobel"),
             ("Sobel_x", "TtSobel"),

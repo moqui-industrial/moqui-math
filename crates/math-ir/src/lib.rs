@@ -223,6 +223,7 @@ pub fn primary_id_for(entity: &str, attrs: &BTreeMap<String, String>) -> String 
         | "TriangularExtraction"
         | "BandExtraction"
         | "BlockMatrixExtraction"
+        | "TensorSlice"
         | "CoordinateSystemTransformation" => &["transformationId"],
         "MorphismComposition" => &["morphismId"],
         "Enumeration" => &["enumId"],

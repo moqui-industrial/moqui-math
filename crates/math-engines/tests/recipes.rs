@@ -142,3 +142,81 @@ fn multi_head_attention_in_the_pre_ln_block_matches_the_float64_golden() {
         &npy("decoder_ops", "dtype/golden_f64.npy"),
     );
 }
+
+/// GPT-2's `gelu_new`: `GELU(x; approximate = 1)` is the tanh approximation, `GELU(x)` the exact one.
+#[test]
+fn gelu_with_approximate_1_is_the_tanh_approximation() {
+    let src = "definition GeluForms \"GELU, exact and tanh\" : DeepLearningModel, Inference
+
+  let x ∈ ℝ^{2×3}
+
+  g ≔ GELU(x)
+  t ≔ GELU(x; approximate = 1)
+
+model gelu_forms ≔ GeluForms solved by Direct
+";
+    let x = TensorData::new(vec![2, 3], vec![-3.0, -1.0, -0.25, 0.5, 1.5, 4.0]).unwrap();
+    let out = run(src, vec![("x", x.clone())], &["g", "t"]);
+    let c = (2.0 / std::f64::consts::PI).sqrt();
+    for (i, v) in x.data.iter().enumerate() {
+        let tanh = 0.5 * v * (1.0 + (c * (v + 0.044715 * v.powi(3))).tanh());
+        assert!((out["t"].data[i] - tanh).abs() < 1e-12, "tanh form at {v}: {}", out["t"].data[i]);
+        assert!((out["g"].data[i] - out["t"].data[i]).abs() > 1e-6 || v.abs() > 3.5, "exact form at {v}");
+    }
+}
+
+/// The head operations of a decoder: `reshape` to the declared shape, `permute` of the axes, a slice of an axis.
+#[test]
+fn reshape_permute_and_slice_move_elements_as_numpy_does() {
+    let src = "definition Heads \"head operations\" : DeepLearningModel, Inference
+
+  let x ∈ ℝ^{2×3×4},  q ∈ ℝ^{2×3×2×2},  z ∈ ℝ^{2×3×4}
+
+  q ≔ reshape(x)
+  p ≔ permute(q; axes = (1, 3, 2, 4))
+  z ≔ reshape(permute(p; axes = (1, 3, 2, 4)))
+  s ≔ x[:, 2:3, 3:4]
+
+model heads ≔ Heads solved by Direct
+";
+    let x = TensorData::new(vec![2, 3, 4], (0..24).map(f64::from).collect()).unwrap();
+    let out = run(src, vec![("x", x.clone())], &["q", "p", "z", "s"]);
+    assert_eq!(out["q"].shape, vec![2, 3, 2, 2]);
+    assert_eq!(out["q"].data, x.data);
+    // p[b, h, t, k] = x[b, t, 2h + k]
+    assert_eq!(out["p"].shape, vec![2, 2, 3, 2]);
+    let mut expected = Vec::new();
+    for b in 0..2 {
+        for h in 0..2 {
+            for t in 0..3 {
+                for k in 0..2 {
+                    expected.push(x.data[b * 12 + t * 4 + 2 * h + k]);
+                }
+            }
+        }
+    }
+    assert_eq!(out["p"].data, expected);
+    assert_eq!(out["z"].data, x.data, "the permutation back and the reshape give x again");
+    // rows 2..3, columns 3..4 (1-based, both included)
+    assert_eq!(out["s"].shape, vec![2, 2, 2]);
+    assert_eq!(out["s"].data, vec![6.0, 7.0, 10.0, 11.0, 18.0, 19.0, 22.0, 23.0]);
+}
+
+/// `x (W)ᵀ` with `x` a value is the product `x Wᵀ`, not an application of `x` (Language.md 5).
+#[test]
+fn a_value_before_parentheses_multiplies_with_the_postfix_on_the_factor() {
+    let src = "definition Juxtaposed \"products by juxtaposition\" : DeepLearningModel, Inference
+
+  let x ∈ ℝ^{2×3},  W ∈ ℝ^{4×3}
+
+  p ≔ x (W)ᵀ
+  q ≔ x Wᵀ
+
+model juxtaposed ≔ Juxtaposed solved by Direct
+";
+    let x = TensorData::new(vec![2, 3], vec![1.0, 2.0, 3.0, -1.0, 0.5, 2.0]).unwrap();
+    let w = TensorData::new(vec![4, 3], (0..12).map(f64::from).collect()).unwrap();
+    let out = run(src, vec![("x", x), ("W", w)], &["p", "q"]);
+    assert_eq!(out["p"].shape, vec![2, 4]);
+    assert_eq!(out["p"].data, out["q"].data);
+}

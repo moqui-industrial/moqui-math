@@ -73,8 +73,47 @@ pub fn scaled_dot_product_attention(
     if depth > MAX_DECOMP_DEPTH {
         return Err("decomposition exceeded max recursion depth".into());
     }
-    if q.shape.len() != 2 || k.shape.len() != 2 || v.shape.len() != 2 {
-        return Err("SDPA expects 2D (seq x d) tensors".into());
+    let rank = q.shape.len();
+    if rank < 2 || k.shape.len() != rank || v.shape.len() != rank {
+        return Err(format!(
+            "SDPA expects Q, K and V of one rank, at least 2 (… × seq × d); found {:?}, {:?}, {:?}",
+            q.shape, k.shape, v.shape
+        ));
+    }
+    if rank > 2 {
+        // the leading axes (batch, heads) are a batch of 2D attentions; the mask is the same for each, or one each
+        let lead = &q.shape[..rank - 2];
+        if &k.shape[..rank - 2] != lead || &v.shape[..rank - 2] != lead {
+            return Err(format!(
+                "SDPA: the leading axes of Q, K and V differ: {:?}, {:?}, {:?}",
+                q.shape, k.shape, v.shape
+            ));
+        }
+        let per_mask = match mask {
+            Some(m) if m.shape.len() == rank && &m.shape[..rank - 2] == lead => true,
+            Some(m) if m.shape.len() <= 2 => false,
+            Some(m) => return Err(format!("SDPA: a mask of shape {:?} for Q of shape {:?}", m.shape, q.shape)),
+            None => false,
+        };
+        let part = |t: &TensorData, b: usize| -> Result<TensorData, String> {
+            let (r, c) = (t.shape[rank - 2], t.shape[rank - 1]);
+            TensorData::new(vec![r, c], t.data[b * r * c..(b + 1) * r * c].to_vec())
+        };
+        let mut data = Vec::new();
+        let mut last = Vec::new();
+        for b in 0..lead.iter().product() {
+            let m = match (mask, per_mask) {
+                (Some(m), true) => Some(part(m, b)?),
+                (Some(m), false) => Some(m.clone()),
+                (None, _) => None,
+            };
+            let out = scaled_dot_product_attention(&part(q, b)?, &part(k, b)?, &part(v, b)?, m.as_ref(), depth + 1)?;
+            last = out.shape;
+            data.extend(out.data);
+        }
+        let mut shape = lead.to_vec();
+        shape.extend(last);
+        return TensorData::new(shape, data);
     }
     let (sk, dk) = (k.shape[0], k.shape[1]);
     let mut kt = vec![0.0; sk * dk];

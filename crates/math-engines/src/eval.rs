@@ -331,6 +331,96 @@ fn sum_of<T: Elem>(items: impl Iterator<Item = Result<T, Text>>) -> Result<T, Te
     Ok(acc)
 }
 
+/// The axes of `a` in the order `axes` (0-based), the data copied in the new row-major order.
+fn permute<T: Elem>(a: &Tens<T>, axes: &[f64]) -> Result<Tens<T>, Text> {
+    let rank = a.shape.len();
+    let perm: Vec<usize> = axes
+        .iter()
+        .filter(|x| x.fract() == 0.0 && **x >= 0.0)
+        .map(|x| *x as usize)
+        .collect();
+    let mut seen = vec![false; rank];
+    if perm.len() != axes.len()
+        || perm.len() != rank
+        || perm.iter().any(|&p| p >= rank || std::mem::replace(&mut seen[p], true))
+    {
+        return Err(text!(
+            "the axes ${axes} are not a permutation of the ${rank} axes of the operand",
+            axes = format!("{axes:?}"),
+            rank
+        ));
+    }
+    let shape: Vec<usize> = perm.iter().map(|&p| a.shape[p]).collect();
+    Ok(Tens {
+        data: gather(&a.data, &a.shape, &shape, |out, at| {
+            perm.iter().zip(out).for_each(|(&p, &i)| at[p] = i)
+        }),
+        shape,
+    })
+}
+
+/// The cuts of a `TensorSlice`, `[{"axis": 2, "start": 0, "end": 16}]` (0-based, `end` excluded).
+fn slice<T: Elem>(a: &Tens<T>, json: &str) -> Result<Tens<T>, Text> {
+    #[derive(serde::Deserialize)]
+    struct Cut {
+        axis: usize,
+        start: usize,
+        end: usize,
+    }
+    let cuts: Vec<Cut> = serde_json::from_str(json).map_err(|e| {
+        text!(
+            "the slice ${slice} is not read: ${problem}",
+            slice = json,
+            problem = e.to_string()
+        )
+    })?;
+    let mut start = vec![0; a.shape.len()];
+    let mut shape = a.shape.clone();
+    for c in &cuts {
+        if c.axis >= a.shape.len() || c.start >= c.end || c.end > a.shape[c.axis] {
+            return Err(text!(
+                "the slice ${slice} is outside the shape ${shape}",
+                slice = json,
+                shape = format!("{:?}", a.shape)
+            ));
+        }
+        start[c.axis] = c.start;
+        shape[c.axis] = c.end - c.start;
+    }
+    Ok(Tens {
+        data: gather(&a.data, &a.shape, &shape, |out, at| {
+            at.iter_mut()
+                .zip(out.iter().zip(&start))
+                .for_each(|(x, (i, s))| *x = i + s)
+        }),
+        shape,
+    })
+}
+
+/// The elements of an output of `shape`, each read from `data` (of `from`) at the index `place` gives for it.
+fn gather<T: Clone>(data: &[T], from: &[usize], shape: &[usize], place: impl Fn(&[usize], &mut [usize])) -> Vec<T> {
+    let mut strides = vec![1; from.len()];
+    for k in (0..from.len().saturating_sub(1)).rev() {
+        strides[k] = strides[k + 1] * from[k + 1];
+    }
+    let total: usize = shape.iter().product();
+    let mut out = Vec::with_capacity(total);
+    let mut index = vec![0; shape.len()];
+    let mut at = vec![0; from.len()];
+    for _ in 0..total {
+        place(&index, &mut at);
+        out.push(data[at.iter().zip(&strides).map(|(i, s)| i * s).sum::<usize>()].clone());
+        for k in (0..shape.len()).rev() {
+            index[k] += 1;
+            if index[k] < shape[k] {
+                break;
+            }
+            index[k] = 0;
+        }
+    }
+    out
+}
+
 fn matmul<T: Elem>(a: &Tens<T>, b: &Tens<T>) -> Result<Tens<T>, Text> {
     // `[…, m, k] · [k, n]`: the leading axes of the left side are a batch, as `torch.matmul`
     if a.shape.len() > 2 && b.shape.len() == 2 {
@@ -498,6 +588,9 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtMultiHeadAttention",
     "TtPositionalEncoding",
     "TtRotaryEmbedding",
+    "TtTensorReshape",
+    "TtTensorPermute",
+    "TtTensorSplit",
 ];
 
 /// One walk of a model's DAG.
@@ -743,6 +836,51 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtMatrixTranspose" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 transpose(&a).map_err(shape)
+            }
+            "TtTensorReshape" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let (entity, record) = [
+                    ("moqui.math.Tensor", "resultTensorId"),
+                    ("moqui.math.Matrix", "resultMatrixId"),
+                    ("moqui.math.Vector", "resultVectorId"),
+                ]
+                .iter()
+                .find_map(|(entity, field)| attrs.get(*field).map(|r| (*entity, r.clone())))
+                .ok_or_else(|| shape(text!("the reshape has no declared result to take its shape from")))?;
+                let target = self.view.shape(entity, &record)?;
+                if target.iter().product::<usize>() != a.data.len() {
+                    return Err(shape(text!(
+                        "${count} elements do not fill the shape ${shape} of ${record}",
+                        count = a.data.len(),
+                        shape = format!("{target:?}"),
+                        record
+                    )));
+                }
+                Ok(Tens {
+                    shape: target,
+                    data: a.data,
+                })
+            }
+            "TtTensorPermute" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let mut axes = Vec::new();
+                for o in &ops {
+                    if let Operand::Parameter(p) = &o.operand
+                        && self.view.parameter_def(p) == Some("PermuteAxis")
+                    {
+                        axes.push(self.view.parameter_value(p)?);
+                    }
+                }
+                permute(&a, &axes).map_err(shape)
+            }
+            "TtTensorSplit" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let json = self
+                    .view
+                    .record("moqui.math.TensorSlice", id)
+                    .and_then(|s| s.get("sliceDefinitionJson"))
+                    .ok_or_else(|| shape(text!("the split has no TensorSlice")))?;
+                slice(&a, json).map_err(shape)
             }
             "TtTensorSum" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;

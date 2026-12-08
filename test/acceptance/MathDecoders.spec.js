@@ -1,7 +1,7 @@
 /*
- * Phase 3, T7.5: the Pre-LN transformer blocks and the nanoGPT decoders of groovy-math run in LibTorch through the
- * worker, their weights read from data-root and checked against their config.json (Language.md 8.6), and give
- * groovy-math's golden values within 1e-4 (as its DecoderParityTest). The fixtures are those of
+ * Phase 3, T7.5: the Pre-LN transformer blocks and the nanoGPT and Llama decoders of groovy-math run in LibTorch
+ * through the worker, their weights read from data-root and checked against their config.json (Language.md 8.6),
+ * and give groovy-math's golden values within 1e-4 (as its DecoderParityTest). The fixtures are those of
  * test/fixtures/groovy-math (sha256 in test/fixtures/MANIFEST.json), copied under data-root by each feature.
  * Without a worker offering MmsmLibTorch (podman/moqui-math-worker, docs/Worker.md) each feature skips.
  */
@@ -188,6 +188,78 @@ feature("nanoGPT gpt_small in LibTorch gives groovy-math's logits within 1e-4", 
 feature("nanoGPT gpt_seeded in LibTorch gives groovy-math's logits within 1e-4", {
     when() {
         return decoderParity("gpt_seeded")
+    },
+    then({ worst }) {
+        worst < 1e-4
+    }
+})
+
+// ---- Llama (generate_decoder_goldens.py, llama style): RMSNorm, RoPE on the heads of q and k, SwiGLU, no biases ----
+
+// the Llama decoder with the dimensions of config `c` and the files of models/decoders/<folder>/
+function llama(c, folder) {
+    const n = folder.replace("llama_", "")
+    const P = "(1, 3, 2, 4)"
+    const heads = s => "permute(" + s + "⁽ˡ⁾; axes = " + P + ")"
+    return [
+        "definition LlamaParity" + n + " \"Llama-style decoder\" : DeepLearningModel, Inference",
+        "",
+        "  let B = " + c.B + ",  T = " + c.T + ",  V = " + c.V + ",  D = " + c.D + ",  F = " + c.d_ff +
+            ",  H = " + c.H + ",  d_k = " + c.dk,
+        "  let L = (" + Array.from({ length: c.blocks }, (_, i) => i).join(", ") + ")",
+        "",
+        "  let ids ∈ ℤ^{B×T},  E ∈ ℝ^{V×D},  W_h ∈ ℝ^{V×D},  M ∈ ℝ^{T×T},  γ_f ∈ ℝ^D",
+        "  let W_q⁽ˡ⁾, W_k⁽ˡ⁾, W_v⁽ˡ⁾, W_o⁽ˡ⁾ ∈ ℝ^{D×D},  W_g⁽ˡ⁾, W_u⁽ˡ⁾ ∈ ℝ^{F×D},  W_d⁽ˡ⁾ ∈ ℝ^{D×F},",
+        "      γ₁⁽ˡ⁾, γ₂⁽ˡ⁾ ∈ ℝ^D     ∀ ℓ ∈ L",
+        "  let q⁽ˡ⁾, k⁽ˡ⁾, v⁽ˡ⁾ ∈ ℝ^{B×T×H×d_k},  z⁽ˡ⁾ ∈ ℝ^{B×T×D}     ∀ ℓ ∈ L",
+        "",
+        "  h⁽⁰⁾ ≔ E[ids]",
+        "",
+        "  ∀ ℓ ∈ L:",
+        "    x⁽ˡ⁾   ≔ RMSNorm(h⁽ˡ⁾; γ₁⁽ˡ⁾)",
+        "    q⁽ˡ⁾   ≔ reshape(x⁽ˡ⁾ (W_q⁽ˡ⁾)ᵀ)",
+        "    k⁽ˡ⁾   ≔ reshape(x⁽ˡ⁾ (W_k⁽ˡ⁾)ᵀ)",
+        "    v⁽ˡ⁾   ≔ reshape(x⁽ˡ⁾ (W_v⁽ˡ⁾)ᵀ)",
+        "    a⁽ˡ⁾   ≔ Attention(RoPE(" + heads("q") + "); K = RoPE(" + heads("k") + "),  V = " + heads("v") +
+            ",  mask = M)",
+        "    z⁽ˡ⁾   ≔ reshape(permute(a⁽ˡ⁾; axes = " + P + "))",
+        "    r⁽ˡ⁾   ≔ h⁽ˡ⁾ + z⁽ˡ⁾ (W_o⁽ˡ⁾)ᵀ",
+        "    y⁽ˡ⁾   ≔ RMSNorm(r⁽ˡ⁾; γ₂⁽ˡ⁾)",
+        "    h⁽ˡ⁺¹⁾ ≔ r⁽ˡ⁾ + (SiLU(y⁽ˡ⁾ (W_g⁽ˡ⁾)ᵀ) ⊙ (y⁽ˡ⁾ (W_u⁽ˡ⁾)ᵀ)) (W_d⁽ˡ⁾)ᵀ",
+        "",
+        "  logits ≔ RMSNorm(h⁽" + SUPERSCRIPT[c.blocks] + "⁾; γ_f) W_hᵀ",
+        "",
+        "model llama_" + n + " ≔ LlamaParity" + n + " solved by LibTorch",
+        "  where in \"models/decoders/" + folder + "/\" verified by \"config.json\":",
+        "    ids ← \"input_ids.npy\",  E ← \"embed.npy\",  W_h ← \"head.npy\",  M ← \"causal_mask.npy\",  γ_f ← \"norm_f.npy\",",
+        "    γ₁⁽ˡ⁾ ← \"b{ℓ}_norm1.npy\",  γ₂⁽ˡ⁾ ← \"b{ℓ}_norm2.npy\",",
+        "    W_q⁽ˡ⁾ ← \"b{ℓ}_q_w.npy\",  W_k⁽ˡ⁾ ← \"b{ℓ}_k_w.npy\",  W_v⁽ˡ⁾ ← \"b{ℓ}_v_w.npy\",  W_o⁽ˡ⁾ ← \"b{ℓ}_o_w.npy\",",
+        "    W_g⁽ˡ⁾ ← \"b{ℓ}_gate_w.npy\",  W_u⁽ˡ⁾ ← \"b{ℓ}_up_w.npy\",  W_d⁽ˡ⁾ ← \"b{ℓ}_down_w.npy\"     ∀ ℓ ∈ L",
+        ""
+    ].join("\n")
+}
+
+// the largest difference from the logits of the Llama decoder of `folder`
+function llamaParity(folder) {
+    login("john.doe")
+    requireLibTorch()
+    const c = place("decoders/" + folder)
+    const logits = run(llama(c, folder), "logits")
+    return { worst: largestDifference(logits, npy(FIXTURES + "decoders/" + folder + "/logits.npy").values) }
+}
+
+feature("Llama llama_small in LibTorch, its heads by reshape, permute and RoPE, gives the golden logits within 1e-4", {
+    when() {
+        return llamaParity("llama_small")
+    },
+    then({ worst }) {
+        worst < 1e-4
+    }
+})
+
+feature("Llama llama_seeded in LibTorch, its heads by reshape, permute and RoPE, gives the golden logits within 1e-4", {
+    when() {
+        return llamaParity("llama_seeded")
     },
     then({ worst }) {
         worst < 1e-4

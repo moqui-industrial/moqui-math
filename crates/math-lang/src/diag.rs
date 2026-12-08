@@ -79,4 +79,7 @@ pub mod codes {
     pub const FIXED_SET_REDEFINED: &str = "M022";
     pub const DEFINITION_NAME_TOO_LONG: &str = "M023";
     pub const SECOND_DATA_ARGUMENT: &str = "M024";
+    pub const RESHAPE_TARGET: &str = "M025";
+    pub const PERMUTE_AXES: &str = "M026";
+    pub const SLICE_BOUND: &str = "M027";
 }

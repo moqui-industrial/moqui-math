@@ -274,6 +274,22 @@ fn domain_to_type(domain: &DomainAst, unit: Option<String>, scope: &Scope) -> Ma
     }
 }
 
+/// The type of `Aᵀ`: rows and columns swapped, the axes of a tensor reversed.
+fn transposed(ty: MathType) -> MathType {
+    match ty {
+        MathType::Matrix { rows, cols, unit } => MathType::Matrix {
+            rows: cols,
+            cols: rows,
+            unit,
+        },
+        MathType::Tensor { mut dims } => {
+            dims.reverse();
+            MathType::Tensor { dims }
+        }
+        other => other,
+    }
+}
+
 fn infer_expr(
     expr: &ExprAst,
     scope: &Scope,
@@ -301,7 +317,7 @@ fn infer_expr(
             if stripped != name
                 && let Some(ty) = scope.symbols.get(stripped)
             {
-                return ty.clone();
+                return transposed(ty.clone());
             }
             if let Some(pos) = name.rfind('_')
                 && pos > 0
@@ -421,6 +437,11 @@ fn infer_expr(
                 _ => lt,
             }
         }
+        ExprAst::Postfix {
+            op: PostfixOp::Transpose,
+            expr,
+            ..
+        } => transposed(infer_expr(expr, scope, file, vocab, diags)),
         ExprAst::Unary { expr, .. }
         | ExprAst::Postfix { expr, .. }
         | ExprAst::Norm { expr, .. }

@@ -163,6 +163,8 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtTensorPow" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Rotary position embedding parameters" enumId="PcRotaryEmbedding" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtRotaryEmbedding" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Axis permutation parameters" enumId="PcTensorPermute" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorPermute" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Sinusoidal positional encoding parameters" enumId="PcPositionalEncoding" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtPositionalEncoding" relatedEnumTypeId="TransformationType"/>
 
@@ -262,6 +264,10 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="ropeTheta" parameterName="Frequency base (θ)"
         defaultValue="10000" minValue="0"
         description="inv_freq_i = θ^(-2i/d). transformers LlamaConfig(rope_theta=10000.0); Su et al. 2021, RoFormer."/>
+    <moqui.math.ParameterDef parameterDefId="PermuteAxis" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorPermute"
+        purposeEnumId="PpMlHyperparameter" parameterCode="axes" parameterName="Source axis of a result axis"
+        isRequired="Y" minValue="0"
+        description="One per axis of the result, in order (operandIndex): axis i of the result is axis value of the input, 0-based. torch.permute(input, dims); numpy.transpose(a, axes)."/>
     <moqui.math.ParameterDef parameterDefId="PositionalEncodingMaxTimescale" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcPositionalEncoding"
         purposeEnumId="PpMlHyperparameter" parameterCode="maxTimescale" parameterName="Longest wavelength scale"
         defaultValue="10000" minValue="0"

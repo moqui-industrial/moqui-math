@@ -81,6 +81,7 @@ pub fn lower_file_with(
         span: Span::default(),
         def: None,
         loop_env: Vec::new(),
+        reshape: None,
     };
     let mut stored = Vec::new();
     for item in &ast.items {
@@ -381,6 +382,9 @@ struct Lowerer<'a> {
     def: Option<DefInfo>,
     /// `ℓ = v` while unrolling.
     loop_env: Vec<(String, i64)>,
+    /// The `reshape(…)` that is the whole right side of the definition being lowered (its address), with the
+    /// declared shape of the symbol it defines (Language.md 5).
+    reshape: Option<(usize, Vec<Dim>)>,
 }
 
 type Attrs = Vec<(&'static str, String)>;
@@ -1493,7 +1497,34 @@ impl<'a> Lowerer<'a> {
         if let Some(()) = self.extraction(&id, name, expr, label) {
             return;
         }
-        let shape = self.shape_of(expr);
+        // `s ≔ reshape(e)`: the shape is the declared one of `s` (M025 when there is none)
+        if let ExprAst::Call { callee, .. } = expr
+            && callee == "reshape"
+        {
+            let declared = self
+                .d()
+                .syms
+                .get(name)
+                .filter(|s| matches!(s.kind, Kind::Vector | Kind::Matrix | Kind::Tensor) && s.trans.is_none())
+                .map(|s| s.shape.clone());
+            match declared {
+                Some(shape) => self.reshape = Some((expr as *const ExprAst as usize, shape)),
+                None => {
+                    self.error(
+                        codes::RESHAPE_TARGET,
+                        text!(
+                            "`${name}` is not declared as a vector, matrix or tensor: `reshape` gives it its declared shape (`let ${name} ∈ ℝ^{…}`)",
+                            name
+                        ),
+                    );
+                    return;
+                }
+            }
+        }
+        let shape = match &self.reshape {
+            Some((at, shape)) if *at == expr as *const ExprAst as usize => shape.clone(),
+            _ => self.shape_of(expr),
+        };
         let mut sym;
         let result: (&'static str, String);
         let mut out_link = None;
@@ -1662,7 +1693,11 @@ impl<'a> Lowerer<'a> {
                     }
                 }
             }
-            ExprAst::Index { target, indices, .. } if indices.len() == 2 && indices.iter().all(|i| i.end.is_some()) => {
+            ExprAst::Index { target, indices, .. }
+                if indices.len() == 2
+                    && indices.iter().all(|i| i.end.is_some() && !i.whole)
+                    && self.shape_of(target).len() <= 2 =>
+            {
                 let b = |e: &ExprAst| index_base::one_to_zero(const_num(e).unwrap_or(1.0) as i64);
                 let (r0, r1) = (b(&indices[0].start), b(indices[0].end.as_ref().expect("end")));
                 let (c0, c1) = (b(&indices[1].start), b(indices[1].end.as_ref().expect("end")));
@@ -2131,6 +2166,9 @@ impl<'a> Lowerer<'a> {
     /// Lowers `e` to the transformation `id` (or a leaf operand). Returns the operand and, when a
     /// transformation was created, the index of its record.
     fn node(&mut self, e: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        if let Some(product) = self.as_product(e) {
+            return self.node(&product, id, parent);
+        }
         match e {
             ExprAst::Number { value, .. } => (Val::lit(*value), None),
             ExprAst::Unary {
@@ -2243,6 +2281,9 @@ impl<'a> Lowerer<'a> {
                 self.node(&items[0], id, parent)
             }
             ExprAst::Call { .. } => self.call(e, id, parent),
+            ExprAst::Index { target, indices, .. } if is_tensor_slice(indices, self.shape_of(target).len()) => {
+                self.slice(target, indices, id, parent)
+            }
             ExprAst::Index { target, indices, .. } if indices.len() == 1 && indices[0].end.is_none() => self.op(
                 id,
                 parent,
@@ -2498,6 +2539,52 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// `x (W)` and `x (W)ᵀ` with `x` a declared value: the parser reads an application, the language a product
+    /// (§5), the postfix on the factor in parentheses: `x · Wᵀ`.
+    fn as_product(&self, e: &ExprAst) -> Option<ExprAst> {
+        match e {
+            ExprAst::Call {
+                callee,
+                subscript,
+                data_args,
+                role_args,
+                span,
+            } if role_args.is_empty() && self.vocab.transformation(callee).is_none() => {
+                let [only] = data_args.as_slice() else { return None };
+                if only.name.is_some() {
+                    return None;
+                }
+                let full = match subscript {
+                    Some(s) => format!("{callee}_{s}"),
+                    None => callee.clone(),
+                };
+                let value = self.d().syms.get(&self.subst(&full)).is_some_and(|s| {
+                    matches!(s.kind, Kind::Scalar | Kind::Vector | Kind::Matrix | Kind::Tensor)
+                });
+                value.then(|| ExprAst::Binary {
+                    op: BinOp::Mul,
+                    left: Box::new(ExprAst::Ident { name: full, span: *span }),
+                    right: Box::new(only.value.clone()),
+                    span: *span,
+                })
+            }
+            ExprAst::Postfix { op, expr, span } => match self.as_product(expr)? {
+                ExprAst::Binary { left, right, .. } => Some(ExprAst::Binary {
+                    op: BinOp::Mul,
+                    left,
+                    right: Box::new(ExprAst::Postfix {
+                        op: *op,
+                        expr: right,
+                        span: *span,
+                    }),
+                    span: *span,
+                }),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     fn call(&mut self, e: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
         let ExprAst::Call {
             callee,
@@ -2520,6 +2607,9 @@ impl<'a> Lowerer<'a> {
                 return self.op(id, parent, t, args);
             }
             _ => {}
+        }
+        if callee == "reshape" || callee == "permute" {
+            return self.reshape_or_permute(e, id, parent);
         }
         // a function implemented by a content
         if let Some(Sym {
@@ -2947,6 +3037,9 @@ impl<'a> Lowerer<'a> {
 
     /// The index variables naming the axes of an expression in index notation.
     fn axes_of(&self, e: &ExprAst) -> Vec<String> {
+        if let Some(product) = self.as_product(e) {
+            return self.axes_of(&product);
+        }
         match e {
             ExprAst::Ident { name, .. } => {
                 let name = self.subst(name);
@@ -3142,9 +3235,211 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    // ----------------------------------------------------------------- reshape, permute, slices
+
+    /// A whole number known in the definition: a literal, a declared scalar, a loop variable, and `+`, `−` and
+    /// products of them (`D+1`, `2D`).
+    fn int_value(&self, e: &ExprAst) -> Option<i64> {
+        let v = match e {
+            ExprAst::Number { value, .. } => *value,
+            ExprAst::Ident { name, .. } => {
+                if let Some((_, v)) = self.loop_env.iter().find(|(var, _)| var == name) {
+                    return Some(*v);
+                }
+                self.d().syms.get(&self.subst(name)).and_then(|s| s.value)?
+            }
+            ExprAst::Unary {
+                op: UnOp::Neg, expr, ..
+            } => return self.int_value(expr).map(|v| -v),
+            ExprAst::Binary { op, left, right, .. } => {
+                let (a, b) = (self.int_value(left)?, self.int_value(right)?);
+                return match op {
+                    BinOp::Add => Some(a + b),
+                    BinOp::Sub => Some(a - b),
+                    BinOp::Mul | BinOp::Dot => Some(a * b),
+                    _ => None,
+                };
+            }
+            ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } if items.len() == 1 => {
+                return self.int_value(&items[0]);
+            }
+            _ => return None,
+        };
+        (v.fract() == 0.0).then_some(v as i64)
+    }
+
+    /// The axes of `permute(e; axes = (…))`, 0-based, when they are each axis once.
+    fn permute_axes(&self, e: &ExprAst) -> Option<Vec<usize>> {
+        let ExprAst::Call { role_args, .. } = e else { return None };
+        let given = role_args.iter().find(|a| a.name.as_deref() == Some("axes"))?;
+        let items: Vec<&ExprAst> = match &given.value {
+            ExprAst::Tuple { items, .. } => items.iter().collect(),
+            other => vec![other],
+        };
+        let axes: Vec<i64> = items.iter().map(|i| self.int_value(i)).collect::<Option<_>>()?;
+        let n = axes.len() as i64;
+        let mut sorted = axes.clone();
+        sorted.sort();
+        (sorted == (1..=n).collect::<Vec<_>>()).then(|| axes.iter().map(|a| (*a - 1) as usize).collect())
+    }
+
+    /// `reshape(e)` (the whole right side of a declared symbol's definition) and `permute(e; axes = (…))`.
+    fn reshape_or_permute(&mut self, e: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let ExprAst::Call {
+            callee,
+            data_args,
+            role_args,
+            ..
+        } = e
+        else {
+            unreachable!()
+        };
+        let Some(source) = data_args.iter().find(|a| a.name.is_none()) else {
+            self.error(codes::SYNTAX_ERROR, text!("`${operation}` needs the tensor it changes", operation = callee));
+            return (Val::lit(0.0), None);
+        };
+        if data_args.len() > 1 {
+            self.error(
+                codes::SECOND_DATA_ARGUMENT,
+                text!("`${operation}` takes one data argument before `;`", operation = callee),
+            );
+        }
+        if callee == "reshape" {
+            let at = e as *const ExprAst as usize;
+            let Some((_, shape)) = self.reshape.take().filter(|(p, _)| *p == at) else {
+                self.error(
+                    codes::RESHAPE_TARGET,
+                    text!("`reshape(…)` is the whole right side of `s ≔ reshape(…)`, with `s` declared: its shape is that of `s`"),
+                );
+                return (Val::lit(0.0), None);
+            };
+            if let Some(other) = role_args.first() {
+                self.span = other.span;
+                self.error(codes::UNKNOWN_ROLE, text!("`reshape` takes no role or parameter: its shape is the declared one"));
+            }
+            let (mut v, idx) = self.op(id, parent, "TtTensorReshape", vec![("TotSingle", Arg::Expr(&source.value))]);
+            v.shape = shape;
+            return (v, idx);
+        }
+        let rank = self.shape_of(&source.value).len();
+        let Some(axes) = self.permute_axes(e) else {
+            let given = role_args
+                .iter()
+                .find(|a| a.name.as_deref() == Some("axes"))
+                .map_or_else(|| "nothing".to_string(), |a| print_expr(&a.value));
+            self.error(
+                codes::PERMUTE_AXES,
+                text!(
+                    "`permute` takes `axes = (…)` with each axis from 1 to their number once, as `axes = (1, 3, 2, 4)`: given ${given}",
+                    given
+                ),
+            );
+            return (Val::lit(0.0), None);
+        };
+        if let Some(other) = role_args.iter().find(|a| a.name.as_deref() != Some("axes")) {
+            self.span = other.span;
+            self.error(codes::UNKNOWN_ROLE, text!("`permute` takes only `axes = (…)`"));
+        }
+        if rank > 0 && rank != axes.len() {
+            self.error(
+                codes::PERMUTE_AXES,
+                text!(
+                    "`permute` of `${source}`, which has ${rank} axes, takes ${rank} axes, not ${count}",
+                    source = print_expr(&source.value),
+                    rank,
+                    count = axes.len()
+                ),
+            );
+        }
+        let mut args: Vec<(&str, Arg<'_>)> = vec![("TotSingle", Arg::Expr(&source.value))];
+        args.extend(axes.iter().map(|a| ("TotParameter", Arg::Param("PermuteAxis".into(), *a as f64))));
+        let source_shape = self.shape_of(&source.value);
+        let (mut v, idx) = self.op(id, parent, "TtTensorPermute", args);
+        if source_shape.len() == axes.len() {
+            v.shape = axes.iter().map(|a| source_shape[*a].clone()).collect();
+        }
+        (v, idx)
+    }
+
+    /// The bounds of each axis of a tensor slice, 0-based with the end excluded; `None` for a whole axis or a bound
+    /// not known in the definition.
+    fn slice_bounds(&self, indices: &[IndexSlice]) -> Vec<Option<(i64, i64)>> {
+        indices
+            .iter()
+            .map(|i| {
+                if i.whole {
+                    return None;
+                }
+                let start = self.int_value(&i.start)?;
+                let end = match &i.end {
+                    Some(e) => self.int_value(e)?,
+                    None => start,
+                };
+                Some((index_base::one_to_zero(start), end))
+            })
+            .collect()
+    }
+
+    /// `x[:, :, a:b]`: `TtTensorSplit` with a `TensorSlice` (Language.md 8.4).
+    fn slice(&mut self, target: &ExprAst, indices: &[IndexSlice], id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let shape = self.shape_of(target);
+        let bounds = self.slice_bounds(indices);
+        let mut cuts = Vec::new();
+        for (axis, (i, b)) in indices.iter().zip(&bounds).enumerate() {
+            if i.whole {
+                continue;
+            }
+            let Some((start, end)) = *b else {
+                let bound = match &i.end {
+                    Some(end) => format!("{}:{}", print_expr(&i.start), print_expr(end)),
+                    None => print_expr(&i.start),
+                };
+                self.error(
+                    codes::SLICE_BOUND,
+                    text!("the bound `${bound}` of a slice is not a whole number known in the definition", bound),
+                );
+                continue;
+            };
+            let size = shape.get(axis).map_or(-1, Dim::size);
+            if start < 0 || end <= start || (size >= 0 && end > size) {
+                self.error(
+                    codes::INVALID_INDEX,
+                    text!(
+                        "slice ${from}:${to} outside axis ${axis} of `${target}` (1 to ${size})",
+                        from = start + 1,
+                        to = end,
+                        axis = axis + 1,
+                        target = print_expr(target),
+                        size
+                    ),
+                );
+                continue;
+            }
+            cuts.push(format!("{{\"axis\":{axis},\"start\":{start},\"end\":{end}}}"));
+        }
+        let (mut v, idx) = self.op(id, parent, "TtTensorSplit", vec![("TotSingle", Arg::Expr(target))]);
+        for (axis, b) in bounds.iter().enumerate() {
+            if let (Some((start, end)), Some(d)) = (b, v.shape.get_mut(axis)) {
+                *d = Dim::N(end - start);
+            }
+        }
+        self.push(
+            "moqui.math.TensorSlice",
+            id,
+            vec![
+                ("transformationId", id.into()),
+                ("sliceDefinitionJson", format!("[{}]", cuts.join(","))),
+            ],
+        );
+        (v, idx)
+    }
+
     // ----------------------------------------------------------------- shapes
 
     fn shape_of(&self, e: &ExprAst) -> Vec<Dim> {
+        if let Some(product) = self.as_product(e) {
+            return self.shape_of(&product);
+        }
         match e {
             ExprAst::Number { .. } => Vec::new(),
             ExprAst::Ident { name, .. } => {
@@ -3210,7 +3505,23 @@ impl<'a> Lowerer<'a> {
                 if callee == "div" {
                     return Vec::new();
                 }
-                data_args.first().map(|a| self.shape_of(&a.value)).unwrap_or_default()
+                let shape = data_args.first().map(|a| self.shape_of(&a.value)).unwrap_or_default();
+                if callee == "permute"
+                    && let Some(axes) = self.permute_axes(e)
+                    && axes.len() == shape.len()
+                {
+                    return axes.iter().map(|a| shape[*a].clone()).collect();
+                }
+                shape
+            }
+            ExprAst::Index { target, indices, .. } if is_tensor_slice(indices, self.shape_of(target).len()) => {
+                let mut shape = self.shape_of(target);
+                for (axis, b) in self.slice_bounds(indices).into_iter().enumerate() {
+                    if let (Some((start, end)), Some(d)) = (b, shape.get_mut(axis)) {
+                        *d = Dim::N(end - start);
+                    }
+                }
+                shape
             }
             ExprAst::Index { target, indices, .. } if indices.len() == 1 && indices[0].end.is_none() => {
                 let w = self.shape_of(target);
@@ -4040,6 +4351,11 @@ fn is_relation(op: BinOp) -> bool {
     )
 }
 
+/// `x[…]` that is a slice of a tensor: an axis taken whole (`:`), or ranges on a target that is not a matrix.
+fn is_tensor_slice(indices: &[IndexSlice], rank: usize) -> bool {
+    indices.iter().any(|i| i.whole) || (indices.iter().any(|i| i.end.is_some()) && rank > 2)
+}
+
 fn const_num(e: &ExprAst) -> Option<f64> {
     match e {
         ExprAst::Number { value, .. } => Some(*value),
@@ -4224,8 +4540,15 @@ fn idents_of(e: &ExprAst, out: &mut Vec<String>) {
             idents_of(high, out);
         }
         ExprAst::Call {
-            data_args, role_args, ..
-        } => data_args.iter().chain(role_args).for_each(|a| idents_of(&a.value, out)),
+            callee,
+            data_args,
+            role_args,
+            ..
+        } => {
+            // `x (W)` is a product when `x` is a value (§5)
+            out.push(callee.clone());
+            data_args.iter().chain(role_args).for_each(|a| idents_of(&a.value, out))
+        }
         ExprAst::Index { target, .. } => idents_of(target, out),
         ExprAst::If {
             cond,

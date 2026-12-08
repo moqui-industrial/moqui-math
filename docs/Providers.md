@@ -19,6 +19,10 @@ All server-process engines have zero C/C++ build dependencies (`cargo tree -e bu
 The reference executor: the DAG in topological order on `f64` (`eval.rs`). The composite operations are expanded
 by their recipes in `decomp.rs` (LayerNorm, RMSNorm, SDPA, `standard_mha`, `sinusoidal`, `rotate_half`, as the
 groovy-math decompositions). `TtTensorGelu` reads `GeluApproximate` (0, the default: exact `x Φ(x)`; 1: tanh).
+SDPA takes Q, K and V of one rank, at least 2: the leading axes (batch, heads) are a batch of attentions, with a
+mask of rank 2 for each or one mask each. `TtTensorReshape` takes the shape of its result record,
+`TtTensorPermute` its `PermuteAxis` parameters (0-based, by `operandIndex`), `TtTensorSplit` the cuts of its
+`TensorSlice` (Language.md 8.4); they move elements of any kind, an expression of the unknowns too.
 Tests: `tests/reference.rs`, `tests/recipes.rs` (parity 1e-6 with the groovy-math fixtures in
 `test/fixtures/groovy-math`: PE at timescale 10000 and 100, RoPE at θ 10000 and 500, the Pre-LN block with MHA
 against its float64 golden).
@@ -28,7 +32,8 @@ Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTenso
 `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtMatrixProduct`,
 `TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`, `TtAffine`, `TtNorm`,
 `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtLayerNorm`, `TtRMSNorm`,
-`TtScaledDotProductAttention`, `TtMultiHeadAttention`, `TtPositionalEncoding`, `TtRotaryEmbedding`
+`TtScaledDotProductAttention`, `TtMultiHeadAttention`, `TtPositionalEncoding`, `TtRotaryEmbedding`,
+`TtTensorReshape`, `TtTensorPermute`, `TtTensorSplit`
 
 ### `MmsmFaer`
 
@@ -118,14 +123,16 @@ operations are written with LibTorch's tensors after the reference's recipes; a 
 reference's `E014`, an operation it does not run `E013`, never a panic of LibTorch. Tests (in the container): every
 operation against the reference executor within 1e-6, `linear_relu` of the corpus, PE, RoPE and the Pre-LN block
 with MHA against the groovy-math float64 golden. Beyond the reference: `TtEmbedding` (`W[ids]`, the ids 0-based rows
-of `W`, `E019` otherwise), checked against rows picked by hand.
+of `W`, `E019` otherwise), checked against rows picked by hand. The heads of a decoder (`reshape`, `permute`, a
+slice, RoPE and SDPA with a mask on `[B, H, T, d]`) are checked against the reference in one model.
 
 Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
 `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtMatrixProduct`,
 `TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`, `TtAffine`, `TtNorm`,
 `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtLayerNorm`, `TtRMSNorm`,
-`TtScaledDotProductAttention`, `TtMultiHeadAttention`, `TtPositionalEncoding`, `TtRotaryEmbedding`, `TtEmbedding`
+`TtScaledDotProductAttention`, `TtMultiHeadAttention`, `TtPositionalEncoding`, `TtRotaryEmbedding`, `TtEmbedding`,
+`TtTensorReshape`, `TtTensorPermute`, `TtTensorSplit`
 
 ## Methods without an engine (D13)
 

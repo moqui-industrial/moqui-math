@@ -1,0 +1,1 @@
+M026 3:3 `permute` takes `axes = (…)` with each axis from 1 to their number once, as `axes = (1, 3, 2, 4)`: given (1, 1, 2)

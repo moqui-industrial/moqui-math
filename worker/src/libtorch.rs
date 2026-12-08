@@ -49,6 +49,9 @@ pub const OPERATIONS: &[&str] = &[
     "TtPositionalEncoding",
     "TtRotaryEmbedding",
     "TtEmbedding",
+    "TtTensorReshape",
+    "TtTensorPermute",
+    "TtTensorSplit",
 ];
 
 fn msg(s: String) -> Text {
@@ -395,6 +398,74 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                     _ => Err(shape_err(format!("transpose of a tensor of shape {:?}", shape(&a)))),
                 }
             }
+            "TtTensorReshape" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let (entity, record) = [
+                    ("moqui.math.Tensor", "resultTensorId"),
+                    ("moqui.math.Matrix", "resultMatrixId"),
+                    ("moqui.math.Vector", "resultVectorId"),
+                ]
+                .iter()
+                .find_map(|(entity, field)| attrs.get(*field).map(|r| (*entity, r.clone())))
+                .ok_or_else(|| shape_err("the reshape has no declared result to take its shape from".into()))?;
+                let target = self.view.shape(entity, &record)?;
+                if target.iter().product::<usize>() != shape(&a).iter().product::<usize>() {
+                    return Err(shape_err(format!(
+                        "{:?} does not fill the shape {target:?} of {record}",
+                        shape(&a)
+                    )));
+                }
+                let target: Vec<i64> = target.iter().map(|&d| d as i64).collect();
+                a.f_reshape(&target[..]).map_err(lt)
+            }
+            "TtTensorPermute" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let mut axes = Vec::new();
+                for o in &ops {
+                    if let OperandRef {
+                        operand: Operand::Parameter(p),
+                        ..
+                    } = o
+                        && self.view.parameter_def(p) == Some("PermuteAxis")
+                    {
+                        axes.push(self.view.parameter_value(p)?);
+                    }
+                }
+                let rank = a.dim();
+                let mut sorted: Vec<f64> = axes.clone();
+                sorted.sort_by(f64::total_cmp);
+                if sorted != (0..rank).map(|k| k as f64).collect::<Vec<_>>() {
+                    return Err(shape_err(format!(
+                        "the axes {axes:?} are not a permutation of the {rank} axes of the operand"
+                    )));
+                }
+                let axes: Vec<i64> = axes.iter().map(|&k| k as i64).collect();
+                a.f_permute(&axes[..]).and_then(|t| t.f_contiguous()).map_err(lt)
+            }
+            "TtTensorSplit" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let json = self
+                    .view
+                    .record("moqui.math.TensorSlice", id)
+                    .and_then(|s| s.get("sliceDefinitionJson"))
+                    .ok_or_else(|| shape_err("the split has no TensorSlice".into()))?;
+                let cuts: Vec<serde_json::Value> =
+                    serde_json::from_str(json).map_err(|e| shape_err(format!("the slice {json} is not read: {e}")))?;
+                let dims = shape(&a);
+                let mut out = a;
+                for c in &cuts {
+                    let field = |f: &str| c.get(f).and_then(serde_json::Value::as_u64).map(|v| v as usize);
+                    match (field("axis"), field("start"), field("end")) {
+                        (Some(axis), Some(start), Some(end))
+                            if axis < dims.len() && start < end && end <= dims[axis] =>
+                        {
+                            out = out.f_slice(axis as i64, start as i64, end as i64, 1).map_err(lt)?;
+                        }
+                        _ => return Err(shape_err(format!("the slice {json} is outside the shape {dims:?}"))),
+                    }
+                }
+                out.f_contiguous().map_err(lt)
+            }
             "TtTensorSum" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 match self.param(&ops, "ReductionDim")? {
@@ -622,8 +693,25 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 let q = by_role.get("TotQueryTensor").map(Tensor::shallow_clone).unwrap_or(x);
                 let k = role("TotKeyTensor")?;
                 let v = role("TotValueTensor")?;
-                if q.dim() != 2 || k.dim() != 2 || v.dim() != 2 {
-                    return Err(failed("SDPA expects 2D (seq x d) tensors".into()));
+                // as the reference: one rank of at least 2, the same leading axes, a mask the same for each or one each
+                let (sq, sk, sv) = (q.size(), k.size(), v.size());
+                let rank = sq.len();
+                if rank < 2 || sk.len() != rank || sv.len() != rank {
+                    return Err(failed(format!(
+                        "SDPA expects Q, K and V of one rank, at least 2 (… × seq × d); found {sq:?}, {sk:?}, {sv:?}"
+                    )));
+                }
+                let lead = &sq[..rank - 2];
+                if &sk[..rank - 2] != lead || &sv[..rank - 2] != lead {
+                    return Err(failed(format!(
+                        "SDPA: the leading axes of Q, K and V differ: {sq:?}, {sk:?}, {sv:?}"
+                    )));
+                }
+                if let Some(m) = by_role.get("TotMaskTensor") {
+                    let sm = m.size();
+                    if !(sm.len() <= 2 || (sm.len() == rank && &sm[..rank - 2] == lead)) {
+                        return Err(failed(format!("SDPA: a mask of shape {sm:?} for Q of shape {sq:?}")));
+                    }
                 }
                 attention(&q, &k, &v, by_role.get("TotMaskTensor")).map_err(lt)
             }
@@ -961,6 +1049,18 @@ model indexed ≔ IndexedOps solved by Direct
   where I = {p, q},  J = {first, second, third}
 ";
 
+    const HEAD_OPS: &str = "definition HeadOps \"Heads of a decoder: reshape, permute, slice\" : DeepLearningModel, Inference
+
+  let x ∈ ℝ^{2×3×8},  M ∈ ℝ^{3×3},  q, k ∈ ℝ^{2×3×2×2},  z ∈ ℝ^{2×3×4}
+
+  q ≔ reshape(x[:, :, 1:4])
+  k ≔ reshape(x[:, :, 5:8])
+  a ≔ Attention(RoPE(permute(q; axes = (1, 3, 2, 4))); K = RoPE(permute(k; axes = (1, 3, 2, 4))), V = permute(k; axes = (1, 3, 2, 4)), mask = M)
+  z ≔ reshape(permute(a; axes = (1, 3, 2, 4)))
+
+model heads ≔ HeadOps solved by Direct
+";
+
     #[test]
     fn every_operation_matches_the_reference() {
         let mut seen = parity(
@@ -988,6 +1088,13 @@ model indexed ≔ IndexedOps solved by Direct
         ));
         seen.extend(encodings_and_block());
         seen.extend(embedding_by_hand());
+        seen.extend(parity(
+            HEAD_OPS,
+            &inputs(vec![
+                ("x", values(&[2, 3, 8], 14, false)),
+                ("M", values(&[3, 3], 15, false)),
+            ]),
+        ));
         let all: BTreeSet<String> = OPERATIONS.iter().map(|s| s.to_string()).collect();
         assert_eq!(
             all.difference(&seen).collect::<Vec<_>>(),

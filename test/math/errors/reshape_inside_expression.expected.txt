@@ -1,0 +1,1 @@
+M025 3:3 `reshape(…)` is the whole right side of `s ≔ reshape(…)`, with `s` declared: its shape is that of `s`

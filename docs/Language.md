@@ -153,6 +153,8 @@ From lowest to highest precedence:
 - **Type-directed parsing**:
   - `A B` is multiplication if `A` and `B` are values.
   - `x(t)` is function application if `x` is a declared function (`ApproximatedFunction`), otherwise multiplication.
+    A postfix after the parentheses belongs to the factor in them: `x (W)ᵀ` is `x Wᵀ`, as `x⁽ˡ⁾ (W_q⁽ˡ⁾)ᵀ` in a
+    block.
   - `Σ` on LHS of `≔` is a declared matrix/symbol; `Σ_{j∈J}` is summation (`TtTensorSum`).
   - `(a, b)` after `let L =` is an ordered set; in expressions or `where` it is a vector.
 - **Indices (F1)**: an *index* is a single letter in index notation, `x_j`, `a_{ij}` (as many letters as the
@@ -169,6 +171,15 @@ From lowest to highest precedence:
   `∀ ℓ ∈ L:` on it needs `ordered` (`M010`) and is unrolled at binding (8.7), not yet implemented (`M010`).
 - **Loading data**: `s ← "file"` is written only in a model's `where in "dir" verified by "manifest":`; in a
   definition it is `M002`.
+- **Reshape, permutation and slices of tensors**: `reshape(e)` gives `e` the shape of the symbol it defines, which
+  is declared with it (`let q ∈ ℝ^{B×T×H×K}` and `q ≔ reshape(x W_qᵀ)`); anywhere else, or for a symbol not
+  declared as an array, it is `M025`. `permute(e; axes = (1, 3, 2, 4))` puts axis 1 of `e` first, its axis 3
+  second, and so on: the axes are each number from 1 to the rank once (`M026`, also when the rank of `e` is known
+  and is another). `x[:, :, 1:D]` is the part of a tensor between two bounds on an axis, both included, `:` the
+  whole axis; a bound is a whole number known in the definition (a literal, a declared scalar, or `+`, `−` and
+  products of them: `D+1:2D`), else `M027`; outside the axis it is `M007`. A slice with two ranges of a matrix is
+  `A[r₁:r₂, c₁:c₂]` as before. The number of elements of a `reshape`, the rank of a `permute` and the bounds of a
+  slice not known when translating are checked at the run (`E014`).
 - **1-based indexing (D12)**: All user-facing indices (`A[1:2, 1:2]`, `x[1]`, `band_{-1,1}`) are 1-based inclusive. Index `0` in 1-based indexing raises `M007`. Lowering converts to 0-based exclusively in `lower::index_base`.
 - **Role binding (ADR 0005)**: Arguments after `;` in a catalog call must match by explicit `name = expr` or by symbol homonymy (stripping superscripts/indices, e.g. `W_q⁽ˡ⁾` → `W_q`, `γ₁⁽ˡ⁾` → `γ`). Positional fallback after `;` is forbidden (`M005`). Before the `;` a catalog call has one data argument, its `TotSingle`: a second one (`Attention(Q, K, V)`) is `M024`, and the others are written after the `;` by role (`Attention(Q; K, V)`). A function declared `implemented by` takes its arguments in order, without roles.
 - **Deterministic IDs (ADR 0008)**: Top-level IDs use `<Definition>_<ASCII_symbol>`, operands `${transformationId}_Op_${i}`, axes `${tensorId}_Axis_${i}`, parameters `${parentKey}.${parameterCode}`, data `${modelId}_Data_${n}`. IDs exceeding 40 chars truncate to `<first 31 chars>_<8 hex chars of sha256(full_id)>`. Collisions emit `M015`.
@@ -203,6 +214,9 @@ From lowest to highest precedence:
 | `M022` | A `where` that gives members to a set with fixed members in the definition (`let J = {a, b}` … `where J = {a, c}`) |
 | `M023` | A definition's name longer than 30 characters: the ids of its constants would be cut before `<name>_` (11.2) |
 | `M024` | A catalog call with more than one data argument before the `;` (`Attention(Q, K, V)`): only the first is its `TotSingle`; the others are given by role after the `;` (`Attention(Q; K, V)`) |
+| `M025` | `reshape(e)` that is not the whole right side of `s ≔` with `s` declared as a vector, matrix or tensor: the shape it gives is the declared one of `s` |
+| `M026` | `permute(e; axes = (…))` whose axes are not each number from 1 to the rank once, or are not as many as the axes of `e` |
+| `M027` | A bound of a tensor slice (`x[:, :, a:b]`) that is not a whole number known in the definition |
 
 ### 6.1 Messages and their language
 
@@ -366,7 +380,8 @@ attributes, and comments, do not count).
   written. An enumerated option is a `TotEnumValue` operand (`‖A‖_F` → `TtNorm` with `NoMatFrobenius`).
 - Catalog (plan, Appendix B): juxtaposition or `*` of two matrices is `TtMatrixProduct`; when one side is scalar
   it is `TtTensorMul`; `⊙` is `TtTensorMul`, `/` `TtTensorDiv`, unary `−` `TtTensorNeg`, `√` `TtTensorSqrt`, `e^{…}`
-  and `exp` `TtTensorExp` (when `e` is not a declared symbol), `cos`/`sin` `TtTensorCos`/`TtTensorSin`,
+  and `exp` `TtTensorExp` (when `e` is not a declared symbol), `GELU(x; approximate = 1)` the tanh approximation
+  of `TtTensorGelu` (`GeluApproximate`, GPT-2's `gelu_new`; `GELU(x)` the exact one), `cos`/`sin` `TtTensorCos`/`TtTensorSin`,
   `Aᵀ` `TtMatrixTranspose`, `⊗` `TtTensorOuter`, `∗` `TtFilter2D` (left operand the kernel `TotKernelMatrix`,
   right the input `TotSingle`), `W[ids]` with integer indices `TtEmbedding` (weight `TotKernelMatrix`, input
   `TotSingle`); `{…}` after `^` groups, it is not a set. The values of `ids` are data, token ids as a tokenizer
@@ -375,6 +390,13 @@ attributes, and comments, do not count).
   `[0, rows of W)` is `E019`.
   In a sum, a term `x W` followed by a vector `b` forms `TtAffine` (input `TotSingle`, weight `TotKernel*`, bias
   `TotBias*`), the remaining terms are added left to right (`r + X Wᵀ + b` → `r + TtAffine(X, Wᵀ, b)`).
+- `s ≔ reshape(e)` is `TtTensorReshape` with `e` as `TotSingle` and `s`'s record as its result (`resultTensorId`,
+  `resultMatrixId`, `resultVectorId`): the shape is the result's. `permute(e; axes = (a₁, …, aₙ))` is
+  `TtTensorPermute` with `e` as `TotSingle` and one `TotParameter` of `PermuteAxis` per axis, in order, 0-based
+  (`aᵢ − 1`, D12): axis `i` of the result is axis `aᵢ` of `e`. A parameter takes a tuple only there. `x[…]` on a
+  tensor, or with a `:` alone, is `TtTensorSplit` with `x` as `TotSingle` and a `TensorSlice` whose
+  `sliceDefinitionJson` lists each axis that is cut, 0-based with the end excluded (`x[:, :, 1:16]` →
+  `[{"axis":2,"start":0,"end":16}]`).
 - Relations keep their own enum: `=` `TtEquality`, `≤` `TtLessEqual`, `≥` `TtGreaterEqual`, `<` `TtLessThan`,
   `>` `TtGreaterThan`, `≠` `TtNotEqual`; a chain `a ≤ x ≤ b` is `TtAnd` of the two relations.
 - Index notation is vectorized (T3.4): `a_{ij}` is the tensor `a` with its axes named by the sets of `i` and
