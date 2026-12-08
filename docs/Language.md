@@ -443,6 +443,18 @@ attributes, and comments, do not count).
   `contentTypeEnumId` from the extension (`.npy` → `TCntNpy`), `contentKey` = dir + manifest. The translator
   does not read the manifest: `arrayChecksum` is filled and checked by the server before a run (T7.2).
   `{ℓ}` in a file name is the value of `ℓ`.
+- At the run (T7.2), before the engine, the server reads each content record of the model whose object the `inputs` do
+  not give (the `inputs` win): the file `contentLocation` under `data-root`, checked by sha256 against the manifest
+  `contentKey` (a JSON object `{"file": "<sha256 hex>", …}`, or one with that object as its member `checksums`, as the
+  groovy-math fixtures have it; the file is named as in the `←`, relative to the directory), and against the record's
+  `arrayChecksum` (`sha256:<hex>`) when it has one. A file outside `data-root`, missing, not in its manifest or whose
+  sha256 is not the one expected is `E020`, recorded in the `MathModelRun`. A model in the database whose content
+  record has no `arrayChecksum` gets it written at its first run. The file's element type must be of the object's
+  kind: a floating-point file for ℝ (a `Matrix`, a `Vector`, a `Tensor` of `DtFloat32`/`DtFloat64`), an integer file
+  for ℤ and ℕ (`DtInt…`/`DtUInt…`), a boolean file for 𝔹 (`DtBool`); it may be wider in the declaration, never
+  narrower (a `<f4` file for ℝ, held in `float64`, is read; a `<f8` file for a `DtFloat32` tensor is not). Otherwise,
+  or for an element type the server does not read, `E021`. The value read is the object's for the run, as an input of
+  its symbol; its shape is checked as an input's (`E003`).
 - `starting from p = 1, e = 1` is the `Vector` `<model>_InitialPoint` over the unknowns in their order. A
   definition without unknowns orders it by the states of its equations `ẋ = …`, in the order of the equations
   (`ẍ = …` gives `x` then `ẋ`).
@@ -523,6 +535,8 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E017` | A role repeated, or a role the operation's type does not have | `E017 Transformation MatrixAlgebra_C (TtMatrixProduct): role TotLeft repeated` |
 | `E018` | A record computed by more than one transformation (`resultParameterId`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`): which one gives its value is not said | `E018 Parameter Plan_total is computed by 2 transformations: Plan_a, Plan_b` |
 | `E019` | An id of `W[ids]` (`TtEmbedding`) that is not a whole number in `[0, rows of W)` | `E019 Transformation NanoGpt_h_0_Op_0 (TtEmbedding): id 24 is not a row of W_te (0 to 23)` |
+| `E020` | A data file of `where in "dir" verified by "manifest"` that cannot be trusted: outside `data-root`, missing, not in its manifest, whose sha256 is not the manifest's or the record's `arrayChecksum`, or not a `.npy` that can be read | `E020 nanogpt_W_te: models/decoders/gpt_small/wte.npy has sha256 9f2c…, its manifest models/decoders/gpt_small/config.json says b0cf…` |
+| `E021` | A data file whose element type is not of its object's kind, is narrower than its `Tensor`'s `dataTypeEnumId`, or is one the server does not read | `E021 nanogpt_ids: models/decoders/gpt_small/input_ids.npy holds float64, ids is int64` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed

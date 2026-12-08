@@ -835,6 +835,17 @@ pub fn run_math_model(
     // a failed run: its text, its event and, for a run error with a code, what MathModelRun.errors keeps
     let diverged = |e: &MathError| (placed(e, smap), "MmetDiverged", e.code.map(|_| stored_error(e, smap)));
     let outcome = (|| -> Result<Outputs, (Text, &'static str, Option<String>)> {
+        // the model's data files, checked, for what the inputs do not give (Language.md 8.6, T7.2)
+        let mut inputs = inputs;
+        let loaded = crate::contents::load(&ir, &model_id, &inputs, &conf.data_root, conf.max_tensor_bytes)
+            .map_err(|e| diverged(&e))?;
+        if recorded {
+            for c in &loaded.checksums {
+                write_value(ec, c.entity, &[(c.key, Value::string(&c.id)), ("arrayChecksum", Value::string(&c.value))], false)
+                    .map_err(|e| (text!("${problem}", problem = e), "MmetDiverged", None))?;
+            }
+        }
+        inputs.tensors.extend(loaded.tensors);
         if in_worker {
             // the worker's engine: Compile/Execute through the supervisor, files in the run's directory
             use crate::worker_supervisor::{Job, WorkerFailure};

@@ -1,0 +1,453 @@
+//! The data files of a model (Language.md 8.6, T7.2): each content record of the model whose object the caller's
+//! `inputs` do not give is read under `data-root`, checked by sha256 against its manifest and its `arrayChecksum`
+//! (`E020`) and by element type against its object's kind (`E021`), and becomes the input of its symbol.
+
+use math_engines::tensor::{TensorData, npy_element, read_npy};
+use math_engines::{Inputs, MathError};
+use math_ir::MathIr;
+use math_text::text;
+use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
+
+/// A content entity: its key field, the field of its object, the object's entity and the object's parent field.
+struct Kind {
+    entity: &'static str,
+    key: &'static str,
+    object: &'static str,
+    object_entity: &'static str,
+    parent: &'static str,
+}
+
+const KINDS: [Kind; 3] = [
+    Kind {
+        entity: "moqui.math.TensorContent",
+        key: "tensorContentId",
+        object: "tensorId",
+        object_entity: "moqui.math.Tensor",
+        parent: "parentTensorId",
+    },
+    Kind {
+        entity: "moqui.math.MatrixContent",
+        key: "matrixContentId",
+        object: "matrixId",
+        object_entity: "moqui.math.Matrix",
+        parent: "parentMatrixId",
+    },
+    Kind {
+        entity: "moqui.math.VectorContent",
+        key: "vectorContentId",
+        object: "vectorId",
+        object_entity: "moqui.math.Vector",
+        parent: "parentVectorId",
+    },
+];
+
+/// An `arrayChecksum` to write on a content record that had none.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Checksum {
+    pub entity: &'static str,
+    pub key: &'static str,
+    pub id: String,
+    pub value: String,
+}
+
+/// What the model's files give to the run.
+#[derive(Debug, Default)]
+pub struct Loaded {
+    pub tensors: Vec<(String, TensorData)>,
+    pub checksums: Vec<Checksum>,
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The element kind and width a declared object holds: a `Matrix` or a `Vector` is ℝ in `float64`.
+fn declared(data_type: Option<&str>) -> (char, usize) {
+    match data_type.unwrap_or("DtFloat64") {
+        "DtFloat32" => ('f', 4),
+        "DtFloat16" | "DtBFloat16" => ('f', 2),
+        "DtInt64" => ('i', 8),
+        "DtInt32" => ('i', 4),
+        "DtInt8" => ('i', 1),
+        "DtUInt8" => ('u', 1),
+        "DtBool" => ('b', 1),
+        "DtComplex64" => ('c', 8),
+        "DtComplex128" => ('c', 16),
+        _ => ('f', 8),
+    }
+}
+
+/// Whether a file of `file` element type may hold an object of `decl`: the same kind, never narrower.
+fn fits(file: (char, usize), decl: (char, usize)) -> bool {
+    match (file.0, decl.0) {
+        (f, d) if f == d => file.1 <= decl.1,
+        // an unsigned file in a wider signed integer
+        ('u', 'i') => file.1 < decl.1,
+        _ => false,
+    }
+}
+
+fn type_name((kind, width): (char, usize)) -> String {
+    match kind {
+        'f' => format!("float{}", width * 8),
+        'i' => format!("int{}", width * 8),
+        'u' => format!("uint{}", width * 8),
+        'b' => "bool".to_string(),
+        'c' => format!("complex{}", width * 8),
+        k => format!("{k}{width}"),
+    }
+}
+
+/// The manifest's sha256 by file name: `{"file": "<hex>"}` or that object as the member `checksums`.
+fn manifest(bytes: &[u8]) -> Option<HashMap<String, String>> {
+    let json: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let map = match json.get("checksums") {
+        Some(serde_json::Value::Object(m)) => m,
+        _ => json.as_object()?,
+    };
+    Some(
+        map.iter()
+            .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_lowercase())))
+            .collect(),
+    )
+}
+
+/// The files of model `model_id` in `ir` whose symbols `given` does not have, read and checked.
+pub fn load(
+    ir: &MathIr,
+    model_id: &str,
+    given: &Inputs,
+    data_root: &Path,
+    max_bytes: usize,
+) -> Result<Loaded, MathError> {
+    let records = |entity: &str| ir.entities.get(entity).into_iter().flat_map(|m| m.iter());
+    // the model's objects: those its MathModelData name
+    let mut objects: HashMap<&str, std::collections::HashSet<&str>> = HashMap::new();
+    for (_, a) in
+        records("moqui.math.MathModelData").filter(|(_, a)| a.get("mathModelId").map(String::as_str) == Some(model_id))
+    {
+        for k in &KINDS {
+            if let Some(id) = a.get(k.object) {
+                objects.entry(k.object_entity).or_default().insert(id);
+            }
+        }
+    }
+    let mut manifests: BTreeMap<String, HashMap<String, String>> = BTreeMap::new();
+    let mut loaded = Loaded::default();
+    for k in &KINDS {
+        for (id, a) in records(k.entity) {
+            let Some(object) = a.get(k.object) else { continue };
+            if !objects
+                .get(k.object_entity)
+                .is_some_and(|o| o.contains(object.as_str()))
+            {
+                continue;
+            }
+            let attrs = ir.entities.get(k.object_entity).and_then(|m| m.get(object));
+            // the symbol is the definition object's, the model object's parent
+            let symbol = attrs.and_then(|o| {
+                o.get("symbol").or_else(|| {
+                    o.get(k.parent)
+                        .and_then(|p| ir.entities.get(k.object_entity)?.get(p)?.get("symbol"))
+                })
+            });
+            let Some(symbol) = symbol else { continue };
+            if given.tensors.contains_key(symbol) || given.keyed.contains_key(symbol) {
+                continue;
+            }
+            let Some(location) = a.get("contentLocation") else {
+                continue;
+            };
+            let untrusted = |message: math_text::Text| MathError::coded("E020", message, object);
+            let read = |path: &str| -> Result<Vec<u8>, MathError> {
+                let unreadable = |problem: String| {
+                    untrusted(text!(
+                        "${record}: ${location} cannot be read under data-root: ${problem}",
+                        record = object,
+                        location = path,
+                        problem
+                    ))
+                };
+                let file =
+                    crate::path_guard::resolve_under_root(data_root, path).map_err(|e| unreadable(e.to_string()))?;
+                let size = std::fs::metadata(&file).map(|m| m.len() as usize).unwrap_or(0);
+                if size > max_bytes {
+                    return Err(MathError::new(text!(
+                        "${record}: ${location}: ${bytes} bytes beyond max-tensor-bytes (${limit})",
+                        record = object,
+                        location = path,
+                        bytes = size,
+                        limit = max_bytes
+                    )));
+                }
+                std::fs::read(&file).map_err(|e| unreadable(e.to_string()))
+            };
+            let bytes = read(location)?;
+            let sha = sha256_hex(&bytes);
+            if let Some(key) = a.get("contentKey").filter(|k| !k.is_empty()) {
+                if !manifests.contains_key(key) {
+                    let m = manifest(&read(key)?).ok_or_else(|| {
+                        untrusted(text!(
+                            "${record}: ${manifest} is not a JSON object of sha256 by file name",
+                            record = object,
+                            manifest = key
+                        ))
+                    })?;
+                    manifests.insert(key.clone(), m);
+                }
+                let dir = Path::new(key).parent().unwrap_or(Path::new(""));
+                let name = Path::new(location).strip_prefix(dir).unwrap_or(Path::new(location));
+                match manifests[key].get(&name.to_string_lossy().to_string()) {
+                    None => {
+                        return Err(untrusted(text!(
+                            "${record}: ${location} is not in its manifest ${manifest}",
+                            record = object,
+                            location,
+                            manifest = key
+                        )));
+                    }
+                    Some(expected) if *expected != sha => {
+                        return Err(untrusted(text!(
+                            "${record}: ${location} has sha256 ${found}, its manifest ${manifest} says ${expected}",
+                            record = object,
+                            location,
+                            found = sha,
+                            manifest = key,
+                            expected
+                        )));
+                    }
+                    Some(_) => {}
+                }
+            }
+            match a.get("arrayChecksum").filter(|c| !c.is_empty()) {
+                Some(recorded) => {
+                    let expected = recorded.trim_start_matches("sha256:").to_lowercase();
+                    if expected != sha {
+                        return Err(untrusted(text!(
+                            "${record}: ${location} has sha256 ${found}, its arrayChecksum says ${expected}",
+                            record = object,
+                            location,
+                            found = sha,
+                            expected
+                        )));
+                    }
+                }
+                None => loaded.checksums.push(Checksum {
+                    entity: k.entity,
+                    key: k.key,
+                    id: id.clone(),
+                    value: format!("sha256:{sha}"),
+                }),
+            }
+            let decl = declared(attrs.and_then(|o| o.get("dataTypeEnumId")).map(String::as_str));
+            let element = npy_element(&bytes).map_err(|problem| {
+                MathError::coded(
+                    "E021",
+                    text!(
+                        "${record}: ${location} holds an element type that is not read: ${problem}",
+                        record = object,
+                        location,
+                        problem
+                    ),
+                    object,
+                )
+            })?;
+            if !fits(element, decl) {
+                return Err(MathError::coded(
+                    "E021",
+                    text!(
+                        "${record}: ${location} holds ${file}, ${symbol} is ${declared}",
+                        record = object,
+                        location,
+                        file = type_name(element),
+                        symbol,
+                        declared = type_name(decl)
+                    ),
+                    object,
+                ));
+            }
+            let value = read_npy(&bytes).map_err(|problem| {
+                untrusted(text!(
+                    "${record}: ${location} is not a .npy file that can be read: ${problem}",
+                    record = object,
+                    location,
+                    problem
+                ))
+            })?;
+            loaded.tensors.push((symbol.clone(), value));
+        }
+    }
+    Ok(loaded)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_may_be_wider_in_the_declaration_never_narrower_nor_of_another_kind() {
+        assert!(fits(('f', 4), ('f', 8)));
+        assert!(fits(('f', 4), ('f', 4)));
+        assert!(!fits(('f', 8), ('f', 4)));
+        assert!(fits(('i', 4), ('i', 8)));
+        assert!(fits(('u', 1), ('i', 8)));
+        assert!(!fits(('u', 8), ('i', 8)));
+        assert!(!fits(('f', 8), ('i', 8)));
+        assert!(!fits(('i', 8), ('f', 8)));
+        assert!(fits(('b', 1), ('b', 1)));
+    }
+
+    /// A `.npy` v1 of `descr` and `shape` holding `data`.
+    fn npy(descr: &str, shape: &str, data: &[u8]) -> Vec<u8> {
+        let mut header = format!("{{'descr': '{descr}', 'fortran_order': False, 'shape': {shape}, }}");
+        while (10 + header.len() + 1) % 64 != 0 {
+            header.push(' ');
+        }
+        header.push('\n');
+        let mut out = b"\x93NUMPY\x01\x00".to_vec();
+        out.extend_from_slice(&(header.len() as u16).to_le_bytes());
+        out.extend_from_slice(header.as_bytes());
+        out.extend_from_slice(data);
+        out
+    }
+
+    /// A model `m` whose matrix `A` (2×2) and tensor `n` (`DtInt64`, 2) come from `d/a.npy` and `d/n.npy`.
+    fn ir(checksum: &str) -> MathIr {
+        MathIr::from_seed_xml(&format!(
+            r#"<entity-facade-xml type="seed">
+            <moqui.math.Matrix matrixId="D_A" rows="2" cols="2" symbol="A"/>
+            <moqui.math.Tensor tensorId="D_n" symbol="n" rank="1" shape="[2]" dataTypeEnumId="DtInt64"/>
+            <moqui.math.Matrix matrixId="m_A" rows="2" cols="2" parentMatrixId="D_A"/>
+            <moqui.math.MatrixContent matrixContentId="m_A" matrixId="m_A" contentLocation="d/a.npy" contentKey="d/manifest.json" contentTypeEnumId="TCntNpy" {checksum}/>
+            <moqui.math.Tensor tensorId="m_n" parentTensorId="D_n" rank="1" shape="[2]" dataTypeEnumId="DtInt64"/>
+            <moqui.math.TensorContent tensorContentId="m_n" tensorId="m_n" contentLocation="d/n.npy" contentKey="d/manifest.json" contentTypeEnumId="TCntNpy"/>
+            <moqui.math.MathModelData mathModelDataId="m_Data_1" mathModelId="m" sequenceNum="1" matrixId="m_A"/>
+            <moqui.math.MathModelData mathModelDataId="m_Data_2" mathModelId="m" sequenceNum="2" tensorId="m_n"/>
+            </entity-facade-xml>"#
+        ))
+        .unwrap()
+    }
+
+    /// A data root with `a.npy` (`<f4`) and `n.npy` (as given) and their manifest.
+    fn root(name: &str, n: &[u8]) -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!("moqui-math-contents-{}-{name}", std::process::id()));
+        let dir = root.join("d");
+        std::fs::create_dir_all(&dir).unwrap();
+        let a = npy(
+            "<f4",
+            "(2, 2)",
+            &[1f32, 2., 3., 4.]
+                .iter()
+                .flat_map(|x| x.to_le_bytes())
+                .collect::<Vec<_>>(),
+        );
+        std::fs::write(dir.join("a.npy"), &a).unwrap();
+        std::fs::write(dir.join("n.npy"), n).unwrap();
+        let manifest = serde_json::json!({ "checksums": { "a.npy": sha256_hex(&a), "n.npy": sha256_hex(n) } });
+        std::fs::write(dir.join("manifest.json"), manifest.to_string()).unwrap();
+        root
+    }
+
+    fn ints() -> Vec<u8> {
+        npy(
+            "<i8",
+            "(2,)",
+            &[0i64, 1].iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<_>>(),
+        )
+    }
+
+    #[test]
+    fn the_files_of_the_model_become_its_inputs_with_the_checksums_to_write() {
+        let root = root("ok", &ints());
+        let loaded = load(&ir(""), "m", &Inputs::default(), &root, 1 << 20).unwrap();
+        let by: HashMap<_, _> = loaded.tensors.into_iter().collect();
+        assert_eq!(by["A"].data, vec![1., 2., 3., 4.]);
+        assert_eq!(by["n"].data, vec![0., 1.]);
+        let a = std::fs::read(root.join("d/a.npy")).unwrap();
+        assert!(
+            loaded
+                .checksums
+                .iter()
+                .any(|c| c.id == "m_A" && c.value == format!("sha256:{}", sha256_hex(&a)))
+        );
+        // the inputs win: a symbol they give is not read
+        let mut given = Inputs::default();
+        given
+            .tensors
+            .insert("A".into(), TensorData::new(vec![2, 2], vec![0.; 4]).unwrap());
+        let loaded = load(&ir(""), "m", &given, &root, 1 << 20).unwrap();
+        assert_eq!(
+            loaded.tensors.iter().map(|(s, _)| s.as_str()).collect::<Vec<_>>(),
+            ["n"]
+        );
+        // a recorded arrayChecksum that is not the file's
+        let e = load(
+            &ir(r#"arrayChecksum="sha256:00""#),
+            "m",
+            &Inputs::default(),
+            &root,
+            1 << 20,
+        )
+        .unwrap_err();
+        assert_eq!(e.code, Some("E020"));
+        assert!(
+            e.message.to_string().contains("its arrayChecksum says 00"),
+            "{}",
+            e.message
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_file_changed_or_not_in_the_manifest_or_outside_the_root_is_e020() {
+        let root = root("e020", &ints());
+        std::fs::write(root.join("d/a.npy"), npy("<f4", "(2, 2)", &[0u8; 16])).unwrap();
+        let e = load(&ir(""), "m", &Inputs::default(), &root, 1 << 20).unwrap_err();
+        assert_eq!((e.code, e.record.as_deref()), (Some("E020"), Some("m_A")));
+        assert!(e.message.to_string().contains("d/a.npy has sha256"), "{}", e.message);
+        std::fs::write(root.join("d/manifest.json"), "{}").unwrap();
+        let e = load(&ir(""), "m", &Inputs::default(), &root, 1 << 20).unwrap_err();
+        assert!(
+            e.message
+                .to_string()
+                .contains(".npy is not in its manifest d/manifest.json"),
+            "{}",
+            e.message
+        );
+        let outside = MathIr::from_seed_xml(
+            r#"<entity-facade-xml type="seed">
+            <moqui.math.Matrix matrixId="m_A" rows="2" cols="2" symbol="A"/>
+            <moqui.math.MatrixContent matrixContentId="m_A" matrixId="m_A" contentLocation="../a.npy" contentTypeEnumId="TCntNpy"/>
+            <moqui.math.MathModelData mathModelDataId="m_Data_1" mathModelId="m" sequenceNum="1" matrixId="m_A"/>
+            </entity-facade-xml>"#,
+        )
+        .unwrap();
+        let e = load(&outside, "m", &Inputs::default(), &root, 1 << 20).unwrap_err();
+        assert_eq!(e.code, Some("E020"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_float_file_for_an_integer_object_is_e021() {
+        let root = root("e021", &npy("<f8", "(2,)", &[0u8; 16]));
+        let e = load(&ir(""), "m", &Inputs::default(), &root, 1 << 20).unwrap_err();
+        assert_eq!((e.code, e.record.as_deref()), (Some("E021"), Some("m_n")));
+        assert!(
+            e.message.to_string().contains("d/n.npy holds float64, n is int64"),
+            "{}",
+            e.message
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_manifest_is_an_object_of_sha256_or_has_it_as_checksums() {
+        let flat = manifest(br#"{"a.npy": "AB"}"#).unwrap();
+        assert_eq!(flat["a.npy"], "ab");
+        let nested = manifest(br#"{"D": 16, "checksums": {"a.npy": "cd"}}"#).unwrap();
+        assert_eq!(nested["a.npy"], "cd");
+        assert!(manifest(b"[1]").is_none());
+    }
+}

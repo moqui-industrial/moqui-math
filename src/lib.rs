@@ -2,6 +2,7 @@
 //! execution orchestration, and `MathToolFactory`.
 
 pub mod conf;
+pub mod contents;
 pub mod engines;
 pub mod l10n;
 pub mod path_guard;

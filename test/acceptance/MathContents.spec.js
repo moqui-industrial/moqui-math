@@ -1,0 +1,120 @@
+/*
+ * Phase 3, T7.2 (Language.md 8.6): the data files of `where in "dir" verified by "manifest"`, read by the server at
+ * the run for what the inputs do not give, checked by sha256 against the manifest and the record's arrayChecksum
+ * (E020, recorded in the MathModelRun) and by element type against the object's kind (E021).
+ */
+spec({
+    setup() {
+        ec.artifactExecution.disableAuthz()
+    },
+    cleanup() {
+        ec.artifactExecution.enableAuthz()
+    }
+})
+
+const FIXTURES = "component://moqui-math/test/fixtures/groovy-math/transformer_block/"
+const DIR = "test-contents/"
+const DATA = "file:" + ec.factory.getRuntimePath() + "/math/data/" + DIR
+
+// a fixture under data-root, as `name`
+function place(fixture, name) {
+    const source = ec.resource.getLocationReference(FIXTURES + fixture)
+    const stream = source.openStream()
+    try {
+        ec.resource.getLocationReference(DATA + name).putStream(stream)
+    } finally {
+        stream.close()
+    }
+}
+
+function failure(fn) {
+    try {
+        fn()
+    } catch (e) {
+        ec.message.clearErrors()
+        return String(e)
+    }
+    return null
+}
+
+function model(name, kind, file) {
+    return [
+        "definition ContentAlgebra" + name + " : LinearAlgebra, Inference",
+        "  let u ∈ ℝ^{1×64},  A ∈ " + kind + "^{64×64}",
+        "  C ≔ u A",
+        "model content_" + name + " ≔ ContentAlgebra" + name,
+        "  where in \"" + DIR + "\" verified by \"config.json\":",
+        "    A ← \"" + file + "\"",
+        ""
+    ].join("\n")
+}
+
+// a row that tells the rows of A apart
+const U = [Array.from({ length: 64 }, (_, i) => (i + 1) / 64)]
+
+function run(text, extra) {
+    const parameters = Object.assign({ text, outputs: ["C"] }, extra || {})
+    parameters.inputs = Object.assign({ u: U }, parameters.inputs || {})
+    return call("moqui.math.MathServices.run#MathModel", parameters)
+}
+
+// a result inline or in a file: the same values
+function same(a, b) {
+    return a.sha256 ? a.sha256 == b.sha256 : JSON.stringify(a) == JSON.stringify(b)
+}
+
+const Q_SHA = "sha256:" + JSON.parse(ec.resource.getLocationReference(FIXTURES + "config.json").getText()).checksums["q_w.npy"]
+
+feature("a model's file is read and checked at the run, its arrayChecksum written the first time", {
+    when() {
+        login("john.doe")
+        place("config.json", "config.json")
+        place("q_w.npy", "q_w.npy")
+        const fromFile = run(model("p", "ℝ", "q_w.npy"), { persist: true, replace: true })
+        const given = run(model("p", "ℝ", "q_w.npy"), { inputs: { A: { location: DIR + "q_w.npy" } } })
+        const content = ec.entity.find("moqui.math.MatrixContent").condition("matrixContentId", "content_p_A").useCache(false).one()
+        return { fromFile, given, checksum: content ? content.arrayChecksum : null }
+    },
+    then({ fromFile, given, checksum }) {
+        same(fromFile.results.C, given.results.C)
+        checksum == Q_SHA
+    }
+})
+
+feature("a file whose sha256 is not its manifest's, or not in it, is E020 and the run records it; the inputs win", {
+    when() {
+        login("john.doe")
+        place("config.json", "config.json")
+        place("k_w.npy", "q_w.npy")
+        place("k_w.npy", "other.npy")
+        const tampered = failure(() => run(model("p", "ℝ", "q_w.npy"), { persist: true, replace: true }))
+        const recorded = ec.entity.find("moqui.math.MathModelRun").condition("mathModelId", "content_p")
+            .orderBy("-startTime").useCache(false).list()[0]
+        const missing = failure(() => run(model("m", "ℝ", "other.npy")))
+        const given = run(model("p", "ℝ", "q_w.npy"), { inputs: { A: { location: DIR + "other.npy" } } })
+        place("q_w.npy", "q_w.npy")
+        return { tampered, errors: recorded.errors, missing, given }
+    },
+    then({ tampered, errors, missing, given }) {
+        tampered.includes("E020")
+        tampered.includes("q_w.npy has sha256")
+        tampered.includes("its manifest " + DIR + "config.json says")
+        errors.includes("E020")
+        missing.includes("E020")
+        missing.includes("other.npy is not in its manifest")
+        given.results.C != null
+    }
+})
+
+feature("a float file for an object of ℤ is E021", {
+    when() {
+        login("john.doe")
+        place("config.json", "config.json")
+        place("q_w.npy", "q_w.npy")
+        return { wrong: failure(() => run(model("z", "ℤ", "q_w.npy"))) }
+    },
+    then({ wrong }) {
+        wrong.includes("E021")
+        wrong.includes("q_w.npy holds float32")
+    }
+})

@@ -37,6 +37,33 @@ impl TensorData {
 
 /// Reads a NumPy `.npy` file (v1.0/v2.0/v3.0) into `TensorData`.
 pub fn read_npy(bytes: &[u8]) -> Result<TensorData, String> {
+    let (descr, shape, data_offset) = npy_header(bytes)?;
+    let raw = &bytes[data_offset..];
+    let data = decode_typed_bytes(&descr, raw)?;
+    TensorData::new(shape, data)
+}
+
+/// The element type of a `.npy` file: its kind (`f` floating point, `i` signed integer, `u` unsigned integer, `b`
+/// boolean) and its width in bytes (Language.md 8.6, `E021`).
+pub fn npy_element(bytes: &[u8]) -> Result<(char, usize), String> {
+    let (descr, _, _) = npy_header(bytes)?;
+    if descr == "bf16" {
+        return Ok(('f', 2));
+    }
+    let code = descr.trim_start_matches(['<', '|', '=']);
+    let mut chars = code.chars();
+    let kind = match chars.next() {
+        Some('V') => 'f',
+        Some('?') => return Ok(('b', 1)),
+        Some(k @ ('f' | 'i' | 'u' | 'b')) => k,
+        _ => return Err(format!("unsupported dtype `{descr}`")),
+    };
+    let width = chars.as_str().parse().map_err(|_| format!("unsupported dtype `{descr}`"))?;
+    Ok((kind, width))
+}
+
+/// The `descr`, the shape and the offset of the data of a `.npy` file.
+fn npy_header(bytes: &[u8]) -> Result<(String, Vec<usize>, usize), String> {
     if bytes.len() < 10 || &bytes[0..6] != b"\x93NUMPY" {
         return Err("invalid .npy magic header".into());
     }
@@ -59,9 +86,7 @@ pub fn read_npy(bytes: &[u8]) -> Result<TensorData, String> {
 
     let descr = extract_py_str(header, "'descr'")?;
     let shape = extract_py_shape(header)?;
-    let raw = &bytes[data_offset..];
-    let data = decode_typed_bytes(&descr, raw)?;
-    TensorData::new(shape, data)
+    Ok((descr, shape, data_offset))
 }
 
 /// A `.npy` (v1, little-endian `float64`, C order) of `t`.
