@@ -80,6 +80,11 @@ fn run(
     let ir = ir(model);
     let inputs = inputs(a);
     let outputs = vec!["C".to_string()];
+    // the seed's defaults, as run#MathModel sends them: numbers inside a tagged request, read by a build of
+    // serde_json with arbitrary_precision (this package's)
+    let defaults = SeedVocabulary::load_from_component_dir(Path::new(env!("CARGO_MANIFEST_DIR")))
+        .unwrap()
+        .parameter_defaults();
     let job = Job {
         plan_id: format!("{model}-{}", run_dir.display()),
         engine: "MmsmLibTorch".into(),
@@ -87,6 +92,7 @@ fn run(
         ir: &ir,
         inputs: &inputs,
         outputs: &outputs,
+        defaults: &defaults,
         run_dir,
     };
     sup.run(&job, timeout)
@@ -209,9 +215,9 @@ fn an_idle_process_is_stopped() {
     run(&sup, "plain", A2, &temp("idle-2"), Duration::from_secs(10)).unwrap();
 }
 
-/// The real worker in its container (podman/moqui-math-worker, phase 3 section 1): `Hello` through the launcher, then
-/// a run whose input file reaches the worker through the mounted run root, checked by sha256, and is refused because
-/// no engine is built yet. Needs the image of `podman/build-worker.sh`; run with `cargo test --test worker_supervisor
+/// The real worker in its container (podman/moqui-math-worker): `Hello` through the launcher offers LibTorch, and a
+/// run `C ≔ A B` reaches the worker through the mounted run root, is computed by LibTorch and read back, each file
+/// checked by sha256. Needs the image of `podman/build-worker.sh`; run with `cargo test --test worker_supervisor
 /// -- --ignored`.
 #[test]
 #[ignore = "needs podman and the image localhost/moqui-math-worker:native (podman/build-worker.sh)"]
@@ -222,16 +228,17 @@ fn the_worker_in_its_container_answers_through_the_launcher() {
         1,
         Duration::from_secs(60),
     );
-    assert_eq!(sup.engines().unwrap(), Vec::<String>::new());
+    assert_eq!(sup.engines().unwrap(), vec!["MmsmLibTorch".to_string()]);
     // the run directory under the run root, which the launcher mounts
     let run_dir = std::env::temp_dir()
         .join(format!("moqui-math-sup-{}-container", std::process::id()))
         .join("run-1");
     std::fs::create_dir_all(&run_dir).unwrap();
-    let err = run(&sup, "plain", A1, &run_dir, Duration::from_secs(30)).unwrap_err();
-    assert!(
-        matches!(&err, WorkerFailure::Refused { code, .. } if code == "ENGINE_NOT_BUILT"),
-        "{err:?}"
-    );
-    assert!(run_dir.join("in_0.npy").exists());
+    let out = run(&sup, "plain", A1, &run_dir, Duration::from_secs(30)).unwrap();
+    assert!(run_dir.join("in_0.npy").exists() && run_dir.join("out_0.npy").exists());
+    let c = &out.tensors["C"];
+    assert_eq!(c.shape, vec![2, 2]);
+    for (got, expected) in c.data.iter().zip(product(A1)) {
+        assert!((got - expected).abs() < 1e-9, "{:?} against {:?}", c.data, product(A1));
+    }
 }

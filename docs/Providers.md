@@ -99,7 +99,27 @@ Operations: `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtT
 ## Worker engines
 
 `MmsmHighs`, `MmsmScip`, `MmsmOpenFoam`, `MmsmLibTorch`, `MmsmOnnx`, `MmsmOpenCv` run in the worker process
-(`docs/Worker.md`, point F). Until then `run#MathModel` refuses them with a message.
+(`docs/Worker.md`). The server uses one only when the worker's `Hello` offers it; otherwise `run#MathModel` refuses
+the method with a message that names the alternatives. The engines below are built; the others are not yet.
+Their operations are checked against the code by the worker's own tests (`podman/test-worker.sh`), not by
+`tests/providers_doc.rs`, which covers the engines of the server.
+
+### `MmsmLibTorch`
+
+Feature `libtorch` of the worker (LibTorch 2.15.0, CPU, through `tch`). The DAG is walked as the reference
+executor walks it (operands by role, parameters by their `ParameterDef`, the seed's defaults, which `Compile`
+carries), and each operation is computed by LibTorch in `float64` (`worker/src/libtorch.rs`). The composite
+operations are written with LibTorch's tensors after the reference's recipes; a shape that does not fit is the
+reference's `E014`, an operation it does not run `E013`, never a panic of LibTorch. Tests (in the container): every
+operation against the reference executor within 1e-6, `linear_relu` of the corpus, PE, RoPE and the Pre-LN block
+with MHA against the groovy-math float64 golden.
+
+Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
+`TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
+`TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtMatrixProduct`,
+`TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`, `TtAffine`, `TtNorm`,
+`TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtLayerNorm`, `TtRMSNorm`,
+`TtScaledDotProductAttention`, `TtMultiHeadAttention`, `TtPositionalEncoding`, `TtRotaryEmbedding`
 
 ## Methods without an engine (D13)
 

@@ -17,6 +17,7 @@ use std::path::PathBuf;
 
 struct Plan {
     model_id: Option<String>,
+    defaults: HashMap<String, f64>,
     ir: MathIr,
     run_dir: PathBuf,
 }
@@ -53,7 +54,7 @@ fn execute(plan: &Plan, inputs: &[math_worker_proto::InputRef], outputs: &[Strin
             Err(e) => return error("BAD_INPUT", format!("{}: {e}", i.file)),
         };
         if sha(&bytes) != i.sha256 {
-            return error("SECURITY_OR_HASH_ERROR", format!("sha256 di {}", i.file));
+            return error("SECURITY_OR_HASH_ERROR", format!("sha256 of {}", i.file));
         }
         match read_npy(&bytes) {
             Ok(t) => {
@@ -65,7 +66,7 @@ fn execute(plan: &Plan, inputs: &[math_worker_proto::InputRef], outputs: &[Strin
     let req = PlanRequest {
         model_id: plan.model_id.clone(),
         outputs: outputs.to_vec(),
-        ..Default::default()
+        defaults: plan.defaults.clone(),
     };
     let out = ReferenceProvider
         .compile(&plan.ir, &req)
@@ -118,8 +119,18 @@ fn main() {
     let mut stdout = std::io::stdout();
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
-        let Ok(req) = serde_json::from_str::<Request>(&line) else {
-            continue;
+        // a request it cannot read is answered, as by the real worker: never left waiting
+        let req = match serde_json::from_str::<Request>(&line) {
+            Ok(r) => r,
+            Err(e) => {
+                let bad = Response {
+                    id: 0,
+                    kind: error("BAD_REQUEST", format!("invalid request JSON: {e}")),
+                };
+                let _ = writeln!(stdout, "{}", serde_json::to_string(&bad).unwrap());
+                let _ = stdout.flush();
+                continue;
+            }
         };
         let mut exit = false;
         let kind = match req.kind {
@@ -134,12 +145,14 @@ fn main() {
                 model_id,
                 ir,
                 run_dir,
+                defaults,
                 ..
             } => {
                 plans.insert(
                     plan_id,
                     Plan {
                         model_id,
+                        defaults: defaults.into_iter().collect(),
                         ir,
                         run_dir: PathBuf::from(run_dir),
                     },

@@ -42,8 +42,9 @@ fn every_engine_documents_exactly_its_capabilities() {
             Some(_) => {}
         }
     }
-    // and no section for an engine that is not registered
-    for heading in doc
+    // and no section for an engine that is not registered (the worker's engines have their own test)
+    let server = doc.split("\n## Worker engines").next().unwrap_or(&doc);
+    for heading in server
         .lines()
         .filter_map(|l| l.strip_prefix("### `"))
         .filter_map(|l| l.split('`').next())

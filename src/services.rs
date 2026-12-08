@@ -846,6 +846,7 @@ pub fn run_math_model(
                 ir: &ir,
                 inputs: &inputs,
                 outputs: &outputs,
+                defaults: &request.defaults,
                 run_dir: &run_dir,
             };
             return sup.run(&job, Duration::from_secs(conf.max_run_seconds)).map_err(|f| match f {

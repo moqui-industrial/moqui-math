@@ -2,6 +2,8 @@
 # Build the worker images from podman/Containerfile.worker (docs/Worker.md, "The worker in a container"):
 #   podman/build-worker.sh              localhost/moqui-math-worker:native (LibTorch CPU, ONNX Runtime, HiGHS, OpenCV)
 #   podman/build-worker.sh --openfoam   localhost/moqui-math-worker:openfoam too (adds OpenFOAM, GPL-3.0)
+# Both build localhost/moqui-math-worker:toolchain, the Rust toolchain with the libraries, where podman/test-worker.sh
+# runs the worker's tests with its engines.
 # The build context is a staged copy of the sources the worker needs, without target directories. The Rust version
 # is the one MR Moqui pins (rust-toolchain.toml). With no podman on PATH, docker is used.
 set -euo pipefail
@@ -37,7 +39,7 @@ fi
 context=$(mktemp -d)
 trap 'rm -rf "$context"' EXIT
 mkdir -p "$context/crates"
-for dir in crates/math-ir crates/math-worker-proto worker; do
+for dir in crates/math-engines crates/math-ir crates/math-lang crates/math-text crates/math-worker-proto worker; do
     mkdir -p "$context/$dir"
     tar -C "$component/$dir" --exclude=target -cf - . | tar -C "$context/$dir" -xf -
 done
@@ -46,6 +48,7 @@ build() {
     "$engine" build -f "$component/podman/Containerfile.worker" --target "$1" \
         --build-arg "RUST_VERSION=$rust_version" -t "localhost/moqui-math-worker:$2" "$context"
 }
+build toolchain toolchain
 build worker-native native
 if [[ "$openfoam" == 1 ]]; then
     build worker-openfoam openfoam

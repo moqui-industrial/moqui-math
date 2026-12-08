@@ -9,6 +9,8 @@ fn spawn_worker(run_dir: &std::path::Path) -> std::process::Child {
     Command::new(bin)
         .current_dir(run_dir)
         .env_clear()
+        // the library path of the native libraries, which the image sets (podman/Containerfile.worker)
+        .envs(std::env::vars().filter(|(k, _)| k == "LD_LIBRARY_PATH"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -61,6 +63,7 @@ fn worker_hello_protocol_check_and_security_guards() {
             model_id: None,
             ir: MathIr::new(),
             run_dir: tmp.to_string_lossy().into_owned(),
+            defaults: Default::default(),
         },
     );
     assert!(matches!(r_comp.kind, ResponseKind::Ok { .. }));
@@ -79,10 +82,16 @@ fn worker_hello_protocol_check_and_security_guards() {
             outputs: vec![],
         },
     );
-    // the input passes the checks; no engine is built in this worker yet (M7–M8), and it says so
+    // the input passes the checks: without the feature `libtorch` the engine is not built, and the worker says so;
+    // with it, LibTorch reads the input, which is not a `.npy` file
+    let expected = if cfg!(feature = "libtorch") {
+        "BAD_INPUT"
+    } else {
+        "ENGINE_NOT_BUILT"
+    };
     assert!(
         matches!(r_exec.kind, ResponseKind::Error { ref code, ref message, .. }
-            if code == "ENGINE_NOT_BUILT" && message.contains("MmsmLibTorch")),
+            if code == expected && message.contains(if cfg!(feature = "libtorch") { "a.bin" } else { "MmsmLibTorch" })),
         "{:?}",
         r_exec.kind
     );

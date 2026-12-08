@@ -4,11 +4,14 @@
 //! network sockets, and confines all file reads/writes to the active `run_dir`.
 
 mod engines;
+#[cfg(feature = "libtorch")]
+mod libtorch;
 mod selftest;
 
 use math_ir::MathIr;
-use math_worker_proto::{PROTOCOL, Request, RequestKind, Response, ResponseKind};
+use math_worker_proto::{InputRef, OutputRef, PROTOCOL, Request, RequestKind, Response, ResponseKind};
 use sha2::{Digest, Sha256};
+use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, Write};
 use std::path::{Component, Path, PathBuf};
@@ -18,12 +21,21 @@ struct ResidentPlan {
     model_id: Option<String>,
     ir: MathIr,
     run_dir: PathBuf,
+    #[cfg_attr(not(feature = "libtorch"), allow(dead_code))]
+    defaults: BTreeMap<String, f64>,
 }
 
-/// The engines this build runs. None yet: the features `libtorch`, `ort`, `highs`, `scip`, `opencv`, `openfoam`
-/// have no native dependency until M7–M8, and a `Hello` must not offer an engine that `Execute` cannot run.
+/// The engines this build runs, with the operations each runs. A `Hello` offers an engine only when `Execute` runs
+/// it: `MmsmLibTorch` with the feature `libtorch`; the other features have no engine yet (M7–M8).
 fn enabled_engines() -> (Vec<String>, BTreeMap<String, Vec<String>>) {
-    (Vec::new(), BTreeMap::new())
+    #[allow(unused_mut)]
+    let mut engines: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    #[cfg(feature = "libtorch")]
+    engines.insert(
+        "MmsmLibTorch".into(),
+        libtorch::OPERATIONS.iter().map(|o| o.to_string()).collect(),
+    );
+    (engines.keys().cloned().collect(), engines)
 }
 
 fn verify_path_under(run_dir: &Path, user_file: &str) -> Result<PathBuf, String> {
@@ -57,9 +69,72 @@ fn verify_sha256(path: &Path, expected_hex: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Runs a compiled plan whose inputs were verified. No engine is built yet (M7–M8): the case of an OpenFOAM model
-/// is still validated, so that a case without its boundary conditions is refused before any launch.
-fn execute(plan: &ResidentPlan) -> ResponseKind {
+fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn refused(code: &str, message: String, transformation_id: Option<String>) -> ResponseKind {
+    ResponseKind::Error {
+        code: code.into(),
+        message,
+        transformation_id,
+    }
+}
+
+/// An engine on tensors: its inputs read from the verified `.npy` files, its outputs written as `out_<n>.npy` in the
+/// run directory, each with its sha256 (docs/Worker.md).
+#[cfg_attr(not(feature = "libtorch"), allow(dead_code))]
+fn tensor_engine(
+    plan: &ResidentPlan,
+    inputs: &[InputRef],
+    engine: impl FnOnce(
+        &math_engines::Inputs,
+    ) -> Result<BTreeMap<String, math_engines::tensor::TensorData>, math_engines::MathError>,
+) -> ResponseKind {
+    let mut given = math_engines::Inputs::default();
+    for i in inputs {
+        let read = verify_path_under(&plan.run_dir, &i.file)
+            .and_then(|p| std::fs::read(&p).map_err(|e| format!("{}: {e}", i.file)))
+            .and_then(|bytes| math_engines::tensor::read_npy(&bytes).map_err(|e| format!("{}: {e}", i.file)));
+        match read {
+            Ok(t) => {
+                given.tensors.insert(i.symbol.clone(), t);
+            }
+            Err(e) => return refused("BAD_INPUT", e, None),
+        }
+    }
+    let out = match engine(&given) {
+        Ok(out) => out,
+        Err(e) => return refused("ENGINE_ERROR", e.message, e.record),
+    };
+    let mut refs = Vec::new();
+    for (n, (symbol, t)) in out.iter().enumerate() {
+        let bytes = math_engines::tensor::write_npy(t);
+        let file = format!("out_{n}.npy");
+        if let Err(e) = std::fs::write(plan.run_dir.join(&file), &bytes) {
+            return refused("IO", format!("{file}: {e}"), None);
+        }
+        refs.push(OutputRef {
+            symbol: symbol.clone(),
+            file,
+            shape: t.shape.clone(),
+            dtype: "float64".into(),
+            sha256: sha256_hex(&bytes),
+        });
+    }
+    ResponseKind::Ok { outputs: refs }
+}
+
+/// Runs a compiled plan whose inputs were verified. The case of an OpenFOAM model is validated, so that a case
+/// without its boundary conditions is refused before any launch.
+#[allow(unused_variables)]
+fn execute(plan: &ResidentPlan, inputs: &[InputRef], outputs: &[String]) -> ResponseKind {
+    #[cfg(feature = "libtorch")]
+    if plan.engine == "MmsmLibTorch" {
+        return tensor_engine(plan, inputs, |given| {
+            libtorch::run(&plan.ir, plan.model_id.as_deref(), &plan.defaults, given, outputs)
+        });
+    }
     if plan.engine == "MmsmOpenFoam" {
         let model = plan.model_id.clone().unwrap_or_default();
         if let Err(message) = engines::validate_openfoam_case(&plan.ir, &model) {
@@ -150,27 +225,26 @@ fn main() {
                 model_id,
                 ir,
                 run_dir,
+                defaults,
             } => {
-                if plans.contains_key(&plan_id) {
-                    cache_hits += 1;
-                    ResponseKind::Ok { outputs: vec![] }
-                } else {
-                    plans.insert(
-                        plan_id,
-                        ResidentPlan {
+                match plans.entry(plan_id) {
+                    Entry::Occupied(_) => cache_hits += 1,
+                    Entry::Vacant(slot) => {
+                        slot.insert(ResidentPlan {
                             engine,
                             model_id,
                             ir,
                             run_dir: PathBuf::from(run_dir),
-                        },
-                    );
-                    ResponseKind::Ok { outputs: vec![] }
+                            defaults,
+                        });
+                    }
                 }
+                ResponseKind::Ok { outputs: vec![] }
             }
             RequestKind::Execute {
                 plan_id,
                 inputs,
-                outputs: _,
+                outputs,
             } => {
                 if let Some(plan) = plans.get(&plan_id) {
                     let mut err_msg = None;
@@ -190,7 +264,7 @@ fn main() {
                             transformation_id: None,
                         }
                     } else {
-                        execute(plan)
+                        execute(plan, &inputs, &outputs)
                     }
                 } else {
                     ResponseKind::Error {

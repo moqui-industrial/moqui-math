@@ -1,0 +1,1030 @@
+//! The LibTorch engine (`MmsmLibTorch`, M7): a model's DAG walked as the reference executor walks it (operands by
+//! role, parameters by their `ParameterDef`, the seed's defaults), each operation computed by LibTorch on the CPU in
+//! `float64`. The operations and their meaning are those of `docs/Providers.md`; where an operation does not fit its
+//! operands, the error is the reference's (`E013`, `E014`), never a LibTorch panic: only fallible calls are used.
+
+use math_engines::model::{ModelView, Operand, OperandRef, SymbolKind};
+use math_engines::tensor::{TensorData, broadcast_shape};
+use math_engines::{Inputs, MathError, Text};
+use math_ir::MathIr;
+use std::collections::{BTreeMap, HashMap};
+use tch::{Device, Kind, TchError, Tensor};
+
+/// The operations this engine runs, in the order of docs/Providers.md.
+pub const OPERATIONS: &[&str] = &[
+    "TtTensorAdd",
+    "TtTensorSub",
+    "TtTensorMul",
+    "TtTensorDiv",
+    "TtTensorNeg",
+    "TtTensorPow",
+    "TtTensorSqrt",
+    "TtTensorExp",
+    "TtTensorLog",
+    "TtTensorCos",
+    "TtTensorSin",
+    "TtTensorTanh",
+    "TtTensorAbs",
+    "TtTensorReLu",
+    "TtTensorGelu",
+    "TtTensorSilu",
+    "TtTensorSigmoid",
+    "TtTensorSoftmax",
+    "TtMatrixProduct",
+    "TtVectorDot",
+    "TtTensorElement",
+    "TtMatrixTranspose",
+    "TtTensorSum",
+    "TtTensorOuter",
+    "TtAffine",
+    "TtNorm",
+    "TtDiagExtract",
+    "TtMatrixUpperTriang",
+    "TtMatrixBandExtract",
+    "TtBlockMatrixExtr",
+    "TtLayerNorm",
+    "TtRMSNorm",
+    "TtScaledDotProductAttention",
+    "TtMultiHeadAttention",
+    "TtPositionalEncoding",
+    "TtRotaryEmbedding",
+];
+
+const F64: (Kind, Device) = (Kind::Double, Device::Cpu);
+
+fn msg(s: String) -> Text {
+    Text::from(s)
+}
+
+/// A tensor of LibTorch holding `t`, in `float64`.
+pub fn to_torch(t: &TensorData) -> Result<Tensor, TchError> {
+    let shape: Vec<i64> = t.shape.iter().map(|&d| d as i64).collect();
+    Tensor::f_from_slice(&t.data)?.f_reshape(shape.as_slice())
+}
+
+/// The values of a LibTorch tensor, in `float64`.
+pub fn from_torch(t: &Tensor) -> Result<TensorData, TchError> {
+    let t = t.f_to_kind(Kind::Double)?.f_contiguous()?;
+    let shape: Vec<usize> = t.size().iter().map(|&d| d as usize).collect();
+    let n = t.numel();
+    let mut data = vec![0.0; n];
+    t.f_copy_data(&mut data, n)?;
+    Ok(TensorData { shape, data })
+}
+
+fn shape(t: &Tensor) -> Vec<usize> {
+    t.size().iter().map(|&d| d as usize).collect()
+}
+
+fn scalar(v: f64) -> Result<Tensor, TchError> {
+    Tensor::f_from_slice(&[v])?.f_reshape([0i64; 0].as_slice())
+}
+
+/// Runs model `model_id` of `ir` and returns `outputs` (the model's outputs when empty), as `EvalPlan` does.
+pub fn run(
+    ir: &MathIr,
+    model_id: Option<&str>,
+    defaults: &BTreeMap<String, f64>,
+    inputs: &Inputs,
+    outputs: &[String],
+) -> Result<BTreeMap<String, TensorData>, MathError> {
+    let mut view = ModelView::new(ir, model_id)?;
+    view.set_defaults(defaults.iter().map(|(k, v)| (k.clone(), *v)).collect());
+    view.bind_inputs(inputs)?;
+    let outputs = if outputs.is_empty() {
+        math_engines::default_outputs(&view)
+    } else {
+        outputs.to_vec()
+    };
+    let mut ev = TorchEval::new(&view);
+    let mut out = BTreeMap::new();
+    for name in outputs {
+        let value = ev.symbol(&name)?;
+        out.insert(name, value);
+    }
+    Ok(out)
+}
+
+/// One walk of a model's DAG with LibTorch tensors.
+pub struct TorchEval<'v, 'a> {
+    view: &'v ModelView<'a>,
+    cache: HashMap<String, Tensor>,
+}
+
+impl<'v, 'a> TorchEval<'v, 'a> {
+    pub fn new(view: &'v ModelView<'a>) -> Self {
+        Self {
+            view,
+            cache: HashMap::new(),
+        }
+    }
+
+    /// The value of symbol `name`: computed by its transformation, else its given value (`evaluate_symbol`).
+    pub fn symbol(&mut self, name: &str) -> Result<TensorData, MathError> {
+        let view = self.view;
+        let sym = view.symbol(name).ok_or_else(|| {
+            MathError::at(
+                msg(format!("output `{name}` not declared in {}", view.def_id)),
+                &view.def_id,
+            )
+        })?;
+        match sym.kind {
+            SymbolKind::Computed => {
+                let t = view
+                    .transformation_of(name)
+                    .ok_or_else(|| MathError::at(msg(format!("no transformation computes `{name}`")), &sym.record))?;
+                let v = self.transformation(&t)?;
+                from_torch(&v).map_err(|e| MathError::at(msg(format!("`{name}`: LibTorch: {e}")), &t))
+            }
+            SymbolKind::Unknown => Err(MathError::at(
+                msg(format!(
+                    "`{name}` is an unknown: an optimization engine finds it, not LibTorch"
+                )),
+                &sym.record,
+            )),
+            SymbolKind::Scalar => Ok(TensorData {
+                shape: Vec::new(),
+                data: vec![view.parameter_value(&sym.record)?],
+            }),
+            SymbolKind::Array => view.array_value(&sym.entity, &sym.record),
+            SymbolKind::Set => Err(MathError::at(
+                msg(format!("`{name}` is a set, not a value")),
+                &sym.record,
+            )),
+        }
+    }
+
+    /// The value of transformation `id`, its operands first.
+    pub fn transformation(&mut self, id: &str) -> Result<Tensor, MathError> {
+        if let Some(v) = self.cache.get(id) {
+            return Ok(v.shallow_clone());
+        }
+        for t in self.view.topological(&[id.to_string()])? {
+            if !self.cache.contains_key(&t) {
+                let v = self.node(&t).map_err(|e| e.or_at(&t))?;
+                self.cache.insert(t, v);
+            }
+        }
+        Ok(self.cache[id].shallow_clone())
+    }
+
+    fn producer(&self, field: &str, id: &str) -> Option<String> {
+        self.view.ir.entities.get("moqui.math.Transformation").and_then(|m| {
+            m.iter()
+                .find(|(_, a)| a.get(field).map(String::as_str) == Some(id))
+                .map(|(t, _)| t.clone())
+        })
+    }
+
+    fn torch(&self, t: &TensorData, record: &str) -> Result<Tensor, MathError> {
+        to_torch(t).map_err(|e| MathError::at(msg(format!("LibTorch: {e}")), record))
+    }
+
+    /// The value of one operand.
+    fn operand(&mut self, o: &OperandRef) -> Result<Tensor, MathError> {
+        let (field, entity, id) = match &o.operand {
+            Operand::Transformation(t) => return self.transformation(t),
+            Operand::Enum(e) => {
+                return Err(MathError::new(msg(format!("the enum operand {e} has no value"))));
+            }
+            Operand::Parameter(p) => ("resultParameterId", "", p),
+            Operand::Vector(v) => ("resultVectorId", "moqui.math.Vector", v),
+            Operand::Matrix(m) => ("resultMatrixId", "moqui.math.Matrix", m),
+            Operand::Tensor(t) => ("resultTensorId", "moqui.math.Tensor", t),
+        };
+        if let Some(t) = self.producer(field, id) {
+            let computed = !entity.is_empty()
+                || self
+                    .view
+                    .symbol_of_record(id)
+                    .is_some_and(|s| s.kind == SymbolKind::Computed);
+            if computed {
+                return self.transformation(&t);
+            }
+        }
+        if entity.is_empty() {
+            let v = self.view.parameter_value(id)?;
+            return scalar(v).map_err(|e| MathError::at(msg(format!("LibTorch: {e}")), id));
+        }
+        let data = self.view.array_value(entity, id)?;
+        self.torch(&data, id)
+    }
+
+    fn role(ops: &[OperandRef], pred: impl Fn(&str) -> bool) -> Option<&OperandRef> {
+        ops.iter().find(|o| pred(&o.role))
+    }
+
+    fn param(&self, ops: &[OperandRef], def: &str) -> Result<Option<f64>, MathError> {
+        for o in ops {
+            if let Operand::Parameter(p) = &o.operand
+                && self.view.parameter_def(p) == Some(def)
+            {
+                return self.view.parameter_value(p).map(Some);
+            }
+        }
+        Ok(None)
+    }
+
+    fn node(&mut self, id: &str) -> Result<Tensor, MathError> {
+        let attrs = self
+            .view
+            .transformation(id)
+            .ok_or_else(|| MathError::at(msg(format!("{id} not found")), id))?;
+        let op = attrs.get("transformationTypeEnumId").cloned().unwrap_or_default();
+        let ops: Vec<OperandRef> = self.view.operands(id).to_vec();
+        let left = Self::role(&ops, |r| r.contains("Left")).cloned();
+        let right = Self::role(&ops, |r| r.contains("Right")).cloned();
+        let single = Self::role(&ops, |r| r == "TotSingle").cloned();
+        let need = |o: Option<OperandRef>, what: &str| {
+            o.ok_or_else(|| MathError::at(msg(format!("{op}: the operand {what} is missing")), id))
+        };
+        // shapes that do not fit the operation (Language.md 10)
+        let shape_err =
+            |problem: String| MathError::coded("E014", msg(format!("Transformation {id} ({op}): {problem}")), id);
+        // what LibTorch refuses after the checks: its own message, at the transformation
+        let lt = |e: TchError| MathError::at(msg(format!("Transformation {id} ({op}): LibTorch: {e}")), id);
+        let fits = |a: &Tensor, b: &Tensor| {
+            broadcast_shape(&shape(a), &shape(b))
+                .map(drop)
+                .map_err(|_| shape_err(format!("shapes {:?} and {:?} do not fit", shape(a), shape(b))))
+        };
+        match op.as_str() {
+            "TtTensorAdd" | "TtTensorSub" | "TtTensorMul" | "TtTensorDiv" => {
+                let a = self.operand(&need(left, "TotLeft")?)?;
+                let b = self.operand(&need(right, "TotRight")?)?;
+                fits(&a, &b)?;
+                match op.as_str() {
+                    "TtTensorAdd" => a.f_add(&b),
+                    "TtTensorSub" => a.f_sub(&b),
+                    "TtTensorMul" => a.f_mul(&b),
+                    _ => a.f_div(&b),
+                }
+                .map_err(lt)
+            }
+            "TtTensorNeg" | "TtTensorSqrt" | "TtTensorExp" | "TtTensorLog" | "TtTensorCos" | "TtTensorSin"
+            | "TtTensorTanh" | "TtTensorAbs" | "TtTensorReLu" | "TtTensorSilu" | "TtTensorSigmoid" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                match op.as_str() {
+                    "TtTensorNeg" => a.f_neg(),
+                    "TtTensorSqrt" => a.f_sqrt(),
+                    "TtTensorExp" => a.f_exp(),
+                    "TtTensorLog" => a.f_log(),
+                    "TtTensorCos" => a.f_cos(),
+                    "TtTensorSin" => a.f_sin(),
+                    "TtTensorTanh" => a.f_tanh(),
+                    "TtTensorAbs" => a.f_abs(),
+                    "TtTensorReLu" => a.f_relu(),
+                    "TtTensorSilu" => a.f_silu(),
+                    _ => a.f_sigmoid(),
+                }
+                .map_err(lt)
+            }
+            "TtTensorPow" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let p = self.param(&ops, "PowExponent")?.ok_or_else(|| {
+                    MathError::coded(
+                        "E010",
+                        msg(format!(
+                            "Transformation {id} (TtTensorPow): the parameter PowExponent is missing"
+                        )),
+                        id,
+                    )
+                })?;
+                a.f_pow_tensor_scalar(p).map_err(lt)
+            }
+            "TtTensorGelu" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let approximate = self.setting(&ops, id, &op, "GeluApproximate")?;
+                a.f_gelu(if approximate as i64 == 0 { "none" } else { "tanh" })
+                    .map_err(lt)
+            }
+            "TtTensorSoftmax" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                if a.dim() == 0 {
+                    return Err(MathError::at(msg(format!("{op}: cannot softmax scalar")), id));
+                }
+                a.f_softmax(-1, Kind::Double).map_err(lt)
+            }
+            "TtMatrixProduct" => {
+                let a = self.operand(&need(left, "TotLeft")?)?;
+                let b = self.operand(&need(right, "TotRight")?)?;
+                matmul_fits(&shape(&a), &shape(&b)).map_err(shape_err)?;
+                a.f_matmul(&b).map_err(lt)
+            }
+            "TtVectorDot" => {
+                let a = self.operand(&need(left, "TotLeft")?)?;
+                let b = self.operand(&need(right, "TotRight")?)?;
+                if shape(&a) != shape(&b) {
+                    return Err(shape_err(format!(
+                        "shapes {:?} and {:?} do not fit",
+                        shape(&a),
+                        shape(&b)
+                    )));
+                }
+                a.f_mul(&b).and_then(|p| p.f_sum(Kind::Double)).map_err(lt)
+            }
+            "TtTensorElement" => {
+                let single = need(single, "TotSingle")?;
+                let member = ops
+                    .iter()
+                    .find_map(|o| match &o.operand {
+                        Operand::Enum(m) if o.role == "TotIndex" => Some(m.clone()),
+                        _ => None,
+                    })
+                    .ok_or_else(|| MathError::at(msg("TtTensorElement: the operand TotIndex is missing".into()), id))?;
+                let vector = match &single.operand {
+                    Operand::Vector(v) | Operand::Tensor(v) | Operand::Matrix(v) => v.clone(),
+                    _ => String::new(),
+                };
+                let k = self.view.member_index(&member, &vector)?;
+                let a = self.operand(&single)?;
+                if a.dim() != 1 || k >= a.numel() {
+                    return Err(shape_err(format!(
+                        "a vector over the set is needed, shape {:?}",
+                        shape(&a)
+                    )));
+                }
+                a.f_select(0, k as i64).map_err(lt)
+            }
+            "TtMatrixTranspose" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                match a.dim() {
+                    2 => a.f_transpose(0, 1).map_err(lt),
+                    0 | 1 => Ok(a),
+                    _ => Err(shape_err(format!("transpose of a tensor of shape {:?}", shape(&a)))),
+                }
+            }
+            "TtTensorSum" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                match self.param(&ops, "ReductionDim")? {
+                    Some(d) if d.fract() != 0.0 => Err(shape_err(format!("ReductionDim {d} is not a whole number"))),
+                    Some(d) if d < 0.0 || d as usize >= a.dim() => {
+                        Err(shape_err(format!("ReductionDim {d} beyond the rank {}", a.dim())))
+                    }
+                    Some(d) => a
+                        .f_sum_dim_intlist([d as i64].as_slice(), false, Kind::Double)
+                        .map_err(lt),
+                    None => a.f_sum(Kind::Double).map_err(lt),
+                }
+            }
+            "TtTensorOuter" => {
+                let a = self.operand(&need(left, "TotLeft")?)?;
+                let b = self.operand(&need(right, "TotRight")?)?;
+                let to: Vec<i64> = a.size().into_iter().chain(b.size()).collect();
+                a.f_reshape([-1i64, 1].as_slice())
+                    .and_then(|x| x.f_mul(&b.f_reshape([1i64, -1].as_slice())?))
+                    .and_then(|p| p.f_reshape(to.as_slice()))
+                    .map_err(lt)
+            }
+            "TtAffine" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let w = self.operand(&need(
+                    Self::role(&ops, |r| r.starts_with("TotKernel")).cloned(),
+                    "TotKernel",
+                )?)?;
+                matmul_fits(&shape(&x), &shape(&w)).map_err(shape_err)?;
+                let y = x.f_matmul(&w).map_err(lt)?;
+                match Self::role(&ops, |r| r.starts_with("TotBias")).cloned() {
+                    Some(b) => {
+                        let b = self.operand(&b)?;
+                        fits(&y, &b)?;
+                        y.f_add(&b).map_err(lt)
+                    }
+                    None => Ok(y),
+                }
+            }
+            "TtNorm" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let kind = ops.iter().find_map(|o| match &o.operand {
+                    Operand::Enum(k) => Some(k.clone()),
+                    _ => None,
+                });
+                match kind.as_deref() {
+                    None | Some("NoMatFrobenius") | Some("NoVecEuclidean") | Some("NoVecL2") => a
+                        .f_mul(&a)
+                        .and_then(|s| s.f_sum(Kind::Double))
+                        .and_then(|s| s.f_sqrt())
+                        .map_err(lt),
+                    Some(k) => Err(MathError::coded(
+                        "E013",
+                        msg(format!("Transformation {id} (TtNorm): norm {k} not supported")),
+                        id,
+                    )),
+                }
+            }
+            "TtDiagExtract" | "TtMatrixUpperTriang" | "TtMatrixBandExtract" | "TtBlockMatrixExtr" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let [r, c] = shape(&a)[..] else {
+                    return Err(shape_err(format!("a matrix is needed, shape {:?}", shape(&a))));
+                };
+                let ext = |entity: &str, field: &str| -> Option<i64> {
+                    self.view
+                        .record(entity, id)
+                        .and_then(|x| x.get(field))
+                        .and_then(|v| v.parse().ok())
+                };
+                let missing = |field: &str| MathError::at(msg(format!("{op}: {field} is missing")), id);
+                match op.as_str() {
+                    "TtDiagExtract" => {
+                        let k = ext("moqui.math.DiagonalExtraction", "axisOffset").unwrap_or(0);
+                        a.f_diagonal(k, 0, 1).map_err(lt)
+                    }
+                    "TtMatrixUpperTriang" => a.f_triu(0).map_err(lt),
+                    "TtMatrixBandExtract" => {
+                        let lo = ext("moqui.math.BandExtraction", "lowerBand").ok_or_else(|| missing("lowerBand"))?;
+                        let hi = ext("moqui.math.BandExtraction", "upperBand").ok_or_else(|| missing("upperBand"))?;
+                        a.f_triu(-lo).and_then(|t| t.f_tril(hi)).map_err(lt)
+                    }
+                    _ => {
+                        let b = |f: &str| {
+                            ext("moqui.math.BlockMatrixExtraction", f)
+                                .map(|v| v as usize)
+                                .ok_or_else(|| missing(f))
+                        };
+                        let (r0, r1, c0, c1) = (
+                            b("startRowBlock")?,
+                            b("endRowBlock")?,
+                            b("startColBlock")?,
+                            b("endColBlock")?,
+                        );
+                        if r1 < r0 || c1 < c0 || r1 >= r || c1 >= c {
+                            return Err(shape_err(format!("block [{r0}..{r1}, {c0}..{c1}] outside {r}×{c}")));
+                        }
+                        a.f_narrow(0, r0 as i64, (r1 - r0 + 1) as i64)
+                            .and_then(|t| t.f_narrow(1, c0 as i64, (c1 - c0 + 1) as i64))
+                            .map_err(lt)
+                    }
+                }
+            }
+            "TtLayerNorm"
+            | "TtRMSNorm"
+            | "TtScaledDotProductAttention"
+            | "TtMultiHeadAttention"
+            | "TtPositionalEncoding"
+            | "TtRotaryEmbedding" => self.composite(id, &op, &ops),
+            "" => Err(MathError::coded(
+                "E013",
+                msg(format!("Transformation {id} has no type")),
+                id,
+            )),
+            other => Err(MathError::coded(
+                "E013",
+                msg(format!("LibTorch does not run {other} (Transformation {id})")),
+                id,
+            )),
+        }
+    }
+
+    /// A setting of the operation: its parameter, else the seed's default (ADR 0007).
+    fn setting(&self, ops: &[OperandRef], id: &str, op: &str, def: &str) -> Result<f64, MathError> {
+        self.param(ops, def)?
+            .or_else(|| self.view.default_of(def))
+            .ok_or_else(|| {
+                MathError::at(
+                    msg(format!("{op}: {def} not given and without a default in the seed")),
+                    id,
+                )
+            })
+    }
+
+    /// The composite operations (`decomp.rs` of the reference), written with LibTorch's tensors.
+    fn composite(&mut self, id: &str, op: &str, ops: &[OperandRef]) -> Result<Tensor, MathError> {
+        let mut by_role: HashMap<String, Tensor> = HashMap::new();
+        for o in ops {
+            if matches!(o.operand, Operand::Enum(_)) {
+                continue;
+            }
+            let v = self.operand(o)?;
+            by_role.insert(o.role.clone(), v);
+        }
+        let failed = |problem: String| MathError::at(msg(format!("{op}: {problem}")), id);
+        let lt = |e: TchError| failed(e.to_string());
+        let x = by_role
+            .get("TotSingle")
+            .or_else(|| {
+                by_role
+                    .iter()
+                    .find(|(r, _)| r.contains("Input") || r.contains("Query"))
+                    .map(|(_, v)| v)
+            })
+            .map(Tensor::shallow_clone)
+            .ok_or_else(|| failed("the operand TotSingle is missing".into()))?;
+        let found = |pred: &dyn Fn(&str) -> bool| by_role.iter().find(|(r, _)| pred(r)).map(|(_, v)| v.shallow_clone());
+        let kernel = found(&|r| r.starts_with("TotKernel"));
+        let bias = found(&|r| r.starts_with("TotBias"));
+        let role = |r: &str| {
+            by_role
+                .get(r)
+                .map(Tensor::shallow_clone)
+                .ok_or_else(|| failed(format!("{r} is missing")))
+        };
+        match op {
+            "TtLayerNorm" => {
+                let eps = self.setting(ops, id, op, "LayerNormEpsilon")?;
+                let last = *x
+                    .size()
+                    .last()
+                    .ok_or_else(|| failed("LayerNorm requires rank >= 1".into()))?;
+                x.f_layer_norm([last].as_slice(), kernel.as_ref(), bias.as_ref(), eps, false)
+                    .map_err(lt)
+            }
+            "TtRMSNorm" => {
+                let eps = self.setting(ops, id, op, "RmsNormEpsilon")?;
+                if x.dim() == 0 {
+                    return Err(failed("RMSNorm requires rank >= 1".into()));
+                }
+                let y = x
+                    .f_mul(&x)
+                    .and_then(|s| s.f_mean_dim([-1i64].as_slice(), true, Kind::Double))
+                    .and_then(|m| m.f_add_scalar(eps))
+                    .and_then(|m| m.f_rsqrt())
+                    .and_then(|r| x.f_mul(&r))
+                    .map_err(lt)?;
+                match kernel {
+                    Some(w) => y.f_mul(&w).map_err(lt),
+                    None => Ok(y),
+                }
+            }
+            "TtScaledDotProductAttention" => {
+                let q = by_role.get("TotQueryTensor").map(Tensor::shallow_clone).unwrap_or(x);
+                let k = role("TotKeyTensor")?;
+                let v = role("TotValueTensor")?;
+                if q.dim() != 2 || k.dim() != 2 || v.dim() != 2 {
+                    return Err(failed("SDPA expects 2D (seq x d) tensors".into()));
+                }
+                attention(&q, &k, &v, by_role.get("TotMaskTensor")).map_err(lt)
+            }
+            "TtMultiHeadAttention" => {
+                let biases: Vec<Tensor> = ["TotQueryBias", "TotKeyBias", "TotValueBias", "TotOutputBias"]
+                    .iter()
+                    .filter_map(|r| by_role.get(*r).map(Tensor::shallow_clone))
+                    .collect();
+                if !matches!(biases.len(), 0 | 4) {
+                    return Err(failed(format!(
+                        "{} of the 4 projection biases; give all of them (bias=True) or none",
+                        biases.len()
+                    )));
+                }
+                let bias = |i: usize| biases.get(i);
+                let (wq, wk, wv, wo) = (
+                    role("TotQueryKernel")?,
+                    role("TotKeyKernel")?,
+                    role("TotValueKernel")?,
+                    role("TotOutputKernel")?,
+                );
+                let heads = self
+                    .param(ops, "NumHeads")?
+                    .ok_or_else(|| failed("NumHeads is missing".into()))?;
+                let [b, t, d] = x.size()[..] else {
+                    return Err(failed(format!(
+                        "Multi-Head Attention requires a 3D input tensor [batchSize, seqLen, embedDim]; found {:?}",
+                        shape(&x)
+                    )));
+                };
+                let h = heads as i64;
+                if h <= 0 || d % h != 0 {
+                    return Err(failed(format!(
+                        "Embedding dimension {d} is not divisible by numHeads {h}"
+                    )));
+                }
+                let dk = d / h;
+                // [B, T, D] → [B, H, T, dk]
+                let split = |m: Tensor| m.f_reshape([b, t, h, dk].as_slice())?.f_transpose(1, 2);
+                let q = split(linear(&x, &wq, bias(0)).map_err(lt)?).map_err(lt)?;
+                let k = split(linear(&x, &wk, bias(1)).map_err(lt)?).map_err(lt)?;
+                let v = split(linear(&x, &wv, bias(2)).map_err(lt)?).map_err(lt)?;
+                let joined = attention(&q, &k, &v, by_role.get("TotMaskTensor"))
+                    .and_then(|a| a.f_transpose(1, 2)?.f_contiguous()?.f_reshape([b, t, d].as_slice()))
+                    .map_err(lt)?;
+                linear(&joined, &wo, bias(3)).map_err(lt)
+            }
+            "TtPositionalEncoding" => {
+                let s = self.setting(ops, id, op, "PositionalEncodingMaxTimescale")?;
+                let [_, t, d] = x.size()[..] else {
+                    return Err(failed(format!(
+                        "TtPositionalEncoding expects [B, T, D]; found {:?}",
+                        shape(&x)
+                    )));
+                };
+                positional_encoding(&x, t, d, s).map_err(lt)
+            }
+            _ => {
+                let theta = self.setting(ops, id, op, "RopeTheta")?;
+                let [_, _, t, d] = x.size()[..] else {
+                    return Err(failed(format!(
+                        "TtRotaryEmbedding expects [B, H, T, d]; found {:?}",
+                        shape(&x)
+                    )));
+                };
+                if d % 2 != 0 {
+                    return Err(failed(format!(
+                        "TtRotaryEmbedding needs an even head dimension; found {d}"
+                    )));
+                }
+                rotary_embedding(&x, t, d, theta).map_err(lt)
+            }
+        }
+    }
+}
+
+/// The shapes the reference multiplies: `[…, m, k] · [k, n]`, or a vector on either side (Language.md 10, `E014`).
+fn matmul_fits(a: &[usize], b: &[usize]) -> Result<(), String> {
+    let fits = match (a.len(), b.len()) {
+        (1 | 2, 1 | 2) => a[a.len() - 1] == b[0],
+        (r, 2) if r > 2 => a[r - 1] == b[0] && a[r - 2] * a[r - 1] > 0,
+        _ => false,
+    };
+    match fits {
+        true => Ok(()),
+        false => Err(format!("shapes {a:?} and {b:?} do not fit the matrix product")),
+    }
+}
+
+/// `x Wᵀ + b`, with `W` as `torch.nn.Linear` stores it (`[out, in]`).
+fn linear(x: &Tensor, w: &Tensor, b: Option<&Tensor>) -> Result<Tensor, TchError> {
+    let y = x.f_matmul(&w.f_transpose(0, 1)?)?;
+    match b {
+        Some(b) => y.f_add(b),
+        None => Ok(y),
+    }
+}
+
+/// `softmax(Q Kᵀ / √d_k + mask) V` over the last two axes.
+fn attention(q: &Tensor, k: &Tensor, v: &Tensor, mask: Option<&Tensor>) -> Result<Tensor, TchError> {
+    let dk = *k.size().last().unwrap_or(&1) as f64;
+    let mut scores = q.f_matmul(&k.f_transpose(-2, -1)?)?.f_div_scalar(dk.sqrt())?;
+    if let Some(m) = mask {
+        scores = scores.f_add(m)?;
+    }
+    scores.f_softmax(-1, Kind::Double)?.f_matmul(v)
+}
+
+/// `x + PE` with `PE(t, 2i) = sin(t / s^(2i/D))`, `PE(t, 2i+1) = cos(t / s^(2i/D))` (`decomp::positional_encoding`).
+fn positional_encoding(x: &Tensor, t: i64, d: i64, s: f64) -> Result<Tensor, TchError> {
+    let pos = Tensor::f_arange(t, F64)?.f_reshape([t, 1].as_slice())?;
+    let j = Tensor::f_arange(d, F64)?;
+    let parity = j.f_remainder(2)?;
+    let exponent = j.f_sub(&parity)?.f_div_scalar(d as f64)?;
+    let angle = pos.f_div(&Tensor::f_pow_scalar(s, &exponent)?)?;
+    let even = parity.f_eq(0)?;
+    let pe = angle.f_sin()?.f_where_self(&even, &angle.f_cos()?)?;
+    x.f_add(&pe)
+}
+
+/// `x cos + rotate_half(x) sin` with `angle(t, i) = t θ^(−2i/d)` on `[B, H, T, d]` (`decomp::rotary_embedding`).
+fn rotary_embedding(x: &Tensor, t: i64, d: i64, theta: f64) -> Result<Tensor, TchError> {
+    let half = d / 2;
+    let pos = Tensor::f_arange(t, F64)?.f_reshape([t, 1].as_slice())?;
+    let i = Tensor::f_arange(d, F64)?.f_remainder(half)?;
+    let inv = Tensor::f_pow_scalar(theta, &i.f_mul_scalar(-2.0 / d as f64)?)?;
+    let angle = pos.f_mul(&inv)?;
+    let rotated = Tensor::f_cat(&[x.f_narrow(-1, half, half)?.f_neg()?, x.f_narrow(-1, 0, half)?], -1)?;
+    x.f_mul(&angle.f_cos()?)?.f_add(&rotated.f_mul(&angle.f_sin()?)?)
+}
+
+#[cfg(test)]
+mod tests {
+    //! Parity with the reference executor (T7.1, 1e-6 in `float64`) on `.math` text, and the golden values of the
+    //! groovy-math fixtures for the composite operations.
+    use super::*;
+    use math_engines::{MathProvider, PlanRequest, ReferenceProvider, RunBudget};
+    use math_lang::vocab::seed::SeedVocabulary;
+    use math_lang::{Options, translate};
+    use std::collections::BTreeSet;
+    use std::path::{Path, PathBuf};
+
+    fn component() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+    }
+
+    fn vocab() -> SeedVocabulary {
+        SeedVocabulary::load_from_component_dir(&component()).expect("seed vocabulary")
+    }
+
+    fn ir_of(src: &str) -> MathIr {
+        let t = translate(src, "test.math", &vocab(), &Options::default())
+            .unwrap_or_else(|d| panic!("{}", d.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("\n")));
+        MathIr::from_seed_xml(&t.xml).expect("seed xml")
+    }
+
+    fn defaults() -> BTreeMap<String, f64> {
+        vocab().parameter_defaults().into_iter().collect()
+    }
+
+    /// Values in [−2, 2] that differ from one tensor to the next; positive ones (in [0.5, 2.5]) when `positive`.
+    fn values(shape: &[usize], seed: usize, positive: bool) -> TensorData {
+        let n: usize = shape.iter().product();
+        let data = (0..n)
+            .map(|k| {
+                let v = (((k * 37 + seed * 11) % 17) as f64 - 8.0) / 4.0 + seed as f64 * 0.01;
+                if positive { v.abs() + 0.5 } else { v }
+            })
+            .collect();
+        TensorData {
+            shape: shape.to_vec(),
+            data,
+        }
+    }
+
+    fn inputs(given: Vec<(&str, TensorData)>) -> Inputs {
+        let mut i = Inputs::default();
+        for (n, t) in given {
+            i.tensors.insert(n.to_string(), t);
+        }
+        i
+    }
+
+    fn reference(ir: &MathIr, given: &Inputs) -> BTreeMap<String, TensorData> {
+        let req = PlanRequest {
+            defaults: defaults().into_iter().collect(),
+            ..Default::default()
+        };
+        ReferenceProvider
+            .compile(ir, &req)
+            .and_then(|mut p| p.execute(given, &RunBudget::new(60, 1 << 30)))
+            .unwrap_or_else(|e| panic!("reference: {}", e.message))
+            .tensors
+            .into_iter()
+            .collect()
+    }
+
+    fn torch(ir: &MathIr, given: &Inputs) -> BTreeMap<String, TensorData> {
+        run(ir, None, &defaults(), given, &[]).unwrap_or_else(|e| panic!("LibTorch: {}", e.message))
+    }
+
+    fn assert_close(name: &str, got: &TensorData, expected: &TensorData) {
+        assert_eq!(got.shape, expected.shape, "{name}: shape");
+        let worst = got
+            .data
+            .iter()
+            .zip(&expected.data)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f64::max);
+        assert!(worst < 1e-6, "{name}: largest difference {worst:e}");
+    }
+
+    /// Every output of the model, by LibTorch and by the reference; the operations of the model are returned.
+    fn parity(src: &str, given: &Inputs) -> BTreeSet<String> {
+        let ir = ir_of(src);
+        let (expected, got) = (reference(&ir, given), torch(&ir, given));
+        assert_eq!(
+            got.keys().collect::<Vec<_>>(),
+            expected.keys().collect::<Vec<_>>(),
+            "the outputs"
+        );
+        for (name, e) in &expected {
+            assert_close(name, &got[name], e);
+        }
+        ir.entities["moqui.math.Transformation"]
+            .values()
+            .filter_map(|a| a.get("transformationTypeEnumId").cloned())
+            .collect()
+    }
+
+    const TENSOR_OPS: &str =
+        "definition TensorOps \"The operations LibTorch runs, one each\" : DeepLearningModel, Inference
+
+  let A, B ∈ ℝ^{2×3},  u, v ∈ ℝ^{3},  M ∈ ℝ^{3×3},  W ∈ ℝ^{3×4},  c ∈ ℝ^{4}
+
+  s₁ ≔ A + B
+  s₂ ≔ A − B
+  s₃ ≔ A ⊙ B
+  s₄ ≔ A / B
+  s₅ ≔ −A
+  s₆ ≔ A³
+  s₇ ≔ √B
+  s₈ ≔ exp(A)
+  s₉ ≔ log(B)
+  s₁₀ ≔ cos(A)
+  s₁₁ ≔ sin(A)
+  s₁₂ ≔ tanh(A)
+  s₁₃ ≔ |A|
+  s₁₄ ≔ ReLU(A)
+  s₁₅ ≔ GELU(A)
+  s₁₆ ≔ SiLU(A)
+  s₁₇ ≔ σ(A)
+  s₁₈ ≔ softmax(A)
+  p ≔ A W
+  t ≔ Aᵀ
+  o ≔ u ⊗ v
+  f ≔ A W + c
+  n ≔ ‖M‖_F
+  g₁ ≔ diag(M)
+  g₂ ≔ triu(M)
+  g₃ ≔ band_{−1,0}(M)
+  g₄ ≔ M[1:2, 2:3]
+  l₁ ≔ LN(A)
+  l₂ ≔ RMSNorm(A)
+
+model ops ≔ TensorOps solved by Direct
+";
+
+    const INDEXED_OPS: &str =
+        "definition IndexedOps \"Sums, dot product, element, attention\" : DeepLearningModel, Inference
+
+  let I, J be sets
+  let a ∈ ℝ^{I×J},  u, v ∈ ℝ^J
+  let Q, K, V ∈ ℝ^{4×2}
+
+  d ≔ Σ_{j∈J} u_j v_j
+  r ≔ Σ_{j∈J} a_{ij}
+  e ≔ u_{second}
+  z ≔ Attention(Q; K, V)
+
+model indexed ≔ IndexedOps solved by Direct
+  where I = {p, q},  J = {first, second, third}
+";
+
+    #[test]
+    fn every_operation_matches_the_reference() {
+        let mut seen = parity(
+            TENSOR_OPS,
+            &inputs(vec![
+                ("A", values(&[2, 3], 1, false)),
+                ("B", values(&[2, 3], 2, true)),
+                ("u", values(&[3], 3, false)),
+                ("v", values(&[3], 4, false)),
+                ("M", values(&[3, 3], 5, false)),
+                ("W", values(&[3, 4], 6, false)),
+                ("c", values(&[4], 7, false)),
+            ]),
+        );
+        seen.extend(parity(
+            INDEXED_OPS,
+            &inputs(vec![
+                ("a", values(&[2, 3], 8, false)),
+                ("u", values(&[3], 9, false)),
+                ("v", values(&[3], 10, false)),
+                ("Q", values(&[4, 2], 11, false)),
+                ("K", values(&[4, 2], 12, false)),
+                ("V", values(&[4, 2], 13, false)),
+            ]),
+        ));
+        seen.extend(encodings_and_block());
+        let all: BTreeSet<String> = OPERATIONS.iter().map(|s| s.to_string()).collect();
+        assert_eq!(
+            all.difference(&seen).collect::<Vec<_>>(),
+            Vec::<&String>::new(),
+            "operations without a parity test"
+        );
+    }
+
+    #[test]
+    fn linear_relu_of_the_corpus_matches_the_reference() {
+        let src = std::fs::read_to_string(component().join("test/math/linear_relu.math")).unwrap();
+        parity(
+            &src,
+            &inputs(vec![
+                ("x", values(&[1, 4], 1, false)),
+                ("W", values(&[4, 8], 2, false)),
+                ("b", values(&[8], 3, false)),
+            ]),
+        );
+    }
+
+    /// A fixture of groovy-math, after checking its sha256 against the `config.json` of its folder.
+    fn fixture(folder: &str, rel: &str) -> TensorData {
+        use sha2::{Digest, Sha256};
+        let dir = component().join("test/fixtures/groovy-math").join(folder);
+        let bytes = std::fs::read(dir.join(rel)).unwrap_or_else(|e| panic!("{folder}/{rel}: {e}"));
+        let config: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("config.json")).unwrap()).unwrap();
+        let expected = config["checksums"][rel]
+            .as_str()
+            .unwrap_or_else(|| panic!("{rel} has no checksum"));
+        let got: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(got, expected, "checksum of {folder}/{rel}");
+        math_engines::tensor::read_npy(&bytes).unwrap()
+    }
+
+    const ENCODINGS: &str = "definition Encodings \"Position encodings\" : DeepLearningModel, Inference
+
+  let B = 2,  T = 6,  D = 16,  H = 2,  d = 8
+  let x ∈ ℝ^{B×T×D},  q ∈ ℝ^{B×H×T×d}
+
+  p ≔ PE(x)
+  p₁₀₀ ≔ PE(x; maxTimescale = 100)
+  ρ ≔ RoPE(q)
+  ρ₅₀₀ ≔ RoPE(q; ropeTheta = 500)
+
+model encodings ≔ Encodings solved by Direct
+";
+
+    const BLOCK: &str = "definition PreLnBlock \"Pre-LN transformer block\" : DeepLearningModel, Inference
+
+  let B = 2,  T = 8,  D = 64,  F = 256,  H = 4
+  let x ∈ ℝ^{B×T×D},  W_q, W_k, W_v, W_o ∈ ℝ^{D×D},  W₁ ∈ ℝ^{F×D},  W₂ ∈ ℝ^{D×F},
+      b_q, b_k, b_v, b_o, b₂, γ₁, β₁, γ₂, β₂ ∈ ℝ^D,  b₁ ∈ ℝ^F
+
+  a ≔ MHA(LN(x; γ₁, β₁); W_q, b_q, W_k, b_k, W_v, b_v, W_o, b_o, heads = H)
+  r ≔ x + a
+  y ≔ r + GELU(LN(r; γ₂, β₂) W₁ᵀ + b₁) W₂ᵀ + b₂
+
+model block ≔ PreLnBlock solved by Direct
+";
+
+    /// PE, RoPE and the Pre-LN block with its MHA: LibTorch against the golden values (1e-6) and the reference.
+    fn encodings_and_block() -> BTreeSet<String> {
+        let ir = ir_of(ENCODINGS);
+        let given = inputs(vec![
+            ("x", fixture("decoder_ops", "ops/x.npy")),
+            ("q", fixture("decoder_ops", "ops/rope_x.npy")),
+        ]);
+        let got = torch(&ir, &given);
+        assert_close("PE", &got["p"], &fixture("decoder_ops", "ops/positional_encoding.npy"));
+        assert_close(
+            "PE timescale 100",
+            &got["p₁₀₀"],
+            &fixture("decoder_ops", "ops/positional_encoding_ts100.npy"),
+        );
+        assert_close("RoPE", &got["ρ"], &fixture("decoder_ops", "ops/rope.npy"));
+        assert_close(
+            "RoPE θ 500",
+            &got["ρ₅₀₀"],
+            &fixture("decoder_ops", "ops/rope_theta500.npy"),
+        );
+        let w = |f: &str| fixture("transformer_block", &format!("{f}.npy"));
+        let block = [
+            ("x", "input"),
+            ("γ₁", "ln1_w"),
+            ("β₁", "ln1_b"),
+            ("W_q", "q_w"),
+            ("b_q", "q_b"),
+            ("W_k", "k_w"),
+            ("b_k", "k_b"),
+            ("W_v", "v_w"),
+            ("b_v", "v_b"),
+            ("W_o", "out_w"),
+            ("b_o", "out_b"),
+            ("γ₂", "ln2_w"),
+            ("β₂", "ln2_b"),
+            ("W₁", "ffn1_w"),
+            ("b₁", "ffn1_b"),
+            ("W₂", "ffn2_w"),
+            ("b₂", "ffn2_b"),
+        ];
+        let block_ir = ir_of(BLOCK);
+        let block_inputs = inputs(block.iter().map(|(s, f)| (*s, w(f))).collect());
+        let got = torch(&block_ir, &block_inputs);
+        assert_close(
+            "Pre-LN block (MHA)",
+            &got["y"],
+            &fixture("decoder_ops", "dtype/golden_f64.npy"),
+        );
+        let mut seen = parity(ENCODINGS, &given);
+        seen.extend(parity(BLOCK, &block_inputs));
+        seen
+    }
+
+    #[test]
+    fn shapes_that_do_not_fit_are_the_reference_error_not_a_panic() {
+        // the translator accepts `A B` over sets; the shapes, `[2, 3]` and `[4, 2]`, meet only at the run
+        let src = "definition Bad \"Shapes known at the run\" : DeepLearningModel, Inference\n\n  let I, J, K be sets\n  let A ∈ ℝ^{I×J},  B ∈ ℝ^{K×I}\n\n  C ≔ A B\n\nmodel bad ≔ Bad solved by Direct\n  where I = {p, q},  J = {a, b, c},  K = {x, y, z, w}\n";
+        let ir = ir_of(src);
+        let given = inputs(vec![("A", values(&[2, 3], 1, false)), ("B", values(&[4, 2], 2, false))]);
+        let req = PlanRequest {
+            defaults: defaults().into_iter().collect(),
+            ..Default::default()
+        };
+        let expected = ReferenceProvider
+            .compile(&ir, &req)
+            .and_then(|mut p| p.execute(&given, &RunBudget::new(60, 1 << 30)))
+            .unwrap_err();
+        let e = run(&ir, None, &defaults(), &given, &[]).unwrap_err();
+        assert_eq!(e.code, expected.code, "{} / reference: {}", e.message, expected.message);
+        assert_eq!(e.record, expected.record, "{}", e.message);
+        assert_eq!(e.code, Some("E014"), "{}", e.message);
+    }
+
+    #[test]
+    fn an_operation_it_does_not_run_is_e013() {
+        let src = "definition Inv \"An inverse\" : DeepLearningModel, Inference\n\n  let A ∈ ℝ^{2×2}\n\n  C ≔ A⁻¹\n\nmodel inv ≔ Inv solved by Direct\n";
+        let ir = ir_of(src);
+        let e = run(
+            &ir,
+            None,
+            &defaults(),
+            &inputs(vec![("A", values(&[2, 2], 1, false))]),
+            &[],
+        )
+        .unwrap_err();
+        assert_eq!(e.code, Some("E013"), "{}", e.message);
+        assert!(e.message.contains("TtMatrixInverse"), "{}", e.message);
+    }
+
+    /// `docs/Providers.md` states the engine's operations under `### \`MmsmLibTorch\``: they are `OPERATIONS`.
+    #[test]
+    fn providers_md_documents_exactly_its_operations() {
+        let doc = std::fs::read_to_string(component().join("docs/Providers.md")).unwrap();
+        let section = doc
+            .split("### `MmsmLibTorch`")
+            .nth(1)
+            .expect("a section ### `MmsmLibTorch`");
+        let section = section.split("\n#").next().unwrap();
+        let start = section.find("\nOperations:").expect("an Operations: paragraph");
+        let para = section[start + 1..].split("\n\n").next().unwrap();
+        let documented: BTreeSet<&str> = para.split('`').skip(1).step_by(2).collect();
+        let code: BTreeSet<&str> = OPERATIONS.iter().copied().collect();
+        assert_eq!(documented, code);
+    }
+}

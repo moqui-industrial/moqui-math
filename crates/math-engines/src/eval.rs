@@ -699,14 +699,14 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtTensorTanh" => unary(self, Func::Tanh),
             "TtTensorAbs" => unary(self, Func::Abs),
             "TtMatrixProduct" => {
-                let a = self.operand(&need(left, "sinistro")?)?;
-                let b = self.operand(&need(right, "destro")?)?;
+                let a = self.operand(&need(left, "TotLeft")?)?;
+                let b = self.operand(&need(right, "TotRight")?)?;
                 matmul_fits(&a.shape, &b.shape).map_err(shape)?;
                 e(matmul(&a, &b))
             }
             "TtVectorDot" => {
-                let a = self.operand(&need(left, "sinistro")?)?;
-                let b = self.operand(&need(right, "destro")?)?;
+                let a = self.operand(&need(left, "TotLeft")?)?;
+                let b = self.operand(&need(right, "TotRight")?)?;
                 if a.shape != b.shape {
                     return Err(shape(text!(
                         "shapes ${left} and ${right} do not fit",
@@ -760,8 +760,8 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 }
             }
             "TtTensorOuter" => {
-                let a = self.operand(&need(left, "sinistro")?)?;
-                let b = self.operand(&need(right, "destro")?)?;
+                let a = self.operand(&need(left, "TotLeft")?)?;
+                let b = self.operand(&need(right, "TotRight")?)?;
                 let mut data = Vec::with_capacity(a.data.len() * b.data.len());
                 for x in &a.data {
                     for y in &b.data {

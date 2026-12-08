@@ -4,7 +4,8 @@
 
 /// Each library of the build, with the result of its computation or why it failed.
 pub fn run() -> Vec<(&'static str, Result<String, String>)> {
-    #[allow(unused_mut)]
+    // one push per feature of the build: a `vec![…]` cannot hold the `#[cfg]`s
+    #[allow(unused_mut, clippy::vec_init_then_push)]
     let mut checks: Vec<(&'static str, Result<String, String>)> = Vec::new();
     #[cfg(feature = "libtorch")]
     checks.push(("libtorch", libtorch()));

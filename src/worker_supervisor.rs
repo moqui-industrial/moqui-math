@@ -256,6 +256,8 @@ pub struct Job<'a> {
     pub ir: &'a MathIr,
     pub inputs: &'a Inputs,
     pub outputs: &'a [String],
+    /// The seed's `ParameterDef` defaults (ADR 0007), passed on to the worker's engine.
+    pub defaults: &'a std::collections::HashMap<String, f64>,
     /// Where the inputs are written and the worker writes its outputs.
     pub run_dir: &'a Path,
 }
@@ -357,6 +359,7 @@ impl Supervisor {
                 model_id: job.model_id.clone(),
                 ir: job.ir.clone(),
                 run_dir: job.run_dir.to_string_lossy().into_owned(),
+                defaults: job.defaults.iter().map(|(k, v)| (k.clone(), *v)).collect(),
             };
             refused(client.request(compile, left())?)?;
             let execute = RequestKind::Execute {

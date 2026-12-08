@@ -1,12 +1,14 @@
 # moqui-math-worker with its native engines (docs/Worker.md, "The worker in a container"). Built by
-# podman/build-worker.sh. Same Debian base as MR Moqui's images. Three stages:
-#   build             the Rust toolchain, the libraries, and the worker compiled twice (with and without openfoam)
+# podman/build-worker.sh. Same Debian base as MR Moqui's images. Four stages:
+#   toolchain         the Rust toolchain and the libraries: localhost/moqui-math-worker:toolchain, where
+#                     podman/test-worker.sh runs the worker's tests with its engines
+#   build             the worker compiled twice (with and without openfoam)
 #   worker-native     LibTorch (CPU), ONNX Runtime, HiGHS, OpenCV: localhost/moqui-math-worker:native
 #   worker-openfoam   worker-native plus OpenFOAM (GPL-3.0, its programs run as processes, never linked):
 #                     localhost/moqui-math-worker:openfoam, kept apart from the images of MR Moqui
 # Downloaded libraries are checked against their sha256. Nothing is downloaded at run time, and the worker runs with
 # no network (podman/moqui-math-worker).
-FROM docker.io/library/debian:13-slim AS build
+FROM docker.io/library/debian:13-slim AS toolchain
 
 ARG RUST_VERSION
 ARG LIBTORCH_VERSION=2.15.0
@@ -40,12 +42,18 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-ini
     && sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain "${RUST_VERSION}" \
     && rm -f /tmp/rustup-init.sh
 
+ENV LIBTORCH=/opt/libtorch LD_LIBRARY_PATH=/opt/libtorch/lib \
+    ORT_DYLIB_PATH=/opt/onnxruntime/lib/libonnxruntime.so
+
+FROM toolchain AS build
 WORKDIR /src
+COPY crates/math-engines crates/math-engines
 COPY crates/math-ir crates/math-ir
+COPY crates/math-lang crates/math-lang
+COPY crates/math-text crates/math-text
 COPY crates/math-worker-proto crates/math-worker-proto
 COPY worker worker
 
-ENV LIBTORCH=/opt/libtorch LD_LIBRARY_PATH=/opt/libtorch/lib
 RUN cargo build --locked --release --manifest-path worker/Cargo.toml --target-dir /target \
         --features libtorch,ort,highs,opencv \
     && cp /target/release/moqui-math-worker /moqui-math-worker-native \

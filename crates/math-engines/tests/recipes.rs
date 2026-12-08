@@ -61,7 +61,7 @@ fn assert_parity(name: &str, got: &TensorData, expected: &TensorData) {
         .zip(&expected.data)
         .map(|(a, b)| (a - b).abs())
         .fold(0.0, f64::max);
-    assert!(worst < 1e-6, "{name}: scarto massimo {worst:e}");
+    assert!(worst < 1e-6, "{name}: largest difference {worst:e}");
 }
 
 const ENCODINGS: &str = "definition Encodings \"Position encodings\" : DeepLearningModel, Inference

@@ -4,8 +4,9 @@ use math_ir::MathIr;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// Shared protocol version checked on `Hello`. 2: `Compile` names the engine and the model.
-pub const PROTOCOL: u32 = 2;
+/// Shared protocol version checked on `Hello`. 2: `Compile` names the engine and the model. 3: `Compile` carries the
+/// seed's `ParameterDef` defaults (ADR 0007), so that the worker's engines read them as the server's do.
+pub const PROTOCOL: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -46,6 +47,9 @@ pub enum RequestKind {
         model_id: Option<String>,
         ir: MathIr,
         run_dir: String,
+        /// The seed's defaults by `parameterDefId` (`LayerNormEpsilon`, …), for the parameters a model leaves out.
+        #[serde(default, deserialize_with = "numbers")]
+        defaults: BTreeMap<String, f64>,
     },
     Execute {
         plan_id: String,
@@ -57,6 +61,19 @@ pub enum RequestKind {
     },
     Ping {},
     Shutdown {},
+}
+
+/// A map of numbers read through `serde_json::Value`: inside an enum with `#[serde(tag)]` serde buffers the fields,
+/// and with serde_json's `arbitrary_precision` (on in the server's build) a buffered number is no longer an `f64`;
+/// a `Value` still recognises it.
+fn numbers<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<String, f64>, D::Error> {
+    let raw = BTreeMap::<String, serde_json::Value>::deserialize(d)?;
+    raw.into_iter()
+        .map(|(k, v)| match v.as_f64() {
+            Some(x) => Ok((k, x)),
+            None => Err(serde::de::Error::custom(format!("default {k}: {v} is not a number"))),
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -109,6 +126,7 @@ mod tests {
                     model_id: Some("m1".into()),
                     ir: MathIr::new(),
                     run_dir: "/tmp/run1".into(),
+                    defaults: BTreeMap::from([("LayerNormEpsilon".into(), 1e-5)]),
                 },
             },
             Request {

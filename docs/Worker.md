@@ -1,19 +1,22 @@
 # `moqui-math-worker` Architecture, Security & Deployment
 
-**State at phase 3, section 1 (2026-12-08; M6 done, M7–M8 open; see `docs/Decisions.md`).** The
+**State at phase 3, section 2 (2026-12-08; M6 done, M7–M8 open; see `docs/Decisions.md`).** The
 supervisor (`src/worker_supervisor.rs`) runs a model whose engine only the worker offers: `run#MathModel` sends
-`Compile` (engine, model id, IR, run directory) and `Execute` (inputs as `in_<n>.npy` with their sha256), and reads
-back the outputs, refusing a wrong sha256, a wrong shape or a file outside the run directory. The worker links
-its native libraries (LibTorch, ONNX Runtime, HiGHS, OpenCV) and runs in a container (below), but it has **no engine
-yet**: `Hello` offers none and `Execute` answers `ENGINE_NOT_BUILT` until each engine is written (phase 3, sections
-2–6). `worker/src/engines.rs::validate_openfoam_case` checks that every boundary-condition mesh
+`Compile` (engine, model id, IR, run directory, the seed's `ParameterDef` defaults) and `Execute` (inputs as
+`in_<n>.npy` with their sha256), and reads back the outputs, refusing a wrong sha256, a wrong shape or a file outside
+the run directory. The worker links its native libraries (LibTorch, ONNX Runtime, HiGHS, OpenCV) and runs in a
+container (below). Its engines so far: `MmsmLibTorch` (feature `libtorch`, `docs/Providers.md`). `Hello` offers an
+engine, with its operations as capabilities, only when `Execute` runs it; for the others `Execute` answers
+`ENGINE_NOT_BUILT` until each is written (phase 3, sections 3–6). An engine on tensors writes each output as
+`out_<n>.npy` in the run directory, `float64`, with its sha256; an error of the engine is `ENGINE_ERROR` with the
+transformation it is about. `worker/src/engines.rs::validate_openfoam_case` checks that every boundary-condition mesh
 group has a boundary-condition `MathModelData`, comparing `meshGroupId`s.
 
 ## Supervisor (T6.3)
 
 - `worker-processes` processes (default 1), one request at a time each; a run takes a free one.
 - A process is started on demand, with an empty environment, and refused unless its `Hello` has protocol
-  `PROTOCOL` (2): the message names both versions.
+  `PROTOCOL` (3): the message names both versions.
 - A crash fails the run (`MmetDiverged`, "the worker ended during the run"); a run that exceeds
   `max-run-seconds` kills the process (`MmetTimeout`). The next run starts a new process after a backoff of
   1, 2, 4 … s, up to 60 s, growing with consecutive failures.
@@ -28,7 +31,7 @@ stop; `test/MathWorker.spec.js` runs a `solved by LibTorch` model through `run#M
 
 ## Isolation Boundary (D6)
 
-All C/C++ backed engines execute in a separate `moqui-math-worker` process, never linked into the `moqui` server binary. Communication uses line-delimited JSON (`crates/math-worker-proto`, `PROTOCOL = 2`) over stdin/stdout; tensor payloads pass via files under `run-root/<mathModelRunId>/` with SHA-256 verification.
+All C/C++ backed engines execute in a separate `moqui-math-worker` process, never linked into the `moqui` server binary. Communication uses line-delimited JSON (`crates/math-worker-proto`, `PROTOCOL = 3`) over stdin/stdout; tensor payloads pass via files under `run-root/<mathModelRunId>/` with SHA-256 verification.
 
 ## Feature & License Table (T6.6)
 
@@ -72,6 +75,17 @@ export moqui_conf__moqui_math__worker_path="$PWD/runtime/components/addon/moqui-
 
 `tests/worker_supervisor.rs::the_worker_in_its_container_answers_through_the_launcher` checks it through the
 supervisor (`cargo test --test worker_supervisor -- --ignored`, with the image built).
+
+The worker's tests need its libraries, so they run in the image `localhost/moqui-math-worker:toolchain` (the Rust
+toolchain with LibTorch and ONNX Runtime, built by `podman/build-worker.sh`), with the component mounted read-only:
+
+```bash
+podman/test-worker.sh                                  # cargo test --features libtorch,ort,highs,opencv
+podman/test-worker.sh libtorch -- --nocapture          # only the LibTorch tests
+```
+
+Unlike the worker, the tests run with the network: the crates are downloaded on the first run and kept, with the
+build, in the volumes `moqui-math-worker-cargo` and `moqui-math-worker-target`.
 
 ## Building & Installing on the host (T6.7)
 
