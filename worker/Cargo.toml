@@ -7,13 +7,16 @@ edition = "2024"
 license = "CC0-1.0"
 description = "Isolated native execution worker for moqui-math"
 
+# One feature per engine. Each links its native library (docs/Worker.md): LibTorch, ONNX Runtime (loaded at run time
+# from ORT_DYLIB_PATH, never downloaded by the build), HiGHS (built from the crate's sources), OpenCV (the system's).
+# `scip` has no dependency yet (phase 3, N3); `openfoam` links nothing, its programs run as processes.
 [features]
 default = []
-libtorch = []
-ort = []
-highs = []
+libtorch = ["dep:tch"]
+ort = ["dep:ort"]
+highs = ["dep:highs"]
 scip = []
-opencv = []
+opencv = ["dep:opencv"]
 openfoam = []
 
 [dependencies]
@@ -22,3 +25,7 @@ math-worker-proto = { path = "../crates/math-worker-proto" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
+tch = { version = "=0.27.0", default-features = false, optional = true }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic"], optional = true }
+highs = { version = "=2.4.0", optional = true }
+opencv = { version = "=0.102.0", default-features = false, features = ["imgproc", "clang-runtime"], optional = true }

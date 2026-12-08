@@ -1,0 +1,70 @@
+# moqui-math-worker with its native engines (docs/Worker.md, "The worker in a container"). Built by
+# podman/build-worker.sh. Same Debian base as MR Moqui's images. Three stages:
+#   build             the Rust toolchain, the libraries, and the worker compiled twice (with and without openfoam)
+#   worker-native     LibTorch (CPU), ONNX Runtime, HiGHS, OpenCV: localhost/moqui-math-worker:native
+#   worker-openfoam   worker-native plus OpenFOAM (GPL-3.0, its programs run as processes, never linked):
+#                     localhost/moqui-math-worker:openfoam, kept apart from the images of MR Moqui
+# Downloaded libraries are checked against their sha256. Nothing is downloaded at run time, and the worker runs with
+# no network (podman/moqui-math-worker).
+FROM docker.io/library/debian:13-slim AS build
+
+ARG RUST_VERSION
+ARG LIBTORCH_VERSION=2.15.0
+ARG LIBTORCH_SHA256=f26d7550019005bac238fec4ae316b220b006cfcca29b40d7313c50f26875f60
+ARG ORT_VERSION=1.31.0
+ARG ORT_SHA256=cc5c72baf5ae5c8238a6841f0897227be2d02826b9cf98eaf02fdefaeeb03a57
+
+RUN test -n "$RUST_VERSION" \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential ca-certificates clang cmake curl libclang-dev libopencv-dev pkg-config unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+# LibTorch CPU, the version tch 0.27 expects
+RUN curl -fsSLo /tmp/libtorch.zip \
+        "https://download.pytorch.org/libtorch/cpu/libtorch-shared-with-deps-${LIBTORCH_VERSION}%2Bcpu.zip" \
+    && echo "${LIBTORCH_SHA256}  /tmp/libtorch.zip" | sha256sum -c - \
+    && unzip -q /tmp/libtorch.zip -d /opt \
+    && rm /tmp/libtorch.zip
+
+# ONNX Runtime, loaded at run time from ORT_DYLIB_PATH (ort's load-dynamic)
+RUN curl -fsSLo /tmp/ort.tgz \
+        "https://github.com/microsoft/onnxruntime/releases/download/v${ORT_VERSION}/onnxruntime-linux-x64-${ORT_VERSION}.tgz" \
+    && echo "${ORT_SHA256}  /tmp/ort.tgz" | sha256sum -c - \
+    && mkdir /opt/onnxruntime \
+    && tar -xzf /tmp/ort.tgz -C /opt/onnxruntime --strip-components=1 \
+    && rm /tmp/ort.tgz
+
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh \
+    && sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain "${RUST_VERSION}" \
+    && rm -f /tmp/rustup-init.sh
+
+WORKDIR /src
+COPY crates/math-ir crates/math-ir
+COPY crates/math-worker-proto crates/math-worker-proto
+COPY worker worker
+
+ENV LIBTORCH=/opt/libtorch LD_LIBRARY_PATH=/opt/libtorch/lib
+RUN cargo build --locked --release --manifest-path worker/Cargo.toml --target-dir /target \
+        --features libtorch,ort,highs,opencv \
+    && cp /target/release/moqui-math-worker /moqui-math-worker-native \
+    && cargo build --locked --release --manifest-path worker/Cargo.toml --target-dir /target \
+        --features libtorch,ort,highs,opencv,openfoam \
+    && cp /target/release/moqui-math-worker /moqui-math-worker-openfoam
+
+FROM docker.io/library/debian:13-slim AS worker-native
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libopencv-core410 libopencv-imgproc410 libgomp1 libquadmath0 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /opt/libtorch/lib /opt/libtorch/lib
+COPY --from=build /opt/onnxruntime/lib /opt/onnxruntime/lib
+COPY --from=build /moqui-math-worker-native /usr/local/bin/moqui-math-worker
+ENV LD_LIBRARY_PATH=/opt/libtorch/lib ORT_DYLIB_PATH=/opt/onnxruntime/lib/libonnxruntime.so
+ENTRYPOINT ["/usr/local/bin/moqui-math-worker"]
+
+FROM worker-native AS worker-openfoam
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openfoam \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /moqui-math-worker-openfoam /usr/local/bin/moqui-math-worker

@@ -4,6 +4,7 @@
 //! network sockets, and confines all file reads/writes to the active `run_dir`.
 
 mod engines;
+mod selftest;
 
 use math_ir::MathIr;
 use math_worker_proto::{PROTOCOL, Request, RequestKind, Response, ResponseKind};
@@ -80,6 +81,23 @@ fn execute(plan: &ResidentPlan) -> ResponseKind {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--self-test") {
+        let checks = selftest::run();
+        let mut failed = false;
+        for (library, result) in &checks {
+            match result {
+                Ok(what) => println!("{library}: ok, {what}"),
+                Err(why) => {
+                    failed = true;
+                    println!("{library}: FAILED, {why}");
+                }
+            }
+        }
+        if checks.is_empty() {
+            println!("no native library in this build");
+        }
+        std::process::exit(i32::from(failed));
+    }
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
     let mut plans: HashMap<String, ResidentPlan> = HashMap::new();

@@ -9,4 +9,6 @@ allow = [
     "ISC",
     "Unicode-3.0",
     "Zlib",
+    # libbz2-rs-sys, through zip, which tch uses to read .npz and .pt files: the bzip2 license, BSD-style
+    "bzip2-1.0.6",
 ]

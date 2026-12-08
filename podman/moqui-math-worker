@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# The worker in a container, as moqui-math@worker-path (docs/Worker.md, "The worker in a container"). The supervisor
+# starts it in the run root with an empty environment and speaks the protocol on stdin/stdout. The run root is
+# mounted at the same path, so the run directories the protocol names are the same inside; the container has no
+# network, no capabilities and a read-only root, and runs as the user who starts it.
+# The image is localhost/moqui-math-worker:native, or :openfoam when this file is called through a link whose name
+# ends in -openfoam (podman/moqui-math-worker-openfoam): the supervisor clears the environment, so the name chooses.
+set -euo pipefail
+
+case "$(basename "$0")" in
+    *-openfoam) image=localhost/moqui-math-worker:openfoam ;;
+    *) image=localhost/moqui-math-worker:native ;;
+esac
+uid=$(id -u)
+# the supervisor clears the environment: rootless podman needs its user's HOME and runtime directory
+export PATH=/usr/local/bin:/usr/bin:/bin
+export HOME="${HOME:-$(getent passwd "$uid" | cut -d: -f6)}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$uid}"
+
+run_root=$(pwd -P)
+exec podman run --rm -i --network=none --cap-drop=all --security-opt=no-new-privileges --read-only \
+    --userns=keep-id --log-driver=none -v "$run_root:$run_root" -w "$run_root" "$image" "$@"

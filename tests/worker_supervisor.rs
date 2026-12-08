@@ -208,3 +208,30 @@ fn an_idle_process_is_stopped() {
     // and a new run starts one again
     run(&sup, "plain", A2, &temp("idle-2"), Duration::from_secs(10)).unwrap();
 }
+
+/// The real worker in its container (podman/moqui-math-worker, phase 3 section 1): `Hello` through the launcher, then
+/// a run whose input file reaches the worker through the mounted run root, checked by sha256, and is refused because
+/// no engine is built yet. Needs the image of `podman/build-worker.sh`; run with `cargo test --test worker_supervisor
+/// -- --ignored`.
+#[test]
+#[ignore = "needs podman and the image localhost/moqui-math-worker:native (podman/build-worker.sh)"]
+fn the_worker_in_its_container_answers_through_the_launcher() {
+    let sup = supervisor(
+        "container",
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("podman/moqui-math-worker"),
+        1,
+        Duration::from_secs(60),
+    );
+    assert_eq!(sup.engines().unwrap(), Vec::<String>::new());
+    // the run directory under the run root, which the launcher mounts
+    let run_dir = std::env::temp_dir()
+        .join(format!("moqui-math-sup-{}-container", std::process::id()))
+        .join("run-1");
+    std::fs::create_dir_all(&run_dir).unwrap();
+    let err = run(&sup, "plain", A1, &run_dir, Duration::from_secs(30)).unwrap_err();
+    assert!(
+        matches!(&err, WorkerFailure::Refused { code, .. } if code == "ENGINE_NOT_BUILT"),
+        "{err:?}"
+    );
+    assert!(run_dir.join("in_0.npy").exists());
+}
