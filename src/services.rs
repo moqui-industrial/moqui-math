@@ -171,17 +171,7 @@ pub fn translate_math(
             out.insert("diagnostics".to_string(), Value::List(Vec::new()));
             Ok(out)
         }
-        Err(diags) => {
-            let mut out = Parameters::new();
-            out.insert("diagnostics".to_string(), diags_to_value(&diags));
-            Err(LibError::new(
-                diags
-                    .iter()
-                    .map(shown_diagnostic)
-                    .collect::<Vec<_>>()
-                    .join("; "),
-            ))
-        }
+        Err(diags) => Err(translation_error(&diags)),
     }
 }
 

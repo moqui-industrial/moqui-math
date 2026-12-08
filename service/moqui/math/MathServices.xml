@@ -5,8 +5,10 @@
     <service verb="define" noun="MathSourceParameters" type="interface">
         <description>Common .math source parameters: provide either text or location (never both).</description>
         <in-parameters>
-            <parameter name="text"/>
-            <parameter name="location"/>
+            <parameter name="text"><description>The .math source itself; its file name in messages is
+                &lt;inline&gt;.math.</description></parameter>
+            <parameter name="location"><description>Where to read the .math source; a path is resolved under the
+                configured roots (moqui-math@data-root) and a path that leaves them is refused.</description></parameter>
         </in-parameters>
     </service>
 
@@ -14,8 +16,10 @@
         <description>Validates a .math source string or location and returns diagnostics.</description>
         <implements service="moqui.math.MathServices.define#MathSourceParameters"/>
         <out-parameters>
-            <parameter name="diagnostics" type="List"/>
-            <parameter name="valid" type="Boolean"/>
+            <parameter name="diagnostics" type="List"><description>Every diagnostic of the text, each a map with code
+                (M0xx, Language.md 6), file, line, col and message, the message in the user's locale (Language.md
+                6.1).</description></parameter>
+            <parameter name="valid" type="Boolean"><description>True when there is no diagnostic.</description></parameter>
         </out-parameters>
     </service>
 
@@ -23,11 +27,14 @@
         <description>Translates a .math source string or location into deterministic entity-facade-xml.</description>
         <implements service="moqui.math.MathServices.define#MathSourceParameters"/>
         <out-parameters>
-            <parameter name="xmlText"/>
-            <parameter name="sourceMap" type="Map"/>
-            <parameter name="defs" type="List"/>
-            <parameter name="models" type="List"/>
-            <parameter name="diagnostics" type="List"/>
+            <parameter name="xmlText"><description>The translation as entity-facade-xml, the same for the same
+                text.</description></parameter>
+            <parameter name="sourceMap" type="Map"><description>For each record id, its place in the text
+                (file:line:col).</description></parameter>
+            <parameter name="defs" type="List"><description>The MathModelDef ids of the text.</description></parameter>
+            <parameter name="models" type="List"><description>The MathModel ids of the text.</description></parameter>
+            <parameter name="diagnostics" type="List"><description>As on check#Math; the service fails when there is
+                any.</description></parameter>
         </out-parameters>
     </service>
 
@@ -39,13 +46,19 @@
             from there (Language.md 11.4) and writes the models only.</description>
         <implements service="moqui.math.MathServices.define#MathSourceParameters"/>
         <in-parameters>
-            <parameter name="persist" type="Boolean" default-value="false"/>
-            <parameter name="replace" type="Boolean" default-value="false"/>
+            <parameter name="persist" type="Boolean" default-value="false"><description>Write the translation to the
+                database, all of it or none of it (Language.md 11.3). Without it nothing is written.</description></parameter>
+            <parameter name="replace" type="Boolean" default-value="false"><description>With persist=true, replace a
+                model that is already there: the closure of each model of the text is deleted and written again, while
+                its MathModel and MathModelDef records keep their ids, so past runs stay valid. Without persist=true it
+                is an error.</description></parameter>
         </in-parameters>
         <out-parameters>
-            <parameter name="mathModelDefIds" type="List"/>
-            <parameter name="mathModelIds" type="List"/>
-            <parameter name="diagnostics" type="List"/>
+            <parameter name="mathModelDefIds" type="List"><description>The MathModelDef ids of the
+                text.</description></parameter>
+            <parameter name="mathModelIds" type="List"><description>The MathModel ids of the text.</description></parameter>
+            <parameter name="diagnostics" type="List"><description>Empty: a text with diagnostics makes the service
+                fail.</description></parameter>
             <parameter name="canonical"><description>The canonical form of the translation (with persist=true, of what
                 was written), to compare with read#MathModel (Language.md 11.5).</description></parameter>
         </out-parameters>
@@ -64,19 +77,36 @@
             before the engine (E010-E018, Language.md 10).</description>
         <implements service="moqui.math.MathServices.define#MathSourceParameters"/>
         <in-parameters>
-            <parameter name="persist" type="Boolean" default-value="false"/>
-            <parameter name="replace" type="Boolean" default-value="false"/>
-            <parameter name="mathModelId"/>
-            <parameter name="inputs" type="Map"/>
-            <parameter name="outputs" type="List"/>
-            <parameter name="async" type="Boolean" default-value="false"/>
+            <parameter name="persist" type="Boolean" default-value="false"><description>Write the translation to the
+                database, all of it or none of it (Language.md 11.3). Without it nothing is written.</description></parameter>
+            <parameter name="replace" type="Boolean" default-value="false"><description>With persist=true, replace a
+                model that is already there: the closure of each model of the text is deleted and written again, while
+                its MathModel and MathModelDef records keep their ids, so past runs stay valid. Without persist=true it
+                is an error.</description></parameter>
+            <parameter name="mathModelId"><description>Run the model stored with this id in place of a text (one of
+                text, location, mathModelId); persist does not apply and replace=true is an error. E016 when there is
+                no such model.</description></parameter>
+            <parameter name="inputs" type="Map"><description>Data of the run by symbol, which wins over the model's
+                where: a number, a list or a list of lists; for a set without members the list of its member names;
+                data by member name as a map ({"standard": 40}, one level per set); a map with location for a .npy
+                file under moqui-math@data-root. Never written to the model.</description></parameter>
+            <parameter name="outputs" type="List"><description>The symbols to return; empty for the model's default
+                outputs. The objective's value is returned too when the engine computes one.</description></parameter>
+            <parameter name="async" type="Boolean" default-value="false"><description>Not implemented: true is an
+                error that says so, never a silent synchronous run. In production a service job calls this service
+                (Decisions.md F6).</description></parameter>
         </in-parameters>
         <out-parameters>
-            <parameter name="results" type="Map"/>
-            <parameter name="mathModelRunId"/>
-            <parameter name="engine"/>
-            <parameter name="status"/>
-            <parameter name="diagnostics" type="List"/>
+            <parameter name="results" type="Map"><description>Each output by symbol: its values, or for a result
+                above 64 KiB a map with location (a .npy file in the run's directory), shape, dtype and
+                sha256.</description></parameter>
+            <parameter name="mathModelRunId"><description>The MathModelRun, when the run is recorded.</description></parameter>
+            <parameter name="engine"><description>The engine that ran the model.</description></parameter>
+            <parameter name="status"><description>The solver's status when it gives one (Solved, Optimal,
+                Infeasible, Unbounded, Unsatisfiable, …); an infeasible model is an answer with no values, not an
+                error.</description></parameter>
+            <parameter name="diagnostics" type="List"><description>Empty: a text with diagnostics makes the service
+                fail.</description></parameter>
         </out-parameters>
     </service>
 
@@ -84,11 +114,13 @@
         <description>A stored model as the database has it: the records of its closure (Language.md 11.2) as
             entity-facade-xml, and their canonical form (Language.md 11.5). E016 when there is no such model.</description>
         <in-parameters>
-            <parameter name="mathModelId" required="true"/>
+            <parameter name="mathModelId" required="true"><description>The stored model to read.</description></parameter>
         </in-parameters>
         <out-parameters>
-            <parameter name="xmlText"/>
-            <parameter name="canonical"/>
+            <parameter name="xmlText"><description>The records of the model's closure as
+                entity-facade-xml.</description></parameter>
+            <parameter name="canonical"><description>Their canonical form, the same as load#Math gives for the text
+                that wrote them.</description></parameter>
         </out-parameters>
     </service>
 
@@ -96,9 +128,12 @@
         <description>Returns the engines of the server registry (engine, version, capabilities) and of the worker, the
             method-engine table with whether each engine is available, and the worker's state.</description>
         <out-parameters>
-            <parameter name="engines" type="List"/>
-            <parameter name="methods" type="List"/>
-            <parameter name="workerStatus" type="Map"/>
+            <parameter name="engines" type="List"><description>Each engine with its process (server or worker) and,
+                for the server's, version and capabilities.</description></parameter>
+            <parameter name="methods" type="List"><description>The method-engine table of the conf, each method with
+                its engine and whether that engine is available.</description></parameter>
+            <parameter name="workerStatus" type="Map"><description>The worker's status (in the user's locale), path
+                and engines.</description></parameter>
         </out-parameters>
     </service>
 </services>

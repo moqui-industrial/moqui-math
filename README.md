@@ -505,4 +505,6 @@ ordinary moqui-device use need neither ONNX Runtime nor Mantle. See
 - [`.math` Language Specification](docs/Language.md)
 - [Execution Providers](docs/Providers.md)
 - [`moqui-math-worker` Architecture](docs/Worker.md)
-- [Porting & Test Oracles](docs/Porting.md)
+
+The test fixtures taken from groovy-math (`src/test/resources/models/`) are listed with their byte sizes and SHA-256
+checksums in [test/fixtures/MANIFEST.json](test/fixtures/MANIFEST.json).

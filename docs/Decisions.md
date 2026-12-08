@@ -8,7 +8,7 @@ Pinned framework baseline:
 ## Core Architectural Decisions (D1–D13)
 
 Numbered as in the plan (*Piano di implementazione linguaggio .math in moqui-math su MR-Moqui*), which is the
-reference: tests, error messages and `docs/Porting.md` cite these numbers. Before the review of 2026-12-05 this
+reference: tests and error messages cite these numbers. Before the review of 2026-12-05 this
 table used a different numbering (for example D7 named `ode_solvers`/`nalgebra` and D8 the no-fallback rule); it
 was realigned to the plan then.
 
@@ -41,7 +41,7 @@ reached a numeric result, although every test was green. It supersedes the final
 | M5 providers | reopened | providers not compiled from the IR; diffsol replaced by a hand-written implicit Euler; recipes MHA, PE, RoPE missing |
 | M6 worker | partial | protocol and security tested; the supervisor never sends work |
 | M7, M8 | not started | worker features without dependencies; no native engine |
-| M9, M10 | to be reviewed | `docs/Porting.md` marked as ported what did not exist; reset to the real state |
+| M9, M10 | to be reviewed | the porting table (`docs/Porting.md`, since removed) marked as ported what did not exist; reset to the real state |
 
 Work proceeds in the order A–F of that file, one commit per point, and closes only when the specs of point E
 (one spec per Appendix C oracle, starting from `.math` text and calling `run#MathModel`) are green.
@@ -138,8 +138,8 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
   matrix-product, the unregistered engine, the missing permission and the recorded `MathModelRun`.
 - ortools-lp is `solved by InteriorPoint` in the spec: the corpus file says `Simplex`, which is HiGHS in the
   worker (point F).
-- The language has no set without members: the indexed production plan declares `I` and `J` with members and the
-  spec replaces them from `inputs` (in another order, with the data permuted, so the result shows whose they are).
+- The language had no set without members then (phase 2 added them, F2 below): the indexed production plan declares
+  `I` and `J` with members and the spec replaces them from `inputs` (in another order, with the data permuted, so the result shows whose they are).
 - A run stores the outputs asked for (or the model's default ones) and the objective, not every tensor the engine
   computed on the way.
 - Two features of `MathServices.spec.js` (the `MmsmJax` refusal, `worker not installed` for LibTorch) were removed:
@@ -153,18 +153,51 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
 - `worker-path` is resolved like the roots: relative to the runtime directory unless absolute.
 - The tests use a fake worker (`examples/fake_worker.rs`), never the real one, and never one the host builds.
 - M7 and M8 stay open: `tch`, `ort`, `highs`, `russcip` and `opencv` are not dependencies of the worker, so it
-  offers no engine and `Execute` answers `ENGINE_NOT_BUILT`; their Porting.md rows stay `da fare`.
+  offers no engine and `Execute` answers `ENGINE_NOT_BUILT`.
 - `validate_openfoam_case` compared group names with mesh group ids and read a field that does not exist
   (`dataPurposeEnumId`); it now compares the boundary-condition `MeshGroup` ids with the `meshGroupId` of the
   model's `MmdpBc*` data, with a positive test on the cavity golden and a negative one without Γ_fb.
 - A run with input sets is refused in the worker: the protocol carries tensors only.
+
+## Phase 2: the language and models in the database (2026-12-06)
+
+Decisions of the phase 2 plan (*Piano fase 2 - linguaggio e DB*), confirmed on 6 December. The two ways to the
+engines: the engines read the moqui-math entities only, never the `.math` text. From text (`text` or `location`) the
+translator checks everything and refuses a wrong model with `file:line:col` errors; from the database
+(`mathModelId`) nothing checks beforehand, as for a mantle `Invoice`: incoherent records make the run fail with a
+clean error that names the entity. A model born from a `.math` file and then changed in the database takes the
+database way; keeping the `.math` in step is up to whoever changes the database.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| F1 | No free indices: every index is bound by a `Σ` or a `∀`, also several in one `∀` (`∀ i ∈ ORIG, j ∈ DEST`). Otherwise `M017`; an index bound twice is `M018` (Language.md 1.1–1.3). | An unbound index has no meaning the engines could read. |
+| F2 | Sets without members: `let J, I be sets` and `let L be an ordered set`. The members come from the model's `where` or from the run's `inputs` (the `inputs` win). A set missing or empty stops the run before the solver (`E001`–`E006`). | One definition for many data sets. |
+| F3 | A run from text writes nothing to the database unless `persist=true`. | Trying a model costs no records. |
+| F4 | `run#MathModel` with `mathModelId` reads the model from the database at every call and runs it; there is no IR cache by id. | A record changed by hand is what the next run runs. |
+| F5 | Pumpkin: the `cumulative` constraint yes; a certificate of unsatisfiability no. | Decision of 6 December; the requirement was dropped from the plan. |
+| F6 | Asynchronous runs are outside phase 2: in production a service job calls `run#MathModel`. `async` stays in the service definition, and `async=true` is an error that says so. | No silent synchronous run. |
+| F7 | The intermediate format is the seed XML, checked by the entity definitions (the loader and `moqui check`), not by an XSD. | One schema, the entities. |
+| S1 | An axis over a set without members has `axisSize="-1"` (free size), the axis before it `axisStride="-1"`, `Tensor.shape` is symbolic (`[J]`, `[I,J]`), and `refEntityName`/`refPkPrimaryValue` point at the set's `EnumerationType`. | The existing convention (`onnx_classifier`); no schema change, and `0` would read as an empty set. |
+| S2 | `persist=true` on a model already in the database is an error, unless `replace=true`. `replace` keeps the `MathModel` and `MathModelDef` records (same ids) and replaces their content, so past runs stay valid; every run records in `MathModelRun.parameters` the `contentHash` of the source it ran. | Runs keep pointing at a model that exists. |
+| S3 | A model reaches the members of a set through a `Vector` of the space indexed by the set (`Vector.vectorSpaceEnumId` → `EnumGroup`), with `MathModelData` purpose `MmdpIndexSet`. | How moqui-math already represents spaces; no schema change. |
+
+Decided while doing it:
+
+| ID | Decision | Rationale |
+|---|---|---|
+| P1 | `E018`: a record computed by more than one transformation stops the run; which one gives its value is not said. | With two results the value would depend on the order of evaluation. |
+| P2 | The canonical form compares a model from text and from the database: values normalized as text (a number written once, never rounded), the defaults of the entities filled in, `…Id` fields never read as numbers, and what the database adds (stamps, run records) left out. | The equivalence test of phase 2, section 5.3. |
+| P3 | `load#Math` returns `canonical`; `translate#Math` does not. | Only a loaded model is compared with the database. |
+| P4 | Messages are written in English only, as templates with `${name}` places; the services give them in the user's locale through `moqui.basic.LocalizedMessage`, and what is stored stays in English. The Italian rows are data of mr-l10n (`data/it/ItMoquiMath.xml`). | The framework's localization, as in mr-mantle (Language.md 6.1). |
+| P5 | The table that mapped each groovy-math test to moqui-math (`docs/Porting.md`) and its check (`scripts/check-porting.sh`) left the repository on 8 December: it is a working document beside the plans until groovy-math is retired (M10). The fixtures taken from groovy-math stay listed in `test/fixtures/MANIFEST.json`. | The table served the porting work, not the readers of the component, and most of its rows went stale. |
 
 ## Language Design Decisions (12 Points)
 
 1. Canonical pattern recognition (`x W + b` → `TtAffine`) alongside explicit operator form.
 2. 1-based indexing at surface syntax; 0-based conversion isolated to `lower::index_base`.
 3. LP/MILP stored as canonical expression DAG; solver matrices derived by the executor.
-4. `∀ ℓ ∈ L:` unrolled for fixed sets, vectorized for data-driven sets.
+4. `∀ ℓ ∈ L:` unrolled for fixed sets. A block `∀` over a set without members is refused (`M010`) until it is
+   unrolled at binding (phase 4, section 7).
 5. `model M ≔ M₀` copies parameters from `M₀` then applies `where` overrides.
 6. Unit symbols mapped to Moqui `Uom` IDs during lowering, found in the seed by abbreviation (superscripts read as digits: `m²/s` → `m2/s`).
 7. Role binding by explicit `role = arg` or symbol homonymy only (never positional).
@@ -172,7 +205,7 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
 9. Comments start with `%`.
 10. Section headings (`Mesh.`, `Physical properties.`, `Boundary conditions.`, `Equations.`, `Solver control.`, `Numerical scheme.`) map to `ParameterDef.purposeEnumId`.
 11. Graph (`graph Name`) and finite category (`category Name : Small`) declarations map to `Graph`/`GraphVertex`/`GraphEdge` and `Category`/`CategoryObject`/`Morphism` without execution bindings.
-12. Independent oracles and tolerances defined per model family in `docs/Porting.md` and verified in Rust + Moqui specs.
+12. Independent oracles and tolerances per model family, each in the Rust test or the Moqui spec that checks it.
 
 ## Schema Provenance Diff (`groovy-math` vs `mr-moqui`)
 
