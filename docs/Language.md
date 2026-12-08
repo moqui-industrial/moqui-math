@@ -65,7 +65,8 @@ instance     = "where" binding { "," binding } NL { INDENT binding { "," binding
              | "starting" "from" binding { "," binding } NL ;
 binding      = ( target | tuple_target ) "=" ( expr | matrix_lit | set_lit | domain ) ;
 tuple_target = "(" target { "," target } ")" ;
-load_line    = target "←" string { "," target "←" string } [ quantifier ] NL ;
+load_line    = load { "," load } [ quantifier ] NL ;
+load         = target "←" string [ "[" string "]" ] ;
 target       = ident [ superscript ] ;
 
 stmt         = let | define | objective | constraints | forall | equation | opaque ;
@@ -170,7 +171,9 @@ From lowest to highest precedence:
   member (`M014`). A block
   `∀ ℓ ∈ L:` on it needs `ordered` (`M010`) and is unrolled at binding (8.7), not yet implemented (`M010`).
 - **Loading data**: `s ← "file"` is written only in a model's `where in "dir" verified by "manifest":`; in a
-  definition it is `M002`.
+  definition it is `M002`. `W ← "model.safetensors"["h.0.attn.c_attn.weight"]` is the tensor of that name in a
+  `.safetensors` file; a `.safetensors` file without the name in brackets, or a name after a file of another kind,
+  is `M028`.
 - **Reshape, permutation and slices of tensors**: `reshape(e)` gives `e` the shape of the symbol it defines, which
   is declared with it (`let q ∈ ℝ^{B×T×H×K}` and `q ≔ reshape(x W_qᵀ)`); anywhere else, or for a symbol not
   declared as an array, it is `M025`. `permute(e; axes = (1, 3, 2, 4))` puts axis 1 of `e` first, its axis 3
@@ -217,6 +220,7 @@ From lowest to highest precedence:
 | `M025` | `reshape(e)` that is not the whole right side of `s ≔` with `s` declared as a vector, matrix or tensor: the shape it gives is the declared one of `s` |
 | `M026` | `permute(e; axes = (…))` whose axes are not each number from 1 to the rank once, or are not as many as the axes of `e` |
 | `M027` | A bound of a tensor slice (`x[:, :, a:b]`) that is not a whole number known in the definition |
+| `M028` | A `.safetensors` file loaded without the name of its tensor (`W ← "model.safetensors"["name"]`), or a tensor name after a file that is not `.safetensors` |
 
 ### 6.1 Messages and their language
 
@@ -252,7 +256,8 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 | `let v ∈ ℝ^3` | `moqui.math.Vector` / `VectorComponent` | `vectorId`, `symbol`, `dimension`; `vectorComponentId`, `vectorId`, `dimensionIndex`, `realValue` |
 | `let A ∈ ℝ^{2×3}` / `B = [...]` | `moqui.math.Matrix` / `MatrixComponent` | `matrixId`, `symbol`, `rows`, `cols`, `matrixTypeEnumId`, `purposeEnumId`, `domainSpaceEnumId`, `codomainSpaceEnumId`; `matrixComponentId`, `matrixId`, `rowIndex`, `colIndex`, `componentTypeEnumId`, `realValue` |
 | `let 𝒯 ∈ ℝ^{10×10×10}`, `let c ∈ ℝ^J` | `moqui.math.Tensor` / `TensorAxis` / `TensorElement` | `tensorId`, `symbol`, `rank`, `shape`, `dataTypeEnumId`, `parentTensorId`; `tensorId`, `axisIndex`, `axisSize`, `axisStride`, `axisTypeEnumId`, `purposeEnumId`, `refEntityName`, `refPkPrimaryValue`, `label`; `tensorElementId`, `tensorId`, `linearIndex`, `realValue` |
-| `W_te ← "wte.npy"` | `moqui.math.TensorContent` | `tensorContentId`, `tensorId`, `contentLocation`, `contentTypeEnumId` |
+| `W_te ← "wte.npy"` | `moqui.math.TensorContent` | `tensorContentId`, `tensorId`, `contentLocation`, `manifestLocation`, `contentTypeEnumId` |
+| `W ← "model.safetensors"["wte.weight"]` | `moqui.math.TensorContent` | `tensorContentId`, `tensorId`, `contentLocation`, `contentKey`, `manifestLocation`, `contentTypeEnumId` |
 | `C ≔ A B`, `ReLU(h)`, `max_{…} f`, `c₀: …` | `moqui.math.Transformation` | `transformationId`, `parentTransformationId`, `transformationTypeEnumId`, `purposeEnumId`, `name`, `symbol`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`, `resultParameterId` |
 | operands, roles and parameters of an operation | `moqui.math.TransformationOperand` | `transformationId`, `operandIndex`, `operandTypeEnumId`, `operandVectorId`, `operandMatrixId`, `operandTensorId`, `operandEnumId`, `operandTransformationId`, `operandParameterId` |
 | `x(t) ≔ …` | `moqui.math.ApproximatedFunction` | `approximatedFunctionId`, `name`, `purposeEnumId`, `vectorSpaceEnumId`, `codomainTypeEnumId`, `dataStorageEnumId`, `modeledTransformationId` |
@@ -462,12 +467,13 @@ attributes, and comments, do not count).
   `Ω = [a, b] × …` values the bounds of the box; `(n_x, n_y) = (20, 20)` values each symbol.
 - `where in "dir" verified by "manifest": s ← "file"` makes the new object `<model>_<s>` with a content record
   (`VectorContent`, `MatrixContent`, `TensorContent`) of the same id: `contentLocation` = dir + file,
-  `contentTypeEnumId` from the extension (`.npy` → `TCntNpy`), `contentKey` = dir + manifest. The translator
-  does not read the manifest: `arrayChecksum` is filled and checked by the server before a run (T7.2).
-  `{ℓ}` in a file name is the value of `ℓ`.
+  `contentTypeEnumId` from the extension (`.npy` → `TCntNpy`, `.safetensors` → `TCntSafTen`), `manifestLocation` =
+  dir + manifest, and for a `.safetensors` file `contentKey` = the name of the tensor in it. The translator does not
+  read the manifest nor the file: `arrayChecksum` is filled and checked by the server before a run (T7.2).
+  `{ℓ}` in a file name or a tensor name is the value of `ℓ`.
 - At the run (T7.2), before the engine, the server reads each content record of the model whose object the `inputs` do
   not give (the `inputs` win): the file `contentLocation` under `data-root`, checked by sha256 against the manifest
-  `contentKey` (a JSON object `{"file": "<sha256 hex>", …}`, or one with that object as its member `checksums`, as the
+  `manifestLocation` (a JSON object `{"file": "<sha256 hex>", …}`, or one with that object as its member `checksums`, as the
   groovy-math fixtures have it; the file is named as in the `←`, relative to the directory), and against the record's
   `arrayChecksum` (`sha256:<hex>`) when it has one. A file outside `data-root`, missing, not in its manifest or whose
   sha256 is not the one expected is `E020`, recorded in the `MathModelRun`. A model in the database whose content
@@ -477,6 +483,10 @@ attributes, and comments, do not count).
   narrower (a `<f4` file for ℝ, held in `float64`, is read; a `<f8` file for a `DtFloat32` tensor is not). Otherwise,
   or for an element type the server does not read, `E021`. The value read is the object's for the run, as an input of
   its symbol; its shape is checked as an input's (`E003`).
+  A `.safetensors` file is checked as a whole, as above (its `arrayChecksum` is the sha256 of the file, the same for
+  each tensor read from it), and read once for all its tensors of the run. The value is the tensor named by
+  `contentKey`; a name the file does not have is `E020`. Its element type is its `dtype`: `F64`, `F32`, `F16`,
+  `BF16` are floating point of 64, 32, 16 and 16 bits, `I64` and `I32` integers; another is `E021`.
   A model run by the worker keeps the values read in its resident plan: the next run of the same model, with the same
   files to read and the same manifests, does not read them again (`docs/Worker.md`, Resident plans).
 - `starting from p = 1, e = 1` is the `Vector` `<model>_InitialPoint` over the unknowns in their order. A
@@ -559,7 +569,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E017` | A role repeated, or a role the operation's type does not have | `E017 Transformation MatrixAlgebra_C (TtMatrixProduct): role TotLeft repeated` |
 | `E018` | A record computed by more than one transformation (`resultParameterId`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`): which one gives its value is not said | `E018 Parameter Plan_total is computed by 2 transformations: Plan_a, Plan_b` |
 | `E019` | An id of `W[ids]` (`TtEmbedding`) that is not a whole number in `[0, rows of W)` | `E019 Transformation NanoGpt_h_0_Op_0 (TtEmbedding): id 24 is not a row of W_te (0 to 23)` |
-| `E020` | A data file of `where in "dir" verified by "manifest"` that cannot be trusted: outside `data-root`, missing, not in its manifest, whose sha256 is not the manifest's or the record's `arrayChecksum`, or not a `.npy` that can be read | `E020 nanogpt_W_te: models/decoders/gpt_small/wte.npy has sha256 9f2c…, its manifest models/decoders/gpt_small/config.json says b0cf…` |
+| `E020` | A data file of `where in "dir" verified by "manifest"` that cannot be trusted: outside `data-root`, missing, not in its manifest, whose sha256 is not the manifest's or the record's `arrayChecksum`, not a `.npy` or `.safetensors` that can be read, or a `.safetensors` without the tensor named | `E020 nanogpt_W_te: models/decoders/gpt_small/wte.npy has sha256 9f2c…, its manifest models/decoders/gpt_small/config.json says b0cf…` |
 | `E021` | A data file whose element type is not of its object's kind, is narrower than its `Tensor`'s `dataTypeEnumId`, or is one the server does not read | `E021 nanogpt_ids: models/decoders/gpt_small/input_ids.npy holds float64, ids is int64` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and

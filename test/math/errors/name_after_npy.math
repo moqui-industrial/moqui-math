@@ -1,0 +1,7 @@
+definition NameAfterNpy : DeepLearningModel, Inference
+  let W ∈ ℝ^{3×4}
+  y ≔ W
+
+model name_after_npy ≔ NameAfterNpy
+  where in "models/safe/" verified by "config.json":
+    W ← "w.npy"["block.weight"]

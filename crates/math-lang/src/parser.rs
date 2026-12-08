@@ -485,7 +485,24 @@ impl<'a> Parser<'a> {
                     String::new()
                 }
             };
-            loads.push((target, file_pat));
+            // `["name"]`: a tensor of a `.safetensors` file
+            let mut name = None;
+            if self.eat(&TokenKind::LBracket) {
+                match &self.peek().kind {
+                    TokenKind::StringLit(s) => {
+                        name = Some(s.clone());
+                        self.advance();
+                    }
+                    _ => self.diags.push(Diagnostic::new(
+                        codes::SYNTAX_ERROR,
+                        self.file,
+                        self.peek().span,
+                        "expected the name of a tensor in quotes after `[`",
+                    )),
+                }
+                self.eat(&TokenKind::RBracket);
+            }
+            loads.push((target, file_pat, name));
             if !self.eat(&TokenKind::Comma) {
                 break;
             }

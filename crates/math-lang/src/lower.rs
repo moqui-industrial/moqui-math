@@ -306,7 +306,9 @@ enum Value {
     Array(Vec<f64>),
     Load {
         location: String,
-        key: Option<String>,
+        manifest: Option<String>,
+        /// The tensor of a `.safetensors` file.
+        name: Option<String>,
     },
     /// The members of a set without members in the definition (`where J = {a, b}`), in order.
     Set(Vec<String>),
@@ -3599,7 +3601,24 @@ impl<'a> Lowerer<'a> {
                         }
                     }
                     for line in loads {
-                        for (_, f) in &line.loads {
+                        for (_, f, name) in &line.loads {
+                            if f.ends_with(".safetensors") != name.is_some() {
+                                self.span = line.span;
+                                self.error(
+                                    codes::SAFETENSORS_NAME,
+                                    if name.is_some() {
+                                        text!(
+                                            "`${file}` is not a .safetensors file: a tensor name in brackets is only for one",
+                                            file = f
+                                        )
+                                    } else {
+                                        text!(
+                                            "`${file}` holds several tensors: name the one to load, as `\"${file}\"[\"name\"]`",
+                                            file = f
+                                        )
+                                    },
+                                );
+                            }
                             if escapes_data_root(f) {
                                 self.span = line.span;
                                 self.error(
@@ -3614,25 +3633,26 @@ impl<'a> Lowerer<'a> {
                     let mut plain = Vec::new();
                     let mut family = Vec::new();
                     for line in loads {
-                        for (s, f) in line.loads.iter().filter(|(_, f)| !escapes_data_root(f)) {
+                        for (s, f, n) in line.loads.iter().filter(|(_, f, _)| !escapes_data_root(f)) {
                             if line.quantifier.is_some() && s.contains('⁽') {
-                                family.push((s.clone(), f.clone(), line.quantifier.clone()));
+                                family.push((s.clone(), f.clone(), n.clone(), line.quantifier.clone()));
                             } else {
-                                plain.push((s.clone(), f.clone()));
+                                plain.push((s.clone(), f.clone(), n.clone()));
                             }
                         }
                     }
-                    for (s, f) in plain {
+                    for (s, f, name) in plain {
                         set_value(
                             &mut info.values,
                             s,
                             Value::Load {
                                 location: format!("{dir}{f}"),
-                                key: key.clone(),
+                                manifest: key.clone(),
+                                name,
                             },
                         );
                     }
-                    if let Some((_, _, Some(q))) = family.first() {
+                    if let Some((_, _, _, Some(q))) = family.first() {
                         let values = match def.syms.get(&match &q.set {
                             ExprAst::Ident { name, .. } => name.clone(),
                             _ => String::new(),
@@ -3644,15 +3664,16 @@ impl<'a> Lowerer<'a> {
                             _ => Vec::new(),
                         };
                         for v in values {
-                            for (s, f, _) in &family {
+                            for (s, f, n, _) in &family {
                                 let sym = s.replace("⁽ˡ⁾", &format!("⁽{}⁾", superscript(v)));
-                                let file = f.replace("{ℓ}", &v.to_string()).replace("{l}", &v.to_string());
+                                let of = |t: &str| t.replace("{ℓ}", &v.to_string()).replace("{l}", &v.to_string());
                                 set_value(
                                     &mut info.values,
                                     sym,
                                     Value::Load {
-                                        location: format!("{dir}{file}"),
-                                        key: key.clone(),
+                                        location: format!("{dir}{}", of(f)),
+                                        manifest: key.clone(),
+                                        name: n.as_deref().map(of),
                                     },
                                 );
                             }
@@ -3957,7 +3978,7 @@ impl<'a> Lowerer<'a> {
                             }
                         }
                     }
-                    if let Value::Load { location, key } = v {
+                    if let Value::Load { location, manifest, name } = v {
                         let (entity, cid_field, obj_field) = match kind {
                             Kind::Vector => ("moqui.math.VectorContent", "vectorContentId", "vectorId"),
                             Kind::Matrix => ("moqui.math.MatrixContent", "matrixContentId", "matrixId"),
@@ -3968,13 +3989,17 @@ impl<'a> Lowerer<'a> {
                         if let Some(f) = cap.get_mut(0..1) {
                             f.make_ascii_uppercase();
                         }
-                        let ctype = self.enum_name("TensorContentType", &cap);
+                        let ctype = match ext {
+                            "safetensors" => Some("TCntSafTen".to_string()),
+                            _ => self.enum_name("TensorContentType", &cap),
+                        };
                         let mut a: Attrs = vec![
                             (cid_field, oid.clone()),
                             (obj_field, oid.clone()),
                             ("contentLocation", location.clone()),
                         ];
-                        a.extend(key.clone().map(|k| ("contentKey", k)));
+                        a.extend(name.clone().map(|n| ("contentKey", n)));
+                        a.extend(manifest.clone().map(|k| ("manifestLocation", k)));
                         a.extend(ctype.map(|c| ("contentTypeEnumId", c)));
                         self.push(entity, &oid, a);
                     }

@@ -31,8 +31,9 @@ of the same model sends only its inputs:
 
 - The plan's id is its key: `<mathModelId>@<sha256>` of the canonical form, that is the IR as JSON (its maps are
   ordered), the engine, the defaults, and for each data file the run reads (those the inputs do not give) its symbol,
-  its `contentLocation` and the sha256 of its manifest. A model changed in any record, a file given by the inputs
-  in one run and not in another, or a manifest rewritten for new weights is another key, and is compiled again.
+  its `contentLocation`, its `contentKey` (the tensor of a `.safetensors` file) and the sha256 of its manifest. A
+  model changed in any record, a file given by the inputs in one run and not in another, or a manifest rewritten for
+  new weights is another key, and is compiled again.
 - The supervisor knows which plans each process holds. For a key the process holds it sends only `Execute`; the
   server does not read the data files again, and the values used are those read and checked (E020, E021) when the
   plan was compiled. Otherwise the server reads and checks the files, writes them as `w_<n>.npy` in the run's

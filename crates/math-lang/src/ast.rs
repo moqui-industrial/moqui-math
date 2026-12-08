@@ -72,7 +72,8 @@ pub struct BindingAst {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LoadLineAst {
-    pub loads: Vec<(String, String)>,
+    /// `s ← "file"` and `s ← "file.safetensors"["name"]`: the symbol, the file, the name of a tensor in it.
+    pub loads: Vec<(String, String, Option<String>)>,
     pub quantifier: Option<QuantifierAst>,
     pub span: Span,
 }

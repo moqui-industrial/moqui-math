@@ -2,7 +2,7 @@
 //! `inputs` do not give is read under `data-root`, checked by sha256 against its manifest and its `arrayChecksum`
 //! (`E020`) and by element type against its object's kind (`E021`), and becomes the input of its symbol.
 
-use math_engines::tensor::{TensorData, npy_element, read_npy};
+use math_engines::tensor::{TensorData, npy_element, read_npy, read_safetensors_tensor, safetensors_element};
 use math_engines::{Inputs, MathError};
 use math_ir::MathIr;
 use math_text::text;
@@ -209,7 +209,7 @@ fn read_under(data_root: &Path, object: &str, path: &str, max_bytes: usize) -> R
 }
 
 /// What the data files add to the key of a resident plan (docs/Worker.md): for each file the run reads, its symbol,
-/// its location and the sha256 of its manifest. The files themselves are not read.
+/// its location, the tensor named in it and the sha256 of its manifest. The files themselves are not read.
 pub fn key_material(
     ir: &MathIr,
     model_id: &str,
@@ -220,7 +220,7 @@ pub fn key_material(
     let mut manifests: BTreeMap<&String, String> = BTreeMap::new();
     let mut material = String::new();
     for p in pending(ir, model_id, given) {
-        let manifest = match p.record.get("contentKey").filter(|k| !k.is_empty()) {
+        let manifest = match p.record.get("manifestLocation").filter(|k| !k.is_empty()) {
             Some(key) => match manifests.get(key) {
                 Some(sha) => sha.clone(),
                 None => {
@@ -231,7 +231,8 @@ pub fn key_material(
             },
             None => String::new(),
         };
-        material.push_str(&format!("{}\u{0}{}\u{0}{manifest}\n", p.symbol, p.location));
+        let name = p.record.get("contentKey").map(String::as_str).unwrap_or_default();
+        material.push_str(&format!("{}\u{0}{}\u{0}{name}\u{0}{manifest}\n", p.symbol, p.location));
     }
     Ok(material)
 }
@@ -245,6 +246,8 @@ pub fn load(
     max_bytes: usize,
 ) -> Result<Loaded, MathError> {
     let mut manifests: BTreeMap<String, HashMap<String, String>> = BTreeMap::new();
+    // a .safetensors file is read once for all its tensors of the run
+    let mut containers: HashMap<String, (std::rc::Rc<Vec<u8>>, String)> = HashMap::new();
     let mut loaded = Loaded::default();
     for p in pending(ir, model_id, given) {
         let Pending {
@@ -259,9 +262,22 @@ pub fn load(
         {
             let untrusted = |message: math_text::Text| MathError::coded("E020", message, object);
             let read = |path: &str| read_under(data_root, object, path, max_bytes);
-            let bytes = read(location)?;
-            let sha = sha256_hex(&bytes);
-            if let Some(key) = a.get("contentKey").filter(|k| !k.is_empty()) {
+            // the tensor named in a .safetensors file
+            let tensor = a
+                .get("contentKey")
+                .filter(|_| a.get("contentTypeEnumId").map(String::as_str) == Some("TCntSafTen"));
+            let (bytes, sha) = match (tensor, containers.get(location)) {
+                (Some(_), Some((bytes, sha))) => (bytes.clone(), sha.clone()),
+                _ => {
+                    let bytes = std::rc::Rc::new(read(location)?);
+                    let sha = sha256_hex(&bytes);
+                    if tensor.is_some() {
+                        containers.insert(location.clone(), (bytes.clone(), sha.clone()));
+                    }
+                    (bytes, sha)
+                }
+            };
+            if let Some(key) = a.get("manifestLocation").filter(|k| !k.is_empty()) {
                 if !manifests.contains_key(key) {
                     let m = manifest(&read(key)?).ok_or_else(|| {
                         untrusted(text!(
@@ -317,7 +333,22 @@ pub fn load(
                 }),
             }
             let decl = declared(attrs.and_then(|o| o.get("dataTypeEnumId")).map(String::as_str));
-            let element = npy_element(&bytes).map_err(|problem| {
+            let element = match tensor {
+                Some(name) => match safetensors_element(&bytes, name) {
+                    Ok(Some(element)) => Ok(element),
+                    Ok(None) => {
+                        return Err(untrusted(text!(
+                            "${record}: ${location} has no tensor ${name}",
+                            record = object,
+                            location,
+                            name
+                        )));
+                    }
+                    Err(problem) => Err(problem),
+                },
+                None => npy_element(&bytes),
+            };
+            let element = element.map_err(|problem| {
                 MathError::coded(
                     "E021",
                     text!(
@@ -343,14 +374,24 @@ pub fn load(
                     object,
                 ));
             }
-            let value = read_npy(&bytes).map_err(|problem| {
-                untrusted(text!(
-                    "${record}: ${location} is not a .npy file that can be read: ${problem}",
-                    record = object,
-                    location,
-                    problem
-                ))
-            })?;
+            let value = match tensor {
+                Some(name) => read_safetensors_tensor(&bytes, name).map_err(|problem| {
+                    untrusted(text!(
+                        "${record}: ${location} is not a .safetensors file that can be read: ${problem}",
+                        record = object,
+                        location,
+                        problem
+                    ))
+                }),
+                None => read_npy(&bytes).map_err(|problem| {
+                    untrusted(text!(
+                        "${record}: ${location} is not a .npy file that can be read: ${problem}",
+                        record = object,
+                        location,
+                        problem
+                    ))
+                }),
+            }?;
             loaded.tensors.push((symbol.clone(), value));
         }
     }
@@ -395,9 +436,9 @@ mod tests {
             <moqui.math.Matrix matrixId="D_A" rows="2" cols="2" symbol="A"/>
             <moqui.math.Tensor tensorId="D_n" symbol="n" rank="1" shape="[2]" dataTypeEnumId="DtInt64"/>
             <moqui.math.Matrix matrixId="m_A" rows="2" cols="2" parentMatrixId="D_A"/>
-            <moqui.math.MatrixContent matrixContentId="m_A" matrixId="m_A" contentLocation="d/a.npy" contentKey="d/manifest.json" contentTypeEnumId="TCntNpy" {checksum}/>
+            <moqui.math.MatrixContent matrixContentId="m_A" matrixId="m_A" contentLocation="d/a.npy" manifestLocation="d/manifest.json" contentTypeEnumId="TCntNpy" {checksum}/>
             <moqui.math.Tensor tensorId="m_n" parentTensorId="D_n" rank="1" shape="[2]" dataTypeEnumId="DtInt64"/>
-            <moqui.math.TensorContent tensorContentId="m_n" tensorId="m_n" contentLocation="d/n.npy" contentKey="d/manifest.json" contentTypeEnumId="TCntNpy"/>
+            <moqui.math.TensorContent tensorContentId="m_n" tensorId="m_n" contentLocation="d/n.npy" manifestLocation="d/manifest.json" contentTypeEnumId="TCntNpy"/>
             <moqui.math.MathModelData mathModelDataId="m_Data_1" mathModelId="m" sequenceNum="1" matrixId="m_A"/>
             <moqui.math.MathModelData mathModelDataId="m_Data_2" mathModelId="m" sequenceNum="2" tensorId="m_n"/>
             </entity-facade-xml>"#
@@ -524,5 +565,82 @@ mod tests {
         let nested = manifest(br#"{"D": 16, "checksums": {"a.npy": "cd"}}"#).unwrap();
         assert_eq!(nested["a.npy"], "cd");
         assert!(manifest(b"[1]").is_none());
+    }
+
+    /// A `.safetensors` file of `(name, dtype, shape, bytes)`.
+    fn safetensors(tensors: &[(&str, &str, &[usize], Vec<u8>)]) -> Vec<u8> {
+        let mut header = serde_json::Map::new();
+        let mut data = Vec::new();
+        for (name, dtype, shape, bytes) in tensors {
+            let start = data.len();
+            data.extend_from_slice(bytes);
+            header.insert(
+                name.to_string(),
+                serde_json::json!({ "dtype": dtype, "shape": shape, "data_offsets": [start, data.len()] }),
+            );
+        }
+        let header = serde_json::Value::Object(header).to_string();
+        let mut out = (header.len() as u64).to_le_bytes().to_vec();
+        out.extend_from_slice(header.as_bytes());
+        out.extend(data);
+        out
+    }
+
+    /// A model `m` whose matrix `W` (2×2) is the tensor `name` of `d/w.safetensors`.
+    fn safe_ir(name: &str) -> MathIr {
+        MathIr::from_seed_xml(&format!(
+            r#"<entity-facade-xml type="seed">
+            <moqui.math.Matrix matrixId="D_W" rows="2" cols="2" symbol="W"/>
+            <moqui.math.Vector vectorId="D_b" dimension="2" symbol="b"/>
+            <moqui.math.Matrix matrixId="m_W" rows="2" cols="2" parentMatrixId="D_W"/>
+            <moqui.math.MatrixContent matrixContentId="m_W" matrixId="m_W" contentLocation="d/w.safetensors" contentKey="{name}" manifestLocation="d/manifest.json" contentTypeEnumId="TCntSafTen"/>
+            <moqui.math.Vector vectorId="m_b" dimension="2" parentVectorId="D_b"/>
+            <moqui.math.VectorContent vectorContentId="m_b" vectorId="m_b" contentLocation="d/w.safetensors" contentKey="b" manifestLocation="d/manifest.json" contentTypeEnumId="TCntSafTen"/>
+            <moqui.math.MathModelData mathModelDataId="m_Data_1" mathModelId="m" sequenceNum="1" matrixId="m_W"/>
+            <moqui.math.MathModelData mathModelDataId="m_Data_2" mathModelId="m" sequenceNum="2" vectorId="m_b"/>
+            </entity-facade-xml>"#
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_tensor_of_a_safetensors_file_is_read_by_its_name_the_file_checked_as_a_whole() {
+        let root = std::env::temp_dir().join(format!("moqui-math-contents-{}-safe", std::process::id()));
+        std::fs::create_dir_all(root.join("d")).unwrap();
+        let f32s = |xs: &[f32]| xs.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<_>>();
+        let file = safetensors(&[
+            ("w", "F32", &[2, 2], f32s(&[1., 2., 3., 4.])),
+            // float16: 0.5 is 0x3800, -2 is 0xC000
+            ("b", "F16", &[2], vec![0x00, 0x38, 0x00, 0xC0]),
+            ("q", "I8", &[2, 2], vec![1, 2, 3, 4]),
+        ]);
+        std::fs::write(root.join("d/w.safetensors"), &file).unwrap();
+        let sha = sha256_hex(&file);
+        std::fs::write(
+            root.join("d/manifest.json"),
+            serde_json::json!({ "w.safetensors": sha }).to_string(),
+        )
+        .unwrap();
+        let loaded = load(&safe_ir("w"), "m", &Inputs::default(), &root, 1 << 20).unwrap();
+        let by: HashMap<_, _> = loaded.tensors.into_iter().collect();
+        assert_eq!(by["W"].data, vec![1., 2., 3., 4.]);
+        assert_eq!(by["b"].data, vec![0.5, -2.0]);
+        // the arrayChecksum of each tensor is the file's
+        assert_eq!(loaded.checksums.len(), 2);
+        assert!(loaded.checksums.iter().all(|c| c.value == format!("sha256:{sha}")));
+        // a name the file does not have
+        let e = load(&safe_ir("x"), "m", &Inputs::default(), &root, 1 << 20).unwrap_err();
+        assert_eq!((e.code, e.record.as_deref()), (Some("E020"), Some("m_W")));
+        assert!(e.message.to_string().contains("has no tensor x"), "{}", e.message);
+        // an element type the server does not read
+        let e = load(&safe_ir("q"), "m", &Inputs::default(), &root, 1 << 20).unwrap_err();
+        assert_eq!(e.code, Some("E021"));
+        // the file changed: its sha256 is not the manifest's
+        let mut changed = file.clone();
+        *changed.last_mut().unwrap() ^= 1;
+        std::fs::write(root.join("d/w.safetensors"), &changed).unwrap();
+        let e = load(&safe_ir("w"), "m", &Inputs::default(), &root, 1 << 20).unwrap_err();
+        assert_eq!(e.code, Some("E020"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

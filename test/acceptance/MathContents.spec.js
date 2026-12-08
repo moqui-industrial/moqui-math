@@ -1,7 +1,8 @@
 /*
  * Phase 3, T7.2 (Language.md 8.6): the data files of `where in "dir" verified by "manifest"`, read by the server at
  * the run for what the inputs do not give, checked by sha256 against the manifest and the record's arrayChecksum
- * (E020, recorded in the MathModelRun) and by element type against the object's kind (E021).
+ * (E020, recorded in the MathModelRun) and by element type against the object's kind (E021). A tensor of a
+ * .safetensors file is loaded by its name, the file checked as a whole (2e (4)).
  */
 spec({
     setup() {
@@ -116,5 +117,77 @@ feature("a float file for an object of ℤ is E021", {
     then({ wrong }) {
         wrong.includes("E021")
         wrong.includes("q_w.npy holds float32")
+    }
+})
+
+// ---- a .safetensors file (groovy-math fixture: float32, float16 and bfloat16 tensors and their float64 values) ----
+
+const SAFE = "component://moqui-math/test/fixtures/groovy-math/safetensors/"
+
+// the float64 values of a little-endian .npy of <f8, flat
+function float64s(location) {
+    const stream = ec.resource.getLocationReference(location).openStream()
+    let b
+    try {
+        b = stream.readAllBytes()
+    } finally {
+        stream.close()
+    }
+    const view = new DataView(b.buffer, b.byteOffset, b.byteLength)
+    const start = 10 + view.getUint16(8, true)
+    return Array.from({ length: (b.length - start) / 8 }, (_, i) => view.getFloat64(start + 8 * i, true))
+}
+
+function safeModel(name) {
+    return [
+        "definition SafeWeights : LinearAlgebra, Inference",
+        "  let W ∈ ℝ^{3×4},  H ∈ ℝ^{2×5},  g ∈ ℝ^6",
+        "  Y ≔ W + W",
+        "  Z ≔ H + H",
+        "  z ≔ g + g",
+        "model safe_weights ≔ SafeWeights",
+        "  where in \"" + DIR + "safe/\" verified by \"config.json\":",
+        "    W ← \"fixture.safetensors\"[\"" + name + "\"],  H ← \"fixture.safetensors\"[\"block.weight_f16\"],",
+        "    g ← \"fixture.safetensors\"[\"block.weight_bf16\"]",
+        ""
+    ].join("\n")
+}
+
+function largest(got, expected) {
+    const a = [got].flat(Infinity)
+    if (a.length != expected.length) return Infinity
+    return a.reduce((worst, x, i) => Math.max(worst, Math.abs(x - 2 * expected[i])), 0)
+}
+
+feature("tensors of float32, float16 and bfloat16 are read from a .safetensors file by name; a missing name is E020", {
+    when() {
+        login("john.doe")
+        for (const file of ["config.json", "fixture.safetensors"]) {
+            const stream = ec.resource.getLocationReference(SAFE + file).openStream()
+            try {
+                ec.resource.getLocationReference(DATA + "safe/" + file).putStream(stream)
+            } finally {
+                stream.close()
+            }
+        }
+        const results = call("moqui.math.MathServices.run#MathModel", {
+            text: safeModel("block.weight_f32"), outputs: ["Y", "Z", "z"]
+        }).results
+        const missing = failure(() => call("moqui.math.MathServices.run#MathModel", {
+            text: safeModel("block.weight_f64"), outputs: ["Y"]
+        }))
+        return {
+            f32: largest(results.Y, float64s(SAFE + "expected_weight_f32.npy")),
+            f16: largest(results.Z, float64s(SAFE + "expected_weight_f16.npy")),
+            bf16: largest(results.z, float64s(SAFE + "expected_weight_bf16.npy")),
+            missing
+        }
+    },
+    then({ f32, f16, bf16, missing }) {
+        f32 == 0
+        f16 == 0
+        bf16 == 0
+        missing.includes("E020")
+        missing.includes("fixture.safetensors has no tensor block.weight_f64")
     }
 })

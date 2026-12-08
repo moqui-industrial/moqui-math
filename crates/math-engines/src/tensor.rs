@@ -165,6 +165,76 @@ pub fn read_safetensors(bytes: &[u8]) -> Result<HashMap<String, TensorData>, Str
     Ok(out)
 }
 
+/// The entry `name` of a `.safetensors` file: its `dtype`, its shape and its bytes; `None` when the file has none.
+fn safetensors_entry<'b>(bytes: &'b [u8], name: &str) -> Result<Option<(String, Vec<usize>, &'b [u8])>, String> {
+    if bytes.len() < 8 {
+        return Err("truncated safetensors header".into());
+    }
+    let header_len = u64::from_le_bytes(bytes[0..8].try_into().unwrap()) as usize;
+    let base = 8usize.checked_add(header_len).ok_or("truncated safetensors metadata")?;
+    if bytes.len() < base {
+        return Err("truncated safetensors metadata".into());
+    }
+    let meta: serde_json::Value =
+        serde_json::from_slice(&bytes[8..base]).map_err(|e| format!("invalid safetensors JSON: {e}"))?;
+    let Some(val) = meta.get(name).filter(|_| name != "__metadata__") else {
+        return Ok(None);
+    };
+    let dtype = val
+        .get("dtype")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| format!("missing dtype for `{name}`"))?;
+    let shape: Vec<usize> = val
+        .get("shape")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| format!("missing shape for `{name}`"))?
+        .iter()
+        .filter_map(|n| n.as_u64().map(|x| x as usize))
+        .collect();
+    let offsets = val
+        .get("data_offsets")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| format!("missing data_offsets for `{name}`"))?;
+    let start = offsets.first().and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+    let end = offsets.get(1).and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+    let raw = bytes
+        .get(base + start..base + end)
+        .ok_or_else(|| format!("out-of-bounds safetensors slice for `{name}`"))?;
+    Ok(Some((dtype.to_string(), shape, raw)))
+}
+
+/// The element kind and width of the tensor `name` of a `.safetensors` file, as `npy_element`; `None` when the file
+/// has no tensor of that name.
+pub fn safetensors_element(bytes: &[u8], name: &str) -> Result<Option<(char, usize)>, String> {
+    let Some((dtype, _, _)) = safetensors_entry(bytes, name)? else {
+        return Ok(None);
+    };
+    Ok(Some(match dtype.as_str() {
+        "F64" => ('f', 8),
+        "F32" => ('f', 4),
+        "F16" | "BF16" => ('f', 2),
+        "I64" => ('i', 8),
+        "I32" => ('i', 4),
+        other => return Err(format!("unsupported dtype `{other}`")),
+    }))
+}
+
+/// The tensor `name` of a `.safetensors` file, only that one decoded.
+pub fn read_safetensors_tensor(bytes: &[u8], name: &str) -> Result<TensorData, String> {
+    let (dtype, shape, raw) =
+        safetensors_entry(bytes, name)?.ok_or_else(|| format!("no tensor `{name}` in the file"))?;
+    let descr = match dtype.as_str() {
+        "F64" => "<f8",
+        "F32" => "<f4",
+        "F16" => "<f2",
+        "BF16" => "bf16",
+        "I64" => "<i8",
+        "I32" => "<i4",
+        other => return Err(format!("unsupported safetensors dtype `{other}`")),
+    };
+    TensorData::new(shape, decode_typed_bytes(descr, raw)?)
+}
+
 fn decode_typed_bytes(descr: &str, raw: &[u8]) -> Result<Vec<f64>, String> {
     match descr {
         "<f8" | "f8" => Ok(raw

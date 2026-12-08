@@ -1,0 +1,1 @@
+M028 7:5 `fixture.safetensors` holds several tensors: name the one to load, as `"fixture.safetensors"["name"]`

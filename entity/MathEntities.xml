@@ -486,6 +486,9 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="vectorId" type="id" not-null="true"/>
         <field name="contentLocation" type="text-medium"/>
         <field name="contentKey" type="text-medium"/>
+        <field name="manifestLocation" type="text-medium">
+            <description>The manifest under data-root that gives the sha256 of the file at contentLocation, a JSON
+                object of sha256 by file name (Language.md 8.6).</description></field>
         <field name="contentTypeEnumId" type="id"/>
         <field name="arrayChecksum" type="text-medium">
             <description>Checksum of the array bytes as algorithm:hex (sha256:… needs 71 characters). Filled and checked
@@ -667,6 +670,9 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="matrixId" type="id" not-null="true"/>
         <field name="contentLocation" type="text-medium"/>
         <field name="contentKey" type="text-medium"/>
+        <field name="manifestLocation" type="text-medium">
+            <description>The manifest under data-root that gives the sha256 of the file at contentLocation, a JSON
+                object of sha256 by file name (Language.md 8.6).</description></field>
         <field name="contentTypeEnumId" type="id"/>
         <field name="arrayChecksum" type="text-medium">
             <description>Checksum of the array bytes as algorithm:hex (sha256:… needs 71 characters). Filled and checked
@@ -882,6 +888,9 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="tensorId" type="id" not-null="true"/>
         <field name="contentLocation" type="text-medium"/>
         <field name="contentKey" type="text-medium"/>
+        <field name="manifestLocation" type="text-medium">
+            <description>The manifest under data-root that gives the sha256 of the file at contentLocation, a JSON
+                object of sha256 by file name (Language.md 8.6).</description></field>
         <field name="contentTypeEnumId" type="id"/>
         <field name="arrayChecksum" type="text-medium">
             <description>Checksum of the array bytes as algorithm:hex (sha256:… needs 71 characters). Filled and checked

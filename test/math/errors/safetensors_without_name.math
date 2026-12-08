@@ -1,0 +1,7 @@
+definition SafeNoName : DeepLearningModel, Inference
+  let W ∈ ℝ^{3×4}
+  y ≔ W
+
+model safe_no_name ≔ SafeNoName
+  where in "models/safe/" verified by "config.json":
+    W ← "fixture.safetensors"
