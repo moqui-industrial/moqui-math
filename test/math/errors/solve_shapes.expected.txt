@@ -1,0 +1,2 @@
+M004 4:9 `\` needs as many rows on both sides: A has 3, B 2
+M004 5:9 `\` with fewer equations than unknowns: A is 2 × 3

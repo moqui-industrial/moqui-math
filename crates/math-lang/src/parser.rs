@@ -1781,6 +1781,7 @@ impl<'a> Parser<'a> {
             TokenKind::SetDiff => (BinOp::SetDiff, 9, 10, true),
             TokenKind::Star => (BinOp::Mul, 11, 12, true),
             TokenKind::Slash => (BinOp::Div, 11, 12, true),
+            TokenKind::Backslash => (BinOp::Solve, 11, 12, true),
             TokenKind::Dot => (BinOp::Dot, 11, 12, true),
             TokenKind::Cross => (BinOp::Cross, 11, 12, true),
             TokenKind::Outer => (BinOp::Outer, 11, 12, true),

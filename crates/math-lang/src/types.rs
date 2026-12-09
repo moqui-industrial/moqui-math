@@ -113,6 +113,51 @@ pub fn check_matmul(lhs: &MathType, rhs: &MathType) -> Result<MathType, String> 
     }
 }
 
+/// `A \ B` (Language.md 8.4): B a vector or a matrix of A's rows, A with no fewer rows than columns; the result has
+/// A's columns as rows, and B's columns.
+pub fn check_solve(lhs: &MathType, rhs: &MathType) -> Result<MathType, crate::diag::Text> {
+    let MathType::Matrix { rows, cols, .. } = lhs else {
+        return Ok(MathType::Unknown);
+    };
+    let (b_rows, out) = match rhs {
+        MathType::Vector { len, .. } => (
+            len,
+            MathType::Vector {
+                len: cols.clone(),
+                unit: None,
+            },
+        ),
+        MathType::Matrix { rows: r, cols: c, .. } => (
+            r,
+            MathType::Matrix {
+                rows: cols.clone(),
+                cols: c.clone(),
+                unit: None,
+            },
+        ),
+        _ => return Ok(MathType::Unknown),
+    };
+    if let (Dim::Known(m), Dim::Known(b)) = (rows, b_rows)
+        && m != b
+    {
+        return Err(crate::diag::text!(
+            "`\\` needs as many rows on both sides: A has ${rows}, B ${b_rows}",
+            rows = *m,
+            b_rows = *b
+        ));
+    }
+    if let (Dim::Known(m), Dim::Known(n)) = (rows, cols)
+        && m < n
+    {
+        return Err(crate::diag::text!(
+            "`\\` with fewer equations than unknowns: A is ${rows} × ${cols}",
+            rows = *m,
+            cols = *n
+        ));
+    }
+    Ok(out)
+}
+
 fn dim_str(d: &Dim) -> String {
     match d {
         Dim::Known(n) => n.to_string(),

@@ -1,0 +1,7 @@
+definition Shapes : LinearAlgebra, Analysis
+  let A ∈ ℝ^{3×3},  W ∈ ℝ^{2×3}
+  let b ∈ ℝ^2
+  x ≔ A \ b
+  y ≔ W \ b
+
+model shapes ≔ Shapes

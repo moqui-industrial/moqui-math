@@ -108,6 +108,8 @@ pub enum NotDecomposable {
     NotSymmetric,
     NotPositiveDefinite,
     ZeroPivot,
+    Singular,
+    DependentColumns,
 }
 
 impl NotDecomposable {
@@ -117,6 +119,10 @@ impl NotDecomposable {
             Self::NotSymmetric => crate::text!("the matrix is not symmetric"),
             Self::NotPositiveDefinite => crate::text!("the matrix is not positive definite"),
             Self::ZeroPivot => crate::text!("a zero pivot: the matrix has no LDLᵀ without pivoting"),
+            Self::Singular => crate::text!("the matrix is singular"),
+            Self::DependentColumns => {
+                crate::text!("the columns of the matrix are dependent: no unique least-squares solution")
+            }
         }
     }
 }
@@ -138,6 +144,125 @@ fn symmetric(t: &TensorData) -> bool {
     let n = t.shape[0];
     let scale = t.data.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
     (0..n).all(|i| (0..i).all(|j| (t.data[i * n + j] - t.data[j * n + i]).abs() <= 1e-12 * scale))
+}
+
+/// `A \ B`, `A⁻¹`, `A†` for the walk of the DAG ([`crate::eval::LinAlg`], Language.md 8.4): LU for a square A, QR
+/// least squares for a tall one, the thin SVD for the pseudoinverse.
+pub fn linear_algebra(ty: &str, args: &[TensorData]) -> Result<TensorData, (Option<&'static str>, crate::Text)> {
+    let e023 = |why: NotDecomposable| (Some("E023"), why.text());
+    if args.iter().any(|t| t.data.iter().any(|x| !x.is_finite())) {
+        return Err(e023(NotDecomposable::NotFinite));
+    }
+    let a = &args[0];
+    if a.shape.len() != 2 {
+        return Err((
+            None,
+            crate::text!(
+                "A must be a matrix: its shape is ${shape}",
+                shape = format!("{:?}", a.shape)
+            ),
+        ));
+    }
+    let (m, n) = (a.shape[0], a.shape[1]);
+    let ma = to_faer_mat(a).map_err(|_| e023(NotDecomposable::NotFinite))?;
+    let lu_of = || -> Result<faer::linalg::solvers::PartialPivLu<f64>, (Option<&'static str>, crate::Text)> {
+        if m != n {
+            return Err((
+                None,
+                crate::text!("A must be square: it is ${rows} × ${cols}", rows = m, cols = n),
+            ));
+        }
+        let lu = ma.partial_piv_lu();
+        let u = lu.U();
+        if (0..n).any(|i| u[(i, i)] == 0.0) {
+            return Err(e023(NotDecomposable::Singular));
+        }
+        Ok(lu)
+    };
+    let out = match ty {
+        "TtMatrixInverse" => from_faer_mat(&lu_of()?.solve(Mat::<f64>::identity(n, n))),
+        "TtMatrixPseudoInverse" => {
+            let svd = ma.thin_svd().map_err(|_| e023(NotDecomposable::NotFinite))?;
+            let s: Vec<f64> = svd.S().column_vector().iter().copied().collect();
+            let smax = s.iter().fold(0.0_f64, |x, y| x.max(*y));
+            // numpy's pinv: singular values up to max(m, n) · ε · σ_max count as 0
+            let tol = m.max(n) as f64 * f64::EPSILON * smax;
+            let (u, v) = (svd.U(), svd.V());
+            // A† = V Σ⁺ Uᵀ, n × m
+            let p = Mat::from_fn(n, m, |i, j| {
+                (0..s.len())
+                    .filter(|&k| s[k] > tol)
+                    .map(|k| v[(i, k)] * u[(j, k)] / s[k])
+                    .sum()
+            });
+            from_faer_mat(&p)
+        }
+        "TtTensorSolve" => {
+            let b = &args[1];
+            let (b_rows, b_cols) = match b.shape.as_slice() {
+                [r] => (*r, None),
+                [r, c] => (*r, Some(*c)),
+                other => {
+                    return Err((
+                        None,
+                        crate::text!(
+                            "B must be a vector or a matrix: its shape is ${shape}",
+                            shape = format!("{other:?}")
+                        ),
+                    ));
+                }
+            };
+            if b_rows != m {
+                return Err((
+                    None,
+                    crate::text!(
+                        "`\\` needs as many rows on both sides: A has ${rows}, B ${b_rows}",
+                        rows = m,
+                        b_rows
+                    ),
+                ));
+            }
+            if m < n {
+                return Err((
+                    None,
+                    crate::text!(
+                        "`\\` with fewer equations than unknowns: A is ${rows} × ${cols}",
+                        rows = m,
+                        cols = n
+                    ),
+                ));
+            }
+            let p = b_cols.unwrap_or(1);
+            let mb = Mat::from_fn(m, p, |i, j| b.data[i * p + j]);
+            let x = if m == n {
+                lu_of()?.solve(&mb)
+            } else {
+                let qr = ma.qr();
+                let r = qr.thin_R();
+                // numpy's matrix_rank: |rᵢᵢ| up to max(m, n) · ε · max |rⱼⱼ| counts as 0
+                let rmax = (0..n).fold(0.0_f64, |x, i| x.max(r[(i, i)].abs()));
+                if (0..n).any(|i| r[(i, i)].abs() <= m.max(n) as f64 * f64::EPSILON * rmax) {
+                    return Err(e023(NotDecomposable::DependentColumns));
+                }
+                faer::linalg::solvers::SolveLstsq::solve_lstsq(&qr, &mb)
+            };
+            let mut x = from_faer_mat(&x);
+            if b_cols.is_none() {
+                x.shape = vec![n];
+            }
+            x
+        }
+        _ => {
+            return Err((
+                None,
+                crate::text!("${operation} is not linear algebra", operation = ty.to_string()),
+            ));
+        }
+    };
+    if out.data.iter().any(|x| !x.is_finite()) {
+        return Err(e023(NotDecomposable::Singular));
+    }
+    Ok(out)
 }
 
 /// The factors of a decomposition of `a`, by their `MatrixDecomposition` field (Language.md 8.4); `None` for a type
@@ -290,6 +415,9 @@ pub const FAER_OPERATIONS: &[&str] = &[
     "TtCholeskyDecomp",
     "TtLDLDecomp",
     "TtEigh",
+    "TtTensorSolve",
+    "TtMatrixInverse",
+    "TtMatrixPseudoInverse",
 ];
 
 struct FaerPlan {
@@ -316,6 +444,7 @@ impl crate::Plan for FaerPlan {
         };
         let mut ev: Eval<'_, '_, f64> = Eval::new(&view);
         ev.stop = Some(budget.stop.clone());
+        ev.linalg = Some(linear_algebra);
         let mut factors: HashMap<String, TensorData> = HashMap::new();
         for t in view.linked_transformations() {
             let ty = view

@@ -396,6 +396,7 @@ pub enum BinOp {
     Sub,
     Mul, // juxtaposition or *
     Div,
+    Solve,    // \ : `A \ b` solves A x = b
     Dot,      // ·
     Cross,    // ×
     Outer,    // ⊗

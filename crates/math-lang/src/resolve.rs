@@ -418,6 +418,13 @@ fn infer_expr(
                         MathType::Unknown
                     }
                 },
+                BinOp::Solve => match crate::types::check_solve(&lt, &rt) {
+                    Ok(t) => t,
+                    Err(msg) => {
+                        diags.push(Diagnostic::new(codes::SHAPE_MISMATCH, file, *span, msg));
+                        MathType::Unknown
+                    }
+                },
                 BinOp::Add | BinOp::Sub => {
                     if !units_compatible(lt.unit(), rt.unit()) {
                         let op_str = if *op == BinOp::Add { "+" } else { "−" };

@@ -593,6 +593,10 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorSplit",
 ];
 
+/// The linear algebra an engine lends to the walk (Language.md 8.4): `TtTensorSolve` (A, B), `TtMatrixInverse` and
+/// `TtMatrixPseudoInverse` (A). The error is a code (`E023`) or none for shapes that do not fit (`E014`), and its text.
+pub type LinAlg = fn(&str, &[TensorData]) -> Result<TensorData, (Option<&'static str>, Text)>;
+
 /// One walk of a model's DAG.
 pub struct Eval<'v, 'a, T: Elem> {
     pub view: &'v ModelView<'a>,
@@ -601,6 +605,8 @@ pub struct Eval<'v, 'a, T: Elem> {
     pub overrides: HashMap<String, Tens<T>>,
     /// Checked before each transformation: a run out of time or cancelled stops there.
     pub stop: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    /// Set by an engine that solves linear systems (faer); without it those operations are `E013`.
+    pub linalg: Option<LinAlg>,
     cache: HashMap<String, Tens<T>>,
 }
 
@@ -610,6 +616,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             view,
             overrides: HashMap::new(),
             stop: None,
+            linalg: None,
             cache: HashMap::new(),
         }
     }
@@ -791,6 +798,33 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtTensorSin" => unary(self, Func::Sin),
             "TtTensorTanh" => unary(self, Func::Tanh),
             "TtTensorAbs" => unary(self, Func::Abs),
+            "TtTensorSolve" | "TtMatrixInverse" | "TtMatrixPseudoInverse" => {
+                let args = if ttype == "TtTensorSolve" {
+                    vec![need(left, "TotLeft")?, need(right, "TotRight")?]
+                } else {
+                    vec![need(single, "TotSingle")?]
+                };
+                let Some(linalg) = self.linalg else {
+                    return e(Err(text!("this engine does not solve linear systems (MmsmFaer does)")));
+                };
+                let mut values = Vec::new();
+                for a in &args {
+                    let v = self.operand(a)?;
+                    values.push(
+                        v.to_f64()
+                            .ok_or_else(|| MathError::at("an operand that is not numeric", id))?,
+                    );
+                }
+                match linalg(&ttype, &values) {
+                    Ok(t) => Ok(Tens::from_f64(&t)),
+                    Err((None, m)) => Err(shape(m)),
+                    Err((Some(code), m)) => Err(MathError::coded(
+                        code,
+                        text!("Transformation ${id} (${operation}): ${problem}", id, operation = ttype, problem = @m),
+                        id,
+                    )),
+                }
+            }
             "TtMatrixProduct" => {
                 let a = self.operand(&need(left, "TotLeft")?)?;
                 let b = self.operand(&need(right, "TotRight")?)?;

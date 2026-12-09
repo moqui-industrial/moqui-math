@@ -2426,6 +2426,12 @@ impl<'a> Lowerer<'a> {
                     vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
                 )
             }
+            BinOp::Solve => self.op(
+                id,
+                parent,
+                "TtTensorSolve",
+                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+            ),
             BinOp::Div => self.op(
                 id,
                 parent,
@@ -3499,6 +3505,8 @@ impl<'a> Lowerer<'a> {
                     BinOp::Add | BinOp::Sub | BinOp::Hadamard | BinOp::Div => broadcast(&l, &r),
                     BinOp::Conv => r,
                     BinOp::Pow => l,
+                    // A \ B: A's columns, then B's (Language.md 8.4)
+                    BinOp::Solve => l.get(1).cloned().into_iter().chain(r.get(1).cloned()).collect(),
                     BinOp::Outer => [l, r].concat(),
                     _ => Vec::new(),
                 }
@@ -3511,6 +3519,15 @@ impl<'a> Lowerer<'a> {
             },
             ExprAst::Postfix {
                 op: PostfixOp::Transpose,
+                expr,
+                ..
+            } => {
+                let mut s = self.shape_of(expr);
+                s.reverse();
+                s
+            }
+            ExprAst::Postfix {
+                op: PostfixOp::PseudoInv,
                 expr,
                 ..
             } => {

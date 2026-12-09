@@ -50,18 +50,21 @@ Method `MmsmDirect`. Dense linear algebra: the decompositions the model states a
 `MatrixDecomposition` factors (Language.md 8.4): `TtSvd` and `TtSvdTruncated` (thin SVD; U, Σ, Vᵀ and
 `rankApproximation`), `TtLuDecomp` (partial pivoting, the row exchanges in L), `TtQrDecomp` (thin Householder QR),
 `TtCholeskyDecomp` (LLᵀ), `TtLDLDecomp` (LDLᵀ without pivoting), `TtEigh` (self-adjoint eigendecomposition,
-eigenvalues nondecreasing). The rest of the DAG is read by the reference executor with the factors in place of
-their matrices. A matrix a decomposition cannot take (not symmetric, not positive definite, a zero pivot, not
-finite) is `E023`. A decomposition faer does not have (`TtTensorDecomp`, Tucker) is refused at compile. Not used
+eigenvalues nondecreasing). It also lends the reference executor its linear algebra: `TtTensorSolve` (`A \ B`:
+partial-pivoting LU for a square A, Householder QR least squares for a tall one), `TtMatrixInverse` (LU) and
+`TtMatrixPseudoInverse` (thin SVD, numpy's cut-off). The rest of the DAG is read by the reference executor with the
+factors in place of their matrices. A matrix a decomposition cannot take (not symmetric, not positive definite, a zero pivot, not
+finite, a singular system, dependent columns of a least-squares system) is `E023`. A decomposition faer does not have (`TtTensorDecomp`, Tucker) is refused at compile. Not used
 yet: full-pivoting LU, column-pivoting QR, Bunch–Kaufman LBLᵀ, the non-symmetric eigendecomposition (complex
-values). Tests: `faer_*` and `a_matrix_a_decomposition_cannot_take_is_e023` in `tests/engines.rs`, against LAPACK
-(numpy/scipy) values.
+values). Tests: `faer_*`, `a_matrix_a_decomposition_cannot_take_is_e023` and `a_singular_system_is_e023_*` in
+`tests/engines.rs`, against LAPACK (numpy/scipy) values.
 
 Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
 `TtMatrixProduct`, `TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`,
 `TtAffine`, `TtNorm`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`,
-`TtSvd`, `TtSvdTruncated`, `TtLuDecomp`, `TtQrDecomp`, `TtCholeskyDecomp`, `TtLDLDecomp`, `TtEigh`
+`TtSvd`, `TtSvdTruncated`, `TtLuDecomp`, `TtQrDecomp`, `TtCholeskyDecomp`, `TtLDLDecomp`, `TtEigh`, `TtTensorSolve`,
+`TtMatrixInverse`, `TtMatrixPseudoInverse`
 
 ### `MmsmClarabel`
 

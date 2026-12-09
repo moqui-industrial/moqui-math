@@ -80,6 +80,7 @@ pub enum TokenKind {
     SetDiff,    // ∖
     Transpose,  // ᵀ / '
     Inverse,    // ⁻¹
+    Backslash,  // \ (left division, `A \ b`)
     PseudoInv,  // †
     Bang,       // !
     Sqrt,       // √
@@ -458,6 +459,11 @@ impl<'a> Lexer<'a> {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::Slash, sp);
+                }
+                '\\' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Backslash, sp);
                 }
                 '^' => {
                     let sp = self.span();

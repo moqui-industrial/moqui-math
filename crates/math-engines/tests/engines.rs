@@ -698,6 +698,92 @@ fn a_matrix_a_decomposition_cannot_take_is_e023() {
     assert!(err.message.contains("does not run TtCholeskyDecomp"), "{}", err.message);
 }
 
+/// Phase 3, 2-ter c (2): `A \ B`, `A⁻¹`, `A†` (Language.md 8.4) against numpy (`solve`, `inv`, `lstsq`, `pinv`),
+/// whose values are these fractions.
+const SYSTEMS: &str = "definition Systems : LinearAlgebra, Analysis
+
+  let A = [ 4 1 2
+            1 5 3
+            2 3 6 ]
+  let B = [ 1 2
+            3 4
+            5 6 ]
+  let C = [ 0 2 1
+            1 1 0
+            3 0 1 ]
+  let E = [ 1 0
+            0 1
+            1 1 ]
+  let S = [ 1 2
+            2 4 ]
+  let b, y ∈ ℝ^3
+  x  ≔ A \\ b
+  X  ≔ C \\ E
+  Cᵢ ≔ C⁻¹
+  z  ≔ B \\ y
+  Bp ≔ B†
+  Sp ≔ S†
+
+model systems ≔ Systems
+  where b = (1, 2, 3),  y = (1, 2, 2)
+";
+
+#[test]
+fn faer_solves_inverts_and_pseudo_inverts_as_numpy() {
+    let out = run_on(
+        "MmsmFaer",
+        SYSTEMS,
+        Inputs::default(),
+        &["x", "X", "Cᵢ", "z", "Bp", "Sp"],
+    )
+    .unwrap();
+    let t = |n: &str| (out.tensors[n].shape.clone(), out.tensors[n].data.clone());
+    let (shape, x) = t("x");
+    assert_eq!(shape, vec![3]);
+    assert_close("x", &x, &[0., 1. / 7., 3. / 7.], 1e-15);
+    let (shape, xx) = t("X");
+    assert_eq!(shape, vec![3, 2]);
+    assert_close("X", &xx, &[0., 0.6, 0., 0.4, 1., -0.8], 1e-15);
+    assert_close(
+        "C⁻¹",
+        &t("Cᵢ").1,
+        &[-0.2, 0.4, 0.2, 0.2, 0.6, -0.2, 0.6, -1.2, 0.4],
+        1e-15,
+    );
+    // least squares: B has more rows than columns
+    assert_close("z", &t("z").1, &[-2. / 3., 11. / 12.], 1e-14);
+    let (shape, bp) = t("Bp");
+    assert_eq!(shape, vec![2, 3]);
+    let numpy: Vec<f64> = [-16., -4., 8., 13., 4., -5.].iter().map(|v| v / 12.).collect();
+    assert_close("B†", &bp, &numpy, 1e-14);
+    // rank 1: the pseudoinverse is Sᵀ / ‖S‖_F² = S / 25
+    assert_close("S†", &t("Sp").1, &[0.04, 0.08, 0.08, 0.16], 1e-15);
+}
+
+#[test]
+fn a_singular_system_is_e023_and_another_engine_refuses_it() {
+    let src = "definition Sing : LinearAlgebra, Analysis\n\n  let S = [ 1 2\n            2 4 ]\n  let b ∈ ℝ^2\n  x ≔ S \\ b\n  Sᵢ ≔ S⁻¹\n\nmodel sing ≔ Sing\n  where b = (1, 2)\n";
+    for name in ["x", "Sᵢ"] {
+        let err = run_on("MmsmFaer", src, Inputs::default(), &[name]).unwrap_err();
+        assert_eq!(err.code, Some("E023"), "{name}: {err:?}");
+        assert!(
+            err.text.to_string().ends_with(": the matrix is singular"),
+            "{}",
+            err.text
+        );
+    }
+    let tall = "definition Dep : LinearAlgebra, Analysis\n\n  let D = [ 1 2\n            2 4\n            3 6 ]\n  let y ∈ ℝ^3\n  z ≔ D \\ y\n\nmodel dep ≔ Dep\n  where y = (1, 2, 3)\n";
+    let err = run_on("MmsmFaer", tall, Inputs::default(), &["z"]).unwrap_err();
+    assert_eq!(err.code, Some("E023"));
+    assert!(
+        err.text.to_string().ends_with("no unique least-squares solution"),
+        "{}",
+        err.text
+    );
+    let err = run_on("MmsmReference", SYSTEMS, Inputs::default(), &["x"]).unwrap_err();
+    assert!(err.message.contains("does not run TtTensorSolve"), "{}", err.message);
+}
+
 // ── Sets without members (phase 2, section 3) ──────────────────────────────────────────────────────────────────────
 
 /// test/math/production_plan.math without its where: J and I come from the run.
