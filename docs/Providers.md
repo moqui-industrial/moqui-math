@@ -46,16 +46,22 @@ Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTenso
 
 ### `MmsmFaer`
 
-Method `MmsmDirect`. Dense linear algebra: the decompositions the model states are computed by faer
-(`TtSvdTruncated` with its `MatrixDecomposition` factors U, Σ, Vᵀ and `rankApproximation`), and the rest of the DAG
-is read by the reference executor with the factors in place of their matrices. A decomposition faer does not have
-(`TtTensorDecomp`, Tucker) is refused at compile. Tests: `faer_*` in `tests/engines.rs`.
+Method `MmsmDirect`. Dense linear algebra: the decompositions the model states are computed by faer, each with its
+`MatrixDecomposition` factors (Language.md 8.4): `TtSvd` and `TtSvdTruncated` (thin SVD; U, Σ, Vᵀ and
+`rankApproximation`), `TtLuDecomp` (partial pivoting, the row exchanges in L), `TtQrDecomp` (thin Householder QR),
+`TtCholeskyDecomp` (LLᵀ), `TtLDLDecomp` (LDLᵀ without pivoting), `TtEigh` (self-adjoint eigendecomposition,
+eigenvalues nondecreasing). The rest of the DAG is read by the reference executor with the factors in place of
+their matrices. A matrix a decomposition cannot take (not symmetric, not positive definite, a zero pivot, not
+finite) is `E023`. A decomposition faer does not have (`TtTensorDecomp`, Tucker) is refused at compile. Not used
+yet: full-pivoting LU, column-pivoting QR, Bunch–Kaufman LBLᵀ, the non-symmetric eigendecomposition (complex
+values). Tests: `faer_*` and `a_matrix_a_decomposition_cannot_take_is_e023` in `tests/engines.rs`, against LAPACK
+(numpy/scipy) values.
 
 Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
 `TtMatrixProduct`, `TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`,
 `TtAffine`, `TtNorm`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`,
-`TtSvdTruncated`
+`TtSvd`, `TtSvdTruncated`, `TtLuDecomp`, `TtQrDecomp`, `TtCholeskyDecomp`, `TtLDLDecomp`, `TtEigh`
 
 ### `MmsmClarabel`
 

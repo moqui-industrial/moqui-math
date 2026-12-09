@@ -611,6 +611,13 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration description="SVD V Matrix" enumId="MpSvdV" enumTypeId="MatrixPurpose"/>
             <moqui.basic.Enumeration description="LU L Matrix" enumId="MpLuL" enumTypeId="MatrixPurpose"/>
             <moqui.basic.Enumeration description="LU U Matrix" enumId="MpLuU" enumTypeId="MatrixPurpose"/>
+            <moqui.basic.Enumeration description="QR Q Matrix" enumId="MpQrQ" enumTypeId="MatrixPurpose"/>
+            <moqui.basic.Enumeration description="QR R Matrix" enumId="MpQrR" enumTypeId="MatrixPurpose"/>
+            <moqui.basic.Enumeration description="Cholesky L Matrix" enumId="MpCholL" enumTypeId="MatrixPurpose"/>
+            <moqui.basic.Enumeration description="LDLᵗ L Matrix" enumId="MpLdlL" enumTypeId="MatrixPurpose"/>
+            <moqui.basic.Enumeration description="LDLᵗ D Matrix" enumId="MpLdlD" enumTypeId="MatrixPurpose"/>
+            <moqui.basic.Enumeration description="Eigenvalues (diagonal Λ)" enumId="MpEigValues" enumTypeId="MatrixPurpose"/>
+            <moqui.basic.Enumeration description="Eigenvectors (columns of V)" enumId="MpEigVectors" enumTypeId="MatrixPurpose"/>
             <moqui.basic.Enumeration description="Dynamic State Transition Matrix (A)" enumId="MpState" enumTypeId="MatrixPurpose"/>
             <moqui.basic.Enumeration description="Control Input Matrix (B)" enumId="MpInput" enumTypeId="MatrixPurpose"/>
             <moqui.basic.Enumeration description="Measurement Output Matrix (C)" enumId="MpOutput" enumTypeId="MatrixPurpose"/>

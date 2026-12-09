@@ -101,13 +101,133 @@ pub fn unsupported_decomposition(name: &str) -> Result<(), String> {
     Err(format!("decomposition `{name}` not supported by faer"))
 }
 
-/// `MmsmFaer`: dense linear algebra. The decompositions the model states (`TtSvdTruncated`, with its
-/// `MatrixDecomposition` factors) are computed by faer; the rest of the DAG is read by [`crate::eval::Eval`] with
+/// Why a matrix cannot be decomposed as asked (`E023`, Language.md 8.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotDecomposable {
+    NotFinite,
+    NotSymmetric,
+    NotPositiveDefinite,
+    ZeroPivot,
+}
+
+impl NotDecomposable {
+    pub fn text(self) -> crate::Text {
+        match self {
+            Self::NotFinite => crate::text!("the matrix has a value that is not finite"),
+            Self::NotSymmetric => crate::text!("the matrix is not symmetric"),
+            Self::NotPositiveDefinite => crate::text!("the matrix is not positive definite"),
+            Self::ZeroPivot => crate::text!("a zero pivot: the matrix has no LDLᵀ without pivoting"),
+        }
+    }
+}
+
+fn diagonal(values: &[f64]) -> TensorData {
+    let n = values.len();
+    let mut data = vec![0.0; n * n];
+    for (i, v) in values.iter().enumerate() {
+        data[i * n + i] = *v;
+    }
+    TensorData {
+        shape: vec![n, n],
+        data,
+    }
+}
+
+/// |aᵢⱼ − aⱼᵢ| ≤ 1e-12 · max |aᵢⱼ| (Language.md 8.4).
+fn symmetric(t: &TensorData) -> bool {
+    let n = t.shape[0];
+    let scale = t.data.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+    (0..n).all(|i| (0..i).all(|j| (t.data[i * n + j] - t.data[j * n + i]).abs() <= 1e-12 * scale))
+}
+
+/// The factors of a decomposition of `a`, by their `MatrixDecomposition` field (Language.md 8.4); `None` for a type
+/// faer does not decompose.
+#[allow(clippy::type_complexity)]
+pub fn decompose(
+    ty: &str,
+    a: &TensorData,
+    rank: Option<usize>,
+) -> Option<Result<Vec<(&'static str, TensorData)>, NotDecomposable>> {
+    if !DECOMPOSITIONS.contains(&ty) {
+        return None;
+    }
+    if a.data.iter().any(|x| !x.is_finite()) {
+        return Some(Err(NotDecomposable::NotFinite));
+    }
+    let needs_symmetry = matches!(ty, "TtCholeskyDecomp" | "TtLDLDecomp" | "TtEigh");
+    if needs_symmetry && !symmetric(a) {
+        return Some(Err(NotDecomposable::NotSymmetric));
+    }
+    let m = to_faer_mat(a).ok()?;
+    Some(match ty {
+        "TtSvd" | "TtSvdTruncated" => svd(a, rank).map_err(|_| NotDecomposable::NotFinite).map(|out| {
+            let sigma = diagonal(&out.s);
+            vec![
+                ("leftMatrixId", out.u),
+                ("diagMatrixId", sigma),
+                ("rightMatrixId", out.vt),
+            ]
+        }),
+        "TtLuDecomp" => {
+            let lu = m.partial_piv_lu();
+            // P A = L₀ U: the row exchanges go into L, so that A = (Pᵀ L₀) U
+            let l = lu.P().inverse() * lu.L();
+            Ok(vec![
+                ("leftMatrixId", from_faer_mat(&l)),
+                ("rightMatrixId", from_faer_mat(&lu.U().to_owned())),
+            ])
+        }
+        "TtQrDecomp" => {
+            let qr = m.qr();
+            Ok(vec![
+                ("leftMatrixId", from_faer_mat(&qr.compute_thin_Q())),
+                ("rightMatrixId", from_faer_mat(&qr.thin_R().to_owned())),
+            ])
+        }
+        "TtCholeskyDecomp" => m
+            .llt(faer::Side::Lower)
+            .map(|llt| vec![("leftMatrixId", from_faer_mat(&llt.L().to_owned()))])
+            .map_err(|_| NotDecomposable::NotPositiveDefinite),
+        "TtLDLDecomp" => m
+            .ldlt(faer::Side::Lower)
+            .map(|ldl| {
+                let d: Vec<f64> = ldl.D().column_vector().iter().copied().collect();
+                vec![
+                    ("leftMatrixId", from_faer_mat(&ldl.L().to_owned())),
+                    ("diagMatrixId", diagonal(&d)),
+                ]
+            })
+            .map_err(|_| NotDecomposable::ZeroPivot),
+        "TtEigh" => m
+            .self_adjoint_eigen(faer::Side::Lower)
+            .map(|e| {
+                let w: Vec<f64> = e.S().column_vector().iter().copied().collect();
+                vec![
+                    ("diagMatrixId", diagonal(&w)),
+                    ("leftMatrixId", from_faer_mat(&e.U().to_owned())),
+                ]
+            })
+            .map_err(|_| NotDecomposable::NotFinite),
+        _ => return None,
+    })
+}
+
+/// `MmsmFaer`: dense linear algebra. The decompositions the model states (`TtSvd`, `TtSvdTruncated`, `TtLuDecomp`,
+/// `TtQrDecomp`, `TtCholeskyDecomp`, `TtLDLDecomp`, `TtEigh`, with their `MatrixDecomposition` factors) are computed
+/// by faer; the rest of the DAG is read by [`crate::eval::Eval`] with
 /// the factors in place of their matrices. A decomposition faer does not have is an error that names it.
 pub struct FaerProvider;
 
 /// Decompositions faer computes; any other `Tt…Decomp` is refused at compile time.
-const DECOMPOSITIONS: &[&str] = &["TtSvdTruncated"];
+const DECOMPOSITIONS: &[&str] = &[
+    "TtSvd",
+    "TtSvdTruncated",
+    "TtLuDecomp",
+    "TtQrDecomp",
+    "TtCholeskyDecomp",
+    "TtLDLDecomp",
+    "TtEigh",
+];
 
 impl crate::MathProvider for FaerProvider {
     fn engine(&self) -> &'static str {
@@ -163,7 +283,13 @@ pub const FAER_OPERATIONS: &[&str] = &[
     "TtMatrixUpperTriang",
     "TtMatrixBandExtract",
     "TtBlockMatrixExtr",
+    "TtSvd",
     "TtSvdTruncated",
+    "TtLuDecomp",
+    "TtQrDecomp",
+    "TtCholeskyDecomp",
+    "TtLDLDecomp",
+    "TtEigh",
 ];
 
 struct FaerPlan {
@@ -197,43 +323,45 @@ impl crate::Plan for FaerPlan {
                 .and_then(|a| a.get("transformationTypeEnumId"))
                 .cloned()
                 .unwrap_or_default();
-            if ty.ends_with("Decomp") && !DECOMPOSITIONS.contains(&ty.as_str()) {
-                // computed only if an output needs it: checked below
+            if !DECOMPOSITIONS.contains(&ty.as_str()) {
+                // another decomposition is refused below if an output needs it
                 continue;
             }
-            if ty != "TtSvdTruncated" {
-                continue;
-            }
-            let d = view
-                .record("moqui.math.MatrixDecomposition", &t)
-                .ok_or_else(|| MathError::at("TtSvdTruncated without a MatrixDecomposition", &t))?;
-            let op = view
-                .operands(&t)
-                .first()
-                .cloned()
-                .ok_or_else(|| MathError::at("TtSvdTruncated without an operand", &t))?;
+            let d = view.record("moqui.math.MatrixDecomposition", &t).ok_or_else(|| {
+                MathError::at(
+                    crate::text!("${operation} without a MatrixDecomposition", operation = ty.clone()),
+                    &t,
+                )
+            })?;
+            let op = view.operands(&t).first().cloned().ok_or_else(|| {
+                MathError::at(
+                    crate::text!("${operation} without an operand", operation = ty.clone()),
+                    &t,
+                )
+            })?;
             let a = ev
                 .operand(&op)?
                 .to_f64()
                 .ok_or_else(|| MathError::at("an operand that is not numeric", &t))?;
-            let rank = d.get("rankApproximation").and_then(|v| v.parse::<usize>().ok());
-            let out = svd(&a, rank).map_err(|m| MathError::at(m, &t))?;
-            let k = out.s.len();
-            let mut sigma = vec![0.0; k * k];
-            for (i, v) in out.s.iter().enumerate() {
-                sigma[i * k + i] = *v;
+            if a.shape.len() != 2 {
+                return Err(MathError::at(
+                    crate::text!("${operation} of an array that is not a matrix", operation = ty.clone()),
+                    &t,
+                ));
             }
-            for (field, value) in [
-                ("leftMatrixId", out.u),
-                (
-                    "diagMatrixId",
-                    TensorData {
-                        shape: vec![k, k],
-                        data: sigma,
-                    },
-                ),
-                ("rightMatrixId", out.vt),
-            ] {
+            let rank = d.get("rankApproximation").and_then(|v| v.parse::<usize>().ok());
+            let parts = match decompose(&ty, &a, rank) {
+                Some(Ok(parts)) => parts,
+                Some(Err(why)) => {
+                    return Err(MathError::coded(
+                        "E023",
+                        crate::text!("${operation}: ${problem}", operation = ty.clone(), problem = @why.text()),
+                        &t,
+                    ));
+                }
+                None => continue,
+            };
+            for (field, value) in parts {
                 if let Some(m) = d.get(field) {
                     ev.overrides.insert(m.clone(), Tens::from_f64(&value));
                     factors.insert(m.clone(), value);

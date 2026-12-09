@@ -532,6 +532,172 @@ fn faer_refuses_tucker_by_name_at_compile() {
     assert_eq!(err.record.as_deref(), Some("MatrixDecompositions_calG_U0_U1_U2"));
 }
 
+/// Phase 3, 2-ter c: the decompositions of faer (Language.md 8.4), checked against LAPACK through numpy/scipy
+/// (`scipy.linalg.lu(C, permute_l=True)`, `numpy.linalg.cholesky`, `eigh`, `svd`, `qr`), and by the identities each
+/// one promises.
+const DECOMPOSITIONS: &str = "definition Decompositions : LinearAlgebra, Analysis
+
+  let A = [ 4 1 2
+            1 5 3
+            2 3 6 ]
+  let B = [ 1 2
+            3 4
+            5 6 ]
+  let C = [ 0 2 1
+            1 1 0
+            3 0 1 ]
+  L U   ≔ lu(C)
+  Q R   ≔ qr(B)
+  G     ≔ chol(A)
+  M D   ≔ ldl(A)
+  Λ V   ≔ eigh(A)
+  P S W ≔ svd(B)
+
+model decompositions ≔ Decompositions
+";
+
+fn mat(out: &Outputs, name: &str) -> (usize, usize, Vec<f64>) {
+    let t = &out.tensors[name];
+    assert_eq!(t.shape.len(), 2, "{name}: {:?}", t.shape);
+    (t.shape[0], t.shape[1], t.data.clone())
+}
+
+fn product(a: &(usize, usize, Vec<f64>), b: &(usize, usize, Vec<f64>)) -> Vec<f64> {
+    let (m, k, n) = (a.0, a.1, b.1);
+    assert_eq!(k, b.0);
+    (0..m * n)
+        .map(|ij| (0..k).map(|p| a.2[ij / n * k + p] * b.2[p * n + ij % n]).sum())
+        .collect()
+}
+
+fn transposed(a: &(usize, usize, Vec<f64>)) -> (usize, usize, Vec<f64>) {
+    (
+        a.1,
+        a.0,
+        (0..a.0 * a.1).map(|ij| a.2[ij % a.0 * a.1 + ij / a.0]).collect(),
+    )
+}
+
+fn assert_close(what: &str, got: &[f64], want: &[f64], tol: f64) {
+    assert_eq!(got.len(), want.len(), "{what}");
+    for (i, (g, w)) in got.iter().zip(want).enumerate() {
+        assert!((g - w).abs() <= tol, "{what}[{i}] = {g}, expected {w}");
+    }
+}
+
+const A3: [f64; 9] = [4., 1., 2., 1., 5., 3., 2., 3., 6.];
+const B32: [f64; 6] = [1., 2., 3., 4., 5., 6.];
+const C3: [f64; 9] = [0., 2., 1., 1., 1., 0., 3., 0., 1.];
+const I2: [f64; 4] = [1., 0., 0., 1.];
+const I3: [f64; 9] = [1., 0., 0., 0., 1., 0., 0., 0., 1.];
+
+#[test]
+fn faer_lu_qr_chol_ldl_eigh_svd_match_lapack() {
+    let names = ["L", "U", "Q", "R", "G", "M", "D", "Λ", "V", "P", "S", "W"];
+    let out = run_on("MmsmFaer", DECOMPOSITIONS, Inputs::default(), &names).unwrap();
+    // lu: L holds the row exchanges (scipy's permute_l), U upper triangular, as LAPACK's getrf
+    let (l, u) = (mat(&out, "L"), mat(&out, "U"));
+    assert_close("L", &l.2, &[0., 1., 0., 1. / 3., 0.5, 1., 1., 0., 0.], 1e-15);
+    assert_close("U", &u.2, &[3., 0., 1., 0., 2., 1., 0., 0., -5. / 6.], 1e-15);
+    assert_close("L U", &product(&l, &u), &C3, 1e-15);
+    // qr: thin, B = Q R, QᵀQ = I, R upper triangular with |rᵢᵢ| those of numpy
+    let (q, r) = (mat(&out, "Q"), mat(&out, "R"));
+    assert_eq!((q.0, q.1, r.0, r.1), (3, 2, 2, 2));
+    assert_close("Q R", &product(&q, &r), &B32, 1e-14);
+    assert_close("QᵀQ", &product(&transposed(&q), &q), &I2, 1e-14);
+    assert_eq!(r.2[2], 0.0);
+    assert_close(
+        "|diag R|",
+        &[r.2[0].abs(), r.2[3].abs()],
+        &[5.916079783099616, 0.828078671210825],
+        1e-14,
+    );
+    // chol: unique, numpy's
+    let g = mat(&out, "G");
+    let numpy = [
+        2.,
+        0.,
+        0.,
+        0.5,
+        2.179449471770337,
+        0.,
+        1.,
+        1.1470786693528088,
+        1.9194297398747862,
+    ];
+    assert_close("G", &g.2, &numpy, 1e-14);
+    // ldl: unique without pivoting, L = G diag(G)⁻¹, D = diag(G)²
+    let (m, d) = (mat(&out, "M"), mat(&out, "D"));
+    assert_close(
+        "M",
+        &m.2,
+        &[1., 0., 0., 0.25, 1., 0., 0.5, 0.5263157894736842, 1.],
+        1e-14,
+    );
+    assert_close(
+        "D",
+        &d.2,
+        &[4., 0., 0., 0., 4.75, 0., 0., 0., 3.6842105263157894],
+        1e-14,
+    );
+    // eigh: eigenvalues in nondecreasing order as numpy's, V orthonormal, A = V Λ Vᵀ
+    let (w, v) = (mat(&out, "Λ"), mat(&out, "V"));
+    assert_close(
+        "Λ",
+        &[w.2[0], w.2[4], w.2[8]],
+        &[2.1943971674224088, 3.386770156607549, 9.418832675970037],
+        1e-13,
+    );
+    assert_close("VᵀV", &product(&transposed(&v), &v), &I3, 1e-14);
+    assert_close(
+        "V Λ Vᵀ",
+        &product(&(3, 3, product(&v, &w)), &transposed(&v)),
+        &A3,
+        1e-13,
+    );
+    // svd without a rank: k = min(3, 2), singular values as numpy's
+    let (p, s, wt) = (mat(&out, "P"), mat(&out, "S"), mat(&out, "W"));
+    assert_eq!((p.0, p.1, s.0, wt.0, wt.1), (3, 2, 2, 2, 2));
+    assert_close("S", &[s.2[0], s.2[3]], &[9.525518091565107, 0.5143005806586443], 1e-13);
+    assert_close("P S W", &product(&(3, 2, product(&p, &s)), &wt), &B32, 1e-13);
+    let ir = ir_of(DECOMPOSITIONS);
+    let types: Vec<&str> = ir.entities["moqui.math.Transformation"]
+        .values()
+        .filter_map(|t| t.get("transformationTypeEnumId").map(String::as_str))
+        .collect();
+    for ty in [
+        "TtLuDecomp",
+        "TtQrDecomp",
+        "TtCholeskyDecomp",
+        "TtLDLDecomp",
+        "TtEigh",
+        "TtSvd",
+    ] {
+        assert!(types.contains(&ty), "{ty} in {types:?}");
+    }
+}
+
+#[test]
+fn a_matrix_a_decomposition_cannot_take_is_e023() {
+    // symmetric, eigenvalues −1 and 3: no Cholesky factor
+    let indefinite = "definition Indef : LinearAlgebra, Analysis\n\n  let A = [ 1 2\n            2 1 ]\n  G ≔ chol(A)\n\nmodel indef ≔ Indef\n";
+    let err = run_on("MmsmFaer", indefinite, Inputs::default(), &["G"]).unwrap_err();
+    assert_eq!((err.code, err.record.as_deref()), (Some("E023"), Some("Indef_G")));
+    assert_eq!(
+        err.text.to_string(),
+        "TtCholeskyDecomp: the matrix is not positive definite"
+    );
+    let skew = indefinite
+        .replace("2 1 ]", "3 1 ]")
+        .replace("G ≔ chol(A)", "Λ V ≔ eigh(A)");
+    let err = run_on("MmsmFaer", &skew, Inputs::default(), &["Λ"]).unwrap_err();
+    assert_eq!(err.code, Some("E023"));
+    assert_eq!(err.text.to_string(), "TtEigh: the matrix is not symmetric");
+    // another engine does not decompose
+    let err = run_on("MmsmReference", indefinite, Inputs::default(), &["G"]).unwrap_err();
+    assert!(err.message.contains("does not run TtCholeskyDecomp"), "{}", err.message);
+}
+
 // ── Sets without members (phase 2, section 3) ──────────────────────────────────────────────────────────────────────
 
 /// test/math/production_plan.math without its where: J and I come from the run.

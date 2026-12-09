@@ -266,6 +266,7 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 | operands, roles and parameters of an operation | `moqui.math.TransformationOperand` | `transformationId`, `operandIndex`, `operandTypeEnumId`, `operandVectorId`, `operandMatrixId`, `operandTensorId`, `operandEnumId`, `operandTransformationId`, `operandParameterId` |
 | `x(t) ≔ …` | `moqui.math.ApproximatedFunction` | `approximatedFunctionId`, `name`, `purposeEnumId`, `vectorSpaceEnumId`, `codomainTypeEnumId`, `dataStorageEnumId`, `modeledTransformationId` |
 | `U Σ Vᵀ ≔ svd₄(A)` | `moqui.math.MatrixDecomposition` | `transformationId`, `leftMatrixId`, `diagMatrixId`, `rightMatrixId`, `rankApproximation` |
+| `L U ≔ lu(A)`, `Q R ≔ qr(A)`, `L ≔ chol(A)`, `L D ≔ ldl(A)`, `Λ V ≔ eigh(A)` | `moqui.math.MatrixDecomposition` | `transformationId`, `leftMatrixId`, `diagMatrixId`, `rightMatrixId` |
 | `(𝒢; U⁽⁰⁾, …) ≔ tucker(𝒯)` | `moqui.math.TensorDecomposition` / `TensorDecompositionFactor` | `transformationId`, `decompositionMethodEnumId`, `coreTensorId`, `sourceTensorId`; `transformationId`, `modeIndex`, `factorMatrixId` |
 | `diag(A)`, `triu(A)`, `band_{−1,1}(A)`, `A[1:2, 1:2]` | `moqui.math.DiagonalExtraction`, `TriangularExtraction`, `BandExtraction`, `BlockMatrixExtraction` | `transformationId`, `axisOffset`; `transformationId`, `extractionTypeEnumId`; `transformationId`, `lowerBand`, `upperBand`; `transformationId`, `startRowBlock`, `endRowBlock`, `startColBlock`, `endColBlock` |
 | `let world, tcp be coordinate systems`, `T_{world→tcp} ≔ A` | `moqui.math.CoordinateSystem`, `moqui.math.CoordinateSystemTransformation` | `coordinateSystemId`, `name`, `symbol`, `vectorSpaceEnumId`, `coordinateSystemTypeEnumId`; `transformationId`, `sourceCoordinateSystemId`, `targetCoordinateSystemId`, `matrixId` |
@@ -420,7 +421,25 @@ attributes, and comments, do not count).
   result is a function, such as an interpolation or an integration). The argument `t` is a declared scalar. A derivative `ẋ`, `∂u/∂t` is `TtTimeDerivative`; `∇·`,
   `∇²`, `∇` are `TtDivergence`, `TtLaplacian`, `TtGradient`.
 - Structured results: `svd_k(A)` is `TtSvdTruncated` with a `MatrixDecomposition` (`leftMatrixId`,
-  `diagMatrixId`, `rightMatrixId`, `rankApproximation`; result matrices `MpSvdU`, `MpSvdSigma`, `MpSvdV`);
+  `diagMatrixId`, `rightMatrixId`, `rankApproximation`; result matrices `MpSvdU`, `MpSvdSigma`, `MpSvdV`), and
+  `U Σ Vᵀ ≔ svd(A)` without a rank is `TtSvd` with k = min(m, n);
+- **Matrix decompositions** (phase 3, 2-ter c) are written the same way, the results on the left in the order below,
+  each a new matrix with its `MatrixPurpose`, linked to the transformation by its `MatrixDecomposition`; for an
+  m × n operand k = min(m, n). `lu`, `chol`, `ldl` and `eigh` take a square matrix (`M004` otherwise):
+
+  | Statement | Type | `leftMatrixId` | `diagMatrixId` | `rightMatrixId` | So that |
+  | --- | --- | --- | --- | --- | --- |
+  | `L U ≔ lu(A)` | `TtLuDecomp` | L, n × n (`MpLuL`) | — | U, n × n upper triangular (`MpLuU`) | A = L U, L = Pᵀ L₀ holds the row exchanges of partial pivoting (L₀ unit lower triangular) |
+  | `Q R ≔ qr(A)` | `TtQrDecomp` | Q, m × k, orthonormal columns (`MpQrQ`) | — | R, k × n upper triangular (`MpQrR`) | A = Q R |
+  | `L ≔ chol(A)` | `TtCholeskyDecomp` | L, n × n lower triangular (`MpCholL`) | — | — | A = L Lᵀ, A symmetric positive definite |
+  | `L D ≔ ldl(A)` | `TtLDLDecomp` | L, n × n unit lower triangular (`MpLdlL`) | D, n × n diagonal (`MpLdlD`) | — | A = L D Lᵀ, A symmetric, without pivoting |
+  | `Λ V ≔ eigh(A)` | `TtEigh` | V, n × n, orthonormal eigenvectors in its columns (`MpEigVectors`) | Λ, n × n diagonal, eigenvalues in nondecreasing order (`MpEigValues`) | — | A = V Λ Vᵀ, A symmetric |
+
+  The signs of Q's columns and of the eigenvectors are those of faer (as with LAPACK, a column may be the negative
+  of another library's). Only the engine `MmsmFaer` computes decompositions (and `MmsmDirect`, the method that runs
+  on it); another engine refuses them (`E013`). A matrix that the decomposition cannot take is `E023` at the run:
+  `chol` of a matrix that is not positive definite, `ldl` with a zero pivot, `eigh`, `chol` or `ldl` of a matrix
+  that is not symmetric (|aᵢⱼ − aⱼᵢ| above 1e-12 · ‖A‖_max), a value that is not finite;
   `tucker(𝒯)` is `TtTensorDecomp` with a `TensorDecomposition` (`TdmTucker`, `coreTensorId`, `sourceTensorId`)
   and one `TensorDecompositionFactor` per mode; `diag`, `triu`, `band_{−l,u}`, `A[r₁:r₂, c₁:c₂]` are
   `TtDiagExtract`/`DiagonalExtraction`, `TtMatrixUpperTriang`/`TriangularExtraction` (`TetUpper`),
@@ -590,6 +609,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E020` | A data file of `where in "dir" verified by "manifest"` that cannot be trusted: outside `data-root`, missing, not in its manifest, whose sha256 is not the manifest's or the record's `arrayChecksum`, not a `.npy` or `.safetensors` that can be read, or a `.safetensors` without the tensor named | `E020 nanogpt_W_te: models/decoders/gpt_small/wte.npy has sha256 9f2c…, its manifest models/decoders/gpt_small/config.json says b0cf…` |
 | `E021` | A data file whose element type is not of its object's kind, is narrower than its `Tensor`'s `dataTypeEnumId`, or is one the server does not read | `E021 nanogpt_ids: models/decoders/gpt_small/input_ids.npy holds float64, ids is int64` |
 | `E022` | A setting of the model (a `Parameter` with `mathModelId` of a `ParameterDef` of class `PcEngine<E>`) for another engine than the one chosen for the run | `E022 planner.ArgminMaxIters: ArgminMaxIters is a setting of MmsmArgmin, the model runs on MmsmClarabel` |
+| `E023` | A matrix that its decomposition cannot take: not positive definite for `chol`, a zero pivot for `ldl`, not symmetric for `eigh`, `chol` or `ldl`, a value that is not finite | `E023 Indef_G: TtCholeskyDecomp: the matrix is not positive definite` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed

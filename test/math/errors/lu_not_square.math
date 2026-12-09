@@ -1,0 +1,7 @@
+definition Rect : LinearAlgebra, Analysis
+  let B = [ 1 2
+            3 4
+            5 6 ]
+  L U ≔ lu(B)
+
+model rect ≔ Rect

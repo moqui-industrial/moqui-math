@@ -1434,6 +1434,10 @@ impl<'a> Lowerer<'a> {
 
     fn define(&mut self, lhs: &DefineLhs, expr: &ExprAst, label: Option<&str>, purpose: &str) {
         match lhs {
+            DefineLhs::Single(name) if is_decomposition_call(expr) => {
+                let name = self.subst(name);
+                self.define_decomposition(&[name], expr);
+            }
             DefineLhs::Single(name) => {
                 let name = self.subst(name);
                 self.define_single(&name, expr, label, purpose);
@@ -1469,7 +1473,7 @@ impl<'a> Lowerer<'a> {
                     mesh_group: None,
                 });
             }
-            DefineLhs::Multi(names) => self.define_svd(names, expr),
+            DefineLhs::Multi(names) => self.define_decomposition(names, expr),
             DefineLhs::Tucker { core, factors } => self.define_tucker(core, factors, expr),
         }
     }
@@ -1774,43 +1778,65 @@ impl<'a> Lowerer<'a> {
         Some(())
     }
 
-    fn define_svd(&mut self, names: &[String], expr: &ExprAst) {
+    /// `U Σ Vᵀ ≔ svd_k(A)`, `L U ≔ lu(A)`, `Q R ≔ qr(A)`, `L ≔ chol(A)`, `L D ≔ ldl(A)`, `Λ V ≔ eigh(A)` (Language.md
+    /// 8.4): a transformation, one matrix per result and the `MatrixDecomposition` that links them.
+    fn define_decomposition(&mut self, names: &[String], expr: &ExprAst) {
         let ExprAst::Call { callee, data_args, .. } = expr else {
             self.error(codes::SYNTAX_ERROR, "several results need a decomposition call");
             return;
         };
         let (base, rank) = split_subscript_number(callee);
-        if base != "svd" || names.len() != 3 || data_args.len() != 1 {
+        let Some(&(_, ttype, results, square)) = DECOMPOSITIONS
+            .iter()
+            .find(|(b, _, r, _)| *b == base && r.len() == names.len())
+            .filter(|_| data_args.len() == 1 && (rank.is_none() || base == "svd"))
+        else {
             self.error(
                 codes::UNKNOWN_OPERATION,
                 format!("`{callee}` with {} results is not supported", names.len()),
             );
             return;
-        }
+        };
         let src = &data_args[0].value;
         let s = self.shape_of(src);
         let (m, n) = (s.first().map_or(0, Dim::size), s.get(1).map_or(0, Dim::size));
+        if square && m != n {
+            self.error(
+                codes::SHAPE_MISMATCH,
+                text!(
+                    "`${operation}` takes a square matrix: `${operand}` is ${rows} × ${cols}",
+                    operation = base.to_string(),
+                    operand = print_expr(src),
+                    rows = m,
+                    cols = n
+                ),
+            );
+            return;
+        }
         let k = rank.unwrap_or(m.min(n));
+        let ttype = if base == "svd" && rank.is_none() { "TtSvd" } else { ttype };
         let id = format!(
             "{}_{}",
             self.d().id,
             names.iter().map(|n| self.local_id(n)).collect::<Vec<_>>().join("_")
         );
-        let parts = [
-            (&names[0], m, k, "MtDense", "MpSvdU"),
-            (&names[1], k, k, "MtDiagonal", "MpSvdSigma"),
-            (&names[2], k, n, "MtDense", "MpSvdV"),
-        ];
+        let mut fields: Vec<(&'static str, String)> = Vec::new();
         let mut ids = Vec::new();
-        for (nm, r, c, mt, p) in parts {
+        for (nm, &(field, purpose, mt, rows, cols)) in names.iter().zip(results.iter()) {
+            let size = |d: Side| match d {
+                Side::M => m,
+                Side::N => n,
+                Side::K => k,
+            };
+            let (r, c) = (size(rows), size(cols));
             let oid = self.obj_id(nm);
-            self.matrix_record(&oid, Some(nm), r, c, mt, Some(p));
+            self.matrix_record(&oid, Some(nm), r, c, mt, Some(purpose));
             let mut sym = Sym::new(Kind::Matrix, oid.clone());
             sym.shape = vec![Dim::N(r), Dim::N(c)];
             self.add_sym(nm, sym);
+            fields.push((field, oid.clone()));
             ids.push(oid);
         }
-        let ttype = if rank.is_some() { "TtSvdTruncated" } else { "TtSvd" };
         self.push(
             "moqui.math.Transformation",
             &id,
@@ -1822,12 +1848,12 @@ impl<'a> Lowerer<'a> {
         );
         let v = self.leaf(src, &format!("{id}_Op_0"), &id);
         self.place(&id, 0, "TotSingle", &v);
-        let mut a: Attrs = vec![
-            ("transformationId", id.clone()),
-            ("leftMatrixId", ids[0].clone()),
-            ("diagMatrixId", ids[1].clone()),
-            ("rightMatrixId", ids[2].clone()),
-        ];
+        let mut a: Attrs = vec![("transformationId", id.clone())];
+        for field in ["leftMatrixId", "diagMatrixId", "rightMatrixId"] {
+            if let Some((_, oid)) = fields.iter().find(|(f, _)| *f == field) {
+                a.push((field, oid.clone()));
+            }
+        }
         a.extend(rank.map(|r| ("rankApproximation", r.to_string())));
         self.push("moqui.math.MatrixDecomposition", &id, a);
         self.dm().links.push(Link::trans(&id, None));
@@ -4785,4 +4811,73 @@ fn derivative_of(relation: &ExprAst) -> Option<(String, usize)> {
         ExprAst::Ident { name, .. } if order > 0 => Some((name.clone(), order)),
         _ => None,
     }
+}
+
+/// A size of a decomposition's result: the rows (m) or columns (n) of the operand, or k = min(m, n) (the rank of a
+/// truncated SVD).
+#[derive(Clone, Copy)]
+enum Side {
+    M,
+    N,
+    K,
+}
+
+/// One result of a decomposition: its `MatrixDecomposition` field, `MatrixPurpose`, `MatrixType`, rows, columns.
+type DecompResult = (&'static str, &'static str, &'static str, Side, Side);
+
+/// The decompositions of Language.md 8.4: call, type, results in the order written, whether the operand is square.
+const DECOMPOSITIONS: &[(&str, &str, &[DecompResult], bool)] = &[
+    (
+        "svd",
+        "TtSvdTruncated",
+        &[
+            ("leftMatrixId", "MpSvdU", "MtDense", Side::M, Side::K),
+            ("diagMatrixId", "MpSvdSigma", "MtDiagonal", Side::K, Side::K),
+            ("rightMatrixId", "MpSvdV", "MtDense", Side::K, Side::N),
+        ],
+        false,
+    ),
+    (
+        "lu",
+        "TtLuDecomp",
+        &[
+            ("leftMatrixId", "MpLuL", "MtDense", Side::N, Side::N),
+            ("rightMatrixId", "MpLuU", "MtDense", Side::N, Side::N),
+        ],
+        true,
+    ),
+    (
+        "qr",
+        "TtQrDecomp",
+        &[
+            ("leftMatrixId", "MpQrQ", "MtDense", Side::M, Side::K),
+            ("rightMatrixId", "MpQrR", "MtDense", Side::K, Side::N),
+        ],
+        false,
+    ),
+    ("chol", "TtCholeskyDecomp", &[("leftMatrixId", "MpCholL", "MtDense", Side::N, Side::N)], true),
+    (
+        "ldl",
+        "TtLDLDecomp",
+        &[
+            ("leftMatrixId", "MpLdlL", "MtDense", Side::N, Side::N),
+            ("diagMatrixId", "MpLdlD", "MtDiagonal", Side::N, Side::N),
+        ],
+        true,
+    ),
+    (
+        "eigh",
+        "TtEigh",
+        &[
+            ("diagMatrixId", "MpEigValues", "MtDiagonal", Side::N, Side::N),
+            ("leftMatrixId", "MpEigVectors", "MtDense", Side::N, Side::N),
+        ],
+        true,
+    ),
+];
+
+/// `L ≔ chol(A)`: a single result that is a decomposition, not an operation of an expression.
+fn is_decomposition_call(expr: &ExprAst) -> bool {
+    matches!(expr, ExprAst::Call { callee, data_args, .. }
+        if data_args.len() == 1 && DECOMPOSITIONS.iter().any(|(b, _, r, _)| r.len() == 1 && b == callee))
 }
