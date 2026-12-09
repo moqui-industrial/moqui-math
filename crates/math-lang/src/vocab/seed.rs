@@ -33,6 +33,8 @@ pub struct SeedVocabulary {
     uoms: HashMap<String, UomInfo>,
     /// parameterDefId -> ParamDef
     param_defs_by_id: HashMap<String, ParamDef>,
+    /// The component's `<method-engine>` table (`MoquiConf.xml`): solving method -> engine
+    method_engines: HashMap<String, String>,
 }
 
 impl SeedVocabulary {
@@ -52,6 +54,11 @@ impl SeedVocabulary {
             if path.exists() {
                 vocab.ingest_xml_file(&path)?;
             }
+        }
+        // The component's `<method-engine>` table, for the settings of `with` (Language.md 8.6)
+        let conf = component_dir.join("MoquiConf.xml");
+        if conf.exists() {
+            vocab.ingest_xml_file(&conf)?;
         }
         let data_dir = component_dir.join("data");
         if data_dir.is_dir() {
@@ -149,6 +156,11 @@ impl SeedVocabulary {
                         "moqui.basic.EnumGroupMember" => self.ingest_enum_group_member(&attrs),
                         "moqui.math.ParameterDef" => self.ingest_param_def(&attrs),
                         "moqui.basic.Uom" => self.ingest_uom(&attrs),
+                        "method-engine" => {
+                            if let (Some(m), Some(e)) = (attrs.get("method"), attrs.get("engine")) {
+                                self.method_engines.insert(m.clone(), e.clone());
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -279,6 +291,7 @@ impl SeedVocabulary {
             default_value: attrs.get("defaultValue").or_else(|| attrs.get("defaultTextValue")).cloned(),
             min_value: attrs.get("minValue").and_then(|s| s.parse().ok()),
             max_value: attrs.get("maxValue").and_then(|s| s.parse().ok()),
+            class_enum_id: attrs.get("classEnumId").cloned(),
         };
         self.param_defs_by_id.insert(def.parameter_def_id.clone(), def.clone());
         self.param_defs_by_class.entry(class_id).or_default().push(def);
@@ -313,6 +326,10 @@ impl Vocabulary for SeedVocabulary {
 
     fn parameter_def(&self, parameter_def_id: &str) -> Option<&ParamDef> {
         self.param_defs_by_id.get(parameter_def_id)
+    }
+
+    fn engine_of_method(&self, method: &str) -> Option<&str> {
+        self.method_engines.get(method).map(String::as_str)
     }
 
     fn transformation(&self, name: &str) -> Option<&TransformationInfo> {

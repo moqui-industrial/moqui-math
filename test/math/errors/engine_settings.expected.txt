@@ -1,0 +1,8 @@
+M029 4:42 `ClarabelMaxIter` is a setting of MmsmClarabel, the method MmsmQuasiNewton runs on MmsmArgmin
+M029 5:64 the engine setting `ArgminMaxIters` is given twice
+M029 5:42 the engine setting `ArgminMaxIters` takes a whole number: given 2.5
+M029 6:37 `Speed` is not an engine setting of the seed
+M029 6:48 the engine setting `ArgminMaxIters` is -1, below its minimum 0
+M029 6:69 the engine setting `EngineDevice` does not take a number
+M029 8:1 `ClarabelMaxIter` is a setting of MmsmClarabel, the method MmsmNelderMead runs on MmsmArgmin
+M029 8:1 `ClarabelTolFeas` is a setting of MmsmClarabel, the method MmsmNelderMead runs on MmsmArgmin

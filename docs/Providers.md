@@ -3,7 +3,9 @@
 Every engine is a `MathProvider` of `crates/math-engines`: `compile(&MathIr, &PlanRequest)` reads the model's DAG
 and builds the problem the engine solves; `execute` runs it on the caller's inputs. The method of a model picks
 the engine through `<method-engine>` in `MoquiConf.xml` (point C of `Correzioni M3-M8.md`); an engine that is not
-registered is an error that names it and the alternatives.
+registered is an error that names it and the alternatives. Each engine is also its own method (`solved by Clarabel`).
+An engine reads its settings (`ParameterDef`s of class `PcEngine…`) from the model when the model gives them
+(`with`, Language.md 8.6), otherwise from the seed's defaults.
 
 `compile` refuses a model that contains an operation the engine does not run: the error (`E013`, Language.md 10)
 names the operation and its record. Before `compile`, every run checks the structure of the model's records

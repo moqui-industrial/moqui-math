@@ -279,6 +279,44 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
+        let mut settings = Vec::new();
+        if solving_method.is_some() && matches!(&self.peek().kind, TokenKind::Ident(w) if w == "with") {
+            self.advance();
+            loop {
+                let sp = self.peek().span;
+                let Some(name) = self.expect_ident("expected an engine setting after `with`") else {
+                    break;
+                };
+                if !self.eat(&TokenKind::Eq) {
+                    self.diags.push(Diagnostic::new(
+                        codes::SYNTAX_ERROR,
+                        self.file,
+                        self.peek().span,
+                        "expected `=` after an engine setting",
+                    ));
+                    break;
+                }
+                let negative = self.eat(&TokenKind::Minus);
+                match self.peek().kind.clone() {
+                    TokenKind::Number(v, _) => {
+                        self.advance();
+                        settings.push((name, if negative { -v } else { v }, sp));
+                    }
+                    _ => {
+                        self.diags.push(Diagnostic::new(
+                            codes::SETTING,
+                            self.file,
+                            self.peek().span,
+                            text!("the engine setting `${name}` takes a number", name),
+                        ));
+                        break;
+                    }
+                }
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+            }
+        }
         self.sync_to_newline();
 
         let mut instances = Vec::new();
@@ -305,6 +343,7 @@ impl<'a> Parser<'a> {
             name,
             target,
             solving_method,
+            settings,
             instances,
             span: sp,
         })

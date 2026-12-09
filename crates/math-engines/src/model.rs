@@ -268,13 +268,27 @@ impl<'a> ModelView<'a> {
         out
     }
 
+    /// `solved by <Engine>` (Language.md 8.6): the engine named as the method runs its default solver, `default`.
+    pub fn engine_as_method(&mut self, engine: &str, default: &str) {
+        if self.method.as_deref() == Some(engine) {
+            self.method = Some(default.to_string());
+        }
+    }
+
     pub fn set_defaults(&mut self, defaults: HashMap<String, f64>) {
         self.defaults = defaults;
     }
 
-    /// The seed's default of a `ParameterDef` (ADR 0007).
+    /// The model's engine setting of a `ParameterDef` (`with`, Language.md 8.6), else the seed's default (ADR 0007).
     pub fn default_of(&self, parameter_def: &str) -> Option<f64> {
-        self.defaults.get(parameter_def).copied()
+        records(self.ir, "moqui.math.Parameter")
+            .find(|(_, p)| {
+                p.get("mathModelId") == Some(&self.model_id)
+                    && p.get("parameterDefId").map(String::as_str) == Some(parameter_def)
+                    && !p.contains_key("parameterAlias")
+            })
+            .and_then(|(_, p)| num(p, "numericValue"))
+            .or_else(|| self.defaults.get(parameter_def).copied())
     }
 
     pub fn symbols(&self) -> impl Iterator<Item = &Symbol> {

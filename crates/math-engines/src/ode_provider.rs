@@ -45,7 +45,8 @@ impl MathProvider for DiffsolProvider {
     }
 
     fn compile(&self, ir: &MathIr, plan: &PlanRequest) -> Result<Box<dyn Plan>, MathError> {
-        let view = ModelView::new(ir, plan.model_id.as_deref())?;
+        let mut view = ModelView::new(ir, plan.model_id.as_deref())?;
+        view.engine_as_method("MmsmDiffsol", "MmsmOdeBdf");
         match view.method.as_deref() {
             Some("MmsmOdeBdf" | "MmsmOdeRungeKutta") => {}
             other => {
@@ -330,6 +331,7 @@ where
 impl Plan for DiffsolPlan {
     fn execute(&mut self, inputs: &Inputs, budget: &RunBudget) -> Result<Outputs, MathError> {
         let mut view = ModelView::new(&self.ir, self.request.model_id.as_deref())?;
+        view.engine_as_method("MmsmDiffsol", "MmsmOdeBdf");
         view.set_defaults(self.request.defaults.clone());
         view.bind_inputs(inputs)?;
         let system = OdeSystem::new(&view)?;

@@ -59,7 +59,9 @@ definition   = "definition" ident [ string ] ":" ident "," ident NL INDENT { sec
 section      = heading "." NL INDENT { stmt } DEDENT ;
 heading      = word { word } ;
 
-model        = "model" ident "≔" ident [ "solved" "by" ident ] NL [ INDENT { instance } DEDENT ] ;
+model        = "model" ident "≔" ident [ "solved" "by" ident [ "with" setting { "," setting } ] ] NL
+               [ INDENT { instance } DEDENT ] ;
+setting      = ident "=" number ;
 instance     = "where" binding { "," binding } NL { INDENT binding { "," binding } NL DEDENT }
              | "where" "in" string [ "verified" "by" string ] ":" NL INDENT { load_line } DEDENT
              | "starting" "from" binding { "," binding } NL ;
@@ -212,7 +214,7 @@ From lowest to highest precedence:
 | `M017` | Free index: an index of index notation bound neither by an enclosing `Σ`/`Π` nor by the line's `∀` (once per index and line) |
 | `M018` | Index bound twice: a `Σ_{i∈…}` inside a line already quantified by `∀ i ∈ …`, or two nested `Σ` with the same index |
 | `M019` | Index on the wrong axis: `a ∈ ℝ^{I×J}` used as `a_{ji}` with `j ∈ J` (one error per use, at the first axis that does not match) |
-| `M020` | An integer unknown of a model `solved by ConstraintProgramming` without a finite lower and upper bound: from its domain (𝔹; ℕ gives the lower one), a bound in the subscript (`0 ≤ x ≤ H`), or a constraint on the variable alone (`1 ≤ q ≤ 8`); a CP solver takes finite domains only |
+| `M020` | An integer unknown of a model `solved by ConstraintProgramming` (or another method of the CP engine, `Pumpkin`) without a finite lower and upper bound: from its domain (𝔹; ℕ gives the lower one), a bound in the subscript (`0 ≤ x ≤ H`), or a constraint on the variable alone (`1 ≤ q ≤ 8`); a CP solver takes finite domains only |
 | `M021` | A set without members has none in the model: a `where` value on data over `J` without `J = {a, b}` before it in the same `where`, or `where J = {}` |
 | `M022` | A `where` that gives members to a set with fixed members in the definition (`let J = {a, b}` … `where J = {a, c}`) |
 | `M023` | A definition's name longer than 30 characters: the ids of its constants would be cut before `<name>_` (11.2) |
@@ -221,6 +223,7 @@ From lowest to highest precedence:
 | `M026` | `permute(e; axes = (…))` whose axes are not each number from 1 to the rank once, or are not as many as the axes of `e` |
 | `M027` | A bound of a tensor slice (`x[:, :, a:b]`) that is not a whole number known in the definition |
 | `M028` | A `.safetensors` file loaded without the name of its tensor (`W ← "model.safetensors"["name"]`), or a tensor name after a file that is not `.safetensors` |
+| `M029` | A setting of `with` that is not an engine setting (a `ParameterDef` of class `PcEngine` or under it), that belongs to another engine than the one of the model's method, that is given twice, that is not a number for a numeric setting, not a whole number for an integer one, or outside its `minValue`/`maxValue` |
 
 ### 6.1 Messages and their language
 
@@ -248,6 +251,7 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 | the `.math` source | `moqui.math.MathModelDefContent` | `mathModelDefContentId`, `mathModelDefId`, `contentTypeEnumId`, `contentLocation`, `contentHash` |
 | `f : … implemented by "m.onnx" (Onnx)` | `moqui.math.MathModelDefContent` | `mathModelDefContentId`, `mathModelDefId`, `contentTypeEnumId`, `contentLocation` |
 | `model M ≔ D solved by S` | `moqui.math.MathModel` | `mathModelId`, `mathModelDefId`, `solvingMethodEnumId` |
+| `solved by S with ClarabelMaxIter = 400` | `moqui.math.Parameter` | `parameterId`, `parameterDefId`, `mathModelId`, `numericValue` |
 | objects of the definition, per model | `moqui.math.MathModelData` | `mathModelDataId`, `mathModelId`, `sequenceNum`, `dataTypeEnumId`, `purposeEnumId`, `vectorId`, `matrixId`, `tensorId`, `transformationId`, `approximatedFunctionId`, `meshGroupId` |
 | `let s ∈ [a, b] u as code` (scalar) | `moqui.math.ParameterDef`, `moqui.math.Parameter` | `parameterDefId`, `parameterTypeEnumId`, `parameterCode`, `parameterName`, `purposeEnumId`, `minValue`, `maxValue`, `uomTypeEnumId`; `parameterId`, `parameterDefId`, `parameterAlias`, `parameterUomId`, `numericValue` |
 | `where s = 0.12 u` | `moqui.math.Parameter` | `parameterId`, `parameterDefId`, `parameterAlias`, `mathModelId`, `numericValue`, `parameterUomId` |
@@ -492,7 +496,21 @@ attributes, and comments, do not count).
 - `starting from p = 1, e = 1` is the `Vector` `<model>_InitialPoint` over the unknowns in their order. A
   definition without unknowns orders it by the states of its equations `ẋ = …`, in the order of the equations
   (`ẍ = …` gives `x` then `ẋ`).
-- A model without `solved by` is run as `MmsmDirect`.
+- A model without `solved by` is run as `MmsmDirect`. `solved by` may name an engine (`solved by Clarabel` →
+  `MmsmClarabel`): the `<method-engine>` table maps each engine to itself, so the model runs on that engine with its
+  default solver: argmin's is L-BFGS (as `QuasiNewton`), diffsol's is BDF (as `OdeBdf`); Pumpkin's models are checked
+  as those of `ConstraintProgramming` (`M020`).
+- **Engine settings (`with`)**: `solved by S with ClarabelMaxIter = 400, ClarabelTolFeas = 1e-9` sets how the
+  engine runs this model. Each setting names a seed `ParameterDef` by its `parameterDefId`, of class `PcEngine` (any
+  engine) or of a class under it, `PcEngine<E>`, which belongs to the engine `Mmsm<E>` (`PcEngineClarabel` →
+  `MmsmClarabel`). It is the `Parameter` `<model>.<parameterDefId>` with `mathModelId`, the `parameterDefId` and
+  `numericValue`, written after the `MathModel`; it has no `parameterAlias` and no `MathModelData`. The engine of the
+  method is the one of the component's `<method-engine>` table; a setting of another engine, unknown, repeated, not
+  a number, not whole for a `PtNumberInteger` setting or outside `minValue`/`maxValue` is `M029`. At the run the
+  model's value replaces the seed default (ADR 0007) for that run only, on the server and in the worker; a setting
+  of a `PcEngine<E>` class whose engine is not the one chosen for the run (a `<method-engine>` of the server that
+  differs, a model written in the database by hand) is `E022`. `model M2 ≔ M1` keeps the settings of `M1`; a `with`
+  of `M2` replaces those it names, and all are checked against the method of `M2`.
 - `model M2 ≔ M1` copies the definition, the `MathModelData` and the values of `M1` under the new model's ids,
   then applies the `where` of `M2`.
 
@@ -571,6 +589,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E019` | An id of `W[ids]` (`TtEmbedding`) that is not a whole number in `[0, rows of W)` | `E019 Transformation NanoGpt_h_0_Op_0 (TtEmbedding): id 24 is not a row of W_te (0 to 23)` |
 | `E020` | A data file of `where in "dir" verified by "manifest"` that cannot be trusted: outside `data-root`, missing, not in its manifest, whose sha256 is not the manifest's or the record's `arrayChecksum`, not a `.npy` or `.safetensors` that can be read, or a `.safetensors` without the tensor named | `E020 nanogpt_W_te: models/decoders/gpt_small/wte.npy has sha256 9f2c…, its manifest models/decoders/gpt_small/config.json says b0cf…` |
 | `E021` | A data file whose element type is not of its object's kind, is narrower than its `Tensor`'s `dataTypeEnumId`, or is one the server does not read | `E021 nanogpt_ids: models/decoders/gpt_small/input_ids.npy holds float64, ids is int64` |
+| `E022` | A setting of the model (a `Parameter` with `mathModelId` of a `ParameterDef` of class `PcEngine<E>`) for another engine than the one chosen for the run | `E022 planner.ArgminMaxIters: ArgminMaxIters is a setting of MmsmArgmin, the model runs on MmsmClarabel` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed

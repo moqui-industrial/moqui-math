@@ -30,6 +30,15 @@
         <method-engine method="MmsmLibTorch" engine="MmsmLibTorch"/>
         <method-engine method="MmsmOnnx" engine="MmsmOnnx"/>
         <method-engine method="MmsmOpenCv" engine="MmsmOpenCv"/>
+        <!-- Each engine runs as its own method: `solved by Clarabel` (Language.md 8.6) -->
+        <method-engine method="MmsmReference" engine="MmsmReference"/>
+        <method-engine method="MmsmFaer" engine="MmsmFaer"/>
+        <method-engine method="MmsmClarabel" engine="MmsmClarabel"/>
+        <method-engine method="MmsmArgmin" engine="MmsmArgmin"/>
+        <method-engine method="MmsmPumpkin" engine="MmsmPumpkin"/>
+        <method-engine method="MmsmDiffsol" engine="MmsmDiffsol"/>
+        <method-engine method="MmsmHighs" engine="MmsmHighs"/>
+        <method-engine method="MmsmScip" engine="MmsmScip"/>
     </moqui-math>
     <tools>
         <tool-factory class="moqui_math::tool::MathToolFactory" init-priority="25"/>

@@ -29,6 +29,9 @@ pub struct ParamDef {
     pub default_value: Option<String>,
     pub min_value: Option<f64>,
     pub max_value: Option<f64>,
+    /// Its `classEnumId` (`PcEngineClarabel` for an engine setting).
+    #[serde(default)]
+    pub class_enum_id: Option<String>,
 }
 
 /// One `moqui.basic.Enumeration` of the seed.
@@ -67,6 +70,10 @@ pub trait Vocabulary {
     fn parameter_def(&self, _parameter_def_id: &str) -> Option<&ParamDef> {
         None
     }
+    /// The engine of a solving method in the component's `<method-engine>` table.
+    fn engine_of_method(&self, _method: &str) -> Option<&str> {
+        None
+    }
     fn transformation(&self, name: &str) -> Option<&TransformationInfo>;
     fn roles(&self, transformation_type: &str) -> Vec<Role>;
     fn parameter_defs(&self, class_enum_id: &str) -> &[ParamDef];
@@ -95,6 +102,17 @@ pub fn resolve_enum_name(vocab: &dyn Vocabulary, enum_type_id: &str, name: &str)
         }
     }
     Err(Vec::new())
+}
+
+/// The engine an engine setting belongs to (Language.md 8.6): `Some(None)` for a `ParameterDef` of class `PcEngine`
+/// (any engine), `Some(Some("MmsmClarabel"))` for one of `PcEngineClarabel`, `None` when it is not an engine setting.
+pub fn setting_engine(vocab: &dyn Vocabulary, def: &ParamDef) -> Option<Option<String>> {
+    let class = def.class_enum_id.as_deref()?;
+    if class == "PcEngine" {
+        return Some(None);
+    }
+    let parent = vocab.enum_info(class)?.parent_enum_id.as_deref()?;
+    (parent == "PcEngine").then(|| class.strip_prefix("PcEngine").map(|e| format!("Mmsm{e}")))
 }
 
 /// `Linear Program (LP)` -> `LinearProgram`, `Deep‑Learning Model` -> `DeepLearningModel`.

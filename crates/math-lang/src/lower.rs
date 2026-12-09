@@ -7,7 +7,7 @@ use crate::ast::*;
 use crate::catalog::{RoleOrParamMatch, resolve_named_or_homonymous};
 use crate::diag::{Diagnostic, Span, Text, codes, text};
 use crate::ids::transliterate_ascii;
-use crate::vocab::{Vocabulary, resolve_enum_name, unit_abbreviation};
+use crate::vocab::{Vocabulary, resolve_enum_name, setting_engine, unit_abbreviation};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 
@@ -321,6 +321,8 @@ struct ModelInfo {
     /// Symbol -> value, in the order the model gives them (copied models first).
     values: Vec<(String, Value)>,
     start: Vec<(String, f64)>,
+    /// Engine settings of `with` by `parameterDefId` (Language.md 8.6), copied models first.
+    settings: Vec<(String, f64, Span)>,
 }
 
 /// An operand: a reference to an object, a transformation, a literal or an enumerated option.
@@ -3537,6 +3539,46 @@ impl<'a> Lowerer<'a> {
 
     // ----------------------------------------------------------------- models
 
+    /// M029: each setting of `with` is a numeric engine setting of the model's engine, within its bounds.
+    fn check_settings(&mut self, info: &ModelInfo) {
+        let method = info.solving.clone().unwrap_or_else(|| "MmsmDirect".to_string());
+        let method_engine = self.vocab.engine_of_method(&method).map(str::to_string);
+        for (name, v, span) in &info.settings {
+            let problem = match self.vocab.parameter_def(name) {
+                None => Some(text!("`${name}` is not an engine setting of the seed", name)),
+                Some(def) => match setting_engine(self.vocab, def) {
+                    None => Some(text!("`${name}` is not an engine setting: its class is not PcEngine nor under it", name)),
+                    Some(engine) => {
+                        let numeric = matches!(def.param_type_enum_id.as_str(), "PtNumberInteger" | "PtNumberDecimal");
+                        if !numeric {
+                            Some(text!("the engine setting `${name}` does not take a number", name))
+                        } else if def.param_type_enum_id == "PtNumberInteger" && v.fract() != 0.0 {
+                            Some(text!("the engine setting `${name}` takes a whole number: given ${value}", name, value = fmt_num(*v)))
+                        } else if let Some(lo) = def.min_value.filter(|lo| v < lo) {
+                            Some(text!("the engine setting `${name}` is ${value}, below its minimum ${min}", name, value = fmt_num(*v), min = fmt_num(lo)))
+                        } else if let Some(hi) = def.max_value.filter(|hi| v > hi) {
+                            Some(text!("the engine setting `${name}` is ${value}, above its maximum ${max}", name, value = fmt_num(*v), max = fmt_num(hi)))
+                        } else {
+                            match (engine, &method_engine) {
+                                (Some(e), Some(me)) if &e != me => Some(text!(
+                                    "`${name}` is a setting of ${engine}, the method ${method} runs on ${method_engine}",
+                                    name,
+                                    engine = e,
+                                    method = method.clone(),
+                                    method_engine = me.clone()
+                                )),
+                                _ => None,
+                            }
+                        }
+                    }
+                },
+            };
+            if let Some(msg) = problem {
+                self.diags.push(Diagnostic::new(codes::SETTING, self.file, *span, msg));
+            }
+        }
+    }
+
     fn model(&mut self, m: &ModelAst) {
         self.span = m.span;
         let mut info = if let Some(base) = self.models.get(&m.target) {
@@ -3556,9 +3598,33 @@ impl<'a> Lowerer<'a> {
         if let Some(s) = &m.solving_method {
             info.solving = self.enum_name("MathModelSolvingMethod", s);
         }
+        // a setting kept from the copied model is checked at this model's line
+        for s in info.settings.iter_mut() {
+            s.2 = m.span;
+        }
+        let mut given: Vec<&str> = Vec::new();
+        for (name, v, span) in &m.settings {
+            if given.contains(&name.as_str()) {
+                self.diags.push(Diagnostic::new(
+                    codes::SETTING,
+                    self.file,
+                    *span,
+                    text!("the engine setting `${name}` is given twice", name),
+                ));
+                continue;
+            }
+            given.push(name);
+            info.settings.retain(|(n, _, _)| n != name);
+            info.settings.push((name.clone(), *v, *span));
+        }
+        self.check_settings(&info);
         let def = self.defs.get(&info.def).cloned().expect("definition");
         // M020: a CP solver takes finite domains only, so every integer unknown needs both bounds
-        if info.solving.as_deref() == Some("MmsmConstraintProgramming") {
+        // the methods of the CP engine: ConstraintProgramming, and the engine named as the method (`solved by Pumpkin`)
+        let cp = info.solving.as_deref().is_some_and(|m| {
+            m == "MmsmConstraintProgramming" || self.vocab.engine_of_method(m) == Some("MmsmPumpkin")
+        });
+        if cp {
             for (n, lo, hi, span) in &def.int_bounds {
                 if !(*lo && *hi) {
                     let missing = match (lo, hi) {
@@ -3834,6 +3900,20 @@ impl<'a> Lowerer<'a> {
         let mut a: Attrs = vec![("mathModelId", name.into()), ("mathModelDefId", def.id.clone())];
         a.extend(info.solving.clone().map(|s| ("solvingMethodEnumId", s)));
         self.push("moqui.math.MathModel", name, a);
+        // the engine settings of `with` (Language.md 8.6)
+        for (def_id, v, _) in &info.settings {
+            let pid = format!("{name}.{def_id}");
+            self.push(
+                "moqui.math.Parameter",
+                &pid,
+                vec![
+                    ("parameterId", pid.clone()),
+                    ("parameterDefId", def_id.clone()),
+                    ("mathModelId", name.into()),
+                    ("numericValue", fmt_num(*v)),
+                ],
+            );
+        }
         // S3: each set of the model is a group of members, reached through the space ℝ^J it indexes
         let mut links: Vec<Link> = Vec::new();
         for set in &def.order {

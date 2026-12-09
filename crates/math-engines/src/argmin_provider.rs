@@ -54,7 +54,8 @@ impl MathProvider for ArgminProvider {
     }
 
     fn compile(&self, ir: &MathIr, plan: &PlanRequest) -> Result<Box<dyn Plan>, MathError> {
-        let view = ModelView::new(ir, plan.model_id.as_deref())?;
+        let mut view = ModelView::new(ir, plan.model_id.as_deref())?;
+        view.engine_as_method("MmsmArgmin", "MmsmQuasiNewton");
         crate::require_capabilities(&view, self)?;
         match view.method.as_deref() {
             Some("MmsmQuasiNewton" | "MmsmNelderMead" | "MmsmSimAnn") => {}
@@ -137,6 +138,7 @@ impl Anneal for Objective<'_, '_, '_> {
 impl Plan for ArgminPlan {
     fn execute(&mut self, inputs: &Inputs, budget: &RunBudget) -> Result<Outputs, MathError> {
         let mut view = ModelView::new(&self.ir, self.request.model_id.as_deref())?;
+        view.engine_as_method("MmsmArgmin", "MmsmQuasiNewton");
         view.set_defaults(self.request.defaults.clone());
         view.bind_inputs(inputs)?;
         let problem = Problem::new(&view)?;

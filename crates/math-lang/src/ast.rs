@@ -41,6 +41,9 @@ pub struct ModelAst {
     pub name: String,
     pub target: String,
     pub solving_method: Option<String>,
+    /// `with ClarabelMaxIter = 400, …`: engine settings by `parameterDefId`, with their span.
+    #[serde(default)]
+    pub settings: Vec<(String, f64, Span)>,
     pub instances: Vec<InstanceAst>,
     pub span: Span,
 }

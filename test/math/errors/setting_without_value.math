@@ -1,0 +1,4 @@
+definition Fit : Nlp, Optimisation
+  min_{x ∈ ℝ}  (x − 1)²
+
+model a ≔ Fit solved by QuasiNewton with ArgminMaxIters

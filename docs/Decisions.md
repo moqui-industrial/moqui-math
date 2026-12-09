@@ -193,6 +193,21 @@ Decided while doing it:
 | P4 | Messages are written in English only, as templates with `${name}` places; the services give them in the user's locale through `moqui.basic.LocalizedMessage`, and what is stored stays in English. The Italian rows are data of mr-l10n (`data/it/ItMoquiMath.xml`). | The framework's localization, as in mr-mantle (Language.md 6.1). |
 | P5 | The table that mapped each groovy-math test to moqui-math (`docs/Porting.md`) and its check (`scripts/check-porting.sh`) left the repository on 8 December: it is a working document beside the plans until groovy-math is retired (M10). The fixtures taken from groovy-math stay listed in `test/fixtures/MANIFEST.json`. | The table served the porting work, not the readers of the component, and most of its rows went stale. |
 
+## Phase 3: many engines, one model (2026-12-09)
+
+A design check wrote, for every function of faer, Clarabel, argmin, Pumpkin and diffsol that moqui-math does not use
+yet, a notation, an example model and its records: none needs a schema change; about half need seed data only. The
+structure is that of moqui-device-gateway: one public service (`run#MathModel`), one trait per engine
+(`MathProvider`), a registry, capabilities checked against this document, and the entities read only on the way to
+the IR.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| V1 | Engine settings per model: `solved by S with ClarabelMaxIter = 400`, a `Parameter` of the model of a `ParameterDef` of class `PcEngine…`; it replaces the seed default (ADR 0007) for that model. A setting of another engine is `M029` when translating, `E022` at the run (Language.md 8.6). | The gateway takes its settings from records; `Parameter.mathModelId` already exists. |
+| V2 | `solved by <Engine>` (`solved by Clarabel`): `<method-engine>` maps each engine to itself; argmin and diffsol run their default solver (L-BFGS, BDF). | The engine is chosen in the model itself, without a method between. |
+| V3 | Cargo features per engine and one module where the records become the IR come before the next engine. | A deployment builds only its engines. |
+| V4 | The mathematics says what (a cone, a global constraint, an algebraic equation), `solved by` with which algorithm, `with` how it is tuned: no notation of one engine enters a `.math` file. | The language does not grow with the engines. |
+
 ## Language Design Decisions (12 Points)
 
 1. Canonical pattern recognition (`x W + b` → `TtAffine`) alongside explicit operator form.

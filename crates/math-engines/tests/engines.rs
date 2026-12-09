@@ -327,6 +327,50 @@ fn diffsol_oscillator_bdf_matches_the_closed_form() {
     check_oscillator("OdeBdf");
 }
 
+// ── engine settings (`with`, Language.md 8.6) ─────────────────────────────────────────────────────────────────────
+
+#[test]
+fn a_setting_of_with_replaces_the_seed_default_for_that_model_only() {
+    // 3 iterations of L-BFGS from (−1.2, 1) are far from the minimum; the seed's default reaches it (test above)
+    let src = rosenbrock("QuasiNewton with ArgminMaxIters = 3");
+    let out = run_on("MmsmArgmin", &src, Inputs::default(), &[]).unwrap();
+    let (x, y) = (scalar(&out, "x"), scalar(&out, "y"));
+    assert!(
+        (x - 1.0).abs() > 1e-3 || (y - 1.0).abs() > 1e-3,
+        "({x}, {y}) after 3 iterations"
+    );
+    assert!(
+        out.messages.iter().any(|m| m.ends_with(", 3 iterations")),
+        "{:?}",
+        out.messages
+    );
+    let ir = ir_of(&src);
+    let p = &ir.entities["moqui.math.Parameter"]["rosen.ArgminMaxIters"];
+    assert_eq!((p["mathModelId"].as_str(), p["numericValue"].as_str()), ("rosen", "3"));
+}
+
+#[test]
+fn an_engine_named_as_the_method_runs_its_default_solver() {
+    let out = run_on("MmsmArgmin", &rosenbrock("Argmin"), Inputs::default(), &[]).unwrap();
+    let (x, y) = (scalar(&out, "x"), scalar(&out, "y"));
+    assert!((x - 1.0).abs() < 1e-6 && (y - 1.0).abs() < 1e-6, "L-BFGS: ({x}, {y})");
+    let src = OSCILLATOR.replace("OdeRungeKutta", "Diffsol with OdeSampleCount = 11");
+    let out = run_on("MmsmDiffsol", &src, Inputs::default(), &[]).unwrap();
+    let (t, x) = (&out.tensors["t"], &out.tensors["x"]);
+    assert_eq!(t.data.len(), 11, "OdeSampleCount of the model");
+    for (t, x) in t.data.iter().zip(&x.data) {
+        assert!((x - oscillator_closed_form(*t)).abs() < 1e-6, "BDF at t = {t}");
+    }
+    let out = run_on(
+        "MmsmPumpkin",
+        &SCHEDULE.replace("ConstraintProgramming", "Pumpkin"),
+        Inputs::default(),
+        &[],
+    )
+    .unwrap();
+    assert_eq!(scalar(&out, "objective"), 5.0);
+}
+
 const ROBERTSON: &str = "definition Robertson \"Robertson chemical kinetics\" : ODEs, Analysis
 
   let t ∈ [0, 10¹¹]
