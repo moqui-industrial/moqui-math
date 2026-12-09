@@ -116,6 +116,115 @@ model nopoint ≔ NoPoint solved by InteriorPoint
     assert!(out.tensors.is_empty());
 }
 
+// ── Clarabel cones (phase 3, 2-ter d) ──────────────────────────────────────────────────────────────────────────────
+
+/// The least-squares fit of faer's `B \ y` as a second-order cone: t is the residual's norm.
+const FIT: &str = "definition Fit \"Least misfit\" : SecondOrderConeProgram, Optimisation
+
+  let B = [ 1 2
+            3 4
+            5 6 ]
+  let y ∈ ℝ^3
+  min_{x ∈ ℝ^2, t ∈ ℝ}  t
+  s.t.
+    misfit:  ‖B x − y‖ ≤ t
+
+model fit ≔ Fit solved by InteriorPoint
+  where y = (1, 2, 2)
+";
+
+#[test]
+fn clarabel_second_order_cone_is_the_least_squares_fit() {
+    let out = run_on("MmsmClarabel", FIT, Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Solved"));
+    let x = &out.tensors["x"];
+    // numpy.linalg.lstsq(B, y): (-2/3, 11/12), residual norm √(1/6)
+    assert!(
+        close(x.data[0], -2. / 3., 1e-6) && close(x.data[1], 11. / 12., 1e-6),
+        "{x:?}"
+    );
+    assert!(close(scalar(&out, "t"), 0.40824829046386285, 1e-6), "{:?}", out.tensors);
+}
+
+#[test]
+fn clarabel_exponential_and_log_cones_reach_e_and_ln_5() {
+    let exp = "definition Grow : NonlinearProgram, Optimisation
+
+  min_{x ∈ ℝ, u ∈ ℝ}  u
+  s.t.
+    grow:  e^{x} ≤ u
+    low:   x ≥ 1
+
+model grow ≔ Grow solved by InteriorPoint
+";
+    let out = run_on("MmsmClarabel", exp, Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Solved"));
+    assert!(close(scalar(&out, "u"), std::f64::consts::E, 1e-6), "{:?}", out.tensors);
+    let log = "definition Lg : NonlinearProgram, Optimisation
+
+  max_{t ∈ ℝ, v ∈ ℝ}  t
+  s.t.
+    lg:   log(v) ≥ t
+    cap:  v ≤ 5
+
+model lg ≔ Lg solved by InteriorPoint
+";
+    let out = run_on("MmsmClarabel", log, Inputs::default(), &[]).unwrap();
+    assert!(close(scalar(&out, "t"), 5f64.ln(), 1e-6), "{:?}", out.tensors);
+    assert!(close(scalar(&out, "v"), 5.0, 1e-6), "{:?}", out.tensors);
+}
+
+const GEO: &str = "definition Geo : NonlinearProgram, Optimisation
+
+  max_{u ∈ ℝ, v ∈ ℝ, z ∈ ℝ}  z
+  s.t.
+    geo:     |z| ≤ u^{0.3} v^{0.7}
+    budget:  u + v ≤ 2
+
+model geo ≔ Geo solved by InteriorPoint
+";
+
+#[test]
+fn clarabel_power_cone_is_the_weighted_geometric_mean() {
+    let out = run_on("MmsmClarabel", GEO, Inputs::default(), &[]).unwrap();
+    // the optimum splits the budget by the exponents: u = 0.6, v = 1.4, z = 0.6^0.3 1.4^0.7
+    assert!(
+        close(scalar(&out, "u"), 0.6, 1e-5) && close(scalar(&out, "v"), 1.4, 1e-5),
+        "{:?}",
+        out.tensors
+    );
+    assert!(close(scalar(&out, "z"), 1.0857629053796507, 1e-6), "{:?}", out.tensors);
+}
+
+#[test]
+fn a_constraint_in_no_conic_form_is_e024_and_another_engine_refuses_a_norm() {
+    let cases = [
+        (
+            FIT.replace("‖B x − y‖ ≤ t", "‖B x − y‖_Nuclear ≤ t"),
+            "a norm NoMatNuclear is not a cone Clarabel takes: only the 2-norm (Frobenius for a matrix)",
+        ),
+        (
+            GEO.replace("u^{0.3} v^{0.7}", "u^{0.3} v^{0.6}"),
+            "a power cone needs exponents that add up to 1: 0.3 + 0.6",
+        ),
+        (
+            GEO.replace("|z| ≤ u^{0.3} v^{0.7}", "‖z‖ ≥ u"),
+            "the constraint is not a cone Clarabel takes (Language.md 8.5)",
+        ),
+        (
+            GEO.replace("|z| ≤ u^{0.3} v^{0.7}", "e^{z} ≥ u"),
+            "the constraint is not a cone Clarabel takes (Language.md 8.5)",
+        ),
+    ];
+    for (src, why) in &cases {
+        let err = run_on("MmsmClarabel", src, Inputs::default(), &[]).unwrap_err();
+        assert_eq!(err.code, Some("E024"), "{err:?}");
+        assert_eq!(err.text.to_string(), *why);
+    }
+    let err = run_on("MmsmReference", FIT, Inputs::default(), &[]).unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err:?}");
+}
+
 // ── argmin ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 fn rosenbrock(method: &str) -> String {

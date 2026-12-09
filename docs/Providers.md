@@ -70,13 +70,17 @@ Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTenso
 
 Method `MmsmInteriorPoint`. LP and QP in conic form: the objective and the constraints are read as polynomials of
 degree at most 2 in the unknowns, giving `min ½ xᵀPx + qᵀx  s.t.  Ax + s = b`, equalities in the zero cone,
-inequalities and bounds in the nonnegative cone. Settings `ClarabelTolGapAbs`, `ClarabelTolGapRel`,
+inequalities and bounds in the nonnegative cone. A constraint in a conic form of Language.md 8.5 (`‖E‖ ≤ t`,
+`e^{a} ≤ b`, `log(a) ≥ b`, `|c| ≤ a^{α} b^{1−α}`) is read from its records by `src/cones.rs` into a second-order,
+exponential or power cone, after the other rows; a constraint with a norm, `e^`, `log` or `|·|` of the unknowns in
+no such form is `E024`. Settings `ClarabelTolGapAbs`, `ClarabelTolGapRel`,
 `ClarabelTolFeas`, `ClarabelMaxIter` from the seed. Status `Solved`, `AlmostSolved`, `Infeasible`, `Unbounded`;
-an infeasible or unbounded model is a status without values, not an error. Tests: `clarabel_*`.
+an infeasible or unbounded model is a status without values, not an error. Tests: `clarabel_*` (the cones against
+numpy's least squares, e, ln 5 and the weighted geometric mean), `a_constraint_in_no_conic_form_is_e024_…`.
 
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtAnd`, `TtTensorAdd`,
 `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`, `TtTensorSum`, `TtVectorDot`,
-`TtTensorElement`, `TtMatrixProduct`
+`TtTensorElement`, `TtMatrixProduct`, `TtNorm`, `TtTensorExp`, `TtTensorLog`, `TtTensorAbs`
 
 ### `MmsmArgmin`
 

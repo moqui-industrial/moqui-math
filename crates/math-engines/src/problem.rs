@@ -298,7 +298,8 @@ impl<'v, 'a> Problem<'v, 'a> {
         Ok(out)
     }
 
-    fn relation<T: Elem>(
+    /// Constraint `id` as relations `g rel 0`, added to `out` (a chain gives two).
+    pub fn relation<T: Elem>(
         &self,
         ev: &mut Eval<'_, '_, T>,
         id: &str,

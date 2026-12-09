@@ -1,7 +1,9 @@
 //! `MmsmClarabel` (T5.5): LP and QP from the model's DAG. The objective and the constraints are read as polynomials
 //! of degree at most 2 in the unknowns ([`Quad`]) and put in Clarabel's conic form
-//! `min ½ xᵀPx + qᵀx  s.t.  A x + s = b, s ∈ K` (equalities in the zero cone, inequalities in the nonnegative cone).
+//! `min ½ xᵀPx + qᵀx  s.t.  A x + s = b, s ∈ K` (equalities in the zero cone, inequalities in the nonnegative cone,
+//! the conic constraints of [`crate::cones`] in the second-order, exponential and power cones).
 
+use crate::cones::Cone;
 use crate::eval::{Elem, Quad, Tens};
 use crate::model::ModelView;
 use crate::problem::{Domain, Problem, Rel, Sense};
@@ -40,6 +42,10 @@ impl MathProvider for ClarabelProvider {
             "TtVectorDot",
             "TtTensorElement",
             "TtMatrixProduct",
+            "TtNorm",
+            "TtTensorExp",
+            "TtTensorLog",
+            "TtTensorAbs",
         ]
     }
 
@@ -120,7 +126,15 @@ impl Plan for ClarabelPlan {
             q[*i] += v;
         }
 
-        let relations = problem.relations(&mut ev)?;
+        // the conic constraints (Language.md 8.5), the others read as relations
+        let mut relations = Vec::new();
+        let mut conic = Vec::new();
+        for c in &problem.constraints {
+            match crate::cones::cone_of(problem.view, &mut ev, c)? {
+                Some(k) => conic.push((c.clone(), k)),
+                None => problem.relation(&mut ev, c, &mut relations)?,
+            }
+        }
         let mut zero_rows: Vec<(BTreeMap<usize, f64>, f64)> = Vec::new();
         let mut nonneg_rows: Vec<(BTreeMap<usize, f64>, f64)> = Vec::new();
         for r in &relations {
@@ -153,9 +167,28 @@ impl Plan for ClarabelPlan {
                 nonneg_rows.push((BTreeMap::from([(i, -1.0)]), -*lo));
             }
         }
+        // each element q of a cone's vector is a row of s = b − A x: A = −(q's coefficients), b = q's constant
+        let mut cone_rows: Vec<(BTreeMap<usize, f64>, f64)> = Vec::new();
+        let mut cone_kinds = Vec::new();
+        for (_, k) in &conic {
+            let (elements, kind): (Vec<&Quad>, SupportedConeT<f64>) = match k {
+                Cone::SecondOrder(v) => (v.iter().collect(), SupportedConeT::SecondOrderConeT(v.len())),
+                Cone::Exponential(v) => (v.iter().collect(), SupportedConeT::ExponentialConeT()),
+                Cone::Power(alpha, v) => (v.iter().collect(), SupportedConeT::PowerConeT(*alpha)),
+            };
+            for q in elements {
+                cone_rows.push((q.lin.iter().map(|(i, v)| (*i, -v)).collect(), q.c));
+            }
+            cone_kinds.push(kind);
+        }
         let mut a = BTreeMap::new();
         let mut b = Vec::new();
-        for (r, (row, rhs)) in zero_rows.iter().chain(nonneg_rows.iter()).enumerate() {
+        for (r, (row, rhs)) in zero_rows
+            .iter()
+            .chain(nonneg_rows.iter())
+            .chain(cone_rows.iter())
+            .enumerate()
+        {
             for (c, v) in row {
                 *a.entry((r, *c)).or_default() += v;
             }
@@ -168,6 +201,7 @@ impl Plan for ClarabelPlan {
         if !nonneg_rows.is_empty() {
             cones.push(SupportedConeT::NonnegativeConeT(nonneg_rows.len()));
         }
+        cones.extend(cone_kinds);
         budget.check()?;
         let settings = DefaultSettingsBuilder::default()
             .verbose(false)

@@ -8,6 +8,8 @@ pub mod argmin_provider;
 pub mod check;
 #[cfg(feature = "clarabel")]
 pub mod clarabel_provider;
+#[cfg(feature = "clarabel")]
+pub mod cones;
 pub mod decomp;
 pub mod eval;
 #[cfg(feature = "faer")]

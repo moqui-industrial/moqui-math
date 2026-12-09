@@ -469,6 +469,23 @@ attributes, and comments, do not count).
 - Each model links, after the declarations (8.6), in this order: `MmdpDecisionVars`, `MmdpVarBounds` (matrix,
   then bound transformations), `MmdpVariableDomain`, `MmdpObjective`, then each constraint as `MmdpEquality`
   (for `=`), `MmdpInequality`, or `MmdpConstraint` for a global constraint.
+- **Conic constraints** (phase 3, 2-ter d). Besides linear equalities and inequalities, `MmsmClarabel` takes a
+  constraint written in one of these forms, where a, b, c, t are affine expressions of the unknowns (degree at most
+  1) with one element, E one with any number of elements, and each relation may be written the other way round
+  (`t ≥ ‖E‖`). The records are those of the relation as written (8.4: `TtNorm`, `TtTensorExp`, `TtTensorLog`,
+  `TtTensorAbs`, `TtTensorPow` inside a `TtLessEqual` or `TtGreaterEqual`); the engine recognizes the form:
+
+  | Form | Cone of Clarabel |
+  | --- | --- |
+  | `‖E‖ ≤ t` (`‖E‖`, or `‖E‖_F` of a matrix, read as one vector) | second-order: (t, E) |
+  | `e^{a} ≤ b` | exponential: (a, 1, b), the set of y e^{x/y} ≤ z |
+  | `log(a) ≥ b` | exponential: (b, 1, a) |
+  | `\|c\| ≤ a^{α} b^{β}`, α and β numbers above 0 with α + β = 1 | power of α: (a, b, c) |
+
+  The objective stays linear or quadratic: a norm, an exponential or a logarithm to minimize goes into a constraint
+  on a new unknown (`min t  s.t.  ‖A x − y‖ ≤ t`). A constraint that holds a norm, `e^`, `log`, an absolute value or a
+  power and is none of these forms is `E024` at the run, as is another norm than these in a constraint; the
+  other engines refuse these operations (`E013`).
 - A global constraint is a catalog call on a constraint line: `cumulative(start; duration = d, demand = r,
   capacity = C)` is `TtCumulative` (a `TtRelation`) with the start times as `TotSingle` and the roles
   `TotDuration`, `TotDemand`, `TotCapacity`, each named in the call (phase 2, F5). Only a CP engine takes it.
@@ -618,6 +635,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E021` | A data file whose element type is not of its object's kind, is narrower than its `Tensor`'s `dataTypeEnumId`, or is one the server does not read | `E021 nanogpt_ids: models/decoders/gpt_small/input_ids.npy holds float64, ids is int64` |
 | `E022` | A setting of the model (a `Parameter` with `mathModelId` of a `ParameterDef` of class `PcEngine<E>`) for another engine than the one chosen for the run | `E022 planner.ArgminMaxIters: ArgminMaxIters is a setting of MmsmArgmin, the model runs on MmsmClarabel` |
 | `E023` | A matrix that its decomposition cannot take: not positive definite for `chol`, a zero pivot for `ldl`, not symmetric for `eigh`, `chol` or `ldl`, a value that is not finite; a singular A of `A \ B` or `A⁻¹`, or dependent columns of a least-squares `A \ B` | `E023 Indef_G: TtCholeskyDecomp: the matrix is not positive definite` |
+| `E024` | A constraint that holds a norm, `e^`, `log`, an absolute value or a power and is not one of the conic forms of Clarabel (8.5), or a norm other than the 2-norm or Frobenius in one | `E024 Fit_misfit: a norm NoMatNuclear is not a cone Clarabel takes: only the 2-norm (Frobenius for a matrix)` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed
