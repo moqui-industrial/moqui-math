@@ -14,6 +14,13 @@ names the operation and its record. Before `compile`, every run checks the struc
 
 All server-process engines have zero C/C++ build dependencies (`cargo tree -e build -i cc` empty).
 
+Each in-process engine is a Cargo feature of `crates/math-engines` (`faer`, `clarabel`, `argmin`, `pumpkin`,
+`diffsol`), forwarded by the component's crate, all on by default; Reference is always built. A server built
+without one has no provider for it: its methods fail with "not available", and `get#ProviderStatus` does not list
+it. The worker builds `math-engines` without them (it uses the reference executor only). The records become what an
+engine is given in one place, `src/binding.rs` (the `PlanRequest`, the check of the model's settings): the engines
+see the IR and that request, never the entities nor the conf.
+
 ## Pure-Rust In-Process Providers (`crates/math-engines`)
 
 ### `MmsmReference`

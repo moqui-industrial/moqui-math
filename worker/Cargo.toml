@@ -20,7 +20,8 @@ opencv = ["dep:opencv"]
 openfoam = []
 
 [dependencies]
-math-engines = { path = "../crates/math-engines" }
+# the reference executor and the model's records only: the in-process engines are the server's
+math-engines = { path = "../crates/math-engines", default-features = false }
 math-ir = { path = "../crates/math-ir" }
 math-worker-proto = { path = "../crates/math-worker-proto" }
 serde = { version = "1", features = ["derive"] }

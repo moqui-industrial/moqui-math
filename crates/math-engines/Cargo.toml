@@ -5,18 +5,28 @@ edition = "2024"
 license = "CC0-1.0"
 description = "Pure-Rust execution providers (Reference, faer, Clarabel, argmin, Pumpkin, ODE) for moqui-math"
 
+# One feature per in-process engine, all on by default: a build without one has no provider for it, and a model
+# of its method is the "not available" error of the run (docs/Providers.md). The Reference engine is always there.
+[features]
+default = ["faer", "clarabel", "argmin", "pumpkin", "diffsol"]
+faer = ["dep:faer"]
+clarabel = ["dep:clarabel"]
+argmin = ["dep:argmin", "dep:argmin-math", "dep:rand"]
+pumpkin = ["dep:pumpkin-solver"]
+diffsol = ["dep:diffsol"]
+
 [dependencies]
-argmin = "0.10"
-argmin-math = { version = "0.4", features = ["vec"] }
-clarabel = { version = "0.11", features = ["serde"] }
-diffsol = { version = "0.20", default-features = false, features = ["nalgebra"] }
-faer = { version = "0.22", default-features = false, features = ["std", "linalg"] }
+argmin = { version = "0.10", optional = true }
+argmin-math = { version = "0.4", features = ["vec"], optional = true }
+clarabel = { version = "0.11", features = ["serde"], optional = true }
+diffsol = { version = "0.20", default-features = false, features = ["nalgebra"], optional = true }
+faer = { version = "0.22", default-features = false, features = ["std", "linalg"], optional = true }
 half = "2.4"
 libm = "0.2"
 math-ir = { path = "../math-ir" }
 math-text = { path = "../math-text" }
-pumpkin-solver = "0.2"
-rand = "0.8"
+pumpkin-solver = { version = "0.2", optional = true }
+rand = { version = "0.8", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
@@ -24,3 +34,15 @@ serde_json = "1"
 proptest = "1.12"
 sha2 = "0.11"
 math-lang = { path = "../math-lang" }
+
+[[test]]
+name = "engines"
+required-features = ["faer", "clarabel", "argmin", "pumpkin", "diffsol"]
+
+[[test]]
+name = "providers_doc"
+required-features = ["faer", "clarabel", "argmin", "pumpkin", "diffsol"]
+
+[[test]]
+name = "structure"
+required-features = ["faer", "clarabel", "argmin", "pumpkin", "diffsol"]

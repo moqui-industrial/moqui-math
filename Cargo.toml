@@ -6,7 +6,7 @@ license = "CC0-1.0"
 publish = false
 
 [dependencies]
-math-engines = { path = "crates/math-engines" }
+math-engines = { path = "crates/math-engines", default-features = false }
 math-ir = { path = "crates/math-ir" }
 math-lang = { path = "crates/math-lang" }
 math-text = { path = "crates/math-text" }
@@ -18,3 +18,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 tracing = "0.1"
+
+# The in-process engines this server registers, one feature each (docs/Providers.md); all by default.
+[features]
+default = ["faer", "clarabel", "argmin", "pumpkin", "diffsol"]
+faer = ["math-engines/faer"]
+clarabel = ["math-engines/clarabel"]
+argmin = ["math-engines/argmin"]
+pumpkin = ["math-engines/pumpkin"]
+diffsol = ["math-engines/diffsol"]

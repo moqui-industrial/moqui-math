@@ -1,6 +1,7 @@
 //! Native MR-Moqui component for `moqui-math`: `.math` language services,
 //! execution orchestration, and `MathToolFactory`.
 
+pub mod binding;
 pub mod conf;
 pub mod contents;
 pub mod engines;

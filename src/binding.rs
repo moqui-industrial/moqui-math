@@ -1,0 +1,87 @@
+//! Where a model read from its records becomes what an engine is given (as `binding.rs` of moqui-device-gateway):
+//! the `PlanRequest` with the seed's defaults, and the check of the model's engine settings. The engines see the IR
+//! and this request only, never the entities nor the conf.
+
+use math_engines::{MathError, PlanRequest};
+use math_ir::MathIr;
+use math_lang::vocab::seed::SeedVocabulary;
+use math_lang::vocab::{Vocabulary, setting_engine};
+use math_text::text;
+
+/// The request of a run: the model, the outputs asked for and the seed's `ParameterDef` defaults by id (ADR 0007),
+/// which engines read instead of a literal of their own. The model's own settings (`with`, Language.md 8.6) are
+/// `Parameter`s of the IR, read before these defaults.
+pub fn plan_request(model_id: &str, outputs: &[String], vocab: &SeedVocabulary) -> PlanRequest {
+    PlanRequest {
+        model_id: Some(model_id.to_string()),
+        outputs: outputs.to_vec(),
+        defaults: vocab.parameter_defaults(),
+    }
+}
+
+/// E022: a setting of the model (`with`, Language.md 8.6) of a `PcEngine<E>` class whose engine is not the run's.
+pub fn check_settings(ir: &MathIr, model_id: &str, engine: &str, vocab: &SeedVocabulary) -> Result<(), MathError> {
+    let mut params: Vec<_> = ir
+        .entities
+        .get("moqui.math.Parameter")
+        .into_iter()
+        .flat_map(|m| m.iter())
+        .collect();
+    params.sort_by(|a, b| a.0.cmp(b.0));
+    for (id, p) in params {
+        if p.get("mathModelId").map(String::as_str) != Some(model_id) || p.contains_key("parameterAlias") {
+            continue;
+        }
+        let Some(def_id) = p.get("parameterDefId") else {
+            continue;
+        };
+        let Some(def) = vocab.parameter_def(def_id) else {
+            continue;
+        };
+        if let Some(Some(owner)) = setting_engine(vocab, def)
+            && owner != engine
+        {
+            return Err(MathError::coded(
+                "E022",
+                text!(
+                    "${setting} is a setting of ${owner}, the model runs on ${engine}",
+                    setting = def_id.clone(),
+                    owner,
+                    engine = engine.to_string()
+                ),
+                id,
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use math_lang::{Options, translate};
+
+    #[test]
+    fn a_setting_of_another_engine_than_the_runs_is_e022() {
+        let vocab = SeedVocabulary::load_from_component_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let src = "definition Q : Nlp, Optimisation\n\n  min_{x ∈ ℝ}  (x − 1)²\n\n\
+                   model q ≔ Q solved by QuasiNewton with ArgminMaxIters = 50, EngineSeed = 7\n";
+        let ir = MathIr::from_seed_xml(&translate(src, "q.math", &vocab, &Options::default()).unwrap().xml).unwrap();
+        assert!(
+            check_settings(&ir, "q", "MmsmArgmin", &vocab).is_ok(),
+            "the engine's setting and one of any engine"
+        );
+        let e = check_settings(&ir, "q", "MmsmClarabel", &vocab).unwrap_err();
+        assert_eq!((e.code, e.record.as_deref()), (Some("E022"), Some("q.ArgminMaxIters")));
+        assert_eq!(
+            e.text.to_string(),
+            "ArgminMaxIters is a setting of MmsmArgmin, the model runs on MmsmClarabel"
+        );
+        let request = plan_request("q", &[], &vocab);
+        assert_eq!(
+            request.defaults.get("ArgminMaxIters"),
+            Some(&10000.0),
+            "the seed's default"
+        );
+    }
+}

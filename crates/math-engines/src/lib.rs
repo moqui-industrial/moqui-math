@@ -3,15 +3,20 @@
 
 pub use math_text::{Text, text};
 
+#[cfg(feature = "argmin")]
 pub mod argmin_provider;
 pub mod check;
+#[cfg(feature = "clarabel")]
 pub mod clarabel_provider;
 pub mod decomp;
 pub mod eval;
+#[cfg(feature = "faer")]
 pub mod faer_provider;
 pub mod model;
+#[cfg(feature = "diffsol")]
 pub mod ode_provider;
 pub mod problem;
+#[cfg(feature = "pumpkin")]
 pub mod pumpkin_provider;
 pub mod tensor;
 pub mod viz;
@@ -168,14 +173,19 @@ pub struct ProviderRegistry {
 }
 
 impl ProviderRegistry {
-    /// The engines that run in the server process.
+    /// The engines that run in the server process: Reference, and each one whose feature the build has.
     pub fn with_builtin_pure_rust() -> Self {
         let mut reg = Self::default();
         reg.register(Arc::new(ReferenceProvider));
+        #[cfg(feature = "faer")]
         reg.register(Arc::new(faer_provider::FaerProvider));
+        #[cfg(feature = "clarabel")]
         reg.register(Arc::new(clarabel_provider::ClarabelProvider));
+        #[cfg(feature = "argmin")]
         reg.register(Arc::new(argmin_provider::ArgminProvider));
+        #[cfg(feature = "pumpkin")]
         reg.register(Arc::new(pumpkin_provider::PumpkinProvider));
+        #[cfg(feature = "diffsol")]
         reg.register(Arc::new(ode_provider::DiffsolProvider));
         reg
     }
@@ -220,6 +230,8 @@ pub fn require_capabilities(view: &model::ModelView<'_>, provider: &dyn MathProv
 
 /// The outputs a run returns when the caller names none: the model's computed symbols and unknowns.
 pub fn default_outputs(view: &model::ModelView<'_>) -> Vec<String> {
+    // a system of ODEs (only diffsol runs one): the time, then the states
+    #[cfg(feature = "diffsol")]
     if ode_provider::is_ode(view) {
         return ode_provider::ode_outputs(view);
     }
