@@ -39,10 +39,10 @@ against its float64 golden).
 Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
 `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtMatrixProduct`,
-`TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`, `TtAffine`, `TtNorm`,
-`TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtLayerNorm`, `TtRMSNorm`,
-`TtScaledDotProductAttention`, `TtMultiHeadAttention`, `TtPositionalEncoding`, `TtRotaryEmbedding`,
-`TtTensorReshape`, `TtTensorPermute`, `TtTensorSplit`
+`TtVectorDot`, `TtTensorElement`, `TtTensorMax`, `TtTensorMin`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`,
+`TtAffine`, `TtNorm`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`,
+`TtLayerNorm`, `TtRMSNorm`, `TtScaledDotProductAttention`, `TtMultiHeadAttention`, `TtPositionalEncoding`,
+`TtRotaryEmbedding`, `TtTensorReshape`, `TtTensorPermute`, `TtTensorSplit`
 
 ### `MmsmFaer`
 
@@ -125,7 +125,9 @@ Operations: `TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorM
 Method `MmsmConstraintProgramming`. A CP model over integer unknowns (ℤ, ℕ, 𝔹): constraints with integer
 coefficients posted as `≤`, `<`, `=`, `≠`; domains from the bounds and from the constraints on one variable. The
 expressions are sums of the unknowns and of terms `|e|` and `e f` (`x²`, an integer power), each such term an
-auxiliary integer with Pumpkin's `absolute` or `times`, bounded by interval arithmetic on the bounds and made once
+auxiliary integer with Pumpkin's `absolute` or `times`, `max(…)` and `min(…)` one with its `maximum` or `minimum`,
+and `c[a]` at an index of the unknowns one with its `element` (given `a − 1`: the text is 1-based, Pumpkin
+0-based), bounded by interval arithmetic on the bounds and made once
 for a term met twice (Language.md 8.5, integer arithmetic); a power that is not whole, a division by an expression
 of the unknowns, or an intermediate bound beyond the 32-bit integers stops the run. A constant objective is a
 satisfaction problem, another is a variable optimised (linear SAT-UNSAT). Status
@@ -136,12 +138,13 @@ durations and demands as tasks (checked before posting). `disjunctive(start; dur
 Pumpkin's `disjunctive_strict` (a task of duration 0 does not run beside another), checked the same way;
 `all_different(x)` (`TtAllDifferent`) is its `all_different` on the variables of the unknown `x`. No other engine
 takes them: they refuse the model at compile. Tests: `pumpkin_*` (the weighted assignment against the brute force
-over the permutations, three tasks one after another, products and absolute values), `cumulative_*`.
+over the permutations, three tasks one after another, products and absolute values, the bottleneck assignment
+against the brute force), `cumulative_*`.
 
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtNotEqual`, `TtLessEqual`, `TtLessThan`,
 `TtGreaterEqual`, `TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorNeg`,
-`TtTensorDiv`, `TtTensorPow`, `TtTensorAbs`, `TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`,
-`TtCumulative`, `TtAllDifferent`, `TtDisjunctive`
+`TtTensorDiv`, `TtTensorPow`, `TtTensorAbs`, `TtTensorMax`, `TtTensorMin`, `TtTensorSum`, `TtVectorDot`,
+`TtTensorElement`, `TtMatrixProduct`, `TtCumulative`, `TtAllDifferent`, `TtDisjunctive`
 
 ### `MmsmDiffsol`
 

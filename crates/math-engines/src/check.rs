@@ -54,6 +54,7 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         | "TtMaximize"
         | "TtTimeDerivative" => (&[SINGLE], &[]),
         "TtTensorPow" => (&[SINGLE, PARAMETER], &[]),
+        "TtTensorMax" | "TtTensorMin" => (&[SINGLE], &[]),
         "TtTensorSum"
         | "TtTensorReLu"
         | "TtTensorGelu"
@@ -227,7 +228,9 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
                     operation = ty
                 )));
             };
-            if seen.contains(slot) && *slot != PARAMETER {
+            // `max(a, b, …)`: one TotSingle per argument (Language.md 8.4)
+            let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin");
+            if seen.contains(slot) && *slot != PARAMETER && !many {
                 return Err(at(text!("role ${role} repeated", role = o.role)));
             }
             seen.push(slot);

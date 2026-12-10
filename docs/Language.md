@@ -377,6 +377,15 @@ attributes, and comments, do not count).
 - `x_{premium}`, the element of a vector indexed by a set at one of its members, is a `TtTensorElement` with
   the vector as `TotSingle` and the member as `TotIndex`, an `operandEnumId` on `<Def>_J_premium`. Its position is
   taken at the run from the members of the model or of the inputs (`E005` when they do not have it).
+- `c[a]` whose index holds an unknown (`c` a vector of data, `a` an integer unknown, in a model solved by a CP
+  engine) is a `TtTensorElement` with `c` as `TotSingle` and the index expression as `TotIndex`: the element at
+  position a, 1-based as every index of the text (D12), so `a` ranges over 1 to the length of `c`. A CP engine
+  posts it as its `element` (8.5); another engine refuses it. With an index of data only, `W[ids]` stays
+  `TtEmbedding` (below).
+- `max(x)` and `min(x)` of a vector, `max(a, b, …)` and `min(a, b, …)` of scalars, are `TtTensorMax` and
+  `TtTensorMin` with each argument a `TotSingle`, in order: the largest (smallest) of all the elements of the
+  arguments. Of known values any engine computes them; of the unknowns only a CP engine (8.5). `max` and `min`
+  followed by `_` remain the objective (8.5).
 - Roles (ADR 0005): one operand is `TotSingle`; two are left and right; catalog calls bind roles by name or by
   homonymy, never by position (`γ` → weight, `β` → bias, `W_q` → `TotQueryKernel`, `mask` → `TotMaskTensor`).
   Homonymy tries the whole symbol first (`W_q` → `TotQueryKernel`), then its part before `_` (`γ_f` → `γ`); a
@@ -510,7 +519,9 @@ attributes, and comments, do not count).
 - **Integer arithmetic** (phase 3, 2-ter f). In a model of integer unknowns solved by a CP engine a constraint or the
   objective may hold `|e|` (`TtTensorAbs`), the product of two expressions of the unknowns (`x y`, `x²`, an integer
   power), as well as sums and multiples: the engine gives each such term an auxiliary integer of its own, bounded by
-  the bounds of the unknowns. Another function of the unknowns (`e^`, `√`, a division by one) is refused.
+  the bounds of the unknowns. It takes in the same way `max(…)` and `min(…)` of expressions of the unknowns
+  (Pumpkin's `maximum`, `minimum`) and an element `c[a]` at an index of the unknowns (its `element`, given `a − 1`,
+  the 0-based index Pumpkin takes). Another function of the unknowns (`e^`, `√`, a division by one) is refused.
 
 ### 8.6 Models
 - A model links each object of its definition through `MathModelData`, in declaration order: an input matrix,
@@ -685,6 +696,7 @@ operation not in the table is checked by its engine only.
 | `TtTensorPow` | `TotSingle`, `TotParameter` | — |
 | `TtTensorSum`, `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtPositionalEncoding`, `TtRotaryEmbedding`, `TtSvdTruncated`, `TtTensorDecomp`, `TtGradient`, `TtDivergence`, `TtLaplacian`, `TtLinearMap`, `TtOpaqueFunction`, `TtGaussianBlur`, `TtSobel` | `TotSingle` | `TotParameter` |
 | `TtTensorElement` | `TotSingle`, `TotIndex` | — |
+| `TtTensorMax`, `TtTensorMin` | `TotSingle` (one or more) | — |
 | `TtNorm` | `TotSingle` | `TotEnumValue` |
 | `TtAffine` | `TotSingle`, `TotKernel…` | `TotBias…` |
 | `TtEmbedding`, `TtFilter2D` | `TotSingle`, `TotKernel…` | `TotParameter` |

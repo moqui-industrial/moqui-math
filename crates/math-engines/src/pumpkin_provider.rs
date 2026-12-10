@@ -50,6 +50,8 @@ impl MathProvider for PumpkinProvider {
             "TtTensorDiv",
             "TtTensorPow",
             "TtTensorAbs",
+            "TtTensorMax",
+            "TtTensorMin",
             "TtTensorSum",
             "TtVectorDot",
             "TtTensorElement",
@@ -99,6 +101,10 @@ enum Atom {
     Var(usize),
     Abs(Box<Cp>),
     Times(Box<Cp>, Box<Cp>),
+    /// `items[index]`, `index` 1-based.
+    Element(Vec<Cp>, Box<Cp>),
+    /// `max(items)` (`true`) or `min(items)`.
+    Extremum(bool, Vec<Cp>),
 }
 
 impl Cp {
@@ -207,6 +213,35 @@ impl Elem for Cp {
             )),
         }
     }
+    fn element(items: &[Self], index: &Self) -> Result<Self, Text> {
+        if let Some(k) = index.as_constant() {
+            if k.fract() != 0.0 || k < 1.0 || k > items.len() as f64 {
+                return Err(text!(
+                    "the index ${index} is not a position from 1 to ${count}",
+                    index = k,
+                    count = items.len()
+                ));
+            }
+            return Ok(items[k as usize - 1].clone());
+        }
+        Ok(Cp {
+            c: 0.0,
+            terms: vec![(1.0, Atom::Element(items.to_vec(), Box::new(index.clone())))],
+        })
+    }
+    fn extremum(items: &[Self], max: bool) -> Result<Self, Text> {
+        if items.is_empty() {
+            return Err(text!("max or min of no value"));
+        }
+        if let Some(values) = items.iter().map(Elem::as_constant).collect::<Option<Vec<f64>>>() {
+            let pick = if max { f64::max } else { f64::min };
+            return Ok(Cp::constant(values.into_iter().reduce(pick).expect("a value")));
+        }
+        Ok(Cp {
+            c: 0.0,
+            terms: vec![(1.0, Atom::Extremum(max, items.to_vec()))],
+        })
+    }
 }
 
 /// Gives Pumpkin the expressions of the unknowns: each atom a variable, an auxiliary one with its constraint for
@@ -253,6 +288,24 @@ impl Compiler<'_> {
                     p.iter().copied().fold(f64::INFINITY, f64::min),
                     p.iter().copied().fold(f64::NEG_INFINITY, f64::max),
                 )
+            }
+            Atom::Element(items, _) => items
+                .iter()
+                .map(|e| self.bounds_of(e))
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), (l, h)| {
+                    (lo.min(l), hi.max(h))
+                }),
+            Atom::Extremum(max, items) => {
+                let b: Vec<(f64, f64)> = items.iter().map(|e| self.bounds_of(e)).collect();
+                let (los, his) = (b.iter().map(|x| x.0), b.iter().map(|x| x.1));
+                if *max {
+                    (
+                        los.fold(f64::NEG_INFINITY, f64::max),
+                        his.fold(f64::NEG_INFINITY, f64::max),
+                    )
+                } else {
+                    (los.fold(f64::INFINITY, f64::min), his.fold(f64::INFINITY, f64::min))
+                }
             }
         }
     }
@@ -306,6 +359,34 @@ impl Compiler<'_> {
                     .solver
                     .add_constraint(constraints::times(ya, yc, z, self.tag))
                     .post();
+            }
+            Atom::Element(items, index) => {
+                let y = self.var_of(index, record)?;
+                let array = items
+                    .iter()
+                    .map(|e| self.var_of(e, record))
+                    .collect::<Result<Vec<DomainId>, MathError>>()?;
+                // Pumpkin's index is 0-based, the text's 1-based (Language.md 8.4)
+                let _ = self
+                    .solver
+                    .add_constraint(constraints::element(y.offset(-1), array, z, self.tag))
+                    .post();
+            }
+            Atom::Extremum(max, items) => {
+                let array = items
+                    .iter()
+                    .map(|e| self.var_of(e, record))
+                    .collect::<Result<Vec<DomainId>, MathError>>()?;
+                let c = if *max {
+                    self.solver
+                        .add_constraint(constraints::maximum(array, z, self.tag))
+                        .post()
+                } else {
+                    self.solver
+                        .add_constraint(constraints::minimum(array, z, self.tag))
+                        .post()
+                };
+                let _ = c;
             }
             Atom::Var(_) => unreachable!("an unknown is its own variable"),
         }

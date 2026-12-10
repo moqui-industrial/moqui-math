@@ -722,6 +722,81 @@ model squares ≔ Squares solved by ConstraintProgramming
     );
 }
 
+/// Phase 3, 2-ter f (2): `c[a]` at an index of the unknowns (1-based) and `max`/`min` of them. Three workers on three
+/// tasks, worker 1 at cost p[x], 2 at q[y], 3 at r[z]: the brute force over the 6 assignments gives 6 as the least
+/// largest cost and 3 as the largest least cost.
+const BOTTLENECK: &str = "definition Bottleneck : Cp, Optimisation
+
+  let p, q, r ∈ ℤ₊^3
+
+  min_{x, y, z ∈ ℤ}  max(p[x], q[y], r[z])
+  s.t.
+    xs:  1 ≤ x ≤ 3
+    ys:  1 ≤ y ≤ 3
+    zs:  1 ≤ z ≤ 3
+    xy:  x ≠ y
+    yz:  y ≠ z
+    xz:  x ≠ z
+
+model bottleneck ≔ Bottleneck solved by ConstraintProgramming
+  where p = (4, 2, 8),  q = (4, 3, 7),  r = (3, 1, 6)
+";
+
+#[test]
+fn pumpkin_element_at_an_unknown_index_and_max_min_of_the_unknowns() {
+    let (p, q, r): ([f64; 3], [f64; 3], [f64; 3]) = ([4.0, 2.0, 8.0], [4.0, 3.0, 7.0], [3.0, 1.0, 6.0]);
+    let at = |out: &Outputs| {
+        let k = |n: &str| scalar(out, n) as usize - 1;
+        (p[k("x")], q[k("y")], r[k("z")])
+    };
+    let out = run_on("MmsmPumpkin", BOTTLENECK, Inputs::default(), &[]).unwrap();
+    assert_eq!(scalar(&out, "objective"), 6.0, "{:?}", out.messages);
+    let (a, b, c) = at(&out);
+    assert_eq!(a.max(b).max(c), 6.0);
+    let maxmin = BOTTLENECK.replace("min_{x, y, z ∈ ℤ}  max(", "max_{x, y, z ∈ ℤ}  min(");
+    let out = run_on("MmsmPumpkin", &maxmin, Inputs::default(), &[]).unwrap();
+    assert_eq!(scalar(&out, "objective"), 3.0, "{:?}", out.messages);
+    let (a, b, c) = at(&out);
+    assert_eq!(a.min(b).min(c), 3.0);
+    // another engine: max of the unknowns is refused at compile, an index of the unknowns at the run
+    let clarabel = BOTTLENECK.replace("ConstraintProgramming", "InteriorPoint");
+    let err = run_on("MmsmClarabel", &clarabel, Inputs::default(), &[]).unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err:?}");
+    let element = "definition Pick : LinearProgram, Optimisation
+
+  let p ∈ ℝ^3
+
+  min_{x ∈ ℝ}  p[x]
+  s.t.
+    xs:  1 ≤ x ≤ 3
+
+model pick ≔ Pick solved by InteriorPoint
+  where p = (4, 2, 8)
+";
+    let err = run_on("MmsmClarabel", element, Inputs::default(), &[]).unwrap_err();
+    assert!(
+        err.message
+            .contains("an index of the unknowns: only a CP engine takes it"),
+        "{err:?}"
+    );
+}
+
+/// `max` and `min` of known values in any engine: the reference executor.
+#[test]
+fn reference_max_and_min_of_data() {
+    let src = "definition Extremes : LinearAlgebra, Analysis
+
+  let v ∈ ℝ^4
+  hi ≔ max(v)
+  lo ≔ min(v, −2, 7)
+
+model extremes ≔ Extremes
+  where v = (1.5, −1, 4, 0)
+";
+    let out = run_on("MmsmReference", src, Inputs::default(), &["hi", "lo"]).unwrap();
+    assert_eq!((scalar(&out, "hi"), scalar(&out, "lo")), (4.0, -2.0));
+}
+
 // ── diffsol ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const OSCILLATOR: &str = "definition Oscillator \"Damped oscillator\" : ODEs, Analysis

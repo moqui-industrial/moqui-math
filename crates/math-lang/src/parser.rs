@@ -1973,6 +1973,31 @@ impl<'a> Parser<'a> {
             }
             TokenKind::LBracket => self.parse_matrix_lit(),
             TokenKind::LBrace => self.parse_set_lit(),
+            // `max(x)`, `min(a, b, …)` in an expression; `max_` and `min_` begin the objective (Language.md 8.4)
+            TokenKind::Max | TokenKind::Min if self.peek_n(1).is_some_and(|t| t.kind == TokenKind::LParen) => {
+                let callee = if self.advance().kind == TokenKind::Max { "max" } else { "min" };
+                self.advance();
+                let mut data_args = Vec::new();
+                while !matches!(self.peek().kind, TokenKind::RParen | TokenKind::Eof) {
+                    let asp = self.peek().span;
+                    data_args.push(CallArg {
+                        name: None,
+                        value: self.parse_expr(0),
+                        span: asp,
+                    });
+                    if !self.eat(&TokenKind::Comma) {
+                        break;
+                    }
+                }
+                self.eat(&TokenKind::RParen);
+                ExprAst::Call {
+                    callee: callee.to_string(),
+                    subscript: None,
+                    data_args,
+                    role_args: Vec::new(),
+                    span: sp,
+                }
+            }
             TokenKind::LParen => {
                 self.advance();
                 let first = self.parse_expr(0);

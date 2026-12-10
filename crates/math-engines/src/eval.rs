@@ -30,6 +30,41 @@ pub trait Elem: Clone + std::fmt::Debug {
     fn neg(&self) -> Self;
     fn powf(&self, e: f64) -> Result<Self, Text>;
     fn apply(&self, f: Func) -> Result<Self, Text>;
+
+    /// `items[index]` with `index` 1-based (Language.md 8.4): a known index picks the element; an index of the
+    /// unknowns is a CP `element`, which only a CP engine's element type takes.
+    fn element(items: &[Self], index: &Self) -> Result<Self, Text> {
+        let Some(k) = index.as_constant() else {
+            return Err(text!("an index of the unknowns: only a CP engine takes it"));
+        };
+        if k.fract() != 0.0 || k < 1.0 || k > items.len() as f64 {
+            return Err(text!(
+                "the index ${index} is not a position from 1 to ${count}",
+                index = k,
+                count = items.len()
+            ));
+        }
+        Ok(items[k as usize - 1].clone())
+    }
+
+    /// The largest (`max`) or the smallest of `items`, when they are known values; of the unknowns only a CP
+    /// engine's element type takes it.
+    fn extremum(items: &[Self], max: bool) -> Result<Self, Text> {
+        let mut best: Option<f64> = None;
+        for x in items {
+            let Some(v) = x.as_constant() else {
+                return Err(text!(
+                    "max or min of expressions of the unknowns: only a CP engine takes it"
+                ));
+            };
+            best = Some(match best {
+                None => v,
+                Some(b) if max => b.max(v),
+                Some(b) => b.min(v),
+            });
+        }
+        best.map(Self::constant).ok_or_else(|| text!("max or min of no value"))
+    }
 }
 
 fn func_f64(f: Func, x: f64) -> f64 {
@@ -673,6 +708,8 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtMatrixProduct",
     "TtVectorDot",
     "TtTensorElement",
+    "TtTensorMax",
+    "TtTensorMin",
     "TtMatrixTranspose",
     "TtTensorSum",
     "TtTensorOuter",
@@ -944,6 +981,35 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 e(sum_of(a.data.iter().zip(&b.data).map(|(x, y)| x.mul(y))).map(Tens::scalar))
             }
             // x_{premium}: the element of x at a member of its set, by the members of this run (E005)
+            "TtTensorMax" | "TtTensorMin" => {
+                let mut items = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotSingle") {
+                    items.extend(self.operand(o)?.data);
+                }
+                T::extremum(&items, ttype == "TtTensorMax")
+                    .map(Tens::scalar)
+                    .map_err(|m| MathError::at(m, id))
+            }
+            // c[a]: the index an expression (Language.md 8.4), 1-based
+            "TtTensorElement"
+                if ops
+                    .iter()
+                    .any(|o| o.role == "TotIndex" && !matches!(o.operand, Operand::Enum(_))) =>
+            {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let index = ops.iter().find(|o| o.role == "TotIndex").cloned().expect("an index");
+                let k = self.operand(&index)?;
+                if a.shape.len() != 1 || k.data.len() != 1 {
+                    return Err(shape(text!(
+                        "a vector and one index are needed, shapes ${vector} and ${index}",
+                        vector = format!("{:?}", a.shape),
+                        index = format!("{:?}", k.shape)
+                    )));
+                }
+                T::element(&a.data, &k.data[0])
+                    .map(Tens::scalar)
+                    .map_err(|m| MathError::at(m, id))
+            }
             "TtTensorElement" => {
                 let single = need(single, "TotSingle")?;
                 let member = ops

@@ -208,6 +208,8 @@ the IR.
 | V3 | Cargo features per engine and one module where the records become the IR come before the next engine. | A deployment builds only its engines. |
 | V4 | The mathematics says what (a cone, a global constraint, an algebraic equation), `solved by` with which algorithm, `with` how it is tuned: no notation of one engine enters a `.math` file. | The language does not grow with the engines. |
 | V5 | `A ⪰ B` and `A ⪯ B` (ASCII `>>=`, `<<=`) are one record, `TtPsdGreaterEqual`, with the larger side as `TotLeft`. On 2026-12-10 the semidefinite cone was deferred: the language has it, no engine takes it (`E013`). | Clarabel 0.11 has `PSDTriangleConeT` only with its `sdp` feature, which links a native BLAS and LAPACK (`dsyevr`, `dpotrf`, `dgesdd`, `dgemm`, …); the server's engines have no native build dependency. It comes back with HiGHS and SCIP, or with these routines written on faer. |
+| V8 | An element at an index of the unknowns, `c[a]`, is 1-based as every index of the text (D12): `TtTensorElement` with the index expression as `TotIndex`; a CP engine gives its solver `a − 1`. With an index of data only `W[ids]` stays `TtEmbedding`, 0-based (decided 2026-12-10). | One rule for indices in the text; the 0-based ids of a tokenizer are data. |
+| V9 | Maximum and minimum inside an expression are calls, `max(x)` of a vector and `max(a, b, …)` of scalars (`TtTensorMax`, `TtTensorMin`, one `TotSingle` per argument); `max_` and `min_` remain the objective (decided 2026-12-10). | No ambiguity with the objective at the head of a line. |
 
 ## Language Design Decisions (12 Points)
 

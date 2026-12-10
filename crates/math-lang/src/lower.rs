@@ -2314,6 +2314,15 @@ impl<'a> Lowerer<'a> {
             ExprAst::Index { target, indices, .. } if is_tensor_slice(indices, self.shape_of(target).len()) => {
                 self.slice(target, indices, id, parent)
             }
+            ExprAst::Index { target, indices, .. } if self.index_of_unknowns(indices) => self.op(
+                id,
+                parent,
+                "TtTensorElement",
+                vec![
+                    ("TotSingle", Arg::Expr(target.as_ref())),
+                    ("TotIndex", Arg::Expr(&indices[0].start)),
+                ],
+            ),
             ExprAst::Index { target, indices, .. } if indices.len() == 1 && indices[0].end.is_none() => self.op(
                 id,
                 parent,
@@ -2656,6 +2665,12 @@ impl<'a> Lowerer<'a> {
             unreachable!()
         };
         match callee.as_str() {
+            // `max(x)`, `min(a, b, …)`: each argument a TotSingle, in order (Language.md 8.4)
+            "max" | "min" => {
+                let t = if callee == "max" { "TtTensorMax" } else { "TtTensorMin" };
+                let args = data_args.iter().map(|a| ("TotSingle", Arg::Expr(&a.value))).collect();
+                return self.op(id, parent, t, args);
+            }
             "TtTimeDerivative" | "div" => {
                 let t = if callee == "div" {
                     "TtDivergence"
@@ -3495,6 +3510,17 @@ impl<'a> Lowerer<'a> {
 
     // ----------------------------------------------------------------- shapes
 
+    /// `c[a]` with one index that holds an unknown of the definition: an element, not a lookup of data ids.
+    fn index_of_unknowns(&self, indices: &[IndexSlice]) -> bool {
+        let [only] = indices else { return false };
+        if only.end.is_some() || only.whole {
+            return false;
+        }
+        let mut names = Vec::new();
+        idents_of(&only.start, &mut names);
+        names.iter().any(|n| self.d().unknowns.contains(n))
+    }
+
     fn shape_of(&self, e: &ExprAst) -> Vec<Dim> {
         if let Some(product) = self.as_product(e) {
             return self.shape_of(&product);
@@ -3572,7 +3598,7 @@ impl<'a> Lowerer<'a> {
                 {
                     return codomain.clone();
                 }
-                if callee == "div" {
+                if matches!(callee.as_str(), "div" | "max" | "min") {
                     return Vec::new();
                 }
                 let shape = data_args.first().map(|a| self.shape_of(&a.value)).unwrap_or_default();
@@ -3593,6 +3619,8 @@ impl<'a> Lowerer<'a> {
                 }
                 shape
             }
+            // `c[a]` at an index of the unknowns: one element (Language.md 8.4)
+            ExprAst::Index { indices, .. } if self.index_of_unknowns(indices) => Vec::new(),
             ExprAst::Index { target, indices, .. } if indices.len() == 1 && indices[0].end.is_none() => {
                 let w = self.shape_of(target);
                 let mut s = self.shape_of(&indices[0].start);
