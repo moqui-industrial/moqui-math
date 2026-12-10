@@ -158,6 +158,43 @@ pub fn check_solve(lhs: &MathType, rhs: &MathType) -> Result<MathType, crate::di
     Ok(out)
 }
 
+/// `A ⪰ B`, `A ⪯ B` (Language.md 8.4): square matrices of one order; a side of a type not known is let through.
+pub fn check_psd(lhs: &MathType, rhs: &MathType) -> Result<(), crate::diag::Text> {
+    let side = |t: &MathType| match t {
+        MathType::Matrix { rows, cols, .. } => Ok(Some((rows.clone(), cols.clone()))),
+        MathType::Unknown | MathType::Tensor { .. } => Ok(None),
+        _ => Err(crate::diag::text!(
+            "`⪰` and `⪯` take square matrices: a side is not a matrix"
+        )),
+    };
+    let order = |rc: &(Dim, Dim)| match rc {
+        (Dim::Known(r), Dim::Known(c)) if r != c => Err(crate::diag::text!(
+            "`⪰` and `⪯` take square matrices: a side is ${rows} × ${cols}",
+            rows = *r,
+            cols = *c
+        )),
+        (r, _) => Ok(r.clone()),
+    };
+    if let (Some(l), Some(r)) = (side(lhs)?, side(rhs)?) {
+        if let (Dim::Known(a), Dim::Known(b)) = (order(&l)?, order(&r)?)
+            && a != b
+        {
+            return Err(crate::diag::text!(
+                "`⪰` and `⪯` take square matrices of one order: ${left} and ${right}",
+                left = a,
+                right = b
+            ));
+        }
+    } else {
+        for t in [lhs, rhs] {
+            if let Some(rc) = side(t)? {
+                order(&rc)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 fn dim_str(d: &Dim) -> String {
     match d {
         Dim::Known(n) => n.to_string(),

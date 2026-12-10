@@ -207,6 +207,7 @@ the IR.
 | V2 | `solved by <Engine>` (`solved by Clarabel`): `<method-engine>` maps each engine to itself; argmin and diffsol run their default solver (L-BFGS, BDF). | The engine is chosen in the model itself, without a method between. |
 | V3 | Cargo features per engine and one module where the records become the IR come before the next engine. | A deployment builds only its engines. |
 | V4 | The mathematics says what (a cone, a global constraint, an algebraic equation), `solved by` with which algorithm, `with` how it is tuned: no notation of one engine enters a `.math` file. | The language does not grow with the engines. |
+| V5 | `A ⪰ B` and `A ⪯ B` (ASCII `>>=`, `<<=`) are one record, `TtPsdGreaterEqual`, with the larger side as `TotLeft`. On 2026-12-10 the semidefinite cone was deferred: the language has it, no engine takes it (`E013`). | Clarabel 0.11 has `PSDTriangleConeT` only with its `sdp` feature, which links a native BLAS and LAPACK (`dsyevr`, `dpotrf`, `dgesdd`, `dgemm`, …); the server's engines have no native build dependency. It comes back with HiGHS and SCIP, or with these routines written on faer. |
 
 ## Language Design Decisions (12 Points)
 

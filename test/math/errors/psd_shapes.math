@@ -1,0 +1,9 @@
+definition Lmi : LinearProgram, Optimisation
+  let A ∈ ℝ^{3×3},  W ∈ ℝ^{2×3},  C ∈ ℝ^{2×2}
+  min_{t ∈ ℝ}  t
+  s.t.
+    a:  A ⪰ W
+    b:  A >>= C
+    c:  t ⪰ A
+
+model lmi ≔ Lmi

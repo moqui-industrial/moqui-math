@@ -2373,6 +2373,24 @@ impl<'a> Lowerer<'a> {
             BinOp::Ne => rel("TtNotEqual"),
             _ => None,
         };
+        // A ⪰ B, and A ⪯ B as B ⪰ A (Language.md 8.4)
+        let psd = |x: &ExprAst| matches!(x, ExprAst::Binary { op: BinOp::PsdGe | BinOp::PsdLe, .. });
+        let chained = |x: &ExprAst| matches!(x, ExprAst::Binary { op, .. } if is_relation(*op));
+        if relation.is_some() && psd(left)
+            || matches!(op, BinOp::PsdGe | BinOp::PsdLe) && (chained(left) || chained(right))
+        {
+            self.error(codes::SYNTAX_ERROR, text!("`⪰` and `⪯` take no chain"));
+            return (Val::lit(0.0), None);
+        }
+        if let BinOp::PsdGe | BinOp::PsdLe = op {
+            let (big, small) = if op == BinOp::PsdGe { (left, right) } else { (right, left) };
+            return self.op(
+                id,
+                parent,
+                "TtPsdGreaterEqual",
+                vec![("TotLeft", Arg::Expr(big)), ("TotRight", Arg::Expr(small))],
+            );
+        }
         if let Some(t) = relation {
             // a chain `a ≤ x ≤ b` is the conjunction of its two relations
             if let ExprAst::Binary {
@@ -4495,7 +4513,7 @@ fn elem_of(kind: &DomainKind) -> Elem {
 fn is_relation(op: BinOp) -> bool {
     matches!(
         op,
-        BinOp::Eq | BinOp::Le | BinOp::Ge | BinOp::Lt | BinOp::Gt | BinOp::Ne
+        BinOp::Eq | BinOp::Le | BinOp::Ge | BinOp::Lt | BinOp::Gt | BinOp::Ne | BinOp::PsdGe | BinOp::PsdLe
     )
 }
 

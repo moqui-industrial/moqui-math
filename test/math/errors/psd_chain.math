@@ -1,0 +1,7 @@
+definition Lmi : LinearProgram, Optimisation
+  let C ∈ ℝ^{2×2},  D ∈ ℝ^{2×2}
+  min_{t ∈ ℝ}  t
+  s.t.
+    d:  C ⪯ D ⪯ t C
+
+model lmi ≔ Lmi

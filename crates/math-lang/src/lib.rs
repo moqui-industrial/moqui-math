@@ -412,6 +412,23 @@ mod tests {
         ));
     }
 
+    /// `A ⪰ B` is `TtPsdGreaterEqual` with A on the left; `B ⪯ A` and `B <<= A` the same record with the operands
+    /// swapped (Language.md 8.4).
+    #[test]
+    fn psd_relations_put_the_larger_side_left() {
+        for c in ["c:  Y ⪰ X", "c:  X ⪯ Y", "c:  X <<= Y", "c:  Y >>= X"] {
+            let xml = one_definition(&format!(
+                "  let X ∈ ℝ^{{2×2}},  Y ∈ ℝ^{{2×2}}\n  min_{{t ∈ ℝ}}  t\n  s.t.\n    {c}"
+            ));
+            assert!(xml.contains("transformationTypeEnumId=\"TtPsdGreaterEqual\""), "{c}: {xml}");
+            assert!(
+                xml.contains("operandTypeEnumId=\"TotLeftMatrix\" operandMatrixId=\"Rel_Y\"")
+                    && xml.contains("operandTypeEnumId=\"TotRightMatrix\" operandMatrixId=\"Rel_X\""),
+                "{c}: {xml}"
+            );
+        }
+    }
+
     /// `ẋ = …` is an equation on the time derivative of `x`; `starting from` gives the states in the order of the
     /// equations; `·` between scalars is a product (Language.md 8.4, 8.6).
     #[test]

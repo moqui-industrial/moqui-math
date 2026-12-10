@@ -389,6 +389,8 @@ pub enum BinOp {
     Eq,
     Le,
     Ge,
+    PsdGe, // ⪰: the left minus the right is positive semidefinite
+    PsdLe, // ⪯
     Lt,
     Gt,
     Ne,

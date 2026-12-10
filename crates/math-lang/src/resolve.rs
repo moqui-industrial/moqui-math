@@ -425,6 +425,13 @@ fn infer_expr(
                         MathType::Unknown
                     }
                 },
+                BinOp::PsdGe | BinOp::PsdLe => match crate::types::check_psd(&lt, &rt) {
+                    Ok(()) => MathType::Unknown,
+                    Err(msg) => {
+                        diags.push(Diagnostic::new(codes::SHAPE_MISMATCH, file, *span, msg));
+                        MathType::Unknown
+                    }
+                },
                 BinOp::Add | BinOp::Sub => {
                     if !units_compatible(lt.unit(), rt.unit()) {
                         let op_str = if *op == BinOp::Add { "+" } else { "−" };

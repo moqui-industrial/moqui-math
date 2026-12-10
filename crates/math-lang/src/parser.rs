@@ -1772,6 +1772,8 @@ impl<'a> Parser<'a> {
             TokenKind::Eq => (BinOp::Eq, 7, 8, true),
             TokenKind::Le => (BinOp::Le, 7, 8, true),
             TokenKind::Ge => (BinOp::Ge, 7, 8, true),
+            TokenKind::PsdGe => (BinOp::PsdGe, 7, 8, true),
+            TokenKind::PsdLe => (BinOp::PsdLe, 7, 8, true),
             TokenKind::Lt => (BinOp::Lt, 7, 8, true),
             TokenKind::Gt => (BinOp::Gt, 7, 8, true),
             TokenKind::Ne => (BinOp::Ne, 7, 8, true),

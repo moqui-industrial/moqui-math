@@ -1225,6 +1225,7 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration enumId="TtLessEqual" parentEnumId="TtInequality" enumTypeId="TransformationType" description="Less Than or Equal Relation"/>
             <moqui.basic.Enumeration enumId="TtGreaterThan" parentEnumId="TtInequality" enumTypeId="TransformationType" description="Greater Than Relation"/>
             <moqui.basic.Enumeration enumId="TtGreaterEqual" parentEnumId="TtInequality" enumTypeId="TransformationType" description="Greater Than or Equal Relation"/>
+            <moqui.basic.Enumeration enumId="TtPsdGreaterEqual" parentEnumId="TtInequality" enumTypeId="TransformationType" description="Positive Semidefinite Order (Loewner): Left − Right ⪰ 0"/>
             <moqui.basic.Enumeration enumId="TtMembership" parentEnumId="TtRelation" enumTypeId="TransformationType" description="Set or Type Membership Relation"/>
             <!-- Arity for linear transformations -->
             <moqui.basic.Enumeration enumId="TtUnaryLin" parentEnumId="TtLinear" enumTypeId="TransformationType" description="Unary linear transformation"/>

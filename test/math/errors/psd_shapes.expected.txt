@@ -1,0 +1,3 @@
+M004 5:11 `⪰` and `⪯` take square matrices: a side is 2 × 3
+M004 6:11 `⪰` and `⪯` take square matrices of one order: 3 and 2
+M004 7:11 `⪰` and `⪯` take square matrices: a side is not a matrix

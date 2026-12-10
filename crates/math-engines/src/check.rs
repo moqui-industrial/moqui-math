@@ -17,9 +17,11 @@ const ENUM_VALUE: Slot = &["TotEnumValue"];
 const KERNEL: Slot = &["TotKernel", "TotKernelTensor", "TotKernelMatrix", "TotKernelVector"];
 const BIAS: Slot = &["TotBias", "TotBiasTensor", "TotBiasMatrix", "TotBiasVector"];
 
-/// The relations: a constraint is one of them (`TtAnd` of two for a chain `a ≤ x ≤ b`).
-pub const RELATIONS: [&str; 7] = [
+/// The relations: a constraint is one of them (`TtAnd` of two for a chain `a ≤ x ≤ b`; `TtPsdGreaterEqual` for
+/// `A ⪰ B`, which no engine takes yet).
+pub const RELATIONS: [&str; 8] = [
     "TtLessEqual",
+    "TtPsdGreaterEqual",
     "TtLessThan",
     "TtGreaterEqual",
     "TtGreaterThan",

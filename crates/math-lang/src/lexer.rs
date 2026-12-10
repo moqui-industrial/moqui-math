@@ -53,6 +53,8 @@ pub enum TokenKind {
     Eq,         // =
     Le,         // ≤ / <=
     Ge,         // ≥ / >=
+    PsdGe,      // ⪰ / >>=
+    PsdLe,      // ⪯ / <<=
     Lt,         // <
     Gt,         // >
     Ne,         // ≠ / !=
@@ -326,6 +328,10 @@ impl<'a> Lexer<'a> {
                     if self.peek() == Some('=') {
                         self.advance();
                         self.emit(TokenKind::Le, sp);
+                    } else if self.peek() == Some('<') && self.peek_n(1) == Some('=') {
+                        self.advance();
+                        self.advance();
+                        self.emit(TokenKind::PsdLe, sp);
                     } else if self.peek() == Some('-') {
                         self.advance();
                         self.emit(TokenKind::LeftArrow, sp);
@@ -339,6 +345,10 @@ impl<'a> Lexer<'a> {
                     if self.peek() == Some('=') {
                         self.advance();
                         self.emit(TokenKind::Ge, sp);
+                    } else if self.peek() == Some('>') && self.peek_n(1) == Some('=') {
+                        self.advance();
+                        self.advance();
+                        self.emit(TokenKind::PsdGe, sp);
                     } else {
                         self.emit(TokenKind::Gt, sp);
                     }
@@ -362,6 +372,16 @@ impl<'a> Lexer<'a> {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::Ge, sp);
+                }
+                '⪰' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::PsdGe, sp);
+                }
+                '⪯' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::PsdLe, sp);
                 }
                 '≠' => {
                     let sp = self.span();

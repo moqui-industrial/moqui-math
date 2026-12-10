@@ -225,6 +225,26 @@ fn a_constraint_in_no_conic_form_is_e024_and_another_engine_refuses_a_norm() {
     assert_eq!(err.code, Some("E013"), "{err:?}");
 }
 
+#[test]
+fn a_semidefinite_constraint_is_e013_until_an_engine_takes_it() {
+    // λ_max of A as min t s.t. t I ⪰ A: deferred, Clarabel's semidefinite cone links a native LAPACK (Language.md 8.5)
+    let src = "definition Top : SemidefiniteProgram, Optimisation
+
+  let A = [ 2 1
+            1 2 ]
+  let I = [ 1 0
+            0 1 ]
+  min_{t ∈ ℝ}  t
+  s.t.
+    top:  t I ⪰ A
+
+model top ≔ Top solved by InteriorPoint
+";
+    let err = run_on("MmsmClarabel", src, Inputs::default(), &[]).unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err:?}");
+    assert!(err.message.contains("TtPsdGreaterEqual"), "{}", err.message);
+}
+
 // ── argmin ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 fn rosenbrock(method: &str) -> String {

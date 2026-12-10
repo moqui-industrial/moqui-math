@@ -73,7 +73,8 @@ degree at most 2 in the unknowns, giving `min ½ xᵀPx + qᵀx  s.t.  Ax + s = 
 inequalities and bounds in the nonnegative cone. A constraint in a conic form of Language.md 8.5 (`‖E‖ ≤ t`,
 `e^{a} ≤ b`, `log(a) ≥ b`, `|c| ≤ a^{α} b^{1−α}`) is read from its records by `src/cones.rs` into a second-order,
 exponential or power cone, after the other rows; a constraint with a norm, `e^`, `log` or `|·|` of the unknowns in
-no such form is `E024`. Settings `ClarabelTolGapAbs`, `ClarabelTolGapRel`,
+no such form is `E024`. A semidefinite constraint (`A ⪰ B`, `TtPsdGreaterEqual`) is not taken (`E013`): Clarabel's
+semidefinite cone needs its `sdp` feature, which links a native BLAS and LAPACK (Decisions.md, V5). Settings `ClarabelTolGapAbs`, `ClarabelTolGapRel`,
 `ClarabelTolFeas`, `ClarabelMaxIter` from the seed. Status `Solved`, `AlmostSolved`, `Infeasible`, `Unbounded`;
 an infeasible or unbounded model is a status without values, not an error. Tests: `clarabel_*` (the cones against
 numpy's least squares, e, ln 5 and the weighted geometric mean), `a_constraint_in_no_conic_form_is_e024_…`.

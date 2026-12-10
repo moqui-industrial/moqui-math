@@ -46,6 +46,7 @@ Canonical formatting uses Unicode; the lexer always accepts these ASCII equivale
 | `×` | `x` (in `shape` and `set_expr`) | `ᵀ`, `⁻¹`, `†` | `'` or `^T` (not after a number set: `ℤ^T` is ℤ over the set `T`), `^-1`, `^+` |
 | `‖x‖` | `norm(x)` | `⊗`, `⊙`, `·` | `outer`, `hadamard`, `dot` |
 | `←` | `<-` | `ẋ`, `ẍ` | `dot(x)`, `ddot(x)` |
+| `⪰`, `⪯` | `>>=`, `<<=` | | |
 | `∖`, `∪`, `∩` | `minus`, `union`, `inter` | `—r→`, `↦`, `∘` | `-r->`, `\|->`, `o` |
 
 ---
@@ -113,7 +114,7 @@ dim          = number | ident ;
 unit         = ident { ( "·" | "/" ) ident } [ superscript ] ;
 
 relation     = expr rel_op expr { rel_op expr } ;
-rel_op       = "=" | "≤" | "≥" | "<" | ">" | "≠" ;
+rel_op       = "=" | "≤" | "≥" | "<" | ">" | "≠" | "⪰" | "⪯" ;
 atom         = number [ unit ] | target [ subscript ] [ "[" index_list "]" ] [ "(" expr ")" ]
              | "(" expr ")" | tuple_lit | "‖" expr "‖" [ "_" atom ] | "|" expr "|" | "√" atom
              | call | big_op | "if" expr "then" expr "else" expr ;
@@ -140,7 +141,7 @@ From lowest to highest precedence:
 1. Logical OR (`∨`, `or`) — left-associative
 2. Logical AND (`∧`, `and`) — left-associative
 3. Logical NOT (`¬`, `not`) — prefix
-4. Relations (`=`, `≤`, `≥`, `<`, `>`, `≠`) — non-associative (chains allowed only as range bounds `a ≤ x ≤ b`)
+4. Relations (`=`, `≤`, `≥`, `<`, `>`, `≠`, `⪰`, `⪯`) — non-associative (chains allowed only as range bounds `a ≤ x ≤ b`)
 5. Addition / subtraction (`+`, `−`) — left-associative
 6. Multiplicative (`x W` juxtaposition = matrix/scalar product, `·`, `⊗`, `⊙`, `*`, `/`, `\` left division) — left-associative
 7. Unary negation (`−`) — prefix
@@ -198,7 +199,7 @@ From lowest to highest precedence:
 | `M001` | Lexical error (unterminated string, invalid character or literal) |
 | `M002` | Syntax / parse error |
 | `M003` | Undeclared symbol |
-| `M004` | Incompatible tensor/matrix shapes or broadcast mismatch (also `A \ B` with B not of A's rows or A with fewer rows than columns, a decomposition of a matrix that is not square); a `where` value with another number of elements than the members of its sets, which for a set without members are those the same `where` gives |
+| `M004` | Incompatible tensor/matrix shapes or broadcast mismatch (also `A \ B` with B not of A's rows or A with fewer rows than columns, a decomposition of a matrix that is not square, a `⪰` or `⪯` of operands that are not square matrices of one order); a `where` value with another number of elements than the members of its sets, which for a set without members are those the same `where` gives |
 | `M005` | Positional argument after `;` where named or homonymous role is required |
 | `M006` | Unknown role / parameter name in a catalog call, or a role / parameter given twice (`LN(x; γ = a, γ = b)`) |
 | `M007` | Index out of bounds, 0-based index (1-based required), or element not in a set with fixed members (`x_{premium}` with `J = {standard}`) |
@@ -408,7 +409,10 @@ attributes, and comments, do not count).
   `sliceDefinitionJson` lists each axis that is cut, 0-based with the end excluded (`x[:, :, 1:16]` →
   `[{"axis":2,"start":0,"end":16}]`).
 - Relations keep their own enum: `=` `TtEquality`, `≤` `TtLessEqual`, `≥` `TtGreaterEqual`, `<` `TtLessThan`,
-  `>` `TtGreaterThan`, `≠` `TtNotEqual`; a chain `a ≤ x ≤ b` is `TtAnd` of the two relations.
+  `>` `TtGreaterThan`, `≠` `TtNotEqual`; a chain `a ≤ x ≤ b` is `TtAnd` of the two relations. `A ⪰ B` (A − B
+  positive semidefinite, the Loewner order) is `TtPsdGreaterEqual` with A as `TotLeft` and B as `TotRight`; `A ⪯ B`
+  is the same record with the operands swapped (B as `TotLeft`). Both operands are square matrices of one order
+  (`M004` otherwise); a `⪰` or `⪯` takes no chain (`M002`).
 - Index notation is vectorized (T3.4): `a_{ij}` is the tensor `a` with its axes named by the sets of `i` and
   `j`. `Σ_{j∈J} u_j v_j` over two rank-1 operands is `TtVectorDot`; `Σ_{j∈J} a_{ij} x_j` with `j` the last axis
   of `a` is `TtMatrixProduct`; a product of operands with the same indices is element-wise `TtTensorMul`; any
@@ -486,6 +490,10 @@ attributes, and comments, do not count).
   on a new unknown (`min t  s.t.  ‖A x − y‖ ≤ t`). A constraint that holds a norm, `e^`, `log`, an absolute value or a
   power and is none of these forms is `E024` at the run, as is another norm than these in a constraint; the
   other engines refuse these operations (`E013`).
+- **Semidefinite constraints** (`A ⪰ B`, `TtPsdGreaterEqual`, 8.4) are in the language but **no engine takes them
+  yet**: every engine refuses the record (`E013`). The semidefinite cone of Clarabel needs its `sdp` feature, which
+  links a native BLAS and LAPACK, and the engines of the server have no native build dependency (Providers.md). It
+  is deferred with HiGHS and SCIP (Decisions.md, phase 3).
 - A global constraint is a catalog call on a constraint line: `cumulative(start; duration = d, demand = r,
   capacity = C)` is `TtCumulative` (a `TtRelation`) with the start times as `TotSingle` and the roles
   `TotDuration`, `TotDemand`, `TotCapacity`, each named in the call (phase 2, F5). Only a CP engine takes it.
