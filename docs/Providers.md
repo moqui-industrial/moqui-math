@@ -166,14 +166,18 @@ algebraic (Language.md 8.6): its residual left − right is a row of `M ẏ = f(
 (`MmdpAlgebraicVars`) after the states and the mass M = diag(1, …, 1, 0, …, 0); BDF and SDIRK take it, Runge-Kutta
 refuses it, and the algebraic equations must be as many as the algebraic variables. An event `stop when a = b`
 (`MmdpEvent`) is a root of a − b given to diffsol's root finding with every method: at the first one the integration
-stops, the samples being those of the grid up to its time and the time itself, status `Stopped`. The right side is the DAG on `f64`, the
+stops, the samples being those of the grid up to its time and the time itself, status `Stopped`. An output `∂y/∂k`
+(Language.md 8.6) adds a block of n states per parameter k, `ṡ = J s + ∂f/∂k` from `s(0) = 0`, integrated with the
+states: its right side is one pass with dual numbers per block (directions s and k), its Jacobian-vector product one
+with hyper-dual numbers and one with duals, the mass and the events extended to the blocks. The right side is the DAG on `f64`, the
 Jacobian-vector product is exact (dual numbers). `t` and its interval come from `let t ∈ [t₀, t₁]`; the initial
 state from `starting from`. Settings `OdeRelTol`, `OdeAbsTol`, `OdeSampleCount` (samples equally spaced on the
 interval), `OdeScheme`, `OdeMaxSteps` (the steps after which an integrator gives up: diffsol's own limit, 5000, is
 too few for TR-BDF2 at the seed's tolerances). Outputs `t` and each state. Tests: `diffsol_*` (oscillator against its
 closed form within 1e-6 with each method, TR-BDF2 within 1e-4 at rtol 1e-7; Robertson against the published values
 of `test/fixtures/robertson_reference.json` with BDF and with ESDIRK 3(4), as ODEs and as a DAE with the conservation
-law in place of the third equation).
+law in place of the third equation; ∂x/∂k of a decay against −t e^{−kt}, ∂x/∂ωₙ of the oscillator against the
+central difference of its closed form with each method; an event stopping at ln 2).
 
 Operations: `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`,
 `TtTensorNeg`, `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`,

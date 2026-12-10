@@ -6,7 +6,7 @@
 //! with a dense LU (stiff systems), `MmsmOdeSdirk` its SDIRK with the tableau of the choice `OdeScheme` (TR-BDF2 or
 //! ESDIRK 3(4)), `MmsmOdeRungeKutta` its Tsitouras 5(4).
 
-use crate::eval::{Dual, Elem, Eval, Tens};
+use crate::eval::{Dual, Elem, Eval, HyperDual, Tens};
 use crate::model::{ModelView, Operand};
 use crate::tensor::TensorData;
 use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget, text};
@@ -319,7 +319,7 @@ impl OdeSystem {
         if self.events.is_empty() {
             return Ok(vec![1.0]);
         }
-        self.set_point(ev, t, y);
+        self.set_point(ev, t, y, &[]);
         let mut out = Vec::with_capacity(self.events.len());
         for (a, b, id) in &self.events {
             let (a, b) = (ev.operand(a)?, ev.operand(b)?);
@@ -332,9 +332,12 @@ impl OdeSystem {
     }
 
     /// The values of `t`, the states and the derivatives they stand for, as the overrides of a walk.
-    fn set_point<T: Elem>(&self, ev: &mut Eval<'_, '_, T>, t: f64, y: &[T]) {
+    fn set_point<T: Elem>(&self, ev: &mut Eval<'_, '_, T>, t: f64, y: &[T], extra: &[(String, T)]) {
         ev.clear();
         ev.overrides.clear();
+        for (record, v) in extra {
+            ev.overrides.insert(record.clone(), Tens::scalar(v.clone()));
+        }
         ev.overrides.insert(self.time.0.clone(), Tens::scalar(T::constant(t)));
         for (s, v) in self.states.iter().zip(y) {
             if s.order == 0 {
@@ -347,8 +350,15 @@ impl OdeSystem {
     }
 
     /// `dy/dt` at `(t, y)`, in the element type of the caller.
-    fn rhs<T: Elem>(&self, ev: &mut Eval<'_, '_, T>, t: f64, y: &[T]) -> Result<Vec<T>, MathError> {
-        self.set_point(ev, t, y);
+    /// `dy/dt` at `(t, y)`; `extra` gives values in place of records (a parameter carrying a sensitivity direction).
+    fn rhs<T: Elem>(
+        &self,
+        ev: &mut Eval<'_, '_, T>,
+        t: f64,
+        y: &[T],
+        extra: &[(String, T)],
+    ) -> Result<Vec<T>, MathError> {
+        self.set_point(ev, t, y, extra);
         let mut dy = Vec::with_capacity(y.len());
         for d in &self.derivative {
             match d {
@@ -505,36 +515,177 @@ impl Plan for DiffsolPlan {
             .map(|i| t0 + (t1 - t0) * i as f64 / (count - 1) as f64)
             .collect();
 
+        // forward sensitivities asked as outputs `∂y/∂k` (Language.md 8.6): for each parameter k a block
+        // s = ∂y/∂k after the states, ṡ = J s + ∂f/∂k, s(0) = 0
+        let mut params: Vec<(String, f64)> = Vec::new();
+        let mut wanted: Vec<(String, usize, usize)> = Vec::new();
+        for o in &self.request.outputs {
+            let Some((y, k)) = o.strip_prefix('∂').and_then(|r| r.split_once("/∂")) else {
+                continue;
+            };
+            let si = system.states.iter().position(|s| s.name() == y).ok_or_else(|| {
+                MathError::at(
+                    text!(
+                        "`${output}`: `${name}` is not a state of the model",
+                        output = o.clone(),
+                        name = y.to_string()
+                    ),
+                    &view.model_id,
+                )
+            })?;
+            let not_a_parameter = || {
+                MathError::at(
+                    text!(
+                        "`${output}`: `${name}` is not a scalar symbol with a value of the model",
+                        output = o.clone(),
+                        name = k.to_string()
+                    ),
+                    &view.model_id,
+                )
+            };
+            let sym = view.symbol(k).ok_or_else(not_a_parameter)?;
+            if system.states.iter().any(|s| s.record == sym.record) {
+                return Err(not_a_parameter());
+            }
+            let value = Eval::<f64>::new(&view)
+                .operand(&crate::model::OperandRef {
+                    index: 0,
+                    role: "TotSingle".into(),
+                    operand: Operand::Parameter(sym.record.clone()),
+                })
+                .ok()
+                .and_then(|v| (v.data.len() == 1).then(|| v.data[0]))
+                .ok_or_else(not_a_parameter)?;
+            let j = match params.iter().position(|p| p.0 == sym.record) {
+                Some(j) => j,
+                None => {
+                    params.push((sym.record.clone(), value));
+                    params.len() - 1
+                }
+            };
+            wanted.push((o.clone(), si, j));
+        }
+        let m = params.len();
+        let big = n * (1 + m);
+        // the parameters as duals: 1 along the sensitivity of block j
+        let along = |j: Option<usize>| -> Vec<(String, Dual)> {
+            params
+                .iter()
+                .enumerate()
+                .map(|(q, (r, v))| {
+                    (
+                        r.clone(),
+                        Dual {
+                            v: *v,
+                            d: if Some(q) == j { 1.0 } else { 0.0 },
+                        },
+                    )
+                })
+                .collect()
+        };
+
         // the closures report an evaluation error here: diffsol's callbacks cannot fail
         let error: RefCell<Option<MathError>> = RefCell::new(None);
         let ev_f: RefCell<Eval<'_, '_, f64>> = RefCell::new(Eval::new(&view));
         let ev_d: RefCell<Eval<'_, '_, Dual>> = RefCell::new(Eval::new(&view));
-        let rhs = |x: &[f64], _p: &[f64], t: f64, y: &mut [f64]| match system.rhs(&mut ev_f.borrow_mut(), t, x) {
-            Ok(v) => y.copy_from_slice(&v),
-            Err(e) => {
-                error.borrow_mut().get_or_insert(e);
-                y.fill(f64::NAN);
+        let ev_h: RefCell<Eval<'_, '_, HyperDual>> = RefCell::new(Eval::new(&view));
+        let report = |e: MathError, y: &mut [f64]| {
+            error.borrow_mut().get_or_insert(e);
+            y.fill(f64::NAN);
+        };
+        let rhs = |x: &[f64], _p: &[f64], t: f64, y: &mut [f64]| {
+            if m == 0 {
+                match system.rhs(&mut ev_f.borrow_mut(), t, x, &[]) {
+                    Ok(v) => y.copy_from_slice(&v),
+                    Err(e) => report(e, y),
+                }
+                return;
+            }
+            // one pass with duals per block: the value f and J s_j + ∂f/∂k_j
+            for j in 0..m {
+                let xd: Vec<Dual> = (0..n)
+                    .map(|i| Dual {
+                        v: x[i],
+                        d: x[n * (1 + j) + i],
+                    })
+                    .collect();
+                match system.rhs(&mut ev_d.borrow_mut(), t, &xd, &along(Some(j))) {
+                    Ok(f) => {
+                        for i in 0..n {
+                            if j == 0 {
+                                y[i] = f[i].v;
+                            }
+                            y[n * (1 + j) + i] = f[i].d;
+                        }
+                    }
+                    Err(e) => return report(e, y),
+                }
             }
         };
         let jac = |x: &[f64], _p: &[f64], t: f64, v: &[f64], y: &mut [f64]| {
-            let xd: Vec<Dual> = x.iter().zip(v).map(|(x, v)| Dual { v: *x, d: *v }).collect();
-            match system.rhs(&mut ev_d.borrow_mut(), t, &xd) {
+            // J v on the states
+            let xd: Vec<Dual> = (0..n).map(|i| Dual { v: x[i], d: v[i] }).collect();
+            match system.rhs(&mut ev_d.borrow_mut(), t, &xd, &along(None)) {
                 Ok(f) => {
-                    for (yi, fi) in y.iter_mut().zip(f) {
-                        *yi = fi.d;
+                    for i in 0..n {
+                        y[i] = f[i].d;
                     }
                 }
-                Err(e) => {
-                    error.borrow_mut().get_or_insert(e);
-                    y.fill(f64::NAN);
+                Err(e) => return report(e, y),
+            }
+            // each block: ∂(J s_j + ∂f/∂k_j)/∂y · v (hyper-duals: a along s_j and k_j, b along v) + J w_j
+            for j in 0..m {
+                let xh: Vec<HyperDual> = (0..n)
+                    .map(|i| HyperDual {
+                        v: x[i],
+                        a: x[n * (1 + j) + i],
+                        b: v[i],
+                        ab: 0.0,
+                    })
+                    .collect();
+                let kh: Vec<(String, HyperDual)> = params
+                    .iter()
+                    .enumerate()
+                    .map(|(q, (r, val))| {
+                        (
+                            r.clone(),
+                            HyperDual {
+                                v: *val,
+                                a: if q == j { 1.0 } else { 0.0 },
+                                b: 0.0,
+                                ab: 0.0,
+                            },
+                        )
+                    })
+                    .collect();
+                let second = match system.rhs(&mut ev_h.borrow_mut(), t, &xh, &kh) {
+                    Ok(f) => f,
+                    Err(e) => return report(e, y),
+                };
+                let xw: Vec<Dual> = (0..n)
+                    .map(|i| Dual {
+                        v: x[i],
+                        d: v[n * (1 + j) + i],
+                    })
+                    .collect();
+                let jw = match system.rhs(&mut ev_d.borrow_mut(), t, &xw, &along(None)) {
+                    Ok(f) => f,
+                    Err(e) => return report(e, y),
+                };
+                for i in 0..n {
+                    y[n * (1 + j) + i] = second[i].ab + jw[i].d;
                 }
             }
         };
-        let init = |_p: &[f64], _t: f64, y: &mut [f64]| y.copy_from_slice(&y0);
+        let init = |_p: &[f64], _t: f64, y: &mut [f64]| {
+            y.fill(0.0);
+            y[..n].copy_from_slice(&y0);
+        };
         // the events: a root function always, one that is never 0 when the model has none
         let ev_r: RefCell<Eval<'_, '_, f64>> = RefCell::new(Eval::new(&view));
         let nroots = system.events.len().max(1);
-        let root = |x: &[f64], _p: &[f64], t: f64, y: &mut [f64]| match system.roots(&mut ev_r.borrow_mut(), t, x) {
+        let root = |x: &[f64], _p: &[f64], t: f64, y: &mut [f64]| match system.roots(&mut ev_r.borrow_mut(), t, &x[..n])
+        {
             Ok(v) => y.copy_from_slice(&v),
             Err(e) => {
                 error.borrow_mut().get_or_insert(e);
@@ -600,7 +751,7 @@ impl Plan for DiffsolPlan {
                     .atol([atol])
                     .rhs_implicit(rhs, jac)
                     .root(root, nroots)
-                    .init(init, n)
+                    .init(init, big)
                     .build()
                     .map_err(fail)?
             )
@@ -616,7 +767,7 @@ impl Plan for DiffsolPlan {
             }
             let mass = |v: &[f64], _p: &[f64], _t: f64, beta: f64, y: &mut [f64]| {
                 for (i, yi) in y.iter_mut().enumerate() {
-                    *yi = if i < differential { v[i] } else { 0.0 } + beta * *yi;
+                    *yi = if i % n < differential { v[i] } else { 0.0 } + beta * *yi;
                 }
             };
             integrate!(
@@ -627,7 +778,7 @@ impl Plan for DiffsolPlan {
                     .rhs_implicit(rhs, jac)
                     .root(root, nroots)
                     .mass(mass)
-                    .init(init, n)
+                    .init(init, big)
                     .build()
                     .map_err(fail)?
             )
@@ -657,6 +808,15 @@ impl Plan for DiffsolPlan {
         out.messages.push(format!(
             "diffsol: {note}, rtol {rtol:e}, atol {atol:e}, {count} samples on [{t0}, {t1}]"
         ));
+        for (name, si, j) in &wanted {
+            out.tensors.insert(
+                name.clone(),
+                TensorData {
+                    shape: vec![k],
+                    data: ys.iter().map(|y| y[n * (1 + j) + si]).collect(),
+                },
+            );
+        }
         if let Some((t, i)) = stop {
             let event = system.events.get(i).map(|e| e.2.clone()).unwrap_or_default();
             out.messages

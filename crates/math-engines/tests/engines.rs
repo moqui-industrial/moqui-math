@@ -1218,6 +1218,57 @@ model decay ≔ Decay solved by OdeBdf
     assert_eq!(err.code, Some("E013"), "{err:?}");
 }
 
+/// Phase 3, 2-ter g (4): forward sensitivities asked as outputs. ẋ = −k x gives ∂x/∂k = −t e^{−kt}; for the damped
+/// oscillator ∂x/∂ωₙ is checked against the central difference of the closed form, with each method.
+#[test]
+fn diffsol_sensitivities_match_the_closed_forms() {
+    let decay = "definition Decay : ODEs, Analysis
+
+  let k ∈ ℝ₊
+  let t ∈ [0, 4]
+  let x ∈ ℝ
+
+  ẋ = −k x
+
+model decay ≔ Decay solved by OdeBdf
+  where k = 0.5
+  starting from x = 1
+";
+    let out = run_on("MmsmDiffsol", decay, Inputs::default(), &["x", "∂x/∂k"]).unwrap();
+    let (t, s) = (&out.tensors["t"].data, &out.tensors["∂x/∂k"].data);
+    let worst = t
+        .iter()
+        .zip(s)
+        .map(|(t, s)| (s + t * (-0.5 * t).exp()).abs())
+        .fold(0.0, f64::max);
+    assert!(worst < 1e-6, "∂x/∂k: largest error {worst:e}");
+    let wn = |t: f64, w: f64| {
+        let z = 0.12f64;
+        let wd = w * (1.0 - z * z).sqrt();
+        (-z * w * t).exp() * ((wd * t).cos() + z * w / wd * (wd * t).sin())
+    };
+    for method in ["OdeBdf", "OdeSdirk with OdeScheme = Esdirk34", "OdeRungeKutta"] {
+        let src = OSCILLATOR.replace("OdeRungeKutta", method);
+        let out = run_on("MmsmDiffsol", &src, Inputs::default(), &["x", "∂x/∂ωₙ"]).unwrap();
+        let (t, s) = (&out.tensors["t"].data, &out.tensors["∂x/∂ωₙ"].data);
+        let h = 1e-6;
+        let worst = t
+            .iter()
+            .zip(s)
+            .map(|(t, s)| (s - (wn(*t, 4.0 + h) - wn(*t, 4.0 - h)) / (2.0 * h)).abs())
+            .fold(0.0, f64::max);
+        assert!(worst < 1e-5, "{method}: ∂x/∂ωₙ largest error {worst:e}");
+    }
+    let err = run_on("MmsmDiffsol", decay, Inputs::default(), &["∂z/∂k"]).unwrap_err();
+    assert!(err.message.contains("`z` is not a state of the model"), "{err:?}");
+    let err = run_on("MmsmDiffsol", decay, Inputs::default(), &["∂x/∂q"]).unwrap_err();
+    assert!(
+        err.message
+            .contains("`q` is not a scalar symbol with a value of the model"),
+        "{err:?}"
+    );
+}
+
 #[test]
 fn diffsol_dae_refusals() {
     let rk = ROBERTSON_DAE.replace("solved by OdeBdf", "solved by OdeRungeKutta");

@@ -608,6 +608,11 @@ attributes, and comments, do not count).
   the grid up to that time, followed by the time itself when it is not on the grid, and the status is `Stopped`
   instead of `Solved` (a message names the event and the time). Several events stop at the first one met. Only `=`
   is an event: another relation is an operation the engine does not run (`E013`).
+- **Sensitivities** (phase 3, 2-ter g). Of a model of equations `ẋ = …`, the output `∂y/∂k` (asked for by name in
+  the `outputs` of the run, `∂y₁/∂k₁`) is the derivative of the state `y` with respect to `k`, a scalar symbol with a
+  value (a `where` or an input), at each sample: forward sensitivities, `s = ∂y/∂k` with `ṡ = J s + ∂f/∂k` and
+  `s(0) = 0`, integrated with the states. A name before `/` that is not a state, or after it that is not such a
+  symbol, fails at the run.
 - A model without `solved by` is run as `MmsmDirect`. `solved by` may name an engine (`solved by Clarabel` →
   `MmsmClarabel`): the `<method-engine>` table maps each engine to itself, so the model runs on that engine with its
   default solver: argmin's is L-BFGS (as `QuasiNewton`), diffsol's is BDF (as `OdeBdf`); Pumpkin's models are checked
