@@ -30,6 +30,7 @@
         <method-engine method="MmsmConstraintProgramming" engine="MmsmPumpkin"/>
         <method-engine method="MmsmOdeBdf" engine="MmsmDiffsol"/>
         <method-engine method="MmsmOdeRungeKutta" engine="MmsmDiffsol"/>
+        <method-engine method="MmsmOdeSdirk" engine="MmsmDiffsol"/>
         <method-engine method="MmsmFvm" engine="MmsmOpenFoam"/>
         <method-engine method="MmsmOpenFoam" engine="MmsmOpenFoam"/>
         <method-engine method="MmsmOpenFoamIcoFoam" engine="MmsmOpenFoam"/>

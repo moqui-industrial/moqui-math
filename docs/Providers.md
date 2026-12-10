@@ -157,13 +157,17 @@ Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtNotEqual`, `TtLessEqual
 
 ### `MmsmDiffsol`
 
-Methods `MmsmOdeBdf` (diffsol BDF, dense LU: stiff systems) and `MmsmOdeRungeKutta` (Tsitouras 5(4)); diffsol
+Methods `MmsmOdeBdf` (diffsol BDF, dense LU: stiff systems), `MmsmOdeSdirk` (SDIRK, dense LU, with the tableau of
+the choice `OdeScheme`: `TrBdf2`, the default, of order 2 and L-stable, or `Esdirk34`, of order 3 with an order-4
+error estimate) and `MmsmOdeRungeKutta` (Tsitouras 5(4)); diffsol
 0.20 with nalgebra, without DiffSL (D7). The system comes from the equations `ẋ = f(x, t)` (`TpEquation`, left side
 `TtTimeDerivative`); a derivative of order k becomes the states `x, ẋ, …`. The right side is the DAG on `f64`, the
 Jacobian-vector product is exact (dual numbers). `t` and its interval come from `let t ∈ [t₀, t₁]`; the initial
 state from `starting from`. Settings `OdeRelTol`, `OdeAbsTol`, `OdeSampleCount` (samples equally spaced on the
-interval). Outputs `t` and each state. Tests: `diffsol_*` (oscillator against its closed form within 1e-6 with both
-methods; Robertson against the published values of `test/fixtures/robertson_reference.json`).
+interval), `OdeScheme`, `OdeMaxSteps` (the steps after which an integrator gives up: diffsol's own limit, 5000, is
+too few for TR-BDF2 at the seed's tolerances). Outputs `t` and each state. Tests: `diffsol_*` (oscillator against its
+closed form within 1e-6 with each method, TR-BDF2 within 1e-4 at rtol 1e-7; Robertson against the published values
+of `test/fixtures/robertson_reference.json` with BDF and with ESDIRK 3(4)).
 
 Operations: `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`,
 `TtTensorNeg`, `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`,

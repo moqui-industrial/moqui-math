@@ -716,6 +716,7 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="MmsmConstraintProgramming" enumTypeId="MathModelSolvingMethod" description="Constraint Programming (CP)"/>
     <moqui.basic.Enumeration enumId="MmsmOdeBdf" enumTypeId="MathModelSolvingMethod" description="ODE Stiff Backward Differentiation Formula (BDF)"/>
     <moqui.basic.Enumeration enumId="MmsmOdeRungeKutta" enumTypeId="MathModelSolvingMethod" description="ODE Explicit Runge-Kutta"/>
+    <moqui.basic.Enumeration enumId="MmsmOdeSdirk" enumTypeId="MathModelSolvingMethod" description="ODE Singly Diagonally Implicit Runge-Kutta (SDIRK)"/>
     <moqui.basic.Enumeration enumId="MmsmReference" enumTypeId="MathModelSolvingMethod" description="Reference Pure-Rust Engine"/>
     <moqui.basic.Enumeration enumId="MmsmFaer" enumTypeId="MathModelSolvingMethod" description="faer Dense Linear Algebra Engine"/>
     <moqui.basic.Enumeration enumId="MmsmClarabel" enumTypeId="MathModelSolvingMethod" description="Clarabel Conic / QP Interior-Point Engine"/>
@@ -840,6 +841,15 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="CpMaxSolutions" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEnginePumpkin"
         purposeEnumId="PpSolverControl" parameterCode="maxSolutions" parameterName="CP Largest Number of Solutions" defaultTextValue="1000" minValue="1"
         description="Solutions after which a run with CpAllSolutions stops (status SomeSolutions)."/>
+    <moqui.basic.EnumerationType enumTypeId="OdeSdirkScheme" description="diffsol SDIRK Scheme"/>
+    <moqui.basic.Enumeration enumId="OssTrBdf2" enumCode="TrBdf2" enumTypeId="OdeSdirkScheme" description="TR-BDF2, order 2, L-stable"/>
+    <moqui.basic.Enumeration enumId="OssEsdirk34" enumCode="Esdirk34" enumTypeId="OdeSdirkScheme" description="ESDIRK 3(4), order 3 with an order-4 error estimate"/>
+    <moqui.math.ParameterDef parameterDefId="OdeScheme" parameterTypeEnumId="PtEnumeration" groupEnumId="PgEngineDefaults" classEnumId="PcEngineDiffsol"
+        purposeEnumId="PpSolverControl" parameterCode="scheme" parameterName="ODE SDIRK Scheme" defaultEnumId="OssTrBdf2"
+        description="The Butcher tableau of MmsmOdeSdirk."/>
+    <moqui.math.ParameterDef parameterDefId="OdeMaxSteps" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineDiffsol"
+        purposeEnumId="PpSolverControl" parameterCode="maxSteps" parameterName="ODE Largest Number of Steps" defaultTextValue="100000" minValue="1"
+        description="Steps after which a diffsol integrator gives up (an error naming the time reached)."/>
     <moqui.math.ParameterDef parameterDefId="OdeRelTol" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineDiffsol"
         purposeEnumId="PpSolverControl" parameterCode="relTol" parameterName="ODE Relative Tolerance" defaultTextValue="1e-10" minValue="0"
         description="Relative local error tolerance of the diffsol integrators."/>

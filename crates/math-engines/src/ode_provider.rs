@@ -3,7 +3,8 @@
 //! a DAG read with [`Eval`]. A derivative of order k is brought to first order: the states are `x, ẋ, …, x⁽ᵏ⁻¹⁾`,
 //! in the order of the equations (Language.md, `starting from`). The right side is evaluated in `f64`; the
 //! Jacobian-vector product `J v` is exact, one pass with [`Dual`] numbers along `v`. `MmsmOdeBdf` is diffsol's BDF
-//! with a dense LU (stiff systems), `MmsmOdeRungeKutta` its Tsitouras 5(4).
+//! with a dense LU (stiff systems), `MmsmOdeSdirk` its SDIRK with the tableau of the choice `OdeScheme` (TR-BDF2 or
+//! ESDIRK 3(4)), `MmsmOdeRungeKutta` its Tsitouras 5(4).
 
 use crate::eval::{Dual, Elem, Eval, Tens};
 use crate::model::{ModelView, Operand};
@@ -48,7 +49,7 @@ impl MathProvider for DiffsolProvider {
         let mut view = ModelView::new(ir, plan.model_id.as_deref())?;
         view.engine_as_method("MmsmDiffsol", "MmsmOdeBdf");
         match view.method.as_deref() {
-            Some("MmsmOdeBdf" | "MmsmOdeRungeKutta") => {}
+            Some("MmsmOdeBdf" | "MmsmOdeRungeKutta" | "MmsmOdeSdirk") => {}
             other => {
                 return Err(MathError::at(
                     text!(
@@ -333,6 +334,7 @@ impl Plan for DiffsolPlan {
         let mut view = ModelView::new(&self.ir, self.request.model_id.as_deref())?;
         view.engine_as_method("MmsmDiffsol", "MmsmOdeBdf");
         view.set_defaults(self.request.defaults.clone());
+        view.set_choices(self.request.choices.clone());
         view.bind_inputs(inputs)?;
         let system = OdeSystem::new(&view)?;
         let n = system.states.len();
@@ -397,7 +399,7 @@ impl Plan for DiffsolPlan {
             }
         };
         let init = |_p: &[f64], _t: f64, y: &mut [f64]| y.copy_from_slice(&y0);
-        let problem = OdeBuilder::<NalgebraMat<f64>>::new()
+        let mut problem = OdeBuilder::<NalgebraMat<f64>>::new()
             .t0(t0)
             .rtol(rtol)
             .atol([atol])
@@ -405,6 +407,7 @@ impl Plan for DiffsolPlan {
             .init(init, n)
             .build()
             .map_err(|e| MathError::new(format!("diffsol: {e}")))?;
+        problem.ode_options.max_number_timesteps = default("OdeMaxSteps")?.max(1.0) as usize;
         let method = view.method.clone().unwrap_or_default();
         let fail = |e: diffsol::error::DiffsolError| MathError::new(format!("diffsol: {e}"));
         let (ys, note) = if method == "MmsmOdeBdf" {
@@ -412,6 +415,24 @@ impl Plan for DiffsolPlan {
                 sample(problem.bdf::<NalgebraLU<f64>>().map_err(fail)?, &ts, budget, &error)?,
                 "BDF, dense LU, exact J·v (dual numbers)",
             )
+        } else if method == "MmsmOdeSdirk" {
+            // the tableau of the choice `OdeScheme` (Language.md 8.6)
+            if view.choice_of("OdeScheme").as_deref() == Some("OssEsdirk34") {
+                (
+                    sample(
+                        problem.esdirk34::<NalgebraLU<f64>>().map_err(fail)?,
+                        &ts,
+                        budget,
+                        &error,
+                    )?,
+                    "SDIRK ESDIRK 3(4), dense LU, exact J·v (dual numbers)",
+                )
+            } else {
+                (
+                    sample(problem.tr_bdf2::<NalgebraLU<f64>>().map_err(fail)?, &ts, budget, &error)?,
+                    "SDIRK TR-BDF2, dense LU, exact J·v (dual numbers)",
+                )
+            }
         } else {
             (
                 sample(problem.tsit45().map_err(fail)?, &ts, budget, &error)?,

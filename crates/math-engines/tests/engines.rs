@@ -1011,6 +1011,10 @@ fn oscillator_closed_form(t: f64) -> f64 {
 }
 
 fn check_oscillator(method: &str) {
+    check_oscillator_within(method, 1e-6);
+}
+
+fn check_oscillator_within(method: &str, tolerance: f64) {
     let src = OSCILLATOR.replace("OdeRungeKutta", method);
     let out = run_on("MmsmDiffsol", &src, Inputs::default(), &[]).unwrap();
     let (t, x) = (&out.tensors["t"], &out.tensors["x"]);
@@ -1022,7 +1026,7 @@ fn check_oscillator(method: &str) {
         .zip(&x.data)
         .map(|(t, x)| (x - oscillator_closed_form(*t)).abs())
         .fold(0.0, f64::max);
-    assert!(worst < 1e-6, "{method}: largest error {worst:e}");
+    assert!(worst < tolerance, "{method}: largest error {worst:e}");
 }
 
 #[test]
@@ -1033,6 +1037,14 @@ fn diffsol_oscillator_runge_kutta_matches_the_closed_form() {
 #[test]
 fn diffsol_oscillator_bdf_matches_the_closed_form() {
     check_oscillator("OdeBdf");
+}
+
+/// Phase 3, 2-ter g (1): SDIRK with each tableau of the choice `OdeScheme`. TR-BDF2 is of order 2: at the seed's
+/// rtol 1e-10 it takes tens of thousands of steps, so it runs here at 1e-7, within 1e-4 of the closed form.
+#[test]
+fn diffsol_oscillator_sdirk_matches_the_closed_form() {
+    check_oscillator_within("OdeSdirk with OdeRelTol = 1e-7, OdeAbsTol = 1e-9", 1e-4);
+    check_oscillator("OdeSdirk with OdeScheme = Esdirk34");
 }
 
 // ── engine settings (`with`, Language.md 8.6) ─────────────────────────────────────────────────────────────────────
@@ -1094,6 +1106,10 @@ model robertson ≔ Robertson solved by OdeBdf
 
 #[test]
 fn diffsol_robertson_matches_the_published_values() {
+    check_robertson(ROBERTSON);
+}
+
+fn check_robertson(src: &str) {
     let fixture: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/robertson_reference.json"),
@@ -1101,7 +1117,7 @@ fn diffsol_robertson_matches_the_published_values() {
         .unwrap(),
     )
     .unwrap();
-    let out = run_on("MmsmDiffsol", ROBERTSON, Inputs::default(), &[]).unwrap();
+    let out = run_on("MmsmDiffsol", src, Inputs::default(), &[]).unwrap();
     let ts = &out.tensors["t"].data;
     let ys = [
         &out.tensors["y₁"].data,
@@ -1127,6 +1143,13 @@ fn diffsol_robertson_matches_the_published_values() {
             );
         }
     }
+}
+
+/// The stiff Robertson system with SDIRK ESDIRK 3(4): the same published values within 1e-4.
+#[test]
+fn diffsol_robertson_sdirk_matches_the_published_values() {
+    let src = ROBERTSON.replace("solved by OdeBdf", "solved by OdeSdirk with OdeScheme = Esdirk34");
+    check_robertson(&src);
 }
 
 #[test]
