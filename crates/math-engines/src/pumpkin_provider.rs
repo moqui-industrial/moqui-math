@@ -5,8 +5,9 @@
 //! from the bounds and from the constraints on one variable. A constant objective is a satisfaction problem, another
 //! is a variable optimised (linear SAT-UNSAT).
 
-use crate::eval::{Elem, Func};
-use crate::model::ModelView;
+use crate::eval::{Elem, Eval, Func};
+use crate::model::{ModelView, Operand, OperandRef};
+use crate::problem::Relation;
 use crate::problem::{Domain, Global, Problem, Rel, Sense};
 use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget, Text, text};
 use math_ir::MathIr;
@@ -18,7 +19,7 @@ use pumpkin_solver::optimisation::linear_sat_unsat::LinearSatUnsat;
 use pumpkin_solver::proof::ConstraintTag;
 use pumpkin_solver::results::{OptimisationResult, ProblemSolution, SatisfactionResult, SolutionReference};
 use pumpkin_solver::termination::TimeBudget;
-use pumpkin_solver::variables::{AffineView, DomainId, TransformableVariable};
+use pumpkin_solver::variables::{AffineView, DomainId, Literal, TransformableVariable};
 use std::time::Duration;
 
 pub struct PumpkinProvider;
@@ -52,6 +53,9 @@ impl MathProvider for PumpkinProvider {
             "TtTensorAbs",
             "TtTensorMax",
             "TtTensorMin",
+            "TtOr",
+            "TtNot",
+            "TtMembership",
             "TtTensorSum",
             "TtVectorDot",
             "TtTensorElement",
@@ -394,6 +398,189 @@ impl Compiler<'_> {
         Ok(z)
     }
 
+    /// A literal true exactly when relation `r` holds for its element `g` (`g rel 0`).
+    fn reified(&mut self, g: &Cp, rel: Rel, record: &str) -> Result<Literal, MathError> {
+        let (terms, rhs) = self.terms(g, record)?;
+        let l = self.solver.new_literal();
+        let tag = self.tag;
+        let posted = match rel {
+            Rel::LessEqual => self
+                .solver
+                .add_constraint(constraints::less_than_or_equals(terms, rhs, tag))
+                .reify(l),
+            Rel::Less => self
+                .solver
+                .add_constraint(constraints::less_than(terms, rhs, tag))
+                .reify(l),
+            Rel::Equal => self
+                .solver
+                .add_constraint(constraints::equals(terms, rhs, tag))
+                .reify(l),
+            Rel::NotEqual => self
+                .solver
+                .add_constraint(constraints::not_equals(terms, rhs, tag))
+                .reify(l),
+        };
+        // a conflict at the root fixes the literal: it is false
+        if posted.is_err() {
+            let _ = self.solver.add_constraint(constraints::clause(vec![!l], tag)).post();
+        }
+        Ok(l)
+    }
+
+    /// A literal true exactly when all of `ls` are.
+    fn all(&mut self, ls: Vec<Literal>) -> Literal {
+        if let [one] = ls.as_slice() {
+            return *one;
+        }
+        let l = self.solver.new_literal();
+        let tag = self.tag;
+        for x in &ls {
+            let _ = self
+                .solver
+                .add_constraint(constraints::clause(vec![!l, *x], tag))
+                .post();
+        }
+        let mut back: Vec<Literal> = ls.iter().map(|x| !*x).collect();
+        back.push(l);
+        let _ = self.solver.add_constraint(constraints::clause(back, tag)).post();
+        l
+    }
+
+    /// The truth of constraint or formula `id`: `∨`, `∧`, `¬` on literals, a relation reified.
+    fn literal_of(
+        &mut self,
+        problem: &Problem<'_, '_>,
+        ev: &mut Eval<'_, '_, Cp>,
+        id: &str,
+    ) -> Result<Literal, MathError> {
+        let view = problem.view;
+        let ops = view.operands(id).to_vec();
+        // `TotLeft`, `TotLeftMatrix`, …: the role and its variants by kind of operand (Language.md 8.4)
+        let side = |r: &str| ops.iter().find(|o| o.role.starts_with(r)).cloned();
+        match type_of(view, id).as_str() {
+            "TtNot" => {
+                let o = side("TotSingle").ok_or_else(|| MathError::at("¬ without an operand", id))?;
+                Ok(!self.literal_of_operand(problem, ev, &o, id)?)
+            }
+            // a ∈ T: a is one of the rows of T (Language.md 8.5, tables)
+            "TtMembership" => {
+                let (Some(a), Some(t)) = (side("TotLeft"), side("TotRight")) else {
+                    return Err(MathError::at("∈ needs two operands", id));
+                };
+                let (a, t) = (ev.operand(&a)?, ev.operand(&t)?);
+                let n = a.data.len();
+                let width = match t.shape.as_slice() {
+                    [_, w] => *w,
+                    [_] | [] if n == 1 => 1,
+                    _ => 0,
+                };
+                if width != n {
+                    return Err(MathError::at(
+                        text!(
+                            "∈: ${count} values against a table of shape ${shape}: a row of the table has one value for each",
+                            count = n,
+                            shape = format!("{:?}", t.shape)
+                        ),
+                        id,
+                    ));
+                }
+                let mut rows = Vec::new();
+                for row in t.data.chunks(n.max(1)) {
+                    let mut out = Vec::with_capacity(n);
+                    for v in row {
+                        let v = v
+                            .as_constant()
+                            .ok_or_else(|| MathError::at("∈: the table must be data", id))?;
+                        out.push(integer(v, "the table value", id)?);
+                    }
+                    rows.push(out);
+                }
+                let vars = a
+                    .data
+                    .iter()
+                    .map(|e| self.var_of(e, id))
+                    .collect::<Result<Vec<DomainId>, MathError>>()?;
+                let l = self.solver.new_literal();
+                let tag = self.tag;
+                if self
+                    .solver
+                    .add_constraint(constraints::table(vars, rows, tag))
+                    .reify(l)
+                    .is_err()
+                {
+                    let _ = self.solver.add_constraint(constraints::clause(vec![!l], tag)).post();
+                }
+                Ok(l)
+            }
+            t @ ("TtOr" | "TtAnd") if is_formula(view, id) || t == "TtOr" => {
+                let (Some(a), Some(b)) = (side("TotLeft"), side("TotRight")) else {
+                    return Err(MathError::at(
+                        text!("${operation} needs two operands", operation = t.to_string()),
+                        id,
+                    ));
+                };
+                let (la, lb) = (
+                    self.literal_of_operand(problem, ev, &a, id)?,
+                    self.literal_of_operand(problem, ev, &b, id)?,
+                );
+                if t == "TtAnd" {
+                    return Ok(self.all(vec![la, lb]));
+                }
+                let l = self.solver.new_literal();
+                let tag = self.tag;
+                let _ = self
+                    .solver
+                    .add_constraint(constraints::clause(vec![!l, la, lb], tag))
+                    .post();
+                let _ = self
+                    .solver
+                    .add_constraint(constraints::clause(vec![l, !la], tag))
+                    .post();
+                let _ = self
+                    .solver
+                    .add_constraint(constraints::clause(vec![l, !lb], tag))
+                    .post();
+                Ok(l)
+            }
+            _ => {
+                let mut rels: Vec<Relation<Cp>> = Vec::new();
+                problem.relation(ev, id, &mut rels)?;
+                let mut ls = Vec::new();
+                for r in &rels {
+                    for g in &r.g.data {
+                        ls.push(self.reified(g, r.rel, &r.record)?);
+                    }
+                }
+                Ok(self.all(ls))
+            }
+        }
+    }
+
+    /// An operand of `∨`, `∧`, `¬`: a formula or a relation, else a value that holds when it is not 0.
+    fn literal_of_operand(
+        &mut self,
+        problem: &Problem<'_, '_>,
+        ev: &mut Eval<'_, '_, Cp>,
+        o: &OperandRef,
+        id: &str,
+    ) -> Result<Literal, MathError> {
+        if let Operand::Transformation(t) = &o.operand {
+            let ty = type_of(problem.view, t);
+            if matches!(ty.as_str(), "TtOr" | "TtAnd" | "TtNot" | "TtMembership")
+                || crate::check::RELATIONS.contains(&ty.as_str())
+            {
+                return self.literal_of(problem, ev, t);
+            }
+        }
+        let v = ev.operand(o)?;
+        let mut ls = Vec::new();
+        for g in &v.data {
+            ls.push(self.reified(g, Rel::NotEqual, id)?);
+        }
+        Ok(self.all(ls))
+    }
+
     /// `Σ a_k t_k + c` as Pumpkin terms and the constant moved to the right: `Σ a_k t_k ⋈ −c`.
     fn terms(&mut self, e: &Cp, record: &str) -> Result<(Vec<AffineView<DomainId>>, i32), MathError> {
         let mut out = Vec::with_capacity(e.terms.len());
@@ -402,6 +589,25 @@ impl Compiler<'_> {
             out.push(v.scaled(integer(*a, "the coefficient", record)?));
         }
         Ok((out, integer(-e.c, "the constant term", record)?))
+    }
+}
+
+fn type_of(view: &ModelView<'_>, id: &str) -> String {
+    view.transformation(id)
+        .and_then(|a| a.get("transformationTypeEnumId"))
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// A constraint that holds `∨` or `¬`, at its head or inside a `∧`.
+fn is_formula(view: &ModelView<'_>, id: &str) -> bool {
+    match type_of(view, id).as_str() {
+        "TtOr" | "TtNot" | "TtMembership" => true,
+        "TtAnd" => view.operands(id).iter().any(|o| match &o.operand {
+            Operand::Transformation(t) => is_formula(view, t),
+            _ => false,
+        }),
+        _ => false,
     }
 }
 
@@ -429,7 +635,13 @@ impl Plan for PumpkinPlan {
         let n = problem.n;
         let x: Vec<Cp> = (0..n).map(Cp::var).collect();
         let mut ev = problem.eval_at(&x);
-        let relations = problem.relations(&mut ev)?;
+        // a constraint with ∨ or ¬ is a formula on reified relations (Language.md 8.5, clauses)
+        let (formulas, plain): (Vec<String>, Vec<String>) =
+            problem.constraints.iter().cloned().partition(|c| is_formula(&view, c));
+        let mut relations = Vec::new();
+        for c in &plain {
+            problem.relation(&mut ev, c, &mut relations)?;
+        }
 
         // domains: the bounds, narrowed by the constraints on one variable
         let mut bounds: Vec<(f64, f64)> = problem.bounds.clone();
@@ -513,6 +725,17 @@ impl Plan for PumpkinPlan {
                 if posted.is_err() {
                     infeasible_constant = Some(r.record.clone());
                 }
+            }
+        }
+        for f in &formulas {
+            let l = cc.literal_of(&problem, &mut ev, f)?;
+            if cc
+                .solver
+                .add_constraint(constraints::clause(vec![l], tag))
+                .post()
+                .is_err()
+            {
+                infeasible_constant = Some(f.clone());
             }
         }
         for g in problem.globals(&mut ev)? {

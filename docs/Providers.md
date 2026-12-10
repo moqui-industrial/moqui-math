@@ -130,7 +130,10 @@ and `c[a]` at an index of the unknowns one with its `element` (given `a − 1`: 
 0-based), bounded by interval arithmetic on the bounds and made once
 for a term met twice (Language.md 8.5, integer arithmetic); a power that is not whole, a division by an expression
 of the unknowns, or an intermediate bound beyond the 32-bit integers stops the run. A constant objective is a
-satisfaction problem, another is a variable optimised (linear SAT-UNSAT). Status
+satisfaction problem, another is a variable optimised (linear SAT-UNSAT). A constraint with `∨`, `¬` or a membership
+`a ∈ T` is a formula (Language.md 8.5, clauses and tables): each relation in it a literal of its own, reified (true
+exactly when the relation holds), `a ∈ T` Pumpkin's `table` reified, `∨` and `∧` encoded as clauses on the literals,
+and the whole posted as a clause of one literal. Status
 `Satisfiable`, `Unsatisfiable`, `Optimal`, `Unknown`; an unsatisfiable model has no proof (phase 2, F5). The
 global constraint `cumulative(start; duration = d, demand = r, capacity = C)` (`TtCumulative`, linked as
 `MmdpConstraint`) is Pumpkin's cumulative: the start times an unknown, the rest integer data ≥ 0, as many
@@ -139,12 +142,14 @@ Pumpkin's `disjunctive_strict` (a task of duration 0 does not run beside another
 `all_different(x)` (`TtAllDifferent`) is its `all_different` on the variables of the unknown `x`. No other engine
 takes them: they refuse the model at compile. Tests: `pumpkin_*` (the weighted assignment against the brute force
 over the permutations, three tasks one after another, products and absolute values, the bottleneck assignment
-against the brute force), `cumulative_*`.
+against the brute force, clauses on relations and on 𝔹 against the brute force, tables and their negation),
+`cumulative_*`.
 
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtNotEqual`, `TtLessEqual`, `TtLessThan`,
 `TtGreaterEqual`, `TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorNeg`,
 `TtTensorDiv`, `TtTensorPow`, `TtTensorAbs`, `TtTensorMax`, `TtTensorMin`, `TtTensorSum`, `TtVectorDot`,
-`TtTensorElement`, `TtMatrixProduct`, `TtCumulative`, `TtAllDifferent`, `TtDisjunctive`
+`TtTensorElement`, `TtMatrixProduct`, `TtOr`, `TtNot`, `TtMembership`, `TtCumulative`, `TtAllDifferent`,
+`TtDisjunctive`
 
 ### `MmsmDiffsol`
 

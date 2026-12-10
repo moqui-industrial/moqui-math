@@ -46,7 +46,7 @@ Canonical formatting uses Unicode; the lexer always accepts these ASCII equivale
 | `×` | `x` (in `shape` and `set_expr`) | `ᵀ`, `⁻¹`, `†` | `'` or `^T` (not after a number set: `ℤ^T` is ℤ over the set `T`), `^-1`, `^+` |
 | `‖x‖` | `norm(x)` | `⊗`, `⊙`, `·` | `outer`, `hadamard`, `dot` |
 | `←` | `<-` | `ẋ`, `ẍ` | `dot(x)`, `ddot(x)` |
-| `⪰`, `⪯` | `>>=`, `<<=` | | |
+| `⪰`, `⪯` | `>>=`, `<<=` | `∉` | `notin` |
 | `∖`, `∪`, `∩` | `minus`, `union`, `inter` | `—r→`, `↦`, `∘` | `-r->`, `\|->`, `o` |
 
 ---
@@ -114,7 +114,7 @@ dim          = number | ident ;
 unit         = ident { ( "·" | "/" ) ident } [ superscript ] ;
 
 relation     = expr rel_op expr { rel_op expr } ;
-rel_op       = "=" | "≤" | "≥" | "<" | ">" | "≠" | "⪰" | "⪯" ;
+rel_op       = "=" | "≤" | "≥" | "<" | ">" | "≠" | "⪰" | "⪯" | "∈" | "∉" ;
 atom         = number [ unit ] | target [ subscript ] [ "[" index_list "]" ] [ "(" expr ")" ]
              | "(" expr ")" | tuple_lit | "‖" expr "‖" [ "_" atom ] | "|" expr "|" | "√" atom
              | call | big_op | "if" expr "then" expr "else" expr ;
@@ -141,7 +141,7 @@ From lowest to highest precedence:
 1. Logical OR (`∨`, `or`) — left-associative
 2. Logical AND (`∧`, `and`) — left-associative
 3. Logical NOT (`¬`, `not`) — prefix
-4. Relations (`=`, `≤`, `≥`, `<`, `>`, `≠`, `⪰`, `⪯`) — non-associative (chains allowed only as range bounds `a ≤ x ≤ b`)
+4. Relations (`=`, `≤`, `≥`, `<`, `>`, `≠`, `⪰`, `⪯`, `∈`, `∉`) — non-associative (chains allowed only as range bounds `a ≤ x ≤ b`)
 5. Addition / subtraction (`+`, `−`) — left-associative
 6. Multiplicative (`x W` juxtaposition = matrix/scalar product, `·`, `⊗`, `⊙`, `*`, `/`, `\` left division) — left-associative
 7. Unary negation (`−`) — prefix
@@ -522,6 +522,20 @@ attributes, and comments, do not count).
   the bounds of the unknowns. It takes in the same way `max(…)` and `min(…)` of expressions of the unknowns
   (Pumpkin's `maximum`, `minimum`) and an element `c[a]` at an index of the unknowns (its `element`, given `a − 1`,
   the 0-based index Pumpkin takes). Another function of the unknowns (`e^`, `√`, a division by one) is refused.
+- **Clauses** (phase 3, 2-ter f). In a model solved by a CP engine a constraint may combine relations with `∨`
+  (`TtOr`), `∧` (`TtAnd`) and `¬` (`TtNot`), each with its operands as `TotLeft` and `TotRight` (`TotSingle` for
+  `¬`): `either: a = 1 ∨ b = 1`, `apart: ¬(x = y ∧ y = z)`. A relation inside one holds or not as a whole: the
+  engine gives it a literal true exactly when it holds (it reifies it), and posts the formula on the literals; an
+  operand that is no relation, a 𝔹 unknown for instance, holds when its value is not 0. A relation of vectors holds
+  when it holds for every element. Only a CP engine takes `TtOr` and `TtNot`; `∧` at the head of a constraint is the
+  two constraints, as a chain `a ≤ x ≤ b` is.
+- **Tables** (phase 3, 2-ter f). In a constraint `a ∈ T`, with `a` a vector of n expressions of the
+  integer unknowns and `T` an m × n matrix of integer data, is `TtMembership` with `a` as `TotLeft` and `T` as
+  `TotRight`: `a` is one of the rows of `T`. With `a` one value, `T` is a vector of the values it may take. `a ∉ T`
+  (ASCII `notin`) is `TtNot` of that membership: `a` is none of them. A membership is a relation of a CP model, so it
+  may stand in a clause (`a ∈ T ∨ s = 0`); only a CP engine takes it. In a domain (`x ∈ ℤ`), a set of an index
+  (`∀ t ∈ T`, `Σ_{j∈J}`) or a `let`, `∈` keeps its meaning there. The ASCII `in` is not a membership: after
+  equations it names their domain (`rel1, rel2 in D`).
 
 ### 8.6 Models
 - A model links each object of its definition through `MathModelData`, in declaration order: an input matrix,

@@ -2391,6 +2391,24 @@ impl<'a> Lowerer<'a> {
             self.error(codes::SYNTAX_ERROR, text!("`⪰` and `⪯` take no chain"));
             return (Val::lit(0.0), None);
         }
+        // a ∈ T: a row of a table; a ∉ T: ¬ of it (Language.md 8.5)
+        if op == BinOp::In {
+            return self.op(
+                id,
+                parent,
+                "TtMembership",
+                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+            );
+        }
+        if op == BinOp::NotIn {
+            let member = ExprAst::Binary {
+                op: BinOp::In,
+                left: Box::new(left.clone()),
+                right: Box::new(right.clone()),
+                span: whole.span(),
+            };
+            return self.op(id, parent, "TtNot", vec![("TotSingle", Arg::Expr(&member))]);
+        }
         if let BinOp::PsdGe | BinOp::PsdLe = op {
             let (big, small) = if op == BinOp::PsdGe { (left, right) } else { (right, left) };
             return self.op(
@@ -4593,7 +4611,16 @@ fn elem_of(kind: &DomainKind) -> Elem {
 fn is_relation(op: BinOp) -> bool {
     matches!(
         op,
-        BinOp::Eq | BinOp::Le | BinOp::Ge | BinOp::Lt | BinOp::Gt | BinOp::Ne | BinOp::PsdGe | BinOp::PsdLe
+        BinOp::Eq
+            | BinOp::Le
+            | BinOp::Ge
+            | BinOp::Lt
+            | BinOp::Gt
+            | BinOp::Ne
+            | BinOp::PsdGe
+            | BinOp::PsdLe
+            | BinOp::In
+            | BinOp::NotIn
     )
 }
 

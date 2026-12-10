@@ -781,6 +781,115 @@ model pick ≔ Pick solved by InteriorPoint
     );
 }
 
+/// Phase 3, 2-ter f (3): clauses on reified relations. Of x, y in 0..5 with one of them 1 and x ≠ y, the largest sum
+/// is 6; the clauses p ∨ q, ¬p ∨ r, ¬q ∨ ¬r on 𝔹 have their least model (0, 1, 0), as the brute force; a ∧ inside a
+/// ∨ gives y − x at most 5, at (0, 5).
+#[test]
+fn pumpkin_posts_clauses_on_reified_relations() {
+    let either = "definition Either : Cp, Optimisation
+
+  max_{x, y ∈ ℤ}  x + y
+  s.t.
+    xs:      0 ≤ x ≤ 5
+    ys:      0 ≤ y ≤ 5
+    either:  x = 1 ∨ y = 1
+    apart:   ¬(x = y)
+
+model either ≔ Either solved by ConstraintProgramming
+";
+    let out = run_on("MmsmPumpkin", either, Inputs::default(), &[]).unwrap();
+    let (x, y) = (scalar(&out, "x"), scalar(&out, "y"));
+    assert_eq!(scalar(&out, "objective"), 6.0, "{:?}", out.messages);
+    assert!((x == 1.0 || y == 1.0) && x != y, "({x}, {y})");
+    let boolean = "definition Sat : Cp, Optimisation
+
+  min_{p, q, r ∈ 𝔹}  p + q + r
+  s.t.
+    one:    p ∨ q
+    two:    ¬p ∨ r
+    three:  ¬q ∨ ¬r
+
+model sat ≔ Sat solved by ConstraintProgramming
+";
+    let out = run_on("MmsmPumpkin", boolean, Inputs::default(), &[]).unwrap();
+    assert_eq!(scalar(&out, "objective"), 1.0, "{:?}", out.messages);
+    assert_eq!(["p", "q", "r"].map(|n| scalar(&out, n)), [0.0, 1.0, 0.0]);
+    let nested = "definition Nested : Cp, Optimisation
+
+  max_{x, y ∈ ℤ}  y − x
+  s.t.
+    xs:    0 ≤ x ≤ 5
+    ys:    0 ≤ y ≤ 5
+    pick:  (x ≤ 1 ∧ y ≥ 4) ∨ x ≥ 4
+
+model nested ≔ Nested solved by ConstraintProgramming
+";
+    let out = run_on("MmsmPumpkin", nested, Inputs::default(), &[]).unwrap();
+    assert_eq!(scalar(&out, "objective"), 5.0, "{:?}", out.messages);
+    assert_eq!((scalar(&out, "x"), scalar(&out, "y")), (0.0, 5.0));
+    let err = run_on(
+        "MmsmClarabel",
+        &either.replace("ConstraintProgramming", "InteriorPoint"),
+        Inputs::default(),
+        &[],
+    )
+    .unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err:?}");
+}
+
+/// Tables: `a ∈ T`, a row of T, and `a ∉ X`. With weights (3, 1, 2) the rows give 11, 14, 12, 7: the best is 14 at
+/// (3, 1, 2), and 12 at (2, 2, 2) once that row is excluded. A scalar membership in a clause: s ∈ (3, 7) or s = 0,
+/// largest 7.
+#[test]
+fn pumpkin_tables_and_negative_tables() {
+    let src = "definition Rows : Cp, Optimisation
+
+  let T = [ 1 2 3
+            3 1 2
+            2 2 2
+            0 5 1 ]
+  let w ∈ ℤ₊^3
+
+  max_{a ∈ ℤ^3, 0 ≤ a ≤ 5}  w · a
+  s.t.
+    allowed:  a ∈ T
+
+model rows ≔ Rows solved by ConstraintProgramming
+  where w = (3, 1, 2)
+";
+    let out = run_on("MmsmPumpkin", src, Inputs::default(), &["a"]).unwrap();
+    assert_eq!(scalar(&out, "objective"), 14.0, "{:?}", out.messages);
+    assert_eq!(out.tensors["a"].data, vec![3.0, 1.0, 2.0]);
+    let excluded = src
+        .replace("    allowed:  a ∈ T\n", "    allowed:  a ∈ T\n    exclude:  a ∉ X\n")
+        .replace("  let w ∈ ℤ₊^3\n", "  let w ∈ ℤ₊^3\n  let X = [ 3 1 2 ]\n");
+    let out = run_on("MmsmPumpkin", &excluded, Inputs::default(), &["a"]).unwrap();
+    assert_eq!(scalar(&out, "objective"), 12.0, "{:?}", out.messages);
+    assert_eq!(out.tensors["a"].data, vec![2.0, 2.0, 2.0]);
+    let scalar_in = "definition Pick : Cp, Optimisation
+
+  let v ∈ ℤ₊^2
+
+  max_{s ∈ ℤ}  s
+  s.t.
+    range:  0 ≤ s ≤ 10
+    pick:   s ∈ v ∨ s = 0
+
+model pick ≔ Pick solved by ConstraintProgramming
+  where v = (3, 7)
+";
+    let out = run_on("MmsmPumpkin", scalar_in, Inputs::default(), &[]).unwrap();
+    assert_eq!(scalar(&out, "objective"), 7.0, "{:?}", out.messages);
+    let err = run_on(
+        "MmsmClarabel",
+        &src.replace("ConstraintProgramming", "InteriorPoint"),
+        Inputs::default(),
+        &[],
+    )
+    .unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err:?}");
+}
+
 /// `max` and `min` of known values in any engine: the reference executor.
 #[test]
 fn reference_max_and_min_of_data() {

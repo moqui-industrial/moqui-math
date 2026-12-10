@@ -399,6 +399,8 @@ pub enum BinOp {
     Ge,
     PsdGe, // ⪰: the left minus the right is positive semidefinite
     PsdLe, // ⪯
+    In,    // ∈ in a constraint: a row of a table (Language.md 8.5)
+    NotIn, // ∉
     Lt,
     Gt,
     Ne,

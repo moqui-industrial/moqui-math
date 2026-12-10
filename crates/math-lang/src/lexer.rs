@@ -59,6 +59,7 @@ pub enum TokenKind {
     Gt,         // >
     Ne,         // ≠ / !=
     Elem,       // ∈ / in
+    NotElem,    // ∉ / notin
     Forall,     // ∀ / forall
     Sum,        // Σ / sum
     Prod,       // Π / prod
@@ -392,6 +393,11 @@ impl<'a> Lexer<'a> {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::Elem, sp);
+                }
+                '∉' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::NotElem, sp);
                 }
                 '∀' => {
                     let sp = self.span();
@@ -892,6 +898,7 @@ impl<'a> Lexer<'a> {
             "solved" => TokenKind::Solved,
             "by" => TokenKind::By,
             "where" => TokenKind::Where,
+            "notin" => TokenKind::NotElem,
             "in" => {
                 // Disambiguate `in` as Elem vs `in Ω` vs `where in "..."`
                 // Keep Keyword `In` and let parser accept both `Elem` and `In` in `∈` positions!
