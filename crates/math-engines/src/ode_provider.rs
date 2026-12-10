@@ -103,11 +103,15 @@ pub struct OdeSystem {
     derivative_nodes: Vec<(String, usize)>,
     /// The record of `t` and its interval.
     pub time: (String, f64, f64),
+    /// The states that are differential, the first ones; the others are algebraic.
+    pub differential: usize,
 }
 
 enum Derivative {
     State(usize),
     Rhs(crate::model::OperandRef, String),
+    /// The residual `left − right` of an algebraic equation: 0 on a solution.
+    Residual(crate::model::OperandRef, crate::model::OperandRef, String),
 }
 
 /// `(symbol record, order)` of a chain of `TtTimeDerivative` ending in a parameter.
@@ -126,13 +130,20 @@ fn derivative_chain(view: &ModelView<'_>, id: &str) -> Option<(String, usize)> {
 
 /// Is the model a system of ODEs: does it link equations with a time derivative on the left?
 pub fn is_ode(view: &ModelView<'_>) -> bool {
-    OdeSystem::equations(view).iter().any(|(_, l, _)| l.is_some())
+    OdeSystem::equations(view).iter().any(|(_, l, _, _)| l.is_some())
 }
 
 impl OdeSystem {
-    /// `(equation, (state record, order) of the left side, right side)` for each linked `TpEquation`.
+    /// `(equation, (state record, order) of the left side, right side, left side)` for each linked `TpEquation`.
     #[allow(clippy::type_complexity)]
-    fn equations(view: &ModelView<'_>) -> Vec<(String, Option<(String, usize)>, Option<crate::model::OperandRef>)> {
+    fn equations(
+        view: &ModelView<'_>,
+    ) -> Vec<(
+        String,
+        Option<(String, usize)>,
+        Option<crate::model::OperandRef>,
+        Option<crate::model::OperandRef>,
+    )> {
         view.linked_transformations()
             .into_iter()
             .filter(|t| {
@@ -148,7 +159,8 @@ impl OdeSystem {
                     _ => None,
                 });
                 let right = ops.iter().find(|o| o.role == "TotRight").cloned();
-                (t, left, right)
+                let left_operand = ops.iter().find(|o| o.role == "TotLeft").cloned();
+                (t, left, right, left_operand)
             })
             .collect()
     }
@@ -156,14 +168,15 @@ impl OdeSystem {
     pub fn new(view: &ModelView<'_>) -> Result<Self, MathError> {
         let mut states: Vec<State> = Vec::new();
         let mut rhs: Vec<(String, usize, crate::model::OperandRef, String)> = Vec::new();
-        for (t, left, right) in Self::equations(view) {
-            let Some((record, order)) = left else {
-                return Err(MathError::at(
-                    "an equation without a time derivative on the left: diffsol integrates `ẋ = f(x, t)`",
-                    &t,
-                ));
-            };
+        let mut residuals = Vec::new();
+        for (t, left, right, left_operand) in Self::equations(view) {
             let right = right.ok_or_else(|| MathError::at("an equation without a right side", &t))?;
+            let Some((record, order)) = left else {
+                // `0 = g(…)`: an algebraic equation, its residual left − right (Language.md 8.6)
+                let left = left_operand.ok_or_else(|| MathError::at("an equation without a left side", &t))?;
+                residuals.push(Derivative::Residual(left, right, t));
+                continue;
+            };
             let symbol = view
                 .symbol_of_record(&record)
                 .map(|s| s.name.clone())
@@ -207,6 +220,33 @@ impl OdeSystem {
                 }
             }
         }
+        let differential = states.len();
+        // the algebraic variables, after the states, in the order of `starting from`
+        for name in view.linked_symbols("MmdpAlgebraicVars") {
+            let sym = view.symbol(&name).ok_or_else(|| {
+                MathError::at(
+                    text!("`${name}` is not a symbol of the model", name = name.clone()),
+                    &view.model_id,
+                )
+            })?;
+            states.push(State {
+                symbol: name.clone(),
+                record: sym.record.clone(),
+                order: 0,
+            });
+        }
+        let algebraic = states.len() - differential;
+        if residuals.len() != algebraic {
+            return Err(MathError::at(
+                text!(
+                    "${equations} algebraic equations for ${variables} algebraic variables: give each name of `starting from` that no `ẋ = …` differentiates one equation `0 = …`",
+                    equations = residuals.len(),
+                    variables = algebraic
+                ),
+                &view.model_id,
+            ));
+        }
+        derivative.extend(residuals);
         let mut derivative_nodes = Vec::new();
         if let Some(ts) = view.ir.entities.get("moqui.math.Transformation") {
             for id in ts.keys() {
@@ -244,6 +284,7 @@ impl OdeSystem {
             derivative,
             derivative_nodes,
             time: (t.record.clone(), t0, t1),
+            differential,
         })
     }
 
@@ -276,6 +317,19 @@ impl OdeSystem {
                         ));
                     }
                     dy.push(v.data[0].clone());
+                }
+                Derivative::Residual(left, right, eq) => {
+                    let (a, b) = (ev.operand(left)?, ev.operand(right)?);
+                    if a.data.len() != 1 || b.data.len() != 1 {
+                        return Err(MathError::at(
+                            text!(
+                                "a right side of shape ${shape}: diffsol integrates scalar states",
+                                shape = format!("{:?}", b.shape)
+                            ),
+                            eq,
+                        ));
+                    }
+                    dy.push(a.data[0].sub(&b.data[0]).map_err(|m| MathError::at(m, eq))?);
                 }
             }
         }
@@ -399,44 +453,93 @@ impl Plan for DiffsolPlan {
             }
         };
         let init = |_p: &[f64], _t: f64, y: &mut [f64]| y.copy_from_slice(&y0);
-        let mut problem = OdeBuilder::<NalgebraMat<f64>>::new()
-            .t0(t0)
-            .rtol(rtol)
-            .atol([atol])
-            .rhs_implicit(rhs, jac)
-            .init(init, n)
-            .build()
-            .map_err(|e| MathError::new(format!("diffsol: {e}")))?;
-        problem.ode_options.max_number_timesteps = default("OdeMaxSteps")?.max(1.0) as usize;
         let method = view.method.clone().unwrap_or_default();
         let fail = |e: diffsol::error::DiffsolError| MathError::new(format!("diffsol: {e}"));
-        let (ys, note) = if method == "MmsmOdeBdf" {
-            (
-                sample(problem.bdf::<NalgebraLU<f64>>().map_err(fail)?, &ts, budget, &error)?,
-                "BDF, dense LU, exact J·v (dual numbers)",
+        let max_steps = default("OdeMaxSteps")?.max(1.0) as usize;
+        let scheme = view.choice_of("OdeScheme");
+        // the methods on a built problem, with or without a mass matrix: the two are of different types
+        macro_rules! integrate {
+            ($problem:expr) => {{
+                let mut problem = $problem;
+                problem.ode_options.max_number_timesteps = max_steps;
+                if method == "MmsmOdeBdf" {
+                    (
+                        sample(
+                            problem.bdf::<NalgebraLU<f64>>().map_err(fail)?,
+                            &ts,
+                            budget,
+                            &error,
+                        )?,
+                        "BDF, dense LU, exact J·v (dual numbers)",
+                    )
+                } else if method == "MmsmOdeSdirk" {
+                    // the tableau of the choice `OdeScheme` (Language.md 8.6)
+                    if scheme.as_deref() == Some("OssEsdirk34") {
+                        (
+                            sample(
+                                problem.esdirk34::<NalgebraLU<f64>>().map_err(fail)?,
+                                &ts,
+                                budget,
+                                &error,
+                            )?,
+                            "SDIRK ESDIRK 3(4), dense LU, exact J·v (dual numbers)",
+                        )
+                    } else {
+                        (
+                            sample(
+                                problem.tr_bdf2::<NalgebraLU<f64>>().map_err(fail)?,
+                                &ts,
+                                budget,
+                                &error,
+                            )?,
+                            "SDIRK TR-BDF2, dense LU, exact J·v (dual numbers)",
+                        )
+                    }
+                } else {
+                    (
+                        sample(problem.tsit45().map_err(fail)?, &ts, budget, &error)?,
+                        "Tsitouras 5(4)",
+                    )
+                }
+            }};
+        }
+        let differential = system.differential;
+        let (ys, note) = if differential == n {
+            integrate!(
+                OdeBuilder::<NalgebraMat<f64>>::new()
+                    .t0(t0)
+                    .rtol(rtol)
+                    .atol([atol])
+                    .rhs_implicit(rhs, jac)
+                    .init(init, n)
+                    .build()
+                    .map_err(fail)?
             )
-        } else if method == "MmsmOdeSdirk" {
-            // the tableau of the choice `OdeScheme` (Language.md 8.6)
-            if view.choice_of("OdeScheme").as_deref() == Some("OssEsdirk34") {
-                (
-                    sample(
-                        problem.esdirk34::<NalgebraLU<f64>>().map_err(fail)?,
-                        &ts,
-                        budget,
-                        &error,
-                    )?,
-                    "SDIRK ESDIRK 3(4), dense LU, exact J·v (dual numbers)",
-                )
-            } else {
-                (
-                    sample(problem.tr_bdf2::<NalgebraLU<f64>>().map_err(fail)?, &ts, budget, &error)?,
-                    "SDIRK TR-BDF2, dense LU, exact J·v (dual numbers)",
-                )
-            }
         } else {
-            (
-                sample(problem.tsit45().map_err(fail)?, &ts, budget, &error)?,
-                "Tsitouras 5(4)",
+            // M ẏ = f(y, t), M = diag(1, …, 1, 0, …, 0): one 0 per algebraic variable (Language.md 8.6)
+            if method == "MmsmOdeRungeKutta" {
+                return Err(MathError::at(
+                    text!(
+                        "the model has algebraic equations: an explicit method cannot integrate them, use OdeBdf or OdeSdirk"
+                    ),
+                    &view.model_id,
+                ));
+            }
+            let mass = |v: &[f64], _p: &[f64], _t: f64, beta: f64, y: &mut [f64]| {
+                for (i, yi) in y.iter_mut().enumerate() {
+                    *yi = if i < differential { v[i] } else { 0.0 } + beta * *yi;
+                }
+            };
+            integrate!(
+                OdeBuilder::<NalgebraMat<f64>>::new()
+                    .t0(t0)
+                    .rtol(rtol)
+                    .atol([atol])
+                    .rhs_implicit(rhs, jac)
+                    .mass(mass)
+                    .init(init, n)
+                    .build()
+                    .map_err(fail)?
             )
         };
         let mut out = Outputs {

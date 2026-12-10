@@ -841,6 +841,8 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="CpMaxSolutions" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEnginePumpkin"
         purposeEnumId="PpSolverControl" parameterCode="maxSolutions" parameterName="CP Largest Number of Solutions" defaultTextValue="1000" minValue="1"
         description="Solutions after which a run with CpAllSolutions stops (status SomeSolutions)."/>
+    <!-- phase 3, 2-ter g: the algebraic variables of a model of differential-algebraic equations (Language.md 8.6) -->
+    <moqui.basic.Enumeration enumId="MmdpAlgebraicVars" enumTypeId="MathModelDataPurpose" description="Algebraic Variables (of a DAE)"/>
     <moqui.basic.EnumerationType enumTypeId="OdeSdirkScheme" description="diffsol SDIRK Scheme"/>
     <moqui.basic.Enumeration enumId="OssTrBdf2" enumCode="TrBdf2" enumTypeId="OdeSdirkScheme" description="TR-BDF2, order 2, L-stable"/>
     <moqui.basic.Enumeration enumId="OssEsdirk34" enumCode="Esdirk34" enumTypeId="OdeSdirkScheme" description="ESDIRK 3(4), order 3 with an order-4 error estimate"/>

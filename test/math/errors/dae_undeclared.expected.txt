@@ -1,0 +1,1 @@
+M003 7:3 `z` of `starting from` is neither a state nor a symbol of the definition

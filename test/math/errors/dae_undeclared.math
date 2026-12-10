@@ -1,0 +1,7 @@
+definition Decay : ODEs, Analysis
+  let t ∈ [0, 1]
+  let x ∈ ℝ
+  ẋ = −x
+
+model decay ≔ Decay solved by OdeBdf
+  starting from x = 1, z = 0

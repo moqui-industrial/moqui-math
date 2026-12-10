@@ -4248,9 +4248,34 @@ impl<'a> Lowerer<'a> {
         }
         if !info.start.is_empty() {
             let vid = format!("{name}_InitialPoint");
-            // over the unknowns; with none, over the ODE states in the order of their equations
+            // the names of `starting from` that no `ẋ = …` differentiates: algebraic variables (Language.md 8.6)
+            let is_state = |n: &str| {
+                let (o, b) = crate::parser::split_time_derivative(n).unwrap_or((0, n.to_string()));
+                def.states.iter().any(|(sb, so)| *sb == b && *so == o)
+            };
+            let algebraic: Vec<String> = if def.unknowns.is_empty() && !def.states.is_empty() {
+                info.start.iter().map(|(n, _)| n.clone()).filter(|n| !is_state(n)).collect()
+            } else {
+                Vec::new()
+            };
+            for a in &algebraic {
+                if !def.syms.contains_key(a) {
+                    self.error(
+                        codes::UNDECLARED_SYMBOL,
+                        text!("`${name}` of `starting from` is neither a state nor a symbol of the definition", name = a.clone()),
+                    );
+                }
+            }
+            if !algebraic.is_empty() {
+                let aid = format!("{name}_AlgebraicVars");
+                let comps: Vec<Result<f64, String>> = algebraic.iter().map(|a| Err(a.clone())).collect();
+                self.mixed_vector(&aid, "Algebraic Variables", None, &comps, None);
+                links.push(Link::purposed("MmdtVector", "MmdpAlgebraicVars", "vectorId", &aid));
+            }
+            // over the unknowns; with none, over the ODE states in the order of their equations, then the
+            // algebraic variables
             let keys: Vec<(String, usize)> = if def.unknowns.is_empty() {
-                def.states.clone()
+                def.states.iter().cloned().chain(algebraic.iter().map(|a| (a.clone(), 0))).collect()
             } else {
                 def.unknowns.iter().map(|u| (u.clone(), 0)).collect()
             };

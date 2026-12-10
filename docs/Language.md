@@ -592,7 +592,15 @@ attributes, and comments, do not count).
   files to read and the same manifests, does not read them again (`docs/Worker.md`, Resident plans).
 - `starting from p = 1, e = 1` is the `Vector` `<model>_InitialPoint` over the unknowns in their order. A
   definition without unknowns orders it by the states of its equations `ẋ = …`, in the order of the equations
-  (`ẍ = …` gives `x` then `ẋ`).
+  (`ẍ = …` gives `x` then `ẋ`), then by its algebraic variables (below).
+- **Differential-algebraic equations** (phase 3, 2-ter g). Beside the equations `ẋ = …`, an equation with no time
+  derivative in it, `0 = y₁ + y₂ + y₃ − 1` or `a = b` (read `a − b = 0`), is algebraic. Each name of `starting from`
+  that no `ẋ = …` differentiates is an algebraic variable, in the order written there: its value is the guess the
+  integrator starts from. The model links each one, after the states, as a `MmdpAlgebraicVars` (in that order), and
+  the vector `<model>_InitialPoint` lists them after the states. A name of `starting from` that is not a declared
+  scalar is `M003`. At the run there must be as many algebraic equations as algebraic variables, and the method must
+  be implicit (`OdeBdf`, `OdeSdirk`): the system is `M ẏ = f(y, t)` with the mass M = diag(1, …, 1, 0, …, 0), one 0 per
+  algebraic variable; `OdeRungeKutta` refuses it.
 - A model without `solved by` is run as `MmsmDirect`. `solved by` may name an engine (`solved by Clarabel` →
   `MmsmClarabel`): the `<method-engine>` table maps each engine to itself, so the model runs on that engine with its
   default solver: argmin's is L-BFGS (as `QuasiNewton`), diffsol's is BDF (as `OdeBdf`); Pumpkin's models are checked

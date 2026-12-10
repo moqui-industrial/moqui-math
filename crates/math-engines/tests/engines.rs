@@ -1152,6 +1152,50 @@ fn diffsol_robertson_sdirk_matches_the_published_values() {
     check_robertson(&src);
 }
 
+/// Phase 3, 2-ter g (2): Robertson as a DAE, the conservation 0 = y₁ + y₂ + y₃ − 1 in place of the third
+/// equation: the same published values, with BDF and with SDIRK, on a singular mass matrix.
+const ROBERTSON_DAE: &str = "definition RobertsonDae \"Robertson as a DAE\" : ODEs, Analysis
+
+  let t ∈ [0, 10¹¹]
+  let y₁, y₂, y₃ ∈ ℝ
+
+  ẏ₁ = −0.04 y₁ + 10⁴ y₂ y₃
+  ẏ₂ = 0.04 y₁ − 10⁴ y₂ y₃ − 3·10⁷ y₂²
+  0 = y₁ + y₂ + y₃ − 1
+
+model robertson_dae ≔ RobertsonDae solved by OdeBdf
+  starting from y₁ = 1, y₂ = 0, y₃ = 0
+";
+
+#[test]
+fn diffsol_robertson_dae_matches_the_published_values() {
+    check_robertson(ROBERTSON_DAE);
+    check_robertson(&ROBERTSON_DAE.replace("solved by OdeBdf", "solved by OdeSdirk with OdeScheme = Esdirk34"));
+    let ir = ir_of(ROBERTSON_DAE);
+    let algebraic = &ir.entities["moqui.math.VectorComponent"]["robertson_dae_AlgebraicVars_0"];
+    assert_eq!(algebraic.get("symbolicValue").map(String::as_str), Some("y₃"));
+}
+
+#[test]
+fn diffsol_dae_refusals() {
+    let rk = ROBERTSON_DAE.replace("solved by OdeBdf", "solved by OdeRungeKutta");
+    let err = run_on("MmsmDiffsol", &rk, Inputs::default(), &[]).unwrap_err();
+    assert!(
+        err.message.contains("an explicit method cannot integrate them"),
+        "{err:?}"
+    );
+    // y₃ named in starting from with no algebraic equation for it
+    let extra = ROBERTSON.replace("  ẏ₃ = 3·10⁷ y₂²\n", "").replace(
+        "ẏ₂ = 0.04 y₁ − 10⁴ y₂ y₃ − 3·10⁷ y₂²",
+        "ẏ₂ = 0.04 y₁ − 10⁴ y₂ y₃ − 3·10⁷ y₂²",
+    );
+    let err = run_on("MmsmDiffsol", &extra, Inputs::default(), &[]).unwrap_err();
+    assert!(
+        err.message.contains("0 algebraic equations for 1 algebraic variables"),
+        "{err:?}"
+    );
+}
+
 #[test]
 fn diffsol_initial_state_must_cover_every_state() {
     let src = OSCILLATOR.replace("starting from x = 1, v = 0", "starting from x = 1");
