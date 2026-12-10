@@ -86,6 +86,8 @@ pub struct ModelView<'a> {
     sets: HashMap<String, Vec<String>>,
     /// The seed's defaults by `parameterDefId`.
     defaults: HashMap<String, f64>,
+    /// The seed's `defaultEnumId` of each choice setting by `parameterDefId`.
+    choices: HashMap<String, String>,
 }
 
 fn records<'a>(ir: &'a MathIr, entity: &str) -> impl Iterator<Item = (&'a String, &'a Attrs)> + 'a {
@@ -157,6 +159,7 @@ impl<'a> ModelView<'a> {
             inputs: HashMap::new(),
             sets: HashMap::new(),
             defaults: HashMap::new(),
+            choices: HashMap::new(),
         };
         view.collect_symbols();
         Ok(view)
@@ -289,6 +292,23 @@ impl<'a> ModelView<'a> {
             })
             .and_then(|(_, p)| num(p, "numericValue"))
             .or_else(|| self.defaults.get(parameter_def).copied())
+    }
+
+    pub fn set_choices(&mut self, choices: HashMap<String, String>) {
+        self.choices = choices;
+    }
+
+    /// The model's choice for a `PtEnumeration` setting (`with ArgminLineSearch = HagerZhang`, Language.md 8.6), an
+    /// `enumId`, else the seed's `defaultEnumId`.
+    pub fn choice_of(&self, parameter_def: &str) -> Option<String> {
+        records(self.ir, "moqui.math.Parameter")
+            .find(|(_, p)| {
+                p.get("mathModelId") == Some(&self.model_id)
+                    && p.get("parameterDefId").map(String::as_str) == Some(parameter_def)
+                    && !p.contains_key("parameterAlias")
+            })
+            .and_then(|(_, p)| p.get("parameterEnumId").cloned())
+            .or_else(|| self.choices.get(parameter_def).cloned())
     }
 
     pub fn symbols(&self) -> impl Iterator<Item = &Symbol> {

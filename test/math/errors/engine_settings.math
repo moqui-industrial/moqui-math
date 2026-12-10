@@ -6,3 +6,4 @@ model b ≔ Fit solved by QuasiNewton with ArgminMaxIters = 2.5, ArgminMaxIters 
 model c ≔ Fit solved by Argmin with Speed = 1, ArgminMaxIters = −1, EngineDevice = 1
 model d ≔ a solved by Clarabel with ClarabelTolFeas = 1e-9
 model e ≔ d solved by NelderMead
+model f ≔ Fit solved by QuasiNewton with ArgminLineSearch = Wolfe, ArgminQuasiNewton = 2, ArgminMaxIters = Ten

@@ -703,6 +703,8 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="MmsmDirect" enumTypeId="MathModelSolvingMethod" description="Direct Linear Factorization"/>
     <moqui.basic.Enumeration enumId="MmsmQuasiNewton" enumTypeId="MathModelSolvingMethod" description="Quasi-Newton Optimization (BFGS / L-BFGS)"/>
     <moqui.basic.Enumeration enumId="MmsmNelderMead" enumTypeId="MathModelSolvingMethod" description="Nelder-Mead Simplex Derivative-Free Optimization"/>
+    <moqui.basic.Enumeration enumId="MmsmGradientDescent" enumTypeId="MathModelSolvingMethod" description="Gradient Descent (Steepest Descent with a Line Search)"/>
+    <moqui.basic.Enumeration enumId="MmsmConjugateGradient" enumTypeId="MathModelSolvingMethod" description="Nonlinear Conjugate Gradient"/>
     <moqui.basic.Enumeration enumId="MmsmConstraintProgramming" enumTypeId="MathModelSolvingMethod" description="Constraint Programming (CP)"/>
     <moqui.basic.Enumeration enumId="MmsmOdeBdf" enumTypeId="MathModelSolvingMethod" description="ODE Stiff Backward Differentiation Formula (BDF)"/>
     <moqui.basic.Enumeration enumId="MmsmOdeRungeKutta" enumTypeId="MathModelSolvingMethod" description="ODE Explicit Runge-Kutta"/>
@@ -760,10 +762,10 @@ along with this software (see the LICENSE.md file). If not, see
         description="Iterations before an argmin solver stops."/>
     <moqui.math.ParameterDef parameterDefId="ArgminTolGrad" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
         purposeEnumId="PpSolverControl" parameterCode="tolGrad" parameterName="argmin Gradient Tolerance" defaultTextValue="1e-12" minValue="0"
-        description="Gradient norm at which L-BFGS stops."/>
+        description="Gradient norm at which the gradient solvers of argmin stop."/>
     <moqui.math.ParameterDef parameterDefId="ArgminTolCost" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
         purposeEnumId="PpSolverControl" parameterCode="tolCost" parameterName="argmin Cost Change Tolerance" defaultTextValue="1e-20" minValue="0"
-        description="Change of the cost between iterations at which L-BFGS stops."/>
+        description="Change of the cost between iterations at which L-BFGS and BFGS stop."/>
     <moqui.math.ParameterDef parameterDefId="ArgminLbfgsMemory" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
         purposeEnumId="PpSolverControl" parameterCode="lbfgsMemory" parameterName="L-BFGS Memory" defaultTextValue="7" minValue="0"
         description="Number of past updates L-BFGS keeps."/>
@@ -779,6 +781,28 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="ArgminAnnealStep" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
         purposeEnumId="PpSolverControl" parameterCode="annealStep" parameterName="Simulated Annealing Step" defaultTextValue="0.1" minValue="0"
         description="Largest change of one variable in a simulated annealing move."/>
+    <!-- Choice settings (Language.md 8.6): a PtEnumeration ParameterDef; its choices are the enumerations of the type
+         of its defaultEnumId, written by enumCode in `with`. -->
+    <moqui.basic.EnumerationType enumTypeId="ArgminQuasiNewtonUpdate" description="argmin Quasi-Newton Update"/>
+    <moqui.basic.Enumeration enumId="AqnLbfgs" enumCode="Lbfgs" enumTypeId="ArgminQuasiNewtonUpdate" description="Limited-memory BFGS"/>
+    <moqui.basic.Enumeration enumId="AqnBfgs" enumCode="Bfgs" enumTypeId="ArgminQuasiNewtonUpdate" description="BFGS (dense inverse Hessian)"/>
+    <moqui.basic.Enumeration enumId="AqnDfp" enumCode="Dfp" enumTypeId="ArgminQuasiNewtonUpdate" description="Davidon-Fletcher-Powell"/>
+    <moqui.basic.EnumerationType enumTypeId="ArgminLineSearchKind" description="argmin Line Search"/>
+    <moqui.basic.Enumeration enumId="AlsMoreThuente" enumCode="MoreThuente" enumTypeId="ArgminLineSearchKind" description="Moré-Thuente (strong Wolfe conditions)"/>
+    <moqui.basic.Enumeration enumId="AlsHagerZhang" enumCode="HagerZhang" enumTypeId="ArgminLineSearchKind" description="Hager-Zhang (approximate Wolfe conditions)"/>
+    <moqui.basic.Enumeration enumId="AlsBacktracking" enumCode="Backtracking" enumTypeId="ArgminLineSearchKind" description="Backtracking (Armijo condition)"/>
+    <moqui.math.ParameterDef parameterDefId="ArgminQuasiNewton" parameterTypeEnumId="PtEnumeration" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="quasiNewton" parameterName="argmin Quasi-Newton Update" defaultEnumId="AqnLbfgs"
+        description="The update of the inverse Hessian of MmsmQuasiNewton."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminLineSearch" parameterTypeEnumId="PtEnumeration" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="lineSearch" parameterName="argmin Line Search" defaultEnumId="AlsMoreThuente"
+        description="The line search of MmsmQuasiNewton, MmsmGradientDescent and MmsmConjugateGradient."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminCgRestart" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="cgRestart" parameterName="Conjugate Gradient Restart" defaultTextValue="0.1" minValue="0"
+        description="Powell's restart of MmsmConjugateGradient: the direction restarts as the gradient when |g_k . g_k-1| / |g_k|^2 is at least this."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminArmijo" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="armijo" parameterName="Backtracking Armijo Constant" defaultTextValue="1e-4" minValue="0" maxValue="1"
+        description="The constant c of the sufficient decrease f(x + a d) &lt;= f(x) + c a g.d of the Backtracking line search."/>
     <moqui.math.ParameterDef parameterDefId="OdeRelTol" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineDiffsol"
         purposeEnumId="PpSolverControl" parameterCode="relTol" parameterName="ODE Relative Tolerance" defaultTextValue="1e-10" minValue="0"
         description="Relative local error tolerance of the diffsol integrators."/>

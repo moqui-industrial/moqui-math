@@ -74,6 +74,7 @@ fn execute(plan: &Plan, run_dir: &Path, inputs: &[math_worker_proto::InputRef], 
         model_id: plan.model_id.clone(),
         outputs: outputs.to_vec(),
         defaults: plan.defaults.clone(),
+        ..Default::default()
     };
     let out = ReferenceProvider
         .compile(&plan.ir, &req)

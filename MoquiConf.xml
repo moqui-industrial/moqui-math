@@ -20,6 +20,8 @@
         <method-engine method="MmsmQuasiNewton" engine="MmsmArgmin"/>
         <method-engine method="MmsmNelderMead" engine="MmsmArgmin"/>
         <method-engine method="MmsmSimAnn" engine="MmsmArgmin"/>
+        <method-engine method="MmsmGradientDescent" engine="MmsmArgmin"/>
+        <method-engine method="MmsmConjugateGradient" engine="MmsmArgmin"/>
         <method-engine method="MmsmConstraintProgramming" engine="MmsmPumpkin"/>
         <method-engine method="MmsmOdeBdf" engine="MmsmDiffsol"/>
         <method-engine method="MmsmOdeRungeKutta" engine="MmsmDiffsol"/>

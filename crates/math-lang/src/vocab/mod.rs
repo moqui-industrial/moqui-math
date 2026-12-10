@@ -32,6 +32,9 @@ pub struct ParamDef {
     /// Its `classEnumId` (`PcEngineClarabel` for an engine setting).
     #[serde(default)]
     pub class_enum_id: Option<String>,
+    /// Its `defaultEnumId`: the default of a `PtEnumeration` setting, whose type gives the choices.
+    #[serde(default)]
+    pub default_enum_id: Option<String>,
 }
 
 /// One `moqui.basic.Enumeration` of the seed.

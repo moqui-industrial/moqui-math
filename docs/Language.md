@@ -62,7 +62,7 @@ heading      = word { word } ;
 
 model        = "model" ident "≔" ident [ "solved" "by" ident [ "with" setting { "," setting } ] ] NL
                [ INDENT { instance } DEDENT ] ;
-setting      = ident "=" number ;
+setting      = ident "=" ( number | ident ) ;
 instance     = "where" binding { "," binding } NL { INDENT binding { "," binding } NL DEDENT }
              | "where" "in" string [ "verified" "by" string ] ":" NL INDENT { load_line } DEDENT
              | "starting" "from" binding { "," binding } NL ;
@@ -224,7 +224,7 @@ From lowest to highest precedence:
 | `M026` | `permute(e; axes = (…))` whose axes are not each number from 1 to the rank once, or are not as many as the axes of `e` |
 | `M027` | A bound of a tensor slice (`x[:, :, a:b]`) that is not a whole number known in the definition |
 | `M028` | A `.safetensors` file loaded without the name of its tensor (`W ← "model.safetensors"["name"]`), or a tensor name after a file that is not `.safetensors` |
-| `M029` | A setting of `with` that is not an engine setting (a `ParameterDef` of class `PcEngine` or under it), that belongs to another engine than the one of the model's method, that is given twice, that is not a number for a numeric setting, not a whole number for an integer one, or outside its `minValue`/`maxValue` |
+| `M029` | A setting of `with` that is not an engine setting (a `ParameterDef` of class `PcEngine` or under it), that belongs to another engine than the one of the model's method, that is given twice, that is not a number for a numeric setting, not a whole number for an integer one, or outside its `minValue`/`maxValue`, or that is not one of the choices of a `PtEnumeration` setting |
 
 ### 6.1 Messages and their language
 
@@ -252,7 +252,7 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 | the `.math` source | `moqui.math.MathModelDefContent` | `mathModelDefContentId`, `mathModelDefId`, `contentTypeEnumId`, `contentLocation`, `contentHash` |
 | `f : … implemented by "m.onnx" (Onnx)` | `moqui.math.MathModelDefContent` | `mathModelDefContentId`, `mathModelDefId`, `contentTypeEnumId`, `contentLocation` |
 | `model M ≔ D solved by S` | `moqui.math.MathModel` | `mathModelId`, `mathModelDefId`, `solvingMethodEnumId` |
-| `solved by S with ClarabelMaxIter = 400` | `moqui.math.Parameter` | `parameterId`, `parameterDefId`, `mathModelId`, `numericValue` |
+| `solved by S with ClarabelMaxIter = 400` | `moqui.math.Parameter` | `parameterId`, `parameterDefId`, `mathModelId`, `numericValue` (`parameterEnumId` for a choice) |
 | objects of the definition, per model | `moqui.math.MathModelData` | `mathModelDataId`, `mathModelId`, `sequenceNum`, `dataTypeEnumId`, `purposeEnumId`, `vectorId`, `matrixId`, `tensorId`, `transformationId`, `approximatedFunctionId`, `meshGroupId` |
 | `let s ∈ [a, b] u as code` (scalar) | `moqui.math.ParameterDef`, `moqui.math.Parameter` | `parameterDefId`, `parameterTypeEnumId`, `parameterCode`, `parameterName`, `purposeEnumId`, `minValue`, `maxValue`, `uomTypeEnumId`; `parameterId`, `parameterDefId`, `parameterAlias`, `parameterUomId`, `numericValue` |
 | `where s = 0.12 u` | `moqui.math.Parameter` | `parameterId`, `parameterDefId`, `parameterAlias`, `mathModelId`, `numericValue`, `parameterUomId` |
@@ -563,6 +563,12 @@ attributes, and comments, do not count).
   of a `PcEngine<E>` class whose engine is not the one chosen for the run (a `<method-engine>` of the server that
   differs, a model written in the database by hand) is `E022`. `model M2 ≔ M1` keeps the settings of `M1`; a `with`
   of `M2` replaces those it names, and all are checked against the method of `M2`.
+- **Choice settings** (phase 3, 2-ter e). A setting whose `ParameterDef` is of type `PtEnumeration` takes a name
+  instead of a number: `solved by QuasiNewton with ArgminQuasiNewton = Bfgs, ArgminLineSearch = HagerZhang`. Its
+  choices are the enumerations of the type of its `defaultEnumId` (the seed's default), each written by its
+  `enumCode`; the `Parameter` has `parameterEnumId` in place of `numericValue`. A name that is not a choice, a number
+  for a choice setting or a name for a numeric one is `M029`, which lists the choices. At the run the model's choice
+  replaces the seed's `defaultEnumId` as a number replaces `defaultTextValue`.
 - `model M2 ≔ M1` copies the definition, the `MathModelData` and the values of `M1` under the new model's ids,
   then applies the `where` of `M2`.
 

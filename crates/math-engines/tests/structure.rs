@@ -102,6 +102,7 @@ fn run(case: &Case, ir: &MathIr) -> Result<(), MathError> {
         model_id: Some(case.model.clone()),
         outputs: Vec::new(),
         defaults: defaults(),
+        ..Default::default()
     };
     let mut plan = ProviderRegistry::with_builtin_pure_rust()
         .get(engine)

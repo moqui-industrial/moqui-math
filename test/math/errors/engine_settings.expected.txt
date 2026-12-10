@@ -6,3 +6,6 @@ M029 6:48 the engine setting `ArgminMaxIters` is -1, below its minimum 0
 M029 6:69 the engine setting `EngineDevice` does not take a number
 M029 8:1 `ClarabelMaxIter` is a setting of MmsmClarabel, the method MmsmNelderMead runs on MmsmArgmin
 M029 8:1 `ClarabelTolFeas` is a setting of MmsmClarabel, the method MmsmNelderMead runs on MmsmArgmin
+M029 9:42 the engine setting `ArgminLineSearch` takes one of MoreThuente, HagerZhang, Backtracking: given Wolfe
+M029 9:68 the engine setting `ArgminQuasiNewton` takes one of Lbfgs, Bfgs, Dfp: given 2
+M029 9:91 the engine setting `ArgminMaxIters` takes a number: given Ten

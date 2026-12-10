@@ -38,6 +38,8 @@ pub struct PlanRequest {
     pub outputs: Vec<String>,
     /// Defaults of the seed's `ParameterDef`s by id (ADR 0007): no numeric default is written in an engine.
     pub defaults: HashMap<String, f64>,
+    /// The seed's `defaultEnumId` of each choice setting (a `ParameterDef` of type `PtEnumeration`) by id.
+    pub choices: HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Default)]

@@ -85,11 +85,20 @@ Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterE
 
 ### `MmsmArgmin`
 
-Methods `MmsmQuasiNewton` (L-BFGS, Moré–Thuente line search), `MmsmNelderMead`, `MmsmSimAnn`. Unconstrained
-minimization: the cost is the objective's DAG at the point, the gradient is exact (one pass with dual numbers per
-variable). A constraint, or a bounded domain with a method other than `MmsmSimAnn`, is refused with the method to
-use instead. Settings `ArgminMaxIters`, `ArgminTolGrad`, `ArgminTolCost`, `ArgminLbfgsMemory`,
-`ArgminSimplexStep`, `ArgminSimplexTol`, `ArgminAnnealTemp`, `ArgminAnnealStep`, `EngineSeed`. Tests: `argmin_*`.
+Methods `MmsmQuasiNewton` (the update of the choice `ArgminQuasiNewton`: `Lbfgs`, the default, `Bfgs`, `Dfp`),
+`MmsmGradientDescent` (steepest descent), `MmsmConjugateGradient` (nonlinear, Polak–Ribière+ with Powell's restart
+`ArgminCgRestart`), each with the line search of the choice `ArgminLineSearch` (`MoreThuente`, the default,
+`HagerZhang`, `Backtracking` with the Armijo constant `ArgminArmijo`); `MmsmNelderMead`, `MmsmSimAnn`. Choices are
+written by name in `with` (Language.md 8.6). Every gradient method stops when the norm of the gradient reaches
+`ArgminTolGrad`, L-BFGS and BFGS also on `ArgminTolCost`. DFP keeps its inverse Hessian positive definite only under
+the curvature condition, which `Backtracking` (Armijo alone) does not give: with it DFP may stall (on Rosenbrock it
+does), so use a Wolfe line search. Unconstrained minimization: the cost is the objective's DAG at the point, the
+gradient is exact (one pass with dual numbers per variable). A constraint, or a bounded domain with a method other
+than `MmsmSimAnn`, is refused with the method to use instead. Settings `ArgminMaxIters`, `ArgminTolGrad`,
+`ArgminTolCost`, `ArgminLbfgsMemory`, `ArgminQuasiNewton`, `ArgminLineSearch`, `ArgminArmijo`, `ArgminCgRestart`,
+`ArgminSimplexStep`, `ArgminSimplexTol`, `ArgminAnnealTemp`, `ArgminAnnealStep`, `EngineSeed`. Tests: `argmin_*`
+(Rosenbrock's (1, 1) for each update and line search, the minimum of a quadratic for gradient descent and
+conjugate gradient).
 
 Operations: `TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`,
 `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`,

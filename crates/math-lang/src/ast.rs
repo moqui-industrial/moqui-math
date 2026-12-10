@@ -36,14 +36,22 @@ pub enum DefBodyItem {
     Stmt(StmtAst),
 }
 
+/// The value of an engine setting (Language.md 8.6): a number, or the `enumCode` of a choice.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum SettingValue {
+    Number(f64),
+    Name(String),
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModelAst {
     pub name: String,
     pub target: String,
     pub solving_method: Option<String>,
-    /// `with ClarabelMaxIter = 400, …`: engine settings by `parameterDefId`, with their span.
+    /// `with ClarabelMaxIter = 400, ArgminLineSearch = HagerZhang, …`: engine settings by `parameterDefId`, with their
+    /// span.
     #[serde(default)]
-    pub settings: Vec<(String, f64, Span)>,
+    pub settings: Vec<(String, SettingValue, Span)>,
     pub instances: Vec<InstanceAst>,
     pub span: Span,
 }

@@ -51,3 +51,32 @@ feature("solved by an engine with a setting of the model: the engine runs with i
         foreign.includes("`ClarabelMaxIter` is a setting of MmsmClarabel, the method MmsmQuasiNewton runs on MmsmArgmin")
     }
 })
+
+/*
+ * Phase 3, 2-ter e (Language.md 8.6, choice settings): a setting of type PtEnumeration takes the enumCode of one of
+ * its choices; it is the Parameter with parameterEnumId, read back from the database for a run by mathModelId.
+ */
+feature("a choice setting is stored as its enum and runs the solver it names from the database", {
+    when() {
+        login("john.doe")
+        call("moqui.math.MathServices.run#MathModel", {
+            text: ROSEN("QuasiNewton with ArgminQuasiNewton = Bfgs, ArgminLineSearch = HagerZhang"),
+            persist: true, replace: true, outputs: ["x"]
+        })
+        const r = call("moqui.math.MathServices.run#MathModel", { mathModelId: "rosen_settings", outputs: ["x", "y"] })
+        const run = ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", r.mathModelRunId).one()
+        const update = ec.entity.find("moqui.math.Parameter").condition("parameterId", "rosen_settings.ArgminQuasiNewton").one()
+        const wrong = failure(() => call("moqui.math.MathServices.run#MathModel",
+            { text: ROSEN("QuasiNewton with ArgminLineSearch = Wolfe") }))
+        return { r, run, update, wrong }
+    },
+    then({ r, run, update, wrong }) {
+        run.messages.includes("argmin: BFGS, Hager-Zhang line search")
+        Math.abs(r.results.x - 1) < 1e-6
+        Math.abs(r.results.y - 1) < 1e-6
+        update.parameterEnumId == "AqnBfgs"
+        update.numericValue == null
+        wrong.includes("M029")
+        wrong.includes("takes one of MoreThuente, HagerZhang, Backtracking: given Wolfe")
+    }
+})

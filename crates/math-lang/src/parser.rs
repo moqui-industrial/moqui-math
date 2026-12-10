@@ -300,14 +300,18 @@ impl<'a> Parser<'a> {
                 match self.peek().kind.clone() {
                     TokenKind::Number(v, _) => {
                         self.advance();
-                        settings.push((name, if negative { -v } else { v }, sp));
+                        settings.push((name, SettingValue::Number(if negative { -v } else { v }), sp));
+                    }
+                    TokenKind::Ident(choice) if !negative => {
+                        self.advance();
+                        settings.push((name, SettingValue::Name(choice), sp));
                     }
                     _ => {
                         self.diags.push(Diagnostic::new(
                             codes::SETTING,
                             self.file,
                             self.peek().span,
-                            text!("the engine setting `${name}` takes a number", name),
+                            text!("the engine setting `${name}` takes a number or a name", name),
                         ));
                         break;
                     }

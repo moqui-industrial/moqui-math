@@ -7,12 +7,14 @@ use math_engines::{Inputs, MathError, Outputs, PlanRequest, ProviderRegistry, Ru
 use std::collections::HashMap;
 use std::path::Path;
 
+fn seed() -> math_lang::vocab::seed::SeedVocabulary {
+    let component = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    math_lang::vocab::seed::SeedVocabulary::load_from_component_dir(&component).unwrap()
+}
+
 /// The seed's defaults (ADR 0007), as the service passes them.
 fn defaults() -> HashMap<String, f64> {
-    let component = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    math_lang::vocab::seed::SeedVocabulary::load_from_component_dir(&component)
-        .unwrap()
-        .parameter_defaults()
+    seed().parameter_defaults()
 }
 
 fn run_on(engine: &str, src: &str, inputs: Inputs, outputs: &[&str]) -> Result<Outputs, MathError> {
@@ -20,6 +22,7 @@ fn run_on(engine: &str, src: &str, inputs: Inputs, outputs: &[&str]) -> Result<O
     let req = PlanRequest {
         outputs: outputs.iter().map(|s| s.to_string()).collect(),
         defaults: defaults(),
+        choices: seed().parameter_choices(),
         ..Default::default()
     };
     let reg = ProviderRegistry::with_builtin_pure_rust();
@@ -271,6 +274,73 @@ fn argmin_rosenbrock_nelder_mead_reaches_1_1_within_1e_4() {
     let out = run_on("MmsmArgmin", &rosenbrock("NelderMead"), Inputs::default(), &[]).unwrap();
     let (x, y) = (scalar(&out, "x"), scalar(&out, "y"));
     assert!((x - 1.0).abs() < 1e-4 && (y - 1.0).abs() < 1e-4, "({x}, {y})");
+}
+
+/// Each quasi-Newton update with each line search (Language.md 8.6, choice settings): Rosenbrock's minimum (1, 1).
+/// DFP keeps its inverse Hessian positive definite only under the curvature condition, which Backtracking (Armijo
+/// alone) does not give: that pair is not one to use (docs/Providers.md).
+#[test]
+fn argmin_quasi_newton_updates_and_line_searches_reach_1_1() {
+    for update in ["Lbfgs", "Bfgs", "Dfp"] {
+        for ls in ["MoreThuente", "HagerZhang", "Backtracking"] {
+            if (update, ls) == ("Dfp", "Backtracking") {
+                continue;
+            }
+            let method = format!("QuasiNewton with ArgminQuasiNewton = {update}, ArgminLineSearch = {ls}");
+            let out = run_on("MmsmArgmin", &rosenbrock(&method), Inputs::default(), &[]).unwrap();
+            let (x, y) = (scalar(&out, "x"), scalar(&out, "y"));
+            assert!(
+                (x - 1.0).abs() < 1e-6 && (y - 1.0).abs() < 1e-6,
+                "{method}: ({x}, {y}) {:?}",
+                out.messages
+            );
+        }
+    }
+}
+
+/// Gradient descent and conjugate gradient on the quadratic (x − 1)² + 10 (y − 2)² + x y, whose minimum solves
+/// 2 (x − 1) + y = 0, 20 (y − 2) + x = 0: x = 0, y = 2.
+#[test]
+fn argmin_gradient_descent_and_conjugate_gradient_reach_the_minimum_of_a_quadratic() {
+    for method in [
+        "GradientDescent",
+        "ConjugateGradient",
+        "ConjugateGradient with ArgminLineSearch = HagerZhang",
+    ] {
+        let src = format!(
+            "definition Bowl : Nlp, Optimisation
+
+  min_{{x, y ∈ ℝ}}  (x − 1)² + 10 (y − 2)² + x y
+
+model bowl ≔ Bowl solved by {method}
+  starting from x = 0, y = 0
+"
+        );
+        let out = run_on("MmsmArgmin", &src, Inputs::default(), &[]).unwrap();
+        let (x, y) = (scalar(&out, "x"), scalar(&out, "y"));
+        assert!(
+            x.abs() < 1e-6 && (y - 2.0).abs() < 1e-6,
+            "{method}: ({x}, {y}) {:?}",
+            out.messages
+        );
+        let ls = if method.ends_with("HagerZhang") {
+            "Hager-Zhang"
+        } else {
+            "Moré-Thuente"
+        };
+        assert!(
+            out.messages[0].contains(&format!("{ls} line search")),
+            "{:?}",
+            out.messages
+        );
+    }
+    let out = run_on("MmsmArgmin", &rosenbrock("ConjugateGradient"), Inputs::default(), &[]).unwrap();
+    let (x, y) = (scalar(&out, "x"), scalar(&out, "y"));
+    assert!(
+        (x - 1.0).abs() < 1e-6 && (y - 1.0).abs() < 1e-6,
+        "CG: ({x}, {y}) {:?}",
+        out.messages
+    );
 }
 
 #[test]

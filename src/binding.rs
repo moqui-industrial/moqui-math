@@ -16,6 +16,7 @@ pub fn plan_request(model_id: &str, outputs: &[String], vocab: &SeedVocabulary) 
         model_id: Some(model_id.to_string()),
         outputs: outputs.to_vec(),
         defaults: vocab.parameter_defaults(),
+        choices: vocab.parameter_choices(),
     }
 }
 
@@ -83,5 +84,29 @@ mod tests {
             Some(&10000.0),
             "the seed's default"
         );
+        assert_eq!(
+            request.choices.get("ArgminLineSearch").map(String::as_str),
+            Some("AlsMoreThuente"),
+            "the seed's default choice"
+        );
+    }
+
+    /// A choice setting (Language.md 8.6) is the `Parameter` with the `enumId` of the choice.
+    #[test]
+    fn a_choice_setting_is_a_parameter_with_its_enum() {
+        let vocab = SeedVocabulary::load_from_component_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let src = "definition Q : Nlp, Optimisation\n\n  min_{x ∈ ℝ}  (x − 1)²\n\n\
+                   model q ≔ Q solved by QuasiNewton with ArgminQuasiNewton = Bfgs, ArgminLineSearch = HagerZhang\n";
+        let xml = translate(src, "q.math", &vocab, &Options::default()).unwrap().xml;
+        for (def, choice) in [("ArgminQuasiNewton", "AqnBfgs"), ("ArgminLineSearch", "AlsHagerZhang")] {
+            assert!(
+                xml.contains(&format!(
+                    "parameterId=\"q.{def}\" parameterDefId=\"{def}\" mathModelId=\"q\" parameterEnumId=\"{choice}\""
+                )),
+                "{xml}"
+            );
+        }
+        let ir = MathIr::from_seed_xml(&xml).unwrap();
+        assert!(check_settings(&ir, "q", "MmsmArgmin", &vocab).is_ok());
     }
 }
