@@ -536,6 +536,12 @@ attributes, and comments, do not count).
   may stand in a clause (`a ∈ T ∨ s = 0`); only a CP engine takes it. In a domain (`x ∈ ℤ`), a set of an index
   (`∀ t ∈ T`, `Σ_{j∈J}`) or a `let`, `∈` keeps its meaning there. The ASCII `in` is not a membership: after
   equations it names their domain (`rel1, rel2 in D`).
+- **All solutions** (phase 3, 2-ter f, Decisions.md V6). A model solved by a CP engine with the setting
+  `CpAllSolutions = 1` and no objective (`min_{…} 0`) returns every solution: each unknown has one axis more in
+  front, one index per solution in the order the solver finds them (a scalar becomes a vector of k values, an unknown
+  of `ℤ^n` a k × n matrix). The status is `AllSolutions` when there are no others, `SomeSolutions` when the run
+  stopped at `CpMaxSolutions` solutions or at its time; `Unsatisfiable` when there is none. With an objective the
+  run refuses `CpAllSolutions = 1`: it lists the solutions of a satisfaction model.
 
 ### 8.6 Models
 - A model links each object of its definition through `MathModelData`, in declaration order: an input matrix,

@@ -753,6 +753,7 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Clarabel engine defaults" enumId="PcEngineClarabel" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="argmin engine defaults" enumId="PcEngineArgmin" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="diffsol engine defaults" enumId="PcEngineDiffsol" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Pumpkin engine defaults" enumId="PcEnginePumpkin" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
     <moqui.math.ParameterDef parameterDefId="ClarabelTolGapAbs" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineClarabel"
         purposeEnumId="PpSolverControl" parameterCode="tolGapAbs" parameterName="Clarabel Absolute Gap Tolerance" defaultTextValue="1e-10" minValue="0"
         description="Absolute duality gap at which Clarabel stops."/>
@@ -833,6 +834,12 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="ArgminArmijo" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
         purposeEnumId="PpSolverControl" parameterCode="armijo" parameterName="Backtracking Armijo Constant" defaultTextValue="1e-4" minValue="0" maxValue="1"
         description="The constant c of the sufficient decrease f(x + a d) &lt;= f(x) + c a g.d of the Backtracking line search."/>
+    <moqui.math.ParameterDef parameterDefId="CpAllSolutions" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEnginePumpkin"
+        purposeEnumId="PpSolverControl" parameterCode="allSolutions" parameterName="CP All Solutions" defaultTextValue="0" minValue="0" maxValue="1"
+        description="1: a satisfaction model returns every solution, each unknown with one axis more (Language.md 8.5)."/>
+    <moqui.math.ParameterDef parameterDefId="CpMaxSolutions" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEnginePumpkin"
+        purposeEnumId="PpSolverControl" parameterCode="maxSolutions" parameterName="CP Largest Number of Solutions" defaultTextValue="1000" minValue="1"
+        description="Solutions after which a run with CpAllSolutions stops (status SomeSolutions)."/>
     <moqui.math.ParameterDef parameterDefId="OdeRelTol" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineDiffsol"
         purposeEnumId="PpSolverControl" parameterCode="relTol" parameterName="ODE Relative Tolerance" defaultTextValue="1e-10" minValue="0"
         description="Relative local error tolerance of the diffsol integrators."/>

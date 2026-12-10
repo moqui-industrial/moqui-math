@@ -890,6 +890,87 @@ model pick ≔ Pick solved by ConstraintProgramming
     assert_eq!(err.code, Some("E013"), "{err:?}");
 }
 
+/// Phase 3, 2-ter f (4), Decisions.md V6: every solution, each unknown with an axis more. 6 queens have 4 solutions,
+/// each checked here and all distinct; 8 queens have 92, cut at CpMaxSolutions; a vector unknown keeps its axis
+/// after the one of the solutions; 3 queens have none; a model with an objective is refused.
+#[test]
+fn pumpkin_lists_all_solutions_along_a_first_axis() {
+    let all = |n: usize, extra: &str| {
+        queens(n).replace(
+            "solved by ConstraintProgramming\n",
+            &format!("solved by ConstraintProgramming with CpAllSolutions = 1{extra}\n"),
+        )
+    };
+    let out = run_on("MmsmPumpkin", &all(6, ""), Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("AllSolutions"), "{:?}", out.messages);
+    let cols: Vec<Vec<f64>> = (1..=6)
+        .map(|i| out.tensors[&format!("q{}", sub(i))].data.clone())
+        .collect();
+    assert!(cols.iter().all(|c| c.len() == 4), "{:?}", out.tensors);
+    let mut seen = Vec::new();
+    for k in 0..4 {
+        let q: Vec<i64> = cols.iter().map(|c| c[k] as i64).collect();
+        for i in 0..6 {
+            for j in i + 1..6 {
+                assert!(
+                    q[i] != q[j] && (q[i] - q[j]).abs() != (j - i) as i64,
+                    "solution {k}: {q:?}"
+                );
+            }
+        }
+        assert!(!seen.contains(&q), "{q:?} twice");
+        seen.push(q);
+    }
+    let out = run_on("MmsmPumpkin", &all(8, ", CpMaxSolutions = 3"), Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("SomeSolutions"));
+    assert_eq!(out.tensors["q₁"].shape, vec![3]);
+    let out = run_on("MmsmPumpkin", &all(3, ""), Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Unsatisfiable"));
+    assert!(out.tensors.is_empty());
+    let perms = "definition Perm : Cp, Optimisation
+
+  min_{a ∈ ℤ^3, 1 ≤ a ≤ 3}  0
+  s.t.
+    distinct:  all_different(a)
+
+model perm ≔ Perm solved by ConstraintProgramming with CpAllSolutions = 1
+";
+    let out = run_on("MmsmPumpkin", perms, Inputs::default(), &["a"]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("AllSolutions"));
+    assert_eq!(out.tensors["a"].shape, vec![6, 3]);
+    let mut rows: Vec<Vec<i64>> = out.tensors["a"]
+        .data
+        .chunks(3)
+        .map(|r| r.iter().map(|v| *v as i64).collect())
+        .collect();
+    rows.sort();
+    assert_eq!(
+        rows,
+        vec![
+            vec![1, 2, 3],
+            vec![1, 3, 2],
+            vec![2, 1, 3],
+            vec![2, 3, 1],
+            vec![3, 1, 2],
+            vec![3, 2, 1]
+        ]
+    );
+    let goal = "definition Goal : Cp, Optimisation
+
+  min_{x ∈ ℤ}  x
+  s.t.
+    range:  0 ≤ x ≤ 3
+
+model goal ≔ Goal solved by ConstraintProgramming with CpAllSolutions = 1
+";
+    let err = run_on("MmsmPumpkin", goal, Inputs::default(), &[]).unwrap_err();
+    assert!(
+        err.message
+            .contains("CpAllSolutions lists the solutions of a model without an objective"),
+        "{err:?}"
+    );
+}
+
 /// `max` and `min` of known values in any engine: the reference executor.
 #[test]
 fn reference_max_and_min_of_data() {

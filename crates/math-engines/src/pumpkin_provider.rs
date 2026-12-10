@@ -9,6 +9,7 @@ use crate::eval::{Elem, Eval, Func};
 use crate::model::{ModelView, Operand, OperandRef};
 use crate::problem::Relation;
 use crate::problem::{Domain, Global, Problem, Rel, Sense};
+use crate::tensor::TensorData;
 use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget, Text, text};
 use math_ir::MathIr;
 use pumpkin_solver::Solver;
@@ -17,6 +18,7 @@ use pumpkin_solver::constraints;
 use pumpkin_solver::optimisation::OptimisationDirection;
 use pumpkin_solver::optimisation::linear_sat_unsat::LinearSatUnsat;
 use pumpkin_solver::proof::ConstraintTag;
+use pumpkin_solver::results::solution_iterator::IteratedSolution;
 use pumpkin_solver::results::{OptimisationResult, ProblemSolution, SatisfactionResult, SolutionReference};
 use pumpkin_solver::termination::TimeBudget;
 use pumpkin_solver::variables::{AffineView, DomainId, Literal, TransformableVariable};
@@ -818,6 +820,68 @@ impl Plan for PumpkinPlan {
         let mut termination = TimeBudget::starting_now(Duration::from_secs(budget.max_run_seconds));
         let mut brancher = solver.default_brancher();
         let read = |sol: &dyn Fn(DomainId) -> i32| vars.iter().map(|v| sol(*v) as f64).collect::<Vec<f64>>();
+        // every solution of a satisfaction model, each unknown with one axis more (Language.md 8.5, Decisions.md V6)
+        if problem.default("CpAllSolutions")? == 1.0 {
+            if goal.is_some() {
+                let (_, oid) = problem.objective.clone().expect("an objective");
+                return Err(MathError::at(
+                    text!("CpAllSolutions lists the solutions of a model without an objective: this one has one"),
+                    &oid,
+                ));
+            }
+            let most = problem.default("CpMaxSolutions")?.max(1.0) as usize;
+            let mut found: Vec<Vec<f64>> = Vec::new();
+            let mut complete = false;
+            let mut solutions = solver.get_solution_iterator(&mut brancher, &mut termination);
+            loop {
+                match solutions.next_solution() {
+                    IteratedSolution::Solution(sol, _, _) => {
+                        let x = read(&|v| sol.get_integer_value(v));
+                        // the solver blocks its own variables too: two solutions may agree on the unknowns
+                        if !found.contains(&x) {
+                            found.push(x);
+                        }
+                        if found.len() >= most {
+                            break;
+                        }
+                    }
+                    IteratedSolution::Finished | IteratedSolution::Unsatisfiable => {
+                        complete = true;
+                        break;
+                    }
+                    IteratedSolution::Unknown => break,
+                }
+            }
+            let status = match (found.len(), complete) {
+                (0, true) => "Unsatisfiable",
+                (_, true) => "AllSolutions",
+                _ => "SomeSolutions",
+            };
+            let mut out = Outputs {
+                status: Some(status.into()),
+                ..Default::default()
+            };
+            if !found.is_empty() {
+                for u in &problem.unknowns {
+                    let size: usize = u.shape.iter().product();
+                    let mut shape = vec![found.len()];
+                    shape.extend(&u.shape);
+                    out.tensors.insert(
+                        u.name.clone(),
+                        TensorData {
+                            shape,
+                            data: found
+                                .iter()
+                                .flat_map(|x| x[u.offset..u.offset + size].to_vec())
+                                .collect(),
+                        },
+                    );
+                }
+            }
+            out.messages
+                .push(format!("Pumpkin: {status}, {} solutions", found.len()));
+            return Ok(out);
+        }
         let (status, values) = match goal {
             None => match solver.satisfy(&mut brancher, &mut termination) {
                 SatisfactionResult::Satisfiable(s) => {

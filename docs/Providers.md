@@ -133,7 +133,11 @@ of the unknowns, or an intermediate bound beyond the 32-bit integers stops the r
 satisfaction problem, another is a variable optimised (linear SAT-UNSAT). A constraint with `∨`, `¬` or a membership
 `a ∈ T` is a formula (Language.md 8.5, clauses and tables): each relation in it a literal of its own, reified (true
 exactly when the relation holds), `a ∈ T` Pumpkin's `table` reified, `∨` and `∧` encoded as clauses on the literals,
-and the whole posted as a clause of one literal. Status
+and the whole posted as a clause of one literal. With `CpAllSolutions = 1` (settings `CpAllSolutions`,
+`CpMaxSolutions`, class `PcEnginePumpkin`) a model without an objective lists every solution with Pumpkin's
+solution iterator, each unknown with an axis more in front (Decisions.md V6), status `AllSolutions` or
+`SomeSolutions`; two solutions that agree on the unknowns (the iterator blocks the auxiliary variables too) are one.
+Status
 `Satisfiable`, `Unsatisfiable`, `Optimal`, `Unknown`; an unsatisfiable model has no proof (phase 2, F5). The
 global constraint `cumulative(start; duration = d, demand = r, capacity = C)` (`TtCumulative`, linked as
 `MmdpConstraint`) is Pumpkin's cumulative: the start times an unknown, the rest integer data ≥ 0, as many
