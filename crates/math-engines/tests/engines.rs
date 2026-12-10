@@ -401,6 +401,94 @@ fn argmin_trust_region_and_sr1_reach_1_1() {
     }
 }
 
+/// Gauss–Newton on `min ‖E‖²`: linear residuals give numpy's least squares; an exponential through exact data gives
+/// its parameters; Rosenbrock written as a sum is not this form.
+#[test]
+fn argmin_gauss_newton_minimizes_a_squared_norm_of_residuals() {
+    let fit = "definition Fit : Nlp, Optimisation
+
+  let B = [ 1 2
+            3 4
+            5 6 ]
+  let y ∈ ℝ^3
+  min_{x ∈ ℝ^2}  ‖B x − y‖²
+
+model fit ≔ Fit solved by GaussNewton
+  where y = (1, 2, 2)
+";
+    let out = run_on("MmsmArgmin", fit, Inputs::default(), &[]).unwrap();
+    let x = &out.tensors["x"].data;
+    assert!(
+        (x[0] + 2. / 3.).abs() < 1e-12 && (x[1] - 11. / 12.).abs() < 1e-12,
+        "{x:?} {:?}",
+        out.messages
+    );
+    // a nonlinear fit with zero residual: y = 2 e^{t/2} at t = 0, 1, 2, 3
+    let growth = "definition Growth : Nlp, Optimisation
+
+  let t ∈ ℝ^4,  y ∈ ℝ^4
+  min_{a, b ∈ ℝ}  ‖a e^{b t} − y‖²
+
+model growth ≔ Growth solved by GaussNewton
+  where t = (0, 1, 2, 3),
+        y = (2, 3.2974425414002564, 5.43656365691809, 8.963378140676129)
+  starting from a = 1, b = 0
+";
+    let out = run_on("MmsmArgmin", growth, Inputs::default(), &[]).unwrap();
+    let (a, b) = (scalar(&out, "a"), scalar(&out, "b"));
+    assert!(
+        (a - 2.0).abs() < 1e-9 && (b - 0.5).abs() < 1e-9,
+        "({a}, {b}) {:?}",
+        out.messages
+    );
+    let err = run_on("MmsmArgmin", &rosenbrock("GaussNewton"), Inputs::default(), &[]).unwrap_err();
+    assert!(err.message.contains("min ‖E‖²"), "{}", err.message);
+}
+
+/// Particle swarm in a box: Rastrigin's global minimum (0, 0) among its many local ones; seeded by EngineSeed, so
+/// the same run gives the same point.
+#[test]
+fn argmin_particle_swarm_finds_rastrigins_global_minimum_in_its_box() {
+    let src = "definition Rastrigin : Nlp, Optimisation
+
+  min_{x, y ∈ [−5.12, 5.12]}  20 + x² − 10 cos(6.283185307179586 x) + y² − 10 cos(6.283185307179586 y)
+
+model rastrigin ≔ Rastrigin solved by ParticleSwarm
+";
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    let (x, y) = (scalar(&out, "x"), scalar(&out, "y"));
+    assert!(x.abs() < 1e-3 && y.abs() < 1e-3, "({x}, {y}) {:?}", out.messages);
+    let again = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    assert_eq!((scalar(&again, "x"), scalar(&again, "y")), (x, y));
+    let err = run_on("MmsmArgmin", &rosenbrock("ParticleSwarm"), Inputs::default(), &[]).unwrap_err();
+    assert!(
+        err.message.contains("needs a finite lower and upper bound"),
+        "{}",
+        err.message
+    );
+}
+
+/// Brent on the interval of one unknown: the minimum ln 2 of e^x − 2x on [0, 2].
+#[test]
+fn argmin_brent_minimizes_one_unknown_on_its_interval() {
+    let src = "definition Dip : Nlp, Optimisation
+
+  min_{x ∈ [0, 2]}  e^{x} − 2 x
+
+model dip ≔ Dip solved by Brent
+";
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    assert!((scalar(&out, "x") - 2f64.ln()).abs() < 1e-7, "{:?}", out.tensors);
+    let two = "definition Two : Nlp, Optimisation
+
+  min_{x, y ∈ [0, 2]}  (x − 1)² + (y − 1)²
+
+model two ≔ Two solved by Brent
+";
+    let err = run_on("MmsmArgmin", two, Inputs::default(), &[]).unwrap_err();
+    assert!(err.message.contains("takes one scalar unknown"), "{}", err.message);
+}
+
 #[test]
 fn argmin_refuses_a_constrained_problem() {
     let src = corpus("energy_dispatch.math").replace("solved by InteriorPoint", "solved by QuasiNewton");

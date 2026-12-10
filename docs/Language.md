@@ -494,6 +494,12 @@ attributes, and comments, do not count).
   yet**: every engine refuses the record (`E013`). The semidefinite cone of Clarabel needs its `sdp` feature, which
   links a native BLAS and LAPACK, and the engines of the server have no native build dependency (Providers.md). It
   is deferred with HiGHS and SCIP (Decisions.md, phase 3).
+- **Least squares and searched boxes** (phase 3, 2-ter e). A model `solved by GaussNewton` minimizes the squared
+  norm of its residuals: its objective is `min ‖E‖²` (`‖E‖_F²` for a matrix of residuals), the records
+  `TtTensorPow` of `TtNorm` with the exponent 2, and has no constraints; another objective fails at the run naming
+  this form. `solved by ParticleSwarm` searches the box of the unknowns' domains and `solved by Brent` the interval
+  of the model's only unknown, a scalar: each bound must be finite (`x ∈ [0, 5]`), and an unknown without both fails
+  at the run with its name. These are refusals of the engine, as for a constraint given to argmin, not codes.
 - A global constraint is a catalog call on a constraint line: `cumulative(start; duration = d, demand = r,
   capacity = C)` is `TtCumulative` (a `TtRelation`) with the start times as `TotSingle` and the roles
   `TotDuration`, `TotDemand`, `TotCapacity`, each named in the call (phase 2, F5). Only a CP engine takes it.

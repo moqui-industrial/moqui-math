@@ -7,24 +7,27 @@
 //! gradient norm `ArgminTolGrad`.
 
 use crate::eval::{Dual, HyperDual};
-use crate::model::ModelView;
+use crate::model::{ModelView, Operand, OperandRef};
 use crate::problem::{Problem, Sense};
 use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget, text};
 use argmin::core::{
-    CostFunction, Error, Executor, Gradient, Hessian, IterState, KV, Problem as ArgminProblem, Solver, State,
-    TerminationReason, TerminationStatus,
+    CostFunction, Error, Executor, Gradient, Hessian, IterState, Jacobian, KV, Operator, Problem as ArgminProblem,
+    Solver, State, TerminationReason, TerminationStatus,
 };
+use argmin::solver::brent::BrentOpt;
 use argmin::solver::conjugategradient::NonlinearConjugateGradient;
 use argmin::solver::conjugategradient::beta::PolakRibierePlus;
+use argmin::solver::gaussnewton::GaussNewton;
 use argmin::solver::gradientdescent::SteepestDescent;
 use argmin::solver::linesearch::condition::ArmijoCondition;
 use argmin::solver::linesearch::{BacktrackingLineSearch, HagerZhangLineSearch, MoreThuenteLineSearch};
 use argmin::solver::neldermead::NelderMead;
 use argmin::solver::newton::Newton;
+use argmin::solver::particleswarm::ParticleSwarm;
 use argmin::solver::quasinewton::{BFGS, DFP, LBFGS, SR1TrustRegion};
 use argmin::solver::simulatedannealing::{Anneal, SimulatedAnnealing};
 use argmin::solver::trustregion::{Dogleg, Steihaug, TrustRegion};
-use argmin_math::{ArgminAdd, ArgminDot, ArgminInv, ArgminMul};
+use argmin_math::{ArgminAdd, ArgminDot, ArgminInv, ArgminMul, ArgminTranspose};
 use math_ir::MathIr;
 use rand::{Rng, SeedableRng};
 use std::sync::Mutex;
@@ -77,6 +80,9 @@ impl MathProvider for ArgminProvider {
                 | "MmsmConjugateGradient"
                 | "MmsmNewton"
                 | "MmsmTrustRegion"
+                | "MmsmGaussNewton"
+                | "MmsmParticleSwarm"
+                | "MmsmBrent"
                 | "MmsmNelderMead"
                 | "MmsmSimAnn",
             ) => {}
@@ -203,6 +209,29 @@ impl ArgminDot<Vec<f64>, Mat> for Vec<f64> {
     }
 }
 
+impl ArgminTranspose<Mat> for Mat {
+    fn t(self) -> Mat {
+        let (m, n) = (self.0.len(), self.0.first().map_or(0, Vec::len));
+        Mat((0..n).map(|j| (0..m).map(|i| self.0[i][j]).collect()).collect())
+    }
+}
+
+/// The product of two matrices (Gauss–Newton's Jᵀ J).
+impl ArgminDot<Mat, Mat> for Mat {
+    fn dot(&self, o: &Mat) -> Mat {
+        let n = o.0.first().map_or(0, Vec::len);
+        Mat(self
+            .0
+            .iter()
+            .map(|r| {
+                (0..n)
+                    .map(|j| r.iter().zip(&o.0).map(|(a, row)| a * row[j]).sum())
+                    .collect()
+            })
+            .collect())
+    }
+}
+
 impl ArgminAdd<Mat, Mat> for Mat {
     fn add(&self, o: &Mat) -> Mat {
         Mat(self
@@ -246,6 +275,95 @@ impl Hessian for Objective<'_, '_, '_> {
             }
         }
         Ok(Mat(h))
+    }
+}
+
+/// The residuals E of an objective `min ‖E‖²` (Language.md 8.5), for Gauss–Newton: the vector and its Jacobian, one
+/// walk with dual numbers per unknown.
+struct Residuals<'p, 'v, 'a> {
+    problem: &'p Problem<'v, 'a>,
+    e: OperandRef,
+}
+
+impl Operator for Residuals<'_, '_, '_> {
+    type Param = Vec<f64>;
+    type Output = Vec<f64>;
+    fn apply(&self, x: &Self::Param) -> Result<Vec<f64>, Error> {
+        let mut ev = self.problem.eval_at::<f64>(x);
+        Ok(ev.operand(&self.e).map_err(|e| Error::msg(e.message))?.data)
+    }
+}
+
+impl Jacobian for Residuals<'_, '_, '_> {
+    type Param = Vec<f64>;
+    type Jacobian = Mat;
+    fn jacobian(&self, x: &Self::Param) -> Result<Mat, Error> {
+        let mut columns = Vec::with_capacity(x.len());
+        for i in 0..x.len() {
+            let xd: Vec<Dual> = x
+                .iter()
+                .enumerate()
+                .map(|(k, v)| Dual {
+                    v: *v,
+                    d: if k == i { 1.0 } else { 0.0 },
+                })
+                .collect();
+            let mut ev = self.problem.eval_at::<Dual>(&xd);
+            let r = ev.operand(&self.e).map_err(|e| Error::msg(e.message))?;
+            columns.push(r.data.iter().map(|q| q.d).collect::<Vec<f64>>());
+        }
+        let m = columns.first().map_or(0, Vec::len);
+        Ok(Mat((0..m).map(|i| columns.iter().map(|c| c[i]).collect()).collect()))
+    }
+}
+
+/// The residuals of a `min ‖E‖²` objective, `None` for another objective.
+fn residuals_of(problem: &Problem<'_, '_>) -> Option<OperandRef> {
+    let (sense, id) = problem.objective.as_ref()?;
+    if *sense != Sense::Minimize {
+        return None;
+    }
+    let view = problem.view;
+    let tr = |o: &OperandRef| match &o.operand {
+        Operand::Transformation(t) => view
+            .transformation(t)
+            .and_then(|a| a.get("transformationTypeEnumId"))
+            .map(|ty| (ty.clone(), t.clone())),
+        _ => None,
+    };
+    let role = |t: &str, r: &str| view.operands(t).iter().find(|o| o.role == r).cloned();
+    let (ty, pow) = tr(&role(id, "TotSingle")?)?;
+    if ty != "TtTensorPow" {
+        return None;
+    }
+    // `E²` (superscript) is base `TotSingle` and exponent `TotParameter`; `E^{2}` is `TotLeft` and `TotRight`
+    let exponent = role(&pow, "TotParameter").or_else(|| role(&pow, "TotRight"))?;
+    let mut ev = problem.eval_at::<f64>(&vec![0.0; problem.n]);
+    if ev.operand(&exponent).ok()?.data != [2.0] {
+        return None;
+    }
+    let (ty, norm) = tr(&role(&pow, "TotSingle").or_else(|| role(&pow, "TotLeft"))?)?;
+    let order = view.operands(&norm).iter().find_map(|o| match &o.operand {
+        Operand::Enum(e) => Some(e.clone()),
+        _ => None,
+    });
+    (ty == "TtNorm"
+        && matches!(
+            order.as_deref(),
+            None | Some("NoVec2" | "NoVecDefault" | "NoMatFrobenius")
+        ))
+    .then(|| role(&norm, "TotSingle"))
+    .flatten()
+}
+
+/// The objective of a model of one scalar unknown as a function of a number, for Brent.
+struct OfOne<'o, 'p, 'v, 'a>(&'o Objective<'p, 'v, 'a>);
+
+impl CostFunction for OfOne<'_, '_, '_, '_> {
+    type Param = f64;
+    type Output = f64;
+    fn cost(&self, x: &f64) -> Result<f64, Error> {
+        self.0.cost(&vec![*x])
     }
 }
 
@@ -413,7 +531,42 @@ impl Plan for ArgminPlan {
             ));
         }
         let method = view.method.clone().unwrap_or_default();
+        let boxed = matches!(method.as_str(), "MmsmParticleSwarm" | "MmsmBrent");
+        let unknown_at = |k: usize| {
+            problem
+                .unknowns
+                .iter()
+                .rev()
+                .find(|u| u.offset <= k)
+                .expect("an unknown")
+        };
+        if boxed
+            && let Some(k) = problem
+                .bounds
+                .iter()
+                .position(|(lo, hi)| !(lo.is_finite() && hi.is_finite()))
+        {
+            let u = unknown_at(k);
+            return Err(MathError::at(
+                text!(
+                    "`${name}` needs a finite lower and upper bound: ${method} searches the box of the domains, `${name} ∈ [a, b]`",
+                    name = u.name,
+                    method
+                ),
+                &u.record,
+            ));
+        }
+        if method == "MmsmBrent" && problem.n != 1 {
+            return Err(MathError::at(
+                text!(
+                    "MmsmBrent takes one scalar unknown: the model has ${count} values to find",
+                    count = problem.n
+                ),
+                &view.model_id,
+            ));
+        }
         if method != "MmsmSimAnn"
+            && !boxed
             && let Some(k) = problem
                 .bounds
                 .iter()
@@ -427,7 +580,7 @@ impl Plan for ArgminPlan {
                 .expect("an unknown");
             return Err(MathError::at(
                 text!(
-                    "`${name}` has a bounded domain: ${method} takes no bounds (use MmsmSimAnn or MmsmInteriorPoint)",
+                    "`${name}` has a bounded domain: ${method} takes no bounds (use MmsmSimAnn, MmsmParticleSwarm or MmsmInteriorPoint)",
                     name = u.name,
                     method
                 ),
@@ -607,6 +760,70 @@ impl Plan for ArgminPlan {
                     x.ok_or_else(|| none("trust region"))?,
                     it,
                     format!("trust region, {tr_name} step, exact gradient and Hessian (dual and hyper-dual numbers)"),
+                )
+            }
+            "MmsmGaussNewton" => {
+                let e = residuals_of(&problem).ok_or_else(|| {
+                    MathError::at(
+                        text!("MmsmGaussNewton minimizes a squared norm of residuals: the objective must be min ‖E‖²"),
+                        problem
+                            .objective
+                            .as_ref()
+                            .map_or(view.model_id.as_str(), |o| o.1.as_str()),
+                    )
+                })?;
+                let solver = GaussNewton::new()
+                    .with_tolerance(problem.default("ArgminTolCost")?)
+                    .map_err(fail)?;
+                let res = Executor::new(Residuals { problem: &problem, e }, solver)
+                    .configure(|s| s.param(x0).max_iters(max_iters))
+                    .timeout(timeout)
+                    .run()
+                    .map_err(fail)?;
+                let it = res.state().get_iter();
+                (
+                    res.state.best_param.clone().ok_or_else(|| none("Gauss-Newton"))?,
+                    it,
+                    "Gauss-Newton, exact Jacobian (dual numbers)".to_string(),
+                )
+            }
+            "MmsmParticleSwarm" => {
+                let lower: Vec<f64> = problem.bounds.iter().map(|b| b.0).collect();
+                let upper: Vec<f64> = problem.bounds.iter().map(|b| b.1).collect();
+                let solver = ParticleSwarm::new((lower, upper), problem.default("ArgminSwarmSize")? as usize)
+                    .with_rng_generator(rand::rngs::StdRng::seed_from_u64(seed));
+                let iters = problem.default("ArgminSwarmIters")? as u64;
+                let res = Executor::new(objective, solver)
+                    .configure(|s| s.max_iters(iters))
+                    .timeout(timeout)
+                    .run()
+                    .map_err(fail)?;
+                let it = res.state().get_iter();
+                (
+                    res.state
+                        .best_individual
+                        .clone()
+                        .map(|p| p.position)
+                        .ok_or_else(|| none("particle swarm"))?,
+                    it,
+                    "particle swarm".to_string(),
+                )
+            }
+            "MmsmBrent" => {
+                let (lo, hi) = problem.bounds[0];
+                // the relative tolerance is argmin's, the square root of the machine epsilon
+                let solver =
+                    BrentOpt::new(lo, hi).set_tolerance(f64::EPSILON.sqrt(), problem.default("ArgminBrentTol")?);
+                let res = Executor::new(OfOne(&objective), solver)
+                    .configure(|s| s.max_iters(max_iters))
+                    .timeout(timeout)
+                    .run()
+                    .map_err(fail)?;
+                let it = res.state().get_iter();
+                (
+                    vec![res.state.best_param.ok_or_else(|| none("Brent"))?],
+                    it,
+                    "Brent".to_string(),
                 )
             }
             "MmsmNelderMead" => {

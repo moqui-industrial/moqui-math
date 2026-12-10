@@ -707,6 +707,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="MmsmConjugateGradient" enumTypeId="MathModelSolvingMethod" description="Nonlinear Conjugate Gradient"/>
     <moqui.basic.Enumeration enumId="MmsmNewton" enumCode="Newton" enumTypeId="MathModelSolvingMethod" description="Newton's Method (exact Hessian)"/>
     <moqui.basic.Enumeration enumId="MmsmTrustRegion" enumTypeId="MathModelSolvingMethod" description="Trust Region (exact Hessian)"/>
+    <moqui.basic.Enumeration enumId="MmsmGaussNewton" enumTypeId="MathModelSolvingMethod" description="Gauss-Newton Least Squares"/>
+    <moqui.basic.Enumeration enumId="MmsmParticleSwarm" enumTypeId="MathModelSolvingMethod" description="Particle Swarm Optimization"/>
+    <moqui.basic.Enumeration enumId="MmsmBrent" enumTypeId="MathModelSolvingMethod" description="Brent's Method on an Interval"/>
     <moqui.basic.Enumeration enumId="MmsmConstraintProgramming" enumTypeId="MathModelSolvingMethod" description="Constraint Programming (CP)"/>
     <moqui.basic.Enumeration enumId="MmsmOdeBdf" enumTypeId="MathModelSolvingMethod" description="ODE Stiff Backward Differentiation Formula (BDF)"/>
     <moqui.basic.Enumeration enumId="MmsmOdeRungeKutta" enumTypeId="MathModelSolvingMethod" description="ODE Explicit Runge-Kutta"/>
@@ -812,6 +815,15 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="ArgminTrustRadiusMax" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
         purposeEnumId="PpSolverControl" parameterCode="trustRadiusMax" parameterName="Trust Region Largest Radius" defaultTextValue="100" minValue="0"
         description="The largest radius the trust region grows to (MmsmTrustRegion)."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminSwarmSize" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="swarmSize" parameterName="Particle Swarm Size" defaultTextValue="40" minValue="1"
+        description="Particles of MmsmParticleSwarm."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminSwarmIters" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="swarmIters" parameterName="Particle Swarm Iterations" defaultTextValue="500" minValue="0"
+        description="Moves of the swarm of MmsmParticleSwarm: it has no other test to stop."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminBrentTol" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="brentTol" parameterName="Brent Absolute Tolerance" defaultTextValue="1e-10" minValue="0"
+        description="Absolute width of the bracket at which MmsmBrent stops (besides the relative one, the square root of the machine epsilon)."/>
     <moqui.math.ParameterDef parameterDefId="ArgminCgRestart" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
         purposeEnumId="PpSolverControl" parameterCode="cgRestart" parameterName="Conjugate Gradient Restart" defaultTextValue="0.1" minValue="0"
         description="Powell's restart of MmsmConjugateGradient: the direction restarts as the gradient when |g_k . g_k-1| / |g_k|^2 is at least this."/>

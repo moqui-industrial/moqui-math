@@ -93,7 +93,11 @@ Methods `MmsmQuasiNewton` (the update of the choice `ArgminQuasiNewton`: `Lbfgs`
 Hessian, a singular one stops the run) and `MmsmTrustRegion`, whose step inside the region is the choice
 `ArgminTrustRegionStep` (`Steihaug`, the default, solved to `ArgminTolGrad`, below which it would give a zero step,
 or `Dogleg`, which wants a positive definite Hessian), from the
-radius `ArgminTrustRadius` up to `ArgminTrustRadiusMax`; `MmsmNelderMead`, `MmsmSimAnn`. The Hessian is exact: one
+radius `ArgminTrustRadius` up to `ArgminTrustRadiusMax`; `MmsmGaussNewton` on an objective `min ‖E‖²` (Language.md
+8.5; exact Jacobian of E with dual numbers, stops on the cost change `ArgminTolCost`); `MmsmParticleSwarm` in the box
+of the unknowns' finite bounds (`ArgminSwarmSize` particles, `ArgminSwarmIters` moves, seeded by `EngineSeed`);
+`MmsmBrent` on the interval of one scalar unknown (`ArgminBrentTol` absolute, argmin's √ε relative);
+`MmsmNelderMead`, `MmsmSimAnn`. The Hessian is exact: one
 walk of the objective with hyper-dual numbers per pair of unknowns (`eval::HyperDual`), n(n + 1)/2 walks, no
 difference step. Choices are
 written by name in `with` (Language.md 8.6). Every gradient method stops when the norm of the gradient reaches
@@ -101,13 +105,16 @@ written by name in `with` (Language.md 8.6). Every gradient method stops when th
 the curvature condition, which `Backtracking` (Armijo alone) does not give: with it DFP may stall (on Rosenbrock it
 does), so use a Wolfe line search. Unconstrained minimization: the cost is the objective's DAG at the point, the
 gradient is exact (one pass with dual numbers per variable). A constraint, or a bounded domain with a method other
-than `MmsmSimAnn`, is refused with the method to use instead. Settings `ArgminMaxIters`, `ArgminTolGrad`,
+than `MmsmSimAnn`, `MmsmParticleSwarm` or `MmsmBrent`, is refused with the method to use instead; these two refuse an
+unknown without both bounds, and `MmsmBrent` a model of more than one value to find. Settings `ArgminMaxIters`, `ArgminTolGrad`,
 `ArgminTolCost`, `ArgminLbfgsMemory`, `ArgminQuasiNewton`, `ArgminLineSearch`, `ArgminArmijo`, `ArgminCgRestart`,
-`ArgminTrustRegionStep`, `ArgminTrustRadius`, `ArgminTrustRadiusMax`,
+`ArgminTrustRegionStep`, `ArgminTrustRadius`, `ArgminTrustRadiusMax`, `ArgminSwarmSize`, `ArgminSwarmIters`,
+`ArgminBrentTol`,
 `ArgminSimplexStep`, `ArgminSimplexTol`, `ArgminAnnealTemp`, `ArgminAnnealStep`, `EngineSeed`. Tests: `argmin_*`
 (Rosenbrock's (1, 1) for each update and line search, for the trust region with each step and for SR1; the minimum
 of a quadratic for gradient descent and conjugate gradient, and Newton's single step to it, which only an exact
-Hessian gives; Newton on e^, log and √).
+Hessian gives; Newton on e^, log and √; Gauss–Newton against numpy's least squares and on an exponential through
+exact data; particle swarm on Rastrigin's global minimum, the same point on a second run; Brent's ln 2).
 
 Operations: `TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`,
 `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`,
