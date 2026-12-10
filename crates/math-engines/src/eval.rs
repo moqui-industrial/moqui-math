@@ -143,6 +143,106 @@ impl Elem for Dual {
     }
 }
 
+/// A value with its derivatives along two directions a and b and the second derivative along both (a hyper-dual
+/// number): seeded with a = eᵢ, b = eⱼ, a walk gives ∂²f/∂xᵢ∂xⱼ exactly in `ab`, the Hessian of argmin's Newton and
+/// trust-region methods without a difference step.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HyperDual {
+    pub v: f64,
+    pub a: f64,
+    pub b: f64,
+    pub ab: f64,
+}
+
+impl HyperDual {
+    /// g(x) for g with value `g0`, first derivative `g1` and second `g2` at x.
+    fn chain(&self, g0: f64, g1: f64, g2: f64) -> Self {
+        HyperDual {
+            v: g0,
+            a: g1 * self.a,
+            b: g1 * self.b,
+            ab: g1 * self.ab + g2 * self.a * self.b,
+        }
+    }
+}
+
+impl Elem for HyperDual {
+    fn constant(v: f64) -> Self {
+        HyperDual {
+            v,
+            a: 0.0,
+            b: 0.0,
+            ab: 0.0,
+        }
+    }
+    fn as_constant(&self) -> Option<f64> {
+        (self.a == 0.0 && self.b == 0.0 && self.ab == 0.0).then_some(self.v)
+    }
+    fn add(&self, o: &Self) -> Result<Self, Text> {
+        Ok(HyperDual {
+            v: self.v + o.v,
+            a: self.a + o.a,
+            b: self.b + o.b,
+            ab: self.ab + o.ab,
+        })
+    }
+    fn sub(&self, o: &Self) -> Result<Self, Text> {
+        Ok(HyperDual {
+            v: self.v - o.v,
+            a: self.a - o.a,
+            b: self.b - o.b,
+            ab: self.ab - o.ab,
+        })
+    }
+    fn mul(&self, o: &Self) -> Result<Self, Text> {
+        Ok(HyperDual {
+            v: self.v * o.v,
+            a: self.a * o.v + self.v * o.a,
+            b: self.b * o.v + self.v * o.b,
+            ab: self.ab * o.v + self.a * o.b + self.b * o.a + self.v * o.ab,
+        })
+    }
+    fn div(&self, o: &Self) -> Result<Self, Text> {
+        let y = o.v;
+        self.mul(&o.chain(1.0 / y, -1.0 / (y * y), 2.0 / (y * y * y)))
+    }
+    fn neg(&self) -> Self {
+        HyperDual {
+            v: -self.v,
+            a: -self.a,
+            b: -self.b,
+            ab: -self.ab,
+        }
+    }
+    fn powf(&self, e: f64) -> Result<Self, Text> {
+        let x = self.v;
+        let g0 = Elem::powf(&x, e)?;
+        let g1 = if e == 0.0 { 0.0 } else { e * Elem::powf(&x, e - 1.0)? };
+        let g2 = if e == 0.0 || e == 1.0 {
+            0.0
+        } else {
+            e * (e - 1.0) * Elem::powf(&x, e - 2.0)?
+        };
+        Ok(self.chain(g0, g1, g2))
+    }
+    fn apply(&self, f: Func) -> Result<Self, Text> {
+        let x = self.v;
+        let (g0, g1, g2) = match f {
+            Func::Sqrt => (x.sqrt(), 0.5 / x.sqrt(), -0.25 / (x * x.sqrt())),
+            Func::Exp => (x.exp(), x.exp(), x.exp()),
+            Func::Log => (x.ln(), 1.0 / x, -1.0 / (x * x)),
+            Func::Cos => (x.cos(), -x.sin(), -x.cos()),
+            Func::Sin => (x.sin(), x.cos(), -x.sin()),
+            Func::Tanh => {
+                let t = x.tanh();
+                (t, 1.0 - t * t, -2.0 * t * (1.0 - t * t))
+            }
+            Func::Abs => (x.abs(), x.signum(), 0.0),
+        };
+        Ok(self.chain(g0, g1, g2))
+    }
+}
+
 /// A polynomial of degree at most 2 in the unknowns (by index).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Quad {

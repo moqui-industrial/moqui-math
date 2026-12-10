@@ -85,10 +85,17 @@ Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterE
 
 ### `MmsmArgmin`
 
-Methods `MmsmQuasiNewton` (the update of the choice `ArgminQuasiNewton`: `Lbfgs`, the default, `Bfgs`, `Dfp`),
+Methods `MmsmQuasiNewton` (the update of the choice `ArgminQuasiNewton`: `Lbfgs`, the default, `Bfgs`, `Dfp`, and
+`Sr1`, which runs in a trust region),
 `MmsmGradientDescent` (steepest descent), `MmsmConjugateGradient` (nonlinear, Polak–Ribière+ with Powell's restart
 `ArgminCgRestart`), each with the line search of the choice `ArgminLineSearch` (`MoreThuente`, the default,
-`HagerZhang`, `Backtracking` with the Armijo constant `ArgminArmijo`); `MmsmNelderMead`, `MmsmSimAnn`. Choices are
+`HagerZhang`, `Backtracking` with the Armijo constant `ArgminArmijo`); `MmsmNewton` (Newton's step with the exact
+Hessian, a singular one stops the run) and `MmsmTrustRegion`, whose step inside the region is the choice
+`ArgminTrustRegionStep` (`Steihaug`, the default, solved to `ArgminTolGrad`, below which it would give a zero step,
+or `Dogleg`, which wants a positive definite Hessian), from the
+radius `ArgminTrustRadius` up to `ArgminTrustRadiusMax`; `MmsmNelderMead`, `MmsmSimAnn`. The Hessian is exact: one
+walk of the objective with hyper-dual numbers per pair of unknowns (`eval::HyperDual`), n(n + 1)/2 walks, no
+difference step. Choices are
 written by name in `with` (Language.md 8.6). Every gradient method stops when the norm of the gradient reaches
 `ArgminTolGrad`, L-BFGS and BFGS also on `ArgminTolCost`. DFP keeps its inverse Hessian positive definite only under
 the curvature condition, which `Backtracking` (Armijo alone) does not give: with it DFP may stall (on Rosenbrock it
@@ -96,9 +103,11 @@ does), so use a Wolfe line search. Unconstrained minimization: the cost is the o
 gradient is exact (one pass with dual numbers per variable). A constraint, or a bounded domain with a method other
 than `MmsmSimAnn`, is refused with the method to use instead. Settings `ArgminMaxIters`, `ArgminTolGrad`,
 `ArgminTolCost`, `ArgminLbfgsMemory`, `ArgminQuasiNewton`, `ArgminLineSearch`, `ArgminArmijo`, `ArgminCgRestart`,
+`ArgminTrustRegionStep`, `ArgminTrustRadius`, `ArgminTrustRadiusMax`,
 `ArgminSimplexStep`, `ArgminSimplexTol`, `ArgminAnnealTemp`, `ArgminAnnealStep`, `EngineSeed`. Tests: `argmin_*`
-(Rosenbrock's (1, 1) for each update and line search, the minimum of a quadratic for gradient descent and
-conjugate gradient).
+(Rosenbrock's (1, 1) for each update and line search, for the trust region with each step and for SR1; the minimum
+of a quadratic for gradient descent and conjugate gradient, and Newton's single step to it, which only an exact
+Hessian gives; Newton on e^, log and √).
 
 Operations: `TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`,
 `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`,

@@ -22,6 +22,8 @@
         <method-engine method="MmsmSimAnn" engine="MmsmArgmin"/>
         <method-engine method="MmsmGradientDescent" engine="MmsmArgmin"/>
         <method-engine method="MmsmConjugateGradient" engine="MmsmArgmin"/>
+        <method-engine method="MmsmNewton" engine="MmsmArgmin"/>
+        <method-engine method="MmsmTrustRegion" engine="MmsmArgmin"/>
         <method-engine method="MmsmConstraintProgramming" engine="MmsmPumpkin"/>
         <method-engine method="MmsmOdeBdf" engine="MmsmDiffsol"/>
         <method-engine method="MmsmOdeRungeKutta" engine="MmsmDiffsol"/>

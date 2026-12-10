@@ -343,6 +343,64 @@ model bowl ≔ Bowl solved by {method}
     );
 }
 
+/// Newton with the exact Hessian (hyper-dual numbers): one step to the minimum (0, 2) of a quadratic; on a function of
+/// e^, log and √, the minimum (ln 2, 1, 0, 0).
+#[test]
+fn argmin_newton_steps_with_the_exact_hessian() {
+    let bowl = "definition Bowl : Nlp, Optimisation
+
+  min_{x, y ∈ ℝ}  (x − 1)² + 10 (y − 2)² + x y
+
+model bowl ≔ Bowl solved by Newton
+  starting from x = 5, y = −3
+";
+    let out = run_on("MmsmArgmin", bowl, Inputs::default(), &[]).unwrap();
+    assert!(
+        scalar(&out, "x").abs() < 1e-12 && (scalar(&out, "y") - 2.0).abs() < 1e-12,
+        "{:?}",
+        out.tensors
+    );
+    assert!(out.messages[0].ends_with(", 1 iterations"), "{:?}", out.messages);
+    let mixed = "definition Mixed : Nlp, Optimisation
+
+  min_{x, y, z, w ∈ ℝ}  e^{x} − 2 x + (y − 1)² + log(1 + z²) + √(1 + w²)
+
+model mixed ≔ Mixed solved by Newton
+  starting from x = 0, y = 0, z = 0.5, w = 0.5
+";
+    let out = run_on("MmsmArgmin", mixed, Inputs::default(), &[]).unwrap();
+    let got = ["x", "y", "z", "w"].map(|n| scalar(&out, n));
+    let want = [2f64.ln(), 1.0, 0.0, 0.0];
+    for (g, w) in got.iter().zip(want) {
+        assert!((g - w).abs() < 1e-9, "{got:?} {:?}", out.messages);
+    }
+}
+
+/// The trust region with each step, and SR1 in a trust region: Rosenbrock's minimum (1, 1), reached on the gradient
+/// tolerance (Steihaug solves its subproblem to it).
+#[test]
+fn argmin_trust_region_and_sr1_reach_1_1() {
+    for method in [
+        "TrustRegion",
+        "TrustRegion with ArgminTrustRegionStep = Dogleg",
+        "QuasiNewton with ArgminQuasiNewton = Sr1",
+    ] {
+        let out = run_on("MmsmArgmin", &rosenbrock(method), Inputs::default(), &[]).unwrap();
+        let (x, y) = (scalar(&out, "x"), scalar(&out, "y"));
+        assert!(
+            (x - 1.0).abs() < 1e-6 && (y - 1.0).abs() < 1e-6,
+            "{method}: ({x}, {y}) {:?}",
+            out.messages
+        );
+        // converged on the gradient, not stopped by ArgminMaxIters
+        assert!(
+            !out.messages[0].ends_with(" 10000 iterations"),
+            "{method}: {:?}",
+            out.messages
+        );
+    }
+}
+
 #[test]
 fn argmin_refuses_a_constrained_problem() {
     let src = corpus("energy_dispatch.math").replace("solved by InteriorPoint", "solved by QuasiNewton");

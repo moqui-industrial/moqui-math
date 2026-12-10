@@ -6,13 +6,13 @@
 //! Backtracking); `MmsmNelderMead` Nelder–Mead, `MmsmSimAnn` simulated annealing. Every gradient solver stops at the
 //! gradient norm `ArgminTolGrad`.
 
-use crate::eval::Dual;
+use crate::eval::{Dual, HyperDual};
 use crate::model::ModelView;
 use crate::problem::{Problem, Sense};
 use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget, text};
 use argmin::core::{
-    CostFunction, Error, Executor, Gradient, IterState, KV, Problem as ArgminProblem, Solver, State, TerminationReason,
-    TerminationStatus,
+    CostFunction, Error, Executor, Gradient, Hessian, IterState, KV, Problem as ArgminProblem, Solver, State,
+    TerminationReason, TerminationStatus,
 };
 use argmin::solver::conjugategradient::NonlinearConjugateGradient;
 use argmin::solver::conjugategradient::beta::PolakRibierePlus;
@@ -20,8 +20,11 @@ use argmin::solver::gradientdescent::SteepestDescent;
 use argmin::solver::linesearch::condition::ArmijoCondition;
 use argmin::solver::linesearch::{BacktrackingLineSearch, HagerZhangLineSearch, MoreThuenteLineSearch};
 use argmin::solver::neldermead::NelderMead;
-use argmin::solver::quasinewton::{BFGS, DFP, LBFGS};
+use argmin::solver::newton::Newton;
+use argmin::solver::quasinewton::{BFGS, DFP, LBFGS, SR1TrustRegion};
 use argmin::solver::simulatedannealing::{Anneal, SimulatedAnnealing};
+use argmin::solver::trustregion::{Dogleg, Steihaug, TrustRegion};
+use argmin_math::{ArgminAdd, ArgminDot, ArgminInv, ArgminMul};
 use math_ir::MathIr;
 use rand::{Rng, SeedableRng};
 use std::sync::Mutex;
@@ -69,7 +72,13 @@ impl MathProvider for ArgminProvider {
         crate::require_capabilities(&view, self)?;
         match view.method.as_deref() {
             Some(
-                "MmsmQuasiNewton" | "MmsmGradientDescent" | "MmsmConjugateGradient" | "MmsmNelderMead" | "MmsmSimAnn",
+                "MmsmQuasiNewton"
+                | "MmsmGradientDescent"
+                | "MmsmConjugateGradient"
+                | "MmsmNewton"
+                | "MmsmTrustRegion"
+                | "MmsmNelderMead"
+                | "MmsmSimAnn",
             ) => {}
             other => {
                 return Err(MathError::at(
@@ -130,6 +139,113 @@ impl Gradient for Objective<'_, '_, '_> {
             g.push(self.sign * f.d);
         }
         Ok(g)
+    }
+}
+
+/// The Hessian as a row-major matrix, with the operations argmin's Newton, trust-region and SR1 solvers ask of it that
+/// argmin-math's `vec` backend lacks (the inverse above all: Gauss–Jordan with partial pivoting).
+#[derive(Debug, Clone)]
+struct Mat(Vec<Vec<f64>>);
+
+impl ArgminInv<Mat> for Mat {
+    fn inv(&self) -> Result<Mat, Error> {
+        let n = self.0.len();
+        let mut a: Vec<Vec<f64>> = self
+            .0
+            .iter()
+            .enumerate()
+            .map(|(i, row)| {
+                let mut r = row.clone();
+                r.extend((0..n).map(|j| if i == j { 1.0 } else { 0.0 }));
+                r
+            })
+            .collect();
+        for c in 0..n {
+            let p = (c..n)
+                .max_by(|x, y| a[*x][c].abs().total_cmp(&a[*y][c].abs()))
+                .unwrap_or(c);
+            if a[p][c] == 0.0 || !a[p][c].is_finite() {
+                return Err(Error::msg("the Hessian is singular"));
+            }
+            a.swap(c, p);
+            let d = a[c][c];
+            for v in a[c].iter_mut() {
+                *v /= d;
+            }
+            for r in 0..n {
+                if r != c {
+                    let f = a[r][c];
+                    if f != 0.0 {
+                        for k in 0..2 * n {
+                            a[r][k] -= f * a[c][k];
+                        }
+                    }
+                }
+            }
+        }
+        Ok(Mat(a.into_iter().map(|r| r[n..].to_vec()).collect()))
+    }
+}
+
+impl ArgminDot<Vec<f64>, Vec<f64>> for Mat {
+    fn dot(&self, v: &Vec<f64>) -> Vec<f64> {
+        self.0
+            .iter()
+            .map(|r| r.iter().zip(v).map(|(a, b)| a * b).sum())
+            .collect()
+    }
+}
+
+/// The outer product u vᵀ (SR1's update).
+impl ArgminDot<Vec<f64>, Mat> for Vec<f64> {
+    fn dot(&self, v: &Vec<f64>) -> Mat {
+        Mat(self.iter().map(|a| v.iter().map(|b| a * b).collect()).collect())
+    }
+}
+
+impl ArgminAdd<Mat, Mat> for Mat {
+    fn add(&self, o: &Mat) -> Mat {
+        Mat(self
+            .0
+            .iter()
+            .zip(&o.0)
+            .map(|(r, s)| r.iter().zip(s).map(|(a, b)| a + b).collect())
+            .collect())
+    }
+}
+
+impl ArgminMul<f64, Mat> for Mat {
+    fn mul(&self, k: &f64) -> Mat {
+        Mat(self.0.iter().map(|r| r.iter().map(|a| a * k).collect()).collect())
+    }
+}
+
+impl Hessian for Objective<'_, '_, '_> {
+    type Param = Vec<f64>;
+    type Hessian = Mat;
+    /// Exact: one walk with hyper-dual numbers per pair i ≤ j.
+    fn hessian(&self, x: &Self::Param) -> Result<Mat, Error> {
+        let n = x.len();
+        let mut h = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            for j in i..n {
+                let xd: Vec<HyperDual> = x
+                    .iter()
+                    .enumerate()
+                    .map(|(k, v)| HyperDual {
+                        v: *v,
+                        a: if k == i { 1.0 } else { 0.0 },
+                        b: if k == j { 1.0 } else { 0.0 },
+                        ab: 0.0,
+                    })
+                    .collect();
+                let mut ev = self.problem.eval_at::<HyperDual>(&xd);
+                let f = self.problem.objective_at(&mut ev).map_err(|e| Error::msg(e.message))?;
+                h[i][j] = self.sign * f.ab;
+                h[j][i] = h[i][j];
+            }
+        }
+        Ok(Mat(h))
     }
 }
 
@@ -201,12 +317,19 @@ where
     }
 }
 
-/// Runs a gradient solver from `x0` (and the inverse Hessian `h0` of BFGS and DFP): the best point and the iterations.
+/// What a solver starts from besides the point: the inverse Hessian of BFGS and DFP, the Hessian of SR1.
+enum Start<H> {
+    Point,
+    InvHessian(H),
+    Hessian(H),
+}
+
+/// Runs a gradient solver from `x0` and `start`: the best point and the iterations.
 fn run_gradient<S, H>(
     objective: Objective<'_, '_, '_>,
     solver: S,
     x0: Vec<f64>,
-    h0: Option<H>,
+    start: Start<H>,
     tol: f64,
     measure: bool,
     max_iters: u64,
@@ -225,9 +348,10 @@ where
     )
     .configure(|s| {
         let s = s.param(x0).max_iters(max_iters);
-        match h0 {
-            Some(h) => s.inv_hessian(h),
-            None => s,
+        match start {
+            Start::Point => s,
+            Start::InvHessian(h) => s.inv_hessian(h),
+            Start::Hessian(h) => s.hessian(h),
         }
     })
     .timeout(timeout)
@@ -250,6 +374,24 @@ macro_rules! with_line_search {
             }
             _ => {
                 let $ls = MoreThuenteLineSearch::new();
+                $body
+            }
+        }
+    };
+}
+
+/// Binds `$tr` to the trust-region step of the choice `ArgminTrustRegionStep` and evaluates `$body` with it; Steihaug
+/// solves its subproblem to the gradient tolerance `$tol`.
+macro_rules! with_trust_step {
+    ($choice:expr, $tol:expr, $fail:expr, $tr:ident => $body:expr) => {
+        match $choice {
+            "AtrDogleg" => {
+                let $tr = Dogleg::new();
+                $body
+            }
+            _ => {
+                // the subproblem gives a zero step once the gradient is below its epsilon: the run's tolerance
+                let $tr = Steihaug::new().with_epsilon($tol).map_err($fail)?;
                 $body
             }
         }
@@ -316,6 +458,13 @@ impl Plan for ArgminPlan {
         let armijo = problem.default("ArgminArmijo")?;
         let tol_grad = problem.default("ArgminTolGrad")?;
         let cg_restart = problem.default("ArgminCgRestart")?;
+        let trust_step = view.choice_of("ArgminTrustRegionStep").unwrap_or_default();
+        let tr_name = if trust_step == "AtrDogleg" {
+            "dogleg"
+        } else {
+            "Steihaug"
+        };
+        let radius = problem.default("ArgminTrustRadius")?;
         let none = |what: &str| MathError::new(text!("${method} found no solution", method = what.to_string()));
         let (x, iterations, note) = match method.as_str() {
             "MmsmQuasiNewton" => {
@@ -325,6 +474,27 @@ impl Plan for ArgminPlan {
                     .map(|i| (0..n).map(|j| if i == j { 1.0 } else { 0.0 }).collect::<Vec<f64>>())
                     .collect::<Vec<_>>();
                 let tol_cost = problem.default("ArgminTolCost")?;
+                if update == "AqnSr1" {
+                    let (x, it) = with_trust_step!(trust_step.as_str(), tol_grad, fail, tr => run_gradient(
+                        objective,
+                        SR1TrustRegion::new(tr)
+                            .with_radius(radius)
+                            .with_tolerance_grad(tol_grad)
+                            .map_err(fail)?,
+                        x0,
+                        Start::Hessian(Mat(eye)),
+                        tol_grad,
+                        false,
+                        max_iters,
+                        timeout
+                    )
+                    .map_err(fail)?);
+                    let x = x.ok_or_else(|| none("SR1"))?;
+                    let note = format!("SR1 in a trust region, {tr_name} step, exact gradient (dual numbers)");
+                    let mut out = problem.outputs(&x, "Solved")?;
+                    out.messages.push(format!("argmin: {note}, {it} iterations"));
+                    return Ok(out);
+                }
                 let (x, it, name) = with_line_search!(line_search.as_str(), armijo, fail, ls => match update.as_str() {
                     "AqnBfgs" => {
                         let solver = BFGS::new(ls)
@@ -332,13 +502,13 @@ impl Plan for ArgminPlan {
                             .map_err(fail)?
                             .with_tolerance_cost(tol_cost)
                             .map_err(fail)?;
-                        let (x, it) = run_gradient(objective, solver, x0, Some(eye), tol_grad, false, max_iters, timeout)
+                        let (x, it) = run_gradient(objective, solver, x0, Start::InvHessian(eye.clone()), tol_grad, false, max_iters, timeout)
                             .map_err(fail)?;
                         (x, it, "BFGS")
                     }
                     "AqnDfp" => {
                         let solver = DFP::new(ls).with_tolerance_grad(tol_grad).map_err(fail)?;
-                        let (x, it) = run_gradient(objective, solver, x0, Some(eye), tol_grad, false, max_iters, timeout)
+                        let (x, it) = run_gradient(objective, solver, x0, Start::InvHessian(eye.clone()), tol_grad, false, max_iters, timeout)
                             .map_err(fail)?;
                         (x, it, "DFP")
                     }
@@ -348,7 +518,7 @@ impl Plan for ArgminPlan {
                             .map_err(fail)?
                             .with_tolerance_cost(tol_cost)
                             .map_err(fail)?;
-                        let (x, it) = run_gradient(objective, solver, x0, None::<()>, tol_grad, false, max_iters, timeout)
+                        let (x, it) = run_gradient(objective, solver, x0, Start::<()>::Point, tol_grad, false, max_iters, timeout)
                             .map_err(fail)?;
                         (x, it, "L-BFGS")
                     }
@@ -364,7 +534,7 @@ impl Plan for ArgminPlan {
                     objective,
                     SteepestDescent::new(ls),
                     x0,
-                    None::<()>,
+                    Start::<()>::Point,
                     tol_grad,
                     true,
                     max_iters,
@@ -383,7 +553,7 @@ impl Plan for ArgminPlan {
                     NonlinearConjugateGradient::new(ls, PolakRibierePlus::new())
                         .restart_orthogonality(cg_restart),
                     x0,
-                    None::<()>,
+                    Start::<()>::Point,
                     tol_grad,
                     false,
                     max_iters,
@@ -396,6 +566,47 @@ impl Plan for ArgminPlan {
                     format!(
                         "conjugate gradient (Polak-Ribière+), {ls_name} line search, exact gradient (dual numbers)"
                     ),
+                )
+            }
+            "MmsmNewton" => {
+                let (x, it) = run_gradient(
+                    objective,
+                    Newton::new(),
+                    x0,
+                    Start::<Mat>::Point,
+                    tol_grad,
+                    true,
+                    max_iters,
+                    timeout,
+                )
+                .map_err(fail)?;
+                (
+                    x.ok_or_else(|| none("Newton"))?,
+                    it,
+                    "Newton, exact gradient and Hessian (dual and hyper-dual numbers)".to_string(),
+                )
+            }
+            "MmsmTrustRegion" => {
+                let radius_max = problem.default("ArgminTrustRadiusMax")?;
+                let (x, it) = with_trust_step!(trust_step.as_str(), tol_grad, fail, tr => run_gradient(
+                    objective,
+                    TrustRegion::new(tr)
+                        .with_radius(radius)
+                        .map_err(fail)?
+                        .with_max_radius(radius_max)
+                        .map_err(fail)?,
+                    x0,
+                    Start::<Mat>::Point,
+                    tol_grad,
+                    true,
+                    max_iters,
+                    timeout
+                )
+                .map_err(fail)?);
+                (
+                    x.ok_or_else(|| none("trust region"))?,
+                    it,
+                    format!("trust region, {tr_name} step, exact gradient and Hessian (dual and hyper-dual numbers)"),
                 )
             }
             "MmsmNelderMead" => {

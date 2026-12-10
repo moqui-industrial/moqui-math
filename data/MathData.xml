@@ -705,6 +705,8 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="MmsmNelderMead" enumTypeId="MathModelSolvingMethod" description="Nelder-Mead Simplex Derivative-Free Optimization"/>
     <moqui.basic.Enumeration enumId="MmsmGradientDescent" enumTypeId="MathModelSolvingMethod" description="Gradient Descent (Steepest Descent with a Line Search)"/>
     <moqui.basic.Enumeration enumId="MmsmConjugateGradient" enumTypeId="MathModelSolvingMethod" description="Nonlinear Conjugate Gradient"/>
+    <moqui.basic.Enumeration enumId="MmsmNewton" enumCode="Newton" enumTypeId="MathModelSolvingMethod" description="Newton's Method (exact Hessian)"/>
+    <moqui.basic.Enumeration enumId="MmsmTrustRegion" enumTypeId="MathModelSolvingMethod" description="Trust Region (exact Hessian)"/>
     <moqui.basic.Enumeration enumId="MmsmConstraintProgramming" enumTypeId="MathModelSolvingMethod" description="Constraint Programming (CP)"/>
     <moqui.basic.Enumeration enumId="MmsmOdeBdf" enumTypeId="MathModelSolvingMethod" description="ODE Stiff Backward Differentiation Formula (BDF)"/>
     <moqui.basic.Enumeration enumId="MmsmOdeRungeKutta" enumTypeId="MathModelSolvingMethod" description="ODE Explicit Runge-Kutta"/>
@@ -787,6 +789,10 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="AqnLbfgs" enumCode="Lbfgs" enumTypeId="ArgminQuasiNewtonUpdate" description="Limited-memory BFGS"/>
     <moqui.basic.Enumeration enumId="AqnBfgs" enumCode="Bfgs" enumTypeId="ArgminQuasiNewtonUpdate" description="BFGS (dense inverse Hessian)"/>
     <moqui.basic.Enumeration enumId="AqnDfp" enumCode="Dfp" enumTypeId="ArgminQuasiNewtonUpdate" description="Davidon-Fletcher-Powell"/>
+    <moqui.basic.Enumeration enumId="AqnSr1" enumCode="Sr1" enumTypeId="ArgminQuasiNewtonUpdate" description="Symmetric rank one, in a trust region"/>
+    <moqui.basic.EnumerationType enumTypeId="ArgminTrustRegionStepKind" description="argmin Trust Region Subproblem"/>
+    <moqui.basic.Enumeration enumId="AtrSteihaug" enumCode="Steihaug" enumTypeId="ArgminTrustRegionStepKind" description="Steihaug (truncated conjugate gradient)"/>
+    <moqui.basic.Enumeration enumId="AtrDogleg" enumCode="Dogleg" enumTypeId="ArgminTrustRegionStepKind" description="Dogleg (needs a positive definite Hessian)"/>
     <moqui.basic.EnumerationType enumTypeId="ArgminLineSearchKind" description="argmin Line Search"/>
     <moqui.basic.Enumeration enumId="AlsMoreThuente" enumCode="MoreThuente" enumTypeId="ArgminLineSearchKind" description="Moré-Thuente (strong Wolfe conditions)"/>
     <moqui.basic.Enumeration enumId="AlsHagerZhang" enumCode="HagerZhang" enumTypeId="ArgminLineSearchKind" description="Hager-Zhang (approximate Wolfe conditions)"/>
@@ -797,6 +803,15 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="ArgminLineSearch" parameterTypeEnumId="PtEnumeration" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
         purposeEnumId="PpSolverControl" parameterCode="lineSearch" parameterName="argmin Line Search" defaultEnumId="AlsMoreThuente"
         description="The line search of MmsmQuasiNewton, MmsmGradientDescent and MmsmConjugateGradient."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminTrustRegionStep" parameterTypeEnumId="PtEnumeration" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="trustRegionStep" parameterName="argmin Trust Region Subproblem" defaultEnumId="AtrSteihaug"
+        description="How MmsmTrustRegion and the Sr1 update of MmsmQuasiNewton take a step inside the region."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminTrustRadius" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="trustRadius" parameterName="Trust Region Initial Radius" defaultTextValue="1" minValue="0"
+        description="The radius of the first trust region."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminTrustRadiusMax" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="trustRadiusMax" parameterName="Trust Region Largest Radius" defaultTextValue="100" minValue="0"
+        description="The largest radius the trust region grows to (MmsmTrustRegion)."/>
     <moqui.math.ParameterDef parameterDefId="ArgminCgRestart" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
         purposeEnumId="PpSolverControl" parameterCode="cgRestart" parameterName="Conjugate Gradient Restart" defaultTextValue="0.1" minValue="0"
         description="Powell's restart of MmsmConjugateGradient: the direction restarts as the gradient when |g_k . g_k-1| / |g_k|^2 is at least this."/>
