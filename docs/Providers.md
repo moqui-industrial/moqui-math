@@ -123,17 +123,25 @@ Operations: `TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorM
 ### `MmsmPumpkin`
 
 Method `MmsmConstraintProgramming`. A CP model over integer unknowns (ℤ, ℕ, 𝔹): constraints with integer
-coefficients posted as linear `≤`, `<`, `=`, `≠`; domains from the bounds and from the constraints on one variable.
-A constant objective is a satisfaction problem, a linear one is optimised (linear SAT-UNSAT). Status
+coefficients posted as `≤`, `<`, `=`, `≠`; domains from the bounds and from the constraints on one variable. The
+expressions are sums of the unknowns and of terms `|e|` and `e f` (`x²`, an integer power), each such term an
+auxiliary integer with Pumpkin's `absolute` or `times`, bounded by interval arithmetic on the bounds and made once
+for a term met twice (Language.md 8.5, integer arithmetic); a power that is not whole, a division by an expression
+of the unknowns, or an intermediate bound beyond the 32-bit integers stops the run. A constant objective is a
+satisfaction problem, another is a variable optimised (linear SAT-UNSAT). Status
 `Satisfiable`, `Unsatisfiable`, `Optimal`, `Unknown`; an unsatisfiable model has no proof (phase 2, F5). The
 global constraint `cumulative(start; duration = d, demand = r, capacity = C)` (`TtCumulative`, linked as
 `MmdpConstraint`) is Pumpkin's cumulative: the start times an unknown, the rest integer data ≥ 0, as many
-durations and demands as tasks (checked before posting). No other engine takes it: they refuse the model at
-compile. Tests: `pumpkin_*`, `cumulative_*`.
+durations and demands as tasks (checked before posting). `disjunctive(start; duration = d)` (`TtDisjunctive`) is
+Pumpkin's `disjunctive_strict` (a task of duration 0 does not run beside another), checked the same way;
+`all_different(x)` (`TtAllDifferent`) is its `all_different` on the variables of the unknown `x`. No other engine
+takes them: they refuse the model at compile. Tests: `pumpkin_*` (the weighted assignment against the brute force
+over the permutations, three tasks one after another, products and absolute values), `cumulative_*`.
 
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtNotEqual`, `TtLessEqual`, `TtLessThan`,
 `TtGreaterEqual`, `TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorNeg`,
-`TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtCumulative`
+`TtTensorDiv`, `TtTensorPow`, `TtTensorAbs`, `TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`,
+`TtCumulative`, `TtAllDifferent`, `TtDisjunctive`
 
 ### `MmsmDiffsol`
 

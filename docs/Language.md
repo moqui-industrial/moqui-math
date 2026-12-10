@@ -386,7 +386,7 @@ attributes, and comments, do not count).
   (`TotLeftMatrix`, `TotKernelVector`, …; `TotSingle` has none, the mask role exists only as `TotMaskTensor`),
   and its generic one when the operand is a `Parameter` or a transformation (`TotLeft`, `TotKernel`, …).
   An operation parameter is a `TotParameter` operand whose `Parameter` belongs to the operation's `ParameterDef`
-  (`x²` → `TtTensorPow` with `PowExponent` = 2; `heads = H` → `NumHeads` with the value of `H`; `Sobel_x` →
+  (`x²` and `x^{2}` → `TtTensorPow` with `PowExponent` = 2; `heads = H` → `NumHeads` with the value of `H`; `Sobel_x` →
   `SobelDx` = 1, `SobelDy` = 0); a parameter left out keeps the `defaultValue` of its `ParameterDef` and is not
   written. An enumerated option is a `TotEnumValue` operand (`‖A‖_F` → `TtNorm` with `NoMatFrobenius`).
 - Catalog (plan, Appendix B): juxtaposition or `*` of two matrices is `TtMatrixProduct`; when one side is scalar
@@ -503,6 +503,14 @@ attributes, and comments, do not count).
 - A global constraint is a catalog call on a constraint line: `cumulative(start; duration = d, demand = r,
   capacity = C)` is `TtCumulative` (a `TtRelation`) with the start times as `TotSingle` and the roles
   `TotDuration`, `TotDemand`, `TotCapacity`, each named in the call (phase 2, F5). Only a CP engine takes it.
+  `all_different(x)` is `TtAllDifferent` with the unknown `x` as `TotSingle`: its values are pairwise distinct.
+  `disjunctive(start; duration = d)` is `TtDisjunctive` with the start times as `TotSingle` and `TotDuration`: no
+  two tasks overlap, a task of duration 0 included (phase 3, 2-ter f). As for `cumulative`, the first argument is an
+  unknown of the model and the data are known integers ≥ 0, one per task.
+- **Integer arithmetic** (phase 3, 2-ter f). In a model of integer unknowns solved by a CP engine a constraint or the
+  objective may hold `|e|` (`TtTensorAbs`), the product of two expressions of the unknowns (`x y`, `x²`, an integer
+  power), as well as sums and multiples: the engine gives each such term an auxiliary integer of its own, bounded by
+  the bounds of the unknowns. Another function of the unknowns (`e^`, `√`, a division by one) is refused.
 
 ### 8.6 Models
 - A model links each object of its definition through `MathModelData`, in declaration order: an input matrix,
@@ -684,6 +692,8 @@ operation not in the table is checked by its engine only.
 | `TtMultiHeadAttention` | `TotSingle`, `TotQueryKernel`, `TotKeyKernel`, `TotValueKernel`, `TotOutputKernel` | `TotQueryBias`, `TotKeyBias`, `TotValueBias`, `TotOutputBias`, `TotMaskTensor`, `TotParameter` |
 | `TtScaledDotProductAttention` | `TotSingle`, `TotKeyTensor`, `TotValueTensor` | `TotQueryTensor`, `TotMaskTensor`, `TotParameter` |
 | `TtCumulative` | `TotSingle`, `TotDuration`, `TotDemand`, `TotCapacity` | — |
+| `TtAllDifferent` | `TotSingle` | — |
+| `TtDisjunctive` | `TotSingle`, `TotDuration` | — |
 
 The DAG of `E012` has an edge from a transformation to each one it reads: an operand that is a `Transformation`, or a
 `Parameter`, `Vector`, `Matrix` or `Tensor` that a transformation computes (`resultParameterId`, …).

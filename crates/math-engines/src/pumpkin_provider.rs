@@ -1,17 +1,21 @@
 //! `MmsmPumpkin` (T5.7): constraint programming over the model's integer unknowns. The constraints are read as
-//! linear expressions with integer coefficients ([`Quad`] of degree 1) and posted as `≤`, `<`, `=`, `≠`; a domain
-//! comes from the bounds and from the constraints on one variable. A constant objective is a satisfaction problem,
-//! a linear one is optimised (linear SAT-UNSAT).
+//! expressions of the unknowns ([`Cp`]): sums with integer coefficients of the unknowns and of terms `|e|` and `e f`,
+//! each of which gets an auxiliary variable with Pumpkin's `absolute` or `times` (Language.md 8.5); they are posted
+//! as `≤`, `<`, `=`, `≠`, with the global constraints `cumulative`, `disjunctive` and `all_different`. A domain comes
+//! from the bounds and from the constraints on one variable. A constant objective is a satisfaction problem, another
+//! is a variable optimised (linear SAT-UNSAT).
 
-use crate::eval::{Elem, Quad};
+use crate::eval::{Elem, Func};
 use crate::model::ModelView;
-use crate::problem::{Domain, Problem, Rel, Sense};
-use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget, text};
+use crate::problem::{Domain, Global, Problem, Rel, Sense};
+use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget, Text, text};
 use math_ir::MathIr;
 use pumpkin_solver::Solver;
+use pumpkin_solver::constraint_arguments::ArgDisjunctiveTask;
 use pumpkin_solver::constraints;
 use pumpkin_solver::optimisation::OptimisationDirection;
 use pumpkin_solver::optimisation::linear_sat_unsat::LinearSatUnsat;
+use pumpkin_solver::proof::ConstraintTag;
 use pumpkin_solver::results::{OptimisationResult, ProblemSolution, SatisfactionResult, SolutionReference};
 use pumpkin_solver::termination::TimeBudget;
 use pumpkin_solver::variables::{AffineView, DomainId, TransformableVariable};
@@ -43,11 +47,16 @@ impl MathProvider for PumpkinProvider {
             "TtTensorSub",
             "TtTensorMul",
             "TtTensorNeg",
+            "TtTensorDiv",
+            "TtTensorPow",
+            "TtTensorAbs",
             "TtTensorSum",
             "TtVectorDot",
             "TtTensorElement",
             "TtMatrixProduct",
             "TtCumulative",
+            "TtAllDifferent",
+            "TtDisjunctive",
         ]
     }
 
@@ -77,25 +86,242 @@ fn integer(v: f64, what: &str, record: &str) -> Result<i32, MathError> {
     Ok(v as i32)
 }
 
-/// `Σ a_i x_i + c` as Pumpkin terms and the constant moved to the right: `Σ a_i x_i ⋈ −c`.
-fn linear(g: &Quad, vars: &[DomainId], record: &str) -> Result<(Vec<AffineView<DomainId>>, i32), MathError> {
-    if g.degree() > 1 {
-        return Err(MathError::coded(
-            "E013",
-            text!(
-                "non-linear constraint (Transformation ${id}): Pumpkin takes linear constraints",
-                id = record
-            ),
-            record,
-        ));
+/// An expression of the integer unknowns as Pumpkin is given it (Language.md 8.5, integer arithmetic): an affine
+/// combination of atoms, each an unknown or a term that gets an auxiliary integer of its own (`|e|`, `e f`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cp {
+    c: f64,
+    terms: Vec<(f64, Atom)>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum Atom {
+    Var(usize),
+    Abs(Box<Cp>),
+    Times(Box<Cp>, Box<Cp>),
+}
+
+impl Cp {
+    fn var(i: usize) -> Self {
+        Cp {
+            c: 0.0,
+            terms: vec![(1.0, Atom::Var(i))],
+        }
     }
-    let terms = g
-        .lin
-        .iter()
-        .filter(|(_, a)| **a != 0.0)
-        .map(|(i, a)| Ok(vars[*i].scaled(integer(*a, "the coefficient", record)?)))
-        .collect::<Result<Vec<_>, MathError>>()?;
-    Ok((terms, integer(-g.c, "the constant term", record)?))
+
+    fn scaled(&self, k: f64) -> Self {
+        if k == 0.0 {
+            return Cp::constant(0.0);
+        }
+        Cp {
+            c: self.c * k,
+            terms: self.terms.iter().map(|(a, t)| (a * k, t.clone())).collect(),
+        }
+    }
+
+    fn plus(&self, o: &Cp) -> Self {
+        let mut terms = self.terms.clone();
+        for (a, t) in &o.terms {
+            match terms.iter_mut().find(|(_, u)| u == t) {
+                Some(e) => e.0 += a,
+                None => terms.push((*a, t.clone())),
+            }
+        }
+        terms.retain(|(a, _)| *a != 0.0);
+        Cp { c: self.c + o.c, terms }
+    }
+
+    /// The single unknown `x` when the expression is `a x + c`.
+    fn single_var(&self) -> Option<(usize, f64)> {
+        match self.terms.as_slice() {
+            [(a, Atom::Var(i))] => Some((*i, *a)),
+            _ => None,
+        }
+    }
+}
+
+impl Elem for Cp {
+    fn constant(v: f64) -> Self {
+        Cp {
+            c: v,
+            terms: Vec::new(),
+        }
+    }
+    fn as_constant(&self) -> Option<f64> {
+        self.terms.is_empty().then_some(self.c)
+    }
+    fn add(&self, o: &Self) -> Result<Self, Text> {
+        Ok(self.plus(o))
+    }
+    fn sub(&self, o: &Self) -> Result<Self, Text> {
+        Ok(self.plus(&o.scaled(-1.0)))
+    }
+    fn mul(&self, o: &Self) -> Result<Self, Text> {
+        Ok(match (self.as_constant(), o.as_constant()) {
+            (Some(k), _) => o.scaled(k),
+            (_, Some(k)) => self.scaled(k),
+            _ => Cp {
+                c: 0.0,
+                terms: vec![(1.0, Atom::Times(Box::new(self.clone()), Box::new(o.clone())))],
+            },
+        })
+    }
+    fn div(&self, o: &Self) -> Result<Self, Text> {
+        match o.as_constant() {
+            Some(k) if k != 0.0 => Ok(self.scaled(1.0 / k)),
+            Some(_) => Err(text!("a division by zero")),
+            None => Err(text!("a division by an expression of the unknowns")),
+        }
+    }
+    fn neg(&self) -> Self {
+        self.scaled(-1.0)
+    }
+    fn powf(&self, e: f64) -> Result<Self, Text> {
+        if let Some(k) = self.as_constant() {
+            return Ok(Cp::constant(Elem::powf(&k, e)?));
+        }
+        if e.fract() != 0.0 || e < 0.0 {
+            return Err(text!(
+                "Pumpkin takes whole powers of the unknowns: given ${exponent}",
+                exponent = e
+            ));
+        }
+        let mut out = Cp::constant(1.0);
+        for _ in 0..e as u32 {
+            out = out.mul(self)?;
+        }
+        Ok(out)
+    }
+    fn apply(&self, f: Func) -> Result<Self, Text> {
+        if let Some(k) = self.as_constant() {
+            return Ok(Cp::constant(Elem::apply(&k, f)?));
+        }
+        match f {
+            Func::Abs => Ok(Cp {
+                c: 0.0,
+                terms: vec![(1.0, Atom::Abs(Box::new(self.clone())))],
+            }),
+            other => Err(text!(
+                "${function} of the unknowns: Pumpkin takes sums, products and |·| of them",
+                function = format!("{other:?}")
+            )),
+        }
+    }
+}
+
+/// Gives Pumpkin the expressions of the unknowns: each atom a variable, an auxiliary one with its constraint for
+/// `|e|` and `e f`, bounded by interval arithmetic on the bounds of the unknowns.
+struct Compiler<'s> {
+    solver: &'s mut Solver,
+    vars: Vec<DomainId>,
+    bounds: Vec<(f64, f64)>,
+    tag: ConstraintTag,
+    /// The auxiliary variable of each atom met, with its bounds: an atom met twice is one variable.
+    made: Vec<(Atom, DomainId, (f64, f64))>,
+}
+
+impl Compiler<'_> {
+    fn bounds_of(&self, e: &Cp) -> (f64, f64) {
+        let mut lo = e.c;
+        let mut hi = e.c;
+        for (a, t) in &e.terms {
+            let (l, h) = self.atom_bounds(t);
+            let (p, q) = (a * l, a * h);
+            lo += p.min(q);
+            hi += p.max(q);
+        }
+        (lo, hi)
+    }
+
+    fn atom_bounds(&self, t: &Atom) -> (f64, f64) {
+        match t {
+            Atom::Var(i) => self.bounds[*i],
+            Atom::Abs(e) => {
+                let (l, h) = self.bounds_of(e);
+                if l >= 0.0 {
+                    (l, h)
+                } else if h <= 0.0 {
+                    (-h, -l)
+                } else {
+                    (0.0, (-l).max(h))
+                }
+            }
+            Atom::Times(a, b) => {
+                let ((al, ah), (bl, bh)) = (self.bounds_of(a), self.bounds_of(b));
+                let p = [al * bl, al * bh, ah * bl, ah * bh];
+                (
+                    p.iter().copied().fold(f64::INFINITY, f64::min),
+                    p.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+                )
+            }
+        }
+    }
+
+    fn new_var(&mut self, (lo, hi): (f64, f64), record: &str) -> Result<DomainId, MathError> {
+        let range = |v: f64| {
+            (v.abs() <= i32::MAX as f64).then_some(v as i32).ok_or_else(|| {
+                MathError::at(
+                    text!("an intermediate value beyond the 32-bit integers: ${value}", value = v),
+                    record,
+                )
+            })
+        };
+        Ok(self.solver.new_bounded_integer(range(lo)?, range(hi)?))
+    }
+
+    /// The variable equal to `e`: the unknown itself for `x`, an auxiliary one otherwise.
+    fn var_of(&mut self, e: &Cp, record: &str) -> Result<DomainId, MathError> {
+        if e.c == 0.0
+            && let Some((i, 1.0)) = e.single_var()
+        {
+            return Ok(self.vars[i]);
+        }
+        let y = self.new_var(self.bounds_of(e), record)?;
+        let (mut terms, rhs) = self.terms(e, record)?;
+        terms.push(y.scaled(-1));
+        let _ = self
+            .solver
+            .add_constraint(constraints::equals(terms, rhs, self.tag))
+            .post();
+        Ok(y)
+    }
+
+    fn atom_var(&mut self, t: &Atom, record: &str) -> Result<DomainId, MathError> {
+        if let Atom::Var(i) = t {
+            return Ok(self.vars[*i]);
+        }
+        if let Some((_, v, _)) = self.made.iter().find(|(a, _, _)| a == t) {
+            return Ok(*v);
+        }
+        let b = self.atom_bounds(t);
+        let z = self.new_var(b, record)?;
+        match t {
+            Atom::Abs(e) => {
+                let y = self.var_of(e, record)?;
+                let _ = self.solver.add_constraint(constraints::absolute(y, z, self.tag)).post();
+            }
+            Atom::Times(a, c) => {
+                let (ya, yc) = (self.var_of(a, record)?, self.var_of(c, record)?);
+                let _ = self
+                    .solver
+                    .add_constraint(constraints::times(ya, yc, z, self.tag))
+                    .post();
+            }
+            Atom::Var(_) => unreachable!("an unknown is its own variable"),
+        }
+        self.made.push((t.clone(), z, b));
+        Ok(z)
+    }
+
+    /// `Σ a_k t_k + c` as Pumpkin terms and the constant moved to the right: `Σ a_k t_k ⋈ −c`.
+    fn terms(&mut self, e: &Cp, record: &str) -> Result<(Vec<AffineView<DomainId>>, i32), MathError> {
+        let mut out = Vec::with_capacity(e.terms.len());
+        for (a, t) in &e.terms {
+            let v = self.atom_var(t, record)?;
+            out.push(v.scaled(integer(*a, "the coefficient", record)?));
+        }
+        Ok((out, integer(-e.c, "the constant term", record)?))
+    }
 }
 
 impl Plan for PumpkinPlan {
@@ -120,7 +346,7 @@ impl Plan for PumpkinPlan {
             ));
         }
         let n = problem.n;
-        let x: Vec<Quad> = (0..n).map(Quad::var).collect();
+        let x: Vec<Cp> = (0..n).map(Cp::var).collect();
         let mut ev = problem.eval_at(&x);
         let relations = problem.relations(&mut ev)?;
 
@@ -133,8 +359,9 @@ impl Plan for PumpkinPlan {
         }
         for r in &relations {
             for g in &r.g.data {
-                if g.degree() == 1 && g.lin.len() == 1 && matches!(r.rel, Rel::LessEqual | Rel::Less) {
-                    let (i, a) = g.lin.iter().next().map(|(i, a)| (*i, *a)).expect("one term");
+                if let Some((i, a)) = g.single_var()
+                    && matches!(r.rel, Rel::LessEqual | Rel::Less)
+                {
                     let strict = if r.rel == Rel::Less { 1.0 } else { 0.0 };
                     // a x + c ≤ 0 (or < 0)
                     let limit = -g.c / a;
@@ -167,10 +394,17 @@ impl Plan for PumpkinPlan {
             vars.push(solver.new_bounded_integer(*lo as i32, *hi as i32));
         }
         let tag = solver.new_constraint_tag();
+        let mut cc = Compiler {
+            solver: &mut solver,
+            vars: vars.clone(),
+            bounds: bounds.clone(),
+            tag,
+            made: Vec::new(),
+        };
         let mut infeasible_constant = None;
         for r in &relations {
             for g in &r.g.data {
-                let (terms, rhs) = linear(g, &vars, &r.record)?;
+                let (terms, rhs) = cc.terms(g, &r.record)?;
                 if terms.is_empty() {
                     let holds = match r.rel {
                         Rel::LessEqual => 0 <= rhs,
@@ -184,19 +418,60 @@ impl Plan for PumpkinPlan {
                     continue;
                 }
                 let posted = match r.rel {
-                    Rel::LessEqual => solver
+                    Rel::LessEqual => cc
+                        .solver
                         .add_constraint(constraints::less_than_or_equals(terms, rhs, tag))
                         .post(),
-                    Rel::Less => solver.add_constraint(constraints::less_than(terms, rhs, tag)).post(),
-                    Rel::Equal => solver.add_constraint(constraints::equals(terms, rhs, tag)).post(),
-                    Rel::NotEqual => solver.add_constraint(constraints::not_equals(terms, rhs, tag)).post(),
+                    Rel::Less => cc.solver.add_constraint(constraints::less_than(terms, rhs, tag)).post(),
+                    Rel::Equal => cc.solver.add_constraint(constraints::equals(terms, rhs, tag)).post(),
+                    Rel::NotEqual => cc
+                        .solver
+                        .add_constraint(constraints::not_equals(terms, rhs, tag))
+                        .post(),
                 };
                 if posted.is_err() {
                     infeasible_constant = Some(r.record.clone());
                 }
             }
         }
-        for c in problem.cumulatives(&mut ev)? {
+        for g in problem.globals(&mut ev)? {
+            let c = match g {
+                Global::Cumulative(c) => c,
+                Global::AllDifferent { vars: v, record } => {
+                    let all: Vec<DomainId> = v.iter().map(|i| vars[*i]).collect();
+                    if cc
+                        .solver
+                        .add_constraint(constraints::all_different(all, tag))
+                        .post()
+                        .is_err()
+                    {
+                        infeasible_constant = Some(record);
+                    }
+                    continue;
+                }
+                Global::Disjunctive {
+                    starts,
+                    durations,
+                    record,
+                } => {
+                    let mut tasks = Vec::with_capacity(starts.len());
+                    for (i, d) in starts.iter().zip(&durations) {
+                        tasks.push(ArgDisjunctiveTask {
+                            start_time: vars[*i],
+                            processing_time: integer(*d, "the duration", &record)?,
+                        });
+                    }
+                    if cc
+                        .solver
+                        .add_constraint(constraints::disjunctive_strict(tasks, tag))
+                        .post()
+                        .is_err()
+                    {
+                        infeasible_constant = Some(record);
+                    }
+                    continue;
+                }
+            };
             let ints = |v: &[f64], what: &str| -> Result<Vec<i32>, MathError> {
                 v.iter().map(|x| integer(*x, what, &c.record)).collect()
             };
@@ -204,7 +479,8 @@ impl Plan for PumpkinPlan {
             let demands = ints(&c.demands, "the demand")?;
             let capacity = integer(c.capacity, "the capacity", &c.record)?;
             let starts: Vec<DomainId> = c.starts.iter().map(|i| vars[*i]).collect();
-            if solver
+            if cc
+                .solver
                 .add_constraint(constraints::cumulative(starts, durations, demands, capacity, tag))
                 .post()
                 .is_err()
@@ -212,6 +488,19 @@ impl Plan for PumpkinPlan {
                 infeasible_constant = Some(c.record.clone());
             }
         }
+        // the objective as a variable o = f(x), made before the brancher so that it branches on every variable
+        let objective = problem.objective_at(&mut ev)?;
+        let goal = match objective.as_constant() {
+            Some(_) => None,
+            None => {
+                let (_, oid) = problem.objective.clone().expect("an objective");
+                let o = cc.new_var(cc.bounds_of(&objective), &oid)?;
+                let (mut with_o, rhs) = cc.terms(&objective, &oid)?;
+                with_o.push(o.scaled(-1));
+                let _ = cc.solver.add_constraint(constraints::equals(with_o, rhs, tag)).post();
+                Some(o)
+            }
+        };
         if let Some(record) = infeasible_constant {
             let mut out = Outputs {
                 status: Some("Unsatisfiable".into()),
@@ -224,47 +513,32 @@ impl Plan for PumpkinPlan {
         budget.check()?;
         let mut termination = TimeBudget::starting_now(Duration::from_secs(budget.max_run_seconds));
         let mut brancher = solver.default_brancher();
-        let objective = problem.objective_at(&mut ev)?;
         let read = |sol: &dyn Fn(DomainId) -> i32| vars.iter().map(|v| sol(*v) as f64).collect::<Vec<f64>>();
-        let (status, values) = if objective.as_constant().is_some() {
-            match solver.satisfy(&mut brancher, &mut termination) {
+        let (status, values) = match goal {
+            None => match solver.satisfy(&mut brancher, &mut termination) {
                 SatisfactionResult::Satisfiable(s) => {
                     let sol = s.solution();
                     ("Satisfiable", Some(read(&|v| sol.get_integer_value(v))))
                 }
                 SatisfactionResult::Unsatisfiable(_, _) => ("Unsatisfiable", None),
                 SatisfactionResult::Unknown(_, _) => ("Unknown", None),
-            }
-        } else {
-            let (_, oid) = problem.objective.clone().expect("an objective");
-            let (terms, rhs) = linear(&objective, &vars, &oid)?;
-            let reach: i64 = objective
-                .lin
-                .iter()
-                .map(|(i, a)| (a.abs() * bounds[*i].0.abs().max(bounds[*i].1.abs())) as i64)
-                .sum::<i64>()
-                + rhs.unsigned_abs() as i64;
-            let reach =
-                i32::try_from(reach).map_err(|_| MathError::at("objective beyond the 32-bit integers", &oid))?;
-            let o = solver.new_bounded_integer(-reach, reach);
-            // o = Σ a_i x_i + c
-            let mut with_o = terms;
-            with_o.push(o.scaled(-1));
-            let _ = solver.add_constraint(constraints::equals(with_o, rhs, tag)).post();
-            let direction = match problem.objective.as_ref().map(|(s, _)| *s) {
-                Some(Sense::Maximize) => OptimisationDirection::Maximise,
-                _ => OptimisationDirection::Minimise,
-            };
-            let callback = |_: &Solver, _: SolutionReference, _: &_| {};
-            match solver.optimise(
-                &mut brancher,
-                &mut termination,
-                LinearSatUnsat::new(direction, o, callback),
-            ) {
-                OptimisationResult::Optimal(sol) => ("Optimal", Some(read(&|v| sol.get_integer_value(v)))),
-                OptimisationResult::Satisfiable(sol) => ("Satisfiable", Some(read(&|v| sol.get_integer_value(v)))),
-                OptimisationResult::Unsatisfiable => ("Unsatisfiable", None),
-                OptimisationResult::Unknown => ("Unknown", None),
+            },
+            Some(o) => {
+                let direction = match problem.objective.as_ref().map(|(s, _)| *s) {
+                    Some(Sense::Maximize) => OptimisationDirection::Maximise,
+                    _ => OptimisationDirection::Minimise,
+                };
+                let callback = |_: &Solver, _: SolutionReference, _: &_| {};
+                match solver.optimise(
+                    &mut brancher,
+                    &mut termination,
+                    LinearSatUnsat::new(direction, o, callback),
+                ) {
+                    OptimisationResult::Optimal(sol) => ("Optimal", Some(read(&|v| sol.get_integer_value(v)))),
+                    OptimisationResult::Satisfiable(sol) => ("Satisfiable", Some(read(&|v| sol.get_integer_value(v)))),
+                    OptimisationResult::Unsatisfiable => ("Unsatisfiable", None),
+                    OptimisationResult::Unknown => ("Unknown", None),
+                }
             }
         };
         match values {

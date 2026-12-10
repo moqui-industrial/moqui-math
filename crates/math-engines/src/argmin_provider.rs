@@ -336,13 +336,13 @@ fn residuals_of(problem: &Problem<'_, '_>) -> Option<OperandRef> {
     if ty != "TtTensorPow" {
         return None;
     }
-    // `E²` (superscript) is base `TotSingle` and exponent `TotParameter`; `E^{2}` is `TotLeft` and `TotRight`
-    let exponent = role(&pow, "TotParameter").or_else(|| role(&pow, "TotRight"))?;
+    // `E²` and `E^{2}`: base `TotSingle`, exponent `TotParameter` (Language.md 8.4)
+    let exponent = role(&pow, "TotParameter")?;
     let mut ev = problem.eval_at::<f64>(&vec![0.0; problem.n]);
     if ev.operand(&exponent).ok()?.data != [2.0] {
         return None;
     }
-    let (ty, norm) = tr(&role(&pow, "TotSingle").or_else(|| role(&pow, "TotLeft"))?)?;
+    let (ty, norm) = tr(&role(&pow, "TotSingle")?)?;
     let order = view.operands(&norm).iter().find_map(|o| match &o.operand {
         Operand::Enum(e) => Some(e.clone()),
         _ => None,

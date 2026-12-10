@@ -127,6 +127,8 @@ impl SeedVocabulary {
             ("cos", "TtTensorCos"),
             ("sin", "TtTensorSin"),
             ("cumulative", "TtCumulative"),
+            ("all_different", "TtAllDifferent"),
+            ("disjunctive", "TtDisjunctive"),
         ];
         for (alias, enum_id) in pairs {
             self.aliases.insert(alias.to_string(), enum_id.to_string());

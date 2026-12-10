@@ -624,6 +624,104 @@ fn cumulative_with_data_of_another_length_is_an_error_not_a_panic() {
     assert_eq!(err.record.as_deref(), Some("Scheduling_resource"));
 }
 
+/// Phase 3, 2-ter f: `all_different` on four workers' tasks, weighted: the brute force over the 24 permutations with
+/// a₁ ≥ 2 gives 21 at (2, 1, 3, 4).
+#[test]
+fn pumpkin_all_different_assignment_is_21_at_2_1_3_4() {
+    let src = "definition Assign : Cp, Optimisation
+
+  let W = {w1, w2, w3, w4}
+  let c ∈ ℤ₊^W
+
+  min_{a ∈ ℤ^W, 1 ≤ a ≤ 4}  Σ_{w∈W} c_w a_w
+  s.t.
+    first:     a_{w1} ≥ 2
+    distinct:  all_different(a)
+
+model assign ≔ Assign solved by ConstraintProgramming
+  where c = (4, 3, 2, 1)
+";
+    let out = run_on("MmsmPumpkin", src, Inputs::default(), &["a"]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Optimal"), "{:?}", out.messages);
+    assert_eq!(scalar(&out, "objective"), 21.0);
+    assert_eq!(out.tensors["a"].data, vec![2.0, 1.0, 3.0, 4.0]);
+}
+
+/// `disjunctive`: three tasks of 3, 2 and 4 on one machine end at 9, one after another.
+#[test]
+fn pumpkin_disjunctive_tasks_do_not_overlap_and_end_at_9() {
+    let src = "definition Machine : Cp, Optimisation
+
+  let T = {A, B, C}
+  let d ∈ ℤ₊^T
+
+  min_{s ∈ ℤ^T, 0 ≤ s ≤ 20, e ∈ ℤ, 0 ≤ e ≤ 30}  e
+  s.t.
+    ends:    s_t + d_t ≤ e        ∀ t ∈ T
+    single:  disjunctive(s; duration = d)
+
+model machine ≔ Machine solved by ConstraintProgramming
+  where d = (3, 2, 4)
+";
+    let out = run_on("MmsmPumpkin", src, Inputs::default(), &["s", "e"]).unwrap();
+    assert_eq!(scalar(&out, "objective"), 9.0, "{:?}", out.messages);
+    let s = &out.tensors["s"].data;
+    let d = [3.0, 2.0, 4.0];
+    for i in 0..3 {
+        for j in i + 1..3 {
+            assert!(s[i] + d[i] <= s[j] || s[j] + d[j] <= s[i], "{s:?}");
+        }
+    }
+    let err = run_on("MmsmClarabel", src, Inputs::default(), &[]).unwrap_err();
+    assert!(err.message.contains("TtDisjunctive"), "{err:?}");
+}
+
+/// Products and absolute values of integer unknowns get auxiliary variables: x y = 12 with |x − y| least is a pair
+/// of neighbours, 3 and 4; x² + y² = 25 on ℕ with x > y is (4, 3). `e^` is refused at compile, a power that is not
+/// whole at the run.
+#[test]
+fn pumpkin_takes_products_and_absolute_values_of_the_unknowns() {
+    let src = "definition Factor : Cp, Optimisation
+
+  min_{x, y ∈ ℤ}  |x − y|
+  s.t.
+    xrange:   1 ≤ x ≤ 12
+    range:    −12 ≤ y ≤ 12
+    product:  x y = 12
+
+model factor ≔ Factor solved by ConstraintProgramming
+";
+    let out = run_on("MmsmPumpkin", src, Inputs::default(), &[]).unwrap();
+    let (x, y) = (scalar(&out, "x"), scalar(&out, "y"));
+    assert_eq!((x * y, (x - y).abs()), (12.0, 1.0), "({x}, {y}) {:?}", out.messages);
+    assert_eq!(scalar(&out, "objective"), 1.0);
+    let squares = "definition Squares : Cp, Optimisation
+
+  min_{x, y ∈ ℤ}  0
+  s.t.
+    xrange:  0 ≤ x ≤ 5
+    yrange:  0 ≤ y ≤ 5
+    circle:  x² + y² = 25
+    order:   x > y
+    inside:  x y ≥ 1
+
+model squares ≔ Squares solved by ConstraintProgramming
+";
+    let out = run_on("MmsmPumpkin", squares, Inputs::default(), &[]).unwrap();
+    assert_eq!((scalar(&out, "x"), scalar(&out, "y")), (4.0, 3.0), "{:?}", out.messages);
+    let exp = src.replace("x y = 12", "e^{x} ≤ 12");
+    let err = run_on("MmsmPumpkin", &exp, Inputs::default(), &[]).unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err:?}");
+    assert!(err.message.contains("TtTensorExp"), "{err:?}");
+    let root = src.replace("x y = 12", "x^{0.5} ≤ 3");
+    let err = run_on("MmsmPumpkin", &root, Inputs::default(), &[]).unwrap_err();
+    assert!(
+        err.message
+            .contains("Pumpkin takes whole powers of the unknowns: given 0.5"),
+        "{err:?}"
+    );
+}
+
 // ── diffsol ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const OSCILLATOR: &str = "definition Oscillator \"Damped oscillator\" : ODEs, Analysis

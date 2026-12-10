@@ -52,6 +52,23 @@ pub struct Relation<T> {
     pub record: String,
 }
 
+/// A global constraint of the model (Language.md 8.5), which only a CP engine takes.
+#[derive(Debug, Clone)]
+pub enum Global {
+    Cumulative(Cumulative),
+    /// `all_different(x)`: the variables of the unknown `x`.
+    AllDifferent {
+        vars: Vec<usize>,
+        record: String,
+    },
+    /// `disjunctive(start; duration = d)`: the start times are unknowns, the durations data.
+    Disjunctive {
+        starts: Vec<usize>,
+        durations: Vec<f64>,
+        record: String,
+    },
+}
+
 /// `cumulative(start; duration, demand, capacity)`: the start times are unknowns (variables `starts`), the rest data.
 #[derive(Debug, Clone)]
 pub struct Cumulative {
@@ -215,9 +232,23 @@ impl<'v, 'a> Problem<'v, 'a> {
         Ok(out)
     }
 
-    /// The `cumulative` constraints, read and checked: one start time per task, as many durations and demands,
-    /// all of them known non-negative numbers.
-    pub fn cumulatives<T: Elem>(&self, ev: &mut Eval<'_, '_, T>) -> Result<Vec<Cumulative>, MathError> {
+    /// The variables of the unknown that operand `role` of `id` names, `None` when it names no unknown.
+    fn unknown_vars(&self, id: &str, role: &str) -> Option<Vec<usize>> {
+        let op = self.view.operands(id).iter().find(|o| o.role == role)?.clone();
+        let u = match &op.operand {
+            Operand::Tensor(t) | Operand::Vector(t) | Operand::Parameter(t) => {
+                self.unknowns.iter().find(|u| &u.record == t)
+            }
+            _ => None,
+        }?;
+        let size: usize = u.shape.iter().product();
+        Some((u.offset..u.offset + size).collect())
+    }
+
+    /// The global constraints, read and checked. `cumulative`: one start time per task, as many durations and
+    /// demands, all of them known non-negative numbers; `disjunctive` the same without demands and capacity;
+    /// `all_different` an unknown.
+    pub fn globals<T: Elem>(&self, ev: &mut Eval<'_, '_, T>) -> Result<Vec<Global>, MathError> {
         let mut out = Vec::new();
         for id in &self.globals {
             let ty = self
@@ -226,16 +257,72 @@ impl<'v, 'a> Problem<'v, 'a> {
                 .and_then(|a| a.get("transformationTypeEnumId"))
                 .cloned()
                 .unwrap_or_default();
-            if ty != "TtCumulative" {
-                return Err(MathError::coded(
-                    "E013",
-                    text!(
-                        "global constraint of type ${operation} not supported (Transformation ${id})",
-                        operation = ty,
-                        id
-                    ),
-                    id,
-                ));
+            match ty.as_str() {
+                "TtCumulative" => {}
+                "TtAllDifferent" => {
+                    let vars = self.unknown_vars(id, "TotSingle").ok_or_else(|| {
+                        MathError::at("all_different: the argument must be an unknown of the model", id)
+                    })?;
+                    out.push(Global::AllDifferent {
+                        vars,
+                        record: id.clone(),
+                    });
+                    continue;
+                }
+                "TtDisjunctive" => {
+                    let starts = self
+                        .unknown_vars(id, "TotSingle")
+                        .ok_or_else(|| MathError::at("disjunctive: the starts must be an unknown of the model", id))?;
+                    let op = self
+                        .view
+                        .operands(id)
+                        .iter()
+                        .find(|o| o.role == "TotDuration")
+                        .cloned()
+                        .ok_or_else(|| {
+                            MathError::at(
+                                text!("disjunctive: the role ${role} is missing", role = "TotDuration"),
+                                id,
+                            )
+                        })?;
+                    let durations = ev
+                        .operand(&op)?
+                        .data
+                        .iter()
+                        .map(|x| {
+                            x.as_constant().filter(|v| v.is_finite() && *v >= 0.0).ok_or_else(|| {
+                                MathError::at(text!("disjunctive: ${role} must be data ≥ 0", role = "TotDuration"), id)
+                            })
+                        })
+                        .collect::<Result<Vec<f64>, _>>()?;
+                    if durations.len() != starts.len() {
+                        return Err(MathError::at(
+                            text!(
+                                "disjunctive: ${starts} starts and ${durations} durations: there must be one of each per task",
+                                starts = starts.len(),
+                                durations = durations.len()
+                            ),
+                            id,
+                        ));
+                    }
+                    out.push(Global::Disjunctive {
+                        starts,
+                        durations,
+                        record: id.clone(),
+                    });
+                    continue;
+                }
+                _ => {
+                    return Err(MathError::coded(
+                        "E013",
+                        text!(
+                            "global constraint of type ${operation} not supported (Transformation ${id})",
+                            operation = ty,
+                            id
+                        ),
+                        id,
+                    ));
+                }
             }
             let ops = self.view.operands(id).to_vec();
             let role = |r: &str| {
@@ -287,13 +374,13 @@ impl<'v, 'a> Problem<'v, 'a> {
                     id,
                 ));
             }
-            out.push(Cumulative {
+            out.push(Global::Cumulative(Cumulative {
                 starts,
                 durations,
                 demands,
                 capacity,
                 record: id.clone(),
-            });
+            }));
         }
         Ok(out)
     }

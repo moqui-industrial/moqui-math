@@ -2494,7 +2494,12 @@ impl<'a> Lowerer<'a> {
                 if matches!(left, ExprAst::Ident { name, .. } if name == "e" && !self.d().syms.contains_key("e")) {
                     return self.op(id, parent, "TtTensorExp", vec![("TotSingle", Arg::Expr(right))]);
                 }
-                match const_num(right) {
+                // `x^{0.5}`: the exponent in braces is the number it holds, as `x²` (Language.md 8.4)
+                let exponent = match right {
+                    ExprAst::SetLit { items, .. } if items.len() == 1 => &items[0],
+                    _ => right,
+                };
+                match const_num(exponent) {
                     Some(p) => self.op(
                         id,
                         parent,

@@ -98,6 +98,8 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
             &[&["TotQueryTensor"], &["TotMaskTensor"], PARAMETER],
         ),
         "TtCumulative" => (&[SINGLE, &["TotDuration"], &["TotDemand"], &["TotCapacity"]], &[]),
+        "TtAllDifferent" => (&[SINGLE], &[]),
+        "TtDisjunctive" => (&[SINGLE, &["TotDuration"]], &[]),
         _ => return None,
     })
 }

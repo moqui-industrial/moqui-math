@@ -108,8 +108,9 @@ pub fn cone_of(view: &ModelView<'_>, ev: &mut Eval<'_, '_, Quad>, id: &str) -> R
             let Some(("TtTensorPow", p)) = kind(view, f) else {
                 return Err(not_a_cone(form()));
             };
-            let base = role(view, &p, "TotLeft").ok_or_else(|| not_a_cone(form()))?;
-            let exponent = role(view, &p, "TotRight").ok_or_else(|| not_a_cone(form()))?;
+            // a^{α}: the base `TotSingle` and the exponent `TotParameter` (`PowExponent`, Language.md 8.4)
+            let base = role(view, &p, "TotSingle").ok_or_else(|| not_a_cone(form()))?;
+            let exponent = role(view, &p, "TotParameter").ok_or_else(|| not_a_cone(form()))?;
             let alpha = scalar(ev.operand(&exponent)?)
                 .and_then(|q| q.as_constant())
                 .filter(|a| *a > 0.0 && *a < 1.0)
