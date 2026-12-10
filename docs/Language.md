@@ -72,7 +72,7 @@ load_line    = load { "," load } [ quantifier ] NL ;
 load         = target "←" string [ "[" string "]" ] ;
 target       = ident [ superscript ] ;
 
-stmt         = let | define | objective | constraints | forall | equation | opaque ;
+stmt         = let | define | objective | constraints | forall | equation | event | opaque ;
 let          = "let" decl { "," decl } [ quantifier ] NL
              | "let" ident_list "be" be_kind NL ;
 be_kind      = "coordinate" ( "system" | "systems" )
@@ -90,6 +90,7 @@ forall       = "∀" ident "∈" ident ":" NL INDENT { stmt } DEDENT ;
 equation     = relation { "," relation } [ "in" set_expr ] NL
              | relation "on" ident { "," relation "on" ident } NL
              | ident "empty" NL ;
+event        = "stop" "when" relation NL ;
 opaque       = ident ":" domain "→" domain "implemented" "by" string [ "(" ident ")" ] NL ;
 
 graph        = "graph" ident [ string ] NL INDENT { vertex_set | edge_line | attribute } DEDENT ;
@@ -601,6 +602,12 @@ attributes, and comments, do not count).
   scalar is `M003`. At the run there must be as many algebraic equations as algebraic variables, and the method must
   be implicit (`OdeBdf`, `OdeSdirk`): the system is `M ẏ = f(y, t)` with the mass M = diag(1, …, 1, 0, …, 0), one 0 per
   algebraic variable; `OdeRungeKutta` refuses it.
+- **Events** (phase 3, 2-ter g). In a definition of equations `ẋ = …`, the statement `stop when a = b` (`stop`
+  and `when` are words of the statement only) is an event: a `TtEquality` `<Def>_event_<n>` with the purpose
+  `TpPredicate`, linked as `MmdpEvent`. The integration stops the first time `a − b` crosses 0; the samples are those of
+  the grid up to that time, followed by the time itself when it is not on the grid, and the status is `Stopped`
+  instead of `Solved` (a message names the event and the time). Several events stop at the first one met. Only `=`
+  is an event: another relation is an operation the engine does not run (`E013`).
 - A model without `solved by` is run as `MmsmDirect`. `solved by` may name an engine (`solved by Clarabel` →
   `MmsmClarabel`): the `<method-engine>` table maps each engine to itself, so the model runs on that engine with its
   default solver: argmin's is L-BFGS (as `QuasiNewton`), diffsol's is BDF (as `OdeBdf`); Pumpkin's models are checked

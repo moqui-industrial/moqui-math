@@ -170,6 +170,11 @@ pub enum StmtAst {
         domain: Option<ExprAst>,
         span: Span,
     },
+    /// `stop when a = b`: an event that ends the integration (Language.md 8.5).
+    Event {
+        relation: ExprAst,
+        span: Span,
+    },
     /// `u = v on Γ_a, u = 0 on Γ_b, Γ_c empty`: one condition per patch.
     PatchConditions {
         conditions: Vec<PatchConditionAst>,

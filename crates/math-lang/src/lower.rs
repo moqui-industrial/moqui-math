@@ -291,6 +291,8 @@ struct DefInfo {
     model_type: Option<String>,
     constraints: usize,
     equations: usize,
+    /// Events `stop when …`, numbered as `<Def>_event_<n>`.
+    events: usize,
     /// ODE states in the order of the equations that give their derivative: (symbol, order of the derivative
     /// it stands for), `ẍ = …` giving `x` and `ẋ`.
     states: Vec<(String, usize)>,
@@ -688,6 +690,22 @@ impl<'a> Lowerer<'a> {
                     }
                     self.dm().links.push(Link::trans(&id, None));
                 }
+            }
+            StmtAst::Event { relation, span } => {
+                self.span = *span;
+                let n = {
+                    let d = self.dm();
+                    d.events += 1;
+                    d.events
+                };
+                let id = format!("{}_event_{n}", self.d().id);
+                let (_, idx) = self.node(relation, &id, None);
+                if let Some(i) = idx {
+                    self.set_attr(i, "purposeEnumId", "TpPredicate".into());
+                }
+                self.dm()
+                    .links
+                    .push(Link::purposed("MmdtTransformation", "MmdpEvent", "transformationId", &id));
             }
             StmtAst::PatchConditions { conditions, span } => {
                 self.span = *span;

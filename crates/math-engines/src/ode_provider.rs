@@ -105,6 +105,8 @@ pub struct OdeSystem {
     pub time: (String, f64, f64),
     /// The states that are differential, the first ones; the others are algebraic.
     pub differential: usize,
+    /// The events `stop when a = b` (`MmdpEvent`): the two sides and the record.
+    pub events: Vec<(crate::model::OperandRef, crate::model::OperandRef, String)>,
 }
 
 enum Derivative {
@@ -247,6 +249,29 @@ impl OdeSystem {
             ));
         }
         derivative.extend(residuals);
+        // the events `stop when a = b` (Language.md 8.5): a root of a − b
+        let mut events = Vec::new();
+        for id in view.linked("MmdpEvent", "transformationId") {
+            let ty = view
+                .transformation(&id)
+                .and_then(|a| a.get("transformationTypeEnumId"))
+                .cloned()
+                .unwrap_or_default();
+            let ops = view.operands(&id);
+            let side = |r: &str| ops.iter().find(|o| o.role.starts_with(r)).cloned();
+            match (ty.as_str(), side("TotLeft"), side("TotRight")) {
+                ("TtEquality", Some(a), Some(b)) => events.push((a, b, id.clone())),
+                _ => {
+                    return Err(MathError::at(
+                        text!(
+                            "an event is `stop when a = b`: ${operation} is not an equality",
+                            operation = ty
+                        ),
+                        &id,
+                    ));
+                }
+            }
+        }
         let mut derivative_nodes = Vec::new();
         if let Some(ts) = view.ir.entities.get("moqui.math.Transformation") {
             for id in ts.keys() {
@@ -285,11 +310,29 @@ impl OdeSystem {
             derivative_nodes,
             time: (t.record.clone(), t0, t1),
             differential,
+            events,
         })
     }
 
-    /// `dy/dt` at `(t, y)`, in the element type of the caller.
-    fn rhs<T: Elem>(&self, ev: &mut Eval<'_, '_, T>, t: f64, y: &[T]) -> Result<Vec<T>, MathError> {
+    /// `a − b` of each event at `(t, y)`; with no event one value that is never 0, as diffsol wants a root function.
+    fn roots(&self, ev: &mut Eval<'_, '_, f64>, t: f64, y: &[f64]) -> Result<Vec<f64>, MathError> {
+        if self.events.is_empty() {
+            return Ok(vec![1.0]);
+        }
+        self.set_point(ev, t, y);
+        let mut out = Vec::with_capacity(self.events.len());
+        for (a, b, id) in &self.events {
+            let (a, b) = (ev.operand(a)?, ev.operand(b)?);
+            match (a.data.as_slice(), b.data.as_slice()) {
+                ([a], [b]) => out.push(a - b),
+                _ => return Err(MathError::at("an event compares two scalars", id)),
+            }
+        }
+        Ok(out)
+    }
+
+    /// The values of `t`, the states and the derivatives they stand for, as the overrides of a walk.
+    fn set_point<T: Elem>(&self, ev: &mut Eval<'_, '_, T>, t: f64, y: &[T]) {
         ev.clear();
         ev.overrides.clear();
         ev.overrides.insert(self.time.0.clone(), Tens::scalar(T::constant(t)));
@@ -301,6 +344,11 @@ impl OdeSystem {
         for (node, i) in &self.derivative_nodes {
             ev.overrides.insert(node.clone(), Tens::scalar(y[*i].clone()));
         }
+    }
+
+    /// `dy/dt` at `(t, y)`, in the element type of the caller.
+    fn rhs<T: Elem>(&self, ev: &mut Eval<'_, '_, T>, t: f64, y: &[T]) -> Result<Vec<T>, MathError> {
+        self.set_point(ev, t, y);
         let mut dy = Vec::with_capacity(y.len());
         for d in &self.derivative {
             match d {
@@ -337,13 +385,22 @@ impl OdeSystem {
     }
 }
 
-/// Steps `solver` to the end of the interval and samples the solution at `ts`.
+/// The solution at the sample times, and where an event stopped it.
+struct Sampled {
+    ts: Vec<f64>,
+    ys: Vec<Vec<f64>>,
+    /// The time and the index of the event that stopped the integration.
+    stop: Option<(f64, usize)>,
+}
+
+/// Steps `solver` to the end of the interval and samples the solution at `ts`; an event (a root) stops it, the
+/// samples then being those up to its time, and the time itself.
 fn sample<'a, Eqn, S>(
     mut solver: S,
     ts: &[f64],
     budget: &RunBudget,
     error: &RefCell<Option<MathError>>,
-) -> Result<Vec<Vec<f64>>, MathError>
+) -> Result<Sampled, MathError>
 where
     Eqn: diffsol::OdeEquations<T = f64> + 'a,
     S: OdeSolverMethod<'a, Eqn>,
@@ -364,7 +421,12 @@ where
             return Err(e);
         }
         let now = solver.state().t;
-        while out.len() < ts.len() && ts[out.len()] <= now {
+        // a root: the samples up to it, then its own time (the state is past it, interpolated back)
+        let until = match reason {
+            OdeSolverStopReason::RootFound(t, _) => t,
+            _ => now,
+        };
+        while out.len() < ts.len() && ts[out.len()] <= until {
             let t = ts[out.len()];
             let y = if t == now {
                 solver.state().y.clone_as_vec()
@@ -373,6 +435,18 @@ where
             };
             out.push(y);
         }
+        if let OdeSolverStopReason::RootFound(t, i) = reason {
+            let mut times = ts[..out.len()].to_vec();
+            if times.last() != Some(&t) {
+                out.push(solver.interpolate(t).map_err(fail)?.clone_as_vec());
+                times.push(t);
+            }
+            return Ok(Sampled {
+                ts: times,
+                ys: out,
+                stop: Some((t, i)),
+            });
+        }
         if matches!(reason, OdeSolverStopReason::TstopReached) || out.len() == ts.len() {
             break;
         }
@@ -380,7 +454,11 @@ where
     while out.len() < ts.len() {
         out.push(solver.state().y.clone_as_vec());
     }
-    Ok(out)
+    Ok(Sampled {
+        ts: ts.to_vec(),
+        ys: out,
+        stop: None,
+    })
 }
 
 impl Plan for DiffsolPlan {
@@ -453,6 +531,16 @@ impl Plan for DiffsolPlan {
             }
         };
         let init = |_p: &[f64], _t: f64, y: &mut [f64]| y.copy_from_slice(&y0);
+        // the events: a root function always, one that is never 0 when the model has none
+        let ev_r: RefCell<Eval<'_, '_, f64>> = RefCell::new(Eval::new(&view));
+        let nroots = system.events.len().max(1);
+        let root = |x: &[f64], _p: &[f64], t: f64, y: &mut [f64]| match system.roots(&mut ev_r.borrow_mut(), t, x) {
+            Ok(v) => y.copy_from_slice(&v),
+            Err(e) => {
+                error.borrow_mut().get_or_insert(e);
+                y.fill(1.0);
+            }
+        };
         let method = view.method.clone().unwrap_or_default();
         let fail = |e: diffsol::error::DiffsolError| MathError::new(format!("diffsol: {e}"));
         let max_steps = default("OdeMaxSteps")?.max(1.0) as usize;
@@ -504,13 +592,14 @@ impl Plan for DiffsolPlan {
             }};
         }
         let differential = system.differential;
-        let (ys, note) = if differential == n {
+        let (sampled, note) = if differential == n {
             integrate!(
                 OdeBuilder::<NalgebraMat<f64>>::new()
                     .t0(t0)
                     .rtol(rtol)
                     .atol([atol])
                     .rhs_implicit(rhs, jac)
+                    .root(root, nroots)
                     .init(init, n)
                     .build()
                     .map_err(fail)?
@@ -536,20 +625,23 @@ impl Plan for DiffsolPlan {
                     .rtol(rtol)
                     .atol([atol])
                     .rhs_implicit(rhs, jac)
+                    .root(root, nroots)
                     .mass(mass)
                     .init(init, n)
                     .build()
                     .map_err(fail)?
             )
         };
+        let Sampled { ts, ys, stop } = sampled;
+        let k = ts.len();
         let mut out = Outputs {
-            status: Some("Solved".into()),
+            status: Some(if stop.is_some() { "Stopped" } else { "Solved" }.into()),
             ..Default::default()
         };
         out.tensors.insert(
             "t".into(),
             TensorData {
-                shape: vec![count],
+                shape: vec![k],
                 data: ts,
             },
         );
@@ -557,7 +649,7 @@ impl Plan for DiffsolPlan {
             out.tensors.insert(
                 s.name(),
                 TensorData {
-                    shape: vec![count],
+                    shape: vec![k],
                     data: ys.iter().map(|y| y[i]).collect(),
                 },
             );
@@ -565,6 +657,11 @@ impl Plan for DiffsolPlan {
         out.messages.push(format!(
             "diffsol: {note}, rtol {rtol:e}, atol {atol:e}, {count} samples on [{t0}, {t1}]"
         ));
+        if let Some((t, i)) = stop {
+            let event = system.events.get(i).map(|e| e.2.clone()).unwrap_or_default();
+            out.messages
+                .push(format!("diffsol: stopped at t = {t} by the event {event}"));
+        }
         Ok(out)
     }
 }

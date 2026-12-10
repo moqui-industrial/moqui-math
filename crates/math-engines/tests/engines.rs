@@ -1176,6 +1176,48 @@ fn diffsol_robertson_dae_matches_the_published_values() {
     assert_eq!(algebraic.get("symbolicValue").map(String::as_str), Some("y₃"));
 }
 
+/// Phase 3, 2-ter g (3): `stop when x = 0.5` on ẋ = −x, x(0) = 1, stops at t = ln 2 with x = 0.5; the samples of
+/// the grid before it are kept. An event that never happens leaves the run `Solved`; another relation is refused.
+#[test]
+fn diffsol_event_stops_at_its_root() {
+    let src = "definition Decay : ODEs, Analysis
+
+  let t ∈ [0, 10]
+  let x ∈ ℝ
+
+  ẋ = −x
+  stop when x = 0.5
+
+model decay ≔ Decay solved by OdeBdf
+  starting from x = 1
+";
+    for method in ["OdeBdf", "OdeSdirk with OdeScheme = Esdirk34", "OdeRungeKutta"] {
+        let out = run_on("MmsmDiffsol", &src.replace("OdeBdf", method), Inputs::default(), &[]).unwrap();
+        assert_eq!(out.status.as_deref(), Some("Stopped"), "{method}: {:?}", out.messages);
+        let (t, x) = (&out.tensors["t"].data, &out.tensors["x"].data);
+        // the grid 0, 0.1, …, 0.6, then the root
+        assert_eq!(t.len(), 8, "{method}: {t:?}");
+        let (tr, xr) = (t[7], x[7]);
+        assert!(
+            (tr - 2f64.ln()).abs() < 1e-6 && (xr - 0.5).abs() < 1e-6,
+            "{method}: ({tr}, {xr})"
+        );
+        assert!((x[5] - (-0.5f64).exp()).abs() < 1e-6, "{method}: {x:?}");
+        assert!(
+            out.messages.iter().any(|m| m.contains("by the event Decay_event_1")),
+            "{:?}",
+            out.messages
+        );
+    }
+    let never = src.replace("stop when x = 0.5", "stop when x = 2");
+    let out = run_on("MmsmDiffsol", &never, Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Solved"));
+    assert_eq!(out.tensors["t"].data.len(), 101);
+    let below = src.replace("stop when x = 0.5", "stop when x ≤ 0.5");
+    let err = run_on("MmsmDiffsol", &below, Inputs::default(), &[]).unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err:?}");
+}
+
 #[test]
 fn diffsol_dae_refusals() {
     let rk = ROBERTSON_DAE.replace("solved by OdeBdf", "solved by OdeRungeKutta");

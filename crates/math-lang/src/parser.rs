@@ -595,6 +595,16 @@ impl<'a> Parser<'a> {
                 self.parse_constraints_body(sp)
             }
             TokenKind::Forall => self.parse_forall(),
+            // `stop when a = b` (Language.md 8.5): `stop` and `when` are words of this statement only
+            TokenKind::Ident(s)
+                if s == "stop" && matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::Ident(w)) if w == "when") =>
+            {
+                self.advance();
+                self.advance();
+                let relation = self.parse_expr(0);
+                self.sync_to_newline();
+                Some(StmtAst::Event { relation, span: sp })
+            }
             _ => self.parse_define_or_equation_or_opaque(),
         }
     }

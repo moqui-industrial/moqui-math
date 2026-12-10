@@ -232,6 +232,9 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                 infer_expr(r, scope, file, vocab, diags);
             }
         }
+        StmtAst::Event { relation, .. } => {
+            infer_expr(relation, scope, file, vocab, diags);
+        }
         StmtAst::PatchConditions { conditions, .. } => {
             for c in conditions {
                 if let Some(r) = &c.relation {

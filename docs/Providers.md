@@ -164,7 +164,9 @@ error estimate) and `MmsmOdeRungeKutta` (Tsitouras 5(4)); diffsol
 `TtTimeDerivative`); a derivative of order k becomes the states `x, ẋ, …`. An equation without a time derivative is
 algebraic (Language.md 8.6): its residual left − right is a row of `M ẏ = f(y, t)`, with the algebraic variables
 (`MmdpAlgebraicVars`) after the states and the mass M = diag(1, …, 1, 0, …, 0); BDF and SDIRK take it, Runge-Kutta
-refuses it, and the algebraic equations must be as many as the algebraic variables. The right side is the DAG on `f64`, the
+refuses it, and the algebraic equations must be as many as the algebraic variables. An event `stop when a = b`
+(`MmdpEvent`) is a root of a − b given to diffsol's root finding with every method: at the first one the integration
+stops, the samples being those of the grid up to its time and the time itself, status `Stopped`. The right side is the DAG on `f64`, the
 Jacobian-vector product is exact (dual numbers). `t` and its interval come from `let t ∈ [t₀, t₁]`; the initial
 state from `starting from`. Settings `OdeRelTol`, `OdeAbsTol`, `OdeSampleCount` (samples equally spaced on the
 interval), `OdeScheme`, `OdeMaxSteps` (the steps after which an integrator gives up: diffsol's own limit, 5000, is
