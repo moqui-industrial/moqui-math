@@ -63,6 +63,7 @@ pub enum TokenKind {
     Forall,     // ∀ / forall
     Sum,        // Σ / sum
     Prod,       // Π / prod
+    Integral,   // ∫ / integral
     LeftArrow,  // ← / <-
     RightArrow, // →
     MapsTo,     // ↦ / |->
@@ -413,6 +414,11 @@ impl<'a> Lexer<'a> {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::Prod, sp);
+                }
+                '∫' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Integral, sp);
                 }
                 '←' => {
                     let sp = self.span();
@@ -927,6 +933,7 @@ impl<'a> Lexer<'a> {
             "forall" => TokenKind::Forall,
             "sum" => TokenKind::Sum,
             "prod" => TokenKind::Prod,
+            "integral" => TokenKind::Integral,
             "outer" => TokenKind::Outer,
             "hadamard" => TokenKind::Hadamard,
             "dot" => {

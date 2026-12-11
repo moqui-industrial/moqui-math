@@ -42,6 +42,7 @@ impl MathProvider for DiffsolProvider {
             "TtTensorSin",
             "TtTensorTanh",
             "TtTensorAbs",
+            "TtIntegral",
         ]
     }
 
@@ -107,6 +108,17 @@ pub struct OdeSystem {
     pub differential: usize,
     /// The events `stop when a = b` (`MmdpEvent`): the two sides and the record.
     pub events: Vec<(crate::model::OperandRef, crate::model::OperandRef, String)>,
+    /// The integrals `J ≔ ∫_a^b e dt` (`TtIntegral`): each a quadrature state `q̇ = e` after the others.
+    pub integrals: Vec<Integral>,
+}
+
+/// `J ≔ ∫_a^b e dt`: the symbol, the integrand, the limits and the record.
+pub struct Integral {
+    pub name: String,
+    integrand: crate::model::OperandRef,
+    lower: crate::model::OperandRef,
+    upper: crate::model::OperandRef,
+    pub id: String,
 }
 
 enum Derivative {
@@ -304,6 +316,42 @@ impl OdeSystem {
                 &t.record,
             ));
         }
+        // the integrals `J ≔ ∫_a^b e dt` over `t` (Language.md 8.6)
+        let mut integrals = Vec::new();
+        for id in view.linked_transformations() {
+            let Some(attrs) = view.transformation(&id) else {
+                continue;
+            };
+            if attrs.get("transformationTypeEnumId").map(String::as_str) != Some("TtIntegral") {
+                continue;
+            }
+            let ops = view.operands(&id);
+            let role = |r: &str| ops.iter().find(|o| o.role == r).cloned();
+            let (Some(integrand), Some(variable), Some(lower), Some(upper)) = (
+                role("TotSingle"),
+                role("TotVariable"),
+                role("TotLowerLimit"),
+                role("TotUpperLimit"),
+            ) else {
+                return Err(MathError::at(
+                    "an integral has an integrand, a variable and two limits",
+                    &id,
+                ));
+            };
+            if !matches!(&variable.operand, Operand::Parameter(r) if *r == t.record) {
+                return Err(MathError::at(
+                    "diffsol integrates over the independent variable `t` only: write `dt`",
+                    &id,
+                ));
+            }
+            integrals.push(Integral {
+                name: attrs.get("symbol").cloned().unwrap_or_else(|| id.clone()),
+                integrand,
+                lower,
+                upper,
+                id: id.clone(),
+            });
+        }
         Ok(Self {
             states,
             derivative,
@@ -311,6 +359,7 @@ impl OdeSystem {
             time: (t.record.clone(), t0, t1),
             differential,
             events,
+            integrals,
         })
     }
 
@@ -349,7 +398,32 @@ impl OdeSystem {
         }
     }
 
-    /// `dy/dt` at `(t, y)`, in the element type of the caller.
+    /// The integrands at `(t, y)`: the derivatives of the quadrature states.
+    fn integrands<T: Elem>(
+        &self,
+        ev: &mut Eval<'_, '_, T>,
+        t: f64,
+        y: &[T],
+        extra: &[(String, T)],
+    ) -> Result<Vec<T>, MathError> {
+        self.set_point(ev, t, y, extra);
+        let mut out = Vec::with_capacity(self.integrals.len());
+        for q in &self.integrals {
+            let v = ev.operand(&q.integrand)?;
+            if v.data.len() != 1 {
+                return Err(MathError::at(
+                    text!(
+                        "an integrand of shape ${shape}: diffsol integrates a scalar",
+                        shape = format!("{:?}", v.shape)
+                    ),
+                    &q.id,
+                ));
+            }
+            out.push(v.data[0].clone());
+        }
+        Ok(out)
+    }
+
     /// `dy/dt` at `(t, y)`; `extra` gives values in place of records (a parameter carrying a sensitivity direction).
     fn rhs<T: Elem>(
         &self,
@@ -567,6 +641,42 @@ impl Plan for DiffsolPlan {
         }
         let m = params.len();
         let big = n * (1 + m);
+        // the integrals: a quadrature state each after the sensitivities, their limits on the samples
+        let nq = system.integrals.len();
+        let total = big + nq;
+        let mut limits = Vec::with_capacity(nq);
+        for q in &system.integrals {
+            let mut ev = Eval::<f64>::new(&view);
+            let mut limit = |o: &crate::model::OperandRef| -> Result<f64, MathError> {
+                let v = ev.operand(o)?;
+                match v.data.as_slice() {
+                    [x] => Ok(*x),
+                    _ => Err(MathError::at("a limit of an integral is a scalar", &q.id)),
+                }
+            };
+            let (a, b) = (limit(&q.lower)?, limit(&q.upper)?);
+            if !(t0 <= a && a <= b && b <= t1) {
+                return Err(MathError::at(
+                    text!(
+                        "the limits of `${name}` are ${from} and ${to}: they must lie in order in the interval of `t`, [${start}, ${end}]",
+                        name = q.name.clone(),
+                        from = a,
+                        to = b,
+                        start = t0,
+                        end = t1
+                    ),
+                    &q.id,
+                ));
+            }
+            limits.push((a, b));
+        }
+        let mut grid = ts.clone();
+        for (a, b) in &limits {
+            grid.push(*a);
+            grid.push(*b);
+        }
+        grid.sort_by(f64::total_cmp);
+        grid.dedup();
         // the parameters as duals: 1 along the sensitivity of block j
         let along = |j: Option<usize>| -> Vec<(String, Dual)> {
             params
@@ -594,9 +704,16 @@ impl Plan for DiffsolPlan {
             y.fill(f64::NAN);
         };
         let rhs = |x: &[f64], _p: &[f64], t: f64, y: &mut [f64]| {
+            // the quadrature states: q̇ = e
+            if nq > 0 {
+                match system.integrands(&mut ev_f.borrow_mut(), t, &x[..n], &[]) {
+                    Ok(v) => y[big..].copy_from_slice(&v),
+                    Err(e) => return report(e, y),
+                }
+            }
             if m == 0 {
-                match system.rhs(&mut ev_f.borrow_mut(), t, x, &[]) {
-                    Ok(v) => y.copy_from_slice(&v),
+                match system.rhs(&mut ev_f.borrow_mut(), t, &x[..n], &[]) {
+                    Ok(v) => y[..n].copy_from_slice(&v),
                     Err(e) => report(e, y),
                 }
                 return;
@@ -632,6 +749,17 @@ impl Plan for DiffsolPlan {
                     }
                 }
                 Err(e) => return report(e, y),
+            }
+            // the quadrature rows: ∂e/∂y · v (e does not depend on the quadrature states)
+            if nq > 0 {
+                match system.integrands(&mut ev_d.borrow_mut(), t, &xd, &along(None)) {
+                    Ok(f) => {
+                        for (q, fq) in f.iter().enumerate() {
+                            y[big + q] = fq.d;
+                        }
+                    }
+                    Err(e) => return report(e, y),
+                }
             }
             // each block: ∂(J s_j + ∂f/∂k_j)/∂y · v (hyper-duals: a along s_j and k_j, b along v) + J w_j
             for j in 0..m {
@@ -705,7 +833,7 @@ impl Plan for DiffsolPlan {
                     (
                         sample(
                             problem.bdf::<NalgebraLU<f64>>().map_err(fail)?,
-                            &ts,
+                            &grid,
                             budget,
                             &error,
                         )?,
@@ -717,7 +845,7 @@ impl Plan for DiffsolPlan {
                         (
                             sample(
                                 problem.esdirk34::<NalgebraLU<f64>>().map_err(fail)?,
-                                &ts,
+                                &grid,
                                 budget,
                                 &error,
                             )?,
@@ -727,7 +855,7 @@ impl Plan for DiffsolPlan {
                         (
                             sample(
                                 problem.tr_bdf2::<NalgebraLU<f64>>().map_err(fail)?,
-                                &ts,
+                                &grid,
                                 budget,
                                 &error,
                             )?,
@@ -736,7 +864,7 @@ impl Plan for DiffsolPlan {
                     }
                 } else {
                     (
-                        sample(problem.tsit45().map_err(fail)?, &ts, budget, &error)?,
+                        sample(problem.tsit45().map_err(fail)?, &grid, budget, &error)?,
                         "Tsitouras 5(4)",
                     )
                 }
@@ -751,7 +879,7 @@ impl Plan for DiffsolPlan {
                     .atol([atol])
                     .rhs_implicit(rhs, jac)
                     .root(root, nroots)
-                    .init(init, big)
+                    .init(init, total)
                     .build()
                     .map_err(fail)?
             )
@@ -767,7 +895,7 @@ impl Plan for DiffsolPlan {
             }
             let mass = |v: &[f64], _p: &[f64], _t: f64, beta: f64, y: &mut [f64]| {
                 for (i, yi) in y.iter_mut().enumerate() {
-                    *yi = if i % n < differential { v[i] } else { 0.0 } + beta * *yi;
+                    *yi = if i >= big || i % n < differential { v[i] } else { 0.0 } + beta * *yi;
                 }
             };
             integrate!(
@@ -778,12 +906,37 @@ impl Plan for DiffsolPlan {
                     .rhs_implicit(rhs, jac)
                     .root(root, nroots)
                     .mass(mass)
-                    .init(init, big)
+                    .init(init, total)
                     .build()
                     .map_err(fail)?
             )
         };
-        let Sampled { ts, ys, stop } = sampled;
+        let Sampled { ts: at, ys: all, stop } = sampled;
+        // the integrals from the quadrature states at their limits; an event before `b` ends them at the stop
+        let reached = *at.last().expect("samples");
+        let q_at = |q: usize, t: f64| -> f64 {
+            let i = at.iter().position(|s| *s == t.min(reached)).unwrap_or(at.len() - 1);
+            all[i][big + q]
+        };
+        let integrals: Vec<f64> = limits
+            .iter()
+            .enumerate()
+            .map(|(q, (a, b))| if *a >= reached { 0.0 } else { q_at(q, *b) - q_at(q, *a) })
+            .collect();
+        // the samples of the grid of `OdeSampleCount` and the stop, not the limits added to the grid
+        let last = at.len() - 1;
+        let keep: Vec<bool> = at
+            .iter()
+            .enumerate()
+            .map(|(i, t)| (stop.is_some() && i == last) || ts.contains(t))
+            .collect();
+        let (ts, ys): (Vec<f64>, Vec<Vec<f64>>) = at
+            .into_iter()
+            .zip(all)
+            .zip(keep)
+            .filter(|(_, k)| *k)
+            .map(|(p, _)| p)
+            .unzip();
         let k = ts.len();
         let mut out = Outputs {
             status: Some(if stop.is_some() { "Stopped" } else { "Solved" }.into()),
@@ -817,6 +970,15 @@ impl Plan for DiffsolPlan {
                 },
             );
         }
+        for (q, value) in system.integrals.iter().zip(integrals) {
+            out.tensors.insert(
+                q.name.clone(),
+                TensorData {
+                    shape: Vec::new(),
+                    data: vec![value],
+                },
+            );
+        }
         if let Some((t, i)) = stop {
             let event = system.events.get(i).map(|e| e.2.clone()).unwrap_or_default();
             out.messages
@@ -831,6 +993,7 @@ pub fn ode_outputs(view: &ModelView<'_>) -> Vec<String> {
     match OdeSystem::new(view) {
         Ok(s) => std::iter::once("t".to_string())
             .chain(s.states.iter().map(State::name))
+            .chain(s.integrals.iter().map(|q| q.name.clone()))
             .collect(),
         Err(_) => Vec::new(),
     }

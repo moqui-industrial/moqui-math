@@ -668,6 +668,12 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Task resource demands" enumId="TotDemand" enumCode="demand" optionValue="demand" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Resource capacity" enumId="TotCapacity" enumCode="capacity" optionValue="capacity" enumTypeId="TransformationOperandType"/>
 
+    <!-- phase 3, 2-ter g: J ≔ ∫_a^b e dt, the integral of e over the variable t from a to b -->
+    <moqui.basic.Enumeration enumId="TtIntegral" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Definite integral of the operand over a variable between two limits"/>
+    <moqui.basic.Enumeration description="Variable of integration" enumId="TotVariable" enumCode="variable" optionValue="variable" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Lower limit of integration" enumId="TotLowerLimit" enumCode="lower" optionValue="lower" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Upper limit of integration" enumId="TotUpperLimit" enumCode="upper" optionValue="upper" enumTypeId="TransformationOperandType"/>
+
     <!-- Sets (phase 2, F2, S3): the element of a vector at a member of its set, `x_{premium}`; the member is the
          operand TotIndex, an operandEnumId on the member's Enumeration. Each set of a model is a Vector of the
          space it indexes, linked to the model with purpose MmdpIndexSet. -->

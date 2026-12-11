@@ -101,6 +101,7 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtCumulative" => (&[SINGLE, &["TotDuration"], &["TotDemand"], &["TotCapacity"]], &[]),
         "TtAllDifferent" => (&[SINGLE], &[]),
         "TtDisjunctive" => (&[SINGLE, &["TotDuration"]], &[]),
+        "TtIntegral" => (&[SINGLE, &["TotVariable"], &["TotLowerLimit"], &["TotUpperLimit"]], &[]),
         _ => return None,
     })
 }

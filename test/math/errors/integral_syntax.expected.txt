@@ -1,0 +1,2 @@
+M002 5:14 expected the differential of the integral, such as `dt`
+M003 6:15 undeclared symbol `s`

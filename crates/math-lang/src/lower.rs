@@ -2707,6 +2707,12 @@ impl<'a> Lowerer<'a> {
                 let args = data_args.iter().map(|a| ("TotSingle", Arg::Expr(&a.value))).collect();
                 return self.op(id, parent, t, args);
             }
+            // `∫_a^b e dt` (Language.md 8.6): integrand, variable, lower and upper limit
+            "integral" if data_args.len() == 4 => {
+                let roles = ["TotSingle", "TotVariable", "TotLowerLimit", "TotUpperLimit"];
+                let args = roles.iter().zip(data_args).map(|(r, a)| (*r, Arg::Expr(&a.value))).collect();
+                return self.op(id, parent, "TtIntegral", args);
+            }
             "TtTimeDerivative" | "div" => {
                 let t = if callee == "div" {
                     "TtDivergence"

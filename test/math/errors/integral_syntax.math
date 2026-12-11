@@ -1,0 +1,6 @@
+definition Decay : ODEs, Analysis
+  let t ∈ [0, 1]
+  let x ∈ ℝ
+  ẋ = −x
+  J ≔ ∫_0^1 x
+  K ≔ ∫_0^1 x ds

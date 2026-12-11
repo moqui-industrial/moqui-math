@@ -47,6 +47,7 @@ Canonical formatting uses Unicode; the lexer always accepts these ASCII equivale
 | `‖x‖` | `norm(x)` | `⊗`, `⊙`, `·` | `outer`, `hadamard`, `dot` |
 | `←` | `<-` | `ẋ`, `ẍ` | `dot(x)`, `ddot(x)` |
 | `⪰`, `⪯` | `>>=`, `<<=` | `∉` | `notin` |
+| `∫` | `integral` | | |
 | `∖`, `∪`, `∩` | `minus`, `union`, `inter` | `—r→`, `↦`, `∘` | `-r->`, `\|->`, `o` |
 
 ---
@@ -123,7 +124,10 @@ subscript    = "_" ( ident | number | "{" { any_but_brace } "}" ) ;
 call         = ident [ subscript ] "(" arg_list [ ";" arg_list ] ")" ;
 arg_list     = arg { "," arg } ;
 arg          = ident "=" expr | expr ;
-big_op       = ( "Σ" | "Π" ) "_" "{" ident "∈" set_expr "}" atom ;
+big_op       = ( "Σ" | "Π" ) "_" "{" ident "∈" set_expr "}" atom
+             | "∫" "_" bound "^" bound expr differential ;      (* ∫_0^T y₁ dt *)
+bound        = number | ident | "{" expr "}" ;
+differential = "d" ident ;                                  (* one word: `dt` *)
 index_list   = index { "," index } ;
 index        = expr [ ":" expr ] ;
 set_expr     = ident | set_lit | interval | set_expr ( "∪" | "∩" | "∖" | "×" ) set_expr ;
@@ -613,6 +617,17 @@ attributes, and comments, do not count).
   value (a `where` or an input), at each sample: forward sensitivities, `s = ∂y/∂k` with `ṡ = J s + ∂f/∂k` and
   `s(0) = 0`, integrated with the states. A name before `/` that is not a state, or after it that is not such a
   symbol, fails at the run.
+- **Integrals** (phase 3, 2-ter g). `J ≔ ∫_0^T y₁ dt` (ASCII `integral_0^T y1 dt`) is `TtIntegral` with the
+  integrand as `TotSingle`, the variable as `TotVariable`, and the bounds as `TotLowerLimit` and `TotUpperLimit`.
+  A bound is a number or a symbol, or any expression in braces (`∫_{t₀ + 1}^{T}`). The integrand ends at the
+  differential, one word `d` and the name of the variable (`dt`), which must be a declared scalar (`M003`
+  otherwise); a word beginning with `d` that is followed by another factor (`∫ v dx dt`) is a factor of the
+  integrand. In a definition of equations `ẋ = …`, diffsol integrates it with the states: the variable is the
+  independent variable `t`, the integrand a scalar of `t`, the states and the data, and `J` is a quadrature state
+  `q̇ = e`, `q(t₀) = 0`, so that `J = q(b) − q(a)`. The bounds are data with `t₀ ≤ a ≤ b ≤ t₁` (the interval of `t`);
+  another variable or bounds outside it fail at the run. When an event stops the integration before `b`, `J` is the
+  integral up to the stop (0 when it stops before `a`). `J` is a scalar output, listed after the states among the
+  outputs of a run that names none. Another engine does not run `TtIntegral` (`E013`).
 - A model without `solved by` is run as `MmsmDirect`. `solved by` may name an engine (`solved by Clarabel` →
   `MmsmClarabel`): the `<method-engine>` table maps each engine to itself, so the model runs on that engine with its
   default solver: argmin's is L-BFGS (as `QuasiNewton`), diffsol's is BDF (as `OdeBdf`); Pumpkin's models are checked
@@ -746,6 +761,7 @@ operation not in the table is checked by its engine only.
 | `TtCumulative` | `TotSingle`, `TotDuration`, `TotDemand`, `TotCapacity` | — |
 | `TtAllDifferent` | `TotSingle` | — |
 | `TtDisjunctive` | `TotSingle`, `TotDuration` | — |
+| `TtIntegral` | `TotSingle`, `TotVariable`, `TotLowerLimit`, `TotUpperLimit` | — |
 
 The DAG of `E012` has an edge from a transformation to each one it reads: an operand that is a `Transformation`, or a
 `Parameter`, `Vector`, `Matrix` or `Tensor` that a transformation computes (`resultParameterId`, …).

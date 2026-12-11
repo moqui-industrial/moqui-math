@@ -1269,6 +1269,64 @@ model decay ≔ Decay solved by OdeBdf
     );
 }
 
+/// Phase 3, 2-ter g (5): integrals as quadrature states. ẋ = −k x, x(0) = 1, k = 1: ∫_0^2 x dt = 1 − e^{−2}, and
+/// ∫_{1/3}^1 (x² + t) dt = (e^{−2/3} − e^{−2})/2 + (1 − 1/9)/2, with each method; the limit 1/3 is not a sample.
+#[test]
+fn diffsol_integrals_match_the_closed_forms() {
+    let src = "definition Decay : ODEs, Analysis
+
+  let k ∈ ℝ₊
+  let t ∈ [0, 2]
+  let x ∈ ℝ
+
+  ẋ = −k x
+  J ≔ ∫_0^2 x dt
+  E ≔ integral_{1/3}^1 x^2 + t dt
+
+model decay ≔ Decay solved by OdeBdf
+  where k = 1
+  starting from x = 1
+";
+    let j = 1.0 - (-2f64).exp();
+    let e = ((-2.0f64 / 3.0).exp() - (-2f64).exp()) / 2.0 + (1.0 - 1.0 / 9.0) / 2.0;
+    for method in ["OdeBdf", "OdeSdirk with OdeScheme = Esdirk34", "OdeRungeKutta"] {
+        let out = run_on("MmsmDiffsol", &src.replace("OdeBdf", method), Inputs::default(), &[]).unwrap();
+        assert!(close(scalar(&out, "J"), j, 1e-6), "{method}: {}", scalar(&out, "J"));
+        assert!(close(scalar(&out, "E"), e, 1e-6), "{method}: {}", scalar(&out, "E"));
+        // the samples of the grid only
+        assert_eq!(out.tensors["t"].data.len(), 101, "{method}");
+        assert_eq!(out.tensors["x"].data.len(), 101, "{method}");
+    }
+    // with a sensitivity: the blocks and the quadrature states side by side
+    let out = run_on("MmsmDiffsol", src, Inputs::default(), &["t", "x", "J", "∂x/∂k"]).unwrap();
+    assert!(close(scalar(&out, "J"), j, 1e-6));
+    let (t, s) = (&out.tensors["t"].data, &out.tensors["∂x/∂k"].data);
+    assert!((s[100] + t[100] * (-t[100]).exp()).abs() < 1e-6, "{}", s[100]);
+    // an event at ln 2 ends both integrals there
+    let stopped = src.replace("  J ≔", "  stop when x = 0.5\n  J ≔");
+    let out = run_on("MmsmDiffsol", &stopped, Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Stopped"));
+    let l = 2f64.ln();
+    let e_stop = ((-2.0f64 / 3.0).exp() - 0.25) / 2.0 + (l * l - 1.0 / 9.0) / 2.0;
+    assert!(close(scalar(&out, "J"), 0.5, 1e-6), "{}", scalar(&out, "J"));
+    assert!(close(scalar(&out, "E"), e_stop, 1e-6), "{}", scalar(&out, "E"));
+    // limits outside the interval of t, another variable, another engine
+    let outside = src.replace("∫_0^2", "∫_0^3");
+    let err = run_on("MmsmDiffsol", &outside, Inputs::default(), &[]).unwrap_err();
+    assert!(
+        err.message.contains("must lie in order in the interval of `t`"),
+        "{err:?}"
+    );
+    let over_k = src.replace("x dt", "x dk");
+    let err = run_on("MmsmDiffsol", &over_k, Inputs::default(), &[]).unwrap_err();
+    assert!(
+        err.message.contains("over the independent variable `t` only"),
+        "{err:?}"
+    );
+    let err = run_on("MmsmClarabel", src, Inputs::default(), &[]).unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err:?}");
+}
+
 #[test]
 fn diffsol_dae_refusals() {
     let rk = ROBERTSON_DAE.replace("solved by OdeBdf", "solved by OdeRungeKutta");

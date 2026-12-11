@@ -173,15 +173,18 @@ with hyper-dual numbers and one with duals, the mass and the events extended to 
 Jacobian-vector product is exact (dual numbers). `t` and its interval come from `let t ∈ [t₀, t₁]`; the initial
 state from `starting from`. Settings `OdeRelTol`, `OdeAbsTol`, `OdeSampleCount` (samples equally spaced on the
 interval), `OdeScheme`, `OdeMaxSteps` (the steps after which an integrator gives up: diffsol's own limit, 5000, is
-too few for TR-BDF2 at the seed's tolerances). Outputs `t` and each state. Tests: `diffsol_*` (oscillator against its
+too few for TR-BDF2 at the seed's tolerances). Outputs `t`, each state, then each integral `J ≔ ∫_a^b e dt`, a
+quadrature state `q̇ = e` integrated with the others (its limits are added to the samples, not to the outputs).
+Tests: `diffsol_*` (oscillator against its
 closed form within 1e-6 with each method, TR-BDF2 within 1e-4 at rtol 1e-7; Robertson against the published values
 of `test/fixtures/robertson_reference.json` with BDF and with ESDIRK 3(4), as ODEs and as a DAE with the conservation
 law in place of the third equation; ∂x/∂k of a decay against −t e^{−kt}, ∂x/∂ωₙ of the oscillator against the
-central difference of its closed form with each method; an event stopping at ln 2).
+central difference of its closed form with each method; an event stopping at ln 2; two integrals of a decay
+against their closed forms with each method, beside a sensitivity, and cut at an event).
 
 Operations: `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`,
 `TtTensorNeg`, `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`,
-`TtTensorTanh`, `TtTensorAbs`
+`TtTensorTanh`, `TtTensorAbs`, `TtIntegral`
 
 ## Worker engines
 

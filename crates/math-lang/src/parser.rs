@@ -10,6 +10,7 @@ pub fn parse(tokens: &[Token], file: &str) -> (FileAst, Vec<Diagnostic>) {
         pos: 0,
         file,
         diags: Vec::new(),
+        integrands: 0,
     };
     let ast = p.parse_file();
     (ast, p.diags)
@@ -20,6 +21,8 @@ struct Parser<'a> {
     pos: usize,
     file: &'a str,
     diags: Vec<Diagnostic>,
+    /// Integrands being parsed: a word `dX` then ends the juxtaposition (`∫_0^T y dt`).
+    integrands: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -50,6 +53,33 @@ impl<'a> Parser<'a> {
         } else {
             false
         }
+    }
+
+    fn expect(&mut self, kind: &TokenKind, msg: &str) {
+        if !self.eat(kind) {
+            self.diags
+                .push(Diagnostic::new(codes::SYNTAX_ERROR, self.file, self.peek().span, msg));
+        }
+    }
+
+    /// A word `dX` at the end of an integrand: `d` and a name, not followed by another factor (`v dx dt`).
+    fn is_differential(&self, word: &str) -> bool {
+        word.starts_with('d')
+            && word.chars().count() > 1
+            && !matches!(
+                self.peek_n(1).map(|t| &t.kind),
+                Some(
+                    TokenKind::Ident(_)
+                        | TokenKind::LParen
+                        | TokenKind::Number(..)
+                        | TokenKind::Sqrt
+                        | TokenKind::Sum
+                        | TokenKind::Prod
+                        | TokenKind::Integral
+                        | TokenKind::Nabla
+                        | TokenKind::Partial
+                )
+            )
     }
 
     fn skip_newlines(&mut self) {
@@ -1809,11 +1839,13 @@ impl<'a> Parser<'a> {
             TokenKind::Compose => (BinOp::Compose, 11, 12, true),
             TokenKind::Caret => (BinOp::Pow, 15, 14, true), // right-associative
             // Juxtaposition multiplication: `3x`, `A B`, `ωₙ √(1 − ζ²)`, `e^{...} cos(...)`
+            TokenKind::Ident(s) if self.integrands > 0 && self.is_differential(s) => return None,
             TokenKind::Ident(_)
             | TokenKind::LParen
             | TokenKind::Sqrt
             | TokenKind::Sum
             | TokenKind::Prod
+            | TokenKind::Integral
             | TokenKind::Nabla
             | TokenKind::Partial => (BinOp::Mul, 11, 12, false),
             _ => return None,
@@ -1968,6 +2000,55 @@ impl<'a> Parser<'a> {
                         name: if op == BigOpKind::Sum { "Σ" } else { "Π" }.to_string(),
                         span: sp,
                     }
+                }
+            }
+            // `∫_a^b e dt`: the call `integral(e, t, a, b)` (Language.md 8.6)
+            TokenKind::Integral => {
+                self.advance();
+                let bound = |p: &mut Self| {
+                    if p.at(&TokenKind::LBrace) {
+                        p.advance();
+                        let e = p.parse_expr(0);
+                        p.expect(&TokenKind::RBrace, "expected `}` after the limit of the integral");
+                        e
+                    } else {
+                        p.parse_expr(16)
+                    }
+                };
+                self.expect(&TokenKind::Underscore, "expected `_` and the lower limit after `∫`");
+                let lower = bound(self);
+                self.expect(&TokenKind::Caret, "expected `^` and the upper limit after the lower limit");
+                let upper = bound(self);
+                self.integrands += 1;
+                let body = self.parse_expr(0);
+                self.integrands -= 1;
+                let var = match &self.peek().kind {
+                    TokenKind::Ident(s) if self.is_differential(s) => {
+                        let v: String = s.chars().skip(1).collect();
+                        let vsp = self.advance().span;
+                        ExprAst::Ident { name: v, span: vsp }
+                    }
+                    _ => {
+                        self.diags.push(Diagnostic::new(
+                            codes::SYNTAX_ERROR,
+                            self.file,
+                            self.peek().span,
+                            "expected the differential of the integral, such as `dt`",
+                        ));
+                        return body;
+                    }
+                };
+                let arg = |value: ExprAst| CallArg {
+                    name: None,
+                    value,
+                    span: sp,
+                };
+                ExprAst::Call {
+                    callee: "integral".to_string(),
+                    subscript: None,
+                    data_args: vec![arg(body), arg(var), arg(lower), arg(upper)],
+                    role_args: Vec::new(),
+                    span: sp,
                 }
             }
             TokenKind::Number(v, _) => {
