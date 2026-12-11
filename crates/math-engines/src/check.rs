@@ -54,7 +54,7 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         | "TtMaximize"
         | "TtTimeDerivative" => (&[SINGLE], &[]),
         "TtTensorPow" => (&[SINGLE, PARAMETER], &[]),
-        "TtTensorMax" | "TtTensorMin" => (&[SINGLE], &[]),
+        "TtTensorMax" | "TtTensorMin" | "TtTensorConcat" => (&[SINGLE], &[]),
         "TtTensorSum"
         | "TtTensorReLu"
         | "TtTensorGelu"
@@ -212,7 +212,13 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
             .get("transformationTypeEnumId")
             .map(String::as_str)
             .unwrap_or_default();
-        let Some((needed, allowed)) = roles(ty) else { continue };
+        let Some((mut needed, mut allowed)) = roles(ty) else {
+            continue;
+        };
+        // `a^b` with an exponent that is not a number: base and exponent as left and right (Language.md 8.4)
+        if ty == "TtTensorPow" && view.operands(id).iter().any(|o| LEFT.contains(&o.role.as_str())) {
+            (needed, allowed) = (&[LEFT, RIGHT], &[]);
+        }
         let at = |m: Text| {
             MathError::coded(
                 "E017",
@@ -230,7 +236,7 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
                 )));
             };
             // `max(a, b, …)`: one TotSingle per argument (Language.md 8.4)
-            let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin");
+            let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat");
             if seen.contains(slot) && *slot != PARAMETER && !many {
                 return Err(at(text!("role ${role} repeated", role = o.role)));
             }

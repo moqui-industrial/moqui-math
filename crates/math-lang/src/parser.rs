@@ -764,16 +764,15 @@ impl<'a> Parser<'a> {
             self.eat(&TokenKind::Elem);
             self.eat(&TokenKind::In);
             let domain = self.parse_domain();
-            let bound = if self.at(&TokenKind::Comma) && !self.looks_like_unknown_start(1) {
+            let mut bounds = Vec::new();
+            while self.at(&TokenKind::Comma) && !self.looks_like_unknown_start(1) {
                 self.advance();
-                Some(self.parse_expr(0))
-            } else {
-                None
-            };
+                bounds.push(self.parse_expr(0));
+            }
             unknowns.push(UnknownAst {
                 names,
                 domain,
-                bound,
+                bounds,
                 span: usp,
             });
             if !self.eat(&TokenKind::Comma) {

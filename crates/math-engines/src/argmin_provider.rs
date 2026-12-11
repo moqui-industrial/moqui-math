@@ -61,6 +61,7 @@ impl MathProvider for ArgminProvider {
             "TtTensorSin",
             "TtTensorTanh",
             "TtTensorAbs",
+            "TtTensorConcat",
             "TtTensorSum",
             "TtVectorDot",
             "TtTensorElement",

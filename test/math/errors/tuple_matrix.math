@@ -1,0 +1,4 @@
+definition Gaps : LinearAlgebra, Analysis
+  let a ∈ ℝ
+  let A ∈ ℝ^{2×2}
+  v ≔ (a, A)

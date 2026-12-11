@@ -85,7 +85,7 @@ lhs          = target [ "(" ident_list ")" ]
              | target target { target }
              | "(" target ";" target { "," target } ")" ;
 objective    = ( "max_" | "min_" ) "{" unknown { "," unknown } "}" expr NL ;
-unknown      = ident_list "∈" domain [ "," relation ] ;
+unknown      = ident_list "∈" domain { "," relation } ;
 constraints  = ( "s.t." | "subject" "to" ) NL INDENT { [ ident ":" ] relation [ quantifier ] NL } DEDENT ;
 forall       = "∀" ident "∈" ident ":" NL INDENT { stmt } DEDENT ;
 equation     = relation { "," relation } [ "in" set_expr ] NL
@@ -159,6 +159,8 @@ From lowest to highest precedence:
 ## 5. Type, Shape, Indexing & Role Rules
 
 - **Declaration before use**: Every symbol (variable, matrix, tensor, function, set, coordinate system) must be declared in `let`, objective unknown, or prior `≔` before use.
+  The one constant of the language is `π` (ASCII `pi`), the number 3.14159…, written as a number; a definition that
+  declares `π` (or `pi`) uses its own symbol instead.
 - **Type-directed parsing**:
   - `A B` is multiplication if `A` and `B` are values.
   - `x(t)` is function application if `x` is a declared function (`ApproximatedFunction`), otherwise multiplication.
@@ -387,6 +389,14 @@ attributes, and comments, do not count).
   position a, 1-based as every index of the text (D12), so `a` ranges over 1 to the length of `c`. A CP engine
   posts it as its `element` (8.5); another engine refuses it. With an index of data only, `W[ids]` stays
   `TtEmbedding` (below).
+- A tuple of expressions `(a, b, …)` (two items or more, in an expression) is the vector of their elements in
+  order: `TtTensorConcat` with each item a `TotSingle`, in order. An item is a scalar (one element) or a vector (its
+  elements); a matrix or a tensor among them is `M004`. `‖(1 − x, 10 (y − x²))‖²` is the squared norm of the vector
+  of the two residuals. Data written as a tuple in a `where` (`v = (1, 2)`) stay data.
+- `x[k]` with one index `k` that is a scalar of data (a number, a scalar symbol or an expression of them) and `x` a
+  vector is the element at position `k`, 1-based (D12): `TtTensorElement` with `x` as `TotSingle` and `k` as
+  `TotIndex`; a position outside 1 to the length of `x` fails at the run. A vector or tensor of ids, `W[ids]`,
+  stays `TtEmbedding` (below).
 - `max(x)` and `min(x)` of a vector, `max(a, b, …)` and `min(a, b, …)` of scalars, are `TtTensorMax` and
   `TtTensorMin` with each argument a `TotSingle`, in order: the largest (smallest) of all the elements of the
   arguments. Of known values any engine computes them; of the unknowns only a CP engine (8.5). `max` and `min`
@@ -400,7 +410,10 @@ attributes, and comments, do not count).
   (`TotLeftMatrix`, `TotKernelVector`, …; `TotSingle` has none, the mask role exists only as `TotMaskTensor`),
   and its generic one when the operand is a `Parameter` or a transformation (`TotLeft`, `TotKernel`, …).
   An operation parameter is a `TotParameter` operand whose `Parameter` belongs to the operation's `ParameterDef`
-  (`x²` and `x^{2}` → `TtTensorPow` with `PowExponent` = 2; `heads = H` → `NumHeads` with the value of `H`; `Sobel_x` →
+  (`x²` and `x^{2}` → `TtTensorPow` with `PowExponent` = 2; an exponent that is not a number, `a^b` or `2^{n}`,
+  makes `TtTensorPow` with the base as `TotLeft` and the exponent as `TotRight`, element-wise with the shapes of
+  `TtTensorMul`: with a known exponent the power of each element, as `x²`; when the exponent holds an unknown,
+  e^{b ln a}, the base then > 0; `heads = H` → `NumHeads` with the value of `H`; `Sobel_x` →
   `SobelDx` = 1, `SobelDy` = 0); a parameter left out keeps the `defaultValue` of its `ParameterDef` and is not
   written. An enumerated option is a `TotEnumValue` operand (`‖A‖_F` → `TtNorm` with `NoMatFrobenius`).
 - Catalog (plan, Appendix B): juxtaposition or `*` of two matrices is `TtMatrixProduct`; when one side is scalar
@@ -484,6 +497,10 @@ attributes, and comments, do not count).
   bound is the `MctSymbolic` component `+∞` or `−∞`; 𝔹 is 0 to 1); when an unknown is in ℤ or 𝔹 the `Vector`
   `<Def>_VariableDomain` gives each unknown's `VdContinuous`, `VdInteger` or `VdBinary` as a `VctSymbolic`
   component. An explicit bound `0 ≤ x ≤ u` is the transformation `<Def>_<x>_bounds` (`TtAnd`, `TpConstraint`).
+  After a domain any number of bounds may follow, each after a comma (`x, y ∈ ℤ, 0 ≤ x ≤ 9, −12 ≤ y ≤ 12` or
+  `x ∈ ℝ, 0 ≤ x, x ≤ 9`), until the next names followed by `∈`. A bound belongs to the first unknown of its group
+  that it names (to the first of the group when it names none): the first bound of `x` is `<Def>_<x>_bounds`, the
+  next ones `<Def>_<x>_bounds_2`, `_3`, …
 - Each model links, after the declarations (8.6), in this order: `MmdpDecisionVars`, `MmdpVarBounds` (matrix,
   then bound transformations), `MmdpVariableDomain`, `MmdpObjective`, then each constraint as `MmdpEquality`
   (for `=`), `MmdpInequality`, or `MmdpConstraint` for a global constraint.
@@ -748,7 +765,8 @@ operation not in the table is checked by its engine only.
 | --- | --- | --- |
 | `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtMatrixProduct`, `TtVectorDot`, `TtTensorOuter`, `TtLessEqual`, `TtLessThan`, `TtGreaterEqual`, `TtGreaterThan`, `TtEquality`, `TtNotEqual`, `TtAnd` | `TotLeft…`, `TotRight…` | — |
 | `TtTensorNeg`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`, `TtMatrixTranspose`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtMinimize`, `TtMaximize`, `TtTimeDerivative` | `TotSingle` | — |
-| `TtTensorPow` | `TotSingle`, `TotParameter` | — |
+| `TtTensorPow` | `TotSingle`, `TotParameter`; with a `TotLeft…`: `TotLeft…`, `TotRight…` | — |
+| `TtTensorConcat` | `TotSingle` (one or more) | — |
 | `TtTensorSum`, `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtPositionalEncoding`, `TtRotaryEmbedding`, `TtSvdTruncated`, `TtTensorDecomp`, `TtGradient`, `TtDivergence`, `TtLaplacian`, `TtLinearMap`, `TtOpaqueFunction`, `TtGaussianBlur`, `TtSobel` | `TotSingle` | `TotParameter` |
 | `TtTensorElement` | `TotSingle`, `TotIndex` | — |
 | `TtTensorMax`, `TtTensorMin` | `TotSingle` (one or more) | — |

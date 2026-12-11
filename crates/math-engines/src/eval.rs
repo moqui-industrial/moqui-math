@@ -31,6 +31,15 @@ pub trait Elem: Clone + std::fmt::Debug {
     fn powf(&self, e: f64) -> Result<Self, Text>;
     fn apply(&self, f: Func) -> Result<Self, Text>;
 
+    /// `self^p` with an exponent of the element type (Language.md 8.4): a known exponent is `powf`; an exponent that
+    /// holds an unknown is e^{p ln self}, for a base > 0.
+    fn pow(&self, p: &Self) -> Result<Self, Text> {
+        match p.as_constant() {
+            Some(k) => self.powf(k),
+            None => p.mul(&self.apply(Func::Log)?)?.apply(Func::Exp),
+        }
+    }
+
     /// `items[index]` with `index` 1-based (Language.md 8.4): a known index picks the element; an index of the
     /// unknowns is a CP `element`, which only a CP engine's element type takes.
     fn element(items: &[Self], index: &Self) -> Result<Self, Text> {
@@ -708,6 +717,7 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtMatrixProduct",
     "TtVectorDot",
     "TtTensorElement",
+    "TtTensorConcat",
     "TtTensorMax",
     "TtTensorMin",
     "TtMatrixTranspose",
@@ -914,6 +924,8 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 e(a.map(|x| Ok(x.neg())))
             }
+            // `a^b` with an exponent that is not a number: base TotLeft, exponent TotRight (Language.md 8.4)
+            "TtTensorPow" if left.is_some() => binary(self, T::pow),
             "TtTensorPow" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 let p = self.param(&ops, "PowExponent")?.ok_or_else(|| {
@@ -981,6 +993,24 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 e(sum_of(a.data.iter().zip(&b.data).map(|(x, y)| x.mul(y))).map(Tens::scalar))
             }
             // x_{premium}: the element of x at a member of its set, by the members of this run (E005)
+            // `(a, b, …)`: the elements of the items in order, scalars and vectors (Language.md 8.4)
+            "TtTensorConcat" => {
+                let mut items = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotSingle") {
+                    let v = self.operand(o)?;
+                    if v.shape.len() > 1 {
+                        return Err(shape(text!(
+                            "an item of shape ${shape} in a tuple: its items are scalars or vectors",
+                            shape = format!("{:?}", v.shape)
+                        )));
+                    }
+                    items.extend(v.data);
+                }
+                Ok(Tens {
+                    shape: vec![items.len()],
+                    data: items,
+                })
+            }
             "TtTensorMax" | "TtTensorMin" => {
                 let mut items = Vec::new();
                 for o in ops.iter().filter(|o| o.role == "TotSingle") {

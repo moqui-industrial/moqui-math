@@ -987,6 +987,108 @@ model extremes ≔ Extremes
     assert_eq!((scalar(&out, "hi"), scalar(&out, "lo")), (4.0, -2.0));
 }
 
+/// Phase 3, 2-ter h: the small gaps of the language. A tuple of expressions is a vector, `π` a constant (a declared
+/// `π` wins), `x[k]` with a scalar index the element at position k (1-based), `a^b` with an exponent of data.
+#[test]
+fn reference_tuple_pi_scalar_index_and_power() {
+    let src = "definition Gaps : LinearAlgebra, Analysis
+
+  let a, b, r, k ∈ ℝ
+  let W ∈ ℝ^4
+  n ≔ ‖(a − 1, 2 b)‖
+  v ≔ (a, W, 1)
+  c ≔ 2 π r
+  w ≔ W[3]
+  u ≔ W[k]
+  p ≔ a^b
+
+model gaps ≔ Gaps
+  where a = 4, b = 2, r = 1, k = 2, W = (1.5, 2.5, 3.5, 4.5)
+";
+    let out = run_on("MmsmReference", src, Inputs::default(), &["n", "v", "c", "w", "u", "p"]).unwrap();
+    assert_eq!(scalar(&out, "n"), 5.0);
+    assert_eq!(out.tensors["v"].shape, vec![6]);
+    assert_eq!(out.tensors["v"].data, vec![4.0, 1.5, 2.5, 3.5, 4.5, 1.0]);
+    assert!(close(scalar(&out, "c"), 2.0 * std::f64::consts::PI, 1e-15));
+    assert_eq!((scalar(&out, "w"), scalar(&out, "u")), (3.5, 2.5));
+    assert_eq!(scalar(&out, "p"), 16.0);
+    // a declared π is the definition's own symbol
+    let own = src
+        .replace("let a, b, r, k ∈ ℝ", "let a, b, r, k, π ∈ ℝ")
+        .replace("r = 1,", "r = 1, π = 3,");
+    let out = run_on("MmsmReference", &own, Inputs::default(), &["c"]).unwrap();
+    assert_eq!(scalar(&out, "c"), 6.0);
+    // a position outside 1 to 4
+    let out_of = src.replace("k = 2", "k = 5");
+    let err = run_on("MmsmReference", &out_of, Inputs::default(), &["u"]).unwrap_err();
+    assert!(
+        err.message.contains("the index 5 is not a position from 1 to 4"),
+        "{err:?}"
+    );
+}
+
+/// The residuals of Rosenbrock written as a tuple: GaussNewton reaches (1, 1); an unknown in an exponent: 2^x − x
+/// is least at x = −ln(ln 2)/ln 2.
+#[test]
+fn argmin_tuple_of_residuals_and_power_of_an_unknown() {
+    let src = "definition Rosen : Nlp, Optimisation
+
+  min_{x, y ∈ ℝ}  ‖(1 − x, 10 (y − x²))‖²
+
+model rosen ≔ Rosen solved by GaussNewton
+  starting from x = −1.2, y = 1
+";
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    assert!(
+        close(scalar(&out, "x"), 1.0, 1e-6) && close(scalar(&out, "y"), 1.0, 1e-6),
+        "{:?}",
+        out.tensors
+    );
+    let src = "definition Exp2 : Nlp, Optimisation
+
+  min_{x ∈ ℝ}  2^x − x
+
+model exp2 ≔ Exp2 solved by QuasiNewton
+  starting from x = 0
+";
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    let l2 = 2f64.ln();
+    assert!(close(scalar(&out, "x"), -l2.ln() / l2, 1e-6), "{}", scalar(&out, "x"));
+}
+
+/// Several bounds after one domain, each on the unknown it names; a tuple of unknowns in a table.
+#[test]
+fn pumpkin_several_bounds_after_a_domain_and_a_tuple_in_a_table() {
+    let src = "definition Box : Nlp, Optimisation
+
+  max_{x, y ∈ ℤ, 0 ≤ x ≤ 9, −12 ≤ y ≤ 12}  x − y
+
+model box ≔ Box solved by ConstraintProgramming
+";
+    let out = run_on("MmsmPumpkin", src, Inputs::default(), &[]).unwrap();
+    assert_eq!((scalar(&out, "x"), scalar(&out, "y")), (9.0, -12.0));
+    let src = "definition Half : Nlp, Optimisation
+
+  max_{x ∈ ℤ, 0 ≤ x, x ≤ 9}  x
+
+model half ≔ Half solved by ConstraintProgramming
+";
+    let out = run_on("MmsmPumpkin", src, Inputs::default(), &[]).unwrap();
+    assert_eq!(scalar(&out, "x"), 9.0);
+    let src = "definition Rows : Nlp, Optimisation
+
+  let T ∈ ℝ^{3×2}
+  max_{x, y ∈ ℤ, 0 ≤ x ≤ 9, 0 ≤ y ≤ 9}  x + 2 y
+  s.t.
+    (x, y) ∈ T
+
+model rows ≔ Rows solved by ConstraintProgramming
+  where T = [1 5; 4 4; 9 1]
+";
+    let out = run_on("MmsmPumpkin", src, Inputs::default(), &[]).unwrap();
+    assert_eq!((scalar(&out, "x"), scalar(&out, "y")), (4.0, 4.0));
+}
+
 // ── diffsol ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const OSCILLATOR: &str = "definition Oscillator \"Damped oscillator\" : ODEs, Analysis

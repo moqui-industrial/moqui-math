@@ -330,6 +330,10 @@ fn infer_expr(
                     unit: ty.unit().map(|u| u.to_string()),
                 };
             }
+            // the constant π (Language.md 4), when the definition does not declare the name
+            if matches!(name.as_str(), "π" | "pi") {
+                return MathType::Scalar { unit: None };
+            }
             if matches!(name.as_str(), "Σ" | "Π") {
                 diags.push(Diagnostic::new(
                     codes::AMBIGUOUS_SUM,

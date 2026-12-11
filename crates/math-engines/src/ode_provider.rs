@@ -42,6 +42,7 @@ impl MathProvider for DiffsolProvider {
             "TtTensorSin",
             "TtTensorTanh",
             "TtTensorAbs",
+            "TtTensorConcat",
             "TtIntegral",
         ]
     }

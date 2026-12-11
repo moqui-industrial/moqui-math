@@ -37,7 +37,7 @@ Tests: `tests/reference.rs`, `tests/recipes.rs` (parity 1e-6 with the groovy-mat
 against its float64 golden).
 
 Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
-`TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
+`TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`, `TtTensorConcat`,
 `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtMatrixProduct`,
 `TtVectorDot`, `TtTensorElement`, `TtTensorMax`, `TtTensorMin`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`,
 `TtAffine`, `TtNorm`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`,
@@ -81,7 +81,7 @@ numpy's least squares, e, ln 5 and the weighted geometric mean), `a_constraint_i
 
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtAnd`, `TtTensorAdd`,
 `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`, `TtTensorSum`, `TtVectorDot`,
-`TtTensorElement`, `TtMatrixProduct`, `TtNorm`, `TtTensorExp`, `TtTensorLog`, `TtTensorAbs`
+`TtTensorElement`, `TtMatrixProduct`, `TtNorm`, `TtTensorExp`, `TtTensorLog`, `TtTensorAbs`, `TtTensorConcat`
 
 ### `MmsmArgmin`
 
@@ -118,7 +118,7 @@ exact data; particle swarm on Rastrigin's global minimum, the same point on a se
 
 Operations: `TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`,
 `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`,
-`TtTensorAbs`, `TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtNorm`
+`TtTensorAbs`, `TtTensorConcat`, `TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtNorm`
 
 ### `MmsmPumpkin`
 
@@ -151,7 +151,7 @@ against the brute force, clauses on relations and on 𝔹 against the brute forc
 
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtNotEqual`, `TtLessEqual`, `TtLessThan`,
 `TtGreaterEqual`, `TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorNeg`,
-`TtTensorDiv`, `TtTensorPow`, `TtTensorAbs`, `TtTensorMax`, `TtTensorMin`, `TtTensorSum`, `TtVectorDot`,
+`TtTensorDiv`, `TtTensorPow`, `TtTensorAbs`, `TtTensorConcat`, `TtTensorMax`, `TtTensorMin`, `TtTensorSum`, `TtVectorDot`,
 `TtTensorElement`, `TtMatrixProduct`, `TtOr`, `TtNot`, `TtMembership`, `TtCumulative`, `TtAllDifferent`,
 `TtDisjunctive`
 
@@ -184,7 +184,7 @@ against their closed forms with each method, beside a sensitivity, and cut at an
 
 Operations: `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`,
 `TtTensorNeg`, `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`,
-`TtTensorTanh`, `TtTensorAbs`, `TtIntegral`
+`TtTensorTanh`, `TtTensorAbs`, `TtTensorConcat`, `TtIntegral`
 
 ## Worker engines
 

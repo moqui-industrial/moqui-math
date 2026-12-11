@@ -46,6 +46,7 @@ impl MathProvider for ClarabelProvider {
             "TtTensorExp",
             "TtTensorLog",
             "TtTensorAbs",
+            "TtTensorConcat",
         ]
     }
 

@@ -53,6 +53,7 @@ impl MathProvider for PumpkinProvider {
             "TtTensorDiv",
             "TtTensorPow",
             "TtTensorAbs",
+            "TtTensorConcat",
             "TtTensorMax",
             "TtTensorMin",
             "TtOr",

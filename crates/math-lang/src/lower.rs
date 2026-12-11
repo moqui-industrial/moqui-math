@@ -2016,9 +2016,19 @@ impl<'a> Lowerer<'a> {
                     };
                     self.dm().int_bounds.push((n.clone(), lo, hi, u.span));
                 }
-                if let Some(b) = &u.bound {
-                    bound_exprs.push((n.clone(), b));
-                }
+            }
+            // each bound to the first unknown of the group it names, else to the first of the group (Language.md 8.5)
+            for b in &u.bounds {
+                let mut used = Vec::new();
+                idents_of(b, &mut used);
+                let owner = u
+                    .names
+                    .iter()
+                    .find(|n| used.contains(n))
+                    .or(u.names.first())
+                    .cloned()
+                    .unwrap_or_default();
+                bound_exprs.push((owner, b));
             }
         }
         self.dm().unknowns = names.clone();
@@ -2057,8 +2067,14 @@ impl<'a> Lowerer<'a> {
             Link::purposed("MmdtVector", "MmdpDecisionVars", "vectorId", &dv),
             Link::purposed("MmdtMatrix", "MmdpVarBounds", "matrixId", &vb),
         ];
+        let mut seen: Vec<String> = Vec::new();
         for (n, b) in bound_exprs {
-            let id = format!("{}_bounds", self.obj_id(&n));
+            let k = seen.iter().filter(|s| **s == n).count();
+            seen.push(n.clone());
+            let id = match k {
+                0 => format!("{}_bounds", self.obj_id(&n)),
+                k => format!("{}_bounds_{}", self.obj_id(&n), k + 1),
+            };
             let (_, idx) = self.node(b, &id, None);
             if let Some(i) = idx {
                 self.out[i]
@@ -2284,6 +2300,10 @@ impl<'a> Lowerer<'a> {
                     }
                     None => {}
                 }
+                // the constant π, when the definition does not declare the name (Language.md 4)
+                if matches!(name.as_str(), "π" | "pi") {
+                    return (Val::lit(std::f64::consts::PI), None);
+                }
                 self.error(codes::UNDECLARED_SYMBOL, format!("undeclared symbol `{name}`"));
                 (Val::lit(0.0), None)
             }
@@ -2328,11 +2348,35 @@ impl<'a> Lowerer<'a> {
             ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } if items.len() == 1 => {
                 self.node(&items[0], id, parent)
             }
+            // `(a, b, …)`: the vector of the items' elements, in order (Language.md 8.4)
+            ExprAst::Tuple { items, .. } => {
+                if let Some(m) = items.iter().find(|i| self.shape_of(i).len() > 1) {
+                    self.error(
+                        codes::SHAPE_MISMATCH,
+                        format!(
+                            "`{}` in a tuple: the items of a vector are scalars or vectors",
+                            print_expr(m)
+                        ),
+                    );
+                }
+                let args = items.iter().map(|i| ("TotSingle", Arg::Expr(i))).collect();
+                self.op(id, parent, "TtTensorConcat", args)
+            }
             ExprAst::Call { .. } => self.call(e, id, parent),
             ExprAst::Index { target, indices, .. } if is_tensor_slice(indices, self.shape_of(target).len()) => {
                 self.slice(target, indices, id, parent)
             }
             ExprAst::Index { target, indices, .. } if self.index_of_unknowns(indices) => self.op(
+                id,
+                parent,
+                "TtTensorElement",
+                vec![
+                    ("TotSingle", Arg::Expr(target.as_ref())),
+                    ("TotIndex", Arg::Expr(&indices[0].start)),
+                ],
+            ),
+            // `x[k]`, a vector at a scalar of data: its element at position k, 1-based (Language.md 8.4)
+            ExprAst::Index { target, indices, .. } if self.scalar_index(target, indices) => self.op(
                 id,
                 parent,
                 "TtTensorElement",
@@ -2887,6 +2931,15 @@ impl<'a> Lowerer<'a> {
         (v, idx)
     }
 
+    /// `x[k]` with `x` a vector and `k` one scalar index (data: an index of the unknowns is checked before).
+    fn scalar_index(&self, target: &ExprAst, indices: &[IndexSlice]) -> bool {
+        indices.len() == 1
+            && indices[0].end.is_none()
+            && !indices[0].whole
+            && self.shape_of(&indices[0].start).is_empty()
+            && self.shape_of(target).len() == 1
+    }
+
     fn axes_of_sum(&self, var: &str, body: &ExprAst) -> Vec<String> {
         self.axes_of(body).into_iter().filter(|a| a != var).collect()
     }
@@ -3274,6 +3327,18 @@ impl<'a> Lowerer<'a> {
             }
             "TtFilter2D" => vals[1].1.shape.clone(),
             "TtVectorDot" | "TtNorm" | "TtTensorSum" | "TtTensorElement" => Vec::new(),
+            // `(a, b, …)`: as many elements as the items hold, when they are all known
+            "TtTensorConcat" => {
+                let mut n = 0;
+                for (_, v) in vals {
+                    match v.shape.as_slice() {
+                        [] => n += 1,
+                        [Dim::N(k)] => n += k,
+                        _ => return vec![Dim::N(-1)],
+                    }
+                }
+                vec![Dim::N(n)]
+            }
             _ => first,
         }
     }
@@ -3632,6 +3697,17 @@ impl<'a> Lowerer<'a> {
             ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } if items.len() == 1 => {
                 self.shape_of(&items[0])
             }
+            ExprAst::Tuple { items, .. } => {
+                let mut n = 0;
+                for i in items {
+                    match self.shape_of(i).as_slice() {
+                        [] => n += 1,
+                        [Dim::N(k)] => n += k,
+                        _ => return vec![Dim::N(-1)],
+                    }
+                }
+                vec![Dim::N(n)]
+            }
             ExprAst::Call { callee, data_args, .. } => {
                 if let Some(Sym {
                     kind: Kind::Opaque { codomain, .. },
@@ -3663,6 +3739,7 @@ impl<'a> Lowerer<'a> {
             }
             // `c[a]` at an index of the unknowns: one element (Language.md 8.4)
             ExprAst::Index { indices, .. } if self.index_of_unknowns(indices) => Vec::new(),
+            ExprAst::Index { target, indices, .. } if self.scalar_index(target, indices) => Vec::new(),
             ExprAst::Index { target, indices, .. } if indices.len() == 1 && indices[0].end.is_none() => {
                 let w = self.shape_of(target);
                 let mut s = self.shape_of(&indices[0].start);

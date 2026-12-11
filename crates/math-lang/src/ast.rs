@@ -226,7 +226,8 @@ pub enum DefineLhs {
 pub struct UnknownAst {
     pub names: Vec<String>,
     pub domain: DomainAst,
-    pub bound: Option<ExprAst>,
+    /// The bounds written after the domain, `0 ≤ x ≤ 9, −12 ≤ y ≤ 12`, in order.
+    pub bounds: Vec<ExprAst>,
     pub span: Span,
 }
 
