@@ -52,6 +52,14 @@ pub struct Context<'a> {
     pub stored: std::collections::HashSet<String>,
     /// The `contentLocation` of each definition's source: `<prefix><Def>.math` instead of the file's name.
     pub definition_location: Option<&'a str>,
+    /// Where each definition from the database was read and the hash of that source (Language.md 11.4): its
+    /// `MathModelDefContent` keeps them, not the file's.
+    pub provenance: HashMap<String, (String, String)>,
+}
+
+/// The `contentHash` of a source text: `sha256:` and the hex digest of its bytes.
+pub fn source_hash(src: &str) -> String {
+    format!("sha256:{}", hex(&Sha256::digest(src.as_bytes())))
 }
 
 /// Lowers a checked file. `src` is the source text (its sha256 is the definition's `contentHash`).
@@ -70,7 +78,8 @@ pub fn lower_file_with(
     let mut lw = Lowerer {
         definition_location: ctx.definition_location.map(str::to_string),
         file,
-        src_hash: format!("sha256:{}", hex(&Sha256::digest(src.as_bytes()))),
+        src_hash: source_hash(src),
+        provenance: ctx.provenance.clone(),
         vocab,
         out: Vec::new(),
         diags: Vec::new(),
@@ -378,6 +387,8 @@ struct Lowerer<'a> {
     /// Language.md 11.4: where the sources of the definitions are kept
     definition_location: Option<String>,
     src_hash: String,
+    /// The source of each definition from the database: its location and hash.
+    provenance: HashMap<String, (String, String)>,
     vocab: &'a dyn Vocabulary,
     out: Vec<IrRecord>,
     diags: Vec<Diagnostic>,
@@ -505,12 +516,16 @@ impl<'a> Lowerer<'a> {
                 ("contentTypeEnumId", "MmCntMath".into()),
                 (
                     "contentLocation",
-                    match &self.definition_location {
-                        Some(prefix) => format!("{prefix}{id}.math"),
-                        None => self.file.to_string(),
+                    match (self.provenance.get(&def.name), &self.definition_location) {
+                        (Some((location, _)), _) => location.clone(),
+                        (None, Some(prefix)) => format!("{prefix}{id}.math"),
+                        (None, None) => self.file.to_string(),
                     },
                 ),
-                ("contentHash", self.src_hash.clone()),
+                (
+                    "contentHash",
+                    self.provenance.get(&def.name).map_or_else(|| self.src_hash.clone(), |(_, hash)| hash.clone()),
+                ),
             ],
         );
 

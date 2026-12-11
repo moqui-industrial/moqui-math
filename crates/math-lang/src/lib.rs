@@ -105,6 +105,7 @@ pub fn translate(
                 && ctx.stored.insert(d.name.clone())
             {
                 located.insert(d.name.clone(), location.as_str());
+                ctx.provenance.insert(d.name.clone(), (location.clone(), lower::source_hash(text)));
                 taken.push(item);
             }
         }
@@ -500,6 +501,11 @@ mod tests {
         union.extend(lines(&t.stored_xml[0]));
         assert_eq!(union, lines(&both.xml));
         assert!(t.stored_map.entries.values().all(|at| at.starts_with(&loc)));
+        // the definition's source is where it was read, with that source's hash, not the model file's
+        let content = t.stored_xml[0].lines().find(|l| l.contains("<moqui.math.MathModelDefContent ")).unwrap();
+        assert!(content.contains(&format!("contentHash=\"{}\"", lower::source_hash(&stored))), "{content}");
+        assert!(content.contains(&format!("contentLocation=\"{loc}\"")), "{content}");
+        assert!(!t.xml.contains(&lower::source_hash(&stored)), "{}", t.xml);
         // without the stored source the model has no definition
         assert!(translate(model, "plant_b.math", &vocab, &Options::default()).is_err());
     }

@@ -86,6 +86,8 @@
             <parameter name="mathModelId"><description>Run the model stored with this id in place of a text (one of
                 text, location, mathModelId); persist does not apply and replace=true is an error. E016 when there is
                 no such model.</description></parameter>
+            <parameter name="modelName"><description>With text or location, the model of the text to run, as written
+                after `model`: needed when the text defines more than one. An error with mathModelId.</description></parameter>
             <parameter name="inputs" type="Map"><description>Data of the run by symbol, which wins over the model's
                 where: a number, a list or a list of lists; for a set without members the list of its member names;
                 data by member name as a map ({"standard": 40}, one level per set); a map with location for a .npy

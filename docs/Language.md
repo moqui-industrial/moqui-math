@@ -902,6 +902,13 @@ of the keys. The `inputs` win over the `where` and are never written to the data
 | `load#Math`, `persist=true` | definition and model | — | — |
 | `load#Math`, `persist=false` | nothing: translation checked, ids returned | — | — |
 
+A recorded run ends with one closing event, whatever fails. Its start (`MathModelRun` and `MmetStart`) is committed
+first, so that a failed attempt stays on record. Its results (`Tensor`, `TensorElement` or `TensorContent`,
+`MathModelData`) and its closing (`endDate`, `results`, `MmetCompleted`) are then written in **one transaction**, the
+`.npy` files of the large ones first: when that fails, none of them stays, the files are removed and the run closes
+as failed (`MmetDiverged`) with `the results could not be stored: <reason>`. A run directory that cannot be made
+closes it the same way.
+
 A run from text without `persist` writes nothing because `MathModelRun.mathModelId` is a foreign key on a stored
 `MathModel`: there is no run record without the model, and no placeholder record stands in for it. Its errors read
 as in section 10 without `run <runId>: `.
@@ -910,7 +917,17 @@ Writing needs `MATH_MODEL_EDIT` besides `MATH_MODEL_RUN`, as on `load#Math`: `pe
 services. `replace=true` without `persist=true` is an error (there is nothing to replace in a call that writes nothing).
 
 Every `MathModelRun` records in its `parameters` the `contentHash` of the definition's `MathModelDefContent` it ran
-(`"contentHash": "sha256:…"`), so that a run made before a `replace` still says which source it ran.
+(`"contentHash": "sha256:…"`), so that a run made before a `replace` still says which source it ran. For a definition
+taken from the database (11.4) that is the hash of the stored source it was read from, and its `contentLocation` that
+source's address, never those of the text that names it. A run from `text` or `location` also records the hash of
+that text, the model's own source (`"sourceHash": "sha256:…"`): the definition and the instance each keep their
+provenance.
+
+A text may define several models. `modelName` (with `text` or `location`) names the one to run, as written after
+`model` (`modelName=piano_notturno`); without it a text of one model runs that model, and a text of several is an
+error that lists them. `persist=true` still writes every model of the text. With `mathModelId` it is an error
+(`modelName goes with text or location: mathModelId names the model already`); a name that is not a model of the
+text is an error that lists those it has.
 
 ### 11.2 The closure of a model
 

@@ -108,7 +108,7 @@ impl<'a> ModelView<'a> {
             None if models.is_empty() => return Err(MathError::new("the text defines no model")),
             None => {
                 return Err(MathError::new(text!(
-                    "the text defines more than one model (${models}): say which one to run",
+                    "the text defines more than one model (${models}): name the one to run with modelName",
                     models = models.iter().map(|m| m.as_str()).collect::<Vec<_>>().join(", ")
                 )));
             }

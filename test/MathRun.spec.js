@@ -233,3 +233,52 @@ feature("every run error E001–E006 reads <file>:<line>:<col>: Exxx: <message>,
         stored.E003.code == "E003"
     }
 })
+
+const TWO_MODELS = MATRIX_PRODUCT + "\nmodel matrix_product_b ≔ MatrixAlgebra\n"
+
+feature("modelName picks the model to run of a text of several; without it, a wrong one or with mathModelId it is an error", {
+    when() {
+        login("john.doe")
+        const inputs = { A: [[1, 2, 3], [4, 5, 6]] }
+        const none = failure(() => call("moqui.math.MathServices.run#MathModel", { text: TWO_MODELS, inputs, outputs: ["C"] }))
+        const b = call("moqui.math.MathServices.run#MathModel",
+            { text: TWO_MODELS, modelName: "matrix_product_b", inputs, outputs: ["C"] })
+        const wrong = failure(() => call("moqui.math.MathServices.run#MathModel",
+            { text: TWO_MODELS, modelName: "matrix_product_c", inputs, outputs: ["C"] }))
+        const both = failure(() => call("moqui.math.MathServices.run#MathModel",
+            { mathModelId: "matrix_product", modelName: "matrix_product" }))
+        return { none, b, wrong, both }
+    },
+    then({ none, b, wrong, both }) {
+        none.includes("name the one to run with modelName")
+        JSON.stringify(b.results.C) == JSON.stringify([[58, 64], [139, 154]])
+        wrong.includes("model matrix_product_c is not in the text, which has")
+        wrong.includes("matrix_product_b")
+        both.includes("modelName goes with text or location")
+    }
+})
+
+// TensorElement.realValue is DECIMAL(26,6): 10²² (the second output, b) cannot be stored, 2·10¹¹ (a) can
+const TWO_OUTPUTS = "definition TwoOutputs : LinearAlgebra, Inference\n\n  let A ∈ ℝ^{2×2}\n  a ≔ A + A\n  b ≔ A A\n\n" +
+    "model two_outputs ≔ TwoOutputs\n"
+
+feature("results that cannot be stored leave none of them, and the run closes as failed", {
+    when() {
+        login("john.doe")
+        const err = failure(() => call("moqui.math.MathServices.run#MathModel",
+            { text: TWO_OUTPUTS, persist: true, replace: true, inputs: { A: [[1e11, 0], [0, 1e11]] }, outputs: ["a", "b"] }))
+        const m = /run (\S+):/.exec(err || "")
+        const runId = m ? m[1] : null
+        const run = runId ? ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", runId).useCache(false).one() : null
+        const data = runId ? ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", runId).useCache(false).list() : []
+        const tensors = runId ? ec.entity.find("moqui.math.Tensor").condition("tensorId", runId + "_Out_1").useCache(false).list() : []
+        return { err, run, ev: runId ? events(runId) : [], data, tensors }
+    },
+    then({ err, run, ev, data, tensors }) {
+        err.includes("the results could not be stored")
+        run.hasError == "Y"
+        JSON.stringify(ev) == JSON.stringify(["MmetStart", "MmetDiverged"])
+        data.length == 0
+        tensors.length == 0
+    }
+})

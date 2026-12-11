@@ -691,6 +691,14 @@ pub fn run_math_model(
         Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
         _ => None,
     };
+    // the model of a text to run, when it has several (Language.md 11.1)
+    let model_name = match parameters.get("modelName") {
+        Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
+        _ => None,
+    };
+    if stored_id.is_some() && model_name.is_some() {
+        return Err(fail("modelName goes with text or location: mathModelId names the model already"));
+    }
     let (persist, replace) = match &stored_id {
         Some(_) if flag(parameters, "replace") => {
             return Err(fail("replace=true with mathModelId: there is no text to write"));
@@ -724,7 +732,24 @@ pub fn run_math_model(
     let smap = smap.as_ref();
     let failed = |e: MathError| fail(placed(&e, smap));
 
-    let mut view = ModelView::new(&ir, stored_id.as_deref()).map_err(failed)?;
+    let chosen = match (&stored_id, &model_name) {
+        (Some(id), _) => Some(id.clone()),
+        (None, Some(name)) => {
+            let id = math_lang::ids::fit_moqui_id(name);
+            let models: Vec<&String> =
+                ir.entities.get("moqui.math.MathModel").map(|m| m.keys().collect()).unwrap_or_default();
+            if !models.contains(&&id) {
+                return Err(fail(text!(
+                    "model ${model} is not in the text, which has ${models}",
+                    model = name,
+                    models = models.iter().map(|m| m.as_str()).collect::<Vec<_>>().join(", ")
+                )));
+            }
+            Some(id)
+        }
+        (None, None) => None,
+    };
+    let mut view = ModelView::new(&ir, chosen.as_deref()).map_err(failed)?;
     // the structure before the engine: E010–E018 (Language.md 10)
     math_engines::check::structure(&view).map_err(failed)?;
     // a model without `solved by` is evaluated directly (Language.md 8.6)
@@ -757,12 +782,16 @@ pub fn run_math_model(
         (None, _, Some((_, file, _))) => serde_json::json!({ "location": file }),
         _ => serde_json::Value::Null,
     };
+    // the instance's own source, apart from its definition's (Language.md 11.1)
+    let source_hash = text.as_ref().map(|(src, _, _)| math_lang::lower::source_hash(src));
     let run_parameters = serde_json::json!({
         "source": source_json,
         "method": method,
         "engine": engine,
         "outputs": outputs,
         "inputs": parameters.get("inputs").map(moqui_lib::json::to_json),
+        "sourceHash": source_hash,
+        "modelName": model_name,
         // the source it ran, also after a replace (Language.md 11.1)
         "contentHash": ir
             .entities
@@ -800,9 +829,6 @@ pub fn run_math_model(
         }
         (Some(_), false) => None,
     };
-    if let Some(id) = &record_id {
-        run_event(ec, id, 1, "MmetStart", "started", &format!("engine {engine}, method {method}"))?;
-    }
     let recorded = record_id.is_some();
     let started = Instant::now();
     let run_id = record_id.clone().unwrap_or_else(tmp_run_id);
@@ -818,11 +844,28 @@ pub fn run_math_model(
         }
     };
     let run_dir = conf.run_root.join(&run_id);
-    std::fs::create_dir_all(&run_dir).map_err(|e| fail(text!("run-root cannot be used: ${problem}", problem = e)))?;
-
-    let request = crate::binding::plan_request(&model_id, &outputs, &vocab);
     // the run's messages are stored in English (Language.md 6.1)
     let summary = format!("engine {engine}, method {method}");
+    // a recorded run ends with one closing event, whatever fails after its start (Language.md 11.1)
+    let abort = |message: Text| -> LibError {
+        if record_id.is_some()
+            && let Err(e) = finish_run(ec, &run_id, started, "MmetDiverged", Some((&message.to_string(), None)), &summary, None)
+        {
+            tracing::warn!(run = %run_id, error = %e, "the run could not be closed");
+        }
+        tidy(&run_dir);
+        named(&message)
+    };
+    if let Some(id) = &record_id
+        && let Err(e) = run_event(ec, id, 1, "MmetStart", "started", &summary)
+    {
+        return Err(abort(text!("${problem}", problem = e.to_string())));
+    }
+    if let Err(e) = std::fs::create_dir_all(&run_dir) {
+        return Err(abort(text!("run-root cannot be used: ${problem}", problem = e)));
+    }
+
+    let request = crate::binding::plan_request(&model_id, &outputs, &vocab);
     // a failed run: its text, its event and, for a run error with a code, what MathModelRun.errors keeps
     let diverged = |e: &MathError| (placed(e, smap), "MmetDiverged", e.code.map(|_| stored_error(e, smap)));
     let outcome = (|| -> Result<Outputs, (Text, &'static str, Option<String>)> {
@@ -917,16 +960,28 @@ pub fn run_math_model(
     // (an infeasible or unsatisfiable model is an answer, with its status and no values)
     let no_solution = matches!(out.status.as_deref(), Some("Infeasible" | "Unbounded" | "Unsatisfiable"));
     if !no_solution && let Some(missing) = outputs.iter().find(|o| !out.tensors.contains_key(*o)) {
-        let message = text!("output `${output}` not produced by ${engine}", output = missing, engine);
-        if record_id.is_some() {
-            finish_run(ec, &run_id, started, "MmetDiverged", Some((&message.to_string(), None)), &summary, None)?;
-        }
-        tidy(&run_dir);
-        return Err(named(&message));
+        return Err(abort(text!("output `${output}` not produced by ${engine}", output = missing, engine)));
     }
 
     let mut results = ValueMap::default();
     let mut stored = serde_json::Map::new();
+    // the `.npy` files written, removed when the results cannot be stored
+    let mut files: Vec<std::path::PathBuf> = Vec::new();
+    // the results and the closing in one transaction (Language.md 11.1)
+    let tx = match recorded {
+        true => Some(
+            ec.factory()
+                .entity()
+                .ok_or_else(|| LibError::new("no entity facade"))
+                .and_then(|f| Ok(f.transactions_for("moqui.math.MathModelRun")?.scope(None)?)),
+        ),
+        false => None,
+    };
+    let publish = (|| -> Result<(), LibError> {
+        let _authz = ec.disable_authz();
+        if let Some(Err(e)) = &tx {
+            return Err(LibError::new(e.to_string()));
+        }
     // the outputs asked for (or the model's default ones) and the objective's value: what else the engine computed
     // on the way (the time samples of an ODE when only the states are asked) is not stored
     let mut names: Vec<&String> =
@@ -972,6 +1027,7 @@ pub fn run_math_model(
             let file_name = format!("{tensor_id}.npy");
             std::fs::write(run_dir.join(&file_name), &data)
                 .map_err(|e| fail(text!("result ${name}: ${problem}", name, problem = e)))?;
+            files.push(run_dir.join(&file_name));
             let location = format!("{run_id}/{file_name}");
             write(
                 "moqui.math.TensorContent",
@@ -1014,8 +1070,20 @@ pub fn run_math_model(
         messages.push_str(m);
     }
     if recorded {
-        let stored = serde_json::Value::Object(stored).to_string();
+        let stored = serde_json::Value::Object(std::mem::take(&mut stored)).to_string();
         finish_run(ec, &run_id, started, "MmetCompleted", None, &messages, Some(&stored))?;
+    }
+    match tx {
+        Some(Ok(tx)) => Ok(tx.commit()?),
+        _ => Ok(()),
+    }
+    })();
+    if let Err(e) = publish {
+        // the transaction has rolled back: nothing of the results stays, nor their files
+        for f in &files {
+            let _ = std::fs::remove_file(f);
+        }
+        return Err(abort(text!("the results could not be stored: ${problem}", problem = e.to_string())));
     }
 
     tidy(&run_dir);

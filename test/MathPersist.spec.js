@@ -273,3 +273,31 @@ feature("a definition neither in the text nor in the database, and a source that
         Math.abs(again.results.objective - 2200) < 1e-6
     }
 })
+
+feature("a run on a definition in the database records that definition's source, and the text it ran apart", {
+    when() {
+        login("john.doe")
+        if (!has("moqui.math.MathModelDef", "mathModelDefId", "SharedPlanning")) {
+            call("moqui.math.MathServices.load#Math", { text: plan("SharedPlanning", "shared_a", false), persist: true })
+        }
+        const content = ec.entity.find("moqui.math.MathModelDefContent")
+            .condition("mathModelDefContentId", "SharedPlanning_Source").useCache(false).one()
+        // the model from a text B on the definition saved from a text A, then again by its id
+        const fromText = run(modelOnly("SharedPlanning", "shared_c", "45, 30"), { persist: true, replace: true })
+        const fromDb = call("moqui.math.MathServices.run#MathModel", { mathModelId: "shared_c" })
+        const params = id => JSON.parse(ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", id)
+            .useCache(false).one().parameters)
+        const after = ec.entity.find("moqui.math.MathModelDefContent")
+            .condition("mathModelDefContentId", "SharedPlanning_Source").useCache(false).one()
+        return { content, after, a: params(fromText.mathModelRunId), b: params(fromDb.mathModelRunId) }
+    },
+    then({ content, after, a, b }) {
+        a.contentHash == content.contentHash
+        b.contentHash == content.contentHash
+        /^sha256:[0-9a-f]{64}$/.test(a.sourceHash)
+        a.sourceHash != content.contentHash
+        b.sourceHash == null
+        after.contentHash == content.contentHash
+        after.contentLocation == "dbresource://math/defs/SharedPlanning.math"
+    }
+})

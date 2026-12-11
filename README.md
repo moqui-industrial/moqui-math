@@ -13,11 +13,51 @@ space for the model itself.
 **A structured space for mathematical models, their evolution, and the proof that they do what they claim — not a data lake.**
 
 Moqui Math is a Moqui Framework component: a relational data model for applied
-mathematics, with no runtime code and no external dependencies. It covers the
-structures used in industrial automation, scientific computing, and
-machine-learning pipelines.
+mathematics. It covers the structures used in industrial automation, scientific
+computing, and machine-learning pipelines. On Java Moqui it is that data model
+only, with no runtime code. On MR-Moqui it also reads models written in the
+`.math` language, stores them, and runs them: a compiler and services in Rust,
+pure-Rust engines in the server, and LibTorch in a separate worker process
+([MR-Moqui runtime](#mr-moqui-runtime)).
 
 But the entity catalogue is not the point. This is.
+
+## A model in three steps (MR-Moqui)
+
+One formulation, one business scenario, one engine: three separate decisions.
+
+```
+definition ProductionPlanning "Linear production planning" : LinearProgram, Optimisation
+
+  let J, I be sets                     % products, machines
+  let c, u ∈ ℝ^J,  a ∈ ℝ^{I×J},  b ∈ ℝ^I
+
+  max_{x ∈ ℝ^J, 0 ≤ x ≤ u}  Σ_{j∈J} c_j x_j
+  s.t.
+    capacity:  Σ_{j∈J} a_{ij} x_j ≤ b_i      ∀ i ∈ I
+
+model production_plan ≔ ProductionPlanning solved by InteriorPoint
+  where J = {standard, premium},  I = {machineA, machineB},
+        c = (40, 30),  u = (40, 50),  a = [2 1; 1 2],  b = (100, 80)
+```
+
+The `definition` is the formulation; the `model` is a scenario (its data, with
+`where`) and the method that solves it; the conf's method-engine table picks the
+engine of the method (`InteriorPoint` → Clarabel). With the services of
+`moqui.math.MathServices`:
+
+1. **Check the formulation**: `check#Math` with the text (or its `location`)
+   returns its diagnostics, each at its line and column; none here.
+2. **Register the model**: `load#Math` with `persist=true` writes the
+   definition, its source (with its hash) and the model to the database.
+3. **Run the scenario**: `run#MathModel` with `mathModelId=production_plan`
+   runs it as the database has it and records the run: x = (40, 20), objective
+   2200. Each run keeps the hash of the source it ran, so a result leads back to
+   its exact formulation. Another scenario on the same definition is a file with
+   only its `model`; a text with several models runs one with `modelName`.
+
+`test/math/` has more models, from linear algebra to ODEs, constraint
+programming and a transformer block.
 
 ## Why this exists
 
@@ -436,8 +476,10 @@ records inherit the same-named fields of their ancestors on load, so they are ex
 
 ## Dependencies
 
-
-None.
+On Java Moqui, none. On MR-Moqui, the Rust crates of `Cargo.toml` (the engines
+are pure Rust, one Cargo feature each) and, only for the LibTorch engine, the
+`moqui-math-worker` process with its LibTorch library
+([Worker.md](docs/Worker.md)).
 
 ## Install
 
