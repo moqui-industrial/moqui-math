@@ -2821,7 +2821,7 @@ impl<'a> Lowerer<'a> {
         };
         match callee.as_str() {
             // `max(x)`, `min(a, b, …)`: each argument a TotSingle, in order (Language.md 8.4)
-            "max" | "min" => {
+            "max" | "min" if role_args.is_empty() => {
                 let t = if callee == "max" { "TtTensorMax" } else { "TtTensorMin" };
                 let args = data_args.iter().map(|a| ("TotSingle", Arg::Expr(&a.value))).collect();
                 return self.op(id, parent, t, args);
@@ -2860,7 +2860,13 @@ impl<'a> Lowerer<'a> {
             }
             return (Val { shape: codomain, ..v }, idx);
         }
-        let Some(info) = self.vocab.transformation(callee).cloned() else {
+        // `max(x; dim = k)`: one operand and the parameters of a reduction, as `amax` (Language.md 8.4, 2-bis c)
+        let lookup = match callee.as_str() {
+            "max" => "amax",
+            "min" => "amin",
+            other => other,
+        };
+        let Some(info) = self.vocab.transformation(lookup).cloned() else {
             self.error(codes::UNKNOWN_OPERATION, format!("unknown operation `{callee}`"));
             return (Val::lit(0.0), None);
         };
@@ -2895,6 +2901,9 @@ impl<'a> Lowerer<'a> {
             );
         }
         let first = unnamed.first().copied();
+        // the operand's shape, for a `dim` (1-based as written, Language.md 8.4, 2-bis c) and the result's shape
+        let input_shape = first.map(|f| self.shape_of(&f.value)).unwrap_or_default();
+        let mut axis_args: (Option<f64>, bool, Option<f64>) = (None, false, None);
         for a in data_args.iter().filter(|a| a.name.is_some() || first.is_some_and(|f| std::ptr::eq(*a, f))) {
             if let Some(name) = &a.name {
                 // a name before `;` would be dropped: roles and parameters follow the `;`
@@ -2956,6 +2965,38 @@ impl<'a> Lowerer<'a> {
                         ExprAst::Ident { name, .. } => self.d().syms.get(name).and_then(|s| s.value),
                         other => const_num(other),
                     };
+                    let v = match (v, p.code.as_str()) {
+                        (Some(d), "dim") => {
+                            axis_args.0 = Some(d);
+                            match axis_of(d, input_shape.len()) {
+                                // held 0-based, as torch: a negative one counts from the last and stays
+                                Some(_) if d < 0.0 => Some(d),
+                                Some(axis) => Some(axis as f64),
+                                None => {
+                                    self.span = a.span;
+                                    self.error(
+                                        codes::INVALID_INDEX,
+                                        text!(
+                                            "`dim = ${dim}` is not an axis of the operand of `${operation}`: its ${rank} axes are 1 to ${rank}, or −1 back from the last",
+                                            dim = d,
+                                            operation = callee,
+                                            rank = input_shape.len()
+                                        ),
+                                    );
+                                    continue;
+                                }
+                            }
+                        }
+                        (Some(x), "keepdim") => {
+                            axis_args.1 = x != 0.0;
+                            Some(x)
+                        }
+                        (Some(k), "k") => {
+                            axis_args.2 = Some(k);
+                            Some(k)
+                        }
+                        (v, _) => v,
+                    };
                     match v {
                         Some(v) => roles.push(("TotParameter".into(), Arg::Param(p.parameter_def_id.clone(), v))),
                         None => self.error(
@@ -2972,7 +3013,39 @@ impl<'a> Lowerer<'a> {
                 .iter_mut()
                 .map(|(r, a)| (r.as_str(), std::mem::replace(a, Arg::Param(String::new(), 0.0)))),
         );
-        self.op(id, parent, &ttype, args)
+        if ttype == "TtTensorTopK" {
+            self.top_k_fits(callee, &input_shape, axis_args);
+        }
+        let (mut v, idx) = self.op(id, parent, &ttype, args);
+        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args) {
+            v.shape = shape;
+        }
+        (v, idx)
+    }
+
+    /// `topk(x; k = n)`: `k` given, from 1 to the length of the axis when it is known (Language.md 8.4, 2-bis c).
+    fn top_k_fits(&mut self, callee: &str, shape: &[Dim], (dim, _, k): (Option<f64>, bool, Option<f64>)) {
+        let Some(k) = k else {
+            self.error(
+                codes::INVALID_INDEX,
+                text!("`${operation}` needs `k`, how many elements it keeps, as `${operation}(x; k = 3)`", operation = callee),
+            );
+            return;
+        };
+        let length = axis_of(dim.unwrap_or(-1.0), shape.len()).and_then(|a| match shape.get(a) {
+            Some(Dim::N(n)) if *n >= 0 => Some(*n as f64),
+            _ => None,
+        });
+        if k < 1.0 || k.fract() != 0.0 || length.is_some_and(|n| k > n) {
+            self.error(
+                codes::INVALID_INDEX,
+                text!(
+                    "`k = ${k}` in `${operation}`: it keeps a whole number of elements, from 1 to the length of the axis",
+                    k = k,
+                    operation = callee
+                ),
+            );
+        }
     }
 
     /// `Σ_{j∈J} e` (T3.4).
@@ -3421,7 +3494,7 @@ impl<'a> Lowerer<'a> {
                 };
                 match info.enum_id.as_str() {
                     "TtTensorLogicalAnd" | "TtTensorLogicalOr" | "TtTensorLogicalNot" | "TtTensorLogicalXor"
-                    | "TtTensorIsNan" | "TtTensorIsInf" => true,
+                    | "TtTensorIsNan" | "TtTensorIsInf" | "TtTensorAny" => true,
                     "TtTensorWhere" => data_args.get(1).is_some_and(|a| self.is_bool_expr(&a.value)),
                     t if t.starts_with("TtTensorBitwise") => {
                         data_args.first().is_some_and(|a| self.is_bool_expr(&a.value))
@@ -3502,6 +3575,11 @@ impl<'a> Lowerer<'a> {
                 booleans(self, &types);
                 false
             }
+            "TtTensorAny" => {
+                let (single, _): (Vec<_>, Vec<_>) = types.iter().partition(|(r, _)| *r == "TotSingle");
+                booleans(self, &single);
+                true
+            }
             // a clause reads its operands as a statement does (2-ter f)
             "TtAnd" | "TtOr" | "TtNot" | "TtMembership" => false,
             _ => {
@@ -3526,7 +3604,7 @@ impl<'a> Lowerer<'a> {
                 vals.iter().fold(Vec::new(), |acc, (_, v)| broadcast(&acc, &v.shape))
             }
             "TtFilter2D" => vals[1].1.shape.clone(),
-            "TtVectorDot" | "TtNorm" | "TtTensorSum" | "TtTensorElement" => Vec::new(),
+            "TtVectorDot" | "TtNorm" | "TtTensorSum" | "TtTensorElement" | "TtTensorMax" | "TtTensorMin" => Vec::new(),
             // `(a, b, …)`: as many elements as the items hold, when they are all known
             "TtTensorConcat" => {
                 let mut n = 0;
@@ -3912,7 +3990,12 @@ impl<'a> Lowerer<'a> {
                 }
                 vec![Dim::N(n)]
             }
-            ExprAst::Call { callee, data_args, .. } => {
+            ExprAst::Call {
+                callee,
+                data_args,
+                role_args,
+                ..
+            } => {
                 if let Some(Sym {
                     kind: Kind::Opaque { codomain, .. },
                     ..
@@ -3920,8 +4003,26 @@ impl<'a> Lowerer<'a> {
                 {
                     return codomain.clone();
                 }
-                if matches!(callee.as_str(), "div" | "max" | "min") {
+                let given = |name: &str| {
+                    role_args.iter().find(|a| a.name.as_deref() == Some(name)).and_then(|a| match &a.value {
+                        ExprAst::Ident { name, .. } => self.d().syms.get(name).and_then(|s| s.value),
+                        other => const_num(other),
+                    })
+                };
+                let axis_args = (given("dim"), given("keepdim").is_some_and(|x| x != 0.0), given("k"));
+                if matches!(callee.as_str(), "max" | "min") && role_args.is_empty() || callee == "div" {
                     return Vec::new();
+                }
+                let lookup = match callee.as_str() {
+                    "max" => "amax",
+                    "min" => "amin",
+                    other => other,
+                };
+                if let Some(info) = self.vocab.transformation(lookup)
+                    && let Some(first) = data_args.first()
+                    && let Some(shape) = axis_shape(&info.enum_id, &self.shape_of(&first.value), axis_args)
+                {
+                    return shape;
                 }
                 if let Some(info) = self.vocab.transformation(callee)
                     && in_order_roles(&info.enum_id).is_some_and(|r| r.len() == data_args.len())
@@ -4967,6 +5068,48 @@ fn is_tensor_slice(indices: &[IndexSlice], rank: usize) -> bool {
 
 /// The element-wise functions of two operands written in order, `atan2(y, x)` (Language.md 8.4).
 /// The operations whose operands are written in order, without roles, and their roles (Language.md 8.4).
+/// The 0-based axis of a `dim` written 1-based (D12), a negative one back from the last, among `rank` axes.
+fn axis_of(dim: f64, rank: usize) -> Option<usize> {
+    let r = rank as f64;
+    match dim {
+        d if d.fract() != 0.0 => None,
+        d if d >= 1.0 && d <= r => Some(d as usize - 1),
+        d if d <= -1.0 && d >= -r => Some((r + d) as usize),
+        _ => None,
+    }
+}
+
+/// The result's shape of a reduction or of an operation along an axis (Language.md 8.4, 2-bis c), from its operand's
+/// shape and its `dim` (as written), `keepdim` and `k`.
+fn axis_shape(ttype: &str, shape: &[Dim], (dim, keepdim, k): (Option<f64>, bool, Option<f64>)) -> Option<Vec<Dim>> {
+    match ttype {
+        "TtTensorSum" | "TtTensorMean" | "TtTensorProd" | "TtTensorVar" | "TtTensorMax" | "TtTensorMin"
+        | "TtTensorArgMax" | "TtTensorArgMin" | "TtTensorAny" => Some(match dim.map(|d| axis_of(d, shape.len())) {
+            None if keepdim => vec![Dim::N(1); shape.len()],
+            None => Vec::new(),
+            Some(None) => shape.to_vec(),
+            Some(Some(axis)) => {
+                let mut out = shape.to_vec();
+                if keepdim {
+                    out[axis] = Dim::N(1);
+                } else {
+                    out.remove(axis);
+                }
+                out
+            }
+        }),
+        "TtTensorCumSum" | "TtTensorSort" | "TtTensorLogSoftmax" | "TtTensorSoftmax" => Some(shape.to_vec()),
+        "TtTensorTopK" => {
+            let mut out = shape.to_vec();
+            if let (Some(axis), Some(k)) = (axis_of(dim.unwrap_or(-1.0), shape.len()), k) {
+                out[axis] = Dim::N(k as i64);
+            }
+            Some(out)
+        }
+        _ => None,
+    }
+}
+
 fn in_order_roles(ttype: &str) -> Option<&'static [&'static str]> {
     const TWO: &[&str] = &["TotLeft", "TotRight"];
     if BINARY_IN_ORDER.contains(&ttype)

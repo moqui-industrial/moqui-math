@@ -91,6 +91,20 @@ impl MathProvider for DiffsolProvider {
             "TtTensorIsNan",
             "TtTensorIsInf",
             "TtTensorIndicator",
+            // phase 3, 2-bis c: reductions and sorting (Language.md 8.4)
+            "TtTensorSum",
+            "TtTensorMax",
+            "TtTensorMin",
+            "TtTensorMean",
+            "TtTensorProd",
+            "TtTensorVar",
+            "TtTensorArgMax",
+            "TtTensorArgMin",
+            "TtTensorAny",
+            "TtTensorCumSum",
+            "TtTensorSort",
+            "TtTensorTopK",
+            "TtTensorLogSoftmax",
             "TtIntegral",
         ]
     }

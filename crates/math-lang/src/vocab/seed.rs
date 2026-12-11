@@ -73,6 +73,7 @@ impl SeedVocabulary {
                 vocab.ingest_xml_file(&path)?;
             }
         }
+        vocab.inherit_class_parameters();
         Ok(vocab)
     }
 
@@ -129,6 +130,19 @@ impl SeedVocabulary {
             ("cumulative", "TtCumulative"),
             ("all_different", "TtAllDifferent"),
             ("disjunctive", "TtDisjunctive"),
+            // phase 3, 2-bis c: reductions and sorting (Language.md 8.4)
+            ("sum", "TtTensorSum"),
+            ("mean", "TtTensorMean"),
+            ("prod", "TtTensorProd"),
+            ("var", "TtTensorVar"),
+            ("amax", "TtTensorMax"),
+            ("amin", "TtTensorMin"),
+            ("argmax", "TtTensorArgMax"),
+            ("argmin", "TtTensorArgMin"),
+            ("any", "TtTensorAny"),
+            ("cumsum", "TtTensorCumSum"),
+            ("sort", "TtTensorSort"),
+            ("topk", "TtTensorTopK"),
             // phase 3, 2-bis a: element-wise functions (Language.md 8.4)
             ("tan", "TtTensorTan"),
             ("sinh", "TtTensorSinh"),
@@ -358,6 +372,31 @@ impl SeedVocabulary {
 }
 
 impl SeedVocabulary {
+    /// A class takes the parameters of its ancestors below `PcOperation` too (MathData.xml: `PcReduction` holds
+    /// `dim` and `keepdim` for sum, mean, max, …), its own first.
+    fn inherit_class_parameters(&mut self) {
+        let classes: Vec<String> = self.class_for_transformation.values().cloned().collect();
+        for class in classes {
+            let mut inherited = Vec::new();
+            let mut at = self.class_parents.get(&class).cloned();
+            while let Some(parent) = at {
+                if parent == "PcOperation" {
+                    break;
+                }
+                inherited.extend(self.param_defs_by_class.get(&parent).cloned().unwrap_or_default());
+                at = self.class_parents.get(&parent).cloned();
+            }
+            if !inherited.is_empty() {
+                let own = self.param_defs_by_class.entry(class).or_default();
+                for def in inherited {
+                    if !own.iter().any(|d| d.code == def.code) {
+                        own.push(def);
+                    }
+                }
+            }
+        }
+    }
+
     /// The numeric defaults of the seed's `ParameterDef`s, by id (ADR 0007).
     /// The `defaultEnumId` of each `PtEnumeration` setting by id (Language.md 8.6).
     pub fn parameter_choices(&self) -> HashMap<String, String> {

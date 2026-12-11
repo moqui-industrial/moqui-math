@@ -2210,3 +2210,206 @@ fn e002_an_empty_list_for_a_set_is_an_empty_set() {
     i.tensors.insert("J".into(), t(vec![0], Vec::new()));
     assert_eq!(err_of(run_on("MmsmClarabel", &src, i, &[]), "E002"), "set J is empty");
 }
+
+// ── 2-bis c: reductions and sorting ───────────────────────────────────────────────────────────────────────────────
+
+fn tensor_inputs(items: &[(&str, Vec<usize>, Vec<f64>)]) -> Inputs {
+    let mut inputs = Inputs::default();
+    for (name, shape, data) in items {
+        inputs
+            .tensors
+            .insert(name.to_string(), TensorData::new(shape.clone(), data.clone()).unwrap());
+    }
+    inputs
+}
+
+/// Phase 3, 2-bis c: every reduction and sort on A = ((3, 1, 2), (−1, 5, 4)) against values worked out by hand.
+#[test]
+fn reference_reductions() {
+    let src = "definition Reductions : LinearAlgebra, Analysis
+
+  let A ∈ ℝ^{2×3}
+  let v ∈ ℝ^4
+
+  s₁ ≔ sum(A; dim = 2)
+  s₂ ≔ sum(A; dim = 1, keepdim = 1)
+  me ≔ mean(A)
+  mk ≔ mean(A; keepdim = 1)
+  pr ≔ prod(A; dim = −1)
+  va ≔ var(v)
+  vp ≔ var(v; correction = 0)
+  mx ≔ max(A; dim = 1)
+  am ≔ amin(A)
+  mn ≔ min(A; dim = 2)
+  m2 ≔ max(A, 7)
+  ax ≔ argmax(A)
+  ai ≔ argmin(A; dim = 2)
+  an ≔ any(A > 4; dim = 2)
+  cs ≔ cumsum(A; dim = 2)
+  c1 ≔ cumsum(A; dim = 1)
+  so ≔ sort(A)
+  sd ≔ sort(v; descending = 1)
+  tk ≔ topk(A; k = 2)
+  tl ≔ topk(v; k = 1, largest = 0)
+  ls ≔ log_softmax(v)
+
+model reductions ≔ Reductions
+";
+    let inputs = tensor_inputs(&[
+        ("A", vec![2, 3], vec![3.0, 1.0, 2.0, -1.0, 5.0, 4.0]),
+        ("v", vec![4], vec![1.0, 2.0, 3.0, 6.0]),
+    ]);
+    let names = [
+        "s₁", "s₂", "me", "mk", "pr", "va", "vp", "mx", "am", "mn", "m2", "ax", "ai", "an", "cs", "c1", "so", "sd",
+        "tk", "tl", "ls",
+    ];
+    let out = run_on("MmsmReference", src, inputs, &names).unwrap();
+    let lse = (1f64.exp() + 2f64.exp() + 3f64.exp() + 6f64.exp()).ln();
+    let expected: Vec<(&str, Vec<usize>, Vec<f64>)> = vec![
+        ("s₁", vec![2], vec![6.0, 8.0]),
+        ("s₂", vec![1, 3], vec![2.0, 6.0, 6.0]),
+        ("me", vec![], vec![14.0 / 6.0]),
+        ("mk", vec![1, 1], vec![14.0 / 6.0]),
+        ("pr", vec![2], vec![6.0, -20.0]),
+        // mean 3, squares 4 + 1 + 0 + 9 = 14
+        ("va", vec![], vec![14.0 / 3.0]),
+        ("vp", vec![], vec![14.0 / 4.0]),
+        ("mx", vec![3], vec![3.0, 5.0, 4.0]),
+        ("am", vec![], vec![-1.0]),
+        ("mn", vec![2], vec![1.0, -1.0]),
+        ("m2", vec![], vec![7.0]),
+        ("ax", vec![], vec![5.0]),
+        ("ai", vec![2], vec![2.0, 1.0]),
+        ("an", vec![2], vec![0.0, 1.0]),
+        ("cs", vec![2, 3], vec![3.0, 4.0, 6.0, -1.0, 4.0, 8.0]),
+        ("c1", vec![2, 3], vec![3.0, 1.0, 2.0, 2.0, 6.0, 6.0]),
+        ("so", vec![2, 3], vec![1.0, 2.0, 3.0, -1.0, 4.0, 5.0]),
+        ("sd", vec![4], vec![6.0, 3.0, 2.0, 1.0]),
+        ("tk", vec![2, 2], vec![3.0, 2.0, 5.0, 4.0]),
+        ("tl", vec![1], vec![1.0]),
+        ("ls", vec![4], vec![1.0 - lse, 2.0 - lse, 3.0 - lse, 6.0 - lse]),
+    ];
+    for (name, shape, want) in expected {
+        let got = &out.tensors[name];
+        assert!(
+            got.shape == shape && got.data.iter().zip(&want).all(|(g, w)| (g - w).abs() < 1e-12),
+            "{name}: {got:?} ≠ {shape:?} {want:?}"
+        );
+    }
+    // Clarabel takes sum only
+    let err = run_on(
+        "MmsmClarabel",
+        "definition M : LinearAlgebra, Analysis\n  let v ∈ ℝ^3\n  m ≔ mean(v)\nmodel m ≔ M\n  where v = (1, 2, 3)\n",
+        Inputs::default(),
+        &["m"],
+    )
+    .unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err:?}");
+}
+
+/// Phase 3, 2-bis c: derivatives through the reductions: their own for var and log_softmax, the picked element's for
+/// max, none for argmax.
+#[test]
+fn argmin_through_reductions() {
+    let src = "definition Spread : Nlp, Optimisation
+
+  min_{x ∈ ℝ}  var((x, 1, 3); correction = 0) + log_softmax((x, 0))[1]²
+
+model spread ≔ Spread solved by QuasiNewton
+  starting from x = 0.5
+";
+    // f(x) = ((x−m)² + (1−m)² + (3−m)²)/3 with m = (x+4)/3, plus (x − ln(eˣ + 1))²: numerically by bisection of f'
+    let f = |x: f64| {
+        let m = (x + 4.0) / 3.0;
+        let v = ((x - m).powi(2) + (1.0 - m).powi(2) + (3.0 - m).powi(2)) / 3.0;
+        let l = x - (x.exp() + 1.0).ln();
+        v + l * l
+    };
+    let d = |x: f64| (f(x + 1e-6) - f(x - 1e-6)) / 2e-6;
+    let (mut lo, mut hi) = (-5.0, 5.0);
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if d(mid) > 0.0 { hi = mid } else { lo = mid }
+    }
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    assert!(
+        close(scalar(&out, "x"), 0.5 * (lo + hi), 1e-5),
+        "{:?} vs {}",
+        out.tensors,
+        0.5 * (lo + hi)
+    );
+
+    // max picks the first element, (x − 1)², with its derivative; cumsum((x, x)) sums to 3x; argmax is constant:
+    // f(x) = (x − 1)² + 1.5 x + 1, least at x = 0.25
+    let src = "definition Picks : Nlp, Optimisation
+
+  min_{x ∈ ℝ}  max(((x − 1)², (x − 1)² − 1); dim = 1) + 0.5 sum(cumsum((x, x))) + argmax((x, 0))
+
+model picks ≔ Picks solved by QuasiNewton
+  starting from x = 3
+";
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    assert!(close(scalar(&out, "x"), 0.25, 1e-6), "{:?}", out.tensors);
+}
+
+/// Phase 3, 2-bis c: a right side with reductions: ẋ = −mean((x, 3x)) − var((x, x)) = −2x, x(2) = e^{−4}.
+#[test]
+fn diffsol_reductions_on_the_right_side() {
+    let src = "definition Decay : ODEs, Analysis
+
+  let t ∈ [0, 2]
+  let x ∈ ℝ
+
+  ẋ = −mean((x, 3 x)) − var((x, x)) + 0 prod(cumsum((x, 1)))
+
+model decay ≔ Decay solved by OdeBdf
+  starting from x = 1
+";
+    for method in ["OdeBdf", "OdeRungeKutta"] {
+        let out = run_on("MmsmDiffsol", &src.replace("OdeBdf", method), Inputs::default(), &[]).unwrap();
+        let x = &out.tensors["x"].data;
+        let last = x[x.len() - 1];
+        assert!((last - (-4f64).exp()).abs() < 1e-5, "{method}: {last}");
+    }
+}
+
+/// Phase 3, 2-bis c: Pumpkin takes `max` of one vector of the unknowns with `dim` too: the least of max(x, 6 − x) is 3,
+/// at x = 3, and `amin` the same way for the largest least.
+#[test]
+fn pumpkin_max_along_an_axis_of_the_unknowns() {
+    let src = "definition Balance : Cp, Optimisation
+
+  min_{x ∈ ℤ}  max((x, 6 − x); dim = 1)
+  s.t.
+    xs:  0 ≤ x ≤ 6
+
+model balance ≔ Balance solved by ConstraintProgramming
+";
+    let out = run_on("MmsmPumpkin", src, Inputs::default(), &[]).unwrap();
+    assert_eq!(scalar(&out, "objective"), 3.0, "{:?}", out.messages);
+    assert_eq!(scalar(&out, "x"), 3.0);
+    let src = src.replace("min_{x ∈ ℤ}  max((x, 6 − x); dim = 1)", "max_{x ∈ ℤ}  amin((x, 6 − x))");
+    let out = run_on("MmsmPumpkin", &src, Inputs::default(), &[]).unwrap();
+    assert_eq!(scalar(&out, "objective"), 3.0, "{:?}", out.messages);
+    // the other reductions of the unknowns are not Pumpkin's
+    let src = src.replace("amin((x, 6 − x))", "mean((x, 6 − x))");
+    let err = run_on("MmsmPumpkin", &src, Inputs::default(), &[]).unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err:?}");
+}
+
+/// Phase 3, 2-bis c: `softmax` along its `dim` (before, the last axis whatever `dim` said).
+#[test]
+fn reference_softmax_along_its_axis() {
+    let src = "definition Soft : LinearAlgebra, Analysis\n  let A ∈ ℝ^{2×2}\n  p ≔ softmax(A; dim = 1)\n  q ≔ softmax(A)\nmodel soft ≔ Soft\n";
+    let inputs = tensor_inputs(&[("A", vec![2, 2], vec![0.0, 1.0, 2.0, 3.0])]);
+    let out = run_on("MmsmReference", src, inputs, &["p", "q"]).unwrap();
+    let (a, b) = (1.0 / (1.0 + 2f64.exp()), 1.0 / (1.0 + 1f64.exp()));
+    let want_p = [a, a, 1.0 - a, 1.0 - a];
+    let want_q = [b, 1.0 - b, b, 1.0 - b];
+    for (got, want) in [(&out.tensors["p"].data, want_p), (&out.tensors["q"].data, want_q)] {
+        assert!(
+            got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-12),
+            "{got:?} ≠ {want:?}"
+        );
+    }
+}

@@ -1,0 +1,7 @@
+M007 4:14 `dim = 0` is not an axis of the operand of `sum`: its 2 axes are 1 to 2, or −1 back from the last
+M007 5:15 `dim = 3` is not an axis of the operand of `mean`: its 2 axes are 1 to 2, or −1 back from the last
+M007 6:17 `dim = -3` is not an axis of the operand of `cumsum`: its 2 axes are 1 to 2, or −1 back from the last
+M007 7:3 `topk` needs `k`, how many elements it keeps, as `topk(x; k = 3)`
+M007 8:3 `k = 4` in `topk`: it keeps a whole number of elements, from 1 to the length of the axis
+M030 9:3 TtTensorAny takes booleans, not a number: `x ≠ 0` is the boolean of a number `x`
+M030 10:3 TtTensorMax takes numbers, not a boolean: `𝟙(m)` is the number of a boolean `m`

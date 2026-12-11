@@ -1,0 +1,10 @@
+definition Reductions : LinearAlgebra, Analysis
+  let A ∈ ℝ^{2×3}
+  let v ∈ ℝ^3
+  a ≔ sum(A; dim = 0)
+  b ≔ mean(A; dim = 3)
+  c ≔ cumsum(A; dim = −3)
+  d ≔ topk(v)
+  e ≔ topk(v; k = 4)
+  f ≔ any(v)
+  g ≔ max(A > 0)

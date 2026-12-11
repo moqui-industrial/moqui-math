@@ -163,6 +163,23 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtTensorMax" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Minimum parameters" enumId="PcTensorMin" parentEnumId="PcReduction"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorMin" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Product parameters" enumId="PcTensorProd" parentEnumId="PcReduction"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorProd" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Variance parameters" enumId="PcTensorVar" parentEnumId="PcReduction"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorVar" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Arg-max parameters" enumId="PcTensorArgMax" parentEnumId="PcReduction"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorArgMax" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Arg-min parameters" enumId="PcTensorArgMin" parentEnumId="PcReduction"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorArgMin" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Any parameters" enumId="PcTensorAny" parentEnumId="PcReduction"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorAny" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Along-an-axis parameters" enumId="PcAlongAxis" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Cumulative sum parameters" enumId="PcTensorCumSum" parentEnumId="PcAlongAxis"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorCumSum" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Sort parameters" enumId="PcTensorSort" parentEnumId="PcAlongAxis"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorSort" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Top-k parameters" enumId="PcTensorTopK" parentEnumId="PcAlongAxis"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorTopK" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Power parameters" enumId="PcTensorPow" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorPow" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Rotary position embedding parameters" enumId="PcRotaryEmbedding" parentEnumId="PcOperation"
@@ -272,6 +289,26 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="keepdim" parameterName="Keep reduced axes with size one"
         defaultValue="0" minValue="0" maxValue="1"
         description="1: reduced axes stay with size 1; 0: they are removed. torch.sum(keepdim=False); numpy.sum(keepdims=False)."/>
+    <moqui.math.ParameterDef parameterDefId="VarCorrection" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorVar"
+        purposeEnumId="PpMlHyperparameter" parameterCode="correction" parameterName="Degrees of freedom removed"
+        defaultValue="1" minValue="0"
+        description="Σ (x - mean)² / (N - correction): 1 the sample variance (Bessel), 0 the population one. torch.var(correction=1); numpy.var(ddof=0)."/>
+    <moqui.math.ParameterDef parameterDefId="AlongDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcAlongAxis"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis worked along"
+        defaultValue="-1"
+        description="Axis the operation runs along, 0-based; negative counts from the last. torch.sort(dim=-1), torch.topk(dim=-1); torch.cumsum(dim) has no default."/>
+    <moqui.math.ParameterDef parameterDefId="SortDescending" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorSort"
+        purposeEnumId="PpMlHyperparameter" parameterCode="descending" parameterName="Decreasing order"
+        defaultValue="0" minValue="0" maxValue="1"
+        description="1: from the largest; 0: from the smallest. torch.sort(descending=False)."/>
+    <moqui.math.ParameterDef parameterDefId="TopK" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorTopK"
+        purposeEnumId="PpMlHyperparameter" parameterCode="k" parameterName="Number of elements"
+        isRequired="Y" minValue="1"
+        description="How many elements are kept along the axis. torch.topk(input, k), required."/>
+    <moqui.math.ParameterDef parameterDefId="TopKLargest" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorTopK"
+        purposeEnumId="PpMlHyperparameter" parameterCode="largest" parameterName="Largest elements"
+        defaultValue="1" minValue="0" maxValue="1"
+        description="1: the largest, in decreasing order; 0: the smallest, in increasing order. torch.topk(largest=True, sorted=True)."/>
     <moqui.math.ParameterDef parameterDefId="PowExponent" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTensorPow"
         purposeEnumId="PpMlHyperparameter" parameterCode="exponent" parameterName="Exponent"
         isRequired="Y"
@@ -757,6 +794,17 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtTensorIsNan" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise: true where x is not a number"/>
     <moqui.basic.Enumeration enumId="TtTensorIsInf" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise: true where x is infinite"/>
     <moqui.basic.Enumeration enumId="TtTensorIndicator" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Indicator 𝟙(m): 1 where the boolean m is true, 0 where it is false"/>
+
+    <!-- phase 3, 2-bis c: reductions and sorting of PyTorch's Core ATen (Language.md 8.4); sum, mean, max, min and
+         log-softmax are in MathEntities.xml -->
+    <moqui.basic.Enumeration enumId="TtTensorProd" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Product of the elements, of all or along one axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorVar" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Variance of the elements, sum of squared deviations over N minus the correction"/>
+    <moqui.basic.Enumeration enumId="TtTensorArgMax" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Position of the largest element, 1-based, the first on a tie"/>
+    <moqui.basic.Enumeration enumId="TtTensorArgMin" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Position of the smallest element, 1-based, the first on a tie"/>
+    <moqui.basic.Enumeration enumId="TtTensorAny" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="True when an element of a boolean is true, of all or along one axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorCumSum" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Running sum along one axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorSort" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Elements along one axis in increasing or decreasing order"/>
+    <moqui.basic.Enumeration enumId="TtTensorTopK" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="The k largest or smallest elements along one axis, the first first"/>
 
     <!-- A function whose implementation is opaque content (`f : … implemented by "m.onnx" (Onnx)`):
          Transformation.mathModelDefContentId names the MathModelDefContent that implements it. -->

@@ -930,28 +930,122 @@ fn broadcast_fits(a: &[usize], b: &[usize]) -> Result<(), Text> {
     })
 }
 
-fn reduce_sum<T: Elem>(a: &Tens<T>, dim: usize) -> Result<Tens<T>, Text> {
-    if dim >= a.shape.len() {
+/// The 0-based axis of a parameter held 0-based, a negative one back from the last (Language.md 8.4, 2-bis c).
+fn axis_at(d: f64, rank: usize, param: &str) -> Result<usize, Text> {
+    let r = rank as f64;
+    let axis = if d < 0.0 { r + d } else { d };
+    if d.fract() != 0.0 || axis < 0.0 || axis >= r {
         return Err(text!(
-            "ReductionDim ${dim} beyond the rank ${rank}",
-            dim,
-            rank = a.shape.len()
+            "${parameter} ${dim} is not an axis of an operand of rank ${rank}",
+            parameter = param,
+            dim = d,
+            rank
         ));
     }
-    let outer: usize = a.shape[..dim].iter().product();
-    let size = a.shape[dim];
-    let inner: usize = a.shape[dim + 1..].iter().product();
-    let mut data = Vec::with_capacity(outer * inner);
+    Ok(axis as usize)
+}
+
+/// `f` on each lane of `a` along `axis` (the elements that differ only in that index); each lane's `len` results take
+/// its place.
+fn lanes<T: Elem>(
+    a: &Tens<T>,
+    axis: usize,
+    len: usize,
+    mut f: impl FnMut(Vec<T>) -> Result<Vec<T>, Text>,
+) -> Result<Tens<T>, Text> {
+    let outer: usize = a.shape[..axis].iter().product();
+    let size = a.shape[axis];
+    let inner: usize = a.shape[axis + 1..].iter().product();
+    let mut data: Vec<Option<T>> = vec![None; outer * len * inner];
     for o in 0..outer {
         for i in 0..inner {
-            data.push(sum_of(
-                (0..size).map(|s| Ok(a.data[(o * size + s) * inner + i].clone())),
-            )?);
+            let lane = (0..size).map(|s| a.data[(o * size + s) * inner + i].clone()).collect();
+            for (s, x) in f(lane)?.into_iter().enumerate().take(len) {
+                data[(o * len + s) * inner + i] = Some(x);
+            }
         }
     }
     let mut shape = a.shape.clone();
-    shape.remove(dim);
+    shape[axis] = len;
+    let data = data
+        .into_iter()
+        .collect::<Option<Vec<T>>>()
+        .ok_or_else(|| text!("a lane gave too few results"))?;
     Ok(Tens { shape, data })
+}
+
+/// A reduction: every element to one value (`dim` none) or the axis `dim` to one, which stays with length 1 when
+/// `keep`.
+fn reduce<T: Elem>(
+    a: &Tens<T>,
+    dim: Option<usize>,
+    keep: bool,
+    f: impl FnMut(Vec<T>) -> Result<Vec<T>, Text>,
+) -> Result<Tens<T>, Text> {
+    match dim {
+        None => {
+            let flat = Tens {
+                shape: vec![a.data.len()],
+                data: a.data.clone(),
+            };
+            let one = lanes(&flat, 0, 1, f)?;
+            Ok(Tens {
+                shape: if keep { vec![1; a.shape.len()] } else { Vec::new() },
+                data: one.data,
+            })
+        }
+        Some(axis) => {
+            let mut out = lanes(a, axis, 1, f)?;
+            if !keep {
+                out.shape.remove(axis);
+            }
+            Ok(out)
+        }
+    }
+}
+
+/// The positions of `l` from the largest (`desc`) or from the smallest, the first first on a tie: decided by the
+/// values at the point.
+fn ranked<T: Elem>(l: &[T], desc: bool) -> Result<Vec<usize>, Text> {
+    let values = l.iter().map(point).collect::<Result<Vec<f64>, Text>>()?;
+    let mut order: Vec<usize> = (0..l.len()).collect();
+    order.sort_by(|&i, &j| {
+        let c = values[i].total_cmp(&values[j]);
+        if desc { c.reverse() } else { c }
+    });
+    Ok(order)
+}
+
+/// The largest (`max`) or the smallest element: picked by the values at the point, the first on a tie, with its
+/// derivative; without values (a CP engine's unknowns) the element type's own extremum.
+fn pick<T: Elem>(l: &[T], max: bool) -> Result<T, Text> {
+    if l.is_empty() {
+        return Err(text!("max or min of no value"));
+    }
+    if l.iter().all(|x| x.primal().is_some()) {
+        return Ok(l[ranked(l, max)?[0]].clone());
+    }
+    T::extremum(l, max)
+}
+
+/// Σ (xᵢ − x̄)² / (N − correction).
+fn variance<T: Elem>(l: &[T], correction: f64) -> Result<T, Text> {
+    let n = l.len() as f64;
+    let mean = sum_of(l.iter().cloned().map(Ok))?.div(&T::constant(n))?;
+    let squares = sum_of(l.iter().map(|x| {
+        let d = x.sub(&mean)?;
+        d.mul(&d)
+    }))?;
+    squares.div(&T::constant(n - correction))
+}
+
+/// xᵢ − ln Σⱼ e^{xⱼ}, shifted by the largest value for the exponentials.
+fn log_softmax<T: Elem>(l: &[T]) -> Result<Vec<T>, Text> {
+    let values = l.iter().map(point).collect::<Result<Vec<f64>, Text>>()?;
+    let top = T::constant(values.iter().copied().fold(f64::NEG_INFINITY, f64::max));
+    let exps = l.iter().map(|x| x.sub(&top)?.apply(Func::Exp));
+    let lse = sum_of(exps)?.apply(Func::Log)?.add(&top)?;
+    l.iter().map(|x| x.sub(&lse)).collect()
 }
 
 fn transpose<T: Elem>(a: &Tens<T>) -> Result<Tens<T>, Text> {
@@ -1049,6 +1143,17 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorIsNan",
     "TtTensorIsInf",
     "TtTensorIndicator",
+    // phase 3, 2-bis c: reductions and sorting (Language.md 8.4)
+    "TtTensorMean",
+    "TtTensorProd",
+    "TtTensorVar",
+    "TtTensorArgMax",
+    "TtTensorArgMin",
+    "TtTensorAny",
+    "TtTensorCumSum",
+    "TtTensorSort",
+    "TtTensorTopK",
+    "TtTensorLogSoftmax",
     "TtTensorMax",
     "TtTensorMin",
     "TtMatrixTranspose",
@@ -1210,6 +1315,22 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
 
     fn role(ops: &[OperandRef], pred: impl Fn(&str) -> bool) -> Option<&OperandRef> {
         ops.iter().find(|o| pred(&o.role))
+    }
+
+    /// A parameter given, else its default in the seed (ADR 0007: no numbers in the engine).
+    fn setting(&self, ops: &[OperandRef], def: &str, ttype: &str, id: &str) -> Result<f64, MathError> {
+        self.param(ops, def)?
+            .or_else(|| self.view.default_of(def))
+            .ok_or_else(|| {
+                MathError::at(
+                    text!(
+                        "${operation}: ${parameter} not given and without a default in the seed",
+                        operation = ttype,
+                        parameter = def
+                    ),
+                    id,
+                )
+            })
     }
 
     fn param(&self, ops: &[OperandRef], def: &str) -> Result<Option<f64>, MathError> {
@@ -1496,7 +1617,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     data: items,
                 })
             }
-            "TtTensorMax" | "TtTensorMin" => {
+            "TtTensorMax" | "TtTensorMin" if ops.iter().filter(|o| o.role == "TotSingle").count() > 1 => {
                 let mut items = Vec::new();
                 for o in ops.iter().filter(|o| o.role == "TotSingle") {
                     items.extend(self.operand(o)?.data);
@@ -1597,20 +1718,117 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     .ok_or_else(|| shape(text!("the split has no TensorSlice")))?;
                 slice(&a, json).map_err(shape)
             }
-            "TtTensorSum" => {
+            // phase 3, 2-bis c: reductions (Language.md 8.4)
+            "TtTensorSum" | "TtTensorMean" | "TtTensorProd" | "TtTensorVar" | "TtTensorMax" | "TtTensorMin"
+            | "TtTensorArgMax" | "TtTensorArgMin" | "TtTensorAny" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
-                match self.param(&ops, "ReductionDim")? {
-                    Some(d) if d.fract() != 0.0 => {
-                        Err(shape(text!("ReductionDim ${dim} is not a whole number", dim = d)))
+                let keep = self.param(&ops, "ReductionKeepdim")?.unwrap_or(0.0) != 0.0;
+                let dim = match self.param(&ops, "ReductionDim")? {
+                    Some(d) => Some(axis_at(d, a.shape.len(), "ReductionDim").map_err(shape)?),
+                    None => None,
+                };
+                let correction = if ttype == "TtTensorVar" {
+                    self.setting(&ops, "VarCorrection", &ttype, id)?
+                } else {
+                    0.0
+                };
+                let lane: Box<dyn Fn(Vec<T>) -> Result<Vec<T>, Text>> = match ttype.as_str() {
+                    "TtTensorSum" => Box::new(|l| Ok(vec![sum_of(l.into_iter().map(Ok))?])),
+                    "TtTensorMean" => Box::new(|l| {
+                        let n = l.len() as f64;
+                        Ok(vec![sum_of(l.into_iter().map(Ok))?.div(&T::constant(n))?])
+                    }),
+                    "TtTensorProd" => Box::new(|l| {
+                        let mut acc = T::constant(1.0);
+                        for x in &l {
+                            acc = acc.mul(x)?;
+                        }
+                        Ok(vec![acc])
+                    }),
+                    "TtTensorVar" => Box::new(move |l| Ok(vec![variance(&l, correction)?])),
+                    "TtTensorMax" | "TtTensorMin" => {
+                        let max = ttype == "TtTensorMax";
+                        Box::new(move |l| Ok(vec![pick(&l, max)?]))
                     }
-                    Some(d) if d < 0.0 || d as usize >= a.shape.len() => Err(shape(text!(
-                        "ReductionDim ${dim} beyond the rank ${rank}",
-                        dim = d,
-                        rank = a.shape.len()
-                    ))),
-                    Some(d) => e(reduce_sum(&a, d as usize)),
-                    None => e(sum_of(a.data.iter().cloned().map(Ok)).map(Tens::scalar)),
-                }
+                    "TtTensorArgMax" | "TtTensorArgMin" => {
+                        let max = ttype == "TtTensorArgMax";
+                        Box::new(move |l| {
+                            let order = ranked(&l, max)?;
+                            Ok(vec![T::constant(order.first().map_or(0.0, |&i| i as f64 + 1.0))])
+                        })
+                    }
+                    _ => Box::new(|l| {
+                        let mut any = false;
+                        for x in &l {
+                            any |= point(x)? != 0.0;
+                        }
+                        Ok(vec![boolean(any)])
+                    }),
+                };
+                e(reduce(&a, dim, keep, |l| lane(l)))
+            }
+            // phase 3, 2-bis c: along one axis (Language.md 8.4)
+            "TtTensorCumSum" | "TtTensorSort" | "TtTensorTopK" | "TtTensorLogSoftmax" | "TtTensorSoftmax" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let def = if ttype == "TtTensorLogSoftmax" || ttype == "TtTensorSoftmax" {
+                    "SoftmaxDim"
+                } else {
+                    "AlongDim"
+                };
+                let d = self.setting(&ops, def, &ttype, id)?;
+                let rank = a.shape.len().max(1);
+                let axis = axis_at(d, rank, def).map_err(shape)?;
+                // a single value is a lane of one
+                let flat = Tens {
+                    shape: if a.shape.is_empty() { vec![1] } else { a.shape.clone() },
+                    data: a.data.clone(),
+                };
+                let size = flat.shape[axis];
+                let out = match ttype.as_str() {
+                    "TtTensorCumSum" => e(lanes(&flat, axis, size, |l| {
+                        let mut acc = T::constant(0.0);
+                        l.iter()
+                            .map(|x| {
+                                acc = acc.add(x)?;
+                                Ok(acc.clone())
+                            })
+                            .collect()
+                    }))?,
+                    "TtTensorSort" => {
+                        let desc = self.setting(&ops, "SortDescending", &ttype, id)? != 0.0;
+                        e(lanes(&flat, axis, size, |l| {
+                            Ok(ranked(&l, desc)?.into_iter().map(|i| l[i].clone()).collect())
+                        }))?
+                    }
+                    "TtTensorTopK" => {
+                        let k = self.setting(&ops, "TopK", &ttype, id)?;
+                        if k.fract() != 0.0 || k < 1.0 || k > size as f64 {
+                            return Err(shape(text!(
+                                "k ${k} is not a number of elements from 1 to ${count}",
+                                k = k,
+                                count = size
+                            )));
+                        }
+                        let largest = self.setting(&ops, "TopKLargest", &ttype, id)? != 0.0;
+                        e(lanes(&flat, axis, k as usize, |l| {
+                            Ok(ranked(&l, largest)?
+                                .into_iter()
+                                .take(k as usize)
+                                .map(|i| l[i].clone())
+                                .collect())
+                        }))?
+                    }
+                    // e^{log_softmax}: the values sum to one along the axis, with their derivative
+                    "TtTensorSoftmax" => e(lanes(&flat, axis, size, |l| {
+                        log_softmax(&l)?.iter().map(|x| x.apply(Func::Exp)).collect()
+                    }))?,
+                    _ => e(lanes(&flat, axis, size, |l| log_softmax(&l)))?,
+                };
+                Ok(if a.shape.is_empty() && out.data.len() == 1 {
+                    Tens::scalar(out.data[0].clone())
+                } else {
+                    out
+                })
             }
             "TtTensorOuter" => {
                 let a = self.operand(&need(left, "TotLeft")?)?;
@@ -1766,7 +1984,6 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             | "TtTensorGelu"
             | "TtTensorSilu"
             | "TtTensorSigmoid"
-            | "TtTensorSoftmax"
             | "TtLayerNorm"
             | "TtRMSNorm"
             | "TtScaledDotProductAttention"
@@ -1905,7 +2122,6 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
             "TtTensorSilu" => Ok(crate::tensor::silu(&x)),
             "TtTensorSigmoid" => Ok(crate::tensor::sigmoid(&x)),
-            "TtTensorSoftmax" => crate::tensor::softmax_last(&x),
             "TtLayerNorm" => crate::decomp::layer_norm(&x, kernel.as_ref(), bias.as_ref(), eps("LayerNormEpsilon")?, 0),
             "TtRMSNorm" => crate::decomp::rms_norm(&x, kernel.as_ref(), eps("RmsNormEpsilon")?, 0),
             _ => {

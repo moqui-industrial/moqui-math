@@ -931,6 +931,8 @@ impl<'a> Lexer<'a> {
             "and" => TokenKind::And,
             "not" => TokenKind::Not,
             "forall" => TokenKind::Forall,
+            // `sum(x)`, `prod(x)` are the reductions (Language.md 8.4, 2-bis c), `sum_{j∈J}` the operator
+            "sum" | "prod" if self.peek() == Some('(') => TokenKind::Ident(raw.clone()),
             "sum" => TokenKind::Sum,
             "prod" => TokenKind::Prod,
             "integral" => TokenKind::Integral,

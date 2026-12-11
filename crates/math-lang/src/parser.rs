@@ -1852,6 +1852,46 @@ impl<'a> Parser<'a> {
         Some(op)
     }
 
+    /// The arguments of a call after its `(`, to its `)`: the data ones, then the roles and parameters after `;`.
+    fn parse_call_args(&mut self) -> (Vec<CallArg>, Vec<CallArg>) {
+        let mut data_args = Vec::new();
+        let mut role_args = Vec::new();
+        let mut in_roles = false;
+        while !matches!(self.peek().kind, TokenKind::RParen | TokenKind::Eof) {
+            let asp = self.peek().span;
+            let arg = if matches!(self.peek().kind, TokenKind::Ident(_))
+                && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::Eq)
+            {
+                let aname = self.expect_ident("expected arg name");
+                self.eat(&TokenKind::Eq);
+                let val = self.parse_expr(0);
+                CallArg {
+                    name: aname,
+                    value: val,
+                    span: asp,
+                }
+            } else {
+                CallArg {
+                    name: None,
+                    value: self.parse_expr(0),
+                    span: asp,
+                }
+            };
+            if in_roles {
+                role_args.push(arg);
+            } else {
+                data_args.push(arg);
+            }
+            if self.eat(&TokenKind::Semicolon) {
+                in_roles = true;
+            } else if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        self.eat(&TokenKind::RParen);
+        (data_args, role_args)
+    }
+
     fn parse_prefix(&mut self) -> ExprAst {
         let sp = self.peek().span;
         let kind = match self.peek().kind.clone() {
@@ -2076,24 +2116,13 @@ impl<'a> Parser<'a> {
             TokenKind::Max | TokenKind::Min if self.peek_n(1).is_some_and(|t| t.kind == TokenKind::LParen) => {
                 let callee = if self.advance().kind == TokenKind::Max { "max" } else { "min" };
                 self.advance();
-                let mut data_args = Vec::new();
-                while !matches!(self.peek().kind, TokenKind::RParen | TokenKind::Eof) {
-                    let asp = self.peek().span;
-                    data_args.push(CallArg {
-                        name: None,
-                        value: self.parse_expr(0),
-                        span: asp,
-                    });
-                    if !self.eat(&TokenKind::Comma) {
-                        break;
-                    }
-                }
-                self.eat(&TokenKind::RParen);
+                // `max(x; dim = k)`: the parameters of a reduction after `;` (Language.md 8.4, 2-bis c)
+                let (data_args, role_args) = self.parse_call_args();
                 ExprAst::Call {
                     callee: callee.to_string(),
                     subscript: None,
                     data_args,
-                    role_args: Vec::new(),
+                    role_args,
                     span: sp,
                 }
             }
@@ -2140,41 +2169,7 @@ impl<'a> Parser<'a> {
                 };
 
                 if self.eat(&TokenKind::LParen) {
-                    let mut data_args = Vec::new();
-                    let mut role_args = Vec::new();
-                    let mut in_roles = false;
-                    while !matches!(self.peek().kind, TokenKind::RParen | TokenKind::Eof) {
-                        let asp = self.peek().span;
-                        let arg = if matches!(self.peek().kind, TokenKind::Ident(_))
-                            && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::Eq)
-                        {
-                            let aname = self.expect_ident("expected arg name");
-                            self.eat(&TokenKind::Eq);
-                            let val = self.parse_expr(0);
-                            CallArg {
-                                name: aname,
-                                value: val,
-                                span: asp,
-                            }
-                        } else {
-                            CallArg {
-                                name: None,
-                                value: self.parse_expr(0),
-                                span: asp,
-                            }
-                        };
-                        if in_roles {
-                            role_args.push(arg);
-                        } else {
-                            data_args.push(arg);
-                        }
-                        if self.eat(&TokenKind::Semicolon) {
-                            in_roles = true;
-                        } else if !self.eat(&TokenKind::Comma) {
-                            break;
-                        }
-                    }
-                    self.eat(&TokenKind::RParen);
+                    let (data_args, role_args) = self.parse_call_args();
                     ExprAst::Call {
                         callee: name,
                         subscript,

@@ -102,7 +102,30 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorIsNan",
     "TtTensorIsInf",
     "TtTensorIndicator",
+    // phase 3, 2-bis c: reductions and sorting (Language.md 8.4)
+    "TtTensorMean",
+    "TtTensorProd",
+    "TtTensorVar",
+    "TtTensorMax",
+    "TtTensorMin",
+    "TtTensorArgMax",
+    "TtTensorArgMin",
+    "TtTensorAny",
+    "TtTensorCumSum",
+    "TtTensorSort",
+    "TtTensorTopK",
+    "TtTensorLogSoftmax",
 ];
+
+/// The 0-based axis of a parameter held 0-based, a negative one back from the last (Language.md 8.4, 2-bis c).
+fn axis_at(d: f64, rank: usize, param: &str) -> Result<i64, String> {
+    let r = rank as f64;
+    let axis = if d < 0.0 { r + d } else { d };
+    if d.fract() != 0.0 || axis < 0.0 || axis >= r {
+        return Err(format!("{param} {d} is not an axis of an operand of rank {rank}"));
+    }
+    Ok(axis as i64)
+}
 
 fn msg(s: String) -> Text {
     Text::from(s)
@@ -591,10 +614,13 @@ impl<'v, 'a> TorchEval<'v, 'a> {
             }
             "TtTensorSoftmax" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
+                // a single value is a lane of one, as the reference: 1
                 if a.dim() == 0 {
-                    return Err(MathError::at(msg(format!("{op}: cannot softmax scalar")), id));
+                    return a.f_ones_like().map_err(lt);
                 }
-                a.f_softmax(-1, a.kind()).map_err(lt)
+                let d =
+                    axis_at(self.setting(&ops, id, &op, "SoftmaxDim")?, a.dim(), "SoftmaxDim").map_err(shape_err)?;
+                a.f_softmax(d, a.kind()).map_err(lt)
             }
             "TtMatrixProduct" => {
                 let a = self.operand(&need(left, "TotLeft")?)?;
@@ -713,15 +739,105 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 }
                 out.f_contiguous().map_err(lt)
             }
-            "TtTensorSum" => {
+            // max and min of several operands: the largest (smallest) of all their elements
+            "TtTensorMax" | "TtTensorMin" if ops.iter().filter(|o| o.role == "TotSingle").count() > 1 => {
+                let mut items = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotSingle") {
+                    items.push(self.operand(o)?.f_flatten(0, -1).map_err(lt)?);
+                }
+                let all = Tensor::f_cat(&items, 0).map_err(lt)?;
+                if op == "TtTensorMax" {
+                    all.f_amax([0i64].as_slice(), false)
+                } else {
+                    all.f_amin([0i64].as_slice(), false)
+                }
+                .map_err(lt)
+            }
+            // phase 3, 2-bis c: reductions (Language.md 8.4); without `dim` over the elements read row by row
+            "TtTensorSum" | "TtTensorMean" | "TtTensorProd" | "TtTensorVar" | "TtTensorMax" | "TtTensorMin"
+            | "TtTensorArgMax" | "TtTensorArgMin" | "TtTensorAny" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
-                match self.param(&ops, "ReductionDim")? {
-                    Some(d) if d.fract() != 0.0 => Err(shape_err(format!("ReductionDim {d} is not a whole number"))),
-                    Some(d) if d < 0.0 || d as usize >= a.dim() => {
-                        Err(shape_err(format!("ReductionDim {d} beyond the rank {}", a.dim())))
+                let rank = a.dim();
+                let keep = self.param(&ops, "ReductionKeepdim")?.unwrap_or(0.0) != 0.0;
+                let (x, d, whole) = match self.param(&ops, "ReductionDim")? {
+                    Some(d) => (
+                        a.shallow_clone(),
+                        axis_at(d, rank, "ReductionDim").map_err(shape_err)?,
+                        false,
+                    ),
+                    None => (a.f_flatten(0, -1).map_err(lt)?, 0, true),
+                };
+                let k = keep && !whole;
+                let kind = self.kind;
+                let out = match op.as_str() {
+                    "TtTensorSum" => x.f_sum_dim_intlist([d].as_slice(), k, kind),
+                    "TtTensorMean" => x.f_mean_dim([d].as_slice(), k, kind),
+                    "TtTensorProd" => x.f_prod_dim_int(d, k, kind),
+                    "TtTensorVar" => {
+                        let c = self.setting(&ops, id, &op, "VarCorrection")?;
+                        let n = x.size()[d as usize] as f64;
+                        x.f_mean_dim([d].as_slice(), true, kind)
+                            .and_then(|m| x.f_sub(&m))
+                            .and_then(|dev| dev.f_square())
+                            .and_then(|sq| sq.f_sum_dim_intlist([d].as_slice(), k, kind))
+                            .and_then(|ss| ss.f_div_scalar(n - c))
                     }
-                    Some(d) => a.f_sum_dim_intlist([d as i64].as_slice(), false, a.kind()).map_err(lt),
-                    None => a.f_sum(a.kind()).map_err(lt),
+                    "TtTensorMax" => x.f_amax([d].as_slice(), k),
+                    "TtTensorMin" => x.f_amin([d].as_slice(), k),
+                    // positions 1-based (D12)
+                    "TtTensorArgMax" => x
+                        .f_argmax(d, k)
+                        .and_then(|i| i.f_add_scalar(1))
+                        .and_then(|i| i.f_to_kind(kind)),
+                    "TtTensorArgMin" => x
+                        .f_argmin(d, k)
+                        .and_then(|i| i.f_add_scalar(1))
+                        .and_then(|i| i.f_to_kind(kind)),
+                    _ => x.f_any_dim(d, k),
+                }
+                .map_err(lt)?;
+                if whole && keep {
+                    out.f_reshape(vec![1i64; rank].as_slice()).map_err(lt)
+                } else {
+                    Ok(out)
+                }
+            }
+            // phase 3, 2-bis c: along one axis (Language.md 8.4); a single value is a lane of one
+            "TtTensorCumSum" | "TtTensorSort" | "TtTensorTopK" | "TtTensorLogSoftmax" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let scalar = a.dim() == 0;
+                let x = if scalar {
+                    a.f_reshape([1i64].as_slice()).map_err(lt)?
+                } else {
+                    a
+                };
+                let def = if op == "TtTensorLogSoftmax" {
+                    "SoftmaxDim"
+                } else {
+                    "AlongDim"
+                };
+                let d = axis_at(self.setting(&ops, id, &op, def)?, x.dim(), def).map_err(shape_err)?;
+                let size = x.size()[d as usize];
+                let out = match op.as_str() {
+                    "TtTensorCumSum" => x.f_cumsum(d, self.kind).map_err(lt)?,
+                    "TtTensorSort" => {
+                        let desc = self.setting(&ops, id, &op, "SortDescending")? != 0.0;
+                        x.f_sort(d, desc).map_err(lt)?.0
+                    }
+                    "TtTensorTopK" => {
+                        let k = self.setting(&ops, id, &op, "TopK")?;
+                        if k.fract() != 0.0 || k < 1.0 || k > size as f64 {
+                            return Err(shape_err(format!("k {k} is not a number of elements from 1 to {size}")));
+                        }
+                        let largest = self.setting(&ops, id, &op, "TopKLargest")? != 0.0;
+                        x.f_topk(k as i64, d, largest, true).map_err(lt)?.0
+                    }
+                    _ => x.f_log_softmax(d, self.kind).map_err(lt)?,
+                };
+                if scalar && out.numel() == 1 {
+                    out.f_reshape([0i64; 0].as_slice()).map_err(lt)
+                } else {
+                    Ok(out)
                 }
             }
             "TtTensorOuter" => {
@@ -1367,6 +1483,35 @@ model elementwise ≔ ElementwiseOps solved by Direct
 model booleans ≔ BooleanOps solved by Direct
 ";
 
+    const REDUCTION_OPS: &str =
+        "definition ReductionOps \"Reductions and sorting of 2-bis c\" : DeepLearningModel, Inference
+
+  let A ∈ ℝ^{2×3},  T ∈ ℝ^{2×3×4}
+
+  r₁ ≔ sum(A; dim = 2)
+  r₂ ≔ mean(T; dim = 1, keepdim = 1)
+  r₃ ≔ prod(A)
+  r₄ ≔ var(T; dim = −1)
+  r₅ ≔ var(A; correction = 0)
+  r₆ ≔ max(T; dim = 2)
+  r₇ ≔ amin(A)
+  r₈ ≔ max(A, 2)
+  r₉ ≔ argmax(T; dim = 3)
+  r₁₀ ≔ argmin(A)
+  r₁₁ ≔ any(A > 1; dim = 1)
+  r₁₂ ≔ cumsum(T; dim = 2)
+  r₁₃ ≔ sort(A; descending = 1)
+  r₁₄ ≔ topk(T; k = 2, dim = 2)
+  r₁₅ ≔ log_softmax(T)
+  r₁₆ ≔ min(A; dim = 1)
+  r₁₇ ≔ topk(A; k = 1, largest = 0)
+  r₁₈ ≔ sort(T; dim = 1)
+  r₁₉ ≔ mean(A; keepdim = 1)
+  r₂₀ ≔ softmax(T; dim = 2)
+
+model reductions ≔ ReductionOps solved by Direct
+";
+
     const HEAD_OPS: &str = "definition HeadOps \"Heads of a decoder: reshape, permute, slice\" : DeepLearningModel, Inference
 
   let x ∈ ℝ^{2×3×8},  M ∈ ℝ^{3×3},  q, k ∈ ℝ^{2×3×2×2},  z ∈ ℝ^{2×3×4}
@@ -1432,6 +1577,13 @@ model heads ≔ HeadOps solved by Direct
                     "j",
                     TensorData::new(vec![2, 3], vec![3.0, 5.0, 2.0, -1.0, 9.0, 7.0]).unwrap(),
                 ),
+            ]),
+        ));
+        seen.extend(parity(
+            REDUCTION_OPS,
+            &inputs(vec![
+                ("A", values(&[2, 3], 21, false)),
+                ("T", values(&[2, 3, 4], 22, false)),
             ]),
         ));
         seen.extend(parity(

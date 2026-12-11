@@ -309,7 +309,7 @@ fn each_code_on_a_model_broken_by_hand() {
         (e.code, e.message.as_str()),
         (
             Some("E014"),
-            "Transformation MatrixAlgebra_C (TtTensorSum): ReductionDim 0.5 is not a whole number"
+            "Transformation MatrixAlgebra_C (TtTensorSum): ReductionDim 0.5 is not an axis of an operand of rank 2"
         )
     );
 

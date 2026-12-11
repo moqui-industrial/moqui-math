@@ -491,6 +491,42 @@ attributes, and comments, do not count).
     the run returns it as every result, in numbers: 1 for true, 0 for false. An objective, a constraint and the
     right side of an equation are numbers: a boolean enters them through `where` or `𝟙`.
   - The reference executor, argmin, diffsol and LibTorch run them; Clarabel and Pumpkin do not (`E013`).
+- **Reductions and sorting** (phase 3, 2-bis c). A function of one operand, `TotSingle`, that reduces it or works
+  along one of its axes:
+
+  | Written | Record (parameters) | Result |
+  |---|---|---|
+  | `sum(x)` | `TtTensorSum` | the sum of the elements (also `Σ`, above); followed by `(`, the ASCII `sum` and `prod` are these functions, not `Σ` and `Π` |
+  | `mean(x)` | `TtTensorMean` | their mean |
+  | `prod(x)` | `TtTensorProd` | their product; 1 when there is none |
+  | `var(x; correction = c)` | `TtTensorVar` (`VarCorrection` 1) | Σ (xᵢ − x̄)² / (N − c): the sample variance with c = 1, the population one with c = 0 |
+  | `max(x; dim = k)`, `amax(x)` | `TtTensorMax` | the largest element |
+  | `min(x; dim = k)`, `amin(x)` | `TtTensorMin` | the smallest element |
+  | `argmax(x)`, `argmin(x)` | `TtTensorArgMax`, `TtTensorArgMin` | the position of the largest (smallest) element, 1-based, the first one on a tie |
+  | `any(m)` | `TtTensorAny` | true when an element of the boolean `m` is true (`¬any(¬m)` is "all") |
+  | `cumsum(x)` | `TtTensorCumSum` (`AlongDim` −1) | the running sum along an axis, of the shape of `x` |
+  | `sort(x; descending = 1)` | `TtTensorSort` (`AlongDim` −1, `SortDescending` 0) | the elements along an axis in increasing (decreasing) order |
+  | `topk(x; k = n, largest = 0)` | `TtTensorTopK` (`AlongDim` −1, `TopK`, `TopKLargest` 1) | the n largest (smallest) elements along an axis, the first first |
+  | `log_softmax(x)` | `TtTensorLogSoftmax` (`SoftmaxDim` −1) | xᵢ − ln Σⱼ e^{xⱼ} along an axis |
+
+  - The axis is the parameter `dim`, 1-based as every index of the text (D12): `dim = 1` is the first axis, a
+    negative one counts from the last (`dim = −1`); 0 or an axis the operand does not have is `M007`. The record
+    holds it 0-based, as torch (`dim = 2` → 1; −1 stays −1). This holds for every `dim` of a call: `softmax(x; dim = k)` too
+    normalizes along the axis k (the last one when left out), as `log_softmax`.
+  - The reductions (sum, mean, prod, var, max, min, argmax, argmin, any) take `dim` (`ReductionDim`) and
+    `keepdim` (`ReductionKeepdim` 0): without `dim` they reduce every element to one value, with it the axis `dim`
+    goes away, or stays with length 1 when `keepdim = 1`. `argmax` and `argmin` without `dim` give the position in
+    the elements read row by row (row-major). `max` and `min` with several operands remain the largest (smallest)
+    of them all (above); with `dim` or `keepdim` they take one.
+  - `cumsum`, `sort`, `topk` and `log_softmax` work along the axis `dim`, the last one when it is left out; their
+    result keeps the other axes. `topk` needs `k`, from 1 to the length of the axis (`M007` otherwise).
+  - `any` takes a boolean and gives a boolean (`M030` otherwise, 2-bis b); `argmax` and `argmin` give whole numbers,
+    the others numbers.
+  - A derivative (argmin, diffsol) is the function's own for sum, mean, prod, var, cumsum and log_softmax; max, min,
+    sort and topk have the derivative of the elements they pick at the point; argmax and argmin are constant
+    there (derivative 0); `any` has none (a boolean).
+  - The reference executor, argmin, diffsol and LibTorch run them; Clarabel takes only `sum` (a linear map);
+    Pumpkin takes `sum`, `max` and `min` (with `dim` and `keepdim` too, 2-ter f); the others refuse them (`E013`).
 - `s ≔ reshape(e)` is `TtTensorReshape` with `e` as `TotSingle` and `s`'s record as its result (`resultTensorId`,
   `resultMatrixId`, `resultVectorId`): the shape is the result's. `permute(e; axes = (a₁, …, aₙ))` is
   `TtTensorPermute` with `e` as `TotSingle` and one `TotParameter` of `PermuteAxis` per axis, in order, 0-based
