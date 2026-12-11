@@ -9,7 +9,7 @@ use crate::{MathError, Text, text};
 use std::collections::{BTreeMap, HashMap};
 
 /// Elementary functions an element may support.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Func {
     Sqrt,
     Exp,
@@ -18,6 +18,143 @@ pub enum Func {
     Sin,
     Tanh,
     Abs,
+    // phase 3, 2-bis a (Language.md 8.4)
+    Tan,
+    Sinh,
+    Cosh,
+    Acos,
+    Asin,
+    Atan,
+    Acosh,
+    Asinh,
+    Atanh,
+    Erf,
+    Expm1,
+    Log1p,
+    Log2,
+    Log10,
+    Ceil,
+    Floor,
+    Trunc,
+    Round,
+    Sign,
+    Reciprocal,
+    Rsqrt,
+    /// x held in [lower, upper] (±∞ for a bound left out): `clamp`, `hardtanh`.
+    Clamp(f64, f64),
+    /// x for x > 0, α(eˣ − 1) otherwise.
+    Elu(f64),
+    /// x for x > 0, αx otherwise.
+    LeakyRelu(f64),
+}
+
+/// `g(x)`, `g′(x)` and `g″(x)` of an elementary function: the derivatives of the side a step or corner is on.
+fn derivs(f: Func, x: f64) -> (f64, f64, f64) {
+    use std::f64::consts::{LN_2, LN_10, PI};
+    match f {
+        Func::Sqrt => (x.sqrt(), 0.5 / x.sqrt(), -0.25 / (x * x.sqrt())),
+        Func::Exp => (x.exp(), x.exp(), x.exp()),
+        Func::Log => (x.ln(), 1.0 / x, -1.0 / (x * x)),
+        Func::Cos => (x.cos(), -x.sin(), -x.cos()),
+        Func::Sin => (x.sin(), x.cos(), -x.sin()),
+        Func::Tanh => {
+            let t = x.tanh();
+            (t, 1.0 - t * t, -2.0 * t * (1.0 - t * t))
+        }
+        Func::Abs => (x.abs(), sign(x), 0.0),
+        Func::Tan => {
+            let t = x.tan();
+            (t, 1.0 + t * t, 2.0 * t * (1.0 + t * t))
+        }
+        Func::Sinh => (x.sinh(), x.cosh(), x.sinh()),
+        Func::Cosh => (x.cosh(), x.sinh(), x.cosh()),
+        Func::Acos => {
+            let q = 1.0 - x * x;
+            (x.acos(), -1.0 / q.sqrt(), -x / (q * q.sqrt()))
+        }
+        Func::Asin => {
+            let q = 1.0 - x * x;
+            (x.asin(), 1.0 / q.sqrt(), x / (q * q.sqrt()))
+        }
+        Func::Atan => {
+            let q = 1.0 + x * x;
+            (x.atan(), 1.0 / q, -2.0 * x / (q * q))
+        }
+        Func::Acosh => {
+            let q = x * x - 1.0;
+            (x.acosh(), 1.0 / q.sqrt(), -x / (q * q.sqrt()))
+        }
+        Func::Asinh => {
+            let q = x * x + 1.0;
+            (x.asinh(), 1.0 / q.sqrt(), -x / (q * q.sqrt()))
+        }
+        Func::Atanh => {
+            let q = 1.0 - x * x;
+            (x.atanh(), 1.0 / q, 2.0 * x / (q * q))
+        }
+        Func::Erf => {
+            let g1 = 2.0 / PI.sqrt() * (-x * x).exp();
+            (libm::erf(x), g1, -2.0 * x * g1)
+        }
+        Func::Expm1 => (x.exp_m1(), x.exp(), x.exp()),
+        Func::Log1p => (x.ln_1p(), 1.0 / (1.0 + x), -1.0 / ((1.0 + x) * (1.0 + x))),
+        Func::Log2 => (x.log2(), 1.0 / (x * LN_2), -1.0 / (x * x * LN_2)),
+        Func::Log10 => (x.log10(), 1.0 / (x * LN_10), -1.0 / (x * x * LN_10)),
+        Func::Ceil => (x.ceil(), 0.0, 0.0),
+        Func::Floor => (x.floor(), 0.0, 0.0),
+        Func::Trunc => (x.trunc(), 0.0, 0.0),
+        Func::Round => (x.round_ties_even(), 0.0, 0.0),
+        Func::Sign => (sign(x), 0.0, 0.0),
+        Func::Reciprocal => (1.0 / x, -1.0 / (x * x), 2.0 / (x * x * x)),
+        Func::Rsqrt => {
+            let r = 1.0 / x.sqrt();
+            (r, -0.5 * r / x, 0.75 * r / (x * x))
+        }
+        Func::Clamp(lo, hi) => {
+            if x < lo {
+                (lo, 0.0, 0.0)
+            } else if x > hi {
+                (hi, 0.0, 0.0)
+            } else {
+                (x, 1.0, 0.0)
+            }
+        }
+        Func::Elu(a) => {
+            if x > 0.0 {
+                (x, 1.0, 0.0)
+            } else {
+                (a * x.exp_m1(), a * x.exp(), a * x.exp())
+            }
+        }
+        Func::LeakyRelu(a) => {
+            if x > 0.0 {
+                (x, 1.0, 0.0)
+            } else {
+                (a * x, a, 0.0)
+            }
+        }
+    }
+}
+
+/// −1, 0 or 1 (`f64::signum` gives 1 at 0; `torch.sign` gives 0); NaN stays NaN.
+fn sign(x: f64) -> f64 {
+    if x > 0.0 {
+        1.0
+    } else if x < 0.0 {
+        -1.0
+    } else {
+        x
+    }
+}
+
+/// The element-wise functions of two operands (Language.md 8.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Binary {
+    Atan2,
+    Fmod,
+    Remainder,
+    Maximum,
+    Minimum,
 }
 
 pub trait Elem: Clone + std::fmt::Debug {
@@ -37,6 +174,60 @@ pub trait Elem: Clone + std::fmt::Debug {
         match p.as_constant() {
             Some(k) => self.powf(k),
             None => p.mul(&self.apply(Func::Log)?)?.apply(Func::Exp),
+        }
+    }
+
+    /// The value the element stands for at the current point, when it has one (a dual's value; a polynomial of the
+    /// unknowns has none): it picks the side of a corner of a function of two operands.
+    fn primal(&self) -> Option<f64> {
+        self.as_constant()
+    }
+
+    /// A function of two operands (Language.md 8.4): `atan2(self, o)`, `fmod`, `remainder`, `maximum`, `minimum`.
+    fn binary_func(&self, o: &Self, f: Binary) -> Result<Self, Text> {
+        // known values: the functions of the C library, as LibTorch computes them
+        if let (Some(a), Some(b)) = (self.as_constant(), o.as_constant()) {
+            return Ok(Self::constant(match f {
+                Binary::Atan2 => a.atan2(b),
+                Binary::Fmod => a % b,
+                Binary::Remainder => {
+                    let r = a % b;
+                    if r != 0.0 && (r < 0.0) != (b < 0.0) { r + b } else { r }
+                }
+                Binary::Maximum => a.max(b),
+                Binary::Minimum => a.min(b),
+            }));
+        }
+        match f {
+            Binary::Maximum | Binary::Minimum => match (self.primal(), o.primal()) {
+                (Some(a), Some(b)) => Ok(if (a >= b) == (f == Binary::Maximum) {
+                    self.clone()
+                } else {
+                    o.clone()
+                }),
+                _ => Self::extremum(&[self.clone(), o.clone()], f == Binary::Maximum),
+            },
+            // a − b·trunc(a/b), a − b·floor(a/b): the quotient's step has derivative 0
+            Binary::Fmod | Binary::Remainder => {
+                let step = if f == Binary::Fmod { Func::Trunc } else { Func::Floor };
+                let q = self.div(o)?.apply(step)?;
+                self.sub(&o.mul(&q)?)
+            }
+            // atan(y/x) + kπ, or sign(y)·π/2 − atan(x/y) where |x| < |y|: smooth away from the origin
+            Binary::Atan2 => {
+                let (Some(y), Some(x)) = (self.primal(), o.primal()) else {
+                    return Err(text!("atan2 of a polynomial of the unknowns"));
+                };
+                use std::f64::consts::{FRAC_PI_2, PI};
+                if x.abs() >= y.abs() {
+                    let base = self.div(o)?.apply(Func::Atan)?;
+                    let k = ((y.atan2(x) - (y / x).atan()) / PI).round();
+                    base.add(&Self::constant(k * PI))
+                } else {
+                    let half = if y > 0.0 { FRAC_PI_2 } else { -FRAC_PI_2 };
+                    Ok(Self::constant(half).sub(&o.div(self)?.apply(Func::Atan)?)?)
+                }
+            }
         }
     }
 
@@ -85,6 +276,7 @@ fn func_f64(f: Func, x: f64) -> f64 {
         Func::Sin => x.sin(),
         Func::Tanh => x.tanh(),
         Func::Abs => x.abs(),
+        other => derivs(other, x).0,
     }
 }
 
@@ -173,17 +365,11 @@ impl Elem for Dual {
         Ok(Dual { v, d: dv * self.d })
     }
     fn apply(&self, f: Func) -> Result<Self, Text> {
-        let x = self.v;
-        let (v, dv) = match f {
-            Func::Sqrt => (x.sqrt(), 0.5 / x.sqrt()),
-            Func::Exp => (x.exp(), x.exp()),
-            Func::Log => (x.ln(), 1.0 / x),
-            Func::Cos => (x.cos(), -x.sin()),
-            Func::Sin => (x.sin(), x.cos()),
-            Func::Tanh => (x.tanh(), 1.0 - x.tanh() * x.tanh()),
-            Func::Abs => (x.abs(), x.signum()),
-        };
+        let (v, dv, _) = derivs(f, self.v);
         Ok(Dual { v, d: dv * self.d })
+    }
+    fn primal(&self) -> Option<f64> {
+        Some(self.v)
     }
 }
 
@@ -270,20 +456,11 @@ impl Elem for HyperDual {
         Ok(self.chain(g0, g1, g2))
     }
     fn apply(&self, f: Func) -> Result<Self, Text> {
-        let x = self.v;
-        let (g0, g1, g2) = match f {
-            Func::Sqrt => (x.sqrt(), 0.5 / x.sqrt(), -0.25 / (x * x.sqrt())),
-            Func::Exp => (x.exp(), x.exp(), x.exp()),
-            Func::Log => (x.ln(), 1.0 / x, -1.0 / (x * x)),
-            Func::Cos => (x.cos(), -x.sin(), -x.cos()),
-            Func::Sin => (x.sin(), x.cos(), -x.sin()),
-            Func::Tanh => {
-                let t = x.tanh();
-                (t, 1.0 - t * t, -2.0 * t * (1.0 - t * t))
-            }
-            Func::Abs => (x.abs(), x.signum(), 0.0),
-        };
+        let (g0, g1, g2) = derivs(f, self.v);
         Ok(self.chain(g0, g1, g2))
+    }
+    fn primal(&self) -> Option<f64> {
+        Some(self.v)
     }
 }
 
@@ -718,6 +895,36 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtVectorDot",
     "TtTensorElement",
     "TtTensorConcat",
+    "TtTensorTan",
+    "TtTensorSinh",
+    "TtTensorCosh",
+    "TtTensorAcos",
+    "TtTensorAsin",
+    "TtTensorAtan",
+    "TtTensorAcosh",
+    "TtTensorAsinh",
+    "TtTensorAtanh",
+    "TtTensorErf",
+    "TtTensorExpm1",
+    "TtTensorLog1p",
+    "TtTensorLog2",
+    "TtTensorLog10",
+    "TtTensorCeil",
+    "TtTensorFloor",
+    "TtTensorTrunc",
+    "TtTensorRound",
+    "TtTensorSign",
+    "TtTensorReciprocal",
+    "TtTensorRsqrt",
+    "TtTensorClamp",
+    "TtTensorHardTanh",
+    "TtTensorElu",
+    "TtTensorLeakyReLu",
+    "TtTensorAtan2",
+    "TtTensorFmod",
+    "TtTensorRemainder",
+    "TtTensorMaximum",
+    "TtTensorMinimum",
     "TtTensorMax",
     "TtTensorMin",
     "TtMatrixTranspose",
@@ -947,6 +1154,73 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtTensorSin" => unary(self, Func::Sin),
             "TtTensorTanh" => unary(self, Func::Tanh),
             "TtTensorAbs" => unary(self, Func::Abs),
+            // phase 3, 2-bis a (Language.md 8.4)
+            "TtTensorTan" => unary(self, Func::Tan),
+            "TtTensorSinh" => unary(self, Func::Sinh),
+            "TtTensorCosh" => unary(self, Func::Cosh),
+            "TtTensorAcos" => unary(self, Func::Acos),
+            "TtTensorAsin" => unary(self, Func::Asin),
+            "TtTensorAtan" => unary(self, Func::Atan),
+            "TtTensorAcosh" => unary(self, Func::Acosh),
+            "TtTensorAsinh" => unary(self, Func::Asinh),
+            "TtTensorAtanh" => unary(self, Func::Atanh),
+            "TtTensorErf" => unary(self, Func::Erf),
+            "TtTensorExpm1" => unary(self, Func::Expm1),
+            "TtTensorLog1p" => unary(self, Func::Log1p),
+            "TtTensorLog2" => unary(self, Func::Log2),
+            "TtTensorLog10" => unary(self, Func::Log10),
+            "TtTensorCeil" => unary(self, Func::Ceil),
+            "TtTensorFloor" => unary(self, Func::Floor),
+            "TtTensorTrunc" => unary(self, Func::Trunc),
+            "TtTensorRound" => unary(self, Func::Round),
+            "TtTensorSign" => unary(self, Func::Sign),
+            "TtTensorReciprocal" => unary(self, Func::Reciprocal),
+            "TtTensorRsqrt" => unary(self, Func::Rsqrt),
+            "TtTensorClamp" | "TtTensorHardTanh" => {
+                let (lo, hi) = if ttype == "TtTensorClamp" {
+                    ("ClampLower", "ClampUpper")
+                } else {
+                    ("HardTanhLower", "HardTanhUpper")
+                };
+                let bound = |s: &Self, def: &str, none: f64| -> Result<f64, MathError> {
+                    Ok(s.param(&ops, def)?.or_else(|| s.view.default_of(def)).unwrap_or(none))
+                };
+                let f = Func::Clamp(bound(self, lo, f64::NEG_INFINITY)?, bound(self, hi, f64::INFINITY)?);
+                unary(self, f)
+            }
+            "TtTensorElu" | "TtTensorLeakyReLu" => {
+                let def = if ttype == "TtTensorElu" {
+                    "EluAlpha"
+                } else {
+                    "LeakyReluNegativeSlope"
+                };
+                let a = self
+                    .param(&ops, def)?
+                    .or_else(|| self.view.default_of(def))
+                    .ok_or_else(|| {
+                        MathError::at(
+                            text!(
+                                "${operation}: ${parameter} not given and without a default in the seed",
+                                operation = ttype.clone(),
+                                parameter = def
+                            ),
+                            id,
+                        )
+                    })?;
+                unary(
+                    self,
+                    if ttype == "TtTensorElu" {
+                        Func::Elu(a)
+                    } else {
+                        Func::LeakyRelu(a)
+                    },
+                )
+            }
+            "TtTensorAtan2" => binary(self, |a, b| a.binary_func(b, Binary::Atan2)),
+            "TtTensorFmod" => binary(self, |a, b| a.binary_func(b, Binary::Fmod)),
+            "TtTensorRemainder" => binary(self, |a, b| a.binary_func(b, Binary::Remainder)),
+            "TtTensorMaximum" => binary(self, |a, b| a.binary_func(b, Binary::Maximum)),
+            "TtTensorMinimum" => binary(self, |a, b| a.binary_func(b, Binary::Minimum)),
             "TtTensorSolve" | "TtMatrixInverse" | "TtMatrixPseudoInverse" => {
                 let args = if ttype == "TtTensorSolve" {
                     vec![need(left, "TotLeft")?, need(right, "TotRight")?]
@@ -1454,5 +1728,127 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 id,
             )
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each function's first and second derivative against central differences, at points inside its domain and
+    /// away from its steps.
+    #[test]
+    fn derivatives_match_central_differences() {
+        let funcs = [
+            (Func::Sqrt, 1.7),
+            (Func::Exp, 0.3),
+            (Func::Log, 1.7),
+            (Func::Cos, 0.7),
+            (Func::Sin, 0.7),
+            (Func::Tanh, 0.4),
+            (Func::Abs, -0.6),
+            (Func::Tan, 0.6),
+            (Func::Sinh, 0.8),
+            (Func::Cosh, -0.8),
+            (Func::Acos, 0.3),
+            (Func::Asin, -0.4),
+            (Func::Atan, 1.3),
+            (Func::Acosh, 1.9),
+            (Func::Asinh, -1.2),
+            (Func::Atanh, 0.5),
+            (Func::Erf, 0.45),
+            (Func::Expm1, -0.7),
+            (Func::Log1p, 0.6),
+            (Func::Log2, 2.3),
+            (Func::Log10, 3.1),
+            (Func::Ceil, 0.4),
+            (Func::Floor, 0.4),
+            (Func::Trunc, -0.4),
+            (Func::Round, 0.3),
+            (Func::Sign, -0.4),
+            (Func::Reciprocal, 1.6),
+            (Func::Rsqrt, 1.6),
+            (Func::Clamp(-1.0, 2.0), 0.5),
+            (Func::Clamp(-1.0, 2.0), 2.5),
+            (Func::Elu(0.7), -0.8),
+            (Func::Elu(0.7), 0.8),
+            (Func::LeakyRelu(0.1), -0.8),
+        ];
+        let h = 1e-5;
+        for (f, x) in funcs {
+            let (g0, g1, g2) = derivs(f, x);
+            let (m, p) = (func_f64(f, x - h), func_f64(f, x + h));
+            let d1 = (p - m) / (2.0 * h);
+            let d2 = (p - 2.0 * g0 + m) / (h * h);
+            assert!(
+                (g1 - d1).abs() < 1e-6 * (1.0 + g1.abs()),
+                "{f:?} at {x}: g′ {g1}, difference {d1}"
+            );
+            assert!(
+                (g2 - d2).abs() < 1e-3 * (1.0 + g2.abs()),
+                "{f:?} at {x}: g″ {g2}, difference {d2}"
+            );
+            // the dual and the hyper-dual carry them
+            let d = Dual { v: x, d: 1.0 }.apply(f).unwrap();
+            let hd = HyperDual {
+                v: x,
+                a: 1.0,
+                b: 1.0,
+                ab: 0.0,
+            }
+            .apply(f)
+            .unwrap();
+            assert_eq!((d.v, d.d, hd.ab), (g0, g1, g2), "{f:?}");
+        }
+    }
+
+    /// The conventions of PyTorch: a half rounds to the even integer, sign(0) = 0, fmod takes the sign of a and
+    /// remainder the sign of b, atan2 is the angle in (−π, π].
+    #[test]
+    fn values_follow_torch() {
+        assert_eq!(
+            [2.5, -0.5, 1.5, -2.5].map(|x| func_f64(Func::Round, x)),
+            [2.0, -0.0, 2.0, -2.0]
+        );
+        assert_eq!([-2.0, 0.0, 3.0].map(|x| func_f64(Func::Sign, x)), [-1.0, 0.0, 1.0]);
+        let b = |a: f64, b: f64, f| a.binary_func(&b, f).unwrap();
+        assert_eq!((b(-7.0, 3.0, Binary::Fmod), b(7.0, -3.0, Binary::Fmod)), (-1.0, 1.0));
+        assert_eq!(
+            (b(-7.0, 3.0, Binary::Remainder), b(7.0, -3.0, Binary::Remainder)),
+            (2.0, -2.0)
+        );
+        assert_eq!(b(1.0, -1.0, Binary::Atan2), 3.0 * std::f64::consts::FRAC_PI_4);
+        assert_eq!(b(0.0, 0.0, Binary::Atan2), 0.0);
+        assert_eq!((b(2.0, 5.0, Binary::Maximum), b(2.0, 5.0, Binary::Minimum)), (5.0, 2.0));
+        assert_eq!(
+            [-3.0, 0.5, 4.0].map(|x| func_f64(Func::Clamp(-1.0, 1.0), x)),
+            [-1.0, 0.5, 1.0]
+        );
+    }
+
+    /// The derivatives of the functions of two operands along both, against central differences.
+    #[test]
+    fn binary_derivatives_match_central_differences() {
+        let h = 1e-6;
+        for (f, y, x) in [
+            (Binary::Atan2, 0.7, -1.3),
+            (Binary::Atan2, 2.0, 0.4),
+            (Binary::Atan2, -2.0, 0.4),
+            (Binary::Fmod, 7.3, 2.1),
+            (Binary::Remainder, -7.3, 2.1),
+            (Binary::Maximum, 1.2, 0.4),
+            (Binary::Minimum, 1.2, 0.4),
+        ] {
+            let val = |a: f64, b: f64| a.binary_func(&b, f).unwrap();
+            let dy = (val(y + h, x) - val(y - h, x)) / (2.0 * h);
+            let dx = (val(y, x + h) - val(y, x - h)) / (2.0 * h);
+            let along_y = Dual { v: y, d: 1.0 }.binary_func(&Dual { v: x, d: 0.0 }, f).unwrap();
+            let along_x = Dual { v: y, d: 0.0 }.binary_func(&Dual { v: x, d: 1.0 }, f).unwrap();
+            assert!((along_y.v - val(y, x)).abs() < 1e-12, "{f:?}: {}", along_y.v);
+            assert!(
+                (along_y.d - dy).abs() < 1e-6 && (along_x.d - dx).abs() < 1e-6,
+                "{f:?}: {along_y:?} {along_x:?} {dy} {dx}"
+            );
+        }
     }
 }

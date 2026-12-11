@@ -470,6 +470,7 @@ impl<'a> Lowerer<'a> {
 
     fn definition(&mut self, def: &DefinitionAst) {
         self.span = def.span;
+        PI_DECLARED.with(|d| d.set(false));
         let id = def.name.clone();
         let mut info = DefInfo {
             id: id.clone(),
@@ -751,6 +752,9 @@ impl<'a> Lowerer<'a> {
     }
 
     fn add_sym(&mut self, name: &str, sym: Sym) {
+        if matches!(name, "π" | "pi") {
+            PI_DECLARED.with(|d| d.set(true));
+        }
         let d = self.dm();
         if !d.syms.contains_key(name) {
             d.order.push(name.to_string());
@@ -2301,7 +2305,7 @@ impl<'a> Lowerer<'a> {
                     None => {}
                 }
                 // the constant π, when the definition does not declare the name (Language.md 4)
-                if matches!(name.as_str(), "π" | "pi") {
+                if is_pi_constant(name) {
                     return (Val::lit(std::f64::consts::PI), None);
                 }
                 self.error(codes::UNDECLARED_SYMBOL, format!("undeclared symbol `{name}`"));
@@ -2790,6 +2794,29 @@ impl<'a> Lowerer<'a> {
             return (Val::lit(0.0), None);
         };
         let ttype = info.enum_id.clone();
+        // `atan2(y, x)`, `fmod(a, b)`, …: two operands in the order of the function (Language.md 8.4)
+        if BINARY_IN_ORDER.contains(&ttype.as_str()) {
+            let [a, b] = data_args.as_slice() else {
+                self.error(
+                    codes::SECOND_DATA_ARGUMENT,
+                    text!("`${operation}` takes two operands, as `${operation}(a, b)`", operation = callee),
+                );
+                return (Val::lit(0.0), None);
+            };
+            if a.name.is_some() || b.name.is_some() || !role_args.is_empty() {
+                self.error(
+                    codes::SECOND_DATA_ARGUMENT,
+                    text!("`${operation}` takes two operands, as `${operation}(a, b)`", operation = callee),
+                );
+                return (Val::lit(0.0), None);
+            }
+            return self.op(
+                id,
+                parent,
+                &ttype,
+                vec![("TotLeft", Arg::Expr(&a.value)), ("TotRight", Arg::Expr(&b.value))],
+            );
+        }
         let mut args: Vec<(&str, Arg<'_>)> = Vec::new();
         // one data argument before `;`, its TotSingle: the others would be more TotSingle operands, read by none
         let unnamed: Vec<&CallArg> = data_args.iter().filter(|a| a.name.is_none()).collect();
@@ -3325,6 +3352,7 @@ impl<'a> Lowerer<'a> {
             "TtTensorAdd" | "TtTensorSub" | "TtTensorMul" | "TtTensorDiv" => {
                 broadcast(&vals[0].1.shape, &vals[1].1.shape)
             }
+            t if BINARY_IN_ORDER.contains(&t) && vals.len() == 2 => broadcast(&vals[0].1.shape, &vals[1].1.shape),
             "TtFilter2D" => vals[1].1.shape.clone(),
             "TtVectorDot" | "TtNorm" | "TtTensorSum" | "TtTensorElement" => Vec::new(),
             // `(a, b, …)`: as many elements as the items hold, when they are all known
@@ -3719,6 +3747,11 @@ impl<'a> Lowerer<'a> {
                 if matches!(callee.as_str(), "div" | "max" | "min") {
                     return Vec::new();
                 }
+                if let ([a, b], Some(info)) = (data_args.as_slice(), self.vocab.transformation(callee))
+                    && BINARY_IN_ORDER.contains(&info.enum_id.as_str())
+                {
+                    return broadcast(&self.shape_of(&a.value), &self.shape_of(&b.value));
+                }
                 let shape = data_args.first().map(|a| self.shape_of(&a.value)).unwrap_or_default();
                 if callee == "permute"
                     && let Some(axes) = self.permute_axes(e)
@@ -3867,6 +3900,7 @@ impl<'a> Lowerer<'a> {
         }
         self.check_settings(&info);
         let def = self.defs.get(&info.def).cloned().expect("definition");
+        PI_DECLARED.with(|d| d.set(def.syms.contains_key("π") || def.syms.contains_key("pi")));
         // M020: a CP solver takes finite domains only, so every integer unknown needs both bounds
         // the methods of the CP engine: ConstraintProgramming, and the engine named as the method (`solved by Pumpkin`)
         let cp = info.solving.as_deref().is_some_and(|m| {
@@ -4755,9 +4789,29 @@ fn is_tensor_slice(indices: &[IndexSlice], rank: usize) -> bool {
     indices.iter().any(|i| i.whole) || (indices.iter().any(|i| i.end.is_some()) && rank != 2)
 }
 
+/// The element-wise functions of two operands written in order, `atan2(y, x)` (Language.md 8.4).
+const BINARY_IN_ORDER: [&str; 5] = [
+    "TtTensorAtan2",
+    "TtTensorFmod",
+    "TtTensorRemainder",
+    "TtTensorMaximum",
+    "TtTensorMinimum",
+];
+
+thread_local! {
+    /// Does the definition being lowered (or the definition of the model being lowered) declare `π` or `pi`?
+    static PI_DECLARED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// `π` (`pi`) is the constant unless the definition declares the name (Language.md 4).
+fn is_pi_constant(name: &str) -> bool {
+    matches!(name, "π" | "pi") && !PI_DECLARED.with(|d| d.get())
+}
+
 fn const_num(e: &ExprAst) -> Option<f64> {
     match e {
         ExprAst::Number { value, .. } => Some(*value),
+        ExprAst::Ident { name, .. } if is_pi_constant(name) => Some(std::f64::consts::PI),
         ExprAst::Unary {
             op: UnOp::Neg, expr, ..
         } => const_num(expr).map(|v| -v),

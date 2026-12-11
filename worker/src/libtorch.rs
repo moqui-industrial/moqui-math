@@ -52,6 +52,38 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorReshape",
     "TtTensorPermute",
     "TtTensorSplit",
+    // phase 3, 2-ter h and 2-bis a (Language.md 8.4)
+    "TtTensorConcat",
+    "TtTensorTan",
+    "TtTensorSinh",
+    "TtTensorCosh",
+    "TtTensorAcos",
+    "TtTensorAsin",
+    "TtTensorAtan",
+    "TtTensorAcosh",
+    "TtTensorAsinh",
+    "TtTensorAtanh",
+    "TtTensorErf",
+    "TtTensorExpm1",
+    "TtTensorLog1p",
+    "TtTensorLog2",
+    "TtTensorLog10",
+    "TtTensorCeil",
+    "TtTensorFloor",
+    "TtTensorTrunc",
+    "TtTensorRound",
+    "TtTensorSign",
+    "TtTensorReciprocal",
+    "TtTensorRsqrt",
+    "TtTensorClamp",
+    "TtTensorHardTanh",
+    "TtTensorElu",
+    "TtTensorLeakyReLu",
+    "TtTensorAtan2",
+    "TtTensorFmod",
+    "TtTensorRemainder",
+    "TtTensorMaximum",
+    "TtTensorMinimum",
 ];
 
 fn msg(s: String) -> Text {
@@ -323,6 +355,13 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 }
                 .map_err(lt)
             }
+            // `a^b` with an exponent that is not a number (Language.md 8.4)
+            "TtTensorPow" if left.is_some() => {
+                let a = self.operand(&need(left, "TotLeft")?)?;
+                let b = self.operand(&need(right, "TotRight")?)?;
+                fits(&a, &b)?;
+                a.f_pow(&b).map_err(lt)
+            }
             "TtTensorPow" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 let p = self.param(&ops, "PowExponent")?.ok_or_else(|| {
@@ -341,6 +380,103 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 let approximate = self.setting(&ops, id, &op, "GeluApproximate")?;
                 a.f_gelu(if approximate as i64 == 0 { "none" } else { "tanh" })
                     .map_err(lt)
+            }
+            // phase 3, 2-bis a: element-wise functions (Language.md 8.4)
+            "TtTensorTan" | "TtTensorSinh" | "TtTensorCosh" | "TtTensorAcos" | "TtTensorAsin" | "TtTensorAtan"
+            | "TtTensorAcosh" | "TtTensorAsinh" | "TtTensorAtanh" | "TtTensorErf" | "TtTensorExpm1"
+            | "TtTensorLog1p" | "TtTensorLog2" | "TtTensorLog10" | "TtTensorCeil" | "TtTensorFloor"
+            | "TtTensorTrunc" | "TtTensorRound" | "TtTensorSign" | "TtTensorReciprocal" | "TtTensorRsqrt" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                match op.as_str() {
+                    "TtTensorTan" => a.f_tan(),
+                    "TtTensorSinh" => a.f_sinh(),
+                    "TtTensorCosh" => a.f_cosh(),
+                    "TtTensorAcos" => a.f_acos(),
+                    "TtTensorAsin" => a.f_asin(),
+                    "TtTensorAtan" => a.f_atan(),
+                    "TtTensorAcosh" => a.f_acosh(),
+                    "TtTensorAsinh" => a.f_asinh(),
+                    "TtTensorAtanh" => a.f_atanh(),
+                    "TtTensorErf" => a.f_erf(),
+                    "TtTensorExpm1" => a.f_expm1(),
+                    "TtTensorLog1p" => a.f_log1p(),
+                    "TtTensorLog2" => a.f_log2(),
+                    "TtTensorLog10" => a.f_log10(),
+                    "TtTensorCeil" => a.f_ceil(),
+                    "TtTensorFloor" => a.f_floor(),
+                    "TtTensorTrunc" => a.f_trunc(),
+                    "TtTensorRound" => a.f_round(),
+                    "TtTensorSign" => a.f_sign(),
+                    "TtTensorReciprocal" => a.f_reciprocal(),
+                    _ => a.f_rsqrt(),
+                }
+                .map_err(lt)
+            }
+            "TtTensorClamp" | "TtTensorHardTanh" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let (lo, hi) = if op == "TtTensorClamp" {
+                    (self.param(&ops, "ClampLower")?, self.param(&ops, "ClampUpper")?)
+                } else {
+                    (
+                        Some(self.setting(&ops, id, &op, "HardTanhLower")?),
+                        Some(self.setting(&ops, id, &op, "HardTanhUpper")?),
+                    )
+                };
+                match (lo, hi) {
+                    (Some(l), Some(h)) => a.f_clamp(l, h),
+                    (Some(l), None) => a.f_clamp_min(l),
+                    (None, Some(h)) => a.f_clamp_max(h),
+                    (None, None) => Ok(a.shallow_clone()),
+                }
+                .map_err(lt)
+            }
+            // x for x > 0, else α(eˣ − 1) and αx: LibTorch's elu and leaky_relu take no α through tch
+            "TtTensorElu" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let alpha = self.setting(&ops, id, &op, "EluAlpha")?;
+                let neg = a
+                    .f_clamp_max(0.0)
+                    .and_then(|n| n.f_expm1())
+                    .and_then(|n| n.f_mul_scalar(alpha));
+                a.f_clamp_min(0.0)
+                    .and_then(|p| neg.and_then(|n| p.f_add(&n)))
+                    .map_err(lt)
+            }
+            "TtTensorLeakyReLu" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let slope = self.setting(&ops, id, &op, "LeakyReluNegativeSlope")?;
+                let neg = a.f_clamp_max(0.0).and_then(|n| n.f_mul_scalar(slope));
+                a.f_clamp_min(0.0)
+                    .and_then(|p| neg.and_then(|n| p.f_add(&n)))
+                    .map_err(lt)
+            }
+            "TtTensorAtan2" | "TtTensorFmod" | "TtTensorRemainder" | "TtTensorMaximum" | "TtTensorMinimum" => {
+                let a = self.operand(&need(left, "TotLeft")?)?;
+                let b = self.operand(&need(right, "TotRight")?)?;
+                fits(&a, &b)?;
+                match op.as_str() {
+                    "TtTensorAtan2" => a.f_atan2(&b),
+                    "TtTensorFmod" => a.f_fmod_tensor(&b),
+                    "TtTensorRemainder" => a.f_remainder_tensor(&b),
+                    "TtTensorMaximum" => a.f_maximum(&b),
+                    _ => a.f_minimum(&b),
+                }
+                .map_err(lt)
+            }
+            // `(a, b, …)`: the elements of the items in order (Language.md 8.4)
+            "TtTensorConcat" => {
+                let mut items = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotSingle") {
+                    let t = self.operand(o)?;
+                    if t.dim() > 1 {
+                        return Err(shape_err(format!(
+                            "an item of shape {:?} in a tuple: its items are scalars or vectors",
+                            shape(&t)
+                        )));
+                    }
+                    items.push(t.f_reshape([-1]).map_err(lt)?);
+                }
+                Tensor::f_cat(&items, 0).map_err(lt)
             }
             "TtTensorSoftmax" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
@@ -1049,6 +1185,48 @@ model indexed ≔ IndexedOps solved by Direct
   where I = {p, q},  J = {first, second, third}
 ";
 
+    const ELEMENTWISE_OPS: &str =
+        "definition ElementwiseOps \"Element-wise functions of 2-bis a\" : DeepLearningModel, Inference
+
+  let A, B, R ∈ ℝ^{2×3},  u ∈ ℝ^{3}
+
+  e₁ ≔ tan(A)
+  e₂ ≔ sinh(A)
+  e₃ ≔ cosh(A)
+  e₄ ≔ acos(tanh(A))
+  e₅ ≔ asin(tanh(A))
+  e₆ ≔ atan(A)
+  e₇ ≔ acosh(B + 1)
+  e₈ ≔ asinh(A)
+  e₉ ≔ atanh(tanh(A))
+  e₁₀ ≔ erf(A)
+  e₁₁ ≔ expm1(A)
+  e₁₂ ≔ log1p(B)
+  e₁₃ ≔ log2(B)
+  e₁₄ ≔ log10(B)
+  e₁₅ ≔ ceil(R)
+  e₁₆ ≔ floor(R)
+  e₁₇ ≔ trunc(R)
+  e₁₈ ≔ round(R)
+  e₁₉ ≔ sign(R)
+  e₂₀ ≔ reciprocal(B)
+  e₂₁ ≔ rsqrt(B)
+  e₂₂ ≔ clamp(A; lower = −1, upper = 0.5)
+  e₂₃ ≔ clamp(A; upper = 0.5)
+  e₂₄ ≔ hardtanh(A)
+  e₂₅ ≔ ELU(A; alpha = 0.7)
+  e₂₆ ≔ LeakyReLU(A; slope = 0.2)
+  e₂₇ ≔ atan2(A, R)
+  e₂₈ ≔ fmod(A, B)
+  e₂₉ ≔ remainder(A, B)
+  e₃₀ ≔ maximum(A, u)
+  e₃₁ ≔ minimum(A, R)
+  e₃₂ ≔ (u, 2, u)
+  e₃₃ ≔ B^{A}
+
+model elementwise ≔ ElementwiseOps solved by Direct
+";
+
     const HEAD_OPS: &str = "definition HeadOps \"Heads of a decoder: reshape, permute, slice\" : DeepLearningModel, Inference
 
   let x ∈ ℝ^{2×3×8},  M ∈ ℝ^{3×3},  q, k ∈ ℝ^{2×3×2×2},  z ∈ ℝ^{2×3×4}
@@ -1088,6 +1266,15 @@ model heads ≔ HeadOps solved by Direct
         ));
         seen.extend(encodings_and_block());
         seen.extend(embedding_by_hand());
+        seen.extend(parity(
+            ELEMENTWISE_OPS,
+            &inputs(vec![
+                ("A", values(&[2, 3], 16, false)),
+                ("B", values(&[2, 3], 17, true)),
+                ("R", values(&[2, 3], 0, false)),
+                ("u", values(&[3], 18, false)),
+            ]),
+        ));
         seen.extend(parity(
             HEAD_OPS,
             &inputs(vec![

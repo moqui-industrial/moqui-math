@@ -145,6 +145,10 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtTensorLeakyReLu" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="ELU parameters" enumId="PcElu" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorElu" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Clamp parameters" enumId="PcClamp" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorClamp" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Hard tanh parameters" enumId="PcHardTanh" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorHardTanh" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Softmax family parameters" enumId="PcSoftmax" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="Softmax parameters" enumId="PcTensorSoftmax" parentEnumId="PcSoftmax"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorSoftmax" relatedEnumTypeId="TransformationType"/>
@@ -245,6 +249,18 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="alpha" parameterName="Saturation value of the negative part (α)"
         defaultValue="1.0"
         description="x for x > 0, α(exp(x) - 1) otherwise. torch.nn.ELU(alpha=1.0); Clevert, Unterthiner &amp; Hochreiter 2016."/>
+    <moqui.math.ParameterDef parameterDefId="ClampLower" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcClamp"
+        purposeEnumId="PpMlHyperparameter" parameterCode="lower" parameterName="Lower bound"
+        description="min(max(x, lower), upper); left out, no lower bound. torch.clamp(min=…)."/>
+    <moqui.math.ParameterDef parameterDefId="ClampUpper" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcClamp"
+        purposeEnumId="PpMlHyperparameter" parameterCode="upper" parameterName="Upper bound"
+        description="min(max(x, lower), upper); left out, no upper bound. torch.clamp(max=…)."/>
+    <moqui.math.ParameterDef parameterDefId="HardTanhLower" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcHardTanh"
+        purposeEnumId="PpMlHyperparameter" parameterCode="lower" parameterName="Lower bound"
+        defaultValue="-1" description="x held in [lower, upper]. torch.nn.Hardtanh(min_val=-1)."/>
+    <moqui.math.ParameterDef parameterDefId="HardTanhUpper" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcHardTanh"
+        purposeEnumId="PpMlHyperparameter" parameterCode="upper" parameterName="Upper bound"
+        defaultValue="1" description="x held in [lower, upper]. torch.nn.Hardtanh(max_val=1)."/>
     <moqui.math.ParameterDef parameterDefId="SoftmaxDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSoftmax"
         purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Normalized axis"
         defaultValue="-1"
@@ -671,8 +687,8 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- phase 3, 2-ter g: J ≔ ∫_a^b e dt, the integral of e over the variable t from a to b -->
     <moqui.basic.Enumeration enumId="TtIntegral" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Definite integral of the operand over a variable between two limits"/>
     <moqui.basic.Enumeration description="Variable of integration" enumId="TotVariable" enumCode="variable" optionValue="variable" enumTypeId="TransformationOperandType"/>
-    <moqui.basic.Enumeration description="Lower limit of integration" enumId="TotLowerLimit" enumCode="lower" optionValue="lower" enumTypeId="TransformationOperandType"/>
-    <moqui.basic.Enumeration description="Upper limit of integration" enumId="TotUpperLimit" enumCode="upper" optionValue="upper" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Lower limit of integration" enumId="TotLowerLimit" enumCode="lowerLimit" optionValue="lowerLimit" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Upper limit of integration" enumId="TotUpperLimit" enumCode="upperLimit" optionValue="upperLimit" enumTypeId="TransformationOperandType"/>
 
     <!-- Sets (phase 2, F2, S3): the element of a vector at a member of its set, `x_{premium}`; the member is the
          operand TotIndex, an operandEnumId on the member's Enumeration. Each set of a model is a Vector of the
@@ -691,6 +707,35 @@ along with this software (see the LICENSE.md file). If not, see
          oscillator x(t) = A e^{−ζωt} cos(ω_d t)) and had no transformation type. -->
     <moqui.basic.Enumeration enumId="TtTensorCos" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise cosine: Yᵢ = cos xᵢ"/>
     <moqui.basic.Enumeration enumId="TtTensorSin" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise sine: Yᵢ = sin xᵢ"/>
+
+    <!-- phase 3, 2-bis a: element-wise functions of PyTorch's Core ATen (Language.md 8.4) -->
+    <moqui.basic.Enumeration enumId="TtTensorTan" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise tangent: Yᵢ = tan xᵢ"/>
+    <moqui.basic.Enumeration enumId="TtTensorSinh" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise hyperbolic sine"/>
+    <moqui.basic.Enumeration enumId="TtTensorCosh" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise hyperbolic cosine"/>
+    <moqui.basic.Enumeration enumId="TtTensorAcos" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise arc cosine, in [0, π]"/>
+    <moqui.basic.Enumeration enumId="TtTensorAsin" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise arc sine, in [−π/2, π/2]"/>
+    <moqui.basic.Enumeration enumId="TtTensorAtan" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise arc tangent, in (−π/2, π/2)"/>
+    <moqui.basic.Enumeration enumId="TtTensorAcosh" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise inverse hyperbolic cosine"/>
+    <moqui.basic.Enumeration enumId="TtTensorAsinh" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise inverse hyperbolic sine"/>
+    <moqui.basic.Enumeration enumId="TtTensorAtanh" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise inverse hyperbolic tangent"/>
+    <moqui.basic.Enumeration enumId="TtTensorErf" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise error function"/>
+    <moqui.basic.Enumeration enumId="TtTensorExpm1" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise exp(x) − 1, exact near 0"/>
+    <moqui.basic.Enumeration enumId="TtTensorLog1p" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise ln(1 + x), exact near 0"/>
+    <moqui.basic.Enumeration enumId="TtTensorLog2" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise logarithm in base 2"/>
+    <moqui.basic.Enumeration enumId="TtTensorLog10" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise logarithm in base 10"/>
+    <moqui.basic.Enumeration enumId="TtTensorCeil" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise ceiling: the integer above"/>
+    <moqui.basic.Enumeration enumId="TtTensorFloor" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise floor: the integer below"/>
+    <moqui.basic.Enumeration enumId="TtTensorTrunc" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise truncation toward 0"/>
+    <moqui.basic.Enumeration enumId="TtTensorRound" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise rounding to the nearest integer, a half to the even one"/>
+    <moqui.basic.Enumeration enumId="TtTensorSign" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise sign: −1, 0 or 1"/>
+    <moqui.basic.Enumeration enumId="TtTensorRsqrt" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise reciprocal square root: 1/√x"/>
+    <moqui.basic.Enumeration enumId="TtTensorClamp" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise clamp: x held in [lower, upper]"/>
+    <moqui.basic.Enumeration enumId="TtTensorHardTanh" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Hard tanh: x held in [lower, upper], by default [−1, 1]"/>
+    <moqui.basic.Enumeration enumId="TtTensorAtan2" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise angle of the point (x, y): atan2(y, x), in (−π, π]"/>
+    <moqui.basic.Enumeration enumId="TtTensorFmod" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise a − b·trunc(a/b): the remainder with the sign of a"/>
+    <moqui.basic.Enumeration enumId="TtTensorRemainder" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise a − b·floor(a/b): the remainder with the sign of b"/>
+    <moqui.basic.Enumeration enumId="TtTensorMaximum" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise larger of two operands"/>
+    <moqui.basic.Enumeration enumId="TtTensorMinimum" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise smaller of two operands"/>
 
     <!-- A function whose implementation is opaque content (`f : … implemented by "m.onnx" (Onnx)`):
          Transformation.mathModelDefContentId names the MathModelDefContent that implements it. -->

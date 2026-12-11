@@ -1027,6 +1027,23 @@ model gaps ≔ Gaps
     );
 }
 
+/// `π` in a bound of a domain is the number: Brent finds the minimum of cos θ on [0, 2π] at π.
+#[test]
+fn argmin_pi_in_the_bounds_of_a_domain() {
+    let src = "definition Turn : Nlp, Optimisation
+
+  min_{θ ∈ [0, 2π]}  cos(θ)
+
+model turn ≔ Turn solved by Brent
+";
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    assert!(
+        close(scalar(&out, "θ"), std::f64::consts::PI, 1e-6),
+        "{}",
+        scalar(&out, "θ")
+    );
+}
+
 /// The residuals of Rosenbrock written as a tuple: GaussNewton reaches (1, 1); an unknown in an exponent: 2^x − x
 /// is least at x = −ln(ln 2)/ln 2.
 #[test]
@@ -1087,6 +1104,88 @@ model rows ≔ Rows solved by ConstraintProgramming
 ";
     let out = run_on("MmsmPumpkin", src, Inputs::default(), &[]).unwrap();
     assert_eq!((scalar(&out, "x"), scalar(&out, "y")), (4.0, 4.0));
+}
+
+/// Phase 3, 2-bis a: the element-wise functions from the text, on a vector of data, against the values of the
+/// standard library; the two-operand ones in order, the parameters by name.
+#[test]
+fn reference_element_wise_functions() {
+    let src = "definition Fns : LinearAlgebra, Analysis
+
+  let x ∈ ℝ^3
+  let y ∈ ℝ^3
+  t ≔ tan(x)
+  ac ≔ arccos(x)
+  ah ≔ asinh(x)
+  ef ≔ erf(x)
+  l2 ≔ log2(y)
+  r ≔ round(y)
+  s ≔ sign(x)
+  rs ≔ rsqrt(y)
+  c ≔ clamp(y; lower = 1, upper = 2)
+  ht ≔ hardtanh(x)
+  e ≔ ELU(x; alpha = 0.5)
+  lr ≔ leaky_relu(x)
+  a2 ≔ atan2(x, y)
+  fm ≔ fmod(y, 2)
+  rm ≔ remainder(−y, 2)
+  mx ≔ maximum(x, 0)
+
+model fns ≔ Fns
+  where x = (−0.5, 0, 0.25), y = (0.5, 2.5, 3.5)
+";
+    let names = [
+        "t", "ac", "ah", "ef", "l2", "r", "s", "rs", "c", "ht", "e", "lr", "a2", "fm", "rm", "mx",
+    ];
+    let out = run_on("MmsmReference", src, Inputs::default(), &names).unwrap();
+    let (x, y) = ([-0.5f64, 0.0, 0.25], [0.5f64, 2.5, 3.5]);
+    let each = |f: &dyn Fn(usize) -> f64| (0..3).map(f).collect::<Vec<f64>>();
+    let expected: Vec<(&str, Vec<f64>)> = vec![
+        ("t", each(&|i| x[i].tan())),
+        ("ac", each(&|i| x[i].acos())),
+        ("ah", each(&|i| x[i].asinh())),
+        ("ef", vec![-0.520_499_877_813_046_5, 0.0, 0.276_326_390_168_236_9]),
+        ("l2", each(&|i| y[i].log2())),
+        ("r", vec![0.0, 2.0, 4.0]),
+        ("s", vec![-1.0, 0.0, 1.0]),
+        ("rs", each(&|i| 1.0 / y[i].sqrt())),
+        ("c", vec![1.0, 2.0, 2.0]),
+        ("ht", vec![-0.5, 0.0, 0.25]),
+        ("e", vec![0.5 * (-0.5f64).exp_m1(), 0.0, 0.25]),
+        ("lr", vec![-0.005, 0.0, 0.25]),
+        ("a2", each(&|i| x[i].atan2(y[i]))),
+        ("fm", vec![0.5, 0.5, 1.5]),
+        ("rm", vec![1.5, 1.5, 0.5]),
+        ("mx", vec![0.0, 0.0, 0.25]),
+    ];
+    for (name, want) in expected {
+        let got = &out.tensors[name].data;
+        assert!(
+            got.iter().zip(&want).all(|(g, w)| (g - w).abs() < 1e-15),
+            "{name}: {got:?}, expected {want:?}"
+        );
+    }
+}
+
+/// argmin's Newton method on functions of 2-bis a: the exact Hessian of cosh and asinh reaches the minimum of
+/// cosh(x − 2) + (asinh(y) − 1)² at (2, sinh 1); Clarabel does not run them.
+#[test]
+fn argmin_newton_on_element_wise_functions() {
+    let src = "definition Fns : Nlp, Optimisation
+
+  min_{x, y ∈ ℝ}  cosh(x − 2) + (asinh(y) − 1)²
+
+model fns ≔ Fns solved by Newton
+  starting from x = 0.5, y = 0.5
+";
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    assert!(
+        close(scalar(&out, "x"), 2.0, 1e-8) && close(scalar(&out, "y"), 1f64.sinh(), 1e-8),
+        "{:?}",
+        out.tensors
+    );
+    let err = run_on("MmsmClarabel", src, Inputs::default(), &[]).unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err:?}");
 }
 
 // ── diffsol ────────────────────────────────────────────────────────────────────────────────────────────────────────

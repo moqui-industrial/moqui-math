@@ -1,0 +1,2 @@
+M024 3:3 `atan2` takes two operands, as `atan2(a, b)`
+M024 4:3 `maximum` takes two operands, as `maximum(a, b)`

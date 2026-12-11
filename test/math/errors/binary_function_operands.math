@@ -1,0 +1,4 @@
+definition Fns : LinearAlgebra, Analysis
+  let x, y ∈ ℝ
+  a ≔ atan2(x)
+  b ≔ maximum(x, y, 1)

@@ -159,7 +159,8 @@ From lowest to highest precedence:
 ## 5. Type, Shape, Indexing & Role Rules
 
 - **Declaration before use**: Every symbol (variable, matrix, tensor, function, set, coordinate system) must be declared in `let`, objective unknown, or prior `≔` before use.
-  The one constant of the language is `π` (ASCII `pi`), the number 3.14159…, written as a number; a definition that
+  The one constant of the language is `π` (ASCII `pi`), the number 3.14159…, written as a number wherever a
+  number goes, a bound of a domain included (`θ ∈ [0, 2π]` has the upper bound 6.28318…); a definition that
   declares `π` (or `pi`) uses its own symbol instead.
 - **Type-directed parsing**:
   - `A B` is multiplication if `A` and `B` are values.
@@ -194,7 +195,7 @@ From lowest to highest precedence:
   (GPT-2's fused bias). A slice with two ranges of a matrix is `A[r₁:r₂, c₁:c₂]` as before. The number of elements of a `reshape`, the rank of a `permute` and the bounds of a
   slice not known when translating are checked at the run (`E014`).
 - **1-based indexing (D12)**: All user-facing indices (`A[1:2, 1:2]`, `x[1]`, `band_{-1,1}`) are 1-based inclusive. Index `0` in 1-based indexing raises `M007`. Lowering converts to 0-based exclusively in `lower::index_base`.
-- **Role binding (ADR 0005)**: Arguments after `;` in a catalog call must match by explicit `name = expr` or by symbol homonymy (stripping superscripts/indices, e.g. `W_q⁽ˡ⁾` → `W_q`, `γ₁⁽ˡ⁾` → `γ`). Positional fallback after `;` is forbidden (`M005`). Before the `;` a catalog call has one data argument, its `TotSingle`: a second one (`Attention(Q, K, V)`) is `M024`, and the others are written after the `;` by role (`Attention(Q; K, V)`). A function declared `implemented by` takes its arguments in order, without roles.
+- **Role binding (ADR 0005)**: Arguments after `;` in a catalog call must match by explicit `name = expr` or by symbol homonymy (stripping superscripts/indices, e.g. `W_q⁽ˡ⁾` → `W_q`, `γ₁⁽ˡ⁾` → `γ`). Positional fallback after `;` is forbidden (`M005`). Before the `;` a catalog call has one data argument, its `TotSingle`: a second one (`Attention(Q, K, V)`) is `M024`, and the others are written after the `;` by role (`Attention(Q; K, V)`). The five binary element-wise functions (`atan2`, `fmod`, `remainder`, `maximum`, `minimum`, 8.4) take exactly two, in order. A function declared `implemented by` takes its arguments in order, without roles.
 - **Deterministic IDs (ADR 0008)**: Top-level IDs use `<Definition>_<ASCII_symbol>`, operands `${transformationId}_Op_${i}`, axes `${tensorId}_Axis_${i}`, parameters `${parentKey}.${parameterCode}`, data `${modelId}_Data_${n}`. IDs exceeding 40 chars truncate to `<first 31 chars>_<8 hex chars of sha256(full_id)>`. Collisions emit `M015`.
 
 ---
@@ -428,6 +429,35 @@ attributes, and comments, do not count).
   `[0, rows of W)` is `E019`.
   In a sum, a term `x W` followed by a vector `b` forms `TtAffine` (input `TotSingle`, weight `TotKernel*`, bias
   `TotBias*`), the remaining terms are added left to right (`r + X Wᵀ + b` → `r + TtAffine(X, Wᵀ, b)`).
+- **Element-wise functions** (phase 3, 2-bis a; PyTorch's Core ATen). Each is a call, element by element on a
+  scalar, vector, matrix or tensor, with the operand as `TotSingle`; the record is `TtTensor<Name>`:
+
+  | Call | Record | Value |
+  | --- | --- | --- |
+  | `tan`, `sinh`, `cosh` | `TtTensorTan`, `TtTensorSinh`, `TtTensorCosh` | as named (`tanh` is `TtTensorTanh`) |
+  | `acos`, `asin`, `atan` (also `arccos`, `arcsin`, `arctan`) | `TtTensorAcos`, `TtTensorAsin`, `TtTensorAtan` | the principal value |
+  | `acosh`, `asinh`, `atanh` (also `arcosh`, `arsinh`, `artanh`) | `TtTensorAcosh`, `TtTensorAsinh`, `TtTensorAtanh` | the principal value |
+  | `erf` | `TtTensorErf` | the error function |
+  | `expm1`, `log1p` | `TtTensorExpm1`, `TtTensorLog1p` | eˣ − 1 and ln(1 + x), exact near 0 |
+  | `log2`, `log10` | `TtTensorLog2`, `TtTensorLog10` | the logarithm in base 2, 10 |
+  | `ceil`, `floor`, `trunc` | `TtTensorCeil`, `TtTensorFloor`, `TtTensorTrunc` | the integer above, below, toward 0 |
+  | `round` | `TtTensorRound` | the nearest integer, a half to the even one (as `torch.round`) |
+  | `sign` (also `sgn`) | `TtTensorSign` | −1, 0 or 1 |
+  | `reciprocal`, `rsqrt` | `TtTensorReciprocal`, `TtTensorRsqrt` | 1/x and 1/√x |
+  | `clamp(x; lower = a, upper = b)` | `TtTensorClamp` (`ClampLower`, `ClampUpper`) | x held in [a, b]; a bound left out is none |
+  | `hardtanh(x; lower = a, upper = b)` | `TtTensorHardTanh` (`HardTanhLower` −1, `HardTanhUpper` 1) | x held in [a, b] |
+  | `ELU(x; alpha = α)` (also `elu`) | `TtTensorElu` (`EluAlpha` 1) | x for x > 0, α(eˣ − 1) otherwise |
+  | `LeakyReLU(x; slope = α)` (also `leaky_relu`) | `TtTensorLeakyReLu` (`LeakyReluNegativeSlope` 0.01) | x for x > 0, αx otherwise |
+
+  Five take two operands, written in the order of the function (the one exception to roles by name, as
+  `max(a, b)`): the first is `TotLeft`, the second `TotRight`, with the shapes of `TtTensorMul`:
+  `atan2(y, x)` `TtTensorAtan2` (the angle of the point (x, y), in (−π, π]), `fmod(a, b)` `TtTensorFmod` (a − b
+  trunc(a/b), the sign of a), `remainder(a, b)` `TtTensorRemainder` (a − b floor(a/b), the sign of b),
+  `maximum(a, b)` and `minimum(a, b)` `TtTensorMaximum`, `TtTensorMinimum` (the larger, the smaller element).
+  Another number of operands is `M024`. A derivative (argmin, diffsol) is the function's own; the steps of `ceil`,
+  `floor`, `round`, `trunc`, `sign`, `fmod`, `remainder` and the corners of `clamp`, `hardtanh`, `maximum`,
+  `minimum` have the derivative of the side the point is on (0 across a step). The reference executor, argmin,
+  diffsol and LibTorch run them; Clarabel and Pumpkin do not (`E013`).
 - `s ≔ reshape(e)` is `TtTensorReshape` with `e` as `TotSingle` and `s`'s record as its result (`resultTensorId`,
   `resultMatrixId`, `resultVectorId`): the shape is the result's. `permute(e; axes = (a₁, …, aₙ))` is
   `TtTensorPermute` with `e` as `TotSingle` and one `TotParameter` of `PermuteAxis` per axis, in order, 0-based
@@ -767,6 +797,9 @@ operation not in the table is checked by its engine only.
 | `TtTensorNeg`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`, `TtMatrixTranspose`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtMinimize`, `TtMaximize`, `TtTimeDerivative` | `TotSingle` | — |
 | `TtTensorPow` | `TotSingle`, `TotParameter`; with a `TotLeft…`: `TotLeft…`, `TotRight…` | — |
 | `TtTensorConcat` | `TotSingle` (one or more) | — |
+| `TtTensorTan`, `TtTensorSinh`, `TtTensorCosh`, `TtTensorAcos`, `TtTensorAsin`, `TtTensorAtan`, `TtTensorAcosh`, `TtTensorAsinh`, `TtTensorAtanh`, `TtTensorErf`, `TtTensorExpm1`, `TtTensorLog1p`, `TtTensorLog2`, `TtTensorLog10`, `TtTensorCeil`, `TtTensorFloor`, `TtTensorTrunc`, `TtTensorRound`, `TtTensorSign`, `TtTensorReciprocal`, `TtTensorRsqrt` | `TotSingle` | — |
+| `TtTensorClamp`, `TtTensorHardTanh`, `TtTensorElu`, `TtTensorLeakyReLu` | `TotSingle` | `TotParameter` |
+| `TtTensorAtan2`, `TtTensorFmod`, `TtTensorRemainder`, `TtTensorMaximum`, `TtTensorMinimum` | `TotLeft…`, `TotRight…` | — |
 | `TtTensorSum`, `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtPositionalEncoding`, `TtRotaryEmbedding`, `TtSvdTruncated`, `TtTensorDecomp`, `TtGradient`, `TtDivergence`, `TtLaplacian`, `TtLinearMap`, `TtOpaqueFunction`, `TtGaussianBlur`, `TtSobel` | `TotSingle` | `TotParameter` |
 | `TtTensorElement` | `TotSingle`, `TotIndex` | — |
 | `TtTensorMax`, `TtTensorMin` | `TotSingle` (one or more) | — |

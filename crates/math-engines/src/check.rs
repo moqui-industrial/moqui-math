@@ -55,6 +55,15 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         | "TtTimeDerivative" => (&[SINGLE], &[]),
         "TtTensorPow" => (&[SINGLE, PARAMETER], &[]),
         "TtTensorMax" | "TtTensorMin" | "TtTensorConcat" => (&[SINGLE], &[]),
+        // phase 3, 2-bis a (Language.md 8.4)
+        "TtTensorTan" | "TtTensorSinh" | "TtTensorCosh" | "TtTensorAcos" | "TtTensorAsin" | "TtTensorAtan"
+        | "TtTensorAcosh" | "TtTensorAsinh" | "TtTensorAtanh" | "TtTensorErf" | "TtTensorExpm1" | "TtTensorLog1p"
+        | "TtTensorLog2" | "TtTensorLog10" | "TtTensorCeil" | "TtTensorFloor" | "TtTensorTrunc" | "TtTensorRound"
+        | "TtTensorSign" | "TtTensorReciprocal" | "TtTensorRsqrt" => (&[SINGLE], &[]),
+        "TtTensorClamp" | "TtTensorHardTanh" | "TtTensorElu" | "TtTensorLeakyReLu" => (&[SINGLE], &[PARAMETER]),
+        "TtTensorAtan2" | "TtTensorFmod" | "TtTensorRemainder" | "TtTensorMaximum" | "TtTensorMinimum" => {
+            (&[LEFT, RIGHT], &[])
+        }
         "TtTensorSum"
         | "TtTensorReLu"
         | "TtTensorGelu"
