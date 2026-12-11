@@ -233,6 +233,7 @@ From lowest to highest precedence:
 | `M027` | A bound of a tensor slice (`x[:, :, a:b]`) that is not a whole number known in the definition |
 | `M028` | A `.safetensors` file loaded without the name of its tensor (`W ← "model.safetensors"["name"]`), or a tensor name after a file that is not `.safetensors` |
 | `M029` | A setting of `with` that is not an engine setting (a `ParameterDef` of class `PcEngine` or under it), that belongs to another engine than the one of the model's method, that is given twice, that is not a number for a numeric setting, not a whole number for an integer one, or outside its `minValue`/`maxValue`, or that is not one of the choices of a `PtEnumeration` setting |
+| `M030` | A boolean where a number is wanted (`x · (x > 0)`, `exp(m)`, `where` with a boolean on one side and a number on the other) or a number where a boolean is wanted (`where(x, a, b)`, `¬x` inside an expression, `logical_and(x, y)`): a boolean is a type of its own (2-bis b); `𝟙(m)` makes a number of it, `x ≠ 0` a boolean of a number |
 
 ### 6.1 Messages and their language
 
@@ -458,6 +459,38 @@ attributes, and comments, do not count).
   `floor`, `round`, `trunc`, `sign`, `fmod`, `remainder` and the corners of `clamp`, `hardtanh`, `maximum`,
   `minimum` have the derivative of the side the point is on (0 across a step). The reference executor, argmin,
   diffsol and LibTorch run them; Clarabel and Pumpkin do not (`E013`).
+- **Booleans** (phase 3, 2-bis b). A comparison `=`, `≠`, `<`, `≤`, `>`, `≥` (ASCII `=`, `!=`, `<`, `<=`, `>`,
+  `>=`) is a relation where it stands as a statement (a constraint, an equation, `stop when`), and a **boolean value**
+  where it stands inside an expression: an argument of a function, the right side of `≔`, an operand of another
+  boolean operation (`m ≔ x > 0`, `where(x > 0, x, 0.1 x)`). The value is element-wise, with the shapes of
+  `TtTensorMul`, and its own records: `TtTensorEq`, `TtTensorNe`, `TtTensorLt`, `TtTensorLe`, `TtTensorGt`,
+  `TtTensorGe`, with the left side as `TotLeft` and the right one as `TotRight`; the relations keep `TtEquality`,
+  `TtLessEqual`, … (above).
+  - A boolean is a type of its own, true or false, not a number. A number where a boolean is wanted, or a boolean where
+    a number is wanted (`x · (x > 0)`, `exp(m)`), is `M030`. `𝟙(m)` (ASCII `ind(m)`, the indicator) is the number 1
+    where `m` is true and 0 where it is false, `TtTensorIndicator` with `m` as `TotSingle`; `x ≠ 0` is the boolean of
+    a number.
+  - The domain 𝔹 stays the numbers 0 and 1: a 𝔹 unknown or datum is a number (`Σ_i w_i x_i ≤ c`), and `x ≠ 0` is
+    its boolean. At the head of a constraint a clause still reads a 𝔹 unknown as holding when it is not 0 (2-ter f).
+  - Logic inside an expression: `a ∧ b` `TtTensorLogicalAnd`, `a ∨ b` `TtTensorLogicalOr` (`TotLeft`, `TotRight`),
+    `¬a` `TtTensorLogicalNot` (`TotSingle`), `xor(a, b)` `TtTensorLogicalXor`; `logical_and`, `logical_or`,
+    `logical_not` and `logical_xor` are the same functions by name. Their operands are booleans. At the head of a
+    constraint `∧`, `∨`, `¬` keep `TtAnd`, `TtOr`, `TtNot` (clauses, 2-ter f).
+  - `bitwise_and(a, b)`, `bitwise_or(a, b)`, `bitwise_xor(a, b)`, `bitwise_not(a)`: `TtTensorBitwiseAnd`,
+    `TtTensorBitwiseOr`, `TtTensorBitwiseXor`, `TtTensorBitwiseNot`. On booleans they are the logical operations; on
+    integer numbers the operations on their bits (two's complement, 64 bits); a value that is not an integer stops
+    the run. Both operands are booleans or both numbers.
+  - `where(c, a, b)` is `TtTensorWhere`: `a` where `c` is true, `b` where it is false, element by element, with the
+    three broadcast together. `c` is a boolean, `TotCondition`; `a` is `TotLeft`, `b` `TotRight`, both numbers or both
+    booleans, and the result is of their type. It takes its three operands in order, like the binary functions
+    above; another number is `M024`.
+  - `isnan(x)` and `isinf(x)` (`TtTensorIsNan`, `TtTensorIsInf`, `TotSingle`) are true where `x` is not a number,
+    or infinite.
+  - A boolean has no derivative: `where` has the derivative of the side chosen at the point, `𝟙(m)` none.
+  - A result of `≔` may be a boolean: its record is a `Tensor` of `DtBool` (a rank-0 one for a single value), and
+    the run returns it as every result, in numbers: 1 for true, 0 for false. An objective, a constraint and the
+    right side of an equation are numbers: a boolean enters them through `where` or `𝟙`.
+  - The reference executor, argmin, diffsol and LibTorch run them; Clarabel and Pumpkin do not (`E013`).
 - `s ≔ reshape(e)` is `TtTensorReshape` with `e` as `TotSingle` and `s`'s record as its result (`resultTensorId`,
   `resultMatrixId`, `resultVectorId`): the shape is the result's. `permute(e; axes = (a₁, …, aₙ))` is
   `TtTensorPermute` with `e` as `TotSingle` and one `TotParameter` of `PermuteAxis` per axis, in order, 0-based

@@ -1188,6 +1188,104 @@ model fns ≔ Fns solved by Newton
     assert_eq!(err.code, Some("E013"), "{err:?}");
 }
 
+/// Phase 3, 2-bis b: booleans. A comparison inside an expression is a boolean, returned as 1 and 0; `where` picks a
+/// side, `𝟙` makes a number, the bits of integers and the logic of booleans (Language.md 8.4).
+#[test]
+fn reference_booleans() {
+    let src = "definition Bools : LinearAlgebra, Analysis
+
+  let x ∈ ℝ^3
+  let y ∈ ℝ^3
+  let k ∈ ℤ^3
+  g ≔ x > 0
+  le ≔ x ≤ y
+  ne ≔ x ≠ y
+  w ≔ where(x > 0, x, 0.1 x)
+  n ≔ ¬(x > 0) ∧ y = 0
+  o ≔ xor(x < 0, y > 0)
+  i ≔ 2 𝟙(x ≥ 0)
+  c ≔ −1 < x ≤ 0
+  ba ≔ bitwise_and(k, 3)
+  bn ≔ bitwise_not(k)
+  bb ≔ bitwise_or(x > 0, y > 0)
+  bm ≔ bitwise_not(x > 0)
+  wb ≔ where(y > 0, x < 0, x > 0)
+  nan ≔ isnan(log(x))
+  inf ≔ isinf(log(y))
+
+model bools ≔ Bools
+  where x = (−1, 0, 2), y = (0, 0, 3), k = (6, 3, 5)
+";
+    let names = [
+        "g", "le", "ne", "w", "n", "o", "i", "c", "ba", "bn", "bb", "bm", "wb", "nan", "inf",
+    ];
+    let out = run_on("MmsmReference", src, Inputs::default(), &names).unwrap();
+    let expected: Vec<(&str, Vec<f64>)> = vec![
+        ("g", vec![0.0, 0.0, 1.0]),
+        ("le", vec![1.0, 1.0, 1.0]),
+        ("ne", vec![1.0, 0.0, 1.0]),
+        ("w", vec![-0.1, 0.0, 2.0]),
+        ("n", vec![1.0, 1.0, 0.0]),
+        ("o", vec![1.0, 0.0, 1.0]),
+        ("i", vec![0.0, 2.0, 2.0]),
+        ("c", vec![0.0, 1.0, 0.0]),
+        ("ba", vec![2.0, 3.0, 1.0]),
+        ("bn", vec![-7.0, -4.0, -6.0]),
+        ("bb", vec![0.0, 0.0, 1.0]),
+        ("bm", vec![1.0, 1.0, 0.0]),
+        ("wb", vec![0.0, 0.0, 0.0]),
+        ("nan", vec![1.0, 0.0, 0.0]),
+        ("inf", vec![1.0, 1.0, 0.0]),
+    ];
+    for (name, want) in expected {
+        let got = &out.tensors[name].data;
+        assert!(
+            got.len() == want.len() && got.iter().zip(&want).all(|(g, w)| (g - w).abs() < 1e-12),
+            "{name}: {got:?} ≠ {want:?}"
+        );
+    }
+    // Clarabel takes no boolean
+    let err = run_on("MmsmClarabel", src, Inputs::default(), &["g"]).unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err:?}");
+}
+
+/// Phase 3, 2-bis b: `where` has the derivative of the side chosen at the point: BFGS from x = 2 stays on the side
+/// x > 1, where (x − 3)² is least at 3.
+#[test]
+fn argmin_where_takes_the_side_at_the_point() {
+    let src = "definition Piecewise : Nlp, Optimisation
+
+  min_{x ∈ ℝ}  where(x > 1, (x − 3)², 4 − x)
+
+model piecewise ≔ Piecewise solved by QuasiNewton
+  starting from x = 2
+";
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    assert!(close(scalar(&out, "x"), 3.0, 1e-6), "{:?}", out.tensors);
+}
+
+/// Phase 3, 2-bis b: a right side with `where`: ẋ = −x while x > 0.5, then −2x; x(2) = 0.5 e^{−2(2 − ln 2)}.
+#[test]
+fn diffsol_where_on_the_right_side() {
+    let src = "definition Switch : ODEs, Analysis
+
+  let t ∈ [0, 2]
+  let x ∈ ℝ
+
+  ẋ = where(x > 0.5, −x, −2 x)
+
+model switch ≔ Switch solved by OdeBdf
+  starting from x = 1
+";
+    let want = 0.5 * (-2.0 * (2.0 - 2f64.ln())).exp();
+    for method in ["OdeBdf", "OdeRungeKutta"] {
+        let out = run_on("MmsmDiffsol", &src.replace("OdeBdf", method), Inputs::default(), &[]).unwrap();
+        let x = &out.tensors["x"].data;
+        let last = x[x.len() - 1];
+        assert!((last - want).abs() < 1e-4, "{method}: {last} ≠ {want}");
+    }
+}
+
 // ── diffsol ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const OSCILLATOR: &str = "definition Oscillator \"Damped oscillator\" : ODEs, Analysis

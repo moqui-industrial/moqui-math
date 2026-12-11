@@ -695,6 +695,7 @@ along with this software (see the LICENSE.md file). If not, see
          space it indexes, linked to the model with purpose MmdpIndexSet. -->
     <moqui.basic.Enumeration enumId="TtTensorElement" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Element of a tensor at a member of the set that indexes it"/>
     <moqui.basic.Enumeration description="Index: the member of a set that selects an element" enumId="TotIndex" enumCode="index" optionValue="index" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Condition: the boolean that chooses between the two sides (where)" enumId="TotCondition" enumCode="condition" optionValue="condition" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Index set: the space indexed by a set of the model, whose vectorSpaceEnumId is the group of its members" enumId="MmdpIndexSet" enumTypeId="MathModelDataPurpose"/>
 
     <!-- Differential operators (T1.1) -->
@@ -736,6 +737,26 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtTensorRemainder" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise a − b·floor(a/b): the remainder with the sign of b"/>
     <moqui.basic.Enumeration enumId="TtTensorMaximum" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise larger of two operands"/>
     <moqui.basic.Enumeration enumId="TtTensorMinimum" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise smaller of two operands"/>
+
+    <!-- phase 3, 2-bis b: booleans, the comparisons and logic of PyTorch's Core ATen (Language.md 8.4) -->
+    <moqui.basic.Enumeration enumId="TtTensorEq" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise a = b, a boolean"/>
+    <moqui.basic.Enumeration enumId="TtTensorNe" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise a ≠ b, a boolean"/>
+    <moqui.basic.Enumeration enumId="TtTensorLt" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise a &lt; b, a boolean"/>
+    <moqui.basic.Enumeration enumId="TtTensorLe" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise a ≤ b, a boolean"/>
+    <moqui.basic.Enumeration enumId="TtTensorGt" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise a &gt; b, a boolean"/>
+    <moqui.basic.Enumeration enumId="TtTensorGe" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise a ≥ b, a boolean"/>
+    <moqui.basic.Enumeration enumId="TtTensorLogicalAnd" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise a ∧ b of two booleans"/>
+    <moqui.basic.Enumeration enumId="TtTensorLogicalOr" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise a ∨ b of two booleans"/>
+    <moqui.basic.Enumeration enumId="TtTensorLogicalXor" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise exclusive or of two booleans"/>
+    <moqui.basic.Enumeration enumId="TtTensorLogicalNot" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise ¬a of a boolean"/>
+    <moqui.basic.Enumeration enumId="TtTensorBitwiseAnd" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise and of the bits of two integers, or of two booleans"/>
+    <moqui.basic.Enumeration enumId="TtTensorBitwiseOr" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise or of the bits of two integers, or of two booleans"/>
+    <moqui.basic.Enumeration enumId="TtTensorBitwiseXor" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Element-wise exclusive or of the bits of two integers, or of two booleans"/>
+    <moqui.basic.Enumeration enumId="TtTensorBitwiseNot" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise not of the bits of an integer (two's complement), or of a boolean"/>
+    <moqui.basic.Enumeration enumId="TtTensorWhere" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Element-wise where(c, a, b): a where the boolean c is true, b where it is false"/>
+    <moqui.basic.Enumeration enumId="TtTensorIsNan" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise: true where x is not a number"/>
+    <moqui.basic.Enumeration enumId="TtTensorIsInf" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise: true where x is infinite"/>
+    <moqui.basic.Enumeration enumId="TtTensorIndicator" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Indicator 𝟙(m): 1 where the boolean m is true, 0 where it is false"/>
 
     <!-- A function whose implementation is opaque content (`f : … implemented by "m.onnx" (Onnx)`):
          Transformation.mathModelDefContentId names the MathModelDefContent that implements it. -->

@@ -1,0 +1,5 @@
+M030 3:3 TtTensorAdd takes numbers, not a boolean: `𝟙(m)` is the number of a boolean `m`
+M030 4:3 TtTensorWhere takes booleans, not a number: `x ≠ 0` is the boolean of a number `x`
+M030 5:3 TtTensorWhere takes two booleans or two numbers, not one of each
+M030 6:3 TtTensorLogicalAnd takes booleans, not a number: `x ≠ 0` is the boolean of a number `x`
+M024 7:3 `where` takes three operands, as `where(c, a, b)`

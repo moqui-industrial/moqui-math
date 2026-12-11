@@ -959,7 +959,7 @@ impl<'a> Lexer<'a> {
 }
 
 fn is_ident_start_char(c: char) -> bool {
-    is_xid_start(c) || matches!(c, 'ℝ' | 'ℤ' | 'ℕ' | '𝔹' | '𝒢' | '𝒯' | '𝓜' | 'ℓ' | 'ẋ' | 'ẍ')
+    is_xid_start(c) || matches!(c, 'ℝ' | 'ℤ' | 'ℕ' | '𝔹' | '𝒢' | '𝒯' | '𝓜' | 'ℓ' | 'ẋ' | 'ẍ' | '𝟙')
 }
 
 fn is_ident_continue_char(c: char) -> bool {

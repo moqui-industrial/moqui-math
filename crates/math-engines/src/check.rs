@@ -13,6 +13,7 @@ const RIGHT: Slot = &["TotRight", "TotRightTensor", "TotRightMatrix", "TotRightV
 const SINGLE: Slot = &["TotSingle"];
 const PARAMETER: Slot = &["TotParameter"];
 const INDEX: Slot = &["TotIndex"];
+const CONDITION: Slot = &["TotCondition"];
 const ENUM_VALUE: Slot = &["TotEnumValue"];
 const KERNEL: Slot = &["TotKernel", "TotKernelTensor", "TotKernelMatrix", "TotKernelVector"];
 const BIAS: Slot = &["TotBias", "TotBiasTensor", "TotBiasMatrix", "TotBiasVector"];
@@ -64,6 +65,14 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtTensorAtan2" | "TtTensorFmod" | "TtTensorRemainder" | "TtTensorMaximum" | "TtTensorMinimum" => {
             (&[LEFT, RIGHT], &[])
         }
+        // phase 3, 2-bis b: booleans (Language.md 8.4)
+        "TtTensorEq" | "TtTensorNe" | "TtTensorLt" | "TtTensorLe" | "TtTensorGt" | "TtTensorGe"
+        | "TtTensorLogicalAnd" | "TtTensorLogicalOr" | "TtTensorLogicalXor" | "TtTensorBitwiseAnd"
+        | "TtTensorBitwiseOr" | "TtTensorBitwiseXor" => (&[LEFT, RIGHT], &[]),
+        "TtTensorLogicalNot" | "TtTensorBitwiseNot" | "TtTensorIsNan" | "TtTensorIsInf" | "TtTensorIndicator" => {
+            (&[SINGLE], &[])
+        }
+        "TtTensorWhere" => (&[CONDITION, LEFT, RIGHT], &[]),
         "TtTensorSum"
         | "TtTensorReLu"
         | "TtTensorGelu"

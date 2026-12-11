@@ -167,6 +167,21 @@ impl SeedVocabulary {
             ("remainder", "TtTensorRemainder"),
             ("maximum", "TtTensorMaximum"),
             ("minimum", "TtTensorMinimum"),
+            // phase 3, 2-bis b: booleans (Language.md 8.4)
+            ("where", "TtTensorWhere"),
+            ("isnan", "TtTensorIsNan"),
+            ("isinf", "TtTensorIsInf"),
+            ("𝟙", "TtTensorIndicator"),
+            ("ind", "TtTensorIndicator"),
+            ("xor", "TtTensorLogicalXor"),
+            ("logical_and", "TtTensorLogicalAnd"),
+            ("logical_or", "TtTensorLogicalOr"),
+            ("logical_not", "TtTensorLogicalNot"),
+            ("logical_xor", "TtTensorLogicalXor"),
+            ("bitwise_and", "TtTensorBitwiseAnd"),
+            ("bitwise_or", "TtTensorBitwiseOr"),
+            ("bitwise_xor", "TtTensorBitwiseXor"),
+            ("bitwise_not", "TtTensorBitwiseNot"),
         ];
         for (alias, enum_id) in pairs {
             self.aliases.insert(alias.to_string(), enum_id.to_string());

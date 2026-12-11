@@ -82,6 +82,8 @@ pub fn lower_file_with(
         def: None,
         loop_env: Vec::new(),
         reshape: None,
+        value_ctx: 0,
+        bools: HashSet::new(),
     };
     let mut stored = Vec::new();
     for item in &ast.items {
@@ -391,6 +393,10 @@ struct Lowerer<'a> {
     /// The `reshape(…)` that is the whole right side of the definition being lowered (its address), with the
     /// declared shape of the symbol it defines (Language.md 5).
     reshape: Option<(usize, Vec<Dim>)>,
+    /// Above 0 inside an expression that is a value: a comparison there is a boolean, not a relation (2-bis b).
+    value_ctx: u32,
+    /// The transformations (and the symbols they define) whose value is a boolean (Language.md 8.4).
+    bools: HashSet<String>,
 }
 
 type Attrs = Vec<(&'static str, String)>;
@@ -1558,7 +1564,11 @@ impl<'a> Lowerer<'a> {
         let mut sym;
         let result: (&'static str, String);
         let mut out_link = None;
-        let kind = if shape.is_empty() {
+        // a boolean result is a `Tensor` of `DtBool`, of rank 0 for one value (Language.md 8.4, booleans)
+        let boolean = self.is_bool_expr(expr);
+        let kind = if boolean {
+            Kind::Tensor
+        } else if shape.is_empty() {
             Kind::Scalar
         } else {
             array_kind(&shape, Elem::Real)
@@ -1598,13 +1608,17 @@ impl<'a> Lowerer<'a> {
                 out_link = Some(("MmdtMatrix", "matrixId"));
             }
             _ => {
-                self.tensor_record(&id, Some(name), &shape, Elem::Real, None);
+                let elem = if boolean { Elem::Bool } else { Elem::Real };
+                self.tensor_record(&id, Some(name), &shape, elem, None);
                 sym = Sym::new(Kind::Tensor, id.clone());
                 result = ("resultTensorId", id.clone());
                 out_link = Some(("MmdtTensor", "tensorId"));
             }
         }
+        // the right side of `≔` is a value: a comparison there is a boolean
+        self.value_ctx += 1;
         let (_, idx) = self.node(expr, &id, None);
+        self.value_ctx -= 1;
         self.top_attrs(idx, name, label, result);
         sym.shape = shape;
         sym.trans = Some(id.clone());
@@ -2233,7 +2247,21 @@ impl<'a> Lowerer<'a> {
 
     /// Lowers `e` to the transformation `id` (or a leaf operand). Returns the operand and, when a
     /// transformation was created, the index of its record.
+    /// An expression: the operands of anything but a relation or a clause are values, where a comparison is a
+    /// boolean (Language.md 8.4, booleans).
     fn node(&mut self, e: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let logic = is_logic_node(e);
+        if !logic {
+            self.value_ctx += 1;
+        }
+        let r = self.node_inner(e, id, parent);
+        if !logic {
+            self.value_ctx -= 1;
+        }
+        r
+    }
+
+    fn node_inner(&mut self, e: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
         if let Some(product) = self.as_product(e) {
             return self.node(&product, id, parent);
         }
@@ -2315,6 +2343,7 @@ impl<'a> Lowerer<'a> {
             ExprAst::Unary { op, expr, .. } => {
                 let t = match op {
                     UnOp::Neg => "TtTensorNeg",
+                    UnOp::Not if self.value_ctx > 0 => "TtTensorLogicalNot",
                     UnOp::Not => "TtNot",
                     UnOp::Nabla => "TtGradient",
                     UnOp::Laplacian => "TtLaplacian",
@@ -2484,6 +2513,44 @@ impl<'a> Lowerer<'a> {
                 vec![("TotLeft", Arg::Expr(big)), ("TotRight", Arg::Expr(small))],
             );
         }
+        // inside a value a comparison is a boolean, element by element (Language.md 8.4, booleans)
+        let relation = match relation {
+            Some(_) if self.value_ctx > 0 => {
+                let t = match op {
+                    BinOp::Eq => "TtTensorEq",
+                    BinOp::Le => "TtTensorLe",
+                    BinOp::Ge => "TtTensorGe",
+                    BinOp::Lt => "TtTensorLt",
+                    BinOp::Gt => "TtTensorGt",
+                    _ => "TtTensorNe",
+                };
+                if let ExprAst::Binary {
+                    op: lop, right: mid, ..
+                } = left
+                    && is_relation(*lop)
+                {
+                    let second = ExprAst::Binary {
+                        op,
+                        left: mid.clone(),
+                        right: Box::new(right.clone()),
+                        span: whole.span(),
+                    };
+                    return self.op(
+                        id,
+                        parent,
+                        "TtTensorLogicalAnd",
+                        vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(&second))],
+                    );
+                }
+                return self.op(
+                    id,
+                    parent,
+                    t,
+                    vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+                );
+            }
+            r => r,
+        };
         if let Some(t) = relation {
             // a chain `a ≤ x ≤ b` is the conjunction of its two relations
             if let ExprAst::Binary {
@@ -2504,12 +2571,16 @@ impl<'a> Lowerer<'a> {
                     vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(&second))],
                 );
             }
-            return self.op(
+            // the sides of a relation are values
+            self.value_ctx += 1;
+            let r = self.op(
                 id,
                 parent,
                 t,
                 vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
             );
+            self.value_ctx -= 1;
+            return r;
         }
         match op {
             BinOp::Add => {
@@ -2574,13 +2645,13 @@ impl<'a> Lowerer<'a> {
             BinOp::And => self.op(
                 id,
                 parent,
-                "TtAnd",
+                if self.value_ctx > 0 { "TtTensorLogicalAnd" } else { "TtAnd" },
                 vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
             ),
             BinOp::Or => self.op(
                 id,
                 parent,
-                "TtOr",
+                if self.value_ctx > 0 { "TtTensorLogicalOr" } else { "TtOr" },
                 vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
             ),
             BinOp::Pow => {
@@ -2794,28 +2865,19 @@ impl<'a> Lowerer<'a> {
             return (Val::lit(0.0), None);
         };
         let ttype = info.enum_id.clone();
-        // `atan2(y, x)`, `fmod(a, b)`, …: two operands in the order of the function (Language.md 8.4)
-        if BINARY_IN_ORDER.contains(&ttype.as_str()) {
-            let [a, b] = data_args.as_slice() else {
-                self.error(
-                    codes::SECOND_DATA_ARGUMENT,
-                    text!("`${operation}` takes two operands, as `${operation}(a, b)`", operation = callee),
-                );
-                return (Val::lit(0.0), None);
-            };
-            if a.name.is_some() || b.name.is_some() || !role_args.is_empty() {
-                self.error(
-                    codes::SECOND_DATA_ARGUMENT,
-                    text!("`${operation}` takes two operands, as `${operation}(a, b)`", operation = callee),
-                );
+        // `atan2(y, x)`, `fmod(a, b)`, `where(c, a, b)`, …: operands in the order of the function (Language.md 8.4)
+        if let Some(roles) = in_order_roles(&ttype) {
+            if data_args.len() != roles.len() || data_args.iter().any(|a| a.name.is_some()) || !role_args.is_empty() {
+                let message = if roles.len() == 3 {
+                    text!("`${operation}` takes three operands, as `${operation}(c, a, b)`", operation = callee)
+                } else {
+                    text!("`${operation}` takes two operands, as `${operation}(a, b)`", operation = callee)
+                };
+                self.error(codes::SECOND_DATA_ARGUMENT, message);
                 return (Val::lit(0.0), None);
             }
-            return self.op(
-                id,
-                parent,
-                &ttype,
-                vec![("TotLeft", Arg::Expr(&a.value)), ("TotRight", Arg::Expr(&b.value))],
-            );
+            let args = roles.iter().zip(data_args).map(|(r, a)| (*r, Arg::Expr(&a.value))).collect();
+            return self.op(id, parent, &ttype, args);
         }
         let mut args: Vec<(&str, Arg<'_>)> = Vec::new();
         // one data argument before `;`, its TotSingle: the others would be more TotSingle operands, read by none
@@ -3317,6 +3379,9 @@ impl<'a> Lowerer<'a> {
         vals: Vec<(&str, Val)>,
         shape: Vec<Dim>,
     ) -> (Val, Option<usize>) {
+        if self.boolean_types(ttype, &vals) {
+            self.bools.insert(id.to_string());
+        }
         let mut a: Attrs = vec![("transformationId", id.into())];
         a.extend(parent.map(|p| ("parentTransformationId", p.to_string())));
         a.push(("transformationTypeEnumId", ttype.into()));
@@ -3341,6 +3406,111 @@ impl<'a> Lowerer<'a> {
         )
     }
 
+    /// Whether the right side of `≔` is a boolean, read from its form before it is lowered (Language.md 8.4).
+    fn is_bool_expr(&self, e: &ExprAst) -> bool {
+        match e {
+            ExprAst::Binary { op, .. } => {
+                (is_relation(*op) && !matches!(op, BinOp::PsdGe | BinOp::PsdLe | BinOp::In | BinOp::NotIn))
+                    || matches!(op, BinOp::And | BinOp::Or)
+            }
+            ExprAst::Unary { op: UnOp::Not, .. } => true,
+            ExprAst::Ident { name, .. } => self.d().syms.get(name).and_then(|s| s.trans.as_ref()).is_some_and(|t| self.bools.contains(t)),
+            ExprAst::Call { callee, data_args, .. } => {
+                let Some(info) = self.vocab.transformation(callee) else {
+                    return false;
+                };
+                match info.enum_id.as_str() {
+                    "TtTensorLogicalAnd" | "TtTensorLogicalOr" | "TtTensorLogicalNot" | "TtTensorLogicalXor"
+                    | "TtTensorIsNan" | "TtTensorIsInf" => true,
+                    "TtTensorWhere" => data_args.get(1).is_some_and(|a| self.is_bool_expr(&a.value)),
+                    t if t.starts_with("TtTensorBitwise") => {
+                        data_args.first().is_some_and(|a| self.is_bool_expr(&a.value))
+                    }
+                    _ => false,
+                }
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether a value is a boolean (Language.md 8.4, booleans).
+    fn is_bool(&self, v: &Val) -> bool {
+        match &v.opd {
+            Opd::Trans(t) | Opd::Vector(t) | Opd::Matrix(t) | Opd::Tensor(t) => self.bools.contains(t),
+            _ => false,
+        }
+    }
+
+    /// The types of an operation's operands (`M030` when one is of the wrong type), and whether its value is a boolean
+    /// (Language.md 8.4, booleans).
+    fn boolean_types(&mut self, ttype: &str, vals: &[(&str, Val)]) -> bool {
+        let types: Vec<(&str, bool)> = vals.iter().map(|(r, v)| (*r, self.is_bool(v))).collect();
+        let numbers = |s: &mut Self| {
+            if types.iter().any(|(_, b)| *b) {
+                s.error(
+                    codes::BOOLEAN_TYPE,
+                    text!(
+                        "${operation} takes numbers, not a boolean: `𝟙(m)` is the number of a boolean `m`",
+                        operation = ttype
+                    ),
+                );
+            }
+        };
+        let booleans = |s: &mut Self, of: &[(&str, bool)]| {
+            if of.iter().any(|(_, b)| !*b) {
+                s.error(
+                    codes::BOOLEAN_TYPE,
+                    text!(
+                        "${operation} takes booleans, not a number: `x ≠ 0` is the boolean of a number `x`",
+                        operation = ttype
+                    ),
+                );
+            }
+        };
+        let alike = |s: &mut Self, of: &[(&str, bool)]| -> bool {
+            let first = of.first().is_some_and(|(_, b)| *b);
+            if of.iter().any(|(_, b)| *b != first) {
+                s.error(
+                    codes::BOOLEAN_TYPE,
+                    text!(
+                        "${operation} takes two booleans or two numbers, not one of each",
+                        operation = ttype
+                    ),
+                );
+            }
+            first
+        };
+        match ttype {
+            "TtTensorEq" | "TtTensorNe" | "TtTensorLt" | "TtTensorLe" | "TtTensorGt" | "TtTensorGe"
+            | "TtTensorIsNan" | "TtTensorIsInf" => {
+                numbers(self);
+                true
+            }
+            "TtTensorLogicalAnd" | "TtTensorLogicalOr" | "TtTensorLogicalNot" | "TtTensorLogicalXor" => {
+                booleans(self, &types);
+                true
+            }
+            "TtTensorBitwiseAnd" | "TtTensorBitwiseOr" | "TtTensorBitwiseXor" | "TtTensorBitwiseNot" => {
+                alike(self, &types)
+            }
+            "TtTensorWhere" => {
+                let (cond, sides): (Vec<_>, Vec<_>) = types.iter().partition(|(r, _)| *r == "TotCondition");
+                booleans(self, &cond);
+                alike(self, &sides)
+            }
+            "TtTensorIndicator" => {
+                booleans(self, &types);
+                false
+            }
+            // a clause reads its operands as a statement does (2-ter f)
+            "TtAnd" | "TtOr" | "TtNot" | "TtMembership" => false,
+            _ => {
+                numbers(self);
+                false
+            }
+        }
+    }
+
     fn result_shape(&self, ttype: &str, vals: &[(&str, Val)]) -> Vec<Dim> {
         let first = vals.first().map(|(_, v)| v.shape.clone()).unwrap_or_default();
         match ttype {
@@ -3352,7 +3522,9 @@ impl<'a> Lowerer<'a> {
             "TtTensorAdd" | "TtTensorSub" | "TtTensorMul" | "TtTensorDiv" => {
                 broadcast(&vals[0].1.shape, &vals[1].1.shape)
             }
-            t if BINARY_IN_ORDER.contains(&t) && vals.len() == 2 => broadcast(&vals[0].1.shape, &vals[1].1.shape),
+            t if in_order_roles(t).is_some() || BOOLEAN_OPS.contains(&t) => {
+                vals.iter().fold(Vec::new(), |acc, (_, v)| broadcast(&acc, &v.shape))
+            }
             "TtFilter2D" => vals[1].1.shape.clone(),
             "TtVectorDot" | "TtNorm" | "TtTensorSum" | "TtTensorElement" => Vec::new(),
             // `(a, b, …)`: as many elements as the items hold, when they are all known
@@ -3692,6 +3864,10 @@ impl<'a> Lowerer<'a> {
                     // A \ B: A's columns, then B's (Language.md 8.4)
                     BinOp::Solve => l.get(1).cloned().into_iter().chain(r.get(1).cloned()).collect(),
                     BinOp::Outer => [l, r].concat(),
+                    // a comparison or a conjunction of values: element by element (Language.md 8.4, booleans)
+                    BinOp::Eq | BinOp::Ne | BinOp::Le | BinOp::Ge | BinOp::Lt | BinOp::Gt | BinOp::And | BinOp::Or => {
+                        broadcast(&l, &r)
+                    }
                     _ => Vec::new(),
                 }
             }
@@ -3747,10 +3923,10 @@ impl<'a> Lowerer<'a> {
                 if matches!(callee.as_str(), "div" | "max" | "min") {
                     return Vec::new();
                 }
-                if let ([a, b], Some(info)) = (data_args.as_slice(), self.vocab.transformation(callee))
-                    && BINARY_IN_ORDER.contains(&info.enum_id.as_str())
+                if let Some(info) = self.vocab.transformation(callee)
+                    && in_order_roles(&info.enum_id).is_some_and(|r| r.len() == data_args.len())
                 {
-                    return broadcast(&self.shape_of(&a.value), &self.shape_of(&b.value));
+                    return data_args.iter().fold(Vec::new(), |acc, a| broadcast(&acc, &self.shape_of(&a.value)));
                 }
                 let shape = data_args.first().map(|a| self.shape_of(&a.value)).unwrap_or_default();
                 if callee == "permute"
@@ -4790,6 +4966,59 @@ fn is_tensor_slice(indices: &[IndexSlice], rank: usize) -> bool {
 }
 
 /// The element-wise functions of two operands written in order, `atan2(y, x)` (Language.md 8.4).
+/// The operations whose operands are written in order, without roles, and their roles (Language.md 8.4).
+fn in_order_roles(ttype: &str) -> Option<&'static [&'static str]> {
+    const TWO: &[&str] = &["TotLeft", "TotRight"];
+    if BINARY_IN_ORDER.contains(&ttype)
+        || matches!(
+            ttype,
+            "TtTensorLogicalAnd"
+                | "TtTensorLogicalOr"
+                | "TtTensorLogicalXor"
+                | "TtTensorBitwiseAnd"
+                | "TtTensorBitwiseOr"
+                | "TtTensorBitwiseXor"
+        )
+    {
+        Some(TWO)
+    } else if ttype == "TtTensorWhere" {
+        Some(&["TotCondition", "TotLeft", "TotRight"])
+    } else {
+        None
+    }
+}
+
+/// Whether an expression is a relation or a clause: its operands keep the statement's reading (Language.md 8.4).
+fn is_logic_node(e: &ExprAst) -> bool {
+    match e {
+        ExprAst::Binary { op, .. } => is_relation(*op) || matches!(op, BinOp::And | BinOp::Or),
+        ExprAst::Unary { op: UnOp::Not, .. } => true,
+        _ => false,
+    }
+}
+
+/// The element-wise operations on booleans or giving one (Language.md 8.4, booleans).
+const BOOLEAN_OPS: [&str; 18] = [
+    "TtTensorEq",
+    "TtTensorNe",
+    "TtTensorLt",
+    "TtTensorLe",
+    "TtTensorGt",
+    "TtTensorGe",
+    "TtTensorLogicalAnd",
+    "TtTensorLogicalOr",
+    "TtTensorLogicalNot",
+    "TtTensorLogicalXor",
+    "TtTensorBitwiseAnd",
+    "TtTensorBitwiseOr",
+    "TtTensorBitwiseXor",
+    "TtTensorBitwiseNot",
+    "TtTensorWhere",
+    "TtTensorIsNan",
+    "TtTensorIsInf",
+    "TtTensorIndicator",
+];
+
 const BINARY_IN_ORDER: [&str; 5] = [
     "TtTensorAtan2",
     "TtTensorFmod",

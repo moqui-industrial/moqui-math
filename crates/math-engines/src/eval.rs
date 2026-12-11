@@ -644,6 +644,112 @@ fn broadcast<T: Elem>(a: &Tens<T>, b: &Tens<T>, f: impl Fn(&T, &T) -> Result<T, 
     Ok(Tens { shape, data })
 }
 
+/// `f(c, a, b)` element by element, the three broadcast together (`where`, Language.md 8.4).
+fn broadcast3<T: Elem>(
+    c: &Tens<T>,
+    a: &Tens<T>,
+    b: &Tens<T>,
+    f: impl Fn(&T, &T, &T) -> Result<T, Text>,
+) -> Result<Tens<T>, Text> {
+    let shape = crate::tensor::broadcast_shape(&crate::tensor::broadcast_shape(&c.shape, &a.shape)?, &b.shape)?;
+    let n: usize = shape.iter().product();
+    let index = |coords: &[usize], s: &[usize]| -> usize {
+        let offset = coords.len() - s.len();
+        s.iter()
+            .enumerate()
+            .fold(0, |acc, (i, d)| acc * d + if *d == 1 { 0 } else { coords[offset + i] })
+    };
+    let mut data = Vec::with_capacity(n);
+    let mut coords = vec![0usize; shape.len()];
+    for _ in 0..n {
+        data.push(f(
+            &c.data[index(&coords, &c.shape)],
+            &a.data[index(&coords, &a.shape)],
+            &b.data[index(&coords, &b.shape)],
+        )?);
+        for k in (0..shape.len()).rev() {
+            coords[k] += 1;
+            if coords[k] < shape[k] {
+                break;
+            }
+            coords[k] = 0;
+        }
+    }
+    Ok(Tens { shape, data })
+}
+
+/// The comparisons that give a boolean (Language.md 8.4, booleans).
+#[derive(Debug, Clone, Copy)]
+enum Cmp {
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+/// The operations on booleans and on the bits of integers (Language.md 8.4, booleans).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Logic {
+    And,
+    Or,
+    Xor,
+}
+
+/// A boolean is held as 1 for true and 0 for false, without derivative.
+fn boolean<T: Elem>(b: bool) -> T {
+    T::constant(if b { 1.0 } else { 0.0 })
+}
+
+/// The value at the point: a boolean is decided by values, never by a polynomial of the unknowns.
+fn point<T: Elem>(x: &T) -> Result<f64, Text> {
+    x.primal()
+        .ok_or_else(|| text!("a comparison or a boolean of the unknowns: only a value at a point decides it"))
+}
+
+fn compare<T: Elem>(a: &T, b: &T, c: Cmp) -> Result<T, Text> {
+    let (x, y) = (point(a)?, point(b)?);
+    Ok(boolean(match c {
+        Cmp::Eq => x == y,
+        Cmp::Ne => x != y,
+        Cmp::Lt => x < y,
+        Cmp::Le => x <= y,
+        Cmp::Gt => x > y,
+        Cmp::Ge => x >= y,
+    }))
+}
+
+fn logic<T: Elem>(a: &T, b: &T, l: Logic) -> Result<T, Text> {
+    let (x, y) = (point(a)? != 0.0, point(b)? != 0.0);
+    Ok(boolean(match l {
+        Logic::And => x && y,
+        Logic::Or => x || y,
+        Logic::Xor => x != y,
+    }))
+}
+
+/// The integer a value holds, for an operation on its bits.
+fn integer<T: Elem>(x: &T) -> Result<i64, Text> {
+    let v = point(x)?;
+    if v.fract() != 0.0 || v.abs() > 9.007_199_254_740_992e15 {
+        return Err(text!(
+            "an operation on bits of ${value}, which is not an integer",
+            value = v
+        ));
+    }
+    Ok(v as i64)
+}
+
+fn bits<T: Elem>(a: &T, b: &T, l: Logic) -> Result<T, Text> {
+    let (x, y) = (integer(a)?, integer(b)?);
+    Ok(T::constant(match l {
+        Logic::And => x & y,
+        Logic::Or => x | y,
+        Logic::Xor => x ^ y,
+    } as f64))
+}
+
 fn sum_of<T: Elem>(items: impl Iterator<Item = Result<T, Text>>) -> Result<T, Text> {
     let mut acc = T::constant(0.0);
     for x in items {
@@ -925,6 +1031,24 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorRemainder",
     "TtTensorMaximum",
     "TtTensorMinimum",
+    "TtTensorEq",
+    "TtTensorNe",
+    "TtTensorLt",
+    "TtTensorLe",
+    "TtTensorGt",
+    "TtTensorGe",
+    "TtTensorLogicalAnd",
+    "TtTensorLogicalOr",
+    "TtTensorLogicalNot",
+    "TtTensorLogicalXor",
+    "TtTensorBitwiseAnd",
+    "TtTensorBitwiseOr",
+    "TtTensorBitwiseXor",
+    "TtTensorBitwiseNot",
+    "TtTensorWhere",
+    "TtTensorIsNan",
+    "TtTensorIsInf",
+    "TtTensorIndicator",
     "TtTensorMax",
     "TtTensorMin",
     "TtMatrixTranspose",
@@ -1005,6 +1129,33 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
     }
 
     /// The value of one operand.
+    /// Whether an operand is a boolean, read from the operations that give it (Language.md 8.4, booleans): a 𝔹
+    /// datum is a number.
+    fn is_boolean(&self, o: &OperandRef) -> bool {
+        let (Operand::Transformation(id) | Operand::Tensor(id)) = &o.operand else {
+            return false;
+        };
+        let Some(attrs) = self.view.transformation(id) else {
+            return false;
+        };
+        let ops = self.view.operands(id);
+        let first = |pred: &dyn Fn(&str) -> bool| ops.iter().find(|o| pred(&o.role)).cloned();
+        match attrs
+            .get("transformationTypeEnumId")
+            .map(String::as_str)
+            .unwrap_or_default()
+        {
+            "TtTensorEq" | "TtTensorNe" | "TtTensorLt" | "TtTensorLe" | "TtTensorGt" | "TtTensorGe"
+            | "TtTensorLogicalAnd" | "TtTensorLogicalOr" | "TtTensorLogicalXor" | "TtTensorLogicalNot"
+            | "TtTensorIsNan" | "TtTensorIsInf" => true,
+            "TtTensorWhere" | "TtTensorBitwiseAnd" | "TtTensorBitwiseOr" | "TtTensorBitwiseXor" => {
+                first(&|r| r == "TotLeft").is_some_and(|l| self.is_boolean(&l))
+            }
+            "TtTensorBitwiseNot" => first(&|r| r == "TotSingle").is_some_and(|l| self.is_boolean(&l)),
+            _ => false,
+        }
+    }
+
     pub fn operand(&mut self, o: &OperandRef) -> Result<Tens<T>, MathError> {
         let id = match &o.operand {
             Operand::Transformation(t) => return self.transformation(t),
@@ -1221,6 +1372,66 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtTensorRemainder" => binary(self, |a, b| a.binary_func(b, Binary::Remainder)),
             "TtTensorMaximum" => binary(self, |a, b| a.binary_func(b, Binary::Maximum)),
             "TtTensorMinimum" => binary(self, |a, b| a.binary_func(b, Binary::Minimum)),
+            // phase 3, 2-bis b: booleans, held as 1 and 0 (Language.md 8.4)
+            "TtTensorEq" => binary(self, |a, b| compare(a, b, Cmp::Eq)),
+            "TtTensorNe" => binary(self, |a, b| compare(a, b, Cmp::Ne)),
+            "TtTensorLt" => binary(self, |a, b| compare(a, b, Cmp::Lt)),
+            "TtTensorLe" => binary(self, |a, b| compare(a, b, Cmp::Le)),
+            "TtTensorGt" => binary(self, |a, b| compare(a, b, Cmp::Gt)),
+            "TtTensorGe" => binary(self, |a, b| compare(a, b, Cmp::Ge)),
+            "TtTensorLogicalAnd" => binary(self, |a, b| logic(a, b, Logic::And)),
+            "TtTensorLogicalOr" => binary(self, |a, b| logic(a, b, Logic::Or)),
+            "TtTensorLogicalXor" => binary(self, |a, b| logic(a, b, Logic::Xor)),
+            "TtTensorLogicalNot" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                e(a.map(|x| Ok(boolean(point(x)? == 0.0))))
+            }
+            "TtTensorBitwiseAnd" | "TtTensorBitwiseOr" | "TtTensorBitwiseXor" => {
+                let l = need(left.clone(), "TotLeft")?;
+                let on_booleans = self.is_boolean(&l);
+                match (ttype.as_str(), on_booleans) {
+                    ("TtTensorBitwiseAnd", true) => binary(self, |a, b| logic(a, b, Logic::And)),
+                    ("TtTensorBitwiseOr", true) => binary(self, |a, b| logic(a, b, Logic::Or)),
+                    (_, true) => binary(self, |a, b| logic(a, b, Logic::Xor)),
+                    ("TtTensorBitwiseAnd", false) => binary(self, |a, b| bits(a, b, Logic::And)),
+                    ("TtTensorBitwiseOr", false) => binary(self, |a, b| bits(a, b, Logic::Or)),
+                    (_, false) => binary(self, |a, b| bits(a, b, Logic::Xor)),
+                }
+            }
+            "TtTensorBitwiseNot" => {
+                let o = need(single, "TotSingle")?;
+                let on_booleans = self.is_boolean(&o);
+                let a = self.operand(&o)?;
+                if on_booleans {
+                    e(a.map(|x| Ok(boolean(point(x)? == 0.0))))
+                } else {
+                    e(a.map(|x| Ok(T::constant(!integer(x)? as f64))))
+                }
+            }
+            "TtTensorIsNan" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                e(a.map(|x| Ok(boolean(point(x)?.is_nan()))))
+            }
+            "TtTensorIsInf" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                e(a.map(|x| Ok(boolean(point(x)?.is_infinite()))))
+            }
+            "TtTensorIndicator" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                e(a.map(|x| Ok(boolean(point(x)? != 0.0))))
+            }
+            // the side chosen at the point, with its derivative
+            "TtTensorWhere" => {
+                let c = Self::role(&ops, |r| r == "TotCondition").cloned();
+                let c = self.operand(&need(c, "TotCondition")?)?;
+                let a = self.operand(&need(left, "TotLeft")?)?;
+                let b = self.operand(&need(right, "TotRight")?)?;
+                broadcast_fits(&c.shape, &a.shape).map_err(shape)?;
+                broadcast_fits(&a.shape, &b.shape).map_err(shape)?;
+                e(broadcast3(&c, &a, &b, |c, a, b| {
+                    Ok(if point(c)? != 0.0 { a.clone() } else { b.clone() })
+                }))
+            }
             "TtTensorSolve" | "TtMatrixInverse" | "TtMatrixPseudoInverse" => {
                 let args = if ttype == "TtTensorSolve" {
                     vec![need(left, "TotLeft")?, need(right, "TotRight")?]

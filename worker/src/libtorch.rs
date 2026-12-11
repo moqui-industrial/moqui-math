@@ -84,6 +84,24 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorRemainder",
     "TtTensorMaximum",
     "TtTensorMinimum",
+    "TtTensorEq",
+    "TtTensorNe",
+    "TtTensorLt",
+    "TtTensorLe",
+    "TtTensorGt",
+    "TtTensorGe",
+    "TtTensorLogicalAnd",
+    "TtTensorLogicalOr",
+    "TtTensorLogicalNot",
+    "TtTensorLogicalXor",
+    "TtTensorBitwiseAnd",
+    "TtTensorBitwiseOr",
+    "TtTensorBitwiseXor",
+    "TtTensorBitwiseNot",
+    "TtTensorWhere",
+    "TtTensorIsNan",
+    "TtTensorIsInf",
+    "TtTensorIndicator",
 ];
 
 fn msg(s: String) -> Text {
@@ -462,6 +480,99 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                     _ => a.f_minimum(&b),
                 }
                 .map_err(lt)
+            }
+            // phase 3, 2-bis b: booleans are LibTorch's `bool` tensors (Language.md 8.4)
+            "TtTensorEq" | "TtTensorNe" | "TtTensorLt" | "TtTensorLe" | "TtTensorGt" | "TtTensorGe"
+            | "TtTensorLogicalAnd" | "TtTensorLogicalOr" | "TtTensorLogicalXor" => {
+                let a = self.operand(&need(left, "TotLeft")?)?;
+                let b = self.operand(&need(right, "TotRight")?)?;
+                fits(&a, &b)?;
+                match op.as_str() {
+                    "TtTensorEq" => a.f_eq_tensor(&b),
+                    "TtTensorNe" => a.f_ne_tensor(&b),
+                    "TtTensorLt" => a.f_lt_tensor(&b),
+                    "TtTensorLe" => a.f_le_tensor(&b),
+                    "TtTensorGt" => a.f_gt_tensor(&b),
+                    "TtTensorGe" => a.f_ge_tensor(&b),
+                    "TtTensorLogicalAnd" => a.f_logical_and(&b),
+                    "TtTensorLogicalOr" => a.f_logical_or(&b),
+                    _ => a.f_logical_xor(&b),
+                }
+                .map_err(lt)
+            }
+            "TtTensorLogicalNot" | "TtTensorIsNan" | "TtTensorIsInf" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                match op.as_str() {
+                    "TtTensorLogicalNot" => a.f_logical_not(),
+                    "TtTensorIsNan" => a.f_isnan(),
+                    _ => a.f_isinf(),
+                }
+                .map_err(lt)
+            }
+            "TtTensorIndicator" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                a.f_to_kind(self.kind).map_err(lt)
+            }
+            // the bits of integers, held as the run's type: `int64` for the operation, then back
+            "TtTensorBitwiseAnd" | "TtTensorBitwiseOr" | "TtTensorBitwiseXor" | "TtTensorBitwiseNot" => {
+                let a = self.operand(&need(
+                    if op == "TtTensorBitwiseNot" { single } else { left },
+                    "TotLeft",
+                )?)?;
+                let b = if op == "TtTensorBitwiseNot" {
+                    None
+                } else {
+                    let b = self.operand(&need(right, "TotRight")?)?;
+                    fits(&a, &b)?;
+                    Some(b)
+                };
+                let booleans = a.kind() == Kind::Bool;
+                let int = |t: &Tensor| -> Result<Tensor, MathError> {
+                    if booleans {
+                        return Ok(t.shallow_clone());
+                    }
+                    let whole = t
+                        .f_eq_tensor(&t.f_trunc().map_err(lt)?)
+                        .and_then(|w| w.f_all())
+                        .map_err(lt)?;
+                    if whole.f_int64_value(&[]).map_err(lt)? == 0 {
+                        return Err(MathError::at(
+                            msg(format!(
+                                "Transformation {id} ({op}): an operation on bits of a value that is not an integer"
+                            )),
+                            id,
+                        ));
+                    }
+                    t.f_to_kind(Kind::Int64).map_err(lt)
+                };
+                let x = int(&a)?;
+                let r = match (op.as_str(), &b) {
+                    ("TtTensorBitwiseNot", _) => x.f_bitwise_not(),
+                    (_, Some(b)) => {
+                        let y = int(b)?;
+                        match op.as_str() {
+                            "TtTensorBitwiseAnd" => x.f_bitwise_and_tensor(&y),
+                            "TtTensorBitwiseOr" => x.f_bitwise_or_tensor(&y),
+                            _ => x.f_bitwise_xor_tensor(&y),
+                        }
+                    }
+                    _ => unreachable!("a binary operation has its right operand"),
+                }
+                .map_err(lt)?;
+                if booleans {
+                    Ok(r)
+                } else {
+                    r.f_to_kind(self.kind).map_err(lt)
+                }
+            }
+            "TtTensorWhere" => {
+                let c = Self::role(&ops, |r| r == "TotCondition").cloned();
+                let c = self.operand(&need(c, "TotCondition")?)?;
+                let a = self.operand(&need(left, "TotLeft")?)?;
+                let b = self.operand(&need(right, "TotRight")?)?;
+                fits(&c, &a)?;
+                fits(&a, &b)?;
+                a.f_where_self(&c, &b).map_err(lt)
             }
             // `(a, b, …)`: the elements of the items in order (Language.md 8.4)
             "TtTensorConcat" => {
@@ -1227,6 +1338,35 @@ model indexed ≔ IndexedOps solved by Direct
 model elementwise ≔ ElementwiseOps solved by Direct
 ";
 
+    const BOOLEAN_OPS: &str = "definition BooleanOps \"Booleans of 2-bis b\" : DeepLearningModel, Inference
+
+  let A, R ∈ ℝ^{2×3},  u ∈ ℝ^{3},  k, j ∈ ℤ^{2×3}
+
+  b₁ ≔ A > R
+  b₂ ≔ A ≥ u
+  b₃ ≔ A < 0
+  b₄ ≔ A ≤ R
+  b₅ ≔ R = 1
+  b₆ ≔ R ≠ 1
+  b₇ ≔ A > 0 ∧ R < 1
+  b₈ ≔ A > 0 ∨ R < 1
+  b₉ ≔ ¬(A > R)
+  b₁₀ ≔ xor(A > 0, R > 0)
+  b₁₁ ≔ where(A > R, A, R)
+  b₁₂ ≔ where(A > 0, A > R, R > 0)
+  b₁₃ ≔ 2 𝟙(A > u) + A
+  b₁₄ ≔ isnan(log(A))
+  b₁₅ ≔ isinf(1 / R)
+  b₁₆ ≔ bitwise_and(k, j)
+  b₁₇ ≔ bitwise_or(k, j)
+  b₁₈ ≔ bitwise_xor(k, j)
+  b₁₉ ≔ bitwise_not(k)
+  b₂₀ ≔ bitwise_and(A > 0, R > 0)
+  b₂₁ ≔ bitwise_not(A > 0)
+
+model booleans ≔ BooleanOps solved by Direct
+";
+
     const HEAD_OPS: &str = "definition HeadOps \"Heads of a decoder: reshape, permute, slice\" : DeepLearningModel, Inference
 
   let x ∈ ℝ^{2×3×8},  M ∈ ℝ^{3×3},  q, k ∈ ℝ^{2×3×2×2},  z ∈ ℝ^{2×3×4}
@@ -1273,6 +1413,25 @@ model heads ≔ HeadOps solved by Direct
                 ("B", values(&[2, 3], 17, true)),
                 ("R", values(&[2, 3], 0, false)),
                 ("u", values(&[3], 18, false)),
+            ]),
+        ));
+        seen.extend(parity(
+            BOOLEAN_OPS,
+            &inputs(vec![
+                ("A", values(&[2, 3], 19, false)),
+                (
+                    "R",
+                    TensorData::new(vec![2, 3], vec![1.0, 0.0, -1.0, 2.0, 1.0, -0.5]).unwrap(),
+                ),
+                ("u", values(&[3], 20, false)),
+                (
+                    "k",
+                    TensorData::new(vec![2, 3], vec![6.0, 3.0, -5.0, 12.0, 0.0, 7.0]).unwrap(),
+                ),
+                (
+                    "j",
+                    TensorData::new(vec![2, 3], vec![3.0, 5.0, 2.0, -1.0, 9.0, 7.0]).unwrap(),
+                ),
             ]),
         ));
         seen.extend(parity(

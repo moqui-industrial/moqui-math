@@ -1854,7 +1854,14 @@ impl<'a> Parser<'a> {
 
     fn parse_prefix(&mut self) -> ExprAst {
         let sp = self.peek().span;
-        match self.peek().kind.clone() {
+        let kind = match self.peek().kind.clone() {
+            // `where(c, a, b)` is a function (Language.md 8.4); the word alone opens the values of a model
+            TokenKind::Where if matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::LParen)) => {
+                TokenKind::Ident("where".into())
+            }
+            k => k,
+        };
+        match kind {
             TokenKind::Minus => {
                 self.advance();
                 let expr = self.parse_expr(13);

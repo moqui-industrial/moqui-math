@@ -1,0 +1,7 @@
+definition Bools : LinearAlgebra, Analysis
+  let x ∈ ℝ^3
+  a ≔ x + (x > 0)
+  b ≔ where(x, x, 0)
+  c ≔ where(x > 0, x > 1, 0)
+  d ≔ logical_and(x, x > 0)
+  e ≔ where(x > 0, x)
