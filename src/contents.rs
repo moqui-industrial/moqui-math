@@ -42,13 +42,84 @@ const KINDS: [Kind; 3] = [
     },
 ];
 
-/// An `arrayChecksum` to write on a content record that had none.
+/// A checksum to write on a content record that had none: its `arrayChecksum`, or the `contentHash` of a definition's
+/// content.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Checksum {
     pub entity: &'static str,
     pub key: &'static str,
+    pub field: &'static str,
     pub id: String,
     pub value: String,
+}
+
+/// The file of a function implemented by content (Language.md 8.6, phase 3 section 3), read and checked.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Graph {
+    /// The `mathModelDefContentId`.
+    pub id: String,
+    pub bytes: Vec<u8>,
+    pub sha256: String,
+    /// The `contentHash` to write when the record had none.
+    pub checksum: Option<Checksum>,
+}
+
+/// The ONNX graphs the model's calls name (`TtOpaqueFunction` with a `MmCntOnnx` content), each read under
+/// `data_root` and checked against its record's `contentHash` when it has one (`E020` otherwise).
+pub fn graphs(ir: &MathIr, data_root: &Path, max_bytes: usize) -> Result<Vec<Graph>, MathError> {
+    let contents = ir.entities.get("moqui.math.MathModelDefContent");
+    let mut named: Vec<&String> = ir
+        .entities
+        .get("moqui.math.Transformation")
+        .into_iter()
+        .flatten()
+        .filter(|(_, a)| a.get("transformationTypeEnumId").map(String::as_str) == Some("TtOpaqueFunction"))
+        .filter_map(|(_, a)| a.get("mathModelDefContentId"))
+        .collect();
+    named.sort();
+    named.dedup();
+    let mut out = Vec::new();
+    for id in named {
+        let Some(record) = contents.and_then(|c| c.get(id)) else {
+            continue;
+        };
+        if record.get("contentTypeEnumId").map(String::as_str) != Some("MmCntOnnx") {
+            continue;
+        }
+        let Some(location) = record.get("contentLocation") else {
+            continue;
+        };
+        let bytes = read_under(data_root, id, location, max_bytes)?;
+        let sha = sha256_hex(&bytes);
+        let checksum = match record.get("contentHash").filter(|c| !c.is_empty()) {
+            Some(recorded) => {
+                let expected = recorded.trim_start_matches("sha256:").to_lowercase();
+                if expected != sha {
+                    return Err(MathError::coded(
+                        "E020",
+                        text!(
+                            "${record}: ${location} has sha256 ${found}, its contentHash says ${expected}",
+                            record = id,
+                            location,
+                            found = sha,
+                            expected
+                        ),
+                        id,
+                    ));
+                }
+                None
+            }
+            None => Some(Checksum {
+                entity: "moqui.math.MathModelDefContent",
+                key: "mathModelDefContentId",
+                field: "contentHash",
+                id: id.clone(),
+                value: format!("sha256:{sha}"),
+            }),
+        };
+        out.push(Graph { id: id.clone(), bytes, sha256: sha, checksum });
+    }
+    Ok(out)
 }
 
 /// What the model's files give to the run.
@@ -328,6 +399,7 @@ pub fn load(
                 None => loaded.checksums.push(Checksum {
                     entity: k.entity,
                     key: k.key,
+                    field: "arrayChecksum",
                     id: id.clone(),
                     value: format!("sha256:{sha}"),
                 }),
@@ -642,5 +714,52 @@ mod tests {
         let e = load(&safe_ir("w"), "m", &Inputs::default(), &root, 1 << 20).unwrap_err();
         assert_eq!(e.code, Some("E020"));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A definition whose `y ≔ f(x)` calls `f` implemented by `g/m.onnx`, with the content hash given.
+    fn graph_ir(hash: &str) -> MathIr {
+        MathIr::from_seed_xml(&format!(
+            r#"<entity-facade-xml type="seed">
+            <moqui.math.MathModelDefContent mathModelDefContentId="D_f" mathModelDefId="D" contentTypeEnumId="MmCntOnnx" contentLocation="g/m.onnx" {hash}/>
+            <moqui.math.MathModelDefContent mathModelDefContentId="D_Source" mathModelDefId="D" contentTypeEnumId="MmCntMath" contentLocation="d.math"/>
+            <moqui.math.Transformation transformationId="D_y" transformationTypeEnumId="TtOpaqueFunction" mathModelDefContentId="D_f"/>
+            </entity-facade-xml>"#
+        ))
+        .unwrap()
+    }
+
+    fn graph_root(name: &str) -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!("moqui-math-graphs-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(root.join("g")).unwrap();
+        std::fs::write(root.join("g/m.onnx"), b"graph bytes").unwrap();
+        root
+    }
+
+    #[test]
+    fn a_graph_is_read_under_data_root_and_gets_its_content_hash() {
+        let root = graph_root("first");
+        let sha = sha256_hex(b"graph bytes");
+        let g = graphs(&graph_ir(""), &root, 1 << 20).unwrap();
+        assert_eq!(g.len(), 1, "only the ONNX content a call names");
+        assert_eq!((g[0].id.as_str(), g[0].bytes.as_slice(), g[0].sha256.as_str()), ("D_f", &b"graph bytes"[..], sha.as_str()));
+        let c = g[0].checksum.as_ref().expect("a content hash to write");
+        assert_eq!((c.entity, c.key, c.field, c.value.clone()), ("moqui.math.MathModelDefContent", "mathModelDefContentId", "contentHash", format!("sha256:{sha}")));
+        // with its hash: nothing to write
+        let g = graphs(&graph_ir(&format!(r#"contentHash="sha256:{sha}""#)), &root, 1 << 20).unwrap();
+        assert!(g[0].checksum.is_none());
+    }
+
+    #[test]
+    fn a_graph_that_differs_from_its_hash_or_cannot_be_read_is_e020() {
+        let root = graph_root("bad");
+        let e = graphs(&graph_ir(&format!(r#"contentHash="sha256:{}""#, "0".repeat(64))), &root, 1 << 20).unwrap_err();
+        assert_eq!(e.code, Some("E020"), "{}", e.message);
+        assert!(e.message.to_string().contains("contentHash"), "{}", e.message);
+        std::fs::remove_file(root.join("g/m.onnx")).unwrap();
+        let e = graphs(&graph_ir(""), &root, 1 << 20).unwrap_err();
+        assert_eq!(e.code, Some("E020"), "{}", e.message);
+        let outside = MathIr::from_seed_xml(&graph_ir("").to_seed_xml().replace("g/m.onnx", "../m.onnx")).unwrap();
+        let e = graphs(&outside, &root, 1 << 20).unwrap_err();
+        assert_eq!(e.code, Some("E020"), "{}", e.message);
     }
 }

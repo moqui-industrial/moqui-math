@@ -11,7 +11,7 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="OnnxClassifier" modelTypeEnumId="MmtDlModel" usageContextEnumId="MmucInference"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="OnnxClassifier_Source" mathModelDefId="OnnxClassifier" contentTypeEnumId="MmCntMath" contentLocation="onnx_classifier.math" contentHash="sha256:3f87c90873b5f0f2273d8d8c90acf2a3747b678b68d1e17075c9ae6992469ef8"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="OnnxClassifier_Source" mathModelDefId="OnnxClassifier" contentTypeEnumId="MmCntMath" contentLocation="onnx_classifier.math" contentHash="sha256:a41a52240e508aa14ee3d76393324a9e5f70c267406a59c89be7d655e526632d"/>
 
     <!-- let n, k ∈ ℕ -->
     <moqui.math.ParameterDef parameterDefId="OnnxClassifier_n" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" parameterCode="n" parameterName="n" minValue="0"/>
@@ -24,8 +24,8 @@
     <moqui.math.TensorAxis tensorId="OnnxClassifier_x" axisIndex="0" axisSize="1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorAxis tensorId="OnnxClassifier_x" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapParameter" refEntityName="moqui.math.Parameter" refPkPrimaryValue="OnnxClassifier_n" label="n"/>
 
-    <!-- f : ℝ^{1×n} → ℝ^{k} implemented by "dan_100k_optimized.onnx" (Onnx) -->
-    <moqui.math.MathModelDefContent mathModelDefContentId="OnnxClassifier_f" mathModelDefId="OnnxClassifier" contentTypeEnumId="MmCntOnnx" contentLocation="dan_100k_optimized.onnx" description="f : ℝ^{1×n} → ℝ^{k}"/>
+    <!-- f : ℝ^{1×n} → ℝ^{k} implemented by "onnx/classifier.onnx" (Onnx) -->
+    <moqui.math.MathModelDefContent mathModelDefContentId="OnnxClassifier_f" mathModelDefId="OnnxClassifier" contentTypeEnumId="MmCntOnnx" contentLocation="onnx/classifier.onnx" description="f : ℝ^{1×n} → ℝ^{k}"/>
 
     <!-- y ≔ f(x): TtOpaqueFunction with the content that implements f -->
     <moqui.math.Tensor tensorId="OnnxClassifier_y" symbol="y" rank="1" shape="[k]" dataTypeEnumId="DtFloat64"/>

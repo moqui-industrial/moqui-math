@@ -73,6 +73,7 @@ impl Worker {
             run_dir: dir.to_string_lossy().into_owned(),
             defaults: Default::default(),
             weights,
+            contents: vec![],
         })
     }
 

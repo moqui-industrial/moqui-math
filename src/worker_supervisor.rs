@@ -291,6 +291,8 @@ pub struct Job<'a> {
     pub run_dir: &'a Path,
     /// The model's data files, asked for only when the process does not hold the plan.
     pub weights: Weights<'a>,
+    /// The files of the model's contents (ONNX graphs), checked, written for a `Compile`.
+    pub contents: &'a [crate::contents::Graph],
 }
 
 pub struct Supervisor {
@@ -408,6 +410,7 @@ impl Supervisor {
                 client.resident.push(held);
             } else {
                 let weights = write_tensors(job.run_dir, &(job.weights)()?, "w")?;
+                let contents = write_contents(job.run_dir, job.contents)?;
                 // the model's older keys, then the plan used least recently past the limit
                 let stale: Vec<String> =
                     client.resident.iter().filter(|p| model_of(p) == model_of(&job.plan_id)).cloned().collect();
@@ -426,6 +429,7 @@ impl Supervisor {
                     run_dir: job.run_dir.to_string_lossy().into_owned(),
                     defaults: job.defaults.iter().map(|(k, v)| (k.clone(), *v)).collect(),
                     weights,
+                    contents,
                 };
                 refused(client.request(compile, left())?)?;
                 client.resident.push(job.plan_id.clone());
@@ -496,6 +500,18 @@ fn write_tensors(
             file,
             sha256: sha256_hex(&bytes),
         });
+    }
+    Ok(refs)
+}
+
+/// The content files of a `Compile`, as `c_<n>.onnx` in the run directory with their sha256.
+fn write_contents(run_dir: &Path, contents: &[crate::contents::Graph]) -> Result<Vec<InputRef>, WorkerFailure> {
+    let mut refs = Vec::new();
+    for (n, g) in contents.iter().enumerate() {
+        let file = format!("c_{n}.onnx");
+        std::fs::write(run_dir.join(&file), &g.bytes)
+            .map_err(|e| WorkerFailure::Unavailable(text!("content ${name}: ${problem}", name = &g.id, problem = e)))?;
+        refs.push(InputRef { symbol: g.id.clone(), file, sha256: g.sha256.clone() });
     }
     Ok(refs)
 }

@@ -875,7 +875,7 @@ pub fn run_math_model(
             let loaded = crate::contents::load(&ir, &model_id, inputs, &conf.data_root, conf.max_tensor_bytes)?;
             if recorded {
                 for c in &loaded.checksums {
-                    let fields = [(c.key, Value::string(&c.id)), ("arrayChecksum", Value::string(&c.value))];
+                    let fields = [(c.key, Value::string(&c.id)), (c.field, Value::string(&c.value))];
                     write_value(ec, c.entity, &fields, false).map_err(|e| MathError::new(text!("${problem}", problem = e)))?;
                 }
             }
@@ -890,11 +890,22 @@ pub fn run_math_model(
             let sup = crate::worker_supervisor::supervisor(&conf).map_err(|m| (m, "MmetDiverged", None))?;
             let material = crate::contents::key_material(&ir, &model_id, &inputs, &conf.data_root, conf.max_tensor_bytes)
                 .map_err(|e| diverged(&e))?;
+            // the ONNX graphs the calls name, checked; a stored definition's content gets the contentHash it did not
+            // have (Language.md 8.6)
+            let graphs = crate::contents::graphs(&ir, &conf.data_root, conf.max_tensor_bytes).map_err(|e| diverged(&e))?;
+            if recorded {
+                for c in graphs.iter().filter_map(|g| g.checksum.as_ref()) {
+                    let fields = [(c.key, Value::string(&c.id)), (c.field, Value::string(&c.value))];
+                    write_value(ec, c.entity, &fields, false)
+                        .map_err(|e| diverged(&MathError::new(text!("${problem}", problem = e))))?;
+                }
+            }
             let canonical = serde_json::json!({
                 "ir": &ir,
                 "engine": &engine,
                 "defaults": request.defaults.iter().collect::<BTreeMap<_, _>>(),
                 "data": material,
+                "graphs": graphs.iter().map(|g| (&g.id, &g.sha256)).collect::<Vec<_>>(),
             });
             let plan_id = format!("{model_id}@{}", sha256_hex(canonical.to_string().as_bytes()));
             let weights = || {
@@ -910,6 +921,7 @@ pub fn run_math_model(
                 defaults: &request.defaults,
                 run_dir: &run_dir,
                 weights: &weights,
+                contents: &graphs,
             };
             return sup.run(&job, Duration::from_secs(conf.max_run_seconds)).map_err(|f| match f {
                 WorkerFailure::Timeout(_) => (

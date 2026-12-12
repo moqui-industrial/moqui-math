@@ -1530,6 +1530,10 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
 /// `TtMatrixPseudoInverse` (A). The error is a code (`E023`) or none for shapes that do not fit (`E014`), and its text.
 pub type LinAlg = fn(&str, &[TensorData]) -> Result<TensorData, (Option<&'static str>, Text)>;
 
+/// A function implemented by content (`f : D → C implemented by "m.onnx" (Onnx)`): called with the content's id, the
+/// transformation's id and the arguments' values, it gives the call's value (Language.md 8.6).
+pub type Opaque<'v> = Box<dyn FnMut(&str, &str, &[TensorData]) -> Result<TensorData, MathError> + 'v>;
+
 /// One walk of a model's DAG.
 pub struct Eval<'v, 'a, T: Elem> {
     pub view: &'v ModelView<'a>,
@@ -1540,6 +1544,8 @@ pub struct Eval<'v, 'a, T: Elem> {
     pub stop: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Set by an engine that solves linear systems (faer); without it those operations are `E013`.
     pub linalg: Option<LinAlg>,
+    /// Set by an engine that runs functions implemented by content (ONNX Runtime); without it they are `E013`.
+    pub opaque: Option<Opaque<'v>>,
     cache: HashMap<String, Tens<T>>,
 }
 
@@ -1550,6 +1556,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             overrides: HashMap::new(),
             stop: None,
             linalg: None,
+            opaque: None,
             cache: HashMap::new(),
         }
     }
@@ -1757,6 +1764,36 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             let a = s.operand(&need(single.clone(), "TotSingle")?)?;
             e(a.map(|x| x.apply(f)))
         };
+        if ttype == "TtOpaqueFunction" {
+            let content = attrs.get("mathModelDefContentId").cloned().unwrap_or_default();
+            let mut args = Vec::new();
+            for o in ops.iter().filter(|o| o.role == "TotSingle") {
+                let v = self.operand(o)?;
+                args.push(v.to_f64().ok_or_else(|| {
+                    MathError::coded(
+                        "E013",
+                        text!(
+                            "Transformation ${id} (${operation}): a function implemented by content has no derivative",
+                            id,
+                            operation = ttype
+                        ),
+                        id,
+                    )
+                })?);
+            }
+            let Some(f) = self.opaque.as_mut() else {
+                return Err(MathError::coded(
+                    "E013",
+                    text!(
+                        "Transformation ${id} (${operation}): this engine does not run a function implemented by content",
+                        id,
+                        operation = ttype
+                    ),
+                    id,
+                ));
+            };
+            return f(&content, id, &args).map(|t| Tens::from_f64(&t));
+        }
         match ttype.as_str() {
             "TtTensorAdd" => binary(self, T::add),
             "TtTensorSub" => binary(self, T::sub),

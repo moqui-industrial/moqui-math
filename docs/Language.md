@@ -694,7 +694,7 @@ attributes, and comments, do not count).
   `TtMatrixBandExtract`/`BandExtraction` (`lowerBand` = l, `upperBand` = u), `TtBlockMatrixExtr`/
   `BlockMatrixExtraction` (0-based, ends inclusive). `T_{a→b} ≔ A` is `TtLinearMap` (`TpCoordTransform`) with a
   `CoordinateSystemTransformation`. A call of a function declared `implemented by` is `TtOpaqueFunction` with
-  `mathModelDefContentId` = its content and `name` = the function.
+  `mathModelDefContentId` = its content and `name` = the function; its arguments are `TotSingle` in their order.
 - **Matrix decompositions** (phase 3, 2-ter c) are written the same way, the results on the left in the order below,
   each a new matrix with its `MatrixPurpose`, linked to the transformation by its `MatrixDecomposition`; for an
   m × n operand k = min(m, n). `lu`, `chol`, `ldl` and `eigh` take a square matrix (`M004` otherwise):
@@ -840,6 +840,19 @@ attributes, and comments, do not count).
   narrower (a `<f4` file for ℝ, held in `float64`, is read; a `<f8` file for a `DtFloat32` tensor is not). Otherwise,
   or for an element type the server does not read, `E021`. The value read is the object's for the run, as an input of
   its symbol; its shape is checked as an input's (`E003`).
+- A function `f : D → C implemented by "file.onnx" (Onnx)` (phase 3, section 3) is run by ONNX Runtime, in the
+  worker (`solved by Onnx`, `MmsmOnnx`): the rest of the model is evaluated as by the reference executor, and each
+  call `f(a, …)` gives its arguments, in order, to the inputs of the ONNX graph, in the graph's order. Their number
+  must be the graph's (`E013` otherwise). Each argument is converted to the element type of its input (`float`,
+  `double`, `int64`, `int32`, `bool`); an integer input takes an argument whose elements are whole numbers
+  (`E014` otherwise). Its shape must fit the input's, a dynamic axis taking any size (`E014`). The call's value is
+  the graph's first output, read as `float64`; it takes the shape of `C` when it has as many elements (`[1, k]`
+  for `ℝ^{k}`), and keeps its own otherwise. The file is `contentLocation` under `data-root` (`E020` when it
+  cannot be read there, as a data file); its sha256 is checked against the content's `contentHash`
+  (`sha256:<hex>`) when it has one, `E020` when it differs, and a definition in the database whose content has
+  none gets it written at its first run, as `arrayChecksum` for data files. The server copies the file into the
+  run directory with its sha256 (`docs/Worker.md`); the worker checks it again before loading it. The graph runs
+  on the CPU, with no network and no custom operators. Another engine does not run `TtOpaqueFunction` (`E013`).
   A `.safetensors` file is checked as a whole, as above (its `arrayChecksum` is the sha256 of the file, the same for
   each tensor read from it), and read once for all its tensors of the run. The value is the tensor named by
   `contentKey`; a name the file does not have is `E020`. Its element type is its `dtype`: `F64`, `F32`, `F16`,
@@ -976,7 +989,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E017` | A role repeated, or a role the operation's type does not have | `E017 Transformation MatrixAlgebra_C (TtMatrixProduct): role TotLeft repeated` |
 | `E018` | A record computed by more than one transformation (`resultParameterId`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`): which one gives its value is not said | `E018 Parameter Plan_total is computed by 2 transformations: Plan_a, Plan_b` |
 | `E019` | An id of `W[ids]` (`TtEmbedding`) that is not a whole number in `[0, rows of W)` | `E019 Transformation NanoGpt_h_0_Op_0 (TtEmbedding): id 24 is not a row of W_te (0 to 23)` |
-| `E020` | A data file of `where in "dir" verified by "manifest"` that cannot be trusted: outside `data-root`, missing, not in its manifest, whose sha256 is not the manifest's or the record's `arrayChecksum`, not a `.npy` or `.safetensors` that can be read, or a `.safetensors` without the tensor named | `E020 nanogpt_W_te: models/decoders/gpt_small/wte.npy has sha256 9f2c…, its manifest models/decoders/gpt_small/config.json says b0cf…` |
+| `E020` | A data file of `where in "dir" verified by "manifest"` that cannot be trusted: outside `data-root`, missing, not in its manifest, whose sha256 is not the manifest's or the record's `arrayChecksum`, not a `.npy` or `.safetensors` that can be read, or a `.safetensors` without the tensor named; an ONNX graph of a function (`implemented by "m.onnx" (Onnx)`) outside `data-root`, missing, whose sha256 is not its `contentHash`, or that ONNX Runtime does not load | `E020 nanogpt_W_te: models/decoders/gpt_small/wte.npy has sha256 9f2c…, its manifest models/decoders/gpt_small/config.json says b0cf…` |
 | `E021` | A data file whose element type is not of its object's kind, is narrower than its `Tensor`'s `dataTypeEnumId`, or is one the server does not read | `E021 nanogpt_ids: models/decoders/gpt_small/input_ids.npy holds float64, ids is int64` |
 | `E022` | A setting of the model (a `Parameter` with `mathModelId` of a `ParameterDef` of class `PcEngine<E>`) for another engine than the one chosen for the run | `E022 planner.ArgminMaxIters: ArgminMaxIters is a setting of MmsmArgmin, the model runs on MmsmClarabel` |
 | `E023` | A matrix that its decomposition cannot take: not positive definite for `chol`, a zero pivot for `ldl`, not symmetric for `eigh`, `chol` or `ldl`, a value that is not finite; a singular A of `A \ B` or `A⁻¹`, or dependent columns of a least-squares `A \ B` | `E023 Indef_G: TtCholeskyDecomp: the matrix is not positive definite` |

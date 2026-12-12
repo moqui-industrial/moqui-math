@@ -5,6 +5,8 @@
 
 #[cfg(feature = "libtorch")]
 mod libtorch;
+#[cfg(feature = "ort")]
+mod onnx;
 mod selftest;
 
 use math_ir::MathIr;
@@ -18,20 +20,41 @@ use std::path::{Component, Path, PathBuf};
 /// A compiled plan, kept until `Release` with its data files' values (docs/Worker.md, Resident plans).
 struct ResidentPlan {
     engine: String,
-    #[cfg_attr(not(feature = "libtorch"), allow(dead_code))]
+    #[cfg_attr(not(any(feature = "libtorch", feature = "ort")), allow(dead_code))]
     model_id: Option<String>,
-    #[cfg_attr(not(feature = "libtorch"), allow(dead_code))]
+    #[cfg_attr(not(any(feature = "libtorch", feature = "ort")), allow(dead_code))]
     ir: MathIr,
-    #[cfg_attr(not(feature = "libtorch"), allow(dead_code))]
+    #[cfg_attr(not(any(feature = "libtorch", feature = "ort")), allow(dead_code))]
     defaults: BTreeMap<String, f64>,
     /// The values of the model's data files, read once at `Compile`.
     weights: math_engines::Inputs,
+    /// The files of the model's contents (ONNX graphs), by content id, read and checked once at `Compile`.
+    #[cfg(feature = "ort")]
+    graphs: onnx::Graphs,
 }
 
 impl ResidentPlan {
     fn bytes(&self) -> u64 {
-        self.weights.tensors.values().map(|t| t.data.len() as u64 * 8).sum()
+        let weights: u64 = self.weights.tensors.values().map(|t| t.data.len() as u64 * 8).sum();
+        #[cfg(feature = "ort")]
+        let weights = weights + self.graphs.bytes.values().map(|b| b.len() as u64).sum::<u64>();
+        weights
     }
+}
+
+/// The files of a `Compile`'s contents, each read after its path and sha256 are checked.
+fn read_contents(run_dir: &Path, contents: &[InputRef]) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    let mut files = BTreeMap::new();
+    for c in contents {
+        let path = verify_path_under(run_dir, &c.file)?;
+        let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", c.file))?;
+        let actual = sha256_hex(&bytes);
+        if actual != c.sha256 {
+            return Err(format!("sha256 mismatch for {}: expected {}, got {actual}", c.file, c.sha256));
+        }
+        files.insert(c.symbol.clone(), bytes);
+    }
+    Ok(files)
 }
 
 /// The data files of a `Compile`, each read after its path and sha256 are checked.
@@ -54,7 +77,7 @@ fn read_weights(run_dir: &Path, weights: &[InputRef]) -> Result<math_engines::In
 }
 
 /// The engines this build runs, with the operations each runs. A `Hello` offers an engine only when `Execute` runs
-/// it: `MmsmLibTorch` with the feature `libtorch`; the other features have no engine yet (M7–M8).
+/// it: `MmsmLibTorch` with the feature `libtorch`, `MmsmOnnx` with `ort`; the others have no engine yet.
 fn enabled_engines() -> (Vec<String>, BTreeMap<String, Vec<String>>) {
     #[allow(unused_mut)]
     let mut engines: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -63,6 +86,8 @@ fn enabled_engines() -> (Vec<String>, BTreeMap<String, Vec<String>>) {
         "MmsmLibTorch".into(),
         libtorch::OPERATIONS.iter().map(|o| o.to_string()).collect(),
     );
+    #[cfg(feature = "ort")]
+    engines.insert("MmsmOnnx".into(), onnx::operations());
     (engines.keys().cloned().collect(), engines)
 }
 
@@ -111,7 +136,7 @@ fn refused(code: &str, message: String, transformation_id: Option<String>) -> Re
 
 /// An engine on tensors: its inputs read from the verified `.npy` files, its outputs written as `out_<n>.npy` in the
 /// run directory, each with its sha256 (docs/Worker.md).
-#[cfg_attr(not(feature = "libtorch"), allow(dead_code))]
+#[cfg_attr(not(any(feature = "libtorch", feature = "ort")), allow(dead_code))]
 fn tensor_engine(
     weights: &mut math_engines::Inputs,
     run_dir: &Path,
@@ -179,6 +204,20 @@ fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs
     if plan.engine == "MmsmLibTorch" {
         return tensor_engine(&mut plan.weights, run_dir, inputs, |given| {
             libtorch::run(&plan.ir, plan.model_id.as_deref(), &plan.defaults, given, outputs)
+        });
+    }
+    #[cfg(feature = "ort")]
+    if plan.engine == "MmsmOnnx" {
+        let ResidentPlan {
+            weights,
+            graphs,
+            ir,
+            model_id,
+            defaults,
+            ..
+        } = plan;
+        return tensor_engine(weights, run_dir, inputs, |given| {
+            onnx::run(ir, model_id.as_deref(), defaults, given, outputs, graphs)
         });
     }
     ResponseKind::Error {
@@ -264,6 +303,7 @@ fn main() {
                 run_dir,
                 defaults,
                 weights,
+                contents,
             } => match plans.entry(plan_id) {
                 Entry::Occupied(_) => {
                     cache_hits += 1;
@@ -271,14 +311,18 @@ fn main() {
                 }
                 Entry::Vacant(slot) => {
                     weight_files_read += weights.len() as u64;
-                    match read_weights(&PathBuf::from(run_dir), &weights) {
-                        Ok(values) => {
+                    let run_dir = PathBuf::from(run_dir);
+                    match read_weights(&run_dir, &weights).and_then(|w| Ok((w, read_contents(&run_dir, &contents)?))) {
+                        #[cfg_attr(not(feature = "ort"), allow(unused_variables))]
+                        Ok((values, files)) => {
                             slot.insert(ResidentPlan {
                                 engine,
                                 model_id,
                                 ir,
                                 defaults,
                                 weights: values,
+                                #[cfg(feature = "ort")]
+                                graphs: onnx::Graphs::new(files),
                             });
                             ResponseKind::Ok { outputs: vec![] }
                         }

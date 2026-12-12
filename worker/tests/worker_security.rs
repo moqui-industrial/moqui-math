@@ -65,6 +65,7 @@ fn worker_hello_protocol_check_and_security_guards() {
             run_dir: tmp.to_string_lossy().into_owned(),
             defaults: Default::default(),
             weights: vec![],
+            contents: vec![],
         },
     );
     assert!(matches!(r_comp.kind, ResponseKind::Ok { .. }));

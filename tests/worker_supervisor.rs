@@ -119,6 +119,7 @@ fn run_with(
         defaults: &defaults,
         run_dir,
         weights,
+        contents: &[],
     };
     sup.run(&job, timeout)
 }

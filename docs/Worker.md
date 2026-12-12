@@ -3,10 +3,11 @@
 **State at phase 3, section 2 (2026-12-08; M6 done, M7–M8 open; see `docs/Decisions.md`).** The
 supervisor (`src/worker_supervisor.rs`) runs a model whose engine only the worker offers: `run#MathModel` sends
 `Compile` (engine, model id, IR, the seed's `ParameterDef` defaults, the model's data files as `w_<n>.npy` with their
-sha256) when the plan is not resident, and `Execute` (run directory, inputs as `in_<n>.npy` with their sha256), and
+sha256, the ONNX graphs of its functions as `c_<n>.onnx` with their sha256, protocol 5) when the plan is not resident, and `Execute` (run directory, inputs as `in_<n>.npy` with their sha256), and
 reads back the outputs, refusing a wrong sha256, a wrong shape or a file outside
 the run directory. The worker links its native libraries (LibTorch, ONNX Runtime, HiGHS) and runs in a
-container (below). Its engines so far: `MmsmLibTorch` (feature `libtorch`, `docs/Providers.md`). `Hello` offers an
+container (below). Its engines so far: `MmsmLibTorch` (feature `libtorch`) and `MmsmOnnx` (feature `ort`),
+`docs/Providers.md`. `Hello` offers an
 engine, with its operations as capabilities, only when `Execute` runs it; for the others `Execute` answers
 `ENGINE_NOT_BUILT` until each is written (phase 3, sections 3–6). An engine on tensors writes each output as
 `out_<n>.npy` in the run directory, `float64`, with its sha256; an error of the engine is `ENGINE_ERROR` with the
@@ -16,7 +17,7 @@ transformation it is about. OpenCV and OpenFOAM were taken out on 2026-12-12 (`d
 
 - `worker-processes` processes (default 1), one request at a time each; a run takes a free one.
 - A process is started on demand, with an empty environment, and refused unless its `Hello` has protocol
-  `PROTOCOL` (4): the message names both versions.
+  `PROTOCOL` (5): the message names both versions.
 - A crash fails the run (`MmetDiverged`, "the worker ended during the run"); a run that exceeds
   `max-run-seconds` kills the process (`MmetTimeout`). The next run starts a new process after a backoff of
   1, 2, 4 … s, up to 60 s, growing with consecutive failures.
@@ -51,7 +52,7 @@ stop and the resident plans (a second run without `Compile`, a changed model com
 
 ## Isolation Boundary (D6)
 
-All C/C++ backed engines execute in a separate `moqui-math-worker` process, never linked into the `moqui` server binary. Communication uses line-delimited JSON (`crates/math-worker-proto`, `PROTOCOL = 4`) over stdin/stdout; tensor payloads pass via files under `run-root/<mathModelRunId>/` with SHA-256 verification.
+All C/C++ backed engines execute in a separate `moqui-math-worker` process, never linked into the `moqui` server binary. Communication uses line-delimited JSON (`crates/math-worker-proto`, `PROTOCOL = 5`) over stdin/stdout; tensor payloads pass via files under `run-root/<mathModelRunId>/` with SHA-256 verification.
 
 ## Feature & License Table (T6.6)
 
@@ -112,6 +113,10 @@ with the desired features from the `moqui-math` component root:
 ./scripts/build-worker.sh               # protocol-only (no C deps, CI default)
 ./scripts/build-worker.sh "highs,ort"   # with HiGHS + ONNX Runtime
 ```
+
+The supervisor starts the worker with an empty environment: on the host, `moqui-math@worker-path` names a script that
+sets `LD_LIBRARY_PATH` (LibTorch) and `ORT_DYLIB_PATH` (ONNX Runtime) and runs the worker, as the container's image
+sets them for `podman/moqui-math-worker`.
 
 Configure `moqui-math@worker-path` (relative to the runtime directory unless absolute) in `MoquiConf.xml` or via environment variable:
 

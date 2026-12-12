@@ -224,6 +224,23 @@ Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTenso
 `TtTensorHardTanh`, `TtTensorElu`, `TtTensorLeakyReLu`, `TtTensorAtan2`, `TtTensorFmod`, `TtTensorRemainder`,
 `TtTensorMaximum`, `TtTensorMinimum`, `TtTensorEq`, `TtTensorNe`, `TtTensorLt`, `TtTensorLe`, `TtTensorGt`, `TtTensorGe`, `TtTensorLogicalAnd`, `TtTensorLogicalOr`, `TtTensorLogicalNot`, `TtTensorLogicalXor`, `TtTensorBitwiseAnd`, `TtTensorBitwiseOr`, `TtTensorBitwiseXor`, `TtTensorBitwiseNot`, `TtTensorWhere`, `TtTensorIsNan`, `TtTensorIsInf`, `TtTensorIndicator`, `TtTensorMax`, `TtTensorMin`, `TtTensorMean`, `TtTensorProd`, `TtTensorVar`, `TtTensorArgMax`, `TtTensorArgMin`, `TtTensorAny`, `TtTensorCumSum`, `TtTensorSqueeze`, `TtTensorUnsqueeze`, `TtTensorExpand`, `TtTensorRepeat`, `TtTensorFlip`, `TtTensorPad`, `TtTensorReflectionPad`, `TtTensorReplicationPad`, `TtTensorCircularPad`, `TtTensorGather`, `TtTensorIndexSelect`, `TtTensorScatter`, `TtTensorScatterAdd`, `TtTensorScatterReduce`, `TtTensorIndexAdd`, `TtTensorIndexCopy`, `TtTensorIndexFill`, `TtTensorIndexPut`, `TtTensorSelectScatter`, `TtTensorSliceScatter`, `TtTensorDiagonalScatter`, `TtTensorNonzero`, `TtConv1d`, `TtConv2d`, `TtConv3d`, `TtMaxPool1d`, `TtMaxPool2d`, `TtMaxPool3d`, `TtAvgPool1d`, `TtAvgPool2d`, `TtAvgPool3d`, `TtAdaptiveAvgPool1d`, `TtAdaptiveAvgPool2d`, `TtAdaptiveAvgPool3d`, `TtAdaptiveMaxPool1d`, `TtAdaptiveMaxPool2d`, `TtAdaptiveMaxPool3d`, `TtBatchNorm`, `TtGroupNorm`, `TtInstanceNorm`, `TtUpsample`, `TtGridSample`, `TtUnfold`, `TtFold`, `TtEmbeddingBag`, `TtCdist`, `TtPdist`, `TtTensorSort`, `TtTensorTopK`, `TtTensorLogSoftmax`
 
+### `MmsmOnnx`
+
+Feature `ort` of the worker (ONNX Runtime 1.31.0, CPU, loaded from `ORT_DYLIB_PATH` through `ort`, phase 3 section
+3, `worker/src/onnx.rs`). A model whose functions are implemented by ONNX graphs (`f : D → C implemented by
+"m.onnx" (Onnx)`, Language.md 8.6): the DAG is evaluated as by the reference executor, and each `TtOpaqueFunction`
+runs its graph, its arguments to the graph's inputs in order (converted to `float`, `double`, `int64`, `int32` or
+`bool`), its value the graph's first output in `float64`, in the shape of the codomain when it has as many elements.
+The server reads the graph under `data-root`, checks it against the content's `contentHash` (written at the first
+run of a stored definition), and gives it to `Compile` as a content file with its sha256; the worker checks it again
+and keeps its session with the plan. A call with as many arguments as the graph has not inputs is `E013`, a shape
+that does not fit `E014`, a graph not given, unreadable or not ONNX `E020`. Tests (in the container): the classifier
+of `test/fixtures/onnx` against the same graph written in `.math` and run by the reference executor (1e-5) and
+against ONNX Runtime's output when the fixture was made (1e-6); through the protocol (`worker/tests/onnx_protocol.rs`)
+with a graph whose sha256 is wrong refused; `test/MathOnnx.spec.js` through `run#MathModel`.
+
+Operations: those of `MmsmReference`, and `TtOpaqueFunction`.
+
 ## Methods without an engine (D13)
 
 Methods not in `<method-engine>` (`MmsmJax`, `MmsmJaxJit`, `MmsmOrTools`, `MmsmPetscTao`, `MmsmJena`, `MmsmFem`,

@@ -126,6 +126,7 @@ fn compile(w: &mut Worker, plan: &str, ir: MathIr, dir: &Path) {
         run_dir: dir.to_string_lossy().into_owned(),
         defaults,
         weights: vec![],
+        contents: vec![],
     });
     assert!(matches!(r, ResponseKind::Ok { .. }), "{r:?}");
 }
@@ -138,7 +139,7 @@ fn hello_offers_libtorch_with_its_operations() {
         ResponseKind::Hello {
             engines, capabilities, ..
         } => {
-            assert_eq!(engines, vec!["MmsmLibTorch".to_string()]);
+            assert!(engines.iter().any(|e| e == "MmsmLibTorch"), "{engines:?}");
             let ops = &capabilities["MmsmLibTorch"];
             assert_eq!(ops.len(), 148, "{ops:?}");
             assert!(ops.iter().any(|o| o == "TtAffine") && ops.iter().any(|o| o == "TtMultiHeadAttention"));
@@ -272,6 +273,7 @@ fn the_values_a_plan_holds_are_used_by_each_execute_and_an_input_covers_them_for
         run_dir: dir.to_string_lossy().into_owned(),
         defaults,
         weights,
+        contents: vec![],
     });
     assert!(matches!(r, ResponseKind::Ok { .. }), "{r:?}");
     let x = write_inputs(&dir, &[("x", values(&[1, 4], 1))]);

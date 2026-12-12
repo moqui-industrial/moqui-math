@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 /// seed's `ParameterDef` defaults (ADR 0007), so that the worker's engines read them as the server's do. 4: resident
 /// plans (docs/Worker.md, T7.3): `Compile` carries the model's data files, `Execute` its run directory, `Pong` the
 /// files read and the bytes held.
-pub const PROTOCOL: u32 = 4;
+pub const PROTOCOL: u32 = 5;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -56,6 +56,10 @@ pub enum RequestKind {
         /// The model's data files in `run_dir`, read once and kept with the plan.
         #[serde(default)]
         weights: Vec<InputRef>,
+        /// The files of the model's contents in `run_dir` (an ONNX graph), by content id as `symbol`, read once and
+        /// kept with the plan (protocol 5, phase 3 section 3).
+        #[serde(default)]
+        contents: Vec<InputRef>,
     },
     Execute {
         plan_id: String,
@@ -143,6 +147,11 @@ mod tests {
                         symbol: "W".into(),
                         file: "w_0.npy".into(),
                         sha256: "def".into(),
+                    }],
+                    contents: vec![InputRef {
+                        symbol: "M_f".into(),
+                        file: "c_0.onnx".into(),
+                        sha256: "abc".into(),
                     }],
                 },
             },
