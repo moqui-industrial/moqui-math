@@ -620,6 +620,29 @@ attributes, and comments, do not count).
   - The values move with their derivative; a max pool has the derivative of the element it picks at the point,
     as `max`.
   - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`).
+- **Normalization, interpolation and sampling** (phase 3, 2-bis e). Functions of `x ∈ ℝ^{N×C×…}`, a batch axis,
+  a channel axis and the spatial ones, as in torch. The operand `x` is the first, `TotSingle`; the others are given by
+  role after `;` (`γ`, `β` by homonymy as for `LN`, or `weight =`, `bias =`), the settings by name, and a choice
+  among names as a string (`mode = "bilinear"`), held as an enumeration operand (`TotEnumValue`):
+
+  | Written | Record (operands, parameters) | Result |
+  |---|---|---|
+  | `BatchNorm(x; γ, β, mean = μ, var = v, eps = ε)`, also `batch_norm` | `TtBatchNorm` (`TotKernel` γ, `TotBias` β, `TotRunningMean` μ, `TotRunningVar` v, all optional; `BatchNormEps` 1e-5) | (x − μ_c) / √(v_c + ε) · γ_c + β_c on channel c; without `mean` and `var` the mean and the variance (divided by the count) of channel c over the batch and the spatial axes |
+  | `GroupNorm(x; γ, β, groups = G, eps = ε)`, also `group_norm` | `TtGroupNorm` (`TotKernel` γ, `TotBias` β optional; `GroupNormGroups`, `GroupNormEps` 1e-5) | each sample's channels in G groups of C/G, each normalized by its own mean and variance over its channels and the spatial axes, then γ_c, β_c |
+  | `InstanceNorm(x; γ, β, eps = ε)`, also `instance_norm` | `TtInstanceNorm` (`TotKernel` γ, `TotBias` β optional; `InstanceNormEps` 1e-5) | each channel of each sample normalized over its spatial axes, then γ_c, β_c |
+  | `interpolate(x; size = (O₁, …), scale_factor = (s₁, …), mode = "m", align_corners = 0)` | `TtUpsample` (`TotEnumValue` of `UpsampleMode`; `UpsampleSize` or `UpsampleScale`, `UpsampleAlignCorners` 0) | `x` resampled on its k = rank − 2 spatial axes to the lengths O, or ⌊L · s⌋: `"nearest"` (the default), `"nearest-exact"`, `"linear"` (k = 1), `"bilinear"` or `"bicubic"` (k = 2), `"trilinear"` (k = 3), as torch's `interpolate` |
+  | `grid_sample(x; grid = G, mode = "m", padding_mode = "p", align_corners = 0)` | `TtGridSample` (`TotGrid`, `TotEnumValue` of `GridSampleMode` and of `GridPaddingMode`; `GridAlignCorners` 0) | for `x ∈ ℝ^{N×C×H×W}` and `G ∈ ℝ^{N×H_o×W_o×2}`, the value of `x` at each point (u, v) of `G`, −1 to 1 from the first column (row) to the last: `N × C × H_o × W_o`; `mode` `"bilinear"` (the default), `"nearest"` or `"bicubic"`, `padding_mode` `"zeros"` (the default), `"border"` or `"reflection"` |
+
+  - γ and β have one value per channel. `mean` and `var` are given both or neither. `groups` divides C. A scale
+    factor may be a fraction; `size` and `scale_factor` take one value for every spatial axis or one per axis, and
+    exactly one of the two is given. With a scale factor the source coordinate is o / s (torch's
+    `recompute_scale_factor` left out), with `align_corners = 1` it maps the first and last elements onto each
+    other. A string that is not one of the names is `M006`; a shape, a missing `groups`, a mode for another number
+    of axes, `size` and `scale_factor` together or neither, a grid not `N × H_o × W_o × 2` is `M007` or `M024`, as
+    for convolution.
+  - The values move with their derivative, also through the mean and the variance; the weights of an
+    interpolation and the grid are data (their derivative is not followed).
+  - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`).
 - `s ≔ reshape(e)` is `TtTensorReshape` with `e` as `TotSingle` and `s`'s record as its result (`resultTensorId`,
   `resultMatrixId`, `resultVectorId`): the shape is the result's. `permute(e; axes = (a₁, …, aₙ))` is
   `TtTensorPermute` with `e` as `TotSingle` and one `TotParameter` of `PermuteAxis` per axis, in order, 0-based
@@ -969,6 +992,10 @@ operation not in the table is checked by its engine only.
 | `TtAffine` | `TotSingle`, `TotKernel…` | `TotBias…` |
 | `TtEmbedding`, `TtFilter2D` | `TotSingle`, `TotKernel…` | `TotParameter` |
 | `TtConv1d`, `TtConv2d`, `TtConv3d` | `TotSingle`, `TotKernel` | `TotBias`, `TotParameter` |
+| `TtBatchNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotRunningMean`, `TotRunningVar`, `TotParameter` |
+| `TtGroupNorm`, `TtInstanceNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotParameter` |
+| `TtUpsample` | `TotSingle` | `TotEnumValue`, `TotParameter` |
+| `TtGridSample` | `TotSingle`, `TotGrid` | `TotEnumValue` (two), `TotParameter` |
 | `TtMaxPool1d`, `TtMaxPool2d`, `TtMaxPool3d`, `TtAvgPool1d`, `TtAvgPool2d`, `TtAvgPool3d`, `TtAdaptiveAvgPool1d`, `TtAdaptiveAvgPool2d`, `TtAdaptiveAvgPool3d`, `TtAdaptiveMaxPool1d`, `TtAdaptiveMaxPool2d`, `TtAdaptiveMaxPool3d` | `TotSingle` | `TotParameter` |
 | `TtLayerNorm`, `TtRMSNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotParameter` |
 | `TtMultiHeadAttention` | `TotSingle`, `TotQueryKernel`, `TotKeyKernel`, `TotValueKernel`, `TotOutputKernel` | `TotQueryBias`, `TotKeyBias`, `TotValueBias`, `TotOutputBias`, `TotMaskTensor`, `TotParameter` |

@@ -155,6 +155,11 @@ pub const OPERATIONS: &[&str] = &[
     "TtAdaptiveMaxPool1d",
     "TtAdaptiveMaxPool2d",
     "TtAdaptiveMaxPool3d",
+    "TtBatchNorm",
+    "TtGroupNorm",
+    "TtInstanceNorm",
+    "TtUpsample",
+    "TtGridSample",
 ];
 
 /// The 0-based axis of a parameter held 0-based, a negative one back from the last (Language.md 8.4, 2-bis c).
@@ -961,6 +966,132 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                         .map_err(lt)
                     }
                 }
+            }
+            // phase 3, 2-bis e: normalizations, interpolation and grid sampling (Language.md 8.4)
+            "TtBatchNorm" | "TtGroupNorm" | "TtInstanceNorm" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let by = |prefix: &str, this: &mut Self| -> Result<Option<Tensor>, MathError> {
+                    match Self::role(&ops, |r| r.starts_with(prefix)).cloned() {
+                        Some(o) => this.operand(&o).map(Some),
+                        None => Ok(None),
+                    }
+                };
+                let (gamma, beta) = (by("TotKernel", self)?, by("TotBias", self)?);
+                let (mean, var) = (by("TotRunningMean", self)?, by("TotRunningVar", self)?);
+                match op.as_str() {
+                    "TtBatchNorm" => {
+                        let eps = self.setting(&ops, id, &op, "BatchNormEps")?;
+                        let training = mean.is_none();
+                        x.f_batch_norm(
+                            gamma.as_ref(),
+                            beta.as_ref(),
+                            mean.as_ref(),
+                            var.as_ref(),
+                            training,
+                            0.1,
+                            eps,
+                            false,
+                        )
+                    }
+                    "TtGroupNorm" => {
+                        let eps = self.setting(&ops, id, &op, "GroupNormEps")?;
+                        let g = self.setting(&ops, id, &op, "GroupNormGroups")? as i64;
+                        x.f_group_norm(g, gamma.as_ref(), beta.as_ref(), eps, false)
+                    }
+                    _ => {
+                        let eps = self.setting(&ops, id, &op, "InstanceNormEps")?;
+                        x.f_instance_norm(
+                            gamma.as_ref(),
+                            beta.as_ref(),
+                            None::<&Tensor>,
+                            None::<&Tensor>,
+                            true,
+                            0.1,
+                            eps,
+                            false,
+                        )
+                    }
+                }
+                .map_err(lt)
+            }
+            "TtUpsample" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let rank = x.dim();
+                if !(3..=5).contains(&rank) {
+                    return Err(shape_err(format!("{op} takes 3 to 5 axes, not {rank}")));
+                }
+                let k = rank - 2;
+                let mode = ops
+                    .iter()
+                    .find_map(|o| match &o.operand {
+                        Operand::Enum(e) if o.role == "TotEnumValue" => Some(e.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| "UmNearest".into());
+                let align = self.setting(&ops, id, &op, "UpsampleAlignCorners")? != 0.0;
+                let size: Vec<i64> = self.params(&ops, "UpsampleSize")?;
+                let mut scale: Vec<f64> = Vec::new();
+                for o in &ops {
+                    if let Operand::Parameter(p) = &o.operand
+                        && self.view.parameter_def(p) == Some("UpsampleScale")
+                    {
+                        scale.push(self.view.parameter_value(p)?);
+                    }
+                }
+                let lengths = &x.size()[2..];
+                let (outs, scales): (Vec<i64>, Vec<Option<f64>>) = if !size.is_empty() {
+                    let s = if size.len() == 1 { vec![size[0]; k] } else { size };
+                    (s, vec![None; k])
+                } else {
+                    let s = if scale.len() == 1 { vec![scale[0]; k] } else { scale };
+                    if s.len() != k {
+                        return Err(shape_err(format!(
+                            "{op} takes size or scale_factor, exactly one of the two"
+                        )));
+                    }
+                    (
+                        (0..k).map(|j| (lengths[j] as f64 * s[j]).floor() as i64).collect(),
+                        s.into_iter().map(Some).collect(),
+                    )
+                };
+                match (mode.as_str(), k) {
+                    ("UmNearest", 1) => x.f_upsample_nearest1d(&outs[..], scales[0]),
+                    ("UmNearest", 2) => x.f_upsample_nearest2d(&outs[..], scales[0], scales[1]),
+                    ("UmNearest", _) => x.f_upsample_nearest3d(&outs[..], scales[0], scales[1], scales[2]),
+                    ("UmNearestExact", 1) => x.f_internal_upsample_nearest_exact1d(&outs[..], scales[0]),
+                    ("UmNearestExact", 2) => x.f_internal_upsample_nearest_exact2d(&outs[..], scales[0], scales[1]),
+                    ("UmNearestExact", _) => {
+                        x.f_internal_upsample_nearest_exact3d(&outs[..], scales[0], scales[1], scales[2])
+                    }
+                    ("UmLinear", 1) => x.f_upsample_linear1d(&outs[..], align, scales[0]),
+                    ("UmBilinear", 2) => x.f_upsample_bilinear2d(&outs[..], align, scales[0], scales[1]),
+                    ("UmBicubic", 2) => x.f_upsample_bicubic2d(&outs[..], align, scales[0], scales[1]),
+                    ("UmTrilinear", 3) => x.f_upsample_trilinear3d(&outs[..], align, scales[0], scales[1], scales[2]),
+                    (m, k) => return Err(shape_err(format!("{op}: mode {m} does not resample {k} spatial axes"))),
+                }
+                .map_err(lt)
+            }
+            "TtGridSample" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let g = self.operand(&need(Self::role(&ops, |r| r == "TotGrid").cloned(), "TotGrid")?)?;
+                let choice = |prefix: &str| {
+                    ops.iter().find_map(|o| match &o.operand {
+                        Operand::Enum(e) if o.role == "TotEnumValue" && e.starts_with(prefix) => Some(e.clone()),
+                        _ => None,
+                    })
+                };
+                let mode = match choice("Gsm").as_deref() {
+                    Some("GsmNearest") => 1,
+                    Some("GsmBicubic") => 2,
+                    _ => 0,
+                };
+                let padding = match choice("Gpm").as_deref() {
+                    Some("GpmBorder") => 1,
+                    Some("GpmReflection") => 2,
+                    _ => 0,
+                };
+                let align = self.setting(&ops, id, &op, "GridAlignCorners")? != 0.0;
+                x.f_grid_sampler_2d(&g, mode, padding, align).map_err(lt)
             }
             // the 1-based positions of the elements that are not 0, one row each
             "TtTensorNonzero" => {
@@ -1937,6 +2068,42 @@ model indexing ≔ IndexOps solved by Direct
 model vision ≔ VisionOps solved by Direct
 ";
 
+    const SAMPLING_OPS: &str =
+        "definition SamplingOps \"Normalization, interpolation and sampling of 2-bis e\" : DeepLearningModel, Inference
+
+  let x ∈ ℝ^{2×3×4},  γ, β, μ, ν ∈ ℝ^3,  q ∈ ℝ^{1×4×2×4},  δ, ε ∈ ℝ^4
+  let I ∈ ℝ^{1×2×3×4},  l ∈ ℝ^{1×1×5},  V ∈ ℝ^{1×1×2×2×2},  G ∈ ℝ^{1×2×3×2}
+
+  b₁ ≔ BatchNorm(x; γ, β)
+  b₂ ≔ batch_norm(x; γ, β, mean = μ, var = ν)
+  b₃ ≔ BatchNorm(q)
+  g₁ ≔ GroupNorm(q; weight = δ, bias = ε, groups = 2)
+  g₂ ≔ group_norm(q; groups = 4)
+  n₁ ≔ InstanceNorm(x; γ, β)
+  n₂ ≔ instance_norm(q)
+  u₁ ≔ interpolate(I; scale_factor = 2)
+  u₂ ≔ interpolate(I; size = (5, 7), mode = \"nearest-exact\")
+  u₃ ≔ interpolate(I; size = (5, 6), mode = \"bilinear\")
+  u₄ ≔ interpolate(I; scale_factor = (1.5, 2.5), mode = \"bilinear\")
+  u₅ ≔ interpolate(I; size = (4, 7), mode = \"bilinear\", align_corners = 1)
+  u₆ ≔ interpolate(I; size = (5, 6), mode = \"bicubic\")
+  u₇ ≔ interpolate(I; scale_factor = 2, mode = \"bicubic\", align_corners = 1)
+  u₈ ≔ interpolate(l; size = 8, mode = \"linear\")
+  u₉ ≔ interpolate(V; scale_factor = 1.5, mode = \"trilinear\")
+  u₁₀ ≔ interpolate(l; size = 3)
+  u₁₁ ≔ interpolate(V; size = (3, 3, 4), mode = \"nearest-exact\")
+  u₁₂ ≔ interpolate(l; scale_factor = 1.7, mode = \"nearest-exact\")
+  s₁ ≔ grid_sample(I; grid = G)
+  s₂ ≔ grid_sample(I; grid = G, mode = \"nearest\", padding_mode = \"border\")
+  s₃ ≔ grid_sample(I; grid = G, padding_mode = \"reflection\", align_corners = 1)
+  s₄ ≔ grid_sample(I; grid = G, mode = \"bicubic\")
+  s₅ ≔ grid_sample(I; grid = G, mode = \"bicubic\", padding_mode = \"reflection\")
+  s₆ ≔ grid_sample(I; grid = G, padding_mode = \"border\", align_corners = 1)
+  s₇ ≔ grid_sample(I; grid = G, mode = \"nearest\", padding_mode = \"reflection\")
+
+model sampling ≔ SamplingOps solved by Direct
+";
+
     const REDUCTION_OPS: &str =
         "definition ReductionOps \"Reductions and sorting of 2-bis c\" : DeepLearningModel, Inference
 
@@ -2050,6 +2217,29 @@ model heads ≔ HeadOps solved by Direct
             ]),
         ));
         let fixed = |shape: Vec<usize>, data: &[f64]| TensorData::new(shape, data.to_vec()).unwrap();
+        seen.extend(parity(
+            SAMPLING_OPS,
+            &inputs(vec![
+                ("x", values(&[2, 3, 4], 39, false)),
+                ("γ", values(&[3], 40, false)),
+                ("β", values(&[3], 41, false)),
+                ("μ", values(&[3], 42, false)),
+                ("ν", values(&[3], 43, true)),
+                ("q", values(&[1, 4, 2, 4], 44, false)),
+                ("δ", values(&[4], 45, false)),
+                ("ε", values(&[4], 46, false)),
+                ("I", values(&[1, 2, 3, 4], 47, false)),
+                ("l", values(&[1, 1, 5], 48, false)),
+                ("V", values(&[1, 1, 2, 2, 2], 49, false)),
+                (
+                    "G",
+                    fixed(
+                        vec![1, 2, 3, 2],
+                        &[-1.0, -1.0, 0.3, -0.2, 1.2, 0.5, 0.9, 1.1, -0.6, 0.4, 0.0, 0.0],
+                    ),
+                ),
+            ]),
+        ));
         seen.extend(parity(
             VISION_OPS,
             &inputs(vec![

@@ -802,6 +802,132 @@ pub fn window_length(
     (n >= 1).then_some(n as usize)
 }
 
+/// The cubic convolution of torch's bicubic interpolation (A = −0.75): the weights of the four taps i − 1 … i + 2 at a
+/// fraction t past i.
+pub fn cubic_weights(t: f64) -> [f64; 4] {
+    let a = -0.75;
+    let near = |x: f64| ((a + 2.0) * x - (a + 3.0)) * x * x + 1.0;
+    let far = |x: f64| ((a * x - 5.0 * a) * x + 8.0 * a) * x - 4.0 * a;
+    [far(t + 1.0), near(t), near(1.0 - t), far(2.0 - t)]
+}
+
+/// The taps (source position, weight) of output position `o` along an axis of length `l` resampled to `out` by an
+/// interpolation of torch (`UmNearest`, `UmNearestExact`, linear kinds, `UmBicubic`), with the scale factor when given.
+pub fn interpolation_taps(
+    mode: &str,
+    o: usize,
+    l: usize,
+    out: usize,
+    scale: Option<f64>,
+    align: bool,
+) -> Vec<(usize, f64)> {
+    let last = l.saturating_sub(1);
+    let ratio = if align && !mode.starts_with("UmNearest") {
+        if out > 1 { last as f64 / (out - 1) as f64 } else { 0.0 }
+    } else {
+        scale.map_or(l as f64 / out as f64, |s| 1.0 / s)
+    };
+    let o = o as f64;
+    match mode {
+        "UmNearest" => vec![(((o * ratio).floor() as usize).min(last), 1.0)],
+        "UmNearestExact" => vec![((((o + 0.5) * ratio).floor() as usize).min(last), 1.0)],
+        "UmBicubic" => {
+            let real = if align { ratio * o } else { ratio * (o + 0.5) - 0.5 };
+            let i = real.floor();
+            let w = cubic_weights(real - i);
+            (0..4)
+                .map(|m| (((i as i64 - 1 + m as i64).clamp(0, last as i64)) as usize, w[m]))
+                .collect()
+        }
+        _ => {
+            let real = if align {
+                ratio * o
+            } else {
+                (ratio * (o + 0.5) - 0.5).max(0.0)
+            };
+            let i = (real.floor() as usize).min(last);
+            let lambda = (real - i as f64).clamp(0.0, 1.0);
+            let j = if i < last { i + 1 } else { i };
+            vec![(i, 1.0 - lambda), (j, lambda)]
+        }
+    }
+}
+
+/// A coordinate of grid_sample moved inside an axis of `size` by its padding mode (`GpmBorder`, `GpmReflection`;
+/// `GpmZeros` leaves it), as torch's compute_coordinates.
+pub fn grid_coordinate(x: f64, size: usize, padding: &str, align: bool) -> f64 {
+    let clip = |x: f64| x.max(0.0).min(size as f64 - 1.0);
+    let reflect = |x: f64, low2: f64, high2: f64| {
+        if low2 == high2 {
+            return 0.0;
+        }
+        let (min, span) = (low2 / 2.0, (high2 - low2) / 2.0);
+        let x = (x - min).abs();
+        let extra = x % span;
+        if ((x / span).floor() as i64) % 2 == 0 {
+            extra + min
+        } else {
+            span - extra + min
+        }
+    };
+    match padding {
+        "GpmBorder" => clip(x),
+        "GpmReflection" if align => clip(reflect(x, 0.0, 2.0 * (size as f64 - 1.0))),
+        "GpmReflection" => clip(reflect(x, -1.0, 2.0 * size as f64 - 1.0)),
+        _ => x,
+    }
+}
+
+/// The taps (column, row, weight) of grid_sample at the grid point (gx, gy) on an operand of w columns and h rows;
+/// a tap outside reads 0.
+pub fn grid_taps(gx: f64, gy: f64, w: usize, h: usize, mode: &str, padding: &str, align: bool) -> Vec<(i64, i64, f64)> {
+    let unnormalize = |c: f64, size: usize| {
+        if align {
+            (c + 1.0) / 2.0 * (size as f64 - 1.0)
+        } else {
+            ((c + 1.0) * size as f64 - 1.0) / 2.0
+        }
+    };
+    let (ux, uy) = (unnormalize(gx, w), unnormalize(gy, h));
+    match mode {
+        "GsmBicubic" => {
+            let (x0, y0) = (ux.floor(), uy.floor());
+            let (cx, cy) = (cubic_weights(ux - x0), cubic_weights(uy - y0));
+            let mut out = Vec::new();
+            for j in 0..4 {
+                for i in 0..4 {
+                    let x = grid_coordinate(x0 - 1.0 + i as f64, w, padding, align);
+                    let y = grid_coordinate(y0 - 1.0 + j as f64, h, padding, align);
+                    out.push((x as i64, y as i64, cx[i] * cy[j]));
+                }
+            }
+            out
+        }
+        "GsmNearest" => {
+            let (x, y) = (
+                grid_coordinate(ux, w, padding, align),
+                grid_coordinate(uy, h, padding, align),
+            );
+            vec![(x.round_ties_even() as i64, y.round_ties_even() as i64, 1.0)]
+        }
+        _ => {
+            let (x, y) = (
+                grid_coordinate(ux, w, padding, align),
+                grid_coordinate(uy, h, padding, align),
+            );
+            let (x0, y0) = (x.floor(), y.floor());
+            let (fx, fy) = (x - x0, y - y0);
+            let (x0, y0) = (x0 as i64, y0 as i64);
+            vec![
+                (x0, y0, (1.0 - fx) * (1.0 - fy)),
+                (x0 + 1, y0, fx * (1.0 - fy)),
+                (x0, y0 + 1, (1.0 - fx) * fy),
+                (x0 + 1, y0 + 1, fx * fy),
+            ]
+        }
+    }
+}
+
 fn sum_of<T: Elem>(items: impl Iterator<Item = Result<T, Text>>) -> Result<T, Text> {
     let mut acc = T::constant(0.0);
     for x in items {
@@ -1388,6 +1514,11 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtAdaptiveMaxPool1d",
     "TtAdaptiveMaxPool2d",
     "TtAdaptiveMaxPool3d",
+    "TtBatchNorm",
+    "TtGroupNorm",
+    "TtInstanceNorm",
+    "TtUpsample",
+    "TtGridSample",
 ];
 
 /// The linear algebra an engine lends to the walk (Language.md 8.4): `TtTensorSolve` (A, B), `TtMatrixInverse` and
@@ -2674,6 +2805,270 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let mut out_shape = [vec![n, channels], outs].concat();
                 if !batched {
                     out_shape.remove(0);
+                }
+                Ok(Tens { shape: out_shape, data })
+            }
+            // phase 3, 2-bis e: normalizations over a channel axis, γ and β per channel
+            "TtBatchNorm" | "TtGroupNorm" | "TtInstanceNorm" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let least = if ttype == "TtInstanceNorm" { 3 } else { 2 };
+                if x.shape.len() < least {
+                    return Err(shape(text!(
+                        "`${operation}` takes an operand with a batch axis, a channel axis and the spatial axes: at least ${least} axes, not ${rank}",
+                        operation = ttype,
+                        least,
+                        rank = x.shape.len()
+                    )));
+                }
+                let (n, c) = (x.shape[0], x.shape[1]);
+                let spatial: usize = x.shape[2..].iter().product();
+                let channel = |prefix: &str, this: &mut Self| -> Result<Option<Tens<T>>, MathError> {
+                    match ops.iter().find(|o| o.role.starts_with(prefix)).cloned() {
+                        Some(o) => {
+                            let t = this.operand(&o)?;
+                            if t.shape != [c] {
+                                return Err(shape(text!(
+                                    "`${operation}`: `${role}` has shape ${shape}, not one value per channel (${count})",
+                                    operation = ttype,
+                                    role = prefix,
+                                    shape = format!("{:?}", t.shape),
+                                    count = c
+                                )));
+                            }
+                            Ok(Some(t))
+                        }
+                        None => Ok(None),
+                    }
+                };
+                let gamma = channel("TotKernel", self)?;
+                let beta = channel("TotBias", self)?;
+                let mean = channel("TotRunningMean", self)?;
+                let var = channel("TotRunningVar", self)?;
+                let eps = match ttype.as_str() {
+                    "TtBatchNorm" => self.setting(&ops, "BatchNormEps", &ttype, id)?,
+                    "TtGroupNorm" => self.setting(&ops, "GroupNormEps", &ttype, id)?,
+                    _ => self.setting(&ops, "InstanceNormEps", &ttype, id)?,
+                };
+                let at = |b: usize, ch: usize, s: usize| (b * c + ch) * spatial + s;
+                // the places sharing one mean and variance
+                let groups: Vec<Vec<usize>> = match ttype.as_str() {
+                    "TtBatchNorm" => (0..c)
+                        .map(|ch| (0..n).flat_map(|b| (0..spatial).map(move |s| at(b, ch, s))).collect())
+                        .collect(),
+                    "TtGroupNorm" => {
+                        let g = self.setting(&ops, "GroupNormGroups", &ttype, id)? as usize;
+                        if g == 0 || c % g != 0 {
+                            return Err(shape(text!(
+                                "`${operation}`: `groups = ${groups}` does not divide the ${count} channels",
+                                operation = ttype,
+                                groups = g,
+                                count = c
+                            )));
+                        }
+                        let per = c / g;
+                        (0..n * g)
+                            .map(|k| {
+                                let (b, gi) = (k / g, k % g);
+                                (gi * per..(gi + 1) * per)
+                                    .flat_map(|ch| (0..spatial).map(move |s| at(b, ch, s)))
+                                    .collect()
+                            })
+                            .collect()
+                    }
+                    _ => (0..n * c)
+                        .map(|k| (0..spatial).map(|s| at(k / c, k % c, s)).collect())
+                        .collect(),
+                };
+                let mut data = x.data.clone();
+                let affine = |ch: usize, v: T| -> Result<T, Text> {
+                    let v = match &gamma {
+                        Some(g) => v.mul(&g.data[ch])?,
+                        None => v,
+                    };
+                    match &beta {
+                        Some(b) => v.add(&b.data[ch]),
+                        None => Ok(v),
+                    }
+                };
+                match (&mean, &var) {
+                    (Some(m), Some(v)) => {
+                        for (i, d) in data.iter_mut().enumerate() {
+                            let ch = i / spatial % c;
+                            let inv = v.data[ch]
+                                .add(&T::constant(eps))
+                                .and_then(|t| t.powf(-0.5))
+                                .map_err(shape)?;
+                            *d = x.data[i]
+                                .sub(&m.data[ch])
+                                .and_then(|t| t.mul(&inv))
+                                .and_then(|t| affine(ch, t))
+                                .map_err(shape)?;
+                        }
+                    }
+                    _ => {
+                        for places in groups {
+                            let count = T::constant(places.len() as f64);
+                            let mu = sum_of(places.iter().map(|i| Ok(x.data[*i].clone())))
+                                .and_then(|s| s.div(&count))
+                                .map_err(shape)?;
+                            let var = sum_of(places.iter().map(|i| {
+                                let d = x.data[*i].sub(&mu)?;
+                                d.mul(&d)
+                            }))
+                            .and_then(|s| s.div(&count))
+                            .map_err(shape)?;
+                            let inv = var.add(&T::constant(eps)).and_then(|t| t.powf(-0.5)).map_err(shape)?;
+                            for i in places {
+                                let ch = i / spatial % c;
+                                data[i] = x.data[i]
+                                    .sub(&mu)
+                                    .and_then(|t| t.mul(&inv))
+                                    .and_then(|t| affine(ch, t))
+                                    .map_err(shape)?;
+                            }
+                        }
+                    }
+                }
+                Ok(Tens {
+                    shape: x.shape.clone(),
+                    data,
+                })
+            }
+            // torch's interpolate on the spatial axes, separable: the product of the taps of each axis
+            "TtUpsample" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let rank = x.shape.len();
+                if !(3..=5).contains(&rank) {
+                    return Err(shape(text!(
+                        "`${operation}` takes an operand with a batch axis, a channel axis and the spatial axes: ${least} to ${most} axes, not ${rank}",
+                        operation = ttype,
+                        least = 3,
+                        most = 5,
+                        rank
+                    )));
+                }
+                let k = rank - 2;
+                let mode = ops
+                    .iter()
+                    .find_map(|o| match &o.operand {
+                        Operand::Enum(e) if o.role == "TotEnumValue" => Some(e.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| "UmNearest".into());
+                let align = self.setting(&ops, "UpsampleAlignCorners", &ttype, id)? != 0.0;
+                let expand = |v: Vec<f64>| if v.len() == 1 { vec![v[0]; k] } else { v };
+                let (size, scale) = (
+                    expand(self.params(&ops, "UpsampleSize")?),
+                    expand(self.params(&ops, "UpsampleScale")?),
+                );
+                let lengths = x.shape[2..].to_vec();
+                let (outs, scales): (Vec<usize>, Vec<Option<f64>>) = if !size.is_empty() {
+                    (size.iter().map(|s| *s as usize).collect(), vec![None; k])
+                } else if !scale.is_empty() {
+                    (
+                        (0..k)
+                            .map(|j| (lengths[j] as f64 * scale[j]).floor() as usize)
+                            .collect(),
+                        scale.iter().map(|s| Some(*s)).collect(),
+                    )
+                } else {
+                    return Err(shape(text!(
+                        "`${operation}` takes `size` or `scale_factor`, exactly one of the two",
+                        operation = ttype
+                    )));
+                };
+                if outs.len() != k || outs.contains(&0) {
+                    return Err(shape(text!(
+                        "`${operation}` takes `size` or `scale_factor`, exactly one of the two",
+                        operation = ttype
+                    )));
+                }
+                let taps: Vec<Vec<Vec<(usize, f64)>>> = (0..k)
+                    .map(|j| {
+                        (0..outs[j])
+                            .map(|o| interpolation_taps(&mode, o, lengths[j], outs[j], scales[j], align))
+                            .collect()
+                    })
+                    .collect();
+                let out_shape = [x.shape[..2].to_vec(), outs.clone()].concat();
+                let mut data = Vec::with_capacity(out_shape.iter().product());
+                for m in 0..out_shape.iter().product::<usize>() {
+                    let o = unravel(m, &out_shape);
+                    let per: Vec<&Vec<(usize, f64)>> = (0..k).map(|j| &taps[j][o[2 + j]]).collect();
+                    let counts: Vec<usize> = per.iter().map(|t| t.len()).collect();
+                    let mut acc = T::constant(0.0);
+                    for t in 0..counts.iter().product::<usize>() {
+                        let pick_ = unravel(t, &counts);
+                        let mut place = vec![o[0], o[1]];
+                        let mut weight = 1.0;
+                        for j in 0..k {
+                            let (i, w) = per[j][pick_[j]];
+                            place.push(i);
+                            weight *= w;
+                        }
+                        if weight != 0.0 {
+                            acc = acc
+                                .add(
+                                    &x.data[ravel(&place, &x.shape)]
+                                        .mul(&T::constant(weight))
+                                        .map_err(shape)?,
+                                )
+                                .map_err(shape)?;
+                        }
+                    }
+                    data.push(acc);
+                }
+                Ok(Tens { shape: out_shape, data })
+            }
+            "TtGridSample" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let g = self.operand(&need(ops.iter().find(|o| o.role == "TotGrid").cloned(), "TotGrid")?)?;
+                if x.shape.len() != 4 || g.shape.len() != 4 || g.shape[3] != 2 || g.shape[0] != x.shape[0] {
+                    return Err(shape(text!(
+                        "`${operation}`: the grid has shape ${shape}, not N × H × W × 2 with the batch of the operand",
+                        operation = ttype,
+                        shape = format!("{:?}", g.shape)
+                    )));
+                }
+                let choice = |prefix: &str, default: &str| {
+                    ops.iter()
+                        .find_map(|o| match &o.operand {
+                            Operand::Enum(e) if o.role == "TotEnumValue" && e.starts_with(prefix) => Some(e.clone()),
+                            _ => None,
+                        })
+                        .unwrap_or_else(|| default.into())
+                };
+                let (mode, padding) = (choice("Gsm", "GsmBilinear"), choice("Gpm", "GpmZeros"));
+                let align = self.setting(&ops, "GridAlignCorners", &ttype, id)? != 0.0;
+                let (n, c, h, w) = (x.shape[0], x.shape[1], x.shape[2], x.shape[3]);
+                let (ho, wo) = (g.shape[1], g.shape[2]);
+                let out_shape = vec![n, c, ho, wo];
+                let mut data = vec![T::constant(0.0); n * c * ho * wo];
+                for b in 0..n {
+                    for i in 0..ho {
+                        for j in 0..wo {
+                            let base = ((b * ho + i) * wo + j) * 2;
+                            let (gx, gy) = match (g.data[base].primal(), g.data[base + 1].primal()) {
+                                (Some(gx), Some(gy)) => (gx, gy),
+                                _ => {
+                                    return Err(shape(text!(
+                                        "the grid of grid_sample is data, not an expression of the unknowns"
+                                    )));
+                                }
+                            };
+                            let taps = grid_taps(gx, gy, w, h, &mode, &padding, align);
+                            for ch in 0..c {
+                                let mut acc = T::constant(0.0);
+                                for (tx, ty, wt) in &taps {
+                                    if *tx >= 0 && *ty >= 0 && (*tx as usize) < w && (*ty as usize) < h && *wt != 0.0 {
+                                        let v = &x.data[((b * c + ch) * h + *ty as usize) * w + *tx as usize];
+                                        acc = acc.add(&v.mul(&T::constant(*wt)).map_err(shape)?).map_err(shape)?;
+                                    }
+                                }
+                                data[((b * c + ch) * ho + i) * wo + j] = acc;
+                            }
+                        }
+                    }
                 }
                 Ok(Tens { shape: out_shape, data })
             }

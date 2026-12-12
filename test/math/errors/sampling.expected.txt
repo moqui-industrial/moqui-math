@@ -1,0 +1,9 @@
+M007 3:3 `BatchNorm`: `γ` has shape (2), not one value per channel (3)
+M007 4:3 `BatchNorm` takes `mean` and `var` both or neither
+M024 5:3 `GroupNorm` needs `groups`, as `GroupNorm(x; γ, β, groups = 2)`
+M007 6:3 `GroupNorm`: `groups = 2` does not divide the 3 channels
+M007 7:3 `interpolate` takes `size` or `scale_factor`, exactly one of the two
+M007 8:3 `interpolate`: this mode resamples 1 spatial axes, the operand has 2
+M006 9:32 `mode` of `interpolate` is "nearest", "nearest-exact", "linear", "bilinear", "bicubic" or "trilinear"
+M007 10:3 `grid_sample`: the grid has shape (1, 2, 3, 3), not N × H × W × 2 with the batch of the operand
+M007 11:3 `InstanceNorm` takes an operand with a batch axis, a channel axis and the spatial axes: at least 3 axes, not 1

@@ -397,7 +397,10 @@ fn infer_expr(
                 for ra in role_args {
                     infer_expr(&ra.value, scope, file, vocab, diags);
                     // `reduce = "amax"` is an enumeration operand, read by the lowering (Language.md 8.4, 2-bis d)
-                    if info.enum_id == "TtTensorScatterReduce" && ra.name.as_deref() == Some("reduce") {
+                    if crate::lower::STRING_CHOICES
+                        .iter()
+                        .any(|(t, c, _)| *t == info.enum_id && ra.name.as_deref() == Some(*c))
+                    {
                         continue;
                     }
                     let arg_sym = match &ra.value {

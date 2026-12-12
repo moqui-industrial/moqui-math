@@ -16,6 +16,9 @@ const INDEX: Slot = &["TotIndex"];
 const CONDITION: Slot = &["TotCondition"];
 const ENUM_VALUE: Slot = &["TotEnumValue"];
 const SOURCE: Slot = &["TotSource"];
+const RUNNING_MEAN: Slot = &["TotRunningMean"];
+const RUNNING_VAR: Slot = &["TotRunningVar"];
+const GRID: Slot = &["TotGrid"];
 const KERNEL: Slot = &["TotKernel", "TotKernelTensor", "TotKernelMatrix", "TotKernelVector"];
 const BIAS: Slot = &["TotBias", "TotBiasTensor", "TotBiasMatrix", "TotBiasVector"];
 
@@ -69,6 +72,10 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         }
         "TtTensorNonzero" => (&[SINGLE], &[]),
         "TtConv1d" | "TtConv2d" | "TtConv3d" => (&[SINGLE, KERNEL], &[BIAS, PARAMETER]),
+        "TtBatchNorm" => (&[SINGLE], &[KERNEL, BIAS, RUNNING_MEAN, RUNNING_VAR, PARAMETER]),
+        "TtGroupNorm" | "TtInstanceNorm" => (&[SINGLE], &[KERNEL, BIAS, PARAMETER]),
+        "TtUpsample" => (&[SINGLE], &[ENUM_VALUE, PARAMETER]),
+        "TtGridSample" => (&[SINGLE, GRID], &[ENUM_VALUE, PARAMETER]),
         "TtMaxPool1d"
         | "TtMaxPool2d"
         | "TtMaxPool3d"
@@ -294,7 +301,8 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
             };
             // `max(a, b, …)`: one TotSingle per argument (Language.md 8.4)
             let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat")
-                || *slot == INDEX && ty == "TtTensorIndexPut";
+                || *slot == INDEX && ty == "TtTensorIndexPut"
+                || *slot == ENUM_VALUE && ty == "TtGridSample";
             if seen.contains(slot) && *slot != PARAMETER && !many {
                 return Err(at(text!("role ${role} repeated", role = o.role)));
             }

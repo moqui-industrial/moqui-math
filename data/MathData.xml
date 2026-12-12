@@ -300,6 +300,12 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtBatchNorm" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Group Normalization parameters" enumId="PcGroupNorm" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtGroupNorm" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Instance Normalization parameters" enumId="PcInstanceNorm" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtInstanceNorm" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Interpolation parameters" enumId="PcUpsample" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtUpsample" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Grid sampling parameters" enumId="PcGridSample" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtGridSample" relatedEnumTypeId="TransformationType"/>
 
     <!-- Visualization parameter classes -->
     <moqui.basic.Enumeration description="Visualization defaults" enumId="PcVisualization" enumTypeId="ParameterClass"/>
@@ -581,27 +587,29 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="eps" parameterName="Batch Norm Epsilon"
         defaultValue="1e-5" minValue="0"
         description="Value added to the denominator for numerical stability in batch normalization."/>
-    <moqui.math.ParameterDef parameterDefId="BatchNormMomentum" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcBatchNorm"
-        purposeEnumId="PpMlHyperparameter" parameterCode="momentum" parameterName="Batch Norm Momentum"
-        defaultValue="0.1" minValue="0" maxValue="1"
-        description="Value used for running_mean and running_var computation."/>
-    <moqui.math.ParameterDef parameterDefId="BatchNormAffine" parameterTypeEnumId="PtNumberInteger" classEnumId="PcBatchNorm"
-        purposeEnumId="PpMlHyperparameter" parameterCode="affine" parameterName="Batch Norm Affine"
-        defaultValue="1" minValue="0" maxValue="1"
-        description="1: learnable affine parameters γ and β are used; 0: neither exists."/>
-    <moqui.math.ParameterDef parameterDefId="BatchNormTrackRunningStats" parameterTypeEnumId="PtNumberInteger" classEnumId="PcBatchNorm"
-        purposeEnumId="PpMlHyperparameter" parameterCode="trackRunningStats" parameterName="Track Running Stats"
-        defaultValue="1" minValue="0" maxValue="1"
-        description="1: tracks running mean and variance during training; 0: computes batch statistics."/>
 
     <moqui.math.ParameterDef parameterDefId="GroupNormEps" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcGroupNorm"
         purposeEnumId="PpMlHyperparameter" parameterCode="eps" parameterName="Group Norm Epsilon"
         defaultValue="1e-5" minValue="0"
         description="Value added to the denominator for numerical stability in group normalization."/>
-    <moqui.math.ParameterDef parameterDefId="GroupNormAffine" parameterTypeEnumId="PtNumberInteger" classEnumId="PcGroupNorm"
-        purposeEnumId="PpMlHyperparameter" parameterCode="affine" parameterName="Group Norm Affine"
-        defaultValue="1" minValue="0" maxValue="1"
-        description="1: learnable affine parameters γ and β are used; 0: neither exists."/>
+    <moqui.math.ParameterDef parameterDefId="GroupNormGroups" parameterTypeEnumId="PtNumberInteger" classEnumId="PcGroupNorm"
+        purposeEnumId="PpMlHyperparameter" parameterCode="groups" parameterName="Group Norm Groups" minValue="1"
+        description="The number of groups of channels; it divides the channels. torch.nn.functional.group_norm(num_groups)."/>
+    <moqui.math.ParameterDef parameterDefId="InstanceNormEps" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcInstanceNorm"
+        purposeEnumId="PpMlHyperparameter" parameterCode="eps" parameterName="Instance Norm Epsilon" defaultValue="1e-5" minValue="0"
+        description="Added to the variance before the square root. torch.nn.functional.instance_norm(eps=1e-05)."/>
+    <moqui.math.ParameterDef parameterDefId="UpsampleSize" parameterTypeEnumId="PtNumberInteger" classEnumId="PcUpsample"
+        purposeEnumId="PpMlHyperparameter" parameterCode="size" parameterName="Interpolation Size" minValue="1"
+        description="The output length of each spatial axis, one per axis or one for all; or scale_factor."/>
+    <moqui.math.ParameterDef parameterDefId="UpsampleScale" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcUpsample"
+        purposeEnumId="PpMlHyperparameter" parameterCode="scale_factor" parameterName="Interpolation Scale Factor" minValue="0"
+        description="The output length is the floor of the length times the factor, one per axis or one for all; or size."/>
+    <moqui.math.ParameterDef parameterDefId="UpsampleAlignCorners" parameterTypeEnumId="PtNumberInteger" classEnumId="PcUpsample"
+        purposeEnumId="PpMlHyperparameter" parameterCode="align_corners" parameterName="Interpolation Align Corners" defaultValue="0" minValue="0" maxValue="1"
+        description="1: the first and last elements of input and output fall on each other; 0: half-pixel centres."/>
+    <moqui.math.ParameterDef parameterDefId="GridAlignCorners" parameterTypeEnumId="PtNumberInteger" classEnumId="PcGridSample"
+        purposeEnumId="PpMlHyperparameter" parameterCode="align_corners" parameterName="Grid Sample Align Corners" defaultValue="0" minValue="0" maxValue="1"
+        description="1: -1 and 1 are the centres of the first and last elements; 0: their outer edges."/>
 
     <!-- Visualization and Rendering Defaults -->
     <moqui.math.ParameterDef parameterDefId="VizChartWidth" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgVisualization" classEnumId="PcVizChart"
@@ -869,6 +877,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtTensorElement" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Element of a tensor at a member of the set that indexes it"/>
     <moqui.basic.Enumeration description="Index: the member of a set that selects an element" enumId="TotIndex" enumCode="index" optionValue="index" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Condition: the boolean that chooses between the two sides (where)" enumId="TotCondition" enumCode="condition" optionValue="condition" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Running mean of a batch normalization, one value per channel" enumId="TotRunningMean" enumCode="mean" optionValue="μ" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Running variance of a batch normalization, one value per channel" enumId="TotRunningVar" enumCode="var" optionValue="var" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Grid of the points where grid_sample reads, from -1 to 1" enumId="TotGrid" enumCode="grid" optionValue="grid" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Source: the elements written, added or reduced at positions (scatter, index_put)" enumId="TotSource" enumCode="src" optionValue="values" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Index set: the space indexed by a set of the model, whose vectorSpaceEnumId is the group of its members" enumId="MmdpIndexSet" enumTypeId="MathModelDataPurpose"/>
 
@@ -975,6 +986,26 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtAdaptiveMaxPool1d" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="1D Adaptive Max Pooling"/>
     <moqui.basic.Enumeration enumId="TtAdaptiveMaxPool2d" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="2D Adaptive Max Pooling"/>
     <moqui.basic.Enumeration enumId="TtAdaptiveMaxPool3d" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="3D Adaptive Max Pooling"/>
+    <moqui.basic.Enumeration enumId="TtInstanceNorm" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Instance Normalization"/>
+    <moqui.basic.Enumeration enumId="TtUpsample" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Interpolation of the spatial axes (torch interpolate)"/>
+    <moqui.basic.Enumeration enumId="TtGridSample" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Sampling at the points of a grid (torch grid_sample)"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="TtInstanceNorm" enumId="TotKernelTensor" memberInfo="γ"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="TtInstanceNorm" enumId="TotBiasTensor" memberInfo="β"/>
+    <moqui.basic.EnumerationType enumTypeId="UpsampleMode" description="Interpolation of interpolate"/>
+    <moqui.basic.Enumeration enumId="UmNearest" enumCode="nearest" enumTypeId="UpsampleMode" description="Nearest"/>
+    <moqui.basic.Enumeration enumId="UmNearestExact" enumCode="nearest-exact" enumTypeId="UpsampleMode" description="Nearest exact"/>
+    <moqui.basic.Enumeration enumId="UmLinear" enumCode="linear" enumTypeId="UpsampleMode" description="Linear, one spatial axis"/>
+    <moqui.basic.Enumeration enumId="UmBilinear" enumCode="bilinear" enumTypeId="UpsampleMode" description="Bilinear, two spatial axes"/>
+    <moqui.basic.Enumeration enumId="UmBicubic" enumCode="bicubic" enumTypeId="UpsampleMode" description="Bicubic, two spatial axes"/>
+    <moqui.basic.Enumeration enumId="UmTrilinear" enumCode="trilinear" enumTypeId="UpsampleMode" description="Trilinear, three spatial axes"/>
+    <moqui.basic.EnumerationType enumTypeId="GridSampleMode" description="Interpolation of grid_sample"/>
+    <moqui.basic.Enumeration enumId="GsmBilinear" enumCode="bilinear" enumTypeId="GridSampleMode" description="Bilinear"/>
+    <moqui.basic.Enumeration enumId="GsmNearest" enumCode="nearest" enumTypeId="GridSampleMode" description="Nearest"/>
+    <moqui.basic.Enumeration enumId="GsmBicubic" enumCode="bicubic" enumTypeId="GridSampleMode" description="Bicubic"/>
+    <moqui.basic.EnumerationType enumTypeId="GridPaddingMode" description="Values outside the operand in grid_sample"/>
+    <moqui.basic.Enumeration enumId="GpmZeros" enumCode="zeros" enumTypeId="GridPaddingMode" description="Zeros"/>
+    <moqui.basic.Enumeration enumId="GpmBorder" enumCode="border" enumTypeId="GridPaddingMode" description="The border value"/>
+    <moqui.basic.Enumeration enumId="GpmReflection" enumCode="reflection" enumTypeId="GridPaddingMode" description="Reflected at the border"/>
     <moqui.basic.EnumerationType enumTypeId="ScatterReduceKind" description="Reduction of scatter_reduce"/>
     <moqui.basic.Enumeration enumId="SrkSum" enumCode="sum" enumTypeId="ScatterReduceKind" description="Sum"/>
     <moqui.basic.Enumeration enumId="SrkProd" enumCode="prod" enumTypeId="ScatterReduceKind" description="Product"/>

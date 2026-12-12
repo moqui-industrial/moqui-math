@@ -2986,17 +2986,12 @@ impl<'a> Lowerer<'a> {
         let mut given: Vec<String> = Vec::new();
         // roles are kept apart so their names outlive `args`
         for a in role_args {
-            // `reduce = "amax"`: the enumeration operand of scatter_reduce (Language.md 8.4, 2-bis d)
-            if ttype == "TtTensorScatterReduce" && a.name.as_deref() == Some("reduce") {
+            // `reduce = "amax"`, `mode = "bilinear"`: an enumeration operand (Language.md 8.4, 2-bis d and e)
+            if let Some((_, code, choices)) =
+                STRING_CHOICES.iter().find(|(t, c, _)| *t == ttype && a.name.as_deref() == Some(*c))
+            {
                 let kind = match &a.value {
-                    ExprAst::StringLit { value, .. } => match value.as_str() {
-                        "sum" => Some("SrkSum"),
-                        "prod" => Some("SrkProd"),
-                        "mean" => Some("SrkMean"),
-                        "amax" => Some("SrkAmax"),
-                        "amin" => Some("SrkAmin"),
-                        _ => None,
-                    },
+                    ExprAst::StringLit { value, .. } => choices.iter().find(|(n, _)| n == value).map(|(_, e)| *e),
                     _ => None,
                 };
                 match kind {
@@ -3010,9 +3005,16 @@ impl<'a> Lowerer<'a> {
                     )),
                     None => {
                         self.span = a.span;
+                        let names: Vec<String> = choices.iter().map(|(n, _)| format!("\"{n}\"")).collect();
+                        let (last, rest) = names.split_last().unwrap_or((&names[0], &[]));
                         self.error(
                             codes::UNKNOWN_ROLE,
-                            text!("`reduce` of `scatter_reduce` is \"sum\", \"prod\", \"mean\", \"amax\" or \"amin\""),
+                            text!(
+                                "`${parameter}` of `${operation}` is ${choices}",
+                                parameter = *code,
+                                operation = callee,
+                                choices = format!("{} or {last}", rest.join(", "))
+                            ),
                         );
                     }
                 }
@@ -3067,7 +3069,16 @@ impl<'a> Lowerer<'a> {
                         other => vec![other],
                     };
                     for item in items {
-                        let Some(x) = self.int_value(item).map(|x| x as f64) else {
+                        // a scale factor may be a fraction (2-bis e)
+                        let x = if p.code == "scale_factor" {
+                            match item {
+                                ExprAst::Ident { name, .. } => self.d().syms.get(name).and_then(|s| s.value),
+                                other => const_num(other),
+                            }
+                        } else {
+                            self.int_value(item).map(|x| x as f64)
+                        };
+                        let Some(x) = x else {
                             self.span = a.span;
                             self.error(
                                 codes::UNKNOWN_ROLE,
@@ -3191,8 +3202,9 @@ impl<'a> Lowerer<'a> {
         };
         let indexed = self.index_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
         let spatial = self.spatial_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
+        let sampled = self.sampling_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
         let (mut v, idx) = self.op(id, parent, &ttype, args);
-        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(reshaped).or(indexed).or(spatial) {
+        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(reshaped).or(indexed).or(spatial).or(sampled) {
             v.shape = shape;
         }
         (v, idx)
@@ -3252,6 +3264,53 @@ impl<'a> Lowerer<'a> {
             &values,
         );
         match rule {
+            Ok(out) => Some(out),
+            Err((code, message)) => {
+                if check {
+                    self.error(code, message);
+                }
+                None
+            }
+        }
+    }
+
+    /// What a normalization, an interpolation or a grid sampling needs (`M024`, `M007`) and its result's shape
+    /// (Language.md 8.4, 2-bis e).
+    fn sampling_function(
+        &mut self,
+        callee: &str,
+        ttype: &str,
+        shape: &[Dim],
+        args: &[(&str, Arg<'_>)],
+        check: bool,
+    ) -> Option<Vec<Dim>> {
+        if !matches!(ttype, "TtBatchNorm" | "TtGroupNorm" | "TtInstanceNorm" | "TtUpsample" | "TtGridSample") {
+            return None;
+        }
+        let values = |def: &str| -> Vec<f64> {
+            args.iter()
+                .filter_map(|(r, a)| match a {
+                    Arg::Param(d, v) if *r == "TotParameter" && d == def => Some(*v),
+                    _ => None,
+                })
+                .collect()
+        };
+        let role_shape = |this: &Self, role: &str| {
+            args.iter().find_map(|(r, a)| match a {
+                Arg::Expr(e) if r.starts_with(role) => Some(this.shape_of(e)),
+                _ => None,
+            })
+        };
+        let choice = args.iter().find_map(|(r, a)| match a {
+            Arg::Fixed(Val { opd: Opd::Enum(e), .. }) if *r == "TotEnumValue" && e.starts_with("Um") => Some(e.clone()),
+            _ => None,
+        });
+        let roles: Vec<(String, Option<Vec<Dim>>)> = ["TotKernel", "TotBias", "TotRunningMean", "TotRunningVar", "TotGrid"]
+            .iter()
+            .map(|r| (r.to_string(), role_shape(self, r)))
+            .collect();
+        let of = |role: &str| roles.iter().find(|(r, _)| r == role).and_then(|(_, s)| s.clone());
+        match sampling_rule(callee, ttype, shape, &of, choice.as_deref(), &values) {
             Ok(out) => Some(out),
             Err((code, message)) => {
                 if check {
@@ -5943,7 +6002,182 @@ fn spatial_rule(
     }
 }
 
-const LIST_PARAMETERS: &[&str] = &["shape", "repeats", "dims", "pad", "stride", "padding", "dilation", "kernel_size", "output_size"];
+/// The result's shape of a normalization, an interpolation or a grid sampling, or the code and message of what does
+/// not fit (Language.md 8.4, 2-bis e).
+fn sampling_rule(
+    callee: &str,
+    ttype: &str,
+    shape: &[Dim],
+    role: &dyn Fn(&str) -> Option<Vec<Dim>>,
+    mode: Option<&str>,
+    values: &dyn Fn(&str) -> Vec<f64>,
+) -> Result<Vec<Dim>, (&'static str, Text)> {
+    let fit = |m: Text| (codes::INVALID_INDEX, m);
+    let needs = |parameter: &str, example: &str| {
+        (
+            codes::SECOND_DATA_ARGUMENT,
+            text!("`${operation}` needs `${parameter}`, as `${example}`", operation = callee, parameter, example),
+        )
+    };
+    let rank = shape.len();
+    let least = match ttype {
+        "TtInstanceNorm" | "TtUpsample" => 3,
+        "TtGridSample" => 4,
+        _ => 2,
+    };
+    let most = match ttype {
+        "TtUpsample" => 5,
+        "TtGridSample" => 4,
+        _ => usize::MAX,
+    };
+    if rank < least && most == usize::MAX {
+        return Err(fit(text!(
+            "`${operation}` takes an operand with a batch axis, a channel axis and the spatial axes: at least ${least} axes, not ${rank}",
+            operation = callee,
+            least,
+            rank
+        )));
+    }
+    if rank < least || rank > most {
+        return Err(fit(text!(
+            "`${operation}` takes an operand with a batch axis, a channel axis and the spatial axes: ${least} to ${most} axes, not ${rank}",
+            operation = callee,
+            least,
+            most,
+            rank
+        )));
+    }
+    let channels = shape[1].size();
+    match ttype {
+        "TtBatchNorm" | "TtGroupNorm" | "TtInstanceNorm" => {
+            for (r, code) in [("TotKernel", "γ"), ("TotBias", "β"), ("TotRunningMean", "mean"), ("TotRunningVar", "var")] {
+                if let Some(s) = role(r)
+                    && (s.len() != 1 || (channels >= 0 && s[0].size() >= 0 && s[0].size() != channels))
+                {
+                    return Err(fit(text!(
+                        "`${operation}`: `${role}` has shape ${shape}, not one value per channel (${count})",
+                        operation = callee,
+                        role = code,
+                        shape = format!("({})", s.iter().map(Dim::label).collect::<Vec<_>>().join(", ")),
+                        count = shape[1].label()
+                    )));
+                }
+            }
+            if role("TotRunningMean").is_some() != role("TotRunningVar").is_some() {
+                return Err(fit(text!("`${operation}` takes `mean` and `var` both or neither", operation = callee)));
+            }
+            if ttype == "TtGroupNorm" {
+                let groups = values("GroupNormGroups").first().copied().ok_or_else(|| needs("groups", "GroupNorm(x; γ, β, groups = 2)"))?;
+                if groups < 1.0 || (channels >= 0 && channels % groups as i64 != 0) {
+                    return Err(fit(text!(
+                        "`${operation}`: `groups = ${groups}` does not divide the ${count} channels",
+                        operation = callee,
+                        groups,
+                        count = shape[1].label()
+                    )));
+                }
+            }
+            Ok(shape.to_vec())
+        }
+        "TtUpsample" => {
+            let k = rank - 2;
+            let wants = match mode {
+                Some("UmLinear") => Some(1),
+                Some("UmBilinear") | Some("UmBicubic") => Some(2),
+                Some("UmTrilinear") => Some(3),
+                _ => None,
+            };
+            if let Some(w) = wants
+                && w != k
+            {
+                return Err(fit(text!(
+                    "`${operation}`: this mode resamples ${want} spatial axes, the operand has ${k}",
+                    operation = callee,
+                    want = w,
+                    k
+                )));
+            }
+            let (size, scale) = (values("UpsampleSize"), values("UpsampleScale"));
+            let per_axis = |v: Vec<f64>, code: &str| -> Result<Vec<f64>, (&'static str, Text)> {
+                match v.len() {
+                    1 => Ok(vec![v[0]; k]),
+                    n if n == k => Ok(v),
+                    n => Err(fit(text!(
+                        "`${parameter}` of `${operation}` takes one value or ${k}, one per spatial axis, not ${count}",
+                        parameter = code,
+                        operation = callee,
+                        k,
+                        count = n
+                    ))),
+                }
+            };
+            let mut out = shape[..2].to_vec();
+            match (size.is_empty(), scale.is_empty()) {
+                (false, true) => out.extend(per_axis(size, "size")?.into_iter().map(|n| Dim::N(n as i64))),
+                (true, false) => {
+                    for (j, s) in per_axis(scale, "scale_factor")?.into_iter().enumerate() {
+                        let l = shape[2 + j].size();
+                        out.push(Dim::N(if l < 0 { -1 } else { (l as f64 * s).floor() as i64 }));
+                    }
+                }
+                _ => {
+                    return Err(fit(text!(
+                        "`${operation}` takes `size` or `scale_factor`, exactly one of the two",
+                        operation = callee
+                    )));
+                }
+            }
+            if let Some(j) = out[2..].iter().position(|d| d.size() == 0) {
+                return Err(fit(text!(
+                    "`${operation}`: axis ${axis} would have no element",
+                    operation = callee,
+                    axis = j + 3
+                )));
+            }
+            Ok(out)
+        }
+        _ => {
+            let grid = role("TotGrid").ok_or_else(|| needs("grid", "grid_sample(x; grid = G)"))?;
+            let fits = grid.len() == 4
+                && grid[3].size() == 2
+                && (grid[0].size() < 0 || shape[0].size() < 0 || grid[0].size() == shape[0].size());
+            if !fits {
+                return Err(fit(text!(
+                    "`${operation}`: the grid has shape ${shape}, not N × H × W × 2 with the batch of the operand",
+                    operation = callee,
+                    shape = format!("({})", grid.iter().map(Dim::label).collect::<Vec<_>>().join(", "))
+                )));
+            }
+            Ok(vec![shape[0].clone(), shape[1].clone(), grid[1].clone(), grid[2].clone()])
+        }
+    }
+}
+
+/// The names a setting takes as a string, each the enumeration it is held as (Language.md 8.4, 2-bis d and e).
+pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
+    (
+        "TtTensorScatterReduce",
+        "reduce",
+        &[("sum", "SrkSum"), ("prod", "SrkProd"), ("mean", "SrkMean"), ("amax", "SrkAmax"), ("amin", "SrkAmin")],
+    ),
+    (
+        "TtUpsample",
+        "mode",
+        &[
+            ("nearest", "UmNearest"),
+            ("nearest-exact", "UmNearestExact"),
+            ("linear", "UmLinear"),
+            ("bilinear", "UmBilinear"),
+            ("bicubic", "UmBicubic"),
+            ("trilinear", "UmTrilinear"),
+        ],
+    ),
+    ("TtGridSample", "mode", &[("bilinear", "GsmBilinear"), ("nearest", "GsmNearest"), ("bicubic", "GsmBicubic")]),
+    ("TtGridSample", "padding_mode", &[("zeros", "GpmZeros"), ("border", "GpmBorder"), ("reflection", "GpmReflection")]),
+];
+
+const LIST_PARAMETERS: &[&str] =
+    &["shape", "repeats", "dims", "pad", "stride", "padding", "dilation", "kernel_size", "output_size", "size", "scale_factor"];
 
 fn axis_of(dim: f64, rank: usize) -> Option<usize> {
     let r = rank as f64;
