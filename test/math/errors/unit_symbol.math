@@ -1,0 +1,6 @@
+definition UnitSymbol : LinearAlgebra, Analysis
+  let A ∈ ℝ^{2×2}
+  b ≔ 2 A
+  c ≔ A + 3 A
+  d ≔ 2 · A
+  e ≔ 2 m

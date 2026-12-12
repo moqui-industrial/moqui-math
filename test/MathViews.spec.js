@@ -107,10 +107,10 @@ feature("matrix projections expose derived indices and one aggregate trace", {
         components[1].diffIndex == -1
         components[1].sumIndex == 1
         traces.length == 1
-        traces[0].traceValue.eq(5)
+        Number(traces[0].traceValue) == 5
         vectorized.map(row => Number(row.dimensionIndex)).join(",") == "0,1,3"
-        reciprocal.recipRealValue.eq(0.5)
-        reciprocal.recipImaginaryValue.eq(0)
+        Number(reciprocal.recipRealValue) == 0.5
+        Number(reciprocal.recipImaginaryValue) == 0
     }
 })
 
@@ -138,7 +138,7 @@ feature("tensor projections filter axes and preserve row-major integer indices",
         rows.mode0.map(row => Number(row.colIndex)).join(",") == "0,1,2,0,1,2"
         rows.mode1.map(row => Number(row.rowIndex)).join(",") == "0,1,2,0,1,2"
         rows.mode1.map(row => Number(row.colIndex)).join(",") == "0,0,0,1,1,1"
-        rows.reciprocal[0].recipRealValue.eq(1)
-        rows.reciprocal[0].recipImagValue.eq(0)
+        Number(rows.reciprocal[0].recipRealValue) == 1
+        Number(rows.reciprocal[0].recipImagValue) == 0
     }
 })

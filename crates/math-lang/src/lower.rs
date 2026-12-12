@@ -1247,8 +1247,31 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// `2 A` reads as 2 amperes; when a name of the unit is also a symbol of the definition the literal could be the
+    /// product as well, so it is refused (§2.3).
+    fn unit_is_symbol(&mut self, value: f64, unit: &str) -> bool {
+        let clash = unit
+            .split(['·', '/'])
+            .map(|p| p.split('^').next().unwrap_or(p).trim_end_matches(['²', '³']))
+            .find(|n| self.d().syms.contains_key(*n))
+            .map(str::to_string);
+        if let Some(name) = &clash {
+            self.error(
+                codes::UNIT_IS_SYMBOL,
+                text!(
+                    "`${value} ${unit}` reads as ${value} with the unit `${unit}`, but `${name}` is also a symbol of the definition: write `${value} · ${name}` for the product, or rename the symbol",
+                    value = fmt_num(value),
+                    unit,
+                    name
+                ),
+            );
+        }
+        clash.is_some()
+    }
+
     fn value_decl(&mut self, name: &str, expr: &ExprAst, purpose: &str) {
         match expr {
+            ExprAst::Number { value, unit, .. } if unit.as_deref().is_some_and(|u| self.unit_is_symbol(*value, u)) => {}
             ExprAst::Number { value, unit, .. } => {
                 let ptype = if value.fract() == 0.0 {
                     "PtNumberInteger"
@@ -2281,7 +2304,12 @@ impl<'a> Lowerer<'a> {
             return self.node(&product, id, parent);
         }
         match e {
-            ExprAst::Number { value, .. } => (Val::lit(*value), None),
+            ExprAst::Number { value, unit, .. } => {
+                if let Some(u) = unit {
+                    self.unit_is_symbol(*value, u);
+                }
+                (Val::lit(*value), None)
+            }
             ExprAst::Unary {
                 op: UnOp::Neg, expr, ..
             } if const_num(expr).is_some() => (Val::lit(-const_num(expr).unwrap_or(0.0)), None),

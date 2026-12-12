@@ -33,6 +33,9 @@ No imperative loops (`for`, `while`), imperative conditionals (`if ... { ... }`)
 ### 2.3 Numbers, Units, and Strings
 - Numeric literals: integers (`42`), decimals (`0.12`), scientific notation (`1e-5`, `1.5e+3`), and Unicode superscript exponents (`10⁻⁵` ≡ `1e-5`, `10⁻⁶` ≡ `1e-6`).
 - Optional SI/Moqui unit suffix after a numeric literal or domain (e.g. `rad/s`, `m`, `s`, `m²/s`, `kg/m³`, `USD`).
+  A unit name that is also a symbol of the definition makes the literal ambiguous: with `let A ∈ ℝ^{2×2}`,
+  `b ≔ 2 A` could be 2 amperes or twice A, so it is M031. Write `2 · A` (or `2*A`) for the product, or rename
+  the symbol.
 - Strings: double-quoted `"..."` with standard escapes (`\"`, `\\`, `\n`).
 
 ### 2.4 ASCII Aliases
@@ -234,6 +237,7 @@ From lowest to highest precedence:
 | `M028` | A `.safetensors` file loaded without the name of its tensor (`W ← "model.safetensors"["name"]`), or a tensor name after a file that is not `.safetensors` |
 | `M029` | A setting of `with` that is not an engine setting (a `ParameterDef` of class `PcEngine` or under it), that belongs to another engine than the one of the model's method, that is given twice, that is not a number for a numeric setting, not a whole number for an integer one, or outside its `minValue`/`maxValue`, or that is not one of the choices of a `PtEnumeration` setting |
 | `M030` | A boolean where a number is wanted (`x · (x > 0)`, `exp(m)`, `where` with a boolean on one side and a number on the other) or a number where a boolean is wanted (`where(x, a, b)`, `¬x` inside an expression, `logical_and(x, y)`): a boolean is a type of its own (2-bis b); `𝟙(m)` makes a number of it, `x ≠ 0` a boolean of a number |
+| `M031` | A number's unit is also a symbol of the definition (`b ≔ 2 A` with `A` declared): it could be the unit or the product; write `2 · A` for the product, or rename the symbol |
 
 ### 6.1 Messages and their language
 

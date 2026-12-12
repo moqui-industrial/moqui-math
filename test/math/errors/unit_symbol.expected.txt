@@ -1,0 +1,2 @@
+M031 3:3 `2 A` reads as 2 with the unit `A`, but `A` is also a symbol of the definition: write `2 · A` for the product, or rename the symbol
+M031 4:3 `3 A` reads as 3 with the unit `A`, but `A` is also a symbol of the definition: write `3 · A` for the product, or rename the symbol

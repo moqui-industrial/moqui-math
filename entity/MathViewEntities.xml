@@ -156,7 +156,7 @@ along with this software (see the LICENSE.md file). If not, see
             <exclude field="colIndex"/></alias-all>
         <alias entity-alias="MC" name="rowIndex" field="colIndex"/>
         <alias entity-alias="MC" name="colIndex" field="rowIndex"/>
-        <alias name="imaginaryConjValue" type="number-decimal">
+        <alias name="imaginaryConjValue" type="number-float">
             <complex-alias expression="-MC.IMAGINARY_VALUE"/>
         </alias>
     </view-entity> 
@@ -206,18 +206,18 @@ along with this software (see the LICENSE.md file). If not, see
 
         <alias-all entity-alias="M"/>
         <alias-all entity-alias="MC"><exclude field="matrixId"/></alias-all>
-        <alias name="den" type="number-decimal">
+        <alias name="den" type="number-float">
             <complex-alias expression="(MC.REAL_VALUE * MC.REAL_VALUE)
                 + (COALESCE(MC.IMAGINARY_VALUE, 0) * COALESCE(MC.IMAGINARY_VALUE, 0))"/>
         </alias>
-        <alias name="recipRealValue" type="number-decimal">
+        <alias name="recipRealValue" type="number-float">
             <case><when expression="(MC.REAL_VALUE * MC.REAL_VALUE)
                     + (COALESCE(MC.IMAGINARY_VALUE, 0) * COALESCE(MC.IMAGINARY_VALUE, 0)) &lt;&gt; 0">
                 <complex-alias expression="MC.REAL_VALUE / ((MC.REAL_VALUE * MC.REAL_VALUE)
                     + (COALESCE(MC.IMAGINARY_VALUE, 0) * COALESCE(MC.IMAGINARY_VALUE, 0)))"/>
             </when><else><complex-alias expression="0"/></else></case>
         </alias>
-        <alias name="recipImaginaryValue" type="number-decimal">
+        <alias name="recipImaginaryValue" type="number-float">
             <case><when expression="(MC.REAL_VALUE * MC.REAL_VALUE)
                     + (COALESCE(MC.IMAGINARY_VALUE, 0) * COALESCE(MC.IMAGINARY_VALUE, 0)) &lt;&gt; 0">
                 <complex-alias expression="-COALESCE(MC.IMAGINARY_VALUE, 0) / ((MC.REAL_VALUE * MC.REAL_VALUE)
@@ -358,18 +358,18 @@ along with this software (see the LICENSE.md file). If not, see
           
         <alias-all entity-alias="T"/>
         <alias-all entity-alias="TE"><exclude field="tensorId"/></alias-all>
-        <alias name="den" type="number-decimal">
+        <alias name="den" type="number-float">
             <complex-alias expression="(TE.REAL_VALUE * TE.REAL_VALUE)
                 + (COALESCE(TE.IMAGINARY_VALUE, 0) * COALESCE(TE.IMAGINARY_VALUE, 0))"/>
         </alias>
-        <alias name="recipRealValue" type="number-decimal">
+        <alias name="recipRealValue" type="number-float">
             <case><when expression="(TE.REAL_VALUE * TE.REAL_VALUE)
                     + (COALESCE(TE.IMAGINARY_VALUE, 0) * COALESCE(TE.IMAGINARY_VALUE, 0)) &lt;&gt; 0">
                 <complex-alias expression="TE.REAL_VALUE / ((TE.REAL_VALUE * TE.REAL_VALUE)
                     + (COALESCE(TE.IMAGINARY_VALUE, 0) * COALESCE(TE.IMAGINARY_VALUE, 0)))"/>
             </when><else><complex-alias expression="0"/></else></case>
         </alias>
-        <alias name="recipImagValue" type="number-decimal">
+        <alias name="recipImagValue" type="number-float">
             <case><when expression="(TE.REAL_VALUE * TE.REAL_VALUE)
                     + (COALESCE(TE.IMAGINARY_VALUE, 0) * COALESCE(TE.IMAGINARY_VALUE, 0)) &lt;&gt; 0">
                 <complex-alias expression="-COALESCE(TE.IMAGINARY_VALUE, 0) / ((TE.REAL_VALUE * TE.REAL_VALUE)

@@ -203,7 +203,7 @@ feature("a replace of Plan leaves the constants of Plan_B, whose ids begin with 
     then({ r, k, b }) {
         Math.abs(r.results.objective - 5) < 1e-6
         k != null
-        k.numericValue.toNumber() == 3
+        Number(k.numericValue) == 3
         Math.abs(b.results.objective - 3) < 1e-6
     }
 })

@@ -126,9 +126,9 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="parameterName" type="text-short" not-null="true"/>
         <field name="description" type="text-long"/>
         <field name="hasValue" type="text-indicator"/>
-        <field name="minValue" type="number-decimal"/>
-        <field name="maxValue" type="number-decimal"/>
-        <field name="defaultValue" type="number-decimal"/>
+        <field name="minValue" type="number-float"/>
+        <field name="maxValue" type="number-float"/>
+        <field name="defaultValue" type="number-float"/>
         <field name="defaultTextValue" type="text-medium"/>
         <field name="defaultEnumId" type="id"/>
 
@@ -264,7 +264,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <field name="parameterUomId" type="id">
             <description>Unit of measure for the parameter value.</description></field>
-        <field name="numericValue" type="number-decimal"/>
+        <field name="numericValue" type="number-float"/>
         <field name="symbolicValue" type="text-medium"/>
         <field name="parameterEnumId" type="id">
             <description>The parameter actual enumerative value.
@@ -324,7 +324,7 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="sequenceNum" type="number-integer" not-null="true"/>
         <field name="observedDate" type="date-time" default="ec.user.nowTimestamp" not-null="true"/>
 
-        <field name="numericValue" type="number-decimal"/>
+        <field name="numericValue" type="number-float"/>
         <field name="symbolicValue" type="text-short"/>
         <field name="parameterEnumId" type="id"/>
 
@@ -355,7 +355,7 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="description" type="text-long"/>
         <field name="dimension" type="number-integer">
             <description>Vector dimension.</description></field>
-        <field name="magnitude" type="number-decimal">
+        <field name="magnitude" type="number-float">
             <description>Magnitude of the vector. The magnitude (length) of the vector is calculated
                 by the square root of the sum of the squares of its components.</description></field>
         <!-- Cache for fast IO or processing -->
@@ -440,13 +440,13 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="parentComponentId" type="id">
             <description>Link to the canonical component if this is derived from it.</description></field>
         <field name="componentTypeEnumId" type="id"/>
-        <field name="projection" type="number-decimal">
+        <field name="projection" type="number-float">
             <description>Directional projection is the orthogonal projection of the vector onto a particular axis or basis vector. Only valid for numerical vector.</description></field>
-        <field name="rejection" type="number-decimal">
+        <field name="rejection" type="number-float">
             <description>Directional rejection is the perpendicular projection of the vector with respect to a particular axis or basis vector. Only valid for numerical vector.</description></field>
 
-        <field name="realValue" type="number-decimal"/>
-        <field name="imaginaryValue" type="number-decimal"/>
+        <field name="realValue" type="number-float"/>
+        <field name="imaginaryValue" type="number-float"/>
         <field name="symbolicValue" type="text-short"/>
 
         <relationship type="one" related="moqui.math.Vector" short-alias="vector"/>
@@ -531,14 +531,14 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="cols" type="number-integer" not-null="true"/>
         <field name="rank" type="number-integer">
             <description>The rank of a matrix A is the dimension of the vector space generated (or spanned) by its columns.</description></field>
-        <field name="determinant" type="number-decimal">
+        <field name="determinant" type="number-float">
             <description>The determinant of a square matrix. Its value characterizes some properties of the matrix and the linear map represented, on a given basis, by the matrix.
                 In particular, the determinant is nonzero if and only if the matrix is invertible and the corresponding linear map is an isomorphism.
                 In geometry it is the signed n-dimensional volume of a n-dimensional parallelepiped.</description></field>
-        <field name="trace" type="number-decimal">
+        <field name="trace" type="number-float">
             <description>The trace of a square matrix is defined to be the sum of elements on the main diagonal (from the upper left to the lower right) of the matrix. 
                 The trace is only defined for a square matrix (n × n).</description></field>
-        <field name="conditionNumber" type="number-decimal">
+        <field name="conditionNumber" type="number-float">
             <description>The condition number of the numerical stability
                 of the linear system AX = B with respect to a matrix norm.
                 See conditionNormEnumId</description></field>
@@ -645,8 +645,8 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="parentComponentId" type="id"/>
         <field name="componentTypeEnumId" type="id"/>
  
-        <field name="realValue" type="number-decimal"/>
-        <field name="imaginaryValue" type="number-decimal"/>
+        <field name="realValue" type="number-float"/>
+        <field name="imaginaryValue" type="number-float"/>
         <field name="symbolicValue" type="text-short"/>
 
         <relationship type="one" related="moqui.math.Matrix" short-alias="matrix"/>
@@ -727,13 +727,13 @@ along with this software (see the LICENSE.md file). If not, see
                 The strides field is a pre-computed helper in the format [stride0, stride1, stride2, etc.].</description></field>
         <field name="nnz" type="number-integer">
             <description>Cached count of stored non-zero sparse entries (sparse tensors only).</description></field>
-        <field name="frobeniusNorm" type="number-decimal">
+        <field name="frobeniusNorm" type="number-float">
             <description>The Frobenius norm of any finite-order tensor measures its size by treating
                 all entries as one long vector and taking the usual Euclidean 2-norm.
                 Update only for frozen tensors.</description></field>
 
         <!-- Default fill value for sparse / chunked back-ends -->
-        <field name="fillValueReal" type="number-decimal"/>
+        <field name="fillValueReal" type="number-float"/>
         <field name="fillValueSymbolic" type="text-short"/>
 
         <!-- StorageType: how/where the bytes are persisted.
@@ -949,8 +949,8 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="refPkPrimaryValue"  type="text-medium"/>
         <field name="refPkSecondaryValue" type="text-medium"/>
         <field name="label" type="text-short"/>
-        <field name="domainMin" type="number-decimal"/>
-        <field name="domainMax" type="number-decimal"/>
+        <field name="domainMin" type="number-float"/>
+        <field name="domainMax" type="number-float"/>
         <field name="uomId" type="id"/>
 
         <relationship type="one" related="moqui.math.Tensor" short-alias="tensor"/>
@@ -997,8 +997,8 @@ along with this software (see the LICENSE.md file). If not, see
             <description>Optional readable indices. JSON array with explicit coordinate, useful for debugging.
                 Matches Google TensorStore schema.</description></field>
 
-        <field name="realValue" type="number-decimal"/>
-        <field name="imaginaryValue" type="number-decimal"/>
+        <field name="realValue" type="number-float"/>
+        <field name="imaginaryValue" type="number-float"/>
         <field name="symbolicValue" type="text-short"/>
 
         <relationship type="one" related="moqui.math.Tensor" short-alias="tensor"/>
@@ -1526,8 +1526,8 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="diagMatrixId" type="id"/>
         <field name="rightMatrixId" type="id"/>
         <field name="rankApproximation" type="number-integer"/>
-        <field name="explainedVariance" type="number-decimal"/>
-        <field name="fitError" type="number-decimal"/>
+        <field name="explainedVariance" type="number-float"/>
+        <field name="fitError" type="number-float"/>
 
         <relationship type="one" related="moqui.math.Transformation" short-alias="transformation">
             <key-map field-name="transformationId"/></relationship>
@@ -1576,8 +1576,8 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="sourceTensorId" type="id" not-null="true"/>
         <!-- Quality metrics -->
         <field name="targetRank" type="number-integer"/>
-        <field name="fitError" type="number-decimal"/>
-        <field name="explainedVariance" type="number-decimal"/>
+        <field name="fitError" type="number-float"/>
+        <field name="explainedVariance" type="number-float"/>
         <field name="description" type="text-medium"/>
 
         <relationship type="one" related="moqui.math.Transformation" short-alias="transformation"/>
@@ -1619,7 +1619,7 @@ along with this software (see the LICENSE.md file). If not, see
                 It must match the norm order.</description></field>
         <field name="keepDimensions" type="text-indicator" default="'N'">
             <description>whether the output tensors have dimensions retained or not.</description></field>
-        <field name="normValue" type="number-decimal" not-null="true"/>
+        <field name="normValue" type="number-float" not-null="true"/>
 
         <relationship type="one" related="moqui.math.Transformation" short-alias="transformation"/>
         <relationship type="one" title="NormDomain" related="moqui.basic.Enumeration" short-alias="domain">
@@ -1730,7 +1730,7 @@ along with this software (see the LICENSE.md file). If not, see
             <description>Transformation approximated by this function (optional).
                 Leave empty when the map is unknown or empirical.</description></field>
         <!-- Error contract -->
-        <field name="maxRelativeError" type="number-decimal">
+        <field name="maxRelativeError" type="number-float">
             <description>Maximum relative error between the numeric function
                 and the reference Transformation (e.g.: ‖f_num−f_exact‖/‖f_exact‖ or others norm).</description></field>
         <field name="errorMatrixId" type="id">
@@ -2420,25 +2420,25 @@ along with this software (see the LICENSE.md file). If not, see
         <description>Simple performance counters recorded at the end of a run.</description>
         <field name="mathModelPerfId" type="id" is-pk="true"/>
         <field name="mathModelRunId" type="id" not-null="true"/>
-        <field name="totalDurationSec" type="number-decimal"/>
-        <field name="inferenceLatencyMs" type="number-decimal"/>
-        <field name="cpuSeconds" type="number-decimal"/>
-        <field name="gpuSeconds" type="number-decimal"/>
-        <field name="memoryPeakMb" type="number-decimal"/>
+        <field name="totalDurationSec" type="number-float"/>
+        <field name="inferenceLatencyMs" type="number-float"/>
+        <field name="cpuSeconds" type="number-float"/>
+        <field name="gpuSeconds" type="number-float"/>
+        <field name="memoryPeakMb" type="number-float"/>
         <field name="solverIterations" type="number-integer"/>
         <!-- Deep-learning and HPC-friendly performance counters -->
         <field name="epochs" type="number-integer"/>
         <field name="totalBatches" type="number-integer"/>
-        <field name="trainLossFinal" type="number-decimal"/>
-        <field name="valLossFinal" type="number-decimal"/>
-        <field name="top1Accuracy" type="number-decimal"/>
-        <field name="top5Accuracy" type="number-decimal"/>
-        <field name="f1Score" type="number-decimal"/>
-        <field name="rocAuc" type="number-decimal"/>
+        <field name="trainLossFinal" type="number-float"/>
+        <field name="valLossFinal" type="number-float"/>
+        <field name="top1Accuracy" type="number-float"/>
+        <field name="top5Accuracy" type="number-float"/>
+        <field name="f1Score" type="number-float"/>
+        <field name="rocAuc" type="number-float"/>
         <field name="paramCount" type="number-integer"/>
-        <field name="theoreticalFlops" type="number-decimal"/>
-        <field name="throughputSamplesSec" type="number-decimal"/>
-        <field name="gpuMemoryPeakMb" type="number-decimal"/>
+        <field name="theoreticalFlops" type="number-float"/>
+        <field name="throughputSamplesSec" type="number-float"/>
+        <field name="gpuMemoryPeakMb" type="number-float"/>
 
         <relationship type="one" related="moqui.math.MathModelRun" short-alias="run"/>
     </entity>
@@ -3492,9 +3492,9 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="isLoop" type="text-indicator">
             <description>A loop is an edge that joins a vertex to itself.</description></field>
         <field name="label" type="text-short"/>
-        <field name="length" type="number-decimal">
+        <field name="length" type="number-float">
             <description>Precomputed geometric length or measure of the edge.</description></field>
-        <field name="weight" type="number-decimal">
+        <field name="weight" type="number-float">
             <description>Optional weight or cost associated with this edge.</description></field>
         <!-- the state of the element (generic): proposed, validated or withdrawn (MathElementStatus), when it holds, and where it
              comes from (MathSource: a person, a document, a generator, an agent, a measure); empty for an element that
@@ -3632,9 +3632,9 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="boundingBoxMinVectorId" type="id"/>
         <field name="boundingBoxMaxVectorId" type="id"/>
         <field name="centroidVectorId" type="id"/>
-        <field name="totalCellMeasure" type="number-decimal">
+        <field name="totalCellMeasure" type="number-float">
             <description>Total measure of all k-cells depending on their dimension (length, area, volume, etc.)</description></field>
-        <field name="characteristicSize" type="number-decimal"/>
+        <field name="characteristicSize" type="number-float"/>
 
         <!-- Cache for fast IO or processing -->
         <field name="topology" type="text-very-long"/>
@@ -3731,31 +3731,31 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- Core Metrics -->
         <field name="totalKCells" type="number-integer"/>
-        <field name="shapeAspectRatioMin" type="number-decimal"/>
-        <field name="shapeAspectRatioMax" type="number-decimal"/>
-        <field name="shapeAspectRatioAvg" type="number-decimal"/>
-        <field name="shapeAspectRatioStdDev" type="number-decimal"/>
-        <field name="shapeAspectRatioVariance" type="number-decimal"/>
-        <field name="edgeLengthRatioMin" type="number-decimal"/>
-        <field name="edgeLengthRatioMax" type="number-decimal"/>
-        <field name="edgeLengthRatioAvg" type="number-decimal"/>
-        <field name="edgeLengthRatioStdDev" type="number-decimal"/>
-        <field name="edgeLengthRatioVariance" type="number-decimal"/>
-        <field name="cellMeasureRatioMin" type="number-decimal"/>
-        <field name="cellMeasureRatioMax" type="number-decimal"/>
-        <field name="cellMeasureRatioAvg" type="number-decimal"/>
-        <field name="cellMeasureRatioStdDev" type="number-decimal"/>
-        <field name="cellMeasureRatioVariance" type="number-decimal"/>
-        <field name="cellNonOrthogonalityMin" type="number-decimal"/>
-        <field name="cellNonOrthogonalityMax" type="number-decimal"/>
-        <field name="cellNonOrthogonalityAvg" type="number-decimal"/>
-        <field name="cellNonOrthogonalityStdDev" type="number-decimal"/>
-        <field name="cellNonOrthogonalityVariance" type="number-decimal"/>
-        <field name="skewnessMin" type="number-decimal"/>
-        <field name="skewnessMax" type="number-decimal"/>
-        <field name="skewnessAvg" type="number-decimal"/>
-        <field name="skewnessStdDev" type="number-decimal"/>
-        <field name="skewnessVariance" type="number-decimal"/>
+        <field name="shapeAspectRatioMin" type="number-float"/>
+        <field name="shapeAspectRatioMax" type="number-float"/>
+        <field name="shapeAspectRatioAvg" type="number-float"/>
+        <field name="shapeAspectRatioStdDev" type="number-float"/>
+        <field name="shapeAspectRatioVariance" type="number-float"/>
+        <field name="edgeLengthRatioMin" type="number-float"/>
+        <field name="edgeLengthRatioMax" type="number-float"/>
+        <field name="edgeLengthRatioAvg" type="number-float"/>
+        <field name="edgeLengthRatioStdDev" type="number-float"/>
+        <field name="edgeLengthRatioVariance" type="number-float"/>
+        <field name="cellMeasureRatioMin" type="number-float"/>
+        <field name="cellMeasureRatioMax" type="number-float"/>
+        <field name="cellMeasureRatioAvg" type="number-float"/>
+        <field name="cellMeasureRatioStdDev" type="number-float"/>
+        <field name="cellMeasureRatioVariance" type="number-float"/>
+        <field name="cellNonOrthogonalityMin" type="number-float"/>
+        <field name="cellNonOrthogonalityMax" type="number-float"/>
+        <field name="cellNonOrthogonalityAvg" type="number-float"/>
+        <field name="cellNonOrthogonalityStdDev" type="number-float"/>
+        <field name="cellNonOrthogonalityVariance" type="number-float"/>
+        <field name="skewnessMin" type="number-float"/>
+        <field name="skewnessMax" type="number-float"/>
+        <field name="skewnessAvg" type="number-float"/>
+        <field name="skewnessStdDev" type="number-float"/>
+        <field name="skewnessVariance" type="number-float"/>
 
         <relationship type="one" related="moqui.math.Mesh" short-alias="mesh"/>
     </entity>
@@ -3768,7 +3768,7 @@ along with this software (see the LICENSE.md file). If not, see
             <description>K-cell dimension: 0 = vertex, 1 = edge, 2 = face, etc.</description></field>
         <field name="label" type="text-short"/>
         <field name="description" type="text-medium"/>
-        <field name="measure" type="number-decimal">
+        <field name="measure" type="number-float">
             <description>K-Cell area, volume, etc.</description></field>
         <field name="isBoundary" type="text-indicator">
             <description>Indicates whether the cell lies on a mesh boundary.</description></field>
@@ -3850,11 +3850,11 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="description" type="text-long"/>
 
         <!-- Core Metrics -->
-        <field name="shapeAspectRatio" type="number-decimal"/>
-        <field name="edgeLengthRatio" type="number-decimal"/>
-        <field name="cellMeasureRatio" type="number-decimal"/>
-        <field name="cellNonOrthogonality" type="number-decimal"/>
-        <field name="skewness" type="number-decimal"/>
+        <field name="shapeAspectRatio" type="number-float"/>
+        <field name="edgeLengthRatio" type="number-float"/>
+        <field name="cellMeasureRatio" type="number-float"/>
+        <field name="cellNonOrthogonality" type="number-float"/>
+        <field name="skewness" type="number-float"/>
 
         <relationship type="one" related="moqui.math.MeshKCell" short-alias="cell"/>
     </entity>
@@ -4116,7 +4116,7 @@ along with this software (see the LICENSE.md file). If not, see
             <description>Defines the sequence number of this path within a compound path.
                 Lower numbers are executed first.</description></field>
 
-        <field name="totalLength" type="number-decimal"/>
+        <field name="totalLength" type="number-float"/>
         <!-- The boundingBoxMin and boundingBoxMax fields point to two vectors that enclose the path
              with a rectangular container aligned to the axes - a purely geometric data useful for quick filters and validity checks.
              They are used to:
@@ -4331,11 +4331,11 @@ along with this software (see the LICENSE.md file). If not, see
 
         <field name="isCriticalPoint" type="text-indicator">
             <description>Indicates whether this point is critical for path integrity (e.g., safety stop point, emergency stop point, start/end points).</description></field>
-        <field name="tolerance" type="number-decimal">
+        <field name="tolerance" type="number-float">
             <description>Allowed deviation from this point during execution, expressed in the same unit as the path space.</description></field>
-        <field name="arcLength" type="number-decimal">
+        <field name="arcLength" type="number-float">
             <description>Cumulative distance from the start-point; useful for feed-rate, progress bar, time-length mapping.</description></field>
-        <field name="weight" type="number-decimal">
+        <field name="weight" type="number-float">
             <description>Rational weight for NURBS/Rational Bézier.</description></field>
 
         <relationship type="one" related="moqui.math.ParametricPath" short-alias="parametricPath"/>
@@ -4359,7 +4359,7 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="eventPayload" type="text-long">
             <description>Additional data or instructions related to the event.</description></field>
         <field name="sequenceNum" type="number-integer"/>
-        <field name="triggerPoint" type="number-decimal">
+        <field name="triggerPoint" type="number-float">
             <description>The approximated point along the path where this event is triggered.</description></field>
         <field name="isTriggerable" type="text-indicator"><description>Can this event be triggered manually?</description></field>
         <field name="userPermissionId" type="id-long"/>
@@ -4540,7 +4540,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- Break specific fields. -->
         <field name="isBreakPoint" type="text-indicator">
             <description>Indicates if this point represents a break period.</description></field>
-        <field name="breakDuration" type="number-decimal">
+        <field name="breakDuration" type="number-float">
             <description>Duration of the break at this point (in seconds or milliseconds).</description></field>
         <field name="breakReason" type="text-short">
             <description>Optional description for why the break is required (e.g., cooling, safety check).</description></field>
@@ -4549,7 +4549,7 @@ along with this software (see the LICENSE.md file). If not, see
                 If set, overrides ParametricPath.compositionMethodEnumId for the transition into this point.
                 isBreakPoint=Y takes priority (always an exact stop regardless of this field).
                 For PpcmPlcTMCornerDist the blend radius comes from ParametricPathPoint.tolerance.</description></field> 
-       <field name="pointTimeOffsetMillis" type="number-decimal">
+       <field name="pointTimeOffsetMillis" type="number-float">
             <description>Planned time offset (millis) for reaching this point. The time, relative to the origin of time axis,
                 to which the trajectory should interpolate or approximate this point during execution.
                 Each point in a trajectory will correspond to a particular timestamp and the corresponding point vector.</description></field>
@@ -4592,37 +4592,37 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="actualPointVectorId" type="id">
             <description>Vector representing the actual position reached during execution, for deviation analysis.</description></field>
 
-        <field name="estimatedTimeOffsetMillis" type="number-decimal"/>
-        <field name="actualTimeOffsetMillis" type="number-decimal"/>
-        <field name="timeDeviationMillis" type="number-decimal"/>
+        <field name="estimatedTimeOffsetMillis" type="number-float"/>
+        <field name="actualTimeOffsetMillis" type="number-float"/>
+        <field name="timeDeviationMillis" type="number-float"/>
 
         <!-- For trajectories including scheduled breaks. -->
-        <field name="plannedBreakDuration" type="number-decimal"/>
-        <field name="actualBreakDuration" type="number-decimal"/>
-        <field name="breakDeviation" type="number-decimal">
+        <field name="plannedBreakDuration" type="number-float"/>
+        <field name="actualBreakDuration" type="number-float"/>
+        <field name="breakDeviation" type="number-float">
             <description>Difference between planned and actual break time.</description></field>
 
         <!-- Absolute Errors -->
-        <field name="positionError" type="number-decimal">
+        <field name="positionError" type="number-float">
             <description>The deviation between the actual and intended position at this point.</description></field>
-        <field name="velocityError" type="number-decimal">
+        <field name="velocityError" type="number-float">
             <description>The deviation in velocity compared to the planned trajectory.</description></field>
-        <field name="accelerationError" type="number-decimal">
+        <field name="accelerationError" type="number-float">
             <description>The difference in acceleration compared to the planned value.</description></field>
-        <field name="jerkError" type="number-decimal">
+        <field name="jerkError" type="number-float">
             <description>The deviation in jerk (third derivative) at this point.</description></field>
-        <field name="snapError" type="number-decimal">
+        <field name="snapError" type="number-float">
             <description>The deviation in snap (fourth derivative) at this point.</description></field>
-        <field name="compositeError" type="number-decimal"><description>A weighted aggregate of position, velocity,
+        <field name="compositeError" type="number-float"><description>A weighted aggregate of position, velocity,
             and acceleration errors for overall analysis: 
                 compositeError = (positionWeight * positionError + velocityWeights * velocityError
                     + accelerationWeight * accelerationError) / (positionWeight + velocityWeight + accelerationWeight)
             </description>
         </field>
         <!-- Relative Errors -->
-        <field name="positionRelativeError" type="number-decimal"/>
-        <field name="velocityRelativeError" type="number-decimal"/>
-        <field name="accelerationRelativeError" type="number-decimal"/>
+        <field name="positionRelativeError" type="number-float"/>
+        <field name="velocityRelativeError" type="number-float"/>
+        <field name="accelerationRelativeError" type="number-float"/>
 
         <!-- Execution status or flags -->
         <field name="hasPointExecutionFailure" type="text-indicator">
@@ -4635,13 +4635,13 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="errorCauseEnumId" type="id"/>
 
         <!-- Vibration / Frequency (local measure, if you do that at per-point level) -->
-        <field name="vibrationLevel" type="number-decimal">
+        <field name="vibrationLevel" type="number-float">
             <description>If you measure instantaneous vibrations at each point.</description></field>
 
         <!-- Energy and Environmental Metrics (to track them locally at each point). -->
-        <field name="maxPowerDraw" type="number-decimal">
+        <field name="maxPowerDraw" type="number-float">
             <description>Maximum power draw at or near this point (Watts). Identifies potential overloading risks.</description></field>
-        <field name="maxTemperature" type="number-decimal">
+        <field name="maxTemperature" type="number-float">
             <description>Temperature at or near this point execution (°C). Monitors thermal stress on the system.</description></field>
 
         <relationship type="one" related="moqui.math.TrajectoryPoint" short-alias="trajectoryPoint"/>
@@ -4676,51 +4676,51 @@ along with this software (see the LICENSE.md file). If not, see
 
         <field name="estimatedStartDateTime" type="date-time"/>
         <field name="estimatedCompletionDateTime" type="date-time"/>
-        <field name="estimatedDurationMillis" type="number-decimal"/>
-        <field name="totalTimeMillisAllowed" type="number-decimal"/>
+        <field name="estimatedDurationMillis" type="number-float"/>
+        <field name="totalTimeMillisAllowed" type="number-float"/>
         <field name="actualStartDateTime" type="date-time"/>
         <field name="actualCompletionDateTime" type="date-time"/>
-        <field name="actualDurationMillis" type="number-decimal"/>
-        <field name="latency" type="number-decimal"/>
-        <field name="jitter" type="number-decimal">
+        <field name="actualDurationMillis" type="number-float"/>
+        <field name="latency" type="number-float"/>
+        <field name="jitter" type="number-float">
             <description>Only for period or cyclical trajectories.</description></field>
 
-        <field name="totalDisplacement" type="number-decimal"/>
-        <field name="minVelocity" type="number-decimal"/>
-        <field name="maxVelocity" type="number-decimal"/>
-        <field name="avgVelocity" type="number-decimal"/>
-        <field name="minAcceleration" type="number-decimal"/>
-        <field name="maxAcceleration" type="number-decimal"/>
-        <field name="avgAcceleration" type="number-decimal"/>
-        <field name="minJerk" type="number-decimal"/>
-        <field name="maxJerk" type="number-decimal"/>
-        <field name="avgJerk" type="number-decimal"/>
-        <field name="minSnap" type="number-decimal"/>
-        <field name="maxSnap" type="number-decimal"/>
-        <field name="avgSnap" type="number-decimal"/>
+        <field name="totalDisplacement" type="number-float"/>
+        <field name="minVelocity" type="number-float"/>
+        <field name="maxVelocity" type="number-float"/>
+        <field name="avgVelocity" type="number-float"/>
+        <field name="minAcceleration" type="number-float"/>
+        <field name="maxAcceleration" type="number-float"/>
+        <field name="avgAcceleration" type="number-float"/>
+        <field name="minJerk" type="number-float"/>
+        <field name="maxJerk" type="number-float"/>
+        <field name="avgJerk" type="number-float"/>
+        <field name="minSnap" type="number-float"/>
+        <field name="maxSnap" type="number-float"/>
+        <field name="avgSnap" type="number-float"/>
 
         <!-- Aggregated per-run errors from point runs. -->
-        <field name="minPositionError" type="number-decimal"/>
-        <field name="maxPositionError" type="number-decimal"/>
-        <field name="avgPositionError" type="number-decimal"/>
-        <field name="minVelocityError" type="number-decimal"/>
-        <field name="maxVelocityError" type="number-decimal"/>
-        <field name="avgVelocityError" type="number-decimal"/>
-        <field name="minAccelerationError" type="number-decimal"/>
-        <field name="maxAccelerationError" type="number-decimal"/>
-        <field name="avgAccelerationError" type="number-decimal"/>
-        <field name="minJerkError" type="number-decimal"/>
-        <field name="maxJerkError" type="number-decimal"/>
-        <field name="avgJerkError" type="number-decimal"/>
-        <field name="minSnapError" type="number-decimal"/>
-        <field name="maxSnapError" type="number-decimal"/>
-        <field name="avgSnapError" type="number-decimal"/>
-        <field name="avgCompositeError" type="number-decimal">
+        <field name="minPositionError" type="number-float"/>
+        <field name="maxPositionError" type="number-float"/>
+        <field name="avgPositionError" type="number-float"/>
+        <field name="minVelocityError" type="number-float"/>
+        <field name="maxVelocityError" type="number-float"/>
+        <field name="avgVelocityError" type="number-float"/>
+        <field name="minAccelerationError" type="number-float"/>
+        <field name="maxAccelerationError" type="number-float"/>
+        <field name="avgAccelerationError" type="number-float"/>
+        <field name="minJerkError" type="number-float"/>
+        <field name="maxJerkError" type="number-float"/>
+        <field name="avgJerkError" type="number-float"/>
+        <field name="minSnapError" type="number-float"/>
+        <field name="maxSnapError" type="number-float"/>
+        <field name="avgSnapError" type="number-float"/>
+        <field name="avgCompositeError" type="number-float">
             <description>Weighted average of position, velocity, and acceleration errors for high-level analysis.</description></field>
 
-        <field name="pointSuccessRate" type="number-decimal">
+        <field name="pointSuccessRate" type="number-float">
             <description>The percentage of successfully executed trajectory points (no error or deviation).</description></field>
-        <field name="reliability" type="number-decimal">
+        <field name="reliability" type="number-float">
             <description>The probability of completing the trajectory without failure (per-run basis).</description></field>
 
         <field name="hasError" type="text-indicator"/>
@@ -4729,78 +4729,78 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="isDelayed" type="text-indicator"/>
 
         <!--  Time-Based Control Performance Indices. -->
-        <field name="settlingTime" type="number-decimal">
+        <field name="settlingTime" type="number-float">
             <description>Time taken for the system to remain within a predefined error margin around the target value.</description></field>
-        <field name="riseTime" type="number-decimal">
+        <field name="riseTime" type="number-float">
             <description>Time taken for the trajectory to rise from 10% to 90% of its final target value.</description></field>
-        <field name="peakTime" type="number-decimal">
+        <field name="peakTime" type="number-float">
             <description>Time to reach the maximum value during the trajectory execution.</description></field>
-        <field name="steadyStateError" type="number-decimal">
+        <field name="steadyStateError" type="number-float">
             <description>Persistent error between the desired and actual values once the system has settled.</description></field>
-        <field name="overshootPercentage" type="number-decimal">
+        <field name="overshootPercentage" type="number-float">
             <description>The percentage by which the system exceeded the intended value during execution.
                 Overshoot (%) = [(Max Value - Target Value) / Target Value] x 100</description></field>
-        <field name="integralAbsoluteError" type="number-decimal">
+        <field name="integralAbsoluteError" type="number-float">
             <description>The Integral of Absolute Error (IAE) for the trajectory, representing the sum of absolute deviations over time.</description></field>
-        <field name="integralSquaredError" type="number-decimal">
+        <field name="integralSquaredError" type="number-float">
             <description>The Integral of Squared Error (ISE), giving more weight to larger deviations in the trajectory.</description></field>
-        <field name="integralTimeAbsoluteError" type="number-decimal">
+        <field name="integralTimeAbsoluteError" type="number-float">
             <description>The Integral of Time-weighted Absolute Error (ITAE), penalizing long-lasting errors.</description></field>
-        <field name="integralTimeSquaredError" type="number-decimal">
+        <field name="integralTimeSquaredError" type="number-float">
             <description>The Integral of Time-weighted Squared Error (ITSE), amplifying persistent large deviations.</description></field>
 
         <!-- Quality and Path Deviation Indices. -->
         <!-- Degree to which repeated executions produce the same result. Crucial in CNC machining and robotics. -->
-        <field name="accuracy" type="number-decimal">
+        <field name="accuracy" type="number-float">
             <description>Closeness of the actual trajectory to the planned one.</description></field>
-        <field name="pathDeviationIndex" type="number-decimal">
+        <field name="pathDeviationIndex" type="number-float">
             <description>Ratio of actual path length to planned path length. A value greater then 1 indicates inefficiency.
                 Path Deviation Index = Actual Path Length / Planned Path Length</description></field>
-        <field name="circularityError" type="number-decimal">
+        <field name="circularityError" type="number-float">
             <description>Maximum radial deviation from an ideal circle.</description></field>
-        <field name="linearityError" type="number-decimal">
+        <field name="linearityError" type="number-float">
             <description>Maximum deviation from an ideal straight line.</description></field>      
 
         <!-- Vibration and Frequency Analysis Metrics. -->
-        <field name="naturalFrequency" type="number-decimal">
+        <field name="naturalFrequency" type="number-float">
             <description>The frequency at which the system naturally oscillates (in Hz).</description></field>
         <!-- Describes how oscillations decay after a disturbance. Evaluates system stability. -->
-        <field name="dampingRatio" type="number-decimal">
+        <field name="dampingRatio" type="number-float">
             <description>The damping ratio, indicating how quickly oscillations decay.</description></field>
         <!--  Vibration analysis in the frequency domain (Fourier Transform or Power Spectral Density data). -->    
-        <field name="powerSpectralDensity" type="number-decimal">
+        <field name="powerSpectralDensity" type="number-float">
             <description>The power spectral density of the trajectory motion, used to analyze vibrations and oscillations and for identifying vibration patterns.</description></field>
         <!-- Degree of distortion caused by higher harmonics. Identifies mechanical or electrical inefficiencies. -->
-        <field name="harmonicDistortion" type="number-decimal">
+        <field name="harmonicDistortion" type="number-float">
             <description>Percentage of distortion caused by higher-order harmonics.</description></field>
-        <field name="vibrationLevel" type="number-decimal">
+        <field name="vibrationLevel" type="number-float">
             <description>If you store an overall RMS or peak vibration for the entire run.</description></field>
 
         <!-- Additional mechanical / environment fields. -->
-        <field name="inertia" type="number-decimal">
+        <field name="inertia" type="number-float">
             <description>The property of an object to resist change in velocity unless acted upon by any outside force.
                 Higher inertia objects require larger torques to accelerate and decelerate.
                 Inertia is dependent upon the mass and shape of an object.
                 Inertia should always be considered when sizing motors for motion systems.</description></field>
-        <field name="friction" type="number-decimal">
+        <field name="friction" type="number-float">
             <description>A resistance to motion caused by contact with a surface.
                 Friction can be constant with varying speed (Coulomb friction) or proportional to speed (Viscous friction).</description></field>
-        <field name="resonance" type="number-decimal">
+        <field name="resonance" type="number-float">
             <description>Oscillation of a system following a sudden change in state.</description></field>
-        <field name="cogging" type="number-decimal">
+        <field name="cogging" type="number-float">
             <description>A property used to describe non-uniform angular velocity. Cogging appears as a jumpy motion, especially at low speeds.</description></field>
 
         <!-- Energy and Environmental Metrics. -->
-        <field name="energyConsumption" type="number-decimal">
+        <field name="energyConsumption" type="number-float">
             <description>Total energy consumed during trajectory execution (in Joules or kWh) for efficiency analysis.</description></field>
         <!-- Total energy or effort required to execute the trajectory. -->
-        <field name="controlEffort" type="number-decimal">
+        <field name="controlEffort" type="number-float">
             <description>Total control input (e.g., torque, force) used to execute the trajectory.</description></field>
-        <field name="efficiency" type="number-decimal">
+        <field name="efficiency" type="number-float">
             <description>The ratio of power output to power input.</description></field>
-        <field name="maxPowerDraw" type="number-decimal">
+        <field name="maxPowerDraw" type="number-float">
             <description>Maximum power draw during trajectory execution (in Watts). Identifies potential overloading risks.</description></field>
-        <field name="maxTemperature" type="number-decimal">
+        <field name="maxTemperature" type="number-float">
             <description>Highest recorded temperature during execution (in °C). Monitors thermal stress on the system.</description></field>
 
         <relationship type="one" related="moqui.math.Trajectory" short-alias="trajectory"/>
@@ -4825,46 +4825,46 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="description" type="text-medium"/>
 
         <!-- min/max/avg times across multiple runs. -->
-        <field name="minDurationMillis" type="number-decimal"/>
-        <field name="maxDurationMillis" type="number-decimal"/>
-        <field name="avgDurationMillis" type="number-decimal"/>
-        <field name="totalSquaredDurationMillis" type="number-decimal">
+        <field name="minDurationMillis" type="number-float"/>
+        <field name="maxDurationMillis" type="number-float"/>
+        <field name="avgDurationMillis" type="number-float"/>
+        <field name="totalSquaredDurationMillis" type="number-float">
             <description>Sum of squared durations for incremental std. dev calc.</description></field>
-        <field name="minLatency" type="number-decimal"/>
-        <field name="maxLatency" type="number-decimal"/>
-        <field name="avgLatency" type="number-decimal"/>
-        <field name="totalSquaredLatency" type="number-decimal">
+        <field name="minLatency" type="number-float"/>
+        <field name="maxLatency" type="number-float"/>
+        <field name="avgLatency" type="number-float"/>
+        <field name="totalSquaredLatency" type="number-float">
             <description>Sum of squared latencies for incremental std. dev.</description></field>
         <!-- Jitter is the deviation from true periodicity for a periodic or cyclical trajectory. -->
-        <field name="minJitter" type="number-decimal"/>
-        <field name="maxJitter" type="number-decimal"/>
-        <field name="avgJitter" type="number-decimal"/>
-        <field name="totalSquaredJitter" type="number-decimal">
+        <field name="minJitter" type="number-float"/>
+        <field name="maxJitter" type="number-float"/>
+        <field name="avgJitter" type="number-float"/>
+        <field name="totalSquaredJitter" type="number-float">
             <description>Sum of squared jitters for incremental std. dev.</description></field>
-        <field name="minTotalDisplacement" type="number-decimal"/>
-        <field name="maxTotalDisplacement" type="number-decimal"/>
-        <field name="avgTotalDisplacement" type="number-decimal"/>
-        <field name="totalSquaredDisplacement" type="number-decimal">
+        <field name="minTotalDisplacement" type="number-float"/>
+        <field name="maxTotalDisplacement" type="number-float"/>
+        <field name="avgTotalDisplacement" type="number-float"/>
+        <field name="totalSquaredDisplacement" type="number-float">
             <description>Sum of squared displacements for incremental std. dev.</description></field>
-        <field name="minVelocity" type="number-decimal"/>
-        <field name="maxVelocity" type="number-decimal"/>
-        <field name="avgVelocity" type="number-decimal"/>
-        <field name="totalSquaredVelocity" type="number-decimal">
+        <field name="minVelocity" type="number-float"/>
+        <field name="maxVelocity" type="number-float"/>
+        <field name="avgVelocity" type="number-float"/>
+        <field name="totalSquaredVelocity" type="number-float">
             <description>Sum of squared velocities for incremental std. dev.</description></field>
-        <field name="minAcceleration" type="number-decimal"/>
-        <field name="maxAcceleration" type="number-decimal"/>
-        <field name="avgAcceleration" type="number-decimal"/>
-        <field name="totalSquaredAcceleration" type="number-decimal">
+        <field name="minAcceleration" type="number-float"/>
+        <field name="maxAcceleration" type="number-float"/>
+        <field name="avgAcceleration" type="number-float"/>
+        <field name="totalSquaredAcceleration" type="number-float">
             <description>Sum of squared accelerations for incremental std. dev.</description></field>
-        <field name="minJerk" type="number-decimal"/>
-        <field name="maxJerk" type="number-decimal"/>
-        <field name="avgJerk" type="number-decimal"/>
-        <field name="totalSquaredJerk" type="number-decimal">
+        <field name="minJerk" type="number-float"/>
+        <field name="maxJerk" type="number-float"/>
+        <field name="avgJerk" type="number-float"/>
+        <field name="totalSquaredJerk" type="number-float">
             <description>Sum of squared jerks for incremental std. dev.</description></field>
-        <field name="minSnap" type="number-decimal"/>
-        <field name="maxSnap" type="number-decimal"/>
-        <field name="avgSnap" type="number-decimal"/>
-        <field name="totalSquaredSnap" type="number-decimal">
+        <field name="minSnap" type="number-float"/>
+        <field name="maxSnap" type="number-float"/>
+        <field name="avgSnap" type="number-float"/>
+        <field name="totalSquaredSnap" type="number-float">
             <description>Sum of squared snaps for incremental std. dev.</description></field>
 
         <!-- Multi-run counts or stats. -->
@@ -4872,30 +4872,30 @@ along with this software (see the LICENSE.md file). If not, see
             <description>Total number of completed trajectory executions considered for statistics.</description></field>
         <field name="totalSuccessRuns" type="number-integer">
             <description>Total number of successful runs without critical errors or deviations.</description></field>
-        <field name="averageSuccessRate" type="number-decimal">
+        <field name="averageSuccessRate" type="number-float">
             <description>Average success rate across all executions (percentage of successful trajectory points).</description></field>
 
         <field name="errorCount" type="number-integer"/>
-        <field name="avgPositionError" type="number-decimal"/>
-        <field name="avgVelocityError" type="number-decimal"/>
-        <field name="avgAccelerationError" type="number-decimal"/>
-        <field name="avgJerkError" type="number-decimal"/>
-        <field name="avgSnapError" type="number-decimal"/>
-        <field name="avgCompositeError" type="number-decimal"/>
+        <field name="avgPositionError" type="number-float"/>
+        <field name="avgVelocityError" type="number-float"/>
+        <field name="avgAccelerationError" type="number-float"/>
+        <field name="avgJerkError" type="number-float"/>
+        <field name="avgSnapError" type="number-float"/>
+        <field name="avgCompositeError" type="number-float"/>
 
         <!-- Reliability Indices. -->
-        <field name="meanTimeBetweenFailures" type="number-decimal">
+        <field name="meanTimeBetweenFailures" type="number-float">
             <description>Mean Time Between Failures (MTBF) in hours, indicating the average operating time between system failures.
                 MTBF = Total Uptime / Number of Failures</description></field>
-        <field name="meanTimeToRepair" type="number-decimal">
+        <field name="meanTimeToRepair" type="number-float">
             <description>Mean Time To Repair (MTTR) in hours, indicating the average downtime per failure.
                 MTTR = Total Downtime / Number of Repairs</description></field>
-        <field name="availability" type="number-decimal">
+        <field name="availability" type="number-float">
             <description>System availability calculated as MTBF / (MTBF + MTTR).</description></field>
         <!-- Risk and Failure Probability Indices. -->
-        <field name="probabilityFailureDemand" type="number-decimal">
+        <field name="probabilityFailureDemand" type="number-float">
             <description>Probability that the system will fail upon demand.</description></field>
-        <field name="failureRate" type="number-decimal">
+        <field name="failureRate" type="number-float">
             <description>Failure rate per unit time (e.g., failures/hour).</description></field>
         <!-- Used in Failure Modes and Effects Analysis (FMEA) to rank risks. -->
         <field name="riskPriorityNumber" type="number-integer">
@@ -4903,13 +4903,13 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- Quality and Precision Indices. -->
         <!-- Degree to which repeated executions produce the same result. Crucial in CNC machining and robotics. -->
-        <field name="accuracy" type="number-decimal">
+        <field name="accuracy" type="number-float">
             <description>Closeness of the actual trajectory to the planned one.</description></field>
-        <field name="precision" type="number-decimal">
+        <field name="precision" type="number-float">
             <description>Closeness of repeated trajectory executions under unchanged conditions.</description></field>
-        <field name="repeatability" type="number-decimal">
+        <field name="repeatability" type="number-float">
             <description>A statistical measure of how consistently the system returns to the same position over repeated trajectories.</description></field>
-        <field name="repeatabilityStdDev" type="number-decimal">
+        <field name="repeatabilityStdDev" type="number-float">
             <description>Maximum deviation observed across multiple repeated trajectory runs
                 or statistical spread of the same measurements.
                 In practice, measured as the difference between the farthest points or the largest standard deviation
@@ -4917,55 +4917,55 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="slowRepetitionCount" type="number-integer"/>
 
         <!-- Energy and Environmental Metrics. -->
-        <field name="avgEnergyConsumption" type="number-decimal">
+        <field name="avgEnergyConsumption" type="number-float">
             <description>Total energy consumed during trajectory execution (in Joules or kWh) for efficiency analysis.</description></field>
         <!-- Total energy or effort required to execute the trajectory. -->
-        <field name="avgControlEffort" type="number-decimal">
+        <field name="avgControlEffort" type="number-float">
             <description>Total control input (e.g., torque, force) used to execute the trajectory.</description></field>
-        <field name="minEfficiency" type="number-decimal"/>
-        <field name="maxEfficiency" type="number-decimal"/>
-        <field name="avgEfficiency" type="number-decimal"/>
-        <field name="totalSquaredEfficiency" type="number-decimal">
+        <field name="minEfficiency" type="number-float"/>
+        <field name="maxEfficiency" type="number-float"/>
+        <field name="avgEfficiency" type="number-float"/>
+        <field name="totalSquaredEfficiency" type="number-float">
             <description>Sum of squared efficiencies for incremental std. dev.</description></field>
-        <field name="maxPowerDraw" type="number-decimal">
+        <field name="maxPowerDraw" type="number-float">
             <description>Maximum power draw during trajectory execution (in Watts). Identifies potential overloading risks.</description></field>
-        <field name="maxTemperature" type="number-decimal">
+        <field name="maxTemperature" type="number-float">
             <description>Highest recorded temperature during execution (in °C). Monitors thermal stress on the system.</description></field>
 
         <!-- Vibration and Frequency Analysis Metrics. -->
-        <field name="naturalFrequency" type="number-decimal">
+        <field name="naturalFrequency" type="number-float">
             <description>The frequency at which the system naturally oscillates (in Hz).</description></field>
         <!-- Describes how oscillations decay after a disturbance. Evaluates system stability. -->
-        <field name="avgDampingRatio" type="number-decimal">
+        <field name="avgDampingRatio" type="number-float">
             <description>The damping ratio, indicating how quickly oscillations decay.</description></field>
         <!--  Vibration analysis in the frequency domain (Fourier Transform or Power Spectral Density data). -->    
-        <field name="avgPowerSpectralDensity" type="number-decimal">
+        <field name="avgPowerSpectralDensity" type="number-float">
             <description>The power spectral density of the trajectory motion, used to analyze vibrations and oscillations and for identifying vibration patterns.</description></field>
         <!-- Degree of distortion caused by higher harmonics. Identifies mechanical or electrical inefficiencies. -->
-        <field name="avgHarmonicDistortion" type="number-decimal">
+        <field name="avgHarmonicDistortion" type="number-float">
             <description>Percentage of distortion caused by higher-order harmonics.</description></field>
-        <field name="avgVibrationLevel" type="number-decimal"/>
+        <field name="avgVibrationLevel" type="number-float"/>
 
         <!-- Additional mechanical / environment fields. -->
-        <field name="minInertia" type="number-decimal"/>
-        <field name="maxInertia" type="number-decimal"/>
-        <field name="avgInertia" type="number-decimal"/>
-        <field name="totalSquaredInertia" type="number-decimal">
+        <field name="minInertia" type="number-float"/>
+        <field name="maxInertia" type="number-float"/>
+        <field name="avgInertia" type="number-float"/>
+        <field name="totalSquaredInertia" type="number-float">
             <description>Sum of squared inertia for incremental std. dev.</description></field>
-        <field name="minFriction" type="number-decimal"/>
-        <field name="maxFriction" type="number-decimal"/>
-        <field name="avgFriction" type="number-decimal"/>
-        <field name="totalSquaredFriction" type="number-decimal">
+        <field name="minFriction" type="number-float"/>
+        <field name="maxFriction" type="number-float"/>
+        <field name="avgFriction" type="number-float"/>
+        <field name="totalSquaredFriction" type="number-float">
             <description>Sum of squared frictions for incremental std. dev.</description></field>
-        <field name="minResonance" type="number-decimal"/>
-        <field name="maxResonance" type="number-decimal"/>
-        <field name="avgResonance" type="number-decimal"/>
-        <field name="totalSquaredResonance" type="number-decimal">
+        <field name="minResonance" type="number-float"/>
+        <field name="maxResonance" type="number-float"/>
+        <field name="avgResonance" type="number-float"/>
+        <field name="totalSquaredResonance" type="number-float">
             <description>Sum of squared resonances for incremental std. dev.</description></field>
-        <field name="minCogging" type="number-decimal"/>
-        <field name="maxCogging" type="number-decimal"/>
-        <field name="avgCogging" type="number-decimal"/>
-        <field name="totalSquaredCogging" type="number-decimal">
+        <field name="minCogging" type="number-float"/>
+        <field name="maxCogging" type="number-float"/>
+        <field name="avgCogging" type="number-float"/>
+        <field name="totalSquaredCogging" type="number-float">
             <description>Sum of squared coggings for incremental std. dev.</description></field>
 
         <relationship type="one" related="moqui.math.Trajectory" short-alias="trajectory"/>

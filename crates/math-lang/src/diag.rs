@@ -85,4 +85,5 @@ pub mod codes {
     pub const SAFETENSORS_NAME: &str = "M028";
     pub const SETTING: &str = "M029";
     pub const BOOLEAN_TYPE: &str = "M030";
+    pub const UNIT_IS_SYMBOL: &str = "M031";
 }

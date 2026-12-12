@@ -258,24 +258,35 @@ feature("modelName picks the model to run of a text of several; without it, a wr
     }
 })
 
-// TensorElement.realValue is DECIMAL(26,6): 10²² (the second output, b) cannot be stored, 2·10¹¹ (a) can
-const TWO_OUTPUTS = "definition TwoOutputs : LinearAlgebra, Inference\n\n  let A ∈ ℝ^{2×2}\n  a ≔ A + A\n  b ≔ A A\n\n" +
-    "model two_outputs ≔ TwoOutputs\n"
+// both outputs are over 64 KiB and go to .npy files: where the second (b) goes there is a directory before the run,
+// so its file cannot be written after the first (a) is
+const N = 91
+const TWO_OUTPUTS = "definition TwoOutputs : LinearAlgebra, Inference\n\n  let A ∈ ℝ^{" + N + "×" + N + "}\n" +
+    "  a ≔ A + A\n  b ≔ A A\n\nmodel two_outputs ≔ TwoOutputs\n"
+const IDENTITY = Array.from({ length: N }, (_, i) => Array.from({ length: N }, (_, j) => (i == j ? 1 : 0)))
 
 feature("results that cannot be stored leave none of them, and the run closes as failed", {
     when() {
         login("john.doe")
+        // the run takes one of the next ids of its sequence
+        const next = Number(ec.entity.sequencedIdPrimary("moqui.math.MathModelRun", null, null))
+        const candidates = [1, 2, 3].map(k => String(next + k))
+        candidates.forEach(id => ec.resource.getLocationReference(
+            "runtime://math/runs/" + id + "/" + id + "_Out_2.npy/blocked").putText("a directory where a file goes"))
         const err = failure(() => call("moqui.math.MathServices.run#MathModel",
-            { text: TWO_OUTPUTS, persist: true, replace: true, inputs: { A: [[1e11, 0], [0, 1e11]] }, outputs: ["a", "b"] }))
+            { text: TWO_OUTPUTS, persist: true, replace: true, inputs: { A: IDENTITY }, outputs: ["a", "b"] }))
         const m = /run (\S+):/.exec(err || "")
         const runId = m ? m[1] : null
         const run = runId ? ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", runId).useCache(false).one() : null
         const data = runId ? ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", runId).useCache(false).list() : []
         const tensors = runId ? ec.entity.find("moqui.math.Tensor").condition("tensorId", runId + "_Out_1").useCache(false).list() : []
-        return { err, run, ev: runId ? events(runId) : [], data, tensors }
+        const first = runId ? ec.resource.getLocationReference("runtime://math/runs/" + runId + "/" + runId + "_Out_1.npy").getExists() : true
+        return { next: candidates.includes(runId), err, run, ev: runId ? events(runId) : [], data, tensors, first }
     },
-    then({ err, run, ev, data, tensors }) {
+    then({ next, err, run, ev, data, tensors, first }) {
         err.includes("the results could not be stored")
+        next
+        !first
         run.hasError == "Y"
         JSON.stringify(ev) == JSON.stringify(["MmetStart", "MmetDiverged"])
         data.length == 0
