@@ -94,3 +94,19 @@ feature("an infeasible model is a status without values on HiGHS", {
         r.results.x === undefined
     }
 })
+
+feature("get#ProviderStatus lists the worker's engines with their libraries and operations", {
+    when() {
+        login("john.doe")
+        requireHighs()
+        return call("moqui.math.MathServices.get#ProviderStatus", {})
+    },
+    then(st) {
+        const highs = st.engines.find(e => e.engine == "MmsmHighs")
+        highs.process == "worker"
+        highs.version.startsWith("HiGHS 1.16.0")
+        highs.capabilities.includes("TtMaximize")
+        st.methods.some(m => m.method == "MmsmSimplex" && m.engine == "MmsmHighs" && m.available == true)
+        st.methods.some(m => m.method == "MmsmCuttingPlane" && m.engine == "MmsmScip" && m.available == st.workerStatus.engines.includes("MmsmScip"))
+    }
+})

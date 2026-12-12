@@ -127,11 +127,11 @@
     </service>
 
     <service verb="get" noun="ProviderStatus" type="rust" location="moqui_math::services::get_provider_status">
-        <description>Returns the engines of the server registry (engine, version, capabilities) and of the worker, the
+        <description>Returns the engines of the server registry and of the worker (engine, version, capabilities), the
             method-engine table with whether each engine is available, and the worker's state.</description>
         <out-parameters>
-            <parameter name="engines" type="List"><description>Each engine with its process (server or worker) and,
-                for the server's, version and capabilities.</description></parameter>
+            <parameter name="engines" type="List"><description>Each engine with its process (server or worker), its
+                version (for the worker's, the library behind it from the worker's Hello) and capabilities.</description></parameter>
             <parameter name="methods" type="List"><description>The method-engine table of the conf, each method with
                 its engine and whether that engine is available.</description></parameter>
             <parameter name="workerStatus" type="Map"><description>The worker's status (in the user's locale), path

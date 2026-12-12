@@ -83,9 +83,20 @@ fn read_weights(run_dir: &Path, weights: &[InputRef]) -> Result<math_engines::In
 /// The engines this build runs, with the operations each runs. A `Hello` offers an engine only when `Execute` runs
 /// it: `MmsmLibTorch` with the feature `libtorch`, `MmsmOnnx` with `ort`, `MmsmHighs` with `highs`, `MmsmScip` with
 /// `scip`.
-fn enabled_engines() -> (Vec<String>, BTreeMap<String, Vec<String>>) {
+fn enabled_engines() -> (Vec<String>, BTreeMap<String, Vec<String>>, BTreeMap<String, String>) {
     #[allow(unused_mut)]
     let mut engines: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    // the library behind each engine, as the Containerfile installs it (docs/Worker.md)
+    #[allow(unused_mut)]
+    let mut versions: BTreeMap<String, String> = BTreeMap::new();
+    #[cfg(feature = "libtorch")]
+    versions.insert("MmsmLibTorch".into(), "LibTorch 2.15.0 (CPU), tch 0.27.0".into());
+    #[cfg(feature = "ort")]
+    versions.insert("MmsmOnnx".into(), "ONNX Runtime 1.31.0, ort 2.0.0-rc.15".into());
+    #[cfg(feature = "highs")]
+    versions.insert("MmsmHighs".into(), "HiGHS 1.16.0, highs 2.4.0".into());
+    #[cfg(feature = "scip")]
+    versions.insert("MmsmScip".into(), "SCIP 10.0.2, russcip 0.11.0".into());
     #[cfg(feature = "libtorch")]
     engines.insert(
         "MmsmLibTorch".into(),
@@ -103,7 +114,7 @@ fn enabled_engines() -> (Vec<String>, BTreeMap<String, Vec<String>>) {
         "MmsmScip".into(),
         scip_engine::OPERATIONS.iter().map(|o| o.to_string()).collect(),
     );
-    (engines.keys().cloned().collect(), engines)
+    (engines.keys().cloned().collect(), engines, versions)
 }
 
 fn verify_path_under(run_dir: &Path, user_file: &str) -> Result<PathBuf, String> {
@@ -344,12 +355,13 @@ fn main() {
                         transformation_id: None,
                     }
                 } else {
-                    let (engines, capabilities) = enabled_engines();
+                    let (engines, capabilities, versions) = enabled_engines();
                     ResponseKind::Hello {
                         protocol: PROTOCOL,
                         worker_version: env!("CARGO_PKG_VERSION").to_string(),
                         engines,
                         capabilities,
+                        versions,
                     }
                 }
             }

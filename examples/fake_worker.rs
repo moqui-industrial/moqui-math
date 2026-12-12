@@ -152,6 +152,7 @@ fn main() {
                 worker_version: "fake".into(),
                 engines: vec!["MmsmLibTorch".into()],
                 capabilities: BTreeMap::new(),
+                versions: BTreeMap::new(),
             },
             RequestKind::Compile {
                 plan_id,

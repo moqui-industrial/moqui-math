@@ -103,6 +103,9 @@ pub enum ResponseKind {
         worker_version: String,
         engines: Vec<String>,
         capabilities: BTreeMap<String, Vec<String>>,
+        /// The library and its version behind each engine (`HiGHS 1.16.0`), for `get#ProviderStatus`.
+        #[serde(default)]
+        versions: BTreeMap<String, String>,
     },
     Ok {
         outputs: Vec<OutputRef>,

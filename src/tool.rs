@@ -23,7 +23,19 @@ impl ToolFactory for MathToolFactory {
         Ok(Arc::new(MathTool))
     }
 
-    fn init(&self, _factory: &Arc<ExecutionContextFactory>) -> Result<(), Error> {
+    /// Checks the `<method-engine>` table against the known engines: an unknown one is a warning here and an error
+    /// when a run asks for it, never another engine in its place (docs/Providers.md).
+    fn init(&self, factory: &Arc<ExecutionContextFactory>) -> Result<(), Error> {
+        match crate::conf::MathConf::parse_table(&factory.conf_text()) {
+            Ok(conf) => {
+                let registry = crate::engines::registry();
+                let server: Vec<&str> = registry.providers().map(|p| p.engine()).collect();
+                for (method, engine) in conf.unknown_engines(&server) {
+                    tracing::warn!(%method, %engine, "moqui-math: <method-engine> names an engine neither the server nor a worker has");
+                }
+            }
+            Err(e) => tracing::warn!(error = %e, "moqui-math: the <method-engine> table cannot be read"),
+        }
         Ok(())
     }
 

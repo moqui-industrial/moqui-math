@@ -94,7 +94,10 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
   in Rust with a 50 ms limit, because the conf counts whole seconds and a one-second spec would take the
   component past its regression budget. `async=true` is refused with a message: not done yet.
 - **Status.** `get#ProviderStatus` lists the registry's engines with version and capabilities, the worker's engines
-  from its `Hello`, the method table with whether each engine is available, and the worker's state.
+  with the library behind each and its operations from its `Hello` (protocol 6, phase 3 section 7), the method table
+  with whether each engine is available, and the worker's state. At startup the `<method-engine>` table is checked
+  against the known engines (the registry's and `WORKER_ENGINES` of `src/conf.rs`): an unknown one is a warning in
+  the log, then an error when a run asks for it, never another engine in its place.
 - **Language (needed by the ODE oracles of point E).** `ẋ`, `ẏ₁`, `ẍ` (precomposed, or with a combining dot or
   diaeresis) are the time derivative of the symbol without the mark; `·` between scalars is `TtTensorMul`;
   `starting from` on a definition without unknowns gives the initial state of the equations `ẋ = …`, in their

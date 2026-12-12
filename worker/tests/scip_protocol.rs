@@ -123,9 +123,13 @@ fn a_minlp_is_solved_through_the_protocol() {
     let mut w = Worker::start(&dir);
     match w.rpc(RequestKind::Hello { protocol: PROTOCOL }) {
         ResponseKind::Hello {
-            engines, capabilities, ..
+            engines,
+            capabilities,
+            versions,
+            ..
         } => {
             assert!(engines.iter().any(|e| e == "MmsmScip"), "{engines:?}");
+            assert!(versions["MmsmScip"].starts_with("SCIP 10.0.2"), "{versions:?}");
             assert!(capabilities["MmsmScip"].iter().any(|o| o == "TtTensorExp"));
         }
         other => panic!("{other:?}"),

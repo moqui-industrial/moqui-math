@@ -1135,7 +1135,12 @@ pub fn get_provider_status(
     for e in &worker.engines {
         let mut m = ValueMap::default();
         m.insert("engine".into(), Value::string(e));
+        m.insert("version".into(), worker.versions.get(e).map_or(Value::Null, Value::string));
         m.insert("process".into(), Value::string("worker"));
+        m.insert(
+            "capabilities".into(),
+            Value::List(worker.capabilities.get(e).into_iter().flatten().map(Value::string).collect()),
+        );
         engines.push(Value::Map(m));
     }
     let methods: Vec<Value> = conf

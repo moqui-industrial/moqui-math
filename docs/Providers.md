@@ -188,6 +188,10 @@ Operations: `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtT
 
 ## Worker engines
 
+`get#ProviderStatus` lists each engine the worker offers with the library behind it (`HiGHS 1.16.0, highs 2.4.0`)
+and its operations, as its `Hello` gave them; a `<method-engine>` row whose engine neither the server nor a worker
+can have (`src/conf.rs`, `WORKER_ENGINES`) is a warning in the log at startup and an error at the run.
+
 `MmsmHighs`, `MmsmScip`, `MmsmLibTorch`, `MmsmOnnx` run in the worker process
 (`docs/Worker.md`). The server uses one only when the worker's `Hello` offers it; otherwise `run#MathModel` refuses
 the method with a message that names the alternatives. All four are built.

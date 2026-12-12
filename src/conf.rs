@@ -7,6 +7,9 @@ use moqui_core::context::ExecutionContext;
 use moqui_lib::node::MNode;
 use std::path::PathBuf;
 
+/// The engines a worker may offer (docs/Worker.md); whether this worker offers one is known from its `Hello`.
+pub const WORKER_ENGINES: &[&str] = &["MmsmLibTorch", "MmsmOnnx", "MmsmHighs", "MmsmScip"];
+
 #[derive(Debug, Clone)]
 pub struct MathConf {
     pub worker_path: String,
@@ -92,6 +95,16 @@ impl MathConf {
         })
     }
 
+    /// The rows of `<method-engine>` whose engine is neither one of `server` (the server's registry) nor one of
+    /// [`WORKER_ENGINES`]: a warning at startup, an error at the run, never another engine in its place.
+    pub fn unknown_engines(&self, server: &[&str]) -> Vec<(String, String)> {
+        self.method_engine
+            .iter()
+            .filter(|(_, e)| !server.contains(&e.as_str()) && !WORKER_ENGINES.contains(&e.as_str()))
+            .cloned()
+            .collect()
+    }
+
     /// The engine of a solving method, or "no engine for <method>".
     pub fn engine_for(&self, method: &str) -> Result<&str, Text> {
         self.method_engine
@@ -113,6 +126,20 @@ mod tests {
         assert_eq!(conf.engine_for("MmsmInteriorPoint").unwrap(), "MmsmClarabel");
         assert_eq!(conf.engine_for("MmsmOdeBdf").unwrap(), "MmsmDiffsol");
         assert_eq!(conf.engine_for("MmsmJax").unwrap_err().to_string(), "no engine for MmsmJax");
+    }
+
+    #[test]
+    fn every_engine_of_the_component_conf_is_known_and_an_unknown_one_is_named() {
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/MoquiConf.xml")).unwrap();
+        let registry = crate::engines::registry();
+        let server: Vec<&str> = registry.providers().map(|p| p.engine()).collect();
+        assert_eq!(MathConf::parse_table(&text).unwrap().unknown_engines(&server), vec![]);
+        let odd = MathConf::parse_table(
+            "<moqui-conf><moqui-math><method-engine method=\"MmsmSimplex\" engine=\"MmsmHighs\"/>\
+             <method-engine method=\"MmsmJax\" engine=\"MmsmJaxEngine\"/></moqui-math></moqui-conf>",
+        )
+        .unwrap();
+        assert_eq!(odd.unknown_engines(&server), vec![("MmsmJax".to_string(), "MmsmJaxEngine".to_string())]);
     }
 
     #[test]

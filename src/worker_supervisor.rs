@@ -17,6 +17,7 @@ use math_engines::{Inputs, Outputs};
 use math_ir::MathIr;
 use math_worker_proto::{InputRef, OutputRef, PROTOCOL, Request, RequestKind, Response, ResponseKind};
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -90,7 +91,7 @@ struct Client {
     stdin: ChildStdin,
     lines: Receiver<String>,
     next_id: u64,
-    engines: Vec<String>,
+    hello: Hello,
     last_used: Instant,
     /// The plans the process holds, the one used last at the end.
     resident: Vec<String>,
@@ -133,7 +134,7 @@ impl Client {
             stdin,
             lines,
             next_id: 1,
-            engines: Vec::new(),
+            hello: Hello::default(),
             last_used: Instant::now(),
             resident: Vec::new(),
         };
@@ -143,8 +144,18 @@ impl Client {
             Err(WorkerFailure::Unavailable(why))
         };
         match hello {
-            Ok(ResponseKind::Hello { protocol, engines, .. }) if protocol == PROTOCOL => {
-                client.engines = engines;
+            Ok(ResponseKind::Hello {
+                protocol,
+                engines,
+                capabilities,
+                versions,
+                ..
+            }) if protocol == PROTOCOL => {
+                client.hello = Hello {
+                    engines,
+                    capabilities,
+                    versions,
+                };
                 Ok(client)
             }
             Ok(ResponseKind::Hello { protocol, .. }) => refuse(
@@ -299,7 +310,15 @@ pub struct Supervisor {
     conf: SupervisorConf,
     slots: Vec<Mutex<Slot>>,
     next: AtomicUsize,
-    hello: Mutex<Option<Vec<String>>>,
+    hello: Mutex<Option<Hello>>,
+}
+
+/// What a process's `Hello` offered: the engines, the operations of each and the library behind each.
+#[derive(Debug, Clone, Default)]
+pub struct Hello {
+    pub engines: Vec<String>,
+    pub capabilities: BTreeMap<String, Vec<String>>,
+    pub versions: BTreeMap<String, String>,
 }
 
 impl Supervisor {
@@ -344,21 +363,26 @@ impl Supervisor {
 
     /// The engines the worker offers, from the `Hello` of one of its processes.
     pub fn engines(&self) -> Result<Vec<String>, WorkerFailure> {
-        if let Some(e) = self
+        Ok(self.hello()?.engines)
+    }
+
+    /// The `Hello` of one of the worker's processes: its engines, their operations and libraries.
+    pub fn hello(&self) -> Result<Hello, WorkerFailure> {
+        if let Some(h) = self
             .hello
             .lock()
             .map_err(|e| WorkerFailure::Unavailable(Text::from(e.to_string())))?
             .clone()
         {
-            return Ok(e);
+            return Ok(h);
         }
         let mut slot = self.slot();
-        let engines = slot.ready(&self.conf)?.engines.clone();
+        let hello = slot.ready(&self.conf)?.hello.clone();
         *self
             .hello
             .lock()
-            .map_err(|e| WorkerFailure::Unavailable(Text::from(e.to_string())))? = Some(engines.clone());
-        Ok(engines)
+            .map_err(|e| WorkerFailure::Unavailable(Text::from(e.to_string())))? = Some(hello.clone());
+        Ok(hello)
     }
 
     /// Process ids of the live processes (for the tests and the status).
@@ -403,7 +427,7 @@ impl Supervisor {
         *self
             .hello
             .lock()
-            .map_err(|e| WorkerFailure::Unavailable(Text::from(e.to_string())))? = Some(client.engines.clone());
+            .map_err(|e| WorkerFailure::Unavailable(Text::from(e.to_string())))? = Some(client.hello.clone());
         let result = (|| {
             if let Some(k) = client.resident.iter().position(|p| *p == job.plan_id) {
                 let held = client.resident.remove(k);
@@ -612,27 +636,31 @@ pub fn worker_engines(conf: &MathConf) -> Result<Vec<String>, Text> {
     supervisor(conf)?.engines().map_err(|e| e.text())
 }
 
-/// What the supervisor knows of the worker: whether it is installed, and the engines its `Hello` offered.
+/// What the supervisor knows of the worker: whether it is installed, and what its `Hello` offered.
 #[derive(Debug, Clone, Default)]
 pub struct WorkerStatus {
     /// `installed`, or why the worker is not available.
     pub status: Text,
     pub path: String,
     pub engines: Vec<String>,
+    pub capabilities: BTreeMap<String, Vec<String>>,
+    pub versions: BTreeMap<String, String>,
 }
 
 /// The worker's state for `get#ProviderStatus`.
 pub fn status(conf: &MathConf) -> WorkerStatus {
-    match worker_engines(conf) {
-        Ok(engines) => WorkerStatus {
+    match supervisor(conf).and_then(|s| s.hello().map_err(|e| e.text())) {
+        Ok(h) => WorkerStatus {
             status: text!("installed"),
             path: conf.worker_path.clone(),
-            engines,
+            engines: h.engines,
+            capabilities: h.capabilities,
+            versions: h.versions,
         },
         Err(why) => WorkerStatus {
             status: why,
             path: conf.worker_path.clone(),
-            engines: Vec::new(),
+            ..Default::default()
         },
     }
 }
