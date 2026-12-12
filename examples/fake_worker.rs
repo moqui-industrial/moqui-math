@@ -116,7 +116,11 @@ fn execute(plan: &Plan, run_dir: &Path, inputs: &[math_worker_proto::InputRef], 
             sha256,
         });
     }
-    ResponseKind::Ok { outputs: refs }
+    ResponseKind::Ok {
+        outputs: refs,
+        outcome: None,
+        messages: vec![],
+    }
 }
 
 fn main() {
@@ -160,7 +164,11 @@ fn main() {
             } => match plans.entry(plan_id) {
                 Entry::Occupied(_) => {
                     cache_hits += 1;
-                    ResponseKind::Ok { outputs: vec![] }
+                    ResponseKind::Ok {
+                        outputs: vec![],
+                        outcome: None,
+                        messages: vec![],
+                    }
                 }
                 Entry::Vacant(slot) => {
                     weight_files_read += weights.len() as u64;
@@ -176,7 +184,11 @@ fn main() {
                                 ir,
                                 weights,
                             });
-                            ResponseKind::Ok { outputs: vec![] }
+                            ResponseKind::Ok {
+                        outputs: vec![],
+                        outcome: None,
+                        messages: vec![],
+                    }
                         }
                         Err(e) => e,
                     }
@@ -193,7 +205,11 @@ fn main() {
             },
             RequestKind::Release { plan_id } => {
                 plans.remove(&plan_id);
-                ResponseKind::Ok { outputs: vec![] }
+                ResponseKind::Ok {
+                        outputs: vec![],
+                        outcome: None,
+                        messages: vec![],
+                    }
             }
             RequestKind::Ping {} => ResponseKind::Pong {
                 resident_plans: plans.len(),
@@ -207,7 +223,11 @@ fn main() {
             },
             RequestKind::Shutdown {} => {
                 exit = true;
-                ResponseKind::Ok { outputs: vec![] }
+                ResponseKind::Ok {
+                        outputs: vec![],
+                        outcome: None,
+                        messages: vec![],
+                    }
             }
         };
         let _ = writeln!(

@@ -443,11 +443,16 @@ impl Supervisor {
             refused(client.request(execute, left())?)
         })();
         match result {
-            Ok(outputs) => {
+            Ok((outputs, outcome, messages)) => {
                 slot.failures = 0;
                 slot.retry_at = None;
                 drop(slot);
-                read_outputs(job.run_dir, &outputs)
+                let mut out = read_outputs(job.run_dir, &outputs)?;
+                if outcome.is_some() {
+                    out.status = outcome;
+                }
+                out.messages.extend(messages);
+                Ok(out)
             }
             Err(e @ (WorkerFailure::Crashed(_) | WorkerFailure::Timeout(_))) => {
                 slot.failed();
@@ -458,10 +463,14 @@ impl Supervisor {
     }
 }
 
-/// The outputs of an `Ok`, or the worker's error.
-fn refused(kind: ResponseKind) -> Result<Vec<OutputRef>, WorkerFailure> {
+/// The outputs of an `Ok` with its status and messages, or the worker's error.
+fn refused(kind: ResponseKind) -> Result<(Vec<OutputRef>, Option<String>, Vec<String>), WorkerFailure> {
     match kind {
-        ResponseKind::Ok { outputs } => Ok(outputs),
+        ResponseKind::Ok {
+            outputs,
+            outcome,
+            messages,
+        } => Ok((outputs, outcome, messages)),
         ResponseKind::Error {
             code,
             message,

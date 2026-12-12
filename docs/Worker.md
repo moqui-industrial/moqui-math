@@ -1,15 +1,16 @@
 # `moqui-math-worker` Architecture, Security & Deployment
 
-**State at phase 3, section 2 (2026-12-08; M6 done, M7–M8 open; see `docs/Decisions.md`).** The
+**State at phase 3, section 4 (2026-12-12; see `docs/Decisions.md`).** The
 supervisor (`src/worker_supervisor.rs`) runs a model whose engine only the worker offers: `run#MathModel` sends
 `Compile` (engine, model id, IR, the seed's `ParameterDef` defaults, the model's data files as `w_<n>.npy` with their
-sha256, the ONNX graphs of its functions as `c_<n>.onnx` with their sha256, protocol 5) when the plan is not resident, and `Execute` (run directory, inputs as `in_<n>.npy` with their sha256), and
-reads back the outputs, refusing a wrong sha256, a wrong shape or a file outside
+sha256, the ONNX graphs of its functions as `c_<n>.onnx` with their sha256) when the plan is not resident, and
+`Execute` (run directory, inputs as `in_<n>.npy` with their sha256), and reads back the outputs with the solver's
+status (`outcome`, `Solved` when absent) and messages (protocol 6), refusing a wrong sha256, a wrong shape or a file outside
 the run directory. The worker links its native libraries (LibTorch, ONNX Runtime, HiGHS) and runs in a
-container (below). Its engines so far: `MmsmLibTorch` (feature `libtorch`) and `MmsmOnnx` (feature `ort`),
+container (below). Its engines: `MmsmLibTorch` (feature `libtorch`), `MmsmOnnx` (feature `ort`) and `MmsmHighs` (feature `highs`),
 `docs/Providers.md`. `Hello` offers an
 engine, with its operations as capabilities, only when `Execute` runs it; for the others `Execute` answers
-`ENGINE_NOT_BUILT` until each is written (phase 3, sections 3–6). An engine on tensors writes each output as
+`ENGINE_NOT_BUILT` (`MmsmScip`, phase 3 section 5). An engine on tensors writes each output as
 `out_<n>.npy` in the run directory, `float64`, with its sha256; an error of the engine is `ENGINE_ERROR` with the
 transformation it is about. OpenCV and OpenFOAM were taken out on 2026-12-12 (`docs/Decisions.md`, V10).
 
@@ -17,7 +18,7 @@ transformation it is about. OpenCV and OpenFOAM were taken out on 2026-12-12 (`d
 
 - `worker-processes` processes (default 1), one request at a time each; a run takes a free one.
 - A process is started on demand, with an empty environment, and refused unless its `Hello` has protocol
-  `PROTOCOL` (5): the message names both versions.
+  `PROTOCOL` (6): the message names both versions.
 - A crash fails the run (`MmetDiverged`, "the worker ended during the run"); a run that exceeds
   `max-run-seconds` kills the process (`MmetTimeout`). The next run starts a new process after a backoff of
   1, 2, 4 … s, up to 60 s, growing with consecutive failures.
@@ -52,7 +53,7 @@ stop and the resident plans (a second run without `Compile`, a changed model com
 
 ## Isolation Boundary (D6)
 
-All C/C++ backed engines execute in a separate `moqui-math-worker` process, never linked into the `moqui` server binary. Communication uses line-delimited JSON (`crates/math-worker-proto`, `PROTOCOL = 5`) over stdin/stdout; tensor payloads pass via files under `run-root/<mathModelRunId>/` with SHA-256 verification.
+All C/C++ backed engines execute in a separate `moqui-math-worker` process, never linked into the `moqui` server binary. Communication uses line-delimited JSON (`crates/math-worker-proto`, `PROTOCOL = 6`) over stdin/stdout; tensor payloads pass via files under `run-root/<mathModelRunId>/` with SHA-256 verification.
 
 ## Feature & License Table (T6.6)
 

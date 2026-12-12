@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 /// seed's `ParameterDef` defaults (ADR 0007), so that the worker's engines read them as the server's do. 4: resident
 /// plans (docs/Worker.md, T7.3): `Compile` carries the model's data files, `Execute` its run directory, `Pong` the
 /// files read and the bytes held.
-pub const PROTOCOL: u32 = 5;
+pub const PROTOCOL: u32 = 6;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -106,6 +106,13 @@ pub enum ResponseKind {
     },
     Ok {
         outputs: Vec<OutputRef>,
+        /// The solver's status (`Solved`, `Infeasible`, …) when the engine solves a problem; `Solved` when absent
+        /// (protocol 6, phase 3 section 4).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        outcome: Option<String>,
+        /// What the run should record (iterations, the MIP gap).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        messages: Vec<String>,
     },
     Pong {
         resident_plans: usize,

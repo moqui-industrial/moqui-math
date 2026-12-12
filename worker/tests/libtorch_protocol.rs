@@ -167,7 +167,7 @@ fn linear_relu_runs_through_the_protocol_as_the_reference() {
         inputs,
         outputs: vec!["h".into(), "y".into()],
     }) {
-        ResponseKind::Ok { outputs } => outputs,
+        ResponseKind::Ok { outputs, .. } => outputs,
         other => panic!("{other:?}"),
     };
     let mut reference_inputs = Inputs::default();
@@ -239,7 +239,7 @@ fn run_y(w: &mut Worker, plan: &str, dir: &Path, inputs: Vec<InputRef>) -> Vec<f
         inputs,
         outputs: vec!["y".into()],
     }) {
-        ResponseKind::Ok { outputs } => {
+        ResponseKind::Ok { outputs, .. } => {
             read_npy(&std::fs::read(dir.join(&outputs[0].file)).unwrap())
                 .unwrap()
                 .data

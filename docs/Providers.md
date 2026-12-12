@@ -190,7 +190,7 @@ Operations: `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtT
 
 `MmsmHighs`, `MmsmScip`, `MmsmLibTorch`, `MmsmOnnx` run in the worker process
 (`docs/Worker.md`). The server uses one only when the worker's `Hello` offers it; otherwise `run#MathModel` refuses
-the method with a message that names the alternatives. The engines below are built; the others are not yet.
+the method with a message that names the alternatives. The engines below are built; `MmsmScip` is not yet.
 Their operations are checked against the code by the worker's own tests (`podman/test-worker.sh`), not by
 `tests/providers_doc.rs`, which covers the engines of the server.
 
@@ -240,6 +240,32 @@ against ONNX Runtime's output when the fixture was made (1e-6); through the prot
 with a graph whose sha256 is wrong refused; `test/MathOnnx.spec.js` through `run#MathModel`.
 
 Operations: those of `MmsmReference`, and `TtOpaqueFunction`.
+
+### `MmsmHighs`
+
+Feature `highs` of the worker (HiGHS 1.16 through `highs` 2.4.0, built from the sources of `highs-sys` 1.16, phase 3
+section 4, `worker/src/highs_engine.rs`). Methods `MmsmSimplex` (an LP, or a convex QP, of continuous unknowns),
+`MmsmBranchAndBound` (a MILP: the unknowns in `ℤ` and `𝔹` are integer columns, `𝔹` in [0, 1]) and `MmsmHighs`
+(either, by the unknowns' domains). The problem is read from the DAG as for `MmsmClarabel` (`src/problem.rs`): the
+objective and each constraint are polynomials of degree at most 2 in the unknowns; each constraint element is a row
+`lo ≤ a·x ≤ hi` (`=`, `≤`, `≥`; a strict `<` is read as `≤`), each bound a column bound. A quadratic objective is
+given to HiGHS as its Hessian, for continuous unknowns only (HiGHS has no MIQP); a constraint of degree above 1, a
+`≠`, a global constraint or an operation the polynomials do not take is `E013`. `MmsmSimplex` on a model with integer
+unknowns stops the run and names `BranchAndBound`. Settings `HighsMipRelGap`, `HighsFeasTol` and `HighsTimeLimit` (seconds) from the seed; one
+thread. Status `Solved` (optimal),
+`Infeasible`, `Unbounded`, `InfeasibleOrUnbounded` (HiGHS's presolve could not tell), each of the last three without
+values, not an error; `Feasible` when a limit stopped the search with an integer solution, which is given with the
+gap in the messages. The outputs are the unknowns, `objective`, and the computed symbols asked for. Tests (in the
+container): the 8 corpus models written `solved by Simplex` or `BranchAndBound` against their published or
+hand-computed optima (`ampl_multmip1` 420 with its open lanes), Winston's MILP whose integer optimum (40 at (5, 0))
+differs from its relaxation's (41.25), the QP `energy_dispatch` (−24 at (4, 2)), infeasible and unbounded models, a
+product of unknowns in a constraint (`E013`); through the
+protocol (`worker/tests/highs_protocol.rs`); `test/MathHighs.spec.js` runs the corpus models written `solved by
+Simplex` or `BranchAndBound` through `run#MathModel`.
+
+Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtLessThan`,
+`TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
+`TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtMatrixTranspose`, `TtTensorConcat`
 
 ## Methods without an engine (D13)
 

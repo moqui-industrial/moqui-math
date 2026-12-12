@@ -144,7 +144,7 @@ fn the_classifier_runs_through_the_protocol() {
         }],
         outputs: vec!["y".into()],
     });
-    let ResponseKind::Ok { outputs } = r else {
+    let ResponseKind::Ok { outputs, .. } = r else {
         panic!("{r:?}")
     };
     assert_eq!(outputs.len(), 1);

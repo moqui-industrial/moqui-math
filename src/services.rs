@@ -970,7 +970,8 @@ pub fn run_math_model(
     };
     // never an empty result: every requested output is there, unless the solver proved there is no solution
     // (an infeasible or unsatisfiable model is an answer, with its status and no values)
-    let no_solution = matches!(out.status.as_deref(), Some("Infeasible" | "Unbounded" | "Unsatisfiable"));
+    let no_solution =
+        matches!(out.status.as_deref(), Some("Infeasible" | "Unbounded" | "InfeasibleOrUnbounded" | "Unsatisfiable"));
     if !no_solution && let Some(missing) = outputs.iter().find(|o| !out.tensors.contains_key(*o)) {
         return Err(abort(text!("output `${output}` not produced by ${engine}", output = missing, engine)));
     }

@@ -3,6 +3,8 @@
 //! Speaks line-delimited JSON (`math_worker_proto`) over stdin/stdout, never opens
 //! network sockets, and confines all file reads/writes to the active `run_dir`.
 
+#[cfg(feature = "highs")]
+mod highs_engine;
 #[cfg(feature = "libtorch")]
 mod libtorch;
 #[cfg(feature = "ort")]
@@ -77,7 +79,8 @@ fn read_weights(run_dir: &Path, weights: &[InputRef]) -> Result<math_engines::In
 }
 
 /// The engines this build runs, with the operations each runs. A `Hello` offers an engine only when `Execute` runs
-/// it: `MmsmLibTorch` with the feature `libtorch`, `MmsmOnnx` with `ort`; the others have no engine yet.
+/// it: `MmsmLibTorch` with the feature `libtorch`, `MmsmOnnx` with `ort`, `MmsmHighs` with `highs`; `MmsmScip` has no
+/// engine yet.
 fn enabled_engines() -> (Vec<String>, BTreeMap<String, Vec<String>>) {
     #[allow(unused_mut)]
     let mut engines: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -88,6 +91,11 @@ fn enabled_engines() -> (Vec<String>, BTreeMap<String, Vec<String>>) {
     );
     #[cfg(feature = "ort")]
     engines.insert("MmsmOnnx".into(), onnx::operations());
+    #[cfg(feature = "highs")]
+    engines.insert(
+        "MmsmHighs".into(),
+        highs_engine::OPERATIONS.iter().map(|o| o.to_string()).collect(),
+    );
     (engines.keys().cloned().collect(), engines)
 }
 
@@ -134,16 +142,31 @@ fn refused(code: &str, message: String, transformation_id: Option<String>) -> Re
     }
 }
 
+/// What an engine gives: its values by symbol, and the status and messages of a solver (none for a computation).
+#[cfg_attr(not(any(feature = "libtorch", feature = "ort", feature = "highs")), allow(dead_code))]
+struct Solved {
+    tensors: BTreeMap<String, math_engines::tensor::TensorData>,
+    status: Option<String>,
+    messages: Vec<String>,
+}
+
+#[cfg_attr(not(any(feature = "libtorch", feature = "ort")), allow(dead_code))]
+fn computed(tensors: BTreeMap<String, math_engines::tensor::TensorData>) -> Solved {
+    Solved {
+        tensors,
+        status: None,
+        messages: Vec::new(),
+    }
+}
+
 /// An engine on tensors: its inputs read from the verified `.npy` files, its outputs written as `out_<n>.npy` in the
 /// run directory, each with its sha256 (docs/Worker.md).
-#[cfg_attr(not(any(feature = "libtorch", feature = "ort")), allow(dead_code))]
+#[cfg_attr(not(any(feature = "libtorch", feature = "ort", feature = "highs")), allow(dead_code))]
 fn tensor_engine(
     weights: &mut math_engines::Inputs,
     run_dir: &Path,
     inputs: &[InputRef],
-    engine: impl FnOnce(
-        &math_engines::Inputs,
-    ) -> Result<BTreeMap<String, math_engines::tensor::TensorData>, math_engines::MathError>,
+    engine: impl FnOnce(&math_engines::Inputs) -> Result<Solved, math_engines::MathError>,
 ) -> ResponseKind {
     // the plan's values with the run's inputs over them, given back to the plan after the run
     let mut given = std::mem::take(weights);
@@ -175,7 +198,11 @@ fn tensor_engine(
     }
     let out = engine(&given);
     restore(weights, given, covered);
-    let out = match out {
+    let Solved {
+        tensors: out,
+        status: outcome,
+        messages,
+    } = match out {
         Ok(out) => out,
         Err(e) => return refused("ENGINE_ERROR", e.message, e.record),
     };
@@ -194,7 +221,11 @@ fn tensor_engine(
             sha256: sha256_hex(&bytes),
         });
     }
-    ResponseKind::Ok { outputs: refs }
+    ResponseKind::Ok {
+        outputs: refs,
+        outcome,
+        messages,
+    }
 }
 
 /// Runs a compiled plan whose inputs were verified.
@@ -203,7 +234,7 @@ fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs
     #[cfg(feature = "libtorch")]
     if plan.engine == "MmsmLibTorch" {
         return tensor_engine(&mut plan.weights, run_dir, inputs, |given| {
-            libtorch::run(&plan.ir, plan.model_id.as_deref(), &plan.defaults, given, outputs)
+            libtorch::run(&plan.ir, plan.model_id.as_deref(), &plan.defaults, given, outputs).map(computed)
         });
     }
     #[cfg(feature = "ort")]
@@ -217,7 +248,17 @@ fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs
             ..
         } = plan;
         return tensor_engine(weights, run_dir, inputs, |given| {
-            onnx::run(ir, model_id.as_deref(), defaults, given, outputs, graphs)
+            onnx::run(ir, model_id.as_deref(), defaults, given, outputs, graphs).map(computed)
+        });
+    }
+    #[cfg(feature = "highs")]
+    if plan.engine == "MmsmHighs" {
+        return tensor_engine(&mut plan.weights, run_dir, inputs, |given| {
+            highs_engine::run(&plan.ir, plan.model_id.as_deref(), &plan.defaults, given, outputs).map(|s| Solved {
+                tensors: s.tensors,
+                status: Some(s.status),
+                messages: s.messages,
+            })
         });
     }
     ResponseKind::Error {
@@ -307,7 +348,11 @@ fn main() {
             } => match plans.entry(plan_id) {
                 Entry::Occupied(_) => {
                     cache_hits += 1;
-                    ResponseKind::Ok { outputs: vec![] }
+                    ResponseKind::Ok {
+                        outputs: vec![],
+                        outcome: None,
+                        messages: vec![],
+                    }
                 }
                 Entry::Vacant(slot) => {
                     weight_files_read += weights.len() as u64;
@@ -324,7 +369,11 @@ fn main() {
                                 #[cfg(feature = "ort")]
                                 graphs: onnx::Graphs::new(files),
                             });
-                            ResponseKind::Ok { outputs: vec![] }
+                            ResponseKind::Ok {
+                        outputs: vec![],
+                        outcome: None,
+                        messages: vec![],
+                    }
                         }
                         Err(message) => refused("SECURITY_OR_HASH_ERROR", message, None),
                     }
@@ -367,7 +416,11 @@ fn main() {
             }
             RequestKind::Release { plan_id } => {
                 plans.remove(&plan_id);
-                ResponseKind::Ok { outputs: vec![] }
+                ResponseKind::Ok {
+                        outputs: vec![],
+                        outcome: None,
+                        messages: vec![],
+                    }
             }
             RequestKind::Ping {} => ResponseKind::Pong {
                 resident_plans: plans.len(),
@@ -377,7 +430,11 @@ fn main() {
             },
             RequestKind::Shutdown {} => {
                 should_exit = true;
-                ResponseKind::Ok { outputs: vec![] }
+                ResponseKind::Ok {
+                        outputs: vec![],
+                        outcome: None,
+                        messages: vec![],
+                    }
             }
         };
 

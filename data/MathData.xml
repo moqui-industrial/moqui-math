@@ -1116,6 +1116,16 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="argmin engine defaults" enumId="PcEngineArgmin" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="diffsol engine defaults" enumId="PcEngineDiffsol" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="Pumpkin engine defaults" enumId="PcEnginePumpkin" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="HiGHS engine defaults" enumId="PcEngineHighs" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
+    <moqui.math.ParameterDef parameterDefId="HighsMipRelGap" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineHighs"
+        purposeEnumId="PpSolverControl" parameterCode="mipRelGap" parameterName="HiGHS Relative MIP Gap" defaultTextValue="1e-9" minValue="0"
+        description="Relative gap between the best integer solution and the bound at which HiGHS stops a MILP."/>
+    <moqui.math.ParameterDef parameterDefId="HighsFeasTol" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineHighs"
+        purposeEnumId="PpSolverControl" parameterCode="feasTol" parameterName="HiGHS Feasibility Tolerance" defaultTextValue="1e-9" minValue="0"
+        description="Primal and dual feasibility tolerance of HiGHS."/>
+    <moqui.math.ParameterDef parameterDefId="HighsTimeLimit" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineHighs"
+        purposeEnumId="PpSolverControl" parameterCode="timeLimit" parameterName="HiGHS Time Limit" defaultTextValue="3600" minValue="0"
+        description="Seconds after which HiGHS stops; a MILP stopped with an integer solution gives it with the status Feasible."/>
     <moqui.math.ParameterDef parameterDefId="ClarabelTolGapAbs" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineClarabel"
         purposeEnumId="PpSolverControl" parameterCode="tolGapAbs" parameterName="Clarabel Absolute Gap Tolerance" defaultTextValue="1e-10" minValue="0"
         description="Absolute duality gap at which Clarabel stops."/>
