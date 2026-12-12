@@ -160,6 +160,11 @@ pub const OPERATIONS: &[&str] = &[
     "TtInstanceNorm",
     "TtUpsample",
     "TtGridSample",
+    "TtUnfold",
+    "TtFold",
+    "TtEmbeddingBag",
+    "TtCdist",
+    "TtPdist",
 ];
 
 /// The 0-based axis of a parameter held 0-based, a negative one back from the last (Language.md 8.4, 2-bis c).
@@ -1092,6 +1097,100 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 };
                 let align = self.setting(&ops, id, &op, "GridAlignCorners")? != 0.0;
                 x.f_grid_sampler_2d(&g, mode, padding, align).map_err(lt)
+            }
+            // phase 3, 2-bis e: patches, bags and distances (Language.md 8.4)
+            "TtUnfold" | "TtFold" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let two = |this: &Self, def: &str, default: i64| -> Result<Vec<i64>, MathError> {
+                    let v = this.params(&ops, def)?;
+                    Ok(match v.len() {
+                        0 => vec![default; 2],
+                        1 => vec![v[0]; 2],
+                        _ => v,
+                    })
+                };
+                let k = two(self, "FoldKernelSize", 0)?;
+                if k[0] < 1 {
+                    return Err(shape_err(format!("{op} needs kernel_size")));
+                }
+                let (d, p, st) = (
+                    two(self, "FoldDilation", 1)?,
+                    two(self, "FoldPadding", 0)?,
+                    two(self, "FoldStride", 1)?,
+                );
+                if op == "TtUnfold" {
+                    x.f_im2col(&k[..], &d[..], &p[..], &st[..]).map_err(lt)
+                } else {
+                    let o = two(self, "FoldOutputSize", 0)?;
+                    x.f_col2im(&o[..], &k[..], &d[..], &p[..], &st[..]).map_err(lt)
+                }
+            }
+            "TtEmbeddingBag" => {
+                let ids = self.operand(&need(single, "TotSingle")?)?;
+                let w = self.operand(&need(
+                    Self::role(&ops, |r| r.starts_with("TotKernel")).cloned(),
+                    "TotKernel",
+                )?)?;
+                let weights = match Self::role(&ops, |r| r == "TotPerSampleWeights").cloned() {
+                    Some(o) => Some(self.operand(&o)?.f_reshape([-1]).map_err(lt)?),
+                    None => None,
+                };
+                let (ids_shape, w_shape) = (shape(&ids), shape(&w));
+                let ([bags, n], [rows, _]) = (&ids_shape[..], &w_shape[..]) else {
+                    return Err(shape_err(format!(
+                        "{op}: ids of shape {:?}, weight of shape {:?}",
+                        shape(&ids),
+                        shape(&w)
+                    )));
+                };
+                let (bags, n, rows) = (*bags, *n, *rows);
+                let mode = ops
+                    .iter()
+                    .find_map(|o| match &o.operand {
+                        Operand::Enum(e) if o.role == "TotEnumValue" => Some(e.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| "EbmMean".into());
+                if weights.is_some() && mode != "EbmSum" {
+                    return Err(shape_err(format!("{op}: per_sample_weights goes with mode sum")));
+                }
+                // the ids are data, 0-based rows of the weight as those of W[ids] (E019)
+                let values = from_torch(&ids).map_err(lt)?;
+                if let Some(bad) = values
+                    .data
+                    .iter()
+                    .find(|v| v.fract() != 0.0 || **v < 0.0 || **v >= rows as f64)
+                {
+                    return Err(MathError::coded(
+                        "E019",
+                        msg(format!(
+                            "Transformation {id} (TtEmbeddingBag): id {bad} is not a row of the weight (0 to {})",
+                            rows as i64 - 1
+                        )),
+                        id,
+                    ));
+                }
+                let flat = ids.f_reshape([-1]).and_then(|t| t.f_to_kind(Kind::Int64)).map_err(lt)?;
+                let offsets = Tensor::f_arange_start_step(0, (bags * n) as i64, n as i64, (Kind::Int64, ids.device()))
+                    .map_err(lt)?;
+                let m = match mode.as_str() {
+                    "EbmSum" => 0,
+                    "EbmMax" => 2,
+                    _ => 1,
+                };
+                Tensor::f_embedding_bag(&w, &flat, &offsets, false, m, false, weights.as_ref(), false)
+                    .map(|(t, _, _, _)| t)
+                    .map_err(lt)
+            }
+            "TtCdist" | "TtPdist" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let p = self.setting(&ops, id, &op, "DistanceP")?;
+                if op == "TtPdist" {
+                    x.f_pdist(p).map_err(lt)
+                } else {
+                    let y = self.operand(&need(right, "TotRight")?)?;
+                    Tensor::f_cdist(&x, &y, p, None).map_err(lt)
+                }
             }
             // the 1-based positions of the elements that are not 0, one row each
             "TtTensorNonzero" => {
@@ -2068,6 +2167,35 @@ model indexing ≔ IndexOps solved by Direct
 model vision ≔ VisionOps solved by Direct
 ";
 
+    const PATCH_OPS: &str =
+        "definition PatchOps \"Patches, bags and distances of 2-bis e\" : DeepLearningModel, Inference
+
+  let I ∈ ℝ^{1×2×4×5},  J ∈ ℝ^{2×3×4},  U ∈ ℝ^{1×12×9},  V ∈ ℝ^{1×8×15},  K ∈ ℝ^{8×4}
+  let W ∈ ℝ^{5×3},  i, w ∈ ℝ^{2×3},  X ∈ ℝ^{2×3×3},  Y ∈ ℝ^{2×2×3},  M ∈ ℝ^{4×3}
+
+  f₁ ≔ unfold(I; kernel_size = (2, 3))
+  f₂ ≔ unfold(I; kernel_size = 2, dilation = (1, 2), padding = 1, stride = (2, 1))
+  f₃ ≔ unfold(J; kernel_size = 2, stride = 2)
+  f₄ ≔ fold(U; output_size = (4, 5), kernel_size = (2, 3))
+  f₅ ≔ fold(V; output_size = (4, 5), kernel_size = 2, dilation = (1, 2), padding = 1, stride = (2, 1))
+  f₆ ≔ fold(K; output_size = (3, 4), kernel_size = 2, stride = (1, 2))
+  e₁ ≔ embedding_bag(i; W, mode = \"sum\")
+  e₂ ≔ embedding_bag(i; W)
+  e₃ ≔ embedding_bag(i; W, mode = \"max\")
+  e₄ ≔ embedding_bag(i; W, mode = \"sum\", per_sample_weights = w)
+  c₁ ≔ cdist(X, Y)
+  c₂ ≔ cdist(X, Y; p = 1)
+  c₃ ≔ cdist(X, Y; p = 3.5)
+  c₄ ≔ cdist(X, Y; p = 0)
+  c₅ ≔ cdist(squeeze(X[1, :, :]; dim = 1), squeeze(Y[2, :, :]; dim = 1))
+  p₁ ≔ pdist(M)
+  p₂ ≔ pdist(M; p = 1)
+  p₃ ≔ pdist(M; p = 0.5)
+  p₄ ≔ pdist(M; p = 0)
+
+model patches ≔ PatchOps solved by Direct
+";
+
     const SAMPLING_OPS: &str =
         "definition SamplingOps \"Normalization, interpolation and sampling of 2-bis e\" : DeepLearningModel, Inference
 
@@ -2238,6 +2366,22 @@ model heads ≔ HeadOps solved by Direct
                         &[-1.0, -1.0, 0.3, -0.2, 1.2, 0.5, 0.9, 1.1, -0.6, 0.4, 0.0, 0.0],
                     ),
                 ),
+            ]),
+        ));
+        seen.extend(parity(
+            PATCH_OPS,
+            &inputs(vec![
+                ("I", values(&[1, 2, 4, 5], 50, false)),
+                ("J", values(&[2, 3, 4], 51, false)),
+                ("U", values(&[1, 12, 9], 52, false)),
+                ("V", values(&[1, 8, 15], 53, false)),
+                ("K", values(&[8, 4], 54, false)),
+                ("W", values(&[5, 3], 55, false)),
+                ("i", fixed(vec![2, 3], &[4.0, 0.0, 2.0, 1.0, 1.0, 3.0])),
+                ("w", values(&[2, 3], 56, false)),
+                ("X", values(&[2, 3, 3], 57, false)),
+                ("Y", values(&[2, 2, 3], 58, false)),
+                ("M", values(&[4, 3], 59, false)),
             ]),
         ));
         seen.extend(parity(

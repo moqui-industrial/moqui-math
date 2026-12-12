@@ -1519,6 +1519,11 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtInstanceNorm",
     "TtUpsample",
     "TtGridSample",
+    "TtUnfold",
+    "TtFold",
+    "TtEmbeddingBag",
+    "TtCdist",
+    "TtPdist",
 ];
 
 /// The linear algebra an engine lends to the walk (Language.md 8.4): `TtTensorSolve` (A, B), `TtMatrixInverse` and
@@ -3070,6 +3075,272 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                         }
                     }
                 }
+                Ok(Tens { shape: out_shape, data })
+            }
+            // phase 3, 2-bis e: patches as columns (im2col) and back (col2im), the overlaps added
+            "TtUnfold" | "TtFold" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let two = |this: &Self, def: &str, default: Option<usize>| -> Result<Option<[usize; 2]>, MathError> {
+                    let v = this.params(&ops, def)?;
+                    Ok(match v.len() {
+                        0 => default.map(|d| [d; 2]),
+                        1 => Some([v[0] as usize; 2]),
+                        _ => Some([v[0] as usize, v[1] as usize]),
+                    })
+                };
+                let missing = |code: &str| {
+                    shape(text!(
+                        "`${operation}` needs `${parameter}`, as `${example}`",
+                        operation = ttype,
+                        parameter = code,
+                        example = format!("{code} = 2")
+                    ))
+                };
+                let k = two(self, "FoldKernelSize", None)?.ok_or_else(|| missing("kernel_size"))?;
+                let d = two(self, "FoldDilation", Some(1))?.unwrap_or([1, 1]);
+                let p = two(self, "FoldPadding", Some(0))?.unwrap_or([0, 0]);
+                let st = two(self, "FoldStride", Some(1))?.unwrap_or([1, 1]);
+                let unfold = ttype == "TtUnfold";
+                let (lead, spatial) = if unfold {
+                    if !(3..=4).contains(&x.shape.len()) {
+                        return Err(shape(text!(
+                            "`${operation}` takes an operand of ${least} to ${most} axes, not ${rank}",
+                            operation = ttype,
+                            least = 3,
+                            most = 4,
+                            rank = x.shape.len()
+                        )));
+                    }
+                    (
+                        x.shape.len() - 3,
+                        [x.shape[x.shape.len() - 2], x.shape[x.shape.len() - 1]],
+                    )
+                } else {
+                    if !(2..=3).contains(&x.shape.len()) {
+                        return Err(shape(text!(
+                            "`${operation}` takes an operand of ${least} to ${most} axes, not ${rank}",
+                            operation = ttype,
+                            least = 2,
+                            most = 3,
+                            rank = x.shape.len()
+                        )));
+                    }
+                    let o = two(self, "FoldOutputSize", None)?.ok_or_else(|| missing("output_size"))?;
+                    (x.shape.len() - 2, o)
+                };
+                let mut wins = [0usize; 2];
+                for j in 0..2 {
+                    wins[j] = window_length(spatial[j], k[j], st[j], p[j], d[j], false).ok_or_else(|| {
+                        shape(text!(
+                            "`${operation}`: the window does not fit axis ${axis}, of length ${length} with padding ${padding}",
+                            operation = ttype,
+                            axis = j + 1,
+                            length = spatial[j],
+                            padding = p[j]
+                        ))
+                    })?;
+                }
+                let (patch, count) = (k[0] * k[1], wins[0] * wins[1]);
+                let batch = if lead == 1 { x.shape[0] } else { 1 };
+                // the place in the image of patch element (i, j) of window l, when inside
+                let place = |l: usize, i: usize, j: usize| -> Option<(usize, usize)> {
+                    let (oh, ow) = (l / wins[1], l % wins[1]);
+                    let h = (oh * st[0] + i * d[0]) as i64 - p[0] as i64;
+                    let w = (ow * st[1] + j * d[1]) as i64 - p[1] as i64;
+                    (h >= 0 && w >= 0 && (h as usize) < spatial[0] && (w as usize) < spatial[1])
+                        .then_some((h as usize, w as usize))
+                };
+                if unfold {
+                    let c = x.shape[lead];
+                    let mut data = vec![T::constant(0.0); batch * c * patch * count];
+                    for b in 0..batch {
+                        for ch in 0..c {
+                            for t in 0..patch {
+                                for l in 0..count {
+                                    if let Some((h, w)) = place(l, t / k[1], t % k[1]) {
+                                        data[(b * c * patch + ch * patch + t) * count + l] =
+                                            x.data[((b * c + ch) * spatial[0] + h) * spatial[1] + w].clone();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    let mut out_shape = x.shape[..lead].to_vec();
+                    out_shape.extend([c * patch, count]);
+                    Ok(Tens { shape: out_shape, data })
+                } else {
+                    let (rows, cols) = (x.shape[lead], x.shape[lead + 1]);
+                    if rows % patch != 0 || cols != count {
+                        return Err(shape(text!(
+                            "`${operation}`: an operand of shape ${shape} is not C × ${patch} rows by ${count} windows",
+                            operation = ttype,
+                            shape = format!("{:?}", x.shape),
+                            patch,
+                            count
+                        )));
+                    }
+                    let c = rows / patch;
+                    let mut data = vec![T::constant(0.0); batch * c * spatial[0] * spatial[1]];
+                    for b in 0..batch {
+                        for ch in 0..c {
+                            for t in 0..patch {
+                                for l in 0..count {
+                                    if let Some((h, w)) = place(l, t / k[1], t % k[1]) {
+                                        let o = ((b * c + ch) * spatial[0] + h) * spatial[1] + w;
+                                        data[o] = data[o]
+                                            .add(&x.data[(b * rows + ch * patch + t) * count + l])
+                                            .map_err(shape)?;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    let mut out_shape = x.shape[..lead].to_vec();
+                    out_shape.extend([c, spatial[0], spatial[1]]);
+                    Ok(Tens { shape: out_shape, data })
+                }
+            }
+            // bags of rows of W, the ids from 0 as those of W[ids]
+            "TtEmbeddingBag" => {
+                let ids = self.operand(&need(single, "TotSingle")?)?;
+                let w = self.operand(&need(
+                    ops.iter().find(|o| o.role.starts_with("TotKernel")).cloned(),
+                    "TotKernel",
+                )?)?;
+                let weights = match ops.iter().find(|o| o.role == "TotPerSampleWeights").cloned() {
+                    Some(o) => Some(self.operand(&o)?),
+                    None => None,
+                };
+                if ids.shape.len() != 2 || w.shape.len() != 2 || weights.as_ref().is_some_and(|t| t.shape != ids.shape)
+                {
+                    return Err(shape(text!(
+                        "`${operation}`: ids of shape ${ids}, weight of shape ${weight}: the ids are bags × ids, the weight rows × columns",
+                        operation = ttype,
+                        ids = format!("{:?}", ids.shape),
+                        weight = format!("{:?}", w.shape)
+                    )));
+                }
+                let mode = ops
+                    .iter()
+                    .find_map(|o| match &o.operand {
+                        Operand::Enum(e) if o.role == "TotEnumValue" => Some(e.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| "EbmMean".into());
+                if weights.is_some() && mode != "EbmSum" {
+                    return Err(shape(text!(
+                        "`per_sample_weights` of embedding_bag goes with `mode = \"sum\"`"
+                    )));
+                }
+                let (bags, n, rows, cols) = (ids.shape[0], ids.shape[1], w.shape[0], w.shape[1]);
+                let mut data = Vec::with_capacity(bags * cols);
+                for b in 0..bags {
+                    let mut picked = Vec::with_capacity(n);
+                    for k in 0..n {
+                        let row = ids.data[b * n + k].primal().unwrap_or(-1.0);
+                        if row.fract() != 0.0 || row < 0.0 || row >= rows as f64 {
+                            return Err(MathError::coded(
+                                "E019",
+                                text!(
+                                    "Transformation ${id} (${operation}): id ${bad} is not a row of the weight (0 to ${last})",
+                                    id,
+                                    operation = ttype,
+                                    bad = row,
+                                    last = rows as i64 - 1
+                                ),
+                                id,
+                            ));
+                        }
+                        picked.push(row as usize);
+                    }
+                    for col in 0..cols {
+                        let items: Vec<T> = picked
+                            .iter()
+                            .enumerate()
+                            .map(|(k, r)| match &weights {
+                                Some(ws) => w.data[r * cols + col].mul(&ws.data[b * n + k]),
+                                None => Ok(w.data[r * cols + col].clone()),
+                            })
+                            .collect::<Result<_, Text>>()
+                            .map_err(shape)?;
+                        data.push(match mode.as_str() {
+                            "EbmMax" => pick(&items, true).map_err(shape)?,
+                            "EbmSum" => sum_of(items.into_iter().map(Ok)).map_err(shape)?,
+                            _ => sum_of(items.into_iter().map(Ok))
+                                .and_then(|s| s.div(&T::constant(n as f64)))
+                                .map_err(shape)?,
+                        });
+                    }
+                }
+                Ok(Tens {
+                    shape: vec![bags, cols],
+                    data,
+                })
+            }
+            // p-norm distances between rows: every pair of x and y, or the pairs i < j of the rows of x
+            "TtCdist" | "TtPdist" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let p = self.setting(&ops, "DistanceP", &ttype, id)?;
+                let distance = |a: &[T], b: &[T]| -> Result<T, Text> {
+                    if p == 0.0 {
+                        let differ = a.iter().zip(b).filter(|(u, v)| u.primal() != v.primal()).count();
+                        return Ok(T::constant(differ as f64));
+                    }
+                    let terms = a.iter().zip(b).map(|(u, v)| u.sub(v)?.apply(Func::Abs)?.powf(p));
+                    let s = sum_of(terms)?;
+                    if p == 1.0 { Ok(s) } else { s.powf(1.0 / p) }
+                };
+                if ttype == "TtPdist" {
+                    if x.shape.len() != 2 {
+                        return Err(shape(text!(
+                            "`${operation}` takes an operand of ${count} axes, not ${rank}",
+                            operation = ttype,
+                            count = 2,
+                            rank = x.shape.len()
+                        )));
+                    }
+                    let (n, m) = (x.shape[0], x.shape[1]);
+                    let mut data = Vec::new();
+                    for i in 0..n {
+                        for j in i + 1..n {
+                            data.push(
+                                distance(&x.data[i * m..(i + 1) * m], &x.data[j * m..(j + 1) * m]).map_err(shape)?,
+                            );
+                        }
+                    }
+                    return Ok(Tens {
+                        shape: vec![data.len()],
+                        data,
+                    });
+                }
+                let y = self.operand(&need(right, "TotRight")?)?;
+                let rank = x.shape.len();
+                if rank < 2
+                    || y.shape.len() != rank
+                    || x.shape[..rank - 2] != y.shape[..rank - 2]
+                    || x.shape[rank - 1] != y.shape[rank - 1]
+                {
+                    return Err(shape(text!(
+                        "`${operation}`: shapes ${a} and ${b} are not … × P × M and … × R × M",
+                        operation = ttype,
+                        a = format!("{:?}", x.shape),
+                        b = format!("{:?}", y.shape)
+                    )));
+                }
+                let (pp, r, m) = (x.shape[rank - 2], y.shape[rank - 2], x.shape[rank - 1]);
+                let batch: usize = x.shape[..rank - 2].iter().product();
+                let mut data = Vec::with_capacity(batch * pp * r);
+                for b in 0..batch {
+                    for i in 0..pp {
+                        for j in 0..r {
+                            let a = &x.data[(b * pp + i) * m..(b * pp + i + 1) * m];
+                            let c = &y.data[(b * r + j) * m..(b * r + j + 1) * m];
+                            data.push(distance(a, c).map_err(shape)?);
+                        }
+                    }
+                }
+                let mut out_shape = x.shape[..rank - 1].to_vec();
+                out_shape.push(r);
                 Ok(Tens { shape: out_shape, data })
             }
             // the 1-based positions of the elements that are not 0, one row each

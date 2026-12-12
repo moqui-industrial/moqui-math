@@ -643,6 +643,25 @@ attributes, and comments, do not count).
   - The values move with their derivative, also through the mean and the variance; the weights of an
     interpolation and the grid are data (their derivative is not followed).
   - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`).
+- **Patches, bags and distances** (phase 3, 2-bis e). The operand `x` is the first, `TotSingle`, as in torch:
+
+  | Written | Record (operands, parameters) | Result |
+  |---|---|---|
+  | `unfold(x; kernel_size = K, dilation = d, padding = p, stride = s)` | `TtUnfold` (`FoldKernelSize`, `FoldDilation` 1, `FoldPadding` 0, `FoldStride` 1) | for `x ∈ ℝ^{N×C×H×W}` (or without N) the patches of K₁ × K₂ elements, one column each: `N × (C K₁ K₂) × L`, L the number of windows as for a convolution, row c K₁K₂ + i K₂ + j the element (i, j) of channel c (torch's `im2col`) |
+  | `fold(x; output_size = (H, W), kernel_size = K, dilation = d, padding = p, stride = s)` | `TtFold` (as `unfold`, `FoldOutputSize`) | the inverse arrangement, the elements of overlapping patches added: `N × C × H × W` from `x ∈ ℝ^{N×(C K₁ K₂)×L}` (torch's `col2im`) |
+  | `embedding_bag(I; W, mode = "m", per_sample_weights = w)` | `TtEmbeddingBag` (`TotKernel` W, `TotPerSampleWeights` w optional, `TotEnumValue` of `EmbeddingBagMode`) | for the ids `I ∈ ℝ^{B×n}`, rows of `W`, one bag of n per row: the sum, the mean (the default) or the largest element of the n rows of `W`, `B × D`; with `w` (only with `"sum"`) each row times its weight |
+  | `cdist(x, y; p = 2)` | `TtCdist` (`TotSingle` x, `TotRight` y; `DistanceP` 2) | the p-norm distance of each row of `x ∈ ℝ^{…×P×M}` to each row of `y ∈ ℝ^{…×R×M}`: `… × P × R` |
+  | `pdist(x; p = 2)` | `TtPdist` (`DistanceP` 2) | the distances between the rows of `x ∈ ℝ^{N×M}`, row i to row j for i < j in that order: N(N − 1)/2 values |
+
+  - `kernel_size`, `dilation`, `padding`, `stride` and `output_size` take one whole number for both spatial axes or
+    two; a window that does not fit, an `output_size` whose windows are not the L columns of `x`, or channels
+    that are not a multiple of K₁ K₂ is `M007`.
+  - The ids of `embedding_bag` are rows of `W` from 0, as the ids of `W[ids]` (they are data, a tokenizer's);
+    an id outside the rows is an error at the run (`E019`). `per_sample_weights` has the shape of `I`.
+  - `cdist` takes its two operands in order before `;`; the batch axes of `x` and `y` are the same and so is M.
+    `p` is a number ≥ 0; p = 0 counts the coordinates that differ.
+  - The values move with their derivative; the ids are data.
+  - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`).
 - `s ≔ reshape(e)` is `TtTensorReshape` with `e` as `TotSingle` and `s`'s record as its result (`resultTensorId`,
   `resultMatrixId`, `resultVectorId`): the shape is the result's. `permute(e; axes = (a₁, …, aₙ))` is
   `TtTensorPermute` with `e` as `TotSingle` and one `TotParameter` of `PermuteAxis` per axis, in order, 0-based
@@ -995,6 +1014,9 @@ operation not in the table is checked by its engine only.
 | `TtBatchNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotRunningMean`, `TotRunningVar`, `TotParameter` |
 | `TtGroupNorm`, `TtInstanceNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotParameter` |
 | `TtUpsample` | `TotSingle` | `TotEnumValue`, `TotParameter` |
+| `TtUnfold`, `TtFold`, `TtPdist` | `TotSingle` | `TotParameter` |
+| `TtEmbeddingBag` | `TotSingle`, `TotKernel` | `TotPerSampleWeights`, `TotEnumValue` |
+| `TtCdist` | `TotSingle`, `TotRight` | `TotParameter` |
 | `TtGridSample` | `TotSingle`, `TotGrid` | `TotEnumValue` (two), `TotParameter` |
 | `TtMaxPool1d`, `TtMaxPool2d`, `TtMaxPool3d`, `TtAvgPool1d`, `TtAvgPool2d`, `TtAvgPool3d`, `TtAdaptiveAvgPool1d`, `TtAdaptiveAvgPool2d`, `TtAdaptiveAvgPool3d`, `TtAdaptiveMaxPool1d`, `TtAdaptiveMaxPool2d`, `TtAdaptiveMaxPool3d` | `TotSingle` | `TotParameter` |
 | `TtLayerNorm`, `TtRMSNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotParameter` |

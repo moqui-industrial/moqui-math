@@ -1,0 +1,12 @@
+definition Patches : DeepLearningModel, Inference
+  let x ∈ ℝ^{1×2×4×5},  v ∈ ℝ^5,  U ∈ ℝ^{1×7×9},  I ∈ ℝ^{3×2},  W ∈ ℝ^{4×3},  q ∈ ℝ^{2×3},  P ∈ ℝ^{4×3},  Q ∈ ℝ^{2×2}
+  a ≔ unfold(x)
+  b ≔ unfold(x; kernel_size = 9)
+  c ≔ unfold(v; kernel_size = 2)
+  d ≔ fold(U; output_size = (4, 5), kernel_size = 2)
+  e ≔ fold(U; kernel_size = 2)
+  f ≔ embedding_bag(I)
+  g ≔ embedding_bag(I; weight = W, per_sample_weights = q)
+  h ≔ embedding_bag(I; weight = W, mode = "median")
+  i ≔ cdist(P, Q)
+  j ≔ pdist(v)

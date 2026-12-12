@@ -2942,7 +2942,12 @@ impl<'a> Lowerer<'a> {
         }
         let mut args: Vec<(&str, Arg<'_>)> = Vec::new();
         // one data argument before `;`, its TotSingle: the others would be more TotSingle operands, read by none
-        let unnamed: Vec<&CallArg> = data_args.iter().filter(|a| a.name.is_none()).collect();
+        let mut unnamed: Vec<&CallArg> = data_args.iter().filter(|a| a.name.is_none()).collect();
+        // `cdist(x, y; p = 2)`: its two operands in order, the second TotRight (2-bis e)
+        let mut second_operand = None;
+        if ttype == "TtCdist" && unnamed.len() == 2 {
+            second_operand = unnamed.pop();
+        }
         if let [first, second, rest @ ..] = unnamed.as_slice() {
             self.span = second.span;
             let others: Vec<String> = std::iter::once(second).chain(rest).map(|a| print_expr(&a.value)).collect();
@@ -2972,6 +2977,11 @@ impl<'a> Lowerer<'a> {
                 continue;
             }
             args.push(("TotSingle", Arg::Expr(&a.value)));
+        }
+        if let Some(y) = second_operand {
+            args.push(("TotRight", Arg::Expr(&y.value)));
+        } else if ttype == "TtCdist" {
+            self.error(codes::SECOND_DATA_ARGUMENT, text!("`${operation}` takes two operands, as `${operation}(a, b)`", operation = callee));
         }
         // Sobel_x / Sobel_y: the direction is the operation's parameters
         if let Some(dir) = callee.strip_prefix("Sobel_") {
@@ -3284,7 +3294,19 @@ impl<'a> Lowerer<'a> {
         args: &[(&str, Arg<'_>)],
         check: bool,
     ) -> Option<Vec<Dim>> {
-        if !matches!(ttype, "TtBatchNorm" | "TtGroupNorm" | "TtInstanceNorm" | "TtUpsample" | "TtGridSample") {
+        if !matches!(
+            ttype,
+            "TtBatchNorm"
+                | "TtGroupNorm"
+                | "TtInstanceNorm"
+                | "TtUpsample"
+                | "TtGridSample"
+                | "TtUnfold"
+                | "TtFold"
+                | "TtEmbeddingBag"
+                | "TtCdist"
+                | "TtPdist"
+        ) {
             return None;
         }
         let values = |def: &str| -> Vec<f64> {
@@ -3305,7 +3327,8 @@ impl<'a> Lowerer<'a> {
             Arg::Fixed(Val { opd: Opd::Enum(e), .. }) if *r == "TotEnumValue" && e.starts_with("Um") => Some(e.clone()),
             _ => None,
         });
-        let roles: Vec<(String, Option<Vec<Dim>>)> = ["TotKernel", "TotBias", "TotRunningMean", "TotRunningVar", "TotGrid"]
+        let roles: Vec<(String, Option<Vec<Dim>>)> =
+            ["TotKernel", "TotBias", "TotRunningMean", "TotRunningVar", "TotGrid", "TotPerSampleWeights", "TotRight"]
             .iter()
             .map(|r| (r.to_string(), role_shape(self, r)))
             .collect();
@@ -6020,6 +6043,9 @@ fn sampling_rule(
         )
     };
     let rank = shape.len();
+    if matches!(ttype, "TtUnfold" | "TtFold" | "TtEmbeddingBag" | "TtCdist" | "TtPdist") {
+        return patch_rule(callee, ttype, shape, role, values);
+    }
     let least = match ttype {
         "TtInstanceNorm" | "TtUpsample" => 3,
         "TtGridSample" => 4,
@@ -6153,6 +6179,164 @@ fn sampling_rule(
     }
 }
 
+/// The result's shape of unfold, fold, embedding_bag, cdist or pdist, or the code and message of what does not fit
+/// (Language.md 8.4, 2-bis e).
+fn patch_rule(
+    callee: &str,
+    ttype: &str,
+    shape: &[Dim],
+    role: &dyn Fn(&str) -> Option<Vec<Dim>>,
+    values: &dyn Fn(&str) -> Vec<f64>,
+) -> Result<Vec<Dim>, (&'static str, Text)> {
+    let fit = |m: Text| (codes::INVALID_INDEX, m);
+    let needs = |parameter: &str, example: &str| {
+        (
+            codes::SECOND_DATA_ARGUMENT,
+            text!("`${operation}` needs `${parameter}`, as `${example}`", operation = callee, parameter, example),
+        )
+    };
+    let rank = shape.len();
+    let shown = |s: &[Dim]| format!("({})", s.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
+    let wrong_rank = |least: usize, most: usize| {
+        if least == most {
+            fit(text!("`${operation}` takes an operand of ${count} axes, not ${rank}", operation = callee, count = least, rank))
+        } else {
+            fit(text!(
+                "`${operation}` takes an operand of ${least} to ${most} axes, not ${rank}",
+                operation = callee,
+                least,
+                most,
+                rank
+            ))
+        }
+    };
+    match ttype {
+        "TtUnfold" | "TtFold" => {
+            let two = |def: &str, code: &str, default: Option<f64>| -> Result<Option<[i64; 2]>, (&'static str, Text)> {
+                let v = values(def);
+                match v.len() {
+                    0 => Ok(default.map(|d| [d as i64; 2])),
+                    1 => Ok(Some([v[0] as i64; 2])),
+                    2 => Ok(Some([v[0] as i64, v[1] as i64])),
+                    n => Err(fit(text!(
+                        "`${parameter}` of `${operation}` takes one value or ${k}, one per spatial axis, not ${count}",
+                        parameter = code,
+                        operation = callee,
+                        k = 2,
+                        count = n
+                    ))),
+                }
+            };
+            let example = if ttype == "TtFold" { "fold(x; output_size = (4, 5), kernel_size = 2)" } else { "unfold(x; kernel_size = 2)" };
+            let k = two("FoldKernelSize", "kernel_size", None)?.ok_or_else(|| needs("kernel_size", example))?;
+            let d = two("FoldDilation", "dilation", Some(1.0))?.unwrap_or([1, 1]);
+            let p = two("FoldPadding", "padding", Some(0.0))?.unwrap_or([0, 0]);
+            let st = two("FoldStride", "stride", Some(1.0))?.unwrap_or([1, 1]);
+            let windows = |l: [i64; 2]| -> Result<Vec<i64>, (&'static str, Text)> {
+                (0..2)
+                    .map(|j| {
+                        let span = l[j] + 2 * p[j] - d[j] * (k[j] - 1) - 1;
+                        if l[j] < 0 {
+                            Ok(-1)
+                        } else if span < 0 || st[j] < 1 {
+                            Err(fit(text!(
+                                "`${operation}`: the window does not fit axis ${axis}, of length ${length} with padding ${padding}",
+                                operation = callee,
+                                axis = j + 1,
+                                length = l[j],
+                                padding = p[j]
+                            )))
+                        } else {
+                            Ok(span / st[j] + 1)
+                        }
+                    })
+                    .collect()
+            };
+            let patch = k[0] * k[1];
+            if ttype == "TtUnfold" {
+                if rank != 3 && rank != 4 {
+                    return Err(wrong_rank(3, 4));
+                }
+                let w = windows([shape[rank - 2].size(), shape[rank - 1].size()])?;
+                let c = shape[rank - 3].size();
+                let mut out = shape[..rank - 3].to_vec();
+                out.push(Dim::N(if c < 0 { -1 } else { c * patch }));
+                out.push(Dim::N(if w.contains(&-1) { -1 } else { w[0] * w[1] }));
+                return Ok(out);
+            }
+            if rank != 2 && rank != 3 {
+                return Err(wrong_rank(2, 3));
+            }
+            let o = two("FoldOutputSize", "output_size", None)?.ok_or_else(|| needs("output_size", example))?;
+            let w = windows(o)?;
+            let (rows, cols) = (shape[rank - 2].size(), shape[rank - 1].size());
+            if (rows >= 0 && rows % patch != 0) || (cols >= 0 && cols != w[0] * w[1]) {
+                return Err(fit(text!(
+                    "`${operation}`: an operand of shape ${shape} is not C × ${patch} rows by ${count} windows",
+                    operation = callee,
+                    shape = shown(shape),
+                    patch,
+                    count = w[0] * w[1]
+                )));
+            }
+            let mut out = shape[..rank - 2].to_vec();
+            out.push(Dim::N(if rows < 0 { -1 } else { rows / patch }));
+            out.push(Dim::N(o[0]));
+            out.push(Dim::N(o[1]));
+            Ok(out)
+        }
+        "TtEmbeddingBag" => {
+            if rank != 2 {
+                return Err(wrong_rank(2, 2));
+            }
+            let w = role("TotKernel").ok_or_else(|| needs("weight", "embedding_bag(I; weight = W)"))?;
+            if w.len() != 2 {
+                return Err(fit(text!(
+                    "`${operation}`: the weight has shape ${shape}, not rows × columns",
+                    operation = callee,
+                    shape = shown(&w)
+                )));
+            }
+            if let Some(ws) = role("TotPerSampleWeights")
+                && (ws.len() != 2 || ws.iter().zip(shape).any(|(a, b)| a.size() >= 0 && b.size() >= 0 && a.size() != b.size()))
+            {
+                return Err(fit(text!(
+                    "`${operation}`: `per_sample_weights` has shape ${given}, not the shape ${shape} of the ids",
+                    operation = callee,
+                    given = shown(&ws),
+                    shape = shown(shape)
+                )));
+            }
+            Ok(vec![shape[0].clone(), w[1].clone()])
+        }
+        "TtCdist" => {
+            let Some(y) = role("TotRight") else { return Ok(shape.to_vec()) };
+            let fits = rank >= 2
+                && y.len() == rank
+                && shape[..rank - 2].iter().zip(&y[..rank - 2]).all(|(a, b)| a.size() < 0 || b.size() < 0 || a.size() == b.size())
+                && (shape[rank - 1].size() < 0 || y[rank - 1].size() < 0 || shape[rank - 1].size() == y[rank - 1].size());
+            if !fits {
+                return Err(fit(text!(
+                    "`${operation}`: shapes ${a} and ${b} are not … × P × M and … × R × M",
+                    operation = callee,
+                    a = shown(shape),
+                    b = shown(&y)
+                )));
+            }
+            let mut out = shape[..rank - 1].to_vec();
+            out.push(y[rank - 2].clone());
+            Ok(out)
+        }
+        _ => {
+            if rank != 2 {
+                return Err(wrong_rank(2, 2));
+            }
+            let n = shape[0].size();
+            Ok(vec![Dim::N(if n < 0 { -1 } else { n * (n - 1) / 2 })])
+        }
+    }
+}
+
 /// The names a setting takes as a string, each the enumeration it is held as (Language.md 8.4, 2-bis d and e).
 pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     (
@@ -6174,6 +6358,7 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     ),
     ("TtGridSample", "mode", &[("bilinear", "GsmBilinear"), ("nearest", "GsmNearest"), ("bicubic", "GsmBicubic")]),
     ("TtGridSample", "padding_mode", &[("zeros", "GpmZeros"), ("border", "GpmBorder"), ("reflection", "GpmReflection")]),
+    ("TtEmbeddingBag", "mode", &[("sum", "EbmSum"), ("mean", "EbmMean"), ("max", "EbmMax")]),
 ];
 
 const LIST_PARAMETERS: &[&str] =

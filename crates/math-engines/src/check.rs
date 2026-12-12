@@ -19,6 +19,7 @@ const SOURCE: Slot = &["TotSource"];
 const RUNNING_MEAN: Slot = &["TotRunningMean"];
 const RUNNING_VAR: Slot = &["TotRunningVar"];
 const GRID: Slot = &["TotGrid"];
+const PER_SAMPLE_WEIGHTS: Slot = &["TotPerSampleWeights"];
 const KERNEL: Slot = &["TotKernel", "TotKernelTensor", "TotKernelMatrix", "TotKernelVector"];
 const BIAS: Slot = &["TotBias", "TotBiasTensor", "TotBiasMatrix", "TotBiasVector"];
 
@@ -75,6 +76,9 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtBatchNorm" => (&[SINGLE], &[KERNEL, BIAS, RUNNING_MEAN, RUNNING_VAR, PARAMETER]),
         "TtGroupNorm" | "TtInstanceNorm" => (&[SINGLE], &[KERNEL, BIAS, PARAMETER]),
         "TtUpsample" => (&[SINGLE], &[ENUM_VALUE, PARAMETER]),
+        "TtUnfold" | "TtFold" | "TtPdist" => (&[SINGLE], &[PARAMETER]),
+        "TtEmbeddingBag" => (&[SINGLE, KERNEL], &[PER_SAMPLE_WEIGHTS, ENUM_VALUE]),
+        "TtCdist" => (&[SINGLE, RIGHT], &[PARAMETER]),
         "TtGridSample" => (&[SINGLE, GRID], &[ENUM_VALUE, PARAMETER]),
         "TtMaxPool1d"
         | "TtMaxPool2d"

@@ -306,6 +306,16 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtUpsample" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Grid sampling parameters" enumId="PcGridSample" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtGridSample" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Patch parameters" enumId="PcFolding" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Unfold parameters" enumId="PcUnfold" parentEnumId="PcFolding"
+        enumTypeId="ParameterClass" relatedEnumId="TtUnfold" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Fold parameters" enumId="PcFold" parentEnumId="PcFolding"
+        enumTypeId="ParameterClass" relatedEnumId="TtFold" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Distance parameters" enumId="PcDistance" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Cdist parameters" enumId="PcCdist" parentEnumId="PcDistance"
+        enumTypeId="ParameterClass" relatedEnumId="TtCdist" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Pdist parameters" enumId="PcPdist" parentEnumId="PcDistance"
+        enumTypeId="ParameterClass" relatedEnumId="TtPdist" relatedEnumTypeId="TransformationType"/>
 
     <!-- Visualization parameter classes -->
     <moqui.basic.Enumeration description="Visualization defaults" enumId="PcVisualization" enumTypeId="ParameterClass"/>
@@ -610,6 +620,24 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="GridAlignCorners" parameterTypeEnumId="PtNumberInteger" classEnumId="PcGridSample"
         purposeEnumId="PpMlHyperparameter" parameterCode="align_corners" parameterName="Grid Sample Align Corners" defaultValue="0" minValue="0" maxValue="1"
         description="1: -1 and 1 are the centres of the first and last elements; 0: their outer edges."/>
+    <moqui.math.ParameterDef parameterDefId="FoldKernelSize" parameterTypeEnumId="PtNumberInteger" classEnumId="PcFolding"
+        purposeEnumId="PpMlHyperparameter" parameterCode="kernel_size" parameterName="Patch Kernel Size" minValue="1"
+        description="The patch, one for both spatial axes or two; required."/>
+    <moqui.math.ParameterDef parameterDefId="FoldDilation" parameterTypeEnumId="PtNumberInteger" classEnumId="PcFolding"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dilation" parameterName="Patch Dilation" defaultValue="1" minValue="1"
+        description="Spacing of the patch elements, one or two."/>
+    <moqui.math.ParameterDef parameterDefId="FoldPadding" parameterTypeEnumId="PtNumberInteger" classEnumId="PcFolding"
+        purposeEnumId="PpMlHyperparameter" parameterCode="padding" parameterName="Patch Padding" defaultValue="0" minValue="0"
+        description="Zeros on both sides, one or two."/>
+    <moqui.math.ParameterDef parameterDefId="FoldStride" parameterTypeEnumId="PtNumberInteger" classEnumId="PcFolding"
+        purposeEnumId="PpMlHyperparameter" parameterCode="stride" parameterName="Patch Stride" defaultValue="1" minValue="1"
+        description="One or two."/>
+    <moqui.math.ParameterDef parameterDefId="FoldOutputSize" parameterTypeEnumId="PtNumberInteger" classEnumId="PcFold"
+        purposeEnumId="PpMlHyperparameter" parameterCode="output_size" parameterName="Fold Output Size" minValue="1"
+        description="The two spatial lengths of the result; required."/>
+    <moqui.math.ParameterDef parameterDefId="DistanceP" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcDistance"
+        purposeEnumId="PpMlHyperparameter" parameterCode="p" parameterName="Distance p" defaultValue="2" minValue="0"
+        description="The p of the p-norm distance, at least 0; 0 counts the coordinates that differ. torch.cdist(p=2.0)."/>
 
     <!-- Visualization and Rendering Defaults -->
     <moqui.math.ParameterDef parameterDefId="VizChartWidth" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgVisualization" classEnumId="PcVizChart"
@@ -879,6 +907,7 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Condition: the boolean that chooses between the two sides (where)" enumId="TotCondition" enumCode="condition" optionValue="condition" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Running mean of a batch normalization, one value per channel" enumId="TotRunningMean" enumCode="mean" optionValue="μ" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Running variance of a batch normalization, one value per channel" enumId="TotRunningVar" enumCode="var" optionValue="var" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Weight of each id of embedding_bag" enumId="TotPerSampleWeights" enumCode="per_sample_weights" optionValue="per_sample_weights" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Grid of the points where grid_sample reads, from -1 to 1" enumId="TotGrid" enumCode="grid" optionValue="grid" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Source: the elements written, added or reduced at positions (scatter, index_put)" enumId="TotSource" enumCode="src" optionValue="values" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Index set: the space indexed by a set of the model, whose vectorSpaceEnumId is the group of its members" enumId="MmdpIndexSet" enumTypeId="MathModelDataPurpose"/>
@@ -991,6 +1020,15 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtGridSample" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Sampling at the points of a grid (torch grid_sample)"/>
     <moqui.basic.EnumGroupMember enumGroupEnumId="TtInstanceNorm" enumId="TotKernelTensor" memberInfo="γ"/>
     <moqui.basic.EnumGroupMember enumGroupEnumId="TtInstanceNorm" enumId="TotBiasTensor" memberInfo="β"/>
+    <moqui.basic.Enumeration enumId="TtUnfold" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Patches of the spatial axes as columns (torch im2col)"/>
+    <moqui.basic.Enumeration enumId="TtFold" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Columns back to the spatial axes, overlaps added (torch col2im)"/>
+    <moqui.basic.Enumeration enumId="TtEmbeddingBag" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Bags of rows of an embedding, reduced (torch embedding_bag)"/>
+    <moqui.basic.Enumeration enumId="TtCdist" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Distances between the rows of two tensors (torch cdist)"/>
+    <moqui.basic.Enumeration enumId="TtPdist" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Distances between the rows of a matrix (torch pdist)"/>
+    <moqui.basic.EnumerationType enumTypeId="EmbeddingBagMode" description="Reduction of embedding_bag"/>
+    <moqui.basic.Enumeration enumId="EbmSum" enumCode="sum" enumTypeId="EmbeddingBagMode" description="Sum"/>
+    <moqui.basic.Enumeration enumId="EbmMean" enumCode="mean" enumTypeId="EmbeddingBagMode" description="Mean"/>
+    <moqui.basic.Enumeration enumId="EbmMax" enumCode="max" enumTypeId="EmbeddingBagMode" description="Largest element"/>
     <moqui.basic.EnumerationType enumTypeId="UpsampleMode" description="Interpolation of interpolate"/>
     <moqui.basic.Enumeration enumId="UmNearest" enumCode="nearest" enumTypeId="UpsampleMode" description="Nearest"/>
     <moqui.basic.Enumeration enumId="UmNearestExact" enumCode="nearest-exact" enumTypeId="UpsampleMode" description="Nearest exact"/>

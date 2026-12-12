@@ -1,0 +1,10 @@
+M024 3:3 `unfold` needs `kernel_size`, as `unfold(x; kernel_size = 2)`
+M007 4:3 `unfold`: the window does not fit axis 1, of length 4 with padding 0
+M007 5:3 `unfold` takes an operand of 3 to 4 axes, not 1
+M007 6:3 `fold`: an operand of shape (1, 7, 9) is not C × 4 rows by 12 windows
+M024 7:3 `fold` needs `output_size`, as `fold(x; output_size = (4, 5), kernel_size = 2)`
+M024 8:3 `embedding_bag` needs `weight`, as `embedding_bag(I; weight = W)`
+M007 9:3 `embedding_bag`: `per_sample_weights` has shape (2, 3), not the shape (3, 2) of the ids
+M006 10:36 `mode` of `embedding_bag` is "sum", "mean" or "max"
+M007 11:3 `cdist`: shapes (4, 3) and (2, 2) are not … × P × M and … × R × M
+M007 12:3 `pdist` takes an operand of 2 axes, not 1
