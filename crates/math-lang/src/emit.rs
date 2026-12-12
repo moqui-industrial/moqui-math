@@ -18,14 +18,18 @@ impl SourceMap {
     }
 }
 
-/// Writes the records; every `*Id` value is shortened as ADR 0008 says (the full id is kept until
-/// here, so the children of a shortened record stay distinct). Two different full ids that shorten to
-/// the same id are the error `M015`.
-pub fn emit_xml(ir: &IrFile, file: &str) -> Result<(String, SourceMap), Vec<Diagnostic>> {
-    let mut xml = String::with_capacity(ir.records.len() * 128);
-    xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-    xml.push_str("<entity-facade-xml type=\"seed\">\n");
+/// A record as it is written and as the run reads it: its entity and its fields in order, the ids shortened.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Record {
+    pub entity: String,
+    pub attrs: Vec<(String, String)>,
+}
 
+/// The records with their final ids: every `*Id` value is shortened as ADR 0008 says (the full id is kept until
+/// here, so the children of a shortened record stay distinct). Two different full ids that shorten to the same id
+/// are the error `M015`. The XML of a translation and the IR of a run both come from these.
+pub fn finalize(ir: &IrFile, file: &str) -> Result<(Vec<Record>, SourceMap), Vec<Diagnostic>> {
+    let mut out = Vec::with_capacity(ir.records.len());
     let mut source_map = SourceMap::default();
     let mut registries: std::collections::HashMap<&str, IdRegistry> = Default::default();
     let mut diags = Vec::new();
@@ -39,28 +43,51 @@ pub fn emit_xml(ir: &IrFile, file: &str) -> Result<(String, SourceMap), Vec<Diag
             diags.push(d);
         }
         source_map.insert(fit_moqui_id(&rec.id), file, rec.span);
+        let attrs = rec
+            .attrs
+            .iter()
+            .map(|(k, v)| match k.ends_with("Id") {
+                true => (k.clone(), fit_moqui_id(v)),
+                false => (k.clone(), v.clone()),
+            })
+            .collect();
+        out.push(Record {
+            entity: rec.entity.clone(),
+            attrs,
+        });
+    }
+    if diags.is_empty() {
+        Ok((out, source_map))
+    } else {
+        Err(diags)
+    }
+}
+
+/// The records as `entity-facade-xml` of type seed.
+pub fn write_xml(records: &[Record]) -> String {
+    let mut xml = String::with_capacity(records.len() * 128);
+    xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    xml.push_str("<entity-facade-xml type=\"seed\">\n");
+    for rec in records {
         xml.push_str("    <");
         xml.push_str(&rec.entity);
         for (k, v) in &rec.attrs {
             xml.push(' ');
             xml.push_str(k);
             xml.push_str("=\"");
-            if k.ends_with("Id") {
-                push_escaped(&mut xml, &fit_moqui_id(v));
-            } else {
-                push_escaped(&mut xml, v);
-            }
+            push_escaped(&mut xml, v);
             xml.push('"');
         }
         xml.push_str("/>\n");
     }
-
     xml.push_str("</entity-facade-xml>\n");
-    if diags.is_empty() {
-        Ok((xml, source_map))
-    } else {
-        Err(diags)
-    }
+    xml
+}
+
+/// [`finalize`], then [`write_xml`].
+pub fn emit_xml(ir: &IrFile, file: &str) -> Result<(String, SourceMap), Vec<Diagnostic>> {
+    let (records, map) = finalize(ir, file)?;
+    Ok((write_xml(&records), map))
 }
 
 fn push_escaped(out: &mut String, s: &str) {

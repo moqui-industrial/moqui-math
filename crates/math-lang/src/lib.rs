@@ -42,6 +42,12 @@ pub struct Translation {
     pub stored_xml: Vec<String>,
     #[serde(default)]
     pub stored_map: SourceMap,
+    /// The records `xml` holds and those of `stored_xml`, with their final ids: what a run reads, without parsing
+    /// the XML again.
+    #[serde(skip)]
+    pub records: Vec<emit::Record>,
+    #[serde(skip)]
+    pub stored_records: Vec<Vec<emit::Record>>,
 }
 
 /// The definitions the models of `src` name and `src` does not have (Language.md 11.4); empty if it does not parse.
@@ -117,7 +123,7 @@ pub fn translate(
         return Err(diags);
     }
     let mut ir = lower::lower_file_with(&ast, src, file, vocab, &ctx)?;
-    let (mut stored_xml, mut stored_map) = (Vec::new(), SourceMap::default());
+    let (mut stored_xml, mut stored_map, mut stored_records) = (Vec::new(), SourceMap::default(), Vec::new());
     for (def, records) in std::mem::take(&mut ir.stored) {
         let part = lower::IrFile {
             records,
@@ -125,18 +131,21 @@ pub fn translate(
             models: Vec::new(),
             stored: Vec::new(),
         };
-        let (x, map) = emit::emit_xml(&part, located.get(&def).copied().unwrap_or(file))?;
-        stored_xml.push(x);
+        let (records, map) = emit::finalize(&part, located.get(&def).copied().unwrap_or(file))?;
+        stored_xml.push(emit::write_xml(&records));
+        stored_records.push(records);
         stored_map.entries.extend(map.entries);
     }
-    let (xml, source_map) = emit::emit_xml(&ir, file)?;
+    let (records, source_map) = emit::finalize(&ir, file)?;
     Ok(Translation {
-        xml,
+        xml: emit::write_xml(&records),
         source_map,
         defs: ir.defs,
         models: ir.models,
         stored_xml,
         stored_map,
+        records,
+        stored_records,
     })
 }
 

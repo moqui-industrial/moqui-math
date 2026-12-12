@@ -349,16 +349,11 @@ fn placed(err: &MathError, source_map: Option<&BTreeMap<String, String>>) -> Tex
 }
 
 /// The IR of a translation, with the definitions it took from the database (Language.md 11.4).
+/// The IR of a translation, from its records with their final ids (`emit::finalize`), not from its XML: the
+/// definitions taken from the database with those of the text (tests/direct_ir.rs checks it is the XML's IR).
 fn translation_ir(tr: &math_lang::Translation) -> Result<MathIr, LibError> {
-    let mut ir = MathIr::from_seed_xml(&tr.xml).map_err(LibError::new)?;
-    for part in &tr.stored_xml {
-        for (entity, recs) in MathIr::from_seed_xml(part).map_err(LibError::new)?.entities {
-            for (key, attrs) in recs {
-                ir.insert_record(entity.clone(), key, attrs);
-            }
-        }
-    }
-    Ok(ir)
+    let records = tr.records.iter().chain(tr.stored_records.iter().flatten());
+    Ok(MathIr::from_records(records.map(|r| (r.entity.clone(), r.attrs.clone()))))
 }
 
 /// A stored model as the database has it now (Language.md 11.5); `E016` when there is none.

@@ -250,16 +250,11 @@ pub fn write_translation<T>(
                     models = others.join(", ")
                 )));
             }
-            let rewritten = MathIr::from_seed_xml(&tr.xml).map_err(LibError::new)?;
+            let rewritten = MathIr::from_records(tr.records.iter().map(|r| (r.entity.clone(), r.attrs.clone())));
             // the records of a definition from the database stay (Language.md 11.4)
-            let mut stored = MathIr::new();
-            for part in &tr.stored_xml {
-                for (entity, recs) in MathIr::from_seed_xml(part).map_err(LibError::new)?.entities {
-                    for (key, attrs) in recs {
-                        stored.insert_record(entity.clone(), key, attrs);
-                    }
-                }
-            }
+            let stored = MathIr::from_records(
+                tr.stored_records.iter().flatten().map(|r| (r.entity.clone(), r.attrs.clone())),
+            );
             delete_closures(facade, &seed, &found_models, &rewritten, &stored)?;
         }
         moqui_core::entity::load_feed::load_entity_xml_text(

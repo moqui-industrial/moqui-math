@@ -48,6 +48,22 @@ impl MathIr {
     }
 
     /// Builds `MathIr` from an `entity-facade-xml` string (e.g. `math_lang::translate` output).
+    /// The IR of records given as entity and fields (a translation's, without its XML): the same records as
+    /// [`MathIr::from_seed_xml`] reads from that XML.
+    pub fn from_records<I, A>(records: I) -> Self
+    where
+        I: IntoIterator<Item = (String, A)>,
+        A: IntoIterator<Item = (String, String)>,
+    {
+        let mut ir = Self::new();
+        for (entity, attrs) in records {
+            let attrs: BTreeMap<String, String> = attrs.into_iter().collect();
+            let id = primary_id_for(&entity, &attrs);
+            ir.insert_record(entity, id, attrs);
+        }
+        ir
+    }
+
     pub fn from_seed_xml(xml: &str) -> Result<Self, String> {
         let mut ir = Self::new();
         let mut reader = Reader::from_str(xml);
