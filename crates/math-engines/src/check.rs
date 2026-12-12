@@ -68,6 +68,19 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
             (&[SINGLE, SOURCE], &[PARAMETER])
         }
         "TtTensorNonzero" => (&[SINGLE], &[]),
+        "TtConv1d" | "TtConv2d" | "TtConv3d" => (&[SINGLE, KERNEL], &[BIAS, PARAMETER]),
+        "TtMaxPool1d"
+        | "TtMaxPool2d"
+        | "TtMaxPool3d"
+        | "TtAvgPool1d"
+        | "TtAvgPool2d"
+        | "TtAvgPool3d"
+        | "TtAdaptiveAvgPool1d"
+        | "TtAdaptiveAvgPool2d"
+        | "TtAdaptiveAvgPool3d"
+        | "TtAdaptiveMaxPool1d"
+        | "TtAdaptiveMaxPool2d"
+        | "TtAdaptiveMaxPool3d" => (&[SINGLE], &[PARAMETER]),
         // phase 3, 2-bis d: shape (Language.md 8.4)
         "TtTensorSqueeze"
         | "TtTensorUnsqueeze"

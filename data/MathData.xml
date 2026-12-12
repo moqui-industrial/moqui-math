@@ -254,16 +254,46 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="MmsmJena" relatedEnumTypeId="MathModelSolvingMethod"/>
 
     <!-- Vision operation parameter classes -->
-    <moqui.basic.Enumeration description="1D Convolution parameters" enumId="PcConv1d" parentEnumId="PcOperation"
+    <moqui.basic.Enumeration description="Convolution parameters" enumId="PcConvolution" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="1D Convolution parameters" enumId="PcConv1d" parentEnumId="PcConvolution"
         enumTypeId="ParameterClass" relatedEnumId="TtConv1d" relatedEnumTypeId="TransformationType"/>
-    <moqui.basic.Enumeration description="2D Convolution parameters" enumId="PcConv2d" parentEnumId="PcOperation"
+    <moqui.basic.Enumeration description="2D Convolution parameters" enumId="PcConv2d" parentEnumId="PcConvolution"
         enumTypeId="ParameterClass" relatedEnumId="TtConv2d" relatedEnumTypeId="TransformationType"/>
-    <moqui.basic.Enumeration description="2D Max Pooling parameters" enumId="PcMaxPool2d" parentEnumId="PcOperation"
+    <moqui.basic.Enumeration description="3D Convolution parameters" enumId="PcConv3d" parentEnumId="PcConvolution"
+        enumTypeId="ParameterClass" relatedEnumId="TtConv3d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Pooling parameters" enumId="PcPooling" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Max pooling parameters" enumId="PcMaxPooling" parentEnumId="PcPooling"
+        enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="1D Max Pooling parameters" enumId="PcMaxPool1d" parentEnumId="PcMaxPooling"
+        enumTypeId="ParameterClass" relatedEnumId="TtMaxPool1d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="2D Max Pooling parameters" enumId="PcMaxPool2d" parentEnumId="PcMaxPooling"
         enumTypeId="ParameterClass" relatedEnumId="TtMaxPool2d" relatedEnumTypeId="TransformationType"/>
-    <moqui.basic.Enumeration description="2D Average Pooling parameters" enumId="PcAvgPool2d" parentEnumId="PcOperation"
+    <moqui.basic.Enumeration description="3D Max Pooling parameters" enumId="PcMaxPool3d" parentEnumId="PcMaxPooling"
+        enumTypeId="ParameterClass" relatedEnumId="TtMaxPool3d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Average pooling parameters" enumId="PcAvgPooling" parentEnumId="PcPooling"
+        enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="1D Average Pooling parameters" enumId="PcAvgPool1d" parentEnumId="PcAvgPooling"
+        enumTypeId="ParameterClass" relatedEnumId="TtAvgPool1d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="2D Average Pooling parameters" enumId="PcAvgPool2d" parentEnumId="PcAvgPooling"
         enumTypeId="ParameterClass" relatedEnumId="TtAvgPool2d" relatedEnumTypeId="TransformationType"/>
-    <moqui.basic.Enumeration description="2D Adaptive Average Pooling parameters" enumId="PcAdaptiveAvgPool2d" parentEnumId="PcOperation"
+    <moqui.basic.Enumeration description="3D Average Pooling parameters" enumId="PcAvgPool3d" parentEnumId="PcAvgPooling"
+        enumTypeId="ParameterClass" relatedEnumId="TtAvgPool3d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Adaptive pooling parameters" enumId="PcAdaptivePooling" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="1D Adaptive Average Pooling parameters" enumId="PcAdaptiveAvgPool1d" parentEnumId="PcAdaptivePooling"
+        enumTypeId="ParameterClass" relatedEnumId="TtAdaptiveAvgPool1d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="1D Adaptive Max Pooling parameters" enumId="PcAdaptiveMaxPool1d" parentEnumId="PcAdaptivePooling"
+        enumTypeId="ParameterClass" relatedEnumId="TtAdaptiveMaxPool1d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="2D Adaptive Average Pooling parameters" enumId="PcAdaptiveAvgPool2d" parentEnumId="PcAdaptivePooling"
         enumTypeId="ParameterClass" relatedEnumId="TtAdaptiveAvgPool2d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="2D Adaptive Max Pooling parameters" enumId="PcAdaptiveMaxPool2d" parentEnumId="PcAdaptivePooling"
+        enumTypeId="ParameterClass" relatedEnumId="TtAdaptiveMaxPool2d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="3D Adaptive Average Pooling parameters" enumId="PcAdaptiveAvgPool3d" parentEnumId="PcAdaptivePooling"
+        enumTypeId="ParameterClass" relatedEnumId="TtAdaptiveAvgPool3d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="3D Adaptive Max Pooling parameters" enumId="PcAdaptiveMaxPool3d" parentEnumId="PcAdaptivePooling"
+        enumTypeId="ParameterClass" relatedEnumId="TtAdaptiveMaxPool3d" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Sobel gradient parameters" enumId="PcSobel" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtSobel" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Batch Normalization parameters" enumId="PcBatchNorm" parentEnumId="PcOperation"
@@ -501,27 +531,6 @@ along with this software (see the LICENSE.md file). If not, see
         description="Term added to the denominator to improve numerical stability in optimizers."/>
 
     <!-- Vision Operation Parameter Defaults -->
-    <moqui.math.ParameterDef parameterDefId="Conv1dStride" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConv1d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="stride" parameterName="1D Convolution Stride"
-        defaultValue="1" minValue="1"
-        description="Stride of the 1D convolution kernel sliding window."/>
-    <moqui.math.ParameterDef parameterDefId="Conv1dPadding" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConv1d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="padding" parameterName="1D Convolution Padding"
-        defaultValue="0" minValue="0"
-        description="Zero-padding added to both sides of the 1D input."/>
-    <moqui.math.ParameterDef parameterDefId="Conv1dDilation" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConv1d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="dilation" parameterName="1D Convolution Dilation"
-        defaultValue="1" minValue="1"
-        description="Spacing between kernel elements for 1D atrous/dilated convolution."/>
-    <moqui.math.ParameterDef parameterDefId="Conv1dGroups" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConv1d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="groups" parameterName="1D Convolution Groups"
-        defaultValue="1" minValue="1"
-        description="Number of blocked connections from input channels to output channels."/>
-    <moqui.math.ParameterDef parameterDefId="Conv1dBias" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConv1d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="bias" parameterName="1D Convolution Bias"
-        defaultValue="1" minValue="0" maxValue="1"
-        description="1: learnable bias vector added; 0: no bias."/>
-
     <!-- Sobel derivative orders: Sobel_x is dx = 1, dy = 0; Sobel_y is dx = 0, dy = 1 (cv::Sobel dx, dy). -->
     <moqui.math.ParameterDef parameterDefId="SobelDx" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSobel"
         purposeEnumId="PpMlHyperparameter" parameterCode="dx" parameterName="Sobel Derivative Order in x"
@@ -530,44 +539,43 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="dy" parameterName="Sobel Derivative Order in y"
         minValue="0" maxValue="2" description="Order of the derivative along y (rows)."/>
 
-    <moqui.math.ParameterDef parameterDefId="Conv2dStride" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConv2d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="stride" parameterName="2D Convolution Stride"
-        defaultValue="1" minValue="1"
-        description="Stride of the 2D convolution kernel sliding window."/>
-    <moqui.math.ParameterDef parameterDefId="Conv2dPadding" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConv2d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="padding" parameterName="2D Convolution Padding"
-        defaultValue="0" minValue="0"
-        description="Zero-padding added to both sides of the 2D input."/>
-    <moqui.math.ParameterDef parameterDefId="Conv2dDilation" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConv2d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="dilation" parameterName="2D Convolution Dilation"
-        defaultValue="1" minValue="1"
-        description="Spacing between kernel elements for 2D atrous/dilated convolution."/>
-    <moqui.math.ParameterDef parameterDefId="Conv2dGroups" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConv2d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="groups" parameterName="2D Convolution Groups"
-        defaultValue="1" minValue="1"
-        description="Number of blocked connections from input channels to output channels."/>
-    <moqui.math.ParameterDef parameterDefId="Conv2dBias" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConv2d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="bias" parameterName="2D Convolution Bias"
-        defaultValue="1" minValue="0" maxValue="1"
-        description="1: learnable bias vector added; 0: no bias."/>
-
-    <moqui.math.ParameterDef parameterDefId="MaxPool2dPadding" parameterTypeEnumId="PtNumberInteger" classEnumId="PcMaxPool2d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="padding" parameterName="2D Max Pool Padding"
-        defaultValue="0" minValue="0"
-        description="Implicit negative infinity padding added on both sides."/>
-    <moqui.math.ParameterDef parameterDefId="MaxPool2dDilation" parameterTypeEnumId="PtNumberInteger" classEnumId="PcMaxPool2d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="dilation" parameterName="2D Max Pool Dilation"
-        defaultValue="1" minValue="1"
-        description="Stride of the elements within the pooling window."/>
-
-    <moqui.math.ParameterDef parameterDefId="AvgPool2dPadding" parameterTypeEnumId="PtNumberInteger" classEnumId="PcAvgPool2d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="padding" parameterName="2D Avg Pool Padding"
-        defaultValue="0" minValue="0"
-        description="Implicit zero padding added on both sides."/>
-    <moqui.math.ParameterDef parameterDefId="AvgPool2dCountIncludePad" parameterTypeEnumId="PtNumberInteger" classEnumId="PcAvgPool2d"
-        purposeEnumId="PpMlHyperparameter" parameterCode="countIncludePad" parameterName="Include Padding in Average"
-        defaultValue="1" minValue="0" maxValue="1"
-        description="1: zero-padding is included in the averaging calculation; 0: excluded."/>
+    <!-- Convolution and pooling (phase 3, 2-bis e, Language.md 8.4): a tuple parameter is one record per spatial axis -->
+    <moqui.math.ParameterDef parameterDefId="ConvStride" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConvolution"
+        purposeEnumId="PpMlHyperparameter" parameterCode="stride" parameterName="Convolution Stride" defaultValue="1" minValue="1"
+        description="One per spatial axis, or one for all. torch.nn.functional.conv2d(stride=1)."/>
+    <moqui.math.ParameterDef parameterDefId="ConvPadding" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConvolution"
+        purposeEnumId="PpMlHyperparameter" parameterCode="padding" parameterName="Convolution Padding" defaultValue="0" minValue="0"
+        description="Zeros on both sides, one per spatial axis or one for all. conv2d(padding=0)."/>
+    <moqui.math.ParameterDef parameterDefId="ConvDilation" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConvolution"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dilation" parameterName="Convolution Dilation" defaultValue="1" minValue="1"
+        description="Spacing of the kernel elements, one per spatial axis or one for all. conv2d(dilation=1)."/>
+    <moqui.math.ParameterDef parameterDefId="ConvGroups" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConvolution"
+        purposeEnumId="PpMlHyperparameter" parameterCode="groups" parameterName="Convolution Groups" defaultValue="1" minValue="1"
+        description="The channels split in groups, each with its kernels. conv2d(groups=1)."/>
+    <moqui.math.ParameterDef parameterDefId="PoolKernelSize" parameterTypeEnumId="PtNumberInteger" classEnumId="PcPooling"
+        purposeEnumId="PpMlHyperparameter" parameterCode="kernel_size" parameterName="Pooling Kernel Size" minValue="1"
+        description="The window, one per spatial axis or one for all; required."/>
+    <moqui.math.ParameterDef parameterDefId="PoolStride" parameterTypeEnumId="PtNumberInteger" classEnumId="PcPooling"
+        purposeEnumId="PpMlHyperparameter" parameterCode="stride" parameterName="Pooling Stride" minValue="1"
+        description="One per spatial axis or one for all; the kernel size when left out."/>
+    <moqui.math.ParameterDef parameterDefId="PoolPadding" parameterTypeEnumId="PtNumberInteger" classEnumId="PcPooling"
+        purposeEnumId="PpMlHyperparameter" parameterCode="padding" parameterName="Pooling Padding" defaultValue="0" minValue="0"
+        description="On both sides (minus infinity for max, zeros for average), at most half the kernel."/>
+    <moqui.math.ParameterDef parameterDefId="PoolCeilMode" parameterTypeEnumId="PtNumberInteger" classEnumId="PcPooling"
+        purposeEnumId="PpMlHyperparameter" parameterCode="ceil_mode" parameterName="Pooling Ceil Mode" defaultValue="0" minValue="0" maxValue="1"
+        description="1: output lengths rounded up; 0: down. max_pool2d(ceil_mode=False)."/>
+    <moqui.math.ParameterDef parameterDefId="PoolDilation" parameterTypeEnumId="PtNumberInteger" classEnumId="PcMaxPooling"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dilation" parameterName="Max Pooling Dilation" defaultValue="1" minValue="1"
+        description="Spacing of the window elements, one per spatial axis or one for all."/>
+    <moqui.math.ParameterDef parameterDefId="PoolCountIncludePad" parameterTypeEnumId="PtNumberInteger" classEnumId="PcAvgPooling"
+        purposeEnumId="PpMlHyperparameter" parameterCode="count_include_pad" parameterName="Include Padding in Average" defaultValue="1" minValue="0" maxValue="1"
+        description="1: the zeros of the padding count in the mean; 0: only the elements of x."/>
+    <moqui.math.ParameterDef parameterDefId="PoolDivisor" parameterTypeEnumId="PtNumberInteger" classEnumId="PcAvgPooling"
+        purposeEnumId="PpMlHyperparameter" parameterCode="divisor_override" parameterName="Average Pooling Divisor" minValue="1"
+        description="When given, the divisor of every window in place of its size."/>
+    <moqui.math.ParameterDef parameterDefId="AdaptiveOutputSize" parameterTypeEnumId="PtNumberInteger" classEnumId="PcAdaptivePooling"
+        purposeEnumId="PpMlHyperparameter" parameterCode="output_size" parameterName="Adaptive Pooling Output Size" minValue="1"
+        description="The output length of each spatial axis, one per axis or one for all; required."/>
 
     <moqui.math.ParameterDef parameterDefId="BatchNormEps" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcBatchNorm"
         purposeEnumId="PpMlHyperparameter" parameterCode="eps" parameterName="Batch Norm Epsilon"
@@ -956,6 +964,17 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtTensorSliceScatter" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="A tensor written as a strided range of an axis"/>
     <moqui.basic.Enumeration enumId="TtTensorDiagonalScatter" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="A tensor written as a diagonal of two axes"/>
     <moqui.basic.Enumeration enumId="TtTensorNonzero" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="The 1-based positions of the elements that are not zero, one row each"/>
+    <!-- phase 3, 2-bis e: convolution and pooling (Language.md 8.4) -->
+    <moqui.basic.Enumeration enumId="TtConv3d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="3D Volumetric Convolution"/>
+    <moqui.basic.Enumeration enumId="TtMaxPool1d" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="1D Max Pooling"/>
+    <moqui.basic.Enumeration enumId="TtAvgPool1d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="1D Average Pooling"/>
+    <moqui.basic.Enumeration enumId="TtAdaptiveAvgPool1d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="1D Adaptive Average Pooling"/>
+    <moqui.basic.Enumeration enumId="TtMaxPool3d" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="3D Max Pooling"/>
+    <moqui.basic.Enumeration enumId="TtAvgPool3d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="3D Average Pooling"/>
+    <moqui.basic.Enumeration enumId="TtAdaptiveAvgPool3d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="3D Adaptive Average Pooling"/>
+    <moqui.basic.Enumeration enumId="TtAdaptiveMaxPool1d" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="1D Adaptive Max Pooling"/>
+    <moqui.basic.Enumeration enumId="TtAdaptiveMaxPool2d" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="2D Adaptive Max Pooling"/>
+    <moqui.basic.Enumeration enumId="TtAdaptiveMaxPool3d" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="3D Adaptive Max Pooling"/>
     <moqui.basic.EnumerationType enumTypeId="ScatterReduceKind" description="Reduction of scatter_reduce"/>
     <moqui.basic.Enumeration enumId="SrkSum" enumCode="sum" enumTypeId="ScatterReduceKind" description="Sum"/>
     <moqui.basic.Enumeration enumId="SrkProd" enumCode="prod" enumTypeId="ScatterReduceKind" description="Product"/>

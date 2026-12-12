@@ -762,6 +762,46 @@ fn bits<T: Elem>(a: &T, b: &T, l: Logic) -> Result<T, Text> {
     } as f64))
 }
 
+/// The family (`TtConv`, `TtMaxPool`, `TtAvgPool`, `TtAdaptiveAvgPool`, `TtAdaptiveMaxPool`) and the number of
+/// spatial axes of a convolution or a pooling (Language.md 8.4, 2-bis e).
+pub fn spatial_family(ttype: &str) -> Option<(&'static str, usize)> {
+    [
+        "TtConv",
+        "TtMaxPool",
+        "TtAvgPool",
+        "TtAdaptiveAvgPool",
+        "TtAdaptiveMaxPool",
+    ]
+    .into_iter()
+    .find_map(|f| match ttype.strip_prefix(f)? {
+        "1d" => Some((f, 1)),
+        "2d" => Some((f, 2)),
+        "3d" => Some((f, 3)),
+        _ => None,
+    })
+}
+
+/// The output length of a sliding window along an axis of length `l` (torch's pooling_output_shape), at least 1.
+pub fn window_length(
+    l: usize,
+    kernel: usize,
+    stride: usize,
+    padding: usize,
+    dilation: usize,
+    ceil: bool,
+) -> Option<usize> {
+    let span = (l + 2 * padding) as i64 - (dilation * (kernel - 1)) as i64 - 1;
+    if span < 0 || stride == 0 {
+        return None;
+    }
+    let s = stride as i64;
+    let mut n = if ceil { (span + s - 1) / s + 1 } else { span / s + 1 };
+    if ceil && (n - 1) * s >= (l + padding) as i64 {
+        n -= 1;
+    }
+    (n >= 1).then_some(n as usize)
+}
+
 fn sum_of<T: Elem>(items: impl Iterator<Item = Result<T, Text>>) -> Result<T, Text> {
     let mut acc = T::constant(0.0);
     for x in items {
@@ -1332,6 +1372,22 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorSliceScatter",
     "TtTensorDiagonalScatter",
     "TtTensorNonzero",
+    // phase 3, 2-bis e: convolution and pooling (Language.md 8.4)
+    "TtConv1d",
+    "TtConv2d",
+    "TtConv3d",
+    "TtMaxPool1d",
+    "TtMaxPool2d",
+    "TtMaxPool3d",
+    "TtAvgPool1d",
+    "TtAvgPool2d",
+    "TtAvgPool3d",
+    "TtAdaptiveAvgPool1d",
+    "TtAdaptiveAvgPool2d",
+    "TtAdaptiveAvgPool3d",
+    "TtAdaptiveMaxPool1d",
+    "TtAdaptiveMaxPool2d",
+    "TtAdaptiveMaxPool3d",
 ];
 
 /// The linear algebra an engine lends to the walk (Language.md 8.4): `TtTensorSolve` (A, B), `TtMatrixInverse` and
@@ -2362,6 +2418,264 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     out.data[t] = v.clone();
                 }
                 Ok(out)
+            }
+            // phase 3, 2-bis e: convolution and pooling over the last k axes, a batch axis added when there is none
+            _ if spatial_family(&ttype).is_some() => {
+                let (family, k) = spatial_family(&ttype).unwrap_or(("", 0));
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let rank = x.shape.len();
+                if rank != k + 1 && rank != k + 2 {
+                    return Err(shape(text!(
+                        "`${operation}` takes an operand with ${k} spatial axes after its channels, and a batch axis before them or none: ${a} or ${b} axes, not ${rank}",
+                        operation = ttype,
+                        k,
+                        a = k + 1,
+                        b = k + 2,
+                        rank
+                    )));
+                }
+                let batched = rank == k + 2;
+                let mut xs = x.shape.clone();
+                if !batched {
+                    xs.insert(0, 1);
+                }
+                let (n, c, lengths) = (xs[0], xs[1], xs[2..].to_vec());
+                let per_axis = |this: &Self,
+                                def: &str,
+                                default: Option<usize>|
+                 -> Result<Option<Vec<usize>>, MathError> {
+                    let v = this.params(&ops, def)?;
+                    match v.len() {
+                        0 => Ok(default.map(|d| vec![d; k])),
+                        1 => Ok(Some(vec![v[0] as usize; k])),
+                        m if m == k => Ok(Some(v.iter().map(|x| *x as usize).collect())),
+                        m => Err(shape(text!(
+                            "`${parameter}` of `${operation}` takes one value or ${k}, one per spatial axis, not ${count}",
+                            parameter = def,
+                            operation = ttype,
+                            k,
+                            count = m
+                        ))),
+                    }
+                };
+                let lengths_of = |kernel: &[usize],
+                                  stride: &[usize],
+                                  padding: &[usize],
+                                  dilation: &[usize],
+                                  ceil: bool| {
+                    (0..k)
+                        .map(|j| {
+                            window_length(lengths[j], kernel[j], stride[j], padding[j], dilation[j], ceil).ok_or_else(|| {
+                                shape(text!(
+                                    "`${operation}`: the window does not fit axis ${axis}, of length ${length} with padding ${padding}",
+                                    operation = ttype,
+                                    axis = rank - k + j + 1,
+                                    length = lengths[j],
+                                    padding = padding[j]
+                                ))
+                            })
+                        })
+                        .collect::<Result<Vec<usize>, MathError>>()
+                };
+                let at = |n: usize, c: usize, place: &[i64]| -> Option<usize> {
+                    let mut i = vec![n, c];
+                    for (j, p) in place.iter().enumerate() {
+                        if *p < 0 || *p as usize >= lengths[j] {
+                            return None;
+                        }
+                        i.push(*p as usize);
+                    }
+                    Some(ravel(&i, &xs))
+                };
+                let (channels, outs, data): (usize, Vec<usize>, Vec<T>) = match family {
+                    "TtConv" => {
+                        let w = self.operand(&need(
+                            ops.iter().find(|o| o.role.starts_with("TotKernel")).cloned(),
+                            "TotKernel",
+                        )?)?;
+                        let b = match ops.iter().find(|o| o.role.starts_with("TotBias")).cloned() {
+                            Some(o) => Some(self.operand(&o)?),
+                            None => None,
+                        };
+                        let groups = self.setting(&ops, "ConvGroups", &ttype, id)?.max(1.0) as usize;
+                        if w.shape.len() != k + 2 {
+                            return Err(shape(text!(
+                                "`${operation}`: the kernel has ${rank} axes, not ${want} (kernels × channels × ${k} spatial)",
+                                operation = ttype,
+                                rank = w.shape.len(),
+                                want = k + 2,
+                                k
+                            )));
+                        }
+                        let (count, inputs) = (w.shape[0], w.shape[1]);
+                        if count % groups != 0 {
+                            return Err(shape(text!(
+                                "`${operation}`: `groups = ${groups}` does not divide the ${count} kernels",
+                                operation = ttype,
+                                groups,
+                                count
+                            )));
+                        }
+                        if inputs * groups != c {
+                            return Err(shape(text!(
+                                "`${operation}`: the kernel takes ${need} input channels with `groups = ${groups}`, the operand has ${channels}",
+                                operation = ttype,
+                                need = inputs * groups,
+                                groups,
+                                channels = c
+                            )));
+                        }
+                        if let Some(b) = &b
+                            && b.shape != [count]
+                        {
+                            return Err(shape(text!(
+                                "`${operation}`: the bias has shape ${shape}, not one value per kernel (${count})",
+                                operation = ttype,
+                                shape = format!("{:?}", b.shape),
+                                count
+                            )));
+                        }
+                        let kernel = w.shape[2..].to_vec();
+                        let stride = per_axis(self, "ConvStride", Some(1))?.unwrap_or_default();
+                        let padding = per_axis(self, "ConvPadding", Some(0))?.unwrap_or_default();
+                        let dilation = per_axis(self, "ConvDilation", Some(1))?.unwrap_or_default();
+                        let outs = lengths_of(&kernel, &stride, &padding, &dilation, false)?;
+                        let out_shape = [vec![n, count], outs.clone()].concat();
+                        let taps = [vec![inputs], kernel.clone()].concat();
+                        let per_group = count / groups;
+                        let mut data = Vec::with_capacity(out_shape.iter().product());
+                        for m in 0..out_shape.iter().product::<usize>() {
+                            let o = unravel(m, &out_shape);
+                            let (b_, co) = (o[0], o[1]);
+                            let mut acc = b.as_ref().map_or(T::constant(0.0), |b| b.data[co].clone());
+                            for t in 0..taps.iter().product::<usize>() {
+                                let tap = unravel(t, &taps);
+                                let ci = (co / per_group) * inputs + tap[0];
+                                let place: Vec<i64> = (0..k)
+                                    .map(|j| {
+                                        (o[2 + j] * stride[j] + tap[1 + j] * dilation[j]) as i64 - padding[j] as i64
+                                    })
+                                    .collect();
+                                if let Some(i) = at(b_, ci, &place) {
+                                    let wi = ravel(&[vec![co], tap.clone()].concat(), &w.shape);
+                                    acc = acc.add(&x.data[i].mul(&w.data[wi]).map_err(shape)?).map_err(shape)?;
+                                }
+                            }
+                            data.push(acc);
+                        }
+                        (count, outs, data)
+                    }
+                    "TtMaxPool" | "TtAvgPool" => {
+                        let kernel = per_axis(self, "PoolKernelSize", None)?.ok_or_else(|| {
+                            shape(text!(
+                                "`${operation}` needs `${parameter}`, as `${example}`",
+                                operation = ttype,
+                                parameter = "kernel_size",
+                                example = "kernel_size = 2"
+                            ))
+                        })?;
+                        let stride = per_axis(self, "PoolStride", None)?.unwrap_or_else(|| kernel.clone());
+                        let padding = per_axis(self, "PoolPadding", Some(0))?.unwrap_or_default();
+                        let dilation = if family == "TtMaxPool" {
+                            per_axis(self, "PoolDilation", Some(1))?.unwrap_or_default()
+                        } else {
+                            vec![1; k]
+                        };
+                        for j in 0..k {
+                            if padding[j] * 2 > kernel[j] {
+                                return Err(shape(text!(
+                                    "`${operation}`: the padding ${padding} is more than half the kernel ${kernel}",
+                                    operation = ttype,
+                                    padding = padding[j],
+                                    kernel = kernel[j]
+                                )));
+                            }
+                        }
+                        let ceil = self.setting(&ops, "PoolCeilMode", &ttype, id)? != 0.0;
+                        let outs = lengths_of(&kernel, &stride, &padding, &dilation, ceil)?;
+                        let include =
+                            family == "TtAvgPool" && self.setting(&ops, "PoolCountIncludePad", &ttype, id)? != 0.0;
+                        let divisor = self.param(&ops, "PoolDivisor")?;
+                        let out_shape = [vec![n, c], outs.clone()].concat();
+                        let mut data = Vec::with_capacity(out_shape.iter().product());
+                        for m in 0..out_shape.iter().product::<usize>() {
+                            let o = unravel(m, &out_shape);
+                            let mut items = Vec::new();
+                            for t in 0..kernel.iter().product::<usize>() {
+                                let tap = unravel(t, &kernel);
+                                let place: Vec<i64> = (0..k)
+                                    .map(|j| (o[2 + j] * stride[j] + tap[j] * dilation[j]) as i64 - padding[j] as i64)
+                                    .collect();
+                                if let Some(i) = at(o[0], o[1], &place) {
+                                    items.push(x.data[i].clone());
+                                }
+                            }
+                            data.push(if family == "TtMaxPool" {
+                                pick(&items, true).map_err(shape)?
+                            } else {
+                                // the size of the window up to the padding, past it only when the ceil mode takes it there
+                                let padded: usize = (0..k)
+                                    .map(|j| {
+                                        let start = (o[2 + j] * stride[j]) as i64 - padding[j] as i64;
+                                        let end = (start + kernel[j] as i64).min((lengths[j] + padding[j]) as i64);
+                                        (end - start) as usize
+                                    })
+                                    .product();
+                                let d = divisor.unwrap_or(if include { padded as f64 } else { items.len() as f64 });
+                                sum_of(items.into_iter().map(Ok))
+                                    .and_then(|s| s.div(&T::constant(d)))
+                                    .map_err(shape)?
+                            });
+                        }
+                        (c, outs, data)
+                    }
+                    _ => {
+                        let outs = per_axis(self, "AdaptiveOutputSize", None)?.ok_or_else(|| {
+                            shape(text!(
+                                "`${operation}` needs `${parameter}`, as `${example}`",
+                                operation = ttype,
+                                parameter = "output_size",
+                                example = "output_size = 4"
+                            ))
+                        })?;
+                        let out_shape = [vec![n, c], outs.clone()].concat();
+                        let mut data = Vec::with_capacity(out_shape.iter().product());
+                        for m in 0..out_shape.iter().product::<usize>() {
+                            let o = unravel(m, &out_shape);
+                            let ranges: Vec<(usize, usize)> = (0..k)
+                                .map(|j| {
+                                    (
+                                        o[2 + j] * lengths[j] / outs[j],
+                                        ((o[2 + j] + 1) * lengths[j]).div_ceil(outs[j]),
+                                    )
+                                })
+                                .collect();
+                            let span: Vec<usize> = ranges.iter().map(|(a, b)| b - a).collect();
+                            let mut items = Vec::new();
+                            for t in 0..span.iter().product::<usize>() {
+                                let tap = unravel(t, &span);
+                                let place: Vec<i64> = (0..k).map(|j| (ranges[j].0 + tap[j]) as i64).collect();
+                                if let Some(i) = at(o[0], o[1], &place) {
+                                    items.push(x.data[i].clone());
+                                }
+                            }
+                            data.push(if family == "TtAdaptiveMaxPool" {
+                                pick(&items, true).map_err(shape)?
+                            } else {
+                                let d = T::constant(items.len() as f64);
+                                sum_of(items.into_iter().map(Ok))
+                                    .and_then(|s| s.div(&d))
+                                    .map_err(shape)?
+                            });
+                        }
+                        (c, outs, data)
+                    }
+                };
+                let mut out_shape = [vec![n, channels], outs].concat();
+                if !batched {
+                    out_shape.remove(0);
+                }
+                Ok(Tens { shape: out_shape, data })
             }
             // the 1-based positions of the elements that are not 0, one row each
             "TtTensorNonzero" => {

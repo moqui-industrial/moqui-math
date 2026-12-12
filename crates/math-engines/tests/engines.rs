@@ -2486,6 +2486,287 @@ model indexing ≔ Indexing
     assert_eq!(err.code, Some("E014"), "{err:?}");
 }
 
+/// Phase 3, 2-bis e: convolution and pooling in 1, 2 and 3 spatial axes, batched and not, against an independent
+/// oracle written with numpy from torch's formulas (padding, dilation, groups, ceil mode, count_include_pad, divisor).
+#[test]
+fn reference_convolution_and_pooling() {
+    let src = "definition Vision : DeepLearningModel, Inference
+
+  let x ∈ ℝ^{1×2×5×5},  W ∈ ℝ^{3×2×3×3},  b ∈ ℝ^3,  v ∈ ℝ^{2×7},  K ∈ ℝ^{4×1×3}
+  let u ∈ ℝ^{1×1×3×3×3},  C ∈ ℝ^{2×1×2×2×2}
+
+  y₁ ≔ conv2d(x; W, b, stride = 2, padding = 1)
+  y₂ ≔ conv1d(v; weight = K, padding = 2, dilation = 2, groups = 2)
+  y₃ ≔ conv3d(u; weight = C)
+  m₁ ≔ max_pool2d(x; kernel_size = 2, ceil_mode = 1)
+  m₂ ≔ max_pool1d(v; kernel_size = 3, stride = 2, padding = 1, dilation = 2)
+  m₃ ≔ max_pool3d(u; kernel_size = 2, stride = 1)
+  a₁ ≔ avg_pool2d(x; kernel_size = (3, 2), stride = 1, padding = (1, 0))
+  a₂ ≔ avg_pool2d(x; kernel_size = 3, stride = 2, padding = 1, count_include_pad = 0)
+  a₃ ≔ avg_pool1d(v; kernel_size = 2, ceil_mode = 1)
+  a₄ ≔ avg_pool2d(x; kernel_size = 2, divisor_override = 3)
+  a₅ ≔ avg_pool3d(u; kernel_size = (1, 2, 2))
+  a₆ ≔ avg_pool2d(x; kernel_size = 3, stride = 2, padding = 1, ceil_mode = 1)
+  p₁ ≔ adaptive_avg_pool1d(v; output_size = 3)
+  p₂ ≔ adaptive_max_pool2d(x; output_size = (2, 3))
+  p₃ ≔ adaptive_avg_pool3d(u; output_size = 2)
+  p₄ ≔ adaptive_max_pool1d(v; output_size = 4)
+  p₅ ≔ adaptive_avg_pool2d(x; output_size = 3)
+  p₆ ≔ adaptive_max_pool3d(u; output_size = (1, 2, 3))
+
+model vision ≔ Vision
+";
+    let inputs = tensor_inputs(&[
+        (
+            "x",
+            vec![1, 2, 5, 5],
+            vec![
+                -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, -3.0, -2.0, -1.0, 0.0, 1.0,
+                2.0, 3.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, -3.0, -2.0, -1.0,
+                0.0, 1.0, 2.0, 3.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, -3.0,
+            ],
+        ),
+        (
+            "W",
+            vec![3, 2, 3, 3],
+            vec![
+                -2.0, -1.0, 0.0, 1.0, 2.0, -2.0, -1.0, 0.0, 1.0, 2.0, -2.0, -1.0, 0.0, 1.0, 2.0, -2.0, -1.0, 0.0, 1.0,
+                2.0, -2.0, -1.0, 0.0, 1.0, 2.0, -2.0, -1.0, 0.0, 1.0, 2.0, -2.0, -1.0, 0.0, 1.0, 2.0, -2.0, -1.0, 0.0,
+                1.0, 2.0, -2.0, -1.0, 0.0, 1.0, 2.0, -2.0, -1.0, 0.0, 1.0, 2.0, -2.0, -1.0, 0.0, 1.0,
+            ],
+        ),
+        ("b", vec![3], vec![0.5, -1.0, 2.0]),
+        (
+            "v",
+            vec![2, 7],
+            vec![
+                -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, -2.0, -1.0,
+            ],
+        ),
+        (
+            "K",
+            vec![4, 1, 3],
+            vec![1.0, -1.0, 2.0, 0.0, 3.0, -2.0, 1.0, 1.0, 1.0, -1.0, 0.0, 2.0],
+        ),
+        (
+            "u",
+            vec![1, 1, 3, 3, 3],
+            vec![
+                -1.0, 0.0, 1.0, 2.0, -1.0, 0.0, 1.0, 2.0, -1.0, 0.0, 1.0, 2.0, -1.0, 0.0, 1.0, 2.0, -1.0, 0.0, 1.0,
+                2.0, -1.0, 0.0, 1.0, 2.0, -1.0, 0.0, 1.0,
+            ],
+        ),
+        (
+            "C",
+            vec![2, 1, 2, 2, 2],
+            vec![
+                1.0, 0.0, -1.0, 2.0, 1.0, 1.0, 0.0, -1.0, 2.0, 0.0, 1.0, 1.0, -1.0, 1.0, 0.0, 2.0,
+            ],
+        ),
+    ]);
+    let expected: Vec<(&str, Vec<usize>, Vec<f64>)> = vec![
+        (
+            "y₁",
+            vec![1, 3, 3, 3],
+            vec![
+                7.5, -12.5, -4.5, -11.5, -9.5, 5.5, 9.5, 19.5, -9.5, -13.0, 6.0, 13.0, 3.0, 10.0, -12.0, 2.0, -13.0,
+                1.0, 16.0, 9.0, -10.0, 2.0, -16.0, 15.0, -6.0, -1.0, 1.0,
+            ],
+        ),
+        (
+            "y₂",
+            vec![4, 7],
+            vec![
+                2.0, 3.0, 2.0, 4.0, -6.0, -2.0, 4.0, -6.0, -5.0, -4.0, -3.0, 10.0, 9.0, -6.0, 0.0, 2.0, 3.0, 0.0, 3.0,
+                0.0, 2.0, 2.0, 4.0, 7.0, -4.0, -3.0, -2.0, -3.0,
+            ],
+        ),
+        (
+            "y₃",
+            vec![1, 2, 2, 2, 2],
+            vec![
+                -4.0, 3.0, 5.0, -4.0, 3.0, 2.0, -4.0, 3.0, 0.0, 2.0, 6.0, 0.0, 2.0, 4.0, 0.0, 2.0,
+            ],
+        ),
+        (
+            "m₁",
+            vec![1, 2, 3, 3],
+            vec![
+                3.0, 0.0, 1.0, 1.0, 3.0, 2.0, 3.0, -1.0, 0.0, 2.0, 3.0, 3.0, 3.0, 0.0, 1.0, 1.0, 3.0, -3.0,
+            ],
+        ),
+        ("m₂", vec![2, 3], vec![1.0, 3.0, 3.0, 2.0, 2.0, 2.0]),
+        ("m₃", vec![1, 1, 2, 2, 2], vec![2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0]),
+        (
+            "a₁",
+            vec![1, 2, 5, 4],
+            vec![
+                0.0,
+                -0.5,
+                -1.0,
+                -0.333333333333,
+                0.166666666667,
+                0.0,
+                -0.166666666667,
+                -0.333333333333,
+                0.5,
+                0.333333333333,
+                0.166666666667,
+                0.0,
+                -0.333333333333,
+                -0.5,
+                0.5,
+                0.333333333333,
+                -0.5,
+                -1.0,
+                -0.333333333333,
+                0.333333333333,
+                0.333333333333,
+                1.0,
+                0.5,
+                0.0,
+                -0.5,
+                0.5,
+                0.333333333333,
+                0.166666666667,
+                -0.166666666667,
+                -0.333333333333,
+                -0.5,
+                0.5,
+                0.166666666667,
+                0.0,
+                -0.166666666667,
+                -0.333333333333,
+                1.0,
+                0.5,
+                0.0,
+                -0.5,
+            ],
+        ),
+        (
+            "a₂",
+            vec![1, 2, 3, 3],
+            vec![
+                0.0,
+                -0.833333333333,
+                -0.5,
+                0.5,
+                0.444444444444,
+                0.0,
+                -0.75,
+                -1.0,
+                0.5,
+                0.5,
+                0.833333333333,
+                0.0,
+                -0.166666666667,
+                -0.222222222222,
+                0.5,
+                1.5,
+                0.666666666667,
+                -0.75,
+            ],
+        ),
+        ("a₃", vec![2, 4], vec![-1.5, 0.5, 2.5, -2.0, -0.5, 1.5, 0.5, -1.0]),
+        (
+            "a₄",
+            vec![1, 2, 2, 2],
+            vec![0.0, -2.0, -0.666666666667, 2.0, 0.666666666667, 1.0, 0.0, -2.0],
+        ),
+        ("a₅", vec![1, 1, 3, 1, 1], vec![0.0, 0.0, 1.0]),
+        (
+            "a₆",
+            vec![1, 2, 3, 3],
+            vec![
+                0.0,
+                -0.555555555556,
+                -0.222222222222,
+                0.333333333333,
+                0.444444444444,
+                0.0,
+                -0.333333333333,
+                -0.666666666667,
+                0.222222222222,
+                0.222222222222,
+                0.555555555556,
+                0.0,
+                -0.111111111111,
+                -0.222222222222,
+                0.333333333333,
+                0.666666666667,
+                0.444444444444,
+                -0.333333333333,
+            ],
+        ),
+        ("p₁", vec![2, 3], vec![-1.0, 1.0, 1.0, 0.0, 2.0, 0.0]),
+        (
+            "p₂",
+            vec![1, 2, 2, 3],
+            vec![3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 2.0, 3.0, 3.0, 3.0, 3.0, 3.0],
+        ),
+        ("p₃", vec![1, 1, 2, 2, 2], vec![0.0, 0.5, 0.5, 0.0, 0.5, 1.0, 0.0, 0.5]),
+        ("p₄", vec![2, 4], vec![-1.0, 1.0, 3.0, 3.0, 0.0, 2.0, 3.0, -1.0]),
+        (
+            "p₅",
+            vec![1, 2, 3, 3],
+            vec![
+                0.0,
+                -0.833333333333,
+                -0.5,
+                0.5,
+                0.444444444444,
+                0.0,
+                -0.75,
+                -1.0,
+                0.5,
+                0.5,
+                0.833333333333,
+                0.0,
+                -0.166666666667,
+                -0.222222222222,
+                0.5,
+                1.5,
+                0.666666666667,
+                -0.75,
+            ],
+        ),
+        ("p₆", vec![1, 1, 1, 2, 3], vec![2.0, 2.0, 2.0, 2.0, 2.0, 2.0]),
+    ];
+    let names: Vec<&str> = expected.iter().map(|(n, _, _)| *n).collect();
+    let out = run_on("MmsmReference", src, inputs, &names).unwrap();
+    for (name, shape, want) in expected {
+        let got = &out.tensors[name];
+        assert!(
+            got.shape == shape
+                && got.data.len() == want.len()
+                && got.data.iter().zip(&want).all(|(g, w)| (g - w).abs() < 1e-9),
+            "{name}: {got:?} ≠ {shape:?} {want:?}"
+        );
+    }
+}
+
+/// Phase 3, 2-bis e: the derivative follows the values through a convolution, a max pool and an average pool; the
+/// kernel that gives the targets is found again.
+#[test]
+fn argmin_through_convolution_and_pooling() {
+    let src = "definition Fit : Nlp, Optimisation
+
+  let v ∈ ℝ^{1×6},  t ∈ ℝ^{1×4},  m, a ∈ ℝ^{1×2}
+
+  min_{w ∈ ℝ^{1×1×3}}  ‖conv1d(v; weight = w) − t‖² + ‖max_pool1d(conv1d(v; weight = w); kernel_size = 2) − m‖² + ‖avg_pool1d(conv1d(v; weight = w); kernel_size = 2) − a‖²
+
+model fit ≔ Fit solved by QuasiNewton
+  where v = [1 2 0 3 1 4],  t = [-3 5 -5 5],  m = [5 5],  a = [1 0]
+";
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    let w = &out.tensors["w"].data;
+    assert!(
+        w.len() == 3 && w.iter().zip([1.0, -2.0, 1.0]).all(|(g, e)| (g - e).abs() < 1e-6),
+        "{:?}",
+        out.tensors
+    );
+}
+
 /// Phase 3, 2-bis d: the derivative follows the values through gather, index_select, scatter_add and slice_scatter;
 /// the tensors of indices are data. The fit is exact at x = (1, 2, 3).
 #[test]

@@ -1,0 +1,11 @@
+definition Vision : DeepLearningModel, Inference
+  let x ∈ ℝ^{1×2×5×5},  W ∈ ℝ^{3×2×3×3},  V ∈ ℝ^{4×1×3×3},  b ∈ ℝ^2,  v ∈ ℝ^7
+  a ≔ conv2d(x)
+  c ≔ conv2d(x; W, b)
+  d ≔ conv2d(x; weight = V, groups = 3)
+  e ≔ conv2d(x; W, stride = (1, 2, 1))
+  f ≔ max_pool2d(x)
+  g ≔ max_pool2d(x; kernel_size = 2, padding = 2)
+  h ≔ avg_pool2d(x; kernel_size = 7)
+  i ≔ max_pool1d(v; kernel_size = 2)
+  j ≔ adaptive_avg_pool2d(x)

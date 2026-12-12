@@ -139,6 +139,22 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorSliceScatter",
     "TtTensorDiagonalScatter",
     "TtTensorNonzero",
+    // phase 3, 2-bis e: convolution and pooling (Language.md 8.4)
+    "TtConv1d",
+    "TtConv2d",
+    "TtConv3d",
+    "TtMaxPool1d",
+    "TtMaxPool2d",
+    "TtMaxPool3d",
+    "TtAvgPool1d",
+    "TtAvgPool2d",
+    "TtAvgPool3d",
+    "TtAdaptiveAvgPool1d",
+    "TtAdaptiveAvgPool2d",
+    "TtAdaptiveAvgPool3d",
+    "TtAdaptiveMaxPool1d",
+    "TtAdaptiveMaxPool2d",
+    "TtAdaptiveMaxPool3d",
 ];
 
 /// The 0-based axis of a parameter held 0-based, a negative one back from the last (Language.md 8.4, 2-bis c).
@@ -847,6 +863,104 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                     }
                 }
                 .map_err(lt)
+            }
+            // phase 3, 2-bis e: convolution and pooling over the last k axes (the reference's spatial_family)
+            _ if math_engines::eval::spatial_family(&op).is_some() => {
+                let (family, k) = math_engines::eval::spatial_family(&op).unwrap_or(("", 0));
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let rank = x.dim();
+                if rank != k + 1 && rank != k + 2 {
+                    return Err(shape_err(format!(
+                        "{op} takes an operand with {k} spatial axes after its channels, and a batch axis before them or none: {} or {} axes, not {rank}",
+                        k + 1,
+                        k + 2
+                    )));
+                }
+                let per_axis = |this: &Self, def: &str, default: Option<i64>| -> Result<Option<Vec<i64>>, MathError> {
+                    let v = this.params(&ops, def)?;
+                    match v.len() {
+                        0 => Ok(default.map(|d| vec![d; k])),
+                        1 => Ok(Some(vec![v[0]; k])),
+                        m if m == k => Ok(Some(v)),
+                        m => Err(shape_err(format!(
+                            "{def} takes one value or {k}, one per spatial axis, not {m}"
+                        ))),
+                    }
+                };
+                let required =
+                    |v: Option<Vec<i64>>, def: &str| v.ok_or_else(|| shape_err(format!("the {def} is missing")));
+                match family {
+                    "TtConv" => {
+                        let w = self.operand(&need(
+                            Self::role(&ops, |r| r.starts_with("TotKernel")).cloned(),
+                            "TotKernel",
+                        )?)?;
+                        let b = match Self::role(&ops, |r| r.starts_with("TotBias")).cloned() {
+                            Some(o) => Some(self.operand(&o)?),
+                            None => None,
+                        };
+                        let stride = required(per_axis(self, "ConvStride", Some(1))?, "ConvStride")?;
+                        let padding = required(per_axis(self, "ConvPadding", Some(0))?, "ConvPadding")?;
+                        let dilation = required(per_axis(self, "ConvDilation", Some(1))?, "ConvDilation")?;
+                        let groups = self.setting(&ops, id, &op, "ConvGroups")? as i64;
+                        match k {
+                            1 => x.f_conv1d(&w, b.as_ref(), &stride[..], &padding[..], &dilation[..], groups),
+                            2 => x.f_conv2d(&w, b.as_ref(), &stride[..], &padding[..], &dilation[..], groups),
+                            _ => x.f_conv3d(&w, b.as_ref(), &stride[..], &padding[..], &dilation[..], groups),
+                        }
+                        .map_err(lt)
+                    }
+                    "TtMaxPool" | "TtAvgPool" => {
+                        let kernel = required(per_axis(self, "PoolKernelSize", None)?, "PoolKernelSize")?;
+                        let stride = per_axis(self, "PoolStride", None)?.unwrap_or_else(|| kernel.clone());
+                        let padding = required(per_axis(self, "PoolPadding", Some(0))?, "PoolPadding")?;
+                        let ceil = self.setting(&ops, id, &op, "PoolCeilMode")? != 0.0;
+                        if family == "TtMaxPool" {
+                            let dilation = required(per_axis(self, "PoolDilation", Some(1))?, "PoolDilation")?;
+                            match k {
+                                1 => x.f_max_pool1d(&kernel[..], &stride[..], &padding[..], &dilation[..], ceil),
+                                2 => x.f_max_pool2d(&kernel[..], &stride[..], &padding[..], &dilation[..], ceil),
+                                _ => x.f_max_pool3d(&kernel[..], &stride[..], &padding[..], &dilation[..], ceil),
+                            }
+                            .map_err(lt)
+                        } else {
+                            let include = self.setting(&ops, id, &op, "PoolCountIncludePad")? != 0.0;
+                            let divisor = self.param(&ops, "PoolDivisor")?.map(|d| d as i64);
+                            match (k, divisor) {
+                                (1, None) => x.f_avg_pool1d(&kernel[..], &stride[..], &padding[..], ceil, include),
+                                // avg_pool1d has no divisor_override: the axis as the second of a 2-d pool
+                                (1, Some(d)) => x
+                                    .f_unsqueeze(-2)
+                                    .and_then(|t| {
+                                        t.f_avg_pool2d(
+                                            [1, kernel[0]],
+                                            [1, stride[0]],
+                                            [0, padding[0]],
+                                            ceil,
+                                            include,
+                                            d,
+                                        )
+                                    })
+                                    .and_then(|t| t.f_squeeze_dim(-2)),
+                                (2, d) => x.f_avg_pool2d(&kernel[..], &stride[..], &padding[..], ceil, include, d),
+                                (_, d) => x.f_avg_pool3d(&kernel[..], &stride[..], &padding[..], ceil, include, d),
+                            }
+                            .map_err(lt)
+                        }
+                    }
+                    _ => {
+                        let sizes = required(per_axis(self, "AdaptiveOutputSize", None)?, "AdaptiveOutputSize")?;
+                        match (family, k) {
+                            ("TtAdaptiveAvgPool", 1) => x.f_adaptive_avg_pool1d(&sizes[..]),
+                            ("TtAdaptiveAvgPool", 2) => x.f_adaptive_avg_pool2d(&sizes[..]),
+                            ("TtAdaptiveAvgPool", _) => x.f_adaptive_avg_pool3d(&sizes[..]),
+                            (_, 1) => x.f_adaptive_max_pool1d(&sizes[..]).map(|(t, _)| t),
+                            (_, 2) => x.f_adaptive_max_pool2d(&sizes[..]).map(|(t, _)| t),
+                            _ => x.f_adaptive_max_pool3d(&sizes[..]).map(|(t, _)| t),
+                        }
+                        .map_err(lt)
+                    }
+                }
             }
             // the 1-based positions of the elements that are not 0, one row each
             "TtTensorNonzero" => {
@@ -1794,6 +1908,35 @@ model shapes ≔ ShapeOps solved by Direct
 model indexing ≔ IndexOps solved by Direct
 ";
 
+    const VISION_OPS: &str =
+        "definition VisionOps \"Convolution and pooling of 2-bis e\" : DeepLearningModel, Inference
+
+  let x ∈ ℝ^{1×2×5×5},  W ∈ ℝ^{3×2×3×3},  b ∈ ℝ^3,  v ∈ ℝ^{2×7},  K ∈ ℝ^{4×1×3}
+  let u ∈ ℝ^{1×1×3×3×3},  C ∈ ℝ^{2×1×2×2×2}
+
+  y₁ ≔ conv2d(x; W, b, stride = 2, padding = 1)
+  y₂ ≔ conv1d(v; weight = K, padding = 2, dilation = 2, groups = 2)
+  y₃ ≔ conv3d(u; weight = C)
+  m₁ ≔ max_pool2d(x; kernel_size = 2, ceil_mode = 1)
+  m₂ ≔ max_pool1d(v; kernel_size = 3, stride = 2, padding = 1, dilation = 2)
+  m₃ ≔ max_pool3d(u; kernel_size = 2, stride = 1)
+  a₁ ≔ avg_pool2d(x; kernel_size = (3, 2), stride = 1, padding = (1, 0))
+  a₂ ≔ avg_pool2d(x; kernel_size = 3, stride = 2, padding = 1, count_include_pad = 0)
+  a₃ ≔ avg_pool1d(v; kernel_size = 2, ceil_mode = 1)
+  a₄ ≔ avg_pool2d(x; kernel_size = 2, divisor_override = 3)
+  a₅ ≔ avg_pool3d(u; kernel_size = (1, 2, 2))
+  a₆ ≔ avg_pool2d(x; kernel_size = 3, stride = 2, padding = 1, ceil_mode = 1)
+  a₇ ≔ avg_pool1d(v; kernel_size = 3, stride = 2, padding = 1, divisor_override = 2)
+  p₁ ≔ adaptive_avg_pool1d(v; output_size = 3)
+  p₂ ≔ adaptive_max_pool2d(x; output_size = (2, 3))
+  p₃ ≔ adaptive_avg_pool3d(u; output_size = 2)
+  p₄ ≔ adaptive_max_pool1d(v; output_size = 4)
+  p₅ ≔ adaptive_avg_pool2d(x; output_size = 3)
+  p₆ ≔ adaptive_max_pool3d(u; output_size = (1, 2, 3))
+
+model vision ≔ VisionOps solved by Direct
+";
+
     const REDUCTION_OPS: &str =
         "definition ReductionOps \"Reductions and sorting of 2-bis c\" : DeepLearningModel, Inference
 
@@ -1907,6 +2050,18 @@ model heads ≔ HeadOps solved by Direct
             ]),
         ));
         let fixed = |shape: Vec<usize>, data: &[f64]| TensorData::new(shape, data.to_vec()).unwrap();
+        seen.extend(parity(
+            VISION_OPS,
+            &inputs(vec![
+                ("x", values(&[1, 2, 5, 5], 32, false)),
+                ("W", values(&[3, 2, 3, 3], 33, false)),
+                ("b", values(&[3], 34, false)),
+                ("v", values(&[2, 7], 35, false)),
+                ("K", values(&[4, 1, 3], 36, false)),
+                ("u", values(&[1, 1, 3, 3, 3], 37, false)),
+                ("C", values(&[2, 1, 2, 2, 2], 38, false)),
+            ]),
+        ));
         seen.extend(parity(
             INDEX_OPS,
             &inputs(vec![

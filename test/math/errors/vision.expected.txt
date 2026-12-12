@@ -1,0 +1,9 @@
+M024 3:3 `conv2d` needs `weight`, as `conv2d(x; weight = K, bias = c)`
+M007 4:3 `conv2d`: the bias has shape (2), not one value per kernel (3)
+M007 5:3 `conv2d`: `groups = 3` does not divide the 4 kernels
+M007 6:3 `stride` of `conv2d` takes one value or 2, one per spatial axis, not 3
+M024 7:3 `max_pool2d` needs `kernel_size`, as `max_pool2d(x; kernel_size = 2)`
+M007 8:3 `max_pool2d`: the padding 2 is more than half the kernel 2
+M007 9:3 `avg_pool2d`: the window does not fit axis 3, of length 5 with padding 0
+M007 10:3 `max_pool1d` takes an operand with 1 spatial axes after its channels, and a batch axis before them or none: 2 or 3 axes, not 1
+M024 11:3 `adaptive_avg_pool2d` needs `output_size`, as `adaptive_avg_pool2d(x; output_size = 4)`

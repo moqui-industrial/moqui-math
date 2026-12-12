@@ -3190,8 +3190,9 @@ impl<'a> Lowerer<'a> {
             }
         };
         let indexed = self.index_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
+        let spatial = self.spatial_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
         let (mut v, idx) = self.op(id, parent, &ttype, args);
-        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(reshaped).or(indexed) {
+        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(reshaped).or(indexed).or(spatial) {
             v.shape = shape;
         }
         (v, idx)
@@ -3199,6 +3200,68 @@ impl<'a> Lowerer<'a> {
 
     /// The roles and parameters an indexing function needs (`M024`, `M007`) and its result's shape when it is not
     /// the one of `x` (Language.md 8.4, 2-bis d).
+    /// The roles and parameters a convolution or a pooling needs (`M024`, `M007`) and its result's shape (Language.md
+    /// 8.4, 2-bis e).
+    fn spatial_function(
+        &mut self,
+        callee: &str,
+        ttype: &str,
+        shape: &[Dim],
+        args: &[(&str, Arg<'_>)],
+        check: bool,
+    ) -> Option<Vec<Dim>> {
+        let family = [
+            "TtConv",
+            "TtMaxPool",
+            "TtAvgPool",
+            "TtAdaptiveAvgPool",
+            "TtAdaptiveMaxPool",
+        ]
+        .into_iter()
+        .find(|f| {
+            ttype
+                .strip_prefix(f)
+                .is_some_and(|rest| matches!(rest, "1d" | "2d" | "3d"))
+        })?;
+        let k = ttype[family.len()..family.len() + 1].parse::<usize>().ok()?;
+        let values = |def: &str| -> Vec<i64> {
+            args.iter()
+                .filter_map(|(r, a)| match a {
+                    Arg::Param(d, v) if *r == "TotParameter" && d == def => Some(*v as i64),
+                    _ => None,
+                })
+                .collect()
+        };
+        let kernel = args.iter().find_map(|(r, a)| match a {
+            Arg::Expr(e) if *r == "TotKernel" => Some(*e),
+            _ => None,
+        });
+        let bias = args.iter().find_map(|(r, a)| match a {
+            Arg::Expr(e) if *r == "TotBias" => Some(*e),
+            _ => None,
+        });
+        let kernel_shape = kernel.map(|e| self.shape_of(e));
+        let bias_shape = bias.map(|e| self.shape_of(e));
+        let rule = spatial_rule(
+            callee,
+            family,
+            k,
+            shape,
+            kernel_shape.as_deref(),
+            bias_shape.as_deref(),
+            &values,
+        );
+        match rule {
+            Ok(out) => Some(out),
+            Err((code, message)) => {
+                if check {
+                    self.error(code, message);
+                }
+                None
+            }
+        }
+    }
+
     fn index_function(
         &mut self,
         callee: &str,
@@ -5711,7 +5774,176 @@ fn shape_rule(callee: &str, ttype: &str, shape: &[Dim], values: &dyn Fn(&str) ->
 }
 
 /// The parameters that take a tuple, one `TotParameter` per element (Language.md 8.4, 2-bis d).
-const LIST_PARAMETERS: &[&str] = &["shape", "repeats", "dims", "pad"];
+/// The result's shape of a convolution or a pooling of `family` (`TtConv`, `TtMaxPool`, …) with `k` spatial axes, or
+/// the code and message of what does not fit (Language.md 8.4, 2-bis e).
+fn spatial_rule(
+    callee: &str,
+    family: &str,
+    k: usize,
+    shape: &[Dim],
+    kernel: Option<&[Dim]>,
+    bias: Option<&[Dim]>,
+    values: &dyn Fn(&str) -> Vec<i64>,
+) -> Result<Vec<Dim>, (&'static str, Text)> {
+    let fit = |m: Text| (codes::INVALID_INDEX, m);
+    let needs = |parameter: &str, example: &str| {
+        (
+            codes::SECOND_DATA_ARGUMENT,
+            text!(
+                "`${operation}` needs `${parameter}`, as `${example}`",
+                operation = callee,
+                parameter,
+                example
+            ),
+        )
+    };
+    let rank = shape.len();
+    if rank != k + 1 && rank != k + 2 {
+        return Err(fit(text!(
+            "`${operation}` takes an operand with ${k} spatial axes after its channels, and a batch axis before them or none: ${a} or ${b} axes, not ${rank}",
+            operation = callee,
+            k,
+            a = k + 1,
+            b = k + 2,
+            rank
+        )));
+    }
+    // one value for every spatial axis, or one per axis
+    let per_axis = |def: &str, code: &str, default: Option<i64>| -> Result<Option<Vec<i64>>, (&'static str, Text)> {
+        let v = values(def);
+        match v.len() {
+            0 => Ok(default.map(|d| vec![d; k])),
+            1 => Ok(Some(vec![v[0]; k])),
+            n if n == k => Ok(Some(v)),
+            n => Err(fit(text!(
+                "`${parameter}` of `${operation}` takes one value or ${k}, one per spatial axis, not ${count}",
+                parameter = code,
+                operation = callee,
+                k,
+                count = n
+            ))),
+        }
+    };
+    let lead = &shape[..rank - k];
+    let lengths: Vec<i64> = shape[rank - k..].iter().map(Dim::size).collect();
+    let mut out: Vec<Dim> = lead.to_vec();
+    let channel = out.len() - 1;
+    let window = |kernel: &[i64], stride: &[i64], padding: &[i64], dilation: &[i64], ceil: bool| {
+        let mut o = Vec::new();
+        for j in 0..k {
+            let l = lengths[j];
+            if l < 0 {
+                o.push(Dim::N(-1));
+                continue;
+            }
+            let span = l + 2 * padding[j] - dilation[j] * (kernel[j] - 1) - 1;
+            let mut n = if span < 0 {
+                0
+            } else if ceil {
+                (span + stride[j] - 1) / stride[j] + 1
+            } else {
+                span / stride[j] + 1
+            };
+            if ceil && n > 0 && (n - 1) * stride[j] >= l + padding[j] {
+                n -= 1;
+            }
+            if n < 1 {
+                return Err(fit(text!(
+                    "`${operation}`: the window does not fit axis ${axis}, of length ${length} with padding ${padding}",
+                    operation = callee,
+                    axis = rank - k + j + 1,
+                    length = l,
+                    padding = padding[j]
+                )));
+            }
+            o.push(Dim::N(n));
+        }
+        Ok(o)
+    };
+    match family {
+        "TtConv" => {
+            let w = kernel.ok_or_else(|| needs("weight", &format!("{callee}(x; weight = K, bias = c)")))?;
+            if w.len() != k + 2 {
+                return Err(fit(text!(
+                    "`${operation}`: the kernel has ${rank} axes, not ${want} (kernels × channels × ${k} spatial)",
+                    operation = callee,
+                    rank = w.len(),
+                    want = k + 2,
+                    k
+                )));
+            }
+            let groups = values("ConvGroups").first().copied().unwrap_or(1).max(1);
+            let (count, inputs, channels) = (w[0].size(), w[1].size(), shape[channel].size());
+            if count >= 0 && count % groups != 0 {
+                return Err(fit(text!(
+                    "`${operation}`: `groups = ${groups}` does not divide the ${count} kernels",
+                    operation = callee,
+                    groups,
+                    count
+                )));
+            }
+            if inputs >= 0 && channels >= 0 && inputs * groups != channels {
+                return Err(fit(text!(
+                    "`${operation}`: the kernel takes ${need} input channels with `groups = ${groups}`, the operand has ${channels}",
+                    operation = callee,
+                    need = inputs * groups,
+                    groups,
+                    channels
+                )));
+            }
+            if let Some(b) = bias
+                && (b.len() != 1 || (count >= 0 && b[0].size() >= 0 && b[0].size() != count))
+            {
+                return Err(fit(text!(
+                    "`${operation}`: the bias has shape ${shape}, not one value per kernel (${count})",
+                    operation = callee,
+                    shape = format!("({})", b.iter().map(Dim::label).collect::<Vec<_>>().join(", ")),
+                    count = w[0].label()
+                )));
+            }
+            let sizes: Vec<i64> = w[2..].iter().map(Dim::size).collect();
+            let stride = per_axis("ConvStride", "stride", Some(1))?.unwrap_or_default();
+            let padding = per_axis("ConvPadding", "padding", Some(0))?.unwrap_or_default();
+            let dilation = per_axis("ConvDilation", "dilation", Some(1))?.unwrap_or_default();
+            out[channel] = w[0].clone();
+            if sizes.iter().all(|s| *s >= 0) {
+                out.extend(window(&sizes, &stride, &padding, &dilation, false)?);
+            } else {
+                out.extend((0..k).map(|_| Dim::N(-1)));
+            }
+            Ok(out)
+        }
+        "TtMaxPool" | "TtAvgPool" => {
+            let example = format!("{callee}(x; kernel_size = 2)");
+            let kernel =
+                per_axis("PoolKernelSize", "kernel_size", None)?.ok_or_else(|| needs("kernel_size", &example))?;
+            let stride = per_axis("PoolStride", "stride", None)?.unwrap_or_else(|| kernel.clone());
+            let padding = per_axis("PoolPadding", "padding", Some(0))?.unwrap_or_default();
+            let dilation = per_axis("PoolDilation", "dilation", Some(1))?.unwrap_or_default();
+            for j in 0..k {
+                if padding[j] * 2 > kernel[j] {
+                    return Err(fit(text!(
+                        "`${operation}`: the padding ${padding} is more than half the kernel ${kernel}",
+                        operation = callee,
+                        padding = padding[j],
+                        kernel = kernel[j]
+                    )));
+                }
+            }
+            let ceil = values("PoolCeilMode").first().is_some_and(|c| *c != 0);
+            out.extend(window(&kernel, &stride, &padding, &dilation, ceil)?);
+            Ok(out)
+        }
+        _ => {
+            let sizes = per_axis("AdaptiveOutputSize", "output_size", None)?
+                .ok_or_else(|| needs("output_size", &format!("{callee}(x; output_size = 4)")))?;
+            out.extend(sizes.into_iter().map(Dim::N));
+            Ok(out)
+        }
+    }
+}
+
+const LIST_PARAMETERS: &[&str] = &["shape", "repeats", "dims", "pad", "stride", "padding", "dilation", "kernel_size", "output_size"];
 
 fn axis_of(dim: f64, rank: usize) -> Option<usize> {
     let r = rank as f64;

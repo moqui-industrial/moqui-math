@@ -59,6 +59,15 @@ pub fn resolve_named_or_homonymous(
         if let Some(r) = unique_by_name(&roles, name, |r| (&r.enum_code, Some(&r.symbol))) {
             return Ok(RoleOrParamMatch::Role(r.clone()));
         }
+        // a name its kinds share (`weight` of TotKernel, TotKernelMatrix, …): the role above them (2-bis e)
+        let general: Vec<Role> = roles
+            .iter()
+            .filter(|r| vocab.enum_info(&r.enum_id).is_some_and(|e| e.parent_enum_id.is_none()))
+            .cloned()
+            .collect();
+        if let Some(r) = unique_by_name(&general, name, |r| (&r.enum_code, Some(&r.symbol))) {
+            return Ok(RoleOrParamMatch::Role(r.clone()));
+        }
         return Err(Diagnostic::new(
             codes::UNKNOWN_ROLE,
             file,
