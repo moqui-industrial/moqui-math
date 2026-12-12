@@ -79,3 +79,38 @@ fn damped_oscillator_closed_form_is_evaluated_from_its_where() {
         out.tensors["x"]
     );
 }
+
+#[test]
+fn planar_robot_inverse_branches_recover_the_target() {
+    let forward = corpus("robot_forward.math");
+    let inverse = corpus("robot_inverse.math");
+    let tip = run(&forward, Inputs::default(), &["x", "y"]).unwrap();
+    assert!((tip.tensors["x"].data[0] - 2.0).abs() < 1e-12);
+    assert!((tip.tensors["y"].data[0] - 1.0).abs() < 1e-12);
+
+    let scalar = |v| TensorData::new(vec![], vec![v]).unwrap();
+    // Interior, second quadrant, both singular radii and both unreachable regions.
+    for (x, y, miss) in [
+        (2., 1., 0.), (-1., 2., 0.), (3., 0., 0.), (1., 0., 0.), (0.5, 0., 0.5), (4., 0., 1.),
+    ] {
+        for branch in [1., -1.] {
+            let mut target = Inputs::default();
+            target.tensors.insert("x".into(), scalar(x));
+            target.tensors.insert("y".into(), scalar(y));
+            target.tensors.insert("branch".into(), scalar(branch));
+            let pose = run(&inverse, target, &["q", "r", "miss"]).unwrap();
+            assert!((pose.tensors["miss"].data[0] - miss).abs() < 1e-12);
+            if y != 0.0 {
+                let r = pose.tensors["r"].data[0];
+                assert!((r - branch * std::f64::consts::FRAC_PI_2).abs() < 1e-12);
+            }
+            let mut joints = Inputs::default();
+            for name in ["q", "r"] {
+                joints.tensors.insert(name.into(), pose.tensors[name].clone());
+            }
+            let tip = run(&forward, joints, &["x", "y"]).unwrap();
+            let error = (tip.tensors["x"].data[0] - x).hypot(tip.tensors["y"].data[0] - y);
+            assert!((error - miss).abs() < 1e-12, "target ({x}, {y}), branch {branch}: {error}");
+        }
+    }
+}

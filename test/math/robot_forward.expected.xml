@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="PlanarForward" modelName="Planar 2R forward kinematics" modelTypeEnumId="MmtSymbolic" usageContextEnumId="MmucAnalysis"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="PlanarForward_Source" mathModelDefId="PlanarForward" contentTypeEnumId="MmCntMath" contentLocation="robot_forward.math" contentHash="sha256:3a1c617a60d3d94e745dd383c55d2f70600fc99f28ae4c8503730de6a57bf9df"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarForward_a" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="a" parameterName="a" minValue="0"/>
+    <moqui.math.Parameter parameterId="PlanarForward_a" parameterDefId="PlanarForward_a" parameterAlias="a"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarForward_b" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="b" parameterName="b" minValue="0"/>
+    <moqui.math.Parameter parameterId="PlanarForward_b" parameterDefId="PlanarForward_b" parameterAlias="b"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarForward_q" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="q" parameterName="q"/>
+    <moqui.math.Parameter parameterId="PlanarForward_q" parameterDefId="PlanarForward_q" parameterAlias="q"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarForward_r" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="r" parameterName="r"/>
+    <moqui.math.Parameter parameterId="PlanarForward_r" parameterDefId="PlanarForward_r" parameterAlias="r"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarForward_heading" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="heading" parameterName="heading"/>
+    <moqui.math.Parameter parameterId="PlanarForward_heading" parameterDefId="PlanarForward_heading" parameterAlias="heading"/>
+    <moqui.math.Transformation transformationId="PlanarForward_heading" symbol="heading" transformationTypeEnumId="TtTensorAdd" resultParameterId="PlanarForward_heading"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_heading" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarForward_q"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_heading" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="PlanarForward_r"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarForward_x" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="x" parameterName="x"/>
+    <moqui.math.Parameter parameterId="PlanarForward_x" parameterDefId="PlanarForward_x" parameterAlias="x"/>
+    <moqui.math.Transformation transformationId="PlanarForward_x" symbol="x" transformationTypeEnumId="TtTensorAdd" resultParameterId="PlanarForward_x"/>
+    <moqui.math.Transformation transformationId="PlanarForward_x_Op_0" parentTransformationId="PlanarForward_x" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="PlanarForward_x_Op_0_Op_1" parentTransformationId="PlanarForward_x_Op_0" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_x_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="PlanarForward_q"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_x_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarForward_a"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_x_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarForward_x_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="PlanarForward_x_Op_1" parentTransformationId="PlanarForward_x" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="PlanarForward_x_Op_1_Op_1" parentTransformationId="PlanarForward_x_Op_1" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_x_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="PlanarForward_heading"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_x_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarForward_b"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_x_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarForward_x_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_x" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarForward_x_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_x" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarForward_x_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarForward_y" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="y" parameterName="y"/>
+    <moqui.math.Parameter parameterId="PlanarForward_y" parameterDefId="PlanarForward_y" parameterAlias="y"/>
+    <moqui.math.Transformation transformationId="PlanarForward_y" symbol="y" transformationTypeEnumId="TtTensorAdd" resultParameterId="PlanarForward_y"/>
+    <moqui.math.Transformation transformationId="PlanarForward_y_Op_0" parentTransformationId="PlanarForward_y" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="PlanarForward_y_Op_0_Op_1" parentTransformationId="PlanarForward_y_Op_0" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_y_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="PlanarForward_q"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_y_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarForward_a"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_y_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarForward_y_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="PlanarForward_y_Op_1" parentTransformationId="PlanarForward_y" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="PlanarForward_y_Op_1_Op_1" parentTransformationId="PlanarForward_y_Op_1" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_y_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="PlanarForward_heading"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_y_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarForward_b"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_y_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarForward_y_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_y" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarForward_y_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarForward_y" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarForward_y_Op_1"/>
+    <moqui.math.MathModel mathModelId="robot_forward" mathModelDefId="PlanarForward" solvingMethodEnumId="MmsmReference"/>
+    <moqui.math.Parameter parameterId="robot_forward.a" parameterDefId="PlanarForward_a" parameterAlias="a" mathModelId="robot_forward" numericValue="2"/>
+    <moqui.math.Parameter parameterId="robot_forward.b" parameterDefId="PlanarForward_b" parameterAlias="b" mathModelId="robot_forward" numericValue="1"/>
+    <moqui.math.Parameter parameterId="robot_forward.q" parameterDefId="PlanarForward_q" parameterAlias="q" mathModelId="robot_forward" numericValue="0"/>
+    <moqui.math.Parameter parameterId="robot_forward.r" parameterDefId="PlanarForward_r" parameterAlias="r" mathModelId="robot_forward" numericValue="1.5707963267948966"/>
+    <moqui.math.MathModelData mathModelDataId="robot_forward_Data_1" mathModelId="robot_forward" sequenceNum="1" dataTypeEnumId="MmdtTransformation" transformationId="PlanarForward_heading"/>
+    <moqui.math.MathModelData mathModelDataId="robot_forward_Data_2" mathModelId="robot_forward" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="PlanarForward_x"/>
+    <moqui.math.MathModelData mathModelDataId="robot_forward_Data_3" mathModelId="robot_forward" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="PlanarForward_y"/>
+</entity-facade-xml>

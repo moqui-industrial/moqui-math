@@ -433,7 +433,7 @@ mod tests {
             assert_eq!(MathIr::from_seed_xml(&back).unwrap().entities, ir.entities, "{name}: IR not stable");
             n += 1;
         }
-        assert_eq!(n, 19);
+        assert_eq!(n, 21);
     }
 
     /// Every record of a translated file with models is in the closure of one of its models (Language.md 11.2).
