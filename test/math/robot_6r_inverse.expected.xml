@@ -1,0 +1,515 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="ArmInverse" modelName="6R inverse kinematics" modelTypeEnumId="MmtSymbolic" usageContextEnumId="MmucAnalysis"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ArmInverse_Source" mathModelDefId="ArmInverse" contentTypeEnumId="MmCntMath" contentLocation="robot_6r_inverse.math" contentHash="sha256:d805983f59ae7731917e6f6273670e741a6c3e8b3e7b8ef419dc803e9adcb737"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_a1" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="a1" parameterName="a1"/>
+    <moqui.math.Parameter parameterId="ArmInverse_a1" parameterDefId="ArmInverse_a1" parameterAlias="a1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_a2" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="a2" parameterName="a2"/>
+    <moqui.math.Parameter parameterId="ArmInverse_a2" parameterDefId="ArmInverse_a2" parameterAlias="a2"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_a3" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="a3" parameterName="a3"/>
+    <moqui.math.Parameter parameterId="ArmInverse_a3" parameterDefId="ArmInverse_a3" parameterAlias="a3"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_d1" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="d1" parameterName="d1"/>
+    <moqui.math.Parameter parameterId="ArmInverse_d1" parameterDefId="ArmInverse_d1" parameterAlias="d1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_d3" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="d3" parameterName="d3"/>
+    <moqui.math.Parameter parameterId="ArmInverse_d3" parameterDefId="ArmInverse_d3" parameterAlias="d3"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_d4" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="d4" parameterName="d4"/>
+    <moqui.math.Parameter parameterId="ArmInverse_d4" parameterDefId="ArmInverse_d4" parameterAlias="d4"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_d6" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="d6" parameterName="d6"/>
+    <moqui.math.Parameter parameterId="ArmInverse_d6" parameterDefId="ArmInverse_d6" parameterAlias="d6"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_x" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="x" parameterName="x"/>
+    <moqui.math.Parameter parameterId="ArmInverse_x" parameterDefId="ArmInverse_x" parameterAlias="x"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_y" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="y" parameterName="y"/>
+    <moqui.math.Parameter parameterId="ArmInverse_y" parameterDefId="ArmInverse_y" parameterAlias="y"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_z" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="z" parameterName="z"/>
+    <moqui.math.Parameter parameterId="ArmInverse_z" parameterDefId="ArmInverse_z" parameterAlias="z"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_nx" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="nx" parameterName="nx"/>
+    <moqui.math.Parameter parameterId="ArmInverse_nx" parameterDefId="ArmInverse_nx" parameterAlias="nx"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_ny" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="ny" parameterName="ny"/>
+    <moqui.math.Parameter parameterId="ArmInverse_ny" parameterDefId="ArmInverse_ny" parameterAlias="ny"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_nz" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="nz" parameterName="nz"/>
+    <moqui.math.Parameter parameterId="ArmInverse_nz" parameterDefId="ArmInverse_nz" parameterAlias="nz"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_ox" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="ox" parameterName="ox"/>
+    <moqui.math.Parameter parameterId="ArmInverse_ox" parameterDefId="ArmInverse_ox" parameterAlias="ox"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_oy" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="oy" parameterName="oy"/>
+    <moqui.math.Parameter parameterId="ArmInverse_oy" parameterDefId="ArmInverse_oy" parameterAlias="oy"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_oz" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="oz" parameterName="oz"/>
+    <moqui.math.Parameter parameterId="ArmInverse_oz" parameterDefId="ArmInverse_oz" parameterAlias="oz"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_hx" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="hx" parameterName="hx"/>
+    <moqui.math.Parameter parameterId="ArmInverse_hx" parameterDefId="ArmInverse_hx" parameterAlias="hx"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_hy" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="hy" parameterName="hy"/>
+    <moqui.math.Parameter parameterId="ArmInverse_hy" parameterDefId="ArmInverse_hy" parameterAlias="hy"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_hz" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="hz" parameterName="hz"/>
+    <moqui.math.Parameter parameterId="ArmInverse_hz" parameterDefId="ArmInverse_hz" parameterAlias="hz"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_shoulder" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="shoulder" parameterName="shoulder"/>
+    <moqui.math.Parameter parameterId="ArmInverse_shoulder" parameterDefId="ArmInverse_shoulder" parameterAlias="shoulder"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_elbow" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="elbow" parameterName="elbow"/>
+    <moqui.math.Parameter parameterId="ArmInverse_elbow" parameterDefId="ArmInverse_elbow" parameterAlias="elbow"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_wrist" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="wrist" parameterName="wrist"/>
+    <moqui.math.Parameter parameterId="ArmInverse_wrist" parameterDefId="ArmInverse_wrist" parameterAlias="wrist"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_rad" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="rad" parameterName="rad"/>
+    <moqui.math.Parameter parameterId="ArmInverse_rad" parameterDefId="ArmInverse_rad" parameterAlias="rad" numericValue="0.017453292519943295"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_px" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="px" parameterName="px"/>
+    <moqui.math.Parameter parameterId="ArmInverse_px" parameterDefId="ArmInverse_px" parameterAlias="px"/>
+    <moqui.math.Transformation transformationId="ArmInverse_px" symbol="px" transformationTypeEnumId="TtTensorSub" resultParameterId="ArmInverse_px"/>
+    <moqui.math.Transformation transformationId="ArmInverse_px_Op_1" parentTransformationId="ArmInverse_px" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_px_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_d6"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_px_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_hx"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_px" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_x"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_px" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_px_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_py" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="py" parameterName="py"/>
+    <moqui.math.Parameter parameterId="ArmInverse_py" parameterDefId="ArmInverse_py" parameterAlias="py"/>
+    <moqui.math.Transformation transformationId="ArmInverse_py" symbol="py" transformationTypeEnumId="TtTensorSub" resultParameterId="ArmInverse_py"/>
+    <moqui.math.Transformation transformationId="ArmInverse_py_Op_1" parentTransformationId="ArmInverse_py" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_py_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_d6"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_py_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_hy"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_py" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_y"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_py" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_py_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_vertical" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="vertical" parameterName="vertical"/>
+    <moqui.math.Parameter parameterId="ArmInverse_vertical" parameterDefId="ArmInverse_vertical" parameterAlias="vertical"/>
+    <moqui.math.Transformation transformationId="ArmInverse_vertical" symbol="vertical" transformationTypeEnumId="TtTensorSub" resultParameterId="ArmInverse_vertical"/>
+    <moqui.math.Transformation transformationId="ArmInverse_vertical_Op_0" parentTransformationId="ArmInverse_vertical" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="ArmInverse_vertical_Op_0_Op_1" parentTransformationId="ArmInverse_vertical_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_vertical_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_d6"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_vertical_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_hz"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_vertical_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_z"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_vertical_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_vertical_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_vertical" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_vertical_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_vertical" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_d1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_radial" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="radial" parameterName="radial"/>
+    <moqui.math.Parameter parameterId="ArmInverse_radial" parameterDefId="ArmInverse_radial" parameterAlias="radial"/>
+    <moqui.math.Transformation transformationId="ArmInverse_radial" symbol="radial" transformationTypeEnumId="TtTensorSub" resultParameterId="ArmInverse_radial"/>
+    <moqui.math.Transformation transformationId="ArmInverse_radial_Op_0" parentTransformationId="ArmInverse_radial" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="ArmInverse_radial_Op_0_Op_0" parentTransformationId="ArmInverse_radial_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="ArmInverse_radial_Op_0_Op_0_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_radial_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_px"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_radial_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="ArmInverse_radial_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_radial_Op_0_Op_1" parentTransformationId="ArmInverse_radial_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="ArmInverse_radial_Op_0_Op_1_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_radial_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_py"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_radial_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="ArmInverse_radial_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_radial_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_radial_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_radial_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_radial_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_radial_Op_1" parentTransformationId="ArmInverse_radial" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="ArmInverse_radial_Op_1_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_radial_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="ArmInverse_d3"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_radial_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="ArmInverse_radial_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_radial" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_radial_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_radial" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_radial_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_reach" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="reach" parameterName="reach"/>
+    <moqui.math.Parameter parameterId="ArmInverse_reach" parameterDefId="ArmInverse_reach" parameterAlias="reach"/>
+    <moqui.math.Transformation transformationId="ArmInverse_reach" symbol="reach" transformationTypeEnumId="TtTensorMul" resultParameterId="ArmInverse_reach"/>
+    <moqui.math.Transformation transformationId="ArmInverse_reach_Op_1" parentTransformationId="ArmInverse_reach" transformationTypeEnumId="TtTensorSqrt"/>
+    <moqui.math.Transformation transformationId="ArmInverse_reach_Op_1_Op_0" parentTransformationId="ArmInverse_reach_Op_1" transformationTypeEnumId="TtTensorMaximum"/>
+    <moqui.math.Parameter parameterId="ArmInverse_reach_Op_1_Op_0_Op_0" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_reach_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_reach_Op_1_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_reach_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_radial"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_reach_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_reach_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_reach" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_shoulder"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_reach" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_reach_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_base" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="base" parameterName="base"/>
+    <moqui.math.Parameter parameterId="ArmInverse_base" parameterDefId="ArmInverse_base" parameterAlias="base"/>
+    <moqui.math.Transformation transformationId="ArmInverse_base" symbol="base" transformationTypeEnumId="TtTensorAdd" resultParameterId="ArmInverse_base"/>
+    <moqui.math.Transformation transformationId="ArmInverse_base_Op_0" parentTransformationId="ArmInverse_base" transformationTypeEnumId="TtTensorAtan2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_base_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_py"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_base_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_px"/>
+    <moqui.math.Transformation transformationId="ArmInverse_base_Op_1" parentTransformationId="ArmInverse_base" transformationTypeEnumId="TtTensorAtan2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_base_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_d3"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_base_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_reach"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_base" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_base_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_base" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_base_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_horizontal" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="horizontal" parameterName="horizontal"/>
+    <moqui.math.Parameter parameterId="ArmInverse_horizontal" parameterDefId="ArmInverse_horizontal" parameterAlias="horizontal"/>
+    <moqui.math.Transformation transformationId="ArmInverse_horizontal" symbol="horizontal" transformationTypeEnumId="TtTensorSub" resultParameterId="ArmInverse_horizontal"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_horizontal" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_reach"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_horizontal" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_a1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_length" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="length" parameterName="length"/>
+    <moqui.math.Parameter parameterId="ArmInverse_length" parameterDefId="ArmInverse_length" parameterAlias="length"/>
+    <moqui.math.Transformation transformationId="ArmInverse_length" symbol="length" transformationTypeEnumId="TtTensorSqrt" resultParameterId="ArmInverse_length"/>
+    <moqui.math.Transformation transformationId="ArmInverse_length_Op_0" parentTransformationId="ArmInverse_length" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="ArmInverse_length_Op_0_Op_0" parentTransformationId="ArmInverse_length_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="ArmInverse_length_Op_0_Op_0_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_length_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="ArmInverse_a3"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_length_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="ArmInverse_length_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_length_Op_0_Op_1" parentTransformationId="ArmInverse_length_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="ArmInverse_length_Op_0_Op_1_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_length_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="ArmInverse_d4"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_length_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="ArmInverse_length_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_length_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_length_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_length_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_length_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_length" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_length_Op_0"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_cosine" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="cosine" parameterName="cosine"/>
+    <moqui.math.Parameter parameterId="ArmInverse_cosine" parameterDefId="ArmInverse_cosine" parameterAlias="cosine"/>
+    <moqui.math.Transformation transformationId="ArmInverse_cosine" symbol="cosine" transformationTypeEnumId="TtTensorDiv" resultParameterId="ArmInverse_cosine"/>
+    <moqui.math.Transformation transformationId="ArmInverse_cosine_Op_0" parentTransformationId="ArmInverse_cosine" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="ArmInverse_cosine_Op_0_Op_0" parentTransformationId="ArmInverse_cosine_Op_0" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="ArmInverse_cosine_Op_0_Op_0_Op_0" parentTransformationId="ArmInverse_cosine_Op_0_Op_0" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="ArmInverse_cosine_Op_0_Op_0_Op_0_Op_0" parentTransformationId="ArmInverse_cosine_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="ArmInverse_cosine_Op_0_Op_0_Op__5583f183" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_horizontal"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="ArmInverse_cosine_Op_0_Op_0_Op__5583f183"/>
+    <moqui.math.Transformation transformationId="ArmInverse_cosine_Op_0_Op_0_Op_0_Op_1" parentTransformationId="ArmInverse_cosine_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="ArmInverse_cosine_Op_0_Op_0_Op__85222cf7" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_vertical"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0_Op_0_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="ArmInverse_cosine_Op_0_Op_0_Op__85222cf7"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_cosine_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_cosine_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_cosine_Op_0_Op_0_Op_1" parentTransformationId="ArmInverse_cosine_Op_0_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="ArmInverse_cosine_Op_0_Op_0_Op_1_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="ArmInverse_a2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="ArmInverse_cosine_Op_0_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_cosine_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_cosine_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_cosine_Op_0_Op_1" parentTransformationId="ArmInverse_cosine_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="ArmInverse_cosine_Op_0_Op_1_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_length"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="ArmInverse_cosine_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_cosine_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_cosine_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_cosine_Op_1" parentTransformationId="ArmInverse_cosine" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_cosine_Op_1_Op_0" parentTransformationId="ArmInverse_cosine_Op_1" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Parameter parameterId="ArmInverse_cosine_Op_1_Op_0_Op_0" parameterDefId="PdGenericDecimal" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_cosine_Op_1_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_a2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_cosine_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_length"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_cosine_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_cosine" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_cosine_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_delta" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="delta" parameterName="delta"/>
+    <moqui.math.Parameter parameterId="ArmInverse_delta" parameterDefId="ArmInverse_delta" parameterAlias="delta"/>
+    <moqui.math.Transformation transformationId="ArmInverse_delta" symbol="delta" transformationTypeEnumId="TtTensorMul" resultParameterId="ArmInverse_delta"/>
+    <moqui.math.Transformation transformationId="ArmInverse_delta_Op_1" parentTransformationId="ArmInverse_delta" transformationTypeEnumId="TtTensorAcos"/>
+    <moqui.math.Transformation transformationId="ArmInverse_delta_Op_1_Op_0" parentTransformationId="ArmInverse_delta_Op_1" transformationTypeEnumId="TtTensorMaximum"/>
+    <moqui.math.Transformation transformationId="ArmInverse_delta_Op_1_Op_0_Op_1" parentTransformationId="ArmInverse_delta_Op_1_Op_0" transformationTypeEnumId="TtTensorMinimum"/>
+    <moqui.math.Parameter parameterId="ArmInverse_delta_Op_1_Op_0_Op_1_Op_0" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_delta_Op_1_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_delta_Op_1_Op_0_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_delta_Op_1_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_cosine"/>
+    <moqui.math.Parameter parameterId="ArmInverse_delta_Op_1_Op_0_Op_0" parameterDefId="PdGenericDecimal" numericValue="-1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_delta_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_delta_Op_1_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_delta_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_delta_Op_1_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_delta_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_delta_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_delta" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_elbow"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_delta" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_delta_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_lift" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="lift" parameterName="lift"/>
+    <moqui.math.Parameter parameterId="ArmInverse_lift" parameterDefId="ArmInverse_lift" parameterAlias="lift"/>
+    <moqui.math.Transformation transformationId="ArmInverse_lift" symbol="lift" transformationTypeEnumId="TtTensorSub" resultParameterId="ArmInverse_lift"/>
+    <moqui.math.Transformation transformationId="ArmInverse_lift_Op_0" parentTransformationId="ArmInverse_lift" transformationTypeEnumId="TtTensorAtan2"/>
+    <moqui.math.Transformation transformationId="ArmInverse_lift_Op_0_Op_0" parentTransformationId="ArmInverse_lift_Op_0" transformationTypeEnumId="TtTensorNeg"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_horizontal"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_lift_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_vertical"/>
+    <moqui.math.Transformation transformationId="ArmInverse_lift_Op_1" parentTransformationId="ArmInverse_lift" transformationTypeEnumId="TtTensorAtan2"/>
+    <moqui.math.Transformation transformationId="ArmInverse_lift_Op_1_Op_0" parentTransformationId="ArmInverse_lift_Op_1" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_lift_Op_1_Op_0_Op_1" parentTransformationId="ArmInverse_lift_Op_1_Op_0" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift_Op_1_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_delta"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_length"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_lift_Op_1_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_lift_Op_1_Op_1" parentTransformationId="ArmInverse_lift_Op_1" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="ArmInverse_lift_Op_1_Op_1_Op_1" parentTransformationId="ArmInverse_lift_Op_1_Op_1" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_lift_Op_1_Op_1_Op_1_Op_1" parentTransformationId="ArmInverse_lift_Op_1_Op_1_Op_1" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift_Op_1_Op_1_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_delta"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift_Op_1_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_length"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift_Op_1_Op_1_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_lift_Op_1_Op_1_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_a2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift_Op_1_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_lift_Op_1_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_lift_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_lift_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_lift_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_lift" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_lift_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_joint" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="joint" parameterName="joint"/>
+    <moqui.math.Parameter parameterId="ArmInverse_joint" parameterDefId="ArmInverse_joint" parameterAlias="joint"/>
+    <moqui.math.Transformation transformationId="ArmInverse_joint" symbol="joint" transformationTypeEnumId="TtTensorAdd" resultParameterId="ArmInverse_joint"/>
+    <moqui.math.Transformation transformationId="ArmInverse_joint_Op_1" parentTransformationId="ArmInverse_joint" transformationTypeEnumId="TtTensorAtan2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_joint_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_d4"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_joint_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_a3"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_joint" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_delta"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_joint" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_joint_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_bend" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="bend" parameterName="bend"/>
+    <moqui.math.Parameter parameterId="ArmInverse_bend" parameterDefId="ArmInverse_bend" parameterAlias="bend"/>
+    <moqui.math.Transformation transformationId="ArmInverse_bend" symbol="bend" transformationTypeEnumId="TtTensorAdd" resultParameterId="ArmInverse_bend"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_bend" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_lift"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_bend" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_joint"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_along" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="along" parameterName="along"/>
+    <moqui.math.Parameter parameterId="ArmInverse_along" parameterDefId="ArmInverse_along" parameterAlias="along"/>
+    <moqui.math.Transformation transformationId="ArmInverse_along" symbol="along" transformationTypeEnumId="TtTensorAdd" resultParameterId="ArmInverse_along"/>
+    <moqui.math.Transformation transformationId="ArmInverse_along_Op_0" parentTransformationId="ArmInverse_along" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_along_Op_0_Op_1" parentTransformationId="ArmInverse_along_Op_0" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_along_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_base"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_along_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_hx"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_along_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_along_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_along_Op_1" parentTransformationId="ArmInverse_along" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_along_Op_1_Op_1" parentTransformationId="ArmInverse_along_Op_1" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_along_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_base"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_along_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_hy"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_along_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_along_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_along" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_along_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_along" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_along_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_hu" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="hu" parameterName="hu"/>
+    <moqui.math.Parameter parameterId="ArmInverse_hu" parameterDefId="ArmInverse_hu" parameterAlias="hu"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hu" symbol="hu" transformationTypeEnumId="TtTensorSub" resultParameterId="ArmInverse_hu"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hu_Op_0" parentTransformationId="ArmInverse_hu" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hu_Op_0_Op_1" parentTransformationId="ArmInverse_hu_Op_0" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hu_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_bend"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hu_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_hz"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hu_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_hu_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hu_Op_1" parentTransformationId="ArmInverse_hu" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hu_Op_1_Op_1" parentTransformationId="ArmInverse_hu_Op_1" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hu_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_bend"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hu_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_along"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hu_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_hu_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hu" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_hu_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hu" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_hu_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_hv" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="hv" parameterName="hv"/>
+    <moqui.math.Parameter parameterId="ArmInverse_hv" parameterDefId="ArmInverse_hv" parameterAlias="hv"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hv" symbol="hv" transformationTypeEnumId="TtTensorSub" resultParameterId="ArmInverse_hv"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hv_Op_0" parentTransformationId="ArmInverse_hv" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hv_Op_0_Op_1" parentTransformationId="ArmInverse_hv_Op_0" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hv_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_base"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hv_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_hx"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hv_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_hv_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hv_Op_1" parentTransformationId="ArmInverse_hv" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hv_Op_1_Op_1" parentTransformationId="ArmInverse_hv_Op_1" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hv_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_base"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hv_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_hy"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hv_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_hv_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hv" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_hv_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hv" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_hv_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_hw" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="hw" parameterName="hw"/>
+    <moqui.math.Parameter parameterId="ArmInverse_hw" parameterDefId="ArmInverse_hw" parameterAlias="hw"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hw" symbol="hw" transformationTypeEnumId="TtTensorAdd" resultParameterId="ArmInverse_hw"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hw_Op_0" parentTransformationId="ArmInverse_hw" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hw_Op_0_Op_1" parentTransformationId="ArmInverse_hw_Op_0" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hw_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_bend"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hw_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_along"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hw_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_hw_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hw_Op_1" parentTransformationId="ArmInverse_hw" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_hw_Op_1_Op_1" parentTransformationId="ArmInverse_hw_Op_1" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hw_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_bend"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hw_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_hz"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hw_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_hw_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hw" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_hw_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_hw" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_hw_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_sine" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="sine" parameterName="sine"/>
+    <moqui.math.Parameter parameterId="ArmInverse_sine" parameterDefId="ArmInverse_sine" parameterAlias="sine"/>
+    <moqui.math.Transformation transformationId="ArmInverse_sine" symbol="sine" transformationTypeEnumId="TtTensorSqrt" resultParameterId="ArmInverse_sine"/>
+    <moqui.math.Transformation transformationId="ArmInverse_sine_Op_0" parentTransformationId="ArmInverse_sine" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="ArmInverse_sine_Op_0_Op_0" parentTransformationId="ArmInverse_sine_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="ArmInverse_sine_Op_0_Op_0_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_sine_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_hu"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_sine_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="ArmInverse_sine_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_sine_Op_0_Op_1" parentTransformationId="ArmInverse_sine_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="ArmInverse_sine_Op_0_Op_1_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_sine_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_hv"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_sine_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="ArmInverse_sine_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_sine_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_sine_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_sine_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_sine_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_sine" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_sine_Op_0"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_tilt" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="tilt" parameterName="tilt"/>
+    <moqui.math.Parameter parameterId="ArmInverse_tilt" parameterDefId="ArmInverse_tilt" parameterAlias="tilt"/>
+    <moqui.math.Transformation transformationId="ArmInverse_tilt" symbol="tilt" transformationTypeEnumId="TtTensorAtan2" resultParameterId="ArmInverse_tilt"/>
+    <moqui.math.Transformation transformationId="ArmInverse_tilt_Op_0" parentTransformationId="ArmInverse_tilt" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_tilt_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="ArmInverse_wrist"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_tilt_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_sine"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_tilt" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_tilt_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_tilt" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_hw"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_roll" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="roll" parameterName="roll"/>
+    <moqui.math.Parameter parameterId="ArmInverse_roll" parameterDefId="ArmInverse_roll" parameterAlias="roll"/>
+    <moqui.math.Transformation transformationId="ArmInverse_roll" symbol="roll" transformationTypeEnumId="TtTensorWhere" resultParameterId="ArmInverse_roll"/>
+    <moqui.math.Transformation transformationId="ArmInverse_roll_Op_0" parentTransformationId="ArmInverse_roll" transformationTypeEnumId="TtTensorGt"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_roll_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_sine"/>
+    <moqui.math.Parameter parameterId="ArmInverse_roll_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="0.000000000001"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_roll_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_roll_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_roll_Op_1" parentTransformationId="ArmInverse_roll" transformationTypeEnumId="TtTensorAtan2"/>
+    <moqui.math.Transformation transformationId="ArmInverse_roll_Op_1_Op_0" parentTransformationId="ArmInverse_roll_Op_1" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_roll_Op_1_Op_0_Op_0" parentTransformationId="ArmInverse_roll_Op_1_Op_0" transformationTypeEnumId="TtTensorNeg"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_roll_Op_1_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="ArmInverse_wrist"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_roll_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_roll_Op_1_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_roll_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_hv"/>
+    <moqui.math.Transformation transformationId="ArmInverse_roll_Op_1_Op_1" parentTransformationId="ArmInverse_roll_Op_1" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_roll_Op_1_Op_1_Op_0" parentTransformationId="ArmInverse_roll_Op_1_Op_1" transformationTypeEnumId="TtTensorNeg"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_roll_Op_1_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="ArmInverse_wrist"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_roll_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_roll_Op_1_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_roll_Op_1_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_hu"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_roll_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_roll_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_roll_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_roll_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_roll" operandIndex="0" operandTypeEnumId="TotCondition" operandTransformationId="ArmInverse_roll_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_roll" operandIndex="1" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_roll_Op_1"/>
+    <moqui.math.Parameter parameterId="ArmInverse_roll_Op_2" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_roll" operandIndex="2" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_roll_Op_2"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_jx" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="jx" parameterName="jx"/>
+    <moqui.math.Parameter parameterId="ArmInverse_jx" parameterDefId="ArmInverse_jx" parameterAlias="jx"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jx" symbol="jx" transformationTypeEnumId="TtTensorAdd" resultParameterId="ArmInverse_jx"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jx_Op_0" parentTransformationId="ArmInverse_jx" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jx_Op_0_Op_0" parentTransformationId="ArmInverse_jx_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jx_Op_0_Op_0_Op_0" parentTransformationId="ArmInverse_jx_Op_0_Op_0" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jx_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_roll"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jx_Op_0_Op_0_Op_1" parentTransformationId="ArmInverse_jx_Op_0_Op_0" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jx_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_bend"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jx_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jx_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jx_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_jx_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jx_Op_0_Op_1" parentTransformationId="ArmInverse_jx_Op_0" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jx_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_base"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jx_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jx_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jx_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_jx_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jx_Op_1" parentTransformationId="ArmInverse_jx" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jx_Op_1_Op_0" parentTransformationId="ArmInverse_jx_Op_1" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jx_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_roll"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jx_Op_1_Op_1" parentTransformationId="ArmInverse_jx_Op_1" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jx_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_base"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jx_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jx_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jx_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_jx_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jx" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jx_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jx" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_jx_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_jy" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="jy" parameterName="jy"/>
+    <moqui.math.Parameter parameterId="ArmInverse_jy" parameterDefId="ArmInverse_jy" parameterAlias="jy"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jy" symbol="jy" transformationTypeEnumId="TtTensorSub" resultParameterId="ArmInverse_jy"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jy_Op_0" parentTransformationId="ArmInverse_jy" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jy_Op_0_Op_0" parentTransformationId="ArmInverse_jy_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jy_Op_0_Op_0_Op_0" parentTransformationId="ArmInverse_jy_Op_0_Op_0" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jy_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_roll"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jy_Op_0_Op_0_Op_1" parentTransformationId="ArmInverse_jy_Op_0_Op_0" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jy_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_bend"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jy_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jy_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jy_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_jy_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jy_Op_0_Op_1" parentTransformationId="ArmInverse_jy_Op_0" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jy_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_base"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jy_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jy_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jy_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_jy_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jy_Op_1" parentTransformationId="ArmInverse_jy" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jy_Op_1_Op_0" parentTransformationId="ArmInverse_jy_Op_1" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jy_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_roll"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jy_Op_1_Op_1" parentTransformationId="ArmInverse_jy_Op_1" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jy_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_base"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jy_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jy_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jy_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_jy_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jy" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jy_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jy" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_jy_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_jz" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="jz" parameterName="jz"/>
+    <moqui.math.Parameter parameterId="ArmInverse_jz" parameterDefId="ArmInverse_jz" parameterAlias="jz"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jz" symbol="jz" transformationTypeEnumId="TtTensorMul" resultParameterId="ArmInverse_jz"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jz_Op_0" parentTransformationId="ArmInverse_jz" transformationTypeEnumId="TtTensorNeg"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jz_Op_0_Op_0" parentTransformationId="ArmInverse_jz_Op_0" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jz_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_roll"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jz_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_jz_Op_0_Op_0"/>
+    <moqui.math.Transformation transformationId="ArmInverse_jz_Op_1" parentTransformationId="ArmInverse_jz" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jz_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArmInverse_bend"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jz" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jz_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_jz" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_jz_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_spin" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="spin" parameterName="spin"/>
+    <moqui.math.Parameter parameterId="ArmInverse_spin" parameterDefId="ArmInverse_spin" parameterAlias="spin"/>
+    <moqui.math.Transformation transformationId="ArmInverse_spin" symbol="spin" transformationTypeEnumId="TtTensorAtan2" resultParameterId="ArmInverse_spin"/>
+    <moqui.math.Transformation transformationId="ArmInverse_spin_Op_0" parentTransformationId="ArmInverse_spin" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="ArmInverse_spin_Op_0_Op_0" parentTransformationId="ArmInverse_spin_Op_0" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="ArmInverse_spin_Op_0_Op_0_Op_0" parentTransformationId="ArmInverse_spin_Op_0_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jx"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_nx"/>
+    <moqui.math.Transformation transformationId="ArmInverse_spin_Op_0_Op_0_Op_1" parentTransformationId="ArmInverse_spin_Op_0_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jy"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_0_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_ny"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_spin_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_spin_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_spin_Op_0_Op_1" parentTransformationId="ArmInverse_spin_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jz"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_nz"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_spin_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_spin_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_spin_Op_1" parentTransformationId="ArmInverse_spin" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="ArmInverse_spin_Op_1_Op_0" parentTransformationId="ArmInverse_spin_Op_1" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="ArmInverse_spin_Op_1_Op_0_Op_0" parentTransformationId="ArmInverse_spin_Op_1_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_1_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jx"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_1_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_ox"/>
+    <moqui.math.Transformation transformationId="ArmInverse_spin_Op_1_Op_0_Op_1" parentTransformationId="ArmInverse_spin_Op_1_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_1_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jy"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_1_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_oy"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_spin_Op_1_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_spin_Op_1_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_spin_Op_1_Op_1" parentTransformationId="ArmInverse_spin_Op_1" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_jz"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_1_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_oz"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_spin_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_spin_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_spin_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_spin" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArmInverse_spin_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_q0" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="q0" parameterName="q0"/>
+    <moqui.math.Parameter parameterId="ArmInverse_q0" parameterDefId="ArmInverse_q0" parameterAlias="q0"/>
+    <moqui.math.Transformation transformationId="ArmInverse_q0" symbol="q0" transformationTypeEnumId="TtTensorDiv" resultParameterId="ArmInverse_q0"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_q0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_base"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_q0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_rad"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_q1" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="q1" parameterName="q1"/>
+    <moqui.math.Parameter parameterId="ArmInverse_q1" parameterDefId="ArmInverse_q1" parameterAlias="q1"/>
+    <moqui.math.Transformation transformationId="ArmInverse_q1" symbol="q1" transformationTypeEnumId="TtTensorDiv" resultParameterId="ArmInverse_q1"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_q1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_lift"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_q1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_rad"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_q2" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="q2" parameterName="q2"/>
+    <moqui.math.Parameter parameterId="ArmInverse_q2" parameterDefId="ArmInverse_q2" parameterAlias="q2"/>
+    <moqui.math.Transformation transformationId="ArmInverse_q2" symbol="q2" transformationTypeEnumId="TtTensorDiv" resultParameterId="ArmInverse_q2"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_q2" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_joint"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_q2" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_rad"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_q3" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="q3" parameterName="q3"/>
+    <moqui.math.Parameter parameterId="ArmInverse_q3" parameterDefId="ArmInverse_q3" parameterAlias="q3"/>
+    <moqui.math.Transformation transformationId="ArmInverse_q3" symbol="q3" transformationTypeEnumId="TtTensorDiv" resultParameterId="ArmInverse_q3"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_q3" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_roll"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_q3" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_rad"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_q4" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="q4" parameterName="q4"/>
+    <moqui.math.Parameter parameterId="ArmInverse_q4" parameterDefId="ArmInverse_q4" parameterAlias="q4"/>
+    <moqui.math.Transformation transformationId="ArmInverse_q4" symbol="q4" transformationTypeEnumId="TtTensorDiv" resultParameterId="ArmInverse_q4"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_q4" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_tilt"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_q4" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_rad"/>
+    <moqui.math.ParameterDef parameterDefId="ArmInverse_q5" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="q5" parameterName="q5"/>
+    <moqui.math.Parameter parameterId="ArmInverse_q5" parameterDefId="ArmInverse_q5" parameterAlias="q5"/>
+    <moqui.math.Transformation transformationId="ArmInverse_q5" symbol="q5" transformationTypeEnumId="TtTensorDiv" resultParameterId="ArmInverse_q5"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_q5" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArmInverse_spin"/>
+    <moqui.math.TransformationOperand transformationId="ArmInverse_q5" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ArmInverse_rad"/>
+    <moqui.math.MathModel mathModelId="robot_6r_inverse" mathModelDefId="ArmInverse" solvingMethodEnumId="MmsmReference"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.a1" parameterDefId="ArmInverse_a1" parameterAlias="a1" mathModelId="robot_6r_inverse" numericValue="100"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.a2" parameterDefId="ArmInverse_a2" parameterAlias="a2" mathModelId="robot_6r_inverse" numericValue="400"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.a3" parameterDefId="ArmInverse_a3" parameterAlias="a3" mathModelId="robot_6r_inverse" numericValue="50"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.d1" parameterDefId="ArmInverse_d1" parameterAlias="d1" mathModelId="robot_6r_inverse" numericValue="250"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.d3" parameterDefId="ArmInverse_d3" parameterAlias="d3" mathModelId="robot_6r_inverse" numericValue="30"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.d4" parameterDefId="ArmInverse_d4" parameterAlias="d4" mathModelId="robot_6r_inverse" numericValue="350"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.d6" parameterDefId="ArmInverse_d6" parameterAlias="d6" mathModelId="robot_6r_inverse" numericValue="100"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.x" parameterDefId="ArmInverse_x" parameterAlias="x" mathModelId="robot_6r_inverse" numericValue="450"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.y" parameterDefId="ArmInverse_y" parameterAlias="y" mathModelId="robot_6r_inverse" numericValue="-30"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.z" parameterDefId="ArmInverse_z" parameterAlias="z" mathModelId="robot_6r_inverse" numericValue="600"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.nx" parameterDefId="ArmInverse_nx" parameterAlias="nx" mathModelId="robot_6r_inverse" numericValue="1"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.ny" parameterDefId="ArmInverse_ny" parameterAlias="ny" mathModelId="robot_6r_inverse" numericValue="0"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.nz" parameterDefId="ArmInverse_nz" parameterAlias="nz" mathModelId="robot_6r_inverse" numericValue="0"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.ox" parameterDefId="ArmInverse_ox" parameterAlias="ox" mathModelId="robot_6r_inverse" numericValue="0"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.oy" parameterDefId="ArmInverse_oy" parameterAlias="oy" mathModelId="robot_6r_inverse" numericValue="-1"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.oz" parameterDefId="ArmInverse_oz" parameterAlias="oz" mathModelId="robot_6r_inverse" numericValue="0"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.hx" parameterDefId="ArmInverse_hx" parameterAlias="hx" mathModelId="robot_6r_inverse" numericValue="0"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.hy" parameterDefId="ArmInverse_hy" parameterAlias="hy" mathModelId="robot_6r_inverse" numericValue="0"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.hz" parameterDefId="ArmInverse_hz" parameterAlias="hz" mathModelId="robot_6r_inverse" numericValue="-1"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.shoulder" parameterDefId="ArmInverse_shoulder" parameterAlias="shoulder" mathModelId="robot_6r_inverse" numericValue="1"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.elbow" parameterDefId="ArmInverse_elbow" parameterAlias="elbow" mathModelId="robot_6r_inverse" numericValue="-1"/>
+    <moqui.math.Parameter parameterId="robot_6r_inverse.wrist" parameterDefId="ArmInverse_wrist" parameterAlias="wrist" mathModelId="robot_6r_inverse" numericValue="1"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_1" mathModelId="robot_6r_inverse" sequenceNum="1" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_px"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_2" mathModelId="robot_6r_inverse" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_py"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_3" mathModelId="robot_6r_inverse" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_vertical"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_4" mathModelId="robot_6r_inverse" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_radial"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_5" mathModelId="robot_6r_inverse" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_reach"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_6" mathModelId="robot_6r_inverse" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_base"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_7" mathModelId="robot_6r_inverse" sequenceNum="7" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_horizontal"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_8" mathModelId="robot_6r_inverse" sequenceNum="8" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_length"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_9" mathModelId="robot_6r_inverse" sequenceNum="9" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_cosine"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_10" mathModelId="robot_6r_inverse" sequenceNum="10" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_delta"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_11" mathModelId="robot_6r_inverse" sequenceNum="11" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_lift"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_12" mathModelId="robot_6r_inverse" sequenceNum="12" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_joint"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_13" mathModelId="robot_6r_inverse" sequenceNum="13" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_bend"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_14" mathModelId="robot_6r_inverse" sequenceNum="14" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_along"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_15" mathModelId="robot_6r_inverse" sequenceNum="15" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_hu"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_16" mathModelId="robot_6r_inverse" sequenceNum="16" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_hv"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_17" mathModelId="robot_6r_inverse" sequenceNum="17" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_hw"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_18" mathModelId="robot_6r_inverse" sequenceNum="18" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_sine"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_19" mathModelId="robot_6r_inverse" sequenceNum="19" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_tilt"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_20" mathModelId="robot_6r_inverse" sequenceNum="20" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_roll"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_21" mathModelId="robot_6r_inverse" sequenceNum="21" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_jx"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_22" mathModelId="robot_6r_inverse" sequenceNum="22" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_jy"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_23" mathModelId="robot_6r_inverse" sequenceNum="23" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_jz"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_24" mathModelId="robot_6r_inverse" sequenceNum="24" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_spin"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_25" mathModelId="robot_6r_inverse" sequenceNum="25" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_q0"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_26" mathModelId="robot_6r_inverse" sequenceNum="26" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_q1"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_27" mathModelId="robot_6r_inverse" sequenceNum="27" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_q2"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_28" mathModelId="robot_6r_inverse" sequenceNum="28" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_q3"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_29" mathModelId="robot_6r_inverse" sequenceNum="29" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_q4"/>
+    <moqui.math.MathModelData mathModelDataId="robot_6r_inverse_Data_30" mathModelId="robot_6r_inverse" sequenceNum="30" dataTypeEnumId="MmdtTransformation" transformationId="ArmInverse_q5"/>
+</entity-facade-xml>

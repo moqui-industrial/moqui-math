@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="PlanarInverse" modelName="Planar 2R inverse kinematics" modelTypeEnumId="MmtSymbolic" usageContextEnumId="MmucAnalysis"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="PlanarInverse_Source" mathModelDefId="PlanarInverse" contentTypeEnumId="MmCntMath" contentLocation="robot_inverse.math" contentHash="sha256:dd9fb61502d759f4c969fe3767e66253345951d6bc5003cd454006795eaa986f"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarInverse_a" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="a" parameterName="a" minValue="0"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_a" parameterDefId="PlanarInverse_a" parameterAlias="a"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarInverse_b" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="b" parameterName="b" minValue="0"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_b" parameterDefId="PlanarInverse_b" parameterAlias="b"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarInverse_x" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="x" parameterName="x"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_x" parameterDefId="PlanarInverse_x" parameterAlias="x"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarInverse_y" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="y" parameterName="y"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_y" parameterDefId="PlanarInverse_y" parameterAlias="y"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarInverse_branch" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="branch" parameterName="branch"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_branch" parameterDefId="PlanarInverse_branch" parameterAlias="branch"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarInverse_c" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="c" parameterName="c"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_c" parameterDefId="PlanarInverse_c" parameterAlias="c"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_c" symbol="c" transformationTypeEnumId="TtTensorDiv" resultParameterId="PlanarInverse_c"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_c_Op_0" parentTransformationId="PlanarInverse_c" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_c_Op_0_Op_0" parentTransformationId="PlanarInverse_c_Op_0" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_c_Op_0_Op_0_Op_0" parentTransformationId="PlanarInverse_c_Op_0_Op_0" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_c_Op_0_Op_0_Op_0_Op_0" parentTransformationId="PlanarInverse_c_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_c_Op_0_Op_0_Op_0_Op_0_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="PlanarInverse_x"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="PlanarInverse_c_Op_0_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_c_Op_0_Op_0_Op_0_Op_1" parentTransformationId="PlanarInverse_c_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_c_Op_0_Op_0_Op_0_Op_1_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="PlanarInverse_y"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0_Op_0_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="PlanarInverse_c_Op_0_Op_0_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarInverse_c_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_c_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_c_Op_0_Op_0_Op_1" parentTransformationId="PlanarInverse_c_Op_0_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_c_Op_0_Op_0_Op_1_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="PlanarInverse_a"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="PlanarInverse_c_Op_0_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarInverse_c_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_c_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_c_Op_0_Op_1" parentTransformationId="PlanarInverse_c_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_c_Op_0_Op_1_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="PlanarInverse_b"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="PlanarInverse_c_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarInverse_c_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_c_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_c_Op_1" parentTransformationId="PlanarInverse_c" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_c_Op_1_Op_0" parentTransformationId="PlanarInverse_c_Op_1" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_c_Op_1_Op_0_Op_0" parameterDefId="PdGenericDecimal" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarInverse_c_Op_1_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="PlanarInverse_a"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarInverse_c_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="PlanarInverse_b"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarInverse_c_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_c" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_c_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarInverse_radius" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="radius" parameterName="radius"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_radius" parameterDefId="PlanarInverse_radius" parameterAlias="radius"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_radius" symbol="radius" transformationTypeEnumId="TtTensorSqrt" resultParameterId="PlanarInverse_radius"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_radius_Op_0" parentTransformationId="PlanarInverse_radius" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_radius_Op_0_Op_0" parentTransformationId="PlanarInverse_radius_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_radius_Op_0_Op_0_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_radius_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="PlanarInverse_x"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_radius_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="PlanarInverse_radius_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_radius_Op_0_Op_1" parentTransformationId="PlanarInverse_radius_Op_0" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_radius_Op_0_Op_1_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_radius_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="PlanarInverse_y"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_radius_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="PlanarInverse_radius_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_radius_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarInverse_radius_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_radius_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_radius_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_radius" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="PlanarInverse_radius_Op_0"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarInverse_inner" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="inner" parameterName="inner"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_inner" parameterDefId="PlanarInverse_inner" parameterAlias="inner"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_inner" symbol="inner" transformationTypeEnumId="TtTensorMaximum" resultParameterId="PlanarInverse_inner"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_inner_Op_0" parentTransformationId="PlanarInverse_inner" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_inner_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarInverse_a"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_inner_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="PlanarInverse_b"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_inner_Op_1" parentTransformationId="PlanarInverse_inner" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_inner_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarInverse_b"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_inner_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="PlanarInverse_a"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_inner" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarInverse_inner_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_inner" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_inner_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarInverse_miss" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="miss" parameterName="miss"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_miss" parameterDefId="PlanarInverse_miss" parameterAlias="miss"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_miss" symbol="miss" transformationTypeEnumId="TtTensorMaximum" resultParameterId="PlanarInverse_miss"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_miss_Op_1" parentTransformationId="PlanarInverse_miss" transformationTypeEnumId="TtTensorMaximum"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_miss_Op_1_Op_0" parentTransformationId="PlanarInverse_miss_Op_1" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_miss_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarInverse_inner"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_miss_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_radius"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_miss_Op_1_Op_1" parentTransformationId="PlanarInverse_miss_Op_1" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_miss_Op_1_Op_1_Op_0" parentTransformationId="PlanarInverse_miss_Op_1_Op_1" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_miss_Op_1_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarInverse_radius"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_miss_Op_1_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="PlanarInverse_a"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_miss_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarInverse_miss_Op_1_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_miss_Op_1_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="PlanarInverse_b"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_miss_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarInverse_miss_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_miss_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_miss_Op_1_Op_1"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_miss_Op_0" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_miss" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarInverse_miss_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_miss" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_miss_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarInverse_r" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="r" parameterName="r"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_r" parameterDefId="PlanarInverse_r" parameterAlias="r"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_r" symbol="r" transformationTypeEnumId="TtTensorMul" resultParameterId="PlanarInverse_r"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_r_Op_1" parentTransformationId="PlanarInverse_r" transformationTypeEnumId="TtTensorAcos"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_r_Op_1_Op_0" parentTransformationId="PlanarInverse_r_Op_1" transformationTypeEnumId="TtTensorMaximum"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_r_Op_1_Op_0_Op_1" parentTransformationId="PlanarInverse_r_Op_1_Op_0" transformationTypeEnumId="TtTensorMinimum"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_r_Op_1_Op_0_Op_1_Op_0" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_r_Op_1_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarInverse_r_Op_1_Op_0_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_r_Op_1_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_c"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_r_Op_1_Op_0_Op_0" parameterDefId="PdGenericDecimal" numericValue="-1"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_r_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarInverse_r_Op_1_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_r_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_r_Op_1_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_r_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="PlanarInverse_r_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_r" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarInverse_branch"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_r" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_r_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="PlanarInverse_q" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="q" parameterName="q"/>
+    <moqui.math.Parameter parameterId="PlanarInverse_q" parameterDefId="PlanarInverse_q" parameterAlias="q"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_q" symbol="q" transformationTypeEnumId="TtTensorSub" resultParameterId="PlanarInverse_q"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_q_Op_0" parentTransformationId="PlanarInverse_q" transformationTypeEnumId="TtTensorAtan2"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarInverse_y"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="PlanarInverse_x"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_q_Op_1" parentTransformationId="PlanarInverse_q" transformationTypeEnumId="TtTensorAtan2"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_q_Op_1_Op_0" parentTransformationId="PlanarInverse_q_Op_1" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_q_Op_1_Op_0_Op_1" parentTransformationId="PlanarInverse_q_Op_1_Op_0" transformationTypeEnumId="TtTensorSin"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q_Op_1_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="PlanarInverse_r"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarInverse_b"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_q_Op_1_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_q_Op_1_Op_1" parentTransformationId="PlanarInverse_q_Op_1" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_q_Op_1_Op_1_Op_1" parentTransformationId="PlanarInverse_q_Op_1_Op_1" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="PlanarInverse_q_Op_1_Op_1_Op_1_Op_1" parentTransformationId="PlanarInverse_q_Op_1_Op_1_Op_1" transformationTypeEnumId="TtTensorCos"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q_Op_1_Op_1_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="PlanarInverse_r"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q_Op_1_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarInverse_b"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q_Op_1_Op_1_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_q_Op_1_Op_1_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="PlanarInverse_a"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q_Op_1_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_q_Op_1_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarInverse_q_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_q_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="PlanarInverse_q_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="PlanarInverse_q" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="PlanarInverse_q_Op_1"/>
+    <moqui.math.MathModel mathModelId="robot_inverse" mathModelDefId="PlanarInverse" solvingMethodEnumId="MmsmReference"/>
+    <moqui.math.Parameter parameterId="robot_inverse.a" parameterDefId="PlanarInverse_a" parameterAlias="a" mathModelId="robot_inverse" numericValue="2"/>
+    <moqui.math.Parameter parameterId="robot_inverse.b" parameterDefId="PlanarInverse_b" parameterAlias="b" mathModelId="robot_inverse" numericValue="1"/>
+    <moqui.math.Parameter parameterId="robot_inverse.x" parameterDefId="PlanarInverse_x" parameterAlias="x" mathModelId="robot_inverse" numericValue="2"/>
+    <moqui.math.Parameter parameterId="robot_inverse.y" parameterDefId="PlanarInverse_y" parameterAlias="y" mathModelId="robot_inverse" numericValue="1"/>
+    <moqui.math.Parameter parameterId="robot_inverse.branch" parameterDefId="PlanarInverse_branch" parameterAlias="branch" mathModelId="robot_inverse" numericValue="1"/>
+    <moqui.math.MathModelData mathModelDataId="robot_inverse_Data_1" mathModelId="robot_inverse" sequenceNum="1" dataTypeEnumId="MmdtTransformation" transformationId="PlanarInverse_c"/>
+    <moqui.math.MathModelData mathModelDataId="robot_inverse_Data_2" mathModelId="robot_inverse" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="PlanarInverse_radius"/>
+    <moqui.math.MathModelData mathModelDataId="robot_inverse_Data_3" mathModelId="robot_inverse" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="PlanarInverse_inner"/>
+    <moqui.math.MathModelData mathModelDataId="robot_inverse_Data_4" mathModelId="robot_inverse" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="PlanarInverse_miss"/>
+    <moqui.math.MathModelData mathModelDataId="robot_inverse_Data_5" mathModelId="robot_inverse" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="PlanarInverse_r"/>
+    <moqui.math.MathModelData mathModelDataId="robot_inverse_Data_6" mathModelId="robot_inverse" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="PlanarInverse_q"/>
+</entity-facade-xml>

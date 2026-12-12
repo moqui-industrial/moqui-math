@@ -25,7 +25,8 @@ function failure(fn) {
 // the files of test/math with a model
 const CORPUS = ["ampl_diet", "ampl_multmip1", "ampl_steel", "ampl_transport", "damped_oscillator", "energy_dispatch",
     "linear_relu", "load_limit", "matrix_decompositions", "matrix_product", "nanogpt", "onnx_classifier",
-    "image_filters", "cavity_flow", "ortools_lp", "premium_floor", "production_plan"]
+    "image_filters", "cavity_flow", "ortools_lp", "premium_floor", "production_plan", "robot_forward", "robot_inverse",
+    "robot_6r_forward", "robot_6r_inverse"]
 
 // a JSON value with the keys of its objects in order, so that two equal values print the same
 function sorted(v) {
@@ -68,8 +69,8 @@ feature("every model of the corpus, loaded with persist, reads back from the dat
         return { differ: differ.join("\n"), models }
     },
     then({ differ, models }) {
-        // 17 files, two of them with two models
-        models == 19
+        // 21 files, two of them with two models
+        models == 23
         differ == ""
     }
 })
