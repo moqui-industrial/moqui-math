@@ -463,11 +463,11 @@ mod tests {
     }
 
     /// A model on another model of the same text does not look for a definition in the database (Language.md 11.4):
-    /// `openfoam_cavity.math` has `model CavityFvm ≔ CavityIcoFoam`.
+    /// `cavity_flow.math` has `model CavityCoarse ≔ CavityTransient`.
     #[test]
     fn a_model_on_a_model_of_the_text_misses_no_definition() {
-        let src = std::fs::read_to_string(component_dir().join("test/math/openfoam_cavity.math")).unwrap();
-        assert!(missing_definitions(&src, "openfoam_cavity.math").is_empty());
+        let src = std::fs::read_to_string(component_dir().join("test/math/cavity_flow.math")).unwrap();
+        assert!(missing_definitions(&src, "cavity_flow.math").is_empty());
         assert_eq!(missing_definitions("model b ≔ A\nmodel c ≔ b\n", "x.math"), vec!["A".to_string()]);
     }
 

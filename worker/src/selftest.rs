@@ -14,10 +14,6 @@ pub fn run() -> Vec<(&'static str, Result<String, String>)> {
     checks.push(("onnxruntime", onnxruntime()));
     #[cfg(feature = "highs")]
     checks.push(("highs", highs()));
-    #[cfg(feature = "opencv")]
-    checks.push(("opencv", opencv()));
-    #[cfg(feature = "openfoam")]
-    checks.push(("openfoam", openfoam()));
     checks
 }
 
@@ -57,26 +53,5 @@ fn highs() -> Result<String, String> {
         Ok(format!("max x + y, x + y ≤ 1: {objective}"))
     } else {
         Err(format!("max x + y, x + y ≤ 1: {status:?}, {objective}"))
-    }
-}
-
-/// The version of the OpenCV library loaded.
-#[cfg(feature = "opencv")]
-fn opencv() -> Result<String, String> {
-    opencv::core::get_version_string().map_err(|e| e.to_string())
-}
-
-/// The OpenFOAM programs the engine launches, on the `PATH`.
-#[cfg(feature = "openfoam")]
-fn openfoam() -> Result<String, String> {
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    let found: Vec<&str> = ["blockMesh", "icoFoam", "simpleFoam"]
-        .into_iter()
-        .filter(|p| std::env::split_paths(&path).any(|d| d.join(p).is_file()))
-        .collect();
-    if found.len() == 3 {
-        Ok(found.join(", "))
-    } else {
-        Err(format!("on the PATH: {}", found.join(", ")))
     }
 }

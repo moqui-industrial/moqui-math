@@ -1,11 +1,9 @@
 # moqui-math-worker with its native engines (docs/Worker.md, "The worker in a container"). Built by
-# podman/build-worker.sh. Same Debian base as MR Moqui's images. Four stages:
+# podman/build-worker.sh. Same Debian base as MR Moqui's images. Three stages:
 #   toolchain         the Rust toolchain and the libraries: localhost/moqui-math-worker:toolchain, where
 #                     podman/test-worker.sh runs the worker's tests with its engines
-#   build             the worker compiled twice (with and without openfoam)
-#   worker-native     LibTorch (CPU), ONNX Runtime, HiGHS, OpenCV: localhost/moqui-math-worker:native
-#   worker-openfoam   worker-native plus OpenFOAM (GPL-3.0, its programs run as processes, never linked):
-#                     localhost/moqui-math-worker:openfoam, kept apart from the images of MR Moqui
+#   build             the worker compiled with its engines
+#   worker-native     LibTorch (CPU), ONNX Runtime, HiGHS: localhost/moqui-math-worker:native
 # Downloaded libraries are checked against their sha256. Nothing is downloaded at run time, and the worker runs with
 # no network (podman/moqui-math-worker).
 FROM docker.io/library/debian:13-slim AS toolchain
@@ -19,7 +17,7 @@ ARG ORT_SHA256=cc5c72baf5ae5c8238a6841f0897227be2d02826b9cf98eaf02fdefaeeb03a57
 RUN test -n "$RUST_VERSION" \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
-        build-essential ca-certificates clang cmake curl libclang-dev libopencv-dev pkg-config unzip \
+        build-essential ca-certificates clang cmake curl libclang-dev pkg-config unzip \
     && rm -rf /var/lib/apt/lists/*
 
 # LibTorch CPU, the version tch 0.27 expects
@@ -55,24 +53,15 @@ COPY crates/math-worker-proto crates/math-worker-proto
 COPY worker worker
 
 RUN cargo build --locked --release --manifest-path worker/Cargo.toml --target-dir /target \
-        --features libtorch,ort,highs,opencv \
-    && cp /target/release/moqui-math-worker /moqui-math-worker-native \
-    && cargo build --locked --release --manifest-path worker/Cargo.toml --target-dir /target \
-        --features libtorch,ort,highs,opencv,openfoam \
-    && cp /target/release/moqui-math-worker /moqui-math-worker-openfoam
+        --features libtorch,ort,highs \
+    && cp /target/release/moqui-math-worker /moqui-math-worker-native
 
 FROM docker.io/library/debian:13-slim AS worker-native
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libopencv-core410 libopencv-imgproc410 libgomp1 libquadmath0 \
+    && apt-get install -y --no-install-recommends libgomp1 libquadmath0 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /opt/libtorch/lib /opt/libtorch/lib
 COPY --from=build /opt/onnxruntime/lib /opt/onnxruntime/lib
 COPY --from=build /moqui-math-worker-native /usr/local/bin/moqui-math-worker
 ENV LD_LIBRARY_PATH=/opt/libtorch/lib ORT_DYLIB_PATH=/opt/onnxruntime/lib/libonnxruntime.so
 ENTRYPOINT ["/usr/local/bin/moqui-math-worker"]
-
-FROM worker-native AS worker-openfoam
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends openfoam \
-    && rm -rf /var/lib/apt/lists/*
-COPY --from=build /moqui-math-worker-openfoam /usr/local/bin/moqui-math-worker

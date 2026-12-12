@@ -188,7 +188,7 @@ Operations: `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtT
 
 ## Worker engines
 
-`MmsmHighs`, `MmsmScip`, `MmsmOpenFoam`, `MmsmLibTorch`, `MmsmOnnx`, `MmsmOpenCv` run in the worker process
+`MmsmHighs`, `MmsmScip`, `MmsmLibTorch`, `MmsmOnnx` run in the worker process
 (`docs/Worker.md`). The server uses one only when the worker's `Hello` offers it; otherwise `run#MathModel` refuses
 the method with a message that names the alternatives. The engines below are built; the others are not yet.
 Their operations are checked against the code by the worker's own tests (`podman/test-worker.sh`), not by

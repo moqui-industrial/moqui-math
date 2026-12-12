@@ -25,7 +25,7 @@ function failure(fn) {
 // the files of test/math with a model
 const CORPUS = ["ampl_diet", "ampl_multmip1", "ampl_steel", "ampl_transport", "damped_oscillator", "energy_dispatch",
     "linear_relu", "load_limit", "matrix_decompositions", "matrix_product", "nanogpt", "onnx_classifier",
-    "opencv_vision", "openfoam_cavity", "ortools_lp", "premium_floor", "production_plan"]
+    "image_filters", "cavity_flow", "ortools_lp", "premium_floor", "production_plan"]
 
 // a JSON value with the keys of its objects in order, so that two equal values print the same
 function sorted(v) {

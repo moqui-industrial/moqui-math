@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/image_filters.math against entity/MathEntities.xml, data/MathData.xml and
+     docs/Language.md section 8; never regenerated from the translator. Compared as a set of records in
+     canonical form. Ids over 40 characters are shortened as ADR 0008 says (first 31 characters, "_",
+     8 hex of sha256 of the full id).
+
+     Two definitions in one file: each has its own MathModelDefContent pointing at the same file and hash.
+     ComputerVision → MmtComputerVision, LibTorch → MmsmLibTorch. Ĩ is written I_tilde in ids (a letter with a
+     tilde, hat, bar or dot keeps the letter and adds _tilde, _hat, _bar, _dot). The Sobel direction is the
+     SobelDx/SobelDy parameter pair added to the seed with this point (class PcSobel).
+     For K ∗ I the kernel takes its named role TotKernelMatrix and the image the input role TotSingle.
+-->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="ImageEdge" modelName="Gaussian Blur followed by Sobel Gradient" modelTypeEnumId="MmtComputerVision" usageContextEnumId="MmucInference"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ImageEdge_Source" mathModelDefId="ImageEdge" contentTypeEnumId="MmCntMath" contentLocation="image_filters.math" contentHash="sha256:e06e42ab5ad6f0cf8d5a3f6c8ce0732d2f7526e78f6db2f729dfa8638b44356a"/>
+    <moqui.math.Matrix matrixId="ImageEdge_I" rows="8" cols="8" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="I" purposeEnumId="MpInput"/>
+
+    <!-- Ĩ ≔ GaussianBlur(I) "Gaussian Smoothing": kernel size and σ stay at their defaults, so no parameter -->
+    <moqui.math.Matrix matrixId="ImageEdge_I_tilde" rows="8" cols="8" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="Ĩ" purposeEnumId="MpOutput"/>
+    <moqui.math.Transformation transformationId="ImageEdge_I_tilde" symbol="Ĩ" transformationTypeEnumId="TtGaussianBlur" name="Gaussian Smoothing" resultMatrixId="ImageEdge_I_tilde"/>
+    <moqui.math.TransformationOperand transformationId="ImageEdge_I_tilde" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="ImageEdge_I"/>
+
+    <!-- S ≔ Sobel_x(Ĩ) "Sobel Horizontal Gradient": the subscript x is dx = 1, dy = 0 -->
+    <moqui.math.Matrix matrixId="ImageEdge_S" rows="8" cols="8" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="S" purposeEnumId="MpOutput"/>
+    <moqui.math.Transformation transformationId="ImageEdge_S" symbol="S" transformationTypeEnumId="TtSobel" name="Sobel Horizontal Gradient" resultMatrixId="ImageEdge_S"/>
+    <moqui.math.TransformationOperand transformationId="ImageEdge_S" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ImageEdge_I_tilde"/>
+    <moqui.math.Parameter parameterId="ImageEdge_S_Op_1" parameterDefId="SobelDx" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="ImageEdge_S" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="ImageEdge_S_Op_1"/>
+    <moqui.math.Parameter parameterId="ImageEdge_S_Op_2" parameterDefId="SobelDy" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="ImageEdge_S" operandIndex="2" operandTypeEnumId="TotParameter" operandParameterId="ImageEdge_S_Op_2"/>
+
+    <moqui.math.MathModelDef mathModelDefId="ImageLaplace" modelName="2D Spatial Convolution with Laplacian Kernel" modelTypeEnumId="MmtComputerVision" usageContextEnumId="MmucInference"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ImageLaplace_Source" mathModelDefId="ImageLaplace" contentTypeEnumId="MmCntMath" contentLocation="image_filters.math" contentHash="sha256:e06e42ab5ad6f0cf8d5a3f6c8ce0732d2f7526e78f6db2f729dfa8638b44356a"/>
+    <moqui.math.Matrix matrixId="ImageLaplace_I" rows="8" cols="8" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="I" purposeEnumId="MpInput"/>
+    <moqui.math.Matrix matrixId="ImageLaplace_K" rows="3" cols="3" matrixTypeEnumId="MtDense" domainSpaceEnumId="Eng3DEuclideanSpace" codomainSpaceEnumId="Eng3DEuclideanSpace" symbol="K" purposeEnumId="MpOriginal"/>
+    <moqui.math.MatrixComponent matrixComponentId="ImageLaplace_K_0_0" matrixId="ImageLaplace_K" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="ImageLaplace_K_0_1" matrixId="ImageLaplace_K" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="ImageLaplace_K_0_2" matrixId="ImageLaplace_K" rowIndex="0" colIndex="2" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="ImageLaplace_K_1_0" matrixId="ImageLaplace_K" rowIndex="1" colIndex="0" componentTypeEnumId="MctCanonical" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="ImageLaplace_K_1_1" matrixId="ImageLaplace_K" rowIndex="1" colIndex="1" componentTypeEnumId="MctCanonical" realValue="-4"/>
+    <moqui.math.MatrixComponent matrixComponentId="ImageLaplace_K_1_2" matrixId="ImageLaplace_K" rowIndex="1" colIndex="2" componentTypeEnumId="MctCanonical" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="ImageLaplace_K_2_0" matrixId="ImageLaplace_K" rowIndex="2" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="ImageLaplace_K_2_1" matrixId="ImageLaplace_K" rowIndex="2" colIndex="1" componentTypeEnumId="MctCanonical" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="ImageLaplace_K_2_2" matrixId="ImageLaplace_K" rowIndex="2" colIndex="2" componentTypeEnumId="MctCanonical" realValue="0"/>
+
+    <!-- L ≔ K ∗ I "Laplacian Edge Sharpening": ∗ is TtFilter2D, the left operand is the kernel -->
+    <moqui.math.Matrix matrixId="ImageLaplace_L" rows="8" cols="8" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="L" purposeEnumId="MpOutput"/>
+    <moqui.math.Transformation transformationId="ImageLaplace_L" symbol="L" transformationTypeEnumId="TtFilter2D" name="Laplacian Edge Sharpening" resultMatrixId="ImageLaplace_L"/>
+    <moqui.math.TransformationOperand transformationId="ImageLaplace_L" operandIndex="0" operandTypeEnumId="TotKernelMatrix" operandMatrixId="ImageLaplace_K"/>
+    <moqui.math.TransformationOperand transformationId="ImageLaplace_L" operandIndex="1" operandTypeEnumId="TotSingle" operandMatrixId="ImageLaplace_I"/>
+
+    <!-- model edge_detection ≔ ImageEdge solved by LibTorch; model laplacian_filter ≔ ImageLaplace solved by LibTorch -->
+    <moqui.math.MathModel mathModelId="edge_detection" mathModelDefId="ImageEdge" solvingMethodEnumId="MmsmLibTorch"/>
+    <moqui.math.MathModelData mathModelDataId="edge_detection_Data_1" mathModelId="edge_detection" sequenceNum="1" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="ImageEdge_I"/>
+    <moqui.math.MathModelData mathModelDataId="edge_detection_Data_2" mathModelId="edge_detection" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="ImageEdge_I_tilde"/>
+    <moqui.math.MathModelData mathModelDataId="edge_detection_Data_3" mathModelId="edge_detection" sequenceNum="3" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="ImageEdge_I_tilde"/>
+    <moqui.math.MathModelData mathModelDataId="edge_detection_Data_4" mathModelId="edge_detection" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="ImageEdge_S"/>
+    <moqui.math.MathModelData mathModelDataId="edge_detection_Data_5" mathModelId="edge_detection" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="ImageEdge_S"/>
+    <moqui.math.MathModel mathModelId="laplacian_filter" mathModelDefId="ImageLaplace" solvingMethodEnumId="MmsmLibTorch"/>
+    <moqui.math.MathModelData mathModelDataId="laplacian_filter_Data_1" mathModelId="laplacian_filter" sequenceNum="1" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="ImageLaplace_I"/>
+    <moqui.math.MathModelData mathModelDataId="laplacian_filter_Data_2" mathModelId="laplacian_filter" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelCoefficients" matrixId="ImageLaplace_K"/>
+    <moqui.math.MathModelData mathModelDataId="laplacian_filter_Data_3" mathModelId="laplacian_filter" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="ImageLaplace_L"/>
+    <moqui.math.MathModelData mathModelDataId="laplacian_filter_Data_4" mathModelId="laplacian_filter" sequenceNum="4" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="ImageLaplace_L"/>
+</entity-facade-xml>

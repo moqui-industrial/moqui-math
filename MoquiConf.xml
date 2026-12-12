@@ -31,13 +31,8 @@
         <method-engine method="MmsmOdeBdf" engine="MmsmDiffsol"/>
         <method-engine method="MmsmOdeRungeKutta" engine="MmsmDiffsol"/>
         <method-engine method="MmsmOdeSdirk" engine="MmsmDiffsol"/>
-        <method-engine method="MmsmFvm" engine="MmsmOpenFoam"/>
-        <method-engine method="MmsmOpenFoam" engine="MmsmOpenFoam"/>
-        <method-engine method="MmsmOpenFoamIcoFoam" engine="MmsmOpenFoam"/>
-        <method-engine method="MmsmOpenFoamSimpleFoam" engine="MmsmOpenFoam"/>
         <method-engine method="MmsmLibTorch" engine="MmsmLibTorch"/>
         <method-engine method="MmsmOnnx" engine="MmsmOnnx"/>
-        <method-engine method="MmsmOpenCv" engine="MmsmOpenCv"/>
         <!-- Each engine runs as its own method: `solved by Clarabel` (Language.md 8.6) -->
         <method-engine method="MmsmReference" engine="MmsmReference"/>
         <method-engine method="MmsmFaer" engine="MmsmFaer"/>

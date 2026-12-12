@@ -3,14 +3,10 @@
 # starts it in the run root with an empty environment and speaks the protocol on stdin/stdout. The run root is
 # mounted at the same path, so the run directories the protocol names are the same inside; the container has no
 # network, no capabilities and a read-only root, and runs as the user who starts it.
-# The image is localhost/moqui-math-worker:native, or :openfoam when this file is called through a link whose name
-# ends in -openfoam (podman/moqui-math-worker-openfoam): the supervisor clears the environment, so the name chooses.
+# The image is localhost/moqui-math-worker:native.
 set -euo pipefail
 
-case "$(basename "$0")" in
-    *-openfoam) image=localhost/moqui-math-worker:openfoam ;;
-    *) image=localhost/moqui-math-worker:native ;;
-esac
+image=localhost/moqui-math-worker:native
 uid=$(id -u)
 # the supervisor clears the environment: rootless podman needs its user's HOME and runtime directory
 export PATH=/usr/local/bin:/usr/bin:/bin

@@ -27,10 +27,10 @@ definition IncompressibleCavityFlow "Lid-driven cavity, laminar incompressible f
   Numerical scheme.
     let tol_p ∈ ℝ₊  as residualToleranceP
 
-model CavityIcoFoam ≔ IncompressibleCavityFlow solved by OpenFoamIcoFoam
+model CavityTransient ≔ IncompressibleCavityFlow solved by Fvm
   where ν = 0.01 m²/s,  ρ = 1000 kg/m³,  U_lid = 1 m/s,
         Δt = 0.005 s,  t_end = 0.1 s,  tol_p = 10⁻⁶,
         Ω = [0, 0.1] × [0, 0.1] × [0, 0.01] m,  (n_x, n_y, n_z) = (20, 20, 1),  (g_x, g_y, g_z) = (1, 2, 1)
 
-model CavityFvm ≔ CavityIcoFoam solved by Fvm
+model CavityCoarse ≔ CavityTransient solved by Fvm
   where tol_p = 10⁻⁴

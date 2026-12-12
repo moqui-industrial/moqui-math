@@ -2311,7 +2311,6 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration enumId="MmsmSimAnn" enumTypeId="MathModelSolvingMethod" description="Simulated Annealing"/>
             <moqui.basic.Enumeration enumId="MmsmTabu" enumTypeId="MathModelSolvingMethod" description="Tabu Search"/>
             <!-- Computational Engine / Runtime Providers -->
-            <moqui.basic.Enumeration enumId="MmsmOpenCv" enumTypeId="MathModelSolvingMethod" description="OpenCV Computer Vision Runtime"/>
             <moqui.basic.Enumeration enumId="MmsmOnnx" enumTypeId="MathModelSolvingMethod" description="ONNX Runtime Neural Network Inference Engine"/>
             <moqui.basic.Enumeration enumId="MmsmJax" enumTypeId="MathModelSolvingMethod" description="Google JAX / OpenXLA Runtime"/>
             <moqui.basic.Enumeration enumId="MmsmJaxJit" parentEnumId="MmsmJax" enumTypeId="MathModelSolvingMethod" description="Google JAX XLA JIT Compiled / Autograd Runtime"/>
@@ -2319,9 +2318,6 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration enumId="MmsmLibTorchTraining" parentEnumId="MmsmLibTorch" enumTypeId="MathModelSolvingMethod" description="LibTorch Autograd &amp; Training Runtime"/>
             <moqui.basic.Enumeration enumId="MmsmPetscTao" enumTypeId="MathModelSolvingMethod" description="PETSc / TAO Numerical Optimizer"/>
             <moqui.basic.Enumeration enumId="MmsmOrTools" enumTypeId="MathModelSolvingMethod" description="Google OR-Tools Mathematical Optimization"/>
-            <moqui.basic.Enumeration enumId="MmsmOpenFoam" enumTypeId="MathModelSolvingMethod" description="OpenFOAM Finite Volume CFD Engine"/>
-            <moqui.basic.Enumeration enumId="MmsmOpenFoamIcoFoam" parentEnumId="MmsmOpenFoam" enumTypeId="MathModelSolvingMethod" description="OpenFOAM Incompressible Laminar Transient Solver"/>
-            <moqui.basic.Enumeration enumId="MmsmOpenFoamSimpleFoam" parentEnumId="MmsmOpenFoam" enumTypeId="MathModelSolvingMethod" description="OpenFOAM Incompressible Turbulent Steady-State Solver"/>
             <moqui.basic.Enumeration enumId="MmsmJena" enumTypeId="MathModelSolvingMethod" description="Apache Jena Semantic Reasoner &amp; SPARQL Engine"/>
             <!-- Math Model Interpolation -->    
             <moqui.basic.EnumerationType description="Math Model Interpolation" enumTypeId="MathModelInterpolation"/>

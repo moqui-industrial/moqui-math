@@ -19,7 +19,7 @@ was realigned to the plan then.
 | D3 | The logic lives in moqui-math: services in `service/moqui/math/`, a native crate beside `component.xml`, library crates in `crates/`. | Explicit request. |
 | D4 | Entry points: `run#MathModel` now, and `<script location="….math"/>` after the upstream addition T9.3. No `service type="math"`. | Decision of 4 December. |
 | D5 | Only pure-Rust crates in the `moqui` process: `cargo tree -e build -i cc` on the component crate stays empty. | MR-Moqui `docs/Build-Test.md`, *Native code and C libraries*. |
-| D6 | C/C++ engines (LibTorch, HiGHS, SCIP, ONNX Runtime, OpenCV) and OpenFOAM run in `moqui-math-worker`, a separate process with a versioned protocol, modelled on `mr-gpl-helper`. | Approved 5 December; also isolates native crashes. |
+| D6 | C/C++ engines (LibTorch, HiGHS, SCIP, ONNX Runtime) run in `moqui-math-worker`, a separate process with a versioned protocol, modelled on `mr-gpl-helper`. OpenCV and OpenFOAM were taken out on 2026-12-12 (V10). | Approved 5 December; also isolates native crashes. |
 | D7 | No JIT, even where a crate offers one (DiffSL of diffsol): ODEs are evaluated by interpreting the IR. | MR-Moqui *No JIT* rule. |
 | D8 | Excluded: JAX, Jena and Oxigraph, PETSc/TAO, OR-Tools, good_lp. Graphs remain declarable as data. | Decisions of 4 December. |
 | D9 | Syntax: that of the examples document, made normative by Appendix A of the plan. | Decisions of 4 December. |
@@ -59,7 +59,7 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
 - **Seed additions (M1 style):** `EngNDEuclideanSpace`; `TtTensorCos`, `TtTensorSin`; `TtOpaqueFunction`;
   `UT_ANGULAR_VELOCITY`, `UT_KINEMATIC_VISCOSITY` with the units `ANGVEL_rad_s` (`rad/s`) and `KVISC_m2_s`
   (`m2/s`); `PcSobel` with `SobelDx`, `SobelDy`; `MmdpBcEmpty`.
-- **Corpus:** `openfoam_cavity.math` declares the mesh bounds, cell counts and grading it uses, and its unknowns
+- **Corpus:** `openfoam_cavity.math` (today `cavity_flow.math`) declares the mesh bounds, cell counts and grading it uses, and its unknowns
   `u`, `p` (approved: an undeclared symbol is `M003`, so the corpus had to declare them); the new negative case
   `errors/undeclared_mesh_symbol.math` keeps that rule.
 - **Goldens** are written by hand from `docs/Language.md` section 8 and compared as sets of records in canonical
@@ -211,6 +211,7 @@ the IR.
 | V6 | All the solutions of a CP model (`with CpAllSolutions = 1`) are one tensor per unknown with an axis more in front, one index per solution; status `AllSolutions` or `SomeSolutions` (stopped at `CpMaxSolutions` or at the time). Only a model without an objective: listing the optimal ones would take a second search (2026-12-10). | The result keeps the shape of the unknowns, and the axis says how many. |
 | V7 | `eig` of a matrix that is not symmetric, the FFT and the adjoint sensitivities wait for an engine that needs them. | No engine of the server asks for them yet. |
 | V8 | An element at an index of the unknowns, `c[a]`, is 1-based as every index of the text (D12): `TtTensorElement` with the index expression as `TotIndex`; a CP engine gives its solver `a − 1`. With an index of data only `W[ids]` stays `TtEmbedding`, 0-based (decided 2026-12-10). | One rule for indices in the text; the 0-based ids of a tokenizer are data. |
+| V10 | The worker's engines are LibTorch, ONNX Runtime, HiGHS and SCIP (`russcip`). OpenCV and OpenFOAM are out (decided 2026-12-11, done 2026-12-12): the vision operations run on LibTorch (`conv2d`, pooling, `grid_sample`, …); `GaussianBlur` and `Sobel` stay in the language with no engine (`E013`). Partial differential equations are deferred: `cavity_flow.math` stays a text of the language, `solved by Fvm`, a method without an engine. | Fewer native libraries, none under GPL; no finite-element library in Rust is mature enough yet. |
 | V9 | Maximum and minimum inside an expression are calls, `max(x)` of a vector and `max(a, b, …)` of scalars (`TtTensorMax`, `TtTensorMin`, one `TotSingle` per argument); `max_` and `min_` remain the objective (decided 2026-12-10). | No ambiguity with the objective at the head of a line. |
 
 ## Language Design Decisions (12 Points)

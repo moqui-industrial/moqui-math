@@ -5,13 +5,12 @@ supervisor (`src/worker_supervisor.rs`) runs a model whose engine only the worke
 `Compile` (engine, model id, IR, the seed's `ParameterDef` defaults, the model's data files as `w_<n>.npy` with their
 sha256) when the plan is not resident, and `Execute` (run directory, inputs as `in_<n>.npy` with their sha256), and
 reads back the outputs, refusing a wrong sha256, a wrong shape or a file outside
-the run directory. The worker links its native libraries (LibTorch, ONNX Runtime, HiGHS, OpenCV) and runs in a
+the run directory. The worker links its native libraries (LibTorch, ONNX Runtime, HiGHS) and runs in a
 container (below). Its engines so far: `MmsmLibTorch` (feature `libtorch`, `docs/Providers.md`). `Hello` offers an
 engine, with its operations as capabilities, only when `Execute` runs it; for the others `Execute` answers
 `ENGINE_NOT_BUILT` until each is written (phase 3, sections 3–6). An engine on tensors writes each output as
 `out_<n>.npy` in the run directory, `float64`, with its sha256; an error of the engine is `ENGINE_ERROR` with the
-transformation it is about. `worker/src/engines.rs::validate_openfoam_case` checks that every boundary-condition mesh
-group has a boundary-condition `MathModelData`, comparing `meshGroupId`s.
+transformation it is about. OpenCV and OpenFOAM were taken out on 2026-12-12 (`docs/Decisions.md`, V10).
 
 ## Supervisor (T6.3)
 
@@ -61,12 +60,10 @@ All C/C++ backed engines execute in a separate `moqui-math-worker` process, neve
 | `libtorch` | `MmsmLibTorch` | `tch` 0.27.0 | LibTorch 2.15.0, CPU | BSD-3-Clause |
 | `ort` | `MmsmOnnx` | `ort` 2.0.0-rc.15, `load-dynamic` | ONNX Runtime 1.31.0, loaded from `ORT_DYLIB_PATH` | MIT |
 | `highs` | `MmsmHighs` | `highs` 2.4.0 | HiGHS, built from the sources of `highs-sys` 1.16 | MIT |
-| `opencv` | `MmsmOpenCv` | `opencv` 0.102.0 | OpenCV 4.10 (Debian 13) | Apache-2.0 |
-| `openfoam` | `MmsmOpenFoam` | none: `blockMesh`, `icoFoam`, `simpleFoam` run as processes | OpenFOAM v1912 (Debian 13), never linked | GPL-3.0 |
 | `scip` | `MmsmScip` | none yet (phase 3, N3) | SCIP ≥ 9.0 when it comes | Apache-2.0 |
 
 `moqui-math-worker --self-test` runs one small computation with each library of its build (a LibTorch sum, the ONNX
-Runtime build information, a HiGHS LP, the OpenCV version, the OpenFOAM programs on the `PATH`) and exits with 1
+Runtime build information, a HiGHS LP) and exits with 1
 when one fails.
 
 ## The worker in a container
@@ -75,17 +72,14 @@ The native libraries are in container images built with Podman, as MR Moqui's im
 needs none of them:
 
 ```bash
-podman/build-worker.sh              # localhost/moqui-math-worker:native: LibTorch CPU, ONNX Runtime, HiGHS, OpenCV
-podman/build-worker.sh --openfoam   # and localhost/moqui-math-worker:openfoam: the same plus OpenFOAM
+podman/build-worker.sh              # localhost/moqui-math-worker:native: LibTorch CPU, ONNX Runtime, HiGHS
 podman run --rm localhost/moqui-math-worker:native --self-test
 ```
 
 `podman/Containerfile.worker` builds on Debian 13 with the Rust version MR Moqui pins, checks LibTorch and ONNX
-Runtime against their sha256, and compiles the worker with its features. The OpenFOAM image is apart because it is
-large and GPL-3.0: like `mr-gpl-helper`, it never enters MR Moqui's images.
+Runtime against their sha256, and compiles the worker with its features.
 
-The server does not change: `moqui-math@worker-path` names the launcher `podman/moqui-math-worker` (or
-`podman/moqui-math-worker-openfoam`, a link to it that picks the OpenFOAM image). The launcher runs the image with
+The server does not change: `moqui-math@worker-path` names the launcher `podman/moqui-math-worker`. The launcher runs the image with
 `podman run --rm -i`, the run root mounted at the same path (so the run directories of the protocol are the same
 inside), no network, no capabilities, a read-only root, and the user who starts it. The protocol passes through
 stdin/stdout as with a worker on the host.
@@ -101,7 +95,7 @@ The worker's tests need its libraries, so they run in the image `localhost/moqui
 toolchain with LibTorch and ONNX Runtime, built by `podman/build-worker.sh`), with the component mounted read-only:
 
 ```bash
-podman/test-worker.sh                                  # cargo test --features libtorch,ort,highs,opencv
+podman/test-worker.sh                                  # cargo test --features libtorch,ort,highs
 podman/test-worker.sh libtorch -- --nocapture          # only the LibTorch tests
 ```
 
@@ -111,7 +105,7 @@ build, in the volumes `moqui-math-worker-cargo` and `moqui-math-worker-target`.
 ## Building & Installing on the host (T6.7)
 
 Without containers, install the libraries on the host (LibTorch with `LIBTORCH` set, ONNX Runtime with
-`ORT_DYLIB_PATH`, OpenCV's development package, `cmake` and `libclang` for HiGHS and OpenCV) and build the worker
+`ORT_DYLIB_PATH`, `cmake` and `libclang` for HiGHS) and build the worker
 with the desired features from the `moqui-math` component root:
 
 ```bash

@@ -246,10 +246,6 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="MmsmOrTools" relatedEnumTypeId="MathModelSolvingMethod"/>
     <moqui.basic.Enumeration description="PETSc TAO engine defaults" enumId="PcEnginePetscTao" parentEnumId="PcEngine"
         enumTypeId="ParameterClass" relatedEnumId="MmsmPetscTao" relatedEnumTypeId="MathModelSolvingMethod"/>
-    <moqui.basic.Enumeration description="OpenFOAM engine defaults" enumId="PcEngineOpenFoam" parentEnumId="PcEngine"
-        enumTypeId="ParameterClass" relatedEnumId="MmsmOpenFoam" relatedEnumTypeId="MathModelSolvingMethod"/>
-    <moqui.basic.Enumeration description="OpenCV engine defaults" enumId="PcEngineOpenCv" parentEnumId="PcEngine"
-        enumTypeId="ParameterClass" relatedEnumId="MmsmOpenCv" relatedEnumTypeId="MathModelSolvingMethod"/>
     <moqui.basic.Enumeration description="Jena engine defaults" enumId="PcEngineJena" parentEnumId="PcEngine"
         enumTypeId="ParameterClass" relatedEnumId="MmsmJena" relatedEnumTypeId="MathModelSolvingMethod"/>
 
@@ -1055,7 +1051,7 @@ along with this software (see the LICENSE.md file). If not, see
          Transformation.mathModelDefContentId names the MathModelDefContent that implements it. -->
     <moqui.basic.Enumeration enumId="TtOpaqueFunction" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Opaque Function (implemented by content)"/>
 
-    <!-- `Γ empty on a patch`: no solution across the patch (2-D case in a 3-D mesh), OpenFOAM `empty`. -->
+    <!-- `Γ empty on a patch`: no solution across the patch (2-D case in a 3-D mesh), as an `empty` patch of a finite-volume code. -->
     <moqui.basic.Enumeration enumId="MmdpBcEmpty" parentEnumId="MmdpBoundaryCondition" enumTypeId="MathModelDataPurpose" description="Empty Boundary (no solution across the patch)"/>
 
     <!-- Units used by .math declarations that the framework's UnitData does not have. -->

@@ -3,7 +3,6 @@
 //! Speaks line-delimited JSON (`math_worker_proto`) over stdin/stdout, never opens
 //! network sockets, and confines all file reads/writes to the active `run_dir`.
 
-mod engines;
 #[cfg(feature = "libtorch")]
 mod libtorch;
 mod selftest;
@@ -19,7 +18,9 @@ use std::path::{Component, Path, PathBuf};
 /// A compiled plan, kept until `Release` with its data files' values (docs/Worker.md, Resident plans).
 struct ResidentPlan {
     engine: String,
+    #[cfg_attr(not(feature = "libtorch"), allow(dead_code))]
     model_id: Option<String>,
+    #[cfg_attr(not(feature = "libtorch"), allow(dead_code))]
     ir: MathIr,
     #[cfg_attr(not(feature = "libtorch"), allow(dead_code))]
     defaults: BTreeMap<String, f64>,
@@ -171,8 +172,7 @@ fn tensor_engine(
     ResponseKind::Ok { outputs: refs }
 }
 
-/// Runs a compiled plan whose inputs were verified. The case of an OpenFOAM model is validated, so that a case
-/// without its boundary conditions is refused before any launch.
+/// Runs a compiled plan whose inputs were verified.
 #[allow(unused_variables)]
 fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs: &[String]) -> ResponseKind {
     #[cfg(feature = "libtorch")]
@@ -180,16 +180,6 @@ fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs
         return tensor_engine(&mut plan.weights, run_dir, inputs, |given| {
             libtorch::run(&plan.ir, plan.model_id.as_deref(), &plan.defaults, given, outputs)
         });
-    }
-    if plan.engine == "MmsmOpenFoam" {
-        let model = plan.model_id.clone().unwrap_or_default();
-        if let Err(message) = engines::validate_openfoam_case(&plan.ir, &model) {
-            return ResponseKind::Error {
-                code: "INVALID_CASE".into(),
-                message,
-                transformation_id: None,
-            };
-        }
     }
     ResponseKind::Error {
         code: "ENGINE_NOT_BUILT".into(),
