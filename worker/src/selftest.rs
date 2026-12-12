@@ -14,6 +14,8 @@ pub fn run() -> Vec<(&'static str, Result<String, String>)> {
     checks.push(("onnxruntime", onnxruntime()));
     #[cfg(feature = "highs")]
     checks.push(("highs", highs()));
+    #[cfg(feature = "scip")]
+    checks.push(("scip", scip()));
     checks
 }
 
@@ -37,6 +39,23 @@ fn onnxruntime() -> Result<String, String> {
     // loads the library; the environment is not needed to read its build information
     let _ = ort::init_from(&path).map_err(|e| format!("{path}: {e}"))?;
     Ok(ort::info().to_string())
+}
+
+/// max x + y with x + 2y ≤ 3, x ≤ 1, x and y integers ≥ 0: the objective is 2.
+#[cfg(feature = "scip")]
+fn scip() -> Result<String, String> {
+    use russcip::prelude::*;
+    let mut model = Model::default().maximize().hide_output();
+    let x = model.add(var().name("x").obj(1.).int(0..=1));
+    let y = model.add(var().name("y").obj(1.).int(0..));
+    model.add(cons().coef(&x, 1.).coef(&y, 2.).le(3.));
+    let solved = model.solve();
+    let objective = solved.obj_val();
+    if solved.status() == Status::Optimal && (objective - 2.0).abs() < 1e-9 {
+        Ok(format!("max x + y, x + 2y ≤ 3 on integers: {objective}"))
+    } else {
+        Err(format!("max x + y, x + 2y ≤ 3 on integers: {:?}, {objective}", solved.status()))
+    }
 }
 
 /// max x + y with x + y ≤ 1, x, y ≥ 0: the objective is 1.

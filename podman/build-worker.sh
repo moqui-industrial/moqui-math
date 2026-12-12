@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the worker images from podman/Containerfile.worker (docs/Worker.md, "The worker in a container"):
-#   podman/build-worker.sh   localhost/moqui-math-worker:native (LibTorch CPU, ONNX Runtime, HiGHS)
+#   podman/build-worker.sh   localhost/moqui-math-worker:native (LibTorch CPU, ONNX Runtime, HiGHS, SCIP)
 # It builds localhost/moqui-math-worker:toolchain too, the Rust toolchain with the libraries, where podman/test-worker.sh
 # runs the worker's tests with its engines.
 # The build context is a staged copy of the sources the worker needs, without target directories. The Rust version

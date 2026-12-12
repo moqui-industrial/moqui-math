@@ -190,7 +190,7 @@ Operations: `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtT
 
 `MmsmHighs`, `MmsmScip`, `MmsmLibTorch`, `MmsmOnnx` run in the worker process
 (`docs/Worker.md`). The server uses one only when the worker's `Hello` offers it; otherwise `run#MathModel` refuses
-the method with a message that names the alternatives. The engines below are built; `MmsmScip` is not yet.
+the method with a message that names the alternatives. All four are built.
 Their operations are checked against the code by the worker's own tests (`podman/test-worker.sh`), not by
 `tests/providers_doc.rs`, which covers the engines of the server.
 
@@ -266,6 +266,29 @@ Simplex` or `BranchAndBound` through `run#MathModel`.
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtLessThan`,
 `TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtMatrixTranspose`, `TtTensorConcat`
+
+### `MmsmScip`
+
+Feature `scip` of the worker (SCIP 10.0.2 with SoPlex 8.0.2 and Ipopt 3.14.19, the build `libscip-linux.zip` of
+scipoptsuite-deploy 0.12.0 downloaded by the Containerfile and checked against its sha256, through `russcip` 0.11.0;
+phase 3 section 5, `worker/src/scip_engine.rs`). Methods `MmsmCuttingPlane` and `MmsmScip`: LP, MILP and MINLP,
+solved to the global optimum also when the problem is not convex. The DAG is evaluated as by the reference executor
+on expressions of the unknowns, which become SCIP's expression trees: sums, products, powers, `e^`, `log`, `√`, `sin`,
+`cos`, `|·|`. A linear objective gives the variables' costs; another objective is `min t` (or `max t`) with the
+constraint `f(x) ≤ t` (`≥`). Each constraint element is `lo ≤ g(x) ≤ hi` (`=`, `≤`, `≥`; a strict `<` is read as
+`≤`); unknowns in `ℤ` and `𝔹` are integer variables. A `≠`, a global constraint or a function SCIP has no expression
+for is `E013`. Settings `ScipGapLimit`, `ScipFeasTol` and `ScipTimeLimit` (seconds) from the seed. Status `Solved`
+(optimal), `Infeasible`, `Unbounded`, `InfeasibleOrUnbounded`, each of the last three without values; `Feasible` when
+a limit stopped the search with a solution, given with the gap in the messages. Tests (in the container): the corpus
+MILP `ampl_multmip1` and Winston's MILP with HiGHS's optima, `max x y` on integers (16 at (8, 2), a non-convex
+objective), `min x² + y²` with `x + y ≥ 3` on integers (5, where the relaxation gives 4.5), `max x` with `e^x ≤ 5`
+(ln 5) and `min e^x − 2x` (ln 2) against their closed forms, infeasible and unbounded models; through the protocol
+(`worker/tests/scip_protocol.rs`); `test/MathScip.spec.js` through `run#MathModel`.
+
+Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtLessThan`,
+`TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
+`TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorSin`, `TtTensorCos`, `TtTensorAbs`, `TtTensorSum`,
+`TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtMatrixTranspose`, `TtTensorConcat`, `TtNorm`
 
 ## Methods without an engine (D13)
 

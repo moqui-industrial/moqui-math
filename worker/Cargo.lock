@@ -573,6 +573,7 @@ dependencies = [
  "math-lang",
  "math-worker-proto",
  "ort",
+ "russcip",
  "serde",
  "serde_json",
  "sha2",
@@ -856,6 +857,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
+name = "russcip"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e95106f6e6d62099f134b80e88bb12647d1d4eea57ec55e42213a7ab581a262c"
+dependencies = [
+ "scip-sys",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "2.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -875,6 +885,17 @@ checksum = "d93279b86b3de76f820a8854dd06cbc33cfa57a417b19c47f6a25280112fb1df"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "scip-sys"
+version = "0.1.28"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "475a51f31709c44f2b9c19f7b675d5a7696de4791499869124a23628e6368096"
+dependencies = [
+ "bindgen",
+ "cmake",
+ "glob",
 ]
 
 [[package]]

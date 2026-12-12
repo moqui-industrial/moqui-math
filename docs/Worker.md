@@ -7,10 +7,11 @@ sha256, the ONNX graphs of its functions as `c_<n>.onnx` with their sha256) when
 `Execute` (run directory, inputs as `in_<n>.npy` with their sha256), and reads back the outputs with the solver's
 status (`outcome`, `Solved` when absent) and messages (protocol 6), refusing a wrong sha256, a wrong shape or a file outside
 the run directory. The worker links its native libraries (LibTorch, ONNX Runtime, HiGHS) and runs in a
-container (below). Its engines: `MmsmLibTorch` (feature `libtorch`), `MmsmOnnx` (feature `ort`) and `MmsmHighs` (feature `highs`),
+container (below). Its engines: `MmsmLibTorch` (feature `libtorch`), `MmsmOnnx` (feature `ort`), `MmsmHighs` (feature `highs`) and
+`MmsmScip` (feature `scip`),
 `docs/Providers.md`. `Hello` offers an
 engine, with its operations as capabilities, only when `Execute` runs it; for the others `Execute` answers
-`ENGINE_NOT_BUILT` (`MmsmScip`, phase 3 section 5). An engine on tensors writes each output as
+`ENGINE_NOT_BUILT`. An engine on tensors writes each output as
 `out_<n>.npy` in the run directory, `float64`, with its sha256; an error of the engine is `ENGINE_ERROR` with the
 transformation it is about. OpenCV and OpenFOAM were taken out on 2026-12-12 (`docs/Decisions.md`, V10).
 
@@ -62,10 +63,10 @@ All C/C++ backed engines execute in a separate `moqui-math-worker` process, neve
 | `libtorch` | `MmsmLibTorch` | `tch` 0.27.0 | LibTorch 2.15.0, CPU | BSD-3-Clause |
 | `ort` | `MmsmOnnx` | `ort` 2.0.0-rc.15, `load-dynamic` | ONNX Runtime 1.31.0, loaded from `ORT_DYLIB_PATH` | MIT |
 | `highs` | `MmsmHighs` | `highs` 2.4.0 | HiGHS, built from the sources of `highs-sys` 1.16 | MIT |
-| `scip` | `MmsmScip` | none yet (phase 3, N3) | SCIP ≥ 9.0 when it comes | Apache-2.0 |
+| `scip` | `MmsmScip` | `russcip` 0.11.0 (`scip-sys` 0.1.28, bindgen) | SCIP 10.0.2, SoPlex 8.0.2, Ipopt 3.14.19 (with MUMPS), GCG 4.0.2 unused: `libscip-linux.zip` of scipoptsuite-deploy 0.12.0, sha256-checked, in `/opt/scip` | SCIP, SoPlex Apache-2.0; Ipopt EPL-2.0; MUMPS CeCILL-C; GCG's license to be checked before a release |
 
 `moqui-math-worker --self-test` runs one small computation with each library of its build (a LibTorch sum, the ONNX
-Runtime build information, a HiGHS LP) and exits with 1
+Runtime build information, a HiGHS LP, a SCIP MILP) and exits with 1
 when one fails.
 
 ## The worker in a container

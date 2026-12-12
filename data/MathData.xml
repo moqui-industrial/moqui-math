@@ -1117,6 +1117,16 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="diffsol engine defaults" enumId="PcEngineDiffsol" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="Pumpkin engine defaults" enumId="PcEnginePumpkin" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="HiGHS engine defaults" enumId="PcEngineHighs" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="SCIP engine defaults" enumId="PcEngineScip" parentEnumId="PcEngine" enumTypeId="ParameterClass"/>
+    <moqui.math.ParameterDef parameterDefId="ScipGapLimit" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineScip"
+        purposeEnumId="PpSolverControl" parameterCode="gapLimit" parameterName="SCIP Relative Gap Limit" defaultTextValue="0" minValue="0"
+        description="Relative gap between the best solution and the bound at which SCIP stops; 0 searches to the optimum."/>
+    <moqui.math.ParameterDef parameterDefId="ScipFeasTol" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineScip"
+        purposeEnumId="PpSolverControl" parameterCode="feasTol" parameterName="SCIP Feasibility Tolerance" defaultTextValue="1e-9" minValue="0"
+        description="Feasibility tolerance of SCIP's constraints."/>
+    <moqui.math.ParameterDef parameterDefId="ScipTimeLimit" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineScip"
+        purposeEnumId="PpSolverControl" parameterCode="timeLimit" parameterName="SCIP Time Limit" defaultTextValue="3600" minValue="0"
+        description="Seconds after which SCIP stops; a problem stopped with a solution gives it with the status Feasible."/>
     <moqui.math.ParameterDef parameterDefId="HighsMipRelGap" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineHighs"
         purposeEnumId="PpSolverControl" parameterCode="mipRelGap" parameterName="HiGHS Relative MIP Gap" defaultTextValue="1e-9" minValue="0"
         description="Relative gap between the best integer solution and the bound at which HiGHS stops a MILP."/>

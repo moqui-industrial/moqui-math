@@ -5,6 +5,8 @@
 
 #[cfg(feature = "highs")]
 mod highs_engine;
+#[cfg(feature = "scip")]
+mod scip_engine;
 #[cfg(feature = "libtorch")]
 mod libtorch;
 #[cfg(feature = "ort")]
@@ -79,8 +81,8 @@ fn read_weights(run_dir: &Path, weights: &[InputRef]) -> Result<math_engines::In
 }
 
 /// The engines this build runs, with the operations each runs. A `Hello` offers an engine only when `Execute` runs
-/// it: `MmsmLibTorch` with the feature `libtorch`, `MmsmOnnx` with `ort`, `MmsmHighs` with `highs`; `MmsmScip` has no
-/// engine yet.
+/// it: `MmsmLibTorch` with the feature `libtorch`, `MmsmOnnx` with `ort`, `MmsmHighs` with `highs`, `MmsmScip` with
+/// `scip`.
 fn enabled_engines() -> (Vec<String>, BTreeMap<String, Vec<String>>) {
     #[allow(unused_mut)]
     let mut engines: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -95,6 +97,11 @@ fn enabled_engines() -> (Vec<String>, BTreeMap<String, Vec<String>>) {
     engines.insert(
         "MmsmHighs".into(),
         highs_engine::OPERATIONS.iter().map(|o| o.to_string()).collect(),
+    );
+    #[cfg(feature = "scip")]
+    engines.insert(
+        "MmsmScip".into(),
+        scip_engine::OPERATIONS.iter().map(|o| o.to_string()).collect(),
     );
     (engines.keys().cloned().collect(), engines)
 }
@@ -143,7 +150,7 @@ fn refused(code: &str, message: String, transformation_id: Option<String>) -> Re
 }
 
 /// What an engine gives: its values by symbol, and the status and messages of a solver (none for a computation).
-#[cfg_attr(not(any(feature = "libtorch", feature = "ort", feature = "highs")), allow(dead_code))]
+#[cfg_attr(not(any(feature = "libtorch", feature = "ort", feature = "highs", feature = "scip")), allow(dead_code))]
 struct Solved {
     tensors: BTreeMap<String, math_engines::tensor::TensorData>,
     status: Option<String>,
@@ -161,7 +168,7 @@ fn computed(tensors: BTreeMap<String, math_engines::tensor::TensorData>) -> Solv
 
 /// An engine on tensors: its inputs read from the verified `.npy` files, its outputs written as `out_<n>.npy` in the
 /// run directory, each with its sha256 (docs/Worker.md).
-#[cfg_attr(not(any(feature = "libtorch", feature = "ort", feature = "highs")), allow(dead_code))]
+#[cfg_attr(not(any(feature = "libtorch", feature = "ort", feature = "highs", feature = "scip")), allow(dead_code))]
 fn tensor_engine(
     weights: &mut math_engines::Inputs,
     run_dir: &Path,
@@ -255,6 +262,16 @@ fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs
     if plan.engine == "MmsmHighs" {
         return tensor_engine(&mut plan.weights, run_dir, inputs, |given| {
             highs_engine::run(&plan.ir, plan.model_id.as_deref(), &plan.defaults, given, outputs).map(|s| Solved {
+                tensors: s.tensors,
+                status: Some(s.status),
+                messages: s.messages,
+            })
+        });
+    }
+    #[cfg(feature = "scip")]
+    if plan.engine == "MmsmScip" {
+        return tensor_engine(&mut plan.weights, run_dir, inputs, |given| {
+            scip_engine::run(&plan.ir, plan.model_id.as_deref(), &plan.defaults, given, outputs).map(|s| Solved {
                 tensors: s.tensors,
                 status: Some(s.status),
                 messages: s.messages,

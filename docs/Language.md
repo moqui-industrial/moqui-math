@@ -758,7 +758,7 @@ attributes, and comments, do not count).
 - **Semidefinite constraints** (`A ⪰ B`, `TtPsdGreaterEqual`, 8.4) are in the language but **no engine takes them
   yet**: every engine refuses the record (`E013`). The semidefinite cone of Clarabel needs its `sdp` feature, which
   links a native BLAS and LAPACK, and the engines of the server have no native build dependency (Providers.md). It
-  is deferred with HiGHS and SCIP (Decisions.md, phase 3).
+  waits for those routines written on faer: neither HiGHS nor SCIP solves semidefinite problems (Decisions.md, V5).
 - **Least squares and searched boxes** (phase 3, 2-ter e). A model `solved by GaussNewton` minimizes the squared
   norm of its residuals: its objective is `min ‖E‖²` (`‖E‖_F²` for a matrix of residuals), the records
   `TtTensorPow` of `TtNorm` with the exponent 2, and has no constraints; another objective fails at the run naming
