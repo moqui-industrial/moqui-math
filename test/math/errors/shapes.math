@@ -1,0 +1,13 @@
+definition Shapes : LinearAlgebra, Analysis
+  let A ∈ ℝ^{2×3}
+  let v ∈ ℝ^4
+  a ≔ cat(A, v)
+  b ≔ cat(A; dim = 3)
+  p q ≔ split(v; sizes = (1, 2))
+  c ≔ split(v; sizes = (2, 2))
+  d ≔ unsqueeze(v)
+  e ≔ expand(A; shape = (2, 4))
+  f ≔ repeat(A; repeats = 2)
+  g ≔ flip(A; dims = 3)
+  h ≔ reflection_pad(v; pad = (4, 0))
+  i ≔ pad(v; pad = (1, 1, 1))

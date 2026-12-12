@@ -2307,6 +2307,114 @@ model reductions ≔ Reductions
     assert_eq!(err.code, Some("E013"), "{err:?}");
 }
 
+/// Phase 3, 2-bis d: every shape function on A = ((1, 2, 3), (4, 5, 6)), B = ((7, 8, 9)) and v = (1, 2, 3, 4),
+/// against values worked out by hand.
+#[test]
+fn reference_shape_functions() {
+    let src = "definition Shapes : LinearAlgebra, Analysis
+
+  let A ∈ ℝ^{2×3}
+  let B ∈ ℝ^{1×3}
+  let v ∈ ℝ^4
+
+  c₀ ≔ cat(A, B)
+  c₁ ≔ cat(A, A; dim = 2)
+  p₁ p₂ ≔ split(v; sizes = (1, 3))
+  h₁ h₂ ≔ split(A; sizes = (2, 1), dim = 2)
+  s₀ ≔ squeeze(B)
+  s₁ ≔ squeeze(B; dim = 2)
+  u₀ ≔ unsqueeze(v; dim = 1)
+  u₁ ≔ unsqueeze(v; dim = −1)
+  e₁ ≔ expand(B; shape = (2, −1))
+  e₂ ≔ expand(v; shape = (2, 4))
+  r₁ ≔ repeat(v; repeats = 2)
+  r₂ ≔ repeat(B; repeats = (2, 2))
+  f₁ ≔ flip(A; dims = 2)
+  f₂ ≔ flip(A; dims = (1, 2))
+  d₁ ≔ pad(v; pad = (1, 2), value = 9)
+  d₂ ≔ pad(A; pad = (−1, 0))
+  d₃ ≔ pad(A; pad = (0, 0, 1, 0))
+  g₁ ≔ reflection_pad(v; pad = (2, 1))
+  g₂ ≔ replication_pad(v; pad = (1, 2))
+  g₃ ≔ circular_pad(v; pad = (1, 2))
+
+model shapes ≔ Shapes
+";
+    let inputs = tensor_inputs(&[
+        ("A", vec![2, 3], vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
+        ("B", vec![1, 3], vec![7.0, 8.0, 9.0]),
+        ("v", vec![4], vec![1.0, 2.0, 3.0, 4.0]),
+    ]);
+    let expected: Vec<(&str, Vec<usize>, Vec<f64>)> = vec![
+        ("c₀", vec![3, 3], vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]),
+        (
+            "c₁",
+            vec![2, 6],
+            vec![1.0, 2.0, 3.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 4.0, 5.0, 6.0],
+        ),
+        ("p₁", vec![1], vec![1.0]),
+        ("p₂", vec![3], vec![2.0, 3.0, 4.0]),
+        ("h₁", vec![2, 2], vec![1.0, 2.0, 4.0, 5.0]),
+        ("h₂", vec![2, 1], vec![3.0, 6.0]),
+        ("s₀", vec![3], vec![7.0, 8.0, 9.0]),
+        ("s₁", vec![1, 3], vec![7.0, 8.0, 9.0]),
+        ("u₀", vec![1, 4], vec![1.0, 2.0, 3.0, 4.0]),
+        ("u₁", vec![4, 1], vec![1.0, 2.0, 3.0, 4.0]),
+        ("e₁", vec![2, 3], vec![7.0, 8.0, 9.0, 7.0, 8.0, 9.0]),
+        ("e₂", vec![2, 4], vec![1.0, 2.0, 3.0, 4.0, 1.0, 2.0, 3.0, 4.0]),
+        ("r₁", vec![8], vec![1.0, 2.0, 3.0, 4.0, 1.0, 2.0, 3.0, 4.0]),
+        (
+            "r₂",
+            vec![2, 6],
+            vec![7.0, 8.0, 9.0, 7.0, 8.0, 9.0, 7.0, 8.0, 9.0, 7.0, 8.0, 9.0],
+        ),
+        ("f₁", vec![2, 3], vec![3.0, 2.0, 1.0, 6.0, 5.0, 4.0]),
+        ("f₂", vec![2, 3], vec![6.0, 5.0, 4.0, 3.0, 2.0, 1.0]),
+        ("d₁", vec![7], vec![9.0, 1.0, 2.0, 3.0, 4.0, 9.0, 9.0]),
+        ("d₂", vec![2, 2], vec![2.0, 3.0, 5.0, 6.0]),
+        ("d₃", vec![3, 3], vec![0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
+        ("g₁", vec![7], vec![3.0, 2.0, 1.0, 2.0, 3.0, 4.0, 3.0]),
+        ("g₂", vec![7], vec![1.0, 1.0, 2.0, 3.0, 4.0, 4.0, 4.0]),
+        ("g₃", vec![7], vec![4.0, 1.0, 2.0, 3.0, 4.0, 1.0, 2.0]),
+    ];
+    let names: Vec<&str> = expected.iter().map(|(n, _, _)| *n).collect();
+    let out = run_on("MmsmReference", src, inputs, &names).unwrap();
+    for (name, shape, want) in expected {
+        let got = &out.tensors[name];
+        assert!(
+            got.shape == shape
+                && got.data.len() == want.len()
+                && got.data.iter().zip(&want).all(|(g, w)| (g - w).abs() < 1e-12),
+            "{name}: {got:?} ≠ {shape:?} {want:?}"
+        );
+    }
+}
+
+/// Phase 3, 2-bis d: the derivative moves with the elements through flip, pad, repeat, unsqueeze and squeeze; the fit is
+/// exact at x = (1, 2, 3).
+#[test]
+fn argmin_through_shape_functions() {
+    let src = "definition Fit : Nlp, Optimisation
+
+  let t ∈ ℝ^4
+  let r ∈ ℝ^6
+  let w ∈ ℝ^3
+
+  min_{x ∈ ℝ^3}  ‖pad(flip(x; dims = 1); pad = (1, 0)) − t‖² + ‖repeat(x; repeats = 2) − r‖² + ‖squeeze(unsqueeze(x; dim = 2)) − w‖²
+
+model fit ≔ Fit solved by QuasiNewton
+  where t = (0, 3, 2, 1),  r = (1, 2, 3, 1, 2, 3),  w = (1, 2, 3)
+  starting from x = (0, 0, 0)
+";
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    let x = &out.tensors["x"].data;
+    assert!(
+        x.len() == 3 && x.iter().zip([1.0, 2.0, 3.0]).all(|(g, w)| (g - w).abs() < 1e-6),
+        "{:?}",
+        out.tensors
+    );
+}
+
 /// Phase 3, 2-bis c: derivatives through the reductions: their own for var and log_softmax, the picked element's for
 /// max, none for argmax.
 #[test]

@@ -1539,6 +1539,9 @@ impl<'a> Lowerer<'a> {
                     mesh_group: None,
                 });
             }
+            DefineLhs::Multi(names) if matches!(expr, ExprAst::Call { callee, .. } if callee == "split") => {
+                self.define_split(names, expr, purpose)
+            }
             DefineLhs::Multi(names) => self.define_decomposition(names, expr),
             DefineLhs::Tucker { core, factors } => self.define_tucker(core, factors, expr),
         }
@@ -2875,6 +2878,15 @@ impl<'a> Lowerer<'a> {
                 let args = roles.iter().zip(data_args).map(|(r, a)| (*r, Arg::Expr(&a.value))).collect();
                 return self.op(id, parent, "TtIntegral", args);
             }
+            "cat" => return self.cat(data_args, role_args, id, parent),
+            // `split` gives several results: only `a b ≔ split(…)` (Language.md 8.4, 2-bis d)
+            "split" => {
+                self.error(
+                    codes::SECOND_DATA_ARGUMENT,
+                    text!("`split` gives one result per size: write it as `a b ≔ split(x; sizes = (2, 3))`"),
+                );
+                return (Val::lit(0.0), None);
+            }
             "TtTimeDerivative" | "div" => {
                 let t = if callee == "div" {
                     "TtDivergence"
@@ -2947,6 +2959,8 @@ impl<'a> Lowerer<'a> {
         // the operand's shape, for a `dim` (1-based as written, Language.md 8.4, 2-bis c) and the result's shape
         let input_shape = first.map(|f| self.shape_of(&f.value)).unwrap_or_default();
         let mut axis_args: (Option<f64>, bool, Option<f64>) = (None, false, None);
+        // the new axis of `unsqueeze` is one of rank + 1 positions (2-bis d)
+        let dim_rank = input_shape.len() + usize::from(ttype == "TtTensorUnsqueeze");
         for a in data_args.iter().filter(|a| a.name.is_some() || first.is_some_and(|f| std::ptr::eq(*a, f))) {
             if let Some(name) = &a.name {
                 // a name before `;` would be dropped: roles and parameters follow the `;`
@@ -2966,6 +2980,8 @@ impl<'a> Lowerer<'a> {
             args.push(("TotParameter", Arg::Param("SobelDy".into(), dy)));
         }
         let mut roles: Vec<(String, Arg<'_>)> = Vec::new();
+        // the shape of a shape function is checked only when its parameters were read without error (2-bis d)
+        let diagnosed = self.diags.len();
         // a role or parameter given twice would keep one of the two values: an error (M006)
         let mut given: Vec<String> = Vec::new();
         // roles are kept apart so their names outlive `args`
@@ -3003,6 +3019,42 @@ impl<'a> Lowerer<'a> {
             }
             match found {
                 Ok(RoleOrParamMatch::Role(r)) => roles.push((r.enum_id.clone(), Arg::Expr(&a.value))),
+                // `shape = (…)`, `repeats`, `dims`, `pad`: one TotParameter per element, in order (2-bis d)
+                Ok(RoleOrParamMatch::Param(p)) if LIST_PARAMETERS.contains(&p.code.as_str()) => {
+                    let items: Vec<&ExprAst> = match &a.value {
+                        ExprAst::Tuple { items, .. } => items.iter().collect(),
+                        other => vec![other],
+                    };
+                    for item in items {
+                        let Some(x) = self.int_value(item).map(|x| x as f64) else {
+                            self.span = a.span;
+                            self.error(
+                                codes::UNKNOWN_ROLE,
+                                text!("`${parameter}` takes whole numbers known in the definition", parameter = p.code),
+                            );
+                            break;
+                        };
+                        let x = match (p.code.as_str(), axis_of(x, input_shape.len())) {
+                            ("dims", Some(_)) if x < 0.0 => x,
+                            ("dims", Some(axis)) => axis as f64,
+                            ("dims", None) => {
+                                self.span = a.span;
+                                self.error(
+                                    codes::INVALID_INDEX,
+                                    text!(
+                                        "`dims` holds ${dim}, which is not an axis of the operand of `${operation}`: its ${rank} axes are 1 to ${rank}, or −1 back from the last",
+                                        dim = x,
+                                        operation = callee,
+                                        rank = input_shape.len()
+                                    ),
+                                );
+                                continue;
+                            }
+                            _ => x,
+                        };
+                        roles.push(("TotParameter".into(), Arg::Param(p.parameter_def_id.clone(), x)));
+                    }
+                }
                 Ok(RoleOrParamMatch::Param(p)) => {
                     let v = match &a.value {
                         ExprAst::Ident { name, .. } => self.d().syms.get(name).and_then(|s| s.value),
@@ -3011,7 +3063,7 @@ impl<'a> Lowerer<'a> {
                     let v = match (v, p.code.as_str()) {
                         (Some(d), "dim") => {
                             axis_args.0 = Some(d);
-                            match axis_of(d, input_shape.len()) {
+                            match axis_of(d, dim_rank) {
                                 // held 0-based, as torch: a negative one counts from the last and stays
                                 Some(_) if d < 0.0 => Some(d),
                                 Some(axis) => Some(axis as f64),
@@ -3023,7 +3075,7 @@ impl<'a> Lowerer<'a> {
                                             "`dim = ${dim}` is not an axis of the operand of `${operation}`: its ${rank} axes are 1 to ${rank}, or −1 back from the last",
                                             dim = d,
                                             operation = callee,
-                                            rank = input_shape.len()
+                                            rank = dim_rank
                                         ),
                                     );
                                     continue;
@@ -3059,11 +3111,198 @@ impl<'a> Lowerer<'a> {
         if ttype == "TtTensorTopK" {
             self.top_k_fits(callee, &input_shape, axis_args);
         }
+        let values = |def: &str| -> Vec<i64> {
+            args.iter()
+                .filter_map(|(r, a)| match a {
+                    Arg::Param(d, v) if *r == "TotParameter" && d == def => Some(*v as i64),
+                    _ => None,
+                })
+                .collect()
+        };
+        let reshaped = match shape_rule(callee, &ttype, &input_shape, &values) {
+            Ok(shape) => shape,
+            Err(_) if self.diags.len() > diagnosed => None,
+            Err(message) => {
+                self.error(codes::INVALID_INDEX, message);
+                None
+            }
+        };
         let (mut v, idx) = self.op(id, parent, &ttype, args);
-        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args) {
+        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(reshaped) {
             v.shape = shape;
         }
         (v, idx)
+    }
+
+    /// `cat(a, b, …; dim = k)`: the operands in order along an axis, the first when left out (Language.md 8.4, 2-bis d).
+    fn cat(&mut self, data_args: &[CallArg], role_args: &[CallArg], id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let mut dim = 1.0;
+        for a in role_args {
+            match (a.name.as_deref(), self.int_value(&a.value)) {
+                (Some("dim"), Some(d)) => dim = d as f64,
+                _ => {
+                    self.span = a.span;
+                    self.error(codes::UNKNOWN_ROLE, text!("`cat` takes only `dim = k`, an axis known in the definition"));
+                }
+            }
+        }
+        if let Some(named) = data_args.iter().find(|a| a.name.is_some()) {
+            self.span = named.span;
+            self.error(codes::UNKNOWN_ROLE, text!("`cat` takes its operands in order, and `dim = k` after `;`"));
+            return (Val::lit(0.0), None);
+        }
+        let shapes: Vec<Vec<Dim>> = data_args.iter().map(|a| self.shape_of(&a.value)).collect();
+        let rank = shapes.first().map_or(0, Vec::len);
+        let Some(axis) = axis_of(dim, rank) else {
+            self.error(
+                codes::INVALID_INDEX,
+                text!(
+                    "`dim = ${dim}` is not an axis of the operand of `${operation}`: its ${rank} axes are 1 to ${rank}, or −1 back from the last",
+                    dim,
+                    operation = "cat",
+                    rank
+                ),
+            );
+            return (Val::lit(0.0), None);
+        };
+        let mut out = shapes[0].clone();
+        let mut total = Some(0);
+        for (k, s) in shapes.iter().enumerate() {
+            if s.len() != rank {
+                self.error(
+                    codes::INVALID_INDEX,
+                    text!(
+                        "`cat`: operand ${operand} has ${count} axes, the first ${rank}: the operands have one rank",
+                        operand = k + 1,
+                        count = s.len(),
+                        rank
+                    ),
+                );
+                return (Val::lit(0.0), None);
+            }
+            for (i, (x, y)) in s.iter().zip(&shapes[0]).enumerate() {
+                if i != axis && x.size() >= 0 && y.size() >= 0 && x.size() != y.size() {
+                    self.error(
+                        codes::INVALID_INDEX,
+                        text!(
+                            "`cat`: operand ${operand} has length ${length} on axis ${axis}, the first ${first}: only axis ${dim} differs",
+                            operand = k + 1,
+                            length = x.size(),
+                            axis = i + 1,
+                            first = y.size(),
+                            dim = axis + 1
+                        ),
+                    );
+                    return (Val::lit(0.0), None);
+                }
+            }
+            total = total.zip(Some(s[axis].size()).filter(|n| *n >= 0)).map(|(t, n)| t + n);
+        }
+        out[axis] = Dim::N(total.unwrap_or(-1));
+        let stored = if dim < 0.0 { dim } else { axis as f64 };
+        let mut args: Vec<(&str, Arg<'_>)> = data_args.iter().map(|a| ("TotSingle", Arg::Expr(&a.value))).collect();
+        args.push(("TotParameter", Arg::Param("CatDim".into(), stored)));
+        let (mut v, idx) = self.op(id, parent, "TtTensorConcat", args);
+        v.shape = out;
+        (v, idx)
+    }
+
+    /// `a b … ≔ split(x; sizes = (n₁, …), dim = k)`: each name the slice of its piece (Language.md 8.4, 2-bis d).
+    fn define_split(&mut self, names: &[String], expr: &ExprAst, purpose: &str) {
+        let ExprAst::Call {
+            data_args,
+            role_args,
+            span,
+            ..
+        } = expr
+        else {
+            return;
+        };
+        let [source] = data_args.as_slice() else {
+            self.error(
+                codes::SECOND_DATA_ARGUMENT,
+                text!("`split` takes one operand, as `a b ≔ split(x; sizes = (2, 3))`"),
+            );
+            return;
+        };
+        let shape = self.shape_of(&source.value);
+        let (mut sizes, mut dim) = (Vec::new(), 1.0);
+        for a in role_args {
+            let items: Vec<&ExprAst> = match &a.value {
+                ExprAst::Tuple { items, .. } => items.iter().collect(),
+                other => vec![other],
+            };
+            let values: Option<Vec<i64>> = items.iter().map(|i| self.int_value(i)).collect();
+            match (a.name.as_deref(), values) {
+                (Some("sizes"), Some(v)) => sizes = v,
+                (Some("dim"), Some(v)) if v.len() == 1 => dim = v[0] as f64,
+                _ => {
+                    self.span = a.span;
+                    self.error(
+                        codes::UNKNOWN_ROLE,
+                        text!("`split` takes `sizes = (…)` and `dim = k`, whole numbers known in the definition"),
+                    );
+                    return;
+                }
+            }
+        }
+        let Some(axis) = axis_of(dim, shape.len()) else {
+            self.error(
+                codes::INVALID_INDEX,
+                text!(
+                    "`dim = ${dim}` is not an axis of the operand of `${operation}`: its ${rank} axes are 1 to ${rank}, or −1 back from the last",
+                    dim,
+                    operation = "split",
+                    rank = shape.len()
+                ),
+            );
+            return;
+        };
+        let length = shape[axis].size();
+        let sum: i64 = sizes.iter().sum();
+        if sizes.len() != names.len() || sizes.iter().any(|n| *n < 1) || (length >= 0 && sum != length) {
+            self.error(
+                codes::INVALID_INDEX,
+                text!(
+                    "`split` into ${names} names takes as many sizes, each at least 1, that sum to the length ${length} of axis ${axis}: ${sizes}",
+                    names = names.len(),
+                    length = shape[axis].label(),
+                    axis = axis + 1,
+                    sizes = format!("{sizes:?}")
+                ),
+            );
+            return;
+        }
+        let number = |value: i64| ExprAst::Number {
+            value: value as f64,
+            unit: None,
+            span: *span,
+        };
+        let mut start = 1;
+        for (name, size) in names.iter().zip(&sizes) {
+            let indices = (0..shape.len())
+                .map(|i| match i == axis {
+                    true => IndexSlice {
+                        start: number(start),
+                        end: Some(number(start + size - 1)),
+                        whole: false,
+                    },
+                    false => IndexSlice {
+                        start: number(1),
+                        end: None,
+                        whole: true,
+                    },
+                })
+                .collect();
+            let piece = ExprAst::Index {
+                target: Box::new(source.value.clone()),
+                indices,
+                span: *span,
+            };
+            let name = self.subst(name);
+            self.define_single(&name, &piece, None, purpose);
+            start += size;
+        }
     }
 
     /// `topk(x; k = n)`: `k` given, from 1 to the length of the axis when it is known (Language.md 8.4, 2-bis c).
@@ -4073,6 +4312,52 @@ impl<'a> Lowerer<'a> {
                     return data_args.iter().fold(Vec::new(), |acc, a| broadcast(&acc, &self.shape_of(&a.value)));
                 }
                 let shape = data_args.first().map(|a| self.shape_of(&a.value)).unwrap_or_default();
+                // 2-bis d: `cat` along its axis, and the shape functions from their parameters as written
+                if callee == "cat" {
+                    let axis = axis_of(given("dim").unwrap_or(1.0), shape.len());
+                    let mut out = shape.clone();
+                    if let Some(axis) = axis {
+                        let lengths: Option<i64> = data_args
+                            .iter()
+                            .map(|a| self.shape_of(&a.value).get(axis).map(Dim::size).filter(|n| *n >= 0))
+                            .sum();
+                        out[axis] = Dim::N(lengths.unwrap_or(-1));
+                    }
+                    return out;
+                }
+                if let Some(info) = self.vocab.transformation(callee) {
+                    let rank = shape.len();
+                    let list = |code: &str| -> Vec<i64> {
+                        role_args
+                            .iter()
+                            .filter(|a| a.name.as_deref() == Some(code))
+                            .flat_map(|a| match &a.value {
+                                ExprAst::Tuple { items, .. } => items.iter().collect::<Vec<_>>(),
+                                other => vec![other],
+                            })
+                            .filter_map(|i| self.int_value(i))
+                            .collect()
+                    };
+                    let at = |d: i64, rank: usize| match axis_of(d as f64, rank) {
+                        Some(_) if d < 0 => d,
+                        Some(axis) => axis as i64,
+                        None => d,
+                    };
+                    let values = |def: &str| -> Vec<i64> {
+                        match def {
+                            "SqueezeDim" => list("dim").into_iter().map(|d| at(d, rank)).collect(),
+                            "UnsqueezeDim" => list("dim").into_iter().map(|d| at(d, rank + 1)).collect(),
+                            "ExpandSize" => list("shape"),
+                            "RepeatCount" => list("repeats"),
+                            "FlipDim" => list("dims"),
+                            "PadWidth" => list("pad"),
+                            _ => Vec::new(),
+                        }
+                    };
+                    if let Ok(Some(out)) = shape_rule(callee, &info.enum_id, &shape, &values) {
+                        return out;
+                    }
+                }
                 if callee == "permute"
                     && let Some(axes) = self.permute_axes(e)
                     && axes.len() == shape.len()
@@ -5112,6 +5397,151 @@ fn is_tensor_slice(indices: &[IndexSlice], rank: usize) -> bool {
 /// The element-wise functions of two operands written in order, `atan2(y, x)` (Language.md 8.4).
 /// The operations whose operands are written in order, without roles, and their roles (Language.md 8.4).
 /// The 0-based axis of a `dim` written 1-based (D12), a negative one back from the last, among `rank` axes.
+/// The result's shape of a shape function (Language.md 8.4, 2-bis d), its parameters checked (M007).
+fn shape_rule(callee: &str, ttype: &str, shape: &[Dim], values: &dyn Fn(&str) -> Vec<i64>) -> Result<Option<Vec<Dim>>, Text> {
+    let rank = shape.len();
+    let needs = |parameter: &str, example: &str| {
+        text!("`${operation}` needs `${parameter}`, as `${example}`", operation = callee, parameter, example)
+    };
+    let message = match ttype {
+        "TtTensorSqueeze" => {
+            let mut out = shape.to_vec();
+            match values("SqueezeDim").first() {
+                Some(&d) => {
+                    let axis = if d < 0 { rank as i64 + d } else { d } as usize;
+                    if out.get(axis).is_some_and(|x| x.size() == 1) {
+                        out.remove(axis);
+                    }
+                }
+                None => out.retain(|x| x.size() != 1),
+            }
+            return Ok(Some(out));
+        }
+        "TtTensorUnsqueeze" => match values("UnsqueezeDim").first() {
+            Some(&d) => {
+                let axis = if d < 0 { rank as i64 + 1 + d } else { d } as usize;
+                let mut out = shape.to_vec();
+                out.insert(axis.min(rank), Dim::N(1));
+                return Ok(Some(out));
+            }
+            None => needs("dim", "unsqueeze(x; dim = 1)"),
+        },
+        "TtTensorExpand" => {
+            let sizes = values("ExpandSize");
+            if sizes.is_empty() {
+                needs("shape", "expand(x; shape = (3, 4))")
+            } else if sizes.len() < rank {
+                text!(
+                    "`expand` of an operand with ${rank} axes takes at least ${rank} lengths, not ${count}",
+                    rank,
+                    count = sizes.len()
+                )
+            } else {
+                let lead = sizes.len() - rank;
+                let mut out = Vec::new();
+                let mut wrong = None;
+                for (i, &n) in sizes.iter().enumerate() {
+                    if i < lead {
+                        if n < 0 {
+                            wrong = Some(text!("`expand`: a new leading axis needs its length, not ${length}", length = n));
+                        }
+                        out.push(Dim::N(n));
+                        continue;
+                    }
+                    let have = &shape[i - lead];
+                    if n == -1 {
+                        out.push(have.clone());
+                    } else if n >= 0 && (have.size() == n || have.size() == 1 || have.size() < 0) {
+                        out.push(Dim::N(n));
+                    } else {
+                        wrong = Some(text!(
+                            "`expand` cannot make axis ${axis}, of length ${have}, of length ${length}: only an axis of length 1 is repeated",
+                            axis = i - lead + 1,
+                            have = have.label(),
+                            length = n
+                        ));
+                    }
+                }
+                match wrong {
+                    None => return Ok(Some(out)),
+                    Some(m) => m,
+                }
+            }
+        }
+        "TtTensorRepeat" => {
+            let counts = values("RepeatCount");
+            if counts.is_empty() {
+                needs("repeats", "repeat(x; repeats = (2, 1))")
+            } else if counts.len() < rank || counts.iter().any(|c| *c < 0) {
+                text!(
+                    "`repeat` of an operand with ${rank} axes takes at least ${rank} counts from 0, not ${counts}",
+                    rank,
+                    counts = format!("{counts:?}")
+                )
+            } else {
+                let lead = counts.len() - rank;
+                return Ok(Some(
+                    counts
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &c)| match i.checked_sub(lead).map(|j| shape[j].size()) {
+                            None => Dim::N(c),
+                            Some(h) if h < 0 => Dim::N(-1),
+                            Some(h) => Dim::N(h * c),
+                        })
+                        .collect(),
+                ));
+            }
+        }
+        "TtTensorFlip" if values("FlipDim").is_empty() => needs("dims", "flip(x; dims = 1)"),
+        "TtTensorFlip" => return Ok(Some(shape.to_vec())),
+        "TtTensorPad" | "TtTensorReflectionPad" | "TtTensorReplicationPad" | "TtTensorCircularPad" => {
+            let widths = values("PadWidth");
+            if widths.is_empty() || widths.len() % 2 == 1 || widths.len() / 2 > rank {
+                text!(
+                    "`${operation}` takes pairs of widths (before, after), one pair for each of the last axes: ${count} widths for an operand with ${rank} axes",
+                    operation = callee,
+                    count = widths.len(),
+                    rank
+                )
+            } else {
+                let mut out = shape.to_vec();
+                let mut wrong = None;
+                for (k, pair) in widths.chunks(2).enumerate() {
+                    let axis = rank - 1 - k;
+                    let (n, l, r) = (out[axis].size(), pair[0], pair[1]);
+                    let fits = match ttype {
+                        "TtTensorPad" => n < 0 || n + l + r >= 0,
+                        "TtTensorReflectionPad" => l >= 0 && r >= 0 && (n < 0 || (l < n && r < n)),
+                        "TtTensorCircularPad" => l >= 0 && r >= 0 && (n < 0 || (l <= n && r <= n)),
+                        _ => l >= 0 && r >= 0,
+                    };
+                    if !fits {
+                        wrong = Some(text!(
+                            "`${operation}`: the widths ${before} and ${after} do not fit axis ${axis}, of length ${length}",
+                            operation = callee,
+                            before = l,
+                            after = r,
+                            axis = axis + 1,
+                            length = out[axis].label()
+                        ));
+                    }
+                    out[axis] = Dim::N(if n < 0 { -1 } else { n + l + r });
+                }
+                match wrong {
+                    None => return Ok(Some(out)),
+                    Some(m) => m,
+                }
+            }
+        }
+        _ => return Ok(None),
+    };
+    Err(message)
+}
+
+/// The parameters that take a tuple, one `TotParameter` per element (Language.md 8.4, 2-bis d).
+const LIST_PARAMETERS: &[&str] = &["shape", "repeats", "dims", "pad"];
+
 fn axis_of(dim: f64, rank: usize) -> Option<usize> {
     let r = rank as f64;
     match dim {

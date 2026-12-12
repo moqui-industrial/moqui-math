@@ -1,0 +1,10 @@
+M007 4:3 `cat`: operand 2 has 1 axes, the first 2: the operands have one rank
+M007 5:3 `dim = 3` is not an axis of the operand of `cat`: its 2 axes are 1 to 2, or −1 back from the last
+M007 6:3 `split` into 2 names takes as many sizes, each at least 1, that sum to the length 4 of axis 1: [1, 2]
+M024 7:3 `split` gives one result per size: write it as `a b ≔ split(x; sizes = (2, 3))`
+M007 8:3 `unsqueeze` needs `dim`, as `unsqueeze(x; dim = 1)`
+M007 9:3 `expand` cannot make axis 2, of length 3, of length 4: only an axis of length 1 is repeated
+M007 10:3 `repeat` of an operand with 2 axes takes at least 2 counts from 0, not [2]
+M007 11:15 `dims` holds 3, which is not an axis of the operand of `flip`: its 2 axes are 1 to 2, or −1 back from the last
+M007 12:3 `reflection_pad`: the widths 4 and 0 do not fit axis 1, of length 4
+M007 13:3 `pad` takes pairs of widths (before, after), one pair for each of the last axes: 3 widths for an operand with 1 axes

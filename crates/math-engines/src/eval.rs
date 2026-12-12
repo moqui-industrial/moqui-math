@@ -48,6 +48,12 @@ pub enum Func {
     LeakyRelu(f64),
 }
 
+/// g′ times an increment, 0 when the increment is 0 even where g′ is infinite: ‖e‖ = √(Σ e²) at e = 0 has the
+/// subgradient 0, and ‖e‖² the gradient 0 of its minimum, instead of ∞ · 0 = NaN.
+fn times(g: f64, increment: f64) -> f64 {
+    if increment == 0.0 { 0.0 } else { g * increment }
+}
+
 /// `g(x)`, `g′(x)` and `g″(x)` of an elementary function: the derivatives of the side a step or corner is on.
 fn derivs(f: Func, x: f64) -> (f64, f64, f64) {
     use std::f64::consts::{LN_2, LN_10, PI};
@@ -362,11 +368,17 @@ impl Elem for Dual {
         } else {
             e * Elem::powf(&self.v, e - 1.0)?
         };
-        Ok(Dual { v, d: dv * self.d })
+        Ok(Dual {
+            v,
+            d: times(dv, self.d),
+        })
     }
     fn apply(&self, f: Func) -> Result<Self, Text> {
         let (v, dv, _) = derivs(f, self.v);
-        Ok(Dual { v, d: dv * self.d })
+        Ok(Dual {
+            v,
+            d: times(dv, self.d),
+        })
     }
     fn primal(&self) -> Option<f64> {
         Some(self.v)
@@ -389,9 +401,9 @@ impl HyperDual {
     fn chain(&self, g0: f64, g1: f64, g2: f64) -> Self {
         HyperDual {
             v: g0,
-            a: g1 * self.a,
-            b: g1 * self.b,
-            ab: g1 * self.ab + g2 * self.a * self.b,
+            a: times(g1, self.a),
+            b: times(g1, self.b),
+            ab: times(g1, self.ab) + times(g2, self.a * self.b),
         }
     }
 }
@@ -786,6 +798,69 @@ fn permute<T: Elem>(a: &Tens<T>, axes: &[f64]) -> Result<Tens<T>, Text> {
     })
 }
 
+/// The row-major strides of `shape`.
+fn strides(shape: &[usize]) -> Vec<usize> {
+    let mut out = vec![1; shape.len()];
+    for k in (0..shape.len().saturating_sub(1)).rev() {
+        out[k] = out[k + 1] * shape[k + 1];
+    }
+    out
+}
+
+/// An output of `shape`, each element the one of `a` at the index `place` gives for it, or `fill` where it gives none
+/// (2-bis d).
+fn remap<T: Elem>(
+    a: &Tens<T>,
+    shape: Vec<usize>,
+    place: impl Fn(&[usize]) -> Option<Vec<usize>>,
+    fill: impl Fn() -> T,
+) -> Tens<T> {
+    let (from, count) = (strides(&a.shape), shape.iter().product::<usize>());
+    let to = strides(&shape);
+    let data = (0..count)
+        .map(|n| {
+            let index: Vec<usize> = to.iter().zip(&shape).map(|(s, d)| n / s % d).collect();
+            match place(&index) {
+                Some(at) => a.data[at.iter().zip(&from).map(|(i, s)| i * s).sum::<usize>()].clone(),
+                None => fill(),
+            }
+        })
+        .collect();
+    Tens { shape, data }
+}
+
+/// `cat(a, b, …; dim = k)`: the operands one after another along `axis` (Language.md 8.4, 2-bis d).
+fn concat_along<T: Elem>(items: &[Tens<T>], axis: usize) -> Result<Tens<T>, Text> {
+    let first = &items[0];
+    for t in items {
+        let fits = t.shape.len() == first.shape.len()
+            && t.shape
+                .iter()
+                .zip(&first.shape)
+                .enumerate()
+                .all(|(k, (x, y))| k == axis || x == y);
+        if !fits {
+            return Err(text!(
+                "operands of shapes ${left} and ${right} do not follow one another along axis ${axis}",
+                left = format!("{:?}", first.shape),
+                right = format!("{:?}", t.shape),
+                axis = axis + 1
+            ));
+        }
+    }
+    let mut shape = first.shape.clone();
+    shape[axis] = items.iter().map(|t| t.shape[axis]).sum();
+    let outer: usize = first.shape[..axis].iter().product();
+    let mut data = Vec::with_capacity(shape.iter().product());
+    for o in 0..outer {
+        for t in items {
+            let block = t.shape[axis..].iter().product::<usize>();
+            data.extend_from_slice(&t.data[o * block..(o + 1) * block]);
+        }
+    }
+    Ok(Tens { shape, data })
+}
+
 /// The cuts of a `TensorSlice`, `[{"axis": 2, "start": 0, "end": 16}]` (0-based, `end` excluded).
 fn slice<T: Elem>(a: &Tens<T>, json: &str) -> Result<Tens<T>, Text> {
     #[derive(serde::Deserialize)]
@@ -1174,6 +1249,16 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorReshape",
     "TtTensorPermute",
     "TtTensorSplit",
+    // phase 3, 2-bis d: shape (Language.md 8.4)
+    "TtTensorSqueeze",
+    "TtTensorUnsqueeze",
+    "TtTensorExpand",
+    "TtTensorRepeat",
+    "TtTensorFlip",
+    "TtTensorPad",
+    "TtTensorReflectionPad",
+    "TtTensorReplicationPad",
+    "TtTensorCircularPad",
 ];
 
 /// The linear algebra an engine lends to the walk (Language.md 8.4): `TtTensorSolve` (A, B), `TtMatrixInverse` and
@@ -1331,6 +1416,19 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     id,
                 )
             })
+    }
+
+    /// Every value of a parameter given once per element of a tuple, in the order of the operands (2-bis d).
+    fn params(&self, ops: &[OperandRef], def: &str) -> Result<Vec<f64>, MathError> {
+        let mut out = Vec::new();
+        for o in ops {
+            if let Operand::Parameter(p) = &o.operand
+                && self.view.parameter_def(p) == Some(def)
+            {
+                out.push(self.view.parameter_value(p)?);
+            }
+        }
+        Ok(out)
     }
 
     fn param(&self, ops: &[OperandRef], def: &str) -> Result<Option<f64>, MathError> {
@@ -1600,7 +1698,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
             // x_{premium}: the element of x at a member of its set, by the members of this run (E005)
             // `(a, b, …)`: the elements of the items in order, scalars and vectors (Language.md 8.4)
-            "TtTensorConcat" => {
+            "TtTensorConcat" if self.param(&ops, "CatDim")?.is_none() => {
                 let mut items = Vec::new();
                 for o in ops.iter().filter(|o| o.role == "TotSingle") {
                     let v = self.operand(o)?;
@@ -1708,6 +1806,172 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     }
                 }
                 permute(&a, &axes).map_err(shape)
+            }
+            // phase 3, 2-bis d: shape (Language.md 8.4), the parameters held 0-based
+            "TtTensorConcat" if self.param(&ops, "CatDim")?.is_some() => {
+                let mut items = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotSingle") {
+                    items.push(self.operand(o)?);
+                }
+                let rank = items.first().map_or(0, |t| t.shape.len());
+                let axis = axis_at(self.param(&ops, "CatDim")?.unwrap_or(0.0), rank, "CatDim").map_err(shape)?;
+                concat_along(&items, axis).map_err(shape)
+            }
+            "TtTensorSqueeze" | "TtTensorUnsqueeze" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let mut to = a.shape.clone();
+                match (
+                    ttype.as_str(),
+                    self.param(&ops, "SqueezeDim")?,
+                    self.param(&ops, "UnsqueezeDim")?,
+                ) {
+                    ("TtTensorSqueeze", Some(d), _) => {
+                        let axis = axis_at(d, to.len(), "SqueezeDim").map_err(shape)?;
+                        if to[axis] == 1 {
+                            to.remove(axis);
+                        }
+                    }
+                    ("TtTensorSqueeze", None, _) => to.retain(|n| *n != 1),
+                    (_, _, Some(d)) => {
+                        let axis = axis_at(d, to.len() + 1, "UnsqueezeDim").map_err(shape)?;
+                        to.insert(axis, 1);
+                    }
+                    _ => return Err(shape(text!("the unsqueeze has no UnsqueezeDim"))),
+                }
+                Ok(Tens {
+                    shape: to,
+                    data: a.data,
+                })
+            }
+            "TtTensorExpand" | "TtTensorRepeat" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let def = if ttype == "TtTensorExpand" {
+                    "ExpandSize"
+                } else {
+                    "RepeatCount"
+                };
+                let given = self.params(&ops, def)?;
+                let rank = a.shape.len();
+                if given.len() < rank || given.iter().any(|n| n.fract() != 0.0 || *n < -1.0) {
+                    return Err(shape(text!(
+                        "${parameter} ${values} does not fit an operand of shape ${shape}",
+                        parameter = def,
+                        values = format!("{given:?}"),
+                        shape = format!("{:?}", a.shape)
+                    )));
+                }
+                let lead = given.len() - rank;
+                let mut to = Vec::new();
+                for (k, n) in given.iter().map(|n| *n as i64).enumerate() {
+                    let have = k.checked_sub(lead).map(|j| a.shape[j]);
+                    let length = match (ttype.as_str(), have) {
+                        ("TtTensorExpand", None) if n >= 0 => n as usize,
+                        ("TtTensorExpand", Some(h)) if n == -1 || n as usize == h => h,
+                        ("TtTensorExpand", Some(1)) if n >= 0 => n as usize,
+                        ("TtTensorRepeat", h) if n >= 0 => h.unwrap_or(1) * n as usize,
+                        _ => {
+                            return Err(shape(text!(
+                                "${parameter} ${values} does not fit an operand of shape ${shape}",
+                                parameter = def,
+                                values = format!("{given:?}"),
+                                shape = format!("{:?}", a.shape)
+                            )));
+                        }
+                    };
+                    to.push(length);
+                }
+                let from = a.shape.clone();
+                Ok(remap(
+                    &a,
+                    to,
+                    |out| Some(out[lead..].iter().zip(&from).map(|(i, n)| i % n).collect()),
+                    || T::constant(0.0),
+                ))
+            }
+            "TtTensorFlip" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let mut flipped = vec![false; a.shape.len()];
+                for d in self.params(&ops, "FlipDim")? {
+                    flipped[axis_at(d, a.shape.len(), "FlipDim").map_err(shape)?] = true;
+                }
+                let from = a.shape.clone();
+                Ok(remap(
+                    &a,
+                    from.clone(),
+                    |out| {
+                        Some(
+                            out.iter()
+                                .zip(&from)
+                                .zip(&flipped)
+                                .map(|((i, n), f)| if *f { n - 1 - i } else { *i })
+                                .collect(),
+                        )
+                    },
+                    || T::constant(0.0),
+                ))
+            }
+            "TtTensorPad" | "TtTensorReflectionPad" | "TtTensorReplicationPad" | "TtTensorCircularPad" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let widths = self.params(&ops, "PadWidth")?;
+                let rank = a.shape.len();
+                let value = match ttype.as_str() {
+                    "TtTensorPad" => self.setting(&ops, "PadValue", &ttype, id)?,
+                    _ => 0.0,
+                };
+                let wrong = || {
+                    shape(text!(
+                        "PadWidth ${widths} does not fit ${operation} of an operand of shape ${shape}",
+                        widths = format!("{widths:?}"),
+                        operation = ttype.clone(),
+                        shape = format!("{:?}", a.shape)
+                    ))
+                };
+                if widths.is_empty() || widths.len() % 2 == 1 || widths.len() / 2 > rank {
+                    return Err(wrong());
+                }
+                // before and after each axis, the first pair for the last axis
+                let mut pads = vec![(0i64, 0i64); rank];
+                for (k, pair) in widths.chunks(2).enumerate() {
+                    pads[rank - 1 - k] = (pair[0] as i64, pair[1] as i64);
+                }
+                let mut to = Vec::new();
+                for (n, (l, r)) in a.shape.iter().map(|n| *n as i64).zip(&pads) {
+                    let fits = match ttype.as_str() {
+                        "TtTensorPad" => n + l + r >= 0,
+                        "TtTensorReflectionPad" => *l >= 0 && *r >= 0 && *l < n && *r < n,
+                        "TtTensorCircularPad" => *l >= 0 && *r >= 0 && *l <= n && *r <= n,
+                        _ => *l >= 0 && *r >= 0 && n > 0,
+                    };
+                    if !fits {
+                        return Err(wrong());
+                    }
+                    to.push((n + l + r) as usize);
+                }
+                let from = a.shape.clone();
+                let mode = ttype.clone();
+                Ok(remap(
+                    &a,
+                    to,
+                    |out| {
+                        out.iter()
+                            .zip(&from)
+                            .zip(&pads)
+                            .map(|((i, n), (l, _))| {
+                                let (i, n) = (*i as i64 - l, *n as i64);
+                                let at = match mode.as_str() {
+                                    _ if (0..n).contains(&i) => i,
+                                    "TtTensorReflectionPad" if i < 0 => -i,
+                                    "TtTensorReflectionPad" => 2 * (n - 1) - i,
+                                    "TtTensorReplicationPad" => i.clamp(0, n - 1),
+                                    "TtTensorCircularPad" => i.rem_euclid(n),
+                                    _ => return None,
+                                };
+                                Some(at as usize)
+                            })
+                            .collect()
+                    },
+                    || T::constant(value),
+                ))
             }
             "TtTensorSplit" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;

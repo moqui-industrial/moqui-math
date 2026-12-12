@@ -180,6 +180,27 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtTensorSort" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Top-k parameters" enumId="PcTensorTopK" parentEnumId="PcAlongAxis"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorTopK" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Concatenation parameters" enumId="PcTensorConcat" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorConcat" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Squeeze parameters" enumId="PcTensorSqueeze" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorSqueeze" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Unsqueeze parameters" enumId="PcTensorUnsqueeze" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorUnsqueeze" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Expand parameters" enumId="PcTensorExpand" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorExpand" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Repeat parameters" enumId="PcTensorRepeat" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorRepeat" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Flip parameters" enumId="PcTensorFlip" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorFlip" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Padding parameters" enumId="PcPadding" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Constant padding parameters" enumId="PcTensorPad" parentEnumId="PcPadding"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorPad" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Reflection padding parameters" enumId="PcTensorReflectionPad" parentEnumId="PcPadding"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorReflectionPad" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Replication padding parameters" enumId="PcTensorReplicationPad" parentEnumId="PcPadding"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorReplicationPad" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Circular padding parameters" enumId="PcTensorCircularPad" parentEnumId="PcPadding"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorCircularPad" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Power parameters" enumId="PcTensorPow" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorPow" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Rotary position embedding parameters" enumId="PcRotaryEmbedding" parentEnumId="PcOperation"
@@ -309,6 +330,37 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="largest" parameterName="Largest elements"
         defaultValue="1" minValue="0" maxValue="1"
         description="1: the largest, in decreasing order; 0: the smallest, in increasing order. torch.topk(largest=True, sorted=True)."/>
+    <moqui.math.ParameterDef parameterDefId="CatDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorConcat"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis joined along"
+        defaultValue="0"
+        description="Axis the operands follow one another along, 0-based; negative counts from the last. torch.cat(tensors, dim=0); numpy.concatenate(axis=0). A tuple (a, b, …) has none: its scalars and vectors are joined into one vector."/>
+    <moqui.math.ParameterDef parameterDefId="SqueezeDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorSqueeze"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis removed"
+        description="The axis removed when its length is 1, 0-based; negative counts from the last. No defaultValue: when absent every axis of length 1 is removed, as torch.squeeze(input)."/>
+    <moqui.math.ParameterDef parameterDefId="UnsqueezeDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorUnsqueeze"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Position of the new axis"
+        isRequired="Y"
+        description="Position of the new axis of length 1 in the result, 0-based; negative counts from the last of the result. torch.unsqueeze(input, dim), required; numpy.expand_dims(a, axis)."/>
+    <moqui.math.ParameterDef parameterDefId="ExpandSize" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorExpand"
+        purposeEnumId="PpMlHyperparameter" parameterCode="shape" parameterName="Length of a result axis"
+        isRequired="Y" minValue="-1"
+        description="One per axis of the result, in order (operandIndex); -1 keeps the length of the input. torch.Tensor.expand(*sizes); numpy.broadcast_to(array, shape)."/>
+    <moqui.math.ParameterDef parameterDefId="RepeatCount" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorRepeat"
+        purposeEnumId="PpMlHyperparameter" parameterCode="repeats" parameterName="Copies along an axis"
+        isRequired="Y" minValue="0"
+        description="One per axis of the result, in order (operandIndex): the times the input is tiled along it. torch.Tensor.repeat(*repeats); numpy.tile(A, reps)."/>
+    <moqui.math.ParameterDef parameterDefId="FlipDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorFlip"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dims" parameterName="Axis reversed"
+        isRequired="Y"
+        description="One per reversed axis, 0-based; negative counts from the last. torch.flip(input, dims); numpy.flip(m, axis)."/>
+    <moqui.math.ParameterDef parameterDefId="PadWidth" parameterTypeEnumId="PtNumberInteger" classEnumId="PcPadding"
+        purposeEnumId="PpMlHyperparameter" parameterCode="pad" parameterName="Elements added at one end"
+        isRequired="Y"
+        description="In pairs (before, after), in order (operandIndex): the first pair for the last axis, the next for the one before it. torch.nn.functional.pad(input, pad); a negative width of constant padding removes elements."/>
+    <moqui.math.ParameterDef parameterDefId="PadValue" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTensorPad"
+        purposeEnumId="PpMlHyperparameter" parameterCode="value" parameterName="Value of the added elements"
+        defaultValue="0"
+        description="torch.nn.functional.pad(input, pad, mode='constant', value=0); numpy.pad(constant_values=0)."/>
     <moqui.math.ParameterDef parameterDefId="PowExponent" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTensorPow"
         purposeEnumId="PpMlHyperparameter" parameterCode="exponent" parameterName="Exponent"
         isRequired="Y"
@@ -805,6 +857,14 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtTensorCumSum" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Running sum along one axis"/>
     <moqui.basic.Enumeration enumId="TtTensorSort" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Elements along one axis in increasing or decreasing order"/>
     <moqui.basic.Enumeration enumId="TtTensorTopK" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="The k largest or smallest elements along one axis, the first first"/>
+    <!-- phase 3, 2-bis d: shape (Language.md 8.4); TtTensorConcat, TtTensorSplit, TtTensorSqueeze, TtTensorUnsqueeze and
+         TtTensorFlip are in the entity file -->
+    <moqui.basic.Enumeration enumId="TtTensorExpand" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Repetition along axes of length one, and new leading axes, to a shape"/>
+    <moqui.basic.Enumeration enumId="TtTensorRepeat" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Tiling a number of times along each axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorPad" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Constant padding before and after each axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorReflectionPad" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Padding with the mirror of the elements inside, the edge not repeated"/>
+    <moqui.basic.Enumeration enumId="TtTensorReplicationPad" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Padding with copies of the edge element"/>
+    <moqui.basic.Enumeration enumId="TtTensorCircularPad" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Padding with the elements of the other end"/>
 
     <!-- A function whose implementation is opaque content (`f : … implemented by "m.onnx" (Onnx)`):
          Transformation.mathModelDefContentId names the MathModelDefContent that implements it. -->

@@ -49,11 +49,13 @@ pub fn resolve_named_or_homonymous(
     let params = vocab.parameter_defs(transformation_type);
 
     if let Some(name) = explicit_name {
-        if let Some(r) = unique_by_name(&roles, name, |r| (&r.enum_code, Some(&r.symbol))) {
-            return Ok(RoleOrParamMatch::Role(r.clone()));
-        }
+        // a parameter of this operation before a role of the catalog: `pad(x; …, value = 9)` is PadValue, not the
+        // attention's TotValueTensor (2-bis d)
         if let Some(p) = unique_by_name(params, name, |p| (&p.code, None)) {
             return Ok(RoleOrParamMatch::Param(p.clone()));
+        }
+        if let Some(r) = unique_by_name(&roles, name, |r| (&r.enum_code, Some(&r.symbol))) {
+            return Ok(RoleOrParamMatch::Role(r.clone()));
         }
         return Err(Diagnostic::new(
             codes::UNKNOWN_ROLE,

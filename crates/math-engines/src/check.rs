@@ -55,7 +55,17 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         | "TtMaximize"
         | "TtTimeDerivative" => (&[SINGLE], &[]),
         "TtTensorPow" => (&[SINGLE, PARAMETER], &[]),
-        "TtTensorConcat" => (&[SINGLE], &[]),
+        "TtTensorConcat" => (&[SINGLE], &[PARAMETER]),
+        // phase 3, 2-bis d: shape (Language.md 8.4)
+        "TtTensorSqueeze"
+        | "TtTensorUnsqueeze"
+        | "TtTensorExpand"
+        | "TtTensorRepeat"
+        | "TtTensorFlip"
+        | "TtTensorPad"
+        | "TtTensorReflectionPad"
+        | "TtTensorReplicationPad"
+        | "TtTensorCircularPad" => (&[SINGLE], &[PARAMETER]),
         // phase 3, 2-bis c: reductions and sorting (Language.md 8.4); max and min take several operands
         "TtTensorMax" | "TtTensorMin" | "TtTensorMean" | "TtTensorProd" | "TtTensorVar" | "TtTensorArgMax"
         | "TtTensorArgMin" | "TtTensorAny" | "TtTensorCumSum" | "TtTensorSort" | "TtTensorTopK"

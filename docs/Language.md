@@ -531,10 +531,38 @@ attributes, and comments, do not count).
     there (derivative 0); `any` has none (a boolean).
   - The reference executor, argmin, diffsol and LibTorch run them; Clarabel takes only `sum` (a linear map);
     Pumpkin takes `sum`, `max` and `min` (with `dim` and `keepdim` too, 2-ter f); the others refuse them (`E013`).
+- **Shape** (phase 3, 2-bis d). Functions that move, repeat or add elements without computing new values;
+  every position and axis is 1-based, as every index of the text (D12), and is held 0-based in the records, as torch:
+
+  | Written | Record (parameters) | Result |
+  |---|---|---|
+  | `cat(a, b, …; dim = k)` | `TtTensorConcat` (`CatDim` 1), the operands `TotSingle` in order | the operands one after the other along axis k (the first when left out); they have one rank and the same lengths on the other axes |
+  | `a b … ≔ split(x; sizes = (n₁, n₂, …), dim = k)` | one `TtTensorSplit` per result, with its `TensorSlice` | the consecutive pieces of n₁, n₂, … elements along axis k (the first when left out), one per name on the left |
+  | `squeeze(x)`, `squeeze(x; dim = k)` | `TtTensorSqueeze` (`SqueezeDim`) | `x` without its axes of length 1 (only axis k with `dim`, unchanged when its length is not 1) |
+  | `unsqueeze(x; dim = k)` | `TtTensorUnsqueeze` (`UnsqueezeDim`, required) | `x` with a new axis of length 1 at position k, from 1 to the rank + 1 (−1 after the last) |
+  | `expand(x; shape = (n₁, …))` | `TtTensorExpand` (`ExpandSize`, one per axis) | `x` repeated along its axes of length 1, and along new leading axes, to the shape given; −1 keeps the length of `x` |
+  | `repeat(x; repeats = (r₁, …))` | `TtTensorRepeat` (`RepeatCount`, one per axis) | `x` tiled rᵢ times along each axis; more counts than axes add leading axes |
+  | `flip(x; dims = (k₁, …))` | `TtTensorFlip` (`FlipDim`, one per axis) | `x` with the order of the elements reversed along each axis kᵢ |
+  | `pad(x; pad = (l, r, …), value = c)` | `TtTensorPad` (`PadWidth`, `PadValue` 0) | `x` with l elements c before and r after along the last axis, the next pair for the axis before it, and so on (torch's order); a negative width removes elements |
+  | `reflection_pad(x; pad = (…))` | `TtTensorReflectionPad` (`PadWidth`) | the same, the new elements the mirror of those inside, the edge not repeated; each width less than the length of its axis |
+  | `replication_pad(x; pad = (…))` | `TtTensorReplicationPad` (`PadWidth`) | the same, the new elements copies of the edge |
+  | `circular_pad(x; pad = (…))` | `TtTensorCircularPad` (`PadWidth`) | the same, the new elements those of the other end; each width at most the length of its axis |
+
+  - `sizes`, `shape`, `repeats`, `dims` and `pad` take a tuple of whole numbers known in the definition (a
+    single number is a tuple of one); each element is a `TotParameter` of its `ParameterDef`, in order. An axis,
+    a count or a width that does not fit (an axis the operand does not have, sizes whose sum is not the length of
+    the axis, a length of `expand` that is neither the one of `x` nor −1 where it is not 1, fewer `repeats` than
+    axes, more pairs of `pad` than axes) is `M007`.
+  - `split` has as many names on the left as sizes (`M007` otherwise), and appears only on the right of a `≔`
+    with several names; each result is the slice `x[:, …, a:b]` of its piece (§8.4).
+  - The derivative (argmin, diffsol) moves with the elements: each result element is an element of `x`, or `c`
+    (derivative 0).
+  - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`). A tuple
+    `(a, b, …)` stays the `TtTensorConcat` of scalars and vectors, without `CatDim` (§8.4).
 - `s ≔ reshape(e)` is `TtTensorReshape` with `e` as `TotSingle` and `s`'s record as its result (`resultTensorId`,
   `resultMatrixId`, `resultVectorId`): the shape is the result's. `permute(e; axes = (a₁, …, aₙ))` is
   `TtTensorPermute` with `e` as `TotSingle` and one `TotParameter` of `PermuteAxis` per axis, in order, 0-based
-  (`aᵢ − 1`, D12): axis `i` of the result is axis `aᵢ` of `e`. A parameter takes a tuple only there. `x[…]` on a
+  (`aᵢ − 1`, D12): axis `i` of the result is axis `aᵢ` of `e`. A parameter takes a tuple there and in the shape functions (2-bis d). `x[…]` on a
   tensor, or with a `:` alone, is `TtTensorSplit` with `x` as `TotSingle` and a `TensorSlice` whose
   `sliceDefinitionJson` lists each axis that is cut, 0-based with the end excluded (`x[:, :, 1:16]` →
   `[{"axis":2,"start":0,"end":16}]`).

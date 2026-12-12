@@ -115,6 +115,16 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorSort",
     "TtTensorTopK",
     "TtTensorLogSoftmax",
+    // phase 3, 2-bis d: shape (Language.md 8.4)
+    "TtTensorSqueeze",
+    "TtTensorUnsqueeze",
+    "TtTensorExpand",
+    "TtTensorRepeat",
+    "TtTensorFlip",
+    "TtTensorPad",
+    "TtTensorReflectionPad",
+    "TtTensorReplicationPad",
+    "TtTensorCircularPad",
 ];
 
 /// The 0-based axis of a parameter held 0-based, a negative one back from the last (Language.md 8.4, 2-bis c).
@@ -329,6 +339,19 @@ impl<'v, 'a> TorchEval<'v, 'a> {
 
     fn role(ops: &[OperandRef], pred: impl Fn(&str) -> bool) -> Option<&OperandRef> {
         ops.iter().find(|o| pred(&o.role))
+    }
+
+    /// Every value of a parameter given once per element of a tuple, in the order of the operands (2-bis d).
+    fn params(&self, ops: &[OperandRef], def: &str) -> Result<Vec<i64>, MathError> {
+        let mut out = Vec::new();
+        for o in ops {
+            if let Operand::Parameter(p) = &o.operand
+                && self.view.parameter_def(p) == Some(def)
+            {
+                out.push(self.view.parameter_value(p)? as i64);
+            }
+        }
+        Ok(out)
     }
 
     fn param(&self, ops: &[OperandRef], def: &str) -> Result<Option<f64>, MathError> {
@@ -598,6 +621,86 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 a.f_where_self(&c, &b).map_err(lt)
             }
             // `(a, b, …)`: the elements of the items in order (Language.md 8.4)
+            // phase 3, 2-bis d: shape (Language.md 8.4), the parameters held 0-based
+            "TtTensorConcat" if self.param(&ops, "CatDim")?.is_some() => {
+                let mut items = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotSingle") {
+                    items.push(self.operand(o)?);
+                }
+                let rank = items.first().map_or(0, |t| t.dim());
+                let axis = axis_at(self.param(&ops, "CatDim")?.unwrap_or(0.0), rank, "CatDim").map_err(shape_err)?;
+                Tensor::f_cat(&items, axis).map_err(lt)
+            }
+            "TtTensorSqueeze" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                match self.param(&ops, "SqueezeDim")? {
+                    Some(d) => a.f_squeeze_dim(axis_at(d, a.dim(), "SqueezeDim").map_err(shape_err)?),
+                    None => a.f_squeeze(),
+                }
+                .map_err(lt)
+            }
+            "TtTensorUnsqueeze" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let d = self
+                    .param(&ops, "UnsqueezeDim")?
+                    .ok_or_else(|| shape_err("the unsqueeze has no UnsqueezeDim".into()))?;
+                a.f_unsqueeze(axis_at(d, a.dim() + 1, "UnsqueezeDim").map_err(shape_err)?)
+                    .map_err(lt)
+            }
+            "TtTensorExpand" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let sizes = self.params(&ops, "ExpandSize")?;
+                a.f_expand(&sizes[..], false).and_then(|t| t.f_contiguous()).map_err(lt)
+            }
+            "TtTensorRepeat" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                a.f_repeat(&self.params(&ops, "RepeatCount")?[..]).map_err(lt)
+            }
+            "TtTensorFlip" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let mut dims = Vec::new();
+                for d in self.params(&ops, "FlipDim")? {
+                    dims.push(axis_at(d as f64, a.dim(), "FlipDim").map_err(shape_err)?);
+                }
+                a.f_flip(&dims[..]).map_err(lt)
+            }
+            "TtTensorPad" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let value = self
+                    .param(&ops, "PadValue")?
+                    .or_else(|| self.view.default_of("PadValue"))
+                    .unwrap_or(0.0);
+                a.f_pad(&self.params(&ops, "PadWidth")?[..], "constant", Some(value))
+                    .map_err(lt)
+            }
+            // torch pads k axes in these modes on a batch and a channel axis before them: the other axes are folded
+            // into the channel one, and unfolded after
+            "TtTensorReflectionPad" | "TtTensorReplicationPad" | "TtTensorCircularPad" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let pad = self.params(&ops, "PadWidth")?;
+                let (rank, k) = (a.dim(), pad.len() / 2);
+                if pad.len() % 2 == 1 || k == 0 || k > 3 || k > rank {
+                    return Err(shape_err(format!(
+                        "PadWidth {pad:?} does not fit an operand of rank {rank}"
+                    )));
+                }
+                let dims = a.size();
+                let (lead, last) = dims.split_at(rank - k);
+                let mut folded = vec![1, lead.iter().product::<i64>()];
+                folded.extend_from_slice(last);
+                let mode = match op.as_str() {
+                    "TtTensorReflectionPad" => "reflect",
+                    "TtTensorReplicationPad" => "replicate",
+                    _ => "circular",
+                };
+                let padded = a
+                    .f_reshape(&folded[..])
+                    .and_then(|t| t.f_pad(&pad[..], mode, None::<f64>))
+                    .map_err(lt)?;
+                let mut out: Vec<i64> = lead.to_vec();
+                out.extend_from_slice(&padded.size()[2..]);
+                padded.f_reshape(&out[..]).map_err(lt)
+            }
             "TtTensorConcat" => {
                 let mut items = Vec::new();
                 for o in ops.iter().filter(|o| o.role == "TotSingle") {
@@ -1483,6 +1586,29 @@ model elementwise ≔ ElementwiseOps solved by Direct
 model booleans ≔ BooleanOps solved by Direct
 ";
 
+    const SHAPE_OPS: &str = "definition ShapeOps \"Shape functions of 2-bis d\" : DeepLearningModel, Inference
+
+  let A ∈ ℝ^{2×3},  B ∈ ℝ^{1×3},  T ∈ ℝ^{2×3×4},  v ∈ ℝ^4
+
+  s₁ ≔ cat(A, B)
+  s₂ ≔ cat(T, T; dim = −1)
+  p₁ p₂ ≔ split(T; sizes = (1, 3), dim = 3)
+  s₃ ≔ squeeze(B)
+  s₄ ≔ squeeze(B; dim = 1)
+  s₅ ≔ unsqueeze(T; dim = 4)
+  s₆ ≔ unsqueeze(v; dim = 1)
+  s₇ ≔ expand(B; shape = (2, 2, −1))
+  s₈ ≔ repeat(A; repeats = (2, 1, 3))
+  s₉ ≔ flip(T; dims = (1, 3))
+  s₁₀ ≔ pad(T; pad = (1, 2, 0, 1), value = 0.5)
+  s₁₁ ≔ pad(A; pad = (−1, 1))
+  s₁₂ ≔ reflection_pad(T; pad = (2, 1, 1, 1))
+  s₁₃ ≔ replication_pad(v; pad = (3, 1))
+  s₁₄ ≔ circular_pad(T; pad = (1, 4, 2, 0, 1, 1))
+
+model shapes ≔ ShapeOps solved by Direct
+";
+
     const REDUCTION_OPS: &str =
         "definition ReductionOps \"Reductions and sorting of 2-bis c\" : DeepLearningModel, Inference
 
@@ -1584,6 +1710,15 @@ model heads ≔ HeadOps solved by Direct
             &inputs(vec![
                 ("A", values(&[2, 3], 21, false)),
                 ("T", values(&[2, 3, 4], 22, false)),
+            ]),
+        ));
+        seen.extend(parity(
+            SHAPE_OPS,
+            &inputs(vec![
+                ("A", values(&[2, 3], 23, false)),
+                ("B", values(&[1, 3], 24, false)),
+                ("T", values(&[2, 3, 4], 25, false)),
+                ("v", values(&[4], 26, false)),
             ]),
         ));
         seen.extend(parity(
