@@ -396,6 +396,10 @@ fn infer_expr(
             if let Some(info) = vocab.transformation(callee) {
                 for ra in role_args {
                     infer_expr(&ra.value, scope, file, vocab, diags);
+                    // `reduce = "amax"` is an enumeration operand, read by the lowering (Language.md 8.4, 2-bis d)
+                    if info.enum_id == "TtTensorScatterReduce" && ra.name.as_deref() == Some("reduce") {
+                        continue;
+                    }
                     let arg_sym = match &ra.value {
                         ExprAst::Ident { name, .. } => Some(name.as_str()),
                         _ => None,

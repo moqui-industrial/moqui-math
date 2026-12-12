@@ -2986,6 +2986,38 @@ impl<'a> Lowerer<'a> {
         let mut given: Vec<String> = Vec::new();
         // roles are kept apart so their names outlive `args`
         for a in role_args {
+            // `reduce = "amax"`: the enumeration operand of scatter_reduce (Language.md 8.4, 2-bis d)
+            if ttype == "TtTensorScatterReduce" && a.name.as_deref() == Some("reduce") {
+                let kind = match &a.value {
+                    ExprAst::StringLit { value, .. } => match value.as_str() {
+                        "sum" => Some("SrkSum"),
+                        "prod" => Some("SrkProd"),
+                        "mean" => Some("SrkMean"),
+                        "amax" => Some("SrkAmax"),
+                        "amin" => Some("SrkAmin"),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                match kind {
+                    Some(k) => roles.push((
+                        "TotEnumValue".into(),
+                        Arg::Fixed(Val {
+                            opd: Opd::Enum(k.into()),
+                            shape: Vec::new(),
+                            axes: Vec::new(),
+                        }),
+                    )),
+                    None => {
+                        self.span = a.span;
+                        self.error(
+                            codes::UNKNOWN_ROLE,
+                            text!("`reduce` of `scatter_reduce` is \"sum\", \"prod\", \"mean\", \"amax\" or \"amin\""),
+                        );
+                    }
+                }
+                continue;
+            }
             let sym_name = match &a.value {
                 ExprAst::Ident { name, .. } => Some(name.as_str()),
                 _ => None,
@@ -3018,6 +3050,15 @@ impl<'a> Lowerer<'a> {
                 given.push(k);
             }
             match found {
+                // `indices = (I₁, I₂)`: one TotIndex per axis, in order (2-bis d)
+                Ok(RoleOrParamMatch::Role(r)) if r.enum_id == "TotIndex" && ttype == "TtTensorIndexPut" => {
+                    match &a.value {
+                        ExprAst::Tuple { items, .. } => {
+                            roles.extend(items.iter().map(|i| ("TotIndex".to_string(), Arg::Expr(i))))
+                        }
+                        other => roles.push(("TotIndex".into(), Arg::Expr(other))),
+                    }
+                }
                 Ok(RoleOrParamMatch::Role(r)) => roles.push((r.enum_id.clone(), Arg::Expr(&a.value))),
                 // `shape = (…)`, `repeats`, `dims`, `pad`: one TotParameter per element, in order (2-bis d)
                 Ok(RoleOrParamMatch::Param(p)) if LIST_PARAMETERS.contains(&p.code.as_str()) => {
@@ -3061,8 +3102,29 @@ impl<'a> Lowerer<'a> {
                         other => const_num(other),
                     };
                     let v = match (v, p.code.as_str()) {
-                        (Some(d), "dim") => {
-                            axis_args.0 = Some(d);
+                        // a position of select_scatter and slice_scatter: from 1, held 0-based, `end` excluded (2-bis d)
+                        (Some(p), code @ ("index" | "start" | "end"))
+                            if matches!(ttype.as_str(), "TtTensorSelectScatter" | "TtTensorSliceScatter") =>
+                        {
+                            if p < 1.0 || p.fract() != 0.0 {
+                                self.span = a.span;
+                                self.error(
+                                    codes::INVALID_INDEX,
+                                    text!(
+                                        "`${parameter} = ${value}` in `${operation}` is a position, a whole number from 1 to the length of the axis",
+                                        parameter = code,
+                                        value = p,
+                                        operation = callee
+                                    ),
+                                );
+                                continue;
+                            }
+                            Some(if code == "end" { p } else { p - 1.0 })
+                        }
+                        (Some(d), code @ ("dim" | "dim1" | "dim2")) => {
+                            if code == "dim" {
+                                axis_args.0 = Some(d);
+                            }
                             match axis_of(d, dim_rank) {
                                 // held 0-based, as torch: a negative one counts from the last and stays
                                 Some(_) if d < 0.0 => Some(d),
@@ -3127,11 +3189,102 @@ impl<'a> Lowerer<'a> {
                 None
             }
         };
+        let indexed = self.index_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
         let (mut v, idx) = self.op(id, parent, &ttype, args);
-        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(reshaped) {
+        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(reshaped).or(indexed) {
             v.shape = shape;
         }
         (v, idx)
+    }
+
+    /// The roles and parameters an indexing function needs (`M024`, `M007`) and its result's shape when it is not
+    /// the one of `x` (Language.md 8.4, 2-bis d).
+    fn index_function(
+        &mut self,
+        callee: &str,
+        ttype: &str,
+        shape: &[Dim],
+        args: &[(&str, Arg<'_>)],
+        check: bool,
+    ) -> Option<Vec<Dim>> {
+        let has = |role: &str| args.iter().any(|(r, _)| *r == role);
+        let param = |def: &str| {
+            args.iter().find_map(|(r, a)| match a {
+                Arg::Param(d, v) if *r == "TotParameter" && d == def => Some(*v),
+                _ => None,
+            })
+        };
+        let expr_of = |role: &str| {
+            args.iter().find_map(|(r, a)| match a {
+                Arg::Expr(e) if *r == role => Some(*e),
+                _ => None,
+            })
+        };
+        let (index, source, dim, value): (bool, bool, Option<&str>, Option<&str>) = match ttype {
+            "TtTensorGather" => (true, false, Some("GatherDim"), None),
+            "TtTensorIndexSelect" => (true, false, Some("IndexDim"), None),
+            "TtTensorIndexAdd" | "TtTensorIndexCopy" => (true, true, Some("IndexDim"), None),
+            "TtTensorIndexFill" => (true, false, Some("IndexDim"), Some("IndexFillValue")),
+            "TtTensorScatter" => (true, !has("TotParameter") || param("ScatterValue").is_none(), Some("ScatterDim"), None),
+            "TtTensorScatterAdd" | "TtTensorScatterReduce" => (true, true, Some("ScatterDim"), None),
+            "TtTensorIndexPut" => (true, true, None, None),
+            "TtTensorSelectScatter" => (false, true, Some("SelectDim"), Some("SelectIndex")),
+            "TtTensorSliceScatter" | "TtTensorDiagonalScatter" => (false, true, None, None),
+            "TtTensorNonzero" => return Some(vec![Dim::N(-1), Dim::N(shape.len() as i64)]),
+            _ => return None,
+        };
+        let needs = |parameter: &str, example: &str| {
+            text!("`${operation}` needs `${parameter}`, as `${example}`", operation = callee, parameter, example)
+        };
+        let example = match ttype {
+            "TtTensorGather" | "TtTensorIndexSelect" => format!("{callee}(x; dim = 1, index = I)"),
+            "TtTensorIndexFill" => format!("{callee}(x; dim = 1, index = v, value = 0)"),
+            "TtTensorIndexPut" => format!("{callee}(x; indices = (I, J), values = V)"),
+            "TtTensorSelectScatter" => format!("{callee}(x; src = S, dim = 1, index = 1)"),
+            "TtTensorSliceScatter" => format!("{callee}(x; src = S, dim = 1, start = 1, end = 2)"),
+            "TtTensorDiagonalScatter" => format!("{callee}(x; src = s)"),
+            _ => format!("{callee}(x; dim = 1, index = I, src = S)"),
+        };
+        // after an error in the roles or parameters, only the shape (2-bis d)
+        if !check {
+        } else if index && !has("TotIndex") {
+            self.error(codes::SECOND_DATA_ARGUMENT, needs("index", &example));
+        }
+        if check && source && !has("TotSource") {
+            self.error(codes::SECOND_DATA_ARGUMENT, needs("src", &example));
+        }
+        if check && ttype == "TtTensorScatter" && has("TotSource") && param("ScatterValue").is_some() {
+            self.error(
+                codes::SECOND_DATA_ARGUMENT,
+                text!("`scatter` writes `src = S` or `value = c`, not both"),
+            );
+        }
+        if check && ttype == "TtTensorScatterReduce" && !has("TotEnumValue") {
+            self.error(codes::SECOND_DATA_ARGUMENT, needs("reduce", "scatter_reduce(x; dim = 1, index = I, src = S, reduce = \"sum\")"));
+        }
+        for (def, code) in [(dim, "dim"), (value, if ttype == "TtTensorSelectScatter" { "index" } else { "value" })] {
+            if let Some(def) = def
+                && check
+                && param(def).is_none()
+            {
+                self.error(codes::INVALID_INDEX, needs(code, &example));
+            }
+        }
+        match ttype {
+            "TtTensorGather" => expr_of("TotIndex").map(|e| self.shape_of(e)),
+            "TtTensorIndexSelect" => {
+                let length = expr_of("TotIndex").map(|e| self.shape_of(e)).and_then(|s| s.first().cloned());
+                let axis = param("IndexDim").map(|d| if d < 0.0 { shape.len() as f64 + d } else { d } as usize);
+                let mut out = shape.to_vec();
+                if let (Some(axis), Some(length)) = (axis, length)
+                    && axis < out.len()
+                {
+                    out[axis] = length;
+                }
+                Some(out)
+            }
+            _ => None,
+        }
     }
 
     /// `cat(a, b, …; dim = k)`: the operands in order along an axis, the first when left out (Language.md 8.4, 2-bis d).
@@ -3857,6 +4010,8 @@ impl<'a> Lowerer<'a> {
                 booleans(self, &types);
                 false
             }
+            // the positions of the elements that are not 0, or true (2-bis d)
+            "TtTensorNonzero" => false,
             "TtTensorAny" => {
                 let (single, _): (Vec<_>, Vec<_>) = types.iter().partition(|(r, _)| *r == "TotSingle");
                 booleans(self, &single);
@@ -4312,6 +4467,22 @@ impl<'a> Lowerer<'a> {
                     return data_args.iter().fold(Vec::new(), |acc, a| broadcast(&acc, &self.shape_of(&a.value)));
                 }
                 let shape = data_args.first().map(|a| self.shape_of(&a.value)).unwrap_or_default();
+                // 2-bis d: the indexing functions whose result is not of the shape of `x`
+                let role = |name: &str| role_args.iter().find(|a| a.name.as_deref() == Some(name)).map(|a| &a.value);
+                match callee.as_str() {
+                    "gather" => return role("index").map(|e| self.shape_of(e)).unwrap_or_default(),
+                    "nonzero" => return vec![Dim::N(-1), Dim::N(shape.len() as i64)],
+                    "index_select" => {
+                        let mut out = shape.clone();
+                        if let Some(axis) = given("dim").and_then(|d| axis_of(d, shape.len()))
+                            && let Some(length) = role("index").and_then(|e| self.shape_of(e).first().cloned())
+                        {
+                            out[axis] = length;
+                        }
+                        return out;
+                    }
+                    _ => {}
+                }
                 // 2-bis d: `cat` along its axis, and the shape functions from their parameters as written
                 if callee == "cat" {
                     let axis = axis_of(given("dim").unwrap_or(1.0), shape.len());

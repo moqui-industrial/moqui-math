@@ -1,0 +1,11 @@
+definition Indexing : LinearAlgebra, Analysis
+  let A ∈ ℝ^{2×3}
+  let G, S ∈ ℝ^{2×2}
+  let u ∈ ℝ^3
+  a ≔ gather(A; dim = 2)
+  b ≔ scatter(A; dim = 2, index = G, src = S, value = 1)
+  c ≔ scatter_reduce(A; dim = 2, index = G, src = S)
+  d ≔ scatter_reduce(A; dim = 2, index = G, src = S, reduce = "max")
+  e ≔ index_fill(A; dim = 1, index = u)
+  f ≔ select_scatter(A; src = u, dim = 1, index = 0)
+  g ≔ scatter_add(A; index = G, src = S)

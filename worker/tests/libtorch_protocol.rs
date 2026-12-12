@@ -140,7 +140,7 @@ fn hello_offers_libtorch_with_its_operations() {
         } => {
             assert_eq!(engines, vec!["MmsmLibTorch".to_string()]);
             let ops = &capabilities["MmsmLibTorch"];
-            assert_eq!(ops.len(), 110, "{ops:?}");
+            assert_eq!(ops.len(), 123, "{ops:?}");
             assert!(ops.iter().any(|o| o == "TtAffine") && ops.iter().any(|o| o == "TtMultiHeadAttention"));
         }
         other => panic!("{other:?}"),

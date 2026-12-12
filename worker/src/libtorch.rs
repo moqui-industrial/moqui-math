@@ -125,6 +125,20 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorReflectionPad",
     "TtTensorReplicationPad",
     "TtTensorCircularPad",
+    // phase 3, 2-bis d: indexing (Language.md 8.4)
+    "TtTensorGather",
+    "TtTensorIndexSelect",
+    "TtTensorScatter",
+    "TtTensorScatterAdd",
+    "TtTensorScatterReduce",
+    "TtTensorIndexAdd",
+    "TtTensorIndexCopy",
+    "TtTensorIndexFill",
+    "TtTensorIndexPut",
+    "TtTensorSelectScatter",
+    "TtTensorSliceScatter",
+    "TtTensorDiagonalScatter",
+    "TtTensorNonzero",
 ];
 
 /// The 0-based axis of a parameter held 0-based, a negative one back from the last (Language.md 8.4, 2-bis c).
@@ -155,6 +169,25 @@ pub fn from_torch(t: &Tensor) -> Result<TensorData, TchError> {
     let mut data = vec![0.0; n];
     t.f_copy_data(&mut data, n)?;
     Ok(TensorData { shape, data })
+}
+
+/// The 0-based positions, as LibTorch takes them, of a tensor of indices that holds them 1-based: each a whole number
+/// from 1 to `length` (Language.md 8.4, 2-bis d).
+fn positions(t: &Tensor, length: i64) -> Result<Tensor, String> {
+    let values = t
+        .f_to_kind(Kind::Double)
+        .and_then(|x| x.f_reshape([-1]))
+        .and_then(|x| Vec::<f64>::try_from(&x).map_err(|e| TchError::Kind(e.to_string())))
+        .map_err(|e| e.to_string())?;
+    if let Some(bad) = values
+        .iter()
+        .find(|p| p.fract() != 0.0 || **p < 1.0 || **p > length as f64)
+    {
+        return Err(format!("the index {bad} is not a position from 1 to {length}"));
+    }
+    t.f_to_kind(Kind::Int64)
+        .and_then(|x| x.f_sub_scalar(1))
+        .map_err(|e| e.to_string())
 }
 
 fn shape(t: &Tensor) -> Vec<usize> {
@@ -700,6 +733,128 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 let mut out: Vec<i64> = lead.to_vec();
                 out.extend_from_slice(&padded.size()[2..]);
                 padded.f_reshape(&out[..]).map_err(lt)
+            }
+            // phase 3, 2-bis d: indexing (Language.md 8.4), the positions 1-based in the tensors of indices
+            "TtTensorGather"
+            | "TtTensorIndexSelect"
+            | "TtTensorScatter"
+            | "TtTensorScatterAdd"
+            | "TtTensorScatterReduce"
+            | "TtTensorIndexAdd"
+            | "TtTensorIndexCopy"
+            | "TtTensorIndexFill" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let index = self.operand(&need(Self::role(&ops, |r| r == "TotIndex").cloned(), "TotIndex")?)?;
+                let def = match op.as_str() {
+                    "TtTensorGather" => "GatherDim",
+                    "TtTensorScatter" | "TtTensorScatterAdd" | "TtTensorScatterReduce" => "ScatterDim",
+                    _ => "IndexDim",
+                };
+                let d = self
+                    .param(&ops, def)?
+                    .ok_or_else(|| shape_err(format!("the {def} is missing")))?;
+                let axis = axis_at(d, a.dim(), def).map_err(shape_err)?;
+                let at = positions(&index, a.size()[axis as usize]).map_err(shape_err)?;
+                let source = match Self::role(&ops, |r| r == "TotSource").cloned() {
+                    Some(o) => Some(self.operand(&o)?),
+                    None => None,
+                };
+                let source_of = |s: Option<Tensor>| s.ok_or_else(|| shape_err("the source is missing".into()));
+                match op.as_str() {
+                    "TtTensorGather" => a.f_gather(axis, &at, false),
+                    "TtTensorIndexSelect" => a.f_index_select(axis, &at.f_reshape([-1]).map_err(lt)?),
+                    "TtTensorIndexFill" => {
+                        let c = self.param(&ops, "IndexFillValue")?.unwrap_or(0.0);
+                        a.f_index_fill(axis, &at.f_reshape([-1]).map_err(lt)?, c)
+                    }
+                    "TtTensorIndexAdd" => a.f_index_add(axis, &at.f_reshape([-1]).map_err(lt)?, &source_of(source)?),
+                    "TtTensorIndexCopy" => a.f_index_copy(axis, &at.f_reshape([-1]).map_err(lt)?, &source_of(source)?),
+                    "TtTensorScatterReduce" => {
+                        let kind = ops.iter().find_map(|o| match &o.operand {
+                            Operand::Enum(k) if o.role == "TotEnumValue" => Some(k.clone()),
+                            _ => None,
+                        });
+                        let reduce = match kind.as_deref() {
+                            Some("SrkSum") => "sum",
+                            Some("SrkProd") => "prod",
+                            Some("SrkMean") => "mean",
+                            Some("SrkAmax") => "amax",
+                            Some("SrkAmin") => "amin",
+                            other => return Err(shape_err(format!("reduce {other:?} is not known"))),
+                        };
+                        let include = self.setting(&ops, id, &op, "ScatterIncludeSelf")? != 0.0;
+                        a.f_internal_scatter_reduce(axis, &at, &source_of(source)?, reduce, include)
+                    }
+                    _ => match (source, self.param(&ops, "ScatterValue")?) {
+                        (Some(s), _) if op == "TtTensorScatter" => a.f_scatter(axis, &at, &s),
+                        (Some(s), _) => a.f_scatter_add(axis, &at, &s),
+                        (None, Some(c)) if op == "TtTensorScatter" => a.f_scatter_value(axis, &at, c),
+                        (None, Some(c)) => at
+                            .f_ones_like()
+                            .and_then(|o| o.f_to_kind(self.kind))
+                            .and_then(|o| o.f_mul_scalar(c))
+                            .and_then(|s| a.f_scatter_add(axis, &at, &s)),
+                        (None, None) => return Err(shape_err("the source is missing".into())),
+                    },
+                }
+                .map_err(lt)
+            }
+            // V written (added) at the positions (I₁, …, Iₙ) of the first n axes, broadcast together
+            "TtTensorIndexPut" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let mut indices = Vec::new();
+                for (k, o) in ops.iter().filter(|o| o.role == "TotIndex").enumerate() {
+                    let t = self.operand(o)?;
+                    if k >= a.dim() {
+                        return Err(shape_err(format!(
+                            "more index tensors than the rank {} of the operand",
+                            a.dim()
+                        )));
+                    }
+                    indices.push(Some(positions(&t, a.size()[k]).map_err(shape_err)?));
+                }
+                let v = self.operand(&need(Self::role(&ops, |r| r == "TotSource").cloned(), "TotSource")?)?;
+                let add = self.setting(&ops, id, &op, "IndexPutAccumulate")? != 0.0;
+                a.f_index_put(&indices, &v, add).map_err(lt)
+            }
+            "TtTensorSelectScatter" | "TtTensorSliceScatter" | "TtTensorDiagonalScatter" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let s = self.operand(&need(Self::role(&ops, |r| r == "TotSource").cloned(), "TotSource")?)?;
+                let rank = a.dim();
+                let at = |def: &str, this: &Self| -> Result<i64, MathError> {
+                    axis_at(this.setting(&ops, id, &op, def)?, rank, def).map_err(shape_err)
+                };
+                match op.as_str() {
+                    "TtTensorSelectScatter" => {
+                        let axis = at("SelectDim", self)?;
+                        let p = self.setting(&ops, id, &op, "SelectIndex")? as i64;
+                        if p >= a.size()[axis as usize] {
+                            return Err(shape_err(format!("position {} is outside axis {}", p + 1, axis + 1)));
+                        }
+                        a.f_select_scatter(&s, axis, p)
+                    }
+                    "TtTensorSliceScatter" => {
+                        let axis = at("SliceDim", self)?;
+                        let start = self.setting(&ops, id, &op, "SliceStart")? as i64;
+                        let end = self.param(&ops, "SliceEnd")?.map(|e| e as i64);
+                        let step = (self.setting(&ops, id, &op, "SliceStep")? as i64).max(1);
+                        a.f_slice_scatter(&s, axis, Some(start), end, step)
+                    }
+                    _ => {
+                        let o = self.setting(&ops, id, &op, "DiagonalOffset")? as i64;
+                        let (d1, d2) = (at("DiagonalDim1", self)?, at("DiagonalDim2", self)?);
+                        a.f_diagonal_scatter(&s, o, d1, d2)
+                    }
+                }
+                .map_err(lt)
+            }
+            // the 1-based positions of the elements that are not 0, one row each
+            "TtTensorNonzero" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                a.f_nonzero()
+                    .and_then(|t| t.f_add_scalar(1))
+                    .and_then(|t| t.f_to_kind(self.kind))
+                    .map_err(lt)
             }
             "TtTensorConcat" => {
                 let mut items = Vec::new();
@@ -1609,6 +1764,36 @@ model booleans ≔ BooleanOps solved by Direct
 model shapes ≔ ShapeOps solved by Direct
 ";
 
+    const INDEX_OPS: &str = "definition IndexOps \"Indexing of 2-bis d\" : DeepLearningModel, Inference
+
+  let A, Y ∈ ℝ^{2×3},  S, G, H ∈ ℝ^{2×2},  J, B ∈ ℝ^{1×3},  p, u ∈ ℝ^3,  q ∈ ℝ^1,  r, c, w ∈ ℝ^2
+
+  g₁ ≔ gather(A; dim = 2, index = G)
+  g₂ ≔ gather(A; dim = 1, index = J)
+  i₁ ≔ index_select(A; dim = 2, index = p)
+  s₁ ≔ scatter(A; dim = 2, index = H, src = S)
+  s₂ ≔ scatter(A; dim = 2, index = H, value = 9)
+  s₃ ≔ scatter_add(A; dim = 2, index = G, src = S)
+  s₄ ≔ scatter_reduce(A; dim = 2, index = G, src = S, reduce = \"amax\")
+  s₅ ≔ scatter_reduce(A; dim = 2, index = G, src = S, reduce = \"mean\", include_self = 0)
+  s₆ ≔ scatter_reduce(A; dim = 2, index = G, src = S, reduce = \"prod\")
+  s₇ ≔ scatter_reduce(A; dim = 2, index = G, src = S, reduce = \"sum\")
+  s₈ ≔ scatter_reduce(A; dim = 2, index = G, src = S, reduce = \"amin\", include_self = 0)
+  a₁ ≔ index_add(A; dim = 1, index = q, src = B)
+  a₂ ≔ index_copy(A; dim = 1, index = q, src = B)
+  a₃ ≔ index_fill(A; dim = 2, index = p, value = 0.5)
+  a₄ ≔ index_put(A; indices = (r, c), values = w)
+  a₅ ≔ index_put(A; indices = (r, c), values = w, accumulate = 1)
+  a₆ ≔ index_put(A; indices = q, values = B)
+  c₁ ≔ select_scatter(A; src = u, dim = 1, index = 2)
+  c₂ ≔ slice_scatter(A; src = S, dim = 2, start = 1, end = 3, step = 2)
+  c₃ ≔ diagonal_scatter(A; src = w, offset = 1)
+  n₁ ≔ nonzero(Y)
+  n₂ ≔ nonzero(A > 0)
+
+model indexing ≔ IndexOps solved by Direct
+";
+
     const REDUCTION_OPS: &str =
         "definition ReductionOps \"Reductions and sorting of 2-bis c\" : DeepLearningModel, Inference
 
@@ -1719,6 +1904,25 @@ model heads ≔ HeadOps solved by Direct
                 ("B", values(&[1, 3], 24, false)),
                 ("T", values(&[2, 3, 4], 25, false)),
                 ("v", values(&[4], 26, false)),
+            ]),
+        ));
+        let fixed = |shape: Vec<usize>, data: &[f64]| TensorData::new(shape, data.to_vec()).unwrap();
+        seen.extend(parity(
+            INDEX_OPS,
+            &inputs(vec![
+                ("A", values(&[2, 3], 27, false)),
+                ("Y", fixed(vec![2, 3], &[0.0, 3.0, 0.0, 5.0, 0.0, 0.0])),
+                ("S", values(&[2, 2], 28, false)),
+                ("G", fixed(vec![2, 2], &[3.0, 1.0, 2.0, 2.0])),
+                ("H", fixed(vec![2, 2], &[3.0, 1.0, 2.0, 1.0])),
+                ("J", fixed(vec![1, 3], &[2.0, 1.0, 2.0])),
+                ("B", values(&[1, 3], 29, false)),
+                ("p", fixed(vec![3], &[3.0, 1.0, 3.0])),
+                ("u", values(&[3], 30, false)),
+                ("q", fixed(vec![1], &[2.0])),
+                ("r", fixed(vec![2], &[1.0, 2.0])),
+                ("c", fixed(vec![2], &[3.0, 1.0])),
+                ("w", values(&[2], 31, false)),
             ]),
         ));
         seen.extend(parity(

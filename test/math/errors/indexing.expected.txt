@@ -1,0 +1,7 @@
+M024 5:3 `gather` needs `index`, as `gather(x; dim = 1, index = I)`
+M024 6:3 `scatter` writes `src = S` or `value = c`, not both
+M024 7:3 `scatter_reduce` needs `reduce`, as `scatter_reduce(x; dim = 1, index = I, src = S, reduce = "sum")`
+M006 8:54 `reduce` of `scatter_reduce` is "sum", "prod", "mean", "amax" or "amin"
+M007 9:3 `index_fill` needs `value`, as `index_fill(x; dim = 1, index = v, value = 0)`
+M007 10:43 `index = 0` in `select_scatter` is a position, a whole number from 1 to the length of the axis
+M007 11:3 `scatter_add` needs `dim`, as `scatter_add(x; dim = 1, index = I, src = S)`

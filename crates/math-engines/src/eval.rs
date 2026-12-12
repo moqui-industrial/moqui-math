@@ -829,6 +829,65 @@ fn remap<T: Elem>(
     Tens { shape, data }
 }
 
+/// The index of element `n` of a row-major tensor of `shape`.
+fn unravel(n: usize, shape: &[usize]) -> Vec<usize> {
+    strides(shape).iter().zip(shape).map(|(s, d)| n / s % d).collect()
+}
+
+/// The place in the row-major data of `shape` of the element at `index`.
+fn ravel(index: &[usize], shape: &[usize]) -> usize {
+    index.iter().zip(strides(shape)).map(|(i, s)| i * s).sum()
+}
+
+/// The index of `t` (of `shape`) that an output index reads when `t` is broadcast to it: aligned on the last axes,
+/// an axis of length 1 read at 0.
+fn broadcast_at(index: &[usize], shape: &[usize]) -> Vec<usize> {
+    let lead = index.len() - shape.len();
+    shape
+        .iter()
+        .enumerate()
+        .map(|(k, n)| if *n == 1 { 0 } else { index[lead + k] })
+        .collect()
+}
+
+/// The broadcast shape of `shapes`, when they fit.
+fn broadcast_all(shapes: &[&[usize]]) -> Result<Vec<usize>, Text> {
+    let rank = shapes.iter().map(|s| s.len()).max().unwrap_or(0);
+    let mut out = vec![1; rank];
+    for s in shapes {
+        for (k, n) in s.iter().enumerate() {
+            let o = &mut out[rank - s.len() + k];
+            match (*o, *n) {
+                (a, b) if a == b || b == 1 => {}
+                (1, b) => *o = b,
+                _ => {
+                    return Err(text!(
+                        "shapes ${shapes} do not broadcast together",
+                        shapes = format!("{shapes:?}")
+                    ));
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The 0-based positions a tensor of indices holds 1-based, each a whole number from 1 to `length` (Language.md 8.4,
+/// 2-bis d).
+fn positions<T: Elem>(t: &Tens<T>, length: usize) -> Result<Vec<usize>, Text> {
+    t.data
+        .iter()
+        .map(|x| match x.primal() {
+            Some(p) if p.fract() == 0.0 && p >= 1.0 && p <= length as f64 => Ok(p as usize - 1),
+            p => Err(text!(
+                "the index ${index} is not a position from 1 to ${length}",
+                index = p.map_or("an expression of the unknowns".to_string(), |p| p.to_string()),
+                length
+            )),
+        })
+        .collect()
+}
+
 /// `cat(a, b, …; dim = k)`: the operands one after another along `axis` (Language.md 8.4, 2-bis d).
 fn concat_along<T: Elem>(items: &[Tens<T>], axis: usize) -> Result<Tens<T>, Text> {
     let first = &items[0];
@@ -1259,6 +1318,20 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorReflectionPad",
     "TtTensorReplicationPad",
     "TtTensorCircularPad",
+    // phase 3, 2-bis d: indexing (Language.md 8.4)
+    "TtTensorGather",
+    "TtTensorIndexSelect",
+    "TtTensorScatter",
+    "TtTensorScatterAdd",
+    "TtTensorScatterReduce",
+    "TtTensorIndexAdd",
+    "TtTensorIndexCopy",
+    "TtTensorIndexFill",
+    "TtTensorIndexPut",
+    "TtTensorSelectScatter",
+    "TtTensorSliceScatter",
+    "TtTensorDiagonalScatter",
+    "TtTensorNonzero",
 ];
 
 /// The linear algebra an engine lends to the walk (Language.md 8.4): `TtTensorSolve` (A, B), `TtMatrixInverse` and
@@ -1972,6 +2045,348 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     },
                     || T::constant(value),
                 ))
+            }
+            // phase 3, 2-bis d: indexing (Language.md 8.4), the positions 1-based in the tensors of indices
+            "TtTensorGather"
+            | "TtTensorIndexSelect"
+            | "TtTensorScatter"
+            | "TtTensorScatterAdd"
+            | "TtTensorScatterReduce"
+            | "TtTensorIndexAdd"
+            | "TtTensorIndexCopy"
+            | "TtTensorIndexFill" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let index = self.operand(&need(ops.iter().find(|o| o.role == "TotIndex").cloned(), "TotIndex")?)?;
+                let def = match ttype.as_str() {
+                    "TtTensorGather" => "GatherDim",
+                    "TtTensorScatter" | "TtTensorScatterAdd" | "TtTensorScatterReduce" => "ScatterDim",
+                    _ => "IndexDim",
+                };
+                let d = self
+                    .param(&ops, def)?
+                    .ok_or_else(|| shape(text!("the ${parameter} is missing", parameter = def)))?;
+                let axis = axis_at(d, a.shape.len(), def).map_err(shape)?;
+                let pos = positions(&index, a.shape[axis]).map_err(shape)?;
+                let source = match ops.iter().find(|o| o.role == "TotSource").cloned() {
+                    Some(o) => Some(self.operand(&o)?),
+                    None => None,
+                };
+                let wrong = |what: &str| {
+                    shape(text!(
+                        "the ${what} of shape ${given} does not fit an operand of shape ${shape} along axis ${axis}",
+                        what,
+                        given = format!("{:?}", index.shape),
+                        shape = format!("{:?}", a.shape),
+                        axis = axis + 1
+                    ))
+                };
+                match ttype.as_str() {
+                    // the elements along the axis, of the shape of the index, as torch.gather
+                    "TtTensorGather" => {
+                        let fits = index.shape.len() == a.shape.len()
+                            && index
+                                .shape
+                                .iter()
+                                .zip(&a.shape)
+                                .enumerate()
+                                .all(|(k, (i, n))| k == axis || i <= n);
+                        if !fits {
+                            return Err(wrong("index"));
+                        }
+                        let data = (0..index.data.len())
+                            .map(|n| {
+                                let mut at = unravel(n, &index.shape);
+                                at[axis] = pos[n];
+                                a.data[ravel(&at, &a.shape)].clone()
+                            })
+                            .collect();
+                        Ok(Tens {
+                            shape: index.shape.clone(),
+                            data,
+                        })
+                    }
+                    "TtTensorIndexSelect" => {
+                        if index.shape.len() > 1 {
+                            return Err(wrong("index"));
+                        }
+                        let mut to = a.shape.clone();
+                        to[axis] = pos.len();
+                        Ok(remap(
+                            &a,
+                            to,
+                            |out| {
+                                let mut at = out.to_vec();
+                                at[axis] = pos[out[axis]];
+                                Some(at)
+                            },
+                            || T::constant(0.0),
+                        ))
+                    }
+                    "TtTensorIndexFill" => {
+                        let c = T::constant(self.param(&ops, "IndexFillValue")?.unwrap_or(0.0));
+                        let mut out = a.clone();
+                        for (n, x) in out.data.iter_mut().enumerate() {
+                            if pos.contains(&unravel(n, &a.shape)[axis]) {
+                                *x = c.clone();
+                            }
+                        }
+                        Ok(out)
+                    }
+                    // the slice j of the source added to (written in) the slice of position j
+                    "TtTensorIndexAdd" | "TtTensorIndexCopy" => {
+                        let s = source.ok_or_else(|| shape(text!("the source is missing")))?;
+                        let mut want = a.shape.clone();
+                        want[axis] = pos.len();
+                        if index.shape.len() > 1 || s.shape != want {
+                            return Err(wrong("source"));
+                        }
+                        let mut out = a.clone();
+                        for (n, v) in s.data.iter().enumerate() {
+                            let mut at = unravel(n, &s.shape);
+                            at[axis] = pos[at[axis]];
+                            let t = ravel(&at, &a.shape);
+                            out.data[t] = if ttype == "TtTensorIndexAdd" {
+                                out.data[t].add(v).map_err(shape)?
+                            } else {
+                                v.clone()
+                            };
+                        }
+                        Ok(out)
+                    }
+                    // scatter, scatter_add, scatter_reduce: the element n of the source goes to the place of
+                    // index n with its position on the axis
+                    _ => {
+                        let fits = |t: &[usize]| {
+                            t.len() == index.shape.len() && index.shape.iter().zip(t).all(|(i, n)| i <= n)
+                        };
+                        let mut within = a.shape.clone();
+                        within[axis] = usize::MAX;
+                        if !fits(&within) || source.as_ref().is_some_and(|s| !fits(&s.shape)) {
+                            return Err(wrong("index"));
+                        }
+                        let value = self.param(&ops, "ScatterValue")?;
+                        let mut out = a.clone();
+                        let kind = ops.iter().find_map(|o| match &o.operand {
+                            Operand::Enum(k) if o.role == "TotEnumValue" => Some(k.clone()),
+                            _ => None,
+                        });
+                        let include = ttype != "TtTensorScatterReduce"
+                            || self.setting(&ops, "ScatterIncludeSelf", &ttype, id)? != 0.0;
+                        let mut groups: BTreeMap<usize, Vec<T>> = BTreeMap::new();
+                        for (n, p) in pos.iter().enumerate() {
+                            let mut at = unravel(n, &index.shape);
+                            let v = match (&source, value) {
+                                (Some(s), _) => s.data[ravel(&at, &s.shape)].clone(),
+                                (None, Some(c)) => T::constant(c),
+                                (None, None) => return Err(shape(text!("the source is missing"))),
+                            };
+                            at[axis] = *p;
+                            let t = ravel(&at, &a.shape);
+                            match ttype.as_str() {
+                                "TtTensorScatter" => out.data[t] = v,
+                                "TtTensorScatterAdd" => out.data[t] = out.data[t].add(&v).map_err(shape)?,
+                                _ => groups
+                                    .entry(t)
+                                    .or_insert_with(|| if include { vec![a.data[t].clone()] } else { Vec::new() })
+                                    .push(v),
+                            }
+                        }
+                        for (t, items) in groups {
+                            let n = T::constant(items.len() as f64);
+                            out.data[t] = match kind.as_deref() {
+                                Some("SrkSum") => sum_of(items.into_iter().map(Ok)),
+                                Some("SrkMean") => sum_of(items.into_iter().map(Ok)).and_then(|s| s.div(&n)),
+                                Some("SrkProd") => items.iter().skip(1).try_fold(items[0].clone(), |acc, x| acc.mul(x)),
+                                Some("SrkAmax") => pick(&items, true),
+                                Some("SrkAmin") => pick(&items, false),
+                                other => Err(text!("reduce ${kind} is not known", kind = format!("{other:?}"))),
+                            }
+                            .map_err(shape)?;
+                        }
+                        Ok(out)
+                    }
+                }
+            }
+            // V written (added) at the positions (I₁, …, Iₙ) of the first n axes, broadcast together
+            "TtTensorIndexPut" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let mut indices = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotIndex") {
+                    indices.push(self.operand(o)?);
+                }
+                let v = self.operand(&need(ops.iter().find(|o| o.role == "TotSource").cloned(), "TotSource")?)?;
+                if indices.is_empty() || indices.len() > a.shape.len() {
+                    return Err(shape(text!(
+                        "${count} index tensors for an operand of rank ${rank}",
+                        count = indices.len(),
+                        rank = a.shape.len()
+                    )));
+                }
+                let pos = indices
+                    .iter()
+                    .enumerate()
+                    .map(|(k, t)| positions(t, a.shape[k]))
+                    .collect::<Result<Vec<_>, Text>>()
+                    .map_err(shape)?;
+                let shapes: Vec<&[usize]> = indices.iter().map(|t| t.shape.as_slice()).collect();
+                let b = broadcast_all(&shapes).map_err(shape)?;
+                let trailing = a.shape[indices.len()..].to_vec();
+                let full = [b.clone(), trailing.clone()].concat();
+                if broadcast_all(&[&full, &v.shape]).map_err(shape)? != full {
+                    return Err(shape(text!(
+                        "values of shape ${given} do not broadcast to ${shape}",
+                        given = format!("{:?}", v.shape),
+                        shape = format!("{full:?}")
+                    )));
+                }
+                let add = self.setting(&ops, "IndexPutAccumulate", &ttype, id)? != 0.0;
+                let mut out = a.clone();
+                for n in 0..full.iter().product::<usize>() {
+                    let at = unravel(n, &full);
+                    let (lead, rest) = at.split_at(b.len());
+                    let mut target: Vec<usize> = pos
+                        .iter()
+                        .zip(&indices)
+                        .map(|(p, t)| p[ravel(&broadcast_at(lead, &t.shape), &t.shape)])
+                        .collect();
+                    target.extend_from_slice(rest);
+                    let t = ravel(&target, &a.shape);
+                    let x = v.data[ravel(&broadcast_at(&at, &v.shape), &v.shape)].clone();
+                    out.data[t] = if add { out.data[t].add(&x).map_err(shape)? } else { x };
+                }
+                Ok(out)
+            }
+            "TtTensorSelectScatter" | "TtTensorSliceScatter" | "TtTensorDiagonalScatter" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let s = self.operand(&need(ops.iter().find(|o| o.role == "TotSource").cloned(), "TotSource")?)?;
+                let rank = a.shape.len();
+                // the place in `a` of each element of the source
+                let (want, place): (Vec<usize>, Box<dyn Fn(&[usize]) -> Vec<usize>>) = match ttype.as_str() {
+                    "TtTensorSelectScatter" => {
+                        let d = self.setting(&ops, "SelectDim", &ttype, id)?;
+                        let axis = axis_at(d, rank, "SelectDim").map_err(shape)?;
+                        let p = self.setting(&ops, "SelectIndex", &ttype, id)? as usize;
+                        if p >= a.shape[axis] {
+                            return Err(shape(text!(
+                                "position ${position} is outside axis ${axis}",
+                                position = p + 1,
+                                axis = axis + 1
+                            )));
+                        }
+                        let mut want = a.shape.clone();
+                        want.remove(axis);
+                        (
+                            want,
+                            Box::new(move |i: &[usize]| {
+                                let mut at = i.to_vec();
+                                at.insert(axis, p);
+                                at
+                            }),
+                        )
+                    }
+                    "TtTensorSliceScatter" => {
+                        let d = self.setting(&ops, "SliceDim", &ttype, id)?;
+                        let axis = axis_at(d, rank, "SliceDim").map_err(shape)?;
+                        let start = self.setting(&ops, "SliceStart", &ttype, id)? as usize;
+                        let end = self.param(&ops, "SliceEnd")?.map_or(a.shape[axis], |e| e as usize);
+                        let step = self.setting(&ops, "SliceStep", &ttype, id)?.max(1.0) as usize;
+                        if start >= end || end > a.shape[axis] {
+                            return Err(shape(text!(
+                                "the range ${start} to ${end} is outside axis ${axis}, of length ${length}",
+                                start = start + 1,
+                                end,
+                                axis = axis + 1,
+                                length = a.shape[axis]
+                            )));
+                        }
+                        let mut want = a.shape.clone();
+                        want[axis] = (end - start).div_ceil(step);
+                        (
+                            want,
+                            Box::new(move |i: &[usize]| {
+                                let mut at = i.to_vec();
+                                at[axis] = start + i[axis] * step;
+                                at
+                            }),
+                        )
+                    }
+                    _ => {
+                        let o = self.setting(&ops, "DiagonalOffset", &ttype, id)? as i64;
+                        let d1 = axis_at(self.setting(&ops, "DiagonalDim1", &ttype, id)?, rank, "DiagonalDim1")
+                            .map_err(shape)?;
+                        let d2 = axis_at(self.setting(&ops, "DiagonalDim2", &ttype, id)?, rank, "DiagonalDim2")
+                            .map_err(shape)?;
+                        if d1 == d2 {
+                            return Err(shape(text!(
+                                "the two axes of a diagonal are one, ${axis}",
+                                axis = d1 + 1
+                            )));
+                        }
+                        let (n1, n2) = (a.shape[d1] as i64, a.shape[d2] as i64);
+                        let length = if o >= 0 { n1.min(n2 - o) } else { (n1 + o).min(n2) }.max(0) as usize;
+                        let mut want: Vec<usize> = a
+                            .shape
+                            .iter()
+                            .enumerate()
+                            .filter(|(k, _)| *k != d1 && *k != d2)
+                            .map(|(_, n)| *n)
+                            .collect();
+                        want.push(length);
+                        (
+                            want,
+                            Box::new(move |i: &[usize]| {
+                                let (rest, k) = i.split_at(i.len() - 1);
+                                let k = k[0] as i64;
+                                let mut rest = rest.iter();
+                                (0..rank)
+                                    .map(|axis| match axis {
+                                        _ if axis == d1 => (k + (-o).max(0)) as usize,
+                                        _ if axis == d2 => (k + o.max(0)) as usize,
+                                        _ => *rest.next().unwrap_or(&0),
+                                    })
+                                    .collect()
+                            }),
+                        )
+                    }
+                };
+                if s.shape != want {
+                    return Err(shape(text!(
+                        "a source of shape ${given} where ${wanted} goes",
+                        given = format!("{:?}", s.shape),
+                        wanted = format!("{want:?}")
+                    )));
+                }
+                let mut out = a.clone();
+                for (n, v) in s.data.iter().enumerate() {
+                    let t = ravel(&place(&unravel(n, &s.shape)), &a.shape);
+                    out.data[t] = v.clone();
+                }
+                Ok(out)
+            }
+            // the 1-based positions of the elements that are not 0, one row each
+            "TtTensorNonzero" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let mut data = Vec::new();
+                for (n, x) in a.data.iter().enumerate() {
+                    let v = x
+                        .primal()
+                        .ok_or_else(|| shape(text!("nonzero of an expression of the unknowns")))?;
+                    if v != 0.0 {
+                        data.extend(unravel(n, &a.shape).iter().map(|i| T::constant(*i as f64 + 1.0)));
+                    }
+                }
+                let rank = a.shape.len();
+                Ok(Tens {
+                    shape: vec![
+                        if rank == 0 {
+                            usize::from(!data.is_empty())
+                        } else {
+                            data.len() / rank
+                        },
+                        rank,
+                    ],
+                    data,
+                })
             }
             "TtTensorSplit" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;

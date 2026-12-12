@@ -559,6 +559,38 @@ attributes, and comments, do not count).
     (derivative 0).
   - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`). A tuple
     `(a, b, …)` stays the `TtTensorConcat` of scalars and vectors, without `CatDim` (§8.4).
+- **Indexing** (phase 3, 2-bis d). Functions that read or write `x` at positions held in a tensor of indices.
+  A position is 1-based, as every index of the text (D12): the tensors of indices hold 1 to the length of the
+  axis (an index that is not a whole number in it is an error at the run, `E014`), and an engine passes them less
+  one to torch. `argmax` and `argmin` give such positions (2-bis c), so `gather(x; dim = 2, index = argmax(y; dim = 2, keepdim = 1))`
+  needs no correction. The operand `x` is the first, `TotSingle`; the others are given by role after `;`:
+
+  | Written | Record (operands, parameters) | Result |
+  |---|---|---|
+  | `gather(x; dim = k, index = I)` | `TtTensorGather` (`TotIndex`; `GatherDim`) | of the shape of `I`: the element of `x` whose position on axis k is the one in `I`, the others its own |
+  | `index_select(x; dim = k, index = v)` | `TtTensorIndexSelect` (`TotIndex`; `IndexDim`) | `x` with the slices of axis k at the positions of the vector `v`, in their order (repeats allowed) |
+  | `scatter(x; dim = k, index = I, src = S)` | `TtTensorScatter` (`TotIndex`, `TotSource`; `ScatterDim`) | `x` with the elements of `S` written at the positions of `I` on axis k (`I` and `S` of one shape); with `value = c` instead of `src`, `c` written there (`ScatterValue`) |
+  | `scatter_add(x; dim = k, index = I, src = S)` | `TtTensorScatterAdd` (as `scatter`) | the same, the elements of `S` added; a position given twice adds both |
+  | `scatter_reduce(x; dim = k, index = I, src = S, reduce = "r", include_self = 1)` | `TtTensorScatterReduce` (as `scatter`, `TotEnumValue` of `ScatterReduceKind`; `ScatterIncludeSelf` 1) | the elements of `S` at a position, with the one of `x` when `include_self = 1`, reduced by `"r"`: `"sum"`, `"prod"`, `"mean"`, `"amax"` or `"amin"`, a string as in torch |
+  | `index_add(x; dim = k, index = v, src = S)` | `TtTensorIndexAdd` (`TotIndex`, `TotSource`; `IndexDim`) | `x` with the slice j of `S` added to the slice `vⱼ` of axis k |
+  | `index_copy(x; dim = k, index = v, src = S)` | `TtTensorIndexCopy` (as `index_add`) | the same, written instead of added |
+  | `index_fill(x; dim = k, index = v, value = c)` | `TtTensorIndexFill` (`TotIndex`; `IndexDim`, `IndexFillValue`) | `x` with `c` in the slices of axis k at the positions of `v` |
+  | `index_put(x; indices = (I₁, …, Iₙ), values = V, accumulate = 0)` | `TtTensorIndexPut` (`TotIndex` per axis in order, `TotSource`; `IndexPutAccumulate` 0) | `x` with `V` written (added with `accumulate = 1`) at the positions (I₁, …, Iₙ) of its first n axes, the index tensors broadcast together and `V` to them |
+  | `select_scatter(x; src = S, dim = k, index = p)` | `TtTensorSelectScatter` (`TotSource`; `SelectDim`, `SelectIndex`) | `x` with `S` as its slice p of axis k (`S` the shape of `x` without axis k) |
+  | `slice_scatter(x; src = S, dim = k, start = a, end = b, step = s)` | `TtTensorSliceScatter` (`TotSource`; `SliceDim`, `SliceStart` 1, `SliceEnd`, `SliceStep` 1) | `x` with `S` as its elements a, a + s, … up to b (included, as `x[a:b]`) of axis k; b is the last when left out |
+  | `diagonal_scatter(x; src = s, offset = o, dim1 = i, dim2 = j)` | `TtTensorDiagonalScatter` (`TotSource`; `DiagonalOffset` 0, `DiagonalDim1` 1, `DiagonalDim2` 2) | `x` with `s` as its diagonal o (above the main one for o > 0) of the axes i and j |
+  | `nonzero(x)` | `TtTensorNonzero` | the positions of the elements of `x` that are not 0 (true for a boolean), one row each in row-major order: n × rank, n known at the run |
+
+  - `src` and `values` are the same role, `TotSource` (`values` as torch names it in `index_put`); `index` and
+    `indices` are `TotIndex`. A missing role or parameter that the function needs, a role of another function,
+    `src` and `value` together, or an axis it does not have is `M007` (an axis) or `M024` (a role).
+  - The positions of `select_scatter` and `slice_scatter` (`index`, `start`, `end`) are whole numbers from 1 to the
+    length of the axis, as written, and held 0-based with `end` excluded (`index = p` → p − 1, `start = a` → a − 1,
+    `end = b` → b); 0 or a negative one is `M007`. `dim1` and `dim2` are axes as `dim`.
+  - `nonzero` gives whole numbers; a tensor of indices is not differentiated (its derivative is 0). The values move
+    with their derivative; `scatter_reduce` with `amax` or `amin` has the derivative of the element it picks at the
+    point, with `mean` the one of the mean.
+  - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`).
 - `s ≔ reshape(e)` is `TtTensorReshape` with `e` as `TotSingle` and `s`'s record as its result (`resultTensorId`,
   `resultMatrixId`, `resultVectorId`): the shape is the result's. `permute(e; axes = (a₁, …, aₙ))` is
   `TtTensorPermute` with `e` as `TotSingle` and one `TotParameter` of `PermuteAxis` per axis, in order, 0-based

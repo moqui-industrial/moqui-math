@@ -2390,6 +2390,128 @@ model shapes ≔ Shapes
     }
 }
 
+/// Phase 3, 2-bis d: every indexing function on A = ((1, 2, 3), (4, 5, 6)), the positions 1-based, against values
+/// worked out by hand.
+#[test]
+fn reference_indexing_functions() {
+    let src = "definition Indexing : LinearAlgebra, Analysis
+
+  let A, Z, Y ∈ ℝ^{2×3}
+  let S, G, H ∈ ℝ^{2×2}
+  let J, B ∈ ℝ^{1×3}
+  let p, u ∈ ℝ^3
+  let q ∈ ℝ^1
+  let r, c, w ∈ ℝ^2
+
+  g₁ ≔ gather(A; dim = 2, index = G)
+  g₂ ≔ gather(A; dim = 1, index = J)
+  i₁ ≔ index_select(A; dim = 2, index = p)
+  s₁ ≔ scatter(Z; dim = 2, index = H, src = S)
+  s₂ ≔ scatter(A; dim = 2, index = H, value = 9)
+  s₃ ≔ scatter_add(A; dim = 2, index = G, src = S)
+  s₄ ≔ scatter_reduce(A; dim = 2, index = G, src = S, reduce = \"amax\")
+  s₅ ≔ scatter_reduce(A; dim = 2, index = G, src = S, reduce = \"mean\", include_self = 0)
+  s₆ ≔ scatter_reduce(A; dim = 2, index = G, src = S, reduce = \"prod\")
+  a₁ ≔ index_add(A; dim = 1, index = q, src = B)
+  a₂ ≔ index_copy(A; dim = 1, index = q, src = B)
+  a₃ ≔ index_fill(A; dim = 2, index = p, value = 0)
+  a₄ ≔ index_put(A; indices = (r, c), values = w)
+  a₅ ≔ index_put(A; indices = (r, c), values = w, accumulate = 1)
+  a₆ ≔ index_put(A; indices = q, values = B)
+  c₁ ≔ select_scatter(A; src = u, dim = 1, index = 2)
+  c₂ ≔ slice_scatter(A; src = S, dim = 2, start = 1, end = 3, step = 2)
+  c₃ ≔ diagonal_scatter(A; src = w, offset = 1)
+  n₁ ≔ nonzero(Y)
+  n₂ ≔ nonzero(A > 4)
+
+model indexing ≔ Indexing
+";
+    let inputs = tensor_inputs(&[
+        ("A", vec![2, 3], vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
+        ("Z", vec![2, 3], vec![0.0; 6]),
+        ("Y", vec![2, 3], vec![0.0, 3.0, 0.0, 5.0, 0.0, 0.0]),
+        ("S", vec![2, 2], vec![10.0, 20.0, 30.0, 40.0]),
+        ("G", vec![2, 2], vec![3.0, 1.0, 2.0, 2.0]),
+        ("H", vec![2, 2], vec![3.0, 1.0, 2.0, 1.0]),
+        ("J", vec![1, 3], vec![2.0, 1.0, 2.0]),
+        ("B", vec![1, 3], vec![7.0, 8.0, 9.0]),
+        ("p", vec![3], vec![3.0, 1.0, 3.0]),
+        ("u", vec![3], vec![7.0, 8.0, 9.0]),
+        ("q", vec![1], vec![2.0]),
+        ("r", vec![2], vec![1.0, 2.0]),
+        ("c", vec![2], vec![3.0, 1.0]),
+        ("w", vec![2], vec![70.0, 80.0]),
+    ]);
+    let expected: Vec<(&str, Vec<usize>, Vec<f64>)> = vec![
+        ("g₁", vec![2, 2], vec![3.0, 1.0, 5.0, 5.0]),
+        ("g₂", vec![1, 3], vec![4.0, 2.0, 6.0]),
+        ("i₁", vec![2, 3], vec![3.0, 1.0, 3.0, 6.0, 4.0, 6.0]),
+        ("s₁", vec![2, 3], vec![20.0, 0.0, 10.0, 40.0, 30.0, 0.0]),
+        ("s₂", vec![2, 3], vec![9.0, 2.0, 9.0, 9.0, 9.0, 6.0]),
+        ("s₃", vec![2, 3], vec![21.0, 2.0, 13.0, 4.0, 75.0, 6.0]),
+        ("s₄", vec![2, 3], vec![20.0, 2.0, 10.0, 4.0, 40.0, 6.0]),
+        ("s₅", vec![2, 3], vec![20.0, 2.0, 10.0, 4.0, 35.0, 6.0]),
+        ("s₆", vec![2, 3], vec![20.0, 2.0, 30.0, 4.0, 6000.0, 6.0]),
+        ("a₁", vec![2, 3], vec![1.0, 2.0, 3.0, 11.0, 13.0, 15.0]),
+        ("a₂", vec![2, 3], vec![1.0, 2.0, 3.0, 7.0, 8.0, 9.0]),
+        ("a₃", vec![2, 3], vec![0.0, 2.0, 0.0, 0.0, 5.0, 0.0]),
+        ("a₄", vec![2, 3], vec![1.0, 2.0, 70.0, 80.0, 5.0, 6.0]),
+        ("a₅", vec![2, 3], vec![1.0, 2.0, 73.0, 84.0, 5.0, 6.0]),
+        ("a₆", vec![2, 3], vec![1.0, 2.0, 3.0, 7.0, 8.0, 9.0]),
+        ("c₁", vec![2, 3], vec![1.0, 2.0, 3.0, 7.0, 8.0, 9.0]),
+        ("c₂", vec![2, 3], vec![10.0, 2.0, 20.0, 30.0, 5.0, 40.0]),
+        ("c₃", vec![2, 3], vec![1.0, 70.0, 3.0, 4.0, 5.0, 80.0]),
+        ("n₁", vec![2, 2], vec![1.0, 2.0, 2.0, 1.0]),
+        ("n₂", vec![2, 2], vec![2.0, 2.0, 2.0, 3.0]),
+    ];
+    let names: Vec<&str> = expected.iter().map(|(n, _, _)| *n).collect();
+    let out = run_on("MmsmReference", src, inputs, &names).unwrap();
+    for (name, shape, want) in expected {
+        let got = &out.tensors[name];
+        assert!(
+            got.shape == shape
+                && got.data.len() == want.len()
+                && got.data.iter().zip(&want).all(|(g, w)| (g - w).abs() < 1e-12),
+            "{name}: {got:?} ≠ {shape:?} {want:?}"
+        );
+    }
+    // a position outside its axis is an error at the run
+    let err = run_on(
+        "MmsmReference",
+        "definition M : LinearAlgebra, Analysis\n  let v ∈ ℝ^3,  k ∈ ℝ^2\n  g ≔ index_select(v; dim = 1, index = k)\nmodel m ≔ M\n  where v = (1, 2, 3),  k = (1, 4)\n",
+        Inputs::default(),
+        &["g"],
+    )
+    .unwrap_err();
+    assert_eq!(err.code, Some("E014"), "{err:?}");
+}
+
+/// Phase 3, 2-bis d: the derivative follows the values through gather, index_select, scatter_add and slice_scatter;
+/// the tensors of indices are data. The fit is exact at x = (1, 2, 3).
+#[test]
+fn argmin_through_indexing_functions() {
+    let src = "definition Fit : Nlp, Optimisation
+
+  let k, t, s ∈ ℝ^3
+  let m, d ∈ ℝ^2
+  let z, f ∈ ℝ^4
+
+  min_{x ∈ ℝ^3}  ‖gather(x; dim = 1, index = k) − t‖² + ‖index_select(x; dim = 1, index = m) − d‖² + ‖scatter_add(z; dim = 1, index = s, src = x) − f‖²
+
+model fit ≔ Fit solved by QuasiNewton
+  where k = (3, 1, 2),  t = (3, 1, 2),  m = (2, 2),  d = (2, 2),
+        s = (1, 2, 4),  z = (0, 0, 0, 0),  f = (1, 2, 0, 3)
+  starting from x = (0, 0, 0)
+";
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    let x = &out.tensors["x"].data;
+    assert!(
+        x.len() == 3 && x.iter().zip([1.0, 2.0, 3.0]).all(|(g, w)| (g - w).abs() < 1e-6),
+        "{:?}",
+        out.tensors
+    );
+}
+
 /// Phase 3, 2-bis d: the derivative moves with the elements through flip, pad, repeat, unsqueeze and squeeze; the fit is
 /// exact at x = (1, 2, 3).
 #[test]

@@ -47,6 +47,8 @@ pub fn resolve_named_or_homonymous(
 ) -> Result<RoleOrParamMatch, Diagnostic> {
     let roles = vocab.roles(transformation_type);
     let params = vocab.parameter_defs(transformation_type);
+    // `indices = (I, J)` of index_put is the role `index`, one operand per axis (Language.md 8.4, 2-bis d)
+    let explicit_name = explicit_name.map(|n| if n == "indices" { "index" } else { n });
 
     if let Some(name) = explicit_name {
         // a parameter of this operation before a role of the catalog: `pad(x; …, value = 9)` is PadValue, not the

@@ -201,6 +201,32 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtTensorReplicationPad" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Circular padding parameters" enumId="PcTensorCircularPad" parentEnumId="PcPadding"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorCircularPad" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Gather parameters" enumId="PcTensorGather" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorGather" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Index-along-an-axis parameters" enumId="PcIndexAlongAxis" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Index select parameters" enumId="PcTensorIndexSelect" parentEnumId="PcIndexAlongAxis"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorIndexSelect" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Index add parameters" enumId="PcTensorIndexAdd" parentEnumId="PcIndexAlongAxis"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorIndexAdd" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Index copy parameters" enumId="PcTensorIndexCopy" parentEnumId="PcIndexAlongAxis"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorIndexCopy" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Index fill parameters" enumId="PcTensorIndexFill" parentEnumId="PcIndexAlongAxis"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorIndexFill" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Scatter parameters" enumId="PcScatter" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Scatter (write) parameters" enumId="PcTensorScatter" parentEnumId="PcScatter"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorScatter" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Scatter add parameters" enumId="PcTensorScatterAdd" parentEnumId="PcScatter"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorScatterAdd" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Scatter reduce parameters" enumId="PcTensorScatterReduce" parentEnumId="PcScatter"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorScatterReduce" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Index put parameters" enumId="PcTensorIndexPut" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorIndexPut" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Select scatter parameters" enumId="PcTensorSelectScatter" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorSelectScatter" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Slice scatter parameters" enumId="PcTensorSliceScatter" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorSliceScatter" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Diagonal scatter parameters" enumId="PcTensorDiagonalScatter" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorDiagonalScatter" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Power parameters" enumId="PcTensorPow" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorPow" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Rotary position embedding parameters" enumId="PcRotaryEmbedding" parentEnumId="PcOperation"
@@ -361,6 +387,56 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="value" parameterName="Value of the added elements"
         defaultValue="0"
         description="torch.nn.functional.pad(input, pad, mode='constant', value=0); numpy.pad(constant_values=0)."/>
+    <moqui.math.ParameterDef parameterDefId="GatherDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorGather"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis read along" isRequired="Y"
+        description="Axis the index tensor holds positions of, 0-based; negative counts from the last. torch.gather(input, dim, index), required."/>
+    <moqui.math.ParameterDef parameterDefId="IndexDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcIndexAlongAxis"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis of the slices" isRequired="Y"
+        description="Axis whose slices the index vector names, 0-based; negative counts from the last. torch.index_select/index_add/index_copy/index_fill(dim), required."/>
+    <moqui.math.ParameterDef parameterDefId="IndexFillValue" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTensorIndexFill"
+        purposeEnumId="PpMlHyperparameter" parameterCode="value" parameterName="Value written" isRequired="Y"
+        description="torch.Tensor.index_fill(dim, index, value), required."/>
+    <moqui.math.ParameterDef parameterDefId="ScatterDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcScatter"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis written along" isRequired="Y"
+        description="Axis the index tensor holds positions of, 0-based; negative counts from the last. torch.scatter/scatter_add/scatter_reduce(dim), required."/>
+    <moqui.math.ParameterDef parameterDefId="ScatterValue" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTensorScatter"
+        purposeEnumId="PpMlHyperparameter" parameterCode="value" parameterName="Value written"
+        description="Written at every position instead of the elements of a source. torch.scatter(input, dim, index, value)."/>
+    <moqui.math.ParameterDef parameterDefId="ScatterIncludeSelf" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorScatterReduce"
+        purposeEnumId="PpMlHyperparameter" parameterCode="include_self" parameterName="Reduce with the element of the input"
+        defaultValue="1" minValue="0" maxValue="1"
+        description="1: the element of the input is reduced with those written there; 0: only those written. torch.scatter_reduce(include_self=True)."/>
+    <moqui.math.ParameterDef parameterDefId="IndexPutAccumulate" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorIndexPut"
+        purposeEnumId="PpMlHyperparameter" parameterCode="accumulate" parameterName="Add instead of write"
+        defaultValue="0" minValue="0" maxValue="1"
+        description="1: the values are added, a position given twice adds both; 0: written. torch.index_put(accumulate=False)."/>
+    <moqui.math.ParameterDef parameterDefId="SelectDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorSelectScatter"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis of the slice" isRequired="Y"
+        description="0-based; negative counts from the last. torch.select_scatter(input, src, dim, index), required."/>
+    <moqui.math.ParameterDef parameterDefId="SelectIndex" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorSelectScatter"
+        purposeEnumId="PpMlHyperparameter" parameterCode="index" parameterName="Position of the slice" isRequired="Y" minValue="0"
+        description="0-based (written 1-based). torch.select_scatter(input, src, dim, index), required."/>
+    <moqui.math.ParameterDef parameterDefId="SliceDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorSliceScatter"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis of the range" defaultValue="0"
+        description="0-based; negative counts from the last. torch.slice_scatter(dim=0)."/>
+    <moqui.math.ParameterDef parameterDefId="SliceStart" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorSliceScatter"
+        purposeEnumId="PpMlHyperparameter" parameterCode="start" parameterName="First position" defaultValue="0" minValue="0"
+        description="0-based (written 1-based). torch.slice_scatter(start=None), the first."/>
+    <moqui.math.ParameterDef parameterDefId="SliceEnd" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorSliceScatter"
+        purposeEnumId="PpMlHyperparameter" parameterCode="end" parameterName="End of the range" minValue="1"
+        description="0-based and excluded (written 1-based and included, the same number). No defaultValue: when absent the range goes to the last, as torch.slice_scatter(end=None)."/>
+    <moqui.math.ParameterDef parameterDefId="SliceStep" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorSliceScatter"
+        purposeEnumId="PpMlHyperparameter" parameterCode="step" parameterName="Step between positions" defaultValue="1" minValue="1"
+        description="torch.slice_scatter(step=1)."/>
+    <moqui.math.ParameterDef parameterDefId="DiagonalOffset" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorDiagonalScatter"
+        purposeEnumId="PpMlHyperparameter" parameterCode="offset" parameterName="Diagonal above the main one" defaultValue="0"
+        description="0 the main diagonal, positive above, negative below. torch.diagonal_scatter(offset=0)."/>
+    <moqui.math.ParameterDef parameterDefId="DiagonalDim1" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorDiagonalScatter"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim1" parameterName="First axis of the diagonal" defaultValue="0"
+        description="0-based; negative counts from the last. torch.diagonal_scatter(dim1=0)."/>
+    <moqui.math.ParameterDef parameterDefId="DiagonalDim2" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorDiagonalScatter"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim2" parameterName="Second axis of the diagonal" defaultValue="1"
+        description="0-based; negative counts from the last. torch.diagonal_scatter(dim2=1)."/>
     <moqui.math.ParameterDef parameterDefId="PowExponent" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTensorPow"
         purposeEnumId="PpMlHyperparameter" parameterCode="exponent" parameterName="Exponent"
         isRequired="Y"
@@ -785,6 +861,7 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtTensorElement" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Element of a tensor at a member of the set that indexes it"/>
     <moqui.basic.Enumeration description="Index: the member of a set that selects an element" enumId="TotIndex" enumCode="index" optionValue="index" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Condition: the boolean that chooses between the two sides (where)" enumId="TotCondition" enumCode="condition" optionValue="condition" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Source: the elements written, added or reduced at positions (scatter, index_put)" enumId="TotSource" enumCode="src" optionValue="values" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Index set: the space indexed by a set of the model, whose vectorSpaceEnumId is the group of its members" enumId="MmdpIndexSet" enumTypeId="MathModelDataPurpose"/>
 
     <!-- Differential operators (T1.1) -->
@@ -865,6 +942,26 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtTensorReflectionPad" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Padding with the mirror of the elements inside, the edge not repeated"/>
     <moqui.basic.Enumeration enumId="TtTensorReplicationPad" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Padding with copies of the edge element"/>
     <moqui.basic.Enumeration enumId="TtTensorCircularPad" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Padding with the elements of the other end"/>
+    <!-- phase 3, 2-bis d: indexing (Language.md 8.4); the tensors of indices hold 1-based positions -->
+    <moqui.basic.Enumeration enumId="TtTensorGather" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Elements at the positions of an index tensor along one axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorIndexSelect" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Slices of one axis at the positions of an index vector"/>
+    <moqui.basic.Enumeration enumId="TtTensorScatter" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Elements written at the positions of an index tensor along one axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorScatterAdd" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Elements added at the positions of an index tensor along one axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorScatterReduce" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Elements reduced at the positions of an index tensor along one axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorIndexAdd" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Slices added at the positions of an index vector along one axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorIndexCopy" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Slices written at the positions of an index vector along one axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorIndexFill" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="A value written in the slices at the positions of an index vector"/>
+    <moqui.basic.Enumeration enumId="TtTensorIndexPut" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Values written or added at the positions of index tensors on the first axes"/>
+    <moqui.basic.Enumeration enumId="TtTensorSelectScatter" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="A tensor written as one slice of an axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorSliceScatter" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="A tensor written as a strided range of an axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorDiagonalScatter" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="A tensor written as a diagonal of two axes"/>
+    <moqui.basic.Enumeration enumId="TtTensorNonzero" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="The 1-based positions of the elements that are not zero, one row each"/>
+    <moqui.basic.EnumerationType enumTypeId="ScatterReduceKind" description="Reduction of scatter_reduce"/>
+    <moqui.basic.Enumeration enumId="SrkSum" enumCode="sum" enumTypeId="ScatterReduceKind" description="Sum"/>
+    <moqui.basic.Enumeration enumId="SrkProd" enumCode="prod" enumTypeId="ScatterReduceKind" description="Product"/>
+    <moqui.basic.Enumeration enumId="SrkMean" enumCode="mean" enumTypeId="ScatterReduceKind" description="Mean"/>
+    <moqui.basic.Enumeration enumId="SrkAmax" enumCode="amax" enumTypeId="ScatterReduceKind" description="Largest"/>
+    <moqui.basic.Enumeration enumId="SrkAmin" enumCode="amin" enumTypeId="ScatterReduceKind" description="Smallest"/>
 
     <!-- A function whose implementation is opaque content (`f : … implemented by "m.onnx" (Onnx)`):
          Transformation.mathModelDefContentId names the MathModelDefContent that implements it. -->

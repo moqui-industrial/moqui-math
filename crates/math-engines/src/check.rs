@@ -15,6 +15,7 @@ const PARAMETER: Slot = &["TotParameter"];
 const INDEX: Slot = &["TotIndex"];
 const CONDITION: Slot = &["TotCondition"];
 const ENUM_VALUE: Slot = &["TotEnumValue"];
+const SOURCE: Slot = &["TotSource"];
 const KERNEL: Slot = &["TotKernel", "TotKernelTensor", "TotKernelMatrix", "TotKernelVector"];
 const BIAS: Slot = &["TotBias", "TotBiasTensor", "TotBiasMatrix", "TotBiasVector"];
 
@@ -56,6 +57,17 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         | "TtTimeDerivative" => (&[SINGLE], &[]),
         "TtTensorPow" => (&[SINGLE, PARAMETER], &[]),
         "TtTensorConcat" => (&[SINGLE], &[PARAMETER]),
+        // phase 3, 2-bis d: indexing (Language.md 8.4); index_put has one TotIndex per axis
+        "TtTensorGather" | "TtTensorIndexSelect" | "TtTensorIndexFill" => (&[SINGLE, INDEX], &[PARAMETER]),
+        "TtTensorScatter" => (&[SINGLE, INDEX], &[SOURCE, PARAMETER]),
+        "TtTensorScatterAdd" | "TtTensorIndexAdd" | "TtTensorIndexCopy" | "TtTensorIndexPut" => {
+            (&[SINGLE, INDEX, SOURCE], &[PARAMETER])
+        }
+        "TtTensorScatterReduce" => (&[SINGLE, INDEX, SOURCE, ENUM_VALUE], &[PARAMETER]),
+        "TtTensorSelectScatter" | "TtTensorSliceScatter" | "TtTensorDiagonalScatter" => {
+            (&[SINGLE, SOURCE], &[PARAMETER])
+        }
+        "TtTensorNonzero" => (&[SINGLE], &[]),
         // phase 3, 2-bis d: shape (Language.md 8.4)
         "TtTensorSqueeze"
         | "TtTensorUnsqueeze"
@@ -268,7 +280,8 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
                 )));
             };
             // `max(a, b, …)`: one TotSingle per argument (Language.md 8.4)
-            let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat");
+            let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat")
+                || *slot == INDEX && ty == "TtTensorIndexPut";
             if seen.contains(slot) && *slot != PARAMETER && !many {
                 return Err(at(text!("role ${role} repeated", role = o.role)));
             }
