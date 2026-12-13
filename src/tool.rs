@@ -1,14 +1,34 @@
-//! `MathTool`: exposes `check`, `translate`, `run`, `status` via `ec.factory.getTool("Math")`.
+//! `MathTool`: exposes `check`, `translate`, `run`, `status` via `ec.factory.getTool("Math")`; `MathScriptRunner`: a
+//! `.math` as a script.
 
 use moqui_core::context::{Error, ExecutionContext, ExecutionContextFactory};
-use moqui_core::native::{NativeRegistry, Parameters, Tool, ToolFactory};
+use moqui_core::native::{NativeRegistry, Parameters, ScriptRunner, Tool, ToolFactory};
 use moqui_lib::object::{Value, ValueMap};
 use std::sync::Arc;
 
 const CLASS: &str = "moqui_math::tool::MathToolFactory";
 
 pub(crate) fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
-    registry.tool(CLASS, || Arc::new(MathToolFactory))
+    registry.tool(CLASS, || Arc::new(MathToolFactory))?;
+    registry.script_runner("moqui_math::tool::MathScriptRunner", Arc::new(MathScriptRunner))
+}
+
+/// `<script location="….math"/>`: the symbols are names of the context (docs/Usage.md).
+struct MathScriptRunner;
+
+impl ScriptRunner for MathScriptRunner {
+    fn run(&self, ec: &ExecutionContext, location: &str) -> Result<Value, Error> {
+        let (result, written) = crate::services::run_script(ec, location, &moqui_core::script::context_value)
+            .map_err(|e| Error::new(e.to_string()))?;
+        if let Some(Value::Map(results)) = result.get("results") {
+            // a symbol the solver found no value for is null, never the value of an earlier run
+            for name in &written {
+                let value = results.get(name.as_str()).cloned().unwrap_or(Value::Null);
+                moqui_core::script::set_context_name(name, value)?;
+            }
+        }
+        Ok(Value::Map(result.into_iter().collect()))
+    }
 }
 
 /// The parameters of `run#MathModel` that `run({…})` takes.

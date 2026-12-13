@@ -51,8 +51,30 @@ while the service leaves them in `ec.message`.
 
 ## `<script location="….math"/>`
 
-Not available: MR-Moqui has no way for a component to register a script runner. Until it has one, `run#MathModel` is the
-only entry point.
+```xml
+<set field="A" from="[[1, 2, 3], [4, 5, 6]]"/>
+<script location="component://moqui-math/test/math/matrix_product.math"/>
+<set field="product" from="C"/>
+```
+
+The file runs as a script: its symbols are names of the context. It is the same run as `run#MathModel` with that `location`,
+with the same results, permission and errors, and nothing is recorded.
+
+- **Read**: a symbol without a value in the file (a scalar, an array, a set, a set of tuples) takes the value of the context
+  variable of the same name, in the forms the `inputs` take. A symbol that has a value in the file, in the definition, in
+  the `where` or in a data file, keeps it: a variable of the same name in the context does not change the model. A symbol
+  with no value in either place is the error of any run, at its line of the `.math`.
+- **Written**: the outputs of a run that names none, each under its symbol. When the solver finds no solution they are
+  `null`, so that no value of an earlier run is left there.
+- An error is thrown: the actions stop there.
+
+`ec.resource.script(location)` is the same from JavaScript, and its value is what `run#MathModel` returns, with the solver's
+`status`. A service with `type="script"` can have a `.math` as its `location`: its in-parameters are the context, its
+out-parameters the symbols.
+
+Use `run#MathModel` to choose the outputs, to run one model of a text that has several, to replace a value the file has,
+for a chart, or to record the run. The `script-runner` of `MoquiConf.xml` is what gives `.math` files to this component; it
+needs an MR-Moqui with `NativeRegistry::script_runner`.
 
 ## Charts
 

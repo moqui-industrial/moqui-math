@@ -196,6 +196,11 @@ struct Pending<'a> {
     location: &'a String,
 }
 
+/// The symbols of model `model_id` whose values are in a data file.
+pub fn symbols<'a>(ir: &'a MathIr, model_id: &str) -> Vec<&'a str> {
+    pending(ir, model_id, &Inputs::default()).into_iter().map(|p| p.symbol.as_str()).collect()
+}
+
 /// The content records of model `model_id` in `ir` whose symbols `given` does not have.
 fn pending<'a>(ir: &'a MathIr, model_id: &str, given: &Inputs) -> Vec<Pending<'a>> {
     let records = |entity: &str| ir.entities.get(entity).into_iter().flat_map(|m| m.iter());

@@ -43,6 +43,10 @@
         <method-engine method="MmsmHighs" engine="MmsmHighs"/>
         <method-engine method="MmsmScip" engine="MmsmScip"/>
     </moqui-math>
+    <resource-facade>
+        <!-- <script location="component://….math"/> (docs/Usage.md) -->
+        <script-runner extension=".math" class="moqui_math::tool::MathScriptRunner"/>
+    </resource-facade>
     <tools>
         <tool-factory class="moqui_math::tool::MathToolFactory" init-priority="25"/>
     </tools>

@@ -1034,6 +1034,22 @@ impl<'a> ModelView<'a> {
         self.inputs.get(symbol)
     }
 
+    /// The sets and sets of tuples with no members, or with `data` the scalars and arrays with no value, in this run.
+    pub fn without_value(&self, data: bool) -> Vec<&Symbol> {
+        self.symbols
+            .values()
+            .filter(|s| match s.kind {
+                SymbolKind::Set => !data && self.set_members(&s.record).is_none(),
+                SymbolKind::Tuples => {
+                    !data && !self.tuples.contains_key(&s.name) && self.stored_tuples(&s.record).is_none()
+                }
+                SymbolKind::Scalar => data && self.parameter_value(&s.record).is_err(),
+                SymbolKind::Array => data && self.array_value(&s.entity, &s.record).is_err(),
+                SymbolKind::Computed | SymbolKind::Unknown => false,
+            })
+            .collect()
+    }
+
     /// Whether `symbol` is a function with a variable that has no value in this run (Language.md 8.11).
     pub fn is_open_function(&self, symbol: &str) -> bool {
         self.function_rule(symbol).is_some_and(|t| {

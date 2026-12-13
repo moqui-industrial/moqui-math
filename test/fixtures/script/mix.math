@@ -1,0 +1,13 @@
+% A mix of products, its data given by the caller (docs/Usage.md, `<script location="….math"/>`)
+definition Mix "A mix of products" : LinearProgram, Optimisation
+
+  let J be a set                       % products
+  let p ∈ ℝ₊^J,  cap ∈ ℝ₊              % profit; capacity
+  let low = 1                          % the least of each product
+
+  max_{x ∈ ℝ₊^J}  Σ_{j ∈ J} p_j x_j
+  s.t.
+    Cap:  Σ_{j ∈ J} x_j ≤ cap
+    Low:  x_j ≥ low   ∀ j ∈ J
+
+model mix ≔ Mix solved by Clarabel

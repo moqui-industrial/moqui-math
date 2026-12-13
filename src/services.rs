@@ -727,6 +727,24 @@ pub fn run_math_model(
     _service: &ServiceInfo<'_>,
     parameters: &Parameters,
 ) -> Result<Parameters, LibError> {
+    run(ec, parameters, None).map(|(result, _)| result)
+}
+
+/// The run of a `.math` as a script (docs/Usage.md): `names` gives the values of the symbols that have none, and the
+/// symbols it writes come with the result.
+pub(crate) fn run_script(
+    ec: &ExecutionContext,
+    location: &str,
+    names: &dyn Fn(&str) -> Option<Value>,
+) -> Result<(Parameters, Vec<String>), LibError> {
+    run(ec, &Parameters::from([("location".to_string(), Value::string(location))]), Some(names))
+}
+
+fn run(
+    ec: &ExecutionContext,
+    parameters: &Parameters,
+    names: Option<&dyn Fn(&str) -> Option<Value>>,
+) -> Result<(Parameters, Vec<String>), LibError> {
     require_permission("MATH_MODEL_RUN")?;
     // a stored model (Language.md 11.5): read from the database, its run always recorded, no text to write
     let stored_id = match parameters.get("mathModelId") {
@@ -799,6 +817,27 @@ pub fn run_math_model(
     let registry = crate::engines::registry();
     let (engine, in_worker) = choose_engine(&conf, &method, &registry).map_err(fail)?;
 
+    // a script's inputs are the caller's names: the sets first, which give the arrays their shapes
+    let mut given = parameters.clone();
+    if let Some(names) = names {
+        let written = math_engines::default_outputs(&view);
+        let filed = crate::contents::symbols(&ir, &view.model_id);
+        let mut found = ValueMap::default();
+        for data in [false, true] {
+            for symbol in view.without_value(data) {
+                let name = &symbol.name;
+                if !written.contains(name)
+                    && !filed.contains(&name.as_str())
+                    && let Some(value) = names(name).filter(|v| !matches!(v, Value::Null))
+                {
+                    found.insert(name.clone(), value);
+                }
+            }
+            given.insert("inputs".to_string(), Value::Map(found.clone()));
+            view.bind_inputs(&read_inputs(&given, &conf)?).map_err(failed)?;
+        }
+    }
+    let parameters = &given;
     let inputs = read_inputs(parameters, &conf)?;
     view.bind_inputs(&inputs).map_err(failed)?;
     let outputs: Vec<String> = match parameters.get("outputs") {
@@ -1219,7 +1258,7 @@ pub fn run_math_model(
     result.insert("engine".to_string(), Value::string(&engine));
     result.insert("status".to_string(), out.status.map_or(Value::Null, Value::String));
     result.insert("diagnostics".to_string(), Value::List(Vec::new()));
-    Ok(result)
+    Ok((result, outputs))
 }
 
 pub fn get_provider_status(
