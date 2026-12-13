@@ -38,6 +38,7 @@ pub fn transliterate_ascii(sym: &str) -> String {
             '\u{0302}' => out.push_str("_hat"),
             '\u{0304}' | '\u{0305}' => out.push_str("_bar"),
             '\u{0307}' => out.push_str("_dot"),
+            '\u{0308}' => out.push_str("_ddot"),
             '₀'..='₉' => out.push((b'0' + (ch as u32 - '₀' as u32) as u8) as char),
             '⁰' => out.push('0'),
             '¹' => out.push('1'),
@@ -49,6 +50,23 @@ pub fn transliterate_ascii(sym: &str) -> String {
             'ₙ' => out.push_str("_n"),
             'ₗ' | 'ˡ' => out.push_str("_l"),
             'ᵤ' => out.push_str("_u"),
+            'ₐ' => out.push_str("_a"),
+            'ₑ' => out.push_str("_e"),
+            'ₒ' => out.push_str("_o"),
+            'ₓ' => out.push_str("_x"),
+            'ₕ' => out.push_str("_h"),
+            'ₖ' => out.push_str("_k"),
+            'ₘ' => out.push_str("_m"),
+            'ₚ' => out.push_str("_p"),
+            'ₛ' => out.push_str("_s"),
+            'ₜ' => out.push_str("_t"),
+            'ᵣ' => out.push_str("_r"),
+            'ᵥ' => out.push_str("_v"),
+            'ᵦ' => out.push_str("_beta"),
+            'ᵧ' => out.push_str("_gamma"),
+            'ᵨ' => out.push_str("_rho"),
+            'ᵩ' => out.push_str("_phi"),
+            'ᵪ' => out.push_str("_chi"),
             'ᵀ' | '\'' => out.push_str("_T"),
             '⁽' | '⁾' | '{' | '}' => {}
             '→' => out.push_str("_to_"),
@@ -84,6 +102,7 @@ fn letter_name(ch: char) -> Option<&'static str> {
         'ζ' => "zeta",
         'η' => "eta",
         'θ' => "theta",
+        'ι' => "iota",
         'κ' => "kappa",
         'λ' => "lambda",
         'μ' => "mu",
@@ -93,6 +112,7 @@ fn letter_name(ch: char) -> Option<&'static str> {
         'ρ' => "rho",
         'σ' => "sigma",
         'τ' => "tau",
+        'υ' => "upsilon",
         'φ' | 'ϕ' => "phi",
         'χ' => "chi",
         'ψ' => "psi",
@@ -103,6 +123,7 @@ fn letter_name(ch: char) -> Option<&'static str> {
         'Λ' => "Lambda",
         'Ξ' => "Xi",
         'Σ' => "Sigma",
+        'Υ' => "Upsilon",
         'Π' => "Pi",
         'Φ' => "Phi",
         'Ψ' => "Psi",
@@ -296,6 +317,8 @@ mod tests {
         assert_eq!(transliterate_ascii("𝓜"), "calM");
         assert_eq!(transliterate_ascii("Ĩ"), "I_tilde");
         assert_eq!(transliterate_ascii("Aᵤ"), "A_u");
+        assert_eq!(transliterate_ascii("gₓ"), "g_x");
+        assert_eq!(transliterate_ascii("υₘₐₓ"), "upsilon_m_a_x");
         assert_eq!(transliterate_ascii("Vᵀ"), "V_T");
         assert_eq!(transliterate_ascii("T_{world→tcp}"), "T_world_to_tcp");
     }

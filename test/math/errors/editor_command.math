@@ -1,0 +1,3 @@
+definition D "Commands of the editor left in the text" : LinearAlgebra, Analysis
+  let A \in ℝ^{2×2},  b ∈ ℝ^2
+  x ≔ A \ b

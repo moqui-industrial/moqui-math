@@ -1,0 +1,15 @@
+{
+  "comments": { "lineComment": "%" },
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "autoClosingPairs": [
+    { "open": "(", "close": ")" },
+    { "open": "[", "close": "]" },
+    { "open": "{", "close": "}" },
+    { "open": "\"", "close": "\"", "notIn": ["string", "comment"] }
+  ],
+  "surroundingPairs": [["(", ")"], ["[", "]"], ["{", "}"], ["\"", "\""], ["|", "|"]],
+  "indentationRules": {
+    "increaseIndentPattern": "^\\s*(definition\\b.*|s\\.t\\.|(∀|forall)\\b.*:|[A-Z][A-Za-z ]*\\.)\\s*(%.*)?$",
+    "decreaseIndentPattern": "^\\s*(definition|model|graph|category)\\b"
+  }
+}

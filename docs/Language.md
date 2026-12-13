@@ -54,6 +54,12 @@ Canonical formatting uses Unicode; the lexer always accepts these ASCII equivale
 | `∂f/∂x`, `∂²f/∂x∂y` | `partial(f, x)`, `partial(f, x, y)` | `f′(x)` | `f'(x)` |
 | `∖`, `∪`, `∩` | `minus`, `union`, `inter` | `—r→`, `↦`, `∘` | `-r->`, `\|->`, `o` |
 
+**Typing them.** `editor/latex-symbols.json` gives each character its command, the one of LaTeX and `unicode-math`
+where there is one, else the one of Julia's completion: `\in` is `∈`, `\R` is `ℝ`, `\^2` is `²`, `\_n` is `ₙ`, `x\dot` is
+`ẋ`. The extension in `editor/vscode` writes the character at `\in` and Tab (`editor/README.md`). A file holds the
+characters or the ASCII equivalents, never the commands: `i \in I` is `M001`, with the character to write. The `\` of
+`A \ B` (8.4) takes a space before a name that is also a command.
+
 ---
 
 ## 3. Normative Grammar (EBNF)
@@ -339,7 +345,7 @@ attributes, and comments, do not count).
 
 ### 8.1 Identifiers (ADR 0008)
 - A definition, a model, a graph and a category keep their name as id. An object declared in a definition is
-  `<Def>_<symbol>`, with the symbol written in ASCII (`ζ` → `zeta`, `ω_d` → `omega_d`, `c₀` → `c0`, `Aᵤ` → `A_u`,
+  `<Def>_<symbol>`, with the symbol written in ASCII (`ζ` → `zeta`, `ω_d` → `omega_d`, `c₀` → `c0`, `Aᵤ` → `A_u`, `gₓ` → `g_x`,
   `Vᵀ` → `V_T`). A script letter keeps the prefix `cal` (`𝒯` → `calT`, `𝓜` → `calM`), so it never meets the plain
   letter; a letter with a tilde, hat, bar or dot adds `_tilde`, `_hat`, `_bar`, `_dot` (`Ĩ` → `I_tilde`). The object
   and the transformation that computes it share the id (they live in different entities).
@@ -1121,7 +1127,7 @@ definition Potential "A function, its value at a point, its derivatives" : Linea
   f₁(x) ≔ df/dx            % = f'(x) = ∂f/∂x
   f₂(x) ≔ d²f/dx²          % = f''(x)
   gₓ(x, y)  ≔ ∂g/∂x
-  gₓᵧ(x, y) ≔ ∂²g/∂x∂y
+  g_xy(x, y) ≔ ∂²g/∂x∂y
   v ≔ f'(0.5)              % the derivative at a point
 ```
 

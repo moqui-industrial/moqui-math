@@ -1,7 +1,7 @@
 //! Unicode-aware lexer for `.math` with indentation tokens, ASCII alias
 //! normalization, superscript/subscript handling, and char-based spans.
 
-use crate::diag::{Diagnostic, Span, codes};
+use crate::diag::{Diagnostic, Span, codes, text};
 use serde::{Deserialize, Serialize};
 use unicode_ident::{is_xid_continue, is_xid_start};
 
@@ -508,7 +508,9 @@ impl<'a> Lexer<'a> {
                 '\\' => {
                     let sp = self.span();
                     self.advance();
-                    self.emit(TokenKind::Backslash, sp);
+                    if !self.editor_command(sp) {
+                        self.emit(TokenKind::Backslash, sp);
+                    }
                 }
                 '^' => {
                     let sp = self.span();
@@ -861,6 +863,54 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// After a `\`: a command of the editor, `\in`, `\^2`, left in the text (Language.md 2.4) is an error that says the
+    /// character to write. After an operand `\` is the operator of `A \ B`, unless the command is an infix operator.
+    fn editor_command(&mut self, sp: Span) -> bool {
+        let first = self.peek();
+        let letters = first.is_some_and(|c| c.is_ascii_alphabetic());
+        let word: String = match first {
+            Some('^' | '_') => first.into_iter().chain(self.peek_n(1)).collect(),
+            _ => (0..)
+                .map_while(|n| self.peek_n(n).filter(char::is_ascii_alphabetic))
+                .collect(),
+        };
+        let Some(symbol) = editor_symbol(&word) else {
+            return false;
+        };
+        let after_operand = matches!(
+            self.tokens.last().map(|t| &t.kind),
+            Some(
+                TokenKind::Ident(_)
+                    | TokenKind::Number(..)
+                    | TokenKind::RParen
+                    | TokenKind::RBracket
+                    | TokenKind::RBrace
+                    | TokenKind::Prime
+                    | TokenKind::Transpose
+            )
+        );
+        let infix = "∈∉⊆≤≥≠⪯⪰≔←→↦∘×·∗⊙⊗∪∩∖∧∨".contains(symbol);
+        if letters && after_operand && !infix {
+            return false;
+        }
+        // the reading goes on as if the character were there, so one command is one error
+        (1..word.chars().count()).for_each(|_| {
+            self.advance();
+        });
+        self.chars.splice(self.pos..=self.pos, symbol.chars());
+        self.diags.push(Diagnostic::new(
+            codes::LEX_ERROR,
+            self.file,
+            sp,
+            text!(
+                "`\\${command}` is a command of the editor, not a character of `.math`: write `${symbol}` (in VS Code `\\${command}` and Tab)",
+                command = word,
+                symbol
+            ),
+        ));
+        true
+    }
+
     /// At the `_` of `integral_0^1`: a limit and `^`. Elsewhere `integral_total` is a name.
     fn limit_follows(&self) -> bool {
         let end = (1..).find(|n| !self.peek_n(*n).is_some_and(|c| is_ident_continue_char(c) || c.is_ascii_digit() || c == '.'));
@@ -985,6 +1035,22 @@ impl<'a> Lexer<'a> {
     }
 }
 
+/// The commands of the editor and their characters, one per line: the one table of the extension, the documentation
+/// and the lexer's hint.
+const EDITOR_SYMBOLS: &str = include_str!("../../../editor/latex-symbols.json");
+
+/// The character of a command without its `\`: `in` → `∈`, `^2` → `²`.
+fn editor_symbol(command: &str) -> Option<&'static str> {
+    editor_symbols().find(|(c, _)| *c == command).map(|(_, s)| s)
+}
+
+fn editor_symbols() -> impl Iterator<Item = (&'static str, &'static str)> {
+    EDITOR_SYMBOLS.lines().filter_map(|l| {
+        let (command, symbol) = l.trim().trim_end_matches(',').split_once(": ")?;
+        Some((command.trim_matches('"').strip_prefix("\\\\")?, symbol.trim_matches('"')))
+    })
+}
+
 fn is_ident_start_char(c: char) -> bool {
     is_xid_start(c) || matches!(c, 'ℝ' | 'ℤ' | 'ℕ' | '𝔹' | '𝒢' | '𝒯' | '𝓜' | 'ℓ' | 'ẋ' | 'ẍ' | '𝟙')
 }
@@ -1017,6 +1083,41 @@ fn superscript_digit_value(c: char) -> Option<u8> {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    /// Language.md 2.4: the extension writes no character that the lexer refuses.
+    #[test]
+    fn every_character_of_the_editor_is_one_of_the_language() {
+        let lines = EDITOR_SYMBOLS.lines().filter(|l| l.contains(':')).count();
+        assert_eq!(editor_symbols().count(), lines, "one command per line");
+        for (command, symbol) in editor_symbols() {
+            let text = match symbol {
+                "—" => "a —r→ b".to_string(),
+                "¬" => "¬a".to_string(),
+                "⁺" | "⁻" | "⁽" | "⁾" => "U⁽⁺¹⁾ 10⁻²".to_string(),
+                _ => format!("a{symbol}b"),
+            };
+            let (_, diags) = lex(&format!("{text}\n"), "test.math");
+            assert!(diags.is_empty(), "\\{command}: {text}: {diags:?}");
+        }
+    }
+
+    #[test]
+    fn a_command_left_in_the_text_names_its_character() {
+        let messages = |src: &str| -> Vec<String> { lex(src, "t.math").1.iter().map(|d| d.to_string()).collect() };
+        let hint = |at: &str, c: &str, s: &str| {
+            format!(
+                "M001 {at} `\\{c}` is a command of the editor, not a character of `.math`: write `{s}` (in VS Code `\\{c}` and Tab)"
+            )
+        };
+        assert_eq!(messages("i \\in I\n"), [hint("1:3", "in", "∈")]);
+        assert_eq!(messages("\\forall i\n"), [hint("1:1", "forall", "∀")]);
+        assert_eq!(messages("x ≔ \\alpha\n"), [hint("1:5", "alpha", "α")]);
+        assert_eq!(messages("x\\^2\n"), [hint("1:2", "^2", "²")]);
+        // the solution of a system, also of names that are commands
+        for solve in ["x ≔ A \\ B\n", "x ≔ A \\B\n", "x ≔ A \\beta\n", "x ≔ A' \\b\n", "x ≔ A \\ in\n"] {
+            assert!(messages(solve).is_empty(), "{solve}");
+        }
+    }
 
     #[test]
     fn integral_is_the_operator_before_its_limits_only() {

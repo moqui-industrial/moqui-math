@@ -1,0 +1,1 @@
+M001 2:9 `\in` is a command of the editor, not a character of `.math`: write `∈` (in VS Code `\in` and Tab)

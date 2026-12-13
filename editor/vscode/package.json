@@ -1,0 +1,35 @@
+{
+  "name": "moqui-math",
+  "displayName": "Moqui Math (.math)",
+  "description": "Colours of the .math language and its characters typed as LaTeX commands: \\in and Tab writes ∈",
+  "version": "0.1.0",
+  "publisher": "moqui-industrial",
+  "license": "CC0-1.0",
+  "repository": { "type": "git", "url": "https://github.com/moqui-industrial/moqui-math" },
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Programming Languages"],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "math",
+        "aliases": ["Moqui Math", "math"],
+        "extensions": [".math"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [{ "language": "math", "scopeName": "source.math", "path": "./math.tmLanguage.json" }],
+    "keybindings": [
+      {
+        "command": "moquiMath.writeSymbol",
+        "key": "tab",
+        "when": "editorTextFocus && editorLangId == math && !editorReadonly && !inSnippetMode && !editorHasSelection && moquiMath.atCommand"
+      }
+    ],
+    "commands": [{ "command": "moquiMath.writeSymbol", "title": "Moqui Math: write the character of the command before the cursor" }],
+    "configurationDefaults": {
+      "[math]": { "editor.quickSuggestions": { "other": "off", "comments": "off", "strings": "off" } }
+    }
+  },
+  "scripts": { "package": "sh ./package.sh", "test": "node --test ../test/*.test.js" }
+}
