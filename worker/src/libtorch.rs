@@ -17,6 +17,7 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorMul",
     "TtTensorDiv",
     "TtTensorNeg",
+    "TtFunctionValue",
     "TtTensorPow",
     "TtTensorSqrt",
     "TtTensorExp",
@@ -288,6 +289,8 @@ pub fn run_kind(ir: &MathIr) -> Result<Kind, MathError> {
 pub struct TorchEval<'v, 'a> {
     view: &'v ModelView<'a>,
     cache: HashMap<String, Tensor>,
+    /// The arguments in the place of the variables of the function under evaluation, by record (Language.md 8.11).
+    arguments: HashMap<String, Tensor>,
     /// The element type of the run (`run_kind`): every value is held in it.
     kind: Kind,
 }
@@ -297,6 +300,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
         Self {
             view,
             cache: HashMap::new(),
+            arguments: HashMap::new(),
             kind,
         }
     }
@@ -341,7 +345,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
         if let Some(v) = self.cache.get(id) {
             return Ok(v.shallow_clone());
         }
-        for t in self.view.topological(&[id.to_string()])? {
+        for t in self.view.evaluation_order(&[id.to_string()])? {
             if !self.cache.contains_key(&t) {
                 let v = self.node(&t).map_err(|e| e.or_at(&t))?;
                 self.cache.insert(t, v);
@@ -376,6 +380,9 @@ impl<'v, 'a> TorchEval<'v, 'a> {
             Operand::Matrix(m) => ("resultMatrixId", "moqui.math.Matrix", m),
             Operand::Tensor(t) => ("resultTensorId", "moqui.math.Tensor", t),
         };
+        if let Some(v) = self.arguments.get(id) {
+            return Ok(v.shallow_clone());
+        }
         if let Some(t) = self.producer(field, id) {
             let computed = !entity.is_empty()
                 || self
@@ -424,6 +431,45 @@ impl<'v, 'a> TorchEval<'v, 'a> {
         Ok(None)
     }
 
+    /// The value of `function` with the `TotArgument`s in the place of its `TotVariable`s; without variables, the
+    /// value itself (`b ≔ s`).
+    fn function_value(&mut self, id: &str, function: &OperandRef, ops: &[OperandRef]) -> Result<Tensor, MathError> {
+        let with = |role: &str| ops.iter().filter(|o| o.role == role).collect::<Vec<_>>();
+        let (variables, arguments) = (with("TotVariable"), with("TotArgument"));
+        if variables.len() != arguments.len() {
+            return Err(MathError::coded(
+                "E010",
+                msg(format!(
+                    "Transformation {id} (TtFunctionValue): {} variables and {} arguments",
+                    variables.len(),
+                    arguments.len()
+                )),
+                id,
+            ));
+        }
+        if variables.is_empty() {
+            return self.operand(function);
+        }
+        let mut values = HashMap::new();
+        for (v, a) in variables.into_iter().zip(arguments) {
+            let (Operand::Parameter(r) | Operand::Vector(r) | Operand::Matrix(r) | Operand::Tensor(r)) = &v.operand else {
+                return Err(MathError::at(
+                    msg(format!("Transformation {id}: a variable is the record of a symbol")),
+                    id,
+                ));
+            };
+            values.insert(r.clone(), self.operand(a)?);
+        }
+        // the rule is computed apart: what it gives depends on these values; the arguments of a function around this
+        // one still hold for the symbols that are not its variables
+        let cache = std::mem::take(&mut self.cache);
+        let around = self.arguments.iter().map(|(r, v)| (r.clone(), v.shallow_clone())).collect();
+        self.arguments.extend(values);
+        let value = self.operand(function);
+        (self.cache, self.arguments) = (cache, around);
+        value
+    }
+
     fn node(&mut self, id: &str) -> Result<Tensor, MathError> {
         let attrs = self
             .view
@@ -459,6 +505,10 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                     _ => a.f_div(&b),
                 }
                 .map_err(lt)
+            }
+            "TtFunctionValue" => {
+                let function = need(single, "TotSingle")?;
+                self.function_value(id, &function, &ops)
             }
             "TtTensorNeg" | "TtTensorSqrt" | "TtTensorExp" | "TtTensorLog" | "TtTensorCos" | "TtTensorSin"
             | "TtTensorTanh" | "TtTensorAbs" | "TtTensorReLu" | "TtTensorSilu" | "TtTensorSigmoid" => {
@@ -2273,6 +2323,22 @@ model reductions ≔ ReductionOps solved by Direct
 model heads ≔ HeadOps solved by Direct
 ";
 
+    const FUNCTION_OPS: &str = "definition FunctionOps \"Functions at a point, of functions, along a vector\" : DeepLearningModel, Inference
+
+  let x, z ∈ ℝ,  u ∈ ℝ^{3},  v, r ∈ ℝ^{3},  M ∈ ℝ^{3×3}
+
+  f(x)    ≔ x² sin(x) + 1
+  g(x, z) ≔ f(x z) − f(z)
+  n(v)    ≔ M v + u
+  p ≔ f(2)
+  q ≔ g(f(1), 0.5)
+  a ≔ f(u)
+  b ≔ n(n(u))
+  c ≔ p
+
+model functions ≔ FunctionOps solved by Direct
+";
+
     #[test]
     fn every_operation_matches_the_reference() {
         let mut seen = parity(
@@ -2299,6 +2365,13 @@ model heads ≔ HeadOps solved by Direct
             ]),
         ));
         seen.extend(encodings_and_block());
+        seen.extend(parity(
+            FUNCTION_OPS,
+            &inputs(vec![
+                ("M", values(&[3, 3], 14, false)),
+                ("u", values(&[3], 15, false)),
+            ]),
+        ));
         seen.extend(embedding_by_hand());
         seen.extend(parity(
             ELEMENTWISE_OPS,

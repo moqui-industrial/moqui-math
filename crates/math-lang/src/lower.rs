@@ -279,6 +279,9 @@ struct Sym {
     value: Option<f64>,
     /// Declared with values in the definition (`let A = [...]`).
     valued: bool,
+    /// Functions: their variables, and whether every symbol of the rule is a scalar (Language.md 8.11).
+    variables: Vec<String>,
+    of_scalars: bool,
 }
 
 impl Sym {
@@ -294,6 +297,8 @@ impl Sym {
             uom: None,
             value: None,
             valued: false,
+            variables: Vec::new(),
+            of_scalars: false,
         }
     }
 }
@@ -1809,10 +1814,12 @@ impl<'a> Lowerer<'a> {
                 let name = self.subst(name);
                 self.define_single(&name, expr, label, purpose);
             }
-            DefineLhs::Function { name, args: _ } => {
+            DefineLhs::Function { name, args } => {
                 let id = self.obj_id(name);
+                let (shape, of_scalars) = (self.shape_of(expr), self.of_scalars(args, expr));
                 // the analytical rule, then its numerical approximation, which points at it (Language.md 8.4)
-                let (_, idx) = self.node(expr, &id, None);
+                let (v, idx) = self.node(expr, &id, None);
+                let idx = idx.or_else(|| self.value_of(&id, v));
                 self.top_attrs(idx, name, label, ("", String::new()));
                 self.push(
                     "moqui.math.ApproximatedFunction",
@@ -1829,6 +1836,7 @@ impl<'a> Lowerer<'a> {
                 );
                 let mut sym = Sym::new(Kind::Function, id.clone());
                 sym.trans = Some(id.clone());
+                (sym.shape, sym.variables, sym.of_scalars) = (shape, args.clone(), of_scalars);
                 self.add_sym(name, sym);
                 self.dm().links.push(Link::trans(&id, None));
                 self.dm().links.push(Link {
@@ -1846,6 +1854,148 @@ impl<'a> Lowerer<'a> {
             DefineLhs::Multi(names) => self.define_decomposition(names, expr),
             DefineLhs::Tucker { core, factors } => self.define_tucker(core, factors, expr),
         }
+    }
+
+    /// `b ≔ s`, a right side that is a name or a number alone: the value of that operand (Language.md 8.11).
+    fn value_of(&mut self, id: &str, v: Val) -> Option<usize> {
+        let (mark, shape) = (self.out.len(), v.shape.clone());
+        self.finish_op(mark, id, None, "TtFunctionValue", vec![("TotSingle", v)], shape).1
+    }
+
+    /// Whether the rule `e` of a function of `variables` has scalars alone, so that the function is also applied
+    /// element by element (Language.md 8.11).
+    fn of_scalars(&self, variables: &[String], e: &ExprAst) -> bool {
+        let mut names = variables.to_vec();
+        idents_of(e, &mut names);
+        names.iter().all(|n| match self.d().syms.get(&self.subst(n)) {
+            Some(s) if matches!(s.kind, Kind::Function) => s.of_scalars,
+            Some(s) => s.shape.is_empty(),
+            None => self.index_notation(n).is_none(),
+        })
+    }
+
+    /// The function a call is of, and its name.
+    fn function_of(&self, callee: &str, subscript: Option<&str>) -> Option<(String, Sym)> {
+        let names = match subscript {
+            Some(s) => vec![format!("{callee}_{s}"), format!("{callee}_{{{s}}}")],
+            None => vec![callee.to_string()],
+        };
+        names.into_iter().find_map(|n| {
+            let n = self.subst(&n);
+            let s = self.d().syms.get(&n).filter(|s| matches!(s.kind, Kind::Function))?.clone();
+            Some((n, s))
+        })
+    }
+
+    /// The function whose value a call gives, what is evaluated (the function, or a derivative of it) and the
+    /// arguments: `f(a, b)`, `TtFunctionValue(TtDerivative(f, x), a)`.
+    fn application<'e>(&self, e: &'e ExprAst) -> Option<(String, Sym, Option<&'e ExprAst>, Vec<&'e ExprAst>)> {
+        let ExprAst::Call {
+            callee,
+            subscript,
+            data_args,
+            role_args,
+            ..
+        } = e
+        else {
+            return None;
+        };
+        if !role_args.is_empty() {
+            return None;
+        }
+        let args = data_args.iter().map(|a| &a.value);
+        if callee == "TtFunctionValue" {
+            let derivative = &data_args.first()?.value;
+            let ExprAst::Call { data_args: of, .. } = derivative else { return None };
+            let ExprAst::Ident { name, .. } = &of.first()?.value else { return None };
+            let (name, f) = self.function_of(name, None)?;
+            return Some((name, f, Some(derivative), args.skip(1).collect()));
+        }
+        let (name, f) = self.function_of(callee, subscript.as_deref())?;
+        Some((name, f, None, args.collect()))
+    }
+
+    /// `f(a, b)` (Language.md 8.11): the rule itself when the arguments are the function's own variables.
+    fn apply(
+        &mut self,
+        (name, f, derivative, args): (String, Sym, Option<&ExprAst>, Vec<&ExprAst>),
+        id: &str,
+        parent: Option<&str>,
+    ) -> (Val, Option<usize>) {
+        let own = f.variables.len() == args.len()
+            && f.variables.iter().zip(&args).all(|(v, a)| matches!(a, ExprAst::Ident { name, .. } if name == v));
+        if own && derivative.is_none() {
+            return (self.sym_val(&f, Vec::new()), None);
+        }
+        let mut variables = Vec::new();
+        for (v, a) in f.variables.iter().zip(&args) {
+            let Some(value) = self.ident(v) else {
+                self.error(codes::UNDECLARED_SYMBOL, format!("undeclared symbol `{v}`"));
+                return (Val::lit(0.0), None);
+            };
+            let given = self.shape_of(a);
+            if !f.of_scalars && given != value.shape {
+                self.error(
+                    codes::SHAPE_MISMATCH,
+                    text!(
+                        "`${argument}` for `${variable}` of `${function}` is in ${given}, not in ${wanted}: only a function of scalars alone is applied element by element",
+                        argument = print_expr(a),
+                        variable = v,
+                        function = name,
+                        given = shape_text(&given),
+                        wanted = shape_text(&value.shape)
+                    ),
+                );
+                return (Val::lit(0.0), None);
+            }
+            variables.push(value);
+        }
+        let operands: Vec<(&'static str, &ExprAst)> = args.iter().map(|a| ("TotArgument", *a)).collect();
+        let what = match derivative {
+            Some(d) => Arg::Expr(d),
+            None => Arg::Fixed(self.sym_val(&f, Vec::new())),
+        };
+        let mut vals = vec![("TotSingle", what)];
+        for (v, a) in variables.into_iter().zip(self.in_step(&operands, false, false)) {
+            vals.push(("TotVariable", Arg::Fixed(v)));
+            vals.push(a);
+        }
+        let mark = self.out.len();
+        let vals = self.operand_values(id, vals);
+        let shape = if f.of_scalars {
+            vals.iter()
+                .filter(|(r, _)| *r == "TotArgument")
+                .fold(Vec::new(), |acc, (_, v)| broadcast(&acc, &v.shape))
+        } else {
+            f.shape.clone()
+        };
+        self.finish_op(mark, id, parent, "TtFunctionValue", vals, shape)
+    }
+
+    /// `TtDerivative(f, x, …)`, which `derivative::resolve` put in the place of `df/dx` (Language.md 8.11).
+    fn derivative(&mut self, data_args: &[CallArg], id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let mut args = Vec::new();
+        for (i, a) in data_args.iter().enumerate() {
+            let ExprAst::Ident { name, .. } = &a.value else { continue };
+            let found = if i == 0 {
+                self.function_of(name, None).map(|(_, f)| self.sym_val(&f, Vec::new()))
+            } else {
+                self.ident(name)
+            };
+            let Some(v) = found else {
+                self.error(codes::UNDECLARED_SYMBOL, format!("undeclared symbol `{name}`"));
+                return (Val::lit(0.0), None);
+            };
+            if i > 0 && !v.shape.is_empty() {
+                self.error(
+                    codes::FUNCTION,
+                    text!("the derivative is with respect to a scalar: `${variable}` is not one", variable = name),
+                );
+                return (Val::lit(0.0), None);
+            }
+            args.push((if i == 0 { "TotSingle" } else { "TotVariable" }, Arg::Fixed(v)));
+        }
+        self.op(id, parent, "TtDerivative", args)
     }
 
     fn top_attrs(&mut self, idx: Option<usize>, symbol: &str, label: Option<&str>, result: (&'static str, String)) {
@@ -1959,8 +2109,9 @@ impl<'a> Lowerer<'a> {
         }
         // the right side of `≔` is a value: a comparison there is a boolean
         self.value_ctx += 1;
-        let (_, idx) = self.node(expr, &id, None);
+        let (v, idx) = self.node(expr, &id, None);
         self.value_ctx -= 1;
+        let idx = idx.or_else(|| self.value_of(&id, v));
         self.top_attrs(idx, name, label, result);
         sym.shape = shape;
         sym.trans = Some(id.clone());
@@ -2604,6 +2755,9 @@ impl<'a> Lowerer<'a> {
     fn node_inner(&mut self, e: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
         if let Some(product) = self.as_product(e) {
             return self.node(&product, id, parent);
+        }
+        if let Some(application) = self.application(e) {
+            return self.apply(application, id, parent);
         }
         match e {
             ExprAst::Number { value, unit, .. } => {
@@ -3335,6 +3489,7 @@ impl<'a> Lowerer<'a> {
                 let args = roles.iter().zip(data_args).map(|(r, a)| (*r, Arg::Expr(&a.value))).collect();
                 return self.op(id, parent, "TtIntegral", args);
             }
+            "TtDerivative" => return self.derivative(data_args, id, parent),
             "cat" => return self.cat(data_args, role_args, id, parent),
             // `split` gives several results: only `a b ≔ split(…)` (Language.md 8.4, 2-bis d)
             "split" => {
@@ -4684,6 +4839,12 @@ impl<'a> Lowerer<'a> {
         if let Some(product) = self.as_product(e) {
             return self.axes_of(&product);
         }
+        if let Some((_, f, _, args)) = self.application(e) {
+            if !f.of_scalars {
+                return Vec::new();
+            }
+            return args.iter().fold(Vec::new(), |acc, a| self.merged(&acc, &self.axes_of(a)));
+        }
         match e {
             ExprAst::Ident { name, .. } => {
                 self.axes_of_name(name)
@@ -4801,6 +4962,9 @@ impl<'a> Lowerer<'a> {
 
     /// Whether the right side of `≔` is a boolean, read from its form before it is lowered (Language.md 8.4).
     fn is_bool_expr(&self, e: &ExprAst) -> bool {
+        if let Some((_, f, None, _)) = self.application(e) {
+            return f.trans.is_some_and(|t| self.bools.contains(&t));
+        }
         match e {
             ExprAst::Binary { op, .. } => {
                 (is_relation(*op) && !matches!(op, BinOp::PsdGe | BinOp::PsdLe | BinOp::In | BinOp::NotIn))
@@ -4896,7 +5060,9 @@ impl<'a> Lowerer<'a> {
                 false
             }
             // the same elements on other axes keep their type
-            "TtTensorPermute" | "TtTensorUnsqueeze" | "TtTupleSelect" => types.first().is_some_and(|(_, b)| *b),
+            "TtTensorPermute" | "TtTensorUnsqueeze" | "TtTupleSelect" | "TtFunctionValue" => {
+                types.first().is_some_and(|(_, b)| *b)
+            }
             // the positions of the elements that are not 0, or true (2-bis d)
             "TtTensorNonzero" => false,
             "TtTensorAny" => {
@@ -5233,6 +5399,17 @@ impl<'a> Lowerer<'a> {
     fn shape_of(&self, e: &ExprAst) -> Vec<Dim> {
         if let Some(product) = self.as_product(e) {
             return self.shape_of(&product);
+        }
+        if let Some((_, f, _, args)) = self.application(e) {
+            if !f.of_scalars {
+                return f.shape;
+            }
+            return args.iter().fold(Vec::new(), |acc, a| broadcast(&acc, &self.shape_of(a)));
+        }
+        if let ExprAst::Call { callee, data_args, .. } = e
+            && callee == "TtDerivative"
+        {
+            return data_args.first().map(|f| self.shape_of(&f.value)).unwrap_or_default();
         }
         match e {
             ExprAst::Number { .. } => Vec::new(),
@@ -7803,6 +7980,15 @@ pub fn print_expr(e: &ExprAst) -> String {
                 };
                 args.iter().map(one).collect::<Vec<_>>().join(", ")
             };
+            let names: Vec<String> = data_args.iter().map(|a| print_expr(&a.value)).collect();
+            match (callee.as_str(), names.as_slice()) {
+                ("TtDerivative", [f, x]) => return format!("∂{f}/∂{x}"),
+                ("TtDerivative", [f, x, y]) if x == y => return format!("∂²{f}/∂{x}²"),
+                ("TtDerivative", [f, x, y]) => return format!("∂²{f}/∂{x}∂{y}"),
+                ("TtTimeDerivative", [x]) => return format!("∂{x}/∂t"),
+                ("TtFunctionValue", [f, args @ ..]) => return format!("({f})({})", args.join(", ")),
+                _ => {}
+            }
             let name = match subscript {
                 Some(s) if s.chars().count() > 1 => format!("{callee}_{{{s}}}"),
                 Some(s) => format!("{callee}_{s}"),
@@ -7857,6 +8043,14 @@ pub fn print_expr(e: &ExprAst) -> String {
             print_expr(then_branch),
             print_expr(else_branch)
         ),
+    }
+}
+
+/// `3`, `2×3`, `1` for a scalar.
+fn shape_text(shape: &[Dim]) -> String {
+    match shape {
+        [] => "ℝ".to_string(),
+        dims => format!("ℝ^{{{}}}", dims.iter().map(Dim::label).collect::<Vec<_>>().join("×")),
     }
 }
 

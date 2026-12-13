@@ -52,6 +52,8 @@ impl MathProvider for PumpkinProvider {
             "TtTensorPermute",
             "TtTupleSelect",
             "TtTupleSum",
+            "TtFunctionValue",
+            "TtDerivative",
             "TtTensorUnsqueeze",
             "TtTensorNeg",
             "TtTensorDiv",

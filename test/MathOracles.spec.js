@@ -404,3 +404,61 @@ feature("Robertson: y(10¹¹) within 1e-4 of the Bari Test Set reference", {
         last.every((y, i) => Math.abs(y - ref[i]) / ref[i] < 1e-4)
     }
 })
+
+// test/math/derivatives.math with the oscillator of damped_oscillator.math: the closed forms of Language.md 8.11
+const DERIVATIVES = [
+    "definition DerivativeOracles \"Functions and their derivatives\" : ODEs, Analysis",
+    "  let x, y, t ∈ ℝ",
+    "  let ζ, ωₙ, A ∈ ℝ₊",
+    "  f(x) ≔ x² sin(x)",
+    "  g(x, y) ≔ x² y + e^{x y}",
+    "  ω_d ≔ ωₙ √(1 − ζ²)",
+    "  u(t) ≔ A e^{−ζ ωₙ t} cos(ω_d t)",
+    "  g₁(x, y) ≔ ∂g/∂x",
+    "  g₂(x, y) ≔ ∂²g/∂x∂y",
+    "  a ≔ f'(1)",
+    "  b ≔ f''(1)",
+    "  c ≔ g₁(1, 2)",
+    "  h ≔ g₂(1, 2)",
+    "  v ≔ u̇(0)",
+    "model derivative_oracles ≔ DerivativeOracles solved by Direct",
+    "  where ζ = 0.12, ωₙ = 4, A = 1",
+    ""
+].join("\n")
+
+feature("derivatives: f'(1), f''(1), ∂g/∂x, ∂²g/∂x∂y and the speed of an oscillator at 0, exact", {
+    when() {
+        return twice(DERIVATIVES)
+    },
+    then(r) {
+        // 2 sin 1 + cos 1;  sin 1 + 4 cos 1;  4 + 2 e²;  2 + 3 e²;  −ζ ωₙ A
+        Object.keys(r.results).sort().join() == "a,b,c,h,v,ω_d"
+        Math.abs(r.results.a - 2.223244275483933) < 1e-12
+        Math.abs(r.results.b - 3.002680208280456) < 1e-12
+        Math.abs(r.results.c - 18.778112197861300) < 1e-12
+        Math.abs(r.results.h - 24.167168296791950) < 1e-12
+        Math.abs(r.results.v + 0.48) < 1e-12
+    }
+})
+
+feature("a derivative of what is not a function, and one of order 3, are M033 at their place", {
+    when() {
+        login("john.doe")
+        const errors = text => {
+            try {
+                call("moqui.math.MathServices.run#MathModel", { text })
+                return ""
+            } catch (e) {
+                ec.message.clearErrors()
+                return String(e)
+            }
+        }
+        const head = "definition D \"d\" : LinearAlgebra, Analysis\n  let x, c ∈ ℝ\n  f(x) ≔ x²\n"
+        const model = "\nmodel m ≔ D solved by Direct\n"
+        return { value: errors(head + "  a ≔ ∂c/∂x" + model), order: errors(head + "  a ≔ f'''(1)" + model) }
+    },
+    then(r) {
+        r.value.includes("M033 4:7")
+        r.order.includes("M033 4:7")
+    }
+})

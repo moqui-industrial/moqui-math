@@ -51,6 +51,7 @@ Canonical formatting uses Unicode; the lexer always accepts these ASCII equivale
 | `←` | `<-` | `ẋ`, `ẍ` | `dot(x)`, `ddot(x)` |
 | `⪰`, `⪯` | `>>=`, `<<=` | `∉` | `notin` |
 | `∫` | `integral` | `⊆` | `subset` (in `let`, 8.10) |
+| `∂f/∂x`, `∂²f/∂x∂y` | `partial(f, x)`, `partial(f, x, y)` | `f′(x)` | `f'(x)` |
 | `∖`, `∪`, `∩` | `minus`, `union`, `inter` | `—r→`, `↦`, `∘` | `-r->`, `\|->`, `o` |
 
 ---
@@ -128,9 +129,12 @@ relation     = expr rel_op expr { rel_op expr } ;
 rel_op       = "=" | "≤" | "≥" | "<" | ">" | "≠" | "⪰" | "⪯" | "∈" | "∉" ;
 atom         = number [ unit ] | target [ subscript ] [ "[" index_list "]" ] [ "(" expr ")" ]
              | "(" expr ")" | tuple_lit | "‖" expr "‖" [ "_" atom ] | "|" expr "|" | "√" atom
-             | call | big_op | "if" expr "then" expr "else" expr ;
+             | call | derivative | big_op | "if" expr "then" expr "else" expr ;
 subscript    = "_" ( ident | number | "{" { any_but_brace } "}" ) ;
 call         = ident [ subscript ] "(" arg_list [ ";" arg_list ] ")" ;
+derivative   = ident "'" { "'" } "(" arg_list ")"                   (* f'(x), f''(0.5); 8.11 *)
+             | "d" [ superscript ] ident "/" "d" ident [ superscript ]   (* df/dx, d²f/dx² *)
+             | "∂" [ superscript ] atom "/" "∂" ident [ superscript ] { "∂" ident } ;   (* ∂g/∂x, ∂²g/∂x∂y *)
 arg_list     = arg { "," arg } ;
 arg          = ident "=" expr | expr ;
 big_op       = ( "Σ" | "Π" ) "_" "{" ident "∈" set_expr "}" atom
@@ -246,6 +250,7 @@ From lowest to highest precedence:
 | `M030` | A boolean where a number is wanted (`x · (x > 0)`, `exp(m)`, `where` with a boolean on one side and a number on the other) or a number where a boolean is wanted (`where(x, a, b)`, `¬x` inside an expression, `logical_and(x, y)`): a boolean is a type of its own (2-bis b); `𝟙(m)` makes a number of it, `x ≠ 0` a boolean of a number |
 | `M031` | A number's unit is also a symbol of the definition (`b ≔ 2 A` with `A` declared): it could be the unit or the product; write `2 · A` for the product, or rename the symbol |
 | `M032` | A tuple set used against its declaration (8.10): a tuple of another length than its sets, `∀ i ∈ E` with one index, data over it read at another tuple than the one bound (`x_{ji}` under `(i, j) ∈ E`), an index after the `:` of `Σ_{j : (i, j) ∈ E}` that nothing outside binds, data over two tuple sets with an index in common in one product, or a relation under `∀ (i, j) ∈ E` that does not compare elements |
+| `M033` | A declared function, or a derivative, used against its declaration (8.11): a function given another number of arguments than its variables, `df/dx` where `d` is also a declared symbol, the derivative of what is not a declared function or with respect to what is not one of its variables, of an order above 2, or `f'` without its point |
 
 ### 6.1 Messages and their language
 
@@ -439,7 +444,8 @@ attributes, and comments, do not count).
   stays `TtEmbedding` (below).
 - `max(x)` and `min(x)` of a vector, `max(a, b, …)` and `min(a, b, …)` of scalars, are `TtTensorMax` and
   `TtTensorMin` with each argument a `TotSingle`, in order: the largest (smallest) of all the elements of the
-  arguments. Of known values any engine computes them; of the unknowns only a CP engine (8.5). `max` and `min`
+  arguments. Of known values any engine computes them, of the unknowns a CP engine (8.5) and those that work on
+  values (argmin, diffsol); their derivative is the one of the element chosen, the first when several are equal. `max` and `min`
   followed by `_` remain the objective (8.5).
 - Roles (ADR 0005): one operand is `TotSingle`; two are left and right; catalog calls bind roles by name or by
   homonymy, never by position (`γ` → weight, `β` → bias, `W_q` → `TotQueryKernel`, `mask` → `TotMaskTensor`).
@@ -724,7 +730,9 @@ attributes, and comments, do not count).
   numerical approximation (`AfpNumericalFunction`, `EngNDEuclideanSpace`, `AfctScalar`, `AfdsPointTable`), linked
   by `modeledTransformationId` = the transformation and written after it. The transformation has no
   `resultFunctionId`: the formula does not produce its approximation (`resultFunctionId` is for an operation whose
-  result is a function, such as an interpolation or an integration). The argument `t` is a declared scalar. A derivative `ẋ`, `∂u/∂t` is `TtTimeDerivative`; `∇·`,
+  result is a function, such as an interpolation or an integration). The argument `t` is a declared scalar. The value
+  of a function at a point and its derivatives are in 8.11. In an equation, `ẋ` and `∂u/∂t` of an unknown are
+  `TtTimeDerivative`; `∇·`,
   `∇²`, `∇` are `TtDivergence`, `TtLaplacian`, `TtGradient`.
 - Structured results: `svd_k(A)` is `TtSvdTruncated` with a `MatrixDecomposition` (`leftMatrixId`,
   `diagMatrixId`, `rightMatrixId`, `rankApproximation`; result matrices `MpSvdU`, `MpSvdSigma`, `MpSvdV`), and
@@ -1099,6 +1107,71 @@ tuples, data over the sets read at the tuples).
 **Not in this version:** `Π` over a tuple set, a condition other than membership, operations between tuple sets (`E ∪ F`),
 a tuple set as one of the sets of another, and a block `∀ (i, j) ∈ E:`.
 
+### 8.11 Functions and their derivatives
+
+```
+definition Potential "A function, its value at a point, its derivatives" : LinearAlgebra, Analysis
+
+  let x ∈ [0, 1],  y ∈ ℝ
+  f(x)    ≔ x² sin(x)
+  g(x, y) ≔ x² y + e^{x y}
+
+  a ≔ 3 f(0.5)             % the value of f at a point
+  f₁(x) ≔ df/dx            % = f'(x) = ∂f/∂x
+  f₂(x) ≔ d²f/dx²          % = f''(x)
+  gₓ(x, y)  ≔ ∂g/∂x
+  gₓᵧ(x, y) ≔ ∂²g/∂x∂y
+  v ≔ f'(0.5)              % the derivative at a point
+```
+
+**Functions.** `f(x, y) ≔ e` declares a function whose variables `x`, `y` are symbols declared before. Its rule may use
+any other symbol of the definition; a variable keeps its meaning of symbol outside the rule.
+- `f(a, b)` is the value of `f` with `a` for `x` and `b` for `y`: as many arguments as variables (`M033`). An argument
+  has the shape of its variable (`M004`). A function of scalars alone (every symbol of its rule is a scalar, and every
+  function it uses is of scalars alone) is also applied element by element: `f(v)` with `v ∈ ℝ^J` is a vector over `J`,
+  and `Σ_{j∈J} f(v_j)` the sum of its elements.
+- `f(x, y)` with its own variables in their order is the rule itself: `h(x) ≔ 2 f(x)` reads the same `x`.
+
+**Derivatives.** Of a declared function, with respect to one of its variables, a scalar:
+
+| Written | Is | For |
+| --- | --- | --- |
+| `df/dx`, `d²f/dx²` | the first and second derivative | functions of one variable |
+| `f'(x)`, `f''(x)`, `f'(0.5)` | the same, at the point in parentheses | functions of one variable |
+| `ẋ(t)`, `ẋ(0)`, `ẍ(t)` | the same, for a function `x(t) ≔ …` | functions of one variable |
+| `∂g/∂x`, `∂²g/∂x²`, `∂²g/∂x∂y` | the partial derivatives | any number of variables |
+
+- `df/dx` and `∂g/∂x` are at the variables themselves: at another point they need a name (`gₓ(x, y) ≔ ∂g/∂x`, then
+  `gₓ(1, 2)`).
+- **The letter `d`.** `df/dx` is a derivative when `f` is a declared function, `x` its variable, and neither `df` nor
+  `dx` is declared (they would be the two sides of an ordinary quotient). When `d` is declared too, `df/dx` is refused
+  (`M033`): write `∂f/∂x` or `f'(x)`.
+- **The apostrophe.** `f'(x)` is a derivative when `f` is a declared function; with `A` a value, `A'(B)` is `Aᵀ B`. The
+  transpose of a function's value is written with `ᵀ`. `f'` without its point is `M033`, but for `h ≔ f'` alone, which
+  declares the function `h` with the variables of `f`.
+- `∂u/∂t` of an unknown of an equation stays its time derivative (8.4, 8.8); `∂u/∂x` with `u` a value is `M033`.
+- The order is at most 2, counted through the functions: the derivative of `f₁(x) ≔ f'(x)` is of order 2, and that of
+  `f₂(x) ≔ f''(x)` is `M033`. A function `implemented by` a content has no rule to derive (`M033`).
+- The derivatives are exact, computed by automatic differentiation when the model runs: no symbolic result is written
+  and no finite difference is taken. Where an operation has no derivative at the point, its value is the one of
+  `docs/Providers.md` (0 for `|x|` at 0, and for a step).
+
+**Records.**
+- The value of a function is a `TtFunctionValue`: `TotSingle` the function's transformation, then for each variable, in
+  order, `TotVariable` the variable's record and `TotArgument` its value.
+- A derivative is a `TtDerivative`: `TotSingle` the function's transformation, then a `TotVariable` per order of
+  derivation (`∂²g/∂x∂y` has two, `x` then `y`). At a point it is the `TotSingle` of a `TtFunctionValue`.
+- `f(x, y)` with its own variables adds no record: the operand is the function's transformation.
+- `b ≔ s`, a right side that is a name or a number alone, is a `TtFunctionValue` with that operand as `TotSingle` and no
+  variable.
+
+**Runs.** A function is an output like any other symbol, when its variables have a value (a `where` or the `inputs`);
+at a list of points it is applied to a vector, `y ≔ f(v)`. In a run that names no outputs, a function with a variable without a value is left out.
+A derivative inside a problem that an engine derives by itself (the gradient of argmin, the Jacobian of an implicit
+method of diffsol) adds to the order: there a first derivative is allowed, a second one is `E013`. In a linear or
+quadratic problem the argument of a function may hold the unknowns (its rule is read through), the point of a derivative
+may not.
+
 ## 9. Performance
 
 - **T3.8 (`bench_10k_lines_under_one_second`, release)**: A generated 10,000-line `.math` file (`definition BigModel` with 9,998 assignments) translates in **0.06s** (< 1.0s budget).
@@ -1191,6 +1264,8 @@ operation not in the table is checked by its engine only.
 | `TtAllDifferent` | `TotSingle` | — |
 | `TtDisjunctive` | `TotSingle`, `TotDuration` | — |
 | `TtIntegral` | `TotSingle`, `TotVariable`, `TotLowerLimit`, `TotUpperLimit` | — |
+| `TtDerivative` | `TotSingle`, `TotVariable` (one per order) | — |
+| `TtFunctionValue` | `TotSingle` | `TotVariable`, `TotArgument` (one of each per variable, in order) |
 
 The DAG of `E012` has an edge from a transformation to each one it reads: an operand that is a `Transformation`, or a
 `Parameter`, `Vector`, `Matrix` or `Tensor` that a transformation computes (`resultParameterId`, …).

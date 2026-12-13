@@ -401,6 +401,8 @@ pub const FAER_OPERATIONS: &[&str] = &[
     "TtMatrixProduct",
     "TtVectorDot",
     "TtTensorElement",
+    "TtFunctionValue",
+    "TtDerivative",
     "TtMatrixTranspose",
     "TtTensorSum",
     "TtTensorOuter",

@@ -900,9 +900,14 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- phase 3, 2-ter g: J ≔ ∫_a^b e dt, the integral of e over the variable t from a to b -->
     <moqui.basic.Enumeration enumId="TtIntegral" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Definite integral of the operand over a variable between two limits"/>
-    <moqui.basic.Enumeration description="Variable of integration" enumId="TotVariable" enumCode="variable" optionValue="variable" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Variable of a function: of integration, of derivation" enumId="TotVariable" enumCode="variable" optionValue="variable" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Lower limit of integration" enumId="TotLowerLimit" enumCode="lowerLimit" optionValue="lowerLimit" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Upper limit of integration" enumId="TotUpperLimit" enumCode="upperLimit" optionValue="upperLimit" enumTypeId="TransformationOperandType"/>
+
+    <!-- phase 4, 2: f(a, b), the value of a function at a point; df/dx, ∂²g/∂x∂y, its derivatives (Language.md 8.11) -->
+    <moqui.basic.Enumeration enumId="TtFunctionValue" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Value of a function with the arguments in the place of its variables"/>
+    <moqui.basic.Enumeration enumId="TtDerivative" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Derivative of a function with respect to one or two of its variables"/>
+    <moqui.basic.Enumeration description="Argument: the value a variable takes" enumId="TotArgument" enumCode="argument" optionValue="argument" enumTypeId="TransformationOperandType"/>
 
     <!-- Sets (phase 2, F2, S3): the element of a vector at a member of its set, `x_{premium}`; the member is the
          operand TotIndex, an operandEnumId on the member's Enumeration. Each set of a model is a Vector of the

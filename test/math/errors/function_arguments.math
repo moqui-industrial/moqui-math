@@ -1,0 +1,6 @@
+definition D "The arguments of a function" : LinearAlgebra, Analysis
+  let x, y ∈ ℝ,  v ∈ ℝ^3,  w ∈ ℝ^2,  M ∈ ℝ^{2×2}
+  f(x) ≔ x²
+  g(x, y) ≔ x y
+  a ≔ f(1, 2)
+  b ≔ g(1)

@@ -164,6 +164,43 @@ pub enum Binary {
 }
 
 pub trait Elem: Clone + std::fmt::Debug {
+    /// The derivative of `function` with respect to `variables`, one per order, at their values (Language.md 8.11). An
+    /// algebra without derivatives takes one that holds no unknown: a number.
+    fn derivative(
+        walk: &mut Eval<'_, '_, Self>,
+        id: &str,
+        function: &OperandRef,
+        variables: &[OperandRef],
+    ) -> Result<Tens<Self>, MathError> {
+        let mut reads = match &function.operand {
+            Operand::Transformation(t) => walk.view.reads(t),
+            _ => Default::default(),
+        };
+        for v in variables {
+            reads.insert(record_of(v, id)?);
+        }
+        let mut numbers: Eval<'_, '_, f64> = Eval::new(walk.view);
+        (numbers.stop, numbers.linalg) = (walk.stop.clone(), walk.linalg);
+        for (r, v) in walk.overrides.iter().filter(|(r, _)| reads.contains(*r)) {
+            let v = v.to_f64().ok_or_else(|| {
+                MathError::coded(
+                    "E013",
+                    text!(
+                        "Transformation ${id} (TtDerivative): this engine does not derive a function of the unknowns",
+                        id
+                    ),
+                    id,
+                )
+            })?;
+            numbers.overrides.insert(r.clone(), Tens::from_f64(&v));
+        }
+        let value = f64::derivative(&mut numbers, id, function, variables)?;
+        Ok(Tens {
+            shape: value.shape,
+            data: value.data.into_iter().map(Self::constant).collect(),
+        })
+    }
+
     fn constant(v: f64) -> Self;
     fn as_constant(&self) -> Option<f64>;
     fn add(&self, o: &Self) -> Result<Self, Text>;
@@ -253,23 +290,23 @@ pub trait Elem: Clone + std::fmt::Debug {
         Ok(items[k as usize - 1].clone())
     }
 
-    /// The largest (`max`) or the smallest of `items`, when they are known values; of the unknowns only a CP
-    /// engine's element type takes it.
+    /// The largest (`max`) or the smallest of `items`, the first when several are equal: its derivatives go with it.
+    /// Of expressions of the unknowns (no value yet) only a CP engine's element type takes it.
     fn extremum(items: &[Self], max: bool) -> Result<Self, Text> {
-        let mut best: Option<f64> = None;
+        let mut best: Option<(f64, &Self)> = None;
         for x in items {
-            let Some(v) = x.as_constant() else {
+            let Some(v) = x.primal() else {
                 return Err(text!(
                     "max or min of expressions of the unknowns: only a CP engine takes it"
                 ));
             };
-            best = Some(match best {
-                None => v,
-                Some(b) if max => b.max(v),
-                Some(b) => b.min(v),
-            });
+            // a NaN is passed over, as `f64::max` does
+            if best.is_none_or(|(b, _)| b.is_nan() || if max { v > b } else { v < b }) {
+                best = Some((v, x));
+            }
         }
-        best.map(Self::constant).ok_or_else(|| text!("max or min of no value"))
+        best.map(|(_, x)| x.clone())
+            .ok_or_else(|| text!("max or min of no value"))
     }
 }
 
@@ -287,6 +324,36 @@ fn func_f64(f: Func, x: f64) -> f64 {
 }
 
 impl Elem for f64 {
+    fn derivative(
+        walk: &mut Eval<'_, '_, Self>,
+        id: &str,
+        function: &OperandRef,
+        variables: &[OperandRef],
+    ) -> Result<Tens<Self>, MathError> {
+        match variables {
+            [_] => walk
+                .in_numbers(
+                    id,
+                    function,
+                    variables,
+                    |v| Dual { v: *v, d: 0.0 },
+                    |v, _| Dual { v: *v, d: 1.0 },
+                )?
+                .each(|x| x.d),
+            [_, _] => {
+                let seed = |v: &f64, at: &[bool]| HyperDual {
+                    v: *v,
+                    a: f64::from(at[0]),
+                    b: f64::from(at[1]),
+                    ab: 0.0,
+                };
+                walk.in_numbers(id, function, variables, |v| HyperDual::constant(*v), seed)?
+                    .each(|x| x.ab)
+            }
+            _ => Err(too_high(id)),
+        }
+    }
+
     fn constant(v: f64) -> Self {
         v
     }
@@ -328,6 +395,26 @@ pub struct Dual {
 }
 
 impl Elem for Dual {
+    /// The direction that the dual number already follows is the second of a hyper-dual one.
+    fn derivative(
+        walk: &mut Eval<'_, '_, Self>,
+        id: &str,
+        function: &OperandRef,
+        variables: &[OperandRef],
+    ) -> Result<Tens<Self>, MathError> {
+        let [_] = variables else {
+            return Err(too_high(id));
+        };
+        let along = |x: &Dual, a: f64| HyperDual {
+            v: x.v,
+            a,
+            b: x.d,
+            ab: 0.0,
+        };
+        walk.in_numbers(id, function, variables, |x| along(x, 0.0), |x, _| along(x, 1.0))?
+            .each(|x| Dual { v: x.a, d: x.ab })
+    }
+
     fn constant(v: f64) -> Self {
         Dual { v, d: 0.0 }
     }
@@ -409,6 +496,15 @@ impl HyperDual {
 }
 
 impl Elem for HyperDual {
+    fn derivative(
+        _: &mut Eval<'_, '_, Self>,
+        id: &str,
+        _: &OperandRef,
+        _: &[OperandRef],
+    ) -> Result<Tens<Self>, MathError> {
+        Err(too_high(id))
+    }
+
     fn constant(v: f64) -> Self {
         HyperDual {
             v,
@@ -624,6 +720,14 @@ impl<T: Elem> Tens<T> {
             data: data?,
         })
     }
+    /// Each element as another number.
+    fn each<U>(&self, f: impl Fn(&T) -> U) -> Result<Tens<U>, MathError> {
+        Ok(Tens {
+            shape: self.shape.clone(),
+            data: self.data.iter().map(f).collect(),
+        })
+    }
+
     fn map(&self, f: impl Fn(&T) -> Result<T, Text>) -> Result<Self, Text> {
         Ok(Tens {
             shape: self.shape.clone(),
@@ -1479,6 +1583,8 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorPermute",
     "TtTupleSelect",
     "TtTupleSum",
+    "TtFunctionValue",
+    "TtDerivative",
     "TtTensorSplit",
     // phase 3, 2-bis d: shape (Language.md 8.4)
     "TtTensorSqueeze",
@@ -1540,6 +1646,28 @@ pub type LinAlg = fn(&str, &[TensorData]) -> Result<TensorData, (Option<&'static
 /// transformation's id and the arguments' values, it gives the call's value (Language.md 8.6).
 pub type Opaque<'v> = Box<dyn FnMut(&str, &str, &[TensorData]) -> Result<TensorData, MathError> + 'v>;
 
+/// The record a variable of a function names.
+fn record_of(variable: &OperandRef, id: &str) -> Result<String, MathError> {
+    match &variable.operand {
+        Operand::Parameter(r) | Operand::Vector(r) | Operand::Matrix(r) | Operand::Tensor(r) => Ok(r.clone()),
+        _ => Err(MathError::at(
+            text!("Transformation ${id}: a variable is the record of a symbol", id),
+            id,
+        )),
+    }
+}
+
+fn too_high(id: &str) -> MathError {
+    MathError::coded(
+        "E013",
+        text!(
+            "Transformation ${id} (TtDerivative): a derivative of order above 2, the derivatives that the engine takes by itself included",
+            id
+        ),
+        id,
+    )
+}
+
 /// One walk of a model's DAG.
 pub struct Eval<'v, 'a, T: Elem> {
     pub view: &'v ModelView<'a>,
@@ -1576,7 +1704,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         if let Some(v) = self.overrides.get(id).or_else(|| self.cache.get(id)) {
             return Ok(v.clone());
         }
-        for t in self.view.topological(&[id.to_string()])? {
+        for t in self.view.evaluation_order(&[id.to_string()])? {
             if let Some(v) = self.overrides.get(&t) {
                 self.cache.insert(t, v.clone());
                 continue;
@@ -1619,7 +1747,9 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtTensorWhere" | "TtTensorBitwiseAnd" | "TtTensorBitwiseOr" | "TtTensorBitwiseXor" => {
                 first(&|r| r == "TotLeft").is_some_and(|l| self.is_boolean(&l))
             }
-            "TtTensorBitwiseNot" => first(&|r| r == "TotSingle").is_some_and(|l| self.is_boolean(&l)),
+            "TtTensorBitwiseNot" | "TtFunctionValue" => {
+                first(&|r| r == "TotSingle").is_some_and(|l| self.is_boolean(&l))
+            }
             _ => false,
         }
     }
@@ -1801,6 +1931,8 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             return f(&content, id, &args).map(|t| Tens::from_f64(&t));
         }
         match ttype.as_str() {
+            "TtFunctionValue" => self.function_value(id, &need(single, "TotSingle")?, &ops),
+            "TtDerivative" => T::derivative(self, id, &need(single, "TotSingle")?, &Self::variables(&ops)),
             "TtTensorAdd" => binary(self, T::add),
             "TtTensorSub" => binary(self, T::sub),
             "TtTensorMul" => binary(self, T::mul),
@@ -3782,6 +3914,84 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 id,
             )),
         }
+    }
+
+    fn variables(ops: &[OperandRef]) -> Vec<OperandRef> {
+        ops.iter().filter(|o| o.role == "TotVariable").cloned().collect()
+    }
+
+    /// The value of a function with the arguments in the place of its variables (Language.md 8.11).
+    fn function_value(&mut self, id: &str, function: &OperandRef, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+        let variables = Self::variables(ops);
+        let arguments: Vec<&OperandRef> = ops.iter().filter(|o| o.role == "TotArgument").collect();
+        if variables.is_empty() && arguments.is_empty() {
+            return self.operand(function);
+        }
+        if variables.len() != arguments.len() {
+            return Err(MathError::coded(
+                "E010",
+                text!(
+                    "Transformation ${id} (TtFunctionValue): ${variables} variables and ${arguments} arguments",
+                    id,
+                    variables = variables.len(),
+                    arguments = arguments.len()
+                ),
+                id,
+            ));
+        }
+        let mut values = Vec::new();
+        for (v, a) in variables.iter().zip(arguments) {
+            values.push((record_of(v, id)?, self.operand(a)?));
+        }
+        // the rule is computed apart: what it gives depends on these values
+        let around = std::mem::take(&mut self.cache);
+        let before: Vec<_> = values
+            .into_iter()
+            .map(|(r, v)| (r.clone(), self.overrides.insert(r, v)))
+            .collect();
+        let value = self.operand(function);
+        for (r, v) in before.into_iter().rev() {
+            match v {
+                Some(v) => self.overrides.insert(r, v),
+                None => self.overrides.remove(&r),
+            };
+        }
+        self.cache = around;
+        value
+    }
+
+    /// The value of `function` in the numbers `U`: everything put in the place of a record goes through `lift`, and
+    /// the variables through `seed`, with their position.
+    fn in_numbers<U: Elem>(
+        &mut self,
+        id: &str,
+        function: &OperandRef,
+        variables: &[OperandRef],
+        lift: impl Fn(&T) -> U,
+        seed: impl Fn(&T, &[bool]) -> U,
+    ) -> Result<Tens<U>, MathError> {
+        let over = |t: &Tens<T>, f: &dyn Fn(&T) -> U| Tens {
+            shape: t.shape.clone(),
+            data: t.data.iter().map(f).collect(),
+        };
+        let mut walk: Eval<'v, 'a, U> = Eval::new(self.view);
+        (walk.stop, walk.linalg) = (self.stop.clone(), self.linalg);
+        walk.overrides = self
+            .overrides
+            .iter()
+            .map(|(r, v)| (r.clone(), over(v, &lift)))
+            .collect();
+        let records: Vec<String> = variables.iter().map(|v| record_of(v, id)).collect::<Result<_, _>>()?;
+        for (v, r) in variables.iter().zip(&records) {
+            let directions: Vec<bool> = records.iter().map(|x| x == r).collect();
+            let value = self.operand(v)?;
+            walk.overrides
+                .insert(r.clone(), over(&value, &|x| seed(x, &directions)));
+        }
+        walk.opaque = self.opaque.take();
+        let value = walk.operand(function);
+        self.opaque = walk.opaque.take();
+        value
     }
 
     /// Operations computed on numbers only (their operands must not depend on the unknowns).

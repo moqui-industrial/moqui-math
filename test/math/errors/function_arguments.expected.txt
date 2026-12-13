@@ -1,0 +1,2 @@
+M033 5:7 `f(x)` takes 1 argument(s), not 2
+M033 6:7 `g(x, y)` takes 2 argument(s), not 1

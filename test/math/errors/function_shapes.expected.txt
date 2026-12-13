@@ -1,0 +1,3 @@
+M004 6:3 `w` for `x` of `f` is in ℝ^{2}, not in ℝ: only a function of scalars alone is applied element by element
+M004 7:3 `w` for `v` of `g` is in ℝ^{2}, not in ℝ^{3}: only a function of scalars alone is applied element by element
+M033 9:3 the derivative is with respect to a scalar: `v` is not one

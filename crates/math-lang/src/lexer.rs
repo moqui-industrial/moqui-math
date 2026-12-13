@@ -93,6 +93,7 @@ pub enum TokenKind {
     Pipe,       // |
     Nabla,      // ∇
     Partial,    // ∂
+    Prime,      // ' : the transpose, or a derivative before `(` (Language.md 8.11)
 
     LParen,
     RParen,
@@ -573,10 +574,15 @@ impl<'a> Lexer<'a> {
                     self.advance();
                     self.emit(TokenKind::SetDiff, sp);
                 }
-                'ᵀ' | '\'' => {
+                'ᵀ' => {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::Transpose, sp);
+                }
+                '\'' | '′' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Prime, sp);
                 }
                 '⁻' if self.peek_n(1) == Some('¹') => {
                     let sp = self.span();
@@ -1008,7 +1014,7 @@ mod tests {
                 .any(|t| matches!(&t.kind, TokenKind::Number(v, _) if (*v - 1e-5).abs() < 1e-12))
         );
         assert!(toks.iter().any(|t| t.kind == TokenKind::DefAssign));
-        assert!(toks.iter().any(|t| t.kind == TokenKind::Transpose));
+        assert!(toks.iter().any(|t| t.kind == TokenKind::Prime));
     }
 
     proptest! {

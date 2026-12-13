@@ -1,0 +1,22 @@
+% Source: closed forms worked out by hand.
+% f'(1) = 2 sin 1 + cos 1,  f''(1) = sin 1 + 4 cos 1,  ∂g/∂x (1, 2) = 4 + 2 e²,  ∂²g/∂x∂y (1, 2) = 2 + 3 e²,
+% and a damped oscillation released from A: q̇(0) = −ζ ωₙ A.
+definition Derivatives "Functions and their derivatives" : ODEs, Analysis
+
+  let x, y, t ∈ ℝ
+  let ζ, ωₙ, A ∈ ℝ₊
+
+  f(x)    ≔ x² sin(x)
+  g(x, y) ≔ x² y + e^{x y}
+  q(t)    ≔ A e^{−ζ ωₙ t}
+
+  f₁(x)    ≔ df/dx
+  g₂(x, y) ≔ ∂²g/∂x∂y
+
+  a ≔ f(2)
+  b ≔ f''(1)
+  c ≔ g₂(1, 2)
+  v ≔ q̇(0)
+
+model derivatives ≔ Derivatives solved by Direct
+  where ζ = 0.12,  ωₙ = 4,  A = 1

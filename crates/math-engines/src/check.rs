@@ -11,6 +11,7 @@ type Slot = &'static [&'static str];
 const LEFT: Slot = &["TotLeft", "TotLeftTensor", "TotLeftMatrix", "TotLeftVector"];
 const RIGHT: Slot = &["TotRight", "TotRightTensor", "TotRightMatrix", "TotRightVector"];
 const SINGLE: Slot = &["TotSingle"];
+const VARIABLE: Slot = &["TotVariable"];
 const PARAMETER: Slot = &["TotParameter"];
 const INDEX: Slot = &["TotIndex"];
 const CONDITION: Slot = &["TotCondition"];
@@ -170,6 +171,8 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtCumulative" => (&[SINGLE, &["TotDuration"], &["TotDemand"], &["TotCapacity"]], &[]),
         "TtAllDifferent" => (&[SINGLE], &[]),
         "TtDisjunctive" => (&[SINGLE, &["TotDuration"]], &[]),
+        "TtDerivative" => (&[SINGLE, VARIABLE], &[]),
+        "TtFunctionValue" => (&[SINGLE], &[VARIABLE, &["TotArgument"]]),
         "TtIntegral" => (&[SINGLE, &["TotVariable"], &["TotLowerLimit"], &["TotUpperLimit"]], &[]),
         _ => return None,
     })
@@ -307,6 +310,7 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
             // `max(a, b, …)`: one TotSingle per argument (Language.md 8.4)
             let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat")
                 || *slot == INDEX && ty == "TtTensorIndexPut"
+                || matches!(ty, "TtDerivative" | "TtFunctionValue") && *slot != SINGLE
                 || *slot == ENUM_VALUE && ty == "TtGridSample";
             if seen.contains(slot) && *slot != PARAMETER && !many {
                 return Err(at(text!("role ${role} repeated", role = o.role)));

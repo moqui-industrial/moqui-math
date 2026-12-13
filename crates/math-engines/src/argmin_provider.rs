@@ -125,6 +125,8 @@ impl MathProvider for ArgminProvider {
             "TtTensorPermute",
             "TtTupleSelect",
             "TtTupleSum",
+            "TtFunctionValue",
+            "TtDerivative",
             "TtTensorExpand",
             "TtTensorRepeat",
             "TtTensorFlip",
@@ -233,7 +235,7 @@ impl CostFunction for Objective<'_, '_, '_> {
     type Output = f64;
     fn cost(&self, x: &Self::Param) -> Result<f64, Error> {
         let mut ev = self.problem.eval_at::<f64>(x);
-        let f = self.problem.objective_at(&mut ev).map_err(|e| Error::msg(e.message))?;
+        let f = self.problem.objective_at(&mut ev).map_err(Error::new)?;
         Ok(self.sign * f)
     }
 }
@@ -253,7 +255,7 @@ impl Gradient for Objective<'_, '_, '_> {
                 })
                 .collect();
             let mut ev = self.problem.eval_at::<Dual>(&xd);
-            let f = self.problem.objective_at(&mut ev).map_err(|e| Error::msg(e.message))?;
+            let f = self.problem.objective_at(&mut ev).map_err(Error::new)?;
             g.push(self.sign * f.d);
         }
         Ok(g)
@@ -381,7 +383,7 @@ impl Hessian for Objective<'_, '_, '_> {
                     })
                     .collect();
                 let mut ev = self.problem.eval_at::<HyperDual>(&xd);
-                let f = self.problem.objective_at(&mut ev).map_err(|e| Error::msg(e.message))?;
+                let f = self.problem.objective_at(&mut ev).map_err(Error::new)?;
                 h[i][j] = self.sign * f.ab;
                 h[j][i] = h[i][j];
             }
@@ -402,7 +404,7 @@ impl Operator for Residuals<'_, '_, '_> {
     type Output = Vec<f64>;
     fn apply(&self, x: &Self::Param) -> Result<Vec<f64>, Error> {
         let mut ev = self.problem.eval_at::<f64>(x);
-        Ok(ev.operand(&self.e).map_err(|e| Error::msg(e.message))?.data)
+        Ok(ev.operand(&self.e).map_err(Error::new)?.data)
     }
 }
 
@@ -421,7 +423,7 @@ impl Jacobian for Residuals<'_, '_, '_> {
                 })
                 .collect();
             let mut ev = self.problem.eval_at::<Dual>(&xd);
-            let r = ev.operand(&self.e).map_err(|e| Error::msg(e.message))?;
+            let r = ev.operand(&self.e).map_err(Error::new)?;
             columns.push(r.data.iter().map(|q| q.d).collect::<Vec<f64>>());
         }
         let m = columns.first().map_or(0, Vec::len);
@@ -713,7 +715,11 @@ impl Plan for ArgminPlan {
         let x0 = problem.start();
         let max_iters = problem.default("ArgminMaxIters")? as u64;
         let timeout = Duration::from_secs(budget.max_run_seconds);
-        let fail = |e: Error| MathError::new(format!("argmin ({method}): {e}"));
+        // an error of the model keeps its code and its record
+        let fail = |e: Error| {
+            e.downcast::<MathError>()
+                .unwrap_or_else(|e| MathError::new(format!("argmin ({method}): {e}")))
+        };
         let line_search = view.choice_of("ArgminLineSearch").unwrap_or_default();
         let ls_name = match line_search.as_str() {
             "AlsHagerZhang" => "Hager-Zhang",

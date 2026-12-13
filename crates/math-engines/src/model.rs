@@ -930,16 +930,123 @@ impl<'a> ModelView<'a> {
             .collect()
     }
 
-    /// [`Self::dependencies`] reversed, so that popping them visits the operands in their order.
-    fn dependencies_last_first(&self, id: &str) -> Vec<String> {
+    /// [`Self::dependencies`] reversed, so that popping them visits the operands in their order; without the function
+    /// that `id` evaluates at a point or derives when `evaluation` is set.
+    fn dependencies_last_first(&self, id: &str, evaluation: bool) -> Vec<String> {
         let mut d = self.dependencies(id);
+        if evaluation && let Some(f) = self.function_under(id) {
+            d.retain(|t| *t != f);
+        }
         d.reverse();
         d
+    }
+
+    /// The function of a `TtFunctionValue` with variables or of a `TtDerivative`: its rule is computed with other
+    /// values of its variables than those around it, so never before that transformation (Language.md 8.11).
+    fn function_under(&self, id: &str) -> Option<String> {
+        let ty = self.transformation(id)?.get("transformationTypeEnumId")?;
+        let ops = self.operands(id);
+        if !matches!(ty.as_str(), "TtFunctionValue" | "TtDerivative") || ops.iter().all(|o| o.role != "TotVariable") {
+            return None;
+        }
+        ops.iter().find_map(|o| match &o.operand {
+            Operand::Transformation(t) if o.role == "TotSingle" => Some(t.clone()),
+            _ => None,
+        })
+    }
+
+    /// The records of the parameters and arrays that the value of `id` reads: a variable of a function evaluated at a
+    /// point is not read outside its rule.
+    pub fn reads(&self, id: &str) -> HashSet<String> {
+        self.reads_once(id, &mut HashMap::new())
+    }
+
+    /// Each transformation once; one met again before its end (a cycle, `E012` elsewhere) reads nothing more.
+    fn reads_once(&self, id: &str, known: &mut HashMap<String, HashSet<String>>) -> HashSet<String> {
+        if let Some(r) = known.get(id) {
+            return r.clone();
+        }
+        known.insert(id.to_string(), HashSet::new());
+        let mut out = HashSet::new();
+        let function = self.function_under(id);
+        for o in self.operands(id) {
+            match &o.operand {
+                Operand::Transformation(t) => {
+                    let inside = self.reads_once(t, known);
+                    if function.as_ref() == Some(t) && o.role == "TotSingle" {
+                        out.extend(inside.into_iter().filter(|r| !self.replaces(id, r)));
+                    } else {
+                        out.extend(inside);
+                    }
+                }
+                Operand::Parameter(r) | Operand::Vector(r) | Operand::Matrix(r) | Operand::Tensor(r) => {
+                    let computed = [
+                        "operandParameterId",
+                        "operandVectorId",
+                        "operandMatrixId",
+                        "operandTensorId",
+                    ]
+                    .iter()
+                    .find_map(|f| self.results.get(&(*f, r.clone())));
+                    match computed {
+                        Some(t) => out.extend(self.reads_once(t, known)),
+                        None if o.role == "TotVariable" && self.replaces(id, r) => {}
+                        None => {
+                            out.insert(r.clone());
+                        }
+                    }
+                }
+                Operand::Enum(_) => {}
+            }
+        }
+        known.insert(id.to_string(), out.clone());
+        out
+    }
+
+    /// Whether the transformation `id` gives its own value to the variable `record`.
+    fn replaces(&self, id: &str, record: &str) -> bool {
+        let of = |o: &OperandRef| {
+            matches!(&o.operand, Operand::Parameter(r) | Operand::Vector(r) | Operand::Matrix(r) | Operand::Tensor(r)
+                if r == record)
+        };
+        self.transformation(id)
+            .and_then(|a| a.get("transformationTypeEnumId"))
+            .is_some_and(|t| t == "TtFunctionValue")
+            && self.operands(id).iter().any(|o| o.role == "TotVariable" && of(o))
+    }
+
+    /// Whether `symbol` is a function with a variable that has no value in this run (Language.md 8.11).
+    pub fn is_open_function(&self, symbol: &str) -> bool {
+        let function = records(self.ir, "moqui.math.ApproximatedFunction")
+            .filter(|(_, a)| a.get("name").map(String::as_str) == Some(symbol))
+            .find_map(|(id, a)| {
+                a.get("modeledTransformationId")
+                    .filter(|_| id.starts_with(&self.def_id))
+            });
+        function.is_some_and(|t| {
+            self.reads(t).iter().any(|r| {
+                self.symbol_of_record(r).is_some_and(|s| match s.kind {
+                    SymbolKind::Scalar => self.parameter_value(r).is_err(),
+                    SymbolKind::Array => self.array_value(&s.entity, r).is_err(),
+                    _ => false,
+                })
+            })
+        })
     }
 
     /// The transformations under `roots`, each after the ones it reads (topological order); a cycle is `E012`, with
     /// its path.
     pub fn topological(&self, roots: &[String]) -> Result<Vec<String>, MathError> {
+        self.order(roots, false)
+    }
+
+    /// [`Self::topological`] for a computation: without the functions evaluated at a point or derived, which are
+    /// computed there with their own values of the variables.
+    pub fn evaluation_order(&self, roots: &[String]) -> Result<Vec<String>, MathError> {
+        self.order(roots, true)
+    }
+
+    fn order(&self, roots: &[String], evaluation: bool) -> Result<Vec<String>, MathError> {
         let mut order = Vec::new();
         let mut done: HashSet<String> = HashSet::new();
         // depth-first without recursion: a hand-made cycle of any length must not overflow the stack
@@ -950,7 +1057,7 @@ impl<'a> ModelView<'a> {
             let mut path: Vec<String> = vec![root.clone()];
             // what is on the path, to find a cycle in constant time; the path itself gives its order
             let mut on_path: HashSet<String> = HashSet::from([root.clone()]);
-            let mut pending: Vec<Vec<String>> = vec![self.dependencies_last_first(root)];
+            let mut pending: Vec<Vec<String>> = vec![self.dependencies_last_first(root, evaluation)];
             while let Some(next) = pending.last_mut() {
                 match next.pop() {
                     Some(d) if done.contains(&d) => {}
@@ -965,7 +1072,7 @@ impl<'a> ModelView<'a> {
                                 &d,
                             ));
                         }
-                        pending.push(self.dependencies_last_first(&d));
+                        pending.push(self.dependencies_last_first(&d, evaluation));
                         on_path.insert(d.clone());
                         path.push(d);
                     }

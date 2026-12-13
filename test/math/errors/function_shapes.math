@@ -1,0 +1,9 @@
+definition D "The shape of an argument" : LinearAlgebra, Analysis
+  let x ∈ ℝ,  v ∈ ℝ^3,  w ∈ ℝ^2,  M ∈ ℝ^{2×2}
+  f(x) ≔ x M
+  g(v) ≔ ‖v‖²
+  h(x) ≔ x²
+  a ≔ f(w)
+  b ≔ g(w)
+  c ≔ h(v)
+  e ≔ g'(v)

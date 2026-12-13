@@ -243,6 +243,7 @@ pub fn default_outputs(view: &model::ModelView<'_>) -> Vec<String> {
     }
     view.symbols()
         .filter(|s| matches!(s.kind, model::SymbolKind::Computed | model::SymbolKind::Unknown))
+        .filter(|s| !view.is_open_function(&s.name))
         .map(|s| s.name.clone())
         .collect()
 }

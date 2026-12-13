@@ -2,6 +2,7 @@
 
 pub mod ast;
 pub mod catalog;
+pub mod derivative;
 pub mod diag;
 pub mod emit;
 pub mod ids;
@@ -118,6 +119,7 @@ pub fn translate(
     }
     taken.append(&mut ast.items);
     ast.items = taken;
+    diags.extend(derivative::resolve(&mut ast, file));
     diags.extend(resolve::check_file(&ast, file, vocab));
     if !diags.is_empty() {
         return Err(diags);
@@ -350,10 +352,11 @@ mod tests {
             }
             let fname = p.file_name().unwrap().to_string_lossy().to_string();
             let src = fs::read_to_string(&p).unwrap();
-            let ast = {
+            let mut ast = {
                 let (tokens, _) = lexer::lex(&src, &fname);
                 parser::parse(&tokens, &fname).0
             };
+            derivative::resolve(&mut ast, &fname);
             let ir = lower::lower_file(&ast, &src, &fname, &vocab).unwrap();
             let again = lower::lower_file(&ast, &src, &fname, &vocab).unwrap();
             let line = |r: &lower::IrRecord| format!("{} {:?}", r.entity, r.attrs);

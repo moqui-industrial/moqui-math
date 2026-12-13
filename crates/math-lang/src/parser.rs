@@ -1202,7 +1202,7 @@ impl<'a> Parser<'a> {
             self.eat(&TokenKind::RBrace);
             name.push('}');
         }
-        if self.eat(&TokenKind::Transpose) {
+        if self.eat(&TokenKind::Transpose) || self.eat(&TokenKind::Prime) {
             name.push('ᵀ');
         }
         name
@@ -1761,7 +1761,7 @@ impl<'a> Parser<'a> {
         loop {
             // Postfix operators: ᵀ, ⁻¹, †, !, [idx]
             match &self.peek().kind {
-                TokenKind::Transpose => {
+                TokenKind::Transpose | TokenKind::Prime => {
                     let sp = self.advance().span;
                     lhs = ExprAst::Postfix {
                         op: PostfixOp::Transpose,
@@ -1947,6 +1947,56 @@ impl<'a> Parser<'a> {
         (data_args, role_args)
     }
 
+    /// After `∂`: `∂f/∂x`, `∂²f/∂x²`, `∂²f/∂x∂y`, the call `partial(f, x, …)` with one variable per order, which
+    /// `derivative::resolve` reads (Language.md 8.11).
+    fn parse_partial(&mut self, sp: Span) -> ExprAst {
+        self.advance();
+        let order = self.eat_superscript().unwrap_or(1);
+        let mut args = vec![self.parse_expr(13)];
+        if self.eat(&TokenKind::Slash) {
+            while args.len() <= order && self.eat(&TokenKind::Partial) {
+                let vsp = self.peek().span;
+                let name = self
+                    .expect_ident("expected differentiation variable")
+                    .unwrap_or_default();
+                let times = if order > 1 { self.eat_superscript().unwrap_or(1) } else { 1 };
+                args.extend((0..times).map(|_| ExprAst::Ident {
+                    name: name.clone(),
+                    span: vsp,
+                }));
+            }
+        }
+        if args.len() != order + 1 {
+            self.diags.push(Diagnostic::new(
+                codes::FUNCTION,
+                self.file,
+                sp,
+                text!(
+                    "a derivative of order ${above} above the line and ${below} below it: write `∂f/∂x`, `∂²f/∂x²` or `∂²f/∂x∂y`",
+                    above = order,
+                    below = args.len() - 1
+                ),
+            ));
+        }
+        call_of("partial", args, sp)
+    }
+
+    /// `²` and the like: a whole number after a `^` of the lexer.
+    fn eat_superscript(&mut self) -> Option<usize> {
+        if self.peek().kind != TokenKind::Caret {
+            return None;
+        }
+        match self.peek_n(1).map(|t| &t.kind) {
+            Some(TokenKind::Number(v, _)) if v.fract() == 0.0 && *v > 0.0 => {
+                let k = *v as usize;
+                self.advance();
+                self.advance();
+                Some(k)
+            }
+            _ => None,
+        }
+    }
+
     fn parse_prefix(&mut self) -> ExprAst {
         let sp = self.peek().span;
         let kind = match self.peek().kind.clone() {
@@ -2009,24 +2059,7 @@ impl<'a> Parser<'a> {
                 }
             }
             TokenKind::Partial => {
-                // ∂u/∂t -> Call("timeDerivative", [u])
-                self.advance();
-                let num = self.parse_expr(13);
-                if self.eat(&TokenKind::Slash) {
-                    self.eat(&TokenKind::Partial);
-                    let _den = self.expect_ident("expected differentiation variable");
-                }
-                ExprAst::Call {
-                    callee: "TtTimeDerivative".to_string(),
-                    subscript: None,
-                    data_args: vec![CallArg {
-                        name: None,
-                        value: num,
-                        span: sp,
-                    }],
-                    role_args: Vec::new(),
-                    span: sp,
-                }
+                self.parse_partial(sp)
             }
             TokenKind::Sqrt => {
                 self.advance();
@@ -2241,6 +2274,27 @@ impl<'a> Parser<'a> {
                     None
                 };
 
+                // `f'(x)`: a derivative when `f` is a function, read by `derivative::resolve` (Language.md 8.11)
+                let primes = (0..)
+                    .take_while(|k| self.peek_n(*k).is_some_and(|t| t.kind == TokenKind::Prime))
+                    .count();
+                if primes > 0 && self.peek_n(primes).is_some_and(|t| t.kind == TokenKind::LParen) {
+                    for _ in 0..=primes {
+                        self.advance();
+                    }
+                    let (data_args, role_args) = self.parse_call_args();
+                    let name = match &subscript {
+                        Some(sub) => format!("{name}_{sub}"),
+                        None => name,
+                    };
+                    return ExprAst::Call {
+                        callee: name + &"'".repeat(primes),
+                        subscript: None,
+                        data_args,
+                        role_args,
+                        span: sp,
+                    };
+                }
                 if self.eat(&TokenKind::LParen) {
                     let (data_args, role_args) = self.parse_call_args();
                     ExprAst::Call {
@@ -2280,6 +2334,24 @@ impl<'a> Parser<'a> {
                 }
             }
         }
+    }
+}
+
+/// The call of `callee` with these arguments.
+pub(crate) fn call_of(callee: &str, args: Vec<ExprAst>, span: Span) -> ExprAst {
+    ExprAst::Call {
+        callee: callee.to_string(),
+        subscript: None,
+        data_args: args
+            .into_iter()
+            .map(|value| CallArg {
+                name: None,
+                span: value.span(),
+                value,
+            })
+            .collect(),
+        role_args: Vec::new(),
+        span,
     }
 }
 

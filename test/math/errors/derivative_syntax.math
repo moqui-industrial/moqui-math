@@ -1,0 +1,12 @@
+definition D "A derivative against the declaration of its function" : LinearAlgebra, Analysis
+  let x, y, d, s ∈ ℝ
+  f(x)    ≔ x²
+  g(x, y) ≔ x y
+  a(x)    ≔ df/dx
+  b(x)    ≔ ∂f/∂y
+  c(x)    ≔ ∂s/∂x
+  e(x)    ≔ f''(x)
+  h(x)    ≔ e'(x)
+  k(x)    ≔ ∂³f/∂x³
+  l       ≔ f' + 1
+  m       ≔ g'(1)
