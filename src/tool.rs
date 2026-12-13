@@ -11,6 +11,10 @@ pub(crate) fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
     registry.tool(CLASS, || Arc::new(MathToolFactory))
 }
 
+/// The parameters of `run#MathModel` that `run({…})` takes.
+const RUN_PARAMETERS: [&str; 8] =
+    ["text", "location", "mathModelId", "modelName", "inputs", "outputs", "persist", "replace"];
+
 #[derive(Default)]
 struct MathToolFactory;
 
@@ -43,7 +47,9 @@ impl ToolFactory for MathToolFactory {
         Some(
             "{ check(text: string): { valid: boolean; diagnostics: any[] }; \
              translate(text: string): { xmlText: string; defs: string[]; models: string[] }; \
-             run(text: string, inputs?: Record<string, any>): { results: Record<string, any> }; \
+             run(text: string, inputs?: Record<string, any>): { results: Record<string, any>; engine: string; status: string | null; mathModelRunId?: string; diagnostics: any[] }; \
+             run(request: { text?: string; location?: string; mathModelId?: string; modelName?: string; \
+             inputs?: Record<string, any>; outputs?: string[]; persist?: boolean; replace?: boolean }): { results: Record<string, any>; engine: string; status: string | null; mathModelRunId?: string; diagnostics: any[] }; \
              status(): { engines: string[]; workerStatus: Record<string, any> } }",
         )
     }
@@ -70,6 +76,22 @@ impl Tool for MathTool {
         let res = match method {
             "check" => crate::services::check_math(ec, &dummy, &params),
             "translate" => crate::services::translate_math(ec, &dummy, &params),
+            // run({location, inputs, outputs, …}): the parameters of run#MathModel (docs/Usage.md)
+            "run" if matches!(args.first(), Some(Value::Map(_))) => {
+                let mut request = Parameters::new();
+                if let Some(Value::Map(m)) = args.first() {
+                    for (name, value) in m.iter() {
+                        if !RUN_PARAMETERS.contains(&name.as_str()) {
+                            return Err(Error::new(format!(
+                                "MathTool.run has no parameter `{name}`: it takes {}",
+                                RUN_PARAMETERS.join(", ")
+                            )));
+                        }
+                        request.insert(name.to_string(), value.clone());
+                    }
+                }
+                crate::services::run_math_model(ec, &dummy, &request)
+            }
             "run" => {
                 if let Some(inputs) = args.get(1) {
                     params.insert("inputs".to_string(), inputs.clone());

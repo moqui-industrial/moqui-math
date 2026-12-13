@@ -105,3 +105,63 @@ feature("MathTool is accessible via ec.factory.getTool('Math')", {
     }
 })
 
+feature("a .math runs the same from the service builder, inside the caller's transaction, and from the Math tool", {
+    when() {
+        login("john.doe")
+        const request = { location: "component://moqui-math/test/math/matrix_product.math",
+            inputs: { A: [[1, 2, 3], [4, 5, 6]] }, outputs: ["C"] }
+        // what <service-call in-map out-map> compiles to (docs/Usage.md)
+        const before = ec.transaction.isTransactionInPlace()
+        const began = ec.transaction.begin(null)
+        const service = ec.service.sync().name("moqui.math.MathServices.run#MathModel").parameters(request).call()
+        const during = ec.transaction.isTransactionInPlace()
+        const active = ec.transaction.getStatus() == 0
+        ec.transaction.commit(began)
+        const tool = ec.factory.getTool("Math").run(request)
+        const text = ec.resource.getLocationText(request.location, false)
+        const short = ec.factory.getTool("Math").run(text, request.inputs)
+        return { before, began, during, active, service, tool, short }
+    },
+    then({ before, began, during, active, service, tool, short }) {
+        // by hand, as in MathRun
+        const C = JSON.stringify([[58, 64], [139, 154]])
+        JSON.stringify(service.results.C) == C
+        JSON.stringify(tool.results.C) == C
+        JSON.stringify(short.results.C) == C
+        tool.engine == service.engine
+        before || began
+        during == true
+        active == true
+    }
+})
+
+feature("a location is a .math file of a component; the Math tool refuses a parameter it does not have", {
+    when() {
+        login("john.doe")
+        const failure = fn => {
+            try {
+                fn()
+                return ""
+            } catch (e) {
+                ec.message.clearErrors()
+                return String(e)
+            }
+        }
+        const check = location => failure(() => call("moqui.math.MathServices.run#MathModel", { location }))
+        return {
+            other: check("component://moqui-math/MoquiConf.xml"),
+            unknown: check("component://no-such-app/math/plan.math"),
+            parent: check("component://moqui-math/../moqui-math/test/math/matrix_product.math"),
+            // the directory of another component is looked up: the file is not there
+            absent: check("component://mr-mantle/math/no_such_plan.math"),
+            name: failure(() => ec.factory.getTool("Math").run({ location: "a.math", input: {} }))
+        }
+    },
+    then({ other, unknown, parent, absent, name }) {
+        other.includes("is not a `.math` file")
+        unknown.includes("no component no-such-app")
+        parent.includes("..")
+        absent.includes("cannot resolve path `math/no_such_plan.math`")
+        name.includes("has no parameter `input`")
+    }
+})

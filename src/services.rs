@@ -87,14 +87,31 @@ fn read_source(
         return Ok((t, "<inline>.math".to_string()));
     }
     if let Some(loc) = location {
-        if let Some(rest) = loc.strip_prefix("component://moqui-math/") {
-            let root = component_dir(ec);
-            let resolved = resolve_under_root(&root, rest)?;
+        // a `.math` of any component, under that component's directory (docs/Usage.md)
+        if let Some(rest) = loc.strip_prefix("component://") {
+            let (name, path) = rest.split_once('/').unwrap_or((rest, ""));
+            let root = match name {
+                "moqui-math" => component_dir(ec),
+                _ => ec
+                    .factory()
+                    .components()
+                    .iter()
+                    .find(|c| c.name == name)
+                    .map(|c| PathBuf::from(&c.location))
+                    .ok_or_else(|| fail(text!("no component ${name} for `${location}`", name, location = &loc)))?,
+            };
+            if !path.ends_with(".math") {
+                return Err(fail(text!("`${location}` is not a `.math` file", location = &loc)));
+            }
+            let resolved = resolve_under_root(&root, path)?;
+            if resolved.extension().is_none_or(|e| e != "math") {
+                return Err(fail(text!("`${location}` is not a `.math` file", location = &loc)));
+            }
             let content = std::fs::read_to_string(&resolved)
                 .map_err(|e| LibError::new(format!("failed to read `{loc}`: {e}")))?;
             return Ok((content, loc));
         }
-        let data_root = ec.factory().runtime_dir().join("math/data");
+        let data_root = MathConf::load(ec).map_err(fail)?.data_root;
         std::fs::create_dir_all(&data_root)
             .map_err(|e| LibError::new(format!("cannot initialize data-root: {e}")))?;
         let resolved = resolve_under_root(&data_root, &loc)?;
