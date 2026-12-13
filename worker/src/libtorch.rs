@@ -329,7 +329,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 data: vec![view.parameter_value(&sym.record)?],
             }),
             SymbolKind::Array => view.array_value(&sym.entity, &sym.record),
-            SymbolKind::Set => Err(MathError::at(
+            SymbolKind::Set | SymbolKind::Tuples => Err(MathError::at(
                 msg(format!("`{name}` is a set, not a value")),
                 &sym.record,
             )),

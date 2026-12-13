@@ -92,6 +92,7 @@ pub fn lower_file_with(
         loop_env: Vec::new(),
         reshape: None,
         value_ctx: 0,
+        frames: Default::default(),
         bools: HashSet::new(),
     };
     let mut stored = Vec::new();
@@ -185,21 +186,36 @@ enum Dim {
         size: i64,
         group: Option<String>,
     },
+    /// An axis over the tuples of a tuple set (Language.md 8.10), the `Tensor` `tensor_id`: one element per tuple,
+    /// written with `arity` indices; -1 while the tuples are not known.
+    T {
+        label: String,
+        tensor_id: String,
+        arity: usize,
+        size: i64,
+    },
 }
 
 impl Dim {
     fn size(&self) -> i64 {
         match self {
             Dim::N(n) => *n,
-            Dim::S { size, .. } => *size,
+            Dim::S { size, .. } | Dim::T { size, .. } => *size,
             Dim::P { .. } => -1,
         }
     }
     fn label(&self) -> String {
         match self {
-            Dim::S { label, size, .. } if *size < 0 => label.clone(),
-            Dim::N(n) | Dim::S { size: n, .. } => n.to_string(),
+            Dim::S { label, size, .. } | Dim::T { label, size, .. } if *size < 0 => label.clone(),
+            Dim::N(n) | Dim::S { size: n, .. } | Dim::T { size: n, .. } => n.to_string(),
             Dim::P { label, .. } => label.clone(),
+        }
+    }
+    /// How many indices index notation writes for the axis.
+    fn arity(&self) -> usize {
+        match self {
+            Dim::T { arity, .. } => *arity,
+            _ => 1,
         }
     }
 }
@@ -223,6 +239,12 @@ enum Kind {
         members: Vec<String>,
         free: bool,
         ordered: bool,
+    },
+    /// `let E ⊆ I × J` (Language.md 8.10): the sets, and the tuples when the definition fixes them.
+    Tuples {
+        over: Vec<String>,
+        tuples: Vec<Vec<String>>,
+        free: bool,
     },
     Coord {
         record: usize,
@@ -325,6 +347,8 @@ enum Value {
     },
     /// The members of a set without members in the definition (`where J = {a, b}`), in order.
     Set(Vec<String>),
+    /// The tuples of a tuple set (`where E = {(a, b), …}`), in order.
+    Tuples(Vec<Vec<String>>),
 }
 
 #[derive(Debug, Clone, Default)]
@@ -386,6 +410,24 @@ enum AlignStep {
     Permute(Vec<usize>),
     /// A new axis of length 1 at this position, 0-based.
     Unsqueeze(usize),
+    /// The first axes read at these components (0-based) of the tuples of a tuple set, one axis in their place.
+    Select(String, Vec<usize>),
+}
+
+/// An index, or the indices of a tuple set's tuple, bound by a `∀` or a `Σ` (Language.md 5, 8.10).
+struct Bound {
+    var: String,
+    /// The set it ranges over, when it is a name.
+    set: Option<String>,
+    span: Span,
+}
+
+/// The bindings in force at a point of an expression.
+#[derive(Default)]
+struct Bindings {
+    vars: Vec<Bound>,
+    /// The tuple axes, as [`tuple_axis`] names them.
+    tuples: Vec<String>,
 }
 
 /// A term of a sum after `x W + b` has been recognized as an affine map.
@@ -418,6 +460,9 @@ struct Lowerer<'a> {
     reshape: Option<(usize, Vec<Dim>)>,
     /// Above 0 inside an expression that is a value: a comparison there is a boolean, not a relation (2-bis b).
     value_ctx: u32,
+    /// The tuple axes bound around the expression being lowered (Language.md 8.10), and whether a `∀` binds them: its
+    /// relation is one per tuple.
+    frames: std::cell::RefCell<Vec<(String, bool)>>,
     /// The transformations (and the symbols they define) whose value is a boolean (Language.md 8.4).
     bools: HashSet<String>,
 }
@@ -883,6 +928,16 @@ impl<'a> Lowerer<'a> {
                     group: None,
                 }),
                 Some(Sym {
+                    kind: Kind::Tuples { over, tuples, free },
+                    id,
+                    ..
+                }) => out.push(Dim::T {
+                    label: s.clone(),
+                    tensor_id: id,
+                    arity: over.len(),
+                    size: if free { -1 } else { tuples.len() as i64 },
+                }),
+                Some(Sym {
                     kind: Kind::Scalar,
                     value: Some(v),
                     ..
@@ -926,6 +981,17 @@ impl<'a> Lowerer<'a> {
                         };
                         self.array_decl(&n, shape, elem, None, Some(link_purpose), unit.as_deref(), unknowns);
                     }
+                }
+            }
+            DeclAst::Tuples {
+                names,
+                over,
+                members,
+                span,
+            } => {
+                self.span = *span;
+                for n in names {
+                    self.tuples_decl(n, over, members.as_ref());
                 }
             }
             DeclAst::Value { name, expr, span } => {
@@ -1187,6 +1253,216 @@ impl<'a> Lowerer<'a> {
             .into(),
         ));
         self.push("moqui.math.Tensor", id, a);
+        self.axis_records(id, shape, "TatDense");
+    }
+
+    /// `let E ⊆ I × J`, `let E = {(a, b), …} ⊆ I × J` (Language.md 8.10).
+    fn tuples_decl(&mut self, name: &str, over: &[String], members: Option<&ExprAst>) {
+        for s in over {
+            match self.d().syms.get(s).map(|s| &s.kind) {
+                Some(Kind::Set { .. }) => {}
+                Some(_) => {
+                    self.error(
+                        codes::TUPLE_SET,
+                        text!("the tuple set ${name} is over sets: ${set} is not a set", name, set = s),
+                    );
+                    return;
+                }
+                None => {
+                    self.error(codes::UNDECLARED_SYMBOL, format!("undeclared symbol `{s}`"));
+                    return;
+                }
+            }
+        }
+        let mut tuples = Vec::new();
+        if let Some(e) = members {
+            let mut sets = Vec::new();
+            for s in over {
+                match self.d().syms.get(s).map(|s| s.kind.clone()) {
+                    Some(Kind::Set {
+                        members, free: false, ..
+                    }) => sets.push(members),
+                    _ => {
+                        self.error(
+                            codes::SET_WITHOUT_MEMBERS,
+                            text!(
+                                "${name} has its tuples in the definition but ${set} has no members there: give the tuples in the where",
+                                name,
+                                set = s
+                            ),
+                        );
+                        return;
+                    }
+                }
+            }
+            match self.read_tuples(name, over, &sets, e) {
+                Some(t) => tuples = t,
+                None => return,
+            }
+        }
+        let id = self.obj_id(name);
+        let shape = self.dims(over);
+        let at = members.map(|_| self.tuple_positions(over, &tuples, &|s| self.fixed_members(s)));
+        self.tuple_record(&id, Some(name), None, &shape, at.as_deref());
+        self.add_sym(
+            name,
+            Sym::new(
+                Kind::Tuples {
+                    over: over.to_vec(),
+                    tuples,
+                    free: members.is_none(),
+                },
+                id,
+            ),
+        );
+    }
+
+    fn fixed_members(&self, set: &str) -> Vec<String> {
+        match self.def.as_ref().and_then(|d| d.syms.get(set)).map(|s| &s.kind) {
+            Some(Kind::Set { members, .. }) => members.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The tuples written as `{(a, b), …}`, checked against the members of their sets (Language.md 8.10); `None` after
+    /// an error.
+    fn read_tuples(&mut self, name: &str, over: &[String], sets: &[Vec<String>], e: &ExprAst) -> Option<Vec<Vec<String>>> {
+        let items = match e {
+            ExprAst::SetLit { items, .. } => items,
+            _ => {
+                self.error(
+                    codes::SYNTAX_ERROR,
+                    text!("`${set}` is a tuple set: its tuples go in braces, `${set} = {(a, b), (a, c)}`", set = name),
+                );
+                return None;
+            }
+        };
+        let mut out: Vec<Vec<String>> = Vec::new();
+        for item in items {
+            let parts = match item {
+                ExprAst::Tuple { items, .. } => items.as_slice(),
+                other => std::slice::from_ref(other),
+            };
+            self.span = item.span();
+            if parts.len() != over.len() {
+                self.error(
+                    codes::TUPLE_SET,
+                    text!(
+                        "${set}: ${tuple} has ${given} names, a tuple of ${set} has ${want}",
+                        set = name,
+                        tuple = tuple_text(&parts.iter().map(print_expr).collect::<Vec<_>>()),
+                        given = parts.len(),
+                        want = over.len()
+                    ),
+                );
+                return None;
+            }
+            let mut tuple = Vec::new();
+            for (k, p) in parts.iter().enumerate() {
+                let m = match p {
+                    ExprAst::Ident { name, .. } => name.clone(),
+                    ExprAst::Number { unit: None, .. } => print_expr(p),
+                    _ => {
+                        self.error(
+                            codes::SYNTAX_ERROR,
+                            text!("`${set}`: `${member}` is not a member name", set = name, member = print_expr(p)),
+                        );
+                        return None;
+                    }
+                };
+                if !sets[k].contains(&m) {
+                    self.not_a_member(name, &m, &over[k], &sets[k]);
+                    return None;
+                }
+                tuple.push(m);
+            }
+            if out.contains(&tuple) {
+                self.error(
+                    codes::DUPLICATE_SYMBOL,
+                    text!("${set}: ${member} repeated", set = name, member = tuple_text(&tuple)),
+                );
+                return None;
+            }
+            out.push(tuple);
+        }
+        if out.is_empty() {
+            self.error(codes::SET_WITHOUT_MEMBERS, text!("set ${set} is empty", set = name));
+            return None;
+        }
+        Some(out)
+    }
+
+    fn not_a_member(&mut self, tuples: &str, member: &str, set: &str, members: &[String]) {
+        self.error(
+            codes::INVALID_INDEX,
+            text!(
+                "${tuples}: ${member} is not a member of ${set} (${members})",
+                tuples,
+                member,
+                set,
+                members = members.join(", ")
+            ),
+        );
+    }
+
+    /// The 0-based positions of the members of each tuple in their sets.
+    fn tuple_positions(&self, over: &[String], tuples: &[Vec<String>], members: &dyn Fn(&str) -> Vec<String>) -> Vec<Vec<usize>> {
+        let sets: Vec<Vec<String>> = over.iter().map(|s| members(s)).collect();
+        tuples
+            .iter()
+            .map(|t| t.iter().zip(&sets).filter_map(|(m, s)| s.iter().position(|x| x == m)).collect())
+            .collect()
+    }
+
+    /// A tuple set as a sparse tensor: one axis per set, one element per tuple holding its position in the list, from 1
+    /// (Language.md 8.10).
+    fn tuple_record(&mut self, id: &str, symbol: Option<&str>, parent: Option<&str>, shape: &[Dim], tuples: Option<&[Vec<usize>]>) {
+        let mut a: Attrs = vec![("tensorId", id.to_string())];
+        a.extend(parent.map(|p| ("parentTensorId", p.to_string())));
+        a.push(("purposeEnumId", "TpTupleSet".into()));
+        a.extend(symbol.map(|s| ("symbol", s.to_string())));
+        a.push(("rank", shape.len().to_string()));
+        a.push((
+            "shape",
+            format!("[{}]", shape.iter().map(Dim::label).collect::<Vec<_>>().join(",")),
+        ));
+        a.push(("dataTypeEnumId", "DtInt64".into()));
+        a.extend(tuples.map(|t| ("nnz", t.len().to_string())));
+        self.push("moqui.math.Tensor", id, a);
+        self.axis_records(id, shape, "TatSparse");
+        for (n, at) in tuples.unwrap_or_default().iter().enumerate() {
+            let li = at.iter().zip(shape).fold(0i64, |li, (i, d)| li * d.size() + *i as i64);
+            let eid = format!("{id}_{li}");
+            self.push(
+                "moqui.math.TensorElement",
+                &eid,
+                vec![
+                    ("tensorElementId", eid.clone()),
+                    ("tensorId", id.into()),
+                    ("elementTypeEnumId", "TctSparse".into()),
+                    ("linearIndex", li.to_string()),
+                    (
+                        "indicesJson",
+                        format!("[{}]", at.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(",")),
+                    ),
+                    ("realValue", (n + 1).to_string()),
+                ],
+            );
+            for (k, i) in at.iter().enumerate() {
+                self.push(
+                    "moqui.math.TensorElementIndex",
+                    &format!("{eid}#{k}"),
+                    vec![
+                        ("tensorElementId", eid.clone()),
+                        ("axisIndex", k.to_string()),
+                        ("dimensionValue", i.to_string()),
+                    ],
+                );
+            }
+        }
+    }
+
+    fn axis_records(&mut self, id: &str, shape: &[Dim], axis_type: &str) {
         for (k, dim) in shape.iter().enumerate() {
             let tail = &shape[k + 1..];
             let stride = if tail.iter().any(|d| d.size() < 0) {
@@ -1199,7 +1475,7 @@ impl<'a> Lowerer<'a> {
                 ("axisIndex", k.to_string()),
                 ("axisSize", dim.size().to_string()),
                 ("axisStride", stride.to_string()),
-                ("axisTypeEnumId", "TatDense".into()),
+                ("axisTypeEnumId", axis_type.into()),
             ];
             match dim {
                 Dim::N(_) => a.push(("purposeEnumId", "TapFeature".into())),
@@ -1217,6 +1493,12 @@ impl<'a> Lowerer<'a> {
                             a.push(("refPkPrimaryValue", type_id.clone()));
                         }
                     }
+                    a.push(("label", label.clone()));
+                }
+                Dim::T { label, tensor_id, .. } => {
+                    a.push(("purposeEnumId", "TapIndexSet".into()));
+                    a.push(("refEntityName", "moqui.math.Tensor".into()));
+                    a.push(("refPkPrimaryValue", tensor_id.clone()));
                     a.push(("label", label.clone()));
                 }
                 Dim::P { param_id, label } => {
@@ -2220,9 +2502,22 @@ impl<'a> Lowerer<'a> {
             Some(l) => text!("in the constraint ${constraint}", constraint = l),
             None => text!("in the constraint ${constraint}", constraint = n),
         };
+        let before = self.diags.len();
         self.check_indices(&c.relation, c.quantifier.as_ref(), &what);
-        // `∀ i ∈ I` keeps the relation element-wise and adds no record
+        let sound = self.diags.len() == before;
+        // `∀ i ∈ I` keeps the relation element-wise and adds no record; `∀ (i, j) ∈ E` puts it on the tuples
+        let tuples: Vec<String> = c
+            .quantifier
+            .iter()
+            .flat_map(|q| q.binders())
+            .filter_map(|q| self.tuple_axis(&q.set, &q.tuple))
+            .collect();
+        self.frames.borrow_mut().extend(tuples.iter().map(|t| (t.clone(), true)));
+        if sound {
+            self.check_tuple_relation(&c.relation, &tuples);
+        }
         let (_, idx) = self.node(&c.relation, &id, None);
+        self.frames.borrow_mut().clear();
         if let Some(i) = idx {
             let rec = &mut self.out[i];
             let mut pos = 1;
@@ -2254,24 +2549,9 @@ impl<'a> Lowerer<'a> {
             return Some(self.sym_val(&s, Vec::new()));
         }
         // index notation: <base>_<indices>
-        let mut cut = name.len();
-        while let Some(k) = name[..cut].rfind('_') {
-            let base = &name[..k];
-            let suffix: String = name[k + 1..]
-                .chars()
-                .filter(|c| !matches!(c, '{' | '}' | ','))
-                .collect();
-            if let Some(s) = self.d().syms.get(base).cloned()
-                && !suffix.is_empty()
-                && s.shape.len() == suffix.chars().count()
-                && suffix.chars().all(|c| c.is_ascii_alphabetic())
-            {
-                let axes = suffix.chars().map(|c| c.to_string()).collect();
-                return Some(self.sym_val(&s, axes));
-            }
-            cut = k;
-        }
-        None
+        let (base, _) = self.index_notation(raw)?;
+        let s = self.d().syms.get(&base).cloned()?;
+        Some(self.sym_val(&s, self.axes_of_name(raw)))
     }
 
     fn sym_val(&self, s: &Sym, axes: Vec<String>) -> Val {
@@ -2488,10 +2768,32 @@ impl<'a> Lowerer<'a> {
             ExprAst::BigOp {
                 op: BigOpKind::Sum,
                 var,
-                set: _,
+                tuple,
+                summed,
+                set,
                 body,
                 ..
-            } => self.sum(var, body, id, parent),
+            } => {
+                let over_tuples = matches!(set.as_ref(), ExprAst::Ident { name, .. }
+                    if self.d().syms.get(name).is_some_and(|s| matches!(s.kind, Kind::Tuples { .. })));
+                if tuple.is_empty() && !over_tuples {
+                    return self.sum(var, body, id, parent);
+                }
+                let Some(axis) = self.tuple_axis(set, tuple) else {
+                    // M032, told here where no index check comes first: the right side of a `≔`
+                    let from = self.diags.len();
+                    self.bind(&mut Bindings::default(), var, tuple, summed, set, e.span());
+                    let told = self.diags[..from].iter().any(|d| self.diags[from..].contains(d));
+                    if told {
+                        self.diags.truncate(from);
+                    }
+                    return (Val::lit(0.0), None);
+                };
+                self.frames.borrow_mut().push((axis.clone(), false));
+                let r = self.tuple_sum(&axis, summed, body, id, parent);
+                self.frames.borrow_mut().pop();
+                r
+            }
             _ => {
                 self.error(
                     codes::UNKNOWN_OPERATION,
@@ -2600,7 +2902,7 @@ impl<'a> Lowerer<'a> {
                         vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(&second))],
                     );
                 }
-                let args = self.pair(left, right, false);
+                let args = self.in_step(&[("TotLeft", left), ("TotRight", right)], true, false);
                 return self.op(id, parent, t, args);
             }
             r => r,
@@ -2627,7 +2929,7 @@ impl<'a> Lowerer<'a> {
             }
             // the sides of a relation are values
             self.value_ctx += 1;
-            let args = self.pair(left, right, true);
+            let args = self.in_step(&[("TotLeft", left), ("TotRight", right)], true, true);
             let r = self.op(id, parent, t, args);
             self.value_ctx -= 1;
             return r;
@@ -2640,7 +2942,7 @@ impl<'a> Lowerer<'a> {
                 self.add_terms(&terms, id, parent)
             }
             BinOp::Sub => {
-                let args = self.pair(left, right, false);
+                let args = self.pair(left, right);
                 self.op(id, parent, "TtTensorSub", args)
             }
             BinOp::Mul | BinOp::Hadamard => {
@@ -2649,7 +2951,7 @@ impl<'a> Lowerer<'a> {
                 } else {
                     self.mul_type(left, right)
                 };
-                let args = self.pair(left, right, false);
+                let args = self.pair(left, right);
                 self.op(id, parent, t, args)
             }
             BinOp::Solve => self.op(
@@ -2659,12 +2961,12 @@ impl<'a> Lowerer<'a> {
                 vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
             ),
             BinOp::Div => {
-                let args = self.pair(left, right, false);
+                let args = self.pair(left, right);
                 self.op(id, parent, "TtTensorDiv", args)
             }
             // in index notation `a_j · x_j` is the product of two elements
             BinOp::Dot if !self.axes_of(whole).is_empty() => {
-                let args = self.pair(left, right, false);
+                let args = self.pair(left, right);
                 self.op(id, parent, "TtTensorMul", args)
             }
             BinOp::Dot => self.op(
@@ -2690,7 +2992,7 @@ impl<'a> Lowerer<'a> {
                 vec![("TotKernel", Arg::Expr(left)), ("TotSingle", Arg::Expr(right))],
             ),
             BinOp::And if self.value_ctx > 0 => {
-                let args = self.pair(left, right, false);
+                let args = self.pair(left, right);
                 self.op(id, parent, "TtTensorLogicalAnd", args)
             }
             BinOp::And => self.op(
@@ -2700,7 +3002,7 @@ impl<'a> Lowerer<'a> {
                 vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
             ),
             BinOp::Or if self.value_ctx > 0 => {
-                let args = self.pair(left, right, false);
+                let args = self.pair(left, right);
                 self.op(id, parent, "TtTensorLogicalOr", args)
             }
             BinOp::Or => self.op(
@@ -2729,7 +3031,7 @@ impl<'a> Lowerer<'a> {
                         ],
                     ),
                     None => {
-                        let args = self.pair(left, right, false);
+                        let args = self.pair(left, right);
                         self.op(id, parent, "TtTensorPow", args)
                     }
                 }
@@ -2747,20 +3049,56 @@ impl<'a> Lowerer<'a> {
     /// The axes of a sum of terms, in index notation.
     fn axes_of_terms(&self, terms: &[Term<'_>]) -> Vec<String> {
         terms.iter().fold(Vec::new(), |acc, t| match t {
-            Term::Expr(e) => merged_axes(&acc, &self.axes_of(e)),
+            Term::Expr(e) => self.merged(&acc, &self.axes_of(e)),
             Term::Affine(..) => acc,
         })
     }
 
-    /// The operands of an element-wise operation or of a relation, aligned by the names of their indices
-    /// (Language.md 8.4).
-    fn pair<'e>(&self, left: &'e ExprAst, right: &'e ExprAst, relation: bool) -> Vec<(&'static str, Arg<'e>)> {
-        self.in_step(&[("TotLeft", left), ("TotRight", right)], relation)
+    /// The axes of an element-wise operation on operands with these axes: [`merged_axes`], where two indices of one
+    /// tuple bound around it are its tuple axis, so that a product of data over the sets is computed for the tuples
+    /// only (Language.md 8.10).
+    fn merged(&self, left: &[String], right: &[String]) -> Vec<String> {
+        if left.is_empty() || right.is_empty() {
+            return [left, right].concat();
+        }
+        self.absorbed(merged_axes(&self.absorbed(left.to_vec()), &self.absorbed(right.to_vec())))
     }
 
-    fn in_step<'e>(&self, operands: &[(&'static str, &'e ExprAst)], relation: bool) -> Vec<(&'static str, Arg<'e>)> {
+    fn absorbed(&self, axes: Vec<String>) -> Vec<String> {
+        self.frames.borrow().iter().rev().fold(axes, |axes, (t, _)| {
+            let covered = axes.iter().filter(|a| covers(t, a)).count();
+            if covered > 1 { on_tuples(axes, t) } else { axes }
+        })
+    }
+
+    /// The axes of a relation: under `∀ (i, j) ∈ E` those of `E` in the place of `i` and of `j` (Language.md 8.10).
+    fn relation_axes(&self, left: &[String], right: &[String]) -> Vec<String> {
+        let axes = self.merged(left, right);
+        self.frames
+            .borrow()
+            .iter()
+            .filter(|(_, forall)| *forall)
+            .fold(axes, |axes, (t, _)| on_tuples(axes, t))
+    }
+
+    /// The operands of an element-wise operation or of a relation, aligned by the names of their indices
+    /// (Language.md 8.4).
+    fn pair<'e>(&self, left: &'e ExprAst, right: &'e ExprAst) -> Vec<(&'static str, Arg<'e>)> {
+        self.in_step(&[("TotLeft", left), ("TotRight", right)], false, false)
+    }
+
+    /// `relation`: the sides of a relation, not of a comparison that is a value (`comparison` alone).
+    fn in_step<'e>(
+        &self,
+        operands: &[(&'static str, &'e ExprAst)],
+        comparison: bool,
+        relation: bool,
+    ) -> Vec<(&'static str, Arg<'e>)> {
         let axes: Vec<Vec<String>> = operands.iter().map(|(_, e)| self.axes_of(e)).collect();
-        let target = axes.iter().fold(Vec::new(), |acc, a| merged_axes(&acc, a));
+        let mut target = axes.iter().fold(Vec::new(), |acc, a| self.merged(&acc, a));
+        if comparison {
+            target = self.relation_axes(&target, &[]);
+        }
         // the sides of a relation have one rank, unless they are on the same axes or one has none
         let full = relation && axes.iter().any(|a| !a.is_empty() && *a != target);
         operands
@@ -2786,7 +3124,15 @@ impl<'a> Lowerer<'a> {
         };
         let mark = self.out.len();
         let v = self.aligned(inner, &format!("{id}_Op_0"), id, base);
+        let mut vals = vec![("TotSingle", v.clone())];
         let (ttype, def, values, shape) = match last {
+            AlignStep::Select(set, components) => {
+                let tuples = self.tuples_operand(set);
+                let mut shape = tuples.shape.clone();
+                shape.extend(v.shape.iter().skip(components.len()).cloned());
+                vals.push(("TotIndex", tuples));
+                ("TtTupleSelect", "TupleAxis", components.clone(), shape)
+            }
             AlignStep::Permute(order) => (
                 "TtTensorPermute",
                 "PermuteAxis",
@@ -2799,9 +3145,9 @@ impl<'a> Lowerer<'a> {
                 ("TtTensorUnsqueeze", "UnsqueezeDim", vec![*at], shape)
             }
         };
-        let mut vals = vec![("TotSingle", v)];
-        for (k, value) in values.iter().enumerate() {
-            vals.push(("TotParameter", self.parameter(&format!("{id}_Op_{}", k + 1), def, *value as f64)));
+        for value in values {
+            let oid = format!("{id}_Op_{}", vals.len());
+            vals.push(("TotParameter", self.parameter(&oid, def, value as f64)));
         }
         self.finish_op(mark, id, Some(parent), ttype, vals, shape).0
     }
@@ -2881,7 +3227,7 @@ impl<'a> Lowerer<'a> {
                 let lid = format!("{id}_Op_0");
                 let rid = format!("{id}_Op_1");
                 let (la, ra) = (self.axes_of_terms(init), self.axes_of_terms(std::slice::from_ref(last)));
-                let target = merged_axes(&la, &ra);
+                let target = self.merged(&la, &ra);
                 let lv = self.aligned(&alignment(&la, &target, false), &lid, id, &mut |s, id, parent| {
                     s.add_terms(init, id, Some(parent)).0
                 });
@@ -3031,7 +3377,7 @@ impl<'a> Lowerer<'a> {
                 return (Val::lit(0.0), None);
             }
             let operands: Vec<(&'static str, &ExprAst)> = roles.iter().copied().zip(data_args.iter().map(|a| &a.value)).collect();
-            let args = self.in_step(&operands, false);
+            let args = self.in_step(&operands, false, false);
             return self.op(id, parent, &ttype, args);
         }
         let mut args: Vec<(&str, Arg<'_>)> = Vec::new();
@@ -3776,6 +4122,136 @@ impl<'a> Lowerer<'a> {
         (v, idx)
     }
 
+    /// `Σ_{(i, j) ∈ E} e` and `Σ_{j : (i, j) ∈ E} e` (Language.md 8.10), with `axis` the tuple axis of `E(i,j)`, the last
+    /// of the frames.
+    fn tuple_sum(&mut self, axis: &str, summed: &[String], body: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let own = self.axes_of(body);
+        let on_axis = own.iter().any(|a| a == axis);
+        if !on_axis && !own.iter().any(|a| covers(axis, a)) {
+            self.error(
+                codes::FREE_INDEX,
+                text!(
+                    "`Σ_{${index} ∈ …}`: no element of its expression is at the index ${index}, so there is nothing to sum over it",
+                    index = summed.first().cloned().unwrap_or_else(|| tuple_letters(axis).join(","))
+                ),
+            );
+            return (Val::lit(0.0), None);
+        }
+        self.check_shared_index(&own);
+        let kept = kept_components(axis, summed);
+        if kept.is_empty() && on_axis {
+            return self.sum(axis, body, id, parent);
+        }
+        let axes = self.axes_of_tuple_sum(axis, summed, body);
+        // the tuples first, then the other axes of the expression
+        let mut target = vec![axis.to_string()];
+        target.extend(axes[kept.len()..].iter().cloned());
+        let steps = alignment(&own, &target, false);
+        let single = if steps.is_empty() { Arg::Expr(body) } else { Arg::Aligned(body, steps) };
+        let (mut v, idx) = if kept.is_empty() {
+            self.op(
+                id,
+                parent,
+                "TtTensorSum",
+                vec![("TotSingle", single), ("TotParameter", Arg::Param("ReductionDim".into(), 0.0))],
+            )
+        } else {
+            let mut args = vec![("TotSingle", single), ("TotIndex", Arg::Fixed(self.tuples_operand(axis)))];
+            args.extend(kept.iter().map(|k| ("TotParameter", Arg::Param("TupleAxis".into(), *k as f64))));
+            let mark = self.out.len();
+            let vals = self.operand_values(id, args);
+            let over = match self.d().syms.get(tuple_set_of(axis)).map(|s| s.kind.clone()) {
+                Some(Kind::Tuples { over, .. }) => kept.iter().map(|k| over[*k].clone()).collect(),
+                _ => Vec::new(),
+            };
+            let mut shape = self.dims(&over);
+            shape.extend(vals[0].1.shape.iter().skip(1).cloned());
+            self.finish_op(mark, id, parent, "TtTupleSum", vals, shape)
+        };
+        v.axes = axes;
+        (v, idx)
+    }
+
+    /// The axes of a sum over tuples: the indices it keeps, in the order of the tuple, then the others of its
+    /// expression. The tuple axis is the last of the frames.
+    fn axes_of_tuple_sum(&self, axis: &str, summed: &[String], body: &ExprAst) -> Vec<String> {
+        let letters = tuple_letters(axis);
+        kept_components(axis, summed)
+            .into_iter()
+            .map(|k| letters[k].to_string())
+            .chain(self.axes_of(body).into_iter().filter(|a| a != axis && !covers(axis, a)))
+            .collect()
+    }
+
+    /// The axis of `tuple ∈ set`, `E(i,j)`; `None` when they do not match, which `walk_indices` tells.
+    fn tuple_axis(&self, set: &ExprAst, tuple: &[String]) -> Option<String> {
+        let ExprAst::Ident { name, .. } = set else { return None };
+        match self.d().syms.get(name).map(|s| &s.kind) {
+            Some(Kind::Tuples { over, .. }) if !tuple.is_empty() && over.len() == tuple.len() => {
+                Some(tuple_axis(name, tuple))
+            }
+            _ => None,
+        }
+    }
+
+    /// The tuple set of an axis, as an operand.
+    fn tuples_operand(&mut self, axis: &str) -> Val {
+        let set = tuple_set_of(axis).to_string();
+        Val {
+            opd: Opd::Tensor(self.d().syms.get(&set).map(|s| s.id.clone()).unwrap_or_default()),
+            shape: self.dims(&[set]),
+            axes: Vec::new(),
+        }
+    }
+
+    /// M032: data over two tuple sets with an index in common, in one element-wise expression.
+    fn check_shared_index(&mut self, axes: &[String]) {
+        for (n, a) in axes.iter().enumerate() {
+            for b in &axes[n + 1..] {
+                if let Some(shared) = tuple_letters(a).into_iter().find(|l| covers(b, l)) {
+                    self.error(
+                        codes::TUPLE_SET,
+                        text!(
+                            "elements over ${left} and over ${right} with the index ${index} in common are in one product or sum: take the ones that do not depend on the summed index out of it",
+                            left = tuple_set_of(a),
+                            right = tuple_set_of(b),
+                            index = shared
+                        ),
+                    );
+                    return;
+                }
+            }
+        }
+    }
+
+    /// A relation under `∀ (i, j) ∈ E` is one per tuple: an operation that does not work element by element keeps its
+    /// indices from being read at the tuples (M032).
+    fn check_tuple_relation(&mut self, relation: &ExprAst, tuples: &[String]) {
+        if tuples.is_empty() {
+            return;
+        }
+        let axes = self.axes_of(relation);
+        self.check_shared_index(&axes);
+        let mut names = Vec::new();
+        idents_of(relation, &mut names);
+        for t in tuples {
+            let used = names.iter().any(|n| {
+                self.index_notation(n)
+                    .is_some_and(|(_, axes)| axes.iter().flatten().any(|i| covers(t, i)))
+            });
+            if used && !axes.contains(t) {
+                self.error(
+                    codes::TUPLE_SET,
+                    text!(
+                        "this relation under `∀ (${indices}) ∈ ${set}` has no translation: only comparisons of elements, with ∧ and ∨ between them",
+                        indices = tuple_letters(t).join(", "),
+                        set = tuple_set_of(t)
+                    ),
+                );
+            }
+        }
+    }
+
     /// `x[k]` with `x` a vector and `k` one scalar index (data: an index of the unknowns is checked before).
     fn scalar_index(&self, target: &ExprAst, indices: &[IndexSlice]) -> bool {
         indices.len() == 1
@@ -3789,8 +4265,25 @@ impl<'a> Lowerer<'a> {
         self.axes_of(body).into_iter().filter(|a| a != var).collect()
     }
 
-    /// `a_ij` as index notation: the symbol `a` and one index per axis (single letters, as many as its rank).
-    fn index_notation(&self, raw: &str) -> Option<(String, Vec<String>)> {
+    /// The axes of `a_ij` in index notation: an index, or the tuple axis of data over a tuple set.
+    fn axes_of_name(&self, raw: &str) -> Vec<String> {
+        let Some((base, indices)) = self.index_notation(raw) else {
+            return Vec::new();
+        };
+        self.d().syms[&base]
+            .shape
+            .iter()
+            .zip(indices)
+            .map(|(d, i)| match d {
+                Dim::T { label, .. } => tuple_axis(label, &i),
+                _ => i.concat(),
+            })
+            .collect()
+    }
+
+    /// `a_ij` as index notation: the symbol `a` and the indices of each axis, single letters: one, or those of a tuple
+    /// for an axis over a tuple set.
+    fn index_notation(&self, raw: &str) -> Option<(String, Vec<Vec<String>>)> {
         let name = self.subst(raw);
         if self.d().syms.contains_key(&name) {
             return None;
@@ -3804,10 +4297,12 @@ impl<'a> Lowerer<'a> {
                 .collect();
             if let Some(s) = self.d().syms.get(base)
                 && !suffix.is_empty()
-                && s.shape.len() == suffix.chars().count()
+                && s.shape.iter().map(Dim::arity).sum::<usize>() == suffix.chars().count()
                 && suffix.chars().all(|c| c.is_ascii_alphabetic())
             {
-                return Some((base.to_string(), suffix.chars().map(|c| c.to_string()).collect()));
+                let mut letters = suffix.chars().map(|c| c.to_string());
+                let axes = s.shape.iter().map(|d| letters.by_ref().take(d.arity()).collect()).collect();
+                return Some((base.to_string(), axes));
             }
             cut = k;
         }
@@ -3856,12 +4351,9 @@ impl<'a> Lowerer<'a> {
     /// F1 (Language.md 5): every index of index notation in `e` is bound by an enclosing `Σ`/`Π` or by the line's
     /// `∀` (M017), only once (M018), and to the set of the axis it indexes (M019).
     fn check_indices(&mut self, e: &ExprAst, quantifier: Option<&QuantifierAst>, what: &Text) {
-        // (variable, its set when it is a name, where it was bound)
-        let mut bound: Vec<(String, Option<String>, Span)> = Vec::new();
-        if let Some(q) = quantifier {
-            for (var, set, span) in q.bindings() {
-                self.bind_index(&mut bound, var, set, span);
-            }
+        let mut bound = Bindings::default();
+        for q in quantifier.iter().flat_map(|q| q.binders()) {
+            self.bind(&mut bound, &q.var, &q.tuple, &[], &q.set, q.span);
         }
         let from = self.diags.len();
         self.walk_indices(e, &mut bound, what);
@@ -3878,20 +4370,106 @@ impl<'a> Lowerer<'a> {
         }
     }
 
-    fn bind_index(&mut self, bound: &mut Vec<(String, Option<String>, Span)>, var: &str, set: &ExprAst, span: Span) {
-        if let Some((_, _, at)) = bound.iter().find(|b| b.0 == var) {
+    /// The indices that `i ∈ I`, `(i, j) ∈ E` or `j : (i, j) ∈ E` binds (Language.md 5, 8.10).
+    fn bind(&mut self, bound: &mut Bindings, var: &str, tuple: &[String], summed: &[String], set: &ExprAst, span: Span) {
+        let name = match set {
+            ExprAst::Ident { name, .. } => Some(name.clone()),
+            _ => None,
+        };
+        let over = match name.as_ref().and_then(|n| self.d().syms.get(n)).map(|s| &s.kind) {
+            Some(Kind::Tuples { over, .. }) => Some(over.clone()),
+            _ => None,
+        };
+        let set_text = name.clone().unwrap_or_else(|| print_expr(set));
+        let wrong = match (&over, tuple.is_empty()) {
+            (None, true) => {
+                self.bind_index(bound, var, name, span);
+                return;
+            }
+            (None, false) => text!("${set} is not a tuple set: its members have one index, `i ∈ ${set}`", set = set_text),
+            (Some(over), _) if over.len() != tuple.len() => text!(
+                "${set} is a tuple set over ${sets}: its tuples have ${want} indices, `(i, j, …) ∈ ${set}`, not ${given}",
+                set = set_text,
+                sets = over.join(" × "),
+                want = over.len(),
+                given = tuple.len().max(1)
+            ),
+            (Some(over), _) => {
+                if let Some(i) = summed.iter().find(|i| !tuple.contains(i)) {
+                    text!(
+                        "the summed index ${index} is not one of the tuple (${tuple}) of ${set}",
+                        index = i,
+                        tuple = tuple.join(", "),
+                        set = set_text
+                    )
+                } else {
+                    for (k, i) in tuple.iter().enumerate() {
+                        if summed.is_empty() || summed.contains(i) {
+                            self.bind_index(bound, i, Some(over[k].clone()), span);
+                            continue;
+                        }
+                        let outside = bound.vars.iter().find(|b| &b.var == i).map(|b| b.set.clone());
+                        match outside {
+                            None => {
+                                self.diags.push(Diagnostic::new(
+                                    codes::TUPLE_SET,
+                                    self.file,
+                                    span,
+                                    text!(
+                                        "the index ${index} of (${tuple}) ∈ ${set} is not summed and nothing outside binds it: put it before the `:`, or add ∀ ${index} ∈ ${over}",
+                                        index = i,
+                                        tuple = tuple.join(", "),
+                                        set = set_text.clone(),
+                                        over = over[k].clone()
+                                    ),
+                                ));
+                                // one error for the binder, none for its uses
+                                bound.vars.push(Bound { var: i.clone(), set: None, span });
+                            }
+                            Some(Some(s)) if s != over[k] => self.diags.push(Diagnostic::new(
+                                codes::INDEX_AXIS_MISMATCH,
+                                self.file,
+                                span,
+                                text!(
+                                    "${symbol}: axis ${axis} is indexed by ${axis_set}, not by ${set}",
+                                    symbol = set_text.clone(),
+                                    axis = k + 1,
+                                    axis_set = over[k].clone(),
+                                    set = s
+                                ),
+                            )),
+                            _ => {}
+                        }
+                    }
+                    bound.tuples.push(tuple_axis(&set_text, tuple));
+                    return;
+                }
+            }
+        };
+        self.diags.push(Diagnostic::new(codes::TUPLE_SET, self.file, span, wrong));
+        // bound all the same, to no set: one error for the binder, none for its uses
+        for i in std::iter::once(var).filter(|v| !v.is_empty()).chain(tuple.iter().map(String::as_str)) {
+            if !bound.vars.iter().any(|b| b.var == i) {
+                bound.vars.push(Bound { var: i.to_string(), set: None, span });
+            }
+        }
+        bound.tuples.push(String::new());
+    }
+
+    fn bind_index(&mut self, bound: &mut Bindings, var: &str, set: Option<String>, span: Span) {
+        if let Some(at) = bound.vars.iter().find(|b| b.var == var).map(|b| b.span) {
             let msg = text!("index ${index} already bound at line ${line}, column ${column}", index = var, line = at.line, column = at.col);
             self.diags
                 .push(Diagnostic::new(codes::INDEX_BOUND_TWICE, self.file, span, msg));
         }
-        let set = match set {
-            ExprAst::Ident { name, .. } => Some(name.clone()),
-            _ => None,
-        };
-        bound.push((var.to_string(), set, span));
+        bound.vars.push(Bound {
+            var: var.to_string(),
+            set,
+            span,
+        });
     }
 
-    fn walk_indices(&mut self, e: &ExprAst, bound: &mut Vec<(String, Option<String>, Span)>, what: &Text) {
+    fn walk_indices(&mut self, e: &ExprAst, bound: &mut Bindings, what: &Text) {
         match e {
             ExprAst::Ident { name, span } => {
                 let Some((base, axes)) = self.index_notation(name) else {
@@ -3905,8 +4483,27 @@ impl<'a> Lowerer<'a> {
                         _ => None,
                     })
                     .collect();
-                for (k, ax) in axes.iter().enumerate() {
-                    match bound.iter().rev().find(|b| &b.0 == ax) {
+                for (k, group) in axes.iter().enumerate() {
+                    // data over a tuple set: at the tuple bound, no other (Language.md 8.10)
+                    if let Dim::T { label, .. } = &self.d().syms[&base].shape[k]
+                        && group.iter().all(|i| bound.vars.iter().any(|b| &b.var == i))
+                    {
+                        let label = label.clone();
+                        // an empty name: a binder already refused
+                        if !bound.tuples.iter().any(|t| t.is_empty() || *t == tuple_axis(&label, group)) {
+                            let msg = text!(
+                                "${symbol} has values at the tuples of ${set} only, and no `(${tuple}) ∈ ${set}` is bound here: that tuple may not be in ${set}",
+                                symbol = base,
+                                set = label,
+                                tuple = group.join(", ")
+                            );
+                            self.diags.push(Diagnostic::new(codes::TUPLE_SET, self.file, *span, msg));
+                            return;
+                        }
+                        continue;
+                    }
+                    for ax in group {
+                    match bound.vars.iter().rev().find(|b| &b.var == ax).map(|b| b.set.clone()) {
                         None => {
                             let msg = text!(
                                 "index ${index} not bound ${where}: add ∀ ${index} ∈ … or Σ_{${index}∈…}",
@@ -3916,9 +4513,9 @@ impl<'a> Lowerer<'a> {
                             self.diags
                                 .push(Diagnostic::new(codes::FREE_INDEX, self.file, *span, msg));
                         }
-                        Some((_, Some(set), _)) => {
+                        Some(Some(set)) => {
                             if let Some(axis_set) = &sets[k]
-                                && axis_set != set
+                                && *axis_set != set
                             {
                                 let msg = text!(
                                     "${symbol}: axis ${axis} is indexed by ${axis_set}, not by ${set}",
@@ -3933,17 +4530,26 @@ impl<'a> Lowerer<'a> {
                                 return;
                             }
                         }
-                        Some(_) => {}
+                        Some(None) => {}
+                    }
                     }
                 }
             }
             ExprAst::BigOp {
-                var, set, body, span, ..
+                var,
+                tuple,
+                summed,
+                set,
+                body,
+                span,
+                ..
             } => {
                 self.walk_indices(set, bound, what);
-                self.bind_index(bound, var, set, *span);
+                let (vars, tuples) = (bound.vars.len(), bound.tuples.len());
+                self.bind(bound, var, tuple, summed, set, *span);
                 self.walk_indices(body, bound, what);
-                bound.pop();
+                bound.vars.truncate(vars);
+                bound.tuples.truncate(tuples);
             }
             ExprAst::Binary { left, right, .. } => {
                 self.walk_indices(left, bound, what);
@@ -4056,29 +4662,20 @@ impl<'a> Lowerer<'a> {
         }
         match e {
             ExprAst::Ident { name, .. } => {
-                let name = self.subst(name);
-                if self.d().syms.contains_key(&name) {
-                    return Vec::new();
-                }
-                let mut cut = name.len();
-                while let Some(k) = name[..cut].rfind('_') {
-                    let base = &name[..k];
-                    let suffix: String = name[k + 1..]
-                        .chars()
-                        .filter(|c| !matches!(c, '{' | '}' | ','))
-                        .collect();
-                    if let Some(s) = self.d().syms.get(base)
-                        && !suffix.is_empty()
-                        && s.shape.len() == suffix.chars().count()
-                        && suffix.chars().all(|c| c.is_ascii_alphabetic())
-                    {
-                        return suffix.chars().map(|c| c.to_string()).collect();
-                    }
-                    cut = k;
-                }
-                Vec::new()
+                self.axes_of_name(name)
             }
-            ExprAst::Binary { left, right, .. } => merged_axes(&self.axes_of(left), &self.axes_of(right)),
+            // in the order of its terms, as `add_terms` puts them
+            ExprAst::Binary { op: BinOp::Add, .. } => {
+                let mut terms = Vec::new();
+                flatten_add(e, &mut terms);
+                terms
+                    .iter()
+                    .fold(Vec::new(), |acc, t| self.merged(&acc, &self.axes_of(t)))
+            }
+            ExprAst::Binary { op, left, right, .. } if is_relation(*op) => {
+                self.relation_axes(&self.axes_of(left), &self.axes_of(right))
+            }
+            ExprAst::Binary { left, right, .. } => self.merged(&self.axes_of(left), &self.axes_of(right)),
             // a function applied element by element: `exp(x_{ij})`, `maximum(a_i, b_i)`
             ExprAst::Call {
                 callee,
@@ -4092,11 +4689,29 @@ impl<'a> Lowerer<'a> {
             {
                 data_args
                     .iter()
-                    .fold(Vec::new(), |acc, a| merged_axes(&acc, &self.axes_of(&a.value)))
+                    .fold(Vec::new(), |acc, a| self.merged(&acc, &self.axes_of(&a.value)))
             }
             ExprAst::Unary { expr, .. } | ExprAst::Sqrt { expr, .. } | ExprAst::Abs { expr, .. } => self.axes_of(expr),
             ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } if items.len() == 1 => self.axes_of(&items[0]),
-            ExprAst::BigOp { var, body, .. } => self.axes_of_sum(var, body),
+            ExprAst::BigOp {
+                var,
+                tuple,
+                summed,
+                set,
+                body,
+                ..
+            } => {
+                if tuple.is_empty() {
+                    return self.axes_of_sum(var, body);
+                }
+                let Some(axis) = self.tuple_axis(set, tuple) else {
+                    return Vec::new();
+                };
+                self.frames.borrow_mut().push((axis.clone(), false));
+                let axes = self.axes_of_tuple_sum(&axis, summed, body);
+                self.frames.borrow_mut().pop();
+                axes
+            }
             _ => Vec::new(),
         }
     }
@@ -4104,6 +4719,12 @@ impl<'a> Lowerer<'a> {
     /// Creates the transformation `id` with these operands.
     fn op(&mut self, id: &str, parent: Option<&str>, ttype: &str, args: Vec<(&str, Arg<'_>)>) -> (Val, Option<usize>) {
         let mark = self.out.len();
+        let vals = self.operand_values(id, args);
+        let shape = self.result_shape(ttype, &vals);
+        self.finish_op(mark, id, parent, ttype, vals, shape)
+    }
+
+    fn operand_values<'r>(&mut self, id: &str, args: Vec<(&'r str, Arg<'_>)>) -> Vec<(&'r str, Val)> {
         let mut vals = Vec::new();
         for (i, (role, arg)) in args.into_iter().enumerate() {
             let oid = format!("{id}_Op_{i}");
@@ -4115,8 +4736,7 @@ impl<'a> Lowerer<'a> {
             };
             vals.push((role, v));
         }
-        let shape = self.result_shape(ttype, &vals);
-        self.finish_op(mark, id, parent, ttype, vals, shape)
+        vals
     }
 
     fn finish_op(
@@ -4251,6 +4871,8 @@ impl<'a> Lowerer<'a> {
                 booleans(self, &types);
                 false
             }
+            // the same elements on other axes keep their type
+            "TtTensorPermute" | "TtTensorUnsqueeze" | "TtTupleSelect" => types.first().is_some_and(|(_, b)| *b),
             // the positions of the elements that are not 0, or true (2-bis d)
             "TtTensorNonzero" => false,
             "TtTensorAny" => {
@@ -5085,7 +5707,7 @@ impl<'a> Lowerer<'a> {
             return;
         };
         match (&sym.kind, &b.value) {
-            (Kind::Set { free: false, .. }, _) => self.error(
+            (Kind::Set { free: false, .. } | Kind::Tuples { free: false, .. }, _) => self.error(
                 codes::FIXED_SET_REDEFINED,
                 text!("`${set}` has fixed members in the definition: the where does not change them", set = target),
             ),
@@ -5118,6 +5740,28 @@ impl<'a> Lowerer<'a> {
                 }
                 set_value(values, target.clone(), Value::Set(members));
             }
+            (Kind::Tuples { over, .. }, e) => {
+                let mut sets = Vec::new();
+                for s in over {
+                    match members_of(def, values, s) {
+                        Some(m) => sets.push(m),
+                        None => {
+                            self.error(
+                                codes::SET_WITHOUT_MEMBERS,
+                                text!(
+                                    "`${name}` is over ${set}, whose members this where does not give: write `${set} = {…}` before `${name}`",
+                                    name = target,
+                                    set = s
+                                ),
+                            );
+                            return;
+                        }
+                    }
+                }
+                if let Some(tuples) = self.read_tuples(target, over, &sets, e) {
+                    set_value(values, target.clone(), Value::Tuples(tuples));
+                }
+            }
             (Kind::Set { .. }, _) => self.error(
                 codes::SYNTAX_ERROR,
                 text!("`${set}` is a set: its members go in braces, `${set} = {a, b}`", set = target),
@@ -5149,7 +5793,9 @@ impl<'a> Lowerer<'a> {
                 // a value that is not a number is an error, never a 0
                 // a set without members in the definition takes them from the same where
                 let shape = model_shape(&sym.shape, values, None);
-                if let Some(Dim::S { label, .. }) = shape.iter().find(|d| matches!(d, Dim::S { size: -1, .. })) {
+                if let Some(Dim::S { label, .. } | Dim::T { label, .. }) =
+                    shape.iter().find(|d| matches!(d, Dim::S { size: -1, .. } | Dim::T { size: -1, .. }))
+                {
                     self.error(
                         codes::SET_WITHOUT_MEMBERS,
                         text!(
@@ -5302,12 +5948,49 @@ impl<'a> Lowerer<'a> {
             );
             links.push(Link::purposed("MmdtVector", "MmdpIndexSet", "vectorId", &group));
         }
+        // the tuple sets of the model, after the sets they are over (Language.md 8.10)
+        for set in &def.order {
+            let Some(Sym {
+                kind: Kind::Tuples { over, tuples, free },
+                id: parent,
+                ..
+            }) = def.syms.get(set)
+            else {
+                continue;
+            };
+            let tuples = match info.values.iter().find(|(n, _)| n == set) {
+                Some((_, Value::Tuples(t))) if *free => t,
+                _ if *free => continue,
+                _ => tuples,
+            };
+            // a model made from another can give other members to the sets: the tuples are checked again
+            let mut sets = Vec::new();
+            for (k, s) in over.iter().enumerate() {
+                let members = members_of(def, &info.values, s).unwrap_or_default();
+                if let Some(m) = tuples.iter().map(|t| &t[k]).find(|m| !members.contains(m)) {
+                    self.not_a_member(set, m, s, &members);
+                }
+                sets.push(Dim::S {
+                    label: s.clone(),
+                    type_id: def.syms.get(s).map(|s| s.id.clone()).unwrap_or_default(),
+                    size: members.len() as i64,
+                    group: Some(format!("{name}_{}", transliterate_ascii(s))),
+                });
+            }
+            let at = self.tuple_positions(over, tuples, &|s| members_of(def, &info.values, s).unwrap_or_default());
+            if at.iter().any(|t| t.len() != over.len()) {
+                continue;
+            }
+            let tid = format!("{name}_{}", transliterate_ascii(set));
+            self.tuple_record(&tid, None, Some(parent), &sets, Some(&at));
+            links.push(Link::purposed("MmdtTensor", "MmdpIndexSet", "tensorId", &tid));
+        }
         links.extend(def.links.iter().chain(def.opt_links.iter()).cloned());
         let prefix = format!("{}_", def.id);
         for (sym_name, value) in &info.values {
             let Some(sym) = def.syms.get(sym_name) else { continue };
             match (value, &sym.kind) {
-                (Value::Set(_), _) => {}
+                (Value::Set(_) | Value::Tuples(_), _) => {}
                 (Value::Num(v), Kind::Scalar) => {
                     let code = sym.code.clone().unwrap_or_default();
                     let pid = format!("{name}.{code}");
@@ -5748,9 +6431,42 @@ fn model_shape(shape: &[Dim], values: &[(String, Value)], model: Option<&str>) -
                     group,
                 }
             }
+            Dim::T {
+                label,
+                tensor_id,
+                arity,
+                size,
+            } => {
+                let given = values.iter().find_map(|(n, v)| match v {
+                    Value::Tuples(t) if n == label => Some(t.len() as i64),
+                    _ => None,
+                });
+                let size = if *size < 0 { given.unwrap_or(-1) } else { *size };
+                Dim::T {
+                    label: label.clone(),
+                    tensor_id: model
+                        .filter(|_| size >= 0)
+                        .map_or_else(|| tensor_id.clone(), |name| format!("{name}_{}", transliterate_ascii(label))),
+                    arity: *arity,
+                    size,
+                }
+            }
             other => other.clone(),
         })
         .collect()
+}
+
+/// The members of a set: the definition's fixed ones, else those of the where.
+fn members_of(def: &DefInfo, values: &[(String, Value)], set: &str) -> Option<Vec<String>> {
+    match def.syms.get(set).map(|s| &s.kind) {
+        Some(Kind::Set {
+            members, free: false, ..
+        }) => Some(members.clone()),
+        _ => values.iter().find_map(|(n, v)| match v {
+            Value::Set(m) if n == set => Some(m.clone()),
+            _ => None,
+        }),
+    }
 }
 
 fn set_value(values: &mut Vec<(String, Value)>, name: String, v: Value) {
@@ -6637,23 +7353,103 @@ const ELEMENT_WISE: [&str; 36] = [
 /// The axes of an element-wise operation in index notation: those of the operand that has all the indices, else the
 /// left one's and the right one's that are new (Language.md 8.4).
 fn merged_axes(left: &[String], right: &[String]) -> Vec<String> {
+    // an index read at the tuples of the other operand is on their axis
+    let off = |axes: &[String], other: &[String]| -> Vec<String> {
+        axes.iter().filter(|a| !other.iter().any(|t| covers(t, a))).cloned().collect()
+    };
+    let (left, right) = (off(left, right), off(right, left));
     if left.iter().all(|a| right.contains(a)) && right.len() > left.len() {
-        return right.to_vec();
+        return right;
     }
     let new = right.iter().filter(|a| !left.contains(a));
     left.iter().chain(new).cloned().collect()
 }
 
+/// The name of the axis over the tuples `(i, j)` of `E`: `E(i,j)`. An index is a single letter, so no index has this form.
+fn tuple_axis(set: &str, indices: &[String]) -> String {
+    format!("{set}({})", indices.join(","))
+}
+
+/// `E` of `E(i,j)`.
+fn tuple_set_of(axis: &str) -> &str {
+    axis.split('(').next().unwrap_or_default()
+}
+
+/// `i`, `j` of `E(i,j)`; none for an index.
+fn tuple_letters(axis: &str) -> Vec<&str> {
+    match axis.split_once('(') {
+        Some((_, rest)) => rest.trim_end_matches(')').split(',').collect(),
+        None => Vec::new(),
+    }
+}
+
+/// Whether `index` is one of the indices of the tuple axis `axis`.
+fn covers(axis: &str, index: &str) -> bool {
+    tuple_letters(axis).contains(&index)
+}
+
+/// The components of the tuple that a sum over the indices `summed` keeps, all of them summed when it names none.
+fn kept_components(axis: &str, summed: &[String]) -> Vec<usize> {
+    tuple_letters(axis)
+        .iter()
+        .enumerate()
+        .filter(|(_, i)| !summed.is_empty() && !summed.iter().any(|s| s == *i))
+        .map(|(k, _)| k)
+        .collect()
+}
+
+/// `axes` with the tuple axis `t` in the place of the first of its indices, and without the others.
+fn on_tuples(axes: Vec<String>, t: &str) -> Vec<String> {
+    let mut there = axes.iter().any(|a| a == t);
+    let mut out = Vec::new();
+    for a in axes {
+        if !covers(t, &a) {
+            out.push(a);
+        } else if !there {
+            there = true;
+            out.push(t.to_string());
+        }
+    }
+    out
+}
+
+/// A tuple as it is written, `(a, b)`.
+fn tuple_text(names: &[String]) -> String {
+    format!("({})", names.join(", "))
+}
+
 /// The steps that put an operand with the axes `own` on the axes `target`: nothing when they are already the last
 /// ones of `target` in their order, or when it has none; with `full`, every axis of `target` is there at the end.
 fn alignment(own: &[String], target: &[String], full: bool) -> Vec<AlignStep> {
-    if own.is_empty() || (!full && target.ends_with(own)) || own == target {
+    if own.is_empty() {
         return Vec::new();
+    }
+    let mut steps = Vec::new();
+    let mut own = own.to_vec();
+    // the axes that the target has as one tuple axis: first, then read at the tuples
+    for t in target.iter().filter(|t| !own.contains(t)).cloned().collect::<Vec<_>>() {
+        let (first, rest): (Vec<usize>, Vec<usize>) = (0..own.len()).partition(|k| covers(&t, &own[*k]));
+        if first.is_empty() {
+            continue;
+        }
+        let letters = tuple_letters(&t);
+        let components = first
+            .iter()
+            .filter_map(|k| letters.iter().position(|l| *l == own[*k]))
+            .collect();
+        let order = [first.clone(), rest.clone()].concat();
+        if order.iter().enumerate().any(|(i, k)| i != *k) {
+            steps.push(AlignStep::Permute(order));
+        }
+        steps.push(AlignStep::Select(t.clone(), components));
+        own = std::iter::once(t.clone()).chain(rest.iter().map(|k| own[*k].clone())).collect();
+    }
+    if (!full && target.ends_with(&own)) || own == target {
+        return steps;
     }
     let place = |a: &String| target.iter().position(|t| t == a).unwrap_or(0);
     let mut order: Vec<usize> = (0..own.len()).collect();
     order.sort_by_key(|k| place(&own[*k]));
-    let mut steps = Vec::new();
     if order.iter().enumerate().any(|(i, k)| i != *k) {
         steps.push(AlignStep::Permute(order.clone()));
     }

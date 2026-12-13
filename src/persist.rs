@@ -96,7 +96,7 @@ pub fn read_model(facade: &EntityFacade, component_dir: &Path, model_id: &str) -
 }
 
 /// The order in which a closure is deleted: what points at a record goes before it.
-const DELETE_ORDER: [&str; 33] = [
+const DELETE_ORDER: [&str; 34] = [
     "moqui.math.TransformationOperand",
     "moqui.math.MatrixDecomposition",
     "moqui.math.TensorDecompositionFactor",
@@ -112,6 +112,7 @@ const DELETE_ORDER: [&str; 33] = [
     "moqui.math.VectorContent",
     "moqui.math.MatrixComponent",
     "moqui.math.MatrixContent",
+    "moqui.math.TensorElementIndex",
     "moqui.math.TensorElement",
     "moqui.math.TensorContent",
     "moqui.math.TensorAxis",
@@ -179,6 +180,7 @@ fn delete_field(entity: &str) -> &'static str {
         | "BlockMatrixExtraction"
         | "CoordinateSystemTransformation" => "transformationId",
         "TensorAxis" => "tensorId",
+        "TensorElementIndex" => "tensorElementId",
         "EnumGroupMember" => "enumGroupEnumId",
         "Enumeration" => "enumId",
         "EnumerationType" => "enumTypeId",

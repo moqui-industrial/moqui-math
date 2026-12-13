@@ -104,6 +104,7 @@ fn children(short: &str) -> &'static [(&'static str, &'static str)] {
             ("TensorElement", "tensorId"),
             ("TensorContent", "tensorId"),
         ],
+        "TensorElement" => &[("TensorElementIndex", "tensorElementId")],
         "Transformation" => &[
             ("TransformationOperand", "transformationId"),
             ("Transformation", "parentTransformationId"),
@@ -188,6 +189,7 @@ pub fn closure(
                     (Some("moqui.basic.EnumerationType"), Some(id)) => by_id("EnumerationType", id, Keep::All),
                     (Some("moqui.basic.Enumeration"), Some(id)) => by_id("Enumeration", id, Keep::All),
                     (Some("moqui.math.Parameter"), Some(id)) => by_id("Parameter", id, Keep::All),
+                    (Some("moqui.math.Tensor"), Some(id)) => by_id("Tensor", id, Keep::All),
                     _ => {}
                 },
                 "Vector" => {

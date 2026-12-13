@@ -203,6 +203,11 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtTensorCircularPad" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Gather parameters" enumId="PcTensorGather" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorGather" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Tuple component parameters" enumId="PcTupleComponents" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Tuple sum parameters" enumId="PcTupleSum" parentEnumId="PcTupleComponents"
+        enumTypeId="ParameterClass" relatedEnumId="TtTupleSum" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Tuple select parameters" enumId="PcTupleSelect" parentEnumId="PcTupleComponents"
+        enumTypeId="ParameterClass" relatedEnumId="TtTupleSelect" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Index-along-an-axis parameters" enumId="PcIndexAlongAxis" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="Index select parameters" enumId="PcTensorIndexSelect" parentEnumId="PcIndexAlongAxis"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorIndexSelect" relatedEnumTypeId="TransformationType"/>
@@ -409,6 +414,10 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Position of the new axis"
         isRequired="Y"
         description="Position of the new axis of length 1 in the result, 0-based; negative counts from the last of the result. torch.unsqueeze(input, dim), required; numpy.expand_dims(a, axis)."/>
+    <moqui.math.ParameterDef parameterDefId="TupleAxis" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTupleComponents"
+        purposeEnumId="PpMlHyperparameter" parameterCode="tupleAxis" parameterName="Component of the tuples"
+        isRequired="Y"
+        description="A component of the tuples of the set, 0-based, one parameter each: in TtTupleSum the components that stay, in the order of the axes of the result; in TtTupleSelect the component that gives the position on each of the first axes of the operand (Language.md 8.10)."/>
     <moqui.math.ParameterDef parameterDefId="ExpandSize" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorExpand"
         purposeEnumId="PpMlHyperparameter" parameterCode="shape" parameterName="Length of a result axis"
         isRequired="Y" minValue="-1"
@@ -986,6 +995,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtTensorReflectionPad" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Padding with the mirror of the elements inside, the edge not repeated"/>
     <moqui.basic.Enumeration enumId="TtTensorReplicationPad" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Padding with copies of the edge element"/>
     <moqui.basic.Enumeration enumId="TtTensorCircularPad" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Padding with the elements of the other end"/>
+    <!-- tuple sets (Language.md 8.10) -->
+    <moqui.basic.Enumeration enumId="TtTupleSum" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Sum over the tuples of a set that have the same members in the components that stay"/>
+    <moqui.basic.Enumeration enumId="TtTupleSelect" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Elements at the members of each tuple of a set"/>
     <!-- phase 3, 2-bis d: indexing (Language.md 8.4); the tensors of indices hold 1-based positions -->
     <moqui.basic.Enumeration enumId="TtTensorGather" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Elements at the positions of an index tensor along one axis"/>
     <moqui.basic.Enumeration enumId="TtTensorIndexSelect" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Slices of one axis at the positions of an index vector"/>
@@ -1059,6 +1071,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Kinematic Viscosity" enumId="UT_KINEMATIC_VISCOSITY" enumTypeId="UomType"/>
     <moqui.basic.Uom uomId="ANGVEL_rad_s" uomTypeEnumId="UT_ANGULAR_VELOCITY" abbreviation="rad/s" description="Radians per second"/>
     <moqui.basic.Uom uomId="KVISC_m2_s" uomTypeEnumId="UT_KINEMATIC_VISCOSITY" abbreviation="m2/s" description="Square meters per second"/>
+
+    <!-- Tensor Purpose: a set of tuples (Language.md 8.10) -->
+    <moqui.basic.Enumeration enumId="TpTupleSet" enumTypeId="TensorPurpose" description="Set of Tuples of Members"/>
 
     <!-- Tensor Axis Purpose: indexed set axis (T1.2) -->
     <moqui.basic.Enumeration enumId="TapIndexSet" enumTypeId="TensorAxisPurpose" description="Index Set / Domain Axis"/>

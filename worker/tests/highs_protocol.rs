@@ -139,6 +139,8 @@ fn production_plan_is_solved_through_the_protocol() {
             file: "in_0.npy".into(),
             sha256: sha(&b),
         }],
+        sets: Default::default(),
+        tuples: Default::default(),
         outputs: vec![],
     });
     let ResponseKind::Ok {
@@ -184,6 +186,8 @@ model never ≔ Never solved by Simplex
         plan_id: "never@k1".into(),
         run_dir: dir.to_string_lossy().into_owned(),
         inputs: vec![],
+        sets: Default::default(),
+        tuples: Default::default(),
         outputs: vec![],
     });
     match r {
@@ -196,4 +200,56 @@ model never ≔ Never solved by Simplex
         }
         other => panic!("{other:?}"),
     }
+}
+
+#[test]
+fn the_members_and_the_tuples_of_the_request_replace_those_of_the_model() {
+    let dir = run_dir("path");
+    let mut w = Worker::start(&dir);
+    let src = std::fs::read_to_string(component().join("test/math/shortest_path.math")).unwrap();
+    assert!(matches!(
+        compile(&mut w, &dir, "path@k1", &src),
+        ResponseKind::Ok { .. }
+    ));
+    let mut given = Vec::new();
+    for (n, (symbol, data)) in [("c", vec![9.0, 1.0, 3.0]), ("b", vec![1.0, 0.0, -1.0])]
+        .into_iter()
+        .enumerate()
+    {
+        let bytes = write_npy(&TensorData { shape: vec![3], data });
+        let file = format!("in_{n}.npy");
+        std::fs::write(dir.join(&file), &bytes).unwrap();
+        given.push(InputRef {
+            symbol: symbol.into(),
+            file,
+            sha256: sha(&bytes),
+        });
+    }
+    let name = |s: &str| s.to_string();
+    let r = w.rpc(RequestKind::Execute {
+        plan_id: "path@k1".into(),
+        run_dir: dir.to_string_lossy().into_owned(),
+        inputs: given,
+        sets: [(name("V"), vec![name("s"), name("a"), name("t")])].into(),
+        tuples: [(
+            name("E"),
+            vec![
+                vec![name("s"), name("t")],
+                vec![name("s"), name("a")],
+                vec![name("a"), name("t")],
+            ],
+        )]
+        .into(),
+        outputs: vec![],
+    });
+    let ResponseKind::Ok { outputs, .. } = r else {
+        panic!("{r:?}")
+    };
+    // s → a → t is 4 long, s → t is 9
+    let value = |symbol: &str| {
+        let o = outputs.iter().find(|o| o.symbol == symbol).unwrap();
+        read_npy(&std::fs::read(dir.join(&o.file)).unwrap()).unwrap().data
+    };
+    assert!((value("objective")[0] - 4.0).abs() < 1e-9);
+    assert_eq!(value("x"), [0.0, 1.0, 1.0]);
 }

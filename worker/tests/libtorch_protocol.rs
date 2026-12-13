@@ -165,6 +165,8 @@ fn linear_relu_runs_through_the_protocol_as_the_reference() {
         plan_id: "p1".into(),
         run_dir: dir.to_string_lossy().into_owned(),
         inputs,
+        sets: Default::default(),
+        tuples: Default::default(),
         outputs: vec!["h".into(), "y".into()],
     }) {
         ResponseKind::Ok { outputs, .. } => outputs,
@@ -216,6 +218,8 @@ fn an_engine_error_names_its_transformation() {
         plan_id: "bad".into(),
         run_dir: dir.to_string_lossy().into_owned(),
         inputs,
+        sets: Default::default(),
+        tuples: Default::default(),
         outputs: vec![],
     }) {
         ResponseKind::Error {
@@ -237,6 +241,8 @@ fn run_y(w: &mut Worker, plan: &str, dir: &Path, inputs: Vec<InputRef>) -> Vec<f
         plan_id: plan.into(),
         run_dir: dir.to_string_lossy().into_owned(),
         inputs,
+        sets: Default::default(),
+        tuples: Default::default(),
         outputs: vec!["y".into()],
     }) {
         ResponseKind::Ok { outputs, .. } => {

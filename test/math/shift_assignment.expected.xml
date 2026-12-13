@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Golden of shift_assignment.math, written by hand from Language.md 8.10. -->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="ShiftAssignment" modelName="Jobs to machines and shifts" modelTypeEnumId="MmtMilp" usageContextEnumId="MmucOptimisation"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ShiftAssignment_Source" mathModelDefId="ShiftAssignment" contentTypeEnumId="MmCntMath" contentLocation="shift_assignment.math" contentHash="sha256:2695cc2b73ef4b692c3f52fab2eceec2bcdaedeff254ef479177d7008073c7ad"/>
+    <moqui.basic.EnumerationType enumTypeId="ShiftAssignment_JOB" description="JOB"/>
+    <moqui.basic.EnumerationType enumTypeId="ShiftAssignment_MACHINE" description="MACHINE"/>
+    <moqui.basic.EnumerationType enumTypeId="ShiftAssignment_SHIFT" description="SHIFT"/>
+    <moqui.math.Tensor tensorId="ShiftAssignment_A" purposeEnumId="TpTupleSet" symbol="A" rank="3" shape="[JOB,MACHINE,SHIFT]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="ShiftAssignment_A" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ShiftAssignment_JOB" label="JOB"/>
+    <moqui.math.TensorAxis tensorId="ShiftAssignment_A" axisIndex="1" axisSize="-1" axisStride="-1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ShiftAssignment_MACHINE" label="MACHINE"/>
+    <moqui.math.TensorAxis tensorId="ShiftAssignment_A" axisIndex="2" axisSize="-1" axisStride="1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ShiftAssignment_SHIFT" label="SHIFT"/>
+    <moqui.math.Tensor tensorId="ShiftAssignment_c" symbol="c" rank="1" shape="[A]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ShiftAssignment_c" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="ShiftAssignment_A" label="A"/>
+    <moqui.math.Tensor tensorId="ShiftAssignment_x" symbol="x" rank="1" shape="[A]" dataTypeEnumId="DtBool"/>
+    <moqui.math.TensorAxis tensorId="ShiftAssignment_x" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="ShiftAssignment_A" label="A"/>
+    <moqui.math.Vector vectorId="ShiftAssignment_DecisionVars" name="Decision Variables" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="ShiftAssignment_DecisionVars_0" vectorId="ShiftAssignment_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
+    <moqui.math.Matrix matrixId="ShiftAssignment_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="ShiftAssignment_VarBounds_0_0" matrixId="ShiftAssignment_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="ShiftAssignment_VarBounds_1_0" matrixId="ShiftAssignment_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctCanonical" realValue="1"/>
+    <moqui.math.Vector vectorId="ShiftAssignment_VariableDomain" name="Variable Domain" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="ShiftAssignment_VariableDomain_0" vectorId="ShiftAssignment_VariableDomain" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="VdBinary"/>
+    <moqui.math.Transformation transformationId="ShiftAssignment_objective" transformationTypeEnumId="TtMinimize"/>
+    <moqui.math.Transformation transformationId="ShiftAssignment_objective_Op_0" parentTransformationId="ShiftAssignment_objective" transformationTypeEnumId="TtVectorDot"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_objective_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="ShiftAssignment_c"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_objective_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="ShiftAssignment_x"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_objective" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ShiftAssignment_objective_Op_0"/>
+    <moqui.math.Transformation transformationId="ShiftAssignment_Once" transformationTypeEnumId="TtEquality" symbol="Once" purposeEnumId="TpConstraint"/>
+    <moqui.math.Transformation transformationId="ShiftAssignment_Once_Op_0" parentTransformationId="ShiftAssignment_Once" transformationTypeEnumId="TtTupleSum"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_Once_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="ShiftAssignment_x"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_Once_Op_0" operandIndex="1" operandTypeEnumId="TotIndex" operandTensorId="ShiftAssignment_A"/>
+    <moqui.math.Parameter parameterId="ShiftAssignment_Once_Op_0_Op_2" parameterDefId="TupleAxis" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_Once_Op_0" operandIndex="2" operandTypeEnumId="TotParameter" operandParameterId="ShiftAssignment_Once_Op_0_Op_2"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_Once" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ShiftAssignment_Once_Op_0"/>
+    <moqui.math.Parameter parameterId="ShiftAssignment_Once_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_Once" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ShiftAssignment_Once_Op_1"/>
+    <moqui.math.Transformation transformationId="ShiftAssignment_Free" transformationTypeEnumId="TtLessEqual" symbol="Free" purposeEnumId="TpConstraint"/>
+    <moqui.math.Transformation transformationId="ShiftAssignment_Free_Op_0" parentTransformationId="ShiftAssignment_Free" transformationTypeEnumId="TtTupleSum"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_Free_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="ShiftAssignment_x"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_Free_Op_0" operandIndex="1" operandTypeEnumId="TotIndex" operandTensorId="ShiftAssignment_A"/>
+    <moqui.math.Parameter parameterId="ShiftAssignment_Free_Op_0_Op_2" parameterDefId="TupleAxis" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_Free_Op_0" operandIndex="2" operandTypeEnumId="TotParameter" operandParameterId="ShiftAssignment_Free_Op_0_Op_2"/>
+    <moqui.math.Parameter parameterId="ShiftAssignment_Free_Op_0_Op_3" parameterDefId="TupleAxis" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_Free_Op_0" operandIndex="3" operandTypeEnumId="TotParameter" operandParameterId="ShiftAssignment_Free_Op_0_Op_3"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_Free" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ShiftAssignment_Free_Op_0"/>
+    <moqui.math.Parameter parameterId="ShiftAssignment_Free_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="ShiftAssignment_Free" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="ShiftAssignment_Free_Op_1"/>
+    <moqui.math.MathModel mathModelId="two_machines" mathModelDefId="ShiftAssignment" solvingMethodEnumId="MmsmBranchAndBound"/>
+    <moqui.basic.Enumeration enumId="ShiftAssignment_JOB_j1" enumTypeId="ShiftAssignment_JOB" enumCode="j1" description="j1"/>
+    <moqui.basic.Enumeration enumId="ShiftAssignment_JOB_j2" enumTypeId="ShiftAssignment_JOB" enumCode="j2" description="j2"/>
+    <moqui.basic.Enumeration enumId="ShiftAssignment_JOB_j3" enumTypeId="ShiftAssignment_JOB" enumCode="j3" description="j3"/>
+    <moqui.basic.Enumeration enumId="two_machines_JOB" enumTypeId="EnumGroup" relatedEnumTypeId="ShiftAssignment_JOB" description="JOB of two_machines"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="two_machines_JOB" enumId="ShiftAssignment_JOB_j1" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="two_machines_JOB" enumId="ShiftAssignment_JOB_j2" sequenceNum="2"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="two_machines_JOB" enumId="ShiftAssignment_JOB_j3" sequenceNum="3"/>
+    <moqui.math.Vector vectorId="two_machines_JOB" symbol="JOB" dimension="3" vectorSpaceEnumId="two_machines_JOB"/>
+    <moqui.basic.Enumeration enumId="ShiftAssignment_MACHINE_m1" enumTypeId="ShiftAssignment_MACHINE" enumCode="m1" description="m1"/>
+    <moqui.basic.Enumeration enumId="ShiftAssignment_MACHINE_m2" enumTypeId="ShiftAssignment_MACHINE" enumCode="m2" description="m2"/>
+    <moqui.basic.Enumeration enumId="two_machines_MACHINE" enumTypeId="EnumGroup" relatedEnumTypeId="ShiftAssignment_MACHINE" description="MACHINE of two_machines"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="two_machines_MACHINE" enumId="ShiftAssignment_MACHINE_m1" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="two_machines_MACHINE" enumId="ShiftAssignment_MACHINE_m2" sequenceNum="2"/>
+    <moqui.math.Vector vectorId="two_machines_MACHINE" symbol="MACHINE" dimension="2" vectorSpaceEnumId="two_machines_MACHINE"/>
+    <moqui.basic.Enumeration enumId="ShiftAssignment_SHIFT_day" enumTypeId="ShiftAssignment_SHIFT" enumCode="day" description="day"/>
+    <moqui.basic.Enumeration enumId="ShiftAssignment_SHIFT_night" enumTypeId="ShiftAssignment_SHIFT" enumCode="night" description="night"/>
+    <moqui.basic.Enumeration enumId="two_machines_SHIFT" enumTypeId="EnumGroup" relatedEnumTypeId="ShiftAssignment_SHIFT" description="SHIFT of two_machines"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="two_machines_SHIFT" enumId="ShiftAssignment_SHIFT_day" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="two_machines_SHIFT" enumId="ShiftAssignment_SHIFT_night" sequenceNum="2"/>
+    <moqui.math.Vector vectorId="two_machines_SHIFT" symbol="SHIFT" dimension="2" vectorSpaceEnumId="two_machines_SHIFT"/>
+    <!-- (j1,m1,day), (j1,m2,night), (j2,m1,day), (j2,m1,night), (j3,m2,night), (j3,m2,day) -->
+    <moqui.math.Tensor tensorId="two_machines_A" parentTensorId="ShiftAssignment_A" purposeEnumId="TpTupleSet" rank="3" shape="[3,2,2]" dataTypeEnumId="DtInt64" nnz="6"/>
+    <moqui.math.TensorAxis tensorId="two_machines_A" axisIndex="0" axisSize="3" axisStride="4" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="two_machines_JOB" label="JOB"/>
+    <moqui.math.TensorAxis tensorId="two_machines_A" axisIndex="1" axisSize="2" axisStride="2" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="two_machines_MACHINE" label="MACHINE"/>
+    <moqui.math.TensorAxis tensorId="two_machines_A" axisIndex="2" axisSize="2" axisStride="1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="two_machines_SHIFT" label="SHIFT"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_A_0" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="0" indicesJson="[0,0,0]" realValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_0" axisIndex="0" dimensionValue="0"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_0" axisIndex="1" dimensionValue="0"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_0" axisIndex="2" dimensionValue="0"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_A_3" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="3" indicesJson="[0,1,1]" realValue="2"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_3" axisIndex="0" dimensionValue="0"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_3" axisIndex="1" dimensionValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_3" axisIndex="2" dimensionValue="1"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_A_4" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="4" indicesJson="[1,0,0]" realValue="3"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_4" axisIndex="0" dimensionValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_4" axisIndex="1" dimensionValue="0"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_4" axisIndex="2" dimensionValue="0"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_A_5" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="5" indicesJson="[1,0,1]" realValue="4"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_5" axisIndex="0" dimensionValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_5" axisIndex="1" dimensionValue="0"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_5" axisIndex="2" dimensionValue="1"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_A_11" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="11" indicesJson="[2,1,1]" realValue="5"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_11" axisIndex="0" dimensionValue="2"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_11" axisIndex="1" dimensionValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_11" axisIndex="2" dimensionValue="1"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_A_10" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="10" indicesJson="[2,1,0]" realValue="6"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_10" axisIndex="0" dimensionValue="2"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_10" axisIndex="1" dimensionValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="two_machines_A_10" axisIndex="2" dimensionValue="0"/>
+    <moqui.math.Tensor tensorId="two_machines_c" parentTensorId="ShiftAssignment_c" rank="1" shape="[6]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="two_machines_c" axisIndex="0" axisSize="6" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="two_machines_A" label="A"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_c_0" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="10"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_c_1" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="6"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_c_2" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="7"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_c_3" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="9"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_c_4" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[4]" realValue="5"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_c_5" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[5]" realValue="8"/>
+    <moqui.math.MathModelData mathModelDataId="two_machines_Data_1" mathModelId="two_machines" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="two_machines_JOB"/>
+    <moqui.math.MathModelData mathModelDataId="two_machines_Data_2" mathModelId="two_machines" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="two_machines_MACHINE"/>
+    <moqui.math.MathModelData mathModelDataId="two_machines_Data_3" mathModelId="two_machines" sequenceNum="3" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="two_machines_SHIFT"/>
+    <moqui.math.MathModelData mathModelDataId="two_machines_Data_4" mathModelId="two_machines" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpIndexSet" tensorId="two_machines_A"/>
+    <moqui.math.MathModelData mathModelDataId="two_machines_Data_5" mathModelId="two_machines" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ShiftAssignment_c"/>
+    <moqui.math.MathModelData mathModelDataId="two_machines_Data_6" mathModelId="two_machines" sequenceNum="6" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="ShiftAssignment_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="two_machines_Data_7" mathModelId="two_machines" sequenceNum="7" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="ShiftAssignment_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="two_machines_Data_8" mathModelId="two_machines" sequenceNum="8" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpVariableDomain" vectorId="ShiftAssignment_VariableDomain"/>
+    <moqui.math.MathModelData mathModelDataId="two_machines_Data_9" mathModelId="two_machines" sequenceNum="9" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="ShiftAssignment_objective"/>
+    <moqui.math.MathModelData mathModelDataId="two_machines_Data_10" mathModelId="two_machines" sequenceNum="10" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="ShiftAssignment_Once"/>
+    <moqui.math.MathModelData mathModelDataId="two_machines_Data_11" mathModelId="two_machines" sequenceNum="11" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="ShiftAssignment_Free"/>
+    <moqui.math.MathModelData mathModelDataId="two_machines_Data_12" mathModelId="two_machines" sequenceNum="12" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="two_machines_c"/>
+</entity-facade-xml>

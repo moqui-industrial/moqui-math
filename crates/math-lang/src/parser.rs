@@ -709,13 +709,29 @@ impl<'a> Parser<'a> {
             } else if self.eat(&TokenKind::Eq) {
                 let name = idents.into_iter().next().unwrap_or_default();
                 let expr = self.parse_expr_or_domain_value();
-                decls.push(DeclAst::Value { name, expr, span: dsp });
+                decls.push(if self.eat_subset() {
+                    DeclAst::Tuples {
+                        names: vec![name],
+                        over: self.parse_set_product(),
+                        members: Some(expr),
+                        span: dsp,
+                    }
+                } else {
+                    DeclAst::Value { name, expr, span: dsp }
+                });
+            } else if self.eat_subset() {
+                decls.push(DeclAst::Tuples {
+                    names: idents,
+                    over: self.parse_set_product(),
+                    members: None,
+                    span: dsp,
+                });
             } else {
                 self.diags.push(Diagnostic::new(
                     codes::SYNTAX_ERROR,
                     self.file,
                     self.peek().span,
-                    "expected `∈` or `=` in `let` declaration",
+                    "expected `∈`, `⊆` or `=` in `let` declaration",
                 ));
                 break;
             }
@@ -1424,42 +1440,81 @@ impl<'a> Parser<'a> {
         s
     }
 
+    /// `⊆`, or `subset` in ASCII (Language.md 8.10).
+    fn eat_subset(&mut self) -> bool {
+        self.eat(&TokenKind::Subset) || self.eat(&TokenKind::Ident("subset".into()))
+    }
+
+    /// `I × J × …`: the sets of a tuple set, `I x J` in ASCII.
+    fn parse_set_product(&mut self) -> Vec<String> {
+        let mut over = Vec::new();
+        while let Some(s) = self.expect_ident("expected a set name: a tuple set is `E ⊆ I × J`") {
+            over.push(s);
+            if !self.eat(&TokenKind::Cross) && !self.eat(&TokenKind::Ident("x".into())) {
+                break;
+            }
+        }
+        if over.len() == 1 {
+            self.diags.push(Diagnostic::new(
+                codes::SYNTAX_ERROR,
+                self.file,
+                self.peek().span,
+                "a tuple set is over two sets or more: `E ⊆ I × J`",
+            ));
+        }
+        over
+    }
+
+    /// `(i, j)` before `∈ E` (Language.md 8.10).
+    fn parse_index_tuple(&mut self) -> Vec<String> {
+        self.expect(&TokenKind::LParen, "expected `(` before the indices of a tuple");
+        let mut tuple = Vec::new();
+        while let Some(i) = self.expect_ident("expected an index of the tuple") {
+            tuple.push(i);
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        self.expect(&TokenKind::RParen, "expected `)` after the indices of a tuple");
+        tuple
+    }
+
+    /// One binder of a `∀`: `i ∈ I` or `(i, j) ∈ E`.
+    fn parse_binder(&mut self) -> QuantifierAst {
+        let span = self.peek().span;
+        let (var, tuple) = if self.at(&TokenKind::LParen) {
+            (String::new(), self.parse_index_tuple())
+        } else {
+            (self.expect_ident("expected quantifier variable").unwrap_or_default(), Vec::new())
+        };
+        if !self.eat(&TokenKind::Elem) {
+            self.eat(&TokenKind::In);
+        }
+        QuantifierAst {
+            var,
+            tuple,
+            set: self.parse_expr_or_domain_value(),
+            span,
+            also: Vec::new(),
+        }
+    }
+
     fn try_parse_quantifier(&mut self) -> Option<QuantifierAst> {
         if !self.eat(&TokenKind::Forall) {
             return None;
         }
-        let sp = self.peek().span;
-        let var = self.expect_ident("expected quantifier variable").unwrap_or_default();
-        if !self.eat(&TokenKind::Elem) {
-            self.eat(&TokenKind::In);
-        }
-        let set = self.parse_expr_or_domain_value();
-        // `∀ i ∈ I, j ∈ J`: more variables after a comma, each with `∈`
-        let mut also = Vec::new();
+        let mut first = self.parse_binder();
+        // `∀ i ∈ I, (j, k) ∈ E`: more binders after a comma, each with `∈`
         while self.at(&TokenKind::Comma)
-            && matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::Ident(_)))
-            && matches!(self.peek_n(2).map(|t| &t.kind), Some(TokenKind::Elem | TokenKind::In))
+            && (matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::LParen))
+                || matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::Ident(_)))
+                    && matches!(self.peek_n(2).map(|t| &t.kind), Some(TokenKind::Elem | TokenKind::In)))
         {
             self.advance();
-            let vsp = self.peek().span;
-            let v = self.expect_ident("expected quantifier variable").unwrap_or_default();
-            if !self.eat(&TokenKind::Elem) {
-                self.eat(&TokenKind::In);
-            }
-            let set = self.parse_expr_or_domain_value();
-            also.push(QuantifierAst {
-                var: v,
-                set,
-                span: vsp,
-                also: Vec::new(),
-            });
+            let next = self.parse_binder();
+            first.also.push(next);
         }
-        Some(QuantifierAst {
-            var,
-            set,
-            span: sp,
-            also,
-        })
+        Some(first)
     }
 
     fn parse_domain(&mut self) -> DomainAst {
@@ -2027,7 +2082,23 @@ impl<'a> Parser<'a> {
                 };
                 if self.eat(&TokenKind::Underscore) {
                     self.eat(&TokenKind::LBrace);
-                    let var = self.expect_ident("expected summation index").unwrap_or_default();
+                    // `i ∈ I`, `(i, j) ∈ E` or `j, k : (i, j, k) ∈ E` (Language.md 8.10)
+                    let mut names = Vec::new();
+                    if !self.at(&TokenKind::LParen) {
+                        names.push(self.expect_ident("expected summation index").unwrap_or_default());
+                        while self.eat(&TokenKind::Comma) {
+                            names.push(self.expect_ident("expected summation index").unwrap_or_default());
+                        }
+                    }
+                    let by_tuple = names.is_empty() || names.len() > 1 || self.at(&TokenKind::Colon);
+                    let (var, tuple, summed) = if by_tuple {
+                        if !names.is_empty() {
+                            self.expect(&TokenKind::Colon, "expected `:` after the summed indices, as in `Σ_{j, k : (i, j, k) ∈ E}`");
+                        }
+                        (String::new(), self.parse_index_tuple(), names)
+                    } else {
+                        (names.remove(0), Vec::new(), Vec::new())
+                    };
                     if !self.eat(&TokenKind::Elem) {
                         self.eat(&TokenKind::In);
                     }
@@ -2037,6 +2108,8 @@ impl<'a> Parser<'a> {
                     ExprAst::BigOp {
                         op,
                         var,
+                        tuple,
+                        summed,
                         set: Box::new(set),
                         body: Box::new(body),
                         span: sp,

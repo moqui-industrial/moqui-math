@@ -141,6 +141,7 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         | "TtGaussianBlur"
         | "TtSobel" => (&[SINGLE], &[PARAMETER]),
         "TtTensorElement" => (&[SINGLE, INDEX], &[]),
+        "TtTupleSum" | "TtTupleSelect" => (&[SINGLE, INDEX, PARAMETER], &[]),
         "TtNorm" => (&[SINGLE], &[ENUM_VALUE]),
         "TtAffine" => (&[SINGLE, KERNEL], &[BIAS]),
         "TtEmbedding" | "TtFilter2D" => (&[SINGLE, KERNEL], &[PARAMETER]),

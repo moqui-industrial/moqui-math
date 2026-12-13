@@ -82,6 +82,8 @@ fn worker_hello_protocol_check_and_security_guards() {
                 file: "a.bin".into(),
                 sha256: sha,
             }],
+            sets: Default::default(),
+            tuples: Default::default(),
             outputs: vec![],
         },
     );
@@ -112,6 +114,8 @@ fn worker_hello_protocol_check_and_security_guards() {
                 file: "a.bin".into(),
                 sha256: "0000".into(),
             }],
+            sets: Default::default(),
+            tuples: Default::default(),
             outputs: vec![],
         },
     );
@@ -130,6 +134,8 @@ fn worker_hello_protocol_check_and_security_guards() {
                 file: "../etc/passwd".into(),
                 sha256: "0000".into(),
             }],
+            sets: Default::default(),
+            tuples: Default::default(),
             outputs: vec![],
         },
     );

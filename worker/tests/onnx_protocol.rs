@@ -142,6 +142,8 @@ fn the_classifier_runs_through_the_protocol() {
             file: "in_0.npy".into(),
             sha256: sha(&x),
         }],
+        sets: Default::default(),
+        tuples: Default::default(),
         outputs: vec!["y".into()],
     });
     let ResponseKind::Ok { outputs, .. } = r else {

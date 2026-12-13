@@ -30,7 +30,7 @@
       "patterns": [
         {
           "name": "keyword.control.math",
-          "match": "\\b(definition|model|solved|by|where|starting|from|let|be|as|subject|to|in|on|empty|implemented|verified|graph|category|objects|if|then|else|or|and|not|forall|sum|prod|max|min)\\b|s\\.t\\.|∀|Σ|Π"
+          "match": "\\b(definition|model|solved|by|where|starting|from|let|be|as|subject|to|in|on|subset|empty|implemented|verified|graph|category|objects|if|then|else|or|and|not|forall|sum|prod|max|min)\\b|s\\.t\\.|∀|Σ|Π"
         },
         {
           "name": "storage.type.math",
@@ -42,7 +42,7 @@
       "patterns": [
         {
           "name": "keyword.operator.math",
-          "match": "≔|:=|∈|≤|≥|≠|<=|>=|!=|←|<-|→|↦|\\|->|ᵀ|⁻¹|†|⊗|⊙|∗|·|×|∘|∪|∩|∖|√|∇|∂"
+          "match": "≔|:=|∈|⊆|≤|≥|≠|<=|>=|!=|←|<-|→|↦|\\|->|ᵀ|⁻¹|†|⊗|⊙|∗|·|×|∘|∪|∩|∖|√|∇|∂"
         }
       ]
     },

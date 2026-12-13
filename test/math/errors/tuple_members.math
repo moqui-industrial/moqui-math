@@ -1,0 +1,56 @@
+% Language.md 8.10: the tuples of a where and of a definition.
+definition Members "Members" : LinearProgram, Optimisation
+
+  let I = {a, b}
+  let J be a set
+  let E ⊆ I × J
+  let F = {(a, b), (b, a)} ⊆ I × I
+  let c ∈ ℝ^E
+
+  min_{x ∈ ℝ₊^E}  Σ_{(i,j) ∈ E} c_{ij} x_{ij}
+  s.t.
+    Some:  Σ_{(i,j) ∈ E} x_{ij} ≥ 1
+
+definition FixedTuples "Fixed tuples" : LinearProgram, Optimisation
+
+  let I = {a, b}
+  let E = {(a, b), (a, c)} ⊆ I × I
+  let F = {(a, b), (a, b)} ⊆ I × I
+
+  min_{x ∈ ℝ}  x
+
+model early ≔ Members solved by Simplex
+  where E = {(a, p)},  J = {p, q}
+
+model no_tuples ≔ Members solved by Simplex
+  where J = {p, q},  c = (1, 2)
+
+model hollow ≔ Members solved by Simplex
+  where J = {p, q},  E = {}
+
+model long ≔ Members solved by Simplex
+  where J = {p, q},  E = {(a, p), (a, p, q)}
+
+model single ≔ Members solved by Simplex
+  where J = {p, q},  E = {a, b}
+
+model stranger ≔ Members solved by Simplex
+  where J = {p, q},  E = {(a, p), (b, r)}
+
+model repeated ≔ Members solved by Simplex
+  where J = {p, q},  E = {(a, p), (b, q), (a, p)}
+
+model fixed ≔ Members solved by Simplex
+  where J = {p, q},  F = {(a, a)}
+
+model list ≔ Members solved by Simplex
+  where J = {p, q},  E = (a, p)
+
+model good ≔ Members solved by Simplex
+  where J = {p, q},  E = {(a, p), (b, q)},  c = (1, 2, 3)
+
+model kept ≔ Members solved by Simplex
+  where J = {p, q},  E = {(a, p), (b, q)},  c = (1, 2)
+
+model moved ≔ kept
+  where J = {p}

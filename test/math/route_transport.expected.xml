@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Golden of route_transport.math, written by hand from Language.md 8.10. -->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="RouteTransport" modelName="Transport on the existing routes" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="RouteTransport_Source" mathModelDefId="RouteTransport" contentTypeEnumId="MmCntMath" contentLocation="route_transport.math" contentHash="sha256:922dd476e6d4f15b43dfd4c5d7f6f5d4449eaf8836475467f79066e78c5816e3"/>
+    <moqui.basic.EnumerationType enumTypeId="RouteTransport_PLANT" description="PLANT"/>
+    <moqui.basic.Enumeration enumId="RouteTransport_PLANT_P1" enumTypeId="RouteTransport_PLANT" enumCode="P1" description="P1" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="RouteTransport_PLANT_P2" enumTypeId="RouteTransport_PLANT" enumCode="P2" description="P2" sequenceNum="2"/>
+    <moqui.basic.EnumerationType enumTypeId="RouteTransport_CUST" description="CUST"/>
+    <moqui.basic.Enumeration enumId="RouteTransport_CUST_C1" enumTypeId="RouteTransport_CUST" enumCode="C1" description="C1" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="RouteTransport_CUST_C2" enumTypeId="RouteTransport_CUST" enumCode="C2" description="C2" sequenceNum="2"/>
+    <moqui.basic.Enumeration enumId="RouteTransport_CUST_C3" enumTypeId="RouteTransport_CUST" enumCode="C3" description="C3" sequenceNum="3"/>
+    <!-- the routes are fixed: the definition holds them, and each model has its own copy as for the sets -->
+    <moqui.math.Tensor tensorId="RouteTransport_R" purposeEnumId="TpTupleSet" symbol="R" rank="2" shape="[2,3]" dataTypeEnumId="DtInt64" nnz="4"/>
+    <moqui.math.TensorAxis tensorId="RouteTransport_R" axisIndex="0" axisSize="2" axisStride="3" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="RouteTransport_PLANT" label="PLANT"/>
+    <moqui.math.TensorAxis tensorId="RouteTransport_R" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="RouteTransport_CUST" label="CUST"/>
+    <moqui.math.TensorElement tensorElementId="RouteTransport_R_0" tensorId="RouteTransport_R" elementTypeEnumId="TctSparse" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="RouteTransport_R_0" axisIndex="0" dimensionValue="0"/>
+    <moqui.math.TensorElementIndex tensorElementId="RouteTransport_R_0" axisIndex="1" dimensionValue="0"/>
+    <moqui.math.TensorElement tensorElementId="RouteTransport_R_1" tensorId="RouteTransport_R" elementTypeEnumId="TctSparse" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
+    <moqui.math.TensorElementIndex tensorElementId="RouteTransport_R_1" axisIndex="0" dimensionValue="0"/>
+    <moqui.math.TensorElementIndex tensorElementId="RouteTransport_R_1" axisIndex="1" dimensionValue="1"/>
+    <moqui.math.TensorElement tensorElementId="RouteTransport_R_4" tensorId="RouteTransport_R" elementTypeEnumId="TctSparse" linearIndex="4" indicesJson="[1,1]" realValue="3"/>
+    <moqui.math.TensorElementIndex tensorElementId="RouteTransport_R_4" axisIndex="0" dimensionValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="RouteTransport_R_4" axisIndex="1" dimensionValue="1"/>
+    <moqui.math.TensorElement tensorElementId="RouteTransport_R_5" tensorId="RouteTransport_R" elementTypeEnumId="TctSparse" linearIndex="5" indicesJson="[1,2]" realValue="4"/>
+    <moqui.math.TensorElementIndex tensorElementId="RouteTransport_R_5" axisIndex="0" dimensionValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="RouteTransport_R_5" axisIndex="1" dimensionValue="2"/>
+    <moqui.math.Tensor tensorId="RouteTransport_cost" symbol="cost" rank="1" shape="[4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="RouteTransport_cost" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="RouteTransport_R" label="R"/>
+    <moqui.math.Tensor tensorId="RouteTransport_handling" symbol="handling" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="RouteTransport_handling" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="RouteTransport_PLANT" label="PLANT"/>
+    <moqui.math.Tensor tensorId="RouteTransport_limit" symbol="limit" rank="2" shape="[2,3]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="RouteTransport_limit" axisIndex="0" axisSize="2" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="RouteTransport_PLANT" label="PLANT"/>
+    <moqui.math.TensorAxis tensorId="RouteTransport_limit" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="RouteTransport_CUST" label="CUST"/>
+    <moqui.math.Tensor tensorId="RouteTransport_supply" symbol="supply" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="RouteTransport_supply" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="RouteTransport_PLANT" label="PLANT"/>
+    <moqui.math.Tensor tensorId="RouteTransport_demand" symbol="demand" rank="1" shape="[3]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="RouteTransport_demand" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="RouteTransport_CUST" label="CUST"/>
+    <moqui.math.Tensor tensorId="RouteTransport_x" symbol="x" rank="1" shape="[4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="RouteTransport_x" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="RouteTransport_R" label="R"/>
+    <moqui.math.Vector vectorId="RouteTransport_DecisionVars" name="Decision Variables" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="RouteTransport_DecisionVars_0" vectorId="RouteTransport_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
+    <moqui.math.Matrix matrixId="RouteTransport_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="RouteTransport_VarBounds_0_0" matrixId="RouteTransport_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="RouteTransport_VarBounds_1_0" matrixId="RouteTransport_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
+    <moqui.math.Transformation transformationId="RouteTransport_objective" transformationTypeEnumId="TtMinimize"/>
+    <moqui.math.Transformation transformationId="RouteTransport_objective_Op_0" parentTransformationId="RouteTransport_objective" transformationTypeEnumId="TtVectorDot"/>
+    <moqui.math.Transformation transformationId="RouteTransport_objective_Op_0_Op_0" parentTransformationId="RouteTransport_objective_Op_0" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_objective_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="RouteTransport_cost"/>
+    <moqui.math.Transformation transformationId="RouteTransport_objective_Op_0_Op_0_Op_1" parentTransformationId="RouteTransport_objective_Op_0_Op_0" transformationTypeEnumId="TtTupleSelect"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_objective_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="RouteTransport_handling"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_objective_Op_0_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotIndex" operandTensorId="RouteTransport_R"/>
+    <moqui.math.Parameter parameterId="RouteTransport_objective_Op_0_O_b2acaa69" parameterDefId="TupleAxis" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_objective_Op_0_Op_0_Op_1" operandIndex="2" operandTypeEnumId="TotParameter" operandParameterId="RouteTransport_objective_Op_0_O_b2acaa69"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_objective_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="RouteTransport_objective_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_objective_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="RouteTransport_objective_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_objective_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="RouteTransport_x"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_objective" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="RouteTransport_objective_Op_0"/>
+    <moqui.math.Transformation transformationId="RouteTransport_Supply" transformationTypeEnumId="TtLessEqual" symbol="Supply" purposeEnumId="TpConstraint"/>
+    <moqui.math.Transformation transformationId="RouteTransport_Supply_Op_0" parentTransformationId="RouteTransport_Supply" transformationTypeEnumId="TtTupleSum"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Supply_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="RouteTransport_x"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Supply_Op_0" operandIndex="1" operandTypeEnumId="TotIndex" operandTensorId="RouteTransport_R"/>
+    <moqui.math.Parameter parameterId="RouteTransport_Supply_Op_0_Op_2" parameterDefId="TupleAxis" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Supply_Op_0" operandIndex="2" operandTypeEnumId="TotParameter" operandParameterId="RouteTransport_Supply_Op_0_Op_2"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Supply" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="RouteTransport_Supply_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Supply" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="RouteTransport_supply"/>
+    <moqui.math.Transformation transformationId="RouteTransport_Demand" transformationTypeEnumId="TtEquality" symbol="Demand" purposeEnumId="TpConstraint"/>
+    <moqui.math.Transformation transformationId="RouteTransport_Demand_Op_0" parentTransformationId="RouteTransport_Demand" transformationTypeEnumId="TtTupleSum"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Demand_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="RouteTransport_x"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Demand_Op_0" operandIndex="1" operandTypeEnumId="TotIndex" operandTensorId="RouteTransport_R"/>
+    <moqui.math.Parameter parameterId="RouteTransport_Demand_Op_0_Op_2" parameterDefId="TupleAxis" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Demand_Op_0" operandIndex="2" operandTypeEnumId="TotParameter" operandParameterId="RouteTransport_Demand_Op_0_Op_2"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Demand" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="RouteTransport_Demand_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Demand" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="RouteTransport_demand"/>
+    <moqui.math.Transformation transformationId="RouteTransport_Limit" transformationTypeEnumId="TtLessEqual" symbol="Limit" purposeEnumId="TpConstraint"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Limit" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="RouteTransport_x"/>
+    <moqui.math.Transformation transformationId="RouteTransport_Limit_Op_1" parentTransformationId="RouteTransport_Limit" transformationTypeEnumId="TtTupleSelect"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Limit_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="RouteTransport_limit"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Limit_Op_1" operandIndex="1" operandTypeEnumId="TotIndex" operandTensorId="RouteTransport_R"/>
+    <moqui.math.Parameter parameterId="RouteTransport_Limit_Op_1_Op_2" parameterDefId="TupleAxis" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Limit_Op_1" operandIndex="2" operandTypeEnumId="TotParameter" operandParameterId="RouteTransport_Limit_Op_1_Op_2"/>
+    <moqui.math.Parameter parameterId="RouteTransport_Limit_Op_1_Op_3" parameterDefId="TupleAxis" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Limit_Op_1" operandIndex="3" operandTypeEnumId="TotParameter" operandParameterId="RouteTransport_Limit_Op_1_Op_3"/>
+    <moqui.math.TransformationOperand transformationId="RouteTransport_Limit" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="RouteTransport_Limit_Op_1"/>
+    <moqui.math.MathModel mathModelId="route_transport" mathModelDefId="RouteTransport" solvingMethodEnumId="MmsmInteriorPoint"/>
+    <moqui.basic.Enumeration enumId="route_transport_PLANT" enumTypeId="EnumGroup" relatedEnumTypeId="RouteTransport_PLANT" description="PLANT of route_transport"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="route_transport_PLANT" enumId="RouteTransport_PLANT_P1" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="route_transport_PLANT" enumId="RouteTransport_PLANT_P2" sequenceNum="2"/>
+    <moqui.math.Vector vectorId="route_transport_PLANT" symbol="PLANT" dimension="2" vectorSpaceEnumId="route_transport_PLANT"/>
+    <moqui.basic.Enumeration enumId="route_transport_CUST" enumTypeId="EnumGroup" relatedEnumTypeId="RouteTransport_CUST" description="CUST of route_transport"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="route_transport_CUST" enumId="RouteTransport_CUST_C1" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="route_transport_CUST" enumId="RouteTransport_CUST_C2" sequenceNum="2"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="route_transport_CUST" enumId="RouteTransport_CUST_C3" sequenceNum="3"/>
+    <moqui.math.Vector vectorId="route_transport_CUST" symbol="CUST" dimension="3" vectorSpaceEnumId="route_transport_CUST"/>
+    <moqui.math.Tensor tensorId="route_transport_R" parentTensorId="RouteTransport_R" purposeEnumId="TpTupleSet" rank="2" shape="[2,3]" dataTypeEnumId="DtInt64" nnz="4"/>
+    <moqui.math.TensorAxis tensorId="route_transport_R" axisIndex="0" axisSize="2" axisStride="3" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="route_transport_PLANT" label="PLANT"/>
+    <moqui.math.TensorAxis tensorId="route_transport_R" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="route_transport_CUST" label="CUST"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_R_0" tensorId="route_transport_R" elementTypeEnumId="TctSparse" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="route_transport_R_0" axisIndex="0" dimensionValue="0"/>
+    <moqui.math.TensorElementIndex tensorElementId="route_transport_R_0" axisIndex="1" dimensionValue="0"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_R_1" tensorId="route_transport_R" elementTypeEnumId="TctSparse" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
+    <moqui.math.TensorElementIndex tensorElementId="route_transport_R_1" axisIndex="0" dimensionValue="0"/>
+    <moqui.math.TensorElementIndex tensorElementId="route_transport_R_1" axisIndex="1" dimensionValue="1"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_R_4" tensorId="route_transport_R" elementTypeEnumId="TctSparse" linearIndex="4" indicesJson="[1,1]" realValue="3"/>
+    <moqui.math.TensorElementIndex tensorElementId="route_transport_R_4" axisIndex="0" dimensionValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="route_transport_R_4" axisIndex="1" dimensionValue="1"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_R_5" tensorId="route_transport_R" elementTypeEnumId="TctSparse" linearIndex="5" indicesJson="[1,2]" realValue="4"/>
+    <moqui.math.TensorElementIndex tensorElementId="route_transport_R_5" axisIndex="0" dimensionValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="route_transport_R_5" axisIndex="1" dimensionValue="2"/>
+    <moqui.math.Tensor tensorId="route_transport_cost" parentTensorId="RouteTransport_cost" rank="1" shape="[4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="route_transport_cost" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="route_transport_R" label="R"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_cost_0" tensorId="route_transport_cost" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_cost_1" tensorId="route_transport_cost" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="6"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_cost_2" tensorId="route_transport_cost" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="5"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_cost_3" tensorId="route_transport_cost" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="3"/>
+    <moqui.math.Tensor tensorId="route_transport_handling" parentTensorId="RouteTransport_handling" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="route_transport_handling" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="route_transport_PLANT" label="PLANT"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_handling_0" tensorId="route_transport_handling" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_handling_1" tensorId="route_transport_handling" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="1"/>
+    <moqui.math.Tensor tensorId="route_transport_limit" parentTensorId="RouteTransport_limit" rank="2" shape="[2,3]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="route_transport_limit" axisIndex="0" axisSize="2" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="route_transport_PLANT" label="PLANT"/>
+    <moqui.math.TensorAxis tensorId="route_transport_limit" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="route_transport_CUST" label="CUST"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_limit_0" tensorId="route_transport_limit" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="20"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_limit_1" tensorId="route_transport_limit" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="25"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_limit_2" tensorId="route_transport_limit" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_limit_3" tensorId="route_transport_limit" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,0]" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_limit_4" tensorId="route_transport_limit" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[1,1]" realValue="15"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_limit_5" tensorId="route_transport_limit" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[1,2]" realValue="25"/>
+    <moqui.math.Tensor tensorId="route_transport_supply" parentTensorId="RouteTransport_supply" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="route_transport_supply" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="route_transport_PLANT" label="PLANT"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_supply_0" tensorId="route_transport_supply" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="30"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_supply_1" tensorId="route_transport_supply" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="50"/>
+    <moqui.math.Tensor tensorId="route_transport_demand" parentTensorId="RouteTransport_demand" rank="1" shape="[3]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="route_transport_demand" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="route_transport_CUST" label="CUST"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_demand_0" tensorId="route_transport_demand" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="20"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_demand_1" tensorId="route_transport_demand" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="25"/>
+    <moqui.math.TensorElement tensorElementId="route_transport_demand_2" tensorId="route_transport_demand" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="25"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_1" mathModelId="route_transport" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="route_transport_PLANT"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_2" mathModelId="route_transport" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="route_transport_CUST"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_3" mathModelId="route_transport" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpIndexSet" tensorId="route_transport_R"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_4" mathModelId="route_transport" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="RouteTransport_cost"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_5" mathModelId="route_transport" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="RouteTransport_handling"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_6" mathModelId="route_transport" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="RouteTransport_limit"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_7" mathModelId="route_transport" sequenceNum="7" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="RouteTransport_supply"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_8" mathModelId="route_transport" sequenceNum="8" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="RouteTransport_demand"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_9" mathModelId="route_transport" sequenceNum="9" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="RouteTransport_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_10" mathModelId="route_transport" sequenceNum="10" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="RouteTransport_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_11" mathModelId="route_transport" sequenceNum="11" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="RouteTransport_objective"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_12" mathModelId="route_transport" sequenceNum="12" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="RouteTransport_Supply"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_13" mathModelId="route_transport" sequenceNum="13" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="RouteTransport_Demand"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_14" mathModelId="route_transport" sequenceNum="14" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="RouteTransport_Limit"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_15" mathModelId="route_transport" sequenceNum="15" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="route_transport_cost"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_16" mathModelId="route_transport" sequenceNum="16" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="route_transport_handling"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_17" mathModelId="route_transport" sequenceNum="17" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="route_transport_limit"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_18" mathModelId="route_transport" sequenceNum="18" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="route_transport_supply"/>
+    <moqui.math.MathModelData mathModelDataId="route_transport_Data_19" mathModelId="route_transport" sequenceNum="19" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="route_transport_demand"/>
+</entity-facade-xml>

@@ -47,6 +47,8 @@ pub struct Inputs {
     pub tensors: HashMap<String, TensorData>,
     /// The members of a set, in order (Language.md 3.4).
     pub sets: HashMap<String, Vec<String>>,
+    /// The tuples of a tuple set, in order (Language.md 8.10).
+    pub tuples: HashMap<String, Vec<Vec<String>>>,
     /// Data on sets given by member name, `{"standard": 40}` or `{"machineA": {"standard": 2}}`: each value with
     /// its members, one per axis. Ordered by the members of the sets when the model is bound.
     pub keyed: HashMap<String, Vec<(Vec<String>, f64)>>,
@@ -326,7 +328,7 @@ pub fn evaluate_symbol(
         }
         model::SymbolKind::Scalar => eval::Tens::scalar(view.parameter_value(&sym.record)?),
         model::SymbolKind::Array => eval::Tens::from_f64(&view.array_value(&sym.entity, &sym.record)?),
-        model::SymbolKind::Set => {
+        model::SymbolKind::Set | model::SymbolKind::Tuples => {
             return Err(MathError::at(
                 text!("`${name}` is a set, not a value", name),
                 &sym.record,

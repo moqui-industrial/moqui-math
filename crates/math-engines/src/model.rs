@@ -6,6 +6,7 @@ use crate::tensor::TensorData;
 use crate::{Inputs, MathError, text};
 use math_ir::MathIr;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::{Arc, Mutex};
 
 pub type Attrs = BTreeMap<String, String>;
 
@@ -18,6 +19,8 @@ pub enum SymbolKind {
     Array,
     /// A set (`EnumerationType`).
     Set,
+    /// A tuple set (a `Tensor` with `TpTupleSet`, Language.md 8.10).
+    Tuples,
     /// A transformation with a symbol (`C ≔ A B`): computed, never given.
     Computed,
     /// An unknown of the objective's subscript: found by the engine.
@@ -71,6 +74,9 @@ const OPERAND_FIELDS: [(&str, MakeOperand); 6] = [
     ("operandEnumId", Operand::Enum),
 ];
 
+/// The tuples of a tuple set, each as the 0-based positions of its members in their sets.
+pub type Tuples = Arc<Vec<Vec<usize>>>;
+
 pub struct ModelView<'a> {
     pub ir: &'a MathIr,
     pub model_id: String,
@@ -84,6 +90,10 @@ pub struct ModelView<'a> {
     inputs: HashMap<String, TensorData>,
     /// The caller's set members by symbol.
     sets: HashMap<String, Vec<String>>,
+    /// The caller's tuples by symbol of the tuple set.
+    tuples: HashMap<String, Vec<Vec<String>>>,
+    /// The tuples of each tuple set as positions in its sets, read once.
+    positions: Mutex<HashMap<String, Tuples>>,
     /// The seed's defaults by `parameterDefId`.
     defaults: HashMap<String, f64>,
     /// The seed's `defaultEnumId` of each choice setting by `parameterDefId`.
@@ -92,6 +102,19 @@ pub struct ModelView<'a> {
 
 fn records<'a>(ir: &'a MathIr, entity: &str) -> impl Iterator<Item = (&'a String, &'a Attrs)> + 'a {
     ir.entities.get(entity).into_iter().flat_map(|m| m.iter())
+}
+
+/// A `Tensor` that is a tuple set (Language.md 8.10).
+fn is_tuple_set(attrs: &Attrs) -> bool {
+    attrs.get("purposeEnumId").map(String::as_str) == Some("TpTupleSet")
+}
+
+/// `a`, or `(a, b)` for the names of a tuple.
+fn names_text(names: &[String]) -> String {
+    match names {
+        [one] => one.clone(),
+        _ => format!("({})", names.join(", ")),
+    }
 }
 
 fn num(attrs: &Attrs, field: &str) -> Option<f64> {
@@ -158,6 +181,8 @@ impl<'a> ModelView<'a> {
             results,
             inputs: HashMap::new(),
             sets: HashMap::new(),
+            tuples: HashMap::new(),
+            positions: Mutex::default(),
             defaults: HashMap::new(),
             choices: HashMap::new(),
         };
@@ -210,6 +235,8 @@ impl<'a> ModelView<'a> {
                     SymbolKind::Unknown
                 } else if computed {
                     SymbolKind::Computed
+                } else if is_tuple_set(a) {
+                    SymbolKind::Tuples
                 } else {
                     SymbolKind::Array
                 };
@@ -327,17 +354,23 @@ impl<'a> ModelView<'a> {
     /// Takes the caller's inputs: each must name a declared symbol that is given, not computed or found. Sets
     /// first, so that data given by member name (`keyed`) are ordered by their members (Language.md 3.4–3.5).
     pub fn bind_inputs(&mut self, inputs: &Inputs) -> Result<(), MathError> {
-        for (name, members) in &inputs.sets {
-            let sym = self.symbols.get(name).ok_or_else(|| {
-                MathError::at(
-                    text!(
-                        "symbol `${name}` not declared in ${definition}",
-                        name,
-                        definition = &self.def_id
-                    ),
-                    &self.def_id,
-                )
-            })?;
+        self.positions = Mutex::default();
+        // `V: [1, 2, 3]`, `E: [[1, 2], [2, 3]]`: members whose names are numbers, read as arrays
+        let (mut sets, mut tuples) = (inputs.sets.clone(), inputs.tuples.clone());
+        let names = |row: &[f64]| row.iter().map(|x| x.to_string()).collect::<Vec<String>>();
+        for (name, v) in &inputs.tensors {
+            match (self.symbols.get(name).map(|s| s.kind), v.shape.as_slice()) {
+                (Some(SymbolKind::Set), [n]) if *n > 0 => {
+                    sets.insert(name.clone(), names(&v.data));
+                }
+                (Some(SymbolKind::Tuples), [n, width]) if n * width > 0 => {
+                    tuples.insert(name.clone(), v.data.chunks(*width).map(names).collect());
+                }
+                _ => {}
+            }
+        }
+        for (name, members) in &sets {
+            let sym = self.symbols.get(name).ok_or_else(|| self.undeclared(name))?;
             if sym.kind != SymbolKind::Set {
                 return Err(MathError::at(text!("symbol `${name}` is not a set", name), &sym.record));
             }
@@ -359,11 +392,27 @@ impl<'a> ModelView<'a> {
             }
             self.sets.insert(name.clone(), members.clone());
         }
-        for (name, value) in &inputs.tensors {
+        for (name, tuples) in &tuples {
+            let sym = self.symbols.get(name).ok_or_else(|| self.undeclared(name))?;
+            if sym.kind != SymbolKind::Tuples {
+                return Err(MathError::at(
+                    text!("symbol `${name}` is not a tuple set", name),
+                    &sym.record,
+                ));
+            }
+            let record = sym.record.clone();
+            self.tuples.insert(name.clone(), tuples.clone());
+            self.tuple_positions(&record)?;
+        }
+        for (name, value) in inputs
+            .tensors
+            .iter()
+            .filter(|(n, _)| !sets.contains_key(*n) && !tuples.contains_key(*n))
+        {
             // `J: []` from JSON is an empty list, read as numbers: for a set it is an empty set
             if value.numel() == 0
                 && let Some(sym) = self.symbols.get(name)
-                && sym.kind == SymbolKind::Set
+                && matches!(sym.kind, SymbolKind::Set | SymbolKind::Tuples)
             {
                 return Err(MathError::coded(
                     "E002",
@@ -382,18 +431,33 @@ impl<'a> ModelView<'a> {
         Ok(())
     }
 
+    /// The inputs of a run on model `model_id`, checked against its sets, with the data given by member name as arrays in
+    /// the order of the members: what an engine in another process takes.
+    pub fn resolved_inputs(ir: &MathIr, model_id: Option<&str>, inputs: &Inputs) -> Result<Inputs, MathError> {
+        let mut view = ModelView::new(ir, model_id)?;
+        view.bind_inputs(inputs)?;
+        Ok(Inputs {
+            tensors: view.inputs,
+            sets: view.sets,
+            tuples: view.tuples,
+            keyed: HashMap::new(),
+        })
+    }
+
+    fn undeclared(&self, name: &str) -> MathError {
+        MathError::at(
+            text!(
+                "symbol `${name}` not declared in ${definition}",
+                name,
+                definition = &self.def_id
+            ),
+            &self.def_id,
+        )
+    }
+
     /// The symbol an input names: declared, and given rather than computed, found or a set.
     fn input_symbol(&self, name: &str) -> Result<String, MathError> {
-        let sym = self.symbols.get(name).ok_or_else(|| {
-            MathError::at(
-                text!(
-                    "symbol `${name}` not declared in ${definition}",
-                    name,
-                    definition = &self.def_id
-                ),
-                &self.def_id,
-            )
-        })?;
+        let sym = self.symbols.get(name).ok_or_else(|| self.undeclared(name))?;
         match sym.kind {
             SymbolKind::Computed | SymbolKind::Unknown => Err(MathError::at(
                 text!("symbol `${name}` is computed by the model, it is not an input", name),
@@ -401,6 +465,13 @@ impl<'a> ModelView<'a> {
             )),
             SymbolKind::Set => Err(MathError::at(
                 text!("symbol `${name}` is a set: give its members as a list of names", name),
+                &sym.record,
+            )),
+            SymbolKind::Tuples => Err(MathError::at(
+                text!(
+                    "symbol `${name}` is a tuple set: give its tuples as a list of lists of names",
+                    name
+                ),
                 &sym.record,
             )),
             _ => Ok(name.to_string()),
@@ -419,34 +490,36 @@ impl<'a> ModelView<'a> {
             ));
         }
         let sets: Vec<String> = sets.into_iter().flatten().collect();
-        let members: Vec<Vec<String>> = sets
-            .iter()
-            .map(|s| self.set_members(s).ok_or_else(|| self.no_members(s)))
-            .collect::<Result<_, _>>()?;
+        // the names of each position of an axis: one for a set, one per set of the tuple for a tuple set
+        let members: Vec<Vec<Vec<String>>> = sets.iter().map(|s| self.axis_names(s)).collect::<Result<_, _>>()?;
+        let levels: Vec<usize> = members.iter().map(|m| m.first().map_or(1, Vec::len)).collect();
         let shape: Vec<usize> = members.iter().map(Vec::len).collect();
         let mut data = vec![f64::NAN; shape.iter().product()];
         let mut problems: Vec<crate::Text> = Vec::new();
         for (path, v) in entries {
-            if path.len() != sets.len() {
+            if path.len() != levels.iter().sum::<usize>() {
                 return Err(MathError::at(
                     text!(
                         "`${name}`: ${levels} levels of names, the sets are ${sets}",
                         name,
                         levels = path.len(),
-                        sets = sets.len()
+                        sets = levels.iter().sum::<usize>()
                     ),
                     &sym.record,
                 ));
             }
             let mut li = 0usize;
             let mut ok = true;
-            for (k, m) in path.iter().enumerate() {
+            let mut rest = path.as_slice();
+            for (k, n) in levels.iter().enumerate() {
+                let (m, after) = rest.split_at(*n);
+                rest = after;
                 match members[k].iter().position(|x| x == m) {
                     Some(i) => li = li * shape[k] + i,
                     None => {
                         let p = text!(
                             "${member} is not a member of ${set}",
-                            member = m,
+                            member = names_text(m),
                             set = self.set_name(&sets[k])
                         );
                         if !problems.contains(&p) {
@@ -466,7 +539,7 @@ impl<'a> ModelView<'a> {
                 let mut rest = li;
                 let mut path = vec![String::new(); shape.len()];
                 for k in (0..shape.len()).rev() {
-                    path[k] = members[k][rest % shape[k]].clone();
+                    path[k] = members[k][rest % shape[k]].join(",");
                     rest /= shape[k];
                 }
                 missing.push(text!("${member} is missing", member = path.join(",")));
@@ -502,6 +575,9 @@ impl<'a> ModelView<'a> {
 
     /// The set an axis points at: its `EnumerationType`, through the group when it is a model's group (S3).
     pub fn set_type(&self, id: &str) -> String {
+        if let Some(a) = self.record("moqui.math.Tensor", id).filter(|a| is_tuple_set(a)) {
+            return a.get("parentTensorId").cloned().unwrap_or_else(|| id.to_string());
+        }
         match self.record("moqui.basic.Enumeration", id) {
             Some(a) if a.get("enumTypeId").map(String::as_str) == Some("EnumGroup") => {
                 a.get("relatedEnumTypeId").cloned().unwrap_or_else(|| id.to_string())
@@ -528,15 +604,176 @@ impl<'a> ModelView<'a> {
         )
     }
 
+    /// Whether an axis' set is a tuple set.
+    pub fn is_tuples(&self, id: &str) -> bool {
+        self.record("moqui.math.Tensor", id).is_some_and(is_tuple_set)
+    }
+
+    /// The names of each position of an axis over this set: one, or those of the tuple.
+    fn axis_names(&self, id: &str) -> Result<Vec<Vec<String>>, MathError> {
+        if !self.is_tuples(id) {
+            let members = self.set_members(id).ok_or_else(|| self.no_members(id))?;
+            return Ok(members.into_iter().map(|m| vec![m]).collect());
+        }
+        let id = self.set_type(id);
+        let sets: Vec<Vec<String>> = self
+            .tuple_over(&id)
+            .iter()
+            .map(|s| self.set_members(s).unwrap_or_default())
+            .collect();
+        let positions = self.tuple_positions(&id)?;
+        Ok(positions
+            .iter()
+            .map(|t| t.iter().zip(&sets).map(|(i, s)| s[*i].clone()).collect())
+            .collect())
+    }
+
+    /// The sets of a tuple set's components.
+    fn tuple_over(&self, id: &str) -> Vec<String> {
+        self.axis_sets(id).into_iter().flatten().collect()
+    }
+
+    /// The tuples of a tuple set, in order: the caller's, else the model's, else the definition's fixed ones, as the
+    /// positions of their members in the sets of this run (Language.md 8.10).
+    pub fn tuple_positions(&self, id: &str) -> Result<Tuples, MathError> {
+        let id = self.set_type(id);
+        if let Some(t) = self.positions.lock().ok().and_then(|p| p.get(&id).cloned()) {
+            return Ok(t);
+        }
+        let name = self.set_name(&id);
+        let tuples = match self.tuples.get(&name) {
+            Some(t) => t.clone(),
+            None => self.stored_tuples(&id).ok_or_else(|| self.no_members(&id))?,
+        };
+        if tuples.is_empty() {
+            return Err(MathError::coded("E002", text!("set ${set} is empty", set = name), &id));
+        }
+        let over = self.tuple_over(&id);
+        let mut sets: Vec<(Vec<String>, HashMap<String, usize>)> = Vec::new();
+        for s in &over {
+            let members = self.set_members(s).ok_or_else(|| self.no_members(s))?;
+            let at = members.iter().enumerate().map(|(i, m)| (m.clone(), i)).collect();
+            sets.push((members, at));
+        }
+        let mut out = Vec::with_capacity(tuples.len());
+        let mut seen = HashSet::new();
+        for t in &tuples {
+            if t.len() != over.len() {
+                return Err(MathError::coded(
+                    "E003",
+                    text!(
+                        "${set}: ${tuple} has ${given} names, a tuple of ${set} has ${want}",
+                        set = name,
+                        tuple = names_text(t),
+                        given = t.len(),
+                        want = over.len()
+                    ),
+                    &id,
+                ));
+            }
+            let mut at = Vec::with_capacity(t.len());
+            for (k, m) in t.iter().enumerate() {
+                at.push(*sets[k].1.get(m).ok_or_else(|| {
+                    MathError::coded(
+                        "E005",
+                        text!(
+                            "${tuples}: ${member} is not a member of ${set} (${members})",
+                            tuples = name.clone(),
+                            member = m,
+                            set = self.set_name(&over[k]),
+                            members = sets[k].0.join(", ")
+                        ),
+                        &id,
+                    )
+                })?);
+            }
+            if !seen.insert(at.clone()) {
+                return Err(MathError::coded(
+                    "E006",
+                    text!("${set}: ${member} repeated", set = name, member = names_text(t)),
+                    &id,
+                ));
+            }
+            out.push(at);
+        }
+        let out: Tuples = Arc::new(out);
+        if let Ok(mut p) = self.positions.lock() {
+            p.insert(id, out.clone());
+        }
+        Ok(out)
+    }
+
+    /// The tuples of the records, as names: the model's copy, else the definition's.
+    fn stored_tuples(&self, id: &str) -> Option<Vec<Vec<String>>> {
+        let source = self
+            .linked("MmdpIndexSet", "tensorId")
+            .into_iter()
+            .find(|t| t != id && self.set_type(t) == id)
+            .unwrap_or_else(|| id.to_string());
+        let mut elements: Vec<(i64, &String)> = records(self.ir, "moqui.math.TensorElement")
+            .filter(|(_, a)| a.get("tensorId") == Some(&source))
+            .map(|(e, a)| (num(a, "realValue").unwrap_or(0.0) as i64, e))
+            .collect();
+        if elements.is_empty() {
+            return None;
+        }
+        elements.sort();
+        // the sets as they were when the tuples were stored: a run's members can be others
+        let mut axes: Vec<(i64, String)> = records(self.ir, "moqui.math.TensorAxis")
+            .filter(|(_, a)| a.get("tensorId") == Some(&source))
+            .filter_map(|(_, a)| Some((a.get("axisIndex")?.parse().ok()?, a.get("refPkPrimaryValue")?.clone())))
+            .collect();
+        axes.sort();
+        let sets: Vec<Vec<String>> = axes
+            .iter()
+            .map(|(_, s)| self.stored_members(s).unwrap_or_default())
+            .collect();
+        let mut at: HashMap<&String, Vec<usize>> = HashMap::new();
+        for (_, a) in records(self.ir, "moqui.math.TensorElementIndex") {
+            if let (Some(e), Some(k), Some(i)) =
+                (a.get("tensorElementId"), num(a, "axisIndex"), num(a, "dimensionValue"))
+            {
+                let t = at.entry(e).or_insert_with(|| vec![usize::MAX; sets.len()]);
+                if let Some(slot) = t.get_mut(k as usize) {
+                    *slot = i as usize;
+                }
+            }
+        }
+        Some(
+            elements
+                .iter()
+                .map(|(_, e)| {
+                    let t = at.get(e).cloned().unwrap_or_default();
+                    t.iter()
+                        .zip(&sets)
+                        .map(|(i, s)| s.get(*i).cloned().unwrap_or_else(|| format!("#{i}")))
+                        .collect()
+                })
+                .collect(),
+        )
+    }
+
     /// The members of a set (its `EnumerationType` or a model's group), in order: the caller's, else those of the
     /// model's group (MmdpIndexSet, S3), else the definition's fixed ones; `None` when nothing gives them.
     pub fn set_members(&self, id: &str) -> Option<Vec<String>> {
+        if self.is_tuples(id) {
+            return self
+                .axis_names(id)
+                .ok()
+                .map(|t| t.iter().map(|n| names_text(n)).collect());
+        }
         let type_id = self.set_type(id);
         if let Some(sym) = self.symbol_of_record(&type_id)
             && let Some(m) = self.sets.get(&sym.name)
         {
             return Some(m.clone());
         }
+        self.stored_members(id)
+    }
+
+    /// The members of the records: the model's group, else the definition's fixed ones.
+    fn stored_members(&self, id: &str) -> Option<Vec<String>> {
+        let type_id = self.set_type(id);
         let code = |e: &str| {
             self.record("moqui.basic.Enumeration", e)
                 .and_then(|a| a.get("enumCode"))
@@ -784,6 +1021,9 @@ impl<'a> ModelView<'a> {
                         if x.get("purposeEnumId").map(String::as_str) == Some("TapIndexSet")
                             && let Some(set) = x.get("refPkPrimaryValue")
                         {
+                            if self.is_tuples(set) {
+                                return self.tuple_positions(set).map(|t| t.len());
+                            }
                             return match self.set_members(set) {
                                 Some(m) if m.is_empty() => Err(MathError::coded(
                                     "E002",

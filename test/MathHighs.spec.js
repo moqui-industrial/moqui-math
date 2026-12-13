@@ -31,10 +31,11 @@ function close(a, b, tol) {
 
 // the objective of each model: ortools-lp at the vertex x + 2y = 14, x − y = 2; production-plan at
 // 2x₁ + x₂ = 100, x₁ + 2x₂ = 80; transport, steel and diet as published (AMPL book, ch. 1–3); load-limit at its
-// bound; premium-floor at its upper bounds; multmip1 O1→D1 and O2→D2: 20·4 + 30·4 + 100 + 120
+// bound; premium-floor at its upper bounds; multmip1 O1→D1 and O2→D2: 20·4 + 30·4 + 100 + 120; shortest-path by
+// s → b → a → t and shift-assignment by enumeration (the sources of the corpus files)
 const OPTIMA = {
     ortools_lp: 34, production_plan: 2200, ampl_transport: 196200, ampl_steel: 192000, load_limit: 12,
-    premium_floor: 3100, ampl_diet: 88.2, ampl_multmip1: 420
+    premium_floor: 3100, ampl_diet: 88.2, ampl_multmip1: 420, shortest_path: 8, shift_assignment: 21
 }
 
 feature("the corpus models solved by Simplex or BranchAndBound reach their optima on HiGHS", {
@@ -71,6 +72,28 @@ feature("a MILP stored and run again from its mathModelId gives the same plan", 
         fromDb.status == "Solved"
         close(fromDb.results.objective, 420, 1e-9)
         JSON.stringify(fromDb.results.Trans) == JSON.stringify(fromText.results.Trans)
+    }
+})
+
+feature("sets, tuples and data by member name given by the run reach the worker", {
+    when() {
+        login("john.doe")
+        requireHighs()
+        // the roads (s, a) and (b, t) closed, (s, t) opened with length 7: s → b → a → t is 8 long, s → t 7
+        return call("moqui.math.MathServices.run#MathModel", {
+            text: corpus("shortest_path"),
+            inputs: {
+                V: ["t", "s", "a", "b"],
+                E: [["s", "b"], ["b", "a"], ["a", "t"], ["s", "t"]],
+                c: { s: { b: 1, t: 7 }, b: { a: 2 }, a: { t: 5 } },
+                b: { s: 1, a: 0, b: 0, t: -1 }
+            }
+        })
+    },
+    then(r) {
+        r.engine == "MmsmHighs"
+        close(r.results.objective, 7, 1e-9)
+        JSON.stringify(r.results.x) == JSON.stringify([0, 0, 0, 1])
     }
 })
 

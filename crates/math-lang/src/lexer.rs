@@ -60,6 +60,7 @@ pub enum TokenKind {
     Ne,         // ≠ / !=
     Elem,       // ∈ / in
     NotElem,    // ∉ / notin
+    Subset,     // ⊆ (`subset` is read in `let` only)
     Forall,     // ∀ / forall
     Sum,        // Σ / sum
     Prod,       // Π / prod
@@ -399,6 +400,11 @@ impl<'a> Lexer<'a> {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::NotElem, sp);
+                }
+                '⊆' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Subset, sp);
                 }
                 '∀' => {
                     let sp = self.span();

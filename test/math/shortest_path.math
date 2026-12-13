@@ -1,0 +1,16 @@
+% Source: Ahuja, Magnanti, Orlin — "Network Flows", 1993, Ch. 1.2: the shortest path as a minimum cost flow of one unit
+% The shortest path from s to t by enumeration: 8, by s → b → a → t; s → a → t and s → b → t are 9 long.
+definition ShortestPath "Shortest path" : LinearProgram, Optimisation
+
+  let V be a set                       % places
+  let E ⊆ V × V                        % roads
+  let c ∈ ℝ₊^E,  b ∈ ℝ^V               % length; 1 at the start, −1 at the end, 0 elsewhere
+
+  min_{x ∈ ℝ₊^E}  Σ_{(i,j) ∈ E} c_{ij} x_{ij}
+  s.t.
+    Flow:  Σ_{j : (i,j) ∈ E} x_{ij} − Σ_{j : (j,i) ∈ E} x_{ji} = b_i   ∀ i ∈ V
+
+model small_town ≔ ShortestPath solved by Simplex
+  where V = {s, a, b, t},
+        E = {(s,a), (s,b), (b,a), (a,t), (b,t)},
+        c = (4, 1, 2, 5, 8),  b = (1, 0, 0, −1)

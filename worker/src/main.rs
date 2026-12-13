@@ -412,6 +412,8 @@ fn main() {
                 plan_id,
                 run_dir,
                 inputs,
+                sets,
+                tuples,
                 outputs,
             } => {
                 let run_dir = PathBuf::from(run_dir);
@@ -433,6 +435,9 @@ fn main() {
                             transformation_id: None,
                         }
                     } else {
+                        // the run's members and tuples, for this run only
+                        plan.weights.sets = sets.into_iter().collect();
+                        plan.weights.tuples = tuples.into_iter().collect();
                         execute(plan, &run_dir, &inputs, &outputs)
                     }
                 } else {

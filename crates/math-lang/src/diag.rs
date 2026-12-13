@@ -86,4 +86,5 @@ pub mod codes {
     pub const SETTING: &str = "M029";
     pub const BOOLEAN_TYPE: &str = "M030";
     pub const UNIT_IS_SYMBOL: &str = "M031";
+    pub const TUPLE_SET: &str = "M032";
 }

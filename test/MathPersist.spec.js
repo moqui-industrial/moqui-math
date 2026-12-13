@@ -301,3 +301,44 @@ feature("a run on a definition in the database records that definition's source,
         after.contentLocation == "dbresource://math/defs/SharedPlanning.math"
     }
 })
+
+// Language.md 8.10: the tuples are a sparse Tensor, its elements and their indices
+feature("a tuple set is written with its tuples, read back by a run, and a replace leaves none of the old ones", {
+    when() {
+        login("john.doe")
+        const text = ec.resource.getLocationText("component://moqui-math/test/math/shortest_path.math", false)
+            .replace("solved by Simplex", "solved by InteriorPoint")
+            .replace("ShortestPath ", "PersistPath ").replace("≔ ShortestPath", "≔ PersistPath").replace("small_town", "persist_town")
+        const elements = () => ec.entity.find("moqui.math.TensorElement").condition("tensorId", "persist_town_E")
+            .useCache(false).orderBy("realValue").list().map(e => e.tensorElementId)
+        const indices = ids => ids.map(id => ec.entity.find("moqui.math.TensorElementIndex").condition("tensorElementId", id)
+            .useCache(false).orderBy("axisIndex").list().map(i => Number(i.dimensionValue)).join(",")).join(" ")
+        const first = run(text, { persist: true, replace: true })
+        const ids = elements()
+        const written = indices(ids)
+        const fromDb = call("moqui.math.MathServices.run#MathModel", { mathModelId: "persist_town" })
+        // other tuples for this run only; a name that is not in V; a tuple twice
+        const other = call("moqui.math.MathServices.run#MathModel", { mathModelId: "persist_town",
+            inputs: { E: [["s", "t"], ["s", "a"], ["a", "t"]], c: [9, 1, 3] } })
+        const go = E => failure(() => call("moqui.math.MathServices.run#MathModel", { mathModelId: "persist_town", inputs: { E } }))
+        const errs = [go([["s", "z"]]), go([["s", "a"], ["s", "a"]]), go([["s", "a", "t"]]), go(["s", "a"])]
+        const second = run(text.replace("(s,a), (s,b), (b,a), (a,t), (b,t)", "(s,b), (b,t)").replace("(4, 1, 2, 5, 8)", "(1, 8)"),
+            { persist: true, replace: true })
+        const left = ids.filter(id => has("moqui.math.TensorElementIndex", "tensorElementId", id)).length
+        return { first, written, fromDb, other, errs, second, left, now: indices(elements()) }
+    },
+    then({ first, written, fromDb, other, errs, second, left, now }) {
+        Math.abs(first.results.objective - 8) < 1e-6
+        // V = {s, a, b, t}: (s,a) (s,b) (b,a) (a,t) (b,t), in the order of the where
+        written == "0,1 0,2 2,1 1,3 2,3"
+        Math.abs(fromDb.results.objective - 8) < 1e-6
+        Math.abs(other.results.objective - 4) < 1e-6
+        errs[0].includes("E005: E: z is not a member of V (s, a, b, t)")
+        errs[1].includes("E006: E: (s, a) repeated")
+        errs[2].includes("E003: E: (s, a, t) has 3 names, a tuple of E has 2")
+        errs[3].includes("is a tuple set") || errs[3].includes("is not a set")
+        Math.abs(second.results.objective - 9) < 1e-6
+        now == "0,2 2,3"
+        left == 2
+    }
+})

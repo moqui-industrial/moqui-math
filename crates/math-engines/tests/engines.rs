@@ -5004,3 +5004,194 @@ fn a_sum_over_an_index_its_expression_does_not_use_is_refused() {
     let errors = math_lang::translate(&src, "t.math", &seed(), &Default::default()).unwrap_err();
     assert!(errors.iter().any(|d| d.code == "M017"), "{errors:?}");
 }
+
+// ── tuple sets (Language.md 8.10) ──────────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn clarabel_shortest_path_is_8_by_s_b_a_t() {
+    let src = corpus("shortest_path.math").replace("solved by Simplex", "solved by InteriorPoint");
+    let out = run_on("MmsmClarabel", &src, Inputs::default(), &[]).unwrap();
+    assert!(close(scalar(&out, "objective"), 8.0, 1e-6));
+    // the roads in the order of the where: (s,a), (s,b), (b,a), (a,t), (b,t)
+    let x = &out.tensors["x"];
+    assert_eq!(x.shape, vec![5]);
+    for (got, want) in x.data.iter().zip([0.0, 1.0, 1.0, 1.0, 0.0]) {
+        assert!((got - want).abs() < 1e-6, "{x:?}");
+    }
+}
+
+#[test]
+fn pumpkin_shift_assignment_is_21() {
+    // by enumeration of the 8 ways to give each job one of its places, the ones without a clash: 21 is the least
+    let src = corpus("shift_assignment.math").replace("solved by BranchAndBound", "solved by ConstraintProgramming");
+    let out = run_on("MmsmPumpkin", &src, Inputs::default(), &[]).unwrap();
+    assert!(close(scalar(&out, "objective"), 21.0, 1e-9), "{:?}", out.tensors);
+}
+
+/// The least value of `objective` under `constraint`, over x ∈ ℝ₊^E, y ∈ ℝ₊^{E×V}.
+fn on_roads(objective: &str, constraint: &str, inputs: Inputs) -> Result<f64, MathError> {
+    let src = format!(
+        "definition Roads \"Roads\" : LinearProgram, Optimisation\n\n  let V be a set\n  let E, F ⊆ V × V\n  \
+         let v ∈ ℝ^E,  h ∈ ℝ^F,  u ∈ ℝ^V,  w ∈ ℝ^{{V×V}}\n\n  min_{{x ∈ ℝ₊^E, y ∈ ℝ₊^{{E×V}}}}  {objective}\n  s.t.\n    \
+         C:  {constraint}\n\nmodel roads ≔ Roads solved by InteriorPoint\n  where V = {{p, q, r}},\n        \
+         E = {{(p,q), (q,r), (p,r), (r,p)}},\n        F = {{(q,p), (r,q), (r,r)}},\n        v = (1, 2, 3, 4),  \
+         h = (1, 2, 3),  u = (10, 20, 30),\n        w = [ 1 2 3\n              4 5 6\n              7 8 9 ]\n"
+    );
+    run_on("MmsmClarabel", &src, inputs, &[]).map(|out| scalar(&out, "objective"))
+}
+
+#[test]
+fn sums_and_relations_over_tuples_give_the_values_of_the_enumeration() {
+    let fixed = "x_{ij} = v_{ij}   ∀ (i, j) ∈ E";
+    let all = "Σ_{(i,j) ∈ E} x_{ij}";
+    let every = "Σ_{(i,j) ∈ E} Σ_{k∈V} y_{ijk}";
+    for (objective, constraint, want) in [
+        // x = (1, 2, 3, 4) on (p,q), (q,r), (p,r), (r,p)
+        ("Σ_{(i,j) ∈ E} u_i x_{ij}", fixed, 200.0),
+        ("Σ_{(i,j) ∈ E} x_{ij} u_j", fixed, 210.0),
+        ("Σ_{(i,j) ∈ E} w_{ij} x_{ij}", fixed, 51.0),
+        ("Σ_{(i,j) ∈ E} w_{ji} x_{ij}", fixed, 53.0),
+        ("Σ_{(i,j) ∈ E} (u_i − u_j) x_{ij}", fixed, -10.0),
+        ("Σ_{(a,b) ∈ E} x_{ab}", fixed, 10.0),
+        ("Σ_{i∈V} u_i Σ_{j : (i,j) ∈ E} x_{ij}", fixed, 200.0),
+        ("Σ_{j∈V} Σ_{i : (i,j) ∈ E} u_i x_{ij}", fixed, 200.0),
+        ("Σ_{i,j : (i,j) ∈ E} u_i x_{ij}", fixed, 200.0),
+        // the sum over F at j: 1 at q, 5 at r, 0 at p where no tuple matches
+        ("Σ_{(i,j) ∈ E} x_{ij} Σ_{k : (j,k) ∈ F} h_{jk}", fixed, 26.0),
+        ("Σ_{(i,j) ∈ E} Σ_{k∈V} w_{ik} x_{ij}", fixed, 150.0),
+        (
+            "Σ_{(i,j) ∈ E} x_{ij} Σ_{k∈V} w_{ik} w_{jk}",
+            fixed,
+            32.0 + 244.0 + 150.0 + 200.0,
+        ),
+        // the neighbours of p are q and r, of q r, of r p
+        ("Σ_{i∈V} Σ_{j : (i,j) ∈ E} (x_{ij} + u_j)", fixed, 10.0 + 90.0),
+        // one relation per tuple: x ≥ 0 and x ≥ u_i − u_j, which is 20 at (r,p) and below 0 elsewhere
+        (all, "x_{ij} ≥ u_i − u_j   ∀ (i, j) ∈ E", 20.0),
+        (all, "x_{ij} ≥ Σ_{k : (j,k) ∈ F} h_{jk}   ∀ (i, j) ∈ E", 11.0),
+        (all, "x_{ij} ≥ w_{ij}   ∀ (i, j) ∈ E", 18.0),
+        (all, "w_{ji} ≤ x_{ij}   ∀ (i, j) ∈ E", 22.0),
+        (all, "x_{ij} ≥ 1   ∀ (i, j) ∈ E", 4.0),
+        (all, "1 ≤ x_{ij} ≤ u_i   ∀ (i, j) ∈ E", 4.0),
+        (all, "x_{ij} + u_i ≥ 25   ∀ (i, j) ∈ E", 35.0),
+        (all, "Σ_{j : (i,j) ∈ E} x_{ij} ≥ u_i   ∀ i ∈ V", 60.0),
+        // an axis of tuples and one of a set
+        (every, "y_{ijk} ≥ w_{ik}   ∀ (i, j) ∈ E, k ∈ V", 51.0),
+        (every, "Σ_{j : (i,j) ∈ E} y_{ijk} ≥ w_{ik}   ∀ i ∈ V, k ∈ V", 45.0),
+        (every, "x_{ij} ≥ 0 ∧ Σ_{k∈V} y_{ijk} ≥ u_j   ∀ (i, j) ∈ E", 90.0),
+    ] {
+        let got = on_roads(objective, constraint, Inputs::default())
+            .unwrap_or_else(|e| panic!("{objective} with {constraint}: {e}"));
+        assert!(
+            close(got, want, 1e-6),
+            "{objective} with {constraint}: {got}, not {want}"
+        );
+    }
+}
+
+#[test]
+fn a_run_gives_the_tuples_and_its_errors_are_told() {
+    let tuples = |t: &[&[&str]]| t.iter().map(|n| names(n)).collect::<Vec<_>>();
+    let objective = "Σ_{(i,j) ∈ E} u_i x_{ij}";
+    let fixed = "x_{ij} = v_{ij}   ∀ (i, j) ∈ E";
+    let with = |e: &[&[&str]]| {
+        let mut i = Inputs::default();
+        i.tuples.insert("E".into(), tuples(e));
+        i
+    };
+    // two roads, the values by name in another order: 30·5 + 20·7
+    let mut i = with(&[&["r", "q"], &["q", "p"]]);
+    i.keyed
+        .insert("v".into(), vec![(names(&["q", "p"]), 7.0), (names(&["r", "q"]), 5.0)]);
+    assert!(close(on_roads(objective, fixed, i).unwrap(), 290.0, 1e-6));
+    // the members of V in another order, with u and w in that order: the stored tuples follow their names
+    let mut i = Inputs::default();
+    i.sets.insert("V".into(), names(&["r", "q", "p"]));
+    i.tensors.insert("u".into(), t(vec![3], vec![30.0, 20.0, 10.0]));
+    assert!(close(on_roads(objective, fixed, i).unwrap(), 200.0, 1e-6));
+
+    // members whose names are numbers
+    let src = corpus("shortest_path.math").replace("solved by Simplex", "solved by InteriorPoint");
+    let src = &src[..src.find("  where V").unwrap()];
+    let mut i = Inputs::default();
+    i.tensors.insert("V".into(), t(vec![3], vec![1.0, 2.0, 3.0]));
+    i.tensors
+        .insert("E".into(), t(vec![3, 2], vec![1.0, 2.0, 2.0, 3.0, 1.0, 3.0]));
+    i.tensors.insert("c".into(), t(vec![3], vec![4.0, 1.0, 6.0]));
+    i.tensors.insert("b".into(), t(vec![3], vec![1.0, 0.0, -1.0]));
+    let out = run_on("MmsmClarabel", src, i, &[]).unwrap();
+    assert!(close(scalar(&out, "objective"), 5.0, 1e-6));
+
+    let text = |r: Result<f64, MathError>, code: &str| match r {
+        Ok(v) => panic!("an error was expected, got {v}"),
+        Err(e) => {
+            assert_eq!(e.code, Some(code), "{e}");
+            e.message
+        }
+    };
+    assert_eq!(
+        text(on_roads(objective, fixed, with(&[&["p", "z"]])), "E005"),
+        "E: z is not a member of V (p, q, r)"
+    );
+    assert_eq!(
+        text(on_roads(objective, fixed, with(&[&["p", "q"], &["p", "q"]])), "E006"),
+        "E: (p, q) repeated"
+    );
+    assert_eq!(
+        text(on_roads(objective, fixed, with(&[&["p", "q", "r"]])), "E003"),
+        "E: (p, q, r) has 3 names, a tuple of E has 2"
+    );
+    assert_eq!(text(on_roads(objective, fixed, with(&[])), "E002"), "set E is empty");
+    // v has four values in the where, the run has one tuple
+    assert_eq!(
+        text(on_roads(objective, fixed, with(&[&["p", "q"]])), "E003"),
+        "v has 4 values but E has 1 members ((p, q))"
+    );
+    let mut i = with(&[&["p", "q"]]);
+    i.keyed.insert("v".into(), vec![(names(&["q", "p"]), 7.0)]);
+    assert_eq!(
+        text(on_roads(objective, fixed, i), "E004"),
+        "v: p,q is missing; (q, p) is not a member of E"
+    );
+}
+
+#[test]
+fn clarabel_route_transport_is_390_with_the_routes_of_the_definition() {
+    let out = run_on("MmsmClarabel", &corpus("route_transport.math"), Inputs::default(), &[]).unwrap();
+    assert!(close(scalar(&out, "objective"), 390.0, 1e-6));
+    // (P1,C1), (P1,C2), (P2,C2), (P2,C3)
+    let x = &out.tensors["x"];
+    for (got, want) in x.data.iter().zip([20.0, 10.0, 15.0, 25.0]) {
+        assert!((got - want).abs() < 1e-5, "{x:?}");
+    }
+}
+
+#[test]
+fn argmin_and_the_reference_read_data_at_the_tuples() {
+    // Σ (x_ij − u_i)²: the least is 0 at x = (u_p, u_q, u_p, u_r)
+    let head = "definition Near \"Near\" : NonlinearProgram, Optimisation\n\n  let V = {p, q, r}\n  \
+                let E = {(p,q), (q,r), (p,r), (r,p)} ⊆ V × V\n  let u ∈ ℝ^V,  c ∈ ℝ^E\n\n";
+    let data = "  where u = (10, 20, 30),  c = (1, 2, 3, 4)\n";
+    let src = format!(
+        "{head}  min_{{x ∈ ℝ^E}}  Σ_{{(i,j) ∈ E}} (x_{{ij}} − u_i)²\n\nmodel near ≔ Near solved by QuasiNewton\n{data}  \
+         starting from x = 0\n"
+    );
+    match run_on("MmsmArgmin", &src, Inputs::default(), &[]) {
+        Ok(out) => {
+            for (got, want) in out.tensors["x"].data.iter().zip([10.0, 20.0, 10.0, 30.0]) {
+                assert!(close(*got, want, 1e-5), "{:?}", out.tensors["x"]);
+            }
+        }
+        Err(e) => panic!("{e}"),
+    }
+    // computed directly: the sum of the costs out of each place, (1 + 3, 2, 4), and Σ u_i c_ij = 10 + 40 + 30 + 120
+    let src = format!(
+        "{head}  out ≔ Σ_{{j : (i,j) ∈ E}} c_{{ij}}\n  total ≔ Σ_{{(i,j) ∈ E}} u_i c_{{ij}}\n\nmodel near ≔ Near\n{data}"
+    );
+    let out = run_on("MmsmReference", &src, Inputs::default(), &["out", "total"]).unwrap();
+    assert_eq!(out.tensors["out"].data, vec![4.0, 2.0, 4.0]);
+    assert_eq!(scalar(&out, "total"), 200.0);
+    // an engine without the operations says so
+    let e = run_on("MmsmFaer", &src, Inputs::default(), &["total"]).unwrap_err();
+    assert_eq!(e.code, Some("E013"), "{e}");
+}

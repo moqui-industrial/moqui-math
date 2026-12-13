@@ -91,7 +91,11 @@ pub struct LoadLineAst {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuantifierAst {
+    /// Empty when `tuple` binds the indices.
     pub var: String,
+    /// The indices of `∀ (i, j) ∈ E` (Language.md 8.10); empty for one variable over a set.
+    #[serde(default)]
+    pub tuple: Vec<String>,
     pub set: ExprAst,
     pub span: Span,
     /// The further variables of one `∀`: `∀ i ∈ I, j ∈ J` has `j ∈ J` here.
@@ -100,11 +104,9 @@ pub struct QuantifierAst {
 }
 
 impl QuantifierAst {
-    /// Every variable of the `∀` with its set, the first included.
-    pub fn bindings(&self) -> Vec<(&str, &ExprAst, Span)> {
-        let mut v = vec![(self.var.as_str(), &self.set, self.span)];
-        v.extend(self.also.iter().map(|q| (q.var.as_str(), &q.set, q.span)));
-        v
+    /// Every binder of the `∀`, the first included.
+    pub fn binders(&self) -> impl Iterator<Item = &QuantifierAst> {
+        std::iter::once(self).chain(&self.also)
     }
 }
 
@@ -210,6 +212,13 @@ pub enum DeclAst {
     Value {
         name: String,
         expr: ExprAst,
+        span: Span,
+    },
+    /// `E ⊆ I × J`, `E = {(a, b), …} ⊆ I × J`: tuple sets (Language.md 8.10).
+    Tuples {
+        names: Vec<String>,
+        over: Vec<String>,
+        members: Option<ExprAst>,
         span: Span,
     },
 }
@@ -345,7 +354,14 @@ pub enum ExprAst {
     },
     BigOp {
         op: BigOpKind,
+        /// Empty when `tuple` binds the indices.
         var: String,
+        /// The indices of `(i, j) ∈ E` (Language.md 8.10); empty for one variable over a set.
+        #[serde(default)]
+        tuple: Vec<String>,
+        /// Those before the `:` of `Σ_{j : (i, j) ∈ E}`; empty when the sum is over all the tuples.
+        #[serde(default)]
+        summed: Vec<String>,
         set: Box<ExprAst>,
         body: Box<ExprAst>,
         span: Span,

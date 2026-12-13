@@ -414,12 +414,16 @@ impl Supervisor {
 
     /// Runs `job` within `timeout`.
     pub fn run(&self, job: &Job<'_>, timeout: Duration) -> Result<Outputs, WorkerFailure> {
-        if !job.inputs.sets.is_empty() || !job.inputs.keyed.is_empty() {
-            return Err(WorkerFailure::Unavailable(text!(
-                "sets or data by member name in inputs: the worker takes tensors only (the lists of members stay in the server)"
-            )));
-        }
-        let refs = write_tensors(job.run_dir, &job.inputs.tensors, "in")?;
+        // data by member name go to the worker as arrays, in the order of the members
+        let resolved;
+        let inputs = if job.inputs.keyed.is_empty() {
+            job.inputs
+        } else {
+            resolved = math_engines::model::ModelView::resolved_inputs(job.ir, job.model_id.as_deref(), job.inputs)
+                .map_err(|e| WorkerFailure::Data { code: e.code, message: e.text, record: e.record })?;
+            &resolved
+        };
+        let refs = write_tensors(job.run_dir, &inputs.tensors, "in")?;
         let started = Instant::now();
         let left = || timeout.saturating_sub(started.elapsed());
         let mut slot = self.slot();
@@ -462,6 +466,8 @@ impl Supervisor {
                 plan_id: job.plan_id.clone(),
                 run_dir: job.run_dir.to_string_lossy().into_owned(),
                 inputs: refs,
+                sets: inputs.sets.clone().into_iter().collect(),
+                tuples: inputs.tuples.clone().into_iter().collect(),
                 outputs: job.outputs.to_vec(),
             };
             refused(client.request(execute, left())?)

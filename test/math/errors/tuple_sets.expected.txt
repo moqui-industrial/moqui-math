@@ -1,0 +1,17 @@
+M032 7:7 the tuple set G is over sets: E is not a set
+M021 8:7 H has its tuples in the definition but I has no members there: give the tuples in the where
+M032 13:19 E is a tuple set over I × J: its tuples have 2 indices, `(i, j, …) ∈ E`, not 1
+M032 14:19 I is not a tuple set: its members have one index, `i ∈ I`
+M032 15:19 E is a tuple set over I × J: its tuples have 2 indices, `(i, j, …) ∈ E`, not 3
+M032 16:19 x has values at the tuples of E only, and no `(j, i) ∈ E` is bound here: that tuple may not be in E
+M032 17:19 x has values at the tuples of E only, and no `(i, j) ∈ E` is bound here: that tuple may not be in E
+M032 18:19 the index i of (i, j) ∈ E is not summed and nothing outside binds it: put it before the `:`, or add ∀ i ∈ I
+M032 19:19 the summed index k is not one of the tuple (i, j) of E
+M018 20:19 index i already bound at line 20, column 69
+M019 21:19 E: axis 1 is indexed by I, not by J
+M032 22:5 elements over T and over E with the index i in common are in one product or sum: take the ones that do not depend on the summed index out of it
+M017 23:5 `Σ_{i,j ∈ …}`: no element of its expression is at the index i,j, so there is nothing to sum over it
+M032 24:5 this relation under `∀ (i, j) ∈ E` has no translation: only comparisons of elements, with ∧ and ∨ between them
+M032 32:11 E is a tuple set over I × I: its tuples have 2 indices, `(i, j, …) ∈ E`, not 1
+M032 33:11 E is a tuple set over I × I: its tuples have 2 indices, `(i, j, …) ∈ E`, not 3
+M032 34:3 elements over E and over E with the index i in common are in one product or sum: take the ones that do not depend on the summed index out of it

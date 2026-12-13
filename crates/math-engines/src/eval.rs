@@ -1477,6 +1477,8 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtRotaryEmbedding",
     "TtTensorReshape",
     "TtTensorPermute",
+    "TtTupleSelect",
+    "TtTupleSum",
     "TtTensorSplit",
     // phase 3, 2-bis d: shape (Language.md 8.4)
     "TtTensorSqueeze",
@@ -2099,6 +2101,81 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 Ok(Tens {
                     shape: target,
                     data: a.data,
+                })
+            }
+            // tuple sets (Language.md 8.10): the first axes read at the tuples, or the tuples summed
+            "TtTupleSelect" | "TtTupleSum" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let index = need(ops.iter().find(|o| o.role == "TotIndex").cloned(), "TotIndex")?;
+                let Operand::Tensor(set) = &index.operand else {
+                    return Err(shape(text!("the operand TotIndex is not a tuple set")));
+                };
+                if !self.view.is_tuples(set) {
+                    return Err(shape(text!("the operand TotIndex is not a tuple set")));
+                }
+                let tuples = self.view.tuple_positions(set)?;
+                let mut components = Vec::new();
+                for o in &ops {
+                    if let Operand::Parameter(p) = &o.operand
+                        && self.view.parameter_def(p) == Some("TupleAxis")
+                    {
+                        components.push(self.view.parameter_value(p)? as usize);
+                    }
+                }
+                let sizes = self.view.shape("moqui.math.Tensor", set)?;
+                if components.is_empty() || components.iter().any(|c| *c >= sizes.len()) {
+                    return Err(shape(text!(
+                        "the components ${components} are not those of tuples of ${count}",
+                        components = format!("{components:?}"),
+                        count = sizes.len()
+                    )));
+                }
+                let kept: Vec<usize> = components.iter().map(|c| sizes[*c]).collect();
+                let (fits, rest) = if ttype == "TtTupleSelect" {
+                    (
+                        a.shape.starts_with(&kept),
+                        a.shape.get(kept.len()..).unwrap_or_default(),
+                    )
+                } else {
+                    (
+                        a.shape.first() == Some(&tuples.len()),
+                        a.shape.get(1..).unwrap_or_default(),
+                    )
+                };
+                if !fits {
+                    return Err(shape(text!(
+                        "an operand of shape ${shape} does not fit ${count} tuples over sets of ${sizes} members",
+                        shape = format!("{:?}", a.shape),
+                        count = tuples.len(),
+                        sizes = format!("{sizes:?}")
+                    )));
+                }
+                let block: usize = rest.iter().product();
+                let row = |t: &[usize]| components.iter().zip(&kept).fold(0, |li, (c, n)| li * n + t[*c]);
+                if ttype == "TtTupleSelect" {
+                    let data = tuples
+                        .iter()
+                        .flat_map(|t| a.data[row(t) * block..(row(t) + 1) * block].iter().cloned())
+                        .collect();
+                    return Ok(Tens {
+                        shape: [&[tuples.len()], rest].concat(),
+                        data,
+                    });
+                }
+                let mut terms: Vec<Vec<T>> = vec![Vec::new(); kept.iter().product::<usize>() * block];
+                for (n, t) in tuples.iter().enumerate() {
+                    for b in 0..block {
+                        terms[row(t) * block + b].push(a.data[n * block + b].clone());
+                    }
+                }
+                Ok(Tens {
+                    shape: [kept.as_slice(), rest].concat(),
+                    data: terms
+                        .into_iter()
+                        // no tuple: 0
+                        .map(|l| sum_of(l.into_iter().map(Ok)))
+                        .collect::<Result<_, _>>()
+                        .map_err(shape)?,
                 })
             }
             "TtTensorPermute" => {

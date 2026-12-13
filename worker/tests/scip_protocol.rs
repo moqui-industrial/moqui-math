@@ -152,6 +152,8 @@ fn a_minlp_is_solved_through_the_protocol() {
             file: "in_0.npy".into(),
             sha256: sha(&l),
         }],
+        sets: Default::default(),
+        tuples: Default::default(),
         outputs: vec![],
     });
     let ResponseKind::Ok {
@@ -193,6 +195,8 @@ model never ≔ Never solved by Scip
         plan_id: "never@k1".into(),
         run_dir: dir.to_string_lossy().into_owned(),
         inputs: vec![],
+        sets: Default::default(),
+        tuples: Default::default(),
         outputs: vec![],
     });
     match r {

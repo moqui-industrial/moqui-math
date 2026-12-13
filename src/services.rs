@@ -456,6 +456,19 @@ fn read_inputs(parameters: &Parameters, conf: &MathConf) -> Result<Inputs, LibEr
                     items.iter().filter_map(|i| i.as_str().map(str::to_string)).collect(),
                 );
             }
+            // the tuples of a tuple set: [["P1", "C1"], ["P1", "C2"]] (Language.md 8.10)
+            Value::List(items)
+                if items.iter().all(|i| matches!(i, Value::List(t) if t.iter().all(|m| matches!(m, Value::String(_)))))
+                    && items.iter().any(|i| {
+                        matches!(i, Value::List(t) if t.iter().any(|m| m.as_str().is_some_and(|s| s.trim().parse::<f64>().is_err())))
+                    }) =>
+            {
+                let names = |t: &Value| match t {
+                    Value::List(t) => t.iter().filter_map(|m| m.as_str().map(str::to_string)).collect(),
+                    _ => Vec::new(),
+                };
+                inputs.tuples.insert(name.clone(), items.iter().map(names).collect());
+            }
             // data on sets by member name: {"standard": 40} or {"machineA": {"standard": 2}} (Language.md 3.4)
             Value::Map(m) if !m.contains_key("location") => {
                 let mut entries = Vec::new();

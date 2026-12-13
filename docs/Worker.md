@@ -19,12 +19,13 @@ transformation it is about. OpenCV and OpenFOAM were taken out on 2026-12-12 (`d
 
 - `worker-processes` processes (default 1), one request at a time each; a run takes a free one.
 - A process is started on demand, with an empty environment, and refused unless its `Hello` has protocol
-  `PROTOCOL` (6): the message names both versions.
+  `PROTOCOL` (7): the message names both versions.
 - A crash fails the run (`MmetDiverged`, "the worker ended during the run"); a run that exceeds
   `max-run-seconds` kills the process (`MmetTimeout`). The next run starts a new process after a backoff of
   1, 2, 4 … s, up to 60 s, growing with consecutive failures.
 - A process idle for `worker-idle-seconds` is shut down.
-- Input sets are not sent to the worker: such a run is refused.
+- The members of sets and the tuples of tuple sets that a run gives are in its `Execute` (protocol 7); data by member
+  name are put in the order of the members by the server and go as arrays.
 
 ## Resident plans (T7.3)
 
@@ -54,7 +55,7 @@ stop and the resident plans (a second run without `Compile`, a changed model com
 
 ## Isolation Boundary (D6)
 
-All C/C++ backed engines execute in a separate `moqui-math-worker` process, never linked into the `moqui` server binary. Communication uses line-delimited JSON (`crates/math-worker-proto`, `PROTOCOL = 6`) over stdin/stdout; tensor payloads pass via files under `run-root/<mathModelRunId>/` with SHA-256 verification.
+All C/C++ backed engines execute in a separate `moqui-math-worker` process, never linked into the `moqui` server binary. Communication uses line-delimited JSON (`crates/math-worker-proto`, `PROTOCOL = 7`) over stdin/stdout; tensor payloads pass via files under `run-root/<mathModelRunId>/` with SHA-256 verification.
 
 ## Feature & License Table (T6.6)
 

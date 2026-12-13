@@ -1,0 +1,7 @@
+% Language.md 8.10: a tuple set is over two sets or more.
+definition OneSet "One set" : LinearProgram, Optimisation
+
+  let V be a set
+  let E ⊆ V
+
+  min_{x ∈ ℝ}  x

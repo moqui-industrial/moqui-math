@@ -1,0 +1,37 @@
+% Language.md 8.10: a tuple set used against its declaration, M032, and the other errors of tuples.
+definition Uses "Uses" : LinearProgram, Optimisation
+
+  let I, J, K be sets
+  let E ⊆ I × J
+  let T ⊆ I × J × K
+  let G ⊆ I × E
+  let H = {(a, b)} ⊆ I × J
+  let c ∈ ℝ^E,  t ∈ ℝ^T,  u ∈ ℝ^I
+
+  min_{x ∈ ℝ₊^E}  Σ_{(i,j) ∈ E} c_{ij} x_{ij}
+  s.t.
+    one_index:    Σ_{i ∈ E} u_i ≤ 1
+    not_tuples:   Σ_{(i,j) ∈ I} u_i ≤ 1
+    three:        Σ_{(i,j,k) ∈ E} x_{ij} ≤ 1
+    other_tuple:  x_{ji} ≤ 1                                      ∀ (i, j) ∈ E
+    no_tuple:     x_{ij} ≤ 1                                      ∀ i ∈ I, j ∈ J
+    outside:      Σ_{j : (i,j) ∈ E} x_{ij} ≤ 1
+    not_there:    Σ_{k : (i,j) ∈ E} x_{ij} ≤ 1                    ∀ i ∈ I, j ∈ J
+    twice:        Σ_{(i,j) ∈ E} x_{ij} ≤ u_i                      ∀ i ∈ I
+    wrong_set:    Σ_{j : (i,j) ∈ E} x_{ij} ≤ 1                    ∀ i ∈ J
+    shared:       Σ_{k : (i,j,k) ∈ T} t_{ijk} x_{ij} ≤ 1          ∀ (i, j) ∈ E
+    nothing:      Σ_{(i,j) ∈ E} 2 ≤ 1
+    tuple_op:     ‖x_{ij}‖ ≤ 1                                    ∀ (i, j) ∈ E
+
+definition Defined "Defined" : LinearProgram, Optimisation
+
+  let I = {a, b}
+  let E = {(a, b), (b, a)} ⊆ I × I
+  let c ∈ ℝ^E,  u ∈ ℝ^I
+
+  plain ≔ Σ_{i ∈ E} u_i
+  short ≔ Σ_{(i,j,k) ∈ E} u_i
+  both ≔ Σ_{(i,j) ∈ E} c_{ij} c_{ji}
+  total ≔ Σ_{(i,j) ∈ E} c_{ij}
+
+  min_{x ∈ ℝ}  x

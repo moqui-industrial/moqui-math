@@ -28,6 +28,8 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorSub",
     "TtTensorMul",
     "TtTensorPermute",
+    "TtTupleSelect",
+    "TtTupleSum",
     "TtTensorUnsqueeze",
     "TtTensorDiv",
     "TtTensorNeg",

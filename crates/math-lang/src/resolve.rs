@@ -74,6 +74,11 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                             scope.symbols.insert(n.clone(), ty.clone());
                         }
                     }
+                    DeclAst::Tuples { names, .. } => {
+                        for n in names {
+                            scope.symbols.insert(n.clone(), MathType::Unknown);
+                        }
+                    }
                     DeclAst::Value { name, expr, .. } => {
                         if name.starts_with('∂') {
                             collect_patch_idents(expr, scope);
@@ -201,7 +206,9 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
         StmtAst::Constraints { items, .. } => {
             for c in items {
                 if let Some(q) = &c.quantifier {
-                    scope.symbols.insert(q.var.clone(), MathType::Scalar { unit: None });
+                    for v in std::iter::once(&q.var).chain(&q.tuple).filter(|v| !v.is_empty()) {
+                        scope.symbols.insert(v.clone(), MathType::Scalar { unit: None });
+                    }
                 }
                 infer_expr(&c.relation, scope, file, vocab, diags);
             }
@@ -475,13 +482,17 @@ fn infer_expr(
         | ExprAst::Norm { expr, .. }
         | ExprAst::Abs { expr, .. }
         | ExprAst::Sqrt { expr, .. } => infer_expr(expr, scope, file, vocab, diags),
-        ExprAst::BigOp { var, set, body, .. } => {
+        ExprAst::BigOp {
+            var, tuple, set, body, ..
+        } => {
             let mut inner = Scope {
                 symbols: scope.symbols.clone(),
                 sets: scope.sets.clone(),
                 unknowns_missing: scope.unknowns_missing,
             };
-            inner.symbols.insert(var.clone(), MathType::Scalar { unit: None });
+            for v in std::iter::once(var).chain(tuple).filter(|v| !v.is_empty()) {
+                inner.symbols.insert(v.clone(), MathType::Scalar { unit: None });
+            }
             infer_expr(set, &inner, file, vocab, diags);
             infer_expr(body, &inner, file, vocab, diags)
         }

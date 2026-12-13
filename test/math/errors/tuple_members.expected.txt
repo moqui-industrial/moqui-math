@@ -1,0 +1,13 @@
+M007 17:20 E: c is not a member of I (a, b)
+M014 18:20 F: (a, b) repeated
+M021 23:9 `E` is over J, whose members this where does not give: write `J = {…}` before `E`
+M021 26:22 `c` is over E, whose members this where does not give: write `E = {…}` before `c`
+M021 29:22 set E is empty
+M032 32:35 E: (a, p, q) has 3 names, a tuple of E has 2
+M032 35:27 E: (a) has 1 names, a tuple of E has 2
+M007 38:35 E: r is not a member of J (p, q)
+M014 41:43 E: (a, p) repeated
+M022 44:22 `F` has fixed members in the definition: the where does not change them
+M002 47:22 `E` is a tuple set: its tuples go in braces, `E = {(a, b), (a, c)}`
+M004 50:45 `c` has 3 values but its shape [2] wants 2
+M007 56:9 E: q is not a member of J (p)

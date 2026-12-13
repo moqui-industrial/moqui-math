@@ -36,6 +36,8 @@ impl MathProvider for ClarabelProvider {
             "TtTensorSub",
             "TtTensorMul",
             "TtTensorPermute",
+            "TtTupleSelect",
+            "TtTupleSum",
             "TtTensorUnsqueeze",
             "TtTensorDiv",
             "TtTensorNeg",

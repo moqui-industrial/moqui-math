@@ -50,7 +50,7 @@ Canonical formatting uses Unicode; the lexer always accepts these ASCII equivale
 | `‖x‖` | `norm(x)` | `⊗`, `⊙`, `·` | `outer`, `hadamard`, `dot` |
 | `←` | `<-` | `ẋ`, `ẍ` | `dot(x)`, `ddot(x)` |
 | `⪰`, `⪯` | `>>=`, `<<=` | `∉` | `notin` |
-| `∫` | `integral` | | |
+| `∫` | `integral` | `⊆` | `subset` (in `let`, 8.10) |
 | `∖`, `∪`, `∩` | `minus`, `union`, `inter` | `—r→`, `↦`, `∘` | `-r->`, `\|->`, `o` |
 
 ---
@@ -82,7 +82,11 @@ let          = "let" decl { "," decl } [ quantifier ] NL
 be_kind      = "coordinate" ( "system" | "systems" )
              | [ "a" | "an" ] [ "ordered" ] ( "set" | "sets" ) ;   (* other words: M002 *)
 decl         = ident_list "∈" domain [ unit ] [ "as" ident_list ]
-             | ident "=" ( expr | set_lit | ordered_lit | matrix_lit | set_expr ) ;
+             | ident "=" ( expr | set_lit | ordered_lit | matrix_lit | set_expr )
+             | ident_list "⊆" ident "×" ident { "×" ident }                (* tuple sets without members, 8.10 *)
+             | ident "=" tuple_set "⊆" ident "×" ident { "×" ident } ;      (* a tuple set with fixed members *)
+tuple_set    = "{" tuple { "," tuple } "}" ;
+tuple        = "(" item "," item { "," item } ")" ;
 define       = lhs "≔" expr [ string ] NL ;
 lhs          = target [ "(" ident_list ")" ]
              | target target { target }
@@ -111,7 +115,9 @@ cat_stmt     = "objects" vertex { "," vertex } NL
              | ident ":" ident "→" ident [ "↦" qualified_name ] NL
              | ident "=" ident { "∘" ident } NL ;
 
-quantifier   = "∀" ident "∈" set_expr { "," ident "∈" set_expr } ;   (* ∀ i ∈ ORIG, j ∈ DEST *)
+quantifier   = "∀" bound_by { "," bound_by } ;                        (* ∀ i ∈ ORIG, j ∈ DEST *)
+bound_by     = ident "∈" set_expr | index_tuple "∈" ident ;          (* ∀ (i, j) ∈ E *)
+index_tuple  = "(" ident "," ident { "," ident } ")" ;
 domain       = ( "ℝ" | "ℝ₊" | "ℤ" | "ℤ₊" | "ℕ" | "𝔹" ) [ "^" ( dim | "{" dim { "×" dim } "}" ) ]   (* ℤ₊ = ℕ, 0 included *)
              | interval { "×" interval } | set_expr ;
 interval     = ( "[" | "(" ) expr "," expr ( "]" | ")" ) ;
@@ -128,6 +134,7 @@ call         = ident [ subscript ] "(" arg_list [ ";" arg_list ] ")" ;
 arg_list     = arg { "," arg } ;
 arg          = ident "=" expr | expr ;
 big_op       = ( "Σ" | "Π" ) "_" "{" ident "∈" set_expr "}" atom
+             | "Σ" "_" "{" [ ident { "," ident } ":" ] index_tuple "∈" ident "}" atom   (* 8.10 *)
              | "∫" "_" bound "^" bound expr differential ;      (* ∫_0^T y₁ dt *)
 bound        = number | ident | "{" expr "}" ;
 differential = "d" ident ;                                  (* one word: `dt` *)
@@ -238,6 +245,7 @@ From lowest to highest precedence:
 | `M029` | A setting of `with` that is not an engine setting (a `ParameterDef` of class `PcEngine` or under it), that belongs to another engine than the one of the model's method, that is given twice, that is not a number for a numeric setting, not a whole number for an integer one, or outside its `minValue`/`maxValue`, or that is not one of the choices of a `PtEnumeration` setting |
 | `M030` | A boolean where a number is wanted (`x · (x > 0)`, `exp(m)`, `where` with a boolean on one side and a number on the other) or a number where a boolean is wanted (`where(x, a, b)`, `¬x` inside an expression, `logical_and(x, y)`): a boolean is a type of its own (2-bis b); `𝟙(m)` makes a number of it, `x ≠ 0` a boolean of a number |
 | `M031` | A number's unit is also a symbol of the definition (`b ≔ 2 A` with `A` declared): it could be the unit or the product; write `2 · A` for the product, or rename the symbol |
+| `M032` | A tuple set used against its declaration (8.10): a tuple of another length than its sets, `∀ i ∈ E` with one index, data over it read at another tuple than the one bound (`x_{ji}` under `(i, j) ∈ E`), an index after the `:` of `Σ_{j : (i, j) ∈ E}` that nothing outside binds, data over two tuple sets with an index in common in one product, or a relation under `∀ (i, j) ∈ E` that does not compare elements |
 
 ### 6.1 Messages and their language
 
@@ -955,6 +963,116 @@ attributes, and comments, do not count).
   `MorphismComposition` (`McBinary` for two, `McNary` for more) whose components are in application order
   (right to left).
 
+### 8.10 Tuple sets
+
+A **tuple set** lists the combinations of members that exist: the routes between some plants and some customers, the
+(job, machine, shift) that are allowed, the edges of a graph. Data and unknowns over it have one value per tuple in
+the list, not one per combination of the members.
+
+**Declaration.** `let E ⊆ I × J` (ASCII `let E subset I x J`) is a set of pairs; `let A ⊆ JOB × MACHINE × SHIFT` a set
+of triples; any number of sets from two up, the same one more than once (`let E ⊆ V × V`). The sets are declared
+before, with or without members. The tuples are given
+- by a model, `where E = {(P1, C1), (P1, C2)}`, after the members of its sets (`M021`);
+- by a run, in the `inputs`, as a list of lists of names: `"E": [["P1", "C1"], ["P1", "C2"]]`;
+- or fixed in the definition, `let E = {(P1, C1), (P1, C2)} ⊆ I × J`, when its sets have fixed members too (`M021`
+  otherwise); a `where` cannot change them (`M022`).
+
+In the `inputs` names that are numbers can be given as numbers: `"V": [1, 2, 3]`, `"E": [[1, 2], [2, 3]]`.
+
+A name that is not a member of its set is `M007` (`E005` at the run), a tuple given twice `M014` (`E006`), a tuple of
+another length `M032` (`E003`), a tuple set without tuples `M021` (`E002`). The order in which they are written is the
+order of the data and of the results over the set.
+
+**Data and unknowns.** `ℝ^E` (`let c ∈ ℝ^E`, `min_{x ∈ ℝ₊^E}`) has one value per tuple. Its values are a list in the
+order of the tuples, `where c = (4, 6, 5, 3)`, or in the `inputs` also a map by name, `{"P1": {"C1": 4, "C2": 6}, …}`.
+An element is written with one index per set of the tuple: `c_{ij}`, `x_{jms}`. A tuple set can be one of several axes,
+`y ∈ ℝ^{E×K}`, with the element `y_{ijk}`.
+
+**Binding the indices.** There are three forms.
+
+| Written | Meaning |
+| --- | --- |
+| `… ∀ (i, j) ∈ E` | one relation per tuple of `E` |
+| `Σ_{(i, j) ∈ E} e` | the sum over all the tuples; it binds `i` and `j` |
+| `Σ_{j : (i, j) ∈ E} e` | the sum over the `j` such that `(i, j)` is in `E`; it binds `j`, and `i` is bound outside |
+
+In the third form the indices before the `:` are summed, the others of the tuple come from outside, by a `∀ i ∈ I` or
+an enclosing `Σ_{i ∈ I}`: `Σ_{m, s : (j, m, s) ∈ A} x_{jms} = 1  ∀ j ∈ JOB`. A sum that no tuple matches is 0, as in
+mathematics: a relation left without unknowns is then checked as it is (`0 = 20` makes the model infeasible).
+`Σ_{(i, j) ∈ E}` under a `∀ i ∈ I` is `M018`: `i` would be bound twice, and the third form says which is meant.
+
+Under `(i, j) ∈ E`, data over `E` are read at the bound tuple only: `x_{ij}`, not `x_{ji}` (`M032`), since `(j, i)` may
+not be in `E`. Data over the sets are read at the tuple's members: `u_i`, or `a_{ij}` of `a ∈ ℝ^{I×J}`. The outer indices
+of the third form can come from another tuple set: `x_{ij} ≤ Σ_{k : (j, k) ∈ F} y_{jk}  ∀ (i, j) ∈ E`.
+
+One product or sum of elements takes data over one tuple set for each index: in `Σ_{k : (i, j, k) ∈ A} z_{ijk} x_{ij}`, with
+`x` over `E`, the index `i` would come from both (`M032`); write `x_{ij} Σ_{k : (i, j, k) ∈ A} z_{ijk}`, where the sum is read
+at the tuples of `E`.
+
+```
+% the shortest path from s to t: 8, by s → b → a → t
+definition ShortestPath "Shortest path" : LinearProgram, Optimisation
+
+  let V be a set                       % places
+  let E ⊆ V × V                        % roads
+  let c ∈ ℝ₊^E,  b ∈ ℝ^V               % length; 1 at the start, −1 at the end, 0 elsewhere
+
+  min_{x ∈ ℝ₊^E}  Σ_{(i,j) ∈ E} c_{ij} x_{ij}
+  s.t.
+    Flow:  Σ_{j : (i,j) ∈ E} x_{ij} − Σ_{j : (j,i) ∈ E} x_{ji} = b_i   ∀ i ∈ V
+
+model small_town ≔ ShortestPath solved by Simplex
+  where V = {s, a, b, t},
+        E = {(s,a), (s,b), (b,a), (a,t), (b,t)},
+        c = (4, 1, 2, 5, 8),  b = (1, 0, 0, −1)
+```
+
+```
+% each job once, on an allowed machine and shift, no two jobs on the same machine and shift: 21
+definition ShiftAssignment "Jobs to machines and shifts" : MixedIntegerLinearProgram, Optimisation
+
+  let JOB, MACHINE, SHIFT be sets
+  let A ⊆ JOB × MACHINE × SHIFT        % the allowed combinations
+  let c ∈ ℝ₊^A
+
+  min_{x ∈ 𝔹^A}  Σ_{(j,m,s) ∈ A} c_{jms} x_{jms}
+  s.t.
+    Once:  Σ_{m,s : (j,m,s) ∈ A} x_{jms} = 1   ∀ j ∈ JOB
+    Free:  Σ_{j : (j,m,s) ∈ A} x_{jms} ≤ 1     ∀ m ∈ MACHINE, s ∈ SHIFT
+
+model two_machines ≔ ShiftAssignment solved by BranchAndBound
+  where JOB = {j1, j2, j3},  MACHINE = {m1, m2},  SHIFT = {day, night},
+        A = {(j1,m1,day), (j1,m2,night), (j2,m1,day), (j2,m1,night), (j3,m2,night), (j3,m2,day)},
+        c = (10, 6, 7, 9, 5, 8)
+```
+
+**Records.** No entity changes.
+- The tuple set is a sparse `Tensor` `<Def>_E` (`symbol`, `rank` = the number of sets, `dataTypeEnumId="DtInt64"`,
+  `purposeEnumId="TpTupleSet"`, new in the seed) with one `TensorAxis` per set (`TatSparse`, `TapIndexSet`, the set as
+  in 8.3). Each tuple is a `TensorElement` `TctSparse` whose `realValue` is its position in the list, from 1, with a
+  `TensorElementIndex` per axis, the 0-based position of the member in its set; `nnz` is the number of tuples. A
+  combination without an element is not in the set. `linearIndex` is the row-major position among all the combinations,
+  as for any element; the position in `realValue` keeps the order of the data, which `linearIndex` does not.
+- A model's tuples, those of its `where` or the definition's fixed ones, are a `Tensor` `<model>_E` with
+  `parentTensorId` the definition's, linked by a `MathModelData` `MmdpIndexSet` after its other sets (8.6). When a run gives other members to a set, the stored tuples are read by
+  the names of their members, not by their positions.
+- An array over `E` is a `Tensor` with one axis for it: `TapIndexSet`, `refEntityName="moqui.math.Tensor"`,
+  `refPkPrimaryValue="<Def>_E"`, `label="E"`; in the arrays of a model, `<model>_E`, as for the sets.
+- `Σ_{(i, j) ∈ E}` is `TtVectorDot` or `TtTensorSum` as for any set (8.4). `Σ_{j : (i, j) ∈ E} e` is `TtTupleSum`, new in
+  the seed: `e` as `TotSingle`, the tuple set as `TotIndex`, and one `TotParameter` `TupleAxis` per index that stays,
+  in the order of the result's axes, 0-based. Data over the sets read at the tuples (`u_i`) are `TtTupleSelect`, with the
+  same roles: each `TupleAxis` is the component of the tuple that gives the position on one of the first axes of `TotSingle`;
+  the result has one axis for the tuples in their place, then the other axes.
+
+**Engines.** The reference executor, Clarabel, HiGHS, SCIP, argmin and Pumpkin run them; the others refuse them
+(`E013`). The members and the tuples that a run gives reach the engines of the worker too (`docs/Worker.md`).
+
+The models of the corpus are `shortest_path.math`, `shift_assignment.math` and `route_transport.math` (a tuple set with fixed
+tuples, data over the sets read at the tuples).
+
+**Not in this version:** `Π` over a tuple set, a condition other than membership, operations between tuple sets (`E ∪ F`),
+a tuple set as one of the sets of another, and a block `∀ (i, j) ∈ E:`.
+
 ## 9. Performance
 
 - **T3.8 (`bench_10k_lines_under_one_second`, release)**: A generated 10,000-line `.math` file (`definition BigModel` with 9,998 assignments) translates in **0.06s** (< 1.0s budget).
@@ -1026,6 +1144,7 @@ operation not in the table is checked by its engine only.
 | `TtTensorAtan2`, `TtTensorFmod`, `TtTensorRemainder`, `TtTensorMaximum`, `TtTensorMinimum` | `TotLeft…`, `TotRight…` | — |
 | `TtTensorSum`, `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtPositionalEncoding`, `TtRotaryEmbedding`, `TtSvdTruncated`, `TtTensorDecomp`, `TtGradient`, `TtDivergence`, `TtLaplacian`, `TtLinearMap`, `TtOpaqueFunction`, `TtGaussianBlur`, `TtSobel` | `TotSingle` | `TotParameter` |
 | `TtTensorElement` | `TotSingle`, `TotIndex` | — |
+| `TtTupleSum`, `TtTupleSelect` | `TotSingle`, `TotIndex`, `TotParameter` (`TupleAxis`, one or more) | — |
 | `TtTensorMax`, `TtTensorMin` | `TotSingle` (one or more) | — |
 | `TtNorm` | `TotSingle` | `TotEnumValue` |
 | `TtAffine` | `TotSingle`, `TotKernel…` | `TotBias…` |
@@ -1050,7 +1169,7 @@ operation not in the table is checked by its engine only.
 The DAG of `E012` has an edge from a transformation to each one it reads: an operand that is a `Transformation`, or a
 `Parameter`, `Vector`, `Matrix` or `Tensor` that a transformation computes (`resultParameterId`, …).
 
-In the `inputs` a set is a list of names (its order is `sequenceNum`); data on sets are a list aligned to the
+In the `inputs` a set is a list of names (its order is `sequenceNum`) and a tuple set a list of lists of names (8.10); data on sets are a list aligned to the
 members (a list of lists for a matrix) or a map by member name (a map of maps), which does not depend on the order
 of the keys. The `inputs` win over the `where` and are never written to the database.
 

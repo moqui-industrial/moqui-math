@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Golden of shortest_path.math, written by hand from Language.md 8.10. -->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="ShortestPath" modelName="Shortest path" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ShortestPath_Source" mathModelDefId="ShortestPath" contentTypeEnumId="MmCntMath" contentLocation="shortest_path.math" contentHash="sha256:e46dbcabdd125c878482c2553b0ec8b94444de21448408d05487d3ded433f423"/>
+    <moqui.basic.EnumerationType enumTypeId="ShortestPath_V" description="V"/>
+    <!-- the tuple set: a sparse tensor over V × V -->
+    <moqui.math.Tensor tensorId="ShortestPath_E" purposeEnumId="TpTupleSet" symbol="E" rank="2" shape="[V,V]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="ShortestPath_E" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ShortestPath_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="ShortestPath_E" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ShortestPath_V" label="V"/>
+    <moqui.math.Tensor tensorId="ShortestPath_c" symbol="c" rank="1" shape="[E]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ShortestPath_c" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="ShortestPath_E" label="E"/>
+    <moqui.math.Tensor tensorId="ShortestPath_b" symbol="b" rank="1" shape="[V]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ShortestPath_b" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ShortestPath_V" label="V"/>
+    <moqui.math.Tensor tensorId="ShortestPath_x" symbol="x" rank="1" shape="[E]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="ShortestPath_x" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="ShortestPath_E" label="E"/>
+    <moqui.math.Vector vectorId="ShortestPath_DecisionVars" name="Decision Variables" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="ShortestPath_DecisionVars_0" vectorId="ShortestPath_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
+    <moqui.math.Matrix matrixId="ShortestPath_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="ShortestPath_VarBounds_0_0" matrixId="ShortestPath_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="ShortestPath_VarBounds_1_0" matrixId="ShortestPath_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
+    <moqui.math.Transformation transformationId="ShortestPath_objective" transformationTypeEnumId="TtMinimize"/>
+    <moqui.math.Transformation transformationId="ShortestPath_objective_Op_0" parentTransformationId="ShortestPath_objective" transformationTypeEnumId="TtVectorDot"/>
+    <moqui.math.TransformationOperand transformationId="ShortestPath_objective_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="ShortestPath_c"/>
+    <moqui.math.TransformationOperand transformationId="ShortestPath_objective_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="ShortestPath_x"/>
+    <moqui.math.TransformationOperand transformationId="ShortestPath_objective" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ShortestPath_objective_Op_0"/>
+    <moqui.math.Transformation transformationId="ShortestPath_Flow" transformationTypeEnumId="TtEquality" symbol="Flow" purposeEnumId="TpConstraint"/>
+    <moqui.math.Transformation transformationId="ShortestPath_Flow_Op_0" parentTransformationId="ShortestPath_Flow" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="ShortestPath_Flow_Op_0_Op_0" parentTransformationId="ShortestPath_Flow_Op_0" transformationTypeEnumId="TtTupleSum"/>
+    <moqui.math.TransformationOperand transformationId="ShortestPath_Flow_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="ShortestPath_x"/>
+    <moqui.math.TransformationOperand transformationId="ShortestPath_Flow_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotIndex" operandTensorId="ShortestPath_E"/>
+    <moqui.math.Parameter parameterId="ShortestPath_Flow_Op_0_Op_0_Op_2" parameterDefId="TupleAxis" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="ShortestPath_Flow_Op_0_Op_0" operandIndex="2" operandTypeEnumId="TotParameter" operandParameterId="ShortestPath_Flow_Op_0_Op_0_Op_2"/>
+    <moqui.math.TransformationOperand transformationId="ShortestPath_Flow_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ShortestPath_Flow_Op_0_Op_0"/>
+    <moqui.math.Transformation transformationId="ShortestPath_Flow_Op_0_Op_1" parentTransformationId="ShortestPath_Flow_Op_0" transformationTypeEnumId="TtTupleSum"/>
+    <moqui.math.TransformationOperand transformationId="ShortestPath_Flow_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="ShortestPath_x"/>
+    <moqui.math.TransformationOperand transformationId="ShortestPath_Flow_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotIndex" operandTensorId="ShortestPath_E"/>
+    <moqui.math.Parameter parameterId="ShortestPath_Flow_Op_0_Op_1_Op_2" parameterDefId="TupleAxis" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="ShortestPath_Flow_Op_0_Op_1" operandIndex="2" operandTypeEnumId="TotParameter" operandParameterId="ShortestPath_Flow_Op_0_Op_1_Op_2"/>
+    <moqui.math.TransformationOperand transformationId="ShortestPath_Flow_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ShortestPath_Flow_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ShortestPath_Flow" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ShortestPath_Flow_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ShortestPath_Flow" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="ShortestPath_b"/>
+    <moqui.math.MathModel mathModelId="small_town" mathModelDefId="ShortestPath" solvingMethodEnumId="MmsmSimplex"/>
+    <moqui.basic.Enumeration enumId="ShortestPath_V_s" enumTypeId="ShortestPath_V" enumCode="s" description="s"/>
+    <moqui.basic.Enumeration enumId="ShortestPath_V_a" enumTypeId="ShortestPath_V" enumCode="a" description="a"/>
+    <moqui.basic.Enumeration enumId="ShortestPath_V_b" enumTypeId="ShortestPath_V" enumCode="b" description="b"/>
+    <moqui.basic.Enumeration enumId="ShortestPath_V_t" enumTypeId="ShortestPath_V" enumCode="t" description="t"/>
+    <moqui.basic.Enumeration enumId="small_town_V" enumTypeId="EnumGroup" relatedEnumTypeId="ShortestPath_V" description="V of small_town"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="small_town_V" enumId="ShortestPath_V_s" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="small_town_V" enumId="ShortestPath_V_a" sequenceNum="2"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="small_town_V" enumId="ShortestPath_V_b" sequenceNum="3"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="small_town_V" enumId="ShortestPath_V_t" sequenceNum="4"/>
+    <moqui.math.Vector vectorId="small_town_V" symbol="V" dimension="4" vectorSpaceEnumId="small_town_V"/>
+    <!-- the roads in the order of the where: (s,a), (s,b), (b,a), (a,t), (b,t) -->
+    <moqui.math.Tensor tensorId="small_town_E" parentTensorId="ShortestPath_E" purposeEnumId="TpTupleSet" rank="2" shape="[4,4]" dataTypeEnumId="DtInt64" nnz="5"/>
+    <moqui.math.TensorAxis tensorId="small_town_E" axisIndex="0" axisSize="4" axisStride="4" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="small_town_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="small_town_E" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="small_town_V" label="V"/>
+    <moqui.math.TensorElement tensorElementId="small_town_E_1" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="small_town_E_1" axisIndex="0" dimensionValue="0"/>
+    <moqui.math.TensorElementIndex tensorElementId="small_town_E_1" axisIndex="1" dimensionValue="1"/>
+    <moqui.math.TensorElement tensorElementId="small_town_E_2" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="2" indicesJson="[0,2]" realValue="2"/>
+    <moqui.math.TensorElementIndex tensorElementId="small_town_E_2" axisIndex="0" dimensionValue="0"/>
+    <moqui.math.TensorElementIndex tensorElementId="small_town_E_2" axisIndex="1" dimensionValue="2"/>
+    <moqui.math.TensorElement tensorElementId="small_town_E_9" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="9" indicesJson="[2,1]" realValue="3"/>
+    <moqui.math.TensorElementIndex tensorElementId="small_town_E_9" axisIndex="0" dimensionValue="2"/>
+    <moqui.math.TensorElementIndex tensorElementId="small_town_E_9" axisIndex="1" dimensionValue="1"/>
+    <moqui.math.TensorElement tensorElementId="small_town_E_7" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="7" indicesJson="[1,3]" realValue="4"/>
+    <moqui.math.TensorElementIndex tensorElementId="small_town_E_7" axisIndex="0" dimensionValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="small_town_E_7" axisIndex="1" dimensionValue="3"/>
+    <moqui.math.TensorElement tensorElementId="small_town_E_11" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="11" indicesJson="[2,3]" realValue="5"/>
+    <moqui.math.TensorElementIndex tensorElementId="small_town_E_11" axisIndex="0" dimensionValue="2"/>
+    <moqui.math.TensorElementIndex tensorElementId="small_town_E_11" axisIndex="1" dimensionValue="3"/>
+    <moqui.math.Tensor tensorId="small_town_c" parentTensorId="ShortestPath_c" rank="1" shape="[5]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="small_town_c" axisIndex="0" axisSize="5" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="small_town_E" label="E"/>
+    <moqui.math.TensorElement tensorElementId="small_town_c_0" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="small_town_c_1" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="small_town_c_2" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="small_town_c_3" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="5"/>
+    <moqui.math.TensorElement tensorElementId="small_town_c_4" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[4]" realValue="8"/>
+    <moqui.math.Tensor tensorId="small_town_b" parentTensorId="ShortestPath_b" rank="1" shape="[4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="small_town_b" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="small_town_V" label="V"/>
+    <moqui.math.TensorElement tensorElementId="small_town_b_0" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="small_town_b_1" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="small_town_b_2" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="small_town_b_3" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="-1"/>
+    <moqui.math.MathModelData mathModelDataId="small_town_Data_1" mathModelId="small_town" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="small_town_V"/>
+    <moqui.math.MathModelData mathModelDataId="small_town_Data_2" mathModelId="small_town" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpIndexSet" tensorId="small_town_E"/>
+    <moqui.math.MathModelData mathModelDataId="small_town_Data_3" mathModelId="small_town" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ShortestPath_c"/>
+    <moqui.math.MathModelData mathModelDataId="small_town_Data_4" mathModelId="small_town" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ShortestPath_b"/>
+    <moqui.math.MathModelData mathModelDataId="small_town_Data_5" mathModelId="small_town" sequenceNum="5" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="ShortestPath_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="small_town_Data_6" mathModelId="small_town" sequenceNum="6" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="ShortestPath_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="small_town_Data_7" mathModelId="small_town" sequenceNum="7" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="ShortestPath_objective"/>
+    <moqui.math.MathModelData mathModelDataId="small_town_Data_8" mathModelId="small_town" sequenceNum="8" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="ShortestPath_Flow"/>
+    <moqui.math.MathModelData mathModelDataId="small_town_Data_9" mathModelId="small_town" sequenceNum="9" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="small_town_c"/>
+    <moqui.math.MathModelData mathModelDataId="small_town_Data_10" mathModelId="small_town" sequenceNum="10" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="small_town_b"/>
+</entity-facade-xml>

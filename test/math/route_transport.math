@@ -1,0 +1,22 @@
+% Transport on the routes that exist, 4 of the 6 plant–customer pairs, with the routes fixed in the definition.
+% Data over the routes (cost), over the plants (handling) and over all the pairs (limit) read at each route.
+% By hand: C1 is reached from P1 only (20) and C3 from P2 only (25); C2 costs 6 from P2 (5 + 1) and 8 from P1 (6 + 2), so
+% P2 gives all its limit, 15, and P1 the other 10: 20·(4+2) + 10·(6+2) + 15·(5+1) + 25·(3+1) = 390.
+definition RouteTransport "Transport on the existing routes" : LinearProgram, Optimisation
+
+  let PLANT = {P1, P2},  CUST = {C1, C2, C3}
+  let R = {(P1,C1), (P1,C2), (P2,C2), (P2,C3)} ⊆ PLANT × CUST
+  let cost ∈ ℝ₊^R,  handling ∈ ℝ₊^PLANT,  limit ∈ ℝ₊^{PLANT×CUST}
+  let supply ∈ ℝ₊^PLANT,  demand ∈ ℝ₊^CUST
+
+  min_{x ∈ ℝ₊^R}  Σ_{(i,j) ∈ R} (cost_{ij} + handling_i) x_{ij}
+  s.t.
+    Supply:  Σ_{j : (i,j) ∈ R} x_{ij} ≤ supply_i   ∀ i ∈ PLANT
+    Demand:  Σ_{i : (i,j) ∈ R} x_{ij} = demand_j   ∀ j ∈ CUST
+    Limit:   x_{ij} ≤ limit_{ij}                   ∀ (i,j) ∈ R
+
+model route_transport ≔ RouteTransport solved by InteriorPoint
+  where cost = (4, 6, 5, 3),  handling = (2, 1),
+        limit = [ 20 25  0
+                   0 15 25 ],
+        supply = (30, 50),  demand = (20, 25, 25)

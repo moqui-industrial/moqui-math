@@ -230,6 +230,7 @@ pub fn primary_id_for(entity: &str, attrs: &BTreeMap<String, String>) -> String 
     let composite: &[&str] = match short {
         "TransformationOperand" => &["transformationId", "operandIndex"],
         "TensorAxis" => &["tensorId", "axisIndex"],
+        "TensorElementIndex" => &["tensorElementId", "axisIndex"],
         "TensorDecompositionFactor" => &["transformationId", "modeIndex"],
         "FunctorObjectMapping" => &["functorId", "sourceObjectId"],
         "MorphismCompositionComponent" => &["morphismId", "componentSeqId"],

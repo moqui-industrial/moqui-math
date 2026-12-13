@@ -45,7 +45,13 @@ fn error(code: &str, message: String) -> ResponseKind {
     }
 }
 
-fn execute(plan: &Plan, run_dir: &Path, inputs: &[math_worker_proto::InputRef], outputs: &[String]) -> ResponseKind {
+fn execute(
+    plan: &Plan,
+    run_dir: &Path,
+    inputs: &[math_worker_proto::InputRef],
+    sets: Inputs,
+    outputs: &[String],
+) -> ResponseKind {
     let model = plan.model_id.clone().unwrap_or_default();
     if model.starts_with("crash") {
         std::process::exit(3);
@@ -60,7 +66,7 @@ fn execute(plan: &Plan, run_dir: &Path, inputs: &[math_worker_proto::InputRef], 
     }
     let mut given = Inputs {
         tensors: plan.weights.clone(),
-        ..Default::default()
+        ..sets
     };
     for i in inputs {
         match checked(run_dir, i) {
@@ -199,9 +205,18 @@ fn main() {
                 plan_id,
                 run_dir,
                 inputs,
+                sets,
+                tuples,
                 outputs,
             } => match plans.get(&plan_id) {
-                Some(p) => execute(p, Path::new(&run_dir), &inputs, &outputs),
+                Some(p) => {
+                    let given = Inputs {
+                        sets: sets.into_iter().collect(),
+                        tuples: tuples.into_iter().collect(),
+                        ..Default::default()
+                    };
+                    execute(p, Path::new(&run_dir), &inputs, given, &outputs)
+                }
                 None => error("UNKNOWN_PLAN", plan_id),
             },
             RequestKind::Release { plan_id } => {

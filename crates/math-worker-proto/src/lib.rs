@@ -7,8 +7,9 @@ use std::collections::BTreeMap;
 /// Shared protocol version checked on `Hello`. 2: `Compile` names the engine and the model. 3: `Compile` carries the
 /// seed's `ParameterDef` defaults (ADR 0007), so that the worker's engines read them as the server's do. 4: resident
 /// plans (docs/Worker.md, T7.3): `Compile` carries the model's data files, `Execute` its run directory, `Pong` the
-/// files read and the bytes held.
-pub const PROTOCOL: u32 = 6;
+/// files read and the bytes held. 7: `Execute` carries the members of the sets and the tuples of the tuple sets that the
+/// run gives (Language.md 3.4, 8.10).
+pub const PROTOCOL: u32 = 7;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -66,6 +67,12 @@ pub enum RequestKind {
         /// Where this run's inputs are and its outputs go.
         run_dir: String,
         inputs: Vec<InputRef>,
+        /// The members of the sets the run gives, in order.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        sets: BTreeMap<String, Vec<String>>,
+        /// The tuples of the tuple sets the run gives, in order.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        tuples: BTreeMap<String, Vec<Vec<String>>>,
         outputs: Vec<String>,
     },
     Release {
@@ -175,6 +182,8 @@ mod tests {
                         file: "A.safetensors".into(),
                         sha256: "abc".into(),
                     }],
+                    sets: BTreeMap::from([("V".into(), vec!["a".into(), "b".into()])]),
+                    tuples: BTreeMap::from([("E".into(), vec![vec!["a".into(), "b".into()]])]),
                     outputs: vec!["C".into()],
                 },
             },

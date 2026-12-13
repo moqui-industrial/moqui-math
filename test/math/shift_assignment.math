@@ -1,0 +1,17 @@
+% Jobs on the machines and shifts that are allowed: a set of triples, 6 of the 12 combinations (Language.md 8.10).
+% The optimum by enumeration of the 8 ways to give each job one of its places: 21.
+definition ShiftAssignment "Jobs to machines and shifts" : MixedIntegerLinearProgram, Optimisation
+
+  let JOB, MACHINE, SHIFT be sets
+  let A ⊆ JOB × MACHINE × SHIFT        % the allowed combinations
+  let c ∈ ℝ₊^A
+
+  min_{x ∈ 𝔹^A}  Σ_{(j,m,s) ∈ A} c_{jms} x_{jms}
+  s.t.
+    Once:  Σ_{m,s : (j,m,s) ∈ A} x_{jms} = 1   ∀ j ∈ JOB
+    Free:  Σ_{j : (j,m,s) ∈ A} x_{jms} ≤ 1     ∀ m ∈ MACHINE, s ∈ SHIFT
+
+model two_machines ≔ ShiftAssignment solved by BranchAndBound
+  where JOB = {j1, j2, j3},  MACHINE = {m1, m2},  SHIFT = {day, night},
+        A = {(j1,m1,day), (j1,m2,night), (j2,m1,day), (j2,m1,night), (j3,m2,night), (j3,m2,day)},
+        c = (10, 6, 7, 9, 5, 8)
