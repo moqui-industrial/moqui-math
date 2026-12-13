@@ -455,15 +455,14 @@ impl<'v, 'a> Problem<'v, 'a> {
             };
             let shape = crate::tensor::broadcast_shape(&x.shape, &y.shape).map_err(|_| unfit())?;
             let n: usize = shape.iter().product();
-            let pick = |t: &Tens<T>, i: usize| t.data[if t.data.len() == 1 { 0 } else { i }].clone();
-            if (x.data.len() != 1 && x.data.len() != n) || (y.data.len() != 1 && y.data.len() != n) {
+            // sides of one rank come from index notation, aligned by their indices with axes of length 1 for the
+            // missing ones (Language.md 8.4); otherwise one side is a number or both have every element
+            let aligned = x.shape.len() == y.shape.len();
+            let whole = |t: &Tens<T>| t.data.len() == 1 || t.data.len() == n;
+            if !aligned && !(whole(x) && whole(y)) {
                 return Err(unfit());
             }
-            let data = (0..n)
-                .map(|i| pick(x, i).sub(&pick(y, i)))
-                .collect::<Result<_, _>>()
-                .map_err(|m| MathError::at(m, id))?;
-            Ok(Tens { shape, data })
+            crate::eval::broadcast(x, y, |a, b| a.sub(b)).map_err(|m| MathError::at(m, id))
         };
         let (g, rel) = match ty.as_str() {
             "TtLessEqual" => (diff(&a, &b)?, Rel::LessEqual),

@@ -386,6 +386,8 @@ pub const FAER_OPERATIONS: &[&str] = &[
     "TtTensorAdd",
     "TtTensorSub",
     "TtTensorMul",
+    "TtTensorPermute",
+    "TtTensorUnsqueeze",
     "TtTensorDiv",
     "TtTensorNeg",
     "TtTensorPow",

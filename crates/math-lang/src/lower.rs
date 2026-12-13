@@ -374,6 +374,18 @@ enum Arg<'e> {
     Fixed(Val),
     /// An operation parameter: `ParameterDef` and value.
     Param(String, f64),
+    /// An expression in index notation put on the axes of the operation by these steps, the first one innermost
+    /// (Language.md 8.4).
+    Aligned(&'e ExprAst, Vec<AlignStep>),
+}
+
+/// One operation that puts an operand on the axes of an element-wise operation.
+#[derive(Debug, Clone, PartialEq)]
+enum AlignStep {
+    /// The axes in this order, 0-based.
+    Permute(Vec<usize>),
+    /// A new axis of length 1 at this position, 0-based.
+    Unsqueeze(usize),
 }
 
 /// A term of a sum after `x W + b` has been recognized as an affine map.
@@ -2588,12 +2600,8 @@ impl<'a> Lowerer<'a> {
                         vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(&second))],
                     );
                 }
-                return self.op(
-                    id,
-                    parent,
-                    t,
-                    vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
-                );
+                let args = self.pair(left, right, false);
+                return self.op(id, parent, t, args);
             }
             r => r,
         };
@@ -2619,12 +2627,8 @@ impl<'a> Lowerer<'a> {
             }
             // the sides of a relation are values
             self.value_ctx += 1;
-            let r = self.op(
-                id,
-                parent,
-                t,
-                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
-            );
+            let args = self.pair(left, right, true);
+            let r = self.op(id, parent, t, args);
             self.value_ctx -= 1;
             return r;
         }
@@ -2635,24 +2639,18 @@ impl<'a> Lowerer<'a> {
                 let terms = self.affine_terms(&terms);
                 self.add_terms(&terms, id, parent)
             }
-            BinOp::Sub => self.op(
-                id,
-                parent,
-                "TtTensorSub",
-                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
-            ),
+            BinOp::Sub => {
+                let args = self.pair(left, right, false);
+                self.op(id, parent, "TtTensorSub", args)
+            }
             BinOp::Mul | BinOp::Hadamard => {
                 let t = if op == BinOp::Hadamard {
                     "TtTensorMul"
                 } else {
                     self.mul_type(left, right)
                 };
-                self.op(
-                    id,
-                    parent,
-                    t,
-                    vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
-                )
+                let args = self.pair(left, right, false);
+                self.op(id, parent, t, args)
             }
             BinOp::Solve => self.op(
                 id,
@@ -2660,12 +2658,15 @@ impl<'a> Lowerer<'a> {
                 "TtTensorSolve",
                 vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
             ),
-            BinOp::Div => self.op(
-                id,
-                parent,
-                "TtTensorDiv",
-                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
-            ),
+            BinOp::Div => {
+                let args = self.pair(left, right, false);
+                self.op(id, parent, "TtTensorDiv", args)
+            }
+            // in index notation `a_j · x_j` is the product of two elements
+            BinOp::Dot if !self.axes_of(whole).is_empty() => {
+                let args = self.pair(left, right, false);
+                self.op(id, parent, "TtTensorMul", args)
+            }
             BinOp::Dot => self.op(
                 id,
                 parent,
@@ -2688,16 +2689,24 @@ impl<'a> Lowerer<'a> {
                 "TtFilter2D",
                 vec![("TotKernel", Arg::Expr(left)), ("TotSingle", Arg::Expr(right))],
             ),
+            BinOp::And if self.value_ctx > 0 => {
+                let args = self.pair(left, right, false);
+                self.op(id, parent, "TtTensorLogicalAnd", args)
+            }
             BinOp::And => self.op(
                 id,
                 parent,
-                if self.value_ctx > 0 { "TtTensorLogicalAnd" } else { "TtAnd" },
+                "TtAnd",
                 vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
             ),
+            BinOp::Or if self.value_ctx > 0 => {
+                let args = self.pair(left, right, false);
+                self.op(id, parent, "TtTensorLogicalOr", args)
+            }
             BinOp::Or => self.op(
                 id,
                 parent,
-                if self.value_ctx > 0 { "TtTensorLogicalOr" } else { "TtOr" },
+                "TtOr",
                 vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
             ),
             BinOp::Pow => {
@@ -2719,12 +2728,10 @@ impl<'a> Lowerer<'a> {
                             ("TotParameter", Arg::Param("PowExponent".into(), p)),
                         ],
                     ),
-                    None => self.op(
-                        id,
-                        parent,
-                        "TtTensorPow",
-                        vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
-                    ),
+                    None => {
+                        let args = self.pair(left, right, false);
+                        self.op(id, parent, "TtTensorPow", args)
+                    }
                 }
             }
             _ => {
@@ -2734,6 +2741,86 @@ impl<'a> Lowerer<'a> {
                 );
                 (Val::lit(0.0), None)
             }
+        }
+    }
+
+    /// The axes of a sum of terms, in index notation.
+    fn axes_of_terms(&self, terms: &[Term<'_>]) -> Vec<String> {
+        terms.iter().fold(Vec::new(), |acc, t| match t {
+            Term::Expr(e) => merged_axes(&acc, &self.axes_of(e)),
+            Term::Affine(..) => acc,
+        })
+    }
+
+    /// The operands of an element-wise operation or of a relation, aligned by the names of their indices
+    /// (Language.md 8.4).
+    fn pair<'e>(&self, left: &'e ExprAst, right: &'e ExprAst, relation: bool) -> Vec<(&'static str, Arg<'e>)> {
+        self.in_step(&[("TotLeft", left), ("TotRight", right)], relation)
+    }
+
+    fn in_step<'e>(&self, operands: &[(&'static str, &'e ExprAst)], relation: bool) -> Vec<(&'static str, Arg<'e>)> {
+        let axes: Vec<Vec<String>> = operands.iter().map(|(_, e)| self.axes_of(e)).collect();
+        let target = axes.iter().fold(Vec::new(), |acc, a| merged_axes(&acc, a));
+        // the sides of a relation have one rank, unless they are on the same axes or one has none
+        let full = relation && axes.iter().any(|a| !a.is_empty() && *a != target);
+        operands
+            .iter()
+            .zip(&axes)
+            .map(|((role, e), own)| {
+                let steps = alignment(own, &target, full);
+                (*role, if steps.is_empty() { Arg::Expr(e) } else { Arg::Aligned(e, steps) })
+            })
+            .collect()
+    }
+
+    /// What `base` gives for the operand `id` of `parent`, put on other axes by `steps`.
+    fn aligned(
+        &mut self,
+        steps: &[AlignStep],
+        id: &str,
+        parent: &str,
+        base: &mut dyn FnMut(&mut Self, &str, &str) -> Val,
+    ) -> Val {
+        let Some((last, inner)) = steps.split_last() else {
+            return base(self, id, parent);
+        };
+        let mark = self.out.len();
+        let v = self.aligned(inner, &format!("{id}_Op_0"), id, base);
+        let (ttype, def, values, shape) = match last {
+            AlignStep::Permute(order) => (
+                "TtTensorPermute",
+                "PermuteAxis",
+                order.clone(),
+                order.iter().filter_map(|k| v.shape.get(*k).cloned()).collect::<Vec<Dim>>(),
+            ),
+            AlignStep::Unsqueeze(at) => {
+                let mut shape = v.shape.clone();
+                shape.insert((*at).min(shape.len()), Dim::N(1));
+                ("TtTensorUnsqueeze", "UnsqueezeDim", vec![*at], shape)
+            }
+        };
+        let mut vals = vec![("TotSingle", v)];
+        for (k, value) in values.iter().enumerate() {
+            vals.push(("TotParameter", self.parameter(&format!("{id}_Op_{}", k + 1), def, *value as f64)));
+        }
+        self.finish_op(mark, id, Some(parent), ttype, vals, shape).0
+    }
+
+    /// The `Parameter` of an operation, as its operand.
+    fn parameter(&mut self, id: &str, def: &str, value: f64) -> Val {
+        self.push(
+            "moqui.math.Parameter",
+            id,
+            vec![
+                ("parameterId", id.to_string()),
+                ("parameterDefId", def.to_string()),
+                ("numericValue", fmt_num(value)),
+            ],
+        );
+        Val {
+            opd: Opd::Param(id.to_string()),
+            shape: Vec::new(),
+            axes: vec!["#param".into()],
         }
     }
 
@@ -2793,8 +2880,14 @@ impl<'a> Lowerer<'a> {
                 let mark = self.out.len();
                 let lid = format!("{id}_Op_0");
                 let rid = format!("{id}_Op_1");
-                let (lv, _) = self.add_terms(init, &lid, Some(id));
-                let (rv, _) = self.add_terms(std::slice::from_ref(last), &rid, Some(id));
+                let (la, ra) = (self.axes_of_terms(init), self.axes_of_terms(std::slice::from_ref(last)));
+                let target = merged_axes(&la, &ra);
+                let lv = self.aligned(&alignment(&la, &target, false), &lid, id, &mut |s, id, parent| {
+                    s.add_terms(init, id, Some(parent)).0
+                });
+                let rv = self.aligned(&alignment(&ra, &target, false), &rid, id, &mut |s, id, parent| {
+                    s.add_terms(std::slice::from_ref(last), id, Some(parent)).0
+                });
                 let shape = broadcast(&lv.shape, &rv.shape);
                 self.finish_op(
                     mark,
@@ -2937,7 +3030,8 @@ impl<'a> Lowerer<'a> {
                 self.error(codes::SECOND_DATA_ARGUMENT, message);
                 return (Val::lit(0.0), None);
             }
-            let args = roles.iter().zip(data_args).map(|(r, a)| (*r, Arg::Expr(&a.value))).collect();
+            let operands: Vec<(&'static str, &ExprAst)> = roles.iter().copied().zip(data_args.iter().map(|a| &a.value)).collect();
+            let args = self.in_step(&operands, false);
             return self.op(id, parent, &ttype, args);
         }
         let mut args: Vec<(&str, Arg<'_>)> = Vec::new();
@@ -3632,7 +3726,7 @@ impl<'a> Lowerer<'a> {
     fn sum(&mut self, var: &str, body: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
         let res = (|| {
             if let ExprAst::Binary {
-                op: BinOp::Mul,
+                op: BinOp::Mul | BinOp::Dot,
                 left,
                 right,
                 ..
@@ -3657,14 +3751,23 @@ impl<'a> Lowerer<'a> {
                 }
             }
             let axes = self.axes_of(body);
-            let dim = axes.iter().position(|a| a == var).unwrap_or(0) as f64;
+            let Some(dim) = axes.iter().position(|a| a == var) else {
+                self.error(
+                    codes::FREE_INDEX,
+                    text!(
+                        "`Σ_{${index} ∈ …}`: no element of its expression is at the index ${index}, so there is nothing to sum over it",
+                        index = var
+                    ),
+                );
+                return (Val::lit(0.0), None);
+            };
             self.op(
                 id,
                 parent,
                 "TtTensorSum",
                 vec![
                     ("TotSingle", Arg::Expr(body)),
-                    ("TotParameter", Arg::Param("ReductionDim".into(), dim)),
+                    ("TotParameter", Arg::Param("ReductionDim".into(), dim as f64)),
                 ],
             )
         })();
@@ -3975,14 +4078,21 @@ impl<'a> Lowerer<'a> {
                 }
                 Vec::new()
             }
-            ExprAst::Binary { left, right, op, .. } if !is_relation(*op) => {
-                let mut a = self.axes_of(left);
-                for x in self.axes_of(right) {
-                    if !a.contains(&x) {
-                        a.push(x);
-                    }
-                }
-                a
+            ExprAst::Binary { left, right, .. } => merged_axes(&self.axes_of(left), &self.axes_of(right)),
+            // a function applied element by element: `exp(x_{ij})`, `maximum(a_i, b_i)`
+            ExprAst::Call {
+                callee,
+                data_args,
+                role_args,
+                ..
+            } if role_args.is_empty()
+                && self.vocab.transformation(callee).is_some_and(|t| {
+                    ELEMENT_WISE.contains(&t.enum_id.as_str()) || in_order_roles(&t.enum_id).is_some()
+                }) =>
+            {
+                data_args
+                    .iter()
+                    .fold(Vec::new(), |acc, a| merged_axes(&acc, &self.axes_of(&a.value)))
             }
             ExprAst::Unary { expr, .. } | ExprAst::Sqrt { expr, .. } | ExprAst::Abs { expr, .. } => self.axes_of(expr),
             ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } if items.len() == 1 => self.axes_of(&items[0]),
@@ -3999,23 +4109,9 @@ impl<'a> Lowerer<'a> {
             let oid = format!("{id}_Op_{i}");
             let v = match arg {
                 Arg::Expr(e) => self.leaf(e, &oid, id),
+                Arg::Aligned(e, steps) => self.aligned(&steps, &oid, id, &mut |s, id, parent| s.leaf(e, id, parent)),
                 Arg::Fixed(v) => v,
-                Arg::Param(def, value) => {
-                    self.push(
-                        "moqui.math.Parameter",
-                        &oid,
-                        vec![
-                            ("parameterId", oid.clone()),
-                            ("parameterDefId", def),
-                            ("numericValue", fmt_num(value)),
-                        ],
-                    );
-                    Val {
-                        opd: Opd::Param(oid.clone()),
-                        shape: Vec::new(),
-                        axes: vec!["#param".into()],
-                    }
-                }
+                Arg::Param(def, value) => self.parameter(&oid, &def, value),
             };
             vals.push((role, v));
         }
@@ -6496,6 +6592,78 @@ fn const_num(e: &ExprAst) -> Option<f64> {
         }
         _ => None,
     }
+}
+
+/// The functions that act element by element on one operand: its axes are the result's (Language.md 8.4).
+const ELEMENT_WISE: [&str; 36] = [
+    "TtTensorExp",
+    "TtTensorLog",
+    "TtTensorSqrt",
+    "TtTensorAbs",
+    "TtTensorNeg",
+    "TtTensorCos",
+    "TtTensorSin",
+    "TtTensorTan",
+    "TtTensorTanh",
+    "TtTensorSinh",
+    "TtTensorCosh",
+    "TtTensorAcos",
+    "TtTensorAsin",
+    "TtTensorAtan",
+    "TtTensorAcosh",
+    "TtTensorAsinh",
+    "TtTensorAtanh",
+    "TtTensorErf",
+    "TtTensorExpm1",
+    "TtTensorLog1p",
+    "TtTensorLog2",
+    "TtTensorLog10",
+    "TtTensorCeil",
+    "TtTensorFloor",
+    "TtTensorTrunc",
+    "TtTensorRound",
+    "TtTensorSign",
+    "TtTensorReciprocal",
+    "TtTensorRsqrt",
+    "TtTensorReLu",
+    "TtTensorGelu",
+    "TtTensorSilu",
+    "TtTensorSigmoid",
+    "TtTensorIndicator",
+    "TtTensorIsNan",
+    "TtTensorIsInf",
+];
+
+/// The axes of an element-wise operation in index notation: those of the operand that has all the indices, else the
+/// left one's and the right one's that are new (Language.md 8.4).
+fn merged_axes(left: &[String], right: &[String]) -> Vec<String> {
+    if left.iter().all(|a| right.contains(a)) && right.len() > left.len() {
+        return right.to_vec();
+    }
+    let new = right.iter().filter(|a| !left.contains(a));
+    left.iter().chain(new).cloned().collect()
+}
+
+/// The steps that put an operand with the axes `own` on the axes `target`: nothing when they are already the last
+/// ones of `target` in their order, or when it has none; with `full`, every axis of `target` is there at the end.
+fn alignment(own: &[String], target: &[String], full: bool) -> Vec<AlignStep> {
+    if own.is_empty() || (!full && target.ends_with(own)) || own == target {
+        return Vec::new();
+    }
+    let place = |a: &String| target.iter().position(|t| t == a).unwrap_or(0);
+    let mut order: Vec<usize> = (0..own.len()).collect();
+    order.sort_by_key(|k| place(&own[*k]));
+    let mut steps = Vec::new();
+    if order.iter().enumerate().any(|(i, k)| i != *k) {
+        steps.push(AlignStep::Permute(order.clone()));
+    }
+    let first = if full { 0 } else { place(&own[order[0]]) };
+    for (k, t) in target.iter().enumerate().skip(first) {
+        if !own.contains(t) {
+            steps.push(AlignStep::Unsqueeze(k - first));
+        }
+    }
+    steps
 }
 
 fn broadcast(l: &[Dim], r: &[Dim]) -> Vec<Dim> {

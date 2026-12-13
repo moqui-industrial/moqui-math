@@ -223,7 +223,7 @@ From lowest to highest precedence:
 | `M014` | Duplicate symbol definition; a member repeated in `where J = {a, a}` |
 | `M015` | Deterministic 40-char ID collision |
 | `M016` | Unknown catalog operation or enum ID |
-| `M017` | Free index: an index of index notation bound neither by an enclosing `Σ`/`Π` nor by the line's `∀` (once per index and line) |
+| `M017` | Free index: an index of index notation bound neither by an enclosing `Σ`/`Π` nor by the line's `∀` (once per index and line); or the index of a `Σ` that its expression does not use |
 | `M018` | Index bound twice: a `Σ_{i∈…}` inside a line already quantified by `∀ i ∈ …`, or two nested `Σ` with the same index |
 | `M019` | Index on the wrong axis: `a ∈ ℝ^{I×J}` used as `a_{ji}` with `j ∈ J` (one error per use, at the first axis that does not match) |
 | `M020` | An integer unknown of a model `solved by ConstraintProgramming` (or another method of the CP engine, `Pumpkin`) without a finite lower and upper bound: from its domain (𝔹; ℕ gives the lower one), a bound in the subscript (`0 ≤ x ≤ H`), or a constraint on the variable alone (`1 ≤ q ≤ 8`); a CP solver takes finite domains only |
@@ -679,6 +679,13 @@ attributes, and comments, do not count).
   of `a` is `TtMatrixProduct`; a product of operands with the same indices is element-wise `TtTensorMul`; any
   other `Σ_{j∈J} e` is `TtTensorSum` of `e` with `ReductionDim` = the position of `J` among the axes of `e`
   (nested sums from the inside out). `∀ i ∈ I` on a constraint keeps the relation element-wise and adds no record.
+- The operands of an element-wise operation or of a relation in index notation are aligned by the **names of their
+  indices**, not by their positions: `b_i x_{ij}` multiplies the row `i` of `x` by `b_i`. The axes of the result are
+  those of the operand that has all the indices, else the left one's followed by the right one's that are new. An
+  operand whose axes are already the last ones of the result, in their order, is written as it is; another one goes
+  through `TtTensorPermute` (its axes in the order of the result) and one `TtTensorUnsqueeze` per missing axis after
+  its first one, and in a relation before it as well, so that both sides have the same rank. A `Σ_{j∈J}` whose
+  expression has no axis `j` the translator can follow is `M017`: it would otherwise sum another axis.
 - `x(t) ≔ e` is the transformation of `e`, the analytical rule, and an `ApproximatedFunction` `<Def>_x`, its
   numerical approximation (`AfpNumericalFunction`, `EngNDEuclideanSpace`, `AfctScalar`, `AfdsPointTable`), linked
   by `modeledTransformationId` = the transformation and written after it. The transformation has no

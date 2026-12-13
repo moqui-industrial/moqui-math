@@ -4932,3 +4932,75 @@ fn reference_softmax_along_its_axis() {
         );
     }
 }
+
+// ── index notation: operands aligned by the names of their indices (Language.md 8.4) ────────────────────────────────
+
+/// An LP over `x ∈ ℝ₊^{I×J}`, both sets of two members so that a wrong alignment has a valid shape: its optimum.
+fn aligned_lp(objective: &str, constraint: &str) -> f64 {
+    let src = format!(
+        "definition Aligned \"Aligned by index\" : LinearProgram, Optimisation
+
+  let I = {{i1, i2}}
+  let J = {{j1, j2}}
+  let b ∈ ℝ^I,  c ∈ ℝ^J,  u, v ∈ ℝ^{{I×J}},  w ∈ ℝ^{{J×I}}
+
+  max_{{x ∈ ℝ₊^{{I×J}}}}  {objective}
+  s.t.
+    Cap:  {constraint}
+
+model aligned ≔ Aligned solved by InteriorPoint
+  where b = (1, 10),  c = (2, 5),  u = [1 1; 0 0],  v = [1 2; 3 4],  w = [1 2; 3 4]
+"
+    );
+    let out = run_on("MmsmClarabel", &src, Inputs::default(), &[]).unwrap_or_else(|e| panic!("{objective}: {e:?}"));
+    assert_eq!(out.status.as_deref(), Some("Solved"));
+    scalar(&out, "objective")
+}
+
+#[test]
+fn index_notation_aligns_operands_by_the_names_of_their_indices() {
+    let cap = "x_{ij} ≤ u_{ij}   ∀ i ∈ I, j ∈ J";
+    let sum = |e: &str| format!("Σ_{{i∈I}} Σ_{{j∈J}} {e}");
+    for (objective, constraint, want) in [
+        // u is 1 on the row i1 only: x is (1, 1; 0, 0)
+        (sum("b_i x_{ij}"), cap, 2.0),
+        (sum("x_{ij} b_i"), cap, 2.0),
+        (sum("c_j x_{ij}"), cap, 7.0),
+        (sum("b_i c_j x_{ij}"), cap, 7.0),
+        (sum("(c_j + b_i) x_{ij}"), cap, 9.0),
+        (sum("(b_i − c_j) x_{ij}"), cap, 0.0),
+        // w_{ji} is the transpose of w: w_{j1,i1} = 1 and w_{j2,i1} = 3
+        (sum("w_{ji} x_{ij}"), cap, 4.0),
+        (sum("b_i · x_{ij}"), cap, 2.0),
+        // the sides of a relation: x_{ij} ≤ b_i gives the rows 1 1 and 10 10
+        (sum("v_{ij} x_{ij}"), "x_{ij} ≤ b_i   ∀ i ∈ I, j ∈ J", 3.0 + 70.0),
+        (
+            sum("v_{ij} x_{ij}"),
+            "x_{ij} ≤ c_j   ∀ i ∈ I, j ∈ J",
+            2.0 + 10.0 + 6.0 + 20.0,
+        ),
+        (
+            sum("v_{ij} x_{ij}"),
+            "x_{ij} ≤ w_{ji}   ∀ i ∈ I, j ∈ J",
+            1.0 + 6.0 + 6.0 + 16.0,
+        ),
+        (
+            sum("x_{ij}"),
+            "b_i x_{ij} ≤ c_j   ∀ i ∈ I, j ∈ J",
+            2.0 + 5.0 + 0.2 + 0.5,
+        ),
+    ] {
+        let got = aligned_lp(&objective, constraint);
+        assert!(
+            close(got, want, 1e-6),
+            "{objective} with {constraint}: {got}, not {want}"
+        );
+    }
+}
+
+#[test]
+fn a_sum_over_an_index_its_expression_does_not_use_is_refused() {
+    let src = corpus("production_plan.math").replace("c_j x_j", "3");
+    let errors = math_lang::translate(&src, "t.math", &seed(), &Default::default()).unwrap_err();
+    assert!(errors.iter().any(|d| d.code == "M017"), "{errors:?}");
+}

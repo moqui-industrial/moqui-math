@@ -122,6 +122,7 @@ impl MathProvider for ArgminProvider {
             "TtTensorCumSum",
             "TtTensorSqueeze",
             "TtTensorUnsqueeze",
+            "TtTensorPermute",
             "TtTensorExpand",
             "TtTensorRepeat",
             "TtTensorFlip",

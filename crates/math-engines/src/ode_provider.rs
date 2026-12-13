@@ -104,6 +104,7 @@ impl MathProvider for DiffsolProvider {
             "TtTensorCumSum",
             "TtTensorSqueeze",
             "TtTensorUnsqueeze",
+            "TtTensorPermute",
             "TtTensorExpand",
             "TtTensorRepeat",
             "TtTensorFlip",

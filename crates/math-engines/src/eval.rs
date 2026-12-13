@@ -632,7 +632,11 @@ impl<T: Elem> Tens<T> {
     }
 }
 
-fn broadcast<T: Elem>(a: &Tens<T>, b: &Tens<T>, f: impl Fn(&T, &T) -> Result<T, Text>) -> Result<Tens<T>, Text> {
+pub(crate) fn broadcast<T: Elem>(
+    a: &Tens<T>,
+    b: &Tens<T>,
+    f: impl Fn(&T, &T) -> Result<T, Text>,
+) -> Result<Tens<T>, Text> {
     let shape = crate::tensor::broadcast_shape(&a.shape, &b.shape)?;
     let n: usize = shape.iter().product();
     let index = |coords: &[usize], s: &[usize]| -> usize {
