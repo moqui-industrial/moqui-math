@@ -4,9 +4,11 @@
 //! at most 2 in the unknowns (the conic form for Clarabel, the linear constraints for Pumpkin).
 
 use crate::model::{ModelView, Operand, OperandRef};
+use crate::quadrature::{self, Tolerance};
 use crate::tensor::TensorData;
 use crate::{MathError, Text, text};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::rc::Rc;
 
 /// Elementary functions an element may support.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -172,33 +174,42 @@ pub trait Elem: Clone + std::fmt::Debug {
         function: &OperandRef,
         variables: &[OperandRef],
     ) -> Result<Tens<Self>, MathError> {
-        let mut reads = match &function.operand {
-            Operand::Transformation(t) => walk.view.reads(t),
-            _ => Default::default(),
-        };
+        let mut reads = walk.reads_of(function);
         for v in variables {
             reads.insert(record_of(v, id)?);
         }
-        let mut numbers: Eval<'_, '_, f64> = Eval::new(walk.view);
-        (numbers.stop, numbers.linalg) = (walk.stop.clone(), walk.linalg);
-        for (r, v) in walk.overrides.iter().filter(|(r, _)| reads.contains(*r)) {
-            let v = v.to_f64().ok_or_else(|| {
-                MathError::coded(
-                    "E013",
-                    text!(
-                        "Transformation ${id} (TtDerivative): this engine does not derive a function of the unknowns",
-                        id
-                    ),
-                    id,
-                )
-            })?;
-            numbers.overrides.insert(r.clone(), Tens::from_f64(&v));
-        }
+        let mut numbers = walk.in_f64(&reads, || {
+            text!(
+                "Transformation ${id} (TtDerivative): this engine does not derive a function of the unknowns",
+                id
+            )
+        })?;
         let value = f64::derivative(&mut numbers, id, function, variables)?;
         Ok(Tens {
             shape: value.shape,
             data: value.data.into_iter().map(Self::constant).collect(),
         })
+    }
+
+    /// The integral `id` (Language.md 8.12). An algebra without values takes one that holds no unknown: a number.
+    fn integral(walk: &mut Eval<'_, '_, Self>, id: &str, ops: &[OperandRef]) -> Result<Tens<Self>, MathError> {
+        let reads = walk.view.reads(id);
+        let mut numbers = walk.in_f64(&reads, || {
+            text!(
+                "Transformation ${id} (TtIntegral): this engine does not integrate a function of the unknowns",
+                id
+            )
+        })?;
+        let value = numbers.integrate(id, ops)?;
+        Ok(Tens {
+            shape: value.shape,
+            data: value.data.into_iter().map(Self::constant).collect(),
+        })
+    }
+
+    /// The value and its derivatives, the numbers an error is estimated on; 0 where there are fewer.
+    fn parts(&self) -> [f64; 4] {
+        [self.as_constant().unwrap_or(f64::NAN), 0.0, 0.0, 0.0]
     }
 
     fn constant(v: f64) -> Self;
@@ -324,6 +335,10 @@ fn func_f64(f: Func, x: f64) -> f64 {
 }
 
 impl Elem for f64 {
+    fn integral(walk: &mut Eval<'_, '_, Self>, id: &str, ops: &[OperandRef]) -> Result<Tens<Self>, MathError> {
+        walk.integrate(id, ops)
+    }
+
     fn derivative(
         walk: &mut Eval<'_, '_, Self>,
         id: &str,
@@ -395,6 +410,14 @@ pub struct Dual {
 }
 
 impl Elem for Dual {
+    fn integral(walk: &mut Eval<'_, '_, Self>, id: &str, ops: &[OperandRef]) -> Result<Tens<Self>, MathError> {
+        walk.integrate(id, ops)
+    }
+
+    fn parts(&self) -> [f64; 4] {
+        [self.v, self.d, 0.0, 0.0]
+    }
+
     /// The direction that the dual number already follows is the second of a hyper-dual one.
     fn derivative(
         walk: &mut Eval<'_, '_, Self>,
@@ -496,6 +519,14 @@ impl HyperDual {
 }
 
 impl Elem for HyperDual {
+    fn integral(walk: &mut Eval<'_, '_, Self>, id: &str, ops: &[OperandRef]) -> Result<Tens<Self>, MathError> {
+        walk.integrate(id, ops)
+    }
+
+    fn parts(&self) -> [f64; 4] {
+        [self.v, self.a, self.b, self.ab]
+    }
+
     fn derivative(
         _: &mut Eval<'_, '_, Self>,
         id: &str,
@@ -1585,6 +1616,7 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTupleSum",
     "TtFunctionValue",
     "TtDerivative",
+    "TtIntegral",
     "TtTensorSplit",
     // phase 3, 2-bis d: shape (Language.md 8.4)
     "TtTensorSqueeze",
@@ -1681,6 +1713,8 @@ pub struct Eval<'v, 'a, T: Elem> {
     /// Set by an engine that runs functions implemented by content (ONNX Runtime); without it they are `E013`.
     pub opaque: Option<Opaque<'v>>,
     cache: HashMap<String, Tens<T>>,
+    /// Of an integrand and its variable, the transformations to compute again at each point of the quadrature.
+    dependents: HashMap<(String, String), Rc<[String]>>,
 }
 
 impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
@@ -1691,6 +1725,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             stop: None,
             linalg: None,
             opaque: None,
+            dependents: HashMap::new(),
             cache: HashMap::new(),
         }
     }
@@ -1932,6 +1967,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         }
         match ttype.as_str() {
             "TtFunctionValue" => self.function_value(id, &need(single, "TotSingle")?, &ops),
+            "TtIntegral" => T::integral(self, id, &ops),
             "TtDerivative" => T::derivative(self, id, &need(single, "TotSingle")?, &Self::variables(&ops)),
             "TtTensorAdd" => binary(self, T::add),
             "TtTensorSub" => binary(self, T::sub),
@@ -3958,6 +3994,185 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         }
         self.cache = around;
         value
+    }
+
+    /// The records that the value of an operand reads.
+    fn reads_of(&self, o: &OperandRef) -> HashSet<String> {
+        match &o.operand {
+            Operand::Transformation(t) => self.view.reads(t),
+            _ => HashSet::new(),
+        }
+    }
+
+    /// The same evaluation in `f64`, for what reads `reads`: `E013` when an unknown without a value is among them.
+    fn in_f64(&self, reads: &HashSet<String>, unknown: impl Fn() -> Text) -> Result<Eval<'v, 'a, f64>, MathError> {
+        let mut numbers: Eval<'v, 'a, f64> = Eval::new(self.view);
+        (numbers.stop, numbers.linalg) = (self.stop.clone(), self.linalg);
+        for (r, v) in self.overrides.iter().filter(|(r, _)| reads.contains(*r)) {
+            let v = v.to_f64().ok_or_else(|| MathError::coded("E013", unknown(), r))?;
+            numbers.overrides.insert(r.clone(), Tens::from_f64(&v));
+        }
+        Ok(numbers)
+    }
+
+    /// `∫_a^b e dx` by adaptive quadrature (Language.md 8.12). The limits may be vectors, where a function of scalars is
+    /// applied element by element: all the elements are integrated together, each with its own `x`.
+    fn integrate(&mut self, id: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+        let fail = |m: Text| MathError::coded("E025", m, id);
+        let role = |r: &str| {
+            ops.iter().find(|o| o.role == r).ok_or_else(|| {
+                MathError::at(
+                    text!(
+                        "${operation}: the operand ${role} is missing",
+                        operation = "TtIntegral",
+                        role = r
+                    ),
+                    id,
+                )
+            })
+        };
+        let (integrand, variable) = (role("TotSingle")?, record_of(role("TotVariable")?, id)?);
+        let (a, b) = (
+            self.operand(role("TotLowerLimit")?)?,
+            self.operand(role("TotUpperLimit")?)?,
+        );
+        let tolerance = Tolerance {
+            relative: self.setting(ops, "IntegralTolRel", "TtIntegral", id)?,
+            absolute: self.setting(ops, "IntegralTolAbs", "TtIntegral", id)?,
+            subdivisions: self.setting(ops, "IntegralSubdivisions", "TtIntegral", id)? as usize,
+        };
+        let shape = crate::tensor::broadcast_shape(&a.shape, &b.shape).map_err(|e| MathError::coded("E014", e, id))?;
+        let count: usize = shape.iter().product();
+        let spread = |t: &Tens<T>| -> Vec<T> {
+            match t.data.len() {
+                1 => vec![t.data[0].clone(); count],
+                _ => t.data.clone(),
+            }
+        };
+        let (a, b) = (spread(&a), spread(&b));
+        // −1, 0 or 1 for −∞, a number, ∞: one for all the elements
+        let kind = |limit: &[T]| -> Result<i32, MathError> {
+            let of = |x: &T| match x.parts()[0] {
+                v if v.is_infinite() => v.signum() as i32,
+                _ => 0,
+            };
+            let first = limit.first().map_or(0, &of);
+            match limit.iter().all(|x| of(x) == first) {
+                true => Ok(first),
+                false => Err(fail(text!(
+                    "Transformation ${id} (TtIntegral): the limits of the elements are finite for some and infinite for others",
+                    id
+                ))),
+            }
+        };
+        let limits = (kind(&a)?, kind(&b)?);
+        if limits.0 == limits.1 && limits.0 != 0 {
+            return Ok(Tens {
+                shape,
+                data: vec![T::constant(0.0); count],
+            });
+        }
+        // [a, b] as a + (b − a) u; a half-line from its finite end c as c ± u/(1 − u); the whole line from 0 both ways.
+        // Each piece: its end c, its direction, and the sign of its part of the integral
+        let origin = || vec![T::constant(0.0); count];
+        let pieces: Vec<(Vec<T>, f64, f64)> = match limits {
+            (0, 0) => Vec::new(),
+            (0, up) => vec![(a.clone(), up as f64, up as f64)],
+            (low, 0) => vec![(b.clone(), low as f64, -low as f64)],
+            (_, up) => vec![(origin(), 1.0, up as f64), (origin(), -1.0, up as f64)],
+        };
+        // what depends on the variable is computed again at each point, the rest once; what the evaluation had of it,
+        // with the value of the symbol outside the integral, comes back at the end
+        let dependent = self.dependent_on(integrand, &variable)?;
+        let before: Vec<Option<Tens<T>>> = dependent.iter().map(|t| self.cache.remove(t)).collect();
+        let outside = self.overrides.remove(&variable);
+        let mut sample = |piece: usize, u: f64| -> Result<Vec<T>, MathError> {
+            let one = |m: Text| MathError::at(m, id);
+            let (mut x, mut weight) = (Vec::with_capacity(count), Vec::with_capacity(count));
+            for i in 0..count {
+                let (xi, wi) = match pieces.get(piece) {
+                    None => {
+                        let width = b[i].sub(&a[i]).map_err(one)?;
+                        let step = width.mul(&T::constant(u)).map_err(one)?;
+                        (a[i].add(&step).map_err(one)?, width)
+                    }
+                    Some((end, direction, sign)) => {
+                        let step = T::constant(direction * u / (1.0 - u));
+                        let w = sign / ((1.0 - u) * (1.0 - u));
+                        (end[i].add(&step).map_err(one)?, T::constant(w))
+                    }
+                };
+                x.push(xi);
+                weight.push(wi);
+            }
+            let at = x.clone();
+            self.overrides.insert(
+                variable.clone(),
+                Tens {
+                    shape: shape.clone(),
+                    data: x,
+                },
+            );
+            for t in dependent.iter() {
+                self.cache.remove(t);
+            }
+            let value = self.operand(integrand)?;
+            if value.data.len() != 1 && value.shape != shape {
+                return Err(MathError::coded(
+                    "E014",
+                    text!(
+                        "Transformation ${id} (TtIntegral): an integrand of shape ${shape}, not a scalar",
+                        id,
+                        shape = format!("{:?}", value.shape)
+                    ),
+                    id,
+                ));
+            }
+            let mut out = Vec::with_capacity(count);
+            for (i, (v, w)) in spread(&value).iter().zip(&weight).enumerate() {
+                let term = v.mul(w).map_err(one)?;
+                if term.parts().iter().any(|p| !p.is_finite()) {
+                    return Err(fail(text!(
+                        "Transformation ${id} (TtIntegral): the integrand has no finite value at ${point}",
+                        id,
+                        point = at[i].parts()[0]
+                    )));
+                }
+                out.push(term);
+            }
+            Ok(out)
+        };
+        let value = quadrature::integrate(pieces.len().max(1), tolerance, &mut sample);
+        for (t, v) in dependent.iter().zip(before) {
+            match v {
+                Some(v) => self.cache.insert(t.clone(), v),
+                None => self.cache.remove(t),
+            };
+        }
+        match outside {
+            Some(v) => self.overrides.insert(variable, v),
+            None => self.overrides.remove(&variable),
+        };
+        let data = value?.map_err(|u| fail(quadrature::unreached_text(id, &u)))?;
+        Ok(Tens { shape, data })
+    }
+
+    /// The transformations to compute for `integrand` whose value depends on the record `variable`.
+    fn dependent_on(&mut self, integrand: &OperandRef, variable: &str) -> Result<Rc<[String]>, MathError> {
+        let Operand::Transformation(t) = &integrand.operand else {
+            return Ok(Rc::new([]));
+        };
+        let key = (t.clone(), variable.to_string());
+        if let Some(known) = self.dependents.get(&key) {
+            return Ok(known.clone());
+        }
+        let order = self.view.evaluation_order(std::slice::from_ref(t))?;
+        let found: Rc<[String]> = order
+            .into_iter()
+            .filter(|t| self.view.reads(t).contains(variable))
+            .collect();
+        self.dependents.insert(key, found.clone());
+        Ok(found)
     }
 
     /// The value of `function` in the numbers `U`: everything put in the place of a record goes through `lift`, and

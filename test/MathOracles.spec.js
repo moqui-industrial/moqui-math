@@ -462,3 +462,89 @@ feature("a derivative of what is not a function, and one of order 3, are M033 at
         r.order.includes("M033 4:7")
     }
 })
+
+// test/math/integrals.math: the closed forms of Language.md 8.12, and the same oscillator integrated by diffsol
+const INTEGRALS = [
+    "definition IntegralOracles \"Definite integrals\" : ODEs, Analysis",
+    "  let x, y, t ∈ ℝ",
+    "  let ζ, ωₙ, A ∈ ℝ₊",
+    "  ω_d ≔ ωₙ √(1 − ζ²)",
+    "  q(t) ≔ A e^{−ζ ωₙ t} cos(ω_d t)",
+    "  a ≔ ∫_0^π sin(x) dx",
+    "  b ≔ ∫_0^1 x² dx",
+    "  c ≔ ∫_0^1 ∫_0^1 x y dx dy",
+    "  k ≔ ∫_0^1 ∫_0^y 1 dx dy",
+    "  g ≔ ∫_0^∞ e^{−x²} dx",
+    "  h ≔ ∫_0^10 q(t) dt",
+    "model integral_oracles ≔ IntegralOracles solved by Direct",
+    "  where ζ = 0.12, ωₙ = 4, A = 1",
+    ""
+].join("\n")
+
+// ∫_0^T e^{−a t} cos(b t) dt from its primitive, with a = ζ ωₙ and b = ω_d
+function oscillatorArea(T) {
+    const a = 0.12 * 4, b = 4 * Math.sqrt(1 - 0.12 * 0.12)
+    const primitive = t => Math.exp(-a * t) * (b * Math.sin(b * t) - a * Math.cos(b * t)) / (a * a + b * b)
+    return primitive(T) - primitive(0)
+}
+
+feature("integrals: an interval, iterated, up to ∞ and of an oscillator, against their closed forms", {
+    when() {
+        return twice(INTEGRALS)
+    },
+    then(r) {
+        Math.abs(r.results.a - 2) < 1e-12
+        Math.abs(r.results.b - 1 / 3) < 1e-14
+        Math.abs(r.results.c - 1 / 4) < 1e-12
+        Math.abs(r.results.k - 1 / 2) < 1e-12
+        Math.abs(r.results.g - Math.sqrt(Math.PI) / 2) < 1e-10
+        Math.abs(r.results.h - oscillatorArea(10)) < 1e-8
+    }
+})
+
+feature("an integral of the solution of an equation, with the states of diffsol", {
+    when() {
+        // ẍ + 2ζω ẋ + ω² x = 0 from (A, −ζω A): x(t) = A e^{−ζωt} cos(ω_d t), the function q above
+        return twice([
+            "definition OscillatorArea \"The area under an oscillation\" : ODEs, Analysis",
+            "  let t ∈ [0, 10]",
+            "  let ζ, ω ∈ ℝ₊",
+            "  let x, v ∈ ℝ",
+            "  ẋ = v",
+            "  v̇ = −2 ζ ω v − ω² x",
+            "  J ≔ ∫_0^10 x dt",
+            "model oscillator_area ≔ OscillatorArea solved by OdeBdf",
+            "  where ζ = 0.12, ω = 4",
+            "  starting from x = 1, v = −0.48",
+            ""
+        ].join("\n"))
+    },
+    then(r) {
+        r.engine == "MmsmDiffsol"
+        Math.abs(r.results.J - oscillatorArea(10)) < 1e-6
+    }
+})
+
+feature("an integral that does not converge is E025 with the error it reached, never a value", {
+    when() {
+        login("john.doe")
+        try {
+            const r = call("moqui.math.MathServices.run#MathModel", { text: [
+                "definition D \"d\" : LinearAlgebra, Analysis",
+                "  let x ∈ ℝ",
+                "  a ≔ ∫_0^1 √x dx; tol = 10⁻¹⁵, subdivisions = 1",
+                "model m ≔ D solved by Direct",
+                ""
+            ].join("\n") })
+            return { error: "", results: r.results }
+        } catch (e) {
+            ec.message.clearErrors()
+            return { error: String(e), results: null }
+        }
+    },
+    then(r) {
+        r.error.includes("3:3: E025")
+        r.error.includes("estimated error of")
+        r.results == null
+    }
+})

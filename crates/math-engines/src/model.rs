@@ -941,12 +941,15 @@ impl<'a> ModelView<'a> {
         d
     }
 
-    /// The function of a `TtFunctionValue` with variables or of a `TtDerivative`: its rule is computed with other
-    /// values of its variables than those around it, so never before that transformation (Language.md 8.11).
+    /// The function of a `TtFunctionValue` with variables or of a `TtDerivative`, the integrand of a `TtIntegral`: it
+    /// is computed with other values of its variables than those around it, so never before that transformation
+    /// (Language.md 8.11, 8.12).
     fn function_under(&self, id: &str) -> Option<String> {
         let ty = self.transformation(id)?.get("transformationTypeEnumId")?;
         let ops = self.operands(id);
-        if !matches!(ty.as_str(), "TtFunctionValue" | "TtDerivative") || ops.iter().all(|o| o.role != "TotVariable") {
+        if !matches!(ty.as_str(), "TtFunctionValue" | "TtDerivative" | "TtIntegral")
+            || ops.iter().all(|o| o.role != "TotVariable")
+        {
             return None;
         }
         ops.iter().find_map(|o| match &o.operand {
@@ -990,7 +993,7 @@ impl<'a> ModelView<'a> {
                     .find_map(|f| self.results.get(&(*f, r.clone())));
                     match computed {
                         Some(t) => out.extend(self.reads_once(t, known)),
-                        None if o.role == "TotVariable" && self.replaces(id, r) => {}
+                        None if matches!(o.role.as_str(), "TotVariable" | "TotSingle") && self.replaces(id, r) => {}
                         None => {
                             out.insert(r.clone());
                         }
@@ -1011,7 +1014,7 @@ impl<'a> ModelView<'a> {
         };
         self.transformation(id)
             .and_then(|a| a.get("transformationTypeEnumId"))
-            .is_some_and(|t| t == "TtFunctionValue")
+            .is_some_and(|t| matches!(t.as_str(), "TtFunctionValue" | "TtIntegral"))
             && self.operands(id).iter().any(|o| o.role == "TotVariable" && of(o))
     }
 
@@ -1308,6 +1311,12 @@ impl<'a> ModelView<'a> {
                 ),
                 id,
             ));
+        }
+        // the infinite limit of an integral (Language.md 8.12)
+        match a.get("symbolicValue").map(String::as_str) {
+            Some("+∞") => return Ok(f64::INFINITY),
+            Some("−∞") => return Ok(f64::NEG_INFINITY),
+            _ => {}
         }
         num(a, "numericValue").ok_or_else(|| MathError::coded("E015", text!("Parameter ${id} has no value", id), id))
     }

@@ -127,6 +127,7 @@ impl MathProvider for ArgminProvider {
             "TtTupleSum",
             "TtFunctionValue",
             "TtDerivative",
+            "TtIntegral",
             "TtTensorExpand",
             "TtTensorRepeat",
             "TtTensorFlip",

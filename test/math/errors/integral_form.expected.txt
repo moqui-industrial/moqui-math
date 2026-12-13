@@ -1,0 +1,7 @@
+M034 5:7 an integral without limits: only definite integrals are computed, `∫_a^b … dx`
+M002 11:17 the statement ends before this: the rest of the line has no place in it
+M034 6:18 `dx` is not the differential of `f(t)`: write `dt`, or `f(x)`
+M034 7:21 `dx`: `x` is already the variable of an integral around this one or of the function being defined; give one of them another name
+M034 8:21 `dx`: `x` is already the variable of an integral around this one or of the function being defined; give one of them another name
+M034 10:11 `∞` is only a limit of an integral, `∫_0^∞ … dx`
+M008 9:11 the limit `p` is in `s`, the variable `l` of the integral in `m`

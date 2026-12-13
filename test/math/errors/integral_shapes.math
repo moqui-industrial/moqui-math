@@ -1,0 +1,5 @@
+definition D "An integral is of scalars" : LinearAlgebra, Analysis
+  let x ∈ ℝ,  A ∈ ℝ^{2×2},  v ∈ ℝ^3
+  a ≔ ∫_0^A x dx
+  b ≔ ∫_0^1 x v dx
+  c ≔ ∫_0^1 x dv

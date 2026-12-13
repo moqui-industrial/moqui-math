@@ -24,7 +24,7 @@ function failure(fn) {
 
 // the files of test/math with a model
 const CORPUS = ["ampl_diet", "ampl_multmip1", "ampl_steel", "ampl_transport", "damped_oscillator", "derivatives",
-    "energy_dispatch", "linear_relu", "load_limit", "matrix_decompositions", "matrix_product", "nanogpt", "onnx_classifier",
+    "energy_dispatch", "integrals", "linear_relu", "load_limit", "matrix_decompositions", "matrix_product", "nanogpt", "onnx_classifier",
     "image_filters", "cavity_flow", "ortools_lp", "premium_floor", "production_plan",
     "route_transport", "shift_assignment", "shortest_path"]
 
@@ -69,8 +69,8 @@ feature("every model of the corpus, loaded with persist, reads back from the dat
         return { differ: differ.join("\n"), models }
     },
     then({ differ, models }) {
-        // 21 files, two of them with two models
-        models == 23
+        // 22 files, two of them with two models
+        models == 24
         differ == ""
     }
 })

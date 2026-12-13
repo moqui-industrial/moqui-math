@@ -50,7 +50,7 @@ Canonical formatting uses Unicode; the lexer always accepts these ASCII equivale
 | `‖x‖` | `norm(x)` | `⊗`, `⊙`, `·` | `outer`, `hadamard`, `dot` |
 | `←` | `<-` | `ẋ`, `ẍ` | `dot(x)`, `ddot(x)` |
 | `⪰`, `⪯` | `>>=`, `<<=` | `∉` | `notin` |
-| `∫` | `integral` | `⊆` | `subset` (in `let`, 8.10) |
+| `∫`, `∞` | `integral`, `inf` (a limit, 8.12) | `⊆` | `subset` (in `let`, 8.10) |
 | `∂f/∂x`, `∂²f/∂x∂y` | `partial(f, x)`, `partial(f, x, y)` | `f′(x)` | `f'(x)` |
 | `∖`, `∪`, `∩` | `minus`, `union`, `inter` | `—r→`, `↦`, `∘` | `-r->`, `\|->`, `o` |
 
@@ -139,8 +139,8 @@ arg_list     = arg { "," arg } ;
 arg          = ident "=" expr | expr ;
 big_op       = ( "Σ" | "Π" ) "_" "{" ident "∈" set_expr "}" atom
              | "Σ" "_" "{" [ ident { "," ident } ":" ] index_tuple "∈" ident "}" atom   (* 8.10 *)
-             | "∫" "_" bound "^" bound expr differential ;      (* ∫_0^T y₁ dt *)
-bound        = number | ident | "{" expr "}" ;
+             | "∫" "_" limit "^" limit expr differential [ ";" arg_list ] ;      (* ∫_0^T y₁ dt; 8.12 *)
+limit        = number | ident | [ "+" | "−" ] "∞" | "{" ( expr | [ "+" | "−" ] "∞" ) "}" ;
 differential = "d" ident ;                                  (* one word: `dt` *)
 index_list   = index { "," index } ;
 index        = expr [ ":" expr ] ;
@@ -251,6 +251,7 @@ From lowest to highest precedence:
 | `M031` | A number's unit is also a symbol of the definition (`b ≔ 2 A` with `A` declared): it could be the unit or the product; write `2 · A` for the product, or rename the symbol |
 | `M032` | A tuple set used against its declaration (8.10): a tuple of another length than its sets, `∀ i ∈ E` with one index, data over it read at another tuple than the one bound (`x_{ji}` under `(i, j) ∈ E`), an index after the `:` of `Σ_{j : (i, j) ∈ E}` that nothing outside binds, data over two tuple sets with an index in common in one product, or a relation under `∀ (i, j) ∈ E` that does not compare elements |
 | `M033` | A declared function, or a derivative, used against its declaration (8.11): a function given another number of arguments than its variables, `df/dx` where `d` is also a declared symbol, the derivative of what is not a declared function or with respect to what is not one of its variables, of an order above 2, or `f'` without its point |
+| `M034` | An integral against its form (8.12): without limits, with a differential that is not the variable of its integrand, or with a variable already bound; `∞` outside the limits of an integral |
 
 ### 6.1 Messages and their language
 
@@ -940,7 +941,7 @@ attributes, and comments, do not count).
   `q̇ = e`, `q(t₀) = 0`, so that `J = q(b) − q(a)`. The bounds are data with `t₀ ≤ a ≤ b ≤ t₁` (the interval of `t`);
   another variable or bounds outside it fail at the run. When an event stops the integration before `b`, `J` is the
   integral up to the stop (0 when it stops before `a`). `J` is a scalar output, listed after the states among the
-  outputs of a run that names none. Another engine does not run `TtIntegral` (`E013`).
+  outputs of a run that names none. An integral over another variable, or inside an expression, is the one of 8.12.
 - A model without `solved by` is run as `MmsmDirect`. `solved by` may name an engine (`solved by Clarabel` →
   `MmsmClarabel`): the `<method-engine>` table maps each engine to itself, so the model runs on that engine with its
   default solver: argmin's is L-BFGS (as `QuasiNewton`), diffsol's is BDF (as `OdeBdf`); Pumpkin's models are checked
@@ -1172,6 +1173,52 @@ method of diffsol) adds to the order: there a first derivative is allowed, a sec
 quadratic problem the argument of a function may hold the unknowns (its rule is read through), the point of a derivative
 may not.
 
+### 8.12 Integrals over an interval
+
+```
+definition Areas "Definite integrals" : LinearAlgebra, Analysis
+
+  let x, y, t ∈ ℝ,  a ∈ ℝ₊
+  f(t) ≔ e^{−t²}
+
+  A ≔ ∫_0^π sin(x) dx                              % 2
+  B ≔ ∫_0^1 ∫_0^y x y dx dy                        % the inner limits read the outer variable
+  C ≔ ∫_0^∞ f(t) dt                                % √π/2
+  F(y) ≔ ∫_0^y f(t) dt                             % a function: F'(y) is f(y)
+  D ≔ ∫_0^1 √x dx; tol = 10⁻¹², subdivisions = 80
+```
+
+**Form.** `∫_a^b e dx` (ASCII `integral_0^1 x^2 dx`) is the integral of the scalar `e` over `x` from `a` to `b`. A limit is a
+number or a symbol, or any expression in braces (`∫_{a + 1}^{2 a}`), also a number with its unit (`∫_0^{10 s}`); `∞`, `+∞` and `−∞` (ASCII `inf`, `-inf`) are written
+only there (`M034`). An integral is definite: `∫ f(x) dx` without limits is `M034`.
+- The integrand goes up to its differential, one word `d` and the name of the variable: after an `∫` it is the
+  differential, also when a symbol `d` is declared. A word beginning with `d` followed by another factor is a factor of
+  the integrand. Of nested integrals the innermost differential closes the innermost integral.
+- **The variable** is a declared scalar (`M003`). Inside the integrand it is the variable of integration, as an argument
+  inside its function (8.11); outside, and in the limits, the symbol keeps its meaning. A variable bound by an integral
+  around this one, or by the function being defined, is not bound again (`M034`): `F(x) ≔ ∫_0^x f(t) dt`.
+- An integrand that does not read its variable but holds a function at its own variable, `∫_0^1 f(t) dx`, is a wrong
+  differential (`M034`). A constant integrand is right: `∫_0^1 ∫_0^y 1 dx dy` is an area.
+- The limits and the integrand are scalars (`M004`); a limit with a unit has the one of the variable (`M008`).
+- After the differential, `; tol = …, tolAbs = …, subdivisions = …` sets how it is computed. On nested integrals they hold
+  for each one that has none of its own.
+
+**Record.** `TtIntegral`: the integrand as `TotSingle`, the variable as `TotVariable`, the limits as `TotLowerLimit` and
+`TotUpperLimit`, then the options as `TotParameter` (`IntegralTolRel`, `IntegralTolAbs`, `IntegralSubdivisions`). An infinite
+limit is a `Parameter` of `PdGenericDecimal` with `symbolicValue` `+∞` or `−∞` and no `numericValue`.
+
+**Run.** In a definition of equations `ẋ = …`, an integral over the independent variable is integrated with the states
+(8.6). Every other one is computed by adaptive Gauss–Kronrod quadrature (7 and 15 points):
+- The interval with the largest estimated error is halved until, with I the value, the error is at most
+  `max(tolAbs, tol · |I|)`. Nothing is asked below the rounding of the sum, 50 ε ∫|e|. The defaults are in the seed.
+- When `subdivisions` intervals are not enough, or the integrand has no finite value at a point, the run fails with
+  `E025`: the message gives the value reached and its estimated error. A value that did not converge is never a result.
+- With an infinite limit the variable is `x = a + u/(1 − u)`, `u ∈ [0, 1]` (`x = b − u/(1 − u)` from −∞); from −∞ to ∞ it is
+  split at 0.
+- The derivative of an integral (8.11, or taken by an engine) is the one of its quadrature, with respect to what the
+  integrand and the limits read. In a linear, quadratic or constraint model an integral is a number of the data: one
+  that reads an unknown is `E013`.
+
 ## 9. Performance
 
 - **T3.8 (`bench_10k_lines_under_one_second`, release)**: A generated 10,000-line `.math` file (`definition BigModel` with 9,998 assignments) translates in **0.06s** (< 1.0s budget).
@@ -1218,6 +1265,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E022` | A setting of the model (a `Parameter` with `mathModelId` of a `ParameterDef` of class `PcEngine<E>`) for another engine than the one chosen for the run | `E022 planner.ArgminMaxIters: ArgminMaxIters is a setting of MmsmArgmin, the model runs on MmsmClarabel` |
 | `E023` | A matrix that its decomposition cannot take: not positive definite for `chol`, a zero pivot for `ldl`, not symmetric for `eigh`, `chol` or `ldl`, a value that is not finite; a singular A of `A \ B` or `A⁻¹`, or dependent columns of a least-squares `A \ B` | `E023 Indef_G: TtCholeskyDecomp: the matrix is not positive definite` |
 | `E024` | A constraint that holds a norm, `e^`, `log`, an absolute value or a power and is not one of the conic forms of Clarabel (8.5), or a norm other than the 2-norm or Frobenius in one | `E024 Fit_misfit: a norm NoMatNuclear is not a cone Clarabel takes: only the 2-norm (Frobenius for a matrix)` |
+| `E025` | An integral (8.12) that does not reach its tolerance within its subdivisions, or whose integrand has no finite value at a point | `E025 Areas_A (TtIntegral): the integral does not reach its tolerance: 20.03 with an estimated error of 1.4 after 200 subdivisions; …` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed
@@ -1263,7 +1311,7 @@ operation not in the table is checked by its engine only.
 | `TtCumulative` | `TotSingle`, `TotDuration`, `TotDemand`, `TotCapacity` | — |
 | `TtAllDifferent` | `TotSingle` | — |
 | `TtDisjunctive` | `TotSingle`, `TotDuration` | — |
-| `TtIntegral` | `TotSingle`, `TotVariable`, `TotLowerLimit`, `TotUpperLimit` | — |
+| `TtIntegral` | `TotSingle`, `TotVariable`, `TotLowerLimit`, `TotUpperLimit` | `TotParameter` |
 | `TtDerivative` | `TotSingle`, `TotVariable` (one per order) | — |
 | `TtFunctionValue` | `TotSingle` | `TotVariable`, `TotArgument` (one of each per variable, in order) |
 

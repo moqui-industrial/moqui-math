@@ -62,12 +62,17 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// A word `dX` at the end of an integrand: `d` and a name, not followed by another factor (`v dx dt`).
+    /// A word `dX` at the end of an integrand: `d` and a name, followed by no other factor than the differentials of the
+    /// integrals around this one. Of `v dx dt` both words are differentials in two integrals, `dt` alone in one.
     fn is_differential(&self, word: &str) -> bool {
-        word.starts_with('d')
-            && word.chars().count() > 1
+        let is_word = |w: &str| w.starts_with('d') && w.chars().count() > 1;
+        let words = 1 + (1..)
+            .take_while(|n| matches!(self.peek_n(*n).map(|t| &t.kind), Some(TokenKind::Ident(w)) if is_word(w)))
+            .count();
+        is_word(word)
+            && words <= self.integrands
             && !matches!(
-                self.peek_n(1).map(|t| &t.kind),
+                self.peek_n(words).map(|t| &t.kind),
                 Some(
                     TokenKind::Ident(_)
                         | TokenKind::LParen
@@ -121,7 +126,20 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// The end of a statement: what is left on its line is an error, unless the line already has one (recovery).
     fn sync_to_newline(&mut self) {
+        let at = self.peek();
+        if !matches!(at.kind, TokenKind::Newline | TokenKind::Dedent | TokenKind::Eof)
+            && !self.diags.iter().any(|d| d.line == at.span.line)
+        {
+            let span = at.span;
+            self.diags.push(Diagnostic::new(
+                codes::SYNTAX_ERROR,
+                self.file,
+                span,
+                text!("the statement ends before this: the rest of the line has no place in it"),
+            ));
+        }
         while !matches!(
             self.peek().kind,
             TokenKind::Newline | TokenKind::Dedent | TokenKind::Eof
@@ -1907,6 +1925,109 @@ impl<'a> Parser<'a> {
         Some(op)
     }
 
+    /// A limit of an integral: `0`, `T`, `{e}`, or the infinity `∞`, `+∞`, `−∞` (`inf`, `-inf`), the names `+∞` and
+    /// `−∞` (Language.md 8.12).
+    fn parse_limit(&mut self) -> ExprAst {
+        let braces = self.eat(&TokenKind::LBrace);
+        let sp = self.peek().span;
+        let sign = matches!(self.peek().kind, TokenKind::Plus | TokenKind::Minus) as usize;
+        let infinite = matches!(self.peek_n(sign).map(|t| &t.kind), Some(TokenKind::Ident(s)) if s == "∞" || s == "inf");
+        let limit = if infinite {
+            let name = if self.at(&TokenKind::Minus) { "−∞" } else { "+∞" };
+            (0..=sign).for_each(|_| {
+                self.advance();
+            });
+            ExprAst::Ident {
+                name: name.into(),
+                span: sp,
+            }
+        } else if braces {
+            self.parse_expr(0)
+        } else if let TokenKind::Number(value, _) = self.peek().kind {
+            // without a unit: in `∫_0^2 m dm` the word after the limit is the integrand
+            self.advance();
+            ExprAst::Number {
+                value,
+                unit: None,
+                span: sp,
+            }
+        } else {
+            self.parse_expr(16)
+        };
+        if braces {
+            self.expect(&TokenKind::RBrace, "expected `}` after the limit of the integral");
+        }
+        limit
+    }
+
+    /// `∫_a^b e dt; tol = …`: the call `integral(e, t, a, b; tol = …)` (Language.md 8.12).
+    fn parse_integral(&mut self, sp: Span) -> ExprAst {
+        self.advance();
+        let limits = if self.eat(&TokenKind::Underscore) {
+            let lower = self.parse_limit();
+            self.expect(&TokenKind::Caret, "expected `^` and the upper limit after the lower limit");
+            Some((lower, self.parse_limit()))
+        } else {
+            self.diags.push(Diagnostic::new(
+                codes::INTEGRAL,
+                self.file,
+                sp,
+                text!("an integral without limits: only definite integrals are computed, `∫_a^b … dx`"),
+            ));
+            None
+        };
+        self.integrands += 1;
+        let mut body = self.parse_expr(0);
+        let var = match &self.peek().kind {
+            TokenKind::Ident(s) if self.is_differential(s) => {
+                let v: String = s.chars().skip(1).collect();
+                let vsp = self.advance().span;
+                self.integrands -= 1;
+                ExprAst::Ident { name: v, span: vsp }
+            }
+            _ => {
+                self.integrands -= 1;
+                self.diags.push(Diagnostic::new(
+                    codes::SYNTAX_ERROR,
+                    self.file,
+                    self.peek().span,
+                    "expected the differential of the integral, such as `dt`",
+                ));
+                return body;
+            }
+        };
+        let Some((lower, upper)) = limits else { return body };
+        // `; tol = …, subdivisions = …`: these names only, so that `;` keeps its meaning around the integral
+        let mut options = Vec::new();
+        while self.at(&if options.is_empty() { TokenKind::Semicolon } else { TokenKind::Comma })
+            && matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::Ident(s)) if INTEGRAL_OPTIONS.contains(&s.as_str()))
+            && self.peek_n(2).is_some_and(|t| t.kind == TokenKind::Eq)
+        {
+            self.advance();
+            let span = self.peek().span;
+            let name = self.expect_ident("expected arg name");
+            self.advance();
+            options.push(CallArg {
+                name,
+                value: self.parse_expr(0),
+                span,
+            });
+        }
+        pass_options(&mut body, &options);
+        let arg = |value: ExprAst| CallArg {
+            name: None,
+            value,
+            span: sp,
+        };
+        ExprAst::Call {
+            callee: "integral".to_string(),
+            subscript: None,
+            data_args: vec![arg(body), arg(var), arg(lower), arg(upper)],
+            role_args: options,
+            span: sp,
+        }
+    }
+
     /// The arguments of a call after its `(`, to its `)`: the data ones, then the roles and parameters after `;`.
     fn parse_call_args(&mut self) -> (Vec<CallArg>, Vec<CallArg>) {
         let mut data_args = Vec::new();
@@ -2154,55 +2275,7 @@ impl<'a> Parser<'a> {
                     }
                 }
             }
-            // `∫_a^b e dt`: the call `integral(e, t, a, b)` (Language.md 8.6)
-            TokenKind::Integral => {
-                self.advance();
-                let bound = |p: &mut Self| {
-                    if p.at(&TokenKind::LBrace) {
-                        p.advance();
-                        let e = p.parse_expr(0);
-                        p.expect(&TokenKind::RBrace, "expected `}` after the limit of the integral");
-                        e
-                    } else {
-                        p.parse_expr(16)
-                    }
-                };
-                self.expect(&TokenKind::Underscore, "expected `_` and the lower limit after `∫`");
-                let lower = bound(self);
-                self.expect(&TokenKind::Caret, "expected `^` and the upper limit after the lower limit");
-                let upper = bound(self);
-                self.integrands += 1;
-                let body = self.parse_expr(0);
-                self.integrands -= 1;
-                let var = match &self.peek().kind {
-                    TokenKind::Ident(s) if self.is_differential(s) => {
-                        let v: String = s.chars().skip(1).collect();
-                        let vsp = self.advance().span;
-                        ExprAst::Ident { name: v, span: vsp }
-                    }
-                    _ => {
-                        self.diags.push(Diagnostic::new(
-                            codes::SYNTAX_ERROR,
-                            self.file,
-                            self.peek().span,
-                            "expected the differential of the integral, such as `dt`",
-                        ));
-                        return body;
-                    }
-                };
-                let arg = |value: ExprAst| CallArg {
-                    name: None,
-                    value,
-                    span: sp,
-                };
-                ExprAst::Call {
-                    callee: "integral".to_string(),
-                    subscript: None,
-                    data_args: vec![arg(body), arg(var), arg(lower), arg(upper)],
-                    role_args: Vec::new(),
-                    span: sp,
-                }
-            }
+            TokenKind::Integral => self.parse_integral(sp),
             TokenKind::Number(v, _) => {
                 self.advance();
                 let unit = self.try_parse_unit();
@@ -2491,5 +2564,26 @@ mod tests {
             }
         }
         assert!(count >= 17, "expected >= 17 corpus files, found {count}");
+    }
+}
+
+/// What sets the quadrature of an integral: the `parameterCode`s of `PcIntegral` in the seed (Language.md 8.12).
+const INTEGRAL_OPTIONS: [&str; 3] = ["tol", "tolAbs", "subdivisions"];
+
+/// The options of an integral hold for the integral directly inside it, where it has none of its own.
+fn pass_options(body: &mut ExprAst, options: &[CallArg]) {
+    if let ExprAst::Call {
+        callee,
+        data_args,
+        role_args,
+        ..
+    } = body
+        && callee == "integral"
+        && role_args.is_empty()
+    {
+        *role_args = options.to_vec();
+        if let Some(inner) = data_args.first_mut() {
+            pass_options(&mut inner.value, options);
+        }
     }
 }

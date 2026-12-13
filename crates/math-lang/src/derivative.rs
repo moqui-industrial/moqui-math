@@ -26,6 +26,8 @@ struct Pass<'a> {
     lines: HashMap<String, u32>,
     /// The highest order of derivation met in the rule being read.
     order: usize,
+    /// The variables of the function being defined and of the integrals around the expression being read (8.12).
+    bound: Vec<String>,
     diags: Vec<Diagnostic>,
 }
 
@@ -38,6 +40,7 @@ pub fn resolve(ast: &mut FileAst, file: &str) -> Vec<Diagnostic> {
             functions: HashMap::new(),
             lines: HashMap::new(),
             order: 0,
+            bound: Vec::new(),
             diags: Vec::new(),
         };
         for b in &mut def.body {
@@ -88,7 +91,11 @@ impl Pass<'_> {
             StmtAst::Define { lhs, expr, span, .. } => {
                 self.order = 0;
                 self.named_derivative(lhs, expr);
+                if let DefineLhs::Function { args, .. } = &*lhs {
+                    self.bound.clone_from(args);
+                }
                 self.expr(expr);
+                self.bound.clear();
                 match lhs {
                     DefineLhs::Single(n) => self.declare(n, *span),
                     DefineLhs::Function { name, args } => {
@@ -179,6 +186,22 @@ impl Pass<'_> {
             self.error(span, msg);
             return;
         }
+        if let ExprAst::Ident { name, span } = e
+            && name == "∞"
+        {
+            let msg = text!("`∞` is only a limit of an integral, `∫_0^∞ … dx`");
+            self.diags.push(Diagnostic::new(codes::INTEGRAL, self.file, *span, msg));
+            // read on as a number, for no second error on it
+            *e = zero(*span);
+            return;
+        }
+        if let ExprAst::Call { callee, data_args, .. } = e
+            && callee == "integral"
+            && let [body, variable, limits @ ..] = data_args.as_mut_slice()
+        {
+            limits.iter_mut().for_each(|l| self.expr(&mut l.value));
+            return self.integral(&mut body.value, &variable.value);
+        }
         children(e).into_iter().for_each(|c| self.expr(c));
         let new = match e {
             ExprAst::Binary {
@@ -206,6 +229,69 @@ impl Pass<'_> {
         if let Some(new) = new {
             *e = new;
         }
+    }
+
+    /// The integrand `body` over `variable` (Language.md 8.12): the variable is bound once, and it is the one of the
+    /// integrand.
+    fn integral(&mut self, body: &mut ExprAst, variable: &ExprAst) {
+        let ExprAst::Ident { name, span } = variable else {
+            return;
+        };
+        let error = |s: &mut Self, msg| s.diags.push(Diagnostic::new(codes::INTEGRAL, s.file, *span, msg));
+        if self.bound.contains(name) {
+            let msg = text!(
+                "`d${variable}`: `${variable}` is already the variable of an integral around this one or of the function being defined; give one of them another name",
+                variable = name
+            );
+            error(self, msg);
+        }
+        self.bound.push(name.clone());
+        self.expr(body);
+        self.bound.pop();
+        let mut read = Vec::new();
+        let mut open = None;
+        self.variables_read(body, &mut read, &mut open);
+        if !read.contains(name)
+            && let Some((function, own)) = open
+        {
+            let msg = text!(
+                "`d${variable}` is not the differential of `${function}(${own})`: write `d${own}`, or `${function}(${variable})`",
+                variable = name,
+                function,
+                own
+            );
+            error(self, msg);
+        }
+    }
+
+    /// The names that `e` reads, and the first function at its own variable that nothing around it binds.
+    fn variables_read(&self, e: &mut ExprAst, read: &mut Vec<String>, open: &mut Option<(String, String)>) {
+        match e {
+            ExprAst::Ident { name, .. } => read.push(name.clone()),
+            ExprAst::Call {
+                callee,
+                subscript,
+                data_args,
+                ..
+            } => {
+                let name = match (callee.as_str(), subscript, data_args.first().map(|a| &a.value)) {
+                    ("TtDerivative", _, Some(ExprAst::Ident { name, .. })) => name.clone(),
+                    (_, Some(s), _) => format!("{callee}_{s}"),
+                    _ => callee.clone(),
+                };
+                if let Some(f) = self.functions.get(&name)
+                    && let [own] = f.variables.as_slice()
+                    && !self.bound.contains(own)
+                    && data_args
+                        .iter()
+                        .any(|a| matches!(&a.value, ExprAst::Ident { name, .. } if name == own))
+                {
+                    open.get_or_insert((name, own.clone()));
+                }
+            }
+            _ => {}
+        }
+        children(e).into_iter().for_each(|c| self.variables_read(c, read, open));
     }
 
     /// `A'(B)` with `A` not a function: `Aᵀ` and `B`.

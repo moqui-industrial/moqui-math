@@ -1,0 +1,11 @@
+definition D "Integrals against their form" : LinearAlgebra, Analysis
+  let x, t ∈ ℝ,  A ∈ ℝ^{2×2},  v ∈ ℝ^3
+  let l ∈ ℝ m,  p ∈ ℝ s
+  f(t) ≔ t²
+  a ≔ ∫ f(x) dx
+  b ≔ ∫_0^1 f(t) dx
+  c ≔ ∫_0^1 ∫_0^1 x dx dx
+  F(x) ≔ ∫_0^x f(x) dx
+  g ≔ ∫_0^p l dl
+  h ≔ x + ∞
+  k ≔ ∫_0^1 x dx; foo = 3

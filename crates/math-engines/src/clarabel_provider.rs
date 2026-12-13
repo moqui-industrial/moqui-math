@@ -40,6 +40,7 @@ impl MathProvider for ClarabelProvider {
             "TtTupleSum",
             "TtFunctionValue",
             "TtDerivative",
+            "TtIntegral",
             "TtTensorUnsqueeze",
             "TtTensorDiv",
             "TtTensorNeg",

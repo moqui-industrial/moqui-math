@@ -173,7 +173,10 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtDisjunctive" => (&[SINGLE, &["TotDuration"]], &[]),
         "TtDerivative" => (&[SINGLE, VARIABLE], &[]),
         "TtFunctionValue" => (&[SINGLE], &[VARIABLE, &["TotArgument"]]),
-        "TtIntegral" => (&[SINGLE, &["TotVariable"], &["TotLowerLimit"], &["TotUpperLimit"]], &[]),
+        "TtIntegral" => (
+            &[SINGLE, &["TotVariable"], &["TotLowerLimit"], &["TotUpperLimit"]],
+            &[PARAMETER],
+        ),
         _ => return None,
     })
 }

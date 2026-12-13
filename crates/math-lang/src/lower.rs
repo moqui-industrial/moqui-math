@@ -1998,6 +1998,64 @@ impl<'a> Lowerer<'a> {
         self.op(id, parent, "TtDerivative", args)
     }
 
+    /// `∫_a^b e dx; tol = …` (Language.md 8.12): integrand, variable, lower and upper limit, then the options.
+    fn integral(
+        &mut self,
+        data_args: &[CallArg],
+        role_args: &[CallArg],
+        id: &str,
+        parent: Option<&str>,
+    ) -> (Val, Option<usize>) {
+        let roles = ["TotSingle", "TotVariable", "TotLowerLimit", "TotUpperLimit"];
+        let mut args = Vec::new();
+        for (role, a) in roles.iter().zip(data_args) {
+            let shape = self.shape_of(&a.value);
+            if !shape.is_empty() {
+                self.span = a.value.span();
+                self.error(
+                    codes::SHAPE_MISMATCH,
+                    text!(
+                        "`${expression}` is in ${given}: the integrand, the variable and the limits of an integral are scalars",
+                        expression = print_expr(&a.value),
+                        given = shape_text(&shape)
+                    ),
+                );
+                return (Val::lit(0.0), None);
+            }
+            let infinite = match &a.value {
+                ExprAst::Ident { name, .. } if name == "+∞" => Some(f64::INFINITY),
+                ExprAst::Ident { name, .. } if name == "−∞" => Some(f64::NEG_INFINITY),
+                _ => None,
+            };
+            args.push((*role, match infinite {
+                Some(x) => Arg::Param("PdGenericDecimal".into(), x),
+                None => Arg::Expr(&a.value),
+            }));
+        }
+        for a in role_args {
+            match resolve_named_or_homonymous(self.vocab, "TtIntegral", a.name.as_deref(), None, self.file, a.span) {
+                Ok(RoleOrParamMatch::Param(p)) => {
+                    let value = match &a.value {
+                        ExprAst::Ident { name, .. } => self.d().syms.get(name).and_then(|s| s.value),
+                        other => const_num(other),
+                    };
+                    match value {
+                        Some(v) => args.push(("TotParameter", Arg::Param(p.parameter_def_id.clone(), v))),
+                        None => {
+                            self.span = a.span;
+                            self.error(codes::UNKNOWN_ROLE, format!("`{}` needs a value known in the definition", p.code));
+                        }
+                    }
+                }
+                Ok(RoleOrParamMatch::Role(_)) => {}
+                Err(d) => self.diags.push(d),
+            }
+        }
+        let mark = self.out.len();
+        let vals = self.operand_values(id, args);
+        self.finish_op(mark, id, parent, "TtIntegral", vals, Vec::new())
+    }
+
     fn top_attrs(&mut self, idx: Option<usize>, symbol: &str, label: Option<&str>, result: (&'static str, String)) {
         if let Some(i) = idx {
             let rec = &mut self.out[i];
@@ -3332,7 +3390,11 @@ impl<'a> Lowerer<'a> {
             vec![
                 ("parameterId", id.to_string()),
                 ("parameterDefId", def.to_string()),
-                ("numericValue", fmt_num(value)),
+                match value {
+                    f64::INFINITY => ("symbolicValue", "+∞".to_string()),
+                    f64::NEG_INFINITY => ("symbolicValue", "−∞".to_string()),
+                    _ => ("numericValue", fmt_num(value)),
+                },
             ],
         );
         Val {
@@ -3483,12 +3545,7 @@ impl<'a> Lowerer<'a> {
                 let args = data_args.iter().map(|a| ("TotSingle", Arg::Expr(&a.value))).collect();
                 return self.op(id, parent, t, args);
             }
-            // `∫_a^b e dt` (Language.md 8.6): integrand, variable, lower and upper limit
-            "integral" if data_args.len() == 4 => {
-                let roles = ["TotSingle", "TotVariable", "TotLowerLimit", "TotUpperLimit"];
-                let args = roles.iter().zip(data_args).map(|(r, a)| (*r, Arg::Expr(&a.value))).collect();
-                return self.op(id, parent, "TtIntegral", args);
-            }
+            "integral" if data_args.len() == 4 => return self.integral(data_args, role_args, id, parent),
             "TtDerivative" => return self.derivative(data_args, id, parent),
             "cat" => return self.cat(data_args, role_args, id, parent),
             // `split` gives several results: only `a b ≔ split(…)` (Language.md 8.4, 2-bis d)
@@ -5410,6 +5467,9 @@ impl<'a> Lowerer<'a> {
             && callee == "TtDerivative"
         {
             return data_args.first().map(|f| self.shape_of(&f.value)).unwrap_or_default();
+        }
+        if matches!(e, ExprAst::Call { callee, .. } if callee == "integral") {
+            return Vec::new();
         }
         match e {
             ExprAst::Number { .. } => Vec::new(),
@@ -7987,6 +8047,13 @@ pub fn print_expr(e: &ExprAst) -> String {
                 ("TtDerivative", [f, x, y]) => return format!("∂²{f}/∂{x}∂{y}"),
                 ("TtTimeDerivative", [x]) => return format!("∂{x}/∂t"),
                 ("TtFunctionValue", [f, args @ ..]) => return format!("({f})({})", args.join(", ")),
+                ("integral", [e, x, a, b]) => {
+                    let limit = |s: &str| match s.chars().count() {
+                        1 => s.to_string(),
+                        _ => format!("{{{}}}", s.trim_start_matches('+')),
+                    };
+                    return format!("∫_{}^{} {e} d{x}", limit(a), limit(b));
+                }
                 _ => {}
             }
             let name = match subscript {

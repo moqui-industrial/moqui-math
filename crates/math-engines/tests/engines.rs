@@ -1616,12 +1616,17 @@ model decay ≔ Decay solved by OdeBdf
         err.message.contains("must lie in order in the interval of `t`"),
         "{err:?}"
     );
-    let over_k = src.replace("x dt", "x dk");
-    let err = run_on("MmsmDiffsol", &over_k, Inputs::default(), &[]).unwrap_err();
-    assert!(
-        err.message.contains("over the independent variable `t` only"),
-        "{err:?}"
-    );
+    // an equation that reads the integral of a state: the state is known at one time only
+    let read = src.replace("ẋ = −k x", "ẋ = −k x ∫_0^2 x dt");
+    let err = run_on("MmsmDiffsol", &read, Inputs::default(), &[]).unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err:?}");
+    assert!(err.message.contains("a state of its own"), "{err:?}");
+    // over another variable it is a number of the equation: ∫_0^1 2 z dz = 1
+    let over_s = src
+        .replace("ẋ = −k x", "ẋ = −k x ∫_0^1 2 z dz")
+        .replace("let x ∈ ℝ", "let x, z ∈ ℝ");
+    let out = run_on("MmsmDiffsol", &over_s, Inputs::default(), &[]).unwrap();
+    assert!(close(scalar(&out, "J"), j, 1e-6), "{}", scalar(&out, "J"));
     let err = run_on("MmsmClarabel", src, Inputs::default(), &[]).unwrap_err();
     assert_eq!(err.code, Some("E013"), "{err:?}");
 }

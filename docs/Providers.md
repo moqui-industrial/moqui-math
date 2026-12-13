@@ -40,6 +40,21 @@ rounding of `f64`: no difference step, no symbolic result.
 
 Tests: `tests/derivatives.rs` (closed forms), `test/MathOracles.spec.js` through `run#MathModel`.
 
+`TtIntegral` (Language.md 8.12) is the model's too: adaptive Gauss–Kronrod quadrature with 7 and 15 points, in Rust
+(`quadrature.rs`), the rule and the error estimate of QUADPACK's `qk15`; diffsol integrates with the states an integral
+over `t`. Its error is estimated on the value and on each derivative taken through it.
+
+- **Tolerance.** At most `max(tolAbs, tol · |I|)`, from the seed `tol` 1e-10, `tolAbs` 0, `subdivisions` 200. A value that does
+  not reach it is `E025`, never a result. What a rule of points cannot see stays unseen: a peak much narrower than the
+  interval and away from its points; cut the integral there.
+- **Where it needs many intervals**: a singularity at a limit (`√x`, `log x` converge by halving), a corner inside (better as
+  two integrals, cut there). An integrand infinite at the upper limit loses digits that `f64` does not hold near it: write it
+  with the variable from that end.
+- **An unknown** inside is for argmin and diffsol alone; for the other engines an integral is a number of the data
+  (`E013`). `MmsmLibTorch` does not run it.
+
+Tests: `quadrature.rs` (the degrees of the two rules, peaks, singularities), `tests/integrals.rs` (closed forms).
+
 ## Pure-Rust In-Process Providers (`crates/math-engines`)
 
 ### `MmsmReference`
@@ -61,7 +76,7 @@ Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTenso
 `TtVectorDot`, `TtTensorElement`, `TtTensorMax`, `TtTensorMin`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`,
 `TtAffine`, `TtNorm`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`,
 `TtLayerNorm`, `TtRMSNorm`, `TtScaledDotProductAttention`, `TtMultiHeadAttention`, `TtPositionalEncoding`,
-`TtRotaryEmbedding`, `TtTensorReshape`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtTensorSplit`
+`TtRotaryEmbedding`, `TtTensorReshape`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtIntegral`, `TtTensorSplit`
 
 ### `MmsmFaer`
 
@@ -78,7 +93,7 @@ yet: full-pivoting LU, column-pivoting QR, Bunch–Kaufman LBLᵀ, the non-symme
 values). Tests: `faer_*`, `a_matrix_a_decomposition_cannot_take_is_e023` and `a_singular_system_is_e023_*` in
 `tests/engines.rs`, against LAPACK (numpy/scipy) values.
 
-Operations: `TtFunctionValue`, `TtDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTensorUnsqueeze`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
+Operations: `TtFunctionValue`, `TtDerivative`, `TtIntegral`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTensorUnsqueeze`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
 `TtMatrixProduct`, `TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`,
 `TtAffine`, `TtNorm`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`,
@@ -99,7 +114,7 @@ an infeasible or unbounded model is a status without values, not an error. Tests
 numpy's least squares, e, ln 5 and the weighted geometric mean), `a_constraint_in_no_conic_form_is_e024_…`.
 
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtAnd`, `TtTensorAdd`,
-`TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtTensorUnsqueeze`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`, `TtTensorSum`, `TtVectorDot`,
+`TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtIntegral`, `TtTensorUnsqueeze`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`, `TtTensorSum`, `TtVectorDot`,
 `TtTensorElement`, `TtMatrixProduct`, `TtNorm`, `TtTensorExp`, `TtTensorLog`, `TtTensorAbs`, `TtTensorConcat`
 
 ### `MmsmArgmin`
@@ -137,7 +152,7 @@ exact data; particle swarm on Rastrigin's global minimum, the same point on a se
 
 Operations: `TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`,
 `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`,
-`TtTensorAbs`, `TtTensorConcat`, `TtTensorTan`, `TtTensorSinh`, `TtTensorCosh`, `TtTensorAcos`, `TtTensorAsin`, `TtTensorAtan`, `TtTensorAcosh`, `TtTensorAsinh`, `TtTensorAtanh`, `TtTensorErf`, `TtTensorExpm1`, `TtTensorLog1p`, `TtTensorLog2`, `TtTensorLog10`, `TtTensorCeil`, `TtTensorFloor`, `TtTensorTrunc`, `TtTensorRound`, `TtTensorSign`, `TtTensorReciprocal`, `TtTensorRsqrt`, `TtTensorClamp`, `TtTensorHardTanh`, `TtTensorElu`, `TtTensorLeakyReLu`, `TtTensorAtan2`, `TtTensorFmod`, `TtTensorRemainder`, `TtTensorMaximum`, `TtTensorMinimum`, `TtTensorEq`, `TtTensorNe`, `TtTensorLt`, `TtTensorLe`, `TtTensorGt`, `TtTensorGe`, `TtTensorLogicalAnd`, `TtTensorLogicalOr`, `TtTensorLogicalNot`, `TtTensorLogicalXor`, `TtTensorBitwiseAnd`, `TtTensorBitwiseOr`, `TtTensorBitwiseXor`, `TtTensorBitwiseNot`, `TtTensorWhere`, `TtTensorIsNan`, `TtTensorIsInf`, `TtTensorIndicator`, `TtTensorMax`, `TtTensorMin`, `TtTensorMean`, `TtTensorProd`, `TtTensorVar`, `TtTensorArgMax`, `TtTensorArgMin`, `TtTensorAny`, `TtTensorCumSum`, `TtTensorSqueeze`, `TtTensorUnsqueeze`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtTensorExpand`, `TtTensorRepeat`, `TtTensorFlip`, `TtTensorPad`, `TtTensorReflectionPad`, `TtTensorReplicationPad`, `TtTensorCircularPad`, `TtTensorGather`, `TtTensorIndexSelect`, `TtTensorScatter`, `TtTensorScatterAdd`, `TtTensorScatterReduce`, `TtTensorIndexAdd`, `TtTensorIndexCopy`, `TtTensorIndexFill`, `TtTensorIndexPut`, `TtTensorSelectScatter`, `TtTensorSliceScatter`, `TtTensorDiagonalScatter`, `TtTensorNonzero`, `TtConv1d`, `TtConv2d`, `TtConv3d`, `TtMaxPool1d`, `TtMaxPool2d`, `TtMaxPool3d`, `TtAvgPool1d`, `TtAvgPool2d`, `TtAvgPool3d`, `TtAdaptiveAvgPool1d`, `TtAdaptiveAvgPool2d`, `TtAdaptiveAvgPool3d`, `TtAdaptiveMaxPool1d`, `TtAdaptiveMaxPool2d`, `TtAdaptiveMaxPool3d`, `TtBatchNorm`, `TtGroupNorm`, `TtInstanceNorm`, `TtUpsample`, `TtGridSample`, `TtUnfold`, `TtFold`, `TtEmbeddingBag`, `TtCdist`, `TtPdist`, `TtTensorSort`, `TtTensorTopK`, `TtTensorLogSoftmax`, `TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtNorm`
+`TtTensorAbs`, `TtTensorConcat`, `TtTensorTan`, `TtTensorSinh`, `TtTensorCosh`, `TtTensorAcos`, `TtTensorAsin`, `TtTensorAtan`, `TtTensorAcosh`, `TtTensorAsinh`, `TtTensorAtanh`, `TtTensorErf`, `TtTensorExpm1`, `TtTensorLog1p`, `TtTensorLog2`, `TtTensorLog10`, `TtTensorCeil`, `TtTensorFloor`, `TtTensorTrunc`, `TtTensorRound`, `TtTensorSign`, `TtTensorReciprocal`, `TtTensorRsqrt`, `TtTensorClamp`, `TtTensorHardTanh`, `TtTensorElu`, `TtTensorLeakyReLu`, `TtTensorAtan2`, `TtTensorFmod`, `TtTensorRemainder`, `TtTensorMaximum`, `TtTensorMinimum`, `TtTensorEq`, `TtTensorNe`, `TtTensorLt`, `TtTensorLe`, `TtTensorGt`, `TtTensorGe`, `TtTensorLogicalAnd`, `TtTensorLogicalOr`, `TtTensorLogicalNot`, `TtTensorLogicalXor`, `TtTensorBitwiseAnd`, `TtTensorBitwiseOr`, `TtTensorBitwiseXor`, `TtTensorBitwiseNot`, `TtTensorWhere`, `TtTensorIsNan`, `TtTensorIsInf`, `TtTensorIndicator`, `TtTensorMax`, `TtTensorMin`, `TtTensorMean`, `TtTensorProd`, `TtTensorVar`, `TtTensorArgMax`, `TtTensorArgMin`, `TtTensorAny`, `TtTensorCumSum`, `TtTensorSqueeze`, `TtTensorUnsqueeze`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtIntegral`, `TtTensorExpand`, `TtTensorRepeat`, `TtTensorFlip`, `TtTensorPad`, `TtTensorReflectionPad`, `TtTensorReplicationPad`, `TtTensorCircularPad`, `TtTensorGather`, `TtTensorIndexSelect`, `TtTensorScatter`, `TtTensorScatterAdd`, `TtTensorScatterReduce`, `TtTensorIndexAdd`, `TtTensorIndexCopy`, `TtTensorIndexFill`, `TtTensorIndexPut`, `TtTensorSelectScatter`, `TtTensorSliceScatter`, `TtTensorDiagonalScatter`, `TtTensorNonzero`, `TtConv1d`, `TtConv2d`, `TtConv3d`, `TtMaxPool1d`, `TtMaxPool2d`, `TtMaxPool3d`, `TtAvgPool1d`, `TtAvgPool2d`, `TtAvgPool3d`, `TtAdaptiveAvgPool1d`, `TtAdaptiveAvgPool2d`, `TtAdaptiveAvgPool3d`, `TtAdaptiveMaxPool1d`, `TtAdaptiveMaxPool2d`, `TtAdaptiveMaxPool3d`, `TtBatchNorm`, `TtGroupNorm`, `TtInstanceNorm`, `TtUpsample`, `TtGridSample`, `TtUnfold`, `TtFold`, `TtEmbeddingBag`, `TtCdist`, `TtPdist`, `TtTensorSort`, `TtTensorTopK`, `TtTensorLogSoftmax`, `TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtNorm`
 
 ### `MmsmPumpkin`
 
@@ -169,7 +184,7 @@ against the brute force, clauses on relations and on 𝔹 against the brute forc
 `cumulative_*`.
 
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtNotEqual`, `TtLessEqual`, `TtLessThan`,
-`TtGreaterEqual`, `TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtTensorUnsqueeze`, `TtTensorNeg`,
+`TtGreaterEqual`, `TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtIntegral`, `TtTensorUnsqueeze`, `TtTensorNeg`,
 `TtTensorDiv`, `TtTensorPow`, `TtTensorAbs`, `TtTensorConcat`, `TtTensorMax`, `TtTensorMin`, `TtTensorSum`, `TtVectorDot`,
 `TtTensorElement`, `TtMatrixProduct`, `TtOr`, `TtNot`, `TtMembership`, `TtCumulative`, `TtAllDifferent`,
 `TtDisjunctive`
@@ -287,7 +302,7 @@ protocol (`worker/tests/highs_protocol.rs`); `test/MathHighs.spec.js` runs the c
 Simplex` or `BranchAndBound` through `run#MathModel`.
 
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtLessThan`,
-`TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtTensorUnsqueeze`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
+`TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtIntegral`, `TtTensorUnsqueeze`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtMatrixTranspose`, `TtTensorConcat`
 
 ### `MmsmScip`
@@ -309,7 +324,7 @@ objective), `min x² + y²` with `x + y ≥ 3` on integers (5, where the relaxat
 (`worker/tests/scip_protocol.rs`); `test/MathScip.spec.js` through `run#MathModel`.
 
 Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtLessThan`,
-`TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtTensorUnsqueeze`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
+`TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtIntegral`, `TtTensorUnsqueeze`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorSin`, `TtTensorCos`, `TtTensorAbs`, `TtTensorSum`,
 `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtMatrixTranspose`, `TtTensorConcat`, `TtNorm`
 

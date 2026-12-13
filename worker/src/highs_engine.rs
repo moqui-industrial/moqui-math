@@ -30,6 +30,7 @@ pub const OPERATIONS: &[&str] = &[
     "TtTupleSum",
     "TtFunctionValue",
     "TtDerivative",
+    "TtIntegral",
     "TtTensorUnsqueeze",
     "TtTensorDiv",
     "TtTensorNeg",

@@ -99,4 +99,6 @@ pub mod codes {
     pub const UNIT_IS_SYMBOL: &str = "M031";
     pub const TUPLE_SET: &str = "M032";
     pub const FUNCTION: &str = "M033";
+    /// An integral against its form (Language.md 8.12).
+    pub const INTEGRAL: &str = "M034";
 }

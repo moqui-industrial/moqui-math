@@ -451,11 +451,9 @@ impl OdeSystem {
                     &id,
                 ));
             };
+            // over another variable it is a value as any other, computed where an equation reads it (Language.md 8.12)
             if !matches!(&variable.operand, Operand::Parameter(r) if *r == t.record) {
-                return Err(MathError::at(
-                    "diffsol integrates over the independent variable `t` only: write `dt`",
-                    &id,
-                ));
+                continue;
             }
             integrals.push(Integral {
                 name: attrs.get("symbol").cloned().unwrap_or_else(|| id.clone()),
@@ -464,6 +462,38 @@ impl OdeSystem {
                 upper,
                 id: id.clone(),
             });
+        }
+        // inside an equation the states are known at one time only: their integral over `t` is a state of its own
+        let sides = derivative.iter().filter_map(|d| match d {
+            Derivative::Rhs(o, _) => Some(o),
+            _ => None,
+        });
+        let sides = sides
+            .chain(events.iter().flat_map(|(a, b, _)| [a, b]))
+            .chain(integrals.iter().flat_map(|q| [&q.integrand, &q.lower, &q.upper]));
+        let roots: Vec<String> = sides
+            .filter_map(|o| match &o.operand {
+                Operand::Transformation(id) => Some(id.clone()),
+                _ => None,
+            })
+            .collect();
+        for id in view.topological(&roots)? {
+            let over_t =
+                view.transformation(&id)
+                    .is_some_and(|a| a.get("transformationTypeEnumId").map(String::as_str) == Some("TtIntegral"))
+                    && view.operands(&id).iter().any(|o| {
+                        o.role == "TotVariable" && matches!(&o.operand, Operand::Parameter(r) if *r == t.record)
+                    });
+            if over_t && states.iter().any(|s| view.reads(&id).contains(&s.record)) {
+                return Err(MathError::coded(
+                    "E013",
+                    text!(
+                        "Transformation ${id} (TtIntegral): an integral of the states over `t` read by an equation; write it as a state of its own, `q̇ = …`",
+                        id
+                    ),
+                    &id,
+                ));
+            }
         }
         Ok(Self {
             states,

@@ -20,6 +20,7 @@ pub mod ode_provider;
 pub mod problem;
 #[cfg(feature = "pumpkin")]
 pub mod pumpkin_provider;
+pub mod quadrature;
 pub mod tensor;
 pub mod viz;
 

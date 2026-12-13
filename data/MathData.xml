@@ -141,6 +141,8 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtScaledDotProductAttention" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="GELU parameters" enumId="PcGelu" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorGelu" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Integral parameters" enumId="PcIntegral" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtIntegral" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Leaky ReLU parameters" enumId="PcLeakyRelu" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorLeakyReLu" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="ELU parameters" enumId="PcElu" parentEnumId="PcOperation"
@@ -352,6 +354,19 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="approximate" parameterName="tanh approximation of Φ"
         defaultValue="0" minValue="0" maxValue="1"
         description="0: exact x·Φ(x) with the Gaussian CDF; 1: the tanh approximation. torch.nn.GELU(approximate='none'|'tanh'); Hendrycks &amp; Gimpel 2016."/>
+    <!-- phase 4, 3: the adaptive quadrature of ∫_a^b e dx (Language.md 8.12) -->
+    <moqui.math.ParameterDef parameterDefId="IntegralTolRel" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcIntegral"
+        purposeEnumId="PpSolverControl" parameterCode="tol" parameterName="Relative tolerance"
+        defaultValue="0.0000000001" minValue="0"
+        description="The estimated error is at most max(tolAbs, tol·|I|). QUADPACK epsrel; Piessens et al. 1983."/>
+    <moqui.math.ParameterDef parameterDefId="IntegralTolAbs" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcIntegral"
+        purposeEnumId="PpSolverControl" parameterCode="tolAbs" parameterName="Absolute tolerance"
+        defaultValue="0" minValue="0"
+        description="In the unit of the integral; 0, the relative tolerance alone. QUADPACK epsabs; Piessens et al. 1983."/>
+    <moqui.math.ParameterDef parameterDefId="IntegralSubdivisions" parameterTypeEnumId="PtNumberInteger" classEnumId="PcIntegral"
+        purposeEnumId="PpSolverControl" parameterCode="subdivisions" parameterName="Largest number of intervals"
+        defaultValue="200" minValue="1"
+        description="Intervals the quadrature may cut the integral in. QUADPACK limit; Piessens et al. 1983."/>
     <moqui.math.ParameterDef parameterDefId="LeakyReluNegativeSlope" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcLeakyRelu"
         purposeEnumId="PpMlHyperparameter" parameterCode="negativeSlope" parameterName="Slope of the negative part (α)"
         defaultValue="0.01"

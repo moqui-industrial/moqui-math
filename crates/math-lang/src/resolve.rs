@@ -3,6 +3,7 @@
 use crate::ast::*;
 use crate::catalog::resolve_named_or_homonymous;
 use crate::diag::{Diagnostic, Text, codes, text};
+use crate::lower::print_expr;
 use crate::types::{Dim, MathType, check_matmul, units_compatible};
 use crate::vocab::Vocabulary;
 use std::collections::HashMap;
@@ -456,8 +457,8 @@ fn infer_expr(
                     unit: ty.unit().map(|u| u.to_string()),
                 };
             }
-            // the constant π (Language.md 4), when the definition does not declare the name
-            if matches!(name.as_str(), "π" | "pi") {
+            // the constant π (Language.md 4), when the definition does not declare the name; the limits `+∞`, `−∞` (8.12)
+            if matches!(name.as_str(), "π" | "pi" | "+∞" | "−∞") {
                 return MathType::Scalar { unit: None };
             }
             if matches!(name.as_str(), "Σ" | "Π") {
@@ -513,8 +514,31 @@ fn infer_expr(
             ..
         } => {
             let before = diags.len();
-            for a in data_args {
-                infer_expr(&a.value, scope, file, vocab, diags);
+            let types: Vec<MathType> = data_args
+                .iter()
+                .map(|a| infer_expr(&a.value, scope, file, vocab, diags))
+                .collect();
+            // `integral(e, x, a, b)`: a limit has the unit of the variable (Language.md 8.12)
+            if let ("integral", [_, variable, limits @ ..]) = (callee.as_str(), types.as_slice()) {
+                for (a, limit) in data_args[2..].iter().zip(limits) {
+                    if let (Some(v), Some(l)) = (variable.unit(), limit.unit())
+                        && !units_compatible(Some(v), Some(l))
+                    {
+                        diags.push(Diagnostic::new(
+                            codes::INCOMPATIBLE_UNIT,
+                            file,
+                            a.value.span(),
+                            text!(
+                                "the limit `${limit}` is in `${given}`, the variable `${variable}` of the integral in `${wanted}`",
+                                limit = print_expr(&a.value),
+                                given = l,
+                                variable = print_expr(&data_args[1].value),
+                                wanted = v
+                            ),
+                        ));
+                    }
+                }
+                return MathType::Scalar { unit: None };
             }
             if scope.symbols.get(callee) == Some(&MathType::Function)
                 && let Some(line) = scope.lines.get(callee)

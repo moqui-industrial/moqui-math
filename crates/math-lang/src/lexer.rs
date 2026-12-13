@@ -427,6 +427,12 @@ impl<'a> Lexer<'a> {
                     self.advance();
                     self.emit(TokenKind::Integral, sp);
                 }
+                // only the limit of an integral takes it (Language.md 8.12)
+                '∞' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Ident("∞".into()), sp);
+                }
                 '←' => {
                     let sp = self.span();
                     self.advance();
@@ -855,6 +861,12 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// At the `_` of `integral_0^1`: a limit and `^`. Elsewhere `integral_total` is a name.
+    fn limit_follows(&self) -> bool {
+        let end = (1..).find(|n| !self.peek_n(*n).is_some_and(|c| is_ident_continue_char(c) || c.is_ascii_digit() || c == '.'));
+        end.is_some_and(|n| n > 1 && self.peek_n(n) == Some('^'))
+    }
+
     fn lex_ident_or_keyword(&mut self) {
         let sp = self.span();
         let mut raw = String::new();
@@ -867,6 +879,7 @@ impl<'a> Lexer<'a> {
                     .peek_n(1)
                     .is_some_and(|n| is_ident_continue_char(n) || n.is_ascii_digit() || n == '{')
                 && !matches!(raw.as_str(), "Σ" | "Π" | "sum" | "prod")
+                && !(raw == "integral" && self.limit_follows())
             {
                 // Keep simple subscripted identifiers like W_q, b_1, n_x, x_min, max_load together; `max_{`,
                 // `min_{` stop at the brace below and are the operator (Language.md 2.1)
@@ -1004,6 +1017,15 @@ fn superscript_digit_value(c: char) -> Option<u8> {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn integral_is_the_operator_before_its_limits_only() {
+        let first = |src: &str| lex(src, "test.math").0[0].kind.clone();
+        for operator in ["integral_0^1 x dx", "integral_a^b x dx", "integral_{a + 1}^b x dx", "integral_0.5^1 x dx"] {
+            assert_eq!(first(operator), TokenKind::Integral, "{operator}");
+        }
+        assert_eq!(first("integral_total + 1"), TokenKind::Ident("integral_total".into()));
+    }
 
     #[test]
     fn lexes_superscript_exponents_and_ascii_aliases() {

@@ -1,0 +1,21 @@
+% Source: closed forms worked out by hand.
+% ∫₀^π sin = 2,  ∫₀¹∫₀^y x y dx dy = 1/8,  ∫₀^∞ e^{−t²} dt = √π/2,  F'(1) = 1/e,
+% and the oscillator over ten seconds from its primitive e^{−a t} (b sin b t − a cos b t) / (a² + b²).
+definition Integrals "Definite integrals" : ODEs, Analysis
+
+  let x, y, t ∈ ℝ
+  let ζ, ωₙ ∈ ℝ₊
+
+  f(t) ≔ e^{−t²}
+  ω_d  ≔ ωₙ √(1 − ζ²)
+  q(t) ≔ e^{−ζ ωₙ t} cos(ω_d t)
+
+  a ≔ ∫_0^π sin(x) dx; tol = 10⁻¹²
+  b ≔ ∫_0^1 ∫_0^y x y dx dy
+  c ≔ ∫_0^∞ f(t) dt
+  F(y) ≔ ∫_0^y f(t) dt
+  g ≔ F'(1)
+  h ≔ ∫_0^10 q(t) dt
+
+model integrals ≔ Integrals solved by Direct
+  where ζ = 0.12,  ωₙ = 4

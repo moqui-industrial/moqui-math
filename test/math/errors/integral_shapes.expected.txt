@@ -1,0 +1,3 @@
+M004 3:11 `A` is in ℝ^{2×2}: the integrand, the variable and the limits of an integral are scalars
+M004 4:15 `x v` is in ℝ^{3}: the integrand, the variable and the limits of an integral are scalars
+M004 5:15 `v` is in ℝ^{3}: the integrand, the variable and the limits of an integral are scalars

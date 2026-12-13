@@ -54,6 +54,7 @@ impl MathProvider for PumpkinProvider {
             "TtTupleSum",
             "TtFunctionValue",
             "TtDerivative",
+            "TtIntegral",
             "TtTensorUnsqueeze",
             "TtTensorNeg",
             "TtTensorDiv",
