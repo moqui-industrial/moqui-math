@@ -259,6 +259,32 @@ From lowest to highest precedence:
   `.math` text are the same in every language.
 - The Italian translations are data of mr-l10n (`data/it/ItMoquiMath.xml`, load type `it`).
 
+### 6.2 Notes: how a juxtaposition was read
+
+Two factors side by side have three readings, chosen by the declared types (section 5). An error that comes from one
+of them carries *notes*, which say which reading was taken and why, and how to write another one:
+
+| Written | Read as | When |
+| --- | --- | --- |
+| `A B`, `A x`, `A (B)` | the matrix product | neither factor is a scalar or in index notation |
+| `2 x`, `a_{ij} x_j`, `s (v)` | the product of the elements | a factor is a scalar, or the line is in index notation |
+| `f(t)` | the function `f` at `t` | `f` is a declared function, or not declared at all |
+
+```
+M004 4:8 incompatible shapes for matrix product: (2x3) * (2x3)
+  read as a matrix product: `A` (2×3, declared at line 3) and `C` (2×3, declared at line 3)
+  for the product of the elements write `A ⊙ C`
+M003 5:8 undeclared symbol `q`
+  read as a product: `x` is the value declared at line 3, not a function
+  for a function write `x(…) ≔ …` in the place of its declaration
+```
+
+- A factor that is not a declared name is given with its shape alone: `A Bᵀ` (2×2).
+- The product of the elements is proposed only when it exists: the two shapes are the same.
+- A note is a template of its own, translated as a message (6.1). `check#Math` and the other services give the notes of
+  a diagnostic in its `notes`, a list of texts, empty for most; where a service fails with the diagnostics in its
+  error message, the notes follow theirs in parentheses.
+
 ---
 
 ## 7. Construct → `MathEntities.xml` Mapping (T2.5)

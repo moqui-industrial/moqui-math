@@ -1,4 +1,4 @@
-//! Diagnostic types and error codes (`M001`–`M016`) for `.math`.
+//! Diagnostic types and error codes (`M0xx`) for `.math`.
 
 pub use math_text::{Text, text};
 use serde::{Deserialize, Serialize};
@@ -31,6 +31,9 @@ pub struct Diagnostic {
     /// The message as a template and its places, for the user's locale (Language.md 6.1).
     #[serde(skip)]
     pub text: Text,
+    /// What explains the message, a line each: how a juxtaposition was read (Language.md 6.2).
+    #[serde(default)]
+    pub notes: Vec<Text>,
 }
 
 impl Diagnostic {
@@ -43,13 +46,21 @@ impl Diagnostic {
             col: span.col,
             message: text.to_string(),
             text,
+            notes: Vec::new(),
         }
+    }
+
+    #[must_use]
+    pub fn with_notes(mut self, notes: Vec<Text>) -> Self {
+        self.notes = notes;
+        self
     }
 }
 
 impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} {}:{} {}", self.code, self.line, self.col, self.message)
+        write!(f, "{} {}:{} {}", self.code, self.line, self.col, self.message)?;
+        self.notes.iter().try_for_each(|n| write!(f, "\n  {n}"))
     }
 }
 

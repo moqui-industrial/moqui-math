@@ -1,1 +1,2 @@
 M004 3:9 incompatible shapes for matrix product: (2x3) * (4x2)
+  read as a matrix product: `A` (2×3, declared at line 2) and `B` (4×2, declared at line 2)

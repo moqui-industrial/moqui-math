@@ -1,0 +1,10 @@
+definition D "juxtaposition read as a matrix product" : LinearAlgebra, Inference
+  let A ∈ ℝ^{2×3},  B ∈ ℝ^{2×2},  v ∈ ℝ^3,  w ∈ ℝ^2
+  let C ∈ ℝ^{2×3}
+  M ≔ A C
+  N ≔ A B
+  P ≔ A Cᵀ A C
+  q ≔ v A
+  r ≔ A (B)
+  s ≔ v w
+  t ≔ 2 v (w)

@@ -1,0 +1,8 @@
+M003 4:9 undeclared symbol `q`
+  read as a product: `x` is the value declared at line 2, not a function
+  for a function write `x(…) ≔ …` in the place of its declaration
+M003 5:11 undeclared symbol `q`
+  read as a product: `v` is the value declared at line 2, not a function
+  for a function write `v(…) ≔ …` in the place of its declaration
+M003 6:9 undeclared symbol `q`
+  read as the value of `f`, the function declared at line 3

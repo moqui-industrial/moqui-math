@@ -115,6 +115,8 @@ fn diags_to_value(diags: &[Diagnostic]) -> Value {
             m.insert("line".to_string(), Value::I64(d.line as i64));
             m.insert("col".to_string(), Value::I64(d.col as i64));
             m.insert("message".to_string(), Value::String(localized(&d.text)));
+            let notes = d.notes.iter().map(|n| Value::String(localized(n))).collect();
+            m.insert("notes".to_string(), Value::List(notes));
             Value::Map(m)
         })
         .collect();
@@ -236,9 +238,13 @@ fn translation_error(diags: &[Diagnostic]) -> LibError {
     LibError::new(diags.iter().map(shown_diagnostic).collect::<Vec<_>>().join("; "))
 }
 
-/// A diagnostic as `Diagnostic`'s `Display` writes it, its message in the user's locale (Language.md 6.1).
+/// A diagnostic on one line, its message in the user's locale and its notes in parentheses (Language.md 6.1, 6.2).
 fn shown_diagnostic(d: &Diagnostic) -> String {
-    format!("{} {}:{} {}", d.code, d.line, d.col, localized(&d.text))
+    let message = format!("{} {}:{} {}", d.code, d.line, d.col, localized(&d.text));
+    if d.notes.is_empty() {
+        return message;
+    }
+    format!("{message} ({})", d.notes.iter().map(localized).collect::<Vec<_>>().join("; "))
 }
 
 fn flag(parameters: &Parameters, name: &str) -> bool {

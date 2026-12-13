@@ -1,0 +1,4 @@
+definition D "juxtaposition read as the product of the elements, or as a call" : LinearAlgebra, Inference
+  let s ∈ ℝ,  v ∈ ℝ^3
+  a ≔ s (v > 0)
+  b ≔ h(s)

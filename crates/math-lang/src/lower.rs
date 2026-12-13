@@ -498,6 +498,13 @@ impl<'a> Lowerer<'a> {
         self.diags.push(Diagnostic::new(code, self.file, self.span, msg));
     }
 
+    /// A line that explains the last diagnostic (Language.md 6.2).
+    fn note(&mut self, note: Text) {
+        if let Some(d) = self.diags.last_mut() {
+            d.notes.push(note);
+        }
+    }
+
     fn enum_name(&mut self, enum_type: &str, name: &str) -> Option<String> {
         match resolve_enum_name(self.vocab, enum_type, name) {
             Ok(id) => Some(id),
@@ -2952,7 +2959,18 @@ impl<'a> Lowerer<'a> {
                     self.mul_type(left, right)
                 };
                 let args = self.pair(left, right);
-                self.op(id, parent, t, args)
+                let r = self.op(id, parent, t, args);
+                if op == BinOp::Mul
+                    && (self.is_bool_expr(left) || self.is_bool_expr(right))
+                    && self.diags.last().is_some_and(|d| d.code == codes::BOOLEAN_TYPE && d.notes.is_empty())
+                {
+                    self.note(text!(
+                        "read as the product of the elements of `${left}` and `${right}`",
+                        left = print_expr(left),
+                        right = print_expr(right)
+                    ));
+                }
+                r
             }
             BinOp::Solve => self.op(
                 id,
@@ -3361,7 +3379,13 @@ impl<'a> Lowerer<'a> {
             other => other,
         };
         let Some(info) = self.vocab.transformation(lookup).cloned() else {
-            self.error(codes::UNKNOWN_OPERATION, format!("unknown operation `{callee}`"));
+            self.error(codes::UNKNOWN_OPERATION, text!("unknown operation `${name}`", name = callee));
+            if !matches!(self.d().syms.get(callee).map(|s| &s.kind), Some(Kind::Function)) {
+                self.note(text!(
+                    "read as a function or an operation: no value, function or operation of the catalog is named `${name}`",
+                    name = callee
+                ));
+            }
             return (Val::lit(0.0), None);
         };
         let ttype = info.enum_id.clone();
@@ -7707,7 +7731,7 @@ fn print_domain(d: &DomainAst) -> String {
     }
 }
 
-/// The source form of a simple expression (domains, set members, symbols in values).
+/// The source form of an expression (domains, set members, symbols in values, the factors a message names).
 pub fn print_expr(e: &ExprAst) -> String {
     match e {
         ExprAst::Number { value, unit, .. } => match unit {
@@ -7729,17 +7753,183 @@ pub fn print_expr(e: &ExprAst) -> String {
             print_expr(high),
             if *high_closed { ']' } else { ')' }
         ),
-        ExprAst::Binary {
-            op: BinOp::Cross,
-            left,
-            right,
+        ExprAst::Binary { op, left, right, .. } => {
+            let level = binding(e);
+            // an exponent that is an expression is written in braces
+            let right = match (op, right.as_ref()) {
+                (BinOp::Pow, r) => match r {
+                    ExprAst::Number { .. } | ExprAst::Ident { .. } => print_expr(r),
+                    ExprAst::SetLit { .. } => print_expr(r),
+                    r => format!("{{{}}}", print_expr(r)),
+                },
+                (_, r) => print_at(r, level + 1),
+            };
+            format!("{}{}{right}", print_at(left, level), operator(*op))
+        }
+        ExprAst::Unary { op, expr, .. } => {
+            let sign = match op {
+                UnOp::Neg => "−",
+                UnOp::Not => "¬",
+                UnOp::Nabla => "∇",
+                UnOp::Laplacian => "∇²",
+            };
+            format!("{sign}{}", print_at(expr, 6))
+        }
+        ExprAst::Postfix { op, expr, .. } => {
+            let mark = match op {
+                PostfixOp::Transpose => "ᵀ",
+                PostfixOp::Inverse => "⁻¹",
+                PostfixOp::PseudoInv => "†",
+                PostfixOp::Factorial => "!",
+            };
+            format!("{}{mark}", print_at(expr, 8))
+        }
+        ExprAst::Tuple { items, .. } | ExprAst::OrderedLit { items, .. } => format!("({})", print_list(items)),
+        ExprAst::SetLit { items, .. } => format!("{{{}}}", print_list(items)),
+        ExprAst::MatrixLit { rows, .. } => {
+            format!("[{}]", rows.iter().map(|r| print_list(r)).collect::<Vec<_>>().join("; "))
+        }
+        ExprAst::Call {
+            callee,
+            subscript,
+            data_args,
+            role_args,
             ..
-        } => format!("{} × {}", print_expr(left), print_expr(right)),
-        ExprAst::Unary {
-            op: UnOp::Neg, expr, ..
-        } => format!("−{}", print_expr(expr)),
-        ExprAst::Tuple { items, .. } => format!("({})", items.iter().map(print_expr).collect::<Vec<_>>().join(", ")),
-        other => format!("{other:?}"),
+        } => {
+            let args = |args: &[CallArg]| {
+                let one = |a: &CallArg| match &a.name {
+                    Some(n) => format!("{n} = {}", print_expr(&a.value)),
+                    None => print_expr(&a.value),
+                };
+                args.iter().map(one).collect::<Vec<_>>().join(", ")
+            };
+            let name = match subscript {
+                Some(s) if s.chars().count() > 1 => format!("{callee}_{{{s}}}"),
+                Some(s) => format!("{callee}_{s}"),
+                None => callee.clone(),
+            };
+            match role_args.is_empty() {
+                true => format!("{name}({})", args(data_args)),
+                false => format!("{name}({}; {})", args(data_args), args(role_args)),
+            }
+        }
+        ExprAst::Index { target, indices, .. } => {
+            let one = |i: &IndexSlice| match &i.end {
+                _ if i.whole => ":".to_string(),
+                Some(end) => format!("{}:{}", print_expr(&i.start), print_expr(end)),
+                None => print_expr(&i.start),
+            };
+            let indices = indices.iter().map(one).collect::<Vec<_>>().join(", ");
+            format!("{}[{indices}]", print_at(target, 8))
+        }
+        ExprAst::Norm { expr, kind, .. } => match kind {
+            Some(k) => format!("‖{}‖_{k}", print_expr(expr)),
+            None => format!("‖{}‖", print_expr(expr)),
+        },
+        ExprAst::Abs { expr, .. } => format!("|{}|", print_expr(expr)),
+        ExprAst::Sqrt { expr, .. } => format!("√({})", print_expr(expr)),
+        ExprAst::BigOp {
+            op,
+            var,
+            tuple,
+            summed,
+            set,
+            body,
+            ..
+        } => {
+            let sign = if *op == BigOpKind::Sum { 'Σ' } else { 'Π' };
+            let set = print_expr(set);
+            let bound = match (tuple.is_empty(), summed.is_empty()) {
+                (true, _) => format!("{var} ∈ {set}"),
+                (false, true) => format!("({}) ∈ {set}", tuple.join(", ")),
+                (false, false) => format!("{} : ({}) ∈ {set}", summed.join(", "), tuple.join(", ")),
+            };
+            format!("{sign}_{{{bound}}} {}", print_at(body, 5))
+        }
+        ExprAst::If {
+            cond,
+            then_branch,
+            else_branch,
+            ..
+        } => format!(
+            "if {} then {} else {}",
+            print_expr(cond),
+            print_expr(then_branch),
+            print_expr(else_branch)
+        ),
+    }
+}
+
+fn print_list(items: &[ExprAst]) -> String {
+    items.iter().map(print_expr).collect::<Vec<_>>().join(", ")
+}
+
+/// `e` where an operator of this level wants it: in parentheses when it binds less.
+fn print_at(e: &ExprAst, level: u8) -> String {
+    if binding(e) < level {
+        format!("({})", print_expr(e))
+    } else {
+        print_expr(e)
+    }
+}
+
+/// How tightly an expression holds together (Language.md 4), from 0.
+fn binding(e: &ExprAst) -> u8 {
+    match e {
+        ExprAst::Binary { op, .. } => match op {
+            BinOp::Or => 1,
+            BinOp::And => 2,
+            BinOp::Add | BinOp::Sub | BinOp::Union | BinOp::Inter | BinOp::SetDiff => 4,
+            BinOp::Mul
+            | BinOp::Div
+            | BinOp::Solve
+            | BinOp::Dot
+            | BinOp::Cross
+            | BinOp::Outer
+            | BinOp::Hadamard
+            | BinOp::Conv
+            | BinOp::Compose => 5,
+            BinOp::Pow => 7,
+            _ => 3,
+        },
+        ExprAst::BigOp { .. } => 4,
+        ExprAst::If { .. } => 0,
+        ExprAst::Unary { .. } => 6,
+        ExprAst::Number { unit: Some(_), .. } => 5,
+        _ => 9,
+    }
+}
+
+/// An operator between its operands, with the spaces around it.
+fn operator(op: BinOp) -> &'static str {
+    match op {
+        BinOp::Or => " ∨ ",
+        BinOp::And => " ∧ ",
+        BinOp::Eq => " = ",
+        BinOp::Le => " ≤ ",
+        BinOp::Ge => " ≥ ",
+        BinOp::PsdGe => " ⪰ ",
+        BinOp::PsdLe => " ⪯ ",
+        BinOp::In => " ∈ ",
+        BinOp::NotIn => " ∉ ",
+        BinOp::Lt => " < ",
+        BinOp::Gt => " > ",
+        BinOp::Ne => " ≠ ",
+        BinOp::Add => " + ",
+        BinOp::Sub => " − ",
+        BinOp::Mul => " ",
+        BinOp::Div => " / ",
+        BinOp::Solve => " \\ ",
+        BinOp::Dot => " · ",
+        BinOp::Cross => " × ",
+        BinOp::Outer => " ⊗ ",
+        BinOp::Hadamard => " ⊙ ",
+        BinOp::Conv => " ∗ ",
+        BinOp::Pow => "^",
+        BinOp::Union => " ∪ ",
+        BinOp::Inter => " ∩ ",
+        BinOp::SetDiff => " ∖ ",
+        BinOp::Compose => " ∘ ",
     }
 }
 

@@ -2,7 +2,7 @@
 
 use crate::ast::*;
 use crate::catalog::resolve_named_or_homonymous;
-use crate::diag::{Diagnostic, codes, text};
+use crate::diag::{Diagnostic, Text, codes, text};
 use crate::types::{Dim, MathType, check_matmul, units_compatible};
 use crate::vocab::Vocabulary;
 use std::collections::HashMap;
@@ -13,6 +13,8 @@ pub struct Scope {
     pub sets: HashMap<String, (bool, Vec<String>)>,
     /// An objective without subscript (M012): its undeclared symbols are those unknowns, not further errors.
     pub unknowns_missing: bool,
+    /// The line each name is declared at, for the notes of a juxtaposition (Language.md 6.2).
+    pub lines: HashMap<String, u32>,
 }
 
 pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diagnostic> {
@@ -67,10 +69,15 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
             for d in decls {
                 match d {
                     DeclAst::Domain {
-                        names, domain, unit, ..
+                        names,
+                        domain,
+                        unit,
+                        span,
+                        ..
                     } => {
                         let ty = domain_to_type(domain, unit.clone(), scope);
                         for n in names {
+                            scope.lines.insert(n.clone(), span.line);
                             scope.symbols.insert(n.clone(), ty.clone());
                         }
                     }
@@ -79,7 +86,8 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                             scope.symbols.insert(n.clone(), MathType::Unknown);
                         }
                     }
-                    DeclAst::Value { name, expr, .. } => {
+                    DeclAst::Value { name, expr, span } => {
+                        scope.lines.insert(name.clone(), span.line);
                         if name.starts_with('∂') {
                             collect_patch_idents(expr, scope);
                             scope.symbols.insert(name.clone(), MathType::Unknown);
@@ -157,9 +165,10 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                 ),
             )),
         },
-        StmtAst::Define { lhs, expr, .. } => {
+        StmtAst::Define { lhs, expr, span, .. } => {
             match lhs {
                 DefineLhs::Function { name, args } => {
+                    scope.lines.insert(name.clone(), span.line);
                     for a in args {
                         scope
                             .symbols
@@ -171,6 +180,7 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                 DefineLhs::Single(s) => {
                     let ty = infer_expr(expr, scope, file, vocab, diags);
                     scope.symbols.insert(s.clone(), ty.clone());
+                    scope.lines.insert(s.clone(), span.line);
                     let base = crate::catalog::homonymy_base(s);
                     if base != *s {
                         scope.symbols.insert(base, ty);
@@ -199,6 +209,7 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                 let ty = domain_to_type(&u.domain, None, scope);
                 for n in &u.names {
                     scope.symbols.insert(n.clone(), ty.clone());
+                    scope.lines.insert(n.clone(), u.span.line);
                 }
             }
             infer_expr(expr, scope, file, vocab, diags);
@@ -249,8 +260,9 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                 }
             }
         }
-        StmtAst::Opaque { name, .. } => {
+        StmtAst::Opaque { name, span, .. } => {
             scope.symbols.insert(name.clone(), MathType::Function);
+            scope.lines.insert(name.clone(), span.line);
         }
     }
 }
@@ -300,6 +312,92 @@ fn transposed(ty: MathType) -> MathType {
     }
 }
 
+/// `x (W)` and `x (W)ᵀ` with `x` a declared value: the parser reads an application, the language a product, the
+/// postfix on the factor in parentheses (section 5).
+fn as_product(expr: &ExprAst, scope: &Scope, vocab: &dyn Vocabulary) -> Option<(String, ExprAst)> {
+    if let ExprAst::Postfix { op, expr, span } = expr {
+        let (name, product) = as_product(expr, scope, vocab)?;
+        let ExprAst::Binary { left, right, .. } = product else {
+            return None;
+        };
+        let right = Box::new(ExprAst::Postfix {
+            op: *op,
+            expr: right,
+            span: *span,
+        });
+        let product = ExprAst::Binary {
+            op: BinOp::Mul,
+            left,
+            right,
+            span: *span,
+        };
+        return Some((name, product));
+    }
+    let ExprAst::Call {
+        callee,
+        subscript,
+        data_args,
+        role_args,
+        span,
+    } = expr
+    else {
+        return None;
+    };
+    let [only] = data_args.as_slice() else { return None };
+    if !role_args.is_empty() || only.name.is_some() || vocab.transformation(callee).is_some() {
+        return None;
+    }
+    let name = match subscript {
+        Some(s) => format!("{callee}_{s}"),
+        None => callee.clone(),
+    };
+    let value = matches!(
+        scope.symbols.get(&name),
+        Some(MathType::Scalar { .. } | MathType::Vector { .. } | MathType::Matrix { .. } | MathType::Tensor { .. })
+    );
+    value.then(|| {
+        let product = ExprAst::Binary {
+            op: BinOp::Mul,
+            left: Box::new(ExprAst::Ident {
+                name: name.clone(),
+                span: *span,
+            }),
+            right: Box::new(only.value.clone()),
+            span: *span,
+        };
+        (name, product)
+    })
+}
+
+/// A factor in the notes of a juxtaposition: its text, its shape and the line of its declaration.
+fn factor(e: &ExprAst, ty: &MathType, scope: &Scope) -> Text {
+    let expr = crate::lower::print_expr(e);
+    let shape = crate::types::shape_str(ty);
+    match scope.lines.get(&expr) {
+        Some(line) => text!("`${expr}` (${shape}, declared at line ${line})", expr, shape, line),
+        None => text!("`${expr}` (${shape})", expr, shape),
+    }
+}
+
+/// Why two factors side by side are a matrix product, and the product of their elements when there is one
+/// (Language.md 6.2).
+fn matrix_notes(left: (&ExprAst, &MathType), right: (&ExprAst, &MathType), scope: &Scope) -> Vec<Text> {
+    let mut notes = vec![text!(
+        "read as a matrix product: ${left} and ${right}",
+        left = @factor(left.0, left.1, scope),
+        right = @factor(right.0, right.1, scope),
+    )];
+    if crate::types::shape_str(left.1) == crate::types::shape_str(right.1) {
+        let product = format!(
+            "{} ⊙ {}",
+            crate::lower::print_expr(left.0),
+            crate::lower::print_expr(right.0)
+        );
+        notes.push(text!("for the product of the elements write `${product}`", product));
+    }
+    notes
+}
+
 fn infer_expr(
     expr: &ExprAst,
     scope: &Scope,
@@ -307,6 +405,27 @@ fn infer_expr(
     vocab: &dyn Vocabulary,
     diags: &mut Vec<Diagnostic>,
 ) -> MathType {
+    if let Some((name, product)) = as_product(expr, scope, vocab) {
+        let before = diags.len();
+        let ty = infer_expr(&product, scope, file, vocab, diags);
+        for d in diags[before..].iter_mut().filter(|d| d.notes.is_empty()) {
+            d.notes = match scope.lines.get(&name) {
+                Some(line) => vec![
+                    text!(
+                        "read as a product: `${name}` is the value declared at line ${line}, not a function",
+                        name,
+                        line
+                    ),
+                    text!(
+                        "for a function write `${name}(…) ≔ …` in the place of its declaration",
+                        name
+                    ),
+                ],
+                None => vec![text!("read as a product: `${name}` is a value, not a function", name)],
+            };
+        }
+        return ty;
+    }
     match expr {
         ExprAst::Number { unit, .. } => MathType::Scalar { unit: unit.clone() },
         ExprAst::StringLit { .. } => MathType::Unknown,
@@ -393,8 +512,20 @@ fn infer_expr(
             span,
             ..
         } => {
+            let before = diags.len();
             for a in data_args {
                 infer_expr(&a.value, scope, file, vocab, diags);
+            }
+            if scope.symbols.get(callee) == Some(&MathType::Function)
+                && let Some(line) = scope.lines.get(callee)
+            {
+                for d in diags[before..].iter_mut().filter(|d| d.notes.is_empty()) {
+                    d.notes = vec![text!(
+                        "read as the value of `${name}`, the function declared at line ${line}",
+                        name = callee,
+                        line
+                    )];
+                }
             }
             // If callee is a declared function (e.g. x(t), f(x)), skip catalog role check
             if scope.symbols.get(callee) == Some(&MathType::Function) {
@@ -435,7 +566,8 @@ fn infer_expr(
                 BinOp::Mul => match check_matmul(&lt, &rt) {
                     Ok(t) => t,
                     Err(msg) => {
-                        diags.push(Diagnostic::new(codes::SHAPE_MISMATCH, file, *span, msg));
+                        let notes = matrix_notes((left.as_ref(), &lt), (right.as_ref(), &rt), scope);
+                        diags.push(Diagnostic::new(codes::SHAPE_MISMATCH, file, *span, msg).with_notes(notes));
                         MathType::Unknown
                     }
                 },
@@ -489,6 +621,7 @@ fn infer_expr(
                 symbols: scope.symbols.clone(),
                 sets: scope.sets.clone(),
                 unknowns_missing: scope.unknowns_missing,
+                lines: scope.lines.clone(),
             };
             for v in std::iter::once(var).chain(tuple).filter(|v| !v.is_empty()) {
                 inner.symbols.insert(v.clone(), MathType::Scalar { unit: None });

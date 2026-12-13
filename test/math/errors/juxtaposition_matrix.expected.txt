@@ -1,0 +1,16 @@
+M004 4:9 incompatible shapes for matrix product: (2x3) * (2x3)
+  read as a matrix product: `A` (2×3, declared at line 2) and `C` (2×3, declared at line 3)
+  for the product of the elements write `A ⊙ C`
+M004 5:9 incompatible shapes for matrix product: (2x3) * (2x2)
+  read as a matrix product: `A` (2×3, declared at line 2) and `B` (2×2, declared at line 2)
+M004 6:14 incompatible shapes for matrix product: (2x3) * (2x3)
+  read as a matrix product: `A Cᵀ A` (2×3) and `C` (2×3, declared at line 3)
+  for the product of the elements write `A Cᵀ A ⊙ C`
+M004 7:9 incompatible shapes for vector-matrix product: (3) * (2x3)
+  read as a matrix product: `v` (3, declared at line 2) and `A` (2×3, declared at line 2)
+M004 8:7 incompatible shapes for matrix product: (2x3) * (2x2)
+  read as a matrix product: `A` (2×3, declared at line 2) and `B` (2×2, declared at line 2)
+M004 9:9 incompatible shapes for the product of two vectors: (3) * (2)
+  read as a matrix product: `v` (3, declared at line 2) and `w` (2, declared at line 2)
+M004 10:9 incompatible shapes for the product of two vectors: (3) * (2)
+  read as a matrix product: `v` (3, declared at line 2) and `w` (2, declared at line 2)

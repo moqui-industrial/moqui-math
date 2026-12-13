@@ -17,8 +17,8 @@
         <implements service="moqui.math.MathServices.define#MathSourceParameters"/>
         <out-parameters>
             <parameter name="diagnostics" type="List"><description>Every diagnostic of the text, each a map with code
-                (M0xx, Language.md 6), file, line, col and message, the message in the user's locale (Language.md
-                6.1).</description></parameter>
+                (M0xx, Language.md 6), file, line, col, message and notes, the list of the lines that explain it
+                (Language.md 6.2), the texts in the user's locale (6.1).</description></parameter>
             <parameter name="valid" type="Boolean"><description>True when there is no diagnostic.</description></parameter>
         </out-parameters>
     </service>

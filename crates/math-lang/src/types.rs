@@ -1,5 +1,6 @@
 //! Type, shape, domain, and SI unit checking for `.math`.
 
+use crate::diag::{Text, text};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,8 +45,18 @@ fn normalize_unit(u: &str) -> &str {
     u.trim()
 }
 
+/// The shape of a type as a message writes it: `2×3`, `3`; `1` for a scalar.
+pub fn shape_str(ty: &MathType) -> String {
+    match ty {
+        MathType::Vector { len, .. } => dim_str(len),
+        MathType::Matrix { rows, cols, .. } => format!("{}×{}", dim_str(rows), dim_str(cols)),
+        MathType::Tensor { dims } => dims.iter().map(dim_str).collect::<Vec<_>>().join("×"),
+        _ => "1".to_string(),
+    }
+}
+
 /// Checks matrix multiplication shape compatibility `(m x k) * (k' x n)`.
-pub fn check_matmul(lhs: &MathType, rhs: &MathType) -> Result<MathType, String> {
+pub fn check_matmul(lhs: &MathType, rhs: &MathType) -> Result<MathType, Text> {
     match (lhs, rhs) {
         (
             MathType::Matrix {
@@ -62,12 +73,12 @@ pub fn check_matmul(lhs: &MathType, rhs: &MathType) -> Result<MathType, String> 
             if let (Dim::Known(k1), Dim::Known(k2)) = (c1, r2)
                 && k1 != k2
             {
-                return Err(format!(
-                    "incompatible shapes for matrix product: ({}x{}) * ({}x{})",
-                    dim_str(r1),
-                    k1,
-                    k2,
-                    dim_str(c2)
+                return Err(text!(
+                    "incompatible shapes for matrix product: (${rows}x${cols}) * (${rows2}x${cols2})",
+                    rows = dim_str(r1),
+                    cols = k1,
+                    rows2 = k2,
+                    cols2 = dim_str(c2)
                 ));
             }
             Ok(MathType::Matrix {
@@ -80,11 +91,11 @@ pub fn check_matmul(lhs: &MathType, rhs: &MathType) -> Result<MathType, String> 
             if let (Dim::Known(c), Dim::Known(l)) = (cols, len)
                 && c != l
             {
-                return Err(format!(
-                    "incompatible shapes for matrix-vector product: ({}x{}) * ({})",
-                    dim_str(rows),
-                    c,
-                    l
+                return Err(text!(
+                    "incompatible shapes for matrix-vector product: (${rows}x${cols}) * (${length})",
+                    rows = dim_str(rows),
+                    cols = c,
+                    length = l
                 ));
             }
             Ok(MathType::Vector {
@@ -96,15 +107,30 @@ pub fn check_matmul(lhs: &MathType, rhs: &MathType) -> Result<MathType, String> 
             if let (Dim::Known(l), Dim::Known(r)) = (len, rows)
                 && l != r
             {
-                return Err(format!(
-                    "incompatible shapes for vector-matrix product: ({}) * ({}x{})",
-                    l,
-                    r,
-                    dim_str(cols)
+                return Err(text!(
+                    "incompatible shapes for vector-matrix product: (${length}) * (${rows}x${cols})",
+                    length = l,
+                    rows = r,
+                    cols = dim_str(cols)
                 ));
             }
             Ok(MathType::Vector {
                 len: cols.clone(),
+                unit: u1.clone().or_else(|| u2.clone()),
+            })
+        }
+        // the scalar product of two vectors
+        (MathType::Vector { len: l1, unit: u1 }, MathType::Vector { len: l2, unit: u2 }) => {
+            if let (Dim::Known(a), Dim::Known(b)) = (l1, l2)
+                && a != b
+            {
+                return Err(text!(
+                    "incompatible shapes for the product of two vectors: (${length}) * (${length2})",
+                    length = a,
+                    length2 = b
+                ));
+            }
+            Ok(MathType::Scalar {
                 unit: u1.clone().or_else(|| u2.clone()),
             })
         }

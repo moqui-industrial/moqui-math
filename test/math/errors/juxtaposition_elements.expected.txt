@@ -1,0 +1,4 @@
+M030 3:3 TtTensorMul takes numbers, not a boolean: `𝟙(m)` is the number of a boolean `m`
+  read as the product of the elements of `s` and `v > 0`
+M016 4:3 unknown operation `h`
+  read as a function or an operation: no value, function or operation of the catalog is named `h`

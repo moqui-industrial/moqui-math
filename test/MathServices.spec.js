@@ -31,6 +31,31 @@ feature("check#Math, translate#Math, load#Math, and get#ProviderStatus succeed f
     }
 })
 
+// Language.md 6.2
+feature("an error of a juxtaposition says how it was read: notes of check#Math, in parentheses in a service error", {
+    when() {
+        login("john.doe")
+        const text = "definition D : LinearAlgebra, Inference\n  let A ∈ ℝ^{2×3},  x ∈ ℝ\n  M ≔ A A\n  y ≔ x(q)\n"
+        const chk = call("moqui.math.MathServices.check#Math", { text })
+        let err = null
+        try {
+            call("moqui.math.MathServices.translate#Math", { text })
+        } catch (e) {
+            err = String(e)
+            ec.message.clearErrors()
+        }
+        return { d: chk.diagnostics, err }
+    },
+    then({ d, err }) {
+        d.length == 2
+        d[0].code == "M004"
+        d[0].notes[0] == "read as a matrix product: `A` (2×3, declared at line 2) and `A` (2×3, declared at line 2)"
+        d[0].notes[1] == "for the product of the elements write `A ⊙ A`"
+        d[1].notes[0] == "read as a product: `x` is the value declared at line 2, not a function"
+        err.includes("M004 3:9 incompatible shapes for matrix product: (2x3) * (2x3) (read as a matrix product:")
+    }
+})
+
 feature("services reject callers without MATH_MODEL_RUN and reject path traversal", {
     when() {
         login("joe@public.com")

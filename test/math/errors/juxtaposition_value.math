@@ -1,0 +1,6 @@
+definition D "x(q) with x a value is a product" : LinearAlgebra, Inference
+  let x ∈ ℝ,  v ∈ ℝ^3
+  f(x) ≔ x² + 1
+  a ≔ x(q)
+  b ≔ 2 v(q + 1)
+  c ≔ f(q)
