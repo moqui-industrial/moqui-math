@@ -116,7 +116,7 @@ pub fn read_safetensors(bytes: &[u8]) -> Result<HashMap<String, TensorData>, Str
         return Err("truncated safetensors header".into());
     }
     let header_len = u64::from_le_bytes(bytes[0..8].try_into().unwrap()) as usize;
-    let base = 8 + header_len;
+    let base = 8usize.checked_add(header_len).ok_or("truncated safetensors metadata")?;
     if bytes.len() < base {
         return Err("truncated safetensors metadata".into());
     }
@@ -148,7 +148,7 @@ pub fn read_safetensors(bytes: &[u8]) -> Result<HashMap<String, TensorData>, Str
         let start = offsets.first().and_then(|v| v.as_u64()).unwrap_or(0) as usize;
         let end = offsets.get(1).and_then(|v| v.as_u64()).unwrap_or(0) as usize;
         let raw = bytes
-            .get(base + start..base + end)
+            .get(base.saturating_add(start)..base.saturating_add(end))
             .ok_or_else(|| format!("out-of-bounds safetensors slice for `{name}`"))?;
         let descr = match dtype {
             "F64" => "<f8",
@@ -198,7 +198,7 @@ fn safetensors_entry<'b>(bytes: &'b [u8], name: &str) -> Result<Option<(String, 
     let start = offsets.first().and_then(|v| v.as_u64()).unwrap_or(0) as usize;
     let end = offsets.get(1).and_then(|v| v.as_u64()).unwrap_or(0) as usize;
     let raw = bytes
-        .get(base + start..base + end)
+        .get(base.saturating_add(start)..base.saturating_add(end))
         .ok_or_else(|| format!("out-of-bounds safetensors slice for `{name}`"))?;
     Ok(Some((dtype.to_string(), shape, raw)))
 }
@@ -439,6 +439,31 @@ mod tests {
             for (a, b) in w_f32.data.iter().zip(exp.data.iter()) {
                 assert!((a - b).abs() < 1e-6);
             }
+        }
+    }
+
+    /// A file with the header `header` of the stated length and 16 bytes of data.
+    fn safetensors(header: &str, length: u64) -> Vec<u8> {
+        [&length.to_le_bytes()[..], header.as_bytes(), &[0; 16]].concat()
+    }
+
+    #[test]
+    fn a_broken_safetensors_file_is_refused() {
+        let of = |dtype: &str, offsets: &str| {
+            let h = format!(r#"{{"w":{{"dtype":"{dtype}","shape":[2],"data_offsets":{offsets}}}}}"#);
+            safetensors(&h, h.len() as u64)
+        };
+        let error = |bytes: &[u8], name: &str| {
+            assert!(read_safetensors(bytes).is_err() || name != "w");
+            read_safetensors_tensor(bytes, name).unwrap_err()
+        };
+        assert_eq!(read_safetensors_tensor(&of("I64", "[0,16]"), "w").unwrap().data, [0.0, 0.0]);
+        assert!(error(&of("I64", "[0,16]"), "missing").contains("`missing`"));
+        assert!(error(&of("U8", "[0,2]"), "w").contains("dtype `U8`"));
+        assert!(error(&of("I64", "[0,64]"), "w").contains("out-of-bounds"));
+        assert!(error(&of("I64", "[18446744073709551615,18446744073709551615]"), "w").contains("out-of-bounds"));
+        for length in [1 << 40, u64::MAX] {
+            assert!(error(&safetensors("{}", length), "w").contains("truncated"));
         }
     }
 

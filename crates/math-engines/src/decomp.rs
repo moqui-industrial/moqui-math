@@ -68,6 +68,7 @@ pub fn scaled_dot_product_attention(
     k: &TensorData,
     v: &TensorData,
     mask: Option<&TensorData>,
+    scale: Option<f64>,
     depth: usize,
 ) -> Result<TensorData, String> {
     if depth > MAX_DECOMP_DEPTH {
@@ -107,7 +108,7 @@ pub fn scaled_dot_product_attention(
                 (Some(m), false) => Some(m.clone()),
                 (None, _) => None,
             };
-            let out = scaled_dot_product_attention(&part(q, b)?, &part(k, b)?, &part(v, b)?, m.as_ref(), depth + 1)?;
+            let out = scaled_dot_product_attention(&part(q, b)?, &part(k, b)?, &part(v, b)?, m.as_ref(), scale, depth + 1)?;
             last = out.shape;
             data.extend(out.data);
         }
@@ -124,9 +125,9 @@ pub fn scaled_dot_product_attention(
     }
     let k_t = TensorData::new(vec![dk, sk], kt)?;
     let mut scores = matmul_2d(q, &k_t)?;
-    let scale = (dk as f64).sqrt();
+    let root = (dk as f64).sqrt();
     for s in &mut scores.data {
-        *s /= scale;
+        *s = scale.map_or_else(|| *s / root, |f| *s * f);
     }
     if let Some(m) = mask {
         scores = binary_broadcast(&scores, m, |a, b| a + b)?;
@@ -216,7 +217,7 @@ pub fn multi_head_attention(
     for n in 0..b {
         for h in 0..heads {
             let a =
-                scaled_dot_product_attention(&head(&q, n, h)?, &head(&k, n, h)?, &head(&v, n, h)?, mask, depth + 1)?;
+                scaled_dot_product_attention(&head(&q, n, h)?, &head(&k, n, h)?, &head(&v, n, h)?, mask, None, depth + 1)?;
             for i in 0..t {
                 let row = (n * t + i) * d + h * dk;
                 joined[row..row + dk].copy_from_slice(&a.data[i * dk..(i + 1) * dk]);

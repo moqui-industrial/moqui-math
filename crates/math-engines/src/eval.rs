@@ -4324,6 +4324,17 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
             "TtTensorSilu" => Ok(crate::tensor::silu(&x)),
             "TtTensorSigmoid" => Ok(crate::tensor::sigmoid(&x)),
+            "TtLayerNorm"
+                if (kernel.is_some() || bias.is_some()) && self.param(ops, "LayerNormAffine")? == Some(0.0) =>
+            {
+                return Err(MathError::at(
+                    text!(
+                        "${operation}: a gain or a bias with elementwiseAffine = 0",
+                        operation = ttype
+                    ),
+                    id,
+                ));
+            }
             "TtLayerNorm" => crate::decomp::layer_norm(&x, kernel.as_ref(), bias.as_ref(), eps("LayerNormEpsilon")?, 0),
             "TtRMSNorm" => crate::decomp::rms_norm(&x, kernel.as_ref(), eps("RmsNormEpsilon")?, 0),
             _ => {
@@ -4348,7 +4359,14 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                         id,
                     )
                 })?;
-                crate::decomp::scaled_dot_product_attention(&q, &k, &v, by_role.get("TotMaskTensor"), 0)
+                crate::decomp::scaled_dot_product_attention(
+                    &q,
+                    &k,
+                    &v,
+                    by_role.get("TotMaskTensor"),
+                    self.param(ops, "AttentionScale")?,
+                    0,
+                )
             }
         };
         out.map(|t| Tens::from_f64(&t)).map_err(|m| {

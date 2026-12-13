@@ -160,8 +160,15 @@ model gelu_forms ≔ GeluForms solved by Direct
     let c = (2.0 / std::f64::consts::PI).sqrt();
     for (i, v) in x.data.iter().enumerate() {
         let tanh = 0.5 * v * (1.0 + (c * (v + 0.044715 * v.powi(3))).tanh());
-        assert!((out["t"].data[i] - tanh).abs() < 1e-12, "tanh form at {v}: {}", out["t"].data[i]);
-        assert!((out["g"].data[i] - out["t"].data[i]).abs() > 1e-6 || v.abs() > 3.5, "exact form at {v}");
+        assert!(
+            (out["t"].data[i] - tanh).abs() < 1e-12,
+            "tanh form at {v}: {}",
+            out["t"].data[i]
+        );
+        assert!(
+            (out["g"].data[i] - out["t"].data[i]).abs() > 1e-6 || v.abs() > 3.5,
+            "exact form at {v}"
+        );
     }
 }
 
@@ -196,7 +203,10 @@ model heads ≔ Heads solved by Direct
         }
     }
     assert_eq!(out["p"].data, expected);
-    assert_eq!(out["z"].data, x.data, "the permutation back and the reshape give x again");
+    assert_eq!(
+        out["z"].data, x.data,
+        "the permutation back and the reshape give x again"
+    );
     // rows 2..3, columns 3..4 (1-based, both included)
     assert_eq!(out["s"].shape, vec![2, 2, 2]);
     assert_eq!(out["s"].data, vec![6.0, 7.0, 10.0, 11.0, 18.0, 19.0, 22.0, 23.0]);
@@ -219,4 +229,105 @@ model juxtaposed ≔ Juxtaposed solved by Direct
     let out = run(src, vec![("x", x), ("W", w)], &["p", "q"]);
     assert_eq!(out["p"].shape, vec![2, 4]);
     assert_eq!(out["p"].data, out["q"].data);
+}
+
+const DECODER_OPERATIONS: &str =
+    "definition DecoderOperations \"Operations of the decoders\" : DeepLearningModel, Inference
+
+  let B = 2,  T = 6,  D = 16,  H = 2,  d = 8,  F = 24
+  let x ∈ ℝ^{B×T×D},  q ∈ ℝ^{B×H×T×d}
+  let γ, γ₁, β₁ ∈ ℝ^D,  W₁, W₃ ∈ ℝ^{F×D}
+
+  s₁ ≔ x[:, :, 1:6]
+  s₂ ≔ x[:, :, 7:16]
+  c ≔ cat(s₂, s₁; dim = 3)
+  n ≔ −x
+  m ≔ RMSNorm(x; γ, eps = 10⁻⁶)
+  m₁ ≔ RMSNorm(x; γ, eps = 0.25)
+  l ≔ LN(x; γ₁, β₁, eps = 0.5)
+  l₁ ≔ LN(x; γ₁, β₁)
+  g ≔ SiLU(x W₁ᵀ) ⊙ (x W₃ᵀ)
+  p ≔ x³
+  z ≔ softmax(x; dim = 2)
+  μ ≔ mean(x; dim = 1, keepdim = 1)
+  a ≔ Attention(q; K = q, V = q, scale = 0.3)
+
+model decoder_operations ≔ DecoderOperations solved by Direct
+";
+
+/// Each operation against PyTorch, its settings far from their defaults (groovy-math's `decoder_ops`); `W[ids]` runs in
+/// LibTorch only (`test/acceptance/MathDecoders.spec.js`).
+#[test]
+fn the_operations_of_the_decoders_match_pytorch_with_their_declared_settings() {
+    let op = |name: &str| npy("decoder_ops", &format!("ops/{name}.npy"));
+    let expected = [
+        ("s₁", "split_first"),
+        ("s₂", "split_second"),
+        ("c", "concat_swapped"),
+        ("n", "neg"),
+        ("m", "rms_norm"),
+        ("m₁", "rms_far_eps"),
+        ("l", "ln_far_eps"),
+        ("g", "swiglu"),
+        ("p", "pow3"),
+        ("z", "softmax_dim1"),
+        ("μ", "mean_dim0"),
+        ("a", "sdpa_scale03"),
+    ];
+    let names: Vec<&str> = expected.iter().map(|(n, _)| *n).chain(["l₁"]).collect();
+    let out = run(
+        DECODER_OPERATIONS,
+        vec![
+            ("x", op("x")),
+            ("q", op("rope_x")),
+            ("γ", op("rms_w")),
+            ("γ₁", op("ln_far_w")),
+            ("β₁", op("ln_far_b")),
+            ("W₁", op("swiglu_w1")),
+            ("W₃", op("swiglu_w3")),
+        ],
+        &names,
+    );
+    // the goldens are in float32: 1e-5
+    for (name, golden) in expected {
+        let golden_values = op(golden);
+        assert_eq!(out[name].data.len(), golden_values.data.len(), "{golden}");
+        let worst = out[name]
+            .data
+            .iter()
+            .zip(&golden_values.data)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f64::max);
+        assert!(worst < 1e-5, "{golden}: largest difference {worst:e}");
+    }
+    // the setting matters: with the default ε the result is another one
+    let far = op("ln_far_eps");
+    assert!(out["l₁"].data.iter().zip(&far.data).any(|(a, b)| (a - b).abs() > 1e-2));
+}
+
+#[test]
+fn a_layer_norm_without_gain_and_bias_refuses_one() {
+    let src = |call: &str| {
+        format!(
+            "definition Norms \"LN\" : DeepLearningModel, Inference\n  let x, γ ∈ ℝ^{{4}}\n  y ≔ {call}\nmodel norms ≔ Norms solved by Direct\n"
+        )
+    };
+    let x = || TensorData::new(vec![4], vec![1.0, 2.0, 3.0, 6.0]).unwrap();
+    let plain = run(&src("LN(x; elementwiseAffine = 0)"), vec![("x", x())], &["y"]);
+    assert_parity("LN", &plain["y"], &run(&src("LN(x)"), vec![("x", x())], &["y"])["y"]);
+    let ir = ir_of(&src("LN(x; γ, elementwiseAffine = 0)"));
+    let req = PlanRequest {
+        outputs: vec!["y".into()],
+        defaults: defaults(),
+        ..Default::default()
+    };
+    let mut given = Inputs::default();
+    given.tensors.insert("x".into(), x());
+    given.tensors.insert("γ".into(), x());
+    let refused = ReferenceProvider
+        .compile(&ir, &req)
+        .unwrap()
+        .execute(&given, &RunBudget::new(60, 1 << 30))
+        .unwrap_err();
+    assert!(refused.message.contains("with elementwiseAffine = 0"), "{refused}");
 }

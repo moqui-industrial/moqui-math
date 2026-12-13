@@ -1679,6 +1679,9 @@ impl<'v, 'a> TorchEval<'v, 'a> {
         };
         match op {
             "TtLayerNorm" => {
+                if (kernel.is_some() || bias.is_some()) && self.param(ops, "LayerNormAffine")? == Some(0.0) {
+                    return Err(failed("a gain or a bias with elementwiseAffine = 0".into()));
+                }
                 let eps = self.setting(ops, id, op, "LayerNormEpsilon")?;
                 let last = *x
                     .size()
@@ -1728,7 +1731,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                         return Err(failed(format!("SDPA: a mask of shape {sm:?} for Q of shape {sq:?}")));
                     }
                 }
-                attention(&q, &k, &v, by_role.get("TotMaskTensor")).map_err(lt)
+                attention(&q, &k, &v, by_role.get("TotMaskTensor"), self.param(ops, "AttentionScale")?).map_err(lt)
             }
             "TtMultiHeadAttention" => {
                 let biases: Vec<Tensor> = ["TotQueryBias", "TotKeyBias", "TotValueBias", "TotOutputBias"]
@@ -1769,7 +1772,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 let q = split(linear(&x, &wq, bias(0)).map_err(lt)?).map_err(lt)?;
                 let k = split(linear(&x, &wk, bias(1)).map_err(lt)?).map_err(lt)?;
                 let v = split(linear(&x, &wv, bias(2)).map_err(lt)?).map_err(lt)?;
-                let joined = attention(&q, &k, &v, by_role.get("TotMaskTensor"))
+                let joined = attention(&q, &k, &v, by_role.get("TotMaskTensor"), None)
                     .and_then(|a| a.f_transpose(1, 2)?.f_contiguous()?.f_reshape([b, t, d].as_slice()))
                     .map_err(lt)?;
                 linear(&joined, &wo, bias(3)).map_err(lt)
@@ -1826,9 +1829,19 @@ fn linear(x: &Tensor, w: &Tensor, b: Option<&Tensor>) -> Result<Tensor, TchError
 }
 
 /// `softmax(Q Kᵀ / √d_k + mask) V` over the last two axes.
-fn attention(q: &Tensor, k: &Tensor, v: &Tensor, mask: Option<&Tensor>) -> Result<Tensor, TchError> {
+fn attention(
+    q: &Tensor,
+    k: &Tensor,
+    v: &Tensor,
+    mask: Option<&Tensor>,
+    scale: Option<f64>,
+) -> Result<Tensor, TchError> {
     let dk = *k.size().last().unwrap_or(&1) as f64;
-    let mut scores = q.f_matmul(&k.f_transpose(-2, -1)?)?.f_div_scalar(dk.sqrt())?;
+    let products = q.f_matmul(&k.f_transpose(-2, -1)?)?;
+    let mut scores = match scale {
+        Some(f) => products.f_mul_scalar(f)?,
+        None => products.f_div_scalar(dk.sqrt())?,
+    };
     if let Some(m) = mask {
         scores = scores.f_add(m)?;
     }
@@ -2059,6 +2072,7 @@ model ops ≔ TensorOps solved by Direct
   r ≔ Σ_{j∈J} a_{ij}
   e ≔ u_{second}
   z ≔ Attention(Q; K, V)
+  z₁ ≔ Attention(Q; K, V, scale = 0.3)
 
 model indexed ≔ IndexedOps solved by Direct
   where I = {p, q},  J = {first, second, third}

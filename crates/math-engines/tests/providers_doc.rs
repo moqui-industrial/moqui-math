@@ -56,6 +56,62 @@ fn every_engine_documents_exactly_its_capabilities() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
+/// The value of `name` in an XML start tag.
+fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    tag.split_once(&format!(" {name}=\""))?.1.split('"').next()
+}
+
+/// A setting of an operation that no code reads would be ignored in silence, as `AttentionScale` once was: each
+/// `ParameterDef` of the seed is named in the sources of the engines that run its operation.
+#[test]
+fn every_parameter_of_an_operation_is_read_by_the_engines_that_run_it() {
+    let component = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |paths: &[&str]| -> String {
+        let text = |p: &&str| std::fs::read_to_string(component.join(p)).unwrap_or_else(|e| panic!("{p}: {e}"));
+        paths.iter().map(text).collect()
+    };
+    let seed = read(&["data/MathData.xml"]);
+    let tags = |entity: &str| -> Vec<String> {
+        let open = format!("<{entity} ");
+        seed.split(&open)
+            .skip(1)
+            .map(|t| format!(" {}", t.split('>').next().unwrap_or(t)).replace('\n', " "))
+            .collect()
+    };
+    // the class of an operation's parameters -> the operation
+    let classes: std::collections::HashMap<String, String> = tags("moqui.basic.Enumeration")
+        .iter()
+        .filter_map(|t| {
+            Some((
+                attribute(t, "enumId")?.to_string(),
+                attribute(t, "relatedEnumId")?.to_string(),
+            ))
+        })
+        .filter(|(c, o)| c.starts_with("Pc") && o.starts_with("Tt"))
+        .collect();
+    assert!(classes.len() > 30, "{} classes", classes.len());
+    let server = read(&[
+        "crates/math-engines/src/eval.rs",
+        "crates/math-engines/src/faer_provider.rs",
+        "crates/math-engines/src/pumpkin_provider.rs",
+        "crates/math-engines/src/ode_provider.rs",
+    ]);
+    let worker = read(&["worker/src/libtorch.rs", "worker/src/onnx.rs"]);
+    let mut unread = Vec::new();
+    for def in tags("moqui.math.ParameterDef") {
+        let (Some(id), Some(class)) = (attribute(&def, "parameterDefId"), attribute(&def, "classEnumId")) else {
+            continue;
+        };
+        let Some(operation) = classes.get(class) else { continue };
+        for (engines, source) in [("server", &server), ("worker", &worker)] {
+            if source.contains(&format!("\"{operation}\"")) && !source.contains(&format!("\"{id}\"")) {
+                unread.push(format!("{id} of {operation}, {engines}"));
+            }
+        }
+    }
+    assert!(unread.is_empty(), "{unread:?}");
+}
+
 #[test]
 #[ignore]
 fn print_capabilities() {
