@@ -1018,16 +1018,26 @@ impl<'a> ModelView<'a> {
             && self.operands(id).iter().any(|o| o.role == "TotVariable" && of(o))
     }
 
-    /// Whether `symbol` is a function with a variable that has no value in this run (Language.md 8.11).
-    pub fn is_open_function(&self, symbol: &str) -> bool {
-        let function = records(self.ir, "moqui.math.ApproximatedFunction")
+    /// The transformation that computes a function `f(x) ≔ …` of the definition (Language.md 8.4).
+    pub fn function_rule(&self, symbol: &str) -> Option<String> {
+        records(self.ir, "moqui.math.ApproximatedFunction")
             .filter(|(_, a)| a.get("name").map(String::as_str) == Some(symbol))
             .find_map(|(id, a)| {
                 a.get("modeledTransformationId")
                     .filter(|_| id.starts_with(&self.def_id))
-            });
-        function.is_some_and(|t| {
-            self.reads(t).iter().any(|r| {
+            })
+            .cloned()
+    }
+
+    /// What the caller gives for a symbol in this run.
+    pub fn given(&self, symbol: &str) -> Option<&TensorData> {
+        self.inputs.get(symbol)
+    }
+
+    /// Whether `symbol` is a function with a variable that has no value in this run (Language.md 8.11).
+    pub fn is_open_function(&self, symbol: &str) -> bool {
+        self.function_rule(symbol).is_some_and(|t| {
+            self.reads(&t).iter().any(|r| {
                 self.symbol_of_record(r).is_some_and(|s| match s.kind {
                     SymbolKind::Scalar => self.parameter_value(r).is_err(),
                     SymbolKind::Array => self.array_value(&s.entity, r).is_err(),

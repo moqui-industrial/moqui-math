@@ -5,12 +5,15 @@ use crate::l10n::{fail, localized};
 use crate::path_guard::resolve_under_root;
 use math_engines::model::ModelView;
 use math_engines::tensor::TensorData;
+use math_engines::viz::{self, Chart, Drawn};
 use math_engines::{Inputs, MathError, Outputs, RunBudget};
 use math_ir::MathIr;
+use math_lang::vocab::Vocabulary;
 use math_lang::vocab::seed::SeedVocabulary;
 use math_lang::{Diagnostic, Options, translate};
 use math_text::{Text, text};
 use moqui_core::context::{Error, ExecutionContext};
+use moqui_core::entity::Condition;
 use moqui_core::native::{NativeRegistry, Parameters, ServiceInfo};
 use moqui_lib::error::Error as LibError;
 use moqui_lib::object::{Value, ValueMap};
@@ -711,6 +714,14 @@ fn execute_with_timeout(
     }
 }
 
+/// The abbreviation of a `Uom`, for the title of an axis.
+fn uom_abbreviation(ec: &ExecutionContext, uom_id: &str) -> Option<String> {
+    let _authz = ec.disable_authz();
+    let facade = ec.factory().entity()?;
+    let row = facade.find("moqui.basic.Uom").ok()?.condition(Condition::equals("uomId", Value::string(uom_id))).use_cache(true).one().ok()??;
+    row.get("abbreviation").and_then(Value::as_str).map(str::to_string)
+}
+
 pub fn run_math_model(
     ec: &ExecutionContext,
     _service: &ServiceInfo<'_>,
@@ -794,7 +805,13 @@ pub fn run_math_model(
         Some(Value::List(l)) => l.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
         _ => Vec::new(),
     };
+    // `chart:x`: what is drawn, and what the engine computes for it (docs/Usage.md, Charts)
+    let mut charts: Vec<Chart> = Vec::new();
     for o in &outputs {
+        if let Some(name) = o.strip_prefix(viz::PREFIX) {
+            charts.push(Chart::of(&view, name).map_err(failed)?);
+            continue;
+        }
         if view.symbol(o).is_none() && o != "objective" {
             return Err(failed(MathError::at(
                 text!("output `${output}` not declared in ${definition}", output = o, definition = view.def_id),
@@ -806,6 +823,19 @@ pub fn run_math_model(
     let def_id = view.def_id.clone();
     let outputs = if outputs.is_empty() { math_engines::default_outputs(&view) } else { outputs };
     drop(view);
+    let mut computed: Vec<String> = outputs.iter().filter(|o| !o.starts_with(viz::PREFIX)).cloned().collect();
+    for name in charts.iter().flat_map(Chart::needs) {
+        if !computed.contains(&name) {
+            computed.push(name);
+        }
+    }
+    let curves: Vec<Chart> = charts.iter().filter(|c| matches!(c.drawn, Drawn::Curve { .. })).cloned().collect();
+    // a run of curves only has nothing for the method's engine, whose settings are checked all the same
+    let method_engine = engine;
+    let (engine, in_worker) = match computed.is_empty() {
+        true => ("MmsmReference".to_string(), false),
+        false => (method_engine.clone(), in_worker),
+    };
 
     let source_json = match (&stored_id, parameters.get("text"), &text) {
         (Some(id), _, _) => serde_json::json!({ "mathModelId": id }),
@@ -896,9 +926,11 @@ pub fn run_math_model(
         return Err(abort(text!("run-root cannot be used: ${problem}", problem = e)));
     }
 
-    let request = crate::binding::plan_request(&model_id, &outputs, &vocab);
+    let request = crate::binding::plan_request(&model_id, &computed, &vocab);
     // a failed run: its text, its event and, for a run error with a code, what MathModelRun.errors keeps
     let diverged = |e: &MathError| (placed(e, smap), "MmetDiverged", e.code.map(|_| stored_error(e, smap)));
+    // the curves are computed before the engine, from the same inputs
+    let curve_inputs = (!curves.is_empty()).then(|| inputs.clone());
     let outcome = (|| -> Result<Outputs, (Text, &'static str, Option<String>)> {
         // the model's data files, checked, for what the inputs do not give (Language.md 8.6, T7.2); a stored model's
         // record gets the arrayChecksum it did not have
@@ -912,7 +944,32 @@ pub fn run_math_model(
             }
             Ok(loaded.tensors.into_iter().collect())
         };
-        crate::binding::check_settings(&ir, &model_id, &engine, &vocab).map_err(|e| diverged(&e))?;
+        crate::binding::check_settings(&ir, &model_id, &method_engine, &vocab).map_err(|e| diverged(&e))?;
+        let timeout = || {
+            let seconds = conf.max_run_seconds;
+            (text!("timeout: the run went beyond max-run-seconds (${seconds} s)", seconds), "MmetTimeout", None)
+        };
+        let limit = Duration::from_secs(conf.max_run_seconds);
+        let drawn = match curve_inputs {
+            None => Outputs::default(),
+            Some(mut inputs) => {
+                inputs.tensors.extend(load(&inputs).map_err(|e| diverged(&e))?);
+                let plan = viz::CurvePlan { ir: ir.clone(), request: request.clone(), charts: curves.clone() };
+                let budget = RunBudget::new(conf.max_run_seconds, conf.max_tensor_bytes);
+                match execute_with_timeout(Box::new(plan), inputs, budget, limit, &run_id) {
+                    Ok(out) => out,
+                    Err(Stopped::Failed(e)) => return Err(diverged(&e)),
+                    Err(Stopped::Timeout) => return Err(timeout()),
+                }
+            }
+        };
+        if computed.is_empty() {
+            return Ok(drawn);
+        }
+        let with_curves = |mut out: Outputs| {
+            out.tensors.extend(drawn.tensors);
+            out
+        };
         let mut inputs = inputs;
         if in_worker {
             // the worker's engine: Compile/Execute through the supervisor, files in the run's directory; the plan stays
@@ -948,13 +1005,13 @@ pub fn run_math_model(
                 model_id: Some(model_id.clone()),
                 ir: &ir,
                 inputs: &inputs,
-                outputs: &outputs,
+                outputs: &computed,
                 defaults: &request.defaults,
                 run_dir: &run_dir,
                 weights: &weights,
                 contents: &graphs,
             };
-            return sup.run(&job, Duration::from_secs(conf.max_run_seconds)).map_err(|f| match f {
+            return sup.run(&job, limit).map(with_curves).map_err(|f| match f {
                 WorkerFailure::Timeout(_) => (
                     text!(
                         "timeout: the run went beyond max-run-seconds (${seconds} s), worker stopped",
@@ -979,16 +1036,33 @@ pub fn run_math_model(
         let provider = registry.get(&engine).expect("chosen from the registry");
         let plan = provider.compile(&ir, &request).map_err(|e| diverged(&e))?;
         let budget = RunBudget::new(conf.max_run_seconds, conf.max_tensor_bytes);
-        match execute_with_timeout(plan, inputs, budget, Duration::from_secs(conf.max_run_seconds), &run_id) {
-            Ok(out) => Ok(out),
+        match execute_with_timeout(plan, inputs, budget, limit, &run_id) {
+            Ok(out) => Ok(with_curves(out)),
             Err(Stopped::Failed(e)) => Err(diverged(&e)),
-            Err(Stopped::Timeout) => Err((
-                text!("timeout: the run went beyond max-run-seconds (${seconds} s)", seconds = conf.max_run_seconds),
-                "MmetTimeout",
-                None,
-            )),
+            Err(Stopped::Timeout) => Err(timeout()),
         }
     })();
+    // never an empty result: every requested output is there, unless the solver proved there is no solution
+    // (an infeasible or unsatisfiable model is an answer, with its status and no values)
+    let unsolved = |out: &Outputs| {
+        matches!(out.status.as_deref(), Some("Infeasible" | "Unbounded" | "InfeasibleOrUnbounded" | "Unsatisfiable"))
+    };
+    let mut specifications: HashMap<String, serde_json::Value> = HashMap::new();
+    let outcome = outcome.and_then(|mut out| {
+        for chart in &charts {
+            if unsolved(&out) && chart.needs().iter().any(|n| !out.tensors.contains_key(n)) {
+                continue;
+            }
+            let points = chart.points(&out).map_err(|e| diverged(&e))?;
+            let spec = chart.specification(&points, &|uom| uom_abbreviation(ec, uom), &|id| {
+                vocab.parameter_def(id).and_then(|d| d.default_value.clone())
+            });
+            let name = format!("{}{}", viz::PREFIX, chart.symbol);
+            out.tensors.insert(name.clone(), viz::table(&points));
+            specifications.insert(name, spec);
+        }
+        Ok(out)
+    });
     let out = match outcome {
         Ok(out) => out,
         Err((message, event, stored)) => {
@@ -999,10 +1073,7 @@ pub fn run_math_model(
             return Err(named(&message));
         }
     };
-    // never an empty result: every requested output is there, unless the solver proved there is no solution
-    // (an infeasible or unsatisfiable model is an answer, with its status and no values)
-    let no_solution =
-        matches!(out.status.as_deref(), Some("Infeasible" | "Unbounded" | "InfeasibleOrUnbounded" | "Unsatisfiable"));
+    let no_solution = unsolved(&out);
     if !no_solution && let Some(missing) = outputs.iter().find(|o| !out.tensors.contains_key(*o)) {
         return Err(abort(text!("output `${output}` not produced by ${engine}", output = missing, engine)));
     }
@@ -1033,6 +1104,11 @@ pub fn run_math_model(
     names.sort();
     for (n, name) in names.into_iter().enumerate() {
         let t = &out.tensors[name];
+        let specification = specifications.get(name.as_str());
+        if let (Some(spec), false) = (specification, recorded) {
+            results.insert(name.clone(), moqui_lib::json::from_json(spec));
+            continue;
+        }
         let tensor_id = format!("{run_id}_Out_{}", n + 1);
         let shape = format!("[{}]", t.shape.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(","));
         // without persist the results are in the response only (Language.md 11.1)
@@ -1089,6 +1165,10 @@ pub fn run_math_model(
             m.insert("dtype".into(), Value::string("float64"));
             m.insert("sha256".into(), Value::string(&sha));
             results.insert(name.clone(), Value::Map(m));
+        }
+        // a chart stores its points, and gives its specification
+        if let Some(spec) = specification {
+            results.insert(name.clone(), moqui_lib::json::from_json(spec));
         }
         write(
             "moqui.math.MathModelData",

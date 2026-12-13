@@ -53,3 +53,35 @@ while the service leaves them in `ec.message`.
 
 Not available: MR-Moqui has no way for a component to register a script runner. Until it has one, `run#MathModel` is the
 only entry point.
+
+## Charts
+
+```js
+const r = ec.factory.getTool("Math").run({
+    location: "component://moqui-math/test/math/damped_oscillator.math", outputs: ["chart:x"] })
+r.results["chart:x"]    // a Vega-Lite v5 specification, with its data
+```
+
+`chart:NAME` among the `outputs` gives the chart of a symbol as a [Vega-Lite](https://vega.github.io/vega-lite/) v5
+specification: a map to hand to a Vega-Lite viewer, with nothing to fetch. Nothing in the `.math` changes. What is drawn
+depends on the symbol:
+
+| Symbol | Chart |
+| --- | --- |
+| A function with one variable that has no value, `x(t) ≔ …` | A line, over 201 equally spaced points of the variable's interval (`let t ∈ [0, 10]`), its ends included |
+| A function whose variable is given as a list in the `inputs` | A line through those points, in their order |
+| A state of a system `ẋ = …` | A line over the samples of `t` |
+| A vector, given, computed or found by a solver | A point for each element, in order, named by the members of its set, or numbered from 1 |
+
+Anything else is an error that says why: a scalar, a matrix, a function of two variables without a value, a variable
+whose interval is not finite (give its points in the `inputs`), more than 10,000 points.
+
+- A function is computed point by point by the reference executor, whatever the model's method: it may not read the unknowns
+  of a solver. Each chart has its own points. The other outputs of the run are computed as always, and a list given to the
+  variable of a chart is of no use to them.
+- The title is the definition's name and an axis is titled with its symbol, followed by the unit it is declared with:
+  `t (s)`. The symbol of a definition `≔` declares no unit, so its axis has none. The values are in the model's units.
+- A value that is not a finite number (`1/x` at 0) is `null`, which leaves a gap.
+- Size, background, grid, ticks and marks are the `Viz…` defaults of the seed (`data/MathData.xml`).
+- A recorded run stores what was drawn, as the result `chart:NAME`: a table of two columns, abscissa and value, without the
+  values that are not finite numbers. The specification is not stored.

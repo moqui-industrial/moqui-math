@@ -31,6 +31,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [dev-dependencies]
+# the Vega-Lite schema of test/fixtures (no remote references, no network)
+jsonschema = { version = "0.66", default-features = false }
 proptest = "1.12"
 sha2 = "0.11"
 math-lang = { path = "../math-lang" }
@@ -46,3 +48,7 @@ required-features = ["faer", "clarabel", "argmin", "pumpkin", "diffsol"]
 [[test]]
 name = "structure"
 required-features = ["faer", "clarabel", "argmin", "pumpkin", "diffsol"]
+
+[[test]]
+name = "charts"
+required-features = ["faer", "diffsol"]

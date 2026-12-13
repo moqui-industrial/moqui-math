@@ -545,6 +545,7 @@ ordinary moqui-device use need neither ONNX Runtime nor Mantle. See
 
 - [Architecture & Language Decisions](docs/Decisions.md)
 - [`.math` Language Specification](docs/Language.md)
+- [Using a `.math` from Moqui, and charts](docs/Usage.md)
 - [Execution Providers](docs/Providers.md)
 - [`moqui-math-worker` Architecture](docs/Worker.md)
 

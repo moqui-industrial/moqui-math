@@ -93,7 +93,8 @@
                 data by member name as a map ({"standard": 40}, one level per set); a map with location for a .npy
                 file under moqui-math@data-root. Never written to the model.</description></parameter>
             <parameter name="outputs" type="List"><description>The symbols to return; empty for the model's default
-                outputs. The objective's value is returned too when the engine computes one.</description></parameter>
+                outputs. The objective's value is returned too when the engine computes one. `chart:x` gives the chart of
+                `x` as a Vega-Lite v5 specification (docs/Usage.md, Charts).</description></parameter>
             <parameter name="async" type="Boolean" default-value="false"><description>Not implemented: true is an
                 error that says so, never a silent synchronous run. In production a service job calls this service
                 (Decisions.md F6).</description></parameter>
