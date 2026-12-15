@@ -241,3 +241,32 @@ fn a_function_whose_vector_has_no_value_is_not_an_output_by_default() {
     let out = run_on("MmsmReference", &src, &[u, ("v", vec![1.0, 1.0, 1.0])], &[]).unwrap();
     close(&out.tensors["n"].data, &[3.0, 4.0, 5.0], 1e-12);
 }
+
+/// The signature of a function (Language.md 8.4): its variables in order, also one the rule does not read; and no
+/// `ApproximatedFunction`, which is for an approximation that was computed or measured.
+#[test]
+fn a_function_is_its_rule_with_its_variables_in_order() {
+    let body = "  let t, s, k ∈ ℝ,  u ∈ ℝ^{2}
+  c(t, s) ≔ 7
+  h(s, t) ≔ t − s
+  w(t)    ≔ t u
+  b ≔ c(1, 2) + h(1, 5)
+  z ≔ w(3)";
+    let ir = ir_of(&definition(body, "Direct"));
+    assert!(!ir.entities.contains_key("moqui.math.ApproximatedFunction"));
+    let view = math_engines::model::ModelView::new(&ir, None).unwrap();
+    let signature = |name: &str| -> Vec<String> {
+        let rule = view.function_rule(name).unwrap_or_else(|| panic!("{name} is not a function"));
+        let of = |o: &math_engines::model::OperandRef| match &o.operand {
+            math_engines::model::Operand::Parameter(p) => view.symbol_of_record(p).unwrap().name.clone(),
+            other => panic!("{other:?}"),
+        };
+        view.function_variables(&rule).iter().map(of).collect()
+    };
+    assert_eq!(signature("c"), ["t", "s"]);
+    assert_eq!(signature("h"), ["s", "t"]);
+    assert_eq!(signature("w"), ["t"]);
+    assert_eq!(view.function_rule("b"), None);
+    close(&evaluate(body, &[], "b"), &[11.0], 1e-12);
+    close(&evaluate(body, &[("u", vec![1.0, 2.0])], "z"), &[3.0, 6.0], 1e-12);
+}

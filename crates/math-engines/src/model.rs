@@ -86,6 +86,8 @@ pub struct ModelView<'a> {
     alone: bool,
     symbols: BTreeMap<String, Symbol>,
     operands: HashMap<String, Vec<OperandRef>>,
+    /// The variables of each function, by the transformation that is its rule (Language.md 8.4): no operands of it.
+    variables: HashMap<String, Vec<OperandRef>>,
     /// The transformation that computes a record, by the operand field that reads it (`operandVectorId`, …) and id.
     results: HashMap<(&'static str, String), String>,
     /// The caller's values by symbol.
@@ -147,6 +149,7 @@ impl<'a> ModelView<'a> {
         let method = model.get("solvingMethodEnumId").cloned();
 
         let mut operands: HashMap<String, Vec<OperandRef>> = HashMap::new();
+        let mut variables: HashMap<String, Vec<OperandRef>> = HashMap::new();
         for (_, a) in records(ir, "moqui.math.TransformationOperand") {
             let Some(tid) = a.get("transformationId") else { continue };
             let Some(operand) = OPERAND_FIELDS
@@ -155,13 +158,15 @@ impl<'a> ModelView<'a> {
             else {
                 continue;
             };
-            operands.entry(tid.clone()).or_default().push(OperandRef {
+            let of_function = a.get("operandTypeEnumId").map(String::as_str) == Some("TotFormalVariable");
+            let list = if of_function { &mut variables } else { &mut operands };
+            list.entry(tid.clone()).or_default().push(OperandRef {
                 index: a.get("operandIndex").and_then(|v| v.parse().ok()).unwrap_or(0),
                 role: a.get("operandTypeEnumId").cloned().unwrap_or_default(),
                 operand,
             });
         }
-        for list in operands.values_mut() {
+        for list in operands.values_mut().chain(variables.values_mut()) {
             list.sort_by_key(|o| o.index);
         }
         let mut results = HashMap::new();
@@ -181,6 +186,7 @@ impl<'a> ModelView<'a> {
             method,
             symbols: BTreeMap::new(),
             operands,
+            variables,
             results,
             inputs: HashMap::new(),
             sets: HashMap::new(),
@@ -1030,13 +1036,16 @@ impl<'a> ModelView<'a> {
 
     /// The transformation that computes a function `f(x) ≔ …` of the definition (Language.md 8.4).
     pub fn function_rule(&self, symbol: &str) -> Option<String> {
-        records(self.ir, "moqui.math.ApproximatedFunction")
-            .filter(|(_, a)| a.get("name").map(String::as_str) == Some(symbol))
-            .find_map(|(id, a)| {
-                a.get("modeledTransformationId")
-                    .filter(|_| self.owns(id))
+        records(self.ir, "moqui.math.Transformation")
+            .find(|(id, a)| {
+                a.get("symbol").map(String::as_str) == Some(symbol) && self.variables.contains_key(*id) && self.owns(id)
             })
-            .cloned()
+            .map(|(id, _)| id.clone())
+    }
+
+    /// The variables of the function whose rule is the transformation `rule`, in order.
+    pub fn function_variables(&self, rule: &str) -> &[OperandRef] {
+        self.variables.get(rule).map(Vec::as_slice).unwrap_or(&[])
     }
 
     /// What the caller gives for a symbol in this run.

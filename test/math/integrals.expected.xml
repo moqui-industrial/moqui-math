@@ -21,7 +21,7 @@
     <moqui.math.TransformationOperand transformationId="Integrals_f_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="Integrals_t"/>
     <moqui.math.Parameter parameterId="Integrals_f_Op_0_Op_0_Op_1" parameterDefId="PowExponent" numericValue="2"/>
     <moqui.math.TransformationOperand transformationId="Integrals_f_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="Integrals_f_Op_0_Op_0_Op_1"/>
-    <moqui.math.ApproximatedFunction approximatedFunctionId="Integrals_f" name="f" purposeEnumId="AfpNumericalFunction" vectorSpaceEnumId="EngNDEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable" modeledTransformationId="Integrals_f"/>
+    <moqui.math.TransformationOperand transformationId="Integrals_f" operandIndex="1" operandTypeEnumId="TotFormalVariable" operandParameterId="Integrals_t"/>
     <!-- ω_d = ωₙ √(1 − ζ²) -->
     <moqui.math.ParameterDef parameterDefId="Integrals_omega_d" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="omega_d" parameterName="ω_d"/>
     <moqui.math.Parameter parameterId="Integrals_omega_d" parameterDefId="Integrals_omega_d" parameterAlias="ω_d"/>
@@ -57,7 +57,7 @@
     <moqui.math.Transformation transformationId="Integrals_q_Op_1_Op_0" parentTransformationId="Integrals_q_Op_1" transformationTypeEnumId="TtTensorMul"/>
     <moqui.math.TransformationOperand transformationId="Integrals_q_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="Integrals_omega_d"/>
     <moqui.math.TransformationOperand transformationId="Integrals_q_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="Integrals_t"/>
-    <moqui.math.ApproximatedFunction approximatedFunctionId="Integrals_q" name="q" purposeEnumId="AfpNumericalFunction" vectorSpaceEnumId="EngNDEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable" modeledTransformationId="Integrals_q"/>
+    <moqui.math.TransformationOperand transformationId="Integrals_q" operandIndex="2" operandTypeEnumId="TotFormalVariable" operandParameterId="Integrals_t"/>
     <!-- ∫_0^π sin(x) dx, tol = 10⁻¹² -->
     <moqui.math.ParameterDef parameterDefId="Integrals_a" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="a" parameterName="a"/>
     <moqui.math.Parameter parameterId="Integrals_a" parameterDefId="Integrals_a" parameterAlias="a"/>
@@ -108,7 +108,7 @@
     <moqui.math.Parameter parameterId="Integrals_F_Op_2" parameterDefId="PdGenericDecimal" numericValue="0"/>
     <moqui.math.TransformationOperand transformationId="Integrals_F" operandIndex="2" operandTypeEnumId="TotLowerLimit" operandParameterId="Integrals_F_Op_2"/>
     <moqui.math.TransformationOperand transformationId="Integrals_F" operandIndex="3" operandTypeEnumId="TotUpperLimit" operandParameterId="Integrals_y"/>
-    <moqui.math.ApproximatedFunction approximatedFunctionId="Integrals_F" name="F" purposeEnumId="AfpNumericalFunction" vectorSpaceEnumId="EngNDEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable" modeledTransformationId="Integrals_F"/>
+    <moqui.math.TransformationOperand transformationId="Integrals_F" operandIndex="4" operandTypeEnumId="TotFormalVariable" operandParameterId="Integrals_y"/>
     <!-- F'(1) -->
     <moqui.math.ParameterDef parameterDefId="Integrals_g" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="g" parameterName="g"/>
     <moqui.math.Parameter parameterId="Integrals_g" parameterDefId="Integrals_g" parameterAlias="g"/>
@@ -134,15 +134,12 @@
     <moqui.math.Parameter parameterId="integrals.zeta" parameterDefId="Integrals_zeta" parameterAlias="ζ" mathModelId="integrals" numericValue="0.12"/>
     <moqui.math.Parameter parameterId="integrals.omega_n" parameterDefId="Integrals_omega_n" parameterAlias="ωₙ" mathModelId="integrals" numericValue="4"/>
     <moqui.math.MathModelData mathModelDataId="integrals_Data_1" mathModelId="integrals" sequenceNum="1" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_f"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_2" mathModelId="integrals" sequenceNum="2" dataTypeEnumId="MmdtApproxFunc" purposeEnumId="MmdpModelOutputs" approximatedFunctionId="Integrals_f"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_3" mathModelId="integrals" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_omega_d"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_4" mathModelId="integrals" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_q"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_5" mathModelId="integrals" sequenceNum="5" dataTypeEnumId="MmdtApproxFunc" purposeEnumId="MmdpModelOutputs" approximatedFunctionId="Integrals_q"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_6" mathModelId="integrals" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_a"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_7" mathModelId="integrals" sequenceNum="7" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_b"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_8" mathModelId="integrals" sequenceNum="8" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_c"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_9" mathModelId="integrals" sequenceNum="9" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_F"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_10" mathModelId="integrals" sequenceNum="10" dataTypeEnumId="MmdtApproxFunc" purposeEnumId="MmdpModelOutputs" approximatedFunctionId="Integrals_F"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_11" mathModelId="integrals" sequenceNum="11" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_g"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_12" mathModelId="integrals" sequenceNum="12" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_h"/>
+    <moqui.math.MathModelData mathModelDataId="integrals_Data_2" mathModelId="integrals" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_omega_d"/>
+    <moqui.math.MathModelData mathModelDataId="integrals_Data_3" mathModelId="integrals" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_q"/>
+    <moqui.math.MathModelData mathModelDataId="integrals_Data_4" mathModelId="integrals" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_a"/>
+    <moqui.math.MathModelData mathModelDataId="integrals_Data_5" mathModelId="integrals" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_b"/>
+    <moqui.math.MathModelData mathModelDataId="integrals_Data_6" mathModelId="integrals" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_c"/>
+    <moqui.math.MathModelData mathModelDataId="integrals_Data_7" mathModelId="integrals" sequenceNum="7" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_F"/>
+    <moqui.math.MathModelData mathModelDataId="integrals_Data_8" mathModelId="integrals" sequenceNum="8" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_g"/>
+    <moqui.math.MathModelData mathModelDataId="integrals_Data_9" mathModelId="integrals" sequenceNum="9" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_h"/>
 </entity-facade-xml>

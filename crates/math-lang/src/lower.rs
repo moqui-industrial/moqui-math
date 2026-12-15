@@ -1784,36 +1784,22 @@ impl<'a> Lowerer<'a> {
             DefineLhs::Function { name, args } => {
                 let id = self.obj_id(name);
                 let (shape, of_scalars) = (self.shape_of(expr), self.of_scalars(args, expr));
-                // the analytical rule, then its numerical approximation, which points at it (Language.md 8.4)
+                // the rule, then its signature: the variables in order (Language.md 8.4)
                 let (v, idx) = self.node(expr, &id, None);
                 let idx = idx.or_else(|| self.value_of(&id, v));
                 self.top_attrs(idx, name, label, ("", String::new()));
-                self.push(
-                    "moqui.math.ApproximatedFunction",
-                    &id,
-                    vec![
-                        ("approximatedFunctionId", id.clone()),
-                        ("name", name.clone()),
-                        ("purposeEnumId", "AfpNumericalFunction".into()),
-                        ("vectorSpaceEnumId", "EngNDEuclideanSpace".into()),
-                        ("codomainTypeEnumId", "AfctScalar".into()),
-                        ("dataStorageEnumId", "AfdsPointTable".into()),
-                        ("modeledTransformationId", id.clone()),
-                    ],
-                );
+                let of_rule = |r: &&IrRecord| r.entity == "moqui.math.TransformationOperand" && r.get("transformationId") == Some(id.as_str());
+                let first = self.out.iter().filter(of_rule).count();
+                for (k, variable) in args.iter().enumerate() {
+                    if let Some(v) = self.ident(variable) {
+                        self.place(&id, first + k, "TotFormalVariable", &v);
+                    }
+                }
                 let mut sym = Sym::new(Kind::Function, id.clone());
                 sym.trans = Some(id.clone());
                 (sym.shape, sym.variables, sym.of_scalars) = (shape, args.clone(), of_scalars);
                 self.add_sym(name, sym);
                 self.dm().links.push(Link::trans(&id, None));
-                self.dm().links.push(Link {
-                    data_type: Some("MmdtApproxFunc".into()),
-                    purpose: Some("MmdpModelOutputs".into()),
-                    field: "approximatedFunctionId",
-                    id: Some(id),
-                    uom: None,
-                    mesh_group: None,
-                });
             }
             DefineLhs::Multi(names) if matches!(expr, ExprAst::Call { callee, .. } if callee == "split") => {
                 self.define_split(names, expr, purpose)

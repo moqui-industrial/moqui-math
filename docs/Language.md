@@ -184,7 +184,7 @@ From lowest to highest precedence:
   declares `π` (or `pi`) uses its own symbol instead.
 - **Type-directed parsing**:
   - `A B` is multiplication if `A` and `B` are values.
-  - `x(t)` is function application if `x` is a declared function (`ApproximatedFunction`), otherwise multiplication.
+  - `x(t)` is function application if `x` is a declared function, otherwise multiplication.
     A postfix after the parentheses belongs to the factor in them: `x (W)ᵀ` is `x Wᵀ`, as `x⁽ˡ⁾ (W_q⁽ˡ⁾)ᵀ` in a
     block.
   - `Σ` on LHS of `≔` is a declared matrix/symbol; `Σ_{j∈J}` is summation (`TtTensorSum`).
@@ -323,7 +323,7 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 | `W ← "model.safetensors"["wte.weight"]` | `moqui.math.TensorContent` | `tensorContentId`, `tensorId`, `contentLocation`, `contentKey`, `manifestLocation`, `contentTypeEnumId` |
 | `C ≔ A B`, `ReLU(h)`, `max_{…} f`, `c₀: …` | `moqui.math.Transformation` | `transformationId`, `parentTransformationId`, `transformationTypeEnumId`, `purposeEnumId`, `name`, `symbol`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`, `resultParameterId` |
 | operands, roles and parameters of an operation | `moqui.math.TransformationOperand` | `transformationId`, `operandIndex`, `operandTypeEnumId`, `operandVectorId`, `operandMatrixId`, `operandTensorId`, `operandEnumId`, `operandTransformationId`, `operandParameterId` |
-| `x(t) ≔ …` | `moqui.math.ApproximatedFunction` | `approximatedFunctionId`, `name`, `purposeEnumId`, `vectorSpaceEnumId`, `codomainTypeEnumId`, `dataStorageEnumId`, `modeledTransformationId` |
+| `x(t) ≔ …` | `moqui.math.TransformationOperand` | `transformationId`, `operandIndex`, `operandTypeEnumId`, `operandParameterId` |
 | `U Σ Vᵀ ≔ svd₄(A)` | `moqui.math.MatrixDecomposition` | `transformationId`, `leftMatrixId`, `diagMatrixId`, `rightMatrixId`, `rankApproximation` |
 | `L U ≔ lu(A)`, `Q R ≔ qr(A)`, `L ≔ chol(A)`, `L D ≔ ldl(A)`, `Λ V ≔ eigh(A)` | `moqui.math.MatrixDecomposition` | `transformationId`, `leftMatrixId`, `diagMatrixId`, `rightMatrixId` |
 | `(𝒢; U⁽⁰⁾, …) ≔ tucker(𝒯)` | `moqui.math.TensorDecomposition` / `TensorDecompositionFactor` | `transformationId`, `decompositionMethodEnumId`, `coreTensorId`, `sourceTensorId`; `transformationId`, `modeIndex`, `factorMatrixId` |
@@ -731,11 +731,11 @@ attributes, and comments, do not count).
   through `TtTensorPermute` (its axes in the order of the result) and one `TtTensorUnsqueeze` per missing axis after
   its first one, and in a relation before it as well, so that both sides have the same rank. A `Σ_{j∈J}` whose
   expression has no axis `j` the translator can follow is `M017`: it would otherwise sum another axis.
-- `x(t) ≔ e` is the transformation of `e`, the analytical rule, and an `ApproximatedFunction` `<Def>_x`, its
-  numerical approximation (`AfpNumericalFunction`, `EngNDEuclideanSpace`, `AfctScalar`, `AfdsPointTable`), linked
-  by `modeledTransformationId` = the transformation and written after it. The transformation has no
-  `resultFunctionId`: the formula does not produce its approximation (`resultFunctionId` is for an operation whose
-  result is a function, such as an interpolation or an integration). The argument `t` is a declared scalar. The value
+- `x(t) ≔ e` is the transformation of `e`, the rule of the function, with the function's name as `symbol` and, after its
+  operands, one `TotFormalVariable` per variable, in the order written: the signature, also of a variable the rule does
+  not read (`c(t, s) ≔ 7`). These operands are not read by the operation. No `ApproximatedFunction` is written: that
+  entity is for a numerical approximation that was computed or measured (samples, an interpolation, a trajectory), and
+  its `modeledTransformationId` is then the rule it approximates. The argument `t` is a declared scalar. The value
   of a function at a point and its derivatives are in 8.11. In an equation, `ẋ` and `∂u/∂t` of an unknown are
   `TtTimeDerivative`; `∇·`,
   `∇²`, `∇` are `TtDivergence`, `TtLaplacian`, `TtGradient`.
@@ -1162,6 +1162,7 @@ any other symbol of the definition; a variable keeps its meaning of symbol outsi
   `docs/Providers.md` (0 for `|x|` at 0, and for a step).
 
 **Records.**
+- A function is its rule, a `Transformation` with a `TotFormalVariable` per variable (8.4).
 - The value of a function is a `TtFunctionValue`: `TotSingle` the function's transformation, then for each variable, in
   order, `TotVariable` the variable's record and `TotArgument` its value.
 - A derivative is a `TtDerivative`: `TotSingle` the function's transformation, then a `TotVariable` per order of

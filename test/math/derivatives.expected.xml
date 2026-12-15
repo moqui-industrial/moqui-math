@@ -24,7 +24,7 @@
     <moqui.math.TransformationOperand transformationId="Derivatives_f" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="Derivatives_f_Op_1"/>
     <moqui.math.Transformation transformationId="Derivatives_f_Op_1" parentTransformationId="Derivatives_f" transformationTypeEnumId="TtTensorSin"/>
     <moqui.math.TransformationOperand transformationId="Derivatives_f_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="Derivatives_x"/>
-    <moqui.math.ApproximatedFunction approximatedFunctionId="Derivatives_f" name="f" purposeEnumId="AfpNumericalFunction" vectorSpaceEnumId="EngNDEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable" modeledTransformationId="Derivatives_f"/>
+    <moqui.math.TransformationOperand transformationId="Derivatives_f" operandIndex="2" operandTypeEnumId="TotFormalVariable" operandParameterId="Derivatives_x"/>
     <!-- g(x, y) = x² y + e^{x y} -->
     <moqui.math.Transformation transformationId="Derivatives_g" transformationTypeEnumId="TtTensorAdd" symbol="g"/>
     <moqui.math.TransformationOperand transformationId="Derivatives_g" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="Derivatives_g_Op_0"/>
@@ -41,7 +41,8 @@
     <moqui.math.Transformation transformationId="Derivatives_g_Op_1_Op_0" parentTransformationId="Derivatives_g_Op_1" transformationTypeEnumId="TtTensorMul"/>
     <moqui.math.TransformationOperand transformationId="Derivatives_g_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="Derivatives_x"/>
     <moqui.math.TransformationOperand transformationId="Derivatives_g_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="Derivatives_y"/>
-    <moqui.math.ApproximatedFunction approximatedFunctionId="Derivatives_g" name="g" purposeEnumId="AfpNumericalFunction" vectorSpaceEnumId="EngNDEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable" modeledTransformationId="Derivatives_g"/>
+    <moqui.math.TransformationOperand transformationId="Derivatives_g" operandIndex="2" operandTypeEnumId="TotFormalVariable" operandParameterId="Derivatives_x"/>
+    <moqui.math.TransformationOperand transformationId="Derivatives_g" operandIndex="3" operandTypeEnumId="TotFormalVariable" operandParameterId="Derivatives_y"/>
     <!-- q(t) = A e^{−ζ ωₙ t} -->
     <moqui.math.Transformation transformationId="Derivatives_q" transformationTypeEnumId="TtTensorMul" symbol="q"/>
     <moqui.math.TransformationOperand transformationId="Derivatives_q" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="Derivatives_A"/>
@@ -56,18 +57,19 @@
     <moqui.math.TransformationOperand transformationId="Derivatives_q_Op_1_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="Derivatives_zeta"/>
     <moqui.math.TransformationOperand transformationId="Derivatives_q_Op_1_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="Derivatives_omega_n"/>
     <moqui.math.TransformationOperand transformationId="Derivatives_q_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="Derivatives_t"/>
-    <moqui.math.ApproximatedFunction approximatedFunctionId="Derivatives_q" name="q" purposeEnumId="AfpNumericalFunction" vectorSpaceEnumId="EngNDEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable" modeledTransformationId="Derivatives_q"/>
+    <moqui.math.TransformationOperand transformationId="Derivatives_q" operandIndex="2" operandTypeEnumId="TotFormalVariable" operandParameterId="Derivatives_t"/>
     <!-- df/dx -->
     <moqui.math.Transformation transformationId="Derivatives_f1" transformationTypeEnumId="TtDerivative" symbol="f₁"/>
     <moqui.math.TransformationOperand transformationId="Derivatives_f1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="Derivatives_f"/>
     <moqui.math.TransformationOperand transformationId="Derivatives_f1" operandIndex="1" operandTypeEnumId="TotVariable" operandParameterId="Derivatives_x"/>
-    <moqui.math.ApproximatedFunction approximatedFunctionId="Derivatives_f1" name="f₁" purposeEnumId="AfpNumericalFunction" vectorSpaceEnumId="EngNDEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable" modeledTransformationId="Derivatives_f1"/>
+    <moqui.math.TransformationOperand transformationId="Derivatives_f1" operandIndex="2" operandTypeEnumId="TotFormalVariable" operandParameterId="Derivatives_x"/>
     <!-- ∂²g/∂x∂y -->
     <moqui.math.Transformation transformationId="Derivatives_g2" transformationTypeEnumId="TtDerivative" symbol="g₂"/>
     <moqui.math.TransformationOperand transformationId="Derivatives_g2" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="Derivatives_g"/>
     <moqui.math.TransformationOperand transformationId="Derivatives_g2" operandIndex="1" operandTypeEnumId="TotVariable" operandParameterId="Derivatives_x"/>
     <moqui.math.TransformationOperand transformationId="Derivatives_g2" operandIndex="2" operandTypeEnumId="TotVariable" operandParameterId="Derivatives_y"/>
-    <moqui.math.ApproximatedFunction approximatedFunctionId="Derivatives_g2" name="g₂" purposeEnumId="AfpNumericalFunction" vectorSpaceEnumId="EngNDEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable" modeledTransformationId="Derivatives_g2"/>
+    <moqui.math.TransformationOperand transformationId="Derivatives_g2" operandIndex="3" operandTypeEnumId="TotFormalVariable" operandParameterId="Derivatives_x"/>
+    <moqui.math.TransformationOperand transformationId="Derivatives_g2" operandIndex="4" operandTypeEnumId="TotFormalVariable" operandParameterId="Derivatives_y"/>
     <!-- f(2) -->
     <moqui.math.ParameterDef parameterDefId="Derivatives_a" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="a" parameterName="a"/>
     <moqui.math.Parameter parameterId="Derivatives_a" parameterDefId="Derivatives_a" parameterAlias="a"/>
@@ -115,17 +117,12 @@
     <moqui.math.Parameter parameterId="derivatives.omega_n" parameterDefId="Derivatives_omega_n" parameterAlias="ωₙ" mathModelId="derivatives" numericValue="4"/>
     <moqui.math.Parameter parameterId="derivatives.A" parameterDefId="Derivatives_A" parameterAlias="A" mathModelId="derivatives" numericValue="1"/>
     <moqui.math.MathModelData mathModelDataId="derivatives_Data_1" mathModelId="derivatives" sequenceNum="1" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_f"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_2" mathModelId="derivatives" sequenceNum="2" dataTypeEnumId="MmdtApproxFunc" purposeEnumId="MmdpModelOutputs" approximatedFunctionId="Derivatives_f"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_3" mathModelId="derivatives" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_g"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_4" mathModelId="derivatives" sequenceNum="4" dataTypeEnumId="MmdtApproxFunc" purposeEnumId="MmdpModelOutputs" approximatedFunctionId="Derivatives_g"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_5" mathModelId="derivatives" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_q"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_6" mathModelId="derivatives" sequenceNum="6" dataTypeEnumId="MmdtApproxFunc" purposeEnumId="MmdpModelOutputs" approximatedFunctionId="Derivatives_q"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_7" mathModelId="derivatives" sequenceNum="7" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_f1"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_8" mathModelId="derivatives" sequenceNum="8" dataTypeEnumId="MmdtApproxFunc" purposeEnumId="MmdpModelOutputs" approximatedFunctionId="Derivatives_f1"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_9" mathModelId="derivatives" sequenceNum="9" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_g2"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_10" mathModelId="derivatives" sequenceNum="10" dataTypeEnumId="MmdtApproxFunc" purposeEnumId="MmdpModelOutputs" approximatedFunctionId="Derivatives_g2"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_11" mathModelId="derivatives" sequenceNum="11" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_a"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_12" mathModelId="derivatives" sequenceNum="12" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_b"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_13" mathModelId="derivatives" sequenceNum="13" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_c"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_14" mathModelId="derivatives" sequenceNum="14" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_v"/>
+    <moqui.math.MathModelData mathModelDataId="derivatives_Data_2" mathModelId="derivatives" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_g"/>
+    <moqui.math.MathModelData mathModelDataId="derivatives_Data_3" mathModelId="derivatives" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_q"/>
+    <moqui.math.MathModelData mathModelDataId="derivatives_Data_4" mathModelId="derivatives" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_f1"/>
+    <moqui.math.MathModelData mathModelDataId="derivatives_Data_5" mathModelId="derivatives" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_g2"/>
+    <moqui.math.MathModelData mathModelDataId="derivatives_Data_6" mathModelId="derivatives" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_a"/>
+    <moqui.math.MathModelData mathModelDataId="derivatives_Data_7" mathModelId="derivatives" sequenceNum="7" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_b"/>
+    <moqui.math.MathModelData mathModelDataId="derivatives_Data_8" mathModelId="derivatives" sequenceNum="8" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_c"/>
+    <moqui.math.MathModelData mathModelDataId="derivatives_Data_9" mathModelId="derivatives" sequenceNum="9" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_v"/>
 </entity-facade-xml>

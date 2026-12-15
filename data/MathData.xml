@@ -923,6 +923,8 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtFunctionValue" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Value of a function with the arguments in the place of its variables"/>
     <moqui.basic.Enumeration enumId="TtDerivative" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Derivative of a function with respect to one or two of its variables"/>
     <moqui.basic.Enumeration description="Argument: the value a variable takes" enumId="TotArgument" enumCode="argument" optionValue="argument" enumTypeId="TransformationOperandType"/>
+    <!-- f(x, y) ≔ e: the signature of the function whose rule is the transformation, in order (Language.md 8.4) -->
+    <moqui.basic.Enumeration description="Formal variable: one of the variables of the function the transformation is the rule of" enumId="TotFormalVariable" enumCode="formalVariable" optionValue="formalVariable" enumTypeId="TransformationOperandType"/>
 
     <!-- Sets (phase 2, F2, S3): the element of a vector at a member of its set, `x_{premium}`; the member is the
          operand TotIndex, an operandEnumId on the member's Enumeration. Each set of a model is a Vector of the
