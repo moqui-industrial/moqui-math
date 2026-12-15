@@ -4586,6 +4586,8 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Captures fine-grained, per-point execution data for a single trajectory run, including time, local errors and deviations, optional break durations, local vibrations, etc. -->
     <entity entity-name="TrajectoryPointRun" package="moqui.math" use="nontransactional" cache="never" sequence-bank-size="100">
         <field name="trajectoryPointRunId" type="id" is-pk="true"/>
+        <field name="trajectoryRunId" type="id">
+            <description>The execution this point was reached in: a trajectory may be run many times.</description></field>
         <field name="approximatedFunctionId" type="id" not-null="true"/>
         <field name="approximatedFunctionSampleId" type="id" not-null="true"/>
 
@@ -4644,6 +4646,7 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="maxTemperature" type="number-float">
             <description>Temperature at or near this point execution (°C). Monitors thermal stress on the system.</description></field>
 
+        <relationship type="one" related="moqui.math.TrajectoryRun" short-alias="trajectoryRun"/>
         <relationship type="one" related="moqui.math.TrajectoryPoint" short-alias="trajectoryPoint"/>
         <relationship type="one" title="ActualPointVector" related="moqui.math.Vector" short-alias="actualPointVector">
             <key-map field-name="actualPointVectorId" related="vectorId"/></relationship>
