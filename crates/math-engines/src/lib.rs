@@ -22,6 +22,7 @@ pub mod problem;
 pub mod pumpkin_provider;
 pub mod quadrature;
 pub mod tensor;
+pub mod transformation;
 pub mod viz;
 
 use math_ir::MathIr;

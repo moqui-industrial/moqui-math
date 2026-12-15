@@ -27,13 +27,14 @@ pub(crate) fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
     registry.service_function(moqui_core::service_location!(load_math), load_math)?;
     registry.service_function(moqui_core::service_location!(run_math_model), run_math_model)?;
     registry.service_function(moqui_core::service_location!(read_math_model), read_math_model)?;
+    registry.service_function(crate::transformation::LOCATION, crate::transformation::run_transformation)?;
     registry.service_function(
         moqui_core::service_location!(get_provider_status),
         get_provider_status,
     )
 }
 
-fn require_permission(perm: &str) -> Result<(), LibError> {
+pub(crate) fn require_permission(perm: &str) -> Result<(), LibError> {
     let allowed = moqui_core::user::has_permission(perm)
         .map_err(|e| LibError::new(format!("permission check failed for {perm}: {e}")))?;
     if !allowed {
@@ -44,7 +45,7 @@ fn require_permission(perm: &str) -> Result<(), LibError> {
     Ok(())
 }
 
-fn component_dir(ec: &ExecutionContext) -> PathBuf {
+pub(crate) fn component_dir(ec: &ExecutionContext) -> PathBuf {
     let runtime = ec.factory().runtime_dir();
     let addon = runtime.join("components/addon/moqui-math");
     if addon.is_dir() {
@@ -235,7 +236,7 @@ fn flag(parameters: &Parameters, name: &str) -> bool {
 
 /// `persist` and `replace` of a call (Language.md 11.1): writing needs MATH_MODEL_EDIT, and `replace` alone is an
 /// error.
-fn writing(parameters: &Parameters) -> Result<(bool, bool), LibError> {
+pub(crate) fn writing(parameters: &Parameters) -> Result<(bool, bool), LibError> {
     let (persist, replace) = (flag(parameters, "persist"), flag(parameters, "replace"));
     if replace && !persist {
         return Err(fail("replace=true without persist=true: a call that writes nothing replaces nothing"));
@@ -324,7 +325,7 @@ fn coded(err: &MathError) -> Text {
 /// The error with its place (Language.md 10): the `.math` place of its record through the translation's source map
 /// (`file:line:col`), or for a stored model (`None`) the record itself (11.5). Shown with
 /// [`localized`], stored with `to_string`.
-fn placed(err: &MathError, source_map: Option<&BTreeMap<String, String>>) -> Text {
+pub(crate) fn placed(err: &MathError, source_map: Option<&BTreeMap<String, String>>) -> Text {
     let at = match (source_map, &err.record) {
         (Some(map), Some(r)) => map.get(r).cloned(),
         (None, Some(r)) => Some(r.clone()),
@@ -431,7 +432,7 @@ fn numeric(v: &Value, name: &str) -> Result<TensorData, Text> {
 
 /// The caller's `inputs` (T4.2–T4.3): numbers, lists, lists of lists, set members (lists of names) and
 /// `{location}` of a `.npy` under `data-root`.
-fn read_inputs(parameters: &Parameters, conf: &MathConf) -> Result<Inputs, LibError> {
+pub(crate) fn read_inputs(parameters: &Parameters, conf: &MathConf) -> Result<Inputs, LibError> {
     let mut inputs = Inputs::default();
     let Some(Value::Map(map)) = parameters.get("inputs") else {
         return Ok(inputs);
@@ -492,7 +493,7 @@ fn read_inputs(parameters: &Parameters, conf: &MathConf) -> Result<Inputs, LibEr
 }
 
 /// A result as the caller gets it: a number, a list or nested lists.
-fn tensor_value(t: &TensorData) -> Value {
+pub(crate) fn tensor_value(t: &TensorData) -> Value {
     fn nest(shape: &[usize], data: &[f64]) -> Value {
         match shape {
             [] => Value::F64(data[0]),
@@ -521,7 +522,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 /// Results up to this size go back in `results`; larger ones as a file of the run (docs/Services.md).
-const INLINE_RESULT_BYTES: usize = 64 * 1024;
+pub(crate) const INLINE_RESULT_BYTES: usize = 64 * 1024;
 
 fn now() -> Value {
     Value::Timestamp(jiff::Timestamp::now())
@@ -603,7 +604,7 @@ fn finish_run(
 
 /// The engine of a model's method from `<method-engine>` (D13), and where it runs: the server's registry, else the
 /// worker when it offers it. Anything else is an error that names the engine and the alternatives.
-fn choose_engine(
+pub(crate) fn choose_engine(
     conf: &MathConf,
     method: &str,
     registry: &math_engines::ProviderRegistry,
@@ -645,14 +646,14 @@ fn choose_engine(
 
 /// Why a plan gave no outputs.
 #[derive(Debug)]
-enum Stopped {
+pub(crate) enum Stopped {
     Failed(MathError),
     Timeout,
 }
 
 /// Runs a plan on its own thread and waits at most `limit`; past it the plan is told to stop and its outputs, if any
 /// come later, are dropped (T4.6: no partial result).
-fn execute_with_timeout(
+pub(crate) fn execute_with_timeout(
     mut plan: Box<dyn math_engines::Plan>,
     inputs: Inputs,
     budget: RunBudget,

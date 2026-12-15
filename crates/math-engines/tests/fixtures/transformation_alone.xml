@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand: two transformations with no definition, no model and ids that say nothing.
+     700: y = A x + b = (1·5+2·6+1, 3·5+4·6+1) = (18, 40); 710: the eigenvalues of S = [2 1; 1 2], 1 and 3. -->
+<entity-facade-xml type="seed">
+    <moqui.math.Matrix matrixId="601" symbol="A" rows="2" cols="2" matrixTypeEnumId="MtDense"
+        domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="1" matrixId="601" rowIndex="0" colIndex="0" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="2" matrixId="601" rowIndex="0" colIndex="1" realValue="2"/>
+    <moqui.math.MatrixComponent matrixComponentId="3" matrixId="601" rowIndex="1" colIndex="0" realValue="3"/>
+    <moqui.math.MatrixComponent matrixComponentId="4" matrixId="601" rowIndex="1" colIndex="1" realValue="4"/>
+    <moqui.math.Vector vectorId="602" symbol="x" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="1" vectorId="602" dimensionIndex="0" realValue="5"/>
+    <moqui.math.VectorComponent vectorComponentId="2" vectorId="602" dimensionIndex="1" realValue="6"/>
+    <moqui.math.Vector vectorId="603" symbol="b" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="3" vectorId="603" dimensionIndex="0" realValue="1"/>
+    <moqui.math.VectorComponent vectorComponentId="4" vectorId="603" dimensionIndex="1" realValue="1"/>
+    <moqui.math.Vector vectorId="604" symbol="y" dimension="2"/>
+    <moqui.math.Transformation transformationId="700" transformationTypeEnumId="TtTensorAdd" purposeEnumId="TpEquation" resultVectorId="604"/>
+    <moqui.math.Transformation transformationId="701" parentTransformationId="700" transformationTypeEnumId="TtMatrixProduct"/>
+    <moqui.math.TransformationOperand transformationId="700" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTransformationId="701"/>
+    <moqui.math.TransformationOperand transformationId="700" operandIndex="1" operandTypeEnumId="TotRightTensor" operandVectorId="603"/>
+    <moqui.math.TransformationOperand transformationId="701" operandIndex="0" operandTypeEnumId="TotLeftMatrix" operandMatrixId="601"/>
+    <moqui.math.TransformationOperand transformationId="701" operandIndex="1" operandTypeEnumId="TotRightVector" operandVectorId="602"/>
+
+    <moqui.math.Matrix matrixId="610" symbol="S" rows="2" cols="2" matrixTypeEnumId="MtDense"
+        domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="11" matrixId="610" rowIndex="0" colIndex="0" realValue="2"/>
+    <moqui.math.MatrixComponent matrixComponentId="12" matrixId="610" rowIndex="0" colIndex="1" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="13" matrixId="610" rowIndex="1" colIndex="0" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="14" matrixId="610" rowIndex="1" colIndex="1" realValue="2"/>
+    <moqui.math.Matrix matrixId="611" symbol="V" rows="2" cols="2" matrixTypeEnumId="MtDense"
+        domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="612" rows="2" cols="2" matrixTypeEnumId="MtDense"
+        domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Transformation transformationId="710" transformationTypeEnumId="TtEigh"/>
+    <moqui.math.TransformationOperand transformationId="710" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="610"/>
+    <moqui.math.MatrixDecomposition transformationId="710" leftMatrixId="611" diagMatrixId="612"/>
+</entity-facade-xml>

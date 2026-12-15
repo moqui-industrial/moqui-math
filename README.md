@@ -521,6 +521,9 @@ language ([Language.md](docs/Language.md)) and the services of
 - `run#MathModel` runs a model from its text, or from the database by its
   `mathModelId`: then the records as they are now, also when changed by hand,
   checked before the run (codes `E010`–`E018`);
+- `run#Transformation` computes one stored expression by its `transformationId`,
+  with no model around it, and with `persist=true` writes its value in the record
+  it is computed for;
 - `read#MathModel` gives the records of a stored model;
 - `get#ProviderStatus` lists the engines and the worker.
 

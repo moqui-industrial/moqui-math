@@ -10,6 +10,7 @@ pub mod path_guard;
 pub mod persist;
 pub mod services;
 pub mod tool;
+pub mod transformation;
 pub mod vocab_cache;
 pub mod worker_supervisor;
 

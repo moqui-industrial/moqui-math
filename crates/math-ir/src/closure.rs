@@ -147,13 +147,33 @@ pub fn closure(
     src: &dyn RecordSource,
     own_ids: &dyn Fn(&str, &str) -> Vec<String>,
 ) -> Result<Option<MathIr>, String> {
+    reached("MathModel", model_id, src, own_ids)
+}
+
+/// What the `Transformation` `id` reads (Language.md 11.6), as [`closure`] gives a model: `parentTransformationId` is not
+/// followed upwards. `None` when there is no `Transformation` with that id.
+pub fn transformation_closure(
+    id: &str,
+    src: &dyn RecordSource,
+    own_ids: &dyn Fn(&str, &str) -> Vec<String>,
+) -> Result<Option<MathIr>, String> {
+    reached("Transformation", id, src, own_ids)
+}
+
+/// The records reached from the one of kind `root` with this id.
+fn reached(
+    root: &'static str,
+    id: &str,
+    src: &dyn RecordSource,
+    own_ids: &dyn Fn(&str, &str) -> Vec<String>,
+) -> Result<Option<MathIr>, String> {
     let mut ir = MathIr::new();
     let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
-    let model = src.find(&full("MathModel"), "mathModelId", model_id)?;
-    if model.is_empty() {
+    let first = src.find(&full(root), &own_field(root), id)?;
+    if first.is_empty() {
         return Ok(None);
     }
-    let mut level: Vec<(&'static str, Attrs)> = model.into_iter().map(|m| ("MathModel", m)).collect();
+    let mut level: Vec<(&'static str, Attrs)> = first.into_iter().map(|r| (root, r)).collect();
     while !level.is_empty() {
         let mut req: Requests = BTreeMap::new();
         let mut next: Vec<(&'static str, Attrs)> = Vec::new();
@@ -175,6 +195,7 @@ pub fn closure(
             for (field, value) in &attrs {
                 if *field != own
                     && !value.is_empty()
+                    && (root == "MathModel" || field != "parentTransformationId")
                     && let Some(kind) = target_of(field)
                 {
                     by_id(kind, value, Keep::All);

@@ -113,6 +113,30 @@
         </out-parameters>
     </service>
 
+    <service verb="run" noun="Transformation" type="rust" location="moqui_math::transformation::run_transformation" transaction="ignore">
+        <description>Computes one expression of the database, a Transformation with its operands, with no MathModel and no
+            MathModelDef (Language.md 11.6). Refuses callers without MATH_MODEL_RUN. No MathModelRun is made; with
+            persist=true, which needs MATH_MODEL_EDIT, each value is written in the record it is computed for. An error
+            names its record; E016 when there is no such Transformation.</description>
+        <in-parameters>
+            <parameter name="transformationId" required="true"><description>The expression to compute, or a part of
+                one.</description></parameter>
+            <parameter name="inputs" type="Map"><description>Values by symbol, as on run#MathModel, which win over those of
+                the records. Never written.</description></parameter>
+            <parameter name="solvingMethodEnumId"><description>The method, whose engine must be one of the server; without
+                it MmsmDirect.</description></parameter>
+            <parameter name="persist" type="Boolean" default-value="false"><description>Write each value in the Parameter,
+                Vector, Matrix or Tensor the Transformation names as its result, in place of the one it has, in one
+                transaction. An error when it names none or the shapes differ.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="results" type="Map"><description>The value under the symbol of the Transformation or of its
+                result record, else under its id; for a matrix decomposition each factor.</description></parameter>
+            <parameter name="engine"><description>The engine that computed it.</description></parameter>
+            <parameter name="status"><description>The solver's status when it gives one.</description></parameter>
+        </out-parameters>
+    </service>
+
     <service verb="read" noun="MathModel" type="rust" location="moqui_math::services::read_math_model">
         <description>A stored model as the database has it: the records of its closure (Language.md 11.2) as
             entity-facade-xml, and their canonical form (Language.md 11.5). E016 when there is no such model.</description>

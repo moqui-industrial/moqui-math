@@ -1261,7 +1261,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E013` | An operation the chosen engine does not run, or not where it stands (an objective that is not `TtMinimize` or `TtMaximize`, a constraint that is not a relation), or of a degree it does not solve (a non-linear constraint for Clarabel, a polynomial of degree above 2) | `E013 engine MmsmClarabel does not run TtSobel (Transformation Vision_edges, docs/Providers.md)` |
 | `E014` | Shapes that do not fit the operation, a `ReductionDim` that is not an axis of its operand (also a fraction), or an objective that is not a scalar | `E014 Transformation MatrixAlgebra_C (TtMatrixProduct): shapes [2, 3] and [2, 2] do not fit the matrix product` |
 | `E015` | A parameter, vector, matrix or tensor with no value that is not an unknown: not in the `inputs`, the model or the definition | `E015 Parameter LpModel_c0_Op_1 has no value` |
-| `E016` | A `mathModelId` that is not in the database | `E016 mathModelId no_such_model not found` |
+| `E016` | A `mathModelId` or `transformationId` that is not in the database | `E016 mathModelId no_such_model not found` |
 | `E017` | A role repeated, or a role the operation's type does not have | `E017 Transformation MatrixAlgebra_C (TtMatrixProduct): role TotLeft repeated` |
 | `E018` | A record computed by more than one transformation (`resultParameterId`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`): which one gives its value is not said | `E018 Parameter Plan_total is computed by 2 transformations: Plan_a, Plan_b` |
 | `E019` | An id of `W[ids]` (`TtEmbedding`) that is not a whole number in `[0, rows of W)` | `E019 Transformation NanoGpt_h_0_Op_0 (TtEmbedding): id 24 is not a row of W_te (0 to 23)` |
@@ -1336,6 +1336,7 @@ of the keys. The `inputs` win over the `where` and are never written to the data
 | `run#MathModel` from text, `persist` absent or `false` | nothing | none | in the response only; large ones under `run-root/tmp-<uuid>/`, with their `location` |
 | `run#MathModel` from text, `persist=true` | definition and model (11.3) | yes | response, and a `MathModelData` per result with `generatedByRunId` |
 | `run#MathModel` with `mathModelId` | the run and its results only | yes | as above (11.5) |
+| `run#Transformation` | nothing; with `persist=true` the value in the record it is computed for (11.6) | none | in the response |
 | `load#Math`, `persist=true` | definition and model | — | — |
 | `load#Math`, `persist=false` | nothing: translation checked, ids returned | — | — |
 
@@ -1472,3 +1473,28 @@ part of a closure, even when a field names them. Every record the translator wri
   - numbers, written once (`7`, `7.0`, `007` and `7.000` are `7`), as text, so that two different numbers never
     read as one; the value of a field whose name ends in `Id` is a name and is never read as a number;
   - the order of records and fields, which the IR already sorts.
+
+### 11.6 Running a `Transformation` alone (`transformationId`)
+
+`run#Transformation` computes one expression of the database: a `Transformation`, its operands and what they read. It
+needs no `MathModel` and no `MathModelDef`, and it makes none.
+
+- It reads the records reached from the `Transformation` by rules 3–5 of 11.2, at every call. `parentTransformationId` is
+  not followed upwards: a part of an expression runs without the rest. A `transformationId` not in the database is `E016`.
+- The expression is the record's operation on its operands, whatever its `purposeEnumId`: of a constraint or an
+  equation it gives the value of the expression, and solves nothing.
+- The values are those of the records it reads. The values of a model (its `where`, its sets) belong to that model and are
+  not read: what has none is given in `inputs`, by symbol, as for a model (3.4, 3.5), or is `E015`. A symbol given or
+  computed here that several of those records have is an error, since no definition keeps them apart.
+- The engine is the one of `solvingMethodEnumId`, without it of `MmsmDirect` (8.6). Only the engines of the server run a
+  `Transformation` alone; one of the worker needs a model. The structure is checked first (`E010`–`E018`), and an error
+  names its record, as in 11.5.
+- `results` has the value under the `symbol` of the `Transformation`, else of the record it computes
+  (`resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultParameterId`), else under its `transformationId`. A
+  matrix decomposition gives its factors (`leftMatrixId`, `diagMatrixId`, `rightMatrixId`), each under its symbol or
+  its id.
+- There is no `MathModelRun`, which belongs to a model. `persist=true`, which needs `MATH_MODEL_EDIT`, writes each value
+  in the record it is computed for: the `numericValue` of a `Parameter`, or the components of a `Vector`, `Matrix` or
+  `Tensor` in place of those it has, all of them in one transaction. It is an error, and the record stays as it was, when
+  the `Transformation` names no record, when the shapes differ, when a value is not finite, when the record's values
+  are in a data file, or above 64 KiB.

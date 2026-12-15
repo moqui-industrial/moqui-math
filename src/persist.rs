@@ -3,7 +3,7 @@
 
 use crate::l10n::fail;
 use math_ir::MathIr;
-use math_ir::closure::{Attrs, RecordSource, closure};
+use math_ir::closure::{Attrs, RecordSource, closure, transformation_closure};
 use math_lang::{StoredDefinition, Translation};
 use math_text::text;
 use moqui_core::entity::{Condition, EntityFacade};
@@ -93,6 +93,13 @@ pub fn read_model(facade: &EntityFacade, component_dir: &Path, model_id: &str) -
     let seed = seed_keys(component_dir)?;
     let src = DbSource { facade, seed: &seed };
     closure(model_id, &src, &math_lang::ids::own_parameter_ids).map_err(LibError::new)
+}
+
+/// What a stored `Transformation` reads (Language.md 11.6), read now; `None` when there is none with that id.
+pub fn read_transformation(facade: &EntityFacade, component_dir: &Path, id: &str) -> Result<Option<MathIr>, LibError> {
+    let seed = seed_keys(component_dir)?;
+    let src = DbSource { facade, seed: &seed };
+    transformation_closure(id, &src, &math_lang::ids::own_parameter_ids).map_err(LibError::new)
 }
 
 /// A definition of the database as the first by id of its models has it (Language.md 11.4).

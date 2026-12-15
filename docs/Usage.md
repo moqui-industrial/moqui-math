@@ -29,6 +29,15 @@ there, with the message and its `file:line:col`.
 The service does not touch the caller's transaction: it neither suspends nor closes it. A run that is recorded
 (`persist`, `mathModelId`) writes its records as `docs/Language.md` 11.1 says.
 
+An expression stored in the database runs without a model (`docs/Language.md` 11.6). Here `88700` is a `Transformation`
+with the symbol `y`; `persist` writes the value in the `Vector` it names as its result:
+
+```xml
+<service-call name="moqui.math.MathServices.run#Transformation" out-map="r"
+    in-map="[transformationId: '88700', inputs: [x: [1, 0]], persist: true]"/>
+<set field="y" from="r.results.y"/>
+```
+
 ## JavaScript
 
 ```js
