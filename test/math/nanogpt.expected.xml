@@ -12,7 +12,6 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="NanoGpt" modelName="nanoGPT Autoregressive Decoder-Only Model" modelTypeEnumId="MmtDlModel" usageContextEnumId="MmucInference"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="NanoGpt_Source" mathModelDefId="NanoGpt" contentTypeEnumId="MmCntMath" contentLocation="nanogpt.math" contentHash="sha256:0bff0ce3c8268151606d397ad06eb766d2f96100a3d5b1d6f6c6d90c0daf75c1"/>
 
     <!-- let B = 2, T = 6, V = 24, D = 16, F = 64, H = 2: constants with value, integer -->
     <moqui.math.ParameterDef parameterDefId="NanoGpt_B" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" parameterCode="B" parameterName="B"/>

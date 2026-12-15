@@ -13,7 +13,6 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="AmplDiet" modelName="AMPL Diet Problem" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="AmplDiet_Source" mathModelDefId="AmplDiet" contentTypeEnumId="MmCntMath" contentLocation="ampl_diet.math" contentHash="sha256:d8e41c40361f15140d121f3e9b2602f9cdaf8313116af54444be2ba31123e8b5"/>
     <moqui.basic.EnumerationType enumTypeId="AmplDiet_NUTR" description="NUTR"/>
     <moqui.basic.Enumeration enumId="AmplDiet_NUTR_A" enumTypeId="AmplDiet_NUTR" enumCode="A" description="A" sequenceNum="1"/>
     <moqui.basic.Enumeration enumId="AmplDiet_NUTR_B1" enumTypeId="AmplDiet_NUTR" enumCode="B1" description="B1" sequenceNum="2"/>

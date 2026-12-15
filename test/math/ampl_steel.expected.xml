@@ -13,7 +13,6 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="AmplSteel" modelName="AMPL Steel Production Problem" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="AmplSteel_Source" mathModelDefId="AmplSteel" contentTypeEnumId="MmCntMath" contentLocation="ampl_steel.math" contentHash="sha256:667c75117cacfd9bd37bcfab5501e9a1c0471041241cd37cd49f888e6367f580"/>
     <moqui.basic.EnumerationType enumTypeId="AmplSteel_PROD" description="PROD"/>
     <moqui.basic.Enumeration enumId="AmplSteel_PROD_bands" enumTypeId="AmplSteel_PROD" enumCode="bands" description="bands" sequenceNum="1"/>
     <moqui.basic.Enumeration enumId="AmplSteel_PROD_coils" enumTypeId="AmplSteel_PROD" enumCode="coils" description="coils" sequenceNum="2"/>

@@ -2,7 +2,6 @@
 <!-- Golden of shortest_path.math, written by hand from Language.md 8.10. -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="ShortestPath" modelName="Shortest path" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="ShortestPath_Source" mathModelDefId="ShortestPath" contentTypeEnumId="MmCntMath" contentLocation="shortest_path.math" contentHash="sha256:e46dbcabdd125c878482c2553b0ec8b94444de21448408d05487d3ded433f423"/>
     <moqui.basic.EnumerationType enumTypeId="ShortestPath_V" description="V"/>
     <!-- the tuple set: a sparse tensor over V × V -->
     <moqui.math.Tensor tensorId="ShortestPath_E" purposeEnumId="TpTupleSet" symbol="E" rank="2" shape="[V,V]" dataTypeEnumId="DtInt64"/>

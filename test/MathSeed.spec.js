@@ -39,9 +39,9 @@ feature("M1 role symbols support global defaults and per-transformation override
     }
 })
 
-feature("M1 solving methods, engines, MmCntMath, PpBoundaryCondition and security seed exist", {
+feature("M1 solving methods, engines, PpBoundaryCondition and security seed exist", {
     expect() {
-        ["MmsmDirect", "MmsmFaer", "MmsmClarabel", "MmsmHighs", "MmsmScip", "MmCntMath"].every(id =>
+        ["MmsmDirect", "MmsmFaer", "MmsmClarabel", "MmsmHighs", "MmsmScip"].every(id =>
             ec.entity.find("moqui.basic.Enumeration").condition("enumId", id).one() != null
         )
         const ppbc = ec.entity.find("moqui.basic.Enumeration").condition("enumId", "PpBoundaryCondition").list()

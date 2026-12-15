@@ -2,7 +2,6 @@
 <!-- Golden of shift_assignment.math, written by hand from Language.md 8.10. -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="ShiftAssignment" modelName="Jobs to machines and shifts" modelTypeEnumId="MmtMilp" usageContextEnumId="MmucOptimisation"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="ShiftAssignment_Source" mathModelDefId="ShiftAssignment" contentTypeEnumId="MmCntMath" contentLocation="shift_assignment.math" contentHash="sha256:2695cc2b73ef4b692c3f52fab2eceec2bcdaedeff254ef479177d7008073c7ad"/>
     <moqui.basic.EnumerationType enumTypeId="ShiftAssignment_JOB" description="JOB"/>
     <moqui.basic.EnumerationType enumTypeId="ShiftAssignment_MACHINE" description="MACHINE"/>
     <moqui.basic.EnumerationType enumTypeId="ShiftAssignment_SHIFT" description="SHIFT"/>

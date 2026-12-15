@@ -2,7 +2,6 @@
 <!-- Golden of derivatives.math, written by hand from Language.md 8.4 and 8.11. -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="Derivatives" modelName="Functions and their derivatives" modelTypeEnumId="MmtODEs" usageContextEnumId="MmucAnalysis"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="Derivatives_Source" mathModelDefId="Derivatives" contentTypeEnumId="MmCntMath" contentLocation="derivatives.math" contentHash="sha256:9e392a7f8be889568c2b8b624ab7bb6082ceeb751da8ef41a02950bf15e342a2"/>
     <moqui.math.ParameterDef parameterDefId="Derivatives_x" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="x" parameterName="x"/>
     <moqui.math.Parameter parameterId="Derivatives_x" parameterDefId="Derivatives_x" parameterAlias="x"/>
     <moqui.math.ParameterDef parameterDefId="Derivatives_y" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="y" parameterName="y"/>

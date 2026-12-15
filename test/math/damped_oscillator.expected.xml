@@ -8,9 +8,6 @@
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="DampedOscillator" modelName="Underdamped Harmonic Oscillator"
         modelTypeEnumId="MmtODEs" usageContextEnumId="MmucAnalysis"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="DampedOscillator_Source" mathModelDefId="DampedOscillator"
-        contentTypeEnumId="MmCntMath" contentLocation="damped_oscillator.math"
-        contentHash="sha256:3ff89d5a41734f067c969db115cd65799cc916e098fa479603d254594456dcf4"/>
 
     <!-- let ζ ∈ [0, 1],  ωₙ ∈ [0.1, 100] rad/s,  A ∈ [0, 10] m -->
     <moqui.math.ParameterDef parameterDefId="DampedOscillator_zeta" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel"

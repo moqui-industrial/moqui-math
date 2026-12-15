@@ -12,7 +12,6 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="MatrixDecompositions" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucAnalysis"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="MatrixDecompositions_Source" mathModelDefId="MatrixDecompositions" contentTypeEnumId="MmCntMath" contentLocation="matrix_decompositions.math" contentHash="sha256:f91040912202eba22952ae82238d3643d0ccd8d25f9be4fd318fa590ea29e892"/>
 
     <!-- let A = [4 1 0 0; 1 4 1 0; 0 1 4 1; 0 0 1 4] -->
     <moqui.math.Matrix matrixId="MatrixDecompositions_A" rows="4" cols="4" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="A" purposeEnumId="MpOriginal"/>

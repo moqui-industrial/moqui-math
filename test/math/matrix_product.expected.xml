@@ -13,9 +13,6 @@
     <moqui.math.MathModelDef mathModelDefId="MatrixAlgebra" modelName="Matrix algebra transformations"
         modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucInference"/>
     <!-- the .math source, with the sha256 of its bytes -->
-    <moqui.math.MathModelDefContent mathModelDefContentId="MatrixAlgebra_Source" mathModelDefId="MatrixAlgebra"
-        contentTypeEnumId="MmCntMath" contentLocation="matrix_product.math"
-        contentHash="sha256:833b8256c077274ca42bf8aa7860695c36361281e227d5769e98e31d0f846cb4"/>
 
     <!-- let A ∈ ℝ^{2×3}: input, no values in the definition -->
     <moqui.math.Matrix matrixId="MatrixAlgebra_A" symbol="A" rows="2" cols="3" matrixTypeEnumId="MtDense"

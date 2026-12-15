@@ -19,7 +19,6 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="ProductionPlanning" modelName="Linear production planning" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="ProductionPlanning_Source" mathModelDefId="ProductionPlanning" contentTypeEnumId="MmCntMath" contentLocation="production_plan.math" contentHash="sha256:dba6e031d7424fbd68b6995d0cdb3b2a5706d4025a9883f055d85718c271592d"/>
 
     <!-- let J, I be sets: the sets exist, their members are data of each model -->
     <moqui.basic.EnumerationType enumTypeId="ProductionPlanning_J" description="J"/>

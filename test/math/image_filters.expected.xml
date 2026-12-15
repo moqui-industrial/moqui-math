@@ -12,7 +12,6 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="ImageEdge" modelName="Gaussian Blur followed by Sobel Gradient" modelTypeEnumId="MmtComputerVision" usageContextEnumId="MmucInference"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="ImageEdge_Source" mathModelDefId="ImageEdge" contentTypeEnumId="MmCntMath" contentLocation="image_filters.math" contentHash="sha256:e06e42ab5ad6f0cf8d5a3f6c8ce0732d2f7526e78f6db2f729dfa8638b44356a"/>
     <moqui.math.Matrix matrixId="ImageEdge_I" rows="8" cols="8" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="I" purposeEnumId="MpInput"/>
 
     <!-- Ĩ ≔ GaussianBlur(I) "Gaussian Smoothing": kernel size and σ stay at their defaults, so no parameter -->
@@ -30,7 +29,6 @@
     <moqui.math.TransformationOperand transformationId="ImageEdge_S" operandIndex="2" operandTypeEnumId="TotParameter" operandParameterId="ImageEdge_S_Op_2"/>
 
     <moqui.math.MathModelDef mathModelDefId="ImageLaplace" modelName="2D Spatial Convolution with Laplacian Kernel" modelTypeEnumId="MmtComputerVision" usageContextEnumId="MmucInference"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="ImageLaplace_Source" mathModelDefId="ImageLaplace" contentTypeEnumId="MmCntMath" contentLocation="image_filters.math" contentHash="sha256:e06e42ab5ad6f0cf8d5a3f6c8ce0732d2f7526e78f6db2f729dfa8638b44356a"/>
     <moqui.math.Matrix matrixId="ImageLaplace_I" rows="8" cols="8" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="I" purposeEnumId="MpInput"/>
     <moqui.math.Matrix matrixId="ImageLaplace_K" rows="3" cols="3" matrixTypeEnumId="MtDense" domainSpaceEnumId="Eng3DEuclideanSpace" codomainSpaceEnumId="Eng3DEuclideanSpace" symbol="K" purposeEnumId="MpOriginal"/>
     <moqui.math.MatrixComponent matrixComponentId="ImageLaplace_K_0_0" matrixId="ImageLaplace_K" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>

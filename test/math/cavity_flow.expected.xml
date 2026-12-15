@@ -12,7 +12,6 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="IncompressibleCavityFlow" modelName="Lid-driven cavity, laminar incompressible flow" modelTypeEnumId="MmtCFD" usageContextEnumId="MmucAnalysis"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="IncompressibleCavityFlow_Source" mathModelDefId="IncompressibleCavityFlow" contentTypeEnumId="MmCntMath" contentLocation="cavity_flow.math" contentHash="sha256:f5ef55d7e55ef64ddc9c5d6effce6eeb16ccdc19f45a4416854cf1677806eb6c"/>
 
     <!-- Mesh. (heading → PpMesh): bounds in m, cells in ℕ, grading in ℝ₊ -->
     <moqui.math.ParameterDef parameterDefId="IncompressibleCavityFlow_x_min" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMesh" parameterCode="x_min" parameterName="x_min" uomTypeEnumId="UT_LENGTH_MEASURE"/>

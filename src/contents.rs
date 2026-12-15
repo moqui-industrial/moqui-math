@@ -726,7 +726,6 @@ mod tests {
         MathIr::from_seed_xml(&format!(
             r#"<entity-facade-xml type="seed">
             <moqui.math.MathModelDefContent mathModelDefContentId="D_f" mathModelDefId="D" contentTypeEnumId="MmCntOnnx" contentLocation="g/m.onnx" {hash}/>
-            <moqui.math.MathModelDefContent mathModelDefContentId="D_Source" mathModelDefId="D" contentTypeEnumId="MmCntMath" contentLocation="d.math"/>
             <moqui.math.Transformation transformationId="D_y" transformationTypeEnumId="TtOpaqueFunction" mathModelDefContentId="D_f"/>
             </entity-facade-xml>"#
         ))

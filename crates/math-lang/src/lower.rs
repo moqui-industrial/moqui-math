@@ -11,6 +11,9 @@ use crate::vocab::{Vocabulary, resolve_enum_name, setting_engine, unit_abbreviat
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 
+mod stored;
+pub use stored::StoredDefinition;
+
 /// Single point of 1-based -> 0-based index conversion (D12).
 pub mod index_base {
     /// Converts a 1-based index from `.math` surface syntax into a 0-based Moqui index.
@@ -45,41 +48,20 @@ pub struct IrFile {
     pub stored: Vec<(String, Vec<IrRecord>)>,
 }
 
-/// What a translation takes besides its text (Language.md 11.4).
-#[derive(Debug, Default)]
-pub struct Context<'a> {
-    /// The definitions of the file that come from the database: lowered for the models, not emitted.
-    pub stored: std::collections::HashSet<String>,
-    /// The `contentLocation` of each definition's source: `<prefix><Def>.math` instead of the file's name.
-    pub definition_location: Option<&'a str>,
-    /// Where each definition from the database was read and the hash of that source (Language.md 11.4): its
-    /// `MathModelDefContent` keeps them, not the file's.
-    pub provenance: HashMap<String, (String, String)>,
-}
-
-/// The `contentHash` of a source text: `sha256:` and the hex digest of its bytes.
+/// The hash of a source text: `sha256:` and the hex digest of its bytes.
 pub fn source_hash(src: &str) -> String {
     format!("sha256:{}", hex(&Sha256::digest(src.as_bytes())))
 }
 
-/// Lowers a checked file. `src` is the source text (its sha256 is the definition's `contentHash`).
-pub fn lower_file(ast: &FileAst, src: &str, file: &str, vocab: &dyn Vocabulary) -> Result<IrFile, Vec<Diagnostic>> {
-    lower_file_with(ast, src, file, vocab, &Context::default())
-}
-
-/// [`lower_file`] with definitions from the database and the location of the sources (Language.md 11.4).
-pub fn lower_file_with(
+/// Lowers a checked file, with the definitions of its models that come from the database (Language.md 11.4).
+pub fn lower_file(
     ast: &FileAst,
-    src: &str,
     file: &str,
     vocab: &dyn Vocabulary,
-    ctx: &Context<'_>,
+    stored: &[StoredDefinition],
 ) -> Result<IrFile, Vec<Diagnostic>> {
     let mut lw = Lowerer {
-        definition_location: ctx.definition_location.map(str::to_string),
         file,
-        src_hash: source_hash(src),
-        provenance: ctx.provenance.clone(),
         vocab,
         out: Vec::new(),
         diags: Vec::new(),
@@ -95,16 +77,17 @@ pub fn lower_file_with(
         frames: Default::default(),
         bools: HashSet::new(),
     };
-    let mut stored = Vec::new();
+    // the definitions of the database first, for the models that use them, their records kept apart
+    let mut ranges = Vec::new();
+    for s in stored {
+        let from = lw.out.len();
+        let (info, records) = stored::read(s);
+        lw.out.extend(records);
+        lw.defs.insert(s.def.clone(), info);
+        ranges.push((s.def.clone(), from..lw.out.len()));
+    }
     for item in &ast.items {
         match item {
-            TopItem::Definition(d) if ctx.stored.contains(&d.name) => {
-                // lowered for the models that use it, its records kept apart
-                let from = lw.out.len();
-                lw.definition(d);
-                lw.ir_defs.retain(|x| x != &d.name);
-                stored.push((d.name.clone(), from..lw.out.len()));
-            }
             TopItem::Definition(d) => lw.definition(d),
             TopItem::Model(m) => lw.model(m),
             TopItem::Graph(g) => lw.graph(g),
@@ -113,9 +96,9 @@ pub fn lower_file_with(
     }
     if lw.diags.is_empty() {
         let mut records = Vec::new();
-        let mut kept: Vec<(String, Vec<IrRecord>)> = stored.iter().map(|(d, _)| (d.clone(), Vec::new())).collect();
+        let mut kept: Vec<(String, Vec<IrRecord>)> = ranges.iter().map(|(d, _)| (d.clone(), Vec::new())).collect();
         for (i, r) in lw.out.into_iter().enumerate() {
-            match stored.iter().position(|(_, range)| range.contains(&i)) {
+            match ranges.iter().position(|(_, range)| range.contains(&i)) {
                 Some(k) => kept[k].1.push(r),
                 None => records.push(r),
             }
@@ -284,6 +267,14 @@ struct Sym {
     of_scalars: bool,
 }
 
+impl DefInfo {
+    /// The `Enumeration` of member `m` of the set `type_id`.
+    fn member_id(&self, type_id: &str, m: &str) -> String {
+        let known = self.member_ids.get(&(type_id.to_string(), m.to_string()));
+        known.cloned().unwrap_or_else(|| format!("{type_id}_{}", transliterate_ascii(m)))
+    }
+}
+
 impl Sym {
     fn new(kind: Kind, id: String) -> Self {
         Self {
@@ -306,7 +297,7 @@ impl Sym {
 /// A `MathModelData` of a definition, copied into each model that uses it.
 #[derive(Debug, Clone)]
 struct Link {
-    data_type: Option<&'static str>,
+    data_type: Option<String>,
     purpose: Option<String>,
     field: &'static str,
     id: Option<String>,
@@ -337,6 +328,9 @@ struct DefInfo {
     /// Integer unknowns: whether a lower and an upper bound are known (domain, subscript bound or a constraint on
     /// the variable alone), and where they are declared. A CP model needs both (M020).
     int_bounds: Vec<(String, bool, bool, Span)>,
+    /// The `Enumeration` of each member a definition of the database has, by set type and member: its id is free
+    /// (Language.md 11.5).
+    member_ids: HashMap<(String, String), String>,
 }
 
 /// A value given by a model.
@@ -443,11 +437,6 @@ enum Term<'e> {
 
 struct Lowerer<'a> {
     file: &'a str,
-    /// Language.md 11.4: where the sources of the definitions are kept
-    definition_location: Option<String>,
-    src_hash: String,
-    /// The source of each definition from the database: its location and hash.
-    provenance: HashMap<String, (String, String)>,
     vocab: &'a dyn Vocabulary,
     out: Vec<IrRecord>,
     diags: Vec<Diagnostic>,
@@ -575,28 +564,6 @@ impl<'a> Lowerer<'a> {
         a.extend(mtype.map(|m| ("modelTypeEnumId", m)));
         a.extend(usage.map(|u| ("usageContextEnumId", u)));
         self.push("moqui.math.MathModelDef", &id, a);
-        let src_id = format!("{id}_Source");
-        self.push(
-            "moqui.math.MathModelDefContent",
-            &src_id,
-            vec![
-                ("mathModelDefContentId", src_id.clone()),
-                ("mathModelDefId", id.clone()),
-                ("contentTypeEnumId", "MmCntMath".into()),
-                (
-                    "contentLocation",
-                    match (self.provenance.get(&def.name), &self.definition_location) {
-                        (Some((location, _)), _) => location.clone(),
-                        (None, Some(prefix)) => format!("{prefix}{id}.math"),
-                        (None, None) => self.file.to_string(),
-                    },
-                ),
-                (
-                    "contentHash",
-                    self.provenance.get(&def.name).map_or_else(|| self.src_hash.clone(), |(_, hash)| hash.clone()),
-                ),
-            ],
-        );
 
         for item in &def.body {
             match item {
@@ -1141,7 +1108,7 @@ impl<'a> Lowerer<'a> {
         };
         let (dt, f) = data_field(&sym.kind);
         self.dm().links.push(Link {
-            data_type: Some(dt),
+            data_type: Some(dt.into()),
             purpose: purpose.map(str::to_string),
             field: f,
             id: Some(id),
@@ -1793,7 +1760,7 @@ impl<'a> Lowerer<'a> {
         let vspace = self.d().mesh_dim.map(space);
         self.mixed_vector(&id, "", Some(field), &comps, vspace);
         self.dm().links.push(Link {
-            data_type: Some("MmdtVector"),
+            data_type: Some("MmdtVector".into()),
             purpose: Some("MmdpBcDirichlet".into()),
             field: "vectorId",
             id: Some(id),
@@ -1840,7 +1807,7 @@ impl<'a> Lowerer<'a> {
                 self.add_sym(name, sym);
                 self.dm().links.push(Link::trans(&id, None));
                 self.dm().links.push(Link {
-                    data_type: Some("MmdtApproxFunc"),
+                    data_type: Some("MmdtApproxFunc".into()),
                     purpose: Some("MmdpModelOutputs".into()),
                     field: "approximatedFunctionId",
                     id: Some(id),
@@ -2177,7 +2144,7 @@ impl<'a> Lowerer<'a> {
         self.dm().links.push(Link::trans(&id, None));
         if let Some((dt, f)) = out_link {
             self.dm().links.push(Link {
-                data_type: Some(dt),
+                data_type: Some(dt.into()),
                 purpose: Some("MmdpModelOutputs".into()),
                 field: f,
                 id: Some(id),
@@ -2355,7 +2322,7 @@ impl<'a> Lowerer<'a> {
         self.add_sym(name, sym);
         self.dm().links.push(Link::trans(id, None));
         self.dm().links.push(Link {
-            data_type: Some((result.1).0),
+            data_type: Some((result.1).0.into()),
             purpose: Some("MmdpModelOutputs".into()),
             field: (result.1).1,
             id: Some(id.into()),
@@ -6155,7 +6122,7 @@ impl<'a> Lowerer<'a> {
             let group = format!("{name}_{}", transliterate_ascii(set));
             if *free {
                 for m in &members {
-                    let eid = format!("{type_id}_{}", transliterate_ascii(m));
+                    let eid = def.member_id(type_id, m);
                     // the set's type is the universe of the members ever used: one record per member
                     if !self
                         .out
@@ -6186,7 +6153,7 @@ impl<'a> Lowerer<'a> {
                 ],
             );
             for (k, m) in members.iter().enumerate() {
-                let eid = format!("{type_id}_{}", transliterate_ascii(m));
+                let eid = def.member_id(type_id, m);
                 self.push(
                     "moqui.basic.EnumGroupMember",
                     &format!("{group}#{eid}"),
@@ -6397,7 +6364,7 @@ impl<'a> Lowerer<'a> {
                 ("mathModelId", name.into()),
                 ("sequenceNum", (n + 1).to_string()),
             ];
-            a.extend(l.data_type.map(|d| ("dataTypeEnumId", d.to_string())));
+            a.extend(l.data_type.clone().map(|d| ("dataTypeEnumId", d)));
             a.extend(l.purpose.clone().map(|p| ("purposeEnumId", p)));
             if let Some(id) = &l.id {
                 a.push((l.field, id.clone()));
@@ -6645,7 +6612,7 @@ impl<'a> Lowerer<'a> {
 impl Link {
     fn trans(id: &str, purpose: Option<&str>) -> Self {
         Self {
-            data_type: Some("MmdtTransformation"),
+            data_type: Some("MmdtTransformation".into()),
             purpose: purpose.map(str::to_string),
             field: "transformationId",
             id: Some(id.into()),
@@ -6658,7 +6625,7 @@ impl Link {
     }
     fn purposed(dt: &'static str, purpose: &str, field: &'static str, id: &str) -> Self {
         Self {
-            data_type: Some(dt),
+            data_type: Some(dt.into()),
             purpose: Some(purpose.into()),
             field,
             id: Some(id.into()),

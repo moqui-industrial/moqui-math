@@ -2,7 +2,6 @@
 <!-- Golden of integrals.math, written by hand from Language.md 8.4, 8.11 and 8.12. -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="Integrals" modelName="Definite integrals" modelTypeEnumId="MmtODEs" usageContextEnumId="MmucAnalysis"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="Integrals_Source" mathModelDefId="Integrals" contentTypeEnumId="MmCntMath" contentLocation="integrals.math" contentHash="sha256:a0cefb64e22eed516f2bb559aff70fab242aa7e34f61eb39277dbfd6f2e64c81"/>
     <moqui.math.ParameterDef parameterDefId="Integrals_x" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="x" parameterName="x"/>
     <moqui.math.Parameter parameterId="Integrals_x" parameterDefId="Integrals_x" parameterAlias="x"/>
     <moqui.math.ParameterDef parameterDefId="Integrals_y" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="y" parameterName="y"/>

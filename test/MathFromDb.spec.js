@@ -135,7 +135,7 @@ feature("a stored model runs by its mathModelId, recorded, as from its text; and
         r.results.C[1][1] == 154
         record.mathModelId == "matrix_product"
         JSON.parse(record.parameters).source.mathModelId == "matrix_product"
-        /^sha256:/.test(JSON.parse(record.parameters).contentHash)
+        /^sha256:/.test(JSON.parse(record.parameters).modelHash)
         // 1·70 + 2·9 + 3·11
         again.results.C[0][0] == 121
         replace.includes("replace=true with mathModelId")

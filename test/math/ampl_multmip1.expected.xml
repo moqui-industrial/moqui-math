@@ -13,7 +13,6 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="AmplMultMip1" modelName="AMPL Multi-commodity Fixed-Charge MILP" modelTypeEnumId="MmtMilp" usageContextEnumId="MmucOptimisation"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="AmplMultMip1_Source" mathModelDefId="AmplMultMip1" contentTypeEnumId="MmCntMath" contentLocation="ampl_multmip1.math" contentHash="sha256:5f1d8266630af65391a89e78451ee3b05f2357f6448829fb86c3036c1a5df7b5"/>
     <moqui.basic.EnumerationType enumTypeId="AmplMultMip1_ORIG" description="ORIG"/>
     <moqui.basic.Enumeration enumId="AmplMultMip1_ORIG_O1" enumTypeId="AmplMultMip1_ORIG" enumCode="O1" description="O1" sequenceNum="1"/>
     <moqui.basic.Enumeration enumId="AmplMultMip1_ORIG_O2" enumTypeId="AmplMultMip1_ORIG" enumCode="O2" description="O2" sequenceNum="2"/>

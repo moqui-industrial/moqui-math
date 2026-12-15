@@ -4,7 +4,7 @@
 use crate::l10n::fail;
 use math_ir::MathIr;
 use math_ir::closure::{Attrs, RecordSource, closure};
-use math_lang::Translation;
+use math_lang::{StoredDefinition, Translation};
 use math_text::text;
 use moqui_core::entity::{Condition, EntityFacade};
 use moqui_core::transaction::TransactionAttribute;
@@ -93,6 +93,34 @@ pub fn read_model(facade: &EntityFacade, component_dir: &Path, model_id: &str) -
     let seed = seed_keys(component_dir)?;
     let src = DbSource { facade, seed: &seed };
     closure(model_id, &src, &math_lang::ids::own_parameter_ids).map_err(LibError::new)
+}
+
+/// A definition of the database as the first by id of its models has it (Language.md 11.4).
+pub fn read_definition(facade: &EntityFacade, component_dir: &Path, def: &str) -> Result<StoredDefinition, LibError> {
+    if ids_of(facade, "moqui.math.MathModelDef", "mathModelDefId", &[def.to_string()])?.is_empty() {
+        return Err(fail(text!(
+            "definition ${definition} not found: neither in the text nor in the database",
+            definition = def
+        )));
+    }
+    let models = facade
+        .find("moqui.math.MathModel")?
+        .condition(Condition::equals("mathModelDefId", Value::string(def)))
+        .use_cache(false)
+        .list()?;
+    let first = models.iter().filter_map(|m| m.get("mathModelId").and_then(Value::as_str).map(str::to_string)).min();
+    let read = match first {
+        Some(m) => read_model(facade, component_dir, &m)?.map(|ir| (m, ir)),
+        None => None,
+    };
+    let Some((model, ir)) = read else {
+        return Err(fail(text!(
+            "definition ${definition} has no model in the database to read it from: write the definition in the text",
+            definition = def
+        )));
+    };
+    let records = ir.entities.into_iter().flat_map(|(e, m)| m.into_values().map(move |a| (e.clone(), a))).collect();
+    Ok(StoredDefinition { def: def.to_string(), model, records })
 }
 
 /// The order in which a closure is deleted: what points at a record goes before it.
@@ -265,7 +293,7 @@ pub fn write_translation<T>(
             &tr.xml,
             &moqui_core::entity::load_feed::LoadOptions::default(),
         )?;
-        // the source of each definition of the text, a new version of its resource (Language.md 11.4)
+        // a copy of each definition's text to edit again, which nothing reads (Language.md 11.4)
         for def in &tr.defs {
             let location = format!("{}{def}.math", crate::services::DEFINITION_SOURCES);
             facade.write_db_resource_noted(&location, src.as_bytes(), Some(&format!("da {label}")))?;

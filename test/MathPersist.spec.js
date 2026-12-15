@@ -131,8 +131,8 @@ feature("persist and replace of one model: nothing written without persist, an e
         runs[0].mathModelId == "persist_plan"
         runs[1].mathModelId == "persist_plan"
         results > 0
-        JSON.parse(runs[0].parameters).contentHash != JSON.parse(runs[1].parameters).contentHash
-        /^sha256:[0-9a-f]{64}$/.test(JSON.parse(runs[0].parameters).contentHash)
+        JSON.parse(runs[0].parameters).modelHash != JSON.parse(runs[1].parameters).modelHash
+        /^sha256:[0-9a-f]{64}$/.test(JSON.parse(runs[0].parameters).modelHash)
         // the replace makes a new version of the source and keeps the previous one in its history
         n2 == n1 + 1
         current == NO_FLOOR
@@ -229,17 +229,17 @@ feature("a file with only a model stands on a definition in the database: two mo
         const loaded = call("moqui.math.MathServices.load#Math",
             { text: modelOnly("SharedPlanning", "shared_b", "50, 30"), persist: true, replace: true })
         const after = counts()
-        const content = ec.entity.find("moqui.math.MathModelDefContent")
-            .condition("mathModelDefContentId", "SharedPlanning_Source").useCache(false).one()
+        const contents = ec.entity.find("moqui.math.MathModelDefContent")
+            .condition("mathModelDefId", "SharedPlanning").useCache(false).count()
         // the same source for every run of the spec: the model file again, with replace, leaves the definition
         call("moqui.math.MathServices.load#Math",
             { text: modelOnly("SharedPlanning", "shared_b", "50, 30"), persist: true, replace: true })
         const a = run(modelOnly("SharedPlanning", "shared_a", "40, 30"))
         const b = run(modelOnly("SharedPlanning", "shared_b", "50, 30"))
-        return { loaded, before, after, content, a, b, same: String(def().lastUpdatedStamp) == String(stamp),
+        return { loaded, before, after, contents, a, b, same: String(def().lastUpdatedStamp) == String(stamp),
             both: has("moqui.math.MathModel", "mathModelId", "shared_a") && has("moqui.math.MathModel", "mathModelId", "shared_b") }
     },
-    then({ loaded, before, after, content, a, b, same, both }) {
+    then({ loaded, before, after, contents, a, b, same, both }) {
         loaded.mathModelDefIds.length == 0
         loaded.mathModelIds[0] == "shared_b"
         // no definition record written: MathModelDef and Transformation counts as before
@@ -247,58 +247,53 @@ feature("a file with only a model stands on a definition in the database: two mo
         after.split(",")[2] == before.split(",")[2]
         same == true
         both == true
-        content.contentLocation == "dbresource://math/defs/SharedPlanning.math"
+        // a .math is not a content of its definition
+        contents == 0
         // c = (40, 30): 2200 at (40, 20); c = (50, 30): 2600 at the same vertex
         Math.abs(a.results.objective - 2200) < 1e-6
         Math.abs(b.results.objective - 2600) < 1e-6
     }
 })
 
-feature("a definition neither in the text nor in the database, and a source that is not its contentHash, are errors", {
+// Language.md 11.4: the records are enough, without any .math
+feature("a definition is read from its records alone: without its source, and not without a model", {
     when() {
         login("john.doe")
         const ghost = failure(() => call("moqui.math.MathServices.load#Math", { text: modelOnly("NoSuchPlanning", "ghost", "1, 1") }))
-        call("moqui.math.MathServices.load#Math", { text: plan("TamperPlanning", "tamper_a", false), persist: true, replace: true })
-        const ref = ec.resource.getLocationReference(SOURCES + "TamperPlanning.math")
-        const good = ref.getText()
-        ref.putText(good.replace("b = (100, 80)", "b = (100, 81)"))
-        const tampered = failure(() => run(modelOnly("TamperPlanning", "tamper_b", "40, 30")))
-        ref.putText(good)
-        const again = run(modelOnly("TamperPlanning", "tamper_b", "40, 30"))
-        return { ghost, tampered, again }
+        call("moqui.math.MathServices.load#Math", { text: plan("AlonePlanning", "alone_a", false), persist: true, replace: true })
+        const ref = ec.resource.getLocationReference(SOURCES + "AlonePlanning.math")
+        ref.putText("not a model at all")
+        const alone = run(modelOnly("AlonePlanning", "alone_b", "50, 30"))
+        if (!has("moqui.math.MathModelDef", "mathModelDefId", "BarePlanning")) {
+            ec.entity.makeValue("moqui.math.MathModelDef").setAll({ mathModelDefId: "BarePlanning" }).create()
+        }
+        const bare = failure(() => run(modelOnly("BarePlanning", "bare_a", "1, 1")))
+        return { ghost, alone, bare }
     },
-    then({ ghost, tampered, again }) {
+    then({ ghost, alone, bare }) {
         ghost.includes("definition NoSuchPlanning not found: neither in the text nor in the database")
-        tampered.includes("the source of TamperPlanning in dbresource://math/defs/TamperPlanning.math does not match its contentHash")
-        Math.abs(again.results.objective - 2200) < 1e-6
+        Math.abs(alone.results.objective - 2600) < 1e-6
+        bare.includes("definition BarePlanning has no model in the database to read it from")
     }
 })
 
-feature("a run on a definition in the database records that definition's source, and the text it ran apart", {
+feature("a run records the hash of the records it ran, the same from the text and by mathModelId, and the text's apart", {
     when() {
         login("john.doe")
         if (!has("moqui.math.MathModelDef", "mathModelDefId", "SharedPlanning")) {
             call("moqui.math.MathServices.load#Math", { text: plan("SharedPlanning", "shared_a", false), persist: true })
         }
-        const content = ec.entity.find("moqui.math.MathModelDefContent")
-            .condition("mathModelDefContentId", "SharedPlanning_Source").useCache(false).one()
-        // the model from a text B on the definition saved from a text A, then again by its id
         const fromText = run(modelOnly("SharedPlanning", "shared_c", "45, 30"), { persist: true, replace: true })
         const fromDb = call("moqui.math.MathServices.run#MathModel", { mathModelId: "shared_c" })
         const params = id => JSON.parse(ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", id)
             .useCache(false).one().parameters)
-        const after = ec.entity.find("moqui.math.MathModelDefContent")
-            .condition("mathModelDefContentId", "SharedPlanning_Source").useCache(false).one()
-        return { content, after, a: params(fromText.mathModelRunId), b: params(fromDb.mathModelRunId) }
+        return { a: params(fromText.mathModelRunId), b: params(fromDb.mathModelRunId) }
     },
-    then({ content, after, a, b }) {
-        a.contentHash == content.contentHash
-        b.contentHash == content.contentHash
+    then({ a, b }) {
+        /^sha256:[0-9a-f]{64}$/.test(a.modelHash)
+        a.modelHash == b.modelHash
         /^sha256:[0-9a-f]{64}$/.test(a.sourceHash)
-        a.sourceHash != content.contentHash
         b.sourceHash == null
-        after.contentHash == content.contentHash
-        after.contentLocation == "dbresource://math/defs/SharedPlanning.math"
     }
 })
 

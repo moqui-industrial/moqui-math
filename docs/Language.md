@@ -308,7 +308,6 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 | `.math` Construct | Entity | Fields |
 | --- | --- | --- |
 | `definition D "name" : Type, Use` | `moqui.math.MathModelDef` | `mathModelDefId`, `modelName`, `modelTypeEnumId`, `usageContextEnumId` |
-| the `.math` source | `moqui.math.MathModelDefContent` | `mathModelDefContentId`, `mathModelDefId`, `contentTypeEnumId`, `contentLocation`, `contentHash` |
 | `f : … implemented by "m.onnx" (Onnx)` | `moqui.math.MathModelDefContent` | `mathModelDefContentId`, `mathModelDefId`, `contentTypeEnumId`, `contentLocation` |
 | `model M ≔ D solved by S` | `moqui.math.MathModel` | `mathModelId`, `mathModelDefId`, `solvingMethodEnumId` |
 | `solved by S with ClarabelMaxIter = 400` | `moqui.math.Parameter` | `parameterId`, `parameterDefId`, `mathModelId`, `numericValue` (`parameterEnumId` for a choice) |
@@ -377,10 +376,9 @@ attributes, and comments, do not count).
   `ParameterPurpose` matches (`Physical properties` → `PpPhysical`, `Boundary conditions` → `PpBoundaryCondition`,
   `Solver control` → `PpSolverControl`, `Mesh` → `PpMesh`). A heading that names none (`Unknowns.`,
   `Equations.`) gives `PpMathModel`, as does a declaration outside any section.
-- Each definition has one `MathModelDefContent` `<Def>_Source` of type `MmCntMath`, with `contentLocation` the
-  file name and `contentHash` `sha256:<hex>` of the source bytes; two definitions in one file have one each.
-  A definition without a name string has no `modelName`. Graphs and categories have no `MathModelDef`, so no
-  source record.
+- The `.math` text has no record: what it says is in the records it is translated to. `MathModelDefContent` is for what
+  the records cannot say, the implementation of an algorithm or of a function (`implemented by`, 8.3), never for a `.math`.
+  A definition without a name string has no `modelName`. Graphs and categories have no `MathModelDef`.
 - A model writes `solvingMethodEnumId` only when `solved by` names one (resolved like the model type);
   `statusId` and `sourceEnumId` are not written, since the text does not declare them.
 
@@ -1354,12 +1352,10 @@ as in section 10 without `run <runId>: `.
 Writing needs `MATH_MODEL_EDIT` besides `MATH_MODEL_RUN`, as on `load#Math`: `persist=true` asks for it on both
 services. `replace=true` without `persist=true` is an error (there is nothing to replace in a call that writes nothing).
 
-Every `MathModelRun` records in its `parameters` the `contentHash` of the definition's `MathModelDefContent` it ran
-(`"contentHash": "sha256:…"`), so that a run made before a `replace` still says which source it ran. For a definition
-taken from the database (11.4) that is the hash of the stored source it was read from, and its `contentLocation` that
-source's address, never those of the text that names it. A run from `text` or `location` also records the hash of
-that text, the model's own source (`"sourceHash": "sha256:…"`): the definition and the instance each keep their
-provenance.
+Every `MathModelRun` records in its `parameters` the `modelHash` of the records it ran (`"modelHash": "sha256:…"`, the
+digest of their canonical form, 11.5), so that a run made before a `replace`, or before a record was changed by hand,
+still says which model it ran. A run from `text` or `location` also records the hash of that text
+(`"sourceHash": "sha256:…"`).
 
 A text may define several models. `modelName` (with `text` or `location`) names the one to run, as written after
 `model` (`modelName=piano_notturno`); without it a text of one model runs that model, and a text of several is an
@@ -1371,7 +1367,7 @@ text is an error that lists those it has.
 
 The records of a model are those reached from its `MathModel` by these links, and no others:
 
-1. the `MathModelDef` (`mathModelDefId`), its `MathModelDefContent` and its own `Parameter`s (the constants and
+1. the `MathModelDef` (`mathModelDefId`), its `MathModelDefContent`s and its own `Parameter`s (the constants and
    physical parameters of the definition), which no field links to it: those without `mathModelId` whose id is
    exactly the one the id rule gives for the definition and their `parameterAlias` (`<mathModelDefId>_<alias in
    ASCII>`, or `<…>_<base>_<index>` for a member of a family `x⁽k⁾`, fitted to 40 characters as every id). A prefix
@@ -1417,27 +1413,20 @@ part of a closure, even when a field names them. Every record the translator wri
 
 ### 11.4 Models on a definition already in the database
 
-- `persist=true` writes the source of each definition of the text to `dbresource://math/defs/<Def>.math` (the
-  resource facade's `DbResource`/`DbResourceFile`), also for a definition loaded from a `location`: the
-  `contentLocation` of its `MathModelDefContent` `<Def>_Source` is that address, and its `contentHash` is unchanged,
-  the `sha256` of the source. The resource holds the whole text the definition was in; the original location
-  (`<inline>.math` or the file) is the note of the resource's version. The run's `parameters` keep their `source`.
-- Each write is a new version of the resource: after a `replace` the previous source stays in its history, and the
-  `contentHash` each `MathModelRun` keeps says which version it ran.
-- The resource is written in the persist transaction (the `content` group is linked to the default one): a failed
-  persist leaves neither the source nor the model. Three exceptions, all harmless: the directories `math/` and
-  `defs/` are made in a transaction of their own and may stay, empty; a source over the resource facade's blob
-  threshold (64 KB) is stored as a content blob in its own transaction, which nothing points at if the persist fails;
-  with the `content` group on a database of its own, its commit comes first (no two-phase commit), so a commit of the
-  default group that then fails leaves one more version of the source, which no model's `contentHash` names.
-- A text whose `model` names a definition the text does not have takes it from the database: the source at the
-  `contentLocation` of its `<Def>_Source`, whose `sha256` must be its `contentHash`. Of that source only the
-  `definition <Def>` block is used. A `model` that names another model of the same text (`model CavityFvm ≔
-  CavityIcoFoam`) stands on that model, not on the database. This holds for every service (`check#Math`,
-  `translate#Math`, `load#Math`,
-  `run#MathModel`). Errors: `definition <Def> not found: neither in the text nor in the database`; `the source of <Def> in
-  <location> does not match its contentHash` (also for a definition persisted before this rule, whose
-  `contentLocation` is a file name: persist it again with `replace=true`).
+- A text whose `model` names a definition the text does not have takes it from the database, from its records alone: no
+  `.math` is read. It is read as the models made of it have it: the closure (11.2) of one of them, the first by id,
+  without what is that model's own (its values, sets, start, settings and links to them). Its symbols, shapes, sets,
+  unknowns, states and links come from those records, whatever their ids (11.5) and whoever wrote them: a text, seed
+  data or a service. A `model` that names another model of the same text (`model CavityFvm ≔ CavityIcoFoam`) stands on
+  that model, not on the database. This holds for every service (`check#Math`, `translate#Math`, `load#Math`,
+  `run#MathModel`).
+- A definition is therefore read back only where at least one model stands on it. Errors: `definition <Def> not found:
+  neither in the text nor in the database`; `definition <Def> has no model in the database to read it from: write the
+  definition in the text`. An error of the run on a record of such a definition names the record, as in 11.5.
+- The bounds of the integer unknowns of such a definition (`M020`) are checked by the CP engine at the run, not here.
+- `persist=true` also keeps a copy of the text, for who wants to edit it again, in `dbresource://math/defs/<Def>.math`
+  (the resource facade's `DbResource`/`DbResourceFile`), a new version at each write, in the persist transaction. No
+  record points at it and nothing reads it: without it every service gives the same results.
 - Such a definition is not written again: `persist` writes the models only, "already there" (11.3) looks at the
   models only, and `replace=true` deletes the closure of the models but for the records of the definition (those
   the translation of its block gives). Many models, in many files, can so share one definition.
@@ -1450,7 +1439,7 @@ part of a closure, even when a field names them. Every record the translator wri
   changed by hand is what the next run runs. `inputs` and `outputs` are those of a run from text.
 - The run is always recorded (11.1): a `MathModelRun` and its results, with `MATH_MODEL_RUN` only. `persist` does not
   apply; `replace=true` is an error (`replace=true with mathModelId: there is no text to write`). The run's
-  `parameters` have `"source": {"mathModelId": "<id>"}` and the `contentHash` of the definition as stored.
+  `parameters` have `"source": {"mathModelId": "<id>"}` and the `modelHash`.
 - A `mathModelId` not in the database is `E016`. The records of a closure have no `.math` place: an error names its
   record in its stead, `[run <runId>: ]<record>: E0xx: <message>`, and `MathModelRun.errors` has `"record"` in place
   of `"at"`.
@@ -1459,6 +1448,14 @@ part of a closure, even when a field names them. Every record the translator wri
   parameter without value is an error naming the record, never a panic, a loop or a number. A test mutates the models of the corpus at random
   (an operand taken out, a type changed, an operand pointing at nothing, a cycle) and checks that each run ends, in
   less than a second, with a result or with one of these codes.
+- **The ids are free.** The id rule (8.1) is the translator's, not a condition on the records: a model written as seed
+  data, or by a service, with other ids runs the same. What a record is follows from its fields and links, inside the
+  closure: a symbol of the definition is a `Parameter` with a `parameterAlias` and no `mathModelId`, a `Vector`,
+  `Matrix` or `Tensor` with a `symbol` and no `parentVectorId`, `parentMatrixId`, `parentTensorId` (the
+  vector a model links as `MmdpIndexSet` is the space of a set, not a symbol), an `EnumerationType` by its `description`, a `Transformation` with a `symbol` and no `purposeEnumId`; the model's value
+  of an array is the one that names it as its parent and that a `MathModelData` of the model links. The prefix of the
+  ids tells the definitions apart only in a text that has several definitions or models. A test gives other ids to
+  every record of the corpus and checks that each model has the same symbols and the same results.
 - `read#MathModel` gives a stored model's closure as seed XML (`xmlText`) and in canonical form (`canonical`);
   `load#Math` gives the canonical form of the translation it wrote (`canonical`, with the definitions it took from
   the database), so what is written and what is read back are compared without translating again. A test loads

@@ -12,7 +12,6 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="PremiumFloor" modelName="Premium at least 30" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="PremiumFloor_Source" mathModelDefId="PremiumFloor" contentTypeEnumId="MmCntMath" contentLocation="premium_floor.math" contentHash="sha256:6ab541ea63f533ed0c0681a646ead57c1e0ee605b77c33fb49ef1d9c18e9d780"/>
 
     <!-- let J be a set -->
     <moqui.basic.EnumerationType enumTypeId="PremiumFloor_J" description="J"/>

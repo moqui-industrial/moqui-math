@@ -152,8 +152,7 @@ pub fn check_math(
     let (src, file) = read_source(ec, parameters, false)?;
     let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec))
         .map_err(LibError::new)?;
-    let (stored, _) = stored_sources(ec, &src, &file)?;
-    let opts = Options { stored, ..Default::default() };
+    let opts = translation_options(ec, &src, &file)?;
     let diags = translate(&src, &file, &vocab, &opts).err().unwrap_or_default();
     let mut out = Parameters::new();
     out.insert("valid".to_string(), Value::Bool(diags.is_empty()));
@@ -170,7 +169,7 @@ pub fn translate_math(
     let (src, file) = read_source(ec, parameters, false)?;
     let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec))
         .map_err(LibError::new)?;
-    let opts = translation_options(ec, &src, &file, false)?;
+    let opts = translation_options(ec, &src, &file)?;
     match translate(&src, &file, &vocab, &opts) {
         Ok(tr) => {
             let mut out = Parameters::new();
@@ -197,61 +196,24 @@ pub fn translate_math(
     }
 }
 
-/// Sources from the database as (location, text), and the definitions that are not there.
-type StoredSources = (Vec<(String, String)>, Vec<String>);
-
-/// Where `persist` keeps the source of each definition (Language.md 11.4).
+/// Where `persist` keeps a copy of each definition's text (Language.md 11.4).
 pub(crate) const DEFINITION_SOURCES: &str = "dbresource://math/defs/";
 
-/// The sources of the definitions the models of `src` name and `src` does not have, from the database (Language.md
-/// 11.4), checked against their `contentHash`; and the names of those that are not there.
-fn stored_sources(ec: &ExecutionContext, src: &str, file: &str) -> Result<StoredSources, LibError> {
+/// The options of a translation: the definitions the models of `src` name and `src` does not have, read from the
+/// records of the database (Language.md 11.4).
+fn translation_options(ec: &ExecutionContext, src: &str, file: &str) -> Result<Options, LibError> {
     let missing = math_lang::missing_definitions(src, file);
     if missing.is_empty() {
-        return Ok((Vec::new(), Vec::new()));
+        return Ok(Options::default());
     }
     let _authz = ec.disable_authz();
     let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
-    let (mut found, mut absent) = (Vec::new(), Vec::new());
+    let dir = component_dir(ec);
+    let mut stored = Vec::new();
     for def in missing {
-        let id = math_lang::ids::fit_moqui_id(&format!("{def}_Source"));
-        let content = facade
-            .find("moqui.math.MathModelDefContent")?
-            .condition(moqui_core::entity::Condition::equals("mathModelDefContentId", Value::string(&id)))
-            .use_cache(false)
-            .list()?;
-        let Some(content) = content.iter().next() else {
-            absent.push(def);
-            continue;
-        };
-        let text = |f: &str| content.get(f).and_then(Value::as_str).unwrap_or_default().to_string();
-        let (location, hash) = (text("contentLocation"), text("contentHash"));
-        let bytes = if location.starts_with("dbresource://") { facade.read_db_resource_bytes(&location)? } else { None };
-        let source = bytes.and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
-        if format!("sha256:{}", sha256_hex(source.as_bytes())) != hash {
-            return Err(fail(text!(
-                "the source of ${definition} in ${location} does not match its contentHash (${hash}): save it again with persist=true, replace=true",
-                definition = def,
-                location,
-                hash
-            )));
-        }
-        found.push((location, source));
+        stored.push(crate::persist::read_definition(&facade, &dir, &def)?);
     }
-    Ok((found, absent))
-}
-
-/// The options of a translation: the definitions from the database and, when it is persisted, where their sources go.
-fn translation_options(ec: &ExecutionContext, src: &str, file: &str, persist: bool) -> Result<Options, LibError> {
-    let (stored, absent) = stored_sources(ec, src, file)?;
-    if let Some(def) = absent.first() {
-        return Err(fail(text!("definition ${definition} not found: neither in the text nor in the database", definition = def)));
-    }
-    Ok(Options {
-        stored,
-        definition_location: persist.then(|| DEFINITION_SOURCES.to_string()),
-        ..Default::default()
-    })
+    Ok(Options { stored, ..Default::default() })
 }
 
 fn translation_error(diags: &[Diagnostic]) -> LibError {
@@ -304,7 +266,7 @@ pub fn load_math(
     let (src, file) = read_source(ec, parameters, false)?;
     let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec))
         .map_err(LibError::new)?;
-    let opts = translation_options(ec, &src, &file, persist)?;
+    let opts = translation_options(ec, &src, &file)?;
     let tr = translate(&src, &file, &vocab, &opts).map_err(|d| translation_error(&d))?;
     // what is written, in the form read#MathModel reads it back (Language.md 11.5)
     let canonical = translation_ir(&tr)?.canonical_json();
@@ -780,7 +742,7 @@ fn run(
         }
         None => {
             let (src, file) = read_source(ec, parameters, true)?;
-            let opts = translation_options(ec, &src, &file, persist)?;
+            let opts = translation_options(ec, &src, &file)?;
             let tr = translate(&src, &file, &vocab, &opts).map_err(|d| translation_error(&d))?;
             // the model with its definition, also when the definition comes from the database (Language.md 11.4)
             let ir = translation_ir(&tr)?;
@@ -859,7 +821,6 @@ fn run(
         }
     }
     let model_id = view.model_id.clone();
-    let def_id = view.def_id.clone();
     let outputs = if outputs.is_empty() { math_engines::default_outputs(&view) } else { outputs };
     drop(view);
     let mut computed: Vec<String> = outputs.iter().filter(|o| !o.starts_with(viz::PREFIX)).cloned().collect();
@@ -892,14 +853,8 @@ fn run(
         "inputs": parameters.get("inputs").map(moqui_lib::json::to_json),
         "sourceHash": source_hash,
         "modelName": model_name,
-        // the source it ran, also after a replace (Language.md 11.1)
-        "contentHash": ir
-            .entities
-            .get("moqui.math.MathModelDefContent")
-            .into_iter()
-            .flat_map(|m| m.values())
-            .find(|a| a.get("mathModelDefId") == Some(&def_id))
-            .and_then(|a| a.get("contentHash")),
+        // the records it ran, also after a replace (Language.md 11.1)
+        "modelHash": format!("sha256:{}", sha256_hex(ir.canonical_json().as_bytes())),
     });
     let start_run = || {
         write_value(

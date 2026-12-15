@@ -9,7 +9,6 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="QuadraticEnergyDispatch" modelName="Bounded quadratic energy dispatch" modelTypeEnumId="MmtQp" usageContextEnumId="MmucOptimisation"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="QuadraticEnergyDispatch_Source" mathModelDefId="QuadraticEnergyDispatch" contentTypeEnumId="MmCntMath" contentLocation="energy_dispatch.math" contentHash="sha256:3a5097c104c73252a1dd597602cd1471a9a29233e0f32d7262214e8a9031f5f2"/>
 
     <!-- min_{p ∈ [0, 5], e ∈ [0, 3]}: the unknowns and their interval domains -->
     <moqui.math.Parameter parameterId="QuadraticEnergyDispatch_p" parameterDefId="OptimizationVariable" parameterAlias="p" sequenceNum="1"/>

@@ -2,7 +2,6 @@
 <!-- Golden of route_transport.math, written by hand from Language.md 8.10. -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="RouteTransport" modelName="Transport on the existing routes" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="RouteTransport_Source" mathModelDefId="RouteTransport" contentTypeEnumId="MmCntMath" contentLocation="route_transport.math" contentHash="sha256:922dd476e6d4f15b43dfd4c5d7f6f5d4449eaf8836475467f79066e78c5816e3"/>
     <moqui.basic.EnumerationType enumTypeId="RouteTransport_PLANT" description="PLANT"/>
     <moqui.basic.Enumeration enumId="RouteTransport_PLANT_P1" enumTypeId="RouteTransport_PLANT" enumCode="P1" description="P1" sequenceNum="1"/>
     <moqui.basic.Enumeration enumId="RouteTransport_PLANT_P2" enumTypeId="RouteTransport_PLANT" enumCode="P2" description="P2" sequenceNum="2"/>

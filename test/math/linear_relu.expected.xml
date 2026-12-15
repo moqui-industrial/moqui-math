@@ -9,7 +9,6 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="NeuralNetworkLayer" modelName="Linear followed by ReLU activation" modelTypeEnumId="MmtDlModel" usageContextEnumId="MmucInference"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="NeuralNetworkLayer_Source" mathModelDefId="NeuralNetworkLayer" contentTypeEnumId="MmCntMath" contentLocation="linear_relu.math" contentHash="sha256:2955d7822833ed79a59ce647e09cc5c048897f5ef49185aea11bbcfbc61930d5"/>
 
     <!-- let x ∈ ℝ^{1×4}, W ∈ ℝ^{4×8}, b ∈ ℝ^{8}: inputs without value -->
     <moqui.math.Matrix matrixId="NeuralNetworkLayer_x" rows="1" cols="4" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="x" purposeEnumId="MpInput"/>

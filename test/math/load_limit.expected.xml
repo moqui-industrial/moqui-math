@@ -8,7 +8,6 @@
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="LoadLimit" modelName="Load under its maximum" modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="LoadLimit_Source" mathModelDefId="LoadLimit" contentTypeEnumId="MmCntMath" contentLocation="load_limit.math" contentHash="sha256:7fb9f284bee8eeded3447f2103f919f680bf1191cb664581cbf1697ac5440761"/>
 
     <!-- let max_load ∈ ℝ₊ -->
     <moqui.math.ParameterDef parameterDefId="LoadLimit_max_load" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="max_load" parameterName="max_load" minValue="0"/>

@@ -18,9 +18,6 @@
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="LpModel" modelName="OR-Tools Linear Programming Example"
         modelTypeEnumId="MmtLp" usageContextEnumId="MmucOptimisation"/>
-    <moqui.math.MathModelDefContent mathModelDefContentId="LpModel_Source" mathModelDefId="LpModel"
-        contentTypeEnumId="MmCntMath" contentLocation="ortools_lp.math"
-        contentHash="sha256:e7f08709a0ceb713d1dadb7eabbbf6b7d64001d6342aede798c1f13b7872fc60"/>
 
     <!-- max_{x, y ∈ ℝ₊}: the unknowns -->
     <moqui.math.Parameter parameterId="LpModel_x" parameterDefId="OptimizationVariable" parameterAlias="x" sequenceNum="1"/>
