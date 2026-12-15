@@ -1928,6 +1928,44 @@ fn a_matrix_a_decomposition_cannot_take_is_e023() {
     assert!(err.message.contains("does not run TtCholeskyDecomp"), "{}", err.message);
 }
 
+/// A principal component analysis in one model: the mean of each column, the centred data, their covariance, its
+/// eigenvectors and the scores. Five rows against numpy 2.5.1; three rows on a line, by hand: eigenvalues 0 and 5.
+#[test]
+fn faer_pca_in_one_model_matches_numpy() {
+    let src = |rows: usize, values: &str| {
+        format!(
+            "definition Pca : LinearAlgebra, Analysis
+  let X ∈ ℝ^{{{rows}×2}}
+  μ ≔ mean(X; dim = 1, keepdim = 1)
+  Z ≔ X − μ
+  C ≔ (Zᵀ Z) / {}
+  Λ V ≔ eigh(C)
+  s ≔ Z V
+model pca ≔ Pca
+  where X = {values}
+",
+            rows - 1
+        )
+    };
+    let names = ["μ", "C", "Λ", "V", "s"];
+    let five = src(5, "[2.5 2.4; 0.5 0.7; 2.2 2.9; 1.9 2.2; 3.1 3.0]");
+    let out = run_on("MmsmFaer", &five, Inputs::default(), &names).unwrap();
+    assert_close("μ", &out.tensors["μ"].data, &[2.04, 2.24], 1e-14);
+    assert_close("C", &mat(&out, "C").2, &[0.938, 0.8405, 0.8405, 0.853], 1e-14);
+    assert_close("Λ", &mat(&out, "Λ").2, &[0.05392617673789313, 0., 0., 1.7370738232621068], 1e-14);
+    // the direction of an eigenvector is free: the scores on the first component up to its sign
+    let s = mat(&out, "s").2;
+    let want = [-0.44362444280870694, 2.1771940447906886, -0.5707123885045612, 0.1290246493796061, -1.2918818628570272];
+    let sign = (s[1] * want[0]).signum();
+    let first: Vec<f64> = s.chunks(2).map(|r| sign * r[1]).collect();
+    assert_close("s", &first, &want, 1e-13);
+
+    let out = run_on("MmsmFaer", &src(3, "[1 2; 2 4; 3 6]"), Inputs::default(), &names).unwrap();
+    assert_close("μ", &out.tensors["μ"].data, &[2., 4.], 1e-14);
+    assert_close("C", &mat(&out, "C").2, &[1., 2., 2., 4.], 1e-14);
+    assert_close("Λ", &mat(&out, "Λ").2, &[0., 0., 0., 5.], 1e-14);
+}
+
 /// Phase 3, 2-ter c (2): `A \ B`, `A⁻¹`, `A†` (Language.md 8.4) against numpy (`solve`, `inv`, `lstsq`, `pinv`),
 /// whose values are these fractions.
 const SYSTEMS: &str = "definition Systems : LinearAlgebra, Analysis

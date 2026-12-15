@@ -109,6 +109,27 @@ feature("each result is stored as what it is, a number, a vector or a boolean te
     }
 })
 
+const PCA = "definition PcaRun : LinearAlgebra, Analysis\n  let X ∈ ℝ^{3×2}\n  μ ≔ mean(X; dim = 1, keepdim = 1)\n" +
+    "  Z ≔ X − μ\n  C ≔ (Zᵀ Z) / 2\n  Λ V ≔ eigh(C)\n  a ≔ |Z|\nmodel pca_run ≔ PcaRun\n"
+
+feature("a PCA is one model, stored and run again from the database, with an absolute value", {
+    when() {
+        login("john.doe")
+        const inputs = { X: [[1, 2], [2, 4], [3, 6]] }, outputs = ["C", "Λ", "a"]
+        const text = call("moqui.math.MathServices.run#MathModel", { text: PCA, persist: true, replace: true, inputs, outputs })
+        const stored = call("moqui.math.MathServices.run#MathModel", { mathModelId: "pca_run", inputs, outputs })
+        return { text: text.results, stored: stored.results }
+    },
+    then({ text, stored }) {
+        // by hand: the rows are on a line, the eigenvalues 0 and 5
+        JSON.stringify(text.C) == JSON.stringify([[1, 2], [2, 4]])
+        Math.abs(text["Λ"][0][0]) < 1e-12
+        Math.abs(text["Λ"][1][1] - 5) < 1e-12
+        JSON.stringify(text.a) == JSON.stringify([[1, 2], [0, 0], [1, 2]])
+        JSON.stringify(stored) == JSON.stringify(text)
+    }
+})
+
 feature("a missing value, an undeclared input and an undeclared output are errors at their .math line and column", {
     when() {
         login("john.doe")

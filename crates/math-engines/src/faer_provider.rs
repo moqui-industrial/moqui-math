@@ -406,6 +406,7 @@ pub const FAER_OPERATIONS: &[&str] = &[
     "TtIntegral",
     "TtMatrixTranspose",
     "TtTensorSum",
+    "TtTensorMean",
     "TtTensorOuter",
     "TtAffine",
     "TtNorm",

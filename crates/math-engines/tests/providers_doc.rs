@@ -56,6 +56,24 @@ fn every_engine_documents_exactly_its_capabilities() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
+/// An operation without its `Enumeration` runs from text but cannot be stored: the foreign key of `Transformation`
+/// refuses it.
+#[test]
+fn every_operation_of_an_engine_is_in_the_seed() {
+    let component = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let seed: String = ["entity/MathEntities.xml", "data/MathData.xml"]
+        .iter()
+        .map(|f| std::fs::read_to_string(component.join(f)).unwrap())
+        .collect();
+    let reg = ProviderRegistry::with_builtin_pure_rust();
+    let missing: BTreeSet<&str> = reg
+        .providers()
+        .flat_map(|p| p.capabilities().iter().copied())
+        .filter(|op| !seed.contains(&format!("enumId=\"{op}\"")))
+        .collect();
+    assert!(missing.is_empty(), "{missing:?}");
+}
+
 /// The value of `name` in an XML start tag.
 fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
     tag.split_once(&format!(" {name}=\""))?.1.split('"').next()

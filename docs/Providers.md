@@ -92,12 +92,13 @@ partial-pivoting LU for a square A, Householder QR least squares for a tall one)
 factors in place of their matrices. A matrix a decomposition cannot take (not symmetric, not positive definite, a zero pivot, not
 finite, a singular system, dependent columns of a least-squares system) is `E023`. A decomposition faer does not have (`TtTensorDecomp`, Tucker) is refused at compile. Not used
 yet: full-pivoting LU, column-pivoting QR, Bunch–Kaufman LBLᵀ, the non-symmetric eigendecomposition (complex
-values). Tests: `faer_*`, `a_matrix_a_decomposition_cannot_take_is_e023` and `a_singular_system_is_e023_*` in
+values). A principal component analysis is one model here: the mean, the centred data, their covariance, its `eigh` and the
+scores. Tests: `faer_*`, `a_matrix_a_decomposition_cannot_take_is_e023` and `a_singular_system_is_e023_*` in
 `tests/engines.rs`, against LAPACK (numpy/scipy) values.
 
 Operations: `TtFunctionValue`, `TtDerivative`, `TtIntegral`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTensorUnsqueeze`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
-`TtMatrixProduct`, `TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`,
+`TtMatrixProduct`, `TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorMean`, `TtTensorOuter`,
 `TtAffine`, `TtNorm`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`,
 `TtSvd`, `TtSvdTruncated`, `TtLuDecomp`, `TtQrDecomp`, `TtCholeskyDecomp`, `TtLDLDecomp`, `TtEigh`, `TtTensorSolve`,
 `TtMatrixInverse`, `TtMatrixPseudoInverse`

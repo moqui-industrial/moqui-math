@@ -947,6 +947,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- Element-wise trigonometric functions: cos and sin appear in closed forms (the damped
          oscillator x(t) = A e^{−ζωt} cos(ω_d t)) and had no transformation type. -->
+    <moqui.basic.Enumeration enumId="TtTensorAbs" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise absolute value: Yᵢ = |xᵢ|"/>
     <moqui.basic.Enumeration enumId="TtTensorCos" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise cosine: Yᵢ = cos xᵢ"/>
     <moqui.basic.Enumeration enumId="TtTensorSin" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Element-wise sine: Yᵢ = sin xᵢ"/>
 
