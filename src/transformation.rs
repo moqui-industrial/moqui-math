@@ -3,6 +3,7 @@
 
 use crate::conf::MathConf;
 use crate::l10n::fail;
+use crate::results::{component, kind_of};
 use crate::services::{
     INLINE_RESULT_BYTES, Stopped, choose_engine, component_dir, execute_with_timeout, placed, read_inputs,
     require_permission, tensor_value, writing,
@@ -175,28 +176,17 @@ fn write_result(
             limit = INLINE_RESULT_BYTES
         )));
     }
-    let (owner, components, ty, dense) = match entity {
-        "moqui.math.Vector" => (
-            "vectorId",
-            "moqui.math.VectorComponent",
-            "componentTypeEnumId",
-            "VctCanonical",
-        ),
-        "moqui.math.Matrix" => (
-            "matrixId",
-            "moqui.math.MatrixComponent",
-            "componentTypeEnumId",
-            "MctCanonical",
-        ),
-        _ => ("tensorId", "moqui.math.TensorElement", "elementTypeEnumId", "TctDense"),
+    let kind = kind_of(entity);
+    let (Some((components, _)), Some((content, _))) = (kind.components, kind.content) else {
+        return Ok(());
     };
     let of_record = |entity: &str| -> Result<_, LibError> {
         Ok(facade
             .find(entity)?
-            .condition(Condition::equals(owner, Value::string(id)))
+            .condition(Condition::equals(kind.id, Value::string(id)))
             .use_cache(false))
     };
-    if !of_record(&format!("{entity}Content"))?.list()?.is_empty() {
+    if !of_record(content)?.list()?.is_empty() {
         return Err(refused(text!("its values are in a data file")));
     }
     if components == "moqui.math.TensorElement" {
@@ -216,17 +206,9 @@ fn write_result(
     for (i, x) in value.data.iter().enumerate() {
         let mut row = facade.make_value(components)?;
         row.set_sequenced_id_primary(facade)?;
-        row.set(owner, Value::string(id));
-        match components {
-            "moqui.math.VectorComponent" => row.set("dimensionIndex", Value::I64(i as i64)),
-            "moqui.math.MatrixComponent" => {
-                row.set("rowIndex", Value::I64((i / declared[1]) as i64));
-                row.set("colIndex", Value::I64((i % declared[1]) as i64))
-            }
-            _ => row.set("linearIndex", Value::I64(i as i64)),
+        for (field, v) in component(kind, id, &declared, i, *x) {
+            row.set(field, v);
         }
-        row.set(ty, Value::string(dense));
-        row.set("realValue", Value::F64(*x));
         row.create(facade)?;
     }
     Ok(())

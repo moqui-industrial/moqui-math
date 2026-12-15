@@ -1341,11 +1341,25 @@ of the keys. The `inputs` win over the `where` and are never written to the data
 | `load#Math`, `persist=false` | nothing: translation checked, ids returned | — | — |
 
 A recorded run ends with one closing event, whatever fails. Its start (`MathModelRun` and `MmetStart`) is committed
-first, so that a failed attempt stays on record. Its results (`Tensor`, `TensorElement` or `TensorContent`,
-`MathModelData`) and its closing (`endDate`, `results`, `MmetCompleted`) are then written in **one transaction**, the
+first, so that a failed attempt stays on record. Its results (their records, below, with a `MathModelData` each) and its closing (`endDate`, `results`, `MmetCompleted`) are then written in **one transaction**, the
 `.npy` files of the large ones first: when that fails, none of them stays, the files are removed and the run closes
 as failed (`MmetDiverged`) with `the results could not be stored: <reason>`. A run directory that cannot be made
 closes it the same way.
+
+A result is stored as what it is, and its `MathModelData` says which:
+
+| Result | Record | `dataTypeEnumId`, field of the `MathModelData` |
+| --- | --- | --- |
+| a number, the objective's value too | `Parameter`: `numericValue`, `parameterAlias` the symbol, its unit | `MmdtParameter`, `parameterId` |
+| an array of one axis | `Vector` with `VectorComponent`s | `MmdtVector`, `vectorId` |
+| an array of two axes | `Matrix` with `MatrixComponent`s | `MmdtMatrix`, `matrixId` |
+| what the model declares as a `Tensor` (data on sets, a boolean), an array of more axes, the points of a chart | `Tensor` with `TensorElement`s | `MmdtTensor`, `tensorId` |
+
+A state over the time of a run has one axis more than its declaration: a number gives a `Vector`, a vector a `Matrix`.
+Above 64 KiB the values are a `.npy` file named by a `VectorContent`, `MatrixContent` or `TensorContent`. These records are
+the run's own (`<runId>_Out_<n>`): no record of the model names them, nor do they name one that a `replace` deletes.
+`MathModelRun.results` has for each symbol that field with the id, and the `shape`. Runs recorded before this rule have a
+`Tensor` for every result, and stay as they are.
 
 A run from text without `persist` writes nothing because `MathModelRun.mathModelId` is a foreign key on a stored
 `MathModel`: there is no run record without the model, and no placeholder record stands in for it. Its errors read

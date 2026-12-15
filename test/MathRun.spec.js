@@ -46,11 +46,13 @@ feature("matrix-product: C = A B with A from inputs, exact, recorded with persis
             { text: MATRIX_PRODUCT, persist: true, replace: true, inputs: { A: [[1, 2, 3], [4, 5, 6]] }, outputs: ["C"] })
         const run = ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", r.mathModelRunId).one()
         const data = ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", r.mathModelRunId).list()
-        const tensor = data.length == 1 ?
-            ec.entity.find("moqui.math.Tensor").condition("tensorId", data[0].tensorId).one() : null
-        return { r, run, data, tensor, ev: events(r.mathModelRunId) }
+        const matrix = data.length == 1 ?
+            ec.entity.find("moqui.math.Matrix").condition("matrixId", data[0].matrixId).one() : null
+        const cells = ec.entity.find("moqui.math.MatrixComponent").condition("matrixId", data[0].matrixId)
+            .orderBy("rowIndex,colIndex").list().map(c => Number(c.realValue))
+        return { r, run, data, matrix, cells, ev: events(r.mathModelRunId) }
     },
-    then({ r, run, data, tensor, ev }) {
+    then({ r, run, data, matrix, cells, ev }) {
         // [1 2 3; 4 5 6] [7 8; 9 10; 11 12] by hand
         JSON.stringify(r.results.C) == JSON.stringify([[58, 64], [139, 154]])
         r.engine == "MmsmFaer"
@@ -65,8 +67,45 @@ feature("matrix-product: C = A B with A from inputs, exact, recorded with persis
         data.length == 1
         data[0].mathModelId == "matrix_product"
         data[0].purposeEnumId == "MmdpModelOutputs"
-        tensor.symbol == "C"
-        tensor.shape == "[2,2]"
+        data[0].dataTypeEnumId == "MmdtMatrix"
+        data[0].tensorId == null
+        matrix.symbol == "C"
+        matrix.rows == 2
+        matrix.cols == 2
+        JSON.stringify(cells) == JSON.stringify([58, 64, 139, 154])
+        JSON.stringify(JSON.parse(run.results)) == JSON.stringify({ C: { matrixId: data[0].matrixId, shape: [2, 2] } })
+    }
+})
+
+const KINDS = "definition ResultKinds : LinearAlgebra, Inference\n\n  let a ∈ ℝ\n  let v ∈ ℝ^{2}\n" +
+    "  s ≔ 2 a\n  w ≔ a v\n  b ≔ v ≤ 1\n\nmodel result_kinds ≔ ResultKinds solved by Reference\n"
+
+feature("each result is stored as what it is, a number, a vector or a boolean tensor, and stays after a replace", {
+    when() {
+        login("john.doe")
+        const go = () => call("moqui.math.MathServices.run#MathModel",
+            { text: KINDS, persist: true, replace: true, inputs: { a: 3, v: [1, 2] }, outputs: ["s", "w", "b"] })
+        const r = go()
+        go()
+        const stored = JSON.parse(ec.entity.find("moqui.math.MathModelRun")
+            .condition("mathModelRunId", r.mathModelRunId).useCache(false).one().results)
+        const links = ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", r.mathModelRunId)
+            .useCache(false).list().map(d => d.dataTypeEnumId).sort().join()
+        const s = ec.entity.find("moqui.math.Parameter").condition("parameterId", stored.s.parameterId).useCache(false).one()
+        const w = ec.entity.find("moqui.math.VectorComponent").condition("vectorId", stored.w.vectorId)
+            .orderBy("dimensionIndex").useCache(false).list().map(c => Number(c.realValue))
+        const b = ec.entity.find("moqui.math.Tensor").condition("tensorId", stored.b.tensorId).useCache(false).one()
+        return { r, links, s, w, b }
+    },
+    then({ r, links, s, w, b }) {
+        JSON.stringify([r.results.s, r.results.w, r.results.b]) == JSON.stringify([6, [3, 6], [1, 0]])
+        links == "MmdtParameter,MmdtTensor,MmdtVector"
+        s.parameterAlias == "s"
+        Number(s.numericValue) == 6
+        s.mathModelId == null
+        JSON.stringify(w) == JSON.stringify([3, 6])
+        b.dataTypeEnumId == "DtBool"
+        b.shape == "[2]"
     }
 })
 
@@ -279,7 +318,7 @@ feature("results that cannot be stored leave none of them, and the run closes as
         const runId = m ? m[1] : null
         const run = runId ? ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", runId).useCache(false).one() : null
         const data = runId ? ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", runId).useCache(false).list() : []
-        const tensors = runId ? ec.entity.find("moqui.math.Tensor").condition("tensorId", runId + "_Out_1").useCache(false).list() : []
+        const tensors = runId ? ec.entity.find("moqui.math.Matrix").condition("matrixId", runId + "_Out_1").useCache(false).list() : []
         const first = runId ? ec.resource.getLocationReference("runtime://math/runs/" + runId + "/" + runId + "_Out_1.npy").getExists() : true
         return { next: candidates.includes(runId), err, run, ev: runId ? events(runId) : [], data, tensors, first }
     },

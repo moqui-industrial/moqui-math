@@ -70,7 +70,8 @@
             The engine is the one of the method in the conf's method-engine table. From text without persist nothing is
             written: no MathModelRun, results in the response only (Language.md 11.1). With persist=true the model and
             the MathModelRun are written in one transaction (replace=true as on load#Math), the run's state is in its
-            MathModelEvent rows and each result a MathModelData with generatedByRunId; each of those records is written
+            MathModelEvent rows and each result a MathModelData with generatedByRunId, which links a Parameter, a Vector, a
+            Matrix or a Tensor; each of those records is written
             in its own transaction, so that a failed run keeps its state and message. With mathModelId the model is the
             one in the database, read at every call (Language.md 11.5): the run is always recorded, replace=true is an
             error, and an error names its record in place of the .math place. Every run checks the model's structure

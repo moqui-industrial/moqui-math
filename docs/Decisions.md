@@ -83,10 +83,10 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
   results can point at them. `MathModelRun` keeps start, end, duration, `parameters` (source, method, engine,
   inputs, outputs), `messages`, `hasError`/`errors`. The entity has no status field and D2 forbids adding one, so
   the state is the type of the run's last `MathModelEvent`: `MmetStart`, then `MmetCompleted`, `MmetTimeout`,
-  `MmetCancelled` (seed additions) or `MmetDiverged` on an engine error. Each result is a `Tensor`
-  `<runId>_Out_<n>` (with `symbol`) linked by a `MathModelData` with `generatedByRunId` and purpose
+  `MmetCancelled` (seed additions) or `MmetDiverged` on an engine error. Each result is a record
+  `<runId>_Out_<n>` of its own kind (Language.md 11.1; every one a `Tensor` until December 2026) linked by a `MathModelData` with `generatedByRunId` and purpose
   `MmdpModelOutputs`. Up to 64 KiB it returns in `results` as a number or nested lists and is stored as
-  `TensorElement`s; above, it is a `.npy` in `run-root/<runId>/` with a `TensorContent` (`arrayChecksum`
+  components; above, it is a `.npy` in `run-root/<runId>/` with its content record (`arrayChecksum`
   `sha256:…`) and returns as `{location, shape, dtype, sha256}`. The service has `transaction="ignore"` and writes
   each record in its own transaction, so a failed run keeps its state and message.
 - **Timeout (T4.6).** The plan runs on its own thread; past `max-run-seconds` the run is `MmetTimeout`, the plan

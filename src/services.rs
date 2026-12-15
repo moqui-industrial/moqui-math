@@ -3,6 +3,7 @@
 use crate::conf::MathConf;
 use crate::l10n::{fail, localized};
 use crate::path_guard::resolve_under_root;
+use crate::results::Declared;
 use math_engines::model::ModelView;
 use math_engines::tensor::TensorData;
 use math_engines::viz::{self, Chart, Drawn};
@@ -823,6 +824,7 @@ fn run(
     }
     let model_id = view.model_id.clone();
     let outputs = if outputs.is_empty() { math_engines::default_outputs(&view) } else { outputs };
+    let declared: HashMap<String, Declared> = outputs.iter().map(|o| (o.clone(), Declared::of(&view, o))).collect();
     drop(view);
     let mut computed: Vec<String> = outputs.iter().filter(|o| !o.starts_with(viz::PREFIX)).cloned().collect();
     for name in charts.iter().flat_map(Chart::needs) {
@@ -1104,51 +1106,42 @@ fn run(
             results.insert(name.clone(), moqui_lib::json::from_json(spec));
             continue;
         }
-        let tensor_id = format!("{run_id}_Out_{}", n + 1);
-        let shape = format!("[{}]", t.shape.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(","));
+        let record = format!("{run_id}_Out_{}", n + 1);
+        let what = match specification {
+            Some(_) => Declared::table(),
+            None => declared.get(name).cloned().unwrap_or_default(),
+        };
+        let kind = what.kind(t);
+        let inline = t.data.len() * 8 <= INLINE_RESULT_BYTES;
         // without persist the results are in the response only (Language.md 11.1)
         let write = |entity: &str, fields: &[(&str, Value)]| match recorded {
             true => write_value(ec, entity, fields, false).map(drop),
             false => Ok(()),
         };
-        write(
-            "moqui.math.Tensor",
-            &[
-                ("tensorId", Value::string(&tensor_id)),
-                ("symbol", Value::string(name)),
-                ("rank", Value::I64(t.shape.len() as i64)),
-                ("shape", Value::string(&shape)),
-                ("dataTypeEnumId", Value::string("DtFloat64")),
-            ],
-        )?;
-        let bytes = t.data.len() * 8;
-        if bytes <= INLINE_RESULT_BYTES {
-            for (i, x) in t.data.iter().enumerate() {
-                write(
-                    "moqui.math.TensorElement",
-                    &[
-                        ("tensorElementId", Value::string(format!("{tensor_id}_{i}"))),
-                        ("tensorId", Value::string(&tensor_id)),
-                        ("elementTypeEnumId", Value::string("TctDense")),
-                        ("linearIndex", Value::I64(i as i64)),
-                        ("realValue", Value::F64(*x)),
-                    ],
-                )?;
+        write(kind.entity, &what.record(&record, name, t, !inline))?;
+        if inline {
+            if let Some((entity, key)) = kind.components {
+                for (i, x) in t.data.iter().enumerate() {
+                    let mut fields = crate::results::component(kind, &record, &t.shape, i, *x);
+                    fields.push((key, Value::string(format!("{record}_{i}"))));
+                    write(entity, &fields)?;
+                }
             }
             results.insert(name.clone(), tensor_value(t));
         } else {
             let data = npy_bytes(t);
             let sha = sha256_hex(&data);
-            let file_name = format!("{tensor_id}.npy");
+            let file_name = format!("{record}.npy");
             std::fs::write(run_dir.join(&file_name), &data)
                 .map_err(|e| fail(text!("result ${name}: ${problem}", name, problem = e)))?;
             files.push(run_dir.join(&file_name));
             let location = format!("{run_id}/{file_name}");
+            let (entity, key) = kind.content.expect("an array: a number is never in a file");
             write(
-                "moqui.math.TensorContent",
+                entity,
                 &[
-                    ("tensorContentId", Value::string(&tensor_id)),
-                    ("tensorId", Value::string(&tensor_id)),
+                    (key, Value::string(&record)),
+                    (kind.id, Value::string(&record)),
                     ("contentLocation", Value::string(&location)),
                     ("contentTypeEnumId", Value::string("TCntNpy")),
                     ("arrayChecksum", Value::string(format!("sha256:{sha}"))),
@@ -1171,14 +1164,14 @@ fn run(
                 ("mathModelDataId", Value::string(format!("{run_id}_Data_{}", n + 1))),
                 ("mathModelId", Value::string(&model_id)),
                 ("sequenceNum", Value::I64(n as i64 + 1)),
-                ("dataTypeEnumId", Value::string("MmdtTensor")),
+                ("dataTypeEnumId", Value::string(kind.link)),
                 ("purposeEnumId", Value::string("MmdpModelOutputs")),
-                ("tensorId", Value::string(&tensor_id)),
+                (kind.id, Value::string(&record)),
                 ("generatedByRunId", Value::string(&run_id)),
                 ("fromDate", now()),
             ],
         )?;
-        stored.insert(name.clone(), serde_json::json!({ "tensorId": tensor_id, "shape": t.shape }));
+        stored.insert(name.clone(), serde_json::json!({ kind.id: record, "shape": t.shape }));
     }
     let mut messages = summary.clone();
     if let Some(st) = &out.status {

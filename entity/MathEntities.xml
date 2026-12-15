@@ -2447,6 +2447,8 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="purposeEnumId" type="id"/>
         <field name="generatedByRunId" type="id">
             <description>Which run generated or last overwrote this record.</description></field>
+        <field name="parameterId" type="id">
+            <description>A number: the scalar result of a run (MmdtParameter).</description></field>
         <field name="vectorId" type="id"/>
         <field name="matrixId" type="id"/>
         <field name="tensorId" type="id"/>
@@ -2469,6 +2471,7 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="purposeEnumId"/></relationship>
         <relationship type="one" title="GeneratedByRun" related="moqui.math.MathModelRun" short-alias="genRun">
             <key-map field-name="generatedByRunId" related="mathModelRunId"/></relationship>
+        <relationship type="one" related="moqui.math.Parameter" short-alias="parameter"/>
         <relationship type="one" related="moqui.math.Vector" short-alias="vector"/>
         <relationship type="one" related="moqui.math.Matrix" short-alias="matrix"/>
         <relationship type="one" related="moqui.math.Tensor" short-alias="tensor"/>
@@ -2482,6 +2485,7 @@ along with this software (see the LICENSE.md file). If not, see
         <seed-data>
             <!-- Math Model Data Type -->
             <moqui.basic.EnumerationType description="Math Model Data Type" enumTypeId="MathModelDataType"/>
+            <moqui.basic.Enumeration description="Parameter" enumId="MmdtParameter" enumTypeId="MathModelDataType"/>
             <moqui.basic.Enumeration description="Vector" enumId="MmdtVector" enumTypeId="MathModelDataType"/>
             <moqui.basic.Enumeration description="Matrix" enumId="MmdtMatrix" enumTypeId="MathModelDataType"/>
             <moqui.basic.Enumeration description="Tensor" enumId="MmdtTensor" enumTypeId="MathModelDataType"/>

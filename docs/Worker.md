@@ -64,7 +64,7 @@ All C/C++ backed engines execute in a separate `moqui-math-worker` process, neve
 | `libtorch` | `MmsmLibTorch` | `tch` 0.27.0 | LibTorch 2.15.0, CPU | BSD-3-Clause |
 | `ort` | `MmsmOnnx` | `ort` 2.0.0-rc.15, `load-dynamic` | ONNX Runtime 1.31.0, loaded from `ORT_DYLIB_PATH` | MIT |
 | `highs` | `MmsmHighs` | `highs` 2.4.0 | HiGHS, built from the sources of `highs-sys` 1.16 | MIT |
-| `scip` | `MmsmScip` | `russcip` 0.11.0 (`scip-sys` 0.1.28, bindgen) | SCIP 10.0.2, SoPlex 8.0.2, Ipopt 3.14.19 (with MUMPS), GCG 4.0.2 unused: `libscip-linux.zip` of scipoptsuite-deploy 0.12.0, sha256-checked, in `/opt/scip` | SCIP, SoPlex Apache-2.0; Ipopt EPL-2.0; MUMPS CeCILL-C; GCG's license to be checked before a release |
+| `scip` | `MmsmScip` | `russcip` 0.11.0 (`scip-sys` 0.1.28, bindgen) | SCIP 10.0.2, SoPlex 8.0.2, Ipopt 3.14.19 (with MUMPS), GCG 4.0.2 unused and not in the `native` image: `libscip-linux.zip` of scipoptsuite-deploy 0.12.0, sha256-checked, in `/opt/scip` | SCIP, SoPlex Apache-2.0; Ipopt EPL-2.0; MUMPS CeCILL-C; GCG Apache-2.0 |
 
 `moqui-math-worker --self-test` runs one small computation with each library of its build (a LibTorch sum, the ONNX
 Runtime build information, a HiGHS LP, a SCIP MILP) and exits with 1

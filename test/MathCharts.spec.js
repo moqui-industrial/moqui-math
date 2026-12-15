@@ -44,12 +44,15 @@ feature("a recorded run stores the points of its charts, beside the other output
         const r = run({ text, persist: true, replace: true,
             outputs: ["Buy", "chart:Buy"] })
         const data = ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", r.mathModelRunId).list()
-        const tensors = data.map(d => ec.entity.find("moqui.math.Tensor").condition("tensorId", d.tensorId).one())
+        const tensors = data.filter(d => d.tensorId != null)
+            .map(d => ec.entity.find("moqui.math.Tensor").condition("tensorId", d.tensorId).one())
+        const objective = data.filter(d => d.parameterId != null)
+            .map(d => ec.entity.find("moqui.math.Parameter").condition("parameterId", d.parameterId).one())
         const drawn = tensors.find(t => t.symbol == "chart:Buy")
         const table = ec.entity.find("moqui.math.TensorElement").condition("tensorId", drawn.tensorId)
             .orderBy("linearIndex").list().map(e => Number(e.realValue))
         return { buy: r.results.Buy, spec: JSON.parse(JSON.stringify(r.results["chart:Buy"])),
-            symbols: tensors.map(t => t.symbol).sort().join(), shape: drawn.shape, table }
+            symbols: tensors.map(t => t.symbol).concat(objective.map(p => p.parameterAlias)).sort().join(), shape: drawn.shape, table }
     },
     then({ buy, spec, symbols, shape, table }) {
         symbols == "Buy,chart:Buy,objective"
