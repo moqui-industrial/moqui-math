@@ -28,8 +28,7 @@ along with this software (see the LICENSE.md file). If not, see
         ├── Math Model Parameter/Variable
         │   ├── ParameterDef, Parameter, etc.
         ├── Approximated Functions
-        │   ├── ApproximatedFunction, etc.
-        │   └── ApproximatedFunctionDerivative
+        │   └── ApproximatedFunction, ApproximatedFunctionSample
         ├── Linear Algebra
         │   ├── Vector / VectorComponent / etc.
         │   ├── Matrix / MatrixComponent / etc.
@@ -1744,6 +1743,7 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration enumTypeId="ApproximatedFunctionType" enumId="AftSampled" description="Original sampled curve"/>
             <moqui.basic.Enumeration enumTypeId="ApproximatedFunctionType" enumId="AftNumericalDerivative" description="Numerically differentiated curve"/>
             <moqui.basic.Enumeration enumTypeId="ApproximatedFunctionType" enumId="AftMeasuredDerivative" description="Independently measured derivative curve"/>
+            <moqui.basic.Enumeration enumTypeId="ApproximatedFunctionType" enumId="AftSmoothed" description="Curve with its noise reduced"/>
             <!-- Approximated Function Interpolation -->
             <moqui.basic.EnumerationType description="Approximated Function Interpolation" enumTypeId="ApproxFuncInterpolation"/>
             <!-- Point-to-Point Path -->
@@ -1852,8 +1852,6 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="sampleMatrixId" related="matrixId"/></relationship>
         <relationship type="one" related="moqui.math.Vector" short-alias="sampleVector">
             <key-map field-name="sampleVectorId" related="vectorId"/></relationship>
-        <relationship type="many" related="moqui.math.ApproximatedFunctionDerivative" short-alias="derivatives">
-            <key-map field-name="approximatedFunctionId"/><key-map field-name="approximatedFunctionSampleId"/></relationship>
         <relationship type="one-nofk" related="moqui.math.ParametricPathPoint" short-alias="parametricPathPoint" mutable="true"/>
         <index name="AFUNC_SAMPLE_BY_SEQ" unique="true"><index-field name="approximatedFunctionId"/>
             <index-field name="sequenceNum"/></index>
@@ -1876,80 +1874,6 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration description="Corner Point" enumId="AfstCorner" enumTypeId="ApproxFuncSampleType"/>
             <moqui.basic.Enumeration description="Arc Start" enumId="AfstArcStart" enumTypeId="ApproxFuncSampleType"/>
             <moqui.basic.Enumeration description="Arc End" enumId="AfstArcEnd" enumTypeId="ApproxFuncSampleType"/>
-        </seed-data>
-    </entity>
-    <entity entity-name="ApproximatedFunctionDerivative" package="moqui.math" use="configuration" cache="true">
-        <description>Legacy point observations only. Never used for symbolic differentiation. Store new derivative series as linked ApproximatedFunction records.</description>
-        <field name="approximatedFunctionDerivativeId" type="id" is-pk="true"/>
-        <field name="approximatedFunctionId" type="id" not-null="true"/>
-        <field name="approximatedFunctionSampleId" type="id" not-null="true"/>
-        <field name="purposeEnumId" type="id">
-            <description>Specifies the semantic meaning of this derivative (e.g., tangent matrix, acceleration Hessian, curvature Tensor).
-                Measured values may also be vectors.</description>
-        </field>
-        <field name="derivativeOrder" type="number-integer">
-            <description>The mathematical order of the derivative (1 = first derivative, 2 = second derivative, etc.).</description></field>
-        <field name="derivativeMatrixId" type="id">
-            <description>Linear map (matrix) for the derivative (optional if tensor provided).</description></field>
-        <field name="derivativeTensorId" type="id"/>
-        <field name="derivativeVectorId" type="id"/>
-        <field name="errorVectorId" type="id"/>
-
-        <relationship type="one" related="moqui.math.ApproximatedFunctionSample" short-alias="approxFuncSample"/>
-        <relationship type="one" title="ApproxFuncDerivativePurpose" related="moqui.basic.Enumeration" short-alias="purpose">
-            <key-map field-name="purposeEnumId"/></relationship>
-        <relationship type="one" title="DerivativeMatrix" related="moqui.math.Matrix" short-alias="derivativeMatrix">
-            <key-map field-name="derivativeMatrixId" related="matrixId"/></relationship>
-        <relationship type="one" title="DerivativeTensor" related="moqui.math.Tensor" short-alias="derivativeTensor">
-            <key-map field-name="derivativeTensorId" related="tensorId"/></relationship>
-        <relationship type="one" title="DerivativeVector" related="moqui.math.Vector" short-alias="derivativeVector">
-            <key-map field-name="derivativeVectorId" related="vectorId"/></relationship>
-        <relationship type="one" title="ErrorVector" related="moqui.math.Vector" short-alias="errorVector">
-            <key-map field-name="errorVectorId" related="vectorId"/></relationship>
-        <index name="AFUNC_DERIV_UQ" unique="true"><index-field name="approximatedFunctionId"/>
-            <index-field name="approximatedFunctionSampleId"/><index-field name="purposeEnumId"/>
-            <index-field name="derivativeOrder"/></index>
-        <seed-data>
-            <!-- Approximated Function Derivative Purpose -->
-            <moqui.basic.EnumerationType description="Approximated Function Derivative Purpose" enumTypeId="ApproxFuncDerivativePurpose"/>
-            <!-- Semantic purpose of a matrix derivative at a sample point (always a linear transformation). -->
-            <!-- First Derivative: Tangent / Velocity Matrix -->
-            <!-- The Jacobian defines a linear transformation from the parameter space (inputs) to the state space (outputs).
-                 It tells you how small changes in parameters move you through the system’s state.
-                 The Jacobian, as a linear transformation, is the best linear approximation to a multivariable function near a point.
-                 Its purpose is the linearization of a multivariable function. -->
-            <moqui.basic.Enumeration enumId="AfdpTangentMatrix" enumTypeId="ApproxFuncDerivativePurpose"
-                description="First derivative matrix (e.g., Jacobian or directional velocity matrix). 
-                Includes geometric derivatives or velocity transformation (∂position/∂parameter, ∂position/∂t)."/>
-            <!-- Second Derivative: Normal / Acceleration Matrix -->
-            <!-- The second-order derivatives of a parametric path (a multivariable function) is called Hessian matrix.
-                 It describes the curvature of the function. -->
-            <moqui.basic.Enumeration enumId="AfdpNormalMatrix" enumTypeId="ApproxFuncDerivativePurpose"
-                description="Second derivative matrix (e.g., Hessian or acceleration transformation).
-                Describes how direction or velocity changes. Includes acceleration (∂²position/∂parameter², ∂²position/∂t²)."/>
-            <!-- Third Derivative: Jerk or Binormal -->
-            <moqui.basic.Enumeration enumId="AfdpBinormalMatrix" enumTypeId="ApproxFuncDerivativePurpose"
-                description="Third derivative matrix (e.g., rate of change of acceleration or binormal transformation)."/>
-            <!-- Fourth Derivative: Snap -->
-            <moqui.basic.Enumeration enumId="AfdpSnapMatrix" enumTypeId="ApproxFuncDerivativePurpose"
-                description="Fourth derivative matrix (snap-like linear transformation).
-                    Often used in smooth motion generation or symbolic modeling."/>
-            <!-- Geometric Properties -->
-            <moqui.basic.Enumeration enumId="AfdpCurvatureTensor" enumTypeId="ApproxFuncDerivativePurpose"
-                description="Curvature tensor matrix. Represents curvature behavior for multiparameter paths or geometric domains."/>
-            <moqui.basic.Enumeration enumId="AfdpTorsionTensor" enumTypeId="ApproxFuncDerivativePurpose"
-                description="Matrix representation of torsion or twisting behavior along the path (symbolic or 3D geometric interpretation)."/>
-            <moqui.basic.Enumeration enumId="AfdpOsculatingPlaneMatrix" enumTypeId="ApproxFuncDerivativePurpose"
-                description="Plane matrix spanned by tangent and normal vectors at the point (symbolic representation of the osculating plane)."/>
-            <moqui.basic.Enumeration enumId="AfdpGeodesicCurvatureMatrix" enumTypeId="ApproxFuncDerivativePurpose"
-                description="Matrix form representing geodesic curvature on curved surfaces (i.e., deviation from intrinsic path)."/>
-            <moqui.basic.Enumeration enumId="AfdpSurfaceNormalMatrix" enumTypeId="ApproxFuncDerivativePurpose"
-                description="Surface normal expressed as a matrix transformation (e.g., from tangent space to world space)."/>
-            <!-- Advanced or Symbolic -->
-            <moqui.basic.Enumeration enumId="AfdpJerkTensor" enumTypeId="ApproxFuncDerivativePurpose"
-                description="High-order tensor for jerk (3rd derivative) with symbolic or multi-parameter domains."/>
-            <moqui.basic.Enumeration enumId="AfdpSnapTensor" enumTypeId="ApproxFuncDerivativePurpose"
-                description="Symbolic or multi-axis matrix for 4th derivative behavior (snap-like change in acceleration direction)."/>
         </seed-data>
     </entity>
 

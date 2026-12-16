@@ -29,6 +29,11 @@ pub(crate) fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
     registry.service_function(moqui_core::service_location!(run_math_model), run_math_model)?;
     registry.service_function(moqui_core::service_location!(read_math_model), read_math_model)?;
     registry.service_function(crate::transformation::LOCATION, crate::transformation::run_transformation)?;
+    registry.service_function(crate::sampled::EVALUATE, crate::sampled::evaluate)?;
+    registry.service_function(crate::sampled::INTEGRATE, crate::sampled::integrate)?;
+    registry.service_function(crate::sampled::STATISTICS, crate::sampled::statistics)?;
+    registry.service_function(crate::sampled::SMOOTH, crate::sampled::smooth)?;
+    registry.service_function(crate::sampled::DERIVE, crate::sampled::derive)?;
     registry.service_function(
         moqui_core::service_location!(get_provider_status),
         get_provider_status,
@@ -378,7 +383,7 @@ pub fn read_math_model(
     Ok(out)
 }
 
-fn to_f64(v: &Value) -> Option<f64> {
+pub(crate) fn to_f64(v: &Value) -> Option<f64> {
     match v {
         Value::I32(i) => Some(f64::from(*i)),
         Value::I64(i) => Some(*i as f64),

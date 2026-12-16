@@ -138,6 +138,108 @@
         </out-parameters>
     </service>
 
+    <!-- Calculus on sampled functions: docs/SampledFunctions.md -->
+    <service verb="evaluate" noun="ApproximatedFunction" type="rust" location="moqui_math::sampled::evaluate">
+        <description>The values of a sampled function between its samples, or a derivative of the
+            interpolating curve. Nothing is extrapolated. Refuses callers without MATH_MODEL_RUN.</description>
+        <in-parameters>
+            <parameter name="approximatedFunctionId" required="true"><description>The function, with its samples in the
+                database.</description></parameter>
+            <parameter name="points" type="List" required="true"><description>The abscissas, inside those of the samples; for a trajectory, seconds.</description></parameter>
+            <parameter name="derivativeOrder" type="Integer" default-value="0"><description>The order of the derivative of the interpolating curve; 0 is the value.</description></parameter>
+            <parameter name="interpolationEnumId"><description>How to read between the samples: AfiPiecewise,
+                AfiInterpCubicSplinesPath or AfiCatmullRomSpline. Without it that of the function, else straight
+                lines.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="values" type="List"><description>The value at each point: a number, a list, or the rows of a matrix.</description></parameter>
+        </out-parameters>
+    </service>
+
+    <service verb="integrate" noun="ApproximatedFunction" type="rust" location="moqui_math::sampled::integrate">
+        <description>The integral of a sampled function, exact on the interpolating curve. Refuses callers
+            without MATH_MODEL_RUN.</description>
+        <in-parameters>
+            <parameter name="approximatedFunctionId" required="true"><description>The function, with its samples in the
+                database.</description></parameter>
+            <parameter name="from" type="Double"><description>The lower limit; without it the first sample.</description></parameter>
+            <parameter name="to" type="Double"><description>The upper limit; without it the last sample.</description></parameter>
+            <parameter name="interpolationEnumId"><description>How to read between the samples: AfiPiecewise,
+                AfiInterpCubicSplinesPath or AfiCatmullRomSpline. Without it that of the function, else straight
+                lines.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="value" type="Object"><description>The integral, in the shape of the values.</description></parameter>
+            <parameter name="from" type="Double"><description>The lower limit used.</description></parameter>
+            <parameter name="to" type="Double"><description>The upper limit used.</description></parameter>
+        </out-parameters>
+    </service>
+
+    <service verb="get" noun="ApproximatedFunctionStatistics" type="rust" location="moqui_math::sampled::statistics">
+        <description>The statistics of the samples, each in the shape of the values. Refuses callers without
+            MATH_MODEL_RUN.</description>
+        <in-parameters>
+            <parameter name="approximatedFunctionId" required="true"><description>The function, with its samples in the
+                database.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="count" type="Integer"><description>The number of samples.</description></parameter>
+            <parameter name="from" type="Double"><description>The first abscissa.</description></parameter>
+            <parameter name="to" type="Double"><description>The last abscissa.</description></parameter>
+            <parameter name="minimum" type="Object"><description>The least value.</description></parameter>
+            <parameter name="maximum" type="Object"><description>The greatest value.</description></parameter>
+            <parameter name="mean" type="Object"><description>The mean of the samples.</description></parameter>
+            <parameter name="median" type="Object"><description>The median of the samples.</description></parameter>
+            <parameter name="variance" type="Object"><description>The variance, with n - 1.</description></parameter>
+            <parameter name="standardDeviation" type="Object"><description>The square root of the variance.</description></parameter>
+            <parameter name="rootMeanSquare" type="Object"><description>The root of the mean of the squares.</description></parameter>
+            <parameter name="weightedMean" type="Object"><description>The mean over the abscissa, for samples that are not equidistant.</description></parameter>
+        </out-parameters>
+    </service>
+
+    <service verb="smooth" noun="ApproximatedFunction" type="rust" location="moqui_math::sampled::smooth">
+        <description>The samples with their noise reduced, by the polynomial nearest to those around each.
+            Refuses callers without MATH_MODEL_RUN.</description>
+        <in-parameters>
+            <parameter name="approximatedFunctionId" required="true"><description>The function, with its samples in the
+                database.</description></parameter>
+            <parameter name="window" type="Integer"><description>The samples around each one; 5 without it.</description></parameter>
+            <parameter name="degree" type="Integer"><description>The degree of the polynomial; 2 without it.</description></parameter>
+            <parameter name="persist" type="Boolean" default-value="false"><description>Write the result as an
+                ApproximatedFunction linked to the original one. Needs MATH_MODEL_EDIT.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="samples" type="List"><description>For each sample its abscissa, at, and the
+                value.</description></parameter>
+            <parameter name="derivativeOrder" type="Integer"><description>The order with respect to the original
+                function.</description></parameter>
+            <parameter name="derivedFunctionId"><description>The ApproximatedFunction written, with
+                persist=true.</description></parameter>
+        </out-parameters>
+    </service>
+
+    <service verb="derive" noun="ApproximatedFunction" type="rust" location="moqui_math::sampled::derive">
+        <description>The derivative of a sampled function at each sample. Refuses callers without
+            MATH_MODEL_RUN.</description>
+        <in-parameters>
+            <parameter name="approximatedFunctionId" required="true"><description>The function, with its samples in the
+                database.</description></parameter>
+            <parameter name="derivativeOrder" type="Integer" default-value="1"><description>The order of the derivative, with respect to the function given.</description></parameter>
+            <parameter name="window" type="Integer"><description>The samples around each one; a wider window for noisy data. Without it the finite differences.</description></parameter>
+            <parameter name="degree" type="Integer"><description>The degree of the polynomial on the window.</description></parameter>
+            <parameter name="persist" type="Boolean" default-value="false"><description>Write the result as an
+                ApproximatedFunction linked to the original one. Needs MATH_MODEL_EDIT.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="samples" type="List"><description>For each sample its abscissa, at, and the
+                value.</description></parameter>
+            <parameter name="derivativeOrder" type="Integer"><description>The order with respect to the original
+                function.</description></parameter>
+            <parameter name="derivedFunctionId"><description>The ApproximatedFunction written, with
+                persist=true.</description></parameter>
+        </out-parameters>
+    </service>
+
     <service verb="read" noun="MathModel" type="rust" location="moqui_math::services::read_math_model">
         <description>A stored model as the database has it: the records of its closure (Language.md 11.2) as
             entity-facade-xml, and their canonical form (Language.md 11.5). E016 when there is no such model.</description>

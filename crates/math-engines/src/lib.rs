@@ -22,6 +22,7 @@ pub mod problem;
 #[cfg(feature = "pumpkin")]
 pub mod pumpkin_provider;
 pub mod quadrature;
+pub mod sampled;
 pub mod tensor;
 pub mod transformation;
 pub mod viz;

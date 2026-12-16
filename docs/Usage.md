@@ -38,6 +38,9 @@ with the symbol `y`; `persist` writes the value in the `Vector` it names as its 
 <set field="y" from="r.results.y"/>
 ```
 
+The samples of an `ApproximatedFunction` are interpolated, derived, integrated and smoothed by their own services
+(`docs/SampledFunctions.md`).
+
 ## JavaScript
 
 ```js
