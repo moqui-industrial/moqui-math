@@ -921,7 +921,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- phase 4, 2: f(a, b), the value of a function at a point; df/dx, ∂²g/∂x∂y, its derivatives (Language.md 8.11) -->
     <moqui.basic.Enumeration enumId="TtFunctionValue" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Value of a function with the arguments in the place of its variables"/>
-    <moqui.basic.Enumeration enumId="TtDerivative" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Derivative of a function with respect to one or two of its variables"/>
+    <moqui.basic.Enumeration enumId="TtDerivative" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Derivative of a function with respect to its variables, one operand for each order"/>
     <moqui.basic.Enumeration description="Argument: the value a variable takes" enumId="TotArgument" enumCode="argument" optionValue="argument" enumTypeId="TransformationOperandType"/>
     <!-- f(x, y) ≔ e: the signature of the function whose rule is the transformation, in order (Language.md 8.4) -->
     <moqui.basic.Enumeration description="Formal variable: one of the variables of the function the transformation is the rule of" enumId="TotFormalVariable" enumCode="formalVariable" optionValue="formalVariable" enumTypeId="TransformationOperandType"/>

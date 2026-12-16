@@ -25,15 +25,21 @@ see the IR and that request, never the entities nor the conf.
 
 `TtFunctionValue` and `TtDerivative` (Language.md 8.11) are the model's, not an engine's: the evaluator that every
 engine shares (`eval.rs`) reads the rule of the function through with its arguments, and derives it by automatic
-differentiation, with dual numbers for the first order and hyper-dual ones for the second. The values are exact to the
-rounding of `f64`: no difference step, no symbolic result.
+differentiation: dual numbers for the first order, hyper-dual ones for the second, and above them jets (`jet.rs`),
+Taylor polynomials cut at the order asked of each variable. The values are exact to the rounding of `f64`: no
+difference step, no symbolic result.
 
 - **Where a function has no derivative**, the value is: 0 for `|x|` at 0, for `floor`, `ceil`, `trunc`, `round`, `sign`
   everywhere; the derivative of the element chosen for `max`, `min`, `maximum`, `minimum`, the first one written when
   several are equal (`max(0, x)` at 0 gives 0). `√x` at 0 gives an infinite or undefined value, as the limit does.
 - **Orders.** An engine that takes derivatives by itself adds its own: the gradient of argmin, the Gauss–Newton Jacobian
-  and the Jacobian of diffsol's implicit methods are of order 1 and leave one to the model; argmin's Hessian (Newton,
-  trust region) is of order 2 and leaves none. Above 2 it is `E013`.
+  and the Jacobian of diffsol's implicit methods are of order 1, argmin's Hessian (Newton, trust region) is of order 2.
+  The sum is at most 170 (`E013`).
+- **What an order costs.** `∂^{m+n}g/∂xᵐ∂yⁿ` carries (m + 1)(n + 1) coefficients through the rule: `d⁸f/dx⁸` nine. Each
+  function that is the derivative of another doubles them instead: eight functions, each the derivative of the one
+  before, carry 256. Above 4096 it is `E013`.
+- **Rounding.** The relative error grows with the order where the terms of a derivative cancel, as for any computation
+  in `f64`.
 - **Linear, quadratic and conic forms** (Clarabel, HiGHS, SCIP, Pumpkin): the rule of a function is read with the
   unknowns in its arguments; a derivative is a number of the data, and `E013` at a point that holds an unknown.
 - `MmsmLibTorch` computes the value of a function with its own walk of the rule, and refuses a derivative (`E013`).

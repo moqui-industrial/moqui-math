@@ -2081,7 +2081,8 @@ impl<'a> Parser<'a> {
                     .expect_ident("expected differentiation variable")
                     .unwrap_or_default();
                 let times = if order > 1 { self.eat_superscript().unwrap_or(1) } else { 1 };
-                args.extend((0..times).map(|_| ExprAst::Ident {
+                // an order without meaning is refused later, not built
+                args.extend((0..times.min(1000)).map(|_| ExprAst::Ident {
                     name: name.clone(),
                     span: vsp,
                 }));

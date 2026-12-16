@@ -6,7 +6,7 @@ definition D "A derivative against the declaration of its function" : LinearAlge
   b(x)    ≔ ∂f/∂y
   c(x)    ≔ ∂s/∂x
   e(x)    ≔ f''(x)
-  h(x)    ≔ e'(x)
-  k(x)    ≔ ∂³f/∂x³
+  h(x)    ≔ ∂¹⁷¹f/∂x¹⁷¹
+  k(x)    ≔ ∂¹⁶⁹e/∂x¹⁶⁹
   l       ≔ f' + 1
   m       ≔ g'(1)

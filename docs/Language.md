@@ -1141,10 +1141,10 @@ any other symbol of the definition; a variable keeps its meaning of symbol outsi
 
 | Written | Is | For |
 | --- | --- | --- |
-| `df/dx`, `d²f/dx²` | the first and second derivative | functions of one variable |
-| `f'(x)`, `f''(x)`, `f'(0.5)` | the same, at the point in parentheses | functions of one variable |
+| `df/dx`, `d²f/dx²`, `d³f/dx³`, … | the derivative of each order | functions of one variable |
+| `f'(x)`, `f''(x)`, `f'''(x)`, `f'(0.5)` | the same, at the point in parentheses | functions of one variable |
 | `ẋ(t)`, `ẋ(0)`, `ẍ(t)` | the same, for a function `x(t) ≔ …` | functions of one variable |
-| `∂g/∂x`, `∂²g/∂x²`, `∂²g/∂x∂y` | the partial derivatives | any number of variables |
+| `∂g/∂x`, `∂²g/∂x²`, `∂²g/∂x∂y`, `∂³g/∂x²∂y` | the partial derivatives | any number of variables |
 
 - `df/dx` and `∂g/∂x` are at the variables themselves: at another point they need a name (`gₓ(x, y) ≔ ∂g/∂x`, then
   `gₓ(1, 2)`).
@@ -1155,8 +1155,10 @@ any other symbol of the definition; a variable keeps its meaning of symbol outsi
   transpose of a function's value is written with `ᵀ`. `f'` without its point is `M033`, but for `h ≔ f'` alone, which
   declares the function `h` with the variables of `f`.
 - `∂u/∂t` of an unknown of an equation stays its time derivative (8.4, 8.8); `∂u/∂x` with `u` a value is `M033`.
-- The order is at most 2, counted through the functions: the derivative of `f₁(x) ≔ f'(x)` is of order 2, and that of
-  `f₂(x) ≔ f''(x)` is `M033`. A function `implemented by` a content has no rule to derive (`M033`).
+- The order is any up to 170, counted through the functions: the derivative of `f₂(x) ≔ f''(x)` is of order 3. Above it
+  the factorial of the order is not an `f64`, and the derivative is `M033`. A high derivative is written in one step
+  (`d⁸f/dx⁸`) rather than as eight functions, each the derivative of the one before (`docs/Providers.md`, Orders).
+  A function `implemented by` a content has no rule to derive (`M033`).
 - The derivatives are exact, computed by automatic differentiation when the model runs: no symbolic result is written
   and no finite difference is taken. Where an operation has no derivative at the point, its value is the one of
   `docs/Providers.md` (0 for `|x|` at 0, and for a step).

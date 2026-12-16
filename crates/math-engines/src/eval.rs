@@ -1,8 +1,9 @@
 //! The evaluator of a model's DAG (`MmsmReference`, T5.2): transformations in topological order, operands by role.
 //! It is generic over the element type, so one walk serves every engine: `f64` evaluates, [`Dual`] carries one
-//! directional derivative (exact gradients for argmin, `J v` for diffsol), [`Quad`] keeps a polynomial of degree
+//! directional derivative (exact gradients for argmin, `J v` for diffsol), [`Jet`] those of any order, [`Quad`] keeps a polynomial of degree
 //! at most 2 in the unknowns (the conic form for Clarabel, the linear constraints for Pumpkin).
 
+use crate::jet::{self, Jet};
 use crate::model::{ModelView, Operand, OperandRef};
 use crate::quadrature::{self, Tolerance};
 use crate::tensor::TensorData;
@@ -52,12 +53,12 @@ pub enum Func {
 
 /// g′ times an increment, 0 when the increment is 0 even where g′ is infinite: ‖e‖ = √(Σ e²) at e = 0 has the
 /// subgradient 0, and ‖e‖² the gradient 0 of its minimum, instead of ∞ · 0 = NaN.
-fn times(g: f64, increment: f64) -> f64 {
+pub(crate) fn times(g: f64, increment: f64) -> f64 {
     if increment == 0.0 { 0.0 } else { g * increment }
 }
 
 /// `g(x)`, `g′(x)` and `g″(x)` of an elementary function: the derivatives of the side a step or corner is on.
-fn derivs(f: Func, x: f64) -> (f64, f64, f64) {
+pub(crate) fn derivs(f: Func, x: f64) -> (f64, f64, f64) {
     use std::f64::consts::{LN_2, LN_10, PI};
     match f {
         Func::Sqrt => (x.sqrt(), 0.5 / x.sqrt(), -0.25 / (x * x.sqrt())),
@@ -207,9 +208,9 @@ pub trait Elem: Clone + std::fmt::Debug {
         })
     }
 
-    /// The value and its derivatives, the numbers an error is estimated on; 0 where there are fewer.
-    fn parts(&self) -> [f64; 4] {
-        [self.as_constant().unwrap_or(f64::NAN), 0.0, 0.0, 0.0]
+    /// The value and its derivatives, the numbers an error is estimated on; a number may have its value alone.
+    fn parts(&self) -> Vec<f64> {
+        vec![self.as_constant().unwrap_or(f64::NAN)]
     }
 
     fn constant(v: f64) -> Self;
@@ -365,7 +366,7 @@ impl Elem for f64 {
                 walk.in_numbers(id, function, variables, |v| HyperDual::constant(*v), seed)?
                     .each(|x| x.ab)
             }
-            _ => Err(too_high(id)),
+            _ => jet::derivative(walk, id, function, variables, |v| Jet::constant(*v), |j| j.coefficient(0)),
         }
     }
 
@@ -414,8 +415,8 @@ impl Elem for Dual {
         walk.integrate(id, ops)
     }
 
-    fn parts(&self) -> [f64; 4] {
-        [self.v, self.d, 0.0, 0.0]
+    fn parts(&self) -> Vec<f64> {
+        vec![self.v, self.d]
     }
 
     /// The direction that the dual number already follows is the second of a hyper-dual one.
@@ -426,7 +427,12 @@ impl Elem for Dual {
         variables: &[OperandRef],
     ) -> Result<Tens<Self>, MathError> {
         let [_] = variables else {
-            return Err(too_high(id));
+            let to = |x: &Dual| Jet::new(&[1], vec![x.v, x.d]);
+            let from = |j: &Jet| Dual {
+                v: j.coefficient(0),
+                d: j.coefficient(1),
+            };
+            return jet::derivative(walk, id, function, variables, to, from);
         };
         let along = |x: &Dual, a: f64| HyperDual {
             v: x.v,
@@ -523,17 +529,24 @@ impl Elem for HyperDual {
         walk.integrate(id, ops)
     }
 
-    fn parts(&self) -> [f64; 4] {
-        [self.v, self.a, self.b, self.ab]
+    fn parts(&self) -> Vec<f64> {
+        vec![self.v, self.a, self.b, self.ab]
     }
 
     fn derivative(
-        _: &mut Eval<'_, '_, Self>,
+        walk: &mut Eval<'_, '_, Self>,
         id: &str,
-        _: &OperandRef,
-        _: &[OperandRef],
+        function: &OperandRef,
+        variables: &[OperandRef],
     ) -> Result<Tens<Self>, MathError> {
-        Err(too_high(id))
+        let to = |x: &HyperDual| Jet::new(&[1, 1], vec![x.v, x.b, x.a, x.ab]);
+        let from = |j: &Jet| HyperDual {
+            v: j.coefficient(0),
+            a: j.coefficient(2),
+            b: j.coefficient(1),
+            ab: j.coefficient(3),
+        };
+        jet::derivative(walk, id, function, variables, to, from)
     }
 
     fn constant(v: f64) -> Self {
@@ -752,7 +765,7 @@ impl<T: Elem> Tens<T> {
         })
     }
     /// Each element as another number.
-    fn each<U>(&self, f: impl Fn(&T) -> U) -> Result<Tens<U>, MathError> {
+    pub(crate) fn each<U>(&self, f: impl Fn(&T) -> U) -> Result<Tens<U>, MathError> {
         Ok(Tens {
             shape: self.shape.clone(),
             data: self.data.iter().map(f).collect(),
@@ -1689,15 +1702,9 @@ fn record_of(variable: &OperandRef, id: &str) -> Result<String, MathError> {
     }
 }
 
-fn too_high(id: &str) -> MathError {
-    MathError::coded(
-        "E013",
-        text!(
-            "Transformation ${id} (TtDerivative): a derivative of order above 2, the derivatives that the engine takes by itself included",
-            id
-        ),
-        id,
-    )
+/// The record of each variable, in order.
+pub(crate) fn records_of(variables: &[OperandRef], id: &str) -> Result<Vec<String>, MathError> {
+    variables.iter().map(|v| record_of(v, id)).collect()
 }
 
 /// One walk of a model's DAG.
@@ -4017,7 +4024,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
 
     /// `∫_a^b e dx` by adaptive quadrature (Language.md 8.12). The limits may be vectors, where a function of scalars is
     /// applied element by element: all the elements are integrated together, each with its own `x`.
-    fn integrate(&mut self, id: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+    pub(crate) fn integrate(&mut self, id: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
         let fail = |m: Text| MathError::coded("E025", m, id);
         let role = |r: &str| {
             ops.iter().find(|o| o.role == r).ok_or_else(|| {
@@ -4177,7 +4184,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
 
     /// The value of `function` in the numbers `U`: everything put in the place of a record goes through `lift`, and
     /// the variables through `seed`, with their position.
-    fn in_numbers<U: Elem>(
+    pub(crate) fn in_numbers<U: Elem>(
         &mut self,
         id: &str,
         function: &OperandRef,
@@ -4196,7 +4203,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             .iter()
             .map(|(r, v)| (r.clone(), over(v, &lift)))
             .collect();
-        let records: Vec<String> = variables.iter().map(|v| record_of(v, id)).collect::<Result<_, _>>()?;
+        let records = records_of(variables, id)?;
         for (v, r) in variables.iter().zip(&records) {
             let directions: Vec<bool> = records.iter().map(|x| x == r).collect();
             let value = self.operand(v)?;

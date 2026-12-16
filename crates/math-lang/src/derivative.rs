@@ -19,6 +19,9 @@ struct Function {
     opaque: bool,
 }
 
+/// The highest order of derivation: the factorial of a higher one is not an `f64` (`math-engines`, `jet.rs`).
+const MAX_ORDER: usize = 170;
+
 struct Pass<'a> {
     file: &'a str,
     functions: HashMap<String, Function>,
@@ -450,8 +453,27 @@ impl Pass<'_> {
             self.error(span, msg);
             return None;
         }
+        if !self.order_within(f, &function, order, span) {
+            return None;
+        }
         let variables = function.variables.first().map(|v| vec![v.clone(); order]);
         self.derivative(f, variables.unwrap_or_default(), span)
+    }
+
+    /// Whether `order` more derivations of `f` stay within the highest order.
+    fn order_within(&mut self, name: &str, f: &Function, order: usize, span: Span) -> bool {
+        let total = f.order.saturating_add(order);
+        if total > MAX_ORDER {
+            let msg = text!(
+                "a derivative of order ${order} of `${function}`: the order is at most ${limit}, the derivatives in its rule included",
+                order = total,
+                function = name,
+                limit = MAX_ORDER
+            );
+            self.error(span, msg);
+            return false;
+        }
+        true
     }
 
     /// `TtDerivative(f, x, …)`.
@@ -475,17 +497,10 @@ impl Pass<'_> {
             self.error(span, msg);
             return None;
         }
-        let order = function.order + variables.len();
-        if order > 2 {
-            let msg = text!(
-                "a derivative of order ${order} of `${function}`: the order is at most 2, the derivatives in its rule included",
-                order,
-                function = f
-            );
-            self.error(span, msg);
+        if !self.order_within(f, &function, variables.len(), span) {
             return None;
         }
-        self.order = self.order.max(order);
+        self.order = self.order.max(function.order + variables.len());
         let ident = |name: &String| ExprAst::Ident {
             name: name.clone(),
             span,
@@ -560,7 +575,11 @@ impl Pass<'_> {
         }
         let one = self.functions[&f].opaque || self.functions[&f].variables.len() == 1;
         let d = if one {
-            self.derivative(&f, vec![x.to_string(); above], span)
+            let function = self.functions[&f].clone();
+            match self.order_within(&f, &function, above, span) {
+                true => self.derivative(&f, vec![x.to_string(); above], span),
+                false => None,
+            }
         } else {
             self.of_one_variable(&f, above, span)
         };
@@ -686,7 +705,7 @@ fn zero(span: Span) -> ExprAst {
     }
 }
 
-fn superscript(n: usize) -> String {
+pub(crate) fn superscript(n: usize) -> String {
     match n {
         1 => String::new(),
         n => n

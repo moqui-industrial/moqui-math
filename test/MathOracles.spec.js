@@ -421,27 +421,32 @@ const DERIVATIVES = [
     "  c ≔ g₁(1, 2)",
     "  h ≔ g₂(1, 2)",
     "  v ≔ u̇(0)",
+    "  k ≔ f'''(1)",
+    "  g₃(x, y) ≔ ∂³g/∂x²∂y",
+    "  m ≔ g₃(1, 2)",
     "model derivative_oracles ≔ DerivativeOracles solved by Direct",
     "  where ζ = 0.12, ωₙ = 4, A = 1",
     ""
 ].join("\n")
 
-feature("derivatives: f'(1), f''(1), ∂g/∂x, ∂²g/∂x∂y and the speed of an oscillator at 0, exact", {
+feature("derivatives: f'(1), f''(1), ∂g/∂x, ∂²g/∂x∂y and the speed of an oscillator at 0, and of order 3, exact", {
     when() {
         return twice(DERIVATIVES)
     },
     then(r) {
-        // 2 sin 1 + cos 1;  sin 1 + 4 cos 1;  4 + 2 e²;  2 + 3 e²;  −ζ ωₙ A
-        Object.keys(r.results).sort().join() == "a,b,c,h,v,ω_d"
+        // 2 sin 1 + cos 1;  sin 1 + 4 cos 1;  4 + 2 e²;  2 + 3 e²;  −ζ ωₙ A;  5 cos 1 − 6 sin 1;  2 + 8 e²
+        Object.keys(r.results).sort().join() == "a,b,c,h,k,m,v,ω_d"
         Math.abs(r.results.a - 2.223244275483933) < 1e-12
         Math.abs(r.results.b - 3.002680208280456) < 1e-12
         Math.abs(r.results.c - 18.778112197861300) < 1e-12
         Math.abs(r.results.h - 24.167168296791950) < 1e-12
         Math.abs(r.results.v + 0.48) < 1e-12
+        Math.abs(r.results.k + 2.34731437950668) < 1e-12
+        Math.abs(r.results.m - 61.1124487914452) < 1e-11
     }
 })
 
-feature("a derivative of what is not a function, and one of order 3, are M033 at their place", {
+feature("a derivative of what is not a function, and one above order 170, are M033 at their place", {
     when() {
         login("john.doe")
         const errors = text => {
@@ -455,11 +460,11 @@ feature("a derivative of what is not a function, and one of order 3, are M033 at
         }
         const head = "definition D \"d\" : LinearAlgebra, Analysis\n  let x, c ∈ ℝ\n  f(x) ≔ x²\n"
         const model = "\nmodel m ≔ D solved by Direct\n"
-        return { value: errors(head + "  a ≔ ∂c/∂x" + model), order: errors(head + "  a ≔ f'''(1)" + model) }
+        return { value: errors(head + "  a ≔ ∂c/∂x" + model), order: errors(head + "  a(x) ≔ ∂¹⁷¹f/∂x¹⁷¹" + model) }
     },
     then(r) {
         r.value.includes("M033 4:7")
-        r.order.includes("M033 4:7")
+        r.order.includes("M033 4:10")
     }
 })
 

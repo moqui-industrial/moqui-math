@@ -1,7 +1,7 @@
 M033 5:13 `df/dx`: `d` is also the symbol declared at line 2; write `∂f/∂x` or `f'(x)`
 M033 6:13 `y` is not a variable of `f(x)`
 M033 7:13 `s` is not a declared function of `x`: only a function has a derivative, and an unknown of an equation its `∂…/∂t`
-M033 9:13 a derivative of order 3 of `e`: the order is at most 2, the derivatives in its rule included
-M033 10:13 a derivative of order 3 of `f`: the order is at most 2, the derivatives in its rule included
+M033 9:13 a derivative of order 171 of `f`: the order is at most 170, the derivatives in its rule included
+M033 10:13 a derivative of order 171 of `e`: the order is at most 170, the derivatives in its rule included
 M033 11:13 `f'` needs its point: `f'(x)`; the transpose of its value is written with `ᵀ`
 M033 12:13 `g(x, y)` has not one variable: its derivatives are partial, `∂g/∂x`

@@ -54,8 +54,8 @@ pub struct Unreached {
     pub intervals: usize,
 }
 
-/// The numbers of one value: the value itself and its derivatives.
-type Parts = [f64; 4];
+/// The numbers of one value: the value itself and its derivatives, 0 those a number has not.
+type Parts = Vec<f64>;
 
 struct Interval<T> {
     piece: usize,
@@ -89,13 +89,15 @@ pub fn integrate<T: Elem>(
         let mut worst: Option<(f64, usize, usize)> = None;
         for (i, t) in total.iter().enumerate() {
             let t = t.parts();
-            for (p, part) in t.iter().enumerate() {
+            for p in 0..intervals.iter().map(|q| q.error[i].len()).max().unwrap_or(0) {
+                let part = t.get(p).copied().unwrap_or(0.0);
                 let sum = |of: &dyn Fn(&Interval<T>) -> f64| intervals.iter().map(of).sum::<f64>();
-                let error = sum(&|q| q.error[i][p]);
+                let at = |v: &Parts| v.get(p).copied().unwrap_or(0.0);
+                let error = sum(&|q| at(&q.error[i]));
                 let allowed = tolerance
                     .absolute
                     .max(tolerance.relative * part.abs())
-                    .max(50.0 * f64::EPSILON * sum(&|q| q.size[i][p]));
+                    .max(50.0 * f64::EPSILON * sum(&|q| at(&q.size[i])));
                 // `!(error <= allowed)`: an error that is not a number is not within it
                 if !(error <= allowed) {
                     let ratio = if allowed > 0.0 { error / allowed } else { f64::INFINITY };
@@ -108,16 +110,17 @@ pub fn integrate<T: Elem>(
         let Some((_, i, p)) = worst else {
             return Ok(Ok(total));
         };
+        let error = |q: &Interval<T>| q.error[i].get(p).copied().unwrap_or(0.0);
         let k = (0..intervals.len())
-            .max_by(|a, b| intervals[*a].error[i][p].total_cmp(&intervals[*b].error[i][p]))
+            .max_by(|a, b| error(&intervals[*a]).total_cmp(&error(&intervals[*b])))
             .unwrap_or(0);
         let (piece, from, to) = (intervals[k].piece, intervals[k].from, intervals[k].to);
         let middle = 0.5 * (from + to);
         // out of subdivisions, or an interval that has no number inside it any more
         if intervals.len() >= tolerance.subdivisions || !(from < middle && middle < to) {
             return Ok(Err(Unreached {
-                value: total[i].parts()[p],
-                error: intervals.iter().map(|q| q.error[i][p]).sum(),
+                value: total[i].parts().get(p).copied().unwrap_or(0.0),
+                error: intervals.iter().map(error).sum(),
                 intervals: intervals.len(),
             }));
         }
@@ -150,12 +153,13 @@ fn rule<T: Elem>(
             *t = term.map_err(MathError::new)?;
         }
     }
-    let (mut error, mut size) = (vec![[0.0; 4]; count], vec![[0.0; 4]; count]);
+    let (mut error, mut size) = (vec![Vec::new(); count], vec![Vec::new(); count]);
     for i in 0..count {
         let parts: Vec<(f64, f64, Parts)> = samples.iter().map(|(k, g, v)| (*k, *g, v[i].parts())).collect();
-        for p in 0..4 {
+        for p in 0..parts.iter().map(|(_, _, v)| v.len()).max().unwrap_or(0) {
+            let at = |v: &Parts| v.get(p).copied().unwrap_or(0.0);
             let sum =
-                |of: &dyn Fn(f64, f64, f64) -> f64| half * parts.iter().map(|(k, g, v)| of(*k, *g, v[p])).sum::<f64>();
+                |of: &dyn Fn(f64, f64, f64) -> f64| half * parts.iter().map(|(k, g, v)| of(*k, *g, at(v))).sum::<f64>();
             let kronrod = sum(&|k, _, v| k * v);
             let mean = kronrod / (2.0 * half);
             let spread = sum(&|k, _, v| k * (v - mean).abs());
@@ -163,8 +167,8 @@ fn rule<T: Elem>(
             if spread != 0.0 && e != 0.0 {
                 e = spread * (200.0 * e / spread).powf(1.5).min(1.0);
             }
-            error[i][p] = e;
-            size[i][p] = sum(&|k, _, v| k * v.abs());
+            error[i].push(e);
+            size[i].push(sum(&|k, _, v| k * v.abs()));
         }
     }
     Ok(Interval {

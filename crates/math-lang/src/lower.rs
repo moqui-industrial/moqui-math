@@ -7995,9 +7995,13 @@ pub fn print_expr(e: &ExprAst) -> String {
             };
             let names: Vec<String> = data_args.iter().map(|a| print_expr(&a.value)).collect();
             match (callee.as_str(), names.as_slice()) {
-                ("TtDerivative", [f, x]) => return format!("∂{f}/∂{x}"),
-                ("TtDerivative", [f, x, y]) if x == y => return format!("∂²{f}/∂{x}²"),
-                ("TtDerivative", [f, x, y]) => return format!("∂²{f}/∂{x}∂{y}"),
+                ("TtDerivative", [f, variables @ ..]) if !variables.is_empty() => {
+                    let below: String = variables
+                        .chunk_by(|x, y| x == y)
+                        .map(|same| format!("∂{}{}", same[0], crate::derivative::superscript(same.len())))
+                        .collect();
+                    return format!("∂{}{f}/{below}", crate::derivative::superscript(variables.len()));
+                }
                 ("TtTimeDerivative", [x]) => return format!("∂{x}/∂t"),
                 ("TtFunctionValue", [f, args @ ..]) => return format!("({f})({})", args.join(", ")),
                 ("integral", [e, x, a, b]) => {

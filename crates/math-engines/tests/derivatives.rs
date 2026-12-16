@@ -166,8 +166,78 @@ fn an_optimizer_derives_the_derivative_once_more() {
     let src = definition(body, "QuasiNewton\n  starting from θ = 1.5");
     let out = run_on("MmsmArgmin", &src, &[], &["θ"]).unwrap_or_else(|e| panic!("{e}"));
     close(&out.tensors["θ"].data, &[2.0], 1e-5);
-    // a second derivative would need a third
-    let err = run_on("MmsmArgmin", &src.replace("F'(θ)²", "F''(θ)²"), &[], &["θ"]).unwrap_err();
+    // the gradient of a second derivative is a third: F'' = 3 θ², min (F''(θ) − 12)² at θ = 2
+    let src = src.replace("F'(θ)²", "(F''(θ) − 12)²");
+    let out = run_on("MmsmArgmin", &src, &[], &["θ"]).unwrap_or_else(|e| panic!("{e}"));
+    close(&out.tensors["θ"].data, &[2.0], 1e-5);
+    // and its Hessian a fourth
+    let src = src.replace("QuasiNewton", "Newton");
+    let out = run_on("MmsmArgmin", &src, &[], &["θ"]).unwrap_or_else(|e| panic!("{e}"));
+    close(&out.tensors["θ"].data, &[2.0], 1e-5);
+}
+
+/// (x² sin x)⁽ⁿ⁾ = x² sin(x + nπ/2) + 2 n x sin(x + (n−1)π/2) + n(n−1) sin(x + (n−2)π/2), by Leibniz.
+#[test]
+fn derivatives_of_any_order() {
+    let nth = |n: f64, x: f64| {
+        let s = |k: f64| (x + k * std::f64::consts::FRAC_PI_2).sin();
+        x * x * s(n) + 2.0 * n * x * s(n - 1.0) + n * (n - 1.0) * s(n - 2.0)
+    };
+    let body = "  let x ∈ ℝ
+  f(x) ≔ x² sin(x)
+  f₂(x) ≔ d²f/dx²
+  f₅(x) ≔ f₂'''(x)
+  e₂₀(x) ≔ e^{2 x}
+  p(x) ≔ x^{170}
+  r ≔ (f'''(0.5), f₅(0.5), partial(f₅, x, x, x))
+  s(x) ≔ d²⁰f/dx²⁰
+  u(x) ≔ d²⁰e₂₀/dx²⁰
+  q(x) ≔ ∂¹⁷⁰p/∂x¹⁷⁰
+  w ≔ (s(0.5), u(0.5))
+  z ≔ q(3)";
+    let x = [("x", vec![0.5])];
+    close(
+        &evaluate(body, &x, "r"),
+        &[nth(3.0, 0.5), nth(5.0, 0.5), nth(8.0, 0.5)],
+        1e-12,
+    );
+    close(&evaluate(body, &[], "w"), &[nth(20.0, 0.5), 2f64.powi(20) * E], 1e-11);
+    let factorial: f64 = (1..=170).map(f64::from).product();
+    close(&evaluate(body, &[], "z"), &[factorial], 1e-12);
+}
+
+#[test]
+fn mixed_derivatives_of_any_order() {
+    // ∂³/∂x²∂y (x² y + e^{xy}) = 2 + (2y + x y²) e^{xy};  ∂⁴/∂x²∂y² = (2 + 4xy + x²y²) e^{xy}, in any sequence
+    let body = "  let x, y ∈ ℝ
+  g(x, y) ≔ x² y + e^{x y}
+  a(x, y) ≔ ∂³g/∂x²∂y
+  b(x, y) ≔ ∂⁴g/∂x∂y²∂x
+  c(x, y) ≔ ∂²a/∂y∂x
+  r ≔ (a(1, 2), b(1, 2), c(1, 0))";
+    let e2 = E * E;
+    // ∂⁵/∂x³∂y² e^{xy} at y = 0: ∂x³ gives y³ e^{xy}, whose second derivative in y is 0 there
+    close(&evaluate(body, &[], "r"), &[2.0 + 8.0 * e2, 14.0 * e2, 0.0], 1e-12);
+}
+
+#[test]
+fn an_integral_is_derived_to_any_order() {
+    // F(x) = ∫₀¹ e^{x s} ds: F⁽³⁾(x) = ∫₀¹ s³ e^{x s} ds, 1/4 at 0 and 6 − 2e at 1
+    let body = "  let x, s ∈ ℝ
+  F(x) ≔ ∫_0^1 e^{x s} ds
+  r ≔ (F'''(0), F'''(1))";
+    close(&evaluate(body, &[], "r"), &[0.25, 6.0 - 2.0 * E], 1e-10);
+}
+
+#[test]
+fn functions_that_derive_each_other_too_many_times_are_refused() {
+    let mut body = "  let x ∈ ℝ\n  f0(x) ≔ e^x\n".to_string();
+    for k in 1..=13 {
+        body += &format!("  f{k}(x) ≔ f{}'(x)\n", k - 1);
+    }
+    close(&evaluate(&format!("{body}  r ≔ f8(1)"), &[], "r"), &[E], 1e-12);
+    let src = definition(&format!("{body}  r ≔ f13(1)"), "Direct");
+    let err = run_on("MmsmReference", &src, &[], &["r"]).unwrap_err();
     assert_eq!(err.code, Some("E013"), "{err}");
 }
 
@@ -256,7 +326,9 @@ fn a_function_is_its_rule_with_its_variables_in_order() {
     assert!(!ir.entities.contains_key("moqui.math.ApproximatedFunction"));
     let view = math_engines::model::ModelView::new(&ir, None).unwrap();
     let signature = |name: &str| -> Vec<String> {
-        let rule = view.function_rule(name).unwrap_or_else(|| panic!("{name} is not a function"));
+        let rule = view
+            .function_rule(name)
+            .unwrap_or_else(|| panic!("{name} is not a function"));
         let of = |o: &math_engines::model::OperandRef| match &o.operand {
             math_engines::model::Operand::Parameter(p) => view.symbol_of_record(p).unwrap().name.clone(),
             other => panic!("{other:?}"),
