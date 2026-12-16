@@ -231,7 +231,7 @@ fn dangling(view: &ModelView<'_>) -> Result<(), MathError> {
         }
     }
     for (id, a) in records(view, "moqui.math.MathModelData") {
-        if a.get("mathModelId") == Some(&view.model_id)
+        if (a.get("mathModelId") == Some(&view.model_id) || a.get("mathModelDefId") == Some(&view.def_id))
             && !a.contains_key("generatedByRunId")
             && let Some(m) = missing(a, "")
         {

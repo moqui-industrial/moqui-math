@@ -12,6 +12,21 @@ pub const WORKER_ENGINES: &[&str] = &["MmsmLibTorch", "MmsmOnnx", "MmsmHighs", "
 
 #[derive(Debug, Clone)]
 pub struct MathConf {
+    pub inline_result_bytes: usize,
+    pub definition_write_seconds: u64,
+    pub transformation_write_seconds: u64,
+    pub query_batch_size: usize,
+    pub worker_resident_plans: usize,
+    pub worker_hello_seconds: u64,
+    pub worker_close_seconds: u64,
+    pub worker_ping_seconds: u64,
+    pub worker_probe_seconds: u64,
+    pub worker_retry_seconds: u64,
+    pub worker_retry_max_seconds: u64,
+    pub worker_poll_ms: u64,
+    pub worker_poll_min_ms: u64,
+    pub default_method: String,
+    pub definition_sources: String,
     pub worker_path: String,
     pub run_root: PathBuf,
     pub data_root: PathBuf,
@@ -29,6 +44,14 @@ fn number<T: std::str::FromStr>(value: &str, name: &str) -> Result<T, Text> {
     value.trim().parse().map_err(|_| {
         text!("setting moqui-math@${name} not valid: `${value}` is not a positive integer", name, value)
     })
+}
+
+fn positive<T: std::str::FromStr + Default + PartialEq>(value: &str, name: &str) -> Result<T, Text> {
+    let v = number::<T>(value, name)?;
+    if v == T::default() {
+        return Err(text!("setting moqui-math@${name} must be positive", name));
+    }
+    Ok(v)
 }
 
 impl MathConf {
@@ -54,6 +77,27 @@ impl MathConf {
         } else {
             root("worker-path")?.to_string_lossy().into_owned()
         };
+        conf.inline_result_bytes = positive(&setting("inline-result-bytes"), "inline-result-bytes")?;
+        conf.definition_write_seconds = positive(&setting("definition-write-seconds"), "definition-write-seconds")?;
+        conf.transformation_write_seconds = positive(&setting("transformation-write-seconds"), "transformation-write-seconds")?;
+        conf.query_batch_size = positive(&setting("query-batch-size"), "query-batch-size")?;
+        conf.worker_resident_plans = positive(&setting("worker-resident-plans"), "worker-resident-plans")?;
+        conf.worker_hello_seconds = positive(&setting("worker-hello-seconds"), "worker-hello-seconds")?;
+        conf.worker_close_seconds = positive(&setting("worker-close-seconds"), "worker-close-seconds")?;
+        conf.worker_ping_seconds = positive(&setting("worker-ping-seconds"), "worker-ping-seconds")?;
+        conf.worker_probe_seconds = positive(&setting("worker-probe-seconds"), "worker-probe-seconds")?;
+        conf.worker_retry_seconds = positive(&setting("worker-retry-seconds"), "worker-retry-seconds")?;
+        conf.worker_retry_max_seconds = positive(&setting("worker-retry-max-seconds"), "worker-retry-max-seconds")?;
+        conf.worker_poll_ms = positive(&setting("worker-poll-ms"), "worker-poll-ms")?;
+        conf.worker_poll_min_ms = positive(&setting("worker-poll-min-ms"), "worker-poll-min-ms")?;
+        conf.default_method = setting("default-method");
+        if conf.default_method.trim().is_empty() {
+            return Err(text!("invalid moqui-math@default-method"));
+        }
+        conf.definition_sources = setting("definition-sources");
+        if conf.definition_sources.trim().is_empty() {
+            return Err(text!("invalid moqui-math@definition-sources"));
+        }
         conf.run_root = root("run-root")?;
         conf.data_root = root("data-root")?;
         conf.max_run_seconds = number(&setting("max-run-seconds"), "max-run-seconds")?;
@@ -66,6 +110,12 @@ impl MathConf {
         if conf.max_run_seconds == 0 {
             return Err(text!("setting moqui-math@max-run-seconds not valid: it must be above 0"));
         }
+        if conf.inline_result_bytes < std::mem::size_of::<f64>() || conf.worker_poll_min_ms > conf.worker_poll_ms
+            || conf.worker_retry_seconds > conf.worker_retry_max_seconds || !conf.definition_sources.starts_with("dbresource://")
+            || !conf.definition_sources.ends_with('/') || conf.max_tensor_bytes == 0 {
+            return Err(text!("inconsistent moqui-math limits or definition-sources"));
+        }
+        conf.engine_for(&conf.default_method)?;
         Ok(conf)
     }
 
@@ -84,6 +134,21 @@ impl MathConf {
             }
         }
         Ok(Self {
+            inline_result_bytes: 0,
+            definition_write_seconds: 0,
+            transformation_write_seconds: 0,
+            query_batch_size: 0,
+            worker_resident_plans: 0,
+            worker_hello_seconds: 0,
+            worker_close_seconds: 0,
+            worker_ping_seconds: 0,
+            worker_probe_seconds: 0,
+            worker_retry_seconds: 0,
+            worker_retry_max_seconds: 0,
+            worker_poll_ms: 0,
+            worker_poll_min_ms: 0,
+            default_method: String::new(),
+            definition_sources: String::new(),
             worker_path: String::new(),
             run_root: PathBuf::new(),
             data_root: PathBuf::new(),

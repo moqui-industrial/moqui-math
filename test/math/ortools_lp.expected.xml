@@ -87,16 +87,13 @@
 
     <!-- model ortools_lp ≔ LpModel solved by Simplex -->
     <moqui.math.MathModel mathModelId="ortools_lp" mathModelDefId="LpModel" solvingMethodEnumId="MmsmSimplex"/>
-    <moqui.math.MathModelData mathModelDataId="ortools_lp_Data_1" mathModelId="ortools_lp" sequenceNum="1"
-        dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="LpModel_DecisionVars"/>
-    <moqui.math.MathModelData mathModelDataId="ortools_lp_Data_2" mathModelId="ortools_lp" sequenceNum="2"
-        dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="LpModel_VarBounds"/>
-    <moqui.math.MathModelData mathModelDataId="ortools_lp_Data_3" mathModelId="ortools_lp" sequenceNum="3"
-        dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="LpModel_objective"/>
-    <moqui.math.MathModelData mathModelDataId="ortools_lp_Data_4" mathModelId="ortools_lp" sequenceNum="4"
-        dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="LpModel_c0"/>
-    <moqui.math.MathModelData mathModelDataId="ortools_lp_Data_5" mathModelId="ortools_lp" sequenceNum="5"
-        dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="LpModel_c1"/>
-    <moqui.math.MathModelData mathModelDataId="ortools_lp_Data_6" mathModelId="ortools_lp" sequenceNum="6"
-        dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="LpModel_c2"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="LpModel_DefData_1" mathModelDefId="LpModel" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="LpModel_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="LpModel_DefData_2" mathModelDefId="LpModel" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="LpModel_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="LpModel_DefData_3" mathModelDefId="LpModel" sequenceNum="3" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="LpModel_objective"/>
+    <moqui.math.MathModelData mathModelDataId="LpModel_DefData_4" mathModelDefId="LpModel" sequenceNum="4" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="LpModel_c0"/>
+    <moqui.math.MathModelData mathModelDataId="LpModel_DefData_5" mathModelDefId="LpModel" sequenceNum="5" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="LpModel_c1"/>
+    <moqui.math.MathModelData mathModelDataId="LpModel_DefData_6" mathModelDefId="LpModel" sequenceNum="6" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="LpModel_c2"/>
+    <moqui.math.MathModelData mathModelDataId="LpModel_DefData_7" mathModelDefId="LpModel" sequenceNum="7" dataTypeEnumId="MmdtParameter" parameterId="LpModel_x"/>
+    <moqui.math.MathModelData mathModelDataId="LpModel_DefData_8" mathModelDefId="LpModel" sequenceNum="8" dataTypeEnumId="MmdtParameter" parameterId="LpModel_y"/>
 </entity-facade-xml>

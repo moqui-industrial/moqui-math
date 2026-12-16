@@ -89,8 +89,6 @@
     <moqui.basic.EnumGroupMember enumGroupEnumId="ampl_transport_DEST" enumId="AmplTransport_DEST_FRE" sequenceNum="6"/>
     <moqui.basic.EnumGroupMember enumGroupEnumId="ampl_transport_DEST" enumId="AmplTransport_DEST_LAF" sequenceNum="7"/>
     <moqui.math.Vector vectorId="ampl_transport_DEST" symbol="DEST" dimension="7" vectorSpaceEnumId="ampl_transport_DEST"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_1" mathModelId="ampl_transport" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="ampl_transport_ORIG"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_2" mathModelId="ampl_transport" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="ampl_transport_DEST"/>
     <moqui.math.Tensor tensorId="ampl_transport_supply" parentTensorId="AmplTransport_supply" rank="1" shape="[3]" dataTypeEnumId="DtFloat64"/>
     <moqui.math.TensorAxis tensorId="ampl_transport_supply" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="ampl_transport_ORIG" label="ORIG"/>
     <moqui.math.TensorElement tensorElementId="ampl_transport_supply_0" tensorId="ampl_transport_supply" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1400"/>
@@ -129,15 +127,20 @@
     <moqui.math.TensorElement tensorElementId="ampl_transport_cost_18" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="18" indicesJson="[2,4]" realValue="28"/>
     <moqui.math.TensorElement tensorElementId="ampl_transport_cost_19" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="19" indicesJson="[2,5]" realValue="99"/>
     <moqui.math.TensorElement tensorElementId="ampl_transport_cost_20" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="20" indicesJson="[2,6]" realValue="20"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_3" mathModelId="ampl_transport" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplTransport_supply"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_4" mathModelId="ampl_transport" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplTransport_demand"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_5" mathModelId="ampl_transport" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplTransport_cost"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_6" mathModelId="ampl_transport" sequenceNum="6" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="AmplTransport_DecisionVars"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_7" mathModelId="ampl_transport" sequenceNum="7" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="AmplTransport_VarBounds"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_8" mathModelId="ampl_transport" sequenceNum="8" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="AmplTransport_objective"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_9" mathModelId="ampl_transport" sequenceNum="9" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="AmplTransport_Supply"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_10" mathModelId="ampl_transport" sequenceNum="10" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="AmplTransport_Demand"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_11" mathModelId="ampl_transport" sequenceNum="11" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_transport_supply"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_12" mathModelId="ampl_transport" sequenceNum="12" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_transport_demand"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_13" mathModelId="ampl_transport" sequenceNum="13" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_transport_cost"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="AmplTransport_DefData_1" mathModelDefId="AmplTransport" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplTransport_supply"/>
+    <moqui.math.MathModelData mathModelDataId="AmplTransport_DefData_2" mathModelDefId="AmplTransport" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplTransport_demand"/>
+    <moqui.math.MathModelData mathModelDataId="AmplTransport_DefData_3" mathModelDefId="AmplTransport" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplTransport_cost"/>
+    <moqui.math.MathModelData mathModelDataId="AmplTransport_DefData_4" mathModelDefId="AmplTransport" sequenceNum="4" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="AmplTransport_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="AmplTransport_DefData_5" mathModelDefId="AmplTransport" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="AmplTransport_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="AmplTransport_DefData_6" mathModelDefId="AmplTransport" sequenceNum="6" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="AmplTransport_objective"/>
+    <moqui.math.MathModelData mathModelDataId="AmplTransport_DefData_7" mathModelDefId="AmplTransport" sequenceNum="7" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="AmplTransport_Supply"/>
+    <moqui.math.MathModelData mathModelDataId="AmplTransport_DefData_8" mathModelDefId="AmplTransport" sequenceNum="8" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="AmplTransport_Demand"/>
+    <moqui.math.MathModelData mathModelDataId="AmplTransport_DefData_9" mathModelDefId="AmplTransport" sequenceNum="9" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="AmplTransport_ORIG"/>
+    <moqui.math.MathModelData mathModelDataId="AmplTransport_DefData_10" mathModelDefId="AmplTransport" sequenceNum="10" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="AmplTransport_DEST"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_1" mathModelId="ampl_transport" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="ampl_transport_ORIG"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_2" mathModelId="ampl_transport" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="ampl_transport_DEST"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_3" mathModelId="ampl_transport" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_transport_supply"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_4" mathModelId="ampl_transport" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_transport_demand"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_transport_Data_5" mathModelId="ampl_transport" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_transport_cost"/>
 </entity-facade-xml>

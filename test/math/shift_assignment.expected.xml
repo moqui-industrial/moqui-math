@@ -103,16 +103,21 @@
     <moqui.math.TensorElement tensorElementId="two_machines_c_3" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="9"/>
     <moqui.math.TensorElement tensorElementId="two_machines_c_4" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[4]" realValue="5"/>
     <moqui.math.TensorElement tensorElementId="two_machines_c_5" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[5]" realValue="8"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="ShiftAssignment_DefData_1" mathModelDefId="ShiftAssignment" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ShiftAssignment_c"/>
+    <moqui.math.MathModelData mathModelDataId="ShiftAssignment_DefData_2" mathModelDefId="ShiftAssignment" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="ShiftAssignment_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="ShiftAssignment_DefData_3" mathModelDefId="ShiftAssignment" sequenceNum="3" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="ShiftAssignment_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="ShiftAssignment_DefData_4" mathModelDefId="ShiftAssignment" sequenceNum="4" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpVariableDomain" vectorId="ShiftAssignment_VariableDomain"/>
+    <moqui.math.MathModelData mathModelDataId="ShiftAssignment_DefData_5" mathModelDefId="ShiftAssignment" sequenceNum="5" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="ShiftAssignment_objective"/>
+    <moqui.math.MathModelData mathModelDataId="ShiftAssignment_DefData_6" mathModelDefId="ShiftAssignment" sequenceNum="6" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="ShiftAssignment_Once"/>
+    <moqui.math.MathModelData mathModelDataId="ShiftAssignment_DefData_7" mathModelDefId="ShiftAssignment" sequenceNum="7" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="ShiftAssignment_Free"/>
+    <moqui.math.MathModelData mathModelDataId="ShiftAssignment_DefData_8" mathModelDefId="ShiftAssignment" sequenceNum="8" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="ShiftAssignment_JOB"/>
+    <moqui.math.MathModelData mathModelDataId="ShiftAssignment_DefData_9" mathModelDefId="ShiftAssignment" sequenceNum="9" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="ShiftAssignment_MACHINE"/>
+    <moqui.math.MathModelData mathModelDataId="ShiftAssignment_DefData_10" mathModelDefId="ShiftAssignment" sequenceNum="10" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="ShiftAssignment_SHIFT"/>
+    <moqui.math.MathModelData mathModelDataId="ShiftAssignment_DefData_11" mathModelDefId="ShiftAssignment" sequenceNum="11" dataTypeEnumId="MmdtTensor" tensorId="ShiftAssignment_A"/>
     <moqui.math.MathModelData mathModelDataId="two_machines_Data_1" mathModelId="two_machines" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="two_machines_JOB"/>
     <moqui.math.MathModelData mathModelDataId="two_machines_Data_2" mathModelId="two_machines" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="two_machines_MACHINE"/>
     <moqui.math.MathModelData mathModelDataId="two_machines_Data_3" mathModelId="two_machines" sequenceNum="3" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="two_machines_SHIFT"/>
     <moqui.math.MathModelData mathModelDataId="two_machines_Data_4" mathModelId="two_machines" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpIndexSet" tensorId="two_machines_A"/>
-    <moqui.math.MathModelData mathModelDataId="two_machines_Data_5" mathModelId="two_machines" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ShiftAssignment_c"/>
-    <moqui.math.MathModelData mathModelDataId="two_machines_Data_6" mathModelId="two_machines" sequenceNum="6" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="ShiftAssignment_DecisionVars"/>
-    <moqui.math.MathModelData mathModelDataId="two_machines_Data_7" mathModelId="two_machines" sequenceNum="7" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="ShiftAssignment_VarBounds"/>
-    <moqui.math.MathModelData mathModelDataId="two_machines_Data_8" mathModelId="two_machines" sequenceNum="8" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpVariableDomain" vectorId="ShiftAssignment_VariableDomain"/>
-    <moqui.math.MathModelData mathModelDataId="two_machines_Data_9" mathModelId="two_machines" sequenceNum="9" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="ShiftAssignment_objective"/>
-    <moqui.math.MathModelData mathModelDataId="two_machines_Data_10" mathModelId="two_machines" sequenceNum="10" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="ShiftAssignment_Once"/>
-    <moqui.math.MathModelData mathModelDataId="two_machines_Data_11" mathModelId="two_machines" sequenceNum="11" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="ShiftAssignment_Free"/>
-    <moqui.math.MathModelData mathModelDataId="two_machines_Data_12" mathModelId="two_machines" sequenceNum="12" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="two_machines_c"/>
+    <moqui.math.MathModelData mathModelDataId="two_machines_Data_5" mathModelId="two_machines" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="two_machines_c"/>
 </entity-facade-xml>

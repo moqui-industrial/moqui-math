@@ -294,7 +294,7 @@ impl Sym {
     }
 }
 
-/// A `MathModelData` of a definition, copied into each model that uses it.
+/// A `MathModelData` of a definition, shared by all instances.
 #[derive(Debug, Clone)]
 struct Link {
     data_type: Option<String>,
@@ -564,6 +564,7 @@ impl<'a> Lowerer<'a> {
         a.extend(mtype.map(|m| ("modelTypeEnumId", m)));
         a.extend(usage.map(|u| ("usageContextEnumId", u)));
         self.push("moqui.math.MathModelDef", &id, a);
+        let start = self.out.len();
 
         for item in &def.body {
             match item {
@@ -579,6 +580,23 @@ impl<'a> Lowerer<'a> {
             }
         }
         let info = self.def.take().expect("definition");
+        // Preserve the signature even for unused parameters and empty index sets.
+        let mut roots: Vec<Link> = info.links.iter().chain(&info.opt_links).cloned().collect();
+        for r in &self.out[start..] {
+            let (field, kind) = match r.entity.as_str() {
+                "moqui.math.Parameter" if r.attrs.iter().any(|(k,_)| k == "parameterAlias") =>
+                    ("parameterId", "MmdtParameter"),
+                "moqui.basic.EnumerationType" => ("indexEnumTypeId", "MmdtIndexType"),
+                "moqui.math.Tensor" if r.attrs.iter().any(|(k,v)| k == "purposeEnumId" && v == "TpTupleSet") =>
+                    ("tensorId", "MmdtTensor"),
+                _ => continue,
+            };
+            if !roots.iter().any(|l| l.field == field && l.id.as_ref() == Some(&r.id)) {
+                roots.push(Link { field, data_type: Some(kind.into()), id: Some(r.id.clone()),
+                    purpose: None, uom: None, mesh_group: None });
+            }
+        }
+        self.data_links("mathModelDefId", &id, &roots);
         self.ir_defs.push(id.clone());
         self.defs.insert(id, info);
     }
@@ -5688,7 +5706,7 @@ impl<'a> Lowerer<'a> {
     /// M029: each setting of `with` is an engine setting of the model's engine, a number within its bounds or one of
     /// its choices.
     fn check_settings(&mut self, info: &ModelInfo) {
-        let method = info.solving.clone().unwrap_or_else(|| "MmsmDirect".to_string());
+        let method = info.solving.as_deref().or_else(|| self.vocab.default_method()).unwrap_or_default().to_string();
         let method_engine = self.vocab.engine_of_method(&method).map(str::to_string);
         for (name, value, span) in &info.settings {
             let problem = match self.vocab.parameter_def(name) {
@@ -6199,8 +6217,7 @@ impl<'a> Lowerer<'a> {
             self.tuple_record(&tid, None, Some(parent), &sets, Some(&at));
             links.push(Link::purposed("MmdtTensor", "MmdpIndexSet", "tensorId", &tid));
         }
-        links.extend(def.links.iter().chain(def.opt_links.iter()).cloned());
-        let prefix = format!("{}_", def.id);
+
         for (sym_name, value) in &info.values {
             let Some(sym) = def.syms.get(sym_name) else { continue };
             match (value, &sym.kind) {
@@ -6219,7 +6236,7 @@ impl<'a> Lowerer<'a> {
                     self.push("moqui.math.Parameter", &pid, a);
                 }
                 (v, kind) => {
-                    let local = sym.id.strip_prefix(&prefix).unwrap_or(&sym.id);
+                    let local = transliterate_ascii(&sym_name.replace('⁽', "_"));
                     let oid = format!("{name}_{local}");
                     let (dt, field) = data_field(kind);
                     match kind {
@@ -6343,11 +6360,16 @@ impl<'a> Lowerer<'a> {
             self.mixed_vector(&vid, "Initial Point", None, &comps, None);
             links.push(Link::purposed("MmdtVector", "MmdpInitialCondition", "vectorId", &vid));
         }
+        self.data_links("mathModelId", name, &links);
+    }
+
+    fn data_links(&mut self, owner: &'static str, name: &str, links: &[Link]) {
+        let tag = if owner == "mathModelId" { "Data" } else { "DefData" };
         for (n, l) in links.iter().enumerate() {
-            let did = format!("{name}_Data_{}", n + 1);
+            let did = format!("{name}_{tag}_{}", n + 1);
             let mut a: Attrs = vec![
                 ("mathModelDataId", did.clone()),
-                ("mathModelId", name.into()),
+                (owner, name.into()),
                 ("sequenceNum", (n + 1).to_string()),
             ];
             a.extend(l.data_type.clone().map(|d| ("dataTypeEnumId", d)));

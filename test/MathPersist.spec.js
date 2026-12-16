@@ -132,7 +132,7 @@ feature("persist and replace of one model: nothing written without persist, an e
         runs[1].mathModelId == "persist_plan"
         results > 0
         JSON.parse(runs[0].parameters).modelHash != JSON.parse(runs[1].parameters).modelHash
-        /^sha256:[0-9a-f]{64}$/.test(JSON.parse(runs[0].parameters).modelHash)
+        Boolean(/^sha256:[0-9a-f]{64}$/.test(JSON.parse(runs[0].parameters).modelHash))
         // the replace makes a new version of the source and keeps the previous one in its history
         n2 == n1 + 1
         current == NO_FLOOR
@@ -177,7 +177,7 @@ feature("a replace that cannot delete a record of the closure fails with the rec
         return { err, before, after, kept, sourceKept }
     },
     then({ err, before, after, kept, sourceKept }) {
-        /replace not possible: moqui\.math\.Tensor [^:]*PersistPlanning_c[^:]* cannot be deleted: /.test(err)
+        Boolean(/replace not possible: moqui\.math\.Tensor [^:]*PersistPlanning_c[^:]* cannot be deleted: /.test(err))
         after == before
         kept == true
         sourceKept == true
@@ -256,11 +256,15 @@ feature("a file with only a model stands on a definition in the database: two mo
 })
 
 // Language.md 11.4: the records are enough, without any .math
-feature("a definition is read from its records alone: without its source, and not without a model", {
+feature("a definition can be used before its first model and without its source", {
     when() {
         login("john.doe")
         const ghost = failure(() => call("moqui.math.MathServices.load#Math", { text: modelOnly("NoSuchPlanning", "ghost", "1, 1") }))
         call("moqui.math.MathServices.load#Math", { text: plan("AlonePlanning", "alone_a", false), persist: true, replace: true })
+        const text = plan("IndependentPlan", "first_model", false).split("\nmodel ")[0]
+        call("moqui.math.MathServices.load#Math", { text, persist: true, replace: true })
+        ec.resource.getLocationReference(SOURCES + "IndependentPlan.math").putText("invalid")
+        const first = run(modelOnly("IndependentPlan", "first_model", "50, 30"))
         const ref = ec.resource.getLocationReference(SOURCES + "AlonePlanning.math")
         ref.putText("not a model at all")
         const alone = run(modelOnly("AlonePlanning", "alone_b", "50, 30"))
@@ -268,12 +272,13 @@ feature("a definition is read from its records alone: without its source, and no
             ec.entity.makeValue("moqui.math.MathModelDef").setAll({ mathModelDefId: "BarePlanning" }).create()
         }
         const bare = failure(() => run(modelOnly("BarePlanning", "bare_a", "1, 1")))
-        return { ghost, alone, bare }
+        return { ghost, alone, bare, first }
     },
-    then({ ghost, alone, bare }) {
+    then({ ghost, alone, bare, first }) {
+        Math.abs(first.results.objective - 2600) < 1e-6
         ghost.includes("definition NoSuchPlanning not found: neither in the text nor in the database")
         Math.abs(alone.results.objective - 2600) < 1e-6
-        bare.includes("definition BarePlanning has no model in the database to read it from")
+        bare.includes("definition BarePlanning has no owned data links")
     }
 })
 
@@ -290,9 +295,9 @@ feature("a run records the hash of the records it ran, the same from the text an
         return { a: params(fromText.mathModelRunId), b: params(fromDb.mathModelRunId) }
     },
     then({ a, b }) {
-        /^sha256:[0-9a-f]{64}$/.test(a.modelHash)
+        Boolean(/^sha256:[0-9a-f]{64}$/.test(a.modelHash))
         a.modelHash == b.modelHash
-        /^sha256:[0-9a-f]{64}$/.test(a.sourceHash)
+        Boolean(/^sha256:[0-9a-f]{64}$/.test(a.sourceHash))
         b.sourceHash == null
     }
 })

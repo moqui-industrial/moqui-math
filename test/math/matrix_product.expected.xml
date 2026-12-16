@@ -38,12 +38,9 @@
 
     <!-- model matrix_product ≔ MatrixAlgebra (no solved by: the method comes from the conf, or the run names it) -->
     <moqui.math.MathModel mathModelId="matrix_product" mathModelDefId="MatrixAlgebra"/>
-    <moqui.math.MathModelData mathModelDataId="matrix_product_Data_1" mathModelId="matrix_product" sequenceNum="1"
-        dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="MatrixAlgebra_A"/>
-    <moqui.math.MathModelData mathModelDataId="matrix_product_Data_2" mathModelId="matrix_product" sequenceNum="2"
-        dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelCoefficients" matrixId="MatrixAlgebra_B"/>
-    <moqui.math.MathModelData mathModelDataId="matrix_product_Data_3" mathModelId="matrix_product" sequenceNum="3"
-        dataTypeEnumId="MmdtTransformation" transformationId="MatrixAlgebra_C"/>
-    <moqui.math.MathModelData mathModelDataId="matrix_product_Data_4" mathModelId="matrix_product" sequenceNum="4"
-        dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="MatrixAlgebra_C"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="MatrixAlgebra_DefData_1" mathModelDefId="MatrixAlgebra" sequenceNum="1" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="MatrixAlgebra_A"/>
+    <moqui.math.MathModelData mathModelDataId="MatrixAlgebra_DefData_2" mathModelDefId="MatrixAlgebra" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelCoefficients" matrixId="MatrixAlgebra_B"/>
+    <moqui.math.MathModelData mathModelDataId="MatrixAlgebra_DefData_3" mathModelDefId="MatrixAlgebra" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="MatrixAlgebra_C"/>
+    <moqui.math.MathModelData mathModelDataId="MatrixAlgebra_DefData_4" mathModelDefId="MatrixAlgebra" sequenceNum="4" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="MatrixAlgebra_C"/>
 </entity-facade-xml>

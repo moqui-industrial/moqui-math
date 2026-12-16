@@ -103,8 +103,6 @@
     <moqui.basic.EnumGroupMember enumGroupEnumId="ampl_multmip1_DEST" enumId="AmplMultMip1_DEST_D1" sequenceNum="1"/>
     <moqui.basic.EnumGroupMember enumGroupEnumId="ampl_multmip1_DEST" enumId="AmplMultMip1_DEST_D2" sequenceNum="2"/>
     <moqui.math.Vector vectorId="ampl_multmip1_DEST" symbol="DEST" dimension="2" vectorSpaceEnumId="ampl_multmip1_DEST"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_1" mathModelId="ampl_multmip1" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="ampl_multmip1_ORIG"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_2" mathModelId="ampl_multmip1" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="ampl_multmip1_DEST"/>
     <moqui.math.Tensor tensorId="ampl_multmip1_supply" parentTensorId="AmplMultMip1_supply" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
     <moqui.math.TensorAxis tensorId="ampl_multmip1_supply" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="ampl_multmip1_ORIG" label="ORIG"/>
     <moqui.math.TensorElement tensorElementId="ampl_multmip1_supply_0" tensorId="ampl_multmip1_supply" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="4"/>
@@ -134,21 +132,26 @@
     <moqui.math.TensorElement tensorElementId="ampl_multmip1_limit_1" tensorId="ampl_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="4"/>
     <moqui.math.TensorElement tensorElementId="ampl_multmip1_limit_2" tensorId="ampl_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="4"/>
     <moqui.math.TensorElement tensorElementId="ampl_multmip1_limit_3" tensorId="ampl_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,1]" realValue="4"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_3" mathModelId="ampl_multmip1" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplMultMip1_supply"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_4" mathModelId="ampl_multmip1" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplMultMip1_demand"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_5" mathModelId="ampl_multmip1" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplMultMip1_vcost"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_6" mathModelId="ampl_multmip1" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplMultMip1_fcost"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_7" mathModelId="ampl_multmip1" sequenceNum="7" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplMultMip1_limit"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_8" mathModelId="ampl_multmip1" sequenceNum="8" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="AmplMultMip1_DecisionVars"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_9" mathModelId="ampl_multmip1" sequenceNum="9" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="AmplMultMip1_VarBounds"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_10" mathModelId="ampl_multmip1" sequenceNum="10" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpVariableDomain" vectorId="AmplMultMip1_VariableDomain"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_11" mathModelId="ampl_multmip1" sequenceNum="11" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="AmplMultMip1_objective"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_12" mathModelId="ampl_multmip1" sequenceNum="12" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="AmplMultMip1_Supply"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_13" mathModelId="ampl_multmip1" sequenceNum="13" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="AmplMultMip1_Demand"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_14" mathModelId="ampl_multmip1" sequenceNum="14" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="AmplMultMip1_Cap"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_15" mathModelId="ampl_multmip1" sequenceNum="15" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_multmip1_supply"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_16" mathModelId="ampl_multmip1" sequenceNum="16" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_multmip1_demand"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_17" mathModelId="ampl_multmip1" sequenceNum="17" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_multmip1_vcost"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_18" mathModelId="ampl_multmip1" sequenceNum="18" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_multmip1_fcost"/>
-    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_19" mathModelId="ampl_multmip1" sequenceNum="19" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_multmip1_limit"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_1" mathModelDefId="AmplMultMip1" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplMultMip1_supply"/>
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_2" mathModelDefId="AmplMultMip1" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplMultMip1_demand"/>
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_3" mathModelDefId="AmplMultMip1" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplMultMip1_vcost"/>
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_4" mathModelDefId="AmplMultMip1" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplMultMip1_fcost"/>
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_5" mathModelDefId="AmplMultMip1" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplMultMip1_limit"/>
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_6" mathModelDefId="AmplMultMip1" sequenceNum="6" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="AmplMultMip1_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_7" mathModelDefId="AmplMultMip1" sequenceNum="7" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="AmplMultMip1_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_8" mathModelDefId="AmplMultMip1" sequenceNum="8" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpVariableDomain" vectorId="AmplMultMip1_VariableDomain"/>
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_9" mathModelDefId="AmplMultMip1" sequenceNum="9" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="AmplMultMip1_objective"/>
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_10" mathModelDefId="AmplMultMip1" sequenceNum="10" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="AmplMultMip1_Supply"/>
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_11" mathModelDefId="AmplMultMip1" sequenceNum="11" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="AmplMultMip1_Demand"/>
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_12" mathModelDefId="AmplMultMip1" sequenceNum="12" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="AmplMultMip1_Cap"/>
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_13" mathModelDefId="AmplMultMip1" sequenceNum="13" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="AmplMultMip1_ORIG"/>
+    <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_14" mathModelDefId="AmplMultMip1" sequenceNum="14" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="AmplMultMip1_DEST"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_1" mathModelId="ampl_multmip1" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="ampl_multmip1_ORIG"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_2" mathModelId="ampl_multmip1" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="ampl_multmip1_DEST"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_3" mathModelId="ampl_multmip1" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_multmip1_supply"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_4" mathModelId="ampl_multmip1" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_multmip1_demand"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_5" mathModelId="ampl_multmip1" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_multmip1_vcost"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_6" mathModelId="ampl_multmip1" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_multmip1_fcost"/>
+    <moqui.math.MathModelData mathModelDataId="ampl_multmip1_Data_7" mathModelId="ampl_multmip1" sequenceNum="7" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="ampl_multmip1_limit"/>
 </entity-facade-xml>

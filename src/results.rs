@@ -76,7 +76,7 @@ impl Declared {
         let field = |name: &str| view.record(&s.entity, &s.record).and_then(|a| a.get(name)).cloned();
         Self {
             tensor: s.entity == TENSOR.entity,
-            element: field("dataTypeEnumId"),
+            element: (s.entity == TENSOR.entity).then(|| field("dataTypeEnumId")).flatten(),
             uom: field("parameterUomId"),
         }
     }
@@ -101,8 +101,12 @@ impl Declared {
         }
     }
 
-    /// The fields of the result's own record; `filed` when its values go in a file, always of `f8`.
-    pub fn record(&self, id: &str, symbol: &str, value: &TensorData, filed: bool) -> Vec<(&'static str, Value)> {
+    /// The logical type is independent of the storage threshold.
+    pub fn element_type(&self) -> &str {
+        self.element.as_deref().unwrap_or("DtFloat64")
+    }
+
+    pub fn record(&self, id: &str, symbol: &str, value: &TensorData) -> Vec<(&'static str, Value)> {
         let kind = self.kind(value);
         let size = |n: usize| Value::I64(n as i64);
         let mut fields = vec![(kind.id, Value::string(id))];
@@ -131,7 +135,7 @@ impl Declared {
             fields.push(("codomainSpaceEnumId", Value::string(space(rows))));
         } else {
             let axes: Vec<String> = value.shape.iter().map(ToString::to_string).collect();
-            let element = self.element.as_deref().filter(|_| !filed).unwrap_or("DtFloat64");
+            let element = self.element_type();
             fields.push(("rank", size(value.shape.len())));
             fields.push(("shape", Value::string(format!("[{}]", axes.join(",")))));
             fields.push(("dataTypeEnumId", Value::string(element)));
@@ -179,18 +183,16 @@ mod tests {
     }
 
     #[test]
-    fn a_boolean_keeps_its_element_type_but_in_a_file() {
+    fn a_boolean_keeps_its_element_type() {
         let d = Declared {
             tensor: true,
             element: Some("DtBool".into()),
             uom: None,
         };
-        let element = |filed| {
-            let fields = d.record("r", "p", &value(&[]), filed);
-            fields.into_iter().find(|(f, _)| *f == "dataTypeEnumId").unwrap().1
-        };
-        assert_eq!(element(false).as_str(), Some("DtBool"));
-        assert_eq!(element(true).as_str(), Some("DtFloat64"));
+        let fields = d.record("r", "p", &value(&[8193]));
+        let element = fields.into_iter().find(|(f, _)| *f == "dataTypeEnumId").unwrap().1;
+        assert_eq!(element.as_str(), Some("DtBool"));
+        assert_eq!(d.element_type(), "DtBool");
     }
 
     #[test]

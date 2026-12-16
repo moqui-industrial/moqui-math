@@ -157,6 +157,7 @@ fn the_convention_at_a_corner_is_the_one_of_the_dual_numbers() {
 }
 
 #[test]
+#[cfg(feature = "argmin")]
 fn an_optimizer_derives_the_derivative_once_more() {
     // the stationary point of F(x) = x⁴/4 − 8x: min F'(θ)² at F'(θ) = θ³ − 8 = 0
     let body = "  let x ∈ ℝ
@@ -242,6 +243,7 @@ fn functions_that_derive_each_other_too_many_times_are_refused() {
 }
 
 #[test]
+#[cfg(feature = "clarabel")]
 fn a_linear_program_reads_through_a_function() {
     let body = "  let x ∈ ℝ
   cost(x) ≔ 3 x + 2
@@ -259,6 +261,7 @@ fn a_linear_program_reads_through_a_function() {
 }
 
 #[test]
+#[cfg(feature = "diffsol")]
 fn the_force_of_a_potential_drives_an_ode() {
     // V = k x²/2: ẍ = −V'(x) = −k x, x = cos(√k t)
     for method in ["OdeRungeKutta", "OdeBdf"] {

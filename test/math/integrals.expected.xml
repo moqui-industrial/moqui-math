@@ -133,13 +133,25 @@
     <moqui.math.MathModel mathModelId="integrals" mathModelDefId="Integrals" solvingMethodEnumId="MmsmDirect"/>
     <moqui.math.Parameter parameterId="integrals.zeta" parameterDefId="Integrals_zeta" parameterAlias="ζ" mathModelId="integrals" numericValue="0.12"/>
     <moqui.math.Parameter parameterId="integrals.omega_n" parameterDefId="Integrals_omega_n" parameterAlias="ωₙ" mathModelId="integrals" numericValue="4"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_1" mathModelId="integrals" sequenceNum="1" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_f"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_2" mathModelId="integrals" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_omega_d"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_3" mathModelId="integrals" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_q"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_4" mathModelId="integrals" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_a"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_5" mathModelId="integrals" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_b"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_6" mathModelId="integrals" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_c"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_7" mathModelId="integrals" sequenceNum="7" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_F"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_8" mathModelId="integrals" sequenceNum="8" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_g"/>
-    <moqui.math.MathModelData mathModelDataId="integrals_Data_9" mathModelId="integrals" sequenceNum="9" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_h"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_1" mathModelDefId="Integrals" sequenceNum="1" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_f"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_2" mathModelDefId="Integrals" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_omega_d"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_3" mathModelDefId="Integrals" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_q"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_4" mathModelDefId="Integrals" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_a"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_5" mathModelDefId="Integrals" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_b"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_6" mathModelDefId="Integrals" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_c"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_7" mathModelDefId="Integrals" sequenceNum="7" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_F"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_8" mathModelDefId="Integrals" sequenceNum="8" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_g"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_9" mathModelDefId="Integrals" sequenceNum="9" dataTypeEnumId="MmdtTransformation" transformationId="Integrals_h"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_10" mathModelDefId="Integrals" sequenceNum="10" dataTypeEnumId="MmdtParameter" parameterId="Integrals_x"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_11" mathModelDefId="Integrals" sequenceNum="11" dataTypeEnumId="MmdtParameter" parameterId="Integrals_y"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_12" mathModelDefId="Integrals" sequenceNum="12" dataTypeEnumId="MmdtParameter" parameterId="Integrals_t"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_13" mathModelDefId="Integrals" sequenceNum="13" dataTypeEnumId="MmdtParameter" parameterId="Integrals_zeta"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_14" mathModelDefId="Integrals" sequenceNum="14" dataTypeEnumId="MmdtParameter" parameterId="Integrals_omega_n"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_15" mathModelDefId="Integrals" sequenceNum="15" dataTypeEnumId="MmdtParameter" parameterId="Integrals_omega_d"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_16" mathModelDefId="Integrals" sequenceNum="16" dataTypeEnumId="MmdtParameter" parameterId="Integrals_a"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_17" mathModelDefId="Integrals" sequenceNum="17" dataTypeEnumId="MmdtParameter" parameterId="Integrals_b"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_18" mathModelDefId="Integrals" sequenceNum="18" dataTypeEnumId="MmdtParameter" parameterId="Integrals_c"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_19" mathModelDefId="Integrals" sequenceNum="19" dataTypeEnumId="MmdtParameter" parameterId="Integrals_g"/>
+    <moqui.math.MathModelData mathModelDataId="Integrals_DefData_20" mathModelDefId="Integrals" sequenceNum="20" dataTypeEnumId="MmdtParameter" parameterId="Integrals_h"/>
 </entity-facade-xml>

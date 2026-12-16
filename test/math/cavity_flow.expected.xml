@@ -128,12 +128,6 @@
 
     <!-- model CavityTransient ≔ IncompressibleCavityFlow solved by Fvm, where …; Ω = box assigns its six bounds -->
     <moqui.math.MathModel mathModelId="CavityTransient" mathModelDefId="IncompressibleCavityFlow" solvingMethodEnumId="MmsmFvm"/>
-    <moqui.math.MathModelData mathModelDataId="CavityTransient_Data_1" mathModelId="CavityTransient" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="IncompressibleCavityFlow_u" uomId="VEL_m_s"/>
-    <moqui.math.MathModelData mathModelDataId="CavityTransient_Data_2" mathModelId="CavityTransient" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpBcDirichlet" vectorId="IncompressibleCavityFlow_u_Gamma_lid" meshGroupId="IncompressibleCavityFlow_Gamma_lid"/>
-    <moqui.math.MathModelData mathModelDataId="CavityTransient_Data_3" mathModelId="CavityTransient" sequenceNum="3" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpBcDirichlet" vectorId="IncompressibleCavityFlow_u_Gamma_walls" meshGroupId="IncompressibleCavityFlow_Gamma_walls"/>
-    <moqui.math.MathModelData mathModelDataId="CavityTransient_Data_4" mathModelId="CavityTransient" sequenceNum="4" purposeEnumId="MmdpBcEmpty" meshGroupId="IncompressibleCavityFlow_Gamma_fb"/>
-    <moqui.math.MathModelData mathModelDataId="CavityTransient_Data_5" mathModelId="CavityTransient" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="IncompressibleCavityFlow_equation_1"/>
-    <moqui.math.MathModelData mathModelDataId="CavityTransient_Data_6" mathModelId="CavityTransient" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="IncompressibleCavityFlow_equation_2"/>
     <moqui.math.Parameter parameterId="CavityTransient.x_min" parameterDefId="IncompressibleCavityFlow_x_min" parameterAlias="x_min" mathModelId="CavityTransient" numericValue="0" parameterUomId="LEN_m"/>
     <moqui.math.Parameter parameterId="CavityTransient.x_max" parameterDefId="IncompressibleCavityFlow_x_max" parameterAlias="x_max" mathModelId="CavityTransient" numericValue="0.1" parameterUomId="LEN_m"/>
     <moqui.math.Parameter parameterId="CavityTransient.y_min" parameterDefId="IncompressibleCavityFlow_y_min" parameterAlias="y_min" mathModelId="CavityTransient" numericValue="0" parameterUomId="LEN_m"/>
@@ -155,12 +149,6 @@
 
     <!-- model CavityCoarse ≔ CavityTransient solved by Fvm where tol_p = 10⁻⁴: a copy of CavityTransient, then its where -->
     <moqui.math.MathModel mathModelId="CavityCoarse" mathModelDefId="IncompressibleCavityFlow" solvingMethodEnumId="MmsmFvm"/>
-    <moqui.math.MathModelData mathModelDataId="CavityCoarse_Data_1" mathModelId="CavityCoarse" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="IncompressibleCavityFlow_u" uomId="VEL_m_s"/>
-    <moqui.math.MathModelData mathModelDataId="CavityCoarse_Data_2" mathModelId="CavityCoarse" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpBcDirichlet" vectorId="IncompressibleCavityFlow_u_Gamma_lid" meshGroupId="IncompressibleCavityFlow_Gamma_lid"/>
-    <moqui.math.MathModelData mathModelDataId="CavityCoarse_Data_3" mathModelId="CavityCoarse" sequenceNum="3" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpBcDirichlet" vectorId="IncompressibleCavityFlow_u_Gamma_walls" meshGroupId="IncompressibleCavityFlow_Gamma_walls"/>
-    <moqui.math.MathModelData mathModelDataId="CavityCoarse_Data_4" mathModelId="CavityCoarse" sequenceNum="4" purposeEnumId="MmdpBcEmpty" meshGroupId="IncompressibleCavityFlow_Gamma_fb"/>
-    <moqui.math.MathModelData mathModelDataId="CavityCoarse_Data_5" mathModelId="CavityCoarse" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="IncompressibleCavityFlow_equation_1"/>
-    <moqui.math.MathModelData mathModelDataId="CavityCoarse_Data_6" mathModelId="CavityCoarse" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="IncompressibleCavityFlow_equation_2"/>
     <moqui.math.Parameter parameterId="CavityCoarse.x_min" parameterDefId="IncompressibleCavityFlow_x_min" parameterAlias="x_min" mathModelId="CavityCoarse" numericValue="0" parameterUomId="LEN_m"/>
     <moqui.math.Parameter parameterId="CavityCoarse.x_max" parameterDefId="IncompressibleCavityFlow_x_max" parameterAlias="x_max" mathModelId="CavityCoarse" numericValue="0.1" parameterUomId="LEN_m"/>
     <moqui.math.Parameter parameterId="CavityCoarse.y_min" parameterDefId="IncompressibleCavityFlow_y_min" parameterAlias="y_min" mathModelId="CavityCoarse" numericValue="0" parameterUomId="LEN_m"/>
@@ -179,4 +167,30 @@
     <moqui.math.Parameter parameterId="CavityCoarse.deltaT" parameterDefId="IncompressibleCavityFlow_Delta_t" parameterAlias="Δt" mathModelId="CavityCoarse" numericValue="0.005" parameterUomId="TF_s"/>
     <moqui.math.Parameter parameterId="CavityCoarse.endTime" parameterDefId="IncompressibleCavityFlow_t_end" parameterAlias="t_end" mathModelId="CavityCoarse" numericValue="0.1" parameterUomId="TF_s"/>
     <moqui.math.Parameter parameterId="CavityCoarse.residualToleranceP" parameterDefId="IncompressibleCavityFlow_tol_p" parameterAlias="tol_p" mathModelId="CavityCoarse" numericValue="0.0001"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_1" mathModelDefId="IncompressibleCavityFlow" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="IncompressibleCavityFlow_u" uomId="VEL_m_s"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_2" mathModelDefId="IncompressibleCavityFlow" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpBcDirichlet" vectorId="IncompressibleCavityFlow_u_Gamma_lid" meshGroupId="IncompressibleCavityFlow_Gamma_lid"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_3" mathModelDefId="IncompressibleCavityFlow" sequenceNum="3" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpBcDirichlet" vectorId="IncompressibleCavityFlow_u_Gamma_walls" meshGroupId="IncompressibleCavityFlow_Gamma_walls"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_4" mathModelDefId="IncompressibleCavityFlow" sequenceNum="4" purposeEnumId="MmdpBcEmpty" meshGroupId="IncompressibleCavityFlow_Gamma_fb"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_5" mathModelDefId="IncompressibleCavityFlow" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="IncompressibleCavityFlow_equation_1"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_6" mathModelDefId="IncompressibleCavityFlow" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="IncompressibleCavityFlow_equation_2"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_7" mathModelDefId="IncompressibleCavityFlow" sequenceNum="7" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_x_min"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_8" mathModelDefId="IncompressibleCavityFlow" sequenceNum="8" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_x_max"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_9" mathModelDefId="IncompressibleCavityFlow" sequenceNum="9" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_y_min"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_10" mathModelDefId="IncompressibleCavityFlow" sequenceNum="10" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_y_max"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_11" mathModelDefId="IncompressibleCavityFlow" sequenceNum="11" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_z_min"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_12" mathModelDefId="IncompressibleCavityFlow" sequenceNum="12" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_z_max"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_13" mathModelDefId="IncompressibleCavityFlow" sequenceNum="13" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_n_x"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_14" mathModelDefId="IncompressibleCavityFlow" sequenceNum="14" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_n_y"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_15" mathModelDefId="IncompressibleCavityFlow" sequenceNum="15" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_n_z"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_16" mathModelDefId="IncompressibleCavityFlow" sequenceNum="16" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_g_x"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_17" mathModelDefId="IncompressibleCavityFlow" sequenceNum="17" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_g_y"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_18" mathModelDefId="IncompressibleCavityFlow" sequenceNum="18" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_g_z"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_19" mathModelDefId="IncompressibleCavityFlow" sequenceNum="19" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_p"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_20" mathModelDefId="IncompressibleCavityFlow" sequenceNum="20" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_nu"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_21" mathModelDefId="IncompressibleCavityFlow" sequenceNum="21" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_rho"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_22" mathModelDefId="IncompressibleCavityFlow" sequenceNum="22" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_U_lid"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_23" mathModelDefId="IncompressibleCavityFlow" sequenceNum="23" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_Delta_t"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_24" mathModelDefId="IncompressibleCavityFlow" sequenceNum="24" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_t_end"/>
+    <moqui.math.MathModelData mathModelDataId="IncompressibleCavityFlow_DefData_25" mathModelDefId="IncompressibleCavityFlow" sequenceNum="25" dataTypeEnumId="MmdtParameter" parameterId="IncompressibleCavityFlow_tol_p"/>
 </entity-facade-xml>

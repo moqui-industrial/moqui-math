@@ -434,7 +434,7 @@ mod tests {
             assert_eq!(MathIr::from_seed_xml(&back).unwrap().entities, ir.entities, "{name}: IR not stable");
             n += 1;
         }
-        assert_eq!(n, 19);
+        assert!(n >= 25, "only {n} corpus files tested");
     }
 
     /// Every record of a translated file with models is in the closure of one of its models (Language.md 11.2).
@@ -456,7 +456,7 @@ mod tests {
             };
             let mut covered = std::collections::BTreeSet::new();
             for id in models.keys() {
-                let c = closure::closure(id, &ir, &math_lang::ids::own_parameter_ids).unwrap().unwrap();
+                let c = closure::closure(id, &ir).unwrap().unwrap();
                 for (e, recs) in &c.entities {
                     for (k, a) in recs {
                         if let Some(m) = a.get("mathModelId").filter(|m| *m != id) {
@@ -506,12 +506,28 @@ mod tests {
             }
         }
         let params = |model: &str| -> Vec<String> {
-            let c = closure::closure(model, &ir, &math_lang::ids::own_parameter_ids).unwrap().unwrap();
+            let c = closure::closure(model, &ir).unwrap().unwrap();
             c.entities.get("moqui.math.Parameter").map(|m| m.keys().cloned().collect()).unwrap_or_default()
         };
         let a = params("plan_a");
         assert!(a.contains(&"Plan_k".to_string()), "{a:?}");
         assert!(!a.iter().any(|p| p.starts_with("Plan_B")), "{a:?}");
         assert!(params("plan_b").contains(&"Plan_B_k".to_string()));
+    }
+
+    #[test]
+    fn arbitrary_ids_and_even_unused_parameters_follow_explicit_ownership() {
+        let xml = r#"<entity-facade-xml type="seed">
+            <moqui.math.MathModelDef mathModelDefId="Plan"/>
+            <moqui.math.MathModelData mathModelDataId="98" mathModelDefId="Plan" parameterId="47"/>
+            <moqui.math.Parameter parameterId="47" parameterAlias="rate"/>
+            <moqui.math.Parameter parameterId="Plan_rate" parameterAlias="rate"/>
+        </entity-facade-xml>"#;
+        let ir = MathIr::from_seed_xml(xml).unwrap();
+        let c = closure::definition_closure("Plan",&ir).unwrap().unwrap();
+        let p = &c.entities["moqui.math.Parameter"];
+        assert!(p.contains_key("47") && !p.contains_key("Plan_rate"));
+        let invalid = xml.replace("parameterId=\"47\"/>","mathModelId=\"instance\" parameterId=\"47\"/>");
+        assert!(closure::definition_closure("Plan",&MathIr::from_seed_xml(&invalid).unwrap()).is_err());
     }
 }

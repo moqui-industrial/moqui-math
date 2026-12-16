@@ -246,7 +246,7 @@ From lowest to highest precedence:
 | `M020` | An integer unknown of a model `solved by ConstraintProgramming` (or another method of the CP engine, `Pumpkin`) without a finite lower and upper bound: from its domain (𝔹; ℕ gives the lower one), a bound in the subscript (`0 ≤ x ≤ H`), or a constraint on the variable alone (`1 ≤ q ≤ 8`); a CP solver takes finite domains only |
 | `M021` | A set without members has none in the model: a `where` value on data over `J` without `J = {a, b}` before it in the same `where`, or `where J = {}` |
 | `M022` | A `where` that gives members to a set with fixed members in the definition (`let J = {a, b}` … `where J = {a, c}`) |
-| `M023` | A definition's name longer than 30 characters: the ids of its constants would be cut before `<name>_` (11.2) |
+| `M023` | A definition's name longer than the Moqui id width of 40 characters |
 | `M024` | A catalog call with more than one data argument before the `;` (`Attention(Q, K, V)`): only the first is its `TotSingle`; the others are given by role after the `;` (`Attention(Q; K, V)`) |
 | `M025` | `reshape(e)` that is not the whole right side of `s ≔` with `s` declared as a vector, matrix or tensor: the shape it gives is the declared one of `s` |
 | `M026` | `permute(e; axes = (…))` whose axes are not each number from 1 to the rank once, or are not as many as the axes of `e` |
@@ -311,7 +311,7 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 | `f : … implemented by "m.onnx" (Onnx)` | `moqui.math.MathModelDefContent` | `mathModelDefContentId`, `mathModelDefId`, `contentTypeEnumId`, `contentLocation` |
 | `model M ≔ D solved by S` | `moqui.math.MathModel` | `mathModelId`, `mathModelDefId`, `solvingMethodEnumId` |
 | `solved by S with ClarabelMaxIter = 400` | `moqui.math.Parameter` | `parameterId`, `parameterDefId`, `mathModelId`, `numericValue` (`parameterEnumId` for a choice) |
-| objects of the definition, per model | `moqui.math.MathModelData` | `mathModelDataId`, `mathModelId`, `sequenceNum`, `dataTypeEnumId`, `purposeEnumId`, `vectorId`, `matrixId`, `tensorId`, `transformationId`, `approximatedFunctionId`, `meshGroupId` |
+| shared declarations and instance data | `moqui.math.MathModelData` | `mathModelDataId`, `mathModelDefId` or `mathModelId`, `parameterId`, `indexEnumTypeId`, `sequenceNum`, `dataTypeEnumId`, `purposeEnumId`, `vectorId`, `matrixId`, `tensorId`, `transformationId`, `approximatedFunctionId`, `meshGroupId` |
 | `let s ∈ [a, b] u as code` (scalar) | `moqui.math.ParameterDef`, `moqui.math.Parameter` | `parameterDefId`, `parameterTypeEnumId`, `parameterCode`, `parameterName`, `purposeEnumId`, `minValue`, `maxValue`, `uomTypeEnumId`; `parameterId`, `parameterDefId`, `parameterAlias`, `parameterUomId`, `numericValue` |
 | `where s = 0.12 u` | `moqui.math.Parameter` | `parameterId`, `parameterDefId`, `parameterAlias`, `mathModelId`, `numericValue`, `parameterUomId` |
 | unknowns of `max_{…}` / `min_{…}` | `moqui.math.Parameter`, `moqui.math.Vector`, `moqui.math.VectorComponent`, `moqui.math.Matrix`, `moqui.math.MatrixComponent` | `parameterId`, `parameterDefId`, `parameterAlias`; `vectorId`, `dimension`; `vectorComponentId`, `dimensionIndex`, `componentTypeEnumId`, `symbolicValue`; `matrixId`, `rows`, `cols`; `matrixComponentId`, `rowIndex`, `colIndex`, `realValue`, `symbolicValue` |
@@ -357,7 +357,8 @@ attributes, and comments, do not count).
   explicit bound `<Def>_<x>_bounds`, the value of a field on a patch `<Def>_<field>_<patch>`.
 - A value given by a model is `<model>_<symbol>` (vector, matrix, tensor, and its content record) or
   `<model>.<parameterCode>` (scalar `Parameter`); an attribute of a graph vertex is `<vertex>.<attribute>`.
-  `MathModelData` is `<model>_Data_<n>`, numbered from 1 in emission order.
+  Definition links use `<def>_DefData_<n>` and instance links use `<model>_Data_<n>`. Each sequence starts at 1.
+  Readers follow foreign keys and never parse these generated names.
 - An id over 40 characters becomes its first 31 characters, `_` and 8 hex digits of its sha256. Ids are built
   from the full id of their parent and shortened only when written, so the children of a shortened
   transformation stay distinct.
@@ -854,13 +855,12 @@ attributes, and comments, do not count).
   run refuses `CpAllSolutions = 1`: it lists the solutions of a satisfaction model.
 
 ### 8.6 Models
-- A model links each object of its definition through `MathModelData`, in declaration order: an input matrix,
-  vector or tensor (`MmdpModelInputs`), one with value in the definition (`MmdpModelCoefficients`), a
-  transformation (no purpose) followed by its result object (`MmdpModelOutputs`); arrays declared under
-  `Unknowns.` are `MmdpModelOutputs`. A scalar has no `MathModelData` (the entity has no parameter field): its
-  transformation is linked. Then the optimization records (8.5), then the values of the `where` (`MmdpModelParams`),
-  then `starting from` (`MmdpInitialCondition`).
-- **Sets of a model (S3)**: before the definition's objects, each set of the model is linked through a `Vector`
+- Each `MathModelData` has exactly one owner. A definition owns shared roots and its signature via
+  `mathModelDefId`, including named scalar parameters (`parameterId`), index types (`indexEnumTypeId`),
+  declared arrays, transformations, result objects and optimization records. Each model sees these links.
+  Its own `mathModelId` links select set members, values of `where` and initial conditions.
+  Generated links belong to an instance and carry `generatedByRunId`. Each owner's sequence is local.
+- **Sets of a model (S3)**. Each set of the model is linked through a `Vector`
   `<model>_<J>` of the space it indexes: `symbol` the set, no components, `dimension` = |J|,
   `vectorSpaceEnumId` = the model's group of the members, linked by a `MathModelData` with
   `dataTypeEnumId="MmdtVector"` and `purposeEnumId="MmdpIndexSet"`, in the definition's order of the sets. The
@@ -967,7 +967,7 @@ attributes, and comments, do not count).
   `enumCode`; the `Parameter` has `parameterEnumId` in place of `numericValue`. A name that is not a choice, a number
   for a choice setting or a name for a numeric one is `M029`, which lists the choices. At the run the model's choice
   replaces the seed's `defaultEnumId` as a number replaces `defaultTextValue`.
-- `model M2 ≔ M1` copies the definition, the `MathModelData` and the values of `M1` under the new model's ids,
+- `model M2 ≔ M1` shares the definition and copies the instance links and values of `M1` under the new model's ids,
   then applies the `where` of `M2`.
 
 ### 8.7 Unrolling
@@ -984,7 +984,7 @@ attributes, and comments, do not count).
   `boundingBoxMinVectorId`/`boundingBoxMaxVectorId`; the generator and its arguments are the mesh `topology`, as
   JSON with the symbols the model values (`{"generator":"hex","domain":"Ω","cells":["n_x",…],"grading":[…]}`).
 - `∂Ω = Γ_a ∪ Γ_b` is one `MeshGroup` `<Def>_Gamma_a` per patch (`MgpBoundaryCondition`, `groupName` the symbol).
-- `u = v on Γ` is a vector `<Def>_u_Gamma` with the value and, per model, a `MathModelData` with `meshGroupId`
+- `u = v on Γ` is a vector `<Def>_u_Gamma` with the value and a definition-owned `MathModelData` with `meshGroupId`
   and `MmdpBcDirichlet`; `Γ empty` is a `MathModelData` with `meshGroupId` and `MmdpBcEmpty`.
 - An equation is a `TtEquality` with `purposeEnumId="TpEquation"`; its `in D` clause is its `description`
   (the executor takes space from the mesh and time from the solver control parameters).
@@ -1358,10 +1358,15 @@ A result is stored as what it is, and its `MathModelData` says which:
 | what the model declares as a `Tensor` (data on sets, a boolean), an array of more axes, the points of a chart | `Tensor` with `TensorElement`s | `MmdtTensor`, `tensorId` |
 
 A state over the time of a run has one axis more than its declaration: a number gives a `Vector`, a vector a `Matrix`.
-Above 64 KiB the values are a `.npy` file named by a `VectorContent`, `MatrixContent` or `TensorContent`. These records are
+Above `inline-result-bytes` (64 KiB by default, measured in the engine’s f64 buffer), the values are a `.npy` file named by a `VectorContent`, `MatrixContent` or `TensorContent`. These records are
 the run's own (`<runId>_Out_<n>`): no record of the model names them, nor do they name one that a `replace` deletes.
 `MathModelRun.results` has for each symbol that field with the id, and the `shape`. Runs recorded before this rule have a
 `Tensor` for every result, and stay as they are.
+
+File-backed tensors retain the declared type in the record, response and NPY header. The writer supports
+Bool, Int8, UInt8, Int32, Int64, Float16, Float32 and Float64. A nonintegral or out-of-range integer,
+a boolean other than 0 or 1, floating overflow or an unsupported file type fails publication. Float16 and
+Float32 round to their declared precision. Engine and worker buffers remain f64.
 
 A run from text without `persist` writes nothing because `MathModelRun.mathModelId` is a foreign key on a stored
 `MathModel`: there is no run record without the model, and no placeholder record stands in for it. Its errors read
@@ -1385,13 +1390,8 @@ text is an error that lists those it has.
 
 The records of a model are those reached from its `MathModel` by these links, and no others:
 
-1. the `MathModelDef` (`mathModelDefId`), its `MathModelDefContent`s and its own `Parameter`s (the constants and
-   physical parameters of the definition), which no field links to it: those without `mathModelId` whose id is
-   exactly the one the id rule gives for the definition and their `parameterAlias` (`<mathModelDefId>_<alias in
-   ASCII>`, or `<…>_<base>_<index>` for a member of a family `x⁽k⁾`, fitted to 40 characters as every id). A prefix
-   alone is not enough: `Plan_B_x` (alias `x`) begins with `Plan_` but is not `Plan_x`, so it is not `Plan`'s. A
-   definition's name has at most 30 characters (`M023`), so that the fitted id still begins with `<mathModelDefId>_`
-   and the database finds the candidates by that prefix;
+1. the `MathModelDef`, its contents and its own `MathModelData` links through `mathModelDefId`.
+   These include unused named parameters and index types. Multiple definitions are isolated by reachability.
 2. the model's `MathModelData` without `generatedByRunId` (a run's results are history, not the model), its
    `Parameter`s and `MeshGroup`s with its `mathModelId`;
 3. from any record reached, each field that names a record of the model's kinds: `…VectorId`, `…MatrixId`,
@@ -1415,7 +1415,7 @@ part of a closure, even when a field names them. Every record the translator wri
   or none of it. The run itself runs after that transaction, outside it.
 - If a `MathModelDef` or `MathModel` of the text is already in the database: error
   `MathModelDef ProductionPlanning, MathModel production_plan already exists: use replace=true to replace it`.
-- `replace=true` (a parameter of `load#Math` and `run#MathModel`) deletes the closure of each model of the text
+- `replace=true` (a parameter of `load#Math` and `run#MathModel`) deletes the closure of each definition and model of the text
   that is in the database, **except its `MathModel` and `MathModelDef` records**, which keep their ids (runs point at
   the first, the first at the second) and are rewritten; then writes the new translation, in the same transaction.
   A constraint taken out of the `.math` is then no longer in the database, and no longer run.
@@ -1431,18 +1431,14 @@ part of a closure, even when a field names them. Every record the translator wri
 
 ### 11.4 Models on a definition already in the database
 
-- A text whose `model` names a definition the text does not have takes it from the database, from its records alone: no
-  `.math` is read. It is read as the models made of it have it: the closure (11.2) of one of them, the first by id,
-  without what is that model's own (its values, sets, start, settings and links to them). Its symbols, shapes, sets,
-  unknowns, states and links come from those records, whatever their ids (11.5) and whoever wrote them: a text, seed
-  data or a service. A `model` that names another model of the same text (`model CavityFvm ≔ CavityIcoFoam`) stands on
-  that model, not on the database. This holds for every service (`check#Math`, `translate#Math`, `load#Math`,
-  `run#MathModel`).
-- A definition is therefore read back only where at least one model stands on it. Errors: `definition <Def> not found:
-  neither in the text nor in the database`; `definition <Def> has no model in the database to read it from: write the
-  definition in the text`. An error of the run on a record of such a definition names the record, as in 11.5.
+- Each `definition` creates a `MathModelDef` in the translation. A file can contain several definitions.
+  `persist=true` writes those records. A graph or category alone has no implicit model.
+  `model B ≔ A` uses a local definition or model first. Otherwise the server reads definition A by ID
+  and follows its owned links. It can instantiate B without any earlier model or source file.
+  A missing target or a legacy header lacking owned links is diagnosed before translation.
+- For existing databases see [Definition ownership and migration](DefinitionOwnership.md).
 - The bounds of the integer unknowns of such a definition (`M020`) are checked by the CP engine at the run, not here.
-- `persist=true` also keeps a copy of the text, for who wants to edit it again, in `dbresource://math/defs/<Def>.math`
+- `persist=true` also keeps a copy of the text, for who wants to edit it again, under `definition-sources` (default `dbresource://math/defs/<Def>.math`)
   (the resource facade's `DbResource`/`DbResourceFile`), a new version at each write, in the persist transaction. No
   record points at it and nothing reads it: without it every service gives the same results.
 - Such a definition is not written again: `persist` writes the models only, "already there" (11.3) looks at the
@@ -1471,8 +1467,7 @@ part of a closure, even when a field names them. Every record the translator wri
   closure: a symbol of the definition is a `Parameter` with a `parameterAlias` and no `mathModelId`, a `Vector`,
   `Matrix` or `Tensor` with a `symbol` and no `parentVectorId`, `parentMatrixId`, `parentTensorId` (the
   vector a model links as `MmdpIndexSet` is the space of a set, not a symbol), an `EnumerationType` by its `description`, a `Transformation` with a `symbol` and no `purposeEnumId`; the model's value
-  of an array is the one that names it as its parent and that a `MathModelData` of the model links. The prefix of the
-  ids tells the definitions apart only in a text that has several definitions or models. A test gives other ids to
+  of an array is the one that names it as its parent and that a `MathModelData` of the model links. Multi-model texts use the same reachability rules. A test gives other ids to
   every record of the corpus and checks that each model has the same symbols and the same results.
 - `read#MathModel` gives a stored model's closure as seed XML (`xmlText`) and in canonical form (`canonical`);
   `load#Math` gives the canonical form of the translation it wrote (`canonical`, with the definitions it took from
@@ -1513,4 +1508,4 @@ needs no `MathModel` and no `MathModelDef`, and it makes none.
   in the record it is computed for: the `numericValue` of a `Parameter`, or the components of a `Vector`, `Matrix` or
   `Tensor` in place of those it has, all of them in one transaction. It is an error, and the record stays as it was, when
   the `Transformation` names no record, when the shapes differ, when a value is not finite, when the record's values
-  are in a data file, or above 64 KiB.
+  are in a data file, or exceed `inline-result-bytes`.

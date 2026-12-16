@@ -82,8 +82,9 @@ pub struct ModelView<'a> {
     pub model_id: String,
     pub def_id: String,
     pub method: Option<String>,
-    /// Whether every record is of this model: one definition and one model, as in a closure (Language.md 11.5).
-    alone: bool,
+    /// The records of this model where the text has several definitions or models; none where every record is of it, as
+    /// in a closure (Language.md 11.5).
+    scope: Option<MathIr>,
     symbols: BTreeMap<String, Symbol>,
     operands: HashMap<String, Vec<OperandRef>>,
     /// The variables of each function, by the transformation that is its rule (Language.md 8.4): no operands of it.
@@ -178,11 +179,14 @@ impl<'a> ModelView<'a> {
             }
         }
 
+        let scope = if models.len() > 1 || records(ir, "moqui.math.MathModelDef").count() > 1 {
+            math_ir::closure::closure(&model_id, ir).map_err(MathError::new)?
+        } else { None };
         let mut view = Self {
+            scope,
             ir,
             model_id,
             def_id,
-            alone: models.len() == 1 && records(ir, "moqui.math.MathModelDef").count() <= 1,
             method,
             symbols: BTreeMap::new(),
             operands,
@@ -199,10 +203,9 @@ impl<'a> ModelView<'a> {
         Ok(view)
     }
 
-    /// Whether the record `id` is of the definition: any record of a closure, whose ids are free, else by the
-    /// translator's id rule (Language.md 11.5).
-    fn owns(&self, id: &str) -> bool {
-        self.alone || id.strip_prefix(self.def_id.as_str()).is_some_and(|rest| rest.starts_with('_'))
+    /// Whether the record is of the definition or the model: reached from them by its links, whatever its id.
+    fn owns(&self, entity: &str, id: &str) -> bool {
+        self.scope.as_ref().is_none_or(|s| s.entities.get(entity).is_some_and(|m| m.contains_key(id)))
     }
 
     fn collect_symbols(&mut self) {
@@ -218,7 +221,7 @@ impl<'a> ModelView<'a> {
         let mut symbols = BTreeMap::new();
         for (id, a) in records(self.ir, "moqui.math.Parameter") {
             let Some(alias) = a.get("parameterAlias") else { continue };
-            if !self.owns(id) || a.contains_key("mathModelId") {
+            if !self.owns("moqui.math.Parameter", id) || a.contains_key("mathModelId") {
                 continue;
             }
             let computed =
@@ -238,7 +241,7 @@ impl<'a> ModelView<'a> {
             for (id, a) in records(self.ir, entity) {
                 let Some(sym) = a.get("symbol") else { continue };
                 let of_model = ["parentVectorId", "parentMatrixId", "parentTensorId"].iter().any(|f| a.contains_key(*f));
-                if !self.owns(id) || of_model || (entity == "moqui.math.Vector" && spaces.contains(id)) {
+                if !self.owns(entity, id) || of_model || (entity == "moqui.math.Vector" && spaces.contains(id)) {
                     continue;
                 }
                 let computed = records(self.ir, "moqui.math.Transformation").any(|(_, t)| {
@@ -260,12 +263,12 @@ impl<'a> ModelView<'a> {
             }
         }
         for (id, a) in records(self.ir, "moqui.basic.EnumerationType") {
-            if let (Some(sym), true) = (a.get("description"), self.owns(id)) {
+            if let (Some(sym), true) = (a.get("description"), self.owns("moqui.basic.EnumerationType", id)) {
                 add(&mut symbols, sym, SymbolKind::Set, id, "moqui.basic.EnumerationType");
             }
         }
         for (id, a) in records(self.ir, "moqui.math.Transformation") {
-            if let (Some(sym), None, true) = (a.get("symbol"), a.get("purposeEnumId"), self.owns(id)) {
+            if let (Some(sym), None, true) = (a.get("symbol"), a.get("purposeEnumId"), self.owns("moqui.math.Transformation", id)) {
                 add(&mut symbols, sym, SymbolKind::Computed, id, "moqui.math.Transformation");
             }
         }
@@ -275,7 +278,8 @@ impl<'a> ModelView<'a> {
     /// The `MathModelData` of the model, in `sequenceNum` order.
     pub fn model_data(&self) -> Vec<&'a Attrs> {
         let mut out: Vec<&Attrs> = records(self.ir, "moqui.math.MathModelData")
-            .filter(|(_, a)| a.get("mathModelId") == Some(&self.model_id))
+            .filter(|(_, a)| !a.contains_key("generatedByRunId") &&
+                (a.get("mathModelId") == Some(&self.model_id) || a.get("mathModelDefId") == Some(&self.def_id)))
             .map(|(_, a)| a)
             .collect();
         out.sort_by_key(|a| a.get("sequenceNum").and_then(|s| s.parse::<i64>().ok()).unwrap_or(0));
@@ -926,7 +930,7 @@ impl<'a> ModelView<'a> {
     /// The transformation that computes a symbol.
     pub fn transformation_of(&self, symbol: &str) -> Option<String> {
         records(self.ir, "moqui.math.Transformation")
-            .find(|(id, a)| a.get("symbol").map(String::as_str) == Some(symbol) && self.owns(id))
+            .find(|(id, a)| a.get("symbol").map(String::as_str) == Some(symbol) && self.owns("moqui.math.Transformation", id))
             .map(|(id, _)| id.clone())
     }
 
@@ -1038,7 +1042,7 @@ impl<'a> ModelView<'a> {
     pub fn function_rule(&self, symbol: &str) -> Option<String> {
         records(self.ir, "moqui.math.Transformation")
             .find(|(id, a)| {
-                a.get("symbol").map(String::as_str) == Some(symbol) && self.variables.contains_key(*id) && self.owns(id)
+                a.get("symbol").map(String::as_str) == Some(symbol) && self.variables.contains_key(*id) && self.owns("moqui.math.Transformation", id)
             })
             .map(|(id, _)| id.clone())
     }
@@ -1244,7 +1248,7 @@ impl<'a> ModelView<'a> {
             .filter(|(_, a)| a.get(parent_field).map(String::as_str) == Some(id))
             .find(|(cid, _)| {
                 records(self.ir, "moqui.math.MathModelData")
-                    .any(|(_, d)| d.get("mathModelId") == Some(&self.model_id) && d.get(link_field) == Some(*cid))
+                    .any(|(_, d)| (d.get("mathModelId") == Some(&self.model_id) || d.get("mathModelDefId") == Some(&self.def_id)) && d.get(link_field) == Some(*cid))
             })
             .map(|(cid, _)| cid.clone());
         let source = copy.unwrap_or_else(|| id.to_string());

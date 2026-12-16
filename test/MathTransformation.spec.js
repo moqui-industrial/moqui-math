@@ -51,9 +51,10 @@ const EXPRESSION = `<entity-facade-xml type="seed">
 
 // the same expression as the definition of a model
 const MODEL = `<entity-facade-xml type="seed">
-    <moqui.math.MathModelDef mathModelDefId="88800" modelName="An expression as records" modelTypeEnumId="MmtLinearAlgebra"/>
-    <moqui.math.MathModel mathModelId="88900" mathModelDefId="88800"/>
-    <moqui.math.MathModelData mathModelDataId="88001" mathModelId="88900" sequenceNum="1" dataTypeEnumId="MmdtTransformation" transformationId="88700"/>
+    <moqui.math.MathModelDef mathModelDefId="88800" modelName="An expression as records" modelTypeEnumId="MmtLinearAlgebra">
+        <data mathModelDataId="88001" sequenceNum="1" dataTypeEnumId="MmdtTransformation" transformationId="88700"/>
+        <models mathModelId="88900"/>
+    </moqui.math.MathModelDef>
 </entity-facade-xml>`
 
 // the eigenvalues of S = [2 1; 1 2] are 1 and 3

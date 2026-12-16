@@ -1,4 +1,4 @@
-definition ProductionPlanningWithLongNames : LinearProgram, Optimisation
+definition ProductionPlanningWithLongNamesAndVersions : LinearProgram, Optimisation
   let k = 2
   max_{x ∈ ℝ₊}  x
   s.t.

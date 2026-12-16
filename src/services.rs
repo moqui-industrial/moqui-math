@@ -145,6 +145,12 @@ fn diags_to_value(diags: &[Diagnostic]) -> Value {
     Value::List(items)
 }
 
+fn vocabulary(ec: &ExecutionContext, conf: &MathConf) -> Result<SeedVocabulary, LibError> {
+    let mut vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec)).map_err(LibError::new)?;
+    vocab.configure_methods(&conf.default_method, &conf.method_engine);
+    Ok(vocab)
+}
+
 pub fn check_math(
     ec: &ExecutionContext,
     _service: &ServiceInfo<'_>,
@@ -152,8 +158,7 @@ pub fn check_math(
 ) -> Result<Parameters, LibError> {
     require_permission("MATH_MODEL_RUN")?;
     let (src, file) = read_source(ec, parameters, false)?;
-    let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec))
-        .map_err(LibError::new)?;
+    let vocab = vocabulary(ec, &MathConf::load(ec).map_err(fail)?)?;
     let opts = translation_options(ec, &src, &file)?;
     let diags = translate(&src, &file, &vocab, &opts).err().unwrap_or_default();
     let mut out = Parameters::new();
@@ -169,8 +174,7 @@ pub fn translate_math(
 ) -> Result<Parameters, LibError> {
     require_permission("MATH_MODEL_EDIT")?;
     let (src, file) = read_source(ec, parameters, false)?;
-    let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec))
-        .map_err(LibError::new)?;
+    let vocab = vocabulary(ec, &MathConf::load(ec).map_err(fail)?)?;
     let opts = translation_options(ec, &src, &file)?;
     match translate(&src, &file, &vocab, &opts) {
         Ok(tr) => {
@@ -198,9 +202,6 @@ pub fn translate_math(
     }
 }
 
-/// Where `persist` keeps a copy of each definition's text (Language.md 11.4).
-pub(crate) const DEFINITION_SOURCES: &str = "dbresource://math/defs/";
-
 /// The options of a translation: the definitions the models of `src` name and `src` does not have, read from the
 /// records of the database (Language.md 11.4).
 fn translation_options(ec: &ExecutionContext, src: &str, file: &str) -> Result<Options, LibError> {
@@ -211,9 +212,10 @@ fn translation_options(ec: &ExecutionContext, src: &str, file: &str) -> Result<O
     let _authz = ec.disable_authz();
     let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
     let dir = component_dir(ec);
+    let conf = MathConf::load(ec).map_err(fail)?;
     let mut stored = Vec::new();
     for def in missing {
-        stored.push(crate::persist::read_definition(&facade, &dir, &def)?);
+        stored.push(crate::persist::read_definition(&facade, &conf, &dir, &def)?);
     }
     Ok(Options { stored, ..Default::default() })
 }
@@ -266,8 +268,7 @@ pub fn load_math(
     require_permission("MATH_MODEL_RUN")?;
     let (persist, replace) = writing(parameters)?;
     let (src, file) = read_source(ec, parameters, false)?;
-    let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec))
-        .map_err(LibError::new)?;
+    let vocab = vocabulary(ec, &MathConf::load(ec).map_err(fail)?)?;
     let opts = translation_options(ec, &src, &file)?;
     let tr = translate(&src, &file, &vocab, &opts).map_err(|d| translation_error(&d))?;
     // what is written, in the form read#MathModel reads it back (Language.md 11.5)
@@ -276,7 +277,7 @@ pub fn load_math(
         let _authz = ec.disable_authz();
         let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
         let dir = component_dir(ec);
-        crate::persist::write_translation(&facade, &dir, &src, &tr, &file, replace, || Ok(()))?;
+        crate::persist::write_translation(&facade, &MathConf::load(ec).map_err(fail)?, &dir, &src, &tr, &file, replace, || Ok(()))?;
     }
     let mut out = Parameters::new();
     out.insert(
@@ -350,7 +351,7 @@ fn translation_ir(tr: &math_lang::Translation) -> Result<MathIr, LibError> {
 fn stored_model(ec: &ExecutionContext, model_id: &str) -> Result<MathIr, LibError> {
     let _authz = ec.disable_authz();
     let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
-    match crate::persist::read_model(&facade, &component_dir(ec), model_id)? {
+    match crate::persist::read_model(&facade, &MathConf::load(ec).map_err(fail)?, &component_dir(ec), model_id)? {
         Some(ir) => Ok(ir),
         None => Err(fail(coded(&MathError::coded_free(
             "E016",
@@ -511,6 +512,7 @@ pub(crate) fn tensor_value(t: &TensorData) -> Value {
     nest(&t.shape, &t.data)
 }
 
+#[cfg(test)]
 /// Bytes of a little-endian `f8` `.npy` file.
 fn npy_bytes(t: &TensorData) -> Vec<u8> {
     math_engines::tensor::write_npy(t)
@@ -521,9 +523,6 @@ fn sha256_hex(bytes: &[u8]) -> String {
     let digest = sha2::Sha256::digest(bytes);
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
-
-/// Results up to this size go back in `results`; larger ones as a file of the run (docs/Services.md).
-pub(crate) const INLINE_RESULT_BYTES: usize = 64 * 1024;
 
 fn now() -> Value {
     Value::Timestamp(jiff::Timestamp::now())
@@ -696,6 +695,7 @@ pub fn run_math_model(
 
 /// The run of a `.math` as a script (docs/Usage.md): `names` gives the values of the symbols that have none, and the
 /// symbols it writes come with the result.
+#[cfg(feature = "script-runner")]
 pub(crate) fn run_script(
     ec: &ExecutionContext,
     location: &str,
@@ -734,7 +734,7 @@ fn run(
         return Err(fail("run#MathModel with async=true is not implemented yet (T4.6): use async=false"));
     }
     let conf = MathConf::load(ec).map_err(fail)?;
-    let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec)).map_err(LibError::new)?;
+    let vocab = vocabulary(ec, &conf)?;
     let (ir, text, smap) = match &stored_id {
         Some(id) => {
             if ["text", "location"].iter().any(|n| matches!(parameters.get(*n), Some(Value::String(s)) if !s.is_empty())) {
@@ -777,7 +777,7 @@ fn run(
     // the structure before the engine: E010–E018 (Language.md 10)
     math_engines::check::structure(&view).map_err(failed)?;
     // a model without `solved by` is evaluated directly (Language.md 8.6)
-    let method = view.method.clone().unwrap_or_else(|| "MmsmDirect".to_string());
+    let method = view.method.clone().unwrap_or_else(|| conf.default_method.clone());
     let registry = crate::engines::registry();
     let (engine, in_worker) = choose_engine(&conf, &method, &registry).map_err(fail)?;
 
@@ -879,7 +879,7 @@ fn run(
             let _authz = ec.disable_authz();
             let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
             let dir = component_dir(ec);
-            Some(crate::persist::write_translation(&facade, &dir, src, tr, file, replace, start_run)?)
+            Some(crate::persist::write_translation(&facade, &conf, &dir, src, tr, file, replace, start_run)?)
         }
         (None, _) => {
             let _authz = ec.disable_authz();
@@ -1112,13 +1112,13 @@ fn run(
             None => declared.get(name).cloned().unwrap_or_default(),
         };
         let kind = what.kind(t);
-        let inline = t.data.len() * 8 <= INLINE_RESULT_BYTES;
+        let inline = std::mem::size_of_val(t.data.as_slice()) <= conf.inline_result_bytes;
         // without persist the results are in the response only (Language.md 11.1)
         let write = |entity: &str, fields: &[(&str, Value)]| match recorded {
             true => write_value(ec, entity, fields, false).map(drop),
             false => Ok(()),
         };
-        write(kind.entity, &what.record(&record, name, t, !inline))?;
+        write(kind.entity, &what.record(&record, name, t))?;
         if inline {
             if let Some((entity, key)) = kind.components {
                 for (i, x) in t.data.iter().enumerate() {
@@ -1129,7 +1129,7 @@ fn run(
             }
             results.insert(name.clone(), tensor_value(t));
         } else {
-            let data = npy_bytes(t);
+            let (data, dtype) = math_engines::tensor::write_typed_npy(t, what.element_type()).map_err(LibError::new)?;
             let sha = sha256_hex(&data);
             let file_name = format!("{record}.npy");
             std::fs::write(run_dir.join(&file_name), &data)
@@ -1150,7 +1150,7 @@ fn run(
             let mut m = ValueMap::default();
             m.insert("location".into(), Value::string(&location));
             m.insert("shape".into(), Value::List(t.shape.iter().map(|d| Value::I64(*d as i64)).collect()));
-            m.insert("dtype".into(), Value::string("float64"));
+            m.insert("dtype".into(), Value::string(dtype));
             m.insert("sha256".into(), Value::string(&sha));
             results.insert(name.clone(), Value::Map(m));
         }

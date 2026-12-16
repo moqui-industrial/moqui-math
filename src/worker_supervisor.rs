@@ -81,12 +81,22 @@ impl std::fmt::Display for WorkerFailure {
 pub struct SupervisorConf {
     pub worker_path: PathBuf,
     pub run_root: PathBuf,
+    pub resident_plans: usize,
+    pub hello_seconds: Duration,
+    pub close_seconds: Duration,
+    pub ping_seconds: Duration,
+    pub probe_seconds: Duration,
+    pub retry_seconds: Duration,
+    pub retry_max_seconds: Duration,
+    pub poll_ms: Duration,
+    pub poll_min_ms: Duration,
     pub processes: usize,
     pub idle: Duration,
 }
 
 /// One process of the worker, with a thread that reads its replies.
 struct Client {
+    close_timeout: Duration,
     child: Child,
     stdin: ChildStdin,
     lines: Receiver<String>,
@@ -96,9 +106,6 @@ struct Client {
     /// The plans the process holds, the one used last at the end.
     resident: Vec<String>,
 }
-
-/// The plans a process keeps; past it the one used least recently is released (docs/Worker.md).
-pub const MAX_RESIDENT_PLANS: usize = 4;
 
 /// The model of a plan's key `<mathModelId>@<sha256>`.
 fn model_of(plan_id: &str) -> &str {
@@ -130,6 +137,7 @@ impl Client {
             }
         });
         let mut client = Self {
+            close_timeout: conf.close_seconds,
             child,
             stdin,
             lines,
@@ -138,7 +146,7 @@ impl Client {
             last_used: Instant::now(),
             resident: Vec::new(),
         };
-        let hello = client.request(RequestKind::Hello { protocol: PROTOCOL }, Duration::from_secs(10));
+        let hello = client.request(RequestKind::Hello { protocol: PROTOCOL }, conf.hello_seconds);
         let refuse = |mut c: Client, why: Text| {
             c.kill();
             Err(WorkerFailure::Unavailable(why))
@@ -221,11 +229,11 @@ impl Client {
     /// Releases a plan the process holds.
     fn release(&mut self, plan_id: &str) {
         self.resident.retain(|p| p != plan_id);
-        let _ = self.request(RequestKind::Release { plan_id: plan_id.to_string() }, Duration::from_secs(2));
+        let _ = self.request(RequestKind::Release { plan_id: plan_id.to_string() }, self.close_timeout);
     }
 
     fn shutdown(mut self) {
-        let _ = self.request(RequestKind::Shutdown {}, Duration::from_secs(2));
+        let _ = self.request(RequestKind::Shutdown {}, self.close_timeout);
         self.kill();
     }
 }
@@ -238,20 +246,20 @@ struct Slot {
 }
 
 /// The wait before starting a process again after `failures` failures in a row: 1, 2, 4, … 60 seconds.
-pub fn backoff(failures: u32) -> Duration {
+fn backoff(failures: u32, base: Duration, cap: Duration) -> Duration {
     if failures == 0 {
         return Duration::ZERO;
     }
-    Duration::from_secs(1u64 << (failures - 1).min(6)).min(Duration::from_secs(60))
+    base.saturating_mul(1u32.checked_shl(failures - 1).unwrap_or(u32::MAX)).min(cap)
 }
 
 impl Slot {
     /// A live process: the one there (pinged if idle for a while), else a new one after the backoff.
     fn ready(&mut self, conf: &SupervisorConf) -> Result<&mut Client, WorkerFailure> {
         if let Some(c) = self.client.as_mut()
-            && c.last_used.elapsed() > Duration::from_secs(1)
+            && c.last_used.elapsed() > conf.probe_seconds
             && !matches!(
-                c.request(RequestKind::Ping {}, Duration::from_secs(5)),
+                c.request(RequestKind::Ping {}, conf.ping_seconds),
                 Ok(ResponseKind::Pong { .. })
             )
         {
@@ -267,7 +275,7 @@ impl Slot {
             match Client::spawn(conf) {
                 Ok(c) => self.client = Some(c),
                 Err(e) => {
-                    self.failed();
+                    self.failed(conf);
                     return Err(e);
                 }
             }
@@ -275,12 +283,12 @@ impl Slot {
         Ok(self.client.as_mut().expect("a client"))
     }
 
-    fn failed(&mut self) {
+    fn failed(&mut self, conf: &SupervisorConf) {
         if let Some(mut c) = self.client.take() {
             c.kill();
         }
         self.failures += 1;
-        self.retry_at = Some(Instant::now() + backoff(self.failures));
+        self.retry_at = Some(Instant::now() + backoff(self.failures, conf.retry_seconds, conf.retry_max_seconds));
     }
 }
 
@@ -332,7 +340,7 @@ impl Supervisor {
             hello: Mutex::new(None),
         });
         let weak: Weak<Self> = Arc::downgrade(&sup);
-        let tick = sup.conf.idle.min(Duration::from_secs(1)).max(Duration::from_millis(10));
+        let tick = sup.conf.idle.min(sup.conf.poll_ms).max(sup.conf.poll_min_ms);
         std::thread::spawn(move || {
             loop {
                 std::thread::sleep(tick);
@@ -404,7 +412,7 @@ impl Supervisor {
                 cache_hits,
                 weight_files_read,
                 resident_bytes,
-            }) = c.request(RequestKind::Ping {}, Duration::from_secs(5))
+            }) = c.request(RequestKind::Ping {}, self.conf.ping_seconds)
             {
                 all.push((resident_plans, cache_hits, weight_files_read, resident_bytes));
             }
@@ -445,7 +453,7 @@ impl Supervisor {
                 for p in stale {
                     client.release(&p);
                 }
-                while client.resident.len() >= MAX_RESIDENT_PLANS {
+                while client.resident.len() >= self.conf.resident_plans.max(1) {
                     let oldest = client.resident[0].clone();
                     client.release(&oldest);
                 }
@@ -485,7 +493,7 @@ impl Supervisor {
                 Ok(out)
             }
             Err(e @ (WorkerFailure::Crashed(_) | WorkerFailure::Timeout(_))) => {
-                slot.failed();
+                slot.failed(&self.conf);
                 Err(e)
             }
             Err(e) => Err(e),
@@ -625,6 +633,15 @@ pub fn supervisor(conf: &MathConf) -> Result<Arc<Supervisor>, Text> {
     let sc = SupervisorConf {
         worker_path: require_worker_path(conf)?,
         run_root: conf.run_root.clone(),
+        resident_plans: conf.worker_resident_plans,
+        hello_seconds: Duration::from_secs(conf.worker_hello_seconds),
+        close_seconds: Duration::from_secs(conf.worker_close_seconds),
+        ping_seconds: Duration::from_secs(conf.worker_ping_seconds),
+        probe_seconds: Duration::from_secs(conf.worker_probe_seconds),
+        retry_seconds: Duration::from_secs(conf.worker_retry_seconds),
+        retry_max_seconds: Duration::from_secs(conf.worker_retry_max_seconds),
+        poll_ms: Duration::from_millis(conf.worker_poll_ms),
+        poll_min_ms: Duration::from_millis(conf.worker_poll_min_ms),
         processes: conf.worker_processes,
         idle: Duration::from_secs(conf.worker_idle_seconds),
     };
@@ -677,7 +694,7 @@ mod tests {
 
     #[test]
     fn backoff_doubles_up_to_a_minute() {
-        let s: Vec<u64> = (0..9).map(|f| backoff(f).as_secs()).collect();
+        let s: Vec<u64> = (0..9).map(|f| backoff(f, Duration::from_secs(1), Duration::from_secs(60)).as_secs()).collect();
         assert_eq!(s, vec![0, 1, 2, 4, 8, 16, 32, 60, 60]);
     }
 }

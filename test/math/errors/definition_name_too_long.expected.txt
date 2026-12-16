@@ -1,1 +1,1 @@
-M023 1:1 definition name `ProductionPlanningWithLongNames` too long (31 characters, at most 30): the ids of its constants would be cut before `ProductionPlanningWithLongNames_`
+M023 1:1 definition name `ProductionPlanningWithLongNamesAndVersions` too long (42 characters, at most 40): exceeds the Moqui id width

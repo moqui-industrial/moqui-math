@@ -82,14 +82,17 @@
     <moqui.math.TensorElement tensorElementId="small_town_b_1" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="0"/>
     <moqui.math.TensorElement tensorElementId="small_town_b_2" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="0"/>
     <moqui.math.TensorElement tensorElementId="small_town_b_3" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="-1"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="ShortestPath_DefData_1" mathModelDefId="ShortestPath" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ShortestPath_c"/>
+    <moqui.math.MathModelData mathModelDataId="ShortestPath_DefData_2" mathModelDefId="ShortestPath" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ShortestPath_b"/>
+    <moqui.math.MathModelData mathModelDataId="ShortestPath_DefData_3" mathModelDefId="ShortestPath" sequenceNum="3" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="ShortestPath_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="ShortestPath_DefData_4" mathModelDefId="ShortestPath" sequenceNum="4" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="ShortestPath_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="ShortestPath_DefData_5" mathModelDefId="ShortestPath" sequenceNum="5" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="ShortestPath_objective"/>
+    <moqui.math.MathModelData mathModelDataId="ShortestPath_DefData_6" mathModelDefId="ShortestPath" sequenceNum="6" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="ShortestPath_Flow"/>
+    <moqui.math.MathModelData mathModelDataId="ShortestPath_DefData_7" mathModelDefId="ShortestPath" sequenceNum="7" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="ShortestPath_V"/>
+    <moqui.math.MathModelData mathModelDataId="ShortestPath_DefData_8" mathModelDefId="ShortestPath" sequenceNum="8" dataTypeEnumId="MmdtTensor" tensorId="ShortestPath_E"/>
     <moqui.math.MathModelData mathModelDataId="small_town_Data_1" mathModelId="small_town" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="small_town_V"/>
     <moqui.math.MathModelData mathModelDataId="small_town_Data_2" mathModelId="small_town" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpIndexSet" tensorId="small_town_E"/>
-    <moqui.math.MathModelData mathModelDataId="small_town_Data_3" mathModelId="small_town" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ShortestPath_c"/>
-    <moqui.math.MathModelData mathModelDataId="small_town_Data_4" mathModelId="small_town" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ShortestPath_b"/>
-    <moqui.math.MathModelData mathModelDataId="small_town_Data_5" mathModelId="small_town" sequenceNum="5" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="ShortestPath_DecisionVars"/>
-    <moqui.math.MathModelData mathModelDataId="small_town_Data_6" mathModelId="small_town" sequenceNum="6" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="ShortestPath_VarBounds"/>
-    <moqui.math.MathModelData mathModelDataId="small_town_Data_7" mathModelId="small_town" sequenceNum="7" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="ShortestPath_objective"/>
-    <moqui.math.MathModelData mathModelDataId="small_town_Data_8" mathModelId="small_town" sequenceNum="8" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpEquality" transformationId="ShortestPath_Flow"/>
-    <moqui.math.MathModelData mathModelDataId="small_town_Data_9" mathModelId="small_town" sequenceNum="9" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="small_town_c"/>
-    <moqui.math.MathModelData mathModelDataId="small_town_Data_10" mathModelId="small_town" sequenceNum="10" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="small_town_b"/>
+    <moqui.math.MathModelData mathModelDataId="small_town_Data_3" mathModelId="small_town" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="small_town_c"/>
+    <moqui.math.MathModelData mathModelDataId="small_town_Data_4" mathModelId="small_town" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="small_town_b"/>
 </entity-facade-xml>

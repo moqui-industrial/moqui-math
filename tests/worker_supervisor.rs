@@ -8,7 +8,7 @@ use math_engines::tensor::TensorData;
 use math_ir::MathIr;
 use math_lang::vocab::seed::SeedVocabulary;
 use math_lang::{Options, translate};
-use moqui_math::worker_supervisor::{Job, MAX_RESIDENT_PLANS, Supervisor, SupervisorConf, Weights, WorkerFailure};
+use moqui_math::worker_supervisor::{Job, Supervisor, SupervisorConf, Weights, WorkerFailure};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -39,10 +39,21 @@ fn temp(name: &str) -> PathBuf {
     d
 }
 
+const MAX_RESIDENT_PLANS: usize = 4;
+
 fn supervisor(name: &str, worker: PathBuf, processes: usize, idle: Duration) -> Arc<Supervisor> {
     Supervisor::new(SupervisorConf {
         worker_path: worker,
         run_root: temp(name),
+        resident_plans: MAX_RESIDENT_PLANS,
+        hello_seconds: Duration::from_secs(10),
+        close_seconds: Duration::from_secs(2),
+        ping_seconds: Duration::from_secs(5),
+        probe_seconds: Duration::from_secs(1),
+        retry_seconds: Duration::from_secs(1),
+        retry_max_seconds: Duration::from_secs(60),
+        poll_ms: Duration::from_millis(1000),
+        poll_min_ms: Duration::from_millis(10),
         processes,
         idle,
     })

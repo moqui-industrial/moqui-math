@@ -25,7 +25,7 @@ function failure(fn) {
 // the files of test/math with a model
 const CORPUS = ["ampl_diet", "ampl_multmip1", "ampl_steel", "ampl_transport", "damped_oscillator", "derivatives",
     "energy_dispatch", "integrals", "linear_relu", "load_limit", "matrix_decompositions", "matrix_product", "nanogpt", "onnx_classifier",
-    "image_filters", "cavity_flow", "ortools_lp", "premium_floor", "production_plan",
+    "image_filters", "cavity_flow", "ortools_lp", "pca", "premium_floor", "production_plan",
     "route_transport", "shift_assignment", "shortest_path"]
 
 // a JSON value with the keys of its objects in order, so that two equal values print the same
@@ -69,8 +69,8 @@ feature("every model of the corpus, loaded with persist, reads back from the dat
         return { differ: differ.join("\n"), models }
     },
     then({ differ, models }) {
-        // 22 files, two of them with two models
-        models == 24
+        // 23 files, two of them with two models
+        models == 25
         differ == ""
     }
 })
@@ -135,7 +135,7 @@ feature("a stored model runs by its mathModelId, recorded, as from its text; and
         r.results.C[1][1] == 154
         record.mathModelId == "matrix_product"
         JSON.parse(record.parameters).source.mathModelId == "matrix_product"
-        /^sha256:/.test(JSON.parse(record.parameters).modelHash)
+        Boolean(/^sha256:/.test(JSON.parse(record.parameters).modelHash))
         // 1·70 + 2·9 + 3·11
         again.results.C[0][0] == 121
         replace.includes("replace=true with mathModelId")

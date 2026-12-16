@@ -204,15 +204,25 @@ pub fn symbols<'a>(ir: &'a MathIr, model_id: &str) -> Vec<&'a str> {
 /// The content records of model `model_id` in `ir` whose symbols `given` does not have.
 fn pending<'a>(ir: &'a MathIr, model_id: &str, given: &Inputs) -> Vec<Pending<'a>> {
     let records = |entity: &str| ir.entities.get(entity).into_iter().flat_map(|m| m.iter());
-    // the model's objects: those its MathModelData name
+    // the model's objects: those that its own MathModelData name, and those of its definition that it gives no value for
+    let def = ir.entities.get("moqui.math.MathModel").and_then(|m| m.get(model_id)).and_then(|m| m.get("mathModelDefId"));
+    let links = |owner: &str, id: &str| -> Vec<(&Kind, &'a String)> {
+        records("moqui.math.MathModelData")
+            .filter(|(_, a)| a.get(owner).map(String::as_str) == Some(id) && !a.contains_key("generatedByRunId"))
+            .flat_map(|(_, a)| KINDS.iter().filter_map(|k| Some((k, a.get(k.object)?))))
+            .collect()
+    };
     let mut objects: HashMap<&str, std::collections::HashSet<&str>> = HashMap::new();
-    for (_, a) in
-        records("moqui.math.MathModelData").filter(|(_, a)| a.get("mathModelId").map(String::as_str) == Some(model_id))
-    {
-        for k in &KINDS {
-            if let Some(id) = a.get(k.object) {
-                objects.entry(k.object_entity).or_default().insert(id);
-            }
+    let mut given_by_model: std::collections::HashSet<(&str, &str)> = std::collections::HashSet::new();
+    for (k, id) in links("mathModelId", model_id) {
+        objects.entry(k.object_entity).or_default().insert(id);
+        if let Some(parent) = ir.entities.get(k.object_entity).and_then(|m| m.get(id)).and_then(|o| o.get(k.parent)) {
+            given_by_model.insert((k.object_entity, parent));
+        }
+    }
+    for (k, id) in def.map(|d| links("mathModelDefId", d)).unwrap_or_default() {
+        if !given_by_model.contains(&(k.object_entity, id.as_str())) {
+            objects.entry(k.object_entity).or_default().insert(id);
         }
     }
     let mut all = Vec::new();
@@ -521,6 +531,29 @@ mod tests {
             </entity-facade-xml>"#
         ))
         .unwrap()
+    }
+
+    /// A file of an array that the definition owns serves its models, but not one that gives the array a value itself.
+    #[test]
+    fn a_file_of_the_definition_serves_the_models_without_a_value_of_their_own() {
+        let of = |own: &str| {
+            let xml = format!(
+                r#"<entity-facade-xml type="seed">
+                <moqui.math.MathModelDef mathModelDefId="D"/>
+                <moqui.math.MathModel mathModelId="m" mathModelDefId="D"/>
+                <moqui.math.Matrix matrixId="D_A" rows="2" cols="2" symbol="A"/>
+                <moqui.math.MatrixContent matrixContentId="D_A" matrixId="D_A" contentLocation="d/a.npy"/>
+                <moqui.math.MathModelData mathModelDataId="1" mathModelDefId="D" sequenceNum="1" matrixId="D_A"/>{own}
+                </entity-facade-xml>"#
+            );
+            let ir = MathIr::from_seed_xml(&xml).unwrap();
+            let found = pending(&ir, "m", &Inputs::default());
+            found.iter().map(|p| (p.symbol.to_string(), p.object.to_string())).collect::<Vec<_>>()
+        };
+        assert_eq!(of(""), [("A".to_string(), "D_A".to_string())]);
+        let own = r#"<moqui.math.Matrix matrixId="m_A" rows="2" cols="2" parentMatrixId="D_A"/>
+            <moqui.math.MathModelData mathModelDataId="2" mathModelId="m" sequenceNum="1" matrixId="m_A"/>"#;
+        assert!(of(own).is_empty());
     }
 
     /// A data root with `a.npy` (`<f4`) and `n.npy` (as given) and their manifest.

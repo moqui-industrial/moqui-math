@@ -116,13 +116,24 @@
     <moqui.math.Parameter parameterId="derivatives.zeta" parameterDefId="Derivatives_zeta" parameterAlias="ζ" mathModelId="derivatives" numericValue="0.12"/>
     <moqui.math.Parameter parameterId="derivatives.omega_n" parameterDefId="Derivatives_omega_n" parameterAlias="ωₙ" mathModelId="derivatives" numericValue="4"/>
     <moqui.math.Parameter parameterId="derivatives.A" parameterDefId="Derivatives_A" parameterAlias="A" mathModelId="derivatives" numericValue="1"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_1" mathModelId="derivatives" sequenceNum="1" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_f"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_2" mathModelId="derivatives" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_g"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_3" mathModelId="derivatives" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_q"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_4" mathModelId="derivatives" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_f1"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_5" mathModelId="derivatives" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_g2"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_6" mathModelId="derivatives" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_a"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_7" mathModelId="derivatives" sequenceNum="7" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_b"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_8" mathModelId="derivatives" sequenceNum="8" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_c"/>
-    <moqui.math.MathModelData mathModelDataId="derivatives_Data_9" mathModelId="derivatives" sequenceNum="9" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_v"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_1" mathModelDefId="Derivatives" sequenceNum="1" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_f"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_2" mathModelDefId="Derivatives" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_g"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_3" mathModelDefId="Derivatives" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_q"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_4" mathModelDefId="Derivatives" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_f1"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_5" mathModelDefId="Derivatives" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_g2"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_6" mathModelDefId="Derivatives" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_a"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_7" mathModelDefId="Derivatives" sequenceNum="7" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_b"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_8" mathModelDefId="Derivatives" sequenceNum="8" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_c"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_9" mathModelDefId="Derivatives" sequenceNum="9" dataTypeEnumId="MmdtTransformation" transformationId="Derivatives_v"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_10" mathModelDefId="Derivatives" sequenceNum="10" dataTypeEnumId="MmdtParameter" parameterId="Derivatives_x"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_11" mathModelDefId="Derivatives" sequenceNum="11" dataTypeEnumId="MmdtParameter" parameterId="Derivatives_y"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_12" mathModelDefId="Derivatives" sequenceNum="12" dataTypeEnumId="MmdtParameter" parameterId="Derivatives_t"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_13" mathModelDefId="Derivatives" sequenceNum="13" dataTypeEnumId="MmdtParameter" parameterId="Derivatives_zeta"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_14" mathModelDefId="Derivatives" sequenceNum="14" dataTypeEnumId="MmdtParameter" parameterId="Derivatives_omega_n"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_15" mathModelDefId="Derivatives" sequenceNum="15" dataTypeEnumId="MmdtParameter" parameterId="Derivatives_A"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_16" mathModelDefId="Derivatives" sequenceNum="16" dataTypeEnumId="MmdtParameter" parameterId="Derivatives_a"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_17" mathModelDefId="Derivatives" sequenceNum="17" dataTypeEnumId="MmdtParameter" parameterId="Derivatives_b"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_18" mathModelDefId="Derivatives" sequenceNum="18" dataTypeEnumId="MmdtParameter" parameterId="Derivatives_c"/>
+    <moqui.math.MathModelData mathModelDataId="Derivatives_DefData_19" mathModelDefId="Derivatives" sequenceNum="19" dataTypeEnumId="MmdtParameter" parameterId="Derivatives_v"/>
 </entity-facade-xml>

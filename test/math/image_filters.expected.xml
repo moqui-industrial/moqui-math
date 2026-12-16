@@ -49,14 +49,15 @@
 
     <!-- model edge_detection ≔ ImageEdge solved by LibTorch; model laplacian_filter ≔ ImageLaplace solved by LibTorch -->
     <moqui.math.MathModel mathModelId="edge_detection" mathModelDefId="ImageEdge" solvingMethodEnumId="MmsmLibTorch"/>
-    <moqui.math.MathModelData mathModelDataId="edge_detection_Data_1" mathModelId="edge_detection" sequenceNum="1" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="ImageEdge_I"/>
-    <moqui.math.MathModelData mathModelDataId="edge_detection_Data_2" mathModelId="edge_detection" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="ImageEdge_I_tilde"/>
-    <moqui.math.MathModelData mathModelDataId="edge_detection_Data_3" mathModelId="edge_detection" sequenceNum="3" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="ImageEdge_I_tilde"/>
-    <moqui.math.MathModelData mathModelDataId="edge_detection_Data_4" mathModelId="edge_detection" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="ImageEdge_S"/>
-    <moqui.math.MathModelData mathModelDataId="edge_detection_Data_5" mathModelId="edge_detection" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="ImageEdge_S"/>
     <moqui.math.MathModel mathModelId="laplacian_filter" mathModelDefId="ImageLaplace" solvingMethodEnumId="MmsmLibTorch"/>
-    <moqui.math.MathModelData mathModelDataId="laplacian_filter_Data_1" mathModelId="laplacian_filter" sequenceNum="1" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="ImageLaplace_I"/>
-    <moqui.math.MathModelData mathModelDataId="laplacian_filter_Data_2" mathModelId="laplacian_filter" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelCoefficients" matrixId="ImageLaplace_K"/>
-    <moqui.math.MathModelData mathModelDataId="laplacian_filter_Data_3" mathModelId="laplacian_filter" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="ImageLaplace_L"/>
-    <moqui.math.MathModelData mathModelDataId="laplacian_filter_Data_4" mathModelId="laplacian_filter" sequenceNum="4" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="ImageLaplace_L"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="ImageEdge_DefData_1" mathModelDefId="ImageEdge" sequenceNum="1" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="ImageEdge_I"/>
+    <moqui.math.MathModelData mathModelDataId="ImageEdge_DefData_2" mathModelDefId="ImageEdge" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="ImageEdge_I_tilde"/>
+    <moqui.math.MathModelData mathModelDataId="ImageEdge_DefData_3" mathModelDefId="ImageEdge" sequenceNum="3" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="ImageEdge_I_tilde"/>
+    <moqui.math.MathModelData mathModelDataId="ImageEdge_DefData_4" mathModelDefId="ImageEdge" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="ImageEdge_S"/>
+    <moqui.math.MathModelData mathModelDataId="ImageEdge_DefData_5" mathModelDefId="ImageEdge" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="ImageEdge_S"/>
+    <moqui.math.MathModelData mathModelDataId="ImageLaplace_DefData_1" mathModelDefId="ImageLaplace" sequenceNum="1" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="ImageLaplace_I"/>
+    <moqui.math.MathModelData mathModelDataId="ImageLaplace_DefData_2" mathModelDefId="ImageLaplace" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelCoefficients" matrixId="ImageLaplace_K"/>
+    <moqui.math.MathModelData mathModelDataId="ImageLaplace_DefData_3" mathModelDefId="ImageLaplace" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="ImageLaplace_L"/>
+    <moqui.math.MathModelData mathModelDataId="ImageLaplace_DefData_4" mathModelDefId="ImageLaplace" sequenceNum="4" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="ImageLaplace_L"/>
 </entity-facade-xml>

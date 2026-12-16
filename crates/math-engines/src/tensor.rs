@@ -91,12 +91,20 @@ fn npy_header(bytes: &[u8]) -> Result<(String, Vec<usize>, usize), String> {
 
 /// A `.npy` (v1, little-endian `float64`, C order) of `t`.
 pub fn write_npy(t: &TensorData) -> Vec<u8> {
+    let mut out = npy_prefix(t, "<f8");
+    for x in &t.data {
+        out.extend(x.to_le_bytes());
+    }
+    out
+}
+
+fn npy_prefix(t: &TensorData, descr: &str) -> Vec<u8> {
     let shape = match t.shape.len() {
         0 => "()".to_string(),
         1 => format!("({},)", t.shape[0]),
         _ => format!("({})", t.shape.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(", ")),
     };
-    let mut header = format!("{{'descr': '<f8', 'fortran_order': False, 'shape': {shape}, }}");
+    let mut header = format!("{{'descr': '{descr}', 'fortran_order': False, 'shape': {shape}, }}");
     while (10 + header.len() + 1) % 64 != 0 {
         header.push(' ');
     }
@@ -104,10 +112,37 @@ pub fn write_npy(t: &TensorData) -> Vec<u8> {
     let mut out = b"\x93NUMPY\x01\x00".to_vec();
     out.extend((header.len() as u16).to_le_bytes());
     out.extend(header.as_bytes());
-    for x in &t.data {
-        out.extend(x.to_le_bytes());
-    }
     out
+}
+
+/// Persist the declared type. Worker transport continues to use write_npy (f64).
+pub fn write_typed_npy(t: &TensorData, element: &str) -> Result<(Vec<u8>, &'static str), String> {
+    let (descr, name) = match element {
+        "DtFloat64" => return Ok((write_npy(t), "float64")),
+        "DtFloat32" => ("<f4", "float32"),
+        "DtFloat16" => ("<f2", "float16"),
+        "DtBool" => ("|b1", "bool"),
+        "DtInt8" => ("|i1", "int8"),
+        "DtUInt8" => ("|u1", "uint8"),
+        "DtInt32" => ("<i4", "int32"),
+        "DtInt64" => ("<i8", "int64"),
+        _ => return Err(format!("no lossless NPY encoding from real values for {element}")),
+    };
+    let mut out = npy_prefix(t, descr);
+    for (i, &x) in t.data.iter().enumerate() {
+        let integer = x.fract() == 0.0;
+        match descr {
+            "|b1" if x == 0.0 || x == 1.0 => out.push(x as u8),
+            "|i1" if integer && (-128.0..128.0).contains(&x) => out.push(x as i8 as u8),
+            "|u1" if integer && (0.0..256.0).contains(&x) => out.push(x as u8),
+            "<i4" if integer && (i32::MIN as f64..=i32::MAX as f64).contains(&x) => out.extend((x as i32).to_le_bytes()),
+            "<i8" if integer && (i64::MIN as f64..-(i64::MIN as f64)).contains(&x) => out.extend((x as i64).to_le_bytes()),
+            "<f4" if (x as f32).is_finite() => out.extend((x as f32).to_le_bytes()),
+            "<f2" if f16::from_f64(x).is_finite() => out.extend(f16::from_f64(x).to_le_bytes()),
+            _ => return Err(format!("element {i} ({x}) cannot be stored as {element}")),
+        }
+    }
+    Ok((out, name))
 }
 
 /// Reads a `.safetensors` file into a map of tensor name -> `TensorData`.
@@ -237,6 +272,9 @@ pub fn read_safetensors_tensor(bytes: &[u8], name: &str) -> Result<TensorData, S
 
 fn decode_typed_bytes(descr: &str, raw: &[u8]) -> Result<Vec<f64>, String> {
     match descr {
+        "|b1" | "b1" => Ok(raw.iter().map(|&x| if x == 0 { 0.0 } else { 1.0 }).collect()),
+        "|i1" | "i1" => Ok(raw.iter().map(|&x| x as i8 as f64).collect()),
+        "|u1" | "u1" => Ok(raw.iter().map(|&x| x as f64).collect()),
         "<f8" | "f8" => Ok(raw
             .chunks_exact(8)
             .map(|c| f64::from_le_bytes(c.try_into().unwrap()))
@@ -410,6 +448,21 @@ pub fn softmax_last(a: &TensorData) -> Result<TensorData, String> {
         }
     }
     TensorData::new(a.shape.clone(), out)
+}
+
+#[test]
+fn declared_npy_types_round_trip() {
+    for (typ, kind, width) in [("DtBool",'b',1),("DtInt8",'i',1),("DtUInt8",'u',1),
+        ("DtInt32",'i',4),("DtInt64",'i',8),("DtFloat16",'f',2),("DtFloat32",'f',4),("DtFloat64",'f',8)] {
+        let t = TensorData::new(vec![8193], (0..8193).map(|i| (i%2) as f64).collect()).unwrap();
+        let (bytes, _) = write_typed_npy(&t,typ).unwrap();
+        assert_eq!(npy_element(&bytes).unwrap(), (kind,width));
+        assert_eq!(read_npy(&bytes).unwrap().data, t.data);
+    }
+    for (typ,x) in [("DtBool",2.),("DtUInt8",-1.),("DtInt8",128.),("DtInt32",0.5),
+        ("DtInt64",2f64.powi(63)),("DtFloat16",1e20),("DtFloat32",1e100),("DtComplex64",1.)] {
+        assert!(write_typed_npy(&TensorData::new(vec![1], vec![x]).unwrap(),typ).is_err());
+    }
 }
 
 #[cfg(test)]

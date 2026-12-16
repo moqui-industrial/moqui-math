@@ -78,14 +78,16 @@
     <moqui.math.TensorElement tensorElementId="premium_floor_u_0" tensorId="premium_floor_u" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="40"/>
     <moqui.math.TensorElement tensorElementId="premium_floor_u_1" tensorId="premium_floor_u" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="50"/>
 
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="PremiumFloor_DefData_1" mathModelDefId="PremiumFloor" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PremiumFloor_c"/>
+    <moqui.math.MathModelData mathModelDataId="PremiumFloor_DefData_2" mathModelDefId="PremiumFloor" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PremiumFloor_u"/>
+    <moqui.math.MathModelData mathModelDataId="PremiumFloor_DefData_3" mathModelDefId="PremiumFloor" sequenceNum="3" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="PremiumFloor_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="PremiumFloor_DefData_4" mathModelDefId="PremiumFloor" sequenceNum="4" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="PremiumFloor_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="PremiumFloor_DefData_5" mathModelDefId="PremiumFloor" sequenceNum="5" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpVarBounds" transformationId="PremiumFloor_x_bounds"/>
+    <moqui.math.MathModelData mathModelDataId="PremiumFloor_DefData_6" mathModelDefId="PremiumFloor" sequenceNum="6" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="PremiumFloor_objective"/>
+    <moqui.math.MathModelData mathModelDataId="PremiumFloor_DefData_7" mathModelDefId="PremiumFloor" sequenceNum="7" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="PremiumFloor_premium"/>
+    <moqui.math.MathModelData mathModelDataId="PremiumFloor_DefData_8" mathModelDefId="PremiumFloor" sequenceNum="8" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="PremiumFloor_J"/>
     <moqui.math.MathModelData mathModelDataId="premium_floor_Data_1" mathModelId="premium_floor" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="premium_floor_J"/>
-    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_2" mathModelId="premium_floor" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PremiumFloor_c"/>
-    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_3" mathModelId="premium_floor" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PremiumFloor_u"/>
-    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_4" mathModelId="premium_floor" sequenceNum="4" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="PremiumFloor_DecisionVars"/>
-    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_5" mathModelId="premium_floor" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="PremiumFloor_VarBounds"/>
-    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_6" mathModelId="premium_floor" sequenceNum="6" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpVarBounds" transformationId="PremiumFloor_x_bounds"/>
-    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_7" mathModelId="premium_floor" sequenceNum="7" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="PremiumFloor_objective"/>
-    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_8" mathModelId="premium_floor" sequenceNum="8" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="PremiumFloor_premium"/>
-    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_9" mathModelId="premium_floor" sequenceNum="9" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="premium_floor_c"/>
-    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_10" mathModelId="premium_floor" sequenceNum="10" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="premium_floor_u"/>
+    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_2" mathModelId="premium_floor" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="premium_floor_c"/>
+    <moqui.math.MathModelData mathModelDataId="premium_floor_Data_3" mathModelId="premium_floor" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="premium_floor_u"/>
 </entity-facade-xml>

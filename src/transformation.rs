@@ -5,7 +5,7 @@ use crate::conf::MathConf;
 use crate::l10n::fail;
 use crate::results::{component, kind_of};
 use crate::services::{
-    INLINE_RESULT_BYTES, Stopped, choose_engine, component_dir, execute_with_timeout, placed, read_inputs,
+    Stopped, choose_engine, component_dir, execute_with_timeout, placed, read_inputs,
     require_permission, tensor_value, writing,
 };
 use math_engines::model::ModelView;
@@ -22,9 +22,6 @@ use moqui_lib::error::Error as LibError;
 use moqui_lib::object::{Value, ValueMap};
 use std::time::Duration;
 
-/// The longest the writing of a result may take.
-const WRITE_TIMEOUT: Duration = Duration::from_secs(60);
-
 /// The service's location (MathServices.xml).
 pub(crate) const LOCATION: &str = moqui_core::service_location!(run_transformation);
 
@@ -38,16 +35,16 @@ pub fn run_transformation(
     let named = |name: &str| parameters.get(name).and_then(Value::as_str).filter(|s| !s.is_empty());
     let id = named("transformationId").ok_or_else(|| LibError::new("transformationId is required"))?;
     // as a model without `solved by` (Language.md 8.6)
-    let method = named("solvingMethodEnumId").unwrap_or("MmsmDirect");
+    let conf = MathConf::load(ec).map_err(fail)?;
+    let method = named("solvingMethodEnumId").unwrap_or(&conf.default_method);
     // the records have no .math place: an error names its record (Language.md 11.5)
     let failed = |e: MathError| fail(placed(&e, None));
 
-    let conf = MathConf::load(ec).map_err(fail)?;
     let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec)).map_err(LibError::new)?;
     let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
     let stored = {
         let _authz = ec.disable_authz();
-        crate::persist::read_transformation(&facade, &component_dir(ec), id)?
+        crate::persist::read_transformation(&facade, &conf, &component_dir(ec), id)?
     };
     let ir = stored.ok_or_else(|| {
         failed(MathError::coded_free(
@@ -112,10 +109,10 @@ pub fn run_transformation(
         let _authz = ec.disable_authz();
         facade
             .default_transactions()?
-            .run(TransactionAttribute::UseOrBegin, Some(WRITE_TIMEOUT), || {
+            .run(TransactionAttribute::UseOrBegin, Some(Duration::from_secs(conf.transformation_write_seconds)), || {
                 for (c, value) in &values {
                     if let Some((entity, record)) = &c.record {
-                        write_result(&facade, &view, entity, record, value)?;
+                        write_result(&facade, &view, entity, record, value, conf.inline_result_bytes)?;
                     }
                 }
                 Ok::<(), LibError>(())
@@ -140,6 +137,7 @@ fn write_result(
     entity: &str,
     id: &str,
     value: &TensorData,
+    inline_limit: usize,
 ) -> Result<(), LibError> {
     let refused = |problem| {
         fail(text!("the result cannot be written in ${entity} ${id}: ${problem}", entity, id, problem = @problem))
@@ -168,12 +166,12 @@ fn write_result(
             declared = format!("{declared:?}")
         )));
     }
-    let bytes = value.data.len() * 8;
-    if bytes > INLINE_RESULT_BYTES {
+    let bytes = std::mem::size_of_val(value.data.as_slice());
+    if bytes > inline_limit {
         return Err(refused(text!(
             "${bytes} bytes beyond ${limit}",
             bytes,
-            limit = INLINE_RESULT_BYTES
+            limit = inline_limit
         )));
     }
     let kind = kind_of(entity);

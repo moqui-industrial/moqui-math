@@ -1,15 +1,13 @@
-//! A definition taken from the database (Language.md 11.4): what a model needs of it, read from the records of a
-//! model made of it. The ids of the records are free (11.5): what a record is follows from its fields and links.
+//! Rebuild a definition directly from its owned records.
 
 use super::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// A definition as the database has it: the closure (Language.md 11.2) of one of its models.
+/// A definition and its closure.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct StoredDefinition {
     pub def: String,
-    pub model: String,
     /// Each record, as its entity and its fields.
     pub records: Vec<(String, BTreeMap<String, String>)>,
 }
@@ -30,21 +28,6 @@ fn int(a: &Fields, field: &str) -> Option<i64> {
     get(a, field).and_then(|v| v.parse::<f64>().ok()).map(|v| v as i64)
 }
 
-/// The purposes of the links to what a model gives besides its values.
-const OF_MODEL: [&str; 3] = ["MmdpIndexSet", "MmdpInitialCondition", "MmdpAlgebraicVars"];
-
-/// The fields of a `MathModelData` that name its object.
-const LINKED: [&str; 8] = [
-    "vectorId",
-    "matrixId",
-    "tensorId",
-    "transformationId",
-    "approximatedFunctionId",
-    "graphVertexId",
-    "graphEdgeId",
-    "meshKCellId",
-];
-
 impl<'a> Reader<'a> {
     fn all(&self, entity: &str) -> impl Iterator<Item = &'a Fields> + use<'a> {
         let entity = entity.to_string();
@@ -60,42 +43,6 @@ impl<'a> Reader<'a> {
 
     fn one(&self, entity: &str, field: &str, id: &str) -> Option<&'a Fields> {
         self.all(entity).find(|a| get(a, field) == Some(id))
-    }
-
-    fn links(&self, model: &str) -> Vec<&'a Fields> {
-        self.of("moqui.math.MathModelData", "mathModelId", model, "sequenceNum")
-    }
-
-    /// The records of the model alone, as (field, id): its arrays, its sets with their groups, its start.
-    fn of_model(&self, model: &str) -> HashSet<(&'static str, String)> {
-        let mut out = HashSet::new();
-        for (entity, id, parent) in [
-            ("moqui.math.Vector", "vectorId", "parentVectorId"),
-            ("moqui.math.Matrix", "matrixId", "parentMatrixId"),
-            ("moqui.math.Tensor", "tensorId", "parentTensorId"),
-        ] {
-            let copies = self.all(entity).filter(|a| get(a, parent).is_some());
-            out.extend(copies.filter_map(|a| Some((id, get(a, id)?.to_string()))));
-        }
-        for l in self.links(model) {
-            if get(l, "purposeEnumId").is_some_and(|p| OF_MODEL.contains(&p))
-                && let Some(v) = get(l, "vectorId")
-            {
-                out.insert(("vectorId", v.to_string()));
-                let group = self.one("moqui.math.Vector", "vectorId", v).and_then(|a| get(a, "vectorSpaceEnumId"));
-                let group = group.and_then(|g| self.one("moqui.basic.Enumeration", "enumId", g));
-                if let Some(g) = group.filter(|g| get(g, "enumTypeId") == Some("EnumGroup")) {
-                    out.insert(("enumId", g["enumId"].clone()));
-                }
-            }
-        }
-        let elements: Vec<String> = self
-            .all("moqui.math.TensorElement")
-            .filter(|a| get(a, "tensorId").is_some_and(|t| out.contains(&("tensorId", t.to_string()))))
-            .filter_map(|a| get(a, "tensorElementId").map(str::to_string))
-            .collect();
-        out.extend(elements.into_iter().map(|e| ("tensorElementId", e)));
-        out
     }
 
     fn shape(&self, tensor: &str) -> Vec<Dim> {
@@ -149,40 +96,18 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// The definition of `stored` and its records, those of the model it is read from left out.
 pub(super) fn read(stored: &StoredDefinition) -> (DefInfo, Vec<IrRecord>) {
-    let r = Reader { records: &stored.records };
-    let own = r.of_model(&stored.model);
-    let is_own = |field: &'static str, a: &Fields| get(a, field).is_some_and(|v| own.contains(&(field, v.to_string())));
     let mut info = DefInfo { id: stored.def.clone(), ..Default::default() };
-
-    let kept = |entity: &str, a: &Fields| match entity {
-        "moqui.math.MathModel" | "moqui.math.MathModelData" => false,
-        "moqui.math.Parameter" | "moqui.math.MeshGroup" => get(a, "mathModelId").is_none(),
-        "moqui.math.Vector" | "moqui.math.VectorComponent" | "moqui.math.VectorContent" => !is_own("vectorId", a),
-        "moqui.math.Matrix" | "moqui.math.MatrixComponent" | "moqui.math.MatrixContent" => !is_own("matrixId", a),
-        "moqui.math.Tensor" | "moqui.math.TensorAxis" | "moqui.math.TensorElement" | "moqui.math.TensorContent" => {
-            !is_own("tensorId", a)
-        }
-        "moqui.math.TensorElementIndex" => !is_own("tensorElementId", a),
-        "moqui.basic.Enumeration" => !is_own("enumId", a),
-        "moqui.basic.EnumGroupMember" => !get(a, "enumGroupEnumId").is_some_and(|g| own.contains(&("enumId", g.to_string()))),
-        _ => true,
-    };
-    let records: Vec<(String, Fields)> = stored.records.iter().filter(|(e, a)| kept(e, a)).cloned().collect();
+    let records = stored.records.clone();
     let d = Reader { records: &records };
-
-    // the sets first, in the order the model has them: they give the other shapes their members
-    let mut sets: Vec<&str> = Vec::new();
-    for l in r.links(&stored.model) {
-        if get(l, "purposeEnumId") == Some("MmdpIndexSet") {
-            let of = |entity, field| get(l, field).and_then(|v| r.one(entity, field, v));
-            let vector = of("moqui.math.Vector", "vectorId").and_then(|v| get(v, "symbol"));
-            let parent = of("moqui.math.Tensor", "tensorId").and_then(|t| get(t, "parentTensorId"));
-            let tensor = parent.and_then(|p| d.one("moqui.math.Tensor", "tensorId", p)).and_then(|t| get(t, "symbol"));
-            sets.extend(vector.or(tensor));
+    let links = d.of("moqui.math.MathModelData", "mathModelDefId", &stored.def, "sequenceNum");
+    let sets: Vec<&str> = links.iter().filter_map(|l| {
+        if let Some(id) = get(l, "indexEnumTypeId") {
+            return get(d.one("moqui.basic.EnumerationType", "enumTypeId", id)?, "description");
         }
-    }
+        let t = d.one("moqui.math.Tensor", "tensorId", get(l, "tensorId")?)?;
+        if get(t, "purposeEnumId") == Some("TpTupleSet") { get(t, "symbol") } else { None }
+    }).collect();
     let mut syms: Vec<(String, Sym)> = Vec::new();
     for t in d.all("moqui.basic.EnumerationType") {
         let (Some(id), Some(name)) = (get(t, "enumTypeId"), get(t, "description")) else { continue };
@@ -268,15 +193,10 @@ pub(super) fn read(stored: &StoredDefinition) -> (DefInfo, Vec<IrRecord>) {
     }
 
     let name_of = |id: &str| info.order.iter().find(|n| info.syms[*n].id == id).cloned();
-    for l in r.links(&stored.model) {
-        let target = LINKED.iter().find_map(|f| get(l, f).map(|v| (*f, v)));
-        let purpose = get(l, "purposeEnumId");
-        if target.is_some_and(|(f, v)| own.contains(&(f, v.to_string()))) {
-            continue;
-        }
-        match (purpose, target) {
-            (Some("MmdpDecisionVars"), Some(("vectorId", v))) => info.unknowns = d.components(v),
-            (None, Some(("transformationId", t))) => {
+    for l in links {
+        match (get(l, "purposeEnumId"), get(l, "vectorId"), get(l, "transformationId")) {
+            (Some("MmdpDecisionVars"), Some(v), _) => info.unknowns = d.components(v),
+            (None, _, Some(t)) => {
                 if let Some((base, order)) = d.derivative_of(t)
                     && let Some(base) = name_of(base)
                 {
@@ -289,14 +209,6 @@ pub(super) fn read(stored: &StoredDefinition) -> (DefInfo, Vec<IrRecord>) {
             }
             _ => {}
         }
-        info.links.push(Link {
-            data_type: get(l, "dataTypeEnumId").map(str::to_string),
-            purpose: purpose.map(str::to_string),
-            field: target.map_or("", |(f, _)| f),
-            id: target.map(|(_, v)| v.to_string()),
-            uom: get(l, "uomId").map(str::to_string),
-            mesh_group: get(l, "meshGroupId").map(str::to_string),
-        });
     }
 
     let records = records

@@ -232,7 +232,7 @@ fn marked_letter(ch: char) -> Option<(char, &'static str)> {
 
 /// Enforces Moqui's 40-character `id` limit deterministically.
 pub fn fit_moqui_id(full_id: &str) -> String {
-    if full_id.len() <= 40 {
+    if full_id.chars().count() <= MAX_ID {
         return full_id.to_string();
     }
     let mut hasher = Sha256::new();
@@ -243,26 +243,11 @@ pub fn fit_moqui_id(full_id: &str) -> String {
     format!("{prefix}_{hex8}")
 }
 
-/// The longest name of a definition: the fitted ids of its symbols keep `<name>_` (Language.md 11.2, `M023`).
-pub const MAX_DEFINITION_NAME: usize = 30;
+/// The characters of a Moqui `id`.
+const MAX_ID: usize = 40;
 
-/// The ids a constant or parameter of definition `def_id` with alias `alias` can have (Language.md 11.2): the plain
-/// one and, for a member of a family `x⁽k⁾`, the family's one.
-pub fn own_parameter_ids(def_id: &str, alias: &str) -> Vec<String> {
-    let mut ids = vec![fit_moqui_id(&format!("{def_id}_{}", transliterate_ascii(alias)))];
-    if let Some(open) = alias.find('⁽')
-        && alias.ends_with('⁾')
-    {
-        let base = &alias[..open];
-        let inner = &alias[open + '⁽'.len_utf8()..alias.len() - '⁾'.len_utf8()];
-        ids.push(fit_moqui_id(&format!(
-            "{def_id}_{}_{}",
-            transliterate_ascii(base),
-            transliterate_ascii(inner)
-        )));
-    }
-    ids
-}
+/// The longest name of a definition, which is its id (Language.md 11.2, `M023`).
+pub const MAX_DEFINITION_NAME: usize = MAX_ID;
 
 /// Tracks generated IDs to detect hash/truncation collisions (`M015`).
 #[derive(Debug, Default)]

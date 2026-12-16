@@ -12,8 +12,8 @@
      Each set of the model is reached from it through a Vector of the space ℝ^J, without components, dimension |J|,
      vectorSpaceEnumId the group, linked by MathModelData purpose MmdpIndexSet (S3).
 
-     Order of MathModelData: the model's sets, then declarations (inputs), then the optimization records of
-     section 8.5, then the values given by where. The where on c, u, a, b sets every element, so they are TctDense
+     Definition links hold declarations and optimization records. Instance links hold sets and values.
+     The where on c, u, a, b sets every element, so they are TctDense
      elements of new tensors whose parentTensorId is the declared one (row-major linearIndex, indicesJson 0-based);
      their axes have the model's sizes and point at the model's groups.
 -->
@@ -112,19 +112,22 @@
     <moqui.math.TensorElement tensorElementId="production_plan_b_1" tensorId="production_plan_b" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="80"/>
 
     <!-- the model's links: its sets (S3), then as before -->
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="ProductionPlanning_DefData_1" mathModelDefId="ProductionPlanning" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ProductionPlanning_c"/>
+    <moqui.math.MathModelData mathModelDataId="ProductionPlanning_DefData_2" mathModelDefId="ProductionPlanning" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ProductionPlanning_u"/>
+    <moqui.math.MathModelData mathModelDataId="ProductionPlanning_DefData_3" mathModelDefId="ProductionPlanning" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ProductionPlanning_a"/>
+    <moqui.math.MathModelData mathModelDataId="ProductionPlanning_DefData_4" mathModelDefId="ProductionPlanning" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ProductionPlanning_b"/>
+    <moqui.math.MathModelData mathModelDataId="ProductionPlanning_DefData_5" mathModelDefId="ProductionPlanning" sequenceNum="5" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="ProductionPlanning_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="ProductionPlanning_DefData_6" mathModelDefId="ProductionPlanning" sequenceNum="6" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="ProductionPlanning_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="ProductionPlanning_DefData_7" mathModelDefId="ProductionPlanning" sequenceNum="7" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpVarBounds" transformationId="ProductionPlanning_x_bounds"/>
+    <moqui.math.MathModelData mathModelDataId="ProductionPlanning_DefData_8" mathModelDefId="ProductionPlanning" sequenceNum="8" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="ProductionPlanning_objective"/>
+    <moqui.math.MathModelData mathModelDataId="ProductionPlanning_DefData_9" mathModelDefId="ProductionPlanning" sequenceNum="9" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="ProductionPlanning_capacity"/>
+    <moqui.math.MathModelData mathModelDataId="ProductionPlanning_DefData_10" mathModelDefId="ProductionPlanning" sequenceNum="10" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="ProductionPlanning_J"/>
+    <moqui.math.MathModelData mathModelDataId="ProductionPlanning_DefData_11" mathModelDefId="ProductionPlanning" sequenceNum="11" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="ProductionPlanning_I"/>
     <moqui.math.MathModelData mathModelDataId="production_plan_Data_1" mathModelId="production_plan" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="production_plan_J"/>
     <moqui.math.MathModelData mathModelDataId="production_plan_Data_2" mathModelId="production_plan" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="production_plan_I"/>
-    <moqui.math.MathModelData mathModelDataId="production_plan_Data_3" mathModelId="production_plan" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ProductionPlanning_c"/>
-    <moqui.math.MathModelData mathModelDataId="production_plan_Data_4" mathModelId="production_plan" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ProductionPlanning_u"/>
-    <moqui.math.MathModelData mathModelDataId="production_plan_Data_5" mathModelId="production_plan" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ProductionPlanning_a"/>
-    <moqui.math.MathModelData mathModelDataId="production_plan_Data_6" mathModelId="production_plan" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ProductionPlanning_b"/>
-    <moqui.math.MathModelData mathModelDataId="production_plan_Data_7" mathModelId="production_plan" sequenceNum="7" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="ProductionPlanning_DecisionVars"/>
-    <moqui.math.MathModelData mathModelDataId="production_plan_Data_8" mathModelId="production_plan" sequenceNum="8" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="ProductionPlanning_VarBounds"/>
-    <moqui.math.MathModelData mathModelDataId="production_plan_Data_9" mathModelId="production_plan" sequenceNum="9" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpVarBounds" transformationId="ProductionPlanning_x_bounds"/>
-    <moqui.math.MathModelData mathModelDataId="production_plan_Data_10" mathModelId="production_plan" sequenceNum="10" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="ProductionPlanning_objective"/>
-    <moqui.math.MathModelData mathModelDataId="production_plan_Data_11" mathModelId="production_plan" sequenceNum="11" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="ProductionPlanning_capacity"/>
-    <moqui.math.MathModelData mathModelDataId="production_plan_Data_12" mathModelId="production_plan" sequenceNum="12" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="production_plan_c"/>
-    <moqui.math.MathModelData mathModelDataId="production_plan_Data_13" mathModelId="production_plan" sequenceNum="13" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="production_plan_u"/>
-    <moqui.math.MathModelData mathModelDataId="production_plan_Data_14" mathModelId="production_plan" sequenceNum="14" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="production_plan_a"/>
-    <moqui.math.MathModelData mathModelDataId="production_plan_Data_15" mathModelId="production_plan" sequenceNum="15" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="production_plan_b"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_3" mathModelId="production_plan" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="production_plan_c"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_4" mathModelId="production_plan" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="production_plan_u"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_5" mathModelId="production_plan" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="production_plan_a"/>
+    <moqui.math.MathModelData mathModelDataId="production_plan_Data_6" mathModelId="production_plan" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="production_plan_b"/>
 </entity-facade-xml>

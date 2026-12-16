@@ -34,10 +34,17 @@ pub struct SeedVocabulary {
     /// parameterDefId -> ParamDef
     param_defs_by_id: HashMap<String, ParamDef>,
     /// The component's `<method-engine>` table (`MoquiConf.xml`): solving method -> engine
+    default_method: Option<String>,
     method_engines: HashMap<String, String>,
 }
 
 impl SeedVocabulary {
+    /// Apply the same effective dispatch table used by the running server.
+    pub fn configure_methods(&mut self, default: &str, table: &[(String,String)]) {
+        self.default_method = Some(default.to_string());
+        self.method_engines = table.iter().rev().cloned().collect();
+    }
+
     /// Loads all XML entity seed-data and `data/*.xml` from a `moqui-math` component directory.
     pub fn load_from_component_dir(component_dir: &Path) -> Result<Self, String> {
         let mut vocab = Self::default();
@@ -274,6 +281,7 @@ impl SeedVocabulary {
                         "moqui.basic.EnumGroupMember" => self.ingest_enum_group_member(&attrs),
                         "moqui.math.ParameterDef" => self.ingest_param_def(&attrs),
                         "moqui.basic.Uom" => self.ingest_uom(&attrs),
+                        "moqui-math" => self.default_method = attrs.get("default-method").cloned(),
                         "method-engine" => {
                             if let (Some(m), Some(e)) = (attrs.get("method"), attrs.get("engine")) {
                                 self.method_engines.insert(m.clone(), e.clone());
@@ -481,6 +489,10 @@ impl Vocabulary for SeedVocabulary {
 
     fn parameter_def(&self, parameter_def_id: &str) -> Option<&ParamDef> {
         self.param_defs_by_id.get(parameter_def_id)
+    }
+
+    fn default_method(&self) -> Option<&str> {
+        self.default_method.as_deref()
     }
 
     fn engine_of_method(&self, method: &str) -> Option<&str> {

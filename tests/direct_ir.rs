@@ -46,10 +46,10 @@ fn the_records_of_every_corpus_model_give_the_ir_of_its_xml() {
 
 /// The definition of `ir`'s model `model`, as the server reads it from the database (Language.md 11.4).
 fn stored(ir: &MathIr, model: &str) -> StoredDefinition {
-    let closure = math_ir::closure::closure(model, ir, &math_lang::ids::own_parameter_ids).unwrap().unwrap();
-    let def = closure.math_model_def_id.clone().unwrap();
+    let def = ir.entities["moqui.math.MathModel"][model]["mathModelDefId"].clone();
+    let closure = math_ir::closure::definition_closure(&def, ir).unwrap().unwrap();
     let records = closure.entities.into_iter().flat_map(|(e, m)| m.into_values().map(move |a| (e.clone(), a))).collect();
-    StoredDefinition { def, model: model.to_string(), records }
+    StoredDefinition { def, records }
 }
 
 /// The records of a text whose definitions come from the database, with those of the definitions, as one IR.
@@ -152,4 +152,25 @@ fn another_model_stands_on_a_definition_of_the_database() {
     assert!(free.xml.contains("parentTensorId=\"Free.c\""), "{}", free.xml);
     // without the definition the model stands on nothing
     assert!(translate(model, "plant_b.math", &vocab, &Options::default()).is_err());
+}
+
+#[test]
+fn the_first_instance_needs_only_definition_records() {
+    let vocab = SeedVocabulary::load_from_component_dir(component()).unwrap();
+    let text = std::fs::read_to_string(component().join("test/math/production_plan.math")).unwrap();
+    let (definition, rest) = text.split_once("model production_plan").unwrap();
+    let tr = translate(definition, "definition.math", &vocab, &Options::default()).unwrap();
+    assert!(tr.models.is_empty());
+    let ir = direct(&tr.records);
+    let id = "ProductionPlanning";
+    let c = math_ir::closure::definition_closure(id, &ir).unwrap().unwrap();
+    assert_eq!(c.entities, ir.entities);
+    let records = c.entities.into_iter().flat_map(|(e, m)| m.into_values().map(move |a| (e.clone(),a))).collect();
+    let options = Options { stored: vec![StoredDefinition { def:id.into(),records }], ..Default::default() };
+    for name in ["z_first","a_second"] {
+        let model = format!("model {name}{rest}");
+        let got = translate(&model,"model.math",&vocab,&options).unwrap();
+        let whole = translate(&format!("{definition}{model}"),"both.math",&vocab,&Options::default()).unwrap();
+        assert_eq!(both(&got).entities,direct(&whole.records).entities);
+    }
 }

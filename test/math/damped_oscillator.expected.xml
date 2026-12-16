@@ -81,14 +81,18 @@
 
     <!-- model oscillator_response ≔ DampedOscillator where ζ = 0.12, ωₙ = 4 rad/s, A = 1 m -->
     <moqui.math.MathModel mathModelId="oscillator_response" mathModelDefId="DampedOscillator"/>
-    <moqui.math.MathModelData mathModelDataId="oscillator_response_Data_1" mathModelId="oscillator_response" sequenceNum="1"
-        dataTypeEnumId="MmdtTransformation" transformationId="DampedOscillator_omega_d"/>
-    <moqui.math.MathModelData mathModelDataId="oscillator_response_Data_2" mathModelId="oscillator_response" sequenceNum="2"
-        dataTypeEnumId="MmdtTransformation" transformationId="DampedOscillator_x"/>
     <moqui.math.Parameter parameterId="oscillator_response.zeta" parameterDefId="DampedOscillator_zeta" parameterAlias="ζ"
         mathModelId="oscillator_response" numericValue="0.12"/>
     <moqui.math.Parameter parameterId="oscillator_response.omega_n" parameterDefId="DampedOscillator_omega_n" parameterAlias="ωₙ"
         mathModelId="oscillator_response" numericValue="4" parameterUomId="ANGVEL_rad_s"/>
     <moqui.math.Parameter parameterId="oscillator_response.A" parameterDefId="DampedOscillator_A" parameterAlias="A"
         mathModelId="oscillator_response" numericValue="1" parameterUomId="LEN_m"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="DampedOscillator_DefData_1" mathModelDefId="DampedOscillator" sequenceNum="1" dataTypeEnumId="MmdtTransformation" transformationId="DampedOscillator_omega_d"/>
+    <moqui.math.MathModelData mathModelDataId="DampedOscillator_DefData_2" mathModelDefId="DampedOscillator" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="DampedOscillator_x"/>
+    <moqui.math.MathModelData mathModelDataId="DampedOscillator_DefData_3" mathModelDefId="DampedOscillator" sequenceNum="3" dataTypeEnumId="MmdtParameter" parameterId="DampedOscillator_zeta"/>
+    <moqui.math.MathModelData mathModelDataId="DampedOscillator_DefData_4" mathModelDefId="DampedOscillator" sequenceNum="4" dataTypeEnumId="MmdtParameter" parameterId="DampedOscillator_omega_n"/>
+    <moqui.math.MathModelData mathModelDataId="DampedOscillator_DefData_5" mathModelDefId="DampedOscillator" sequenceNum="5" dataTypeEnumId="MmdtParameter" parameterId="DampedOscillator_A"/>
+    <moqui.math.MathModelData mathModelDataId="DampedOscillator_DefData_6" mathModelDefId="DampedOscillator" sequenceNum="6" dataTypeEnumId="MmdtParameter" parameterId="DampedOscillator_t"/>
+    <moqui.math.MathModelData mathModelDataId="DampedOscillator_DefData_7" mathModelDefId="DampedOscillator" sequenceNum="7" dataTypeEnumId="MmdtParameter" parameterId="DampedOscillator_omega_d"/>
 </entity-facade-xml>

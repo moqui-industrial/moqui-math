@@ -73,6 +73,9 @@ pub trait Vocabulary {
     fn parameter_def(&self, _parameter_def_id: &str) -> Option<&ParamDef> {
         None
     }
+    fn default_method(&self) -> Option<&str> {
+        None
+    }
     /// The engine of a solving method in the component's `<method-engine>` table.
     fn engine_of_method(&self, _method: &str) -> Option<&str> {
         None

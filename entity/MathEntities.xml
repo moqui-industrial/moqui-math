@@ -1677,40 +1677,13 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- ========== Approximated Function ========== -->
     <!-- Core entities for modeling every approximated or numerical functions. -->
-    <!-- NOTE:
-        Distinction between theoretical mathematical functions and their real-world, often numerical, approximations:
-
-        * Analytical Function (or Pure Math Function):
-            * Exact and Formal: Defined by a precise mathematical rule, formula, or relationship (e.g., $f(x) = x^2$, $g(x) = \sin(x)$, $\frac{dy}{dx} = -ky$).
-            * Infinite Precision: Assumes an idealized continuum of real or complex numbers, where values can be specified with infinite precision.
-              Every input maps to a unique, exact output. It model a perfect gearing.
-
-        * Approximated Function (e.g.: Numerical Function):
-            * Discrete and Algorithmic: Defined by a computational algorithm or a set of discrete data points (e.g., a lookup table, a series expansion truncated after a certain number of terms, a finite difference scheme for a derivative).
-            * Finite Precision: Operates on finite-precision numbers (e.g., floating-point numbers in a computer), leading to rounding errors and limitations in representing continuous values.
-            * Concrete and Practical: Designed to be implementable and computable on real-world hardware (Device Model).
-            * Context-Dependent Accuracy: Its accuracy is limited by the approximation method, the number of steps, the precision of the underlying data, and the computational resources available.
-              The "true" function is only approached, not perfectly replicated.
-
-        Associative Aspect and Computational Limitations
-        An approximated function, like a numerical function, is able to model the numerical or computational aspect of pure analytical function but not the associative one.
-        The "associative aspect" (and other fundamental algebraic properties like commutativity and distributivity) is a property of the mathematical operations themselves
-        on ideal number systems (like real numbers). When you translate these operations into floating-point arithmetic, these properties can be subtly broken.
-        For instance, if you're summing a large series of numbers, the order of summation can actually affect the final result due to the way rounding errors accumulate.
-        This is a direct violation of associativity.
-        The opposite is true, a pure analytical function can model the associative aspect of the transformation, but can't be usually calculated in the real world without approximation.
-        The transformation it describes is inherently associative (if the underlying operations are associative).
-        However, the moment you need to get a concrete numerical value from a complex pure analytical function (e.g., $\int_0^1 e^{-x^2} dx$ or the value of $\pi$ to 100 decimal places),
-        you almost invariably enter the realm of approximation.
-        In essence:
-            * Pure Analytical Function: Focuses on the "ideal and exact relationship" between inputs and outputs, and the inherent properties of those relationships. It's about conceptual truth.
-            * Real Approximated Function: Focuses on the "practical computation" of results, aiming for a sufficiently accurate representation within the constraints of real-world computing resources. It's about computational utility.
-
-        The entities ApproximatedFunction and Transformation bridges this gap.
-    -->
+    <!-- Transformation and its ordered operands define a rule and its formal variables.
+         ApproximatedFunction stores numerical observations or an approximation of such a rule.
+         A taught trajectory may have no modeledTransformationId. A point may be scalar, vector
+         or matrix valued (e.g. a homogeneous pose). Order along the curve does not imply a
+         uniform sampling interval. A derivative series can have its own grid and interpolation. -->
     <entity entity-name="ApproximatedFunction" package="moqui.math" use="configuration" cache="true" enable-audit-log="true" short-alias="approxFunctions">
-        <description>An approximated numerical function. It model the numerical or computable aspect of a function.
-            The associative/ideal aspect of a pure analytical function is modeled with the Transformation entity.</description>
+        <description>A numerical function represented by measured or computed values.</description>
         <field name="approximatedFunctionId" type="id" is-pk="true"/>
         <!-- For a trajectory, the path type define the mathematical shape of the motion's path, that is the mathematical form of the trajectory function r(t). 
              Essentially, trajectory types describe the shape or functional form of the path taken through space as time varies. -->
@@ -1725,6 +1698,11 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="parametrizationDegree" type="number-integer">
             <description>The number of independent parameters the path is defined over (e.g., 1 for time, 2 for surface u,v).</description></field>
         <field name="dataStorageEnumId" type="id" not-null="true"/>
+        <!-- For sampled curves use the original curve as parent and absolute order (speed 1, acceleration 2, jerk 3).
+             The tensor, when present, stores the entire series. Symbolic differentiation belongs to Transformation. -->
+        <field name="parentFunctionId" type="id"/>
+        <field name="approximatedFunctionTypeEnumId" type="id"/>
+        <field name="derivativeOrder" type="number-integer"/>
         <field name="sampleTensorId" type="id"/>
         <field name="modeledTransformationId" type="id">
             <description>Transformation approximated by this function (optional).
@@ -1740,6 +1718,10 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="fromDate" type="date-time"/>
         <field name="thruDate" type="date-time"/>
 
+        <relationship type="one" title="Parent" related="moqui.math.ApproximatedFunction" short-alias="parentFunction">
+            <key-map field-name="parentFunctionId" related="approximatedFunctionId"/></relationship>
+        <relationship type="one" title="ApproximatedFunctionType" related="moqui.basic.Enumeration" short-alias="functionType">
+            <key-map field-name="approximatedFunctionTypeEnumId" related="enumId"/></relationship>
         <relationship type="one" title="ApproxFuncInterpolation" related="moqui.basic.Enumeration" short-alias="interpolation">
             <key-map field-name="interpolationEnumId"/></relationship>
         <relationship type="one" title="ApproxFuncPurpose" related="moqui.basic.Enumeration" short-alias="purpose">
@@ -1758,6 +1740,10 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="approximatedFunctionId"/></relationship>
         <relationship type="one-nofk" related="moqui.math.ParametricPath" short-alias="parametricPath" mutable="true"/>
         <seed-data>
+            <moqui.basic.EnumerationType enumTypeId="ApproximatedFunctionType" description="Origin of a sampled curve"/>
+            <moqui.basic.Enumeration enumTypeId="ApproximatedFunctionType" enumId="AftSampled" description="Original sampled curve"/>
+            <moqui.basic.Enumeration enumTypeId="ApproximatedFunctionType" enumId="AftNumericalDerivative" description="Numerically differentiated curve"/>
+            <moqui.basic.Enumeration enumTypeId="ApproximatedFunctionType" enumId="AftMeasuredDerivative" description="Independently measured derivative curve"/>
             <!-- Approximated Function Interpolation -->
             <moqui.basic.EnumerationType description="Approximated Function Interpolation" enumTypeId="ApproxFuncInterpolation"/>
             <!-- Point-to-Point Path -->
@@ -1832,7 +1818,7 @@ along with this software (see the LICENSE.md file). If not, see
         </seed-data>
     </entity>
     <entity entity-name="ApproximatedFunctionSample" package="moqui.math" use="configuration" cache="true">
-        <description>An approximated function sample defined in an abstract vector space.</description>
+        <description>One empirical or numerical observation, never a symbolic expression. Choose one scalar, vector or matrix value.</description>
         <field name="approximatedFunctionId" type="id" is-pk="true"/>
         <field name="approximatedFunctionSampleId" type="id" is-pk="true"/>
         <field name="sampleTypeEnumId" type="id">
@@ -1847,7 +1833,7 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="sequenceNum" type="number-integer" not-null="true">
             <description>Sequence number that expresses the order of the sample along the approximated function.</description></field>
 
-        <!-- Sample's representation in the vector space by referencing a vector. -->      
+        <field name="sampleParameterId" type="id"/>
         <field name="sampleVectorId" type="id">
             <description>Vector representing this sample in the vector space.
                 It could be a mixed quantities vector. 
@@ -1860,6 +1846,10 @@ along with this software (see the LICENSE.md file). If not, see
         <relationship type="one" related="moqui.math.ApproximatedFunction" short-alias="approxFunc"/>
         <relationship type="one" title="ApproximatedFunctionSampleType" related="moqui.basic.Enumeration" short-alias="type">
             <key-map field-name="sampleTypeEnumId"/></relationship>
+        <relationship type="one" related="moqui.math.Parameter" short-alias="sampleParameter">
+            <key-map field-name="sampleParameterId" related="parameterId"/></relationship>
+        <relationship type="one" related="moqui.math.Matrix" short-alias="sampleMatrix">
+            <key-map field-name="sampleMatrixId" related="matrixId"/></relationship>
         <relationship type="one" related="moqui.math.Vector" short-alias="sampleVector">
             <key-map field-name="sampleVectorId" related="vectorId"/></relationship>
         <relationship type="many" related="moqui.math.ApproximatedFunctionDerivative" short-alias="derivatives">
@@ -1889,13 +1879,13 @@ along with this software (see the LICENSE.md file). If not, see
         </seed-data>
     </entity>
     <entity entity-name="ApproximatedFunctionDerivative" package="moqui.math" use="configuration" cache="true">
-        <description>First/higher-order derivatives as linear maps (Jacobian/Hessian/etc.).</description>
+        <description>Legacy point observations only. Never used for symbolic differentiation. Store new derivative series as linked ApproximatedFunction records.</description>
         <field name="approximatedFunctionDerivativeId" type="id" is-pk="true"/>
         <field name="approximatedFunctionId" type="id" not-null="true"/>
         <field name="approximatedFunctionSampleId" type="id" not-null="true"/>
         <field name="purposeEnumId" type="id">
             <description>Specifies the semantic meaning of this derivative (e.g., tangent matrix, acceleration Hessian, curvature Tensor).
-                All derivatives here are treated as linear maps, not as vector values.</description>
+                Measured values may also be vectors.</description>
         </field>
         <field name="derivativeOrder" type="number-integer">
             <description>The mathematical order of the derivative (1 = first derivative, 2 = second derivative, etc.).</description></field>
@@ -1992,6 +1982,8 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="domainEnumId"/></relationship>
         <relationship type="one" title="ReleaseStatus" related="moqui.basic.StatusItem" short-alias="status">
             <key-map field-name="releaseStatusId" related="statusId"/></relationship>
+        <relationship type="many" related="moqui.math.MathModelData" short-alias="data">
+            <key-map field-name="mathModelDefId"/></relationship>
         <relationship type="many" related="moqui.math.MathModel" short-alias="models">
             <key-map field-name="mathModelDefId"/></relationship>
         <seed-data>
@@ -2440,15 +2432,17 @@ along with this software (see the LICENSE.md file). If not, see
     </entity>
     <!-- Math Model Data -->
     <entity entity-name="MathModelData" package="moqui.math" use="nontransactional" cache="never">
-        <description>A snowflake table for connecting mathematical objects to the model.</description>
+        <description>Exactly one owner: a reusable definition or a model instance. Generated results belong to instances only.</description>
         <field name="mathModelDataId" type="id" is-pk="true"/>
-        <field name="mathModelId" type="id" not-null="true"/>
+        <field name="mathModelId" type="id"/>
+        <field name="mathModelDefId" type="id"/>
+        <field name="indexEnumTypeId" type="id"/>
         <field name="dataTypeEnumId" type="id"/>
         <field name="purposeEnumId" type="id"/>
         <field name="generatedByRunId" type="id">
             <description>Which run generated or last overwrote this record.</description></field>
         <field name="parameterId" type="id">
-            <description>A number: the scalar result of a run (MmdtParameter).</description></field>
+            <description>Scalar declaration, value or result (MmdtParameter).</description></field>
         <field name="vectorId" type="id"/>
         <field name="matrixId" type="id"/>
         <field name="tensorId" type="id"/>
@@ -2464,6 +2458,9 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="uomId" type="id">
             <description>Physical units.</description></field>
 
+        <relationship type="one" related="moqui.math.MathModelDef" short-alias="definition"/>
+        <relationship type="one" related="moqui.basic.EnumerationType" short-alias="indexType">
+            <key-map field-name="indexEnumTypeId" related="enumTypeId"/></relationship>
         <relationship type="one" related="moqui.math.MathModel" short-alias="model"/>
         <relationship type="one" title="MathModelDataType" related="moqui.basic.Enumeration" short-alias="type">
             <key-map field-name="dataTypeEnumId"/></relationship>
@@ -2485,6 +2482,7 @@ along with this software (see the LICENSE.md file). If not, see
         <seed-data>
             <!-- Math Model Data Type -->
             <moqui.basic.EnumerationType description="Math Model Data Type" enumTypeId="MathModelDataType"/>
+            <moqui.basic.Enumeration description="Index type" enumId="MmdtIndexType" enumTypeId="MathModelDataType"/>
             <moqui.basic.Enumeration description="Parameter" enumId="MmdtParameter" enumTypeId="MathModelDataType"/>
             <moqui.basic.Enumeration description="Vector" enumId="MmdtVector" enumTypeId="MathModelDataType"/>
             <moqui.basic.Enumeration description="Matrix" enumId="MmdtMatrix" enumTypeId="MathModelDataType"/>

@@ -25,15 +25,15 @@ pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diag
     for item in &ast.items {
         match item {
             TopItem::Definition(def) => {
-                if def.name.len() > crate::ids::MAX_DEFINITION_NAME {
+                if def.name.chars().count() > crate::ids::MAX_DEFINITION_NAME {
                     diags.push(Diagnostic::new(
                         codes::DEFINITION_NAME_TOO_LONG,
                         file,
                         def.span,
                         text!(
-                            "definition name `${name}` too long (${length} characters, at most ${limit}): the ids of its constants would be cut before `${name}_`",
+                            "definition name `${name}` too long (${length} characters, at most ${limit}): exceeds the Moqui id width",
                             name = def.name,
-                            length = def.name.len(),
+                            length = def.name.chars().count(),
                             limit = crate::ids::MAX_DEFINITION_NAME
                         ),
                     ));

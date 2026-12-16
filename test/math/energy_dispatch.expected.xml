@@ -60,8 +60,11 @@
     <moqui.math.Vector vectorId="energy_dispatch_InitialPoint" name="Initial Point" dimension="2"/>
     <moqui.math.VectorComponent vectorComponentId="energy_dispatch_InitialPoint_0" vectorId="energy_dispatch_InitialPoint" dimensionIndex="0" componentTypeEnumId="VctCanonical" realValue="1"/>
     <moqui.math.VectorComponent vectorComponentId="energy_dispatch_InitialPoint_1" vectorId="energy_dispatch_InitialPoint" dimensionIndex="1" componentTypeEnumId="VctCanonical" realValue="1"/>
-    <moqui.math.MathModelData mathModelDataId="energy_dispatch_Data_1" mathModelId="energy_dispatch" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="QuadraticEnergyDispatch_DecisionVars"/>
-    <moqui.math.MathModelData mathModelDataId="energy_dispatch_Data_2" mathModelId="energy_dispatch" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="QuadraticEnergyDispatch_VarBounds"/>
-    <moqui.math.MathModelData mathModelDataId="energy_dispatch_Data_3" mathModelId="energy_dispatch" sequenceNum="3" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="QuadraticEnergyDispatch_objective"/>
-    <moqui.math.MathModelData mathModelDataId="energy_dispatch_Data_4" mathModelId="energy_dispatch" sequenceNum="4" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpInitialCondition" vectorId="energy_dispatch_InitialPoint"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="QuadraticEnergyDispatch_DefData_1" mathModelDefId="QuadraticEnergyDispatch" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="QuadraticEnergyDispatch_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="QuadraticEnergyDispatch_DefData_2" mathModelDefId="QuadraticEnergyDispatch" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="QuadraticEnergyDispatch_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="QuadraticEnergyDispatch_DefData_3" mathModelDefId="QuadraticEnergyDispatch" sequenceNum="3" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="QuadraticEnergyDispatch_objective"/>
+    <moqui.math.MathModelData mathModelDataId="QuadraticEnergyDispatch_DefData_4" mathModelDefId="QuadraticEnergyDispatch" sequenceNum="4" dataTypeEnumId="MmdtParameter" parameterId="QuadraticEnergyDispatch_p"/>
+    <moqui.math.MathModelData mathModelDataId="QuadraticEnergyDispatch_DefData_5" mathModelDefId="QuadraticEnergyDispatch" sequenceNum="5" dataTypeEnumId="MmdtParameter" parameterId="QuadraticEnergyDispatch_e"/>
+    <moqui.math.MathModelData mathModelDataId="energy_dispatch_Data_1" mathModelId="energy_dispatch" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpInitialCondition" vectorId="energy_dispatch_InitialPoint"/>
 </entity-facade-xml>

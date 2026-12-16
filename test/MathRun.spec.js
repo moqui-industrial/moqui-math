@@ -62,7 +62,7 @@ feature("matrix-product: C = A B with A from inputs, exact, recorded with persis
         run.runningTimeMillis >= 0
         run.messages.includes("engine MmsmFaer, method MmsmDirect")
         JSON.parse(run.parameters).engine == "MmsmFaer"
-        /^sha256:[0-9a-f]{64}$/.test(JSON.parse(run.parameters).modelHash)
+        Boolean(/^sha256:[0-9a-f]{64}$/.test(JSON.parse(run.parameters).modelHash))
         JSON.stringify(ev) == JSON.stringify(["MmetStart", "MmetCompleted"])
         data.length == 1
         data[0].mathModelId == "matrix_product"
@@ -277,18 +277,18 @@ feature("every run error E001–E006 reads <file>:<line>:<col>: Exxx: <message>,
         return { errs, stored }
     },
     then({ errs, stored }) {
-        /<inline>\.math:\d+:\d+: E001: set J has no members: give them in the where or in the inputs/.test(errs.E001)
-        /<inline>\.math:\d+:\d+: E002: set J is empty/.test(errs.E002)
-        /<inline>\.math:\d+:\d+: E003: c has 2 values but J has 3 members \(standard, premium, deluxe\)/.test(errs.E003)
-        /<inline>\.math:\d+:\d+: E004: c: premium is missing; premiun is not a member of J/.test(errs.E004)
-        /<inline>\.math:\d+:\d+: E005: x_\{premium\}: premium is not a member of J \(standard, deluxe\)/.test(errs.E005)
-        /<inline>\.math:\d+:\d+: E006: J: standard repeated/.test(errs.E006)
+        Boolean(/<inline>\.math:\d+:\d+: E001: set J has no members: give them in the where or in the inputs/.test(errs.E001))
+        Boolean(/<inline>\.math:\d+:\d+: E002: set J is empty/.test(errs.E002))
+        Boolean(/<inline>\.math:\d+:\d+: E003: c has 2 values but J has 3 members \(standard, premium, deluxe\)/.test(errs.E003))
+        Boolean(/<inline>\.math:\d+:\d+: E004: c: premium is missing; premiun is not a member of J/.test(errs.E004))
+        Boolean(/<inline>\.math:\d+:\d+: E005: x_\{premium\}: premium is not a member of J \(standard, deluxe\)/.test(errs.E005))
+        Boolean(/<inline>\.math:\d+:\d+: E006: J: standard repeated/.test(errs.E006))
         // E001, E003, E005 stop a recorded run (found while building the problem); E002, E004, E006 stop the
         // binding of the inputs, before the run exists
         Object.keys(stored).sort().join(",") == "E001,E003,E005"
         stored.E005.code == "E005"
         stored.E005.message == "x_{premium}: premium is not a member of J (standard, deluxe)"
-        /^<inline>\.math:\d+:\d+$/.test(stored.E005.at)
+        Boolean(/^<inline>\.math:\d+:\d+$/.test(stored.E005.at))
         stored.E001.code == "E001"
         stored.E003.code == "E003"
     }
@@ -351,5 +351,25 @@ feature("results that cannot be stored leave none of them, and the run closes as
         JSON.stringify(ev) == JSON.stringify(["MmetStart", "MmetDiverged"])
         data.length == 0
         tensors.length == 0
+    }
+})
+
+feature("the inline limit changes the representation of a boolean result and preserves its declared type", {
+    when() {
+        login("john.doe")
+        const run = bytes => withConf("moqui-math@inline-result-bytes", String(bytes), () =>
+            call("moqui.math.MathServices.run#MathModel",
+                { text: KINDS, persist: true, replace: true, inputs: { a: 3, v: [1, 2] }, outputs: ["b"] }))
+        const inline = run(16)
+        const file = run(8)
+        const result = JSON.parse(ec.entity.find("moqui.math.MathModelRun")
+            .condition("mathModelRunId", file.mathModelRunId).useCache(false).one().results)
+        const tensor = ec.entity.find("moqui.math.Tensor").condition("tensorId", result.b.tensorId).useCache(false).one()
+        return { inline, file, tensor }
+    },
+    then({ inline, file, tensor }) {
+        JSON.stringify(inline.results.b) == "[1,0]"
+        file.results.b.dtype == "bool"
+        tensor.dataTypeEnumId == "DtBool"
     }
 })

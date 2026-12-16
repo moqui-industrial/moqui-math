@@ -34,7 +34,10 @@
 
     <!-- model onnx_classifier ≔ OnnxClassifier solved by Onnx -->
     <moqui.math.MathModel mathModelId="onnx_classifier" mathModelDefId="OnnxClassifier" solvingMethodEnumId="MmsmOnnx"/>
-    <moqui.math.MathModelData mathModelDataId="onnx_classifier_Data_1" mathModelId="onnx_classifier" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="OnnxClassifier_x"/>
-    <moqui.math.MathModelData mathModelDataId="onnx_classifier_Data_2" mathModelId="onnx_classifier" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="OnnxClassifier_y"/>
-    <moqui.math.MathModelData mathModelDataId="onnx_classifier_Data_3" mathModelId="onnx_classifier" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="OnnxClassifier_y"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="OnnxClassifier_DefData_1" mathModelDefId="OnnxClassifier" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="OnnxClassifier_x"/>
+    <moqui.math.MathModelData mathModelDataId="OnnxClassifier_DefData_2" mathModelDefId="OnnxClassifier" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="OnnxClassifier_y"/>
+    <moqui.math.MathModelData mathModelDataId="OnnxClassifier_DefData_3" mathModelDefId="OnnxClassifier" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="OnnxClassifier_y"/>
+    <moqui.math.MathModelData mathModelDataId="OnnxClassifier_DefData_4" mathModelDefId="OnnxClassifier" sequenceNum="4" dataTypeEnumId="MmdtParameter" parameterId="OnnxClassifier_n"/>
+    <moqui.math.MathModelData mathModelDataId="OnnxClassifier_DefData_5" mathModelDefId="OnnxClassifier" sequenceNum="5" dataTypeEnumId="MmdtParameter" parameterId="OnnxClassifier_k"/>
 </entity-facade-xml>

@@ -30,11 +30,12 @@
 
     <!-- model feed_forward_layer ≔ NeuralNetworkLayer -->
     <moqui.math.MathModel mathModelId="feed_forward_layer" mathModelDefId="NeuralNetworkLayer"/>
-    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_1" mathModelId="feed_forward_layer" sequenceNum="1" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NeuralNetworkLayer_x"/>
-    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_2" mathModelId="feed_forward_layer" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NeuralNetworkLayer_W"/>
-    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_3" mathModelId="feed_forward_layer" sequenceNum="3" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NeuralNetworkLayer_b"/>
-    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_4" mathModelId="feed_forward_layer" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="NeuralNetworkLayer_h"/>
-    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_5" mathModelId="feed_forward_layer" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="NeuralNetworkLayer_h"/>
-    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_6" mathModelId="feed_forward_layer" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="NeuralNetworkLayer_y"/>
-    <moqui.math.MathModelData mathModelDataId="feed_forward_layer_Data_7" mathModelId="feed_forward_layer" sequenceNum="7" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="NeuralNetworkLayer_y"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="NeuralNetworkLayer_DefData_1" mathModelDefId="NeuralNetworkLayer" sequenceNum="1" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NeuralNetworkLayer_x"/>
+    <moqui.math.MathModelData mathModelDataId="NeuralNetworkLayer_DefData_2" mathModelDefId="NeuralNetworkLayer" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="NeuralNetworkLayer_W"/>
+    <moqui.math.MathModelData mathModelDataId="NeuralNetworkLayer_DefData_3" mathModelDefId="NeuralNetworkLayer" sequenceNum="3" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="NeuralNetworkLayer_b"/>
+    <moqui.math.MathModelData mathModelDataId="NeuralNetworkLayer_DefData_4" mathModelDefId="NeuralNetworkLayer" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="NeuralNetworkLayer_h"/>
+    <moqui.math.MathModelData mathModelDataId="NeuralNetworkLayer_DefData_5" mathModelDefId="NeuralNetworkLayer" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="NeuralNetworkLayer_h"/>
+    <moqui.math.MathModelData mathModelDataId="NeuralNetworkLayer_DefData_6" mathModelDefId="NeuralNetworkLayer" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="NeuralNetworkLayer_y"/>
+    <moqui.math.MathModelData mathModelDataId="NeuralNetworkLayer_DefData_7" mathModelDefId="NeuralNetworkLayer" sequenceNum="7" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="NeuralNetworkLayer_y"/>
 </entity-facade-xml>

@@ -109,3 +109,24 @@ fn a_model_with_other_ids_has_the_same_symbols_and_results() {
     println!("ran: {ran:?}");
     assert!(ran.len() >= 12, "only {ran:?} ran");
 }
+
+#[test]
+fn multiple_definitions_with_arbitrary_ids_keep_their_own_symbols() {
+    let ir = renamed(&ir_of("definition First : LinearAlgebra, Analysis
+  let k = 1
+  let unused = 3
+  y ≔ 2 k
+model first ≔ First
+definition Second : LinearAlgebra, Analysis
+  let b = 4
+  t ≔ 3 b
+model second ≔ Second
+"));
+    let mut found = Vec::new();
+    for id in ir.entities["moqui.math.MathModel"].keys() {
+        let v = ModelView::new(&ir, Some(id)).unwrap();
+        found.push(v.symbols().map(|s| s.name.clone()).collect::<Vec<_>>().join(","));
+    }
+    found.sort();
+    assert_eq!(found, ["b,t", "k,unused,y"]);
+}

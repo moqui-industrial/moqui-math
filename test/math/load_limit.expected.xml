@@ -31,8 +31,11 @@
     <!-- model load_limit, where max_load = 12 -->
     <moqui.math.MathModel mathModelId="load_limit" mathModelDefId="LoadLimit" solvingMethodEnumId="MmsmSimplex"/>
     <moqui.math.Parameter parameterId="load_limit.max_load" parameterDefId="LoadLimit_max_load" parameterAlias="max_load" mathModelId="load_limit" numericValue="12"/>
-    <moqui.math.MathModelData mathModelDataId="load_limit_Data_1" mathModelId="load_limit" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="LoadLimit_DecisionVars"/>
-    <moqui.math.MathModelData mathModelDataId="load_limit_Data_2" mathModelId="load_limit" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="LoadLimit_VarBounds"/>
-    <moqui.math.MathModelData mathModelDataId="load_limit_Data_3" mathModelId="load_limit" sequenceNum="3" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="LoadLimit_objective"/>
-    <moqui.math.MathModelData mathModelDataId="load_limit_Data_4" mathModelId="load_limit" sequenceNum="4" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="LoadLimit_limit"/>
+    <!-- Owned definition and instance links -->
+    <moqui.math.MathModelData mathModelDataId="LoadLimit_DefData_1" mathModelDefId="LoadLimit" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="LoadLimit_DecisionVars"/>
+    <moqui.math.MathModelData mathModelDataId="LoadLimit_DefData_2" mathModelDefId="LoadLimit" sequenceNum="2" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpVarBounds" matrixId="LoadLimit_VarBounds"/>
+    <moqui.math.MathModelData mathModelDataId="LoadLimit_DefData_3" mathModelDefId="LoadLimit" sequenceNum="3" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpObjective" transformationId="LoadLimit_objective"/>
+    <moqui.math.MathModelData mathModelDataId="LoadLimit_DefData_4" mathModelDefId="LoadLimit" sequenceNum="4" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInequality" transformationId="LoadLimit_limit"/>
+    <moqui.math.MathModelData mathModelDataId="LoadLimit_DefData_5" mathModelDefId="LoadLimit" sequenceNum="5" dataTypeEnumId="MmdtParameter" parameterId="LoadLimit_max_load"/>
+    <moqui.math.MathModelData mathModelDataId="LoadLimit_DefData_6" mathModelDefId="LoadLimit" sequenceNum="6" dataTypeEnumId="MmdtParameter" parameterId="LoadLimit_x"/>
 </entity-facade-xml>

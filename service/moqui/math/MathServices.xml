@@ -102,7 +102,7 @@
         </in-parameters>
         <out-parameters>
             <parameter name="results" type="Map"><description>Each output by symbol: its values, or for a result
-                above 64 KiB a map with location (a .npy file in the run's directory), shape, dtype and
+                above the configured inline-result-bytes threshold a map with location (a .npy file in the run's directory), shape, dtype and
                 sha256.</description></parameter>
             <parameter name="mathModelRunId"><description>The MathModelRun, when the run is recorded.</description></parameter>
             <parameter name="engine"><description>The engine that ran the model.</description></parameter>
@@ -125,7 +125,7 @@
             <parameter name="inputs" type="Map"><description>Values by symbol, as on run#MathModel, which win over those of
                 the records. Never written.</description></parameter>
             <parameter name="solvingMethodEnumId"><description>The method, whose engine must be one of the server; without
-                it MmsmDirect.</description></parameter>
+                it the configured default-method.</description></parameter>
             <parameter name="persist" type="Boolean" default-value="false"><description>Write each value in the Parameter,
                 Vector, Matrix or Tensor the Transformation names as its result, in place of the one it has, in one
                 transaction. An error when it names none or the shapes differ.</description></parameter>

@@ -18,8 +18,6 @@ pub trait RecordSource {
         }
         Ok(out)
     }
-    /// The records of `entity` whose `field` begins with `prefix`.
-    fn find_prefix(&self, entity: &str, field: &str, prefix: &str) -> Result<Vec<Attrs>, String>;
     /// A record of the component's seed: never part of a closure.
     fn is_seed(&self, entity: &str, id: &str) -> bool;
 }
@@ -50,7 +48,9 @@ fn own_field(short: &str) -> String {
 /// The kind of record a field names (rule 3).
 fn target_of(field: &str) -> Option<&'static str> {
     let is = |suffix: &str| field == suffix || field.ends_with(&capitalized(suffix));
-    Some(if is("vectorId") {
+    Some(if field == "indexEnumTypeId" {
+        "EnumerationType"
+    } else if is("vectorId") {
         "Vector"
     } else if is("matrixId") {
         "Matrix"
@@ -139,15 +139,16 @@ type Requests = BTreeMap<(&'static str, String, Keep), BTreeSet<String>>;
 
 /// The closure of model `model_id`, as an IR: every record keyed as [`MathIr::from_seed_xml`] keys it; `None` when
 /// there is no `MathModel` with that id. Read level by level, with one request per entity and field at each level.
-///
-/// `own_ids(def, alias)` gives the ids a parameter of definition `def` with that alias can have (the translator's id
-/// rule): a definition's own parameters are those, and no other with the same prefix (rule 1).
 pub fn closure(
     model_id: &str,
     src: &dyn RecordSource,
-    own_ids: &dyn Fn(&str, &str) -> Vec<String>,
 ) -> Result<Option<MathIr>, String> {
-    reached("MathModel", model_id, src, own_ids)
+    reached("MathModel", model_id, src)
+}
+
+/// Only records reached from a definition, even before its first instance.
+pub fn definition_closure(id: &str, src: &dyn RecordSource) -> Result<Option<MathIr>, String> {
+    reached("MathModelDef", id, src)
 }
 
 /// What the `Transformation` `id` reads (Language.md 11.6), as [`closure`] gives a model: `parentTransformationId` is not
@@ -155,9 +156,8 @@ pub fn closure(
 pub fn transformation_closure(
     id: &str,
     src: &dyn RecordSource,
-    own_ids: &dyn Fn(&str, &str) -> Vec<String>,
 ) -> Result<Option<MathIr>, String> {
-    reached("Transformation", id, src, own_ids)
+    reached("Transformation", id, src)
 }
 
 /// The records reached from the one of kind `root` with this id.
@@ -165,7 +165,6 @@ fn reached(
     root: &'static str,
     id: &str,
     src: &dyn RecordSource,
-    own_ids: &dyn Fn(&str, &str) -> Vec<String>,
 ) -> Result<Option<MathIr>, String> {
     let mut ir = MathIr::new();
     let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
@@ -179,6 +178,9 @@ fn reached(
         let mut next: Vec<(&'static str, Attrs)> = Vec::new();
         for (short, attrs) in level {
             let entity = full(short);
+            if short == "MathModelData" && attrs.contains_key("mathModelId") == attrs.contains_key("mathModelDefId") {
+                return Err(format!("MathModelData {:?}: exactly one owner required", attrs.get("mathModelDataId")));
+            }
             let key = crate::primary_id_for(&entity, &attrs);
             if !seen.insert((entity.clone(), key.clone())) {
                 continue;
@@ -195,7 +197,7 @@ fn reached(
             for (field, value) in &attrs {
                 if *field != own
                     && !value.is_empty()
-                    && (root == "MathModel" || field != "parentTransformationId")
+                    && (root != "Transformation" || field != "parentTransformationId")
                     && let Some(kind) = target_of(field)
                 {
                     by_id(kind, value, Keep::All);
@@ -255,17 +257,7 @@ fn reached(
                     by_field("Parameter", "mathModelId", Keep::All);
                     by_field("MeshGroup", "mathModelId", Keep::All);
                 }
-                "MathModelDef" => {
-                    let own = src.find_prefix(&full("Parameter"), "parameterId", &format!("{key}_"))?;
-                    let own = own.into_iter().filter(|p| {
-                        !p.contains_key("mathModelId")
-                            && match (p.get("parameterId"), p.get("parameterAlias")) {
-                                (Some(id), Some(alias)) => own_ids(&key, alias).contains(id),
-                                _ => false,
-                            }
-                    });
-                    next.extend(own.map(|p| ("Parameter", p)));
-                }
+                "MathModelDef" => by_field("MathModelData", "mathModelDefId", Keep::NotGenerated),
                 "Enumeration" if attrs.get("enumTypeId").map(String::as_str) == Some("EnumGroup") => {
                     by_field("EnumGroupMember", "enumGroupEnumId", Keep::All);
                 }
@@ -299,17 +291,6 @@ impl RecordSource for MathIr {
             .into_iter()
             .flat_map(|m| m.values())
             .filter(|a| a.get(field).map(String::as_str) == Some(value))
-            .cloned()
-            .collect())
-    }
-
-    fn find_prefix(&self, entity: &str, field: &str, prefix: &str) -> Result<Vec<Attrs>, String> {
-        Ok(self
-            .entities
-            .get(entity)
-            .into_iter()
-            .flat_map(|m| m.values())
-            .filter(|a| a.get(field).is_some_and(|v| v.starts_with(prefix)))
             .cloned()
             .collect())
     }

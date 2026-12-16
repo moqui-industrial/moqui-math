@@ -2,7 +2,9 @@
 //! `.math` as a script.
 
 use moqui_core::context::{Error, ExecutionContext, ExecutionContextFactory};
-use moqui_core::native::{NativeRegistry, Parameters, ScriptRunner, Tool, ToolFactory};
+use moqui_core::native::{NativeRegistry, Parameters, Tool, ToolFactory};
+#[cfg(feature = "script-runner")]
+use moqui_core::native::ScriptRunner;
 use moqui_lib::object::{Value, ValueMap};
 use std::sync::Arc;
 
@@ -10,12 +12,16 @@ const CLASS: &str = "moqui_math::tool::MathToolFactory";
 
 pub(crate) fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
     registry.tool(CLASS, || Arc::new(MathToolFactory))?;
-    registry.script_runner("moqui_math::tool::MathScriptRunner", Arc::new(MathScriptRunner))
+    #[cfg(feature = "script-runner")]
+    registry.script_runner("moqui_math::tool::MathScriptRunner", Arc::new(MathScriptRunner))?;
+    Ok(())
 }
 
 /// `<script location="….math"/>`: the symbols are names of the context (docs/Usage.md).
+#[cfg(feature = "script-runner")]
 struct MathScriptRunner;
 
+#[cfg(feature = "script-runner")]
 impl ScriptRunner for MathScriptRunner {
     fn run(&self, ec: &ExecutionContext, location: &str) -> Result<Value, Error> {
         let (result, written) = crate::services::run_script(ec, location, &moqui_core::script::context_value)

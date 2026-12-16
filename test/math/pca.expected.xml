@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="SamplePca" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucAnalysis"/>
+    <moqui.math.Matrix matrixId="SamplePca_X" symbol="X" rows="5" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="SamplePca_mu" symbol="μ" rows="1" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.Transformation transformationId="SamplePca_mu" symbol="μ" transformationTypeEnumId="TtTensorMean" resultMatrixId="SamplePca_mu"/>
+    <moqui.math.Parameter parameterId="SamplePca_mu_Op_1" parameterDefId="ReductionDim" numericValue="0"/>
+    <moqui.math.Parameter parameterId="SamplePca_mu_Op_2" parameterDefId="ReductionKeepdim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="SamplePca_mu" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="SamplePca_X"/>
+    <moqui.math.TransformationOperand transformationId="SamplePca_mu" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="SamplePca_mu_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="SamplePca_mu" operandIndex="2" operandTypeEnumId="TotParameter" operandParameterId="SamplePca_mu_Op_2"/>
+    <moqui.math.Matrix matrixId="SamplePca_Z" symbol="Z" rows="5" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.Transformation transformationId="SamplePca_Z" symbol="Z" transformationTypeEnumId="TtTensorSub" resultMatrixId="SamplePca_Z"/>
+    <moqui.math.TransformationOperand transformationId="SamplePca_Z" operandIndex="0" operandTypeEnumId="TotLeftMatrix" operandMatrixId="SamplePca_X"/>
+    <moqui.math.TransformationOperand transformationId="SamplePca_Z" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="SamplePca_mu"/>
+    <moqui.math.Matrix matrixId="SamplePca_C" symbol="C" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Transformation transformationId="SamplePca_C" symbol="C" transformationTypeEnumId="TtTensorDiv" resultMatrixId="SamplePca_C"/>
+    <moqui.math.Transformation transformationId="SamplePca_C_Op_0" parentTransformationId="SamplePca_C" transformationTypeEnumId="TtMatrixProduct"/>
+    <moqui.math.Transformation transformationId="SamplePca_C_Op_0_Op_0" parentTransformationId="SamplePca_C_Op_0" transformationTypeEnumId="TtMatrixTranspose"/>
+    <moqui.math.TransformationOperand transformationId="SamplePca_C_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="SamplePca_Z"/>
+    <moqui.math.TransformationOperand transformationId="SamplePca_C_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="SamplePca_C_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="SamplePca_C_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="SamplePca_Z"/>
+    <moqui.math.TransformationOperand transformationId="SamplePca_C" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="SamplePca_C_Op_0"/>
+    <moqui.math.Parameter parameterId="SamplePca_C_Op_1" parameterDefId="PdGenericDecimal" numericValue="4"/>
+    <moqui.math.TransformationOperand transformationId="SamplePca_C" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="SamplePca_C_Op_1"/>
+    <moqui.math.Matrix matrixId="SamplePca_Lambda" symbol="Λ" rows="2" cols="2" matrixTypeEnumId="MtDiagonal" purposeEnumId="MpEigValues" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="SamplePca_V" symbol="V" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpEigVectors" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Transformation transformationId="SamplePca_Lambda_V" symbol="Λ V" transformationTypeEnumId="TtEigh"/>
+    <moqui.math.TransformationOperand transformationId="SamplePca_Lambda_V" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="SamplePca_C"/>
+    <moqui.math.MatrixDecomposition transformationId="SamplePca_Lambda_V" leftMatrixId="SamplePca_V" diagMatrixId="SamplePca_Lambda"/>
+    <moqui.math.Matrix matrixId="SamplePca_s" symbol="s" rows="5" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.Transformation transformationId="SamplePca_s" symbol="s" transformationTypeEnumId="TtMatrixProduct" resultMatrixId="SamplePca_s"/>
+    <moqui.math.TransformationOperand transformationId="SamplePca_s" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="SamplePca_Z"/>
+    <moqui.math.TransformationOperand transformationId="SamplePca_s" operandIndex="1" operandTypeEnumId="TotRightMatrix" operandMatrixId="SamplePca_V"/>
+    <moqui.math.MathModelData mathModelDataId="SamplePca_DefData_1" mathModelDefId="SamplePca" sequenceNum="1" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="SamplePca_X"/>
+    <moqui.math.MathModelData mathModelDataId="SamplePca_DefData_2" mathModelDefId="SamplePca" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="SamplePca_mu"/>
+    <moqui.math.MathModelData mathModelDataId="SamplePca_DefData_3" mathModelDefId="SamplePca" sequenceNum="3" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="SamplePca_mu"/>
+    <moqui.math.MathModelData mathModelDataId="SamplePca_DefData_4" mathModelDefId="SamplePca" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="SamplePca_Z"/>
+    <moqui.math.MathModelData mathModelDataId="SamplePca_DefData_5" mathModelDefId="SamplePca" sequenceNum="5" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="SamplePca_Z"/>
+    <moqui.math.MathModelData mathModelDataId="SamplePca_DefData_6" mathModelDefId="SamplePca" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="SamplePca_C"/>
+    <moqui.math.MathModelData mathModelDataId="SamplePca_DefData_7" mathModelDefId="SamplePca" sequenceNum="7" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="SamplePca_C"/>
+    <moqui.math.MathModelData mathModelDataId="SamplePca_DefData_8" mathModelDefId="SamplePca" sequenceNum="8" dataTypeEnumId="MmdtTransformation" transformationId="SamplePca_Lambda_V"/>
+    <moqui.math.MathModelData mathModelDataId="SamplePca_DefData_9" mathModelDefId="SamplePca" sequenceNum="9" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="SamplePca_Lambda"/>
+    <moqui.math.MathModelData mathModelDataId="SamplePca_DefData_10" mathModelDefId="SamplePca" sequenceNum="10" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="SamplePca_V"/>
+    <moqui.math.MathModelData mathModelDataId="SamplePca_DefData_11" mathModelDefId="SamplePca" sequenceNum="11" dataTypeEnumId="MmdtTransformation" transformationId="SamplePca_s"/>
+    <moqui.math.MathModelData mathModelDataId="SamplePca_DefData_12" mathModelDefId="SamplePca" sequenceNum="12" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="SamplePca_s"/>
+    <moqui.math.MathModel mathModelId="sample_pca" mathModelDefId="SamplePca" solvingMethodEnumId="MmsmFaer"/>
+    <moqui.math.Matrix matrixId="sample_pca_X" rows="5" cols="2" matrixTypeEnumId="MtDense" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" parentMatrixId="SamplePca_X"/>
+    <moqui.math.MatrixComponent matrixComponentId="sample_pca_X_0_0" matrixId="sample_pca_X" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="2.5"/>
+    <moqui.math.MatrixComponent matrixComponentId="sample_pca_X_0_1" matrixId="sample_pca_X" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="2.4"/>
+    <moqui.math.MatrixComponent matrixComponentId="sample_pca_X_1_0" matrixId="sample_pca_X" rowIndex="1" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0.5"/>
+    <moqui.math.MatrixComponent matrixComponentId="sample_pca_X_1_1" matrixId="sample_pca_X" rowIndex="1" colIndex="1" componentTypeEnumId="MctCanonical" realValue="0.7"/>
+    <moqui.math.MatrixComponent matrixComponentId="sample_pca_X_2_0" matrixId="sample_pca_X" rowIndex="2" colIndex="0" componentTypeEnumId="MctCanonical" realValue="2.2"/>
+    <moqui.math.MatrixComponent matrixComponentId="sample_pca_X_2_1" matrixId="sample_pca_X" rowIndex="2" colIndex="1" componentTypeEnumId="MctCanonical" realValue="2.9"/>
+    <moqui.math.MatrixComponent matrixComponentId="sample_pca_X_3_0" matrixId="sample_pca_X" rowIndex="3" colIndex="0" componentTypeEnumId="MctCanonical" realValue="1.9"/>
+    <moqui.math.MatrixComponent matrixComponentId="sample_pca_X_3_1" matrixId="sample_pca_X" rowIndex="3" colIndex="1" componentTypeEnumId="MctCanonical" realValue="2.2"/>
+    <moqui.math.MatrixComponent matrixComponentId="sample_pca_X_4_0" matrixId="sample_pca_X" rowIndex="4" colIndex="0" componentTypeEnumId="MctCanonical" realValue="3.1"/>
+    <moqui.math.MatrixComponent matrixComponentId="sample_pca_X_4_1" matrixId="sample_pca_X" rowIndex="4" colIndex="1" componentTypeEnumId="MctCanonical" realValue="3"/>
+    <moqui.math.MathModelData mathModelDataId="sample_pca_Data_1" mathModelId="sample_pca" sequenceNum="1" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelParams" matrixId="sample_pca_X"/>
+</entity-facade-xml>
