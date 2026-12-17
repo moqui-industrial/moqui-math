@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+
+    <service verb="find" noun="CategoryObjects">
+        <description>Bulk-read CategoryObject records by category and optional entity/key filters, returning parsed PK tuples and provenance.</description>
+        <in-parameters>
+            <parameter name="categoryId" required="true"/>
+            <parameter name="objectTypeEnumId"/>
+            <parameter name="objectEntityName"/>
+            <parameter name="objectPkPrimaryValue"/>
+            <parameter name="objectPkSecondaryValue"/>
+            <parameter name="objectPkRestCombinedValue"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="objects" type="List"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            const q = ec.resource.script('component://moqui-math/service/moqui/math/CategoryObjectQuery.js')
+            objects = q.findObjects(ec, {categoryId, objectTypeEnumId, objectEntityName,
+                objectPkPrimaryValue, objectPkSecondaryValue, objectPkRestCombinedValue})
+        ]]></script></actions>
+    </service>
+
+    <service verb="resolve" noun="CategoryObject">
+        <description>Resolve a CategoryObject's target entity record using metadata PK order and strict entity allowlist, respecting caller authorization.</description>
+        <in-parameters>
+            <parameter name="categoryObjectId" required="true"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="categoryObject" type="Map"/>
+            <parameter name="pkMap" type="Map"/>
+            <parameter name="record" type="Map"/>
+            <parameter name="provenance" type="List"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            const q = ec.resource.script('component://moqui-math/service/moqui/math/CategoryObjectQuery.js')
+            const res = q.resolveObject(ec, categoryObjectId)
+            categoryObject = res.categoryObject
+            pkMap = res.pkMap
+            record = res.record
+            provenance = res.provenance
+        ]]></script></actions>
+    </service>
+
+    <service verb="navigate" noun="CategoryMorphisms">
+        <description>Navigate typed outgoing morphisms from a CategoryObject, returning target objects, U(C) graph edges, and provenance.</description>
+        <in-parameters>
+            <parameter name="categoryId" required="true"/>
+            <parameter name="sourceObjectId" required="true"/>
+            <parameter name="morphismTypeEnumId"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="morphisms" type="List"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            const q = ec.resource.script('component://moqui-math/service/moqui/math/CategoryObjectQuery.js')
+            morphisms = q.navigateMorphisms(ec, {categoryId, sourceObjectId, morphismTypeEnumId})
+        ]]></script></actions>
+    </service>
+
+</services>
