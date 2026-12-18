@@ -84,6 +84,13 @@ class Conversion(unittest.TestCase):
         # the file that test/MathLegacy.spec.js loads
         self.assertEqual((ROOT / 'test/fixtures/legacy/function_derivatives_converted.xml').read_text(encoding='utf-8'), c.seed(self.records))
 
+    def test_an_export_names_entities_by_their_short_alias(self):
+        exported = LEGACY
+        for alias, name in {'approxFunctions': 'ApproximatedFunction', 'vectors': 'Vector', 'matrices': 'Matrix', 'tensors': 'Tensor'}.items():
+            exported = exported.replace(f'<moqui.math.{name} ', f'<{alias} ')
+        self.assertNotEqual(exported, LEGACY)
+        self.assertEqual(c.convert(exported, KINDS), (self.records, self.report))
+
     def test_ids_are_unique_and_fit(self):
         keys = [(n, r.get({'Vector': 'vectorId', 'VectorComponent': 'vectorComponentId', 'Matrix': 'matrixId', 'MatrixComponent': 'matrixComponentId',
                            'ApproximatedFunction': 'approximatedFunctionId'}.get(n, '')) or (r['approximatedFunctionId'], r['approximatedFunctionSampleId']))

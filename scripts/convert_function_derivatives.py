@@ -30,6 +30,9 @@ COMPONENTS = {'Vector': ('VectorComponent', 'vectorId', ('dimensionIndex',)),
 TABLES = {'VectorComponent': 'vector_component', 'Vector': 'vector', 'MatrixComponent': 'matrix_component', 'Matrix': 'matrix',
           'ApproximatedFunctionSample': 'approximated_function_sample', 'ApproximatedFunction': 'approximated_function'}
 
+# the framework exports an entity under its short alias when it has one
+ALIASES = {'approxFunctions': 'ApproximatedFunction', 'vectors': 'Vector', 'matrices': 'Matrix', 'tensors': 'Tensor'}
+
 
 class Refused(Exception):
     pass
@@ -42,7 +45,7 @@ def read(text):
     out = defaultdict(list)
     for e in ET.fromstring(text):
         name = e.tag.rsplit('}', 1)[-1].rsplit('.', 1)[-1]
-        out[name].append({**e.attrib, **{c.tag: c.text or '' for c in e if not len(c) and not c.attrib}})
+        out[ALIASES.get(name, name)].append({**e.attrib, **{c.tag: c.text or '' for c in e if not len(c) and not c.attrib}})
     return out
 
 
