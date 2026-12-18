@@ -44,6 +44,9 @@ pub struct PlanRequest {
     pub defaults: HashMap<String, f64>,
     /// The seed's `defaultEnumId` of each choice setting (a `ParameterDef` of type `PtEnumeration`) by id.
     pub choices: HashMap<String, String>,
+    /// The most Taylor coefficients that a value carries in a derivation, as the server allows; the engines' own
+    /// bound (`jet::MAX_COEFFICIENTS`) when `None`.
+    pub derivative_coefficients: Option<usize>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -287,7 +290,7 @@ pub struct EvalPlan {
 impl Plan for EvalPlan {
     fn execute(&mut self, inputs: &Inputs, budget: &RunBudget) -> Result<Outputs, MathError> {
         let mut view = model::ModelView::new(&self.ir, self.request.model_id.as_deref())?;
-        view.set_defaults(self.request.defaults.clone());
+        view.set_request(&self.request);
         view.bind_inputs(inputs)?;
         let outputs = if self.request.outputs.is_empty() {
             default_outputs(&view)

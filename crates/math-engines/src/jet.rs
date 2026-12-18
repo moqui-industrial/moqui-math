@@ -7,9 +7,8 @@ use crate::model::OperandRef;
 use crate::{MathError, Text};
 use std::rc::Rc;
 
-/// The highest order of derivation: 171! is not an `f64`.
-pub const MAX_ORDER: usize = 170;
-/// The most coefficients that a jet carries.
+pub use math_ir::MAX_DERIVATIVE_ORDER as MAX_ORDER;
+/// The most coefficients that a jet carries, where the request of the run has no limit of its own.
 pub const MAX_COEFFICIENTS: usize = 4096;
 
 /// `Σ c_β δ^β` over the exponents `β ≤ degrees`, row-major with the last direction fastest. A jet without directions
@@ -100,13 +99,19 @@ impl Jet {
         out.c[0] = t[0];
         let mut delta = self.clone();
         delta.c[0] = 0.0;
+        // δ / 2^e of size one, and 2^(e k) with the k-th coefficient: the powers of δ alone may leave the range of f64
+        // where their products with the coefficients do not
+        let largest = delta.c.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+        let e = if largest > 0.0 && largest.is_finite() { libm::ilogb(largest) } else { 0 };
+        delta.c.iter_mut().for_each(|x| *x = libm::scalbn(*x, -e));
         let mut power = delta.clone();
         for (k, tk) in t.iter().enumerate().skip(1) {
             if power.c.iter().all(|x| *x == 0.0) {
                 break;
             }
+            let tk = libm::scalbn(*tk, e * k as i32);
             for (o, p) in out.c.iter_mut().zip(&power.c) {
-                *o += times(*tk, *p);
+                *o += times(tk, *p);
             }
             if k < order {
                 power = power.times(&delta);
@@ -239,6 +244,17 @@ pub(crate) fn taylor(f: Func, x: f64, order: usize) -> Vec<f64> {
     out
 }
 
+/// The step of a direction of `order` derivations, the power of two under `order / e`: `n!` is near its n-th power, so a
+/// coefficient `step^n f⁽ⁿ⁾/n!` has the size of the derivative, where `f⁽ⁿ⁾/n!` alone would leave the range of `f64`.
+/// A power of two changes no digit.
+fn step(order: usize) -> f64 {
+    let mut s = 1.0;
+    while 2.0 * s * std::f64::consts::E <= order as f64 {
+        s *= 2.0;
+    }
+    s
+}
+
 /// The derivative of `function` with respect to `variables`, one per order, in the numbers of the walk: each is a jet
 /// (`to`, `from`), and the variables of the derivative are directions beside those it already has.
 pub(crate) fn derivative<T: Elem>(
@@ -274,8 +290,9 @@ pub(crate) fn derivative<T: Elem>(
     if order > MAX_ORDER {
         return Err(MathError::coded("E013", too_high(id, order), id));
     }
-    if size(&degrees) > MAX_COEFFICIENTS {
-        return Err(MathError::coded("E013", too_wide(id, size(&degrees)), id));
+    let limit = walk.view.derivative_coefficients;
+    if size(&degrees) > limit {
+        return Err(MathError::coded("E013", too_wide(id, size(&degrees), limit), id));
     }
     let n = size(&inner);
     let spread = |x: &T| -> Vec<f64> {
@@ -298,14 +315,14 @@ pub(crate) fn derivative<T: Elem>(
     };
     let seed = |x: &T, at: &[bool]| {
         let mut c = spread(x);
-        // x + δ along its own direction
+        // x + step δ along its own direction
         let direction = records
             .iter()
             .zip(at)
             .find(|(_, at)| **at)
             .and_then(|(r, _)| own.iter().position(|(o, _)| *o == r));
         if let Some(d) = direction {
-            c[size(&inner[d + 1..])] += 1.0;
+            c[size(&inner[d + 1..])] += step(inner[d]);
         }
         Jet {
             degrees: degrees.clone(),
@@ -314,7 +331,7 @@ pub(crate) fn derivative<T: Elem>(
     };
     let factorials: f64 = inner
         .iter()
-        .map(|d| (1..=*d).map(|k| k as f64).product::<f64>())
+        .map(|d| (1..=*d).map(|k| k as f64 / step(*d)).product::<f64>())
         .product();
     walk.in_numbers(id, function, variables, lift, seed)?.each(|x| {
         let c = (0..size(&outer)).map(|k| x.coefficient(k * n + n - 1) * factorials);
@@ -334,12 +351,12 @@ fn too_high(id: &str, order: usize) -> Text {
     )
 }
 
-fn too_wide(id: &str, coefficients: usize) -> Text {
+fn too_wide(id: &str, coefficients: usize, limit: usize) -> Text {
     crate::text!(
         "Transformation ${id} (TtDerivative): ${coefficients} Taylor coefficients, above ${limit}: write a high derivative in one step, `d⁸f/dx⁸`, not as functions that derive each other",
         id,
         coefficients,
-        limit = MAX_COEFFICIENTS
+        limit
     )
 }
 

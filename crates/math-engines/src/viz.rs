@@ -409,7 +409,7 @@ impl Plan for CurvePlan {
     /// The values of each curve under the name of its function.
     fn execute(&mut self, inputs: &Inputs, budget: &RunBudget) -> Result<Outputs, MathError> {
         let mut view = ModelView::new(&self.ir, self.request.model_id.as_deref())?;
-        view.set_defaults(self.request.defaults.clone());
+        view.set_request(&self.request);
         view.bind_inputs(inputs)?;
         let mut out = Outputs::default();
         for chart in &self.charts {

@@ -29,6 +29,10 @@ pub(crate) const DERIVE: &str = moqui_core::service_location!(derive);
 const FUNCTION: &str = "moqui.math.ApproximatedFunction";
 const SAMPLE: &str = "moqui.math.ApproximatedFunctionSample";
 
+/// The codomain types that tell a list of one from a number.
+const VECTOR_VALUED: &str = "AfctVector";
+const NUMBER_VALUED: &str = "AfctScalar";
+
 type Row = HashMap<String, Value>;
 
 /// A function as its records have it.
@@ -44,6 +48,16 @@ struct Curve {
 
 fn text_of<'a>(row: &'a Row, field: &str) -> Option<&'a str> {
     row.get(field).and_then(Value::as_str).filter(|s| !s.is_empty())
+}
+
+/// The shape of `width` values beside the abscissa: one is a number, or the list of one that a vector-valued function
+/// declares (docs/SampledFunctions.md).
+fn beside(header: &Row, width: usize) -> Vec<usize> {
+    if width == 1 && text_of(header, "codomainTypeEnumId") != Some(VECTOR_VALUED) {
+        Vec::new()
+    } else {
+        vec![width]
+    }
 }
 
 fn whole(row: &Row, field: &str) -> Option<i64> {
@@ -157,10 +171,11 @@ fn read(ec: &ExecutionContext, facade: &EntityFacade, conf: &MathConf, id: &str)
     samples.sort_by_key(|s| whole(s, "sequenceNum"));
     let (x, y, shape, spaces) = if samples.is_empty() {
         let tensor = text_of(&header, "sampleTensorId").ok_or_else(|| refused(text!("no samples")))?;
-        let (x, y, shape) = table(facade, conf, tensor).map_err(refused)?;
+        let (x, y) = table(facade, conf, tensor).map_err(refused)?;
+        let shape = beside(&header, y[0].len());
         (x, y, shape, None)
     } else {
-        points(facade, batch, &one, &samples, &refused)?
+        points(facade, batch, &header, &one, &samples, &refused)?
     };
     let samples = Sampled::new(x, y).map_err(refused)?;
     Ok(Curve {
@@ -179,6 +194,7 @@ type Points = (Vec<f64>, Vec<Vec<f64>>, Vec<usize>, Option<(Value, Value)>);
 fn points(
     facade: &EntityFacade,
     batch: usize,
+    header: &Row,
     function: &[String],
     samples: &[Row],
     refused: &dyn Fn(Text) -> LibError,
@@ -305,8 +321,7 @@ fn points(
             (Some(t), None, Some((dims, m)), None) => (t, dims, m),
             (Some(t), None, None, Some(p)) => (t, Vec::new(), vec![p]),
             (None, Some(v), None, None) if v.len() > 1 => {
-                let dims = if v.len() == 2 { Vec::new() } else { vec![v.len() - 1] };
-                (v[0], dims, v[1..].to_vec())
+                (v[0], beside(header, v.len() - 1), v[1..].to_vec())
             }
             (None, Some(v), Some((dims, m)), None) if v.len() == 1 => (v[0], dims, m),
             (None, Some(v), None, Some(p)) if v.len() == 1 => (v[0], Vec::new(), vec![p]),
@@ -327,7 +342,7 @@ fn points(
 }
 
 /// The samples kept as one `Tensor` `[N, 1 + D]`: a row per sample, the abscissa first.
-fn table(facade: &EntityFacade, conf: &MathConf, tensor: &str) -> Result<(Vec<f64>, Vec<Vec<f64>>, Vec<usize>), Text> {
+fn table(facade: &EntityFacade, conf: &MathConf, tensor: &str) -> Result<(Vec<f64>, Vec<Vec<f64>>), Text> {
     let plain = |e: LibError| text!("${problem}", problem = e);
     let ids = [tensor.to_string()];
     let header = rows(
@@ -440,25 +455,34 @@ fn table(facade: &EntityFacade, conf: &MathConf, tensor: &str) -> Result<(Vec<f6
             shape = declared
         ));
     }
-    let (x, y) = data.chunks(width).map(|row| (row[0], row[1..].to_vec())).unzip();
-    Ok((x, y, if width == 2 { Vec::new() } else { vec![width - 1] }))
+    Ok(data.chunks(width).map(|row| (row[0], row[1..].to_vec())).unzip())
 }
 
-/// How the function is read between its samples: the parameter, else the function's own, else straight lines.
-fn interpolation(parameters: &Parameters, curve: &Curve) -> Result<Interpolation, LibError> {
+/// The curve of an interpolation that is computed here.
+pub(crate) fn interpolation_of(id: &str) -> Option<Interpolation> {
+    match id {
+        "AfiPiecewise" | "AfiLinearPath" => Some(Interpolation::Linear),
+        "AfiInterpCubicSplinesPath" => Some(Interpolation::CubicSpline),
+        "AfiCatmullRomSpline" => Some(Interpolation::CatmullRom),
+        _ => None,
+    }
+}
+
+/// How the function is read between its samples: the parameter, else the function's own, else the conf's.
+fn interpolation(parameters: &Parameters, curve: &Curve, conf: &MathConf) -> Result<Interpolation, LibError> {
     let given = parameters
         .get("interpolationEnumId")
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty());
-    match given.or(text_of(&curve.header, "interpolationEnumId")) {
-        None | Some("AfiPiecewise" | "AfiLinearPath") => Ok(Interpolation::Linear),
-        Some("AfiInterpCubicSplinesPath") => Ok(Interpolation::CubicSpline),
-        Some("AfiCatmullRomSpline") => Ok(Interpolation::CatmullRom),
-        Some(other) => Err(fail(text!(
+    let id = given
+        .or(text_of(&curve.header, "interpolationEnumId"))
+        .unwrap_or(&conf.default_interpolation);
+    interpolation_of(id).ok_or_else(|| {
+        fail(text!(
             "interpolation ${interpolation} is not computed here: give interpolationEnumId as AfiPiecewise, AfiInterpCubicSplinesPath or AfiCatmullRomSpline",
-            interpolation = other
-        ))),
-    }
+            interpolation = id
+        ))
+    })
 }
 
 /// A whole number of the call, at least `least`.
@@ -515,14 +539,14 @@ impl Curve {
 }
 
 pub fn evaluate(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameters) -> Result<Parameters, LibError> {
-    let (_, _, curve) = open(ec, parameters)?;
+    let (_, conf, curve) = open(ec, parameters)?;
     let Some(Value::List(points)) = parameters.get("points") else {
         return Err(LibError::new("points is required"));
     };
     let points: Option<Vec<f64>> = points.iter().map(to_f64).collect();
     let points = points.ok_or_else(|| fail(text!("points must be numbers")))?;
     let order = count(parameters, "derivativeOrder", 0)?.unwrap_or(0);
-    let how = interpolation(parameters, &curve)?;
+    let how = interpolation(parameters, &curve, &conf)?;
     let values = curve
         .samples
         .evaluate(&points, order, how)
@@ -536,11 +560,11 @@ pub fn evaluate(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Paramet
 }
 
 pub fn integrate(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameters) -> Result<Parameters, LibError> {
-    let (_, _, curve) = open(ec, parameters)?;
+    let (_, conf, curve) = open(ec, parameters)?;
     let x = curve.samples.x();
     let from = number(parameters, "from")?.unwrap_or(x[0]);
     let to = number(parameters, "to")?.unwrap_or(x[x.len() - 1]);
-    let how = interpolation(parameters, &curve)?;
+    let how = interpolation(parameters, &curve, &conf)?;
     let value = curve.samples.integrate(from, to, how).map_err(|e| curve.refused(e))?;
     let mut out = Parameters::new();
     out.insert("value".into(), curve.shaped(&value));
@@ -572,8 +596,8 @@ pub fn statistics(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Param
 pub fn smooth(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameters) -> Result<Parameters, LibError> {
     let (persist, _) = writing(parameters)?;
     let (facade, conf, curve) = open(ec, parameters)?;
-    let window = count(parameters, "window", 2)?.unwrap_or(5);
-    let degree = count(parameters, "degree", 0)?.unwrap_or(2);
+    let window = count(parameters, "window", 2)?.unwrap_or(conf.smoothing_window);
+    let degree = count(parameters, "degree", 0)?.unwrap_or(conf.smoothing_degree);
     let made = curve
         .samples
         .local(0, Local { window, degree })
@@ -584,8 +608,8 @@ pub fn smooth(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameter
 pub fn derive(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameters) -> Result<Parameters, LibError> {
     let (persist, _) = writing(parameters)?;
     let (facade, conf, curve) = open(ec, parameters)?;
-    let order = count(parameters, "derivativeOrder", 1)?.unwrap_or(1);
-    let differences = Local::differences(order, curve.samples.x().len());
+    let order = count(parameters, "derivativeOrder", 1)?.unwrap_or(conf.derivation_order);
+    let differences = Local::differences(order, conf.derivation_extra_samples, curve.samples.x().len());
     let window = count(parameters, "window", 2)?.unwrap_or(differences.window);
     let degree = match (count(parameters, "degree", 0)?, window == differences.window) {
         (Some(degree), _) => degree,
@@ -665,6 +689,12 @@ fn write(
     } else {
         "AftNumericalDerivative"
     };
+    // beside the abscissa a list of one and a number are stored alike: the codomain tells them apart
+    let codomain = match curve.shape[..] {
+        [1] => Value::string(VECTOR_VALUED),
+        [] => Value::string(NUMBER_VALUED),
+        _ => of("codomainTypeEnumId"),
+    };
     // stored, so in English (Language.md 6.1)
     let made_with = format!("From {}: polynomial of degree {degree} on {window} samples", curve.id);
     let id = create(
@@ -673,7 +703,7 @@ fn write(
             ("interpolationEnumId", of("interpolationEnumId")),
             ("purposeEnumId", Value::string("AfpNumericalFunction")),
             ("vectorSpaceEnumId", of("vectorSpaceEnumId")),
-            ("codomainTypeEnumId", of("codomainTypeEnumId")),
+            ("codomainTypeEnumId", codomain),
             ("parametrizationDegree", Value::I64(1)),
             ("dataStorageEnumId", Value::string("AfdsPointTable")),
             ("parentFunctionId", Value::string(parent)),

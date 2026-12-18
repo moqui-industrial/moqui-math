@@ -8,12 +8,24 @@ use math_lang::vocab::seed::SeedVocabulary;
 use std::f64::consts::E;
 
 fn run_on(engine: &str, src: &str, inputs: &[(&str, Vec<f64>)], outputs: &[&str]) -> Result<Outputs, MathError> {
+    run_within(None, engine, src, inputs, outputs)
+}
+
+/// As `run_on`, with the server's limit on the Taylor coefficients.
+fn run_within(
+    derivative_coefficients: Option<usize>,
+    engine: &str,
+    src: &str,
+    inputs: &[(&str, Vec<f64>)],
+    outputs: &[&str],
+) -> Result<Outputs, MathError> {
     let component = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let seed = SeedVocabulary::load_from_component_dir(&component).expect("seed vocabulary");
     let req = PlanRequest {
         outputs: outputs.iter().map(|s| s.to_string()).collect(),
         defaults: seed.parameter_defaults().into_iter().collect(),
         choices: seed.parameter_choices(),
+        derivative_coefficients,
         ..Default::default()
     };
     let registry = ProviderRegistry::with_builtin_pure_rust();
@@ -344,4 +356,65 @@ fn a_function_is_its_rule_with_its_variables_in_order() {
     assert_eq!(view.function_rule("b"), None);
     close(&evaluate(body, &[], "b"), &[11.0], 1e-12);
     close(&evaluate(body, &[("u", vec![1.0, 2.0])], "z"), &[3.0, 6.0], 1e-12);
+}
+
+#[test]
+fn the_highest_order_is_computed_and_a_higher_one_in_the_records_refused() {
+    // the 170th derivative of e^(x/2) is e^(x/2) / 2^170
+    let model = definition("  let x ∈ ℝ\n  f(x) ≔ e^(x/2)\n  g(x) ≔ d¹⁷⁰f/dx¹⁷⁰\n  r ≔ g(0)", "Direct");
+    let out = run_on("MmsmReference", &model, &[], &["r"]).unwrap_or_else(|e| panic!("{e}"));
+    let (got, want) = (out.tensors["r"].data[0], 2f64.powi(-170));
+    assert!((got / want - 1.0).abs() < 1e-12, "{got:e} vs {want:e}");
+    // derivatives as small and as large as an f64 may be: the coefficients over n! do not leave its range
+    for (rate, order, n) in [("x/32", "¹⁷⁰", 170), ("x/2", "⁹⁰", 90), ("16 x", "¹⁷⁰", 170), ("32 x", "¹²⁰", 120)] {
+        let base = match rate {
+            "x/32" => 1.0 / 32.0,
+            "x/2" => 0.5,
+            "16 x" => 16.0f64,
+            _ => 32.0,
+        };
+        let body = format!("  let x ∈ ℝ\n  f(x) ≔ e^({rate})\n  g(x) ≔ d{order}f/dx{order}\n  r ≔ g(0)");
+        let got = evaluate(&body, &[], "r")[0];
+        let want = base.powi(n);
+        assert!((got / want - 1.0).abs() < 1e-12, "{rate} {n}: {got:e} vs {want:e}");
+    }
+
+    // a seed may say what the language refuses: one variable more on the same derivative
+    let mut ir = ir_of(&model);
+    let derivative = ir.entities["moqui.math.Transformation"]
+        .iter()
+        .find(|(_, t)| t.get("transformationTypeEnumId").map(String::as_str) == Some("TtDerivative"))
+        .map(|(id, _)| id.clone())
+        .expect("a derivative");
+    let operands = ir.entities.get_mut("moqui.math.TransformationOperand").unwrap();
+    let mut last = operands
+        .values()
+        .filter(|o| o.get("transformationId") == Some(&derivative) && o["operandTypeEnumId"] != "TotFormalVariable")
+        .max_by_key(|o| o["operandIndex"].parse::<usize>().unwrap())
+        .unwrap()
+        .clone();
+    last.insert("operandIndex".into(), "500".into());
+    operands.insert(format!("{derivative}.more"), last);
+    let request = PlanRequest {
+        outputs: vec!["r".into()],
+        ..Default::default()
+    };
+    let registry = ProviderRegistry::with_builtin_pure_rust();
+    let mut plan = registry.get("MmsmReference").unwrap().compile(&ir, &request).unwrap();
+    let err = plan.execute(&Inputs::default(), &RunBudget::new(60, 1 << 30)).unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err}");
+    assert!(err.to_string().contains("of order 171, above 170"), "{err}");
+}
+
+#[test]
+fn the_server_says_how_many_coefficients_a_derivation_carries() {
+    let model = definition("  let x ∈ ℝ\n  f(x) ≔ x⁹\n  g(x) ≔ d⁸f/dx⁸\n  r ≔ g(1)", "Direct");
+    let run = |limit| run_within(limit, "MmsmReference", &model, &[], &["r"]);
+    // 9! x: nine coefficients
+    for limit in [None, Some(9)] {
+        close(&run(limit).unwrap().tensors["r"].data, &[362880.0], 1e-12);
+    }
+    let err = run(Some(8)).unwrap_err();
+    assert_eq!(err.code, Some("E013"), "{err}");
+    assert!(err.to_string().contains("9 Taylor coefficients, above 8"), "{err}");
 }

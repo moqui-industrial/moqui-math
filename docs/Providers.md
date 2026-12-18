@@ -37,7 +37,8 @@ difference step, no symbolic result.
   The sum is at most 170 (`E013`).
 - **What an order costs.** `∂^{m+n}g/∂xᵐ∂yⁿ` carries (m + 1)(n + 1) coefficients through the rule: `d⁸f/dx⁸` nine. Each
   function that is the derivative of another doubles them instead: eight functions, each the derivative of the one
-  before, carry 256. Above 4096 it is `E013`.
+  before, carry 256. Above the setting
+  `derivative-coefficients`, 4096, it is `E013`, before anything is computed.
 - **Rounding.** The relative error grows with the order where the terms of a derivative cancel, as for any computation
   in `f64`.
 - **Linear, quadratic and conic forms** (Clarabel, HiGHS, SCIP, Pumpkin): the rule of a function is read with the

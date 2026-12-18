@@ -22,7 +22,7 @@ fn first(v: &[Vec<f64>]) -> Vec<f64> {
 
 #[test]
 fn finite_differences_are_those_of_numpy_gradient() {
-    let local = Local::differences(1, 10);
+    let local = Local::differences(1, 2, 10);
     assert_eq!((local.window, local.degree), (3, 2));
     let d = curve(&X, &Y).local(1, local).unwrap();
     let want = [
@@ -196,7 +196,7 @@ fn differences_are_exact_on_polynomials_at_any_spacing_and_order() {
     let of = |x: f64| vec![x.powi(4), 1.0 - x];
     let x: Vec<f64> = [0.0, 0.3, 0.5, 1.1, 1.2, 1.9, 2.5, 2.6].into();
     let c = Sampled::new(x.clone(), x.iter().map(|x| of(*x)).collect()).unwrap();
-    let wide = |order| Local::differences(order, x.len()).window.max(5);
+    let wide = |order| Local::differences(order, 2, x.len()).window.max(5);
     let mut factor = 1.0;
     for order in 1..=4 {
         factor *= (5 - order) as f64;

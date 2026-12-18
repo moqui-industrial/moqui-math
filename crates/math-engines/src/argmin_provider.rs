@@ -635,8 +635,7 @@ impl Plan for ArgminPlan {
     fn execute(&mut self, inputs: &Inputs, budget: &RunBudget) -> Result<Outputs, MathError> {
         let mut view = ModelView::new(&self.ir, self.request.model_id.as_deref())?;
         view.engine_as_method("MmsmArgmin", "MmsmQuasiNewton");
-        view.set_defaults(self.request.defaults.clone());
-        view.set_choices(self.request.choices.clone());
+        view.set_request(&self.request);
         view.bind_inputs(inputs)?;
         let problem = Problem::new(&view)?;
         if let Some(c) = problem.constraints.first() {

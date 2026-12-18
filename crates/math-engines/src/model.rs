@@ -103,6 +103,8 @@ pub struct ModelView<'a> {
     defaults: HashMap<String, f64>,
     /// The seed's `defaultEnumId` of each choice setting by `parameterDefId`.
     choices: HashMap<String, String>,
+    /// The most Taylor coefficients of a value in a derivation.
+    pub(crate) derivative_coefficients: usize,
 }
 
 fn records<'a>(ir: &'a MathIr, entity: &str) -> impl Iterator<Item = (&'a String, &'a Attrs)> + 'a {
@@ -197,6 +199,7 @@ impl<'a> ModelView<'a> {
             tuples: HashMap::new(),
             positions: Mutex::default(),
             defaults: HashMap::new(),
+            derivative_coefficients: crate::jet::MAX_COEFFICIENTS,
             choices: HashMap::new(),
         };
         view.collect_symbols();
@@ -341,8 +344,13 @@ impl<'a> ModelView<'a> {
             .or_else(|| self.defaults.get(parameter_def).copied())
     }
 
-    pub fn set_choices(&mut self, choices: HashMap<String, String>) {
-        self.choices = choices;
+    /// What the request of a run gives beside the records: the seed's defaults and choices, and the server's limits.
+    pub fn set_request(&mut self, request: &crate::PlanRequest) {
+        self.set_defaults(request.defaults.clone());
+        self.choices = request.choices.clone();
+        if let Some(n) = request.derivative_coefficients {
+            self.derivative_coefficients = n;
+        }
     }
 
     /// The model's choice for a `PtEnumeration` setting (`with ArgminLineSearch = HagerZhang`, Language.md 8.6), an

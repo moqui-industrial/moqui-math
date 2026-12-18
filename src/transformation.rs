@@ -80,7 +80,7 @@ pub fn run_transformation(
     inputs.tensors.extend(files.tensors);
 
     let outputs: Vec<String> = alone.computed.iter().map(|c| c.symbol.clone()).collect();
-    let request = crate::binding::plan_request(id, &outputs, &vocab);
+    let request = crate::binding::plan_request(id, &outputs, &vocab, &conf);
     let provider = registry.get(&engine).expect("chosen from the registry");
     let plan = provider.compile(&alone.ir, &request).map_err(failed)?;
     let budget = RunBudget::new(conf.max_run_seconds, conf.max_tensor_bytes);

@@ -2,6 +2,7 @@
 //! the `PlanRequest` with the seed's defaults, and the check of the model's engine settings. The engines see the IR
 //! and this request only, never the entities nor the conf.
 
+use crate::conf::MathConf;
 use math_engines::{MathError, PlanRequest};
 use math_ir::MathIr;
 use math_lang::vocab::seed::SeedVocabulary;
@@ -10,13 +11,14 @@ use math_text::text;
 
 /// The request of a run: the model, the outputs asked for and the seed's `ParameterDef` defaults by id (ADR 0007),
 /// which engines read instead of a literal of their own. The model's own settings (`with`, Language.md 8.6) are
-/// `Parameter`s of the IR, read before these defaults.
-pub fn plan_request(model_id: &str, outputs: &[String], vocab: &SeedVocabulary) -> PlanRequest {
+/// `Parameter`s of the IR, read before these defaults. The limits are the server's, and no model raises them.
+pub fn plan_request(model_id: &str, outputs: &[String], vocab: &SeedVocabulary, conf: &MathConf) -> PlanRequest {
     PlanRequest {
         model_id: Some(model_id.to_string()),
         outputs: outputs.to_vec(),
         defaults: vocab.parameter_defaults(),
         choices: vocab.parameter_choices(),
+        derivative_coefficients: Some(conf.derivative_coefficients),
     }
 }
 
@@ -78,7 +80,12 @@ mod tests {
             e.text.to_string(),
             "ArgminMaxIters is a setting of MmsmArgmin, the model runs on MmsmClarabel"
         );
-        let request = plan_request("q", &[], &vocab);
+        let conf = MathConf {
+            derivative_coefficients: 64,
+            ..MathConf::parse_table("<moqui-conf/>").unwrap()
+        };
+        let request = plan_request("q", &[], &vocab, &conf);
+        assert_eq!(request.derivative_coefficients, Some(64), "the server's limit");
         assert_eq!(
             request.defaults.get("ArgminMaxIters"),
             Some(&10000.0),

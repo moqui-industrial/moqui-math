@@ -30,10 +30,10 @@ pub struct Local {
 }
 
 impl Local {
-    /// The finite differences of a derivative: the smallest odd window, with the polynomial through all its samples. It
-    /// is of second order at least, at the ends too.
-    pub fn differences(order: usize, samples: usize) -> Self {
-        let window = (order + 2 + (order + 1) % 2).min(samples);
+    /// The finite differences of a derivative: the smallest odd window of `order + extra` samples or more, with the
+    /// polynomial through all its samples. With `extra` 2 it is of second order at least, at the ends too.
+    pub fn differences(order: usize, extra: usize, samples: usize) -> Self {
+        let window = (order.saturating_add(extra) | 1).min(samples);
         Local {
             window,
             degree: window.saturating_sub(1),

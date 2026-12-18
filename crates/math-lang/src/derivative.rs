@@ -19,8 +19,7 @@ struct Function {
     opaque: bool,
 }
 
-/// The highest order of derivation: the factorial of a higher one is not an `f64` (`math-engines`, `jet.rs`).
-const MAX_ORDER: usize = 170;
+use math_ir::MAX_DERIVATIVE_ORDER as MAX_ORDER;
 
 struct Pass<'a> {
     file: &'a str,

@@ -256,7 +256,7 @@ From lowest to highest precedence:
 | `M030` | A boolean where a number is wanted (`x · (x > 0)`, `exp(m)`, `where` with a boolean on one side and a number on the other) or a number where a boolean is wanted (`where(x, a, b)`, `¬x` inside an expression, `logical_and(x, y)`): a boolean is a type of its own (2-bis b); `𝟙(m)` makes a number of it, `x ≠ 0` a boolean of a number |
 | `M031` | A number's unit is also a symbol of the definition (`b ≔ 2 A` with `A` declared): it could be the unit or the product; write `2 · A` for the product, or rename the symbol |
 | `M032` | A tuple set used against its declaration (8.10): a tuple of another length than its sets, `∀ i ∈ E` with one index, data over it read at another tuple than the one bound (`x_{ji}` under `(i, j) ∈ E`), an index after the `:` of `Σ_{j : (i, j) ∈ E}` that nothing outside binds, data over two tuple sets with an index in common in one product, or a relation under `∀ (i, j) ∈ E` that does not compare elements |
-| `M033` | A declared function, or a derivative, used against its declaration (8.11): a function given another number of arguments than its variables, `df/dx` where `d` is also a declared symbol, the derivative of what is not a declared function or with respect to what is not one of its variables, of an order above 2, or `f'` without its point |
+| `M033` | A declared function, or a derivative, used against its declaration (8.11): a function given another number of arguments than its variables, `df/dx` where `d` is also a declared symbol, the derivative of what is not a declared function or with respect to what is not one of its variables, of an order above 170, or `f'` without its point |
 | `M034` | An integral against its form (8.12): without limits, with a differential that is not the variable of its integrand, or with a variable already bound; `∞` outside the limits of an integral |
 
 ### 6.1 Messages and their language
@@ -1157,7 +1157,8 @@ any other symbol of the definition; a variable keeps its meaning of symbol outsi
 - `∂u/∂t` of an unknown of an equation stays its time derivative (8.4, 8.8); `∂u/∂x` with `u` a value is `M033`.
 - The order is any up to 170, counted through the functions: the derivative of `f₂(x) ≔ f''(x)` is of order 3. Above it
   the factorial of the order is not an `f64`, and the derivative is `M033`. A high derivative is written in one step
-  (`d⁸f/dx⁸`) rather than as eight functions, each the derivative of the one before (`docs/Providers.md`, Orders).
+  (`d⁸f/dx⁸`) rather than as eight functions, each the derivative of the one before (`docs/Providers.md`, Orders): a
+  run carries at most `moqui-math@derivative-coefficients` coefficients per value, and refuses the derivative above.
   A function `implemented by` a content has no rule to derive (`M033`).
 - The derivatives are exact, computed by automatic differentiation when the model runs: no symbolic result is written
   and no finite difference is taken. Where an operation has no derivative at the point, its value is the one of

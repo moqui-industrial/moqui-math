@@ -441,7 +441,7 @@ impl crate::Plan for FaerPlan {
         use crate::eval::{Eval, Tens};
         use crate::model::{ModelView, SymbolKind};
         let mut view = ModelView::new(&self.ir, self.request.model_id.as_deref())?;
-        view.set_defaults(self.request.defaults.clone());
+        view.set_request(&self.request);
         view.bind_inputs(inputs)?;
         let outputs = if self.request.outputs.is_empty() {
             crate::default_outputs(&view)

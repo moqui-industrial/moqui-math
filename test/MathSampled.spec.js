@@ -21,6 +21,11 @@ const sample = (id, n, values, extra) => vector(`${id}_${n}`, values) + `<moqui.
     approximatedFunctionId="${id}" approximatedFunctionSampleId="P${n}" sampleCode="P${n}" sequenceNum="${n}"
     sampleVectorId="${id}_${n}" ${extra || ""}/>`
 const curve = (id, rows, extra) => header(id, "AfctScalar", extra) + rows.map((r, i) => sample(id, i + 1, r)).join("")
+// a point of a trajectory: the time in its own record, the sample is the whole value
+const point = (id, n, ms, value, reference) => value + `<moqui.math.ApproximatedFunctionSample approximatedFunctionId="${id}"
+    approximatedFunctionSampleId="P${n}" sampleCode="P${n}" sequenceNum="${n}" ${reference}/>
+    <moqui.math.ParametricPathPoint approximatedFunctionId="${id}" approximatedFunctionSampleId="P${n}"/>
+    <moqui.math.TrajectoryPoint approximatedFunctionId="${id}" approximatedFunctionSampleId="P${n}" pointTimeOffsetMillis="${ms}"/>`
 const matrix = (id, values) => `<moqui.math.Matrix matrixId="${id}" rows="2" cols="2" matrixTypeEnumId="MtDense"
     domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>` + values.map((v, i) =>
     `<moqui.math.MatrixComponent matrixComponentId="${id}_${i}" matrixId="${id}" rowIndex="${Math.floor(i / 2)}" colIndex="${i % 2}" realValue="${v}"/>`).join("")
@@ -37,6 +42,15 @@ ${header("SF_JOINTS", "AfctVector")}
 ${TIMES.map((ms, i) => sample("SF_JOINTS", i + 1, [ms * ms / 1e6, 1 - ms / 1000]) + `
 <moqui.math.ParametricPathPoint approximatedFunctionId="SF_JOINTS" approximatedFunctionSampleId="P${i + 1}"/>
 <moqui.math.TrajectoryPoint approximatedFunctionId="SF_JOINTS" approximatedFunctionSampleId="P${i + 1}" pointTimeOffsetMillis="${ms}"/>`).join("")}
+${["SF_ONE", "SF_NUMBER"].map(id => `${header(id, "AfctVector")}
+<moqui.math.ParametricPath approximatedFunctionId="${id}"/><moqui.math.Trajectory approximatedFunctionId="${id}"/>`).join("")}
+${TIMES.map((ms, i) => point("SF_ONE", i + 1, ms, vector(`SF_ONE_${i + 1}`, [ms * ms / 1e6]), `sampleVectorId="SF_ONE_${i + 1}"`) +
+    point("SF_NUMBER", i + 1, ms, `<moqui.math.Parameter parameterDefId="PdGenericDecimal" parameterId="SF_NUMBER_${i + 1}" numericValue="${ms * ms / 1e6}"/>`,
+        `sampleParameterId="SF_NUMBER_${i + 1}"`)).join("")}
+${header("SF_AXES", "AfctVector")}
+<moqui.math.ParametricPath approximatedFunctionId="SF_AXES"/><moqui.math.Trajectory approximatedFunctionId="SF_AXES"/>
+${TIMES.map((ms, i) => point("SF_AXES", i + 1, ms, vector(`SF_AXES_${i + 1}`, [1, 2, 3, 4, 5, 6].map(k => k * ms / 1000)),
+    `sampleVectorId="SF_AXES_${i + 1}"`)).join("")}
 ${header("SF_POSE", "AfctMatrix")}
 ${[0, 1, 2].map((x, i) => matrix(`SF_POSE_M${i + 1}`, [x, x * x, 1, 0]) + sample("SF_POSE", i + 1, [x], `sampleMatrixId="SF_POSE_M${i + 1}"`)).join("")}
 <moqui.math.Tensor tensorId="SF_TABLE_T" rank="2" shape="[3,2]" size="6"/>
@@ -129,6 +143,26 @@ feature("a matrix is derived element by element, and what is written reads back"
     }
 })
 
+feature("a value is read back in the shape it was computed in: a list of one, a number, six axes", {
+    when() {
+        const there = id => {
+            const out = on("derive#ApproximatedFunction", id, { persist: true })
+            const back = on("evaluate#ApproximatedFunction", out.derivedFunctionId, { points: [0, 0.1, 0.3, 0.6] }).values
+            return { made: values(out), back, codomain: record(out.derivedFunctionId).codomainTypeEnumId }
+        }
+        return { one: there("SF_ONE"), number: there("SF_NUMBER"), axes: there("SF_AXES"), square: there("SF_SQUARE") }
+    },
+    then({ one, number, axes, square }) {
+        near(one.made, [[0], [0.2], [0.6], [1.2]])
+        near(one.back, [[0], [0.2], [0.6], [1.2]])
+        one.codomain == "AfctVector"
+        !Array.isArray(number.made[1]) && !Array.isArray(number.back[1])
+        near(number.back, [0, 0.2, 0.6, 1.2])
+        number.codomain == "AfctScalar" && square.codomain == "AfctScalar"
+        near(axes.back, [0, 1, 2, 3].map(() => [1, 2, 3, 4, 5, 6]))
+    }
+})
+
 feature("smoothing keeps a parabola and levels what is not one", {
     when() {
         const kept = on("smooth#ApproximatedFunction", "SF_SQUARE", { window: 4, persist: true })
@@ -141,6 +175,37 @@ feature("smoothing keeps a parabola and levels what is not one", {
         near(values(line), [-1.5, 2.5, 10.5, 14.5])
         record.approximatedFunctionTypeEnumId == "AftSmoothed"
         record.derivativeOrder == 0
+    }
+})
+
+feature("the settings say how to read, smooth and derive where the call and the function do not", {
+    when() {
+        const under = (settings, fn) => Object.entries(settings).reduce((run, [name, value]) =>
+            () => withConf("moqui-math@" + name, value, run), fn)()
+        const half = (id, extra) => on("evaluate#ApproximatedFunction", id, Object.assign({ points: [2] }, extra)).values[0]
+        const spline = { "default-interpolation": "AfiInterpCubicSplinesPath" }
+        // through (0,0) (1,1) (3,9) the smallest window gives 1, the slope of the parabola at each sample
+        const derive = extra => values(on("derive#ApproximatedFunction", "SF_SQUARE", extra))
+        return {
+            own: half("SF_SQUARE"), set: under(spline, () => half("SF_SQUARE")),
+            call: under(spline, () => half("SF_SQUARE", { interpolationEnumId: "AfiPiecewise" })),
+            function: under(spline, () => refusal(() => half("SF_NURBS"))),
+            line: under({ "smoothing-window": "4", "smoothing-degree": "1" }, () => values(on("smooth#ApproximatedFunction", "SF_SQUARE"))),
+            second: under({ "derivation-order": "2" }, () => derive()), first: under({ "derivation-order": "2" }, () => derive({ derivativeOrder: 1 })),
+            wide: under({ "derivation-extra-samples": "9" }, () => derive()),
+            refused: [["smoothing-window", "0"], ["smoothing-degree", "5"], ["derivation-extra-samples", "0"], ["derivative-coefficients", "many"],
+                ["default-interpolation", "AfiNurbsPath"]].filter(([name, value]) =>
+                    !under({ [name]: value }, () => refusal(() => half("SF_SQUARE"))).includes("moqui-math@" + name))
+        }
+    },
+    then({ own, set, call, function: nurbs, line, second, first, wide, refused }) {
+        near(own, 5) && near(set, 4) && near(call, 5)
+        nurbs.includes("AfiNurbsPath is not computed here")
+        near(line, [-1.5, 2.5, 10.5, 14.5])
+        near(second, [2, 2, 2, 2])
+        near(first, [0, 2, 6, 8])
+        near(wide, [0, 2, 6, 8])
+        refused.length == 0
     }
 })
 

@@ -928,7 +928,7 @@ fn run(
         return Err(abort(text!("run-root cannot be used: ${problem}", problem = e)));
     }
 
-    let request = crate::binding::plan_request(&model_id, &computed, &vocab);
+    let request = crate::binding::plan_request(&model_id, &computed, &vocab, &conf);
     // a failed run: its text, its event and, for a run error with a code, what MathModelRun.errors keeps
     let diverged = |e: &MathError| (placed(e, smap), "MmetDiverged", e.code.map(|_| stored_error(e, smap)));
     // the curves are computed before the engine, from the same inputs

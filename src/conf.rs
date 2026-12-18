@@ -13,6 +13,14 @@ pub const WORKER_ENGINES: &[&str] = &["MmsmLibTorch", "MmsmOnnx", "MmsmHighs", "
 #[derive(Debug, Clone)]
 pub struct MathConf {
     pub inline_result_bytes: usize,
+    /// The most Taylor coefficients of a value in a derivation (Language.md 8.11).
+    pub derivative_coefficients: usize,
+    /// How samples are read, smoothed and derived when neither the call nor the function says it (docs/SampledFunctions.md).
+    pub default_interpolation: String,
+    pub smoothing_window: usize,
+    pub smoothing_degree: usize,
+    pub derivation_order: usize,
+    pub derivation_extra_samples: usize,
     pub definition_write_seconds: u64,
     pub transformation_write_seconds: u64,
     pub query_batch_size: usize,
@@ -90,6 +98,22 @@ impl MathConf {
         conf.worker_retry_max_seconds = positive(&setting("worker-retry-max-seconds"), "worker-retry-max-seconds")?;
         conf.worker_poll_ms = positive(&setting("worker-poll-ms"), "worker-poll-ms")?;
         conf.worker_poll_min_ms = positive(&setting("worker-poll-min-ms"), "worker-poll-min-ms")?;
+        conf.derivative_coefficients = positive(&setting("derivative-coefficients"), "derivative-coefficients")?;
+        conf.smoothing_window = positive(&setting("smoothing-window"), "smoothing-window")?;
+        conf.smoothing_degree = number(&setting("smoothing-degree"), "smoothing-degree")?;
+        conf.derivation_order = positive(&setting("derivation-order"), "derivation-order")?;
+        conf.derivation_extra_samples = positive(&setting("derivation-extra-samples"), "derivation-extra-samples")?;
+        if conf.smoothing_degree >= conf.smoothing_window {
+            return Err(text!("setting moqui-math@smoothing-degree must be below smoothing-window"));
+        }
+        conf.default_interpolation = setting("default-interpolation");
+        if crate::sampled::interpolation_of(&conf.default_interpolation).is_none() {
+            return Err(text!(
+                "setting moqui-math@${name} not valid: `${value}`",
+                name = "default-interpolation",
+                value = &conf.default_interpolation
+            ));
+        }
         conf.default_method = setting("default-method");
         if conf.default_method.trim().is_empty() {
             return Err(text!("invalid moqui-math@default-method"));
@@ -135,6 +159,12 @@ impl MathConf {
         }
         Ok(Self {
             inline_result_bytes: 0,
+            derivative_coefficients: 0,
+            default_interpolation: String::new(),
+            smoothing_window: 0,
+            smoothing_degree: 0,
+            derivation_order: 0,
+            derivation_extra_samples: 0,
             definition_write_seconds: 0,
             transformation_write_seconds: 0,
             query_batch_size: 0,

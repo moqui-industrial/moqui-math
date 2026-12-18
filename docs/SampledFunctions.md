@@ -36,13 +36,18 @@ never used as an abscissa.
 | A `Vector` of one component, with a `Matrix` or a `Parameter` | That component | The `Matrix` or the `Parameter` |
 | No sample rows, and a `sampleTensorId` of shape `[N, 1 + D]` | The first column | The other columns |
 
-If one point of a trajectory has its time, all must have it. A value of one component is given as a number, unless it is
-the `Vector` of a trajectory point, which stays a list. A `Vector` is a list and a `Matrix` is the list of its rows.
+If one point of a trajectory has its time, all must have it. A `Vector` is a list and a `Matrix` is the list of its rows.
+
+One value beside the abscissa, in a `Vector` of two components or in a table `[N, 2]`, is a number, or a list of one if the
+function declares that its values are vectors (`codomainTypeEnumId` `AfctVector`). The `Vector` of one component of a
+trajectory's point is a list in any case, and a `Parameter` is a number in any case. A function written here declares
+what its values are, so that they are read back in the same shape.
+
 Anything else is refused, with the number of the sample.
 
 ## Between the samples
 
-`interpolationEnumId` of the call, else of the function, else straight lines:
+`interpolationEnumId` of the call, else of the function, else the setting `default-interpolation`, which is straight lines:
 
 | Interpolation | Curve |
 | --- | --- |
@@ -65,8 +70,12 @@ derivative (`derive`) there. At the ends the first and the last whole window are
 | | `window` | `degree` |
 | --- | --- | --- |
 | `smooth` | 5 | 2 |
-| `derive` of order n | n + 2 if n is odd, n + 3 if it is even, or all the samples if fewer | `window` − 1 |
+| `derive` of order n | The smallest odd number from n + 2 on, or all the samples if fewer | `window` − 1 |
 | `derive` with another `window` | As given | n + 1 |
+
+These are the settings of `MoquiConf.xml`, for a call that does not say otherwise: `smoothing-window` 5,
+`smoothing-degree` 2, `derivation-order` 1, and `derivation-extra-samples` 2, the samples beyond n of the window of
+`derive`. With 1 the window is the least that has the derivative, n + 1, made odd.
 
 With `degree` = `window` − 1 the polynomial goes through the samples: these are the finite differences, exact for
 polynomials of that degree. A derivative amplifies noise, the more the higher its order. For measured data give a wider
@@ -83,6 +92,7 @@ A `Matrix` is derived element by element. For a pose this gives the derivative o
 | `approximatedFunctionTypeEnumId` | `AftNumericalDerivative`, or `AftSmoothed` |
 | `parentFunctionId` | The original function, also when a derived one is derived again |
 | `derivativeOrder` | The order with respect to the original: speed 1, acceleration 2, jerk 3 |
+| `codomainTypeEnumId` | That of the original, or `AfctVector` and `AfctScalar` where the values are lists of one and numbers |
 | `description` | The function it was computed from, with window and degree |
 | Samples | `AfstCalculatedPoint`, a `Vector` of the abscissa and the value, or of the abscissa alone with a `Matrix` |
 

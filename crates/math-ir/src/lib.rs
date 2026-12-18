@@ -10,6 +10,10 @@ use quick_xml::events::Event;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// The highest order of derivation, the same for the language and the engines: 171! is not an `f64`. A limit of the
+/// numbers, so no setting changes it; how many coefficients a derivation may carry is `moqui-math@derivative-coefficients`.
+pub const MAX_DERIVATIVE_ORDER: usize = 170;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MathIr {
     pub math_model_id: Option<String>,

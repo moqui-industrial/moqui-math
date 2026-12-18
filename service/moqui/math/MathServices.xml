@@ -148,8 +148,8 @@
             <parameter name="points" type="List" required="true"><description>The abscissas, inside those of the samples; for a trajectory, seconds.</description></parameter>
             <parameter name="derivativeOrder" type="Integer" default-value="0"><description>The order of the derivative of the interpolating curve; 0 is the value.</description></parameter>
             <parameter name="interpolationEnumId"><description>How to read between the samples: AfiPiecewise,
-                AfiInterpCubicSplinesPath or AfiCatmullRomSpline. Without it that of the function, else straight
-                lines.</description></parameter>
+                AfiInterpCubicSplinesPath or AfiCatmullRomSpline. Without it that of the function, else the setting
+                default-interpolation.</description></parameter>
         </in-parameters>
         <out-parameters>
             <parameter name="values" type="List"><description>The value at each point: a number, a list, or the rows of a matrix.</description></parameter>
@@ -165,8 +165,8 @@
             <parameter name="from" type="Double"><description>The lower limit; without it the first sample.</description></parameter>
             <parameter name="to" type="Double"><description>The upper limit; without it the last sample.</description></parameter>
             <parameter name="interpolationEnumId"><description>How to read between the samples: AfiPiecewise,
-                AfiInterpCubicSplinesPath or AfiCatmullRomSpline. Without it that of the function, else straight
-                lines.</description></parameter>
+                AfiInterpCubicSplinesPath or AfiCatmullRomSpline. Without it that of the function, else the setting
+                default-interpolation.</description></parameter>
         </in-parameters>
         <out-parameters>
             <parameter name="value" type="Object"><description>The integral, in the shape of the values.</description></parameter>
@@ -203,8 +203,8 @@
         <in-parameters>
             <parameter name="approximatedFunctionId" required="true"><description>The function, with its samples in the
                 database.</description></parameter>
-            <parameter name="window" type="Integer"><description>The samples around each one; 5 without it.</description></parameter>
-            <parameter name="degree" type="Integer"><description>The degree of the polynomial; 2 without it.</description></parameter>
+            <parameter name="window" type="Integer"><description>The samples around each one; without it the setting smoothing-window.</description></parameter>
+            <parameter name="degree" type="Integer"><description>The degree of the polynomial; without it the setting smoothing-degree.</description></parameter>
             <parameter name="persist" type="Boolean" default-value="false"><description>Write the result as an
                 ApproximatedFunction linked to the original one. Needs MATH_MODEL_EDIT.</description></parameter>
         </in-parameters>
@@ -224,7 +224,8 @@
         <in-parameters>
             <parameter name="approximatedFunctionId" required="true"><description>The function, with its samples in the
                 database.</description></parameter>
-            <parameter name="derivativeOrder" type="Integer" default-value="1"><description>The order of the derivative, with respect to the function given.</description></parameter>
+            <parameter name="derivativeOrder" type="Integer"><description>The order of the derivative, with respect to the function given;
+                without it the setting derivation-order.</description></parameter>
             <parameter name="window" type="Integer"><description>The samples around each one; a wider window for noisy data. Without it the finite differences.</description></parameter>
             <parameter name="degree" type="Integer"><description>The degree of the polynomial on the window.</description></parameter>
             <parameter name="persist" type="Boolean" default-value="false"><description>Write the result as an

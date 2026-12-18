@@ -624,7 +624,7 @@ fn is_formula(view: &ModelView<'_>, id: &str) -> bool {
 impl Plan for PumpkinPlan {
     fn execute(&mut self, inputs: &Inputs, budget: &RunBudget) -> Result<Outputs, MathError> {
         let mut view = ModelView::new(&self.ir, self.request.model_id.as_deref())?;
-        view.set_defaults(self.request.defaults.clone());
+        view.set_request(&self.request);
         view.bind_inputs(inputs)?;
         let problem = Problem::new(&view)?;
         if let Some(k) = problem.domains.iter().position(|d| *d == Domain::Continuous) {
