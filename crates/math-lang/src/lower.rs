@@ -2097,7 +2097,13 @@ impl<'a> Lowerer<'a> {
         match kind {
             Kind::Scalar => {
                 let code = self.local_id(name);
-                self.scalar_records(name, &id, &code, "PtNumberDecimal", purpose, None, None, None, None);
+                // the unit of its `let` stays the result's
+                let unit = self.d().syms.get(name).and_then(|s| s.uom.clone()).and_then(|uom| {
+                    let def = self.out.iter().rev().find(|r| r.entity == "moqui.math.ParameterDef" && r.id == id)?;
+                    let (_, uom_type) = def.attrs.iter().find(|(k, _)| k == "uomTypeEnumId")?;
+                    Some((uom, uom_type.clone()))
+                });
+                self.scalar_records(name, &id, &code, "PtNumberDecimal", purpose, None, None, unit, None);
                 sym = self.d().syms.get(name).cloned().expect("scalar");
                 result = ("resultParameterId", id.clone());
             }

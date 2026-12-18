@@ -1,0 +1,27 @@
+% Three models that run one after the other, each on an engine of its own (Language.md 11.7): the connections between
+% them are records. The sets have no members here, so the same records run on data of any size.
+definition CenteredReturns "Returns less their mean" : LinearAlgebra, Analysis
+  let N, K be sets
+  let R ∈ ℝ^{N×K}
+  μ ≔ mean(R; dim = 1)
+  Z ≔ R − mean(R; dim = 1, keepdim = 1)
+
+definition ReturnCovariance "Covariance of centred returns, from its eigenvalues" : LinearAlgebra, Analysis
+  let N, K be sets
+  let Z ∈ ℝ^{N×K}
+  let n ∈ ℝ₊
+  let P ∈ ℝ^{K×K}
+  C ≔ (Zᵀ Z) / (n − 1)
+  Λ V ≔ eigh(C)
+  P ≔ V Λ Vᵀ
+
+definition MinimumVariance "Weights of least variance" : QuadraticProgram, Optimisation
+  let K be a set
+  let C ∈ ℝ^{K×K}
+  min_{w ∈ ℝ₊^K}  wᵀ C w
+  s.t.
+    budget:  Σ_{j∈K} w_j = 1
+
+model centered_returns ≔ CenteredReturns solved by Reference
+model return_covariance ≔ ReturnCovariance solved by Faer
+model minimum_variance ≔ MinimumVariance solved by Clarabel

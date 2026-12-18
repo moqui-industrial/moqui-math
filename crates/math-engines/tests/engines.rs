@@ -5403,3 +5403,40 @@ model valley ≔ Valley solved by QuasiNewton
     let out = run_on("MmsmArgmin", &short, Inputs::default(), &[]).unwrap();
     assert_eq!(out.status.as_deref(), Some("IterationLimit"), "{:?}", out.messages);
 }
+
+/// `wᵀ C w` on a solver of quadratics. C = [2 ½; ½ 1], w₁ + w₂ = 1: w ∝ C⁻¹ 1 = (½, 3/2) / 1.75, so (¼, ¾) and the
+/// value 2/16 + 2 · ½ · 3/16 + 9/16 = 7/8. On whole numbers C = [4 1; 1 2] and w₁ + w₂ = 4 give
+/// 4 w₁² − 8 w₁ + 32, so (1, 3) and 28.
+#[test]
+fn a_quadratic_form_of_the_unknowns() {
+    let portfolio = "definition Variance \"least variance\" : QuadraticProgram, Optimisation
+  let C = [2 0.5; 0.5 1]
+  min_{w ∈ ℝ₊^2}  wᵀ C w
+  s.t.
+    budget:  sum(w) = 1
+
+model variance ≔ Variance solved by InteriorPoint
+";
+    let out = run_on("MmsmClarabel", portfolio, Inputs::default(), &[]).unwrap();
+    let w = &out.tensors["w"].data;
+    assert!(close(w[0], 0.25, 1e-6) && close(w[1], 0.75, 1e-6), "{w:?}");
+    assert!(close(scalar(&out, "objective"), 0.875, 1e-8));
+    // whole numbers, C of whole numbers
+    let whole = portfolio
+        .replace("[2 0.5; 0.5 1]", "[4 1; 1 2]")
+        .replace("w ∈ ℝ₊^2", "w ∈ ℤ^2, 0 ≤ w ≤ 4")
+        .replace("= 1\n", "= 4\n")
+        .replace("InteriorPoint", "ConstraintProgramming");
+    let out = run_on("MmsmPumpkin", &whole, Inputs::default(), &[]).unwrap();
+    assert_eq!(out.tensors["w"].data, [1.0, 3.0]);
+    assert_eq!(scalar(&out, "objective"), 28.0);
+}
+
+/// The unit of a `let` stays when `≔` computes the symbol, as it does for an array.
+#[test]
+fn a_computed_number_keeps_its_unit() {
+    let ir = ir_of("definition Load : LinearAlgebra, Analysis\n  let m, t ∈ ℝ kg\n  t ≔ 2 · m\n  u ≔ 2 · m\n\nmodel load ≔ Load\n");
+    let unit = |id: &str| ir.entities["moqui.math.Parameter"][id].get("parameterUomId").map(String::as_str);
+    assert_eq!((unit("Load_t"), unit("Load_u")), (Some("WT_kg"), None));
+    assert_eq!(ir.entities["moqui.math.ParameterDef"]["Load_t"]["uomTypeEnumId"], "UT_WEIGHT_MEASURE");
+}

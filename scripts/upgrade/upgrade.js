@@ -69,6 +69,12 @@ feature("this version stores a definition without a model, its instance in anoth
         persist(DEFINITION)
         persist(INSTANCE)
         FILES.forEach(persist)
+        // three models and the connections between them (Language.md 11.7), run by the third process only
+        call(S + "load#Math", { location: "component://moqui-math/test/fixtures/pipeline/minimum_variance.math", persist: true })
+        const connection = (mathModelId, inputSymbol, sourceModelId, sourceSymbol) =>
+            ec.entity.makeValue("moqui.math.MathModelConnection").setAll({ mathModelId, inputSymbol, sourceModelId, sourceSymbol }).create()
+        connection("return_covariance", "Z", "centered_returns", "Z")
+        connection("minimum_variance", "C", "return_covariance", "P")
         const run = call(S + "run#MathModel", { mathModelId: "upgrade_pca", outputs: ["μ", "Λ"] })
         ec.resource.getLocationReference(EXCHANGE + "canonical.json").putText(
             call(S + "read#MathModel", { mathModelId: "upgrade_pca" }).canonical)

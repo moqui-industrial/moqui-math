@@ -3,6 +3,7 @@
 
 pub mod binding;
 pub mod conf;
+mod connected;
 pub mod contents;
 pub mod engines;
 pub mod l10n;

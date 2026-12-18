@@ -115,6 +115,31 @@
         </out-parameters>
     </service>
 
+    <service verb="run" noun="ConnectedMathModels" type="rust" location="moqui_math::connected::run_connected_math_models"
+            transaction="ignore">
+        <description>Runs a stored model after the models its inputs come from, by their MathModelConnection records
+            (Language.md 11.7). Before any computation it refuses a cycle (E028), connections whose symbols, units, types
+            or sizes do not fit (E027) and a model that cannot run. Each model runs once, after those it reads, and
+            reads the values in memory, never those of an earlier run. A model that ends without a complete answer
+            stops the call (E029). The call is a MathModelRun, parent of the run of each model. Needs MATH_MODEL_RUN.</description>
+        <in-parameters>
+            <parameter name="mathModelId" required="true"><description>The last model.</description></parameter>
+            <parameter name="inputs" type="Map"><description>By mathModelId, then by symbol as for run#MathModel. An
+                input that has a connection is not given.</description></parameter>
+            <parameter name="outputs" type="List"><description>The symbols of the last model to return; empty for its
+                default outputs.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="results" type="Map"><description>The outputs of the last model, as from
+                run#MathModel.</description></parameter>
+            <parameter name="mathModelRunId"><description>The MathModelRun of the call.</description></parameter>
+            <parameter name="runs" type="Map"><description>The MathModelRun of each model, by mathModelId.</description></parameter>
+            <parameter name="engine"><description>The engine of the last model.</description></parameter>
+            <parameter name="status"><description>The solver status of the last model.</description></parameter>
+            <parameter name="diagnostics" type="List"><description>Empty.</description></parameter>
+        </out-parameters>
+    </service>
+
     <service verb="run" noun="Transformation" type="rust" location="moqui_math::transformation::run_transformation" transaction="ignore">
         <description>Computes one expression of the database, a Transformation with its operands, with no MathModel and no
             MathModelDef (Language.md 11.6). Refuses callers without MATH_MODEL_RUN. No MathModelRun is made; with

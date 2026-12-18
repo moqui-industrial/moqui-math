@@ -2273,6 +2273,21 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.StatusFlowTransition statusFlowId="MathModelRun" statusId="MmrRunning" toStatusId="MmrCancelled" transitionName="Cancel"/>
         </seed-data>
     </entity>
+    <entity entity-name="MathModelConnection" package="moqui.math" use="configuration" cache="never">
+        <description>An input of a MathModel that is an output of another MathModel. It is the plan of their
+            composition, the same at every run (run#ConnectedMathModels, docs/Language.md 11.7). An input has one source. The symbols are
+            names, not ids of records: replacing a model writes its records again, and leaves its connections.</description>
+        <field name="mathModelId" type="id" is-pk="true"><description>The model that reads.</description></field>
+        <field name="inputSymbol" type="text-short" is-pk="true"><description>Its scalar or array that takes the
+            value, with no value of its own.</description></field>
+        <field name="sourceModelId" type="id" not-null="true"><description>The model that computes.</description></field>
+        <field name="sourceSymbol" type="text-short" not-null="true"><description>Its computed symbol or unknown, or
+            objective, that gives the value.</description></field>
+
+        <relationship type="one" related="moqui.math.MathModel" short-alias="model"/>
+        <relationship type="one" title="Source" related="moqui.math.MathModel" short-alias="sourceModel">
+            <key-map field-name="sourceModelId" related="mathModelId"/></relationship>
+    </entity>
     <entity entity-name="MathModelRun" package="moqui.math" use="nontransactional" cache="never" sequence-bank-size="100">
         <description>Execution instance of a MathModel (analysis, training, prediction, etc.).</description>
         <field name="mathModelRunId" type="id" is-pk="true"/>
@@ -2288,6 +2303,9 @@ along with this software (see the LICENSE.md file). If not, see
                 For machine-learning training, if you log training loss vs. epoch or learning-rate schedules as a path,
                 later it is possible to plot or analyse it without cracking open binary checkpoints.
                 For static (steady-state) runs the field stays empty.</description></field>
+        <field name="parentRunId" type="id">
+            <description>The run of the call that ran several connected models (run#ConnectedMathModels), of which this
+                is the run of one model.</description></field>
         <field name="startTime" type="date-time" default="ec.user.nowTimestamp"/>
         <field name="endDate" type="date-time"/>
         <field name="runningTimeMillis" type="number-float"/>
@@ -2301,6 +2319,8 @@ along with this software (see the LICENSE.md file). If not, see
 
         <relationship type="one" related="moqui.math.MathModel" short-alias="model"/>
         <relationship type="one" related="moqui.math.Trajectory" short-alias="trajectory"/>
+        <relationship type="one" title="Parent" related="moqui.math.MathModelRun" short-alias="parent">
+            <key-map field-name="parentRunId" related="mathModelRunId"/></relationship>
         <relationship type="one-nofk" related="moqui.security.UserAccount"/>
         <relationship type="many" related="moqui.math.MathModelEvent" short-alias="events">
             <key-map field-name="mathModelRunId"/></relationship>

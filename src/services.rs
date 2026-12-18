@@ -29,6 +29,7 @@ pub(crate) fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
     registry.service_function(moqui_core::service_location!(load_math), load_math)?;
     registry.service_function(moqui_core::service_location!(run_math_model), run_math_model)?;
     registry.service_function(moqui_core::service_location!(read_math_model), read_math_model)?;
+    registry.service_function(crate::connected::LOCATION, crate::connected::run_connected_math_models)?;
     registry.service_function(crate::transformation::LOCATION, crate::transformation::run_transformation)?;
     registry.service_function(crate::sampled::EVALUATE, crate::sampled::evaluate)?;
     registry.service_function(crate::sampled::INTEGRATE, crate::sampled::integrate)?;
@@ -323,7 +324,7 @@ fn stored_error(err: &MathError, source_map: Option<&BTreeMap<String, String>>) 
 }
 
 /// An error with its code: `E005: …` (Language.md 10).
-fn coded(err: &MathError) -> Text {
+pub(crate) fn coded(err: &MathError) -> Text {
     match err.code {
         Some(code) => text!("${code}: ${message}", code, message = @err.text.clone()),
         None => err.text.clone(),
@@ -354,7 +355,7 @@ fn translation_ir(tr: &math_lang::Translation) -> Result<MathIr, LibError> {
 }
 
 /// A stored model as the database has it now (Language.md 11.5); `E016` when there is none.
-fn stored_model(ec: &ExecutionContext, model_id: &str) -> Result<MathIr, LibError> {
+pub(crate) fn stored_model(ec: &ExecutionContext, model_id: &str) -> Result<MathIr, LibError> {
     let _authz = ec.disable_authz();
     let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
     match crate::persist::read_model(&facade, &MathConf::load(ec).map_err(fail)?, &component_dir(ec), model_id)? {
@@ -540,12 +541,12 @@ fn sha256_hex(bytes: &[u8]) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn now() -> Value {
+pub(crate) fn now() -> Value {
     Value::Timestamp(jiff::Timestamp::now())
 }
 
 /// One committed write: the run's records stay when the run fails.
-fn write_value(ec: &ExecutionContext, entity: &str, fields: &[(&str, Value)], sequenced: bool) -> Result<String, LibError> {
+pub(crate) fn write_value(ec: &ExecutionContext, entity: &str, fields: &[(&str, Value)], sequenced: bool) -> Result<String, LibError> {
     let _authz = ec.disable_authz();
     let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
     let tx = facade.transactions_for(entity)?.scope(None)?;
@@ -567,7 +568,7 @@ fn write_value(ec: &ExecutionContext, entity: &str, fields: &[(&str, Value)], se
 }
 
 /// A state of a run, as a `MathModelEvent` (the `MathModelRun` has no status field: D2).
-fn run_event(ec: &ExecutionContext, run_id: &str, seq: i64, event: &str, name: &str, payload: &str) -> Result<(), LibError> {
+pub(crate) fn run_event(ec: &ExecutionContext, run_id: &str, seq: i64, event: &str, name: &str, payload: &str) -> Result<(), LibError> {
     write_value(
         ec,
         "moqui.math.MathModelEvent",
@@ -585,7 +586,7 @@ fn run_event(ec: &ExecutionContext, run_id: &str, seq: i64, event: &str, name: &
 }
 
 /// Closes a run: end, duration, state and message.
-fn finish_run(
+pub(crate) fn finish_run(
     ec: &ExecutionContext,
     run_id: &str,
     started: Instant,
@@ -694,7 +695,7 @@ pub(crate) fn execute_with_timeout(
 }
 
 /// The abbreviation of a `Uom`, for the title of an axis.
-fn uom_abbreviation(ec: &ExecutionContext, uom_id: &str) -> Option<String> {
+pub(crate) fn uom_abbreviation(ec: &ExecutionContext, uom_id: &str) -> Option<String> {
     let _authz = ec.disable_authz();
     let facade = ec.factory().entity()?;
     let row = facade.find("moqui.basic.Uom").ok()?.condition(Condition::equals("uomId", Value::string(uom_id))).use_cache(true).one().ok()??;
@@ -706,7 +707,24 @@ pub fn run_math_model(
     _service: &ServiceInfo<'_>,
     parameters: &Parameters,
 ) -> Result<Parameters, LibError> {
-    run(ec, parameters, None).map(|(result, _)| result)
+    run(ec, parameters, None, None).map(|ran| ran.result)
+}
+
+/// What a run gets from the models it is connected to (Language.md 11.7).
+pub(crate) struct Chained<'a> {
+    /// The run of the call, the parent of this one.
+    pub parent_run_id: &'a str,
+    /// The values its inputs take, by symbol.
+    pub connected: HashMap<String, TensorData>,
+}
+
+/// A run that ended, with the values it computed.
+pub(crate) struct Ran {
+    /// The out-parameters of `run#MathModel`.
+    pub result: Parameters,
+    /// The symbols it writes.
+    pub written: Vec<String>,
+    pub tensors: HashMap<String, TensorData>,
 }
 
 /// The run of a `.math` as a script (docs/Usage.md): `names` gives the values of the symbols that have none, and the
@@ -717,14 +735,16 @@ pub(crate) fn run_script(
     location: &str,
     names: &dyn Fn(&str) -> Option<Value>,
 ) -> Result<(Parameters, Vec<String>), LibError> {
-    run(ec, &Parameters::from([("location".to_string(), Value::string(location))]), Some(names))
+    run(ec, &Parameters::from([("location".to_string(), Value::string(location))]), Some(names), None)
+        .map(|ran| (ran.result, ran.written))
 }
 
-fn run(
+pub(crate) fn run(
     ec: &ExecutionContext,
     parameters: &Parameters,
     names: Option<&dyn Fn(&str) -> Option<Value>>,
-) -> Result<(Parameters, Vec<String>), LibError> {
+    chained: Option<Chained<'_>>,
+) -> Result<Ran, LibError> {
     require_permission("MATH_MODEL_RUN")?;
     // a stored model (Language.md 11.5): read from the database, its run always recorded, no text to write
     let stored_id = match parameters.get("mathModelId") {
@@ -821,6 +841,8 @@ fn run(
     }
     let parameters = &given;
     let mut inputs = read_inputs(ec, parameters, &conf)?;
+    let parent_run_id = chained.as_ref().map(|c| c.parent_run_id.to_string());
+    inputs.tensors.extend(chained.into_iter().flat_map(|c| c.connected));
     for (symbol, function, part) in crate::sampled::links(&view) {
         if inputs.tensors.contains_key(&symbol) || inputs.keyed.contains_key(&symbol) {
             continue;
@@ -892,17 +914,14 @@ fn run(
         "modelHash": format!("sha256:{}", sha256_hex(ir.canonical_json().as_bytes())),
     });
     let start_run = || {
-        write_value(
-            ec,
-            "moqui.math.MathModelRun",
-            &[
-                ("mathModelId", Value::string(&model_id)),
-                ("startTime", now()),
-                ("parameters", Value::string(run_parameters.to_string())),
-                ("messages", Value::string(format!("engine {engine}, method {method}: running"))),
-            ],
-            true,
-        )
+        let mut fields = vec![
+            ("mathModelId", Value::string(&model_id)),
+            ("startTime", now()),
+            ("parameters", Value::string(run_parameters.to_string())),
+            ("messages", Value::string(format!("engine {engine}, method {method}: running"))),
+        ];
+        fields.extend(parent_run_id.as_ref().map(|id| ("parentRunId", Value::string(id))));
+        write_value(ec, "moqui.math.MathModelRun", &fields, true)
     };
     // with persist, the model and the run in one transaction (Language.md 11.3); a stored model's run is always
     // recorded (11.5); from text without persist, nothing is written
@@ -1239,7 +1258,7 @@ fn run(
     result.insert("engine".to_string(), Value::string(&engine));
     result.insert("status".to_string(), out.status.map_or(Value::Null, Value::String));
     result.insert("diagnostics".to_string(), Value::List(Vec::new()));
-    Ok((result, outputs))
+    Ok(Ran { result, written: outputs, tensors: out.tensors })
 }
 
 pub fn get_provider_status(

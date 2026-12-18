@@ -33,6 +33,18 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | `int64` above 2^53 | `tensor_files.rs` | 2^53 − 1, 2^53, 2^53 + 1, + 2, both signs, the extremes | PASS: exact or refused. Before, rounded without an error |
 | Truncated files, trailing bytes, sizes that are no number, a product above `usize`, dtypes not implemented | `tensor_files.rs`, `tensor.rs` | Refused | PASS |
 
+## M2 · Models that read other models
+
+| Requirement | Proved by | Compared with | State and limit |
+| --- | --- | --- | --- |
+| One seed on tables of two sizes: centring (MmsmReference), covariance and its eigenvalues (MmsmFaer), weights of least variance (MmsmClarabel) | `MathConnected.spec.js` | numpy, by trying every set of weights above 0: 4 × 3, and 7 × 5 with a weight at its bound, within 1e-6; a covariance that is a multiple of the identity gives equal weights | PASS |
+| The same after a restart, from the records only | `rehearse_upgrade.py`, `scripts/upgrade/restart.js` | The same values, in a process that wrote nothing | PASS |
+| The values between models are those computed | `MathConnected.spec.js` | The models run one by one by hand: equal digit by digit. A `replace` keeps the connections | PASS |
+| Order, a branch that joins again, calls at once | `MathConnected.spec.js`, `src/connected.rs` | (x² + 1) · 2x² for six x at once: each its own value, its own runs; the shared model runs once | PASS |
+| Cycle, missing symbol or model, unit, type, size, a value given twice: refused before any computation | The same | The message; no `MathModelRun` written | PASS. Units are compared, never converted. The sizes of an ODE or of a list of solutions are checked by the model that reads them |
+| A failure in the middle | The same | Infeasible, and an input missing: the models after it have no run, a result of an earlier call is not used, the call closes as failed | PASS. The models run one after the other, not two branches at once |
+| The block `∀` over a set without members | | | OPEN |
+
 ## M3 · Sampled functions
 
 | Requirement | Proved by | Compared with | State and limit |
@@ -54,7 +66,7 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | The coefficient budget at its limit and above | `derivatives.rs` | 9 coefficients for `d⁸f/dx⁸`: 9 passes, 8 is refused | PASS |
 | Gradient, Jacobian, Hessian, JVP, VJP | | | OPEN |
 
-M2, M4, M5, M6 and M7 are OPEN.
+M4, M5, M6 and M7 are OPEN.
 
 ## Found on the way
 
@@ -63,3 +75,5 @@ M2, M4, M5, M6 and M7 are OPEN.
 | `starting from` was ignored, all of it, when it did not name every unknown | `engines.rs` `argmin_through_samples` | Fixed: an unknown without a start is 0, the others keep theirs |
 | An error of the model in the line search of L-BFGS was lost, and the start was returned as `Solved` | The same | Fixed: the model's error |
 | argmin said `Solved` also when it stopped at its limit of iterations or of time | `engines.rs` `argmin_says_what_stopped_it` | Fixed: `IterationLimit`, `TimeLimit`, `Stalled`. `TimeLimit` has no test |
+| Clarabel and Pumpkin refused `wᵀ C w`, a quadratic form they solve (`TtMatrixTranspose`, `E013`) | `engines.rs` `a_quadratic_form_of_the_unknowns` | Fixed. HiGHS and SCIP still refuse it: the worker cannot be tested here |
+| A number computed by `≔` lost the unit of its `let` | `engines.rs` `a_computed_number_keeps_its_unit` | Fixed |

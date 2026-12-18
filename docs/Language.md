@@ -391,7 +391,7 @@ attributes, and comments, do not count).
   `minValue="0"`); the unit gives `parameterUomId` on the `Parameter` and its `uomTypeEnumId` on the definition
   (the `Uom` is found by abbreviation, superscripts read as digits: `m²/s` → `KVISC_m2_s`); `purposeEnumId` from
   the section (8.2). `let B = 2` is the same with `numericValue` on the definition's `Parameter`. A scalar
-  computed by `≔` (`ω_d ≔ …`) is the same pair, without bounds, and the transformation's `resultParameterId`.
+  computed by `≔` (`ω_d ≔ …`) is the same pair, without bounds, with the unit of its `let` when it has one, and the transformation's `resultParameterId`.
 - **Set**: `let J = {a, b}` or `(a, b)` is an `EnumerationType` `<Def>_J` (`description` the symbol) and one
   `Enumeration` `<Def>_J_<item>` per member, with `enumCode` and `description` = the member and `sequenceNum` =
   its position from 1. `let J be a set` (`sets`, `an ordered set`) is the `EnumerationType` alone: the members
@@ -1303,6 +1303,9 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E024` | A constraint that holds a norm, `e^`, `log`, an absolute value or a power and is not one of the conic forms of Clarabel (8.5), or a norm other than the 2-norm or Frobenius in one | `E024 Fit_misfit: a norm NoMatNuclear is not a cone Clarabel takes: only the 2-norm (Frobenius for a matrix)` |
 | `E025` | An integral (8.12) that does not reach its tolerance within its subdivisions, or whose integrand has no finite value at a point | `E025 Areas_A (TtIntegral): the integral does not reach its tolerance: 20.03 with an estimated error of 1.4 after 200 subdivisions; …` |
 | `E026` | Samples that `interp`, `integrate`, `differentiate` or `smooth` cannot take: abscissas that do not increase, a number that is not finite, a point outside them, a window or a degree they do not allow | `E026 Transformation Axis_p (TtSampledValue): 2.5 is outside the samples, from 0 to 2: a sampled function is not extrapolated` |
+| `E027` | A `MathModelConnection` (11.7) whose two symbols do not fit: one not there, an input that is computed, a source that is given, another unit, a type that would lose digits, another size | `E027 minimum_variance.C ← return_covariance.S: the model return_covariance has no symbol S` |
+| `E028` | Connected models that wait for one another, with the path | `E028 cycle of models: a → b → a` |
+| `E029` | A connected model that ended without a complete answer, so that the models after it did not run | `E029 the model dispatch ended as Infeasible: the models that read it did not run` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed
@@ -1375,6 +1378,7 @@ at every run; an array with a value of its own besides is an error. The text has
 | `run#MathModel` from text, `persist` absent or `false` | nothing | none | in the response only; large ones under `run-root/tmp-<uuid>/`, with their `location` |
 | `run#MathModel` from text, `persist=true` | definition and model (11.3) | yes | response, and a `MathModelData` per result with `generatedByRunId` |
 | `run#MathModel` with `mathModelId` | the run and its results only | yes | as above (11.5) |
+| `run#ConnectedMathModels` | the runs and their results only | yes: one for the call, one for each model (11.7) | as above |
 | `run#Transformation` | nothing; with `persist=true` the value in the record it is computed for (11.6) | none | in the response |
 | `load#Math`, `persist=true` | definition and model | — | — |
 | `load#Math`, `persist=false` | nothing: translation checked, ids returned | — | — |
@@ -1550,3 +1554,48 @@ needs no `MathModel` and no `MathModelDef`, and it makes none.
   `Tensor` in place of those it has, all of them in one transaction. It is an error, and the record stays as it was, when
   the `Transformation` names no record, when the shapes differ, when a value is not finite, when the record's values
   are in a data file, or exceed `inline-result-bytes`.
+
+### 11.7 Models that take their inputs from other models (`run#ConnectedMathModels`)
+
+A `MathModelConnection` says that an input of a stored model is an output of another stored model:
+
+| Field | Meaning |
+| --- | --- |
+| `mathModelId`, `inputSymbol` (the key) | the model that reads, and its symbol that takes the value |
+| `sourceModelId`, `sourceSymbol` | the model that computes, and its symbol that gives the value |
+
+It is the **plan**, the same at every run; it holds symbols, not ids of records, since a `replace=true` writes the
+records again and an id used twice could then bind other data. One symbol can feed several inputs; an input has one
+source, by the key. `replace=true` leaves the connections: after it, a symbol that is gone is `E027` at the next run.
+The text has no form for a connection.
+
+`run#MathModel` runs one model alone and reads no connection: its inputs are the caller's. `run#ConnectedMathModels`
+with the `mathModelId` of the last model runs that model and every model it needs, through any number of connections:
+
+1. **The plan is checked before any computation**, and nothing is recorded when it fails:
+   - a model that is not there is `E016`; models that wait for one another are `E028`, with the path;
+   - each model's own structure (`E010`–`E018`) and the engine of its method;
+   - `inputSymbol` is a scalar or an array of its model that is not computed there, `sourceSymbol` one that is
+     computed or found (or `objective`); else `E027`;
+   - the **unit** of the two symbols is the same: nothing is converted, and a unit on one side only is not the same;
+   - the **type** of the source fits the input's without loss: `𝔹` into `ℤ` into `ℝ`, a narrow type into a wide one.
+     A symbol without a type is `ℝ`. A `ℝ` into an `ℤ` is `E027`, whatever its value would be;
+   - the **sizes**, when the sets of the call and the definitions give both: another number of axes, or another size,
+     is `E027`. The others, with those of a source on MmsmDiffsol or MmsmPumpkin (a state over the time, a list of
+     solutions), are checked by the model that reads them, when it runs (`E003`, `E014`);
+   - the input has no value of its own, from the model, its files or samples;
+   - the caller gives no value for an input that has a connection: which one it takes would not be said.
+2. The models run one after the other, each after those it reads, each once also when several read it. The `inputs` of
+   the call are by `mathModelId`, then by symbol as for `run#MathModel`; the `outputs` are those of the last model.
+   A set is given to each model that has it. The values go from one model to the next in memory, exactly as computed, and are
+   never the result of an earlier run.
+3. A model gives its values on only when it ends with a **complete** answer: no status (an evaluation), `Solved`,
+   `Optimal`, `AllSolutions`, `Stopped` (an ODE at its event), or `Satisfiable` for a model without an objective. An
+   error stops the call with that error, and any other status (`Infeasible`, `IterationLimit`, `Feasible`, …) with
+   `E029`: what comes after does not run. The last model's status is the call's, whatever it is.
+
+**Records.** The call is a `MathModelRun` of the last model, with its start and one closing event, as in 11.1. Each model that
+ran is a `MathModelRun` of its own, the last model too, with its results (of a model that others read, the symbols they read), and its `parentRunId` is the call's run. The
+call's `results` has the run of each model by `mathModelId`, and its `parameters` the connections it used. The runs of
+a call that stopped stay: those that ended well with their results, the one that failed with its error; a model that
+did not run has no run. No transaction is open while an engine works, and two calls at once share nothing.

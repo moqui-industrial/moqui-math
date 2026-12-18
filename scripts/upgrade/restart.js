@@ -32,3 +32,24 @@ feature("after a restart the models run by id without a source, with their files
         near(speed, [[0, -1], [0.2, -1], [0.6, -1]])
     }
 })
+
+feature("after a restart connected models run from their records, on tables of two sizes", {
+    when() {
+        ec.artifactExecution.disableAuthz()
+        login("john.doe")
+        const weights = R => {
+            const N = R.map((_, i) => "day" + i), K = R[0].map((_, i) => "asset" + i)
+            return call(S + "run#ConnectedMathModels", { mathModelId: "minimum_variance", outputs: ["w"], inputs: {
+                centered_returns: { N, K, R }, return_covariance: { N, K, n: R.length }, minimum_variance: { K } } }).results.w
+        }
+        return {
+            three: weights([[2, 9, 4], [4, 3, 8], [6, 5, 1], [8, 7, 7]]),
+            two: weights([[1, 1], [1, -1], [-1, 1], [-1, -1]])
+        }
+    },
+    then({ three, two }) {
+        // numpy, as in MathConnected.spec.js; a covariance that is a multiple of the identity gives equal weights
+        three.every((x, i) => Math.abs(x - [0.33606557377049184, 0.41803278688524587, 0.24590163934426226][i]) < 1e-6)
+        near(two, [0.5, 0.5])
+    }
+})
