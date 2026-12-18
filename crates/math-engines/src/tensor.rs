@@ -12,8 +12,10 @@ pub struct TensorData {
 
 impl TensorData {
     pub fn new(shape: Vec<usize>, data: Vec<f64>) -> Result<Self, String> {
-        let expected: usize = shape.iter().product();
-        if expected != data.len() {
+        // an overflow is a product that no data has
+        let expected = shape.iter().try_fold(1usize, |n, d| n.checked_mul(*d));
+        if expected != Some(data.len()) {
+            let expected = expected.map_or("too many".to_string(), |n| n.to_string());
             return Err(format!(
                 "tensor shape {shape:?} expects {expected} elements, got {}",
                 data.len()
@@ -37,16 +39,39 @@ impl TensorData {
 
 /// Reads a NumPy `.npy` file (v1.0/v2.0/v3.0) into `TensorData`.
 pub fn read_npy(bytes: &[u8]) -> Result<TensorData, String> {
-    let (descr, shape, data_offset) = npy_header(bytes)?;
-    let raw = &bytes[data_offset..];
-    let data = decode_typed_bytes(&descr, raw)?;
-    TensorData::new(shape, data)
+    let (descr, shape, by_columns, data_offset) = npy_header(bytes)?;
+    let t = TensorData::new(shape, decode_typed_bytes(&descr, &bytes[data_offset..])?)?;
+    Ok(if by_columns { from_columns(t) } else { t })
+}
+
+/// The elements of a tensor stored with its first axis fastest (`fortran_order`), in row-major order.
+fn from_columns(t: TensorData) -> TensorData {
+    if t.shape.len() < 2 || t.data.is_empty() {
+        return t;
+    }
+    let mut strides = vec![1; t.shape.len()];
+    for k in 1..t.shape.len() {
+        strides[k] = strides[k - 1] * t.shape[k - 1];
+    }
+    let mut at = vec![0; t.shape.len()];
+    let mut data = Vec::with_capacity(t.data.len());
+    for _ in 0..t.data.len() {
+        data.push(t.data[at.iter().zip(&strides).map(|(i, s)| i * s).sum::<usize>()]);
+        for k in (0..at.len()).rev() {
+            at[k] += 1;
+            if at[k] < t.shape[k] {
+                break;
+            }
+            at[k] = 0;
+        }
+    }
+    TensorData { shape: t.shape, data }
 }
 
 /// The element type of a `.npy` file: its kind (`f` floating point, `i` signed integer, `u` unsigned integer, `b`
 /// boolean) and its width in bytes (Language.md 8.6, `E021`).
 pub fn npy_element(bytes: &[u8]) -> Result<(char, usize), String> {
-    let (descr, _, _) = npy_header(bytes)?;
+    let (descr, _, _, _) = npy_header(bytes)?;
     if descr == "bf16" {
         return Ok(('f', 2));
     }
@@ -62,8 +87,8 @@ pub fn npy_element(bytes: &[u8]) -> Result<(char, usize), String> {
     Ok((kind, width))
 }
 
-/// The `descr`, the shape and the offset of the data of a `.npy` file.
-fn npy_header(bytes: &[u8]) -> Result<(String, Vec<usize>, usize), String> {
+/// The `descr`, the shape, whether the data are by columns, and their offset, of a `.npy` file.
+fn npy_header(bytes: &[u8]) -> Result<(String, Vec<usize>, bool, usize), String> {
     if bytes.len() < 10 || &bytes[0..6] != b"\x93NUMPY" {
         return Err("invalid .npy magic header".into());
     }
@@ -86,7 +111,13 @@ fn npy_header(bytes: &[u8]) -> Result<(String, Vec<usize>, usize), String> {
 
     let descr = extract_py_str(header, "'descr'")?;
     let shape = extract_py_shape(header)?;
-    Ok((descr, shape, data_offset))
+    let order = header.split_once("'fortran_order'").map(|(_, rest)| rest.trim_start_matches([' ', ':']));
+    let by_columns = match order {
+        Some(rest) if rest.starts_with("True") => true,
+        Some(rest) if rest.starts_with("False") => false,
+        _ => return Err("malformed .npy fortran_order".into()),
+    };
+    Ok((descr, shape, by_columns, data_offset))
 }
 
 /// A `.npy` (v1, little-endian `float64`, C order) of `t`.
@@ -145,6 +176,12 @@ pub fn write_typed_npy(t: &TensorData, element: &str) -> Result<(Vec<u8>, &'stat
     Ok((out, name))
 }
 
+fn size_of(n: &serde_json::Value, name: &str) -> Result<usize, String> {
+    n.as_u64()
+        .and_then(|x| usize::try_from(x).ok())
+        .ok_or_else(|| format!("size {n} in the shape of `{name}` is not valid"))
+}
+
 /// Reads a `.safetensors` file into a map of tensor name -> `TensorData`.
 pub fn read_safetensors(bytes: &[u8]) -> Result<HashMap<String, TensorData>, String> {
     if bytes.len() < 8 {
@@ -174,8 +211,8 @@ pub fn read_safetensors(bytes: &[u8]) -> Result<HashMap<String, TensorData>, Str
             .and_then(|v| v.as_array())
             .ok_or_else(|| format!("missing shape for `{name}`"))?
             .iter()
-            .filter_map(|n| n.as_u64().map(|x| x as usize))
-            .collect();
+            .map(|n| size_of(n, name))
+            .collect::<Result<_, _>>()?;
         let offsets = val
             .get("data_offsets")
             .and_then(|v| v.as_array())
@@ -224,8 +261,8 @@ fn safetensors_entry<'b>(bytes: &'b [u8], name: &str) -> Result<Option<(String, 
         .and_then(|v| v.as_array())
         .ok_or_else(|| format!("missing shape for `{name}`"))?
         .iter()
-        .filter_map(|n| n.as_u64().map(|x| x as usize))
-        .collect();
+        .map(|n| size_of(n, name))
+        .collect::<Result<_, _>>()?;
     let offsets = val
         .get("data_offsets")
         .and_then(|v| v.as_array())
@@ -270,7 +307,26 @@ pub fn read_safetensors_tensor(bytes: &[u8], name: &str) -> Result<TensorData, S
     TensorData::new(shape, decode_typed_bytes(descr, raw)?)
 }
 
+/// A whole number as `f64`, if it is one: above 2^53 not all are.
+fn whole(v: i64) -> Result<f64, String> {
+    let x = v as f64;
+    if x as i128 == i128::from(v) {
+        Ok(x)
+    } else {
+        Err(format!("the int64 element {v} is not exact in f64, in which the engines compute"))
+    }
+}
+
 fn decode_typed_bytes(descr: &str, raw: &[u8]) -> Result<Vec<f64>, String> {
+    let width = match descr.trim_start_matches(['<', '|']) {
+        "f8" | "i8" if !descr.starts_with('|') => 8,
+        "f4" | "i4" => 4,
+        "f2" | "V2" | "bf16" => 2,
+        _ => 1,
+    };
+    if raw.len() % width != 0 {
+        return Err(format!("{} bytes of data are no whole number of `{descr}` elements", raw.len()));
+    }
     match descr {
         "|b1" | "b1" => Ok(raw.iter().map(|&x| if x == 0 { 0.0 } else { 1.0 }).collect()),
         "|i1" | "i1" => Ok(raw.iter().map(|&x| x as i8 as f64).collect()),
@@ -293,8 +349,8 @@ fn decode_typed_bytes(descr: &str, raw: &[u8]) -> Result<Vec<f64>, String> {
             .collect()),
         "<i8" | "i8" => Ok(raw
             .chunks_exact(8)
-            .map(|c| i64::from_le_bytes(c.try_into().unwrap()) as f64)
-            .collect()),
+            .map(|c| whole(i64::from_le_bytes(c.try_into().unwrap())))
+            .collect::<Result<_, _>>()?),
         "<i4" | "i4" => Ok(raw
             .chunks_exact(4)
             .map(|c| i32::from_le_bytes(c.try_into().unwrap()) as f64)
@@ -321,12 +377,12 @@ fn extract_py_shape(header: &str) -> Result<Vec<usize>, String> {
     let p1 = rest.find('(').ok_or("malformed .npy shape")? + 1;
     let p2 = rest[p1..].find(')').ok_or("malformed .npy shape")?;
     let inner = &rest[p1..p1 + p2];
-    Ok(inner
+    inner
         .split(',')
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
-        .filter_map(|s| s.parse::<usize>().ok())
-        .collect())
+        .map(|s| s.parse::<usize>().map_err(|_| format!("size `{s}` in the .npy shape is not valid")))
+        .collect()
 }
 
 /// Computes NumPy broadcast shape or returns shape mismatch error.
