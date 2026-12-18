@@ -181,8 +181,12 @@ impl<'a> ModelView<'a> {
             }
         }
 
-        let scope = if models.len() > 1 || records(ir, "moqui.math.MathModelDef").count() > 1 {
-            math_ir::closure::closure(&model_id, ir).map_err(MathError::new)?
+        let scope = if models.len() > 1
+            || records(ir, "moqui.math.MathModelDef").count() > 1
+            // a function the model reads brings the records it was made with, whose symbols are not the model's
+            || records(ir, "moqui.math.MathModelData").any(|(_, a)| a.contains_key("approximatedFunctionId"))
+        {
+            math_ir::closure::owned_closure(&model_id, ir).map_err(MathError::new)?
         } else { None };
         let mut view = Self {
             scope,

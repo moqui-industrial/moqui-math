@@ -1704,7 +1704,8 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="derivativeOrder" type="number-integer"/>
         <field name="sampleTensorId" type="id"/>
         <field name="modeledTransformationId" type="id">
-            <description>Transformation approximated by this function (optional).
+            <description>Transformation approximated by this function (optional): the rule of a solution, or the operation
+                on samples that computed it from parentFunctionId.
                 Leave empty when the map is unknown or empirical.</description></field>
         <!-- Error contract -->
         <field name="maxRelativeError" type="number-float">

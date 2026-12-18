@@ -126,10 +126,16 @@ A `Matrix` is derived element by element. For a pose this gives the derivative o
 | --- | --- |
 | `approximatedFunctionTypeEnumId` | `AftNumericalDerivative`, or `AftSmoothed` |
 | `parentFunctionId` | The original function, also when a derived one is derived again |
+| `modeledTransformationId` | The `Transformation` that made it, with its order, window and degree |
 | `derivativeOrder` | The order with respect to the original: speed 1, acceleration 2, jerk 3 |
 | `codomainTypeEnumId` | That of the original, or `AfctVector` and `AfctScalar` where the values are lists of one and numbers |
 | `description` | The function it was computed from, with window and degree |
 | Samples | `AfstCalculatedPoint`, a `Vector` of the abscissa and the value, or of the abscissa alone with a `Matrix` |
+
+The values of that `Transformation` are the one that made the function before it, so a derivative smoothed afterwards
+is `smooth(x, differentiate(x, y))`, step by step in the records. `run#Transformation` computes it again from the
+samples of the original as `x` and `y`. A function that was not made here has no such record: what is made from a measured
+derivative names it in the `description` only, and the original in `parentFunctionId`.
 
 Each call writes a new function. A derivative that was measured, not computed, is recorded in the same way with the type
 `AftMeasuredDerivative`.

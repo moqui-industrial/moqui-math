@@ -416,3 +416,39 @@ feature("nothing is written without persist, without the permission to edit, or 
         whole != null
     }
 })
+
+feature("what made a function is in the records: a derivative, then its smoothing, computed again from the original", {
+    when() {
+        const local = { window: 5, degree: 3, persist: true }
+        const steps = id => {
+            const first = on("derive#ApproximatedFunction", id, local)
+            const second = on("smooth#ApproximatedFunction", first.derivedFunctionId, { window: 5, degree: 1, persist: true })
+            const [made, before] = [record(second.derivedFunctionId), record(first.derivedFunctionId)]
+            const transformationId = made.modeledTransformationId
+            const inputs = { x: part(id, "abscissas"), y: part(id, "values") }
+            const link = ec.entity.find("moqui.math.TransformationOperand").condition("transformationId", transformationId)
+                .condition("operandTypeEnumId", "TotRight").useCache(false).one()
+            const results = call(S + "run#Transformation", { transformationId, inputs }).results
+            return { written: values(second), again: results[transformationId], parent: made.parentFunctionId,
+                linked: link.operandTransformationId == before.modeledTransformationId, last: second.derivedFunctionId }
+        }
+        const cube = steps("SF_CUBE"), joints = steps("SF_POSE4")
+        // a model whose x and y are those of the derived function, not those the function was made with
+        call(S + "load#Math", { text: AXIS, persist: true, replace: true })
+        const link = (id, symbol, purpose) => `<moqui.math.MathModelData mathModelDataId="${id}" mathModelId="sampledAxis"
+            vectorId="SampledAxis_${symbol}" approximatedFunctionId="${cube.last}" purposeEnumId="${purpose}"/>`
+        ec.entity.makeDataLoader().xmlText(`<entity-facade-xml type="seed">${link("SF_LINK_X", "x", "MmdpSampleAbscissas")}
+            ${link("SF_LINK_Y", "y", "MmdpSampleValues")}</entity-facade-xml>`).load()
+        return { cube, joints, flat: run({ mathModelId: "sampledAxis" }).flat,
+            service: on("integrate#ApproximatedFunction", cube.last).value }
+    },
+    then({ cube, joints, flat, service }) {
+        cube.linked && joints.linked
+        cube.parent == "SF_CUBE" && joints.parent == "SF_POSE4"
+        near(cube.again, cube.written)
+        near(joints.again, joints.written)
+        // the line nearest to 3x² on all five samples, not the curve itself
+        !near(cube.written, CUBE.map(x => 3 * x * x))
+        near(flat, service)
+    }
+})

@@ -267,6 +267,10 @@ fn reached(
             };
             // rule 4: what belongs to it
             for (kind, field) in children(short) {
+                // the functions that approximate a transformation are not among what it reads
+                if root == "Transformation" && *kind == "ApproximatedFunction" {
+                    continue;
+                }
                 by_field(kind, field, Keep::All);
             }
             // rules 1, 2 and 5

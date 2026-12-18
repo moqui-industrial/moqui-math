@@ -5386,3 +5386,20 @@ model driven ≔ Driven solved by OdeBdf
     let last = out.tensors["x"].data.last().copied().unwrap();
     assert!((last - 3.0).abs() < 1e-3, "{:?}", out.tensors);
 }
+
+/// A limit reached is not a solution: one iteration on Rosenbrock's valley is `IterationLimit`, all of them `Solved`.
+#[test]
+fn argmin_says_what_stopped_it() {
+    let src = "definition Valley : Nlp, Optimisation
+
+  min_{x, y ∈ ℝ}  (1 − x)^2 + 100 (y − x^2)^2
+
+model valley ≔ Valley solved by QuasiNewton
+  starting from x = −1.2, y = 1
+";
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Solved"), "{:?}", out.messages);
+    let short = src.replace("solved by QuasiNewton", "solved by QuasiNewton with ArgminMaxIters = 1");
+    let out = run_on("MmsmArgmin", &short, Inputs::default(), &[]).unwrap();
+    assert_eq!(out.status.as_deref(), Some("IterationLimit"), "{:?}", out.messages);
+}

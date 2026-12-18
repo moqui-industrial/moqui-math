@@ -235,6 +235,19 @@ struct Objective<'p, 'v, 'a> {
     step: f64,
     /// The last error of the model: L-BFGS ends on one of its line search with only its text.
     failed: &'p Mutex<Option<MathError>>,
+    /// Why the solver stopped, as the status of the run.
+    stopped: &'p Mutex<&'static str>,
+}
+
+/// The status of a run from what stopped its solver. A method that always makes all its moves (`whole`: annealing, a
+/// swarm) has no test of convergence, and their end is its end.
+fn status_of(end: &TerminationStatus, whole: bool) -> &'static str {
+    match end {
+        TerminationStatus::Terminated(TerminationReason::MaxItersReached) if !whole => "IterationLimit",
+        TerminationStatus::Terminated(TerminationReason::Timeout) => "TimeLimit",
+        TerminationStatus::Terminated(TerminationReason::SolverExit(_) | TerminationReason::Interrupt) => "Stalled",
+        _ => "Solved",
+    }
 }
 
 impl Objective<'_, '_, '_> {
@@ -586,7 +599,7 @@ fn run_gradient<S, H>(
 where
     for<'p, 'v, 'a> S: Solver<Objective<'p, 'v, 'a>, GradState<H>>,
 {
-    let failed = objective.failed;
+    let (failed, stopped) = (objective.failed, objective.stopped);
     let res = Executor::new(
         objective,
         GradTol {
@@ -609,6 +622,9 @@ where
         && let Some(e) = failed.lock().ok().and_then(|mut last| last.take())
     {
         return Err(Error::new(e));
+    }
+    if let Ok(mut status) = stopped.lock() {
+        *status = status_of(res.state().get_termination_status(), false);
     }
     let it = res.state().get_iter();
     Ok((res.state.best_param.clone(), it))
@@ -728,8 +744,16 @@ impl Plan for ArgminPlan {
         };
         let seed = view.default_of("EngineSeed").unwrap_or_default() as u64;
         let failed = Mutex::new(None);
+        let stopped = Mutex::new("Solved");
+        let status = || stopped.lock().map_or("Solved", |s| *s);
+        let ended = |end: &TerminationStatus, whole: bool| {
+            if let Ok(mut s) = stopped.lock() {
+                *s = status_of(end, whole);
+            }
+        };
         let objective = Objective {
             failed: &failed,
+            stopped: &stopped,
             problem: &problem,
             sign,
             rng: Mutex::new(rand::rngs::StdRng::seed_from_u64(seed)),
@@ -785,7 +809,7 @@ impl Plan for ArgminPlan {
                     .map_err(fail)?);
                     let x = x.ok_or_else(|| none("SR1"))?;
                     let note = format!("SR1 in a trust region, {tr_name} step, exact gradient (dual numbers)");
-                    let mut out = problem.outputs(&x, "Solved")?;
+                    let mut out = problem.outputs(&x, status())?;
                     out.messages.push(format!("argmin: {note}, {it} iterations"));
                     return Ok(out);
                 }
@@ -921,6 +945,7 @@ impl Plan for ArgminPlan {
                     .timeout(timeout)
                     .run()
                     .map_err(fail)?;
+                ended(res.state().get_termination_status(), false);
                 let it = res.state().get_iter();
                 (
                     res.state.best_param.clone().ok_or_else(|| none("Gauss-Newton"))?,
@@ -939,6 +964,7 @@ impl Plan for ArgminPlan {
                     .timeout(timeout)
                     .run()
                     .map_err(fail)?;
+                ended(res.state().get_termination_status(), true);
                 let it = res.state().get_iter();
                 (
                     res.state
@@ -960,6 +986,7 @@ impl Plan for ArgminPlan {
                     .timeout(timeout)
                     .run()
                     .map_err(fail)?;
+                ended(res.state().get_termination_status(), false);
                 let it = res.state().get_iter();
                 (
                     vec![res.state.best_param.ok_or_else(|| none("Brent"))?],
@@ -983,6 +1010,7 @@ impl Plan for ArgminPlan {
                     .timeout(timeout)
                     .run()
                     .map_err(fail)?;
+                ended(res.state().get_termination_status(), false);
                 let it = res.state().get_iter();
                 (
                     res.state
@@ -1002,6 +1030,7 @@ impl Plan for ArgminPlan {
                     .timeout(timeout)
                     .run()
                     .map_err(fail)?;
+                ended(res.state().get_termination_status(), true);
                 let it = res.state().get_iter();
                 (
                     res.state.best_param.clone().ok_or_else(|| {
@@ -1012,7 +1041,7 @@ impl Plan for ArgminPlan {
                 )
             }
         };
-        let mut out = problem.outputs(&x, "Solved")?;
+        let mut out = problem.outputs(&x, status())?;
         out.messages.push(format!("argmin: {note}, {iterations} iterations"));
         Ok(out)
     }

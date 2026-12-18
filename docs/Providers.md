@@ -144,7 +144,10 @@ of the unknowns' finite bounds (`ArgminSwarmSize` particles, `ArgminSwarmIters` 
 `MmsmNelderMead`, `MmsmSimAnn`. The Hessian is exact: one
 walk of the objective with hyper-dual numbers per pair of unknowns (`eval::HyperDual`), n(n + 1)/2 walks, no
 difference step. Choices are
-written by name in `with` (Language.md 8.6). Every gradient method stops when the norm of the gradient reaches
+written by name in `with` (Language.md 8.6). The status is `Solved`
+when the method meets its test, `IterationLimit` or `TimeLimit` when a limit stops it first, `Stalled` when its line
+search finds no better point; the values are the best found in every case. `MmsmParticleSwarm` and `MmsmSimAnn` have no
+test: they are `Solved` after all their moves. Every gradient method stops when the norm of the gradient reaches
 `ArgminTolGrad`, L-BFGS and BFGS also on `ArgminTolCost`. DFP keeps its inverse Hessian positive definite only under
 the curvature condition, which `Backtracking` (Armijo alone) does not give: with it DFP may stall (on Rosenbrock it
 does), so use a Wolfe line search. Unconstrained minimization: the cost is the objective's DAG at the point, the

@@ -1437,7 +1437,7 @@ The records of a model are those reached from its `MathModel` by these links, an
    `…CoordinateSystemId`, `parentSystemId`;
 4. the records that belong to one reached: the components and contents of a `Vector` or `Matrix`; the axes,
    elements and content of a `Tensor`; the operands, child transformations and decomposition or extraction
-   records of a `Transformation` and the `ApproximatedFunction`s that approximate it (`modeledTransformationId`);
+   records of a `Transformation` and, in a model, the `ApproximatedFunction`s that approximate it (`modeledTransformationId`);
    the samples of an `ApproximatedFunction`, its path and trajectory and their points;
    the `MeshGroup`s of a `Mesh`; the vertices and edges of a `Graph`;
 5. sets: the `EnumerationType` or the group `Enumeration` an axis with `TapIndexSet` points at, the group of a

@@ -43,7 +43,8 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | The results move with the values, the points and the limits | `engines.rs` `argmin_through_samples`, `diffsol_reads_a_table_at_the_time` | Values by hand | PASS. A solver that steps over a corner of straight lines is not warned of it |
 | Contradictions: rows and a tensor, abscissas repeated, partial times, indices missing or outside, matrices between other spaces, a value besides the samples | `MathSampled.spec.js`, `engines.rs` `samples_that_do_not_fit_are_refused` | Refused with their names | PASS. Before, a tensor beside rows was ignored, and an index outside a matrix was read as the next element |
 | Nothing written without `persist` or the permission, nor when the third sample fails | `MathSampled.spec.js` | Rows counted | PASS |
-| The function a derived one was computed from, as a record | | | OPEN: `parentFunctionId` is the original and the description names the predecessor. `TransformationOperand` has no field for a function |
+| The function a derived one was computed from, as records | `MathSampled.spec.js` | A derivative, then its smoothing: the chain of `Transformation`s run again from the original gives the samples written | PASS. A function made from a measured derivative names it in the description only |
+| The symbols of a function a model reads do not hide the model's | `MathSampled.spec.js` | A model on a derived function | PASS |
 
 ## M8 · Derivation
 
@@ -61,4 +62,4 @@ M2, M4, M5, M6 and M7 are OPEN.
 | --- | --- | --- |
 | `starting from` was ignored, all of it, when it did not name every unknown | `engines.rs` `argmin_through_samples` | Fixed: an unknown without a start is 0, the others keep theirs |
 | An error of the model in the line search of L-BFGS was lost, and the start was returned as `Solved` | The same | Fixed: the model's error |
-| argmin says `Solved` also when it stops at its limit of iterations or of time | | OPEN |
+| argmin said `Solved` also when it stopped at its limit of iterations or of time | `engines.rs` `argmin_says_what_stopped_it` | Fixed: `IterationLimit`, `TimeLimit`, `Stalled`. `TimeLimit` has no test |

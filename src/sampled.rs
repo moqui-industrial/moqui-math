@@ -151,6 +151,7 @@ fn read(ec: &ExecutionContext, facade: &EntityFacade, conf: &MathConf, id: &str)
             "parametrizationDegree",
             "parentFunctionId",
             "derivativeOrder",
+            "modeledTransformationId",
             "sampleTensorId",
             "name",
         ],
@@ -723,6 +724,107 @@ fn made_from(
     Ok(out)
 }
 
+type Create<'a> = &'a dyn Fn(&str, Vec<(&str, Value)>, Option<&str>) -> Result<String, LibError>;
+
+/// The operations of the calculus on samples that make a function.
+const MAKERS: [&str; 2] = ["TtSampledDerivative", "TtSampledSmooth"];
+
+/// Writes the `Transformation` that makes a function from `curve`, the one its `modeledTransformationId` names. Its
+/// values are the `Transformation` that made `curve`, when it was made so, else the array `y` of the original's samples:
+/// with `x` and `y` given, it computes the function again.
+fn made_by(
+    facade: &EntityFacade,
+    create: Create<'_>,
+    curve: &Curve,
+    (order, window, degree): (usize, usize, usize),
+) -> Result<String, LibError> {
+    let whole_number = |n: usize| Value::I64(n as i64);
+    let before = match text_of(&curve.header, "modeledTransformationId") {
+        Some(t) => {
+            let one = [t.to_string()];
+            let kind = rows(facade, 1, "moqui.math.Transformation", "transformationId", &one, &["transformationTypeEnumId"])?;
+            let sampled = kind.first().and_then(|k| text_of(k, "transformationTypeEnumId")).is_some_and(|k| MAKERS.contains(&k));
+            let fields = ["operandTypeEnumId", "operandVectorId"];
+            let operands = match sampled {
+                true => rows(facade, 1, "moqui.math.TransformationOperand", "transformationId", &one, &fields)?,
+                false => Vec::new(),
+            };
+            operands
+                .iter()
+                .find(|o| text_of(o, "operandTypeEnumId") == Some("TotSingle"))
+                .and_then(|o| text_of(o, "operandVectorId"))
+                .map(|x| (t.to_string(), x.to_string()))
+        }
+        None => None,
+    };
+    let (x, values) = match before {
+        Some((t, x)) => (x, ("operandTransformationId", t)),
+        None => {
+            let count = curve.samples.x().len();
+            let dimension = |symbol: &str| vec![("dimension", whole_number(count)), ("symbol", Value::string(symbol))];
+            let x = create("moqui.math.Vector", dimension("x"), Some("vectorId"))?;
+            let values = match curve.shape[..] {
+                [] => ("operandVectorId", create("moqui.math.Vector", dimension("y"), Some("vectorId"))?),
+                [width] => {
+                    let space = curve.header.get("vectorSpaceEnumId").cloned().unwrap_or(Value::Null);
+                    let record = vec![
+                        ("rows", whole_number(count)),
+                        ("cols", whole_number(width)),
+                        ("symbol", Value::string("y")),
+                        ("domainSpaceEnumId", space.clone()),
+                        ("codomainSpaceEnumId", space),
+                    ];
+                    ("operandMatrixId", create("moqui.math.Matrix", record, Some("matrixId"))?)
+                }
+                _ => {
+                    let shape: Vec<usize> = std::iter::once(count).chain(curve.shape.iter().copied()).collect();
+                    let sizes = shape.iter().map(usize::to_string).collect::<Vec<_>>().join(",");
+                    let record = vec![
+                        ("rank", whole_number(shape.len())),
+                        ("shape", Value::string(format!("[{sizes}]"))),
+                        ("size", whole_number(shape.iter().product())),
+                        ("symbol", Value::string("y")),
+                        ("dataTypeEnumId", Value::string("DtFloat64")),
+                    ];
+                    ("operandTensorId", create("moqui.math.Tensor", record, Some("tensorId"))?)
+                }
+            };
+            (x, values)
+        }
+    };
+    let (kind, settings) = if order == 0 {
+        ("TtSampledSmooth", vec![("SampledSmoothWindow", window), ("SampledSmoothDegree", degree)])
+    } else {
+        (
+            "TtSampledDerivative",
+            vec![
+                ("SampledDerivativeOrder", order),
+                ("SampledDerivativeWindow", window),
+                ("SampledDerivativeDegree", degree),
+            ],
+        )
+    };
+    let made = create(
+        "moqui.math.Transformation",
+        vec![("transformationTypeEnumId", Value::string(kind))],
+        Some("transformationId"),
+    )?;
+    let mut operands = vec![("TotSingle", "operandVectorId", x), ("TotRight", values.0, values.1)];
+    for (def, value) in settings {
+        let record = vec![("parameterDefId", Value::string(def)), ("numericValue", whole_number(value))];
+        operands.push(("TotParameter", "operandParameterId", create("moqui.math.Parameter", record, Some("parameterId"))?));
+    }
+    for (i, (role, field, id)) in operands.into_iter().enumerate() {
+        let mut row = facade.make_value("moqui.math.TransformationOperand")?;
+        row.set("transformationId", Value::string(&made));
+        row.set("operandIndex", whole_number(i));
+        row.set("operandTypeEnumId", Value::string(role));
+        row.set(field, Value::string(id));
+        row.create(facade)?;
+    }
+    Ok(made)
+}
+
 fn write(
     facade: &EntityFacade,
     curve: &Curve,
@@ -762,6 +864,7 @@ fn write(
     };
     // stored, so in English (Language.md 6.1)
     let made_with = format!("From {}: polynomial of degree {degree} on {window} samples", curve.id);
+    let made_by = made_by(facade, &create, curve, (order, window, degree))?;
     let id = create(
         FUNCTION,
         vec![
@@ -772,6 +875,7 @@ fn write(
             ("parametrizationDegree", Value::I64(1)),
             ("dataStorageEnumId", Value::string("AfdsPointTable")),
             ("parentFunctionId", Value::string(parent)),
+            ("modeledTransformationId", Value::string(made_by)),
             ("approximatedFunctionTypeEnumId", Value::string(kind)),
             ("derivativeOrder", Value::I64(absolute)),
             ("name", of("name")),
