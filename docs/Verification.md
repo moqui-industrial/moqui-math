@@ -69,7 +69,25 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | The coefficient budget at its limit and above | `derivatives.rs` | 9 coefficients for `d⁸f/dx⁸`: 9 passes, 8 is refused | PASS |
 | Gradient, Jacobian, Hessian, JVP, VJP | | | OPEN |
 
-M4, M5, M6 and M7 are OPEN.
+## M4 · Statistics and probability
+
+| Requirement | Proved by | Compared with | State and limit |
+| --- | --- | --- | --- |
+| 1, 2, 3, 4: mean 2.5, sample variance 5/3, population variance 1.25 | `statistics.rs` `one_to_four` | By hand, also with weights of 1 | PASS |
+| Quantiles by eight stated conventions | `statistics.rs` `quantiles_by_every_convention` | numpy 2.5.1 at six parts of eight values; 100 · 0.07, which rounds above 7 | PASS |
+| Moments, weights, axes, covariance, correlation, histograms, windows | `statistics.rs`, `MathStatistics.spec.js` | numpy and scipy 1.18.0 within 1e-13; a stored model on tables of three sizes by hand | PASS. The weights count the observations; those of a quantile are whole numbers |
+| Constants, weights of 0, one observation, no observation, missing values | `statistics.rs` `constants_single_and_missing_values` | By hand: a variance of exactly 0, not a number where there is no value, nothing left out in silence | PASS |
+| Samples that are not equidistant | `statistics.rs` | x² at 0, 1, 3 by hand: 10/3 each once, 3.5 over the abscissa | PASS |
+| Φ(0) = 0.5, the quantile 0.975 is 1.959963984540054 | `probability.rs` | 1e-15 | PASS |
+| Thirteen distributions: density, its logarithm, both tails, inverse | `probability.rs`, `fixtures/distributions.txt` | scipy: 255 points, from 1e-40 to 1 − 1e-12, parameters up to 50 000; relative error below 1e-9 | PASS. Above 50 000 the error grows and has no test |
+| Parameters and probabilities out of range | `probability.rs`, `test/math/errors/distributions` | `E014`, `M006`, `M024` | PASS |
+| Replay, order of the operations, two arrays with one seed | `probability.rs`, `MathStatistics.spec.js` | The numbers of ChaCha20 written again in Python from its definition; the same digits from two engines, in three orders, and after the seed is loaded again; one seed and stream twice is refused | PASS |
+| The draws follow their distribution (a statistical check, apart) | `probability.rs` `the_draws_follow_their_distribution` | 40 000 of each, distance of Kolmogorov below its 1 in 1000 limit; fixed seed | PASS |
+| Tests of Welch, χ² and Fisher (one way, groups of different sizes), interval of the mean, bootstrap of a median | `test/fixtures/statistics/tests.math`, `probability.rs` | scipy and numpy within 1e-11 | PASS. The sizes of the samples are in the definitions |
+| Derivatives | `statistics.rs`, `probability.rs` | Central differences; likelihoods with a known maximum | PASS. None through an incomplete gamma or beta function: refused (`E014`) |
+| LibTorch, HiGHS, SCIP, ONNX | | These operations are not in their lists: `E013` | SKIP: no worker here |
+
+M5, M6 and M7 are OPEN.
 
 ## Found on the way
 
@@ -81,3 +99,7 @@ M4, M5, M6 and M7 are OPEN.
 | Clarabel and Pumpkin refused `wᵀ C w`, a quadratic form they solve (`TtMatrixTranspose`, `E013`) | `engines.rs` `a_quadratic_form_of_the_unknowns` | Fixed. HiGHS and SCIP still refuse it: the worker cannot be tested here |
 | A number computed by `≔` lost the unit of its `let` | `engines.rs` `a_computed_number_keeps_its_unit` | Fixed |
 | Reading a text of several models took a time that grew with the square of its records | `blocks.rs`, 1000 iterations | Fixed: one pass; from 11 s to 2.5 s |
+| A model with a decomposition, run without naming its outputs, always failed (`E013` for the pair `Λ V`) | `statistics.rs` `the_factors_are_outputs_when_none_is_asked` | Fixed: its factors are the outputs |
+| `min` passed over a value that is not a number, `max` one with the sign bit set | `statistics.rs` `constants_single_and_missing_values` | Fixed: the result is not a number, as in torch |
+| A function with one sample had the variance 0 | `sampled.rs` | Fixed: not a number |
+| A model without `solved by` could not use most functions of 8.4: faer refused them (`E013`) | `statistics.rs`, every case on both engines | Fixed: faer runs all that the reference executor runs |

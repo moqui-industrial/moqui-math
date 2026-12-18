@@ -557,6 +557,17 @@ fn infer_expr(
             }
             if let Some(info) = vocab.transformation(callee) {
                 for ra in role_args {
+                    // `distribution = normal(μ, σ)` is read by the lowering (Language.md 8.4, M4): here its parameters
+                    if ra.name.as_deref() == Some("distribution")
+                        && crate::lower::DISTRIBUTED.contains(&info.enum_id.as_str())
+                    {
+                        if let ExprAst::Call { data_args, .. } = &ra.value {
+                            for p in data_args {
+                                infer_expr(&p.value, scope, file, vocab, diags);
+                            }
+                        }
+                        continue;
+                    }
                     infer_expr(&ra.value, scope, file, vocab, diags);
                     // `reduce = "amax"` is an enumeration operand, read by the lowering (Language.md 8.4, 2-bis d)
                     if crate::lower::STRING_CHOICES

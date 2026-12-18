@@ -175,6 +175,32 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtTensorArgMin" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Any parameters" enumId="PcTensorAny" parentEnumId="PcReduction"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorAny" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Weighted mean parameters" enumId="PcWeightedMean" parentEnumId="PcReduction"
+        enumTypeId="ParameterClass" relatedEnumId="TtWeightedMean" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Weighted variance parameters" enumId="PcWeightedVar" parentEnumId="PcReduction"
+        enumTypeId="ParameterClass" relatedEnumId="TtWeightedVar" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Quantile parameters" enumId="PcTensorQuantile" parentEnumId="PcReduction"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorQuantile" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Moment parameters" enumId="PcTensorMoment" parentEnumId="PcReduction"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorMoment" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Matrix of observations parameters" enumId="PcObservations" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Covariance parameters" enumId="PcCovariance" parentEnumId="PcObservations"
+        enumTypeId="ParameterClass" relatedEnumId="TtCovariance" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Correlation parameters" enumId="PcCorrelation" parentEnumId="PcObservations"
+        enumTypeId="ParameterClass" relatedEnumId="TtCorrelation" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Histogram parameters" enumId="PcHistogram" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtHistogram" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Windows parameters" enumId="PcTensorWindows" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorWindows" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Probability density parameters" enumId="PcProbabilityDensity" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtProbabilityDensity" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Cumulative probability parameters" enumId="PcCumulativeProbability" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtCumulativeProbability" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Inverse probability parameters" enumId="PcInverseProbability" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtInverseProbability" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Random numbers parameters" enumId="PcRandom" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtRandom" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Along-an-axis parameters" enumId="PcAlongAxis" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="Cumulative sum parameters" enumId="PcTensorCumSum" parentEnumId="PcAlongAxis"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorCumSum" relatedEnumTypeId="TransformationType"/>
@@ -409,6 +435,62 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="correction" parameterName="Degrees of freedom removed"
         defaultValue="1" minValue="0"
         description="Σ (x - mean)² / (N - correction): 1 the sample variance (Bessel), 0 the population one. torch.var(correction=1); numpy.var(ddof=0)."/>
+    <moqui.math.ParameterDef parameterDefId="WeightedVarCorrection" parameterTypeEnumId="PtNumberInteger" classEnumId="PcWeightedVar"
+        purposeEnumId="PpMlHyperparameter" parameterCode="correction" parameterName="Degrees of freedom removed"
+        defaultValue="1" minValue="0"
+        description="Σ w (x - mean)² / (Σ w - correction). 0 for weights that are not counts; numpy.cov(fweights, ddof)."/>
+    <moqui.math.ParameterDef parameterDefId="QuantileProbability" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTensorQuantile"
+        purposeEnumId="PpMlHyperparameter" parameterCode="q" parameterName="Part of the observations below"
+        defaultValue="0.5" minValue="0" maxValue="1"
+        description="The part of the observations below the quantile; 0.5 the median. numpy.quantile(q)."/>
+    <moqui.math.ParameterDef parameterDefId="MomentOrder" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorMoment"
+        purposeEnumId="PpMlHyperparameter" parameterCode="order" parameterName="Order of the moment"
+        isRequired="Y" minValue="1" maxValue="64"
+        description="k of Σ w (x - mean)^k / Σ w. scipy.stats.moment(order)."/>
+    <moqui.math.ParameterDef parameterDefId="MomentStandardized" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorMoment"
+        purposeEnumId="PpMlHyperparameter" parameterCode="standardized" parameterName="Divided by a power of the standard deviation"
+        defaultValue="0" minValue="0" maxValue="1"
+        description="1: over the standard deviation to the power k (3 the skewness, 4 the kurtosis, 3 for a normal); 0: the moment."/>
+    <moqui.math.ParameterDef parameterDefId="ObservationDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcObservations"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis of the observations"
+        defaultValue="0"
+        description="0: one observation per row; 1: per column. numpy.cov(rowvar=False) is 0."/>
+    <moqui.math.ParameterDef parameterDefId="CovarianceCorrection" parameterTypeEnumId="PtNumberInteger" classEnumId="PcCovariance"
+        purposeEnumId="PpMlHyperparameter" parameterCode="correction" parameterName="Degrees of freedom removed"
+        defaultValue="1" minValue="0"
+        description="Σ w (x - mean x)(y - mean y) / (Σ w - correction). numpy.cov(ddof=1)."/>
+    <moqui.math.ParameterDef parameterDefId="HistogramDensity" parameterTypeEnumId="PtNumberInteger" classEnumId="PcHistogram"
+        purposeEnumId="PpMlHyperparameter" parameterCode="density" parameterName="Density"
+        defaultValue="0" minValue="0" maxValue="1"
+        description="1: each count over its width and the sum of the counts; 0: the counts. numpy.histogram(density=False)."/>
+    <moqui.math.ParameterDef parameterDefId="WindowsLength" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorWindows"
+        purposeEnumId="PpMlHyperparameter" parameterCode="length" parameterName="Elements of a window"
+        isRequired="Y" minValue="1"
+        description="How many consecutive elements a window holds. torch.Tensor.unfold(size)."/>
+    <moqui.math.ParameterDef parameterDefId="WindowsStep" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorWindows"
+        purposeEnumId="PpMlHyperparameter" parameterCode="step" parameterName="Step between windows"
+        defaultValue="1" minValue="1"
+        description="From the start of a window to the next. torch.Tensor.unfold(step)."/>
+    <moqui.math.ParameterDef parameterDefId="WindowsDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorWindows"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis of the windows"
+        defaultValue="-1"
+        description="Axis the windows run along, 0-based; negative counts from the last. torch.Tensor.unfold(dimension)."/>
+    <moqui.math.ParameterDef parameterDefId="DensityLog" parameterTypeEnumId="PtNumberInteger" classEnumId="PcProbabilityDensity"
+        purposeEnumId="PpMlHyperparameter" parameterCode="log" parameterName="Logarithm of the density"
+        defaultValue="0" minValue="0" maxValue="1"
+        description="1: the logarithm, which holds densities too small for a number; 0: the density. scipy logpdf."/>
+    <moqui.math.ParameterDef parameterDefId="CumulativeUpper" parameterTypeEnumId="PtNumberInteger" classEnumId="PcCumulativeProbability"
+        purposeEnumId="PpMlHyperparameter" parameterCode="upper" parameterName="Upper tail"
+        defaultValue="0" minValue="0" maxValue="1"
+        description="1: the probability above x, with its own digits; 0: up to x. scipy sf."/>
+    <moqui.math.ParameterDef parameterDefId="InverseUpper" parameterTypeEnumId="PtNumberInteger" classEnumId="PcInverseProbability"
+        purposeEnumId="PpMlHyperparameter" parameterCode="upper" parameterName="Upper tail"
+        defaultValue="0" minValue="0" maxValue="1"
+        description="1: the value with this probability above it; 0: up to it. scipy isf."/>
+    <moqui.math.ParameterDef parameterDefId="RandomShape" parameterTypeEnumId="PtNumberInteger" classEnumId="PcRandom"
+        purposeEnumId="PpMlHyperparameter" parameterCode="shape" parameterName="Length of an axis of the draws"
+        minValue="0"
+        description="One for each axis, in order; none for one number."/>
     <moqui.math.ParameterDef parameterDefId="AlongDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcAlongAxis"
         purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis worked along"
         defaultValue="-1"
@@ -961,6 +1043,10 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Running variance of a batch normalization, one value per channel" enumId="TotRunningVar" enumCode="var" optionValue="var" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Weight of each id of embedding_bag" enumId="TotPerSampleWeights" enumCode="per_sample_weights" optionValue="per_sample_weights" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Grid of the points where grid_sample reads, from -1 to 1" enumId="TotGrid" enumCode="grid" optionValue="grid" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Weights: how many times each observation of a statistic counts" enumId="TotWeights" enumCode="weights" optionValue="weights" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Edges of the intervals of a histogram, increasing" enumId="TotEdges" enumCode="edges" optionValue="edges" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Parameter of a distribution, in its order" enumId="TotDistributionParameter" enumCode="distributionParameter" optionValue="distributionParameter" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Stream of random numbers: one for each array drawn from a seed" enumId="TotStream" enumCode="stream" optionValue="stream" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Source: the elements written, added or reduced at positions (scatter, index_put)" enumId="TotSource" enumCode="src" optionValue="values" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Index set: the space indexed by a set of the model, whose vectorSpaceEnumId is the group of its members" enumId="MmdpIndexSet" enumTypeId="MathModelDataPurpose"/>
 
@@ -1029,6 +1115,43 @@ along with this software (see the LICENSE.md file). If not, see
          log-softmax are in MathEntities.xml -->
     <moqui.basic.Enumeration enumId="TtTensorProd" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Product of the elements, of all or along one axis"/>
     <moqui.basic.Enumeration enumId="TtTensorVar" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Variance of the elements, sum of squared deviations over N minus the correction"/>
+    <!-- M4: statistics (Language.md 8.4) -->
+    <moqui.basic.Enumeration enumId="TtWeightedMean" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Mean of the elements, each counted as many times as its weight says"/>
+    <moqui.basic.Enumeration enumId="TtWeightedVar" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Variance of the elements, each counted as many times as its weight says"/>
+    <moqui.basic.Enumeration enumId="TtTensorQuantile" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Quantile of the elements, by a stated convention"/>
+    <moqui.basic.Enumeration enumId="TtTensorMoment" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Central moment of the elements, or standardized: the skewness, the kurtosis"/>
+    <moqui.basic.Enumeration enumId="TtCovariance" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Covariance matrix of the variables of a matrix of observations"/>
+    <moqui.basic.Enumeration enumId="TtCorrelation" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Correlation matrix of the variables of a matrix of observations"/>
+    <moqui.basic.Enumeration enumId="TtHistogram" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Weights of the elements between each edge and the next"/>
+    <moqui.basic.Enumeration enumId="TtTensorWindows" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Windows of consecutive elements along one axis, their elements on a new last axis"/>
+    <moqui.basic.EnumerationType enumTypeId="QuantileMethod" description="Convention of a quantile"/>
+    <moqui.basic.Enumeration enumId="QmLinear" enumCode="linear" enumTypeId="QuantileMethod" description="Position (N - 1) p, on a straight line"/>
+    <moqui.basic.Enumeration enumId="QmHazen" enumCode="hazen" enumTypeId="QuantileMethod" description="Position N p - 1/2, on a straight line"/>
+    <moqui.basic.Enumeration enumId="QmWeibull" enumCode="weibull" enumTypeId="QuantileMethod" description="Position (N + 1) p - 1, on a straight line"/>
+    <moqui.basic.Enumeration enumId="QmMedianUnbiased" enumCode="median_unbiased" enumTypeId="QuantileMethod" description="Position (N + 1/3) p - 2/3, on a straight line"/>
+    <moqui.basic.Enumeration enumId="QmLower" enumCode="lower" enumTypeId="QuantileMethod" description="Element below the position (N - 1) p"/>
+    <moqui.basic.Enumeration enumId="QmHigher" enumCode="higher" enumTypeId="QuantileMethod" description="Element above the position (N - 1) p"/>
+    <moqui.basic.Enumeration enumId="QmMidpoint" enumCode="midpoint" enumTypeId="QuantileMethod" description="Mean of the elements around the position (N - 1) p"/>
+    <moqui.basic.Enumeration enumId="QmInvertedCdf" enumCode="inverted_cdf" enumTypeId="QuantileMethod" description="Least element that at least a part p does not exceed"/>
+    <!-- M4: probability (Language.md 8.4) -->
+    <moqui.basic.Enumeration enumId="TtProbabilityDensity" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Density of a distribution at x, or the probability of x where it is discrete"/>
+    <moqui.basic.Enumeration enumId="TtCumulativeProbability" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Probability up to x, or above it"/>
+    <moqui.basic.Enumeration enumId="TtInverseProbability" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Value with a given probability up to it, or above it"/>
+    <moqui.basic.Enumeration enumId="TtRandom" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Draws from a distribution, by a seed and a stream"/>
+    <moqui.basic.EnumerationType enumTypeId="DistributionKind" description="Probability distribution"/>
+    <moqui.basic.Enumeration enumId="DkNormal" enumCode="normal" enumTypeId="DistributionKind" description="Normal: mean, standard deviation"/>
+    <moqui.basic.Enumeration enumId="DkLognormal" enumCode="lognormal" enumTypeId="DistributionKind" description="Lognormal: mean and standard deviation of the logarithm"/>
+    <moqui.basic.Enumeration enumId="DkUniform" enumCode="uniform" enumTypeId="DistributionKind" description="Uniform between two numbers"/>
+    <moqui.basic.Enumeration enumId="DkExponential" enumCode="exponential" enumTypeId="DistributionKind" description="Exponential: rate"/>
+    <moqui.basic.Enumeration enumId="DkGamma" enumCode="gamma" enumTypeId="DistributionKind" description="Gamma: shape, scale"/>
+    <moqui.basic.Enumeration enumId="DkWeibull" enumCode="weibull" enumTypeId="DistributionKind" description="Weibull: shape, scale"/>
+    <moqui.basic.Enumeration enumId="DkBeta" enumCode="beta" enumTypeId="DistributionKind" description="Beta: its two shapes"/>
+    <moqui.basic.Enumeration enumId="DkChiSquared" enumCode="chi_squared" enumTypeId="DistributionKind" description="Chi-squared: degrees of freedom"/>
+    <moqui.basic.Enumeration enumId="DkStudent" enumCode="student" enumTypeId="DistributionKind" description="Student t: degrees of freedom"/>
+    <moqui.basic.Enumeration enumId="DkFisher" enumCode="fisher" enumTypeId="DistributionKind" description="Fisher F: degrees of freedom above and below"/>
+    <moqui.basic.Enumeration enumId="DkBinomial" enumCode="binomial" enumTypeId="DistributionKind" description="Binomial: trials, probability of success"/>
+    <moqui.basic.Enumeration enumId="DkPoisson" enumCode="poisson" enumTypeId="DistributionKind" description="Poisson: mean"/>
+    <moqui.basic.Enumeration enumId="DkUniformInteger" enumCode="uniform_integer" enumTypeId="DistributionKind" description="Whole numbers from the first to the last, all alike"/>
     <moqui.basic.Enumeration enumId="TtTensorArgMax" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Position of the largest element, 1-based, the first on a tie"/>
     <moqui.basic.Enumeration enumId="TtTensorArgMin" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Position of the smallest element, 1-based, the first on a tie"/>
     <moqui.basic.Enumeration enumId="TtTensorAny" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="True when an element of a boolean is true, of all or along one axis"/>

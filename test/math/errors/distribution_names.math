@@ -1,0 +1,5 @@
+definition Wrong : LinearAlgebra, Analysis
+  let x ∈ ℝ^4
+  a ≔ random(1; distribution = normal(m, 1))
+  b ≔ mean(x; distribution = normal(0, 1))
+model wrong ≔ Wrong

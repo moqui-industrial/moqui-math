@@ -245,7 +245,9 @@ fn statistics_are_numpys() {
     ];
     near(&got, &want);
     let one = curve(&[3.0], &[7.0]).statistics()[0];
-    assert_eq!((one.mean, one.variance, one.weighted_mean), (7.0, 0.0, 7.0));
+    assert_eq!((one.mean, one.weighted_mean), (7.0, 7.0));
+    // n − 1 is 0: one sample has no variance
+    assert!(one.variance.is_nan() && one.standard_deviation.is_nan());
 }
 
 #[test]

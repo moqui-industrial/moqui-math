@@ -3758,7 +3758,15 @@ impl<'a> Lowerer<'a> {
             }
             return (Val::lit(0.0), None);
         };
-        let ttype = info.enum_id.clone();
+        let mut ttype = info.enum_id.clone();
+        // `mean(x; weights = w)` and `var(x; weights = w)` are operations of their own (Language.md 8.4, M4)
+        if role_args.iter().any(|a| a.name.as_deref() == Some("weights")) {
+            ttype = match ttype.as_str() {
+                "TtTensorMean" => "TtWeightedMean".into(),
+                "TtTensorVar" => "TtWeightedVar".into(),
+                _ => ttype,
+            };
+        }
         // `atan2(y, x)`, `fmod(a, b)`, `where(c, a, b)`, …: operands in the order of the function (Language.md 8.4)
         if let Some(roles) = in_order_roles(&ttype) {
             if data_args.len() != roles.len() || data_args.iter().any(|a| a.name.is_some()) || !role_args.is_empty() {
@@ -3844,6 +3852,39 @@ impl<'a> Lowerer<'a> {
         let mut given: Vec<String> = Vec::new();
         // roles are kept apart so their names outlive `args`
         for a in role_args {
+            // `distribution = normal(μ, σ)`: its enumeration, and its parameters in order (Language.md 8.4, M4)
+            if a.name.as_deref() == Some("distribution") && DISTRIBUTED.contains(&ttype.as_str()) {
+                let known = match &a.value {
+                    ExprAst::Call { callee, data_args, role_args, .. } if role_args.is_empty() => DISTRIBUTIONS
+                        .iter()
+                        .find(|(n, _, p)| n == callee && p.len() == data_args.len() && data_args.iter().all(|a| a.name.is_none()))
+                        .map(|(_, kind, _)| (*kind, data_args)),
+                    _ => None,
+                };
+                let Some((kind, parameters)) = known else {
+                    self.span = a.span;
+                    let names: Vec<String> = DISTRIBUTIONS.iter().map(|(n, _, p)| format!("{n}({})", p.join(", "))).collect();
+                    self.error(
+                        codes::UNKNOWN_ROLE,
+                        text!(
+                            "`distribution` of `${operation}` is one of ${distributions}",
+                            operation = callee,
+                            distributions = names.join(", ")
+                        ),
+                    );
+                    continue;
+                };
+                roles.push((
+                    "TotEnumValue".into(),
+                    Arg::Fixed(Val {
+                        opd: Opd::Enum(kind.into()),
+                        shape: Vec::new(),
+                        axes: Vec::new(),
+                    }),
+                ));
+                roles.extend(parameters.iter().map(|p| ("TotDistributionParameter".to_string(), Arg::Expr(&p.value))));
+                continue;
+            }
             // `reduce = "amax"`, `mode = "bilinear"`: an enumeration operand (Language.md 8.4, 2-bis d and e)
             if let Some((_, code, choices)) =
                 STRING_CHOICES.iter().find(|(t, c, _)| *t == ttype && a.name.as_deref() == Some(*c))
@@ -4061,8 +4102,9 @@ impl<'a> Lowerer<'a> {
         let indexed = self.index_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
         let spatial = self.spatial_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
         let sampled = self.sampling_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
+        let statistic = self.statistic_function(callee, &ttype, &input_shape, &args, axis_args.0, self.diags.len() == diagnosed);
         let (mut v, idx) = self.op(id, parent, &ttype, args);
-        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(reshaped).or(indexed).or(spatial).or(sampled) {
+        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(reshaped).or(indexed).or(spatial).or(sampled).or(statistic) {
             v.shape = shape;
         }
         (v, idx)
@@ -4292,6 +4334,116 @@ impl<'a> Lowerer<'a> {
             }
             _ => None,
         }
+    }
+
+    /// The shape of a function of a distribution: that of `x` with its parameters, or the one of the draws.
+    fn distribution_shape(&self, ttype: &str, x: &[Dim], drawn: &[i64], parameters: &[&ExprAst]) -> Vec<Dim> {
+        if ttype == "TtRandom" {
+            return drawn.iter().map(|n| Dim::N(*n)).collect();
+        }
+        parameters.iter().fold(x.to_vec(), |shape, p| broadcast(&shape, &self.shape_of(p)))
+    }
+
+    /// What a statistic needs (`M024`, `M007`) and the shape of a result that is not a reduction's (Language.md 8.4, M4).
+    fn statistic_function(
+        &mut self,
+        callee: &str,
+        ttype: &str,
+        shape: &[Dim],
+        args: &[(&str, Arg<'_>)],
+        dim: Option<f64>,
+        check: bool,
+    ) -> Option<Vec<Dim>> {
+        const STATISTICS: [&str; 8] = [
+            "TtWeightedMean",
+            "TtWeightedVar",
+            "TtTensorQuantile",
+            "TtTensorMoment",
+            "TtCovariance",
+            "TtCorrelation",
+            "TtHistogram",
+            "TtTensorWindows",
+        ];
+        if DISTRIBUTED.contains(&ttype) {
+            if check && !args.iter().any(|(r, _)| *r == "TotSingle") {
+                self.error(
+                    codes::SECOND_DATA_ARGUMENT,
+                    text!("`${operation}` takes one data argument before `;`", operation = callee),
+                );
+            } else if check && !args.iter().any(|(r, _)| *r == "TotEnumValue") {
+                self.error(
+                    codes::SECOND_DATA_ARGUMENT,
+                    text!(
+                        "`${operation}` needs `${parameter}`, as `${example}`",
+                        operation = callee,
+                        parameter = "distribution",
+                        example = format!("{callee}(x; distribution = normal(0, 1))")
+                    ),
+                );
+            }
+            let parameters: Vec<&ExprAst> = args
+                .iter()
+                .filter_map(|(r, a)| match a {
+                    Arg::Expr(e) if *r == "TotDistributionParameter" => Some(*e),
+                    _ => None,
+                })
+                .collect();
+            let drawn: Vec<i64> = args
+                .iter()
+                .filter_map(|(_, a)| match a {
+                    Arg::Param(d, v) if d == "RandomShape" => Some(*v as i64),
+                    _ => None,
+                })
+                .collect();
+            return Some(self.distribution_shape(ttype, shape, &drawn, &parameters));
+        }
+        if !STATISTICS.contains(&ttype) {
+            return None;
+        }
+        let param = |def: &str| {
+            args.iter().find_map(|(r, a)| match a {
+                Arg::Param(d, v) if *r == "TotParameter" && d == def => Some(*v),
+                _ => None,
+            })
+        };
+        let role_shape = |this: &Self, role: &str| {
+            args.iter().find_map(|(r, a)| match a {
+                Arg::Expr(e) if *r == role => Some(this.shape_of(e)),
+                _ => None,
+            })
+        };
+        let (weights, edges) = (role_shape(self, "TotWeights"), role_shape(self, "TotEdges"));
+        let values = |def: &str| param(def).map(|v| v as i64).into_iter().collect::<Vec<i64>>();
+        let out = statistic_rule(callee, ttype, shape, edges.as_deref(), &values);
+        let fits = |a: &[Dim], b: &[Dim]| {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.size() < 0 || b.size() < 0 || a.size() == b.size())
+        };
+        let matrix = matches!(ttype, "TtCovariance" | "TtCorrelation");
+        let axis = match matrix {
+            true => Some(param("ObservationDim").map_or(0, |d| if d < 0.0 { d + 2.0 } else { d } as usize)),
+            false => dim.and_then(|d| axis_of(d, shape.len())),
+        };
+        let lane = axis.and_then(|a| shape.get(a)).cloned();
+        let misfit = weights.filter(|w| !(!matrix && fits(w, shape) || lane.is_some_and(|n| fits(w, &[n]))));
+        let problem = match (&out, misfit) {
+            (Err(e), _) => Some(e.clone()),
+            (_, Some(w)) => Some((
+                codes::INVALID_INDEX,
+                text!(
+                    "`${operation}`: `weights` of shape ${weights} for an operand of shape ${shape}: one weight for each observation",
+                    operation = callee,
+                    weights = format!("({})", w.iter().map(Dim::label).collect::<Vec<_>>().join(", ")),
+                    shape = format!("({})", shape.iter().map(Dim::label).collect::<Vec<_>>().join(", "))
+                ),
+            )),
+            _ => None,
+        };
+        if let Some((code, message)) = problem
+            && check
+        {
+            self.error(code, message);
+        }
+        out.ok().flatten()
     }
 
     /// `cat(a, b, …; dim = k)`: the operands in order along an axis, the first when left out (Language.md 8.4, 2-bis d).
@@ -5832,10 +5984,25 @@ impl<'a> Lowerer<'a> {
                             "RepeatCount" => list("repeats"),
                             "FlipDim" => list("dims"),
                             "PadWidth" => list("pad"),
+                            "ObservationDim" | "WindowsDim" => list("dim").into_iter().map(|d| at(d, rank)).collect(),
+                            "WindowsLength" => list("length"),
+                            "WindowsStep" => list("step"),
+                            "MomentOrder" => list("order"),
                             _ => Vec::new(),
                         }
                     };
                     if let Ok(Some(out)) = shape_rule(callee, &info.enum_id, &shape, &values) {
+                        return out;
+                    }
+                    if DISTRIBUTED.contains(&info.enum_id.as_str()) {
+                        let parameters: Vec<&ExprAst> = match role("distribution") {
+                            Some(ExprAst::Call { data_args, .. }) => data_args.iter().map(|a| &a.value).collect(),
+                            _ => Vec::new(),
+                        };
+                        return self.distribution_shape(&info.enum_id, &shape, &list("shape"), &parameters);
+                    }
+                    let edges = role("edges").map(|e| self.shape_of(e));
+                    if let Ok(Some(out)) = statistic_rule(callee, &info.enum_id, &shape, edges.as_deref(), &values) {
                         return out;
                     }
                 }
@@ -7298,6 +7465,94 @@ fn spatial_rule(
     }
 }
 
+/// The functions of a distribution (Language.md 8.4, M4).
+pub(crate) const DISTRIBUTED: [&str; 4] = ["TtProbabilityDensity", "TtCumulativeProbability", "TtInverseProbability", "TtRandom"];
+
+/// The distributions as they are written, with their parameters (Language.md 8.4, M4).
+const DISTRIBUTIONS: &[(&str, &str, &[&str])] = &[
+    ("normal", "DkNormal", &["μ", "σ"]),
+    ("lognormal", "DkLognormal", &["μ", "σ"]),
+    ("uniform", "DkUniform", &["a", "b"]),
+    ("exponential", "DkExponential", &["λ"]),
+    ("gamma", "DkGamma", &["k", "θ"]),
+    ("weibull", "DkWeibull", &["k", "θ"]),
+    ("beta", "DkBeta", &["a", "b"]),
+    ("chi_squared", "DkChiSquared", &["ν"]),
+    ("student", "DkStudent", &["ν"]),
+    ("fisher", "DkFisher", &["ν₁", "ν₂"]),
+    ("binomial", "DkBinomial", &["n", "p"]),
+    ("poisson", "DkPoisson", &["λ"]),
+    ("uniform_integer", "DkUniformInteger", &["a", "b"]),
+];
+
+/// The shape of a statistic that is not a reduction, or the code and message of what it misses (Language.md 8.4, M4).
+fn statistic_rule(
+    callee: &str,
+    ttype: &str,
+    shape: &[Dim],
+    edges: Option<&[Dim]>,
+    values: &dyn Fn(&str) -> Vec<i64>,
+) -> Result<Option<Vec<Dim>>, (&'static str, Text)> {
+    let rank = shape.len();
+    let needs = |parameter: &str, example: &str| {
+        (
+            codes::SECOND_DATA_ARGUMENT,
+            text!("`${operation}` needs `${parameter}`, as `${example}`", operation = callee, parameter, example),
+        )
+    };
+    let one = |def: &str| values(def).first().copied();
+    match ttype {
+        "TtTensorMoment" if one("MomentOrder").is_none() => Err(needs("order", "moment(x; order = 3)")),
+        "TtCovariance" | "TtCorrelation" => {
+            if rank != 2 {
+                return Err((
+                    codes::INVALID_INDEX,
+                    text!(
+                        "`${operation}` takes a matrix, one observation for each position of the axis `dim`, not an operand with ${rank} axes",
+                        operation = callee,
+                        rank
+                    ),
+                ));
+            }
+            let variables = match one("ObservationDim") {
+                Some(1 | -1) => &shape[0],
+                _ => &shape[1],
+            };
+            Ok(Some(vec![variables.clone(), variables.clone()]))
+        }
+        "TtHistogram" => {
+            let edges = edges.ok_or_else(|| needs("edges", "histogram(x; edges = (0, 1, 2))"))?;
+            let [n] = edges else {
+                return Err((codes::INVALID_INDEX, text!("the edges of `histogram` are a vector, two or more increasing numbers")));
+            };
+            Ok(Some(vec![Dim::N(if n.size() < 0 { -1 } else { n.size() - 1 })]))
+        }
+        "TtTensorWindows" => {
+            let length = one("WindowsLength").ok_or_else(|| needs("length", "windows(x; length = 5)"))?;
+            let step = one("WindowsStep").unwrap_or(1);
+            let d = one("WindowsDim").unwrap_or(-1);
+            let axis = if d < 0 { rank as i64 + d } else { d } as usize;
+            let size = shape.get(axis).map_or(0, Dim::size);
+            if length < 1 || step < 1 || size >= 0 && length > size {
+                return Err((
+                    codes::INVALID_INDEX,
+                    text!(
+                        "`windows` of ${length} elements, one every ${step}, do not fit an axis of length ${size}",
+                        length,
+                        step,
+                        size = shape.get(axis).map_or_else(|| "0".into(), Dim::label)
+                    ),
+                ));
+            }
+            let mut out = shape.to_vec();
+            out[axis] = Dim::N(if size < 0 { -1 } else { (size - length) / step + 1 });
+            out.push(Dim::N(length));
+            Ok(Some(out))
+        }
+        _ => Ok(None),
+    }
+}
+
 /// The result's shape of a normalization, an interpolation or a grid sampling, or the code and message of what does
 /// not fit (Language.md 8.4, 2-bis e).
 fn sampling_rule(
@@ -7693,6 +7948,20 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     ("TtGridSample", "padding_mode", &[("zeros", "GpmZeros"), ("border", "GpmBorder"), ("reflection", "GpmReflection")]),
     ("TtSampledValue", "mode", SAMPLE_MODES),
     ("TtSampledIntegral", "mode", SAMPLE_MODES),
+    (
+        "TtTensorQuantile",
+        "method",
+        &[
+            ("linear", "QmLinear"),
+            ("hazen", "QmHazen"),
+            ("weibull", "QmWeibull"),
+            ("median_unbiased", "QmMedianUnbiased"),
+            ("lower", "QmLower"),
+            ("higher", "QmHigher"),
+            ("midpoint", "QmMidpoint"),
+            ("inverted_cdf", "QmInvertedCdf"),
+        ],
+    ),
     ("TtEmbeddingBag", "mode", &[("sum", "EbmSum"), ("mean", "EbmMean"), ("max", "EbmMax")]),
 ];
 
@@ -7714,7 +7983,7 @@ fn axis_of(dim: f64, rank: usize) -> Option<usize> {
 fn axis_shape(ttype: &str, shape: &[Dim], (dim, keepdim, k): (Option<f64>, bool, Option<f64>)) -> Option<Vec<Dim>> {
     match ttype {
         "TtTensorSum" | "TtTensorMean" | "TtTensorProd" | "TtTensorVar" | "TtTensorMax" | "TtTensorMin"
-        | "TtTensorArgMax" | "TtTensorArgMin" | "TtTensorAny" => Some(match dim.map(|d| axis_of(d, shape.len())) {
+        | "TtWeightedMean" | "TtWeightedVar" | "TtTensorQuantile" | "TtTensorMoment" | "TtTensorArgMax" | "TtTensorArgMin" | "TtTensorAny" => Some(match dim.map(|d| axis_of(d, shape.len())) {
             None if keepdim => vec![Dim::N(1); shape.len()],
             None => Vec::new(),
             Some(None) => shape.to_vec(),

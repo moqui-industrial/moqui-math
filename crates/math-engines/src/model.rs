@@ -105,6 +105,8 @@ pub struct ModelView<'a> {
     defaults: HashMap<String, f64>,
     /// The seed's `defaultEnumId` of each choice setting by `parameterDefId`.
     choices: HashMap<String, String>,
+    /// The record that draws from each seed and stream.
+    draws: Mutex<BTreeMap<(u64, u64), String>>,
     /// The most Taylor coefficients of a value in a derivation.
     pub(crate) derivative_coefficients: usize,
 }
@@ -208,6 +210,7 @@ impl<'a> ModelView<'a> {
             defaults: HashMap::new(),
             derivative_coefficients: crate::jet::MAX_COEFFICIENTS,
             choices: HashMap::new(),
+            draws: Mutex::default(),
         };
         view.collect_symbols();
         Ok(view)
@@ -343,6 +346,35 @@ impl<'a> ModelView<'a> {
 
     pub fn set_defaults(&mut self, defaults: HashMap<String, f64>) {
         self.defaults = defaults;
+    }
+
+    /// Notes that `id` draws from a seed and a stream: another record that already does, if any.
+    pub fn draws_from(&self, seed: u64, stream: u64, id: &str) -> Option<String> {
+        let mut draws = self.draws.lock().unwrap_or_else(|e| e.into_inner());
+        let first = draws.entry((seed, stream)).or_insert_with(|| id.to_string());
+        (first != id).then(|| first.clone())
+    }
+
+    /// The message of a run that drew random numbers: what drew them, and from which seeds and streams.
+    #[cfg(feature = "probability")]
+    pub fn draws_note(&self) -> Option<String> {
+        const SHOWN: usize = 20;
+        let draws = self.draws.lock().unwrap_or_else(|e| e.into_inner());
+        let shown: Vec<String> = draws
+            .iter()
+            .take(SHOWN)
+            .map(|((seed, stream), id)| format!("{id} seed {seed} stream {stream}"))
+            .collect();
+        let more = match draws.len().saturating_sub(SHOWN) {
+            0 => String::new(),
+            n => format!(", and {n} more"),
+        };
+        (!shown.is_empty()).then(|| format!("random numbers: {}; {}{more}", crate::probability::GENERATOR, shown.join(", ")))
+    }
+
+    #[cfg(not(feature = "probability"))]
+    pub fn draws_note(&self) -> Option<String> {
+        None
     }
 
     /// The model's engine setting of a `ParameterDef` (`with`, Language.md 8.6), else the seed's default (ADR 0007).

@@ -17,6 +17,10 @@ const INDEX: Slot = &["TotIndex"];
 const CONDITION: Slot = &["TotCondition"];
 const ENUM_VALUE: Slot = &["TotEnumValue"];
 const SOURCE: Slot = &["TotSource"];
+const WEIGHTS: Slot = &["TotWeights"];
+const EDGES: Slot = &["TotEdges"];
+const DISTRIBUTION_PARAMETER: Slot = &["TotDistributionParameter"];
+const STREAM: Slot = &["TotStream"];
 const RUNNING_MEAN: Slot = &["TotRunningMean"];
 const RUNNING_VAR: Slot = &["TotRunningVar"];
 const GRID: Slot = &["TotGrid"];
@@ -114,6 +118,17 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtTensorMax" | "TtTensorMin" | "TtTensorMean" | "TtTensorProd" | "TtTensorVar" | "TtTensorArgMax"
         | "TtTensorArgMin" | "TtTensorAny" | "TtTensorCumSum" | "TtTensorSort" | "TtTensorTopK"
         | "TtTensorLogSoftmax" => (&[SINGLE], &[PARAMETER]),
+        // M4: statistics (Language.md 8.4)
+        "TtWeightedMean" | "TtWeightedVar" => (&[SINGLE, WEIGHTS], &[PARAMETER]),
+        "TtTensorQuantile" => (&[SINGLE], &[WEIGHTS, ENUM_VALUE, PARAMETER]),
+        "TtTensorMoment" | "TtCovariance" | "TtCorrelation" => (&[SINGLE], &[WEIGHTS, PARAMETER]),
+        "TtHistogram" => (&[SINGLE, EDGES], &[WEIGHTS, PARAMETER]),
+        "TtTensorWindows" => (&[SINGLE], &[PARAMETER]),
+        // M4: probability (Language.md 8.4)
+        "TtProbabilityDensity" | "TtCumulativeProbability" | "TtInverseProbability" => {
+            (&[SINGLE, ENUM_VALUE, DISTRIBUTION_PARAMETER], &[PARAMETER])
+        }
+        "TtRandom" => (&[SINGLE, ENUM_VALUE, DISTRIBUTION_PARAMETER], &[STREAM, PARAMETER]),
         // phase 3, 2-bis a (Language.md 8.4)
         "TtTensorTan" | "TtTensorSinh" | "TtTensorCosh" | "TtTensorAcos" | "TtTensorAsin" | "TtTensorAtan"
         | "TtTensorAcosh" | "TtTensorAsinh" | "TtTensorAtanh" | "TtTensorErf" | "TtTensorExpm1" | "TtTensorLog1p"
@@ -320,6 +335,7 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
             // `max(a, b, …)`: one TotSingle per argument (Language.md 8.4)
             let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat")
                 || *slot == INDEX && ty == "TtTensorIndexPut"
+                || *slot == DISTRIBUTION_PARAMETER
                 || matches!(ty, "TtDerivative" | "TtFunctionValue") && *slot != SINGLE
                 || *slot == ENUM_VALUE && ty == "TtGridSample";
             if seen.contains(slot) && *slot != PARAMETER && !many {

@@ -1,0 +1,5 @@
+M024 3:3 `cdf` needs `distribution`, as `cdf(x; distribution = normal(0, 1))`
+M006 4:14 `distribution` of `cdf` is one of normal(μ, σ), lognormal(μ, σ), uniform(a, b), exponential(λ), gamma(k, θ), weibull(k, θ), beta(a, b), chi_squared(ν), student(ν), fisher(ν₁, ν₂), binomial(n, p), poisson(λ), uniform_integer(a, b)
+M006 5:14 `distribution` of `pdf` is one of normal(μ, σ), lognormal(μ, σ), uniform(a, b), exponential(λ), gamma(k, θ), weibull(k, θ), beta(a, b), chi_squared(ν), student(ν), fisher(ν₁, ν₂), binomial(n, p), poisson(λ), uniform_integer(a, b)
+M006 6:15 `distribution` of `icdf` is one of normal(μ, σ), lognormal(μ, σ), uniform(a, b), exponential(λ), gamma(k, θ), weibull(k, θ), beta(a, b), chi_squared(ν), student(ν), fisher(ν₁, ν₂), binomial(n, p), poisson(λ), uniform_integer(a, b)
+M006 7:46 `shape` takes whole numbers known in the definition

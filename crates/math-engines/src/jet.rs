@@ -215,8 +215,8 @@ pub(crate) fn taylor(f: Func, x: f64, order: usize) -> Vec<f64> {
         }
         Func::Asinh => integrated(value, &power_of_quadratic([1.0 + x * x, 2.0 * x, 1.0], -0.5, order)),
         Func::Acosh => integrated(value, &power_of_quadratic([x * x - 1.0, 2.0 * x, 1.0], -0.5, order)),
-        // h = erf′: h′ = −2 x h
-        Func::Erf => {
+        // h = ±erf′: h′ = −2 x h
+        Func::Erf | Func::Erfc => {
             let mut h = vec![slope];
             for k in 1..order {
                 let before = if k > 1 { h[k - 2] } else { 0.0 };
@@ -443,7 +443,7 @@ mod tests {
         }
     }
 
-    const ALL: [(Func, f64); 32] = [
+    const ALL: [(Func, f64); 33] = [
         (Func::Sqrt, 1.7),
         (Func::Exp, 0.3),
         (Func::Log, 1.7),
@@ -461,6 +461,7 @@ mod tests {
         (Func::Asinh, -1.2),
         (Func::Atanh, 0.5),
         (Func::Erf, 0.45),
+        (Func::Erfc, 0.45),
         (Func::Expm1, -0.7),
         (Func::Log1p, 0.6),
         (Func::Log2, 2.3),

@@ -5234,9 +5234,9 @@ fn argmin_and_the_reference_read_data_at_the_tuples() {
     let out = run_on("MmsmReference", &src, Inputs::default(), &["out", "total"]).unwrap();
     assert_eq!(out.tensors["out"].data, vec![4.0, 2.0, 4.0]);
     assert_eq!(scalar(&out, "total"), 200.0);
-    // an engine without the operations says so
-    let e = run_on("MmsmFaer", &src, Inputs::default(), &["total"]).unwrap_err();
-    assert_eq!(e.code, Some("E013"), "{e}");
+    // the engine of a model without `solved by`
+    let out = run_on("MmsmFaer", &src, Inputs::default(), &["total"]).unwrap();
+    assert_eq!(scalar(&out, "total"), 200.0);
 }
 
 /// Plan 7187983, M3: the calculus on samples of x³ at spacings that differ. A polynomial of degree 3 on 5 samples and a

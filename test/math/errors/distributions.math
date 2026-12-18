@@ -1,0 +1,8 @@
+definition Wrong : LinearAlgebra, Analysis
+  let x ∈ ℝ^4
+  a ≔ cdf(x)
+  b ≔ cdf(x; distribution = normal(0))
+  c ≔ pdf(x; distribution = cauchy(0, 1))
+  d ≔ icdf(x; distribution = "normal")
+  e ≔ random(1; distribution = normal(0, 1), shape = 2.5)
+model wrong ≔ Wrong

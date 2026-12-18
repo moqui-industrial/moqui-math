@@ -1,0 +1,2 @@
+M003 3:39 undeclared symbol `m`
+M006 4:15 unknown role or parameter `distribution` for `TtTensorMean`

@@ -98,6 +98,22 @@ impl MathProvider for DiffsolProvider {
             "TtTensorMax",
             "TtTensorMin",
             "TtTensorMean",
+            "TtWeightedMean",
+            "TtWeightedVar",
+            "TtTensorQuantile",
+            "TtTensorMoment",
+            "TtCovariance",
+            "TtCorrelation",
+            "TtHistogram",
+            "TtTensorWindows",
+            #[cfg(feature = "probability")]
+            "TtProbabilityDensity",
+            #[cfg(feature = "probability")]
+            "TtCumulativeProbability",
+            #[cfg(feature = "probability")]
+            "TtInverseProbability",
+            #[cfg(feature = "probability")]
+            "TtRandom",
             "TtTensorProd",
             "TtTensorVar",
             "TtTensorArgMax",
@@ -1107,6 +1123,7 @@ impl Plan for DiffsolPlan {
         out.messages.push(format!(
             "diffsol: {note}, rtol {rtol:e}, atol {atol:e}, {count} samples on [{t0}, {t1}]"
         ));
+        out.messages.extend(view.draws_note());
         for (name, si, j) in &wanted {
             out.tensors.insert(
                 name.clone(),

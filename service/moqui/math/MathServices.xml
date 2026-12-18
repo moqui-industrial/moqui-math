@@ -216,7 +216,7 @@
             <parameter name="maximum" type="Object"><description>The greatest value.</description></parameter>
             <parameter name="mean" type="Object"><description>The mean of the samples.</description></parameter>
             <parameter name="median" type="Object"><description>The median of the samples.</description></parameter>
-            <parameter name="variance" type="Object"><description>The variance, with n - 1.</description></parameter>
+            <parameter name="variance" type="Object"><description>The variance, with n - 1; not a number for one sample.</description></parameter>
             <parameter name="standardDeviation" type="Object"><description>The square root of the variance.</description></parameter>
             <parameter name="rootMeanSquare" type="Object"><description>The root of the mean of the squares.</description></parameter>
             <parameter name="weightedMean" type="Object"><description>The mean over the abscissa, for samples that are not equidistant.</description></parameter>

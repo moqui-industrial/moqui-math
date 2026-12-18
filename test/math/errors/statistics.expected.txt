@@ -1,0 +1,10 @@
+M007 5:3 `mean`: `weights` of shape (3) for an operand of shape (4): one weight for each observation
+M006 6:19 `method` of `quantile` is "linear", "hazen", "weibull", "median_unbiased", "lower", "higher", "midpoint" or "inverted_cdf"
+M024 7:3 `moment` needs `order`, as `moment(x; order = 3)`
+M007 8:3 `cov` takes a matrix, one observation for each position of the axis `dim`, not an operand with 1 axes
+M007 9:3 `cov`: `weights` of shape (3) for an operand of shape (4, 2): one weight for each observation
+M024 10:3 `histogram` needs `edges`, as `histogram(x; edges = (0, 1, 2))`
+M007 11:3 the edges of `histogram` are a vector, two or more increasing numbers
+M007 12:3 `windows` of 5 elements, one every 1, do not fit an axis of length 4
+M024 13:3 `windows` needs `length`, as `windows(x; length = 5)`
+M007 14:14 `dim = 3` is not an axis of the operand of `cov`: its 2 axes are 1 to 2, or −1 back from the last

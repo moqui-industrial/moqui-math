@@ -4,6 +4,7 @@ use crate::tensor::TensorData;
 use faer::Mat;
 use faer::linalg::solvers::Solve;
 use std::collections::HashMap;
+use std::sync::LazyLock;
 
 #[derive(Debug, Clone)]
 pub struct SvdOutput {
@@ -364,7 +365,7 @@ impl crate::MathProvider for FaerProvider {
     }
 
     fn capabilities(&self) -> &[&'static str] {
-        FAER_OPERATIONS
+        &FAER_OPERATIONS
     }
 
     fn compile(
@@ -381,54 +382,23 @@ impl crate::MathProvider for FaerProvider {
     }
 }
 
-/// The reference operations and faer's decompositions, in the order of docs/Providers.md.
-pub const FAER_OPERATIONS: &[&str] = &[
-    "TtTensorAdd",
-    "TtTensorSub",
-    "TtTensorMul",
-    "TtTensorPermute",
-    "TtTensorUnsqueeze",
-    "TtTensorDiv",
-    "TtTensorNeg",
-    "TtTensorPow",
-    "TtTensorSqrt",
-    "TtTensorExp",
-    "TtTensorLog",
-    "TtTensorCos",
-    "TtTensorSin",
-    "TtTensorTanh",
-    "TtTensorAbs",
-    "TtMatrixProduct",
-    "TtVectorDot",
-    "TtTensorElement",
-    "TtFunctionValue",
-    "TtDerivative",
-    "TtIntegral",
-    "TtSampledValue",
-    "TtSampledIntegral",
-    "TtSampledDerivative",
-    "TtSampledSmooth",
-    "TtMatrixTranspose",
-    "TtTensorSum",
-    "TtTensorMean",
-    "TtTensorOuter",
-    "TtAffine",
-    "TtNorm",
-    "TtDiagExtract",
-    "TtMatrixUpperTriang",
-    "TtMatrixBandExtract",
-    "TtBlockMatrixExtr",
-    "TtSvd",
-    "TtSvdTruncated",
-    "TtLuDecomp",
-    "TtQrDecomp",
-    "TtCholeskyDecomp",
-    "TtLDLDecomp",
-    "TtEigh",
-    "TtTensorSolve",
-    "TtMatrixInverse",
-    "TtMatrixPseudoInverse",
-];
+/// Every operation of the reference executor, which reads the model with the factors in the place of their matrices,
+/// and faer's own.
+static FAER_OPERATIONS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    let own = [
+        "TtSvd",
+        "TtSvdTruncated",
+        "TtLuDecomp",
+        "TtQrDecomp",
+        "TtCholeskyDecomp",
+        "TtLDLDecomp",
+        "TtEigh",
+        "TtTensorSolve",
+        "TtMatrixInverse",
+        "TtMatrixPseudoInverse",
+    ];
+    [crate::eval::REFERENCE_OPERATIONS, &own].concat()
+});
 
 struct FaerPlan {
     ir: math_ir::MathIr,
@@ -541,6 +511,7 @@ impl crate::Plan for FaerPlan {
         }
         out.messages
             .push("faer: decompositions with faer, the rest of the DAG with the reference executor".into());
+        out.messages.extend(view.draws_note());
         Ok(out)
     }
 }

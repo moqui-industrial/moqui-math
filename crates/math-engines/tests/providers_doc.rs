@@ -4,7 +4,8 @@ use math_engines::ProviderRegistry;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-/// The `Operations:` paragraph under `### \`<engine>\``, as a set of `Tt…` names.
+/// The `Operations:` paragraph under `### \`<engine>\``, as a set of `Tt…` names; the name of an
+/// engine there stands for its operations.
 fn documented(doc: &str, engine: &str) -> Option<BTreeSet<String>> {
     let heading = format!("### `{engine}`");
     let section = doc.split(&heading).nth(1)?;
@@ -18,7 +19,15 @@ fn documented(doc: &str, engine: &str) -> Option<BTreeSet<String>> {
     // the paragraph that starts with `Operations:`, up to the next blank line
     let start = section.find("\nOperations:")?;
     let para = section[start + 1..].split("\n\n").next()?;
-    Some(para.split('`').skip(1).step_by(2).map(str::to_string).collect())
+    let mut out = BTreeSet::new();
+    for name in para.split('`').skip(1).step_by(2) {
+        // "those of `MmsmReference`"
+        match name.starts_with("Mmsm") {
+            true => out.extend(documented(doc, name)?),
+            false => drop(out.insert(name.to_string())),
+        }
+    }
+    Some(out)
 }
 
 #[test]

@@ -577,6 +577,101 @@ attributes, and comments, do not count).
     there (derivative 0); `any` has none (a boolean).
   - The reference executor, argmin, diffsol and LibTorch run them; Clarabel takes only `sum` (a linear map);
     Pumpkin takes `sum`, `max` and `min` (with `dim` and `keepdim` too, 2-ter f); the others refuse them (`E013`).
+- **Statistics** (M4). Functions of one operand, `TotSingle`, on a set of observations:
+
+  | Written | Record (operands, parameters) | Result |
+  |---|---|---|
+  | `mean(x; weights = w)` | `TtWeightedMean` (`TotWeights`) | x̄ = Σ wᵢxᵢ / Σ wᵢ |
+  | `var(x; weights = w, correction = c)` | `TtWeightedVar` (`TotWeights`; `WeightedVarCorrection` 1) | Σ wᵢ (xᵢ − x̄)² / (Σ wᵢ − c) |
+  | `quantile(x; q = p, method = "linear")`, `median(x)` | `TtTensorQuantile` (`TotEnumValue` of `QuantileMethod`, `TotWeights`; `QuantileProbability` 0.5) | the value below which a part p of the observations lies, p from 0 to 1 |
+  | `moment(x; order = k, standardized = 0)` | `TtTensorMoment` (`TotWeights`; `MomentOrder`, `MomentStandardized` 0) | the central moment Σ wᵢ (xᵢ − x̄)ᵏ / Σ wᵢ; with `standardized = 1` over σᵏ: the skewness with k = 3, the kurtosis with k = 4 (3 for a normal, nothing subtracted) |
+  | `cov(x; dim = 1, correction = c)` | `TtCovariance` (`TotWeights`; `ObservationDim` 1, `CovarianceCorrection` 1) | of a matrix with one observation per row (`dim = 1`; per column with 2), the matrix Cⱼₖ = Σᵢ wᵢ (xᵢⱼ − x̄ⱼ)(xᵢₖ − x̄ₖ) / (Σ wᵢ − c) of its variables |
+  | `corr(x; dim = 1)` | `TtCorrelation` (`TotWeights`; `ObservationDim` 1) | Cⱼₖ / √(Cⱼⱼ Cₖₖ) |
+  | `histogram(x; edges = e, density = 0)` | `TtHistogram` (`TotEdges`, `TotWeights`; `HistogramDensity` 0) | from M + 1 increasing edges the M sums of the weights of the elements with eᵢ ≤ x < eᵢ₊₁, the last with its upper edge too; an element outside counts in none; with `density = 1` each over its width and their sum |
+  | `windows(x; length = n, step = s, dim = k)` | `TtTensorWindows` (`WindowsLength`, `WindowsStep` 1, `WindowsDim` −1) | the windows of n elements along the axis k, one every s: that axis counts the windows, ⌊(L − n) / s⌋ + 1, and a new last axis holds their elements; what does not fill a window is left out. `mean(windows(x; length = 5); dim = −1)` is a moving average |
+
+  - `mean`, `var`, `quantile`, `median` and `moment` are reductions: `dim` and `keepdim` as above. `√var(x)` is the
+    standard deviation.
+  - **Weights.** `weights = w` says how many times each observation counts: 1 for all when left out. `w` has the shape of
+    `x`, or with `dim` is a vector with one value for each position of that axis; `cov` and `corr` take one for each
+    observation. N is Σ wᵢ, in the correction too: weights that are not counts, as 1/σ² of a measure, want
+    `correction = 0`. A weight that is negative or not finite is `E014`; so is a fraction in `quantile`, which orders
+    the observations.
+  - **Missing values.** A value that is not a number is missing, and it is never passed over in silence: the result is
+    not a number, and for a `histogram`, which could not place it, the run stops (`E014`). To leave it out, give it the
+    weight 0, which drops the observation whatever its value: `mean(x; weights = 𝟙(¬isnan(x)))`. `max`, `min`, `sort`,
+    `topk`, `argmax` and `argmin` take a value that is not a number as the largest, and `max` and `min` give it when
+    there is one, as torch.
+  - **Too few observations.** Where Σ wᵢ is 0, or not above the correction, there is no value: the result is not a
+    number. So are the correlation and the standardized moment of a constant, whose variance is exactly 0.
+  - **Quantiles.** The ordered observations y₀ … y_{N−1} are read at the position h, between two of them along a straight
+    line. A position nearer to a whole number than the rounding is that number. `method`, with the names of numpy:
+
+    | `method` | `QuantileMethod` | h |
+    |---|---|---|
+    | `"linear"` (when left out) | `QmLinear` | (N − 1) p |
+    | `"hazen"` | `QmHazen` | N p − 1/2 |
+    | `"weibull"` | `QmWeibull` | (N + 1) p − 1 |
+    | `"median_unbiased"` | `QmMedianUnbiased` | (N + 1/3) p − 2/3 |
+    | `"lower"`, `"higher"`, `"midpoint"` | `QmLower`, `QmHigher`, `QmMidpoint` | the position of `"linear"`: the element below it, the one above, their mean |
+    | `"inverted_cdf"` | `QmInvertedCdf` | ⌈N p⌉ − 1: the least observation that at least a part p does not exceed |
+
+    h is held from 0 to N − 1.
+  - **Samples that are not equidistant** have no mean of their own: `mean(y)` counts each once. The mean over the
+    abscissa is `integrate(x, y) / (x[N] − x[1])`, or `weights` with the width that each sample stands for.
+  - A derivative (argmin, diffsol) goes through all of them, through the weights too; a quantile has the one of the
+    elements it reads, the counts of a `histogram` and its edges none.
+  - The reference executor, faer, argmin and diffsol run them; the others refuse them (`E013`), also `mean` and `var`
+    with weights.
+- **Probability** (M4). Functions of one operand, `TotSingle`, with a distribution:
+
+  | Written | Record (operands, parameters) | Result |
+  |---|---|---|
+  | `pdf(x; distribution = D, log = 0)` | `TtProbabilityDensity` (`DensityLog` 0) | the density at x, of a discrete distribution the probability of x; its logarithm with `log = 1` |
+  | `cdf(x; distribution = D, upper = 0)` | `TtCumulativeProbability` (`CumulativeUpper` 0) | P(X ≤ x); with `upper = 1` P(X > x), computed by itself: 1 − P(X ≤ x) has no digits left in the upper tail |
+  | `icdf(p; distribution = D, upper = 0)` | `TtInverseProbability` (`InverseUpper` 0) | the x with P(X ≤ x) = p, of a discrete distribution the least with P(X ≤ x) ≥ p; with `upper = 1` the x with P(X > x) = p (discrete: the least with P(X > x) ≤ p) |
+  | `random(s; distribution = D, shape = (n, …), stream = k)` | `TtRandom` (`TotStream`; `RandomShape`, one per axis) | an array of draws from the seed s; one number without `shape` |
+
+  - **Distributions.** D is a name with its parameters in order, each an expression: the name is the
+    `TotEnumValue` of `DistributionKind`, the parameters are operands `TotDistributionParameter`. A parameter is
+    one number, or an array that is broadcast with `x` (in `random`, to the `shape`).
+
+    | D | `DistributionKind` | Parameters |
+    |---|---|---|
+    | `normal(μ, σ)`, `lognormal(μ, σ)` | `DkNormal`, `DkLognormal` | mean and standard deviation σ > 0, of X or of ln X |
+    | `uniform(a, b)` | `DkUniform` | a < b |
+    | `exponential(λ)` | `DkExponential` | rate λ > 0 |
+    | `gamma(k, θ)`, `weibull(k, θ)` | `DkGamma`, `DkWeibull` | shape k > 0, scale θ > 0 |
+    | `beta(a, b)` | `DkBeta` | a, b > 0 |
+    | `chi_squared(ν)`, `student(ν)`, `fisher(ν₁, ν₂)` | `DkChiSquared`, `DkStudent`, `DkFisher` | degrees of freedom > 0 |
+    | `binomial(n, p)` | `DkBinomial` | n whole from 0, p from 0 to 1 |
+    | `poisson(λ)` | `DkPoisson` | mean λ > 0 |
+    | `uniform_integer(a, b)` | `DkUniformInteger` | the whole numbers from a to b, both included |
+
+  - A parameter outside its range, or a probability outside 0 to 1, is `E014`, never a value; a solver that steps there
+    stops too, so write an unknown rate or scale as `e^{x}`. At p = 0 and p = 1 `icdf`
+    gives the ends of the distribution, also infinite. Where x is not a number, so is the result.
+  - **Random numbers** are the same at every run with the same seed, on every machine: the generator is ChaCha with 20
+    rounds (the crate `rand_chacha` 0.9), its key the seed in 8 bytes with zeros after, its stream `stream`; the draws
+    are those of the crate `rand_distr` 0.5 in the row-major order of the array, and for `uniform` and
+    `uniform_integer` the 53 high bits of each number. The seed and the stream are whole numbers from 0 to 2⁵³; the
+    stream is 0 when left out. The run writes generator, versions, seeds and streams in its messages.
+  - **Streams.** Each `random` has a generator of its own, so its numbers do not depend on the other operations, nor
+    on the order they run in. Two `random` of a run with one seed and one stream would be the same numbers: that is
+    `E014`. Give each its `stream`, also the iterations of a block: `random(s; distribution = normal(0, 1),
+    shape = (3, 3), stream = ℓ)`.
+  - **Resampling** is an index: with `j ≔ random(s; distribution = uniform_integer(1, 8), shape = 8000)` and
+    `d ≔ index_select(x; dim = 1, index = j)`, `let S ∈ ℝ^{1000×8}` and `S ≔ reshape(d)`, the
+    rows of S are 1000 bootstrap samples of the 8 elements of x. The tests of Student, Fisher and χ², the analysis of variance, an interval of confidence and a bootstrap are models of
+    these functions: `test/fixtures/statistics/tests.math`.
+  - A derivative (argmin, diffsol) goes through x and the parameters of `normal`, `lognormal`, `uniform`, `exponential`
+    and `weibull`; in every `pdf` through x and the parameters that are not a shape, a number of trials or degrees of
+    freedom; and through the parameters of a `random` of those five, whose draws stay the same. Any other is `E014`:
+    that of p in `icdf` of a `normal` or a `lognormal`, and those of the incomplete gamma and beta functions.
+  - **Precision.** `cdf` has a relative error below 1e-9 in both tails for parameters up to 50 000, and it grows with
+    them; `icdf` solves the `cdf` of the tail it is in to the last digit.
+  - The reference executor, faer, argmin and diffsol run them; the others refuse them (`E013`). They need the feature
+    `probability` of the crate, on by default.
 - **Shape** (phase 3, 2-bis d). Functions that move, repeat or add elements without computing new values;
   every position and axis is 1-based, as every index of the text (D12), and is held 0-based in the records, as torch:
 

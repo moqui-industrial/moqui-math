@@ -7,6 +7,7 @@ use crate::jet::{self, Jet};
 use crate::model::{ModelView, Operand, OperandRef};
 use crate::quadrature::{self, Tolerance};
 use crate::sampled::{Interpolation, Local, Sampled};
+use crate::statistics::{self, Quantile, Statistic};
 use crate::tensor::TensorData;
 use crate::{MathError, Text, text};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -33,6 +34,8 @@ pub enum Func {
     Asinh,
     Atanh,
     Erf,
+    /// 1 − erf, with its digits where erf is next to 1.
+    Erfc,
     Expm1,
     Log1p,
     Log2,
@@ -105,6 +108,10 @@ pub(crate) fn derivs(f: Func, x: f64) -> (f64, f64, f64) {
         Func::Erf => {
             let g1 = 2.0 / PI.sqrt() * (-x * x).exp();
             (libm::erf(x), g1, -2.0 * x * g1)
+        }
+        Func::Erfc => {
+            let g1 = -2.0 / PI.sqrt() * (-x * x).exp();
+            (libm::erfc(x), g1, -2.0 * x * g1)
         }
         Func::Expm1 => (x.exp_m1(), x.exp(), x.exp()),
         Func::Log1p => (x.ln_1p(), 1.0 / (1.0 + x), -1.0 / ((1.0 + x) * (1.0 + x))),
@@ -313,8 +320,8 @@ pub trait Elem: Clone + std::fmt::Debug {
                     "max or min of expressions of the unknowns: only a CP engine takes it"
                 ));
             };
-            // a NaN is passed over, as `f64::max` does
-            if best.is_none_or(|(b, _)| b.is_nan() || if max { v > b } else { v < b }) {
+            // a value that is not a number is the result (Language.md 8.4, missing values)
+            if best.is_none_or(|(b, _)| !b.is_nan() && (v.is_nan() || if max { v > b } else { v < b })) {
                 best = Some((v, x));
             }
         }
@@ -1463,7 +1470,9 @@ fn ranked<T: Elem>(l: &[T], desc: bool) -> Result<Vec<usize>, Text> {
     let values = l.iter().map(point).collect::<Result<Vec<f64>, Text>>()?;
     let mut order: Vec<usize> = (0..l.len()).collect();
     order.sort_by(|&i, &j| {
-        let c = values[i].total_cmp(&values[j]);
+        // not a number is above every number, whatever its sign bit (torch)
+        let (a, b) = (values[i], values[j]);
+        let c = a.is_nan().cmp(&b.is_nan()).then(a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal));
         if desc { c.reverse() } else { c }
     });
     Ok(order)
@@ -1475,21 +1484,13 @@ fn pick<T: Elem>(l: &[T], max: bool) -> Result<T, Text> {
     if l.is_empty() {
         return Err(text!("max or min of no value"));
     }
+    if let Some(x) = l.iter().find(|x| x.primal().is_some_and(f64::is_nan)) {
+        return Ok(x.clone());
+    }
     if l.iter().all(|x| x.primal().is_some()) {
         return Ok(l[ranked(l, max)?[0]].clone());
     }
     T::extremum(l, max)
-}
-
-/// Σ (xᵢ − x̄)² / (N − correction).
-fn variance<T: Elem>(l: &[T], correction: f64) -> Result<T, Text> {
-    let n = l.len() as f64;
-    let mean = sum_of(l.iter().cloned().map(Ok))?.div(&T::constant(n))?;
-    let squares = sum_of(l.iter().map(|x| {
-        let d = x.sub(&mean)?;
-        d.mul(&d)
-    }))?;
-    squares.div(&T::constant(n - correction))
 }
 
 /// xᵢ − ln Σⱼ e^{xⱼ}, shifted by the largest value for the exponentials.
@@ -1598,6 +1599,24 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorIndicator",
     // phase 3, 2-bis c: reductions and sorting (Language.md 8.4)
     "TtTensorMean",
+    // M4: statistics (Language.md 8.4)
+    "TtWeightedMean",
+    "TtWeightedVar",
+    "TtTensorQuantile",
+    "TtTensorMoment",
+    "TtCovariance",
+    "TtCorrelation",
+    "TtHistogram",
+    "TtTensorWindows",
+    // M4: probability (Language.md 8.4)
+    #[cfg(feature = "probability")]
+    "TtProbabilityDensity",
+    #[cfg(feature = "probability")]
+    "TtCumulativeProbability",
+    #[cfg(feature = "probability")]
+    "TtInverseProbability",
+    #[cfg(feature = "probability")]
+    "TtRandom",
     "TtTensorProd",
     "TtTensorVar",
     "TtTensorArgMax",
@@ -3841,6 +3860,82 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     .ok_or_else(|| shape(text!("the split has no TensorSlice")))?;
                 slice(&a, json).map_err(shape)
             }
+            // M4: statistics (Language.md 8.4)
+            "TtWeightedMean" | "TtWeightedVar" | "TtTensorQuantile" | "TtTensorMoment" | "TtCovariance"
+            | "TtCorrelation" | "TtHistogram" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let weights = match ops.iter().find(|o| o.role == "TotWeights").cloned() {
+                    Some(w) => Some(self.operand(&w)?),
+                    None => None,
+                };
+                let weights = weights.as_ref();
+                let what = match ttype.as_str() {
+                    "TtHistogram" => {
+                        let edges = ops.iter().find(|o| o.role == "TotEdges").cloned();
+                        let edges = self.operand(&need(edges, "TotEdges")?)?;
+                        let density = self.setting(&ops, "HistogramDensity", &ttype, id)? != 0.0;
+                        return statistics::histogram(&a, &edges, weights, density).map_err(shape);
+                    }
+                    "TtCovariance" | "TtCorrelation" => {
+                        let d = self.setting(&ops, "ObservationDim", &ttype, id)?;
+                        let dim = axis_at(d, a.shape.len(), "ObservationDim").map_err(shape)?;
+                        let correction = match ttype.as_str() {
+                            "TtCovariance" => Some(self.setting(&ops, "CovarianceCorrection", &ttype, id)?),
+                            _ => None,
+                        };
+                        return statistics::covariance(&a, weights, dim, correction).map_err(shape);
+                    }
+                    "TtWeightedMean" => Statistic::Mean,
+                    "TtWeightedVar" => Statistic::Variance {
+                        correction: self.setting(&ops, "WeightedVarCorrection", &ttype, id)?,
+                    },
+                    "TtTensorMoment" => {
+                        let order = self.setting(&ops, "MomentOrder", &ttype, id)?;
+                        if order.fract() != 0.0 || !(1.0..=64.0).contains(&order) {
+                            return Err(shape(text!("the order ${order} of a moment is not a whole number from 1 to 64", order)));
+                        }
+                        Statistic::Moment {
+                            order: order as u32,
+                            standardized: self.setting(&ops, "MomentStandardized", &ttype, id)? != 0.0,
+                        }
+                    }
+                    _ => {
+                        let p = self.setting(&ops, "QuantileProbability", &ttype, id)?;
+                        if !(0.0..=1.0).contains(&p) {
+                            return Err(shape(text!("the part ${part} of a quantile is not from 0 to 1", part = p)));
+                        }
+                        let method = ops.iter().find_map(|o| match &o.operand {
+                            Operand::Enum(k) => Some(k.as_str()),
+                            _ => None,
+                        });
+                        let method = method.unwrap_or("QmLinear");
+                        let how = Quantile::of(method)
+                            .ok_or_else(|| shape(text!("${method} is not a convention of quantiles", method)))?;
+                        Statistic::Quantile { p, how }
+                    }
+                };
+                let keep = self.param(&ops, "ReductionKeepdim")?.unwrap_or(0.0) != 0.0;
+                let dim = match self.param(&ops, "ReductionDim")? {
+                    Some(d) => Some(axis_at(d, a.shape.len(), "ReductionDim").map_err(shape)?),
+                    None => None,
+                };
+                statistics::reduce(&a, weights, dim, keep, what).map_err(shape)
+            }
+            "TtTensorWindows" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let d = self.setting(&ops, "WindowsDim", &ttype, id)?;
+                let axis = axis_at(d, a.shape.len(), "WindowsDim").map_err(shape)?;
+                let (length, step) = (
+                    self.setting(&ops, "WindowsLength", &ttype, id)?,
+                    self.setting(&ops, "WindowsStep", &ttype, id)?,
+                );
+                statistics::windows(&a, axis, length.max(0.0) as usize, step.max(0.0) as usize).map_err(shape)
+            }
+            // M4: probability (Language.md 8.4)
+            #[cfg(feature = "probability")]
+            "TtProbabilityDensity" | "TtCumulativeProbability" | "TtInverseProbability" | "TtRandom" => {
+                self.probability(id, &ttype, &ops)
+            }
             // phase 3, 2-bis c: reductions (Language.md 8.4)
             "TtTensorSum" | "TtTensorMean" | "TtTensorProd" | "TtTensorVar" | "TtTensorMax" | "TtTensorMin"
             | "TtTensorArgMax" | "TtTensorArgMin" | "TtTensorAny" => {
@@ -3868,7 +3963,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                         }
                         Ok(vec![acc])
                     }),
-                    "TtTensorVar" => Box::new(move |l| Ok(vec![variance(&l, correction)?])),
+                    "TtTensorVar" => Box::new(move |l| Ok(vec![statistics::variance(&l, correction)?])),
                     "TtTensorMax" | "TtTensorMin" => {
                         let max = ttype == "TtTensorMax";
                         Box::new(move |l| Ok(vec![pick(&l, max)?]))
@@ -4183,6 +4278,114 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
     }
 
     /// The same evaluation in `f64`, for what reads `reads`: `E013` when an unknown without a value is among them.
+    /// The functions of a distribution, element by element, and the draws from it (Language.md 8.4, M4).
+    #[cfg(feature = "probability")]
+    fn probability(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+        use crate::probability::{Draws, Kind, Law};
+        let shape = |m: Text| MathError::coded("E014", m, id);
+        let missing = |role: &str| {
+            MathError::at(
+                text!("${operation}: the operand ${role} is missing", operation = ttype, role),
+                id,
+            )
+        };
+        let kind = ops
+            .iter()
+            .find_map(|o| match &o.operand {
+                Operand::Enum(k) => Kind::of(k),
+                _ => None,
+            })
+            .ok_or_else(|| missing("TotEnumValue"))?;
+        let mut parameters = Vec::new();
+        for o in ops.iter().filter(|o| o.role == "TotDistributionParameter") {
+            parameters.push(self.operand(o)?);
+        }
+        if parameters.len() != kind.parameters() {
+            return Err(shape(text!(
+                "the distribution takes ${count} parameters, not ${given}",
+                count = kind.parameters(),
+                given = parameters.len()
+            )));
+        }
+        let single = ops.iter().find(|o| o.role == "TotSingle").ok_or_else(|| missing("TotSingle"))?;
+        let x = self.operand(single)?;
+        let mut out_shape = match ttype {
+            "TtRandom" => self.params(ops, "RandomShape")?.iter().map(|n| n.max(0.0) as usize).collect(),
+            _ => x.shape.clone(),
+        };
+        for p in &parameters {
+            let both = crate::tensor::broadcast_shape(&out_shape, &p.shape)
+                .map_err(|e| MathError::coded("E014", e, id))?;
+            if ttype == "TtRandom" && both != out_shape {
+                return Err(shape(text!(
+                    "a parameter of shape ${parameter} for draws of shape ${shape}",
+                    parameter = format!("{:?}", p.shape),
+                    shape = format!("{out_shape:?}")
+                )));
+            }
+            out_shape = both;
+        }
+        let count: usize = out_shape.iter().product();
+        let like = Tens { shape: out_shape.clone(), data: vec![T::constant(0.0); count] };
+        let spread = |t: &Tens<T>| broadcast(&like, t, |_, v| Ok(v.clone())).map_err(shape);
+        // one law for all where its parameters are numbers
+        let single_law = match parameters.iter().all(|p| p.data.len() == 1) {
+            true => {
+                let p: Vec<T> = parameters.iter().map(|p| p.data[0].clone()).collect();
+                Some(Law::new(kind, &p).map_err(shape)?)
+            }
+            false => None,
+        };
+        let spread_parameters = match single_law {
+            Some(_) => Vec::new(),
+            None => parameters.iter().map(spread).collect::<Result<Vec<_>, _>>()?,
+        };
+        let law = |i: usize| match &single_law {
+            Some(l) => Ok(l.clone()),
+            None => Law::new(kind, &spread_parameters.iter().map(|p| p.data[i].clone()).collect::<Vec<T>>()),
+        };
+        let data = if ttype == "TtRandom" {
+            let whole = |t: &Tens<T>| match t.data.as_slice() {
+                [x] => x
+                    .as_constant()
+                    .filter(|x| x.fract() == 0.0 && (0.0..=2f64.powi(53)).contains(x))
+                    .map(|x| x as u64),
+                _ => None,
+            }
+            .ok_or_else(|| shape(text!("the seed and the stream of random numbers are whole numbers from 0 to 2^53")));
+            let seed = whole(&x)?;
+            let stream = match ops.iter().find(|o| o.role == "TotStream") {
+                Some(s) => whole(&self.operand(s)?)?,
+                None => 0,
+            };
+            if let Some(other) = self.view.draws_from(seed, stream, id) {
+                return Err(shape(text!(
+                    "the seed ${seed} with the stream ${stream} is also that of ${other}: the two would draw the same numbers, give each its `stream`",
+                    seed,
+                    stream,
+                    other
+                )));
+            }
+            let mut draws = Draws::new(seed, stream);
+            (0..count).map(|i| draws.draw(&law(i)?)).collect::<Result<Vec<T>, Text>>()
+        } else {
+            let upper = match ttype {
+                "TtProbabilityDensity" => self.setting(ops, "DensityLog", ttype, id)?,
+                "TtCumulativeProbability" => self.setting(ops, "CumulativeUpper", ttype, id)?,
+                _ => self.setting(ops, "InverseUpper", ttype, id)?,
+            } != 0.0;
+            let x = spread(&x)?;
+            (0..count)
+                .map(|i| match ttype {
+                    "TtProbabilityDensity" => law(i)?.density(&x.data[i], upper),
+                    "TtCumulativeProbability" => law(i)?.cumulative(&x.data[i], upper),
+                    _ => law(i)?.inverse(&x.data[i], upper),
+                })
+                .collect()
+        };
+        Ok(Tens { shape: out_shape, data: data.map_err(shape)? })
+    }
+
     fn in_f64(&self, reads: &HashSet<String>, unknown: impl Fn() -> Text) -> Result<Eval<'v, 'a, f64>, MathError> {
         let mut numbers: Eval<'v, 'a, f64> = Eval::new(self.view);
         (numbers.stop, numbers.linalg) = (self.stop.clone(), self.linalg);
@@ -4582,6 +4785,7 @@ mod tests {
             (Func::Asinh, -1.2),
             (Func::Atanh, 0.5),
             (Func::Erf, 0.45),
+            (Func::Erfc, 0.45),
             (Func::Expm1, -0.7),
             (Func::Log1p, 0.6),
             (Func::Log2, 2.3),

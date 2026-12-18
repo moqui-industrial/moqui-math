@@ -17,7 +17,12 @@ All server-process engines have zero C/C++ build dependencies (`cargo tree -e bu
 Each in-process engine is a Cargo feature of `crates/math-engines` (`faer`, `clarabel`, `argmin`, `pumpkin`,
 `diffsol`), forwarded by the component's crate, all on by default; Reference is always built. A server built
 without one has no provider for it: its methods fail with "not available", and `get#ProviderStatus` does not list
-it. The worker builds `math-engines` without them (it uses the reference executor only). The records become what an
+it. The worker builds `math-engines` without them (it uses the reference executor only).
+A feature of the same kind, `probability`, holds the distributions and the random numbers that the engines share
+(Language.md 8.4): without it those operations are `E013`. Its crates, `statrs` (MIT; the incomplete gamma function and
+the first approximation of the normal quantile), `rand_distr` and `rand_chacha` (MIT or Apache-2.0), are Rust only and were in the
+server already. `statrs` is not used for the incomplete beta function: it stops after 140 terms without saying so, and has
+no digits left in the far tail of a Student with many degrees of freedom (`src/probability.rs`). The records become what an
 engine is given in one place, `src/binding.rs` (the `PlanRequest`, the check of the model's settings): the engines
 see the IR and that request, never the entities nor the conf.
 
@@ -79,7 +84,10 @@ Tests: `tests/reference.rs`, `tests/recipes.rs` (parity 1e-6 with the groovy-mat
 against its float64 golden; the other operations of the decoders with settings far from their defaults, within 1e-5 of
 PyTorch's float32). A test checks that every parameter of the seed is read by the engines that run its operation.
 
-Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
+Operations:
+`TtWeightedMean`, `TtWeightedVar`, `TtTensorQuantile`, `TtTensorMoment`, `TtCovariance`, `TtCorrelation`, `TtHistogram`, `TtTensorWindows`,
+`TtProbabilityDensity`, `TtCumulativeProbability`, `TtInverseProbability`, `TtRandom`,
+`TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`, `TtTensorConcat`, `TtTensorTan`, `TtTensorSinh`, `TtTensorCosh`, `TtTensorAcos`, `TtTensorAsin`, `TtTensorAtan`, `TtTensorAcosh`, `TtTensorAsinh`, `TtTensorAtanh`, `TtTensorErf`, `TtTensorExpm1`, `TtTensorLog1p`, `TtTensorLog2`, `TtTensorLog10`, `TtTensorCeil`, `TtTensorFloor`, `TtTensorTrunc`, `TtTensorRound`, `TtTensorSign`, `TtTensorReciprocal`, `TtTensorRsqrt`, `TtTensorClamp`, `TtTensorHardTanh`, `TtTensorElu`, `TtTensorLeakyReLu`, `TtTensorAtan2`, `TtTensorFmod`, `TtTensorRemainder`, `TtTensorMaximum`, `TtTensorMinimum`, `TtTensorEq`, `TtTensorNe`, `TtTensorLt`, `TtTensorLe`, `TtTensorGt`, `TtTensorGe`, `TtTensorLogicalAnd`, `TtTensorLogicalOr`, `TtTensorLogicalNot`, `TtTensorLogicalXor`, `TtTensorBitwiseAnd`, `TtTensorBitwiseOr`, `TtTensorBitwiseXor`, `TtTensorBitwiseNot`, `TtTensorWhere`, `TtTensorIsNan`, `TtTensorIsInf`, `TtTensorIndicator`, `TtTensorMean`, `TtTensorProd`, `TtTensorVar`, `TtTensorArgMax`, `TtTensorArgMin`, `TtTensorAny`, `TtTensorCumSum`, `TtTensorSqueeze`, `TtTensorUnsqueeze`, `TtTensorExpand`, `TtTensorRepeat`, `TtTensorFlip`, `TtTensorPad`, `TtTensorReflectionPad`, `TtTensorReplicationPad`, `TtTensorCircularPad`, `TtTensorGather`, `TtTensorIndexSelect`, `TtTensorScatter`, `TtTensorScatterAdd`, `TtTensorScatterReduce`, `TtTensorIndexAdd`, `TtTensorIndexCopy`, `TtTensorIndexFill`, `TtTensorIndexPut`, `TtTensorSelectScatter`, `TtTensorSliceScatter`, `TtTensorDiagonalScatter`, `TtTensorNonzero`, `TtConv1d`, `TtConv2d`, `TtConv3d`, `TtMaxPool1d`, `TtMaxPool2d`, `TtMaxPool3d`, `TtAvgPool1d`, `TtAvgPool2d`, `TtAvgPool3d`, `TtAdaptiveAvgPool1d`, `TtAdaptiveAvgPool2d`, `TtAdaptiveAvgPool3d`, `TtAdaptiveMaxPool1d`, `TtAdaptiveMaxPool2d`, `TtAdaptiveMaxPool3d`, `TtBatchNorm`, `TtGroupNorm`, `TtInstanceNorm`, `TtUpsample`, `TtGridSample`, `TtUnfold`, `TtFold`, `TtEmbeddingBag`, `TtCdist`, `TtPdist`, `TtSampledValue`, `TtSampledIntegral`, `TtSampledDerivative`, `TtSampledSmooth`, `TtTensorSort`, `TtTensorTopK`, `TtTensorLogSoftmax`,
 `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtMatrixProduct`,
 `TtVectorDot`, `TtTensorElement`, `TtTensorMax`, `TtTensorMin`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`,
@@ -103,12 +111,8 @@ values). A principal component analysis is one model here: the mean, the centred
 scores. Tests: `faer_*`, `a_matrix_a_decomposition_cannot_take_is_e023` and `a_singular_system_is_e023_*` in
 `tests/engines.rs`, against LAPACK (numpy/scipy) values.
 
-Operations: `TtFunctionValue`, `TtDerivative`, `TtIntegral`, `TtSampledValue`, `TtSampledIntegral`, `TtSampledDerivative`, `TtSampledSmooth`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTensorUnsqueeze`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
-`TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
-`TtMatrixProduct`, `TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorMean`, `TtTensorOuter`,
-`TtAffine`, `TtNorm`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`,
-`TtSvd`, `TtSvdTruncated`, `TtLuDecomp`, `TtQrDecomp`, `TtCholeskyDecomp`, `TtLDLDecomp`, `TtEigh`, `TtTensorSolve`,
-`TtMatrixInverse`, `TtMatrixPseudoInverse`
+Operations: those of `MmsmReference`, `TtSvd`, `TtSvdTruncated`, `TtLuDecomp`, `TtQrDecomp`, `TtCholeskyDecomp`,
+`TtLDLDecomp`, `TtEigh`, `TtTensorSolve`, `TtMatrixInverse`, `TtMatrixPseudoInverse`
 
 ### `MmsmClarabel`
 
@@ -163,7 +167,10 @@ of a quadratic for gradient descent and conjugate gradient, and Newton's single 
 Hessian gives; Newton on e^, log and √; Gauss–Newton against numpy's least squares and on an exponential through
 exact data; particle swarm on Rastrigin's global minimum, the same point on a second run; Brent's ln 2).
 
-Operations: `TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`,
+Operations:
+`TtWeightedMean`, `TtWeightedVar`, `TtTensorQuantile`, `TtTensorMoment`, `TtCovariance`, `TtCorrelation`, `TtHistogram`, `TtTensorWindows`,
+`TtProbabilityDensity`, `TtCumulativeProbability`, `TtInverseProbability`, `TtRandom`,
+`TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`,
 `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`,
 `TtTensorAbs`, `TtTensorConcat`, `TtTensorTan`, `TtTensorSinh`, `TtTensorCosh`, `TtTensorAcos`, `TtTensorAsin`, `TtTensorAtan`, `TtTensorAcosh`, `TtTensorAsinh`, `TtTensorAtanh`, `TtTensorErf`, `TtTensorExpm1`, `TtTensorLog1p`, `TtTensorLog2`, `TtTensorLog10`, `TtTensorCeil`, `TtTensorFloor`, `TtTensorTrunc`, `TtTensorRound`, `TtTensorSign`, `TtTensorReciprocal`, `TtTensorRsqrt`, `TtTensorClamp`, `TtTensorHardTanh`, `TtTensorElu`, `TtTensorLeakyReLu`, `TtTensorAtan2`, `TtTensorFmod`, `TtTensorRemainder`, `TtTensorMaximum`, `TtTensorMinimum`, `TtTensorEq`, `TtTensorNe`, `TtTensorLt`, `TtTensorLe`, `TtTensorGt`, `TtTensorGe`, `TtTensorLogicalAnd`, `TtTensorLogicalOr`, `TtTensorLogicalNot`, `TtTensorLogicalXor`, `TtTensorBitwiseAnd`, `TtTensorBitwiseOr`, `TtTensorBitwiseXor`, `TtTensorBitwiseNot`, `TtTensorWhere`, `TtTensorIsNan`, `TtTensorIsInf`, `TtTensorIndicator`, `TtTensorMax`, `TtTensorMin`, `TtTensorMean`, `TtTensorProd`, `TtTensorVar`, `TtTensorArgMax`, `TtTensorArgMin`, `TtTensorAny`, `TtTensorCumSum`, `TtTensorSqueeze`, `TtTensorUnsqueeze`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtIntegral`, `TtTensorExpand`, `TtTensorRepeat`, `TtTensorFlip`, `TtTensorPad`, `TtTensorReflectionPad`, `TtTensorReplicationPad`, `TtTensorCircularPad`, `TtTensorGather`, `TtTensorIndexSelect`, `TtTensorScatter`, `TtTensorScatterAdd`, `TtTensorScatterReduce`, `TtTensorIndexAdd`, `TtTensorIndexCopy`, `TtTensorIndexFill`, `TtTensorIndexPut`, `TtTensorSelectScatter`, `TtTensorSliceScatter`, `TtTensorDiagonalScatter`, `TtTensorNonzero`, `TtConv1d`, `TtConv2d`, `TtConv3d`, `TtMaxPool1d`, `TtMaxPool2d`, `TtMaxPool3d`, `TtAvgPool1d`, `TtAvgPool2d`, `TtAvgPool3d`, `TtAdaptiveAvgPool1d`, `TtAdaptiveAvgPool2d`, `TtAdaptiveAvgPool3d`, `TtAdaptiveMaxPool1d`, `TtAdaptiveMaxPool2d`, `TtAdaptiveMaxPool3d`, `TtBatchNorm`, `TtGroupNorm`, `TtInstanceNorm`, `TtUpsample`, `TtGridSample`, `TtUnfold`, `TtFold`, `TtEmbeddingBag`, `TtCdist`, `TtPdist`, `TtSampledValue`, `TtSampledIntegral`, `TtSampledDerivative`, `TtSampledSmooth`, `TtTensorSort`, `TtTensorTopK`, `TtTensorLogSoftmax`, `TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtNorm`
 
@@ -229,7 +236,10 @@ law in place of the third equation; ∂x/∂k of a decay against −t e^{−kt},
 central difference of its closed form with each method; an event stopping at ln 2; two integrals of a decay
 against their closed forms with each method, beside a sensitivity, and cut at an event).
 
-Operations: `TtFunctionValue`, `TtDerivative`, `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`,
+Operations:
+`TtWeightedMean`, `TtWeightedVar`, `TtTensorQuantile`, `TtTensorMoment`, `TtCovariance`, `TtCorrelation`, `TtHistogram`, `TtTensorWindows`,
+`TtProbabilityDensity`, `TtCumulativeProbability`, `TtInverseProbability`, `TtRandom`,
+`TtFunctionValue`, `TtDerivative`, `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`,
 `TtTensorNeg`, `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`,
 `TtTensorTanh`, `TtTensorAbs`, `TtTensorConcat`, `TtTensorTan`, `TtTensorSinh`, `TtTensorCosh`, `TtTensorAcos`, `TtTensorAsin`, `TtTensorAtan`, `TtTensorAcosh`, `TtTensorAsinh`, `TtTensorAtanh`, `TtTensorErf`, `TtTensorExpm1`, `TtTensorLog1p`, `TtTensorLog2`, `TtTensorLog10`, `TtTensorCeil`, `TtTensorFloor`, `TtTensorTrunc`, `TtTensorRound`, `TtTensorSign`, `TtTensorReciprocal`, `TtTensorRsqrt`, `TtTensorClamp`, `TtTensorHardTanh`, `TtTensorElu`, `TtTensorLeakyReLu`, `TtTensorAtan2`, `TtTensorFmod`, `TtTensorRemainder`, `TtTensorMaximum`, `TtTensorMinimum`, `TtTensorEq`, `TtTensorNe`, `TtTensorLt`, `TtTensorLe`, `TtTensorGt`, `TtTensorGe`, `TtTensorLogicalAnd`, `TtTensorLogicalOr`, `TtTensorLogicalNot`, `TtTensorLogicalXor`, `TtTensorBitwiseAnd`, `TtTensorBitwiseOr`, `TtTensorBitwiseXor`, `TtTensorBitwiseNot`, `TtTensorWhere`, `TtTensorIsNan`, `TtTensorIsInf`, `TtTensorIndicator`, `TtTensorSum`, `TtTensorMax`, `TtTensorMin`, `TtTensorMean`, `TtTensorProd`, `TtTensorVar`, `TtTensorArgMax`, `TtTensorArgMin`, `TtTensorAny`, `TtTensorCumSum`, `TtTensorSqueeze`, `TtTensorUnsqueeze`, `TtTensorPermute`, `TtTensorExpand`, `TtTensorRepeat`, `TtTensorFlip`, `TtTensorPad`, `TtTensorReflectionPad`, `TtTensorReplicationPad`, `TtTensorCircularPad`, `TtTensorGather`, `TtTensorIndexSelect`, `TtTensorScatter`, `TtTensorScatterAdd`, `TtTensorScatterReduce`, `TtTensorIndexAdd`, `TtTensorIndexCopy`, `TtTensorIndexFill`, `TtTensorIndexPut`, `TtTensorSelectScatter`, `TtTensorSliceScatter`, `TtTensorDiagonalScatter`, `TtTensorNonzero`, `TtConv1d`, `TtConv2d`, `TtConv3d`, `TtMaxPool1d`, `TtMaxPool2d`, `TtMaxPool3d`, `TtAvgPool1d`, `TtAvgPool2d`, `TtAvgPool3d`, `TtAdaptiveAvgPool1d`, `TtAdaptiveAvgPool2d`, `TtAdaptiveAvgPool3d`, `TtAdaptiveMaxPool1d`, `TtAdaptiveMaxPool2d`, `TtAdaptiveMaxPool3d`, `TtBatchNorm`, `TtGroupNorm`, `TtInstanceNorm`, `TtUpsample`, `TtGridSample`, `TtUnfold`, `TtFold`, `TtEmbeddingBag`, `TtCdist`, `TtPdist`, `TtSampledValue`, `TtSampledIntegral`, `TtSampledDerivative`, `TtSampledSmooth`, `TtTensorSort`, `TtTensorTopK`, `TtTensorLogSoftmax`, `TtIntegral`
 

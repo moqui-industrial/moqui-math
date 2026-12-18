@@ -18,18 +18,21 @@ pub mod jet;
 pub mod model;
 #[cfg(feature = "diffsol")]
 pub mod ode_provider;
+#[cfg(feature = "probability")]
+pub mod probability;
 pub mod problem;
 #[cfg(feature = "pumpkin")]
 pub mod pumpkin_provider;
 pub mod quadrature;
 pub mod sampled;
+pub mod statistics;
 pub mod tensor;
 pub mod transformation;
 pub mod unroll;
 pub mod viz;
 
 use math_ir::MathIr;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tensor::TensorData;
@@ -249,8 +252,18 @@ pub fn default_outputs(view: &model::ModelView<'_>) -> Vec<String> {
     if ode_provider::is_ode(view) {
         return ode_provider::ode_outputs(view);
     }
+    // `V Λ ≔ eigh(C)`: the transformation has no value of its own, its factors have
+    let factors = |s: &model::Symbol| view.record("moqui.math.MatrixDecomposition", &s.record);
+    let matrices: HashSet<&String> = view
+        .symbols()
+        .filter_map(factors)
+        .flat_map(|d| ["leftMatrixId", "diagMatrixId", "rightMatrixId"].iter().filter_map(|f| d.get(*f)))
+        .collect();
     view.symbols()
-        .filter(|s| matches!(s.kind, model::SymbolKind::Computed | model::SymbolKind::Unknown))
+        .filter(|s| {
+            matches!(s.kind, model::SymbolKind::Computed | model::SymbolKind::Unknown) && factors(s).is_none()
+                || matrices.contains(&s.record)
+        })
         .filter(|s| !view.is_open_function(&s.name))
         .map(|s| s.name.clone())
         .collect()
@@ -306,6 +319,7 @@ impl Plan for EvalPlan {
             let value = evaluate_symbol(&view, &mut ev, &name)?;
             out.tensors.insert(name, value);
         }
+        out.messages.extend(view.draws_note());
         Ok(out)
     }
 }

@@ -1,0 +1,15 @@
+definition Wrong : LinearAlgebra, Analysis
+  let x ∈ ℝ^4
+  let w ∈ ℝ^3
+  let M ∈ ℝ^{4×2}
+  a ≔ mean(x; weights = w)
+  b ≔ quantile(x; method = "nearest")
+  c ≔ moment(x)
+  d ≔ cov(x)
+  e ≔ cov(M; weights = w)
+  f ≔ histogram(x)
+  g ≔ histogram(x; edges = M)
+  h ≔ windows(x; length = 5)
+  i ≔ windows(x)
+  j ≔ cov(M; dim = 3)
+model wrong ≔ Wrong

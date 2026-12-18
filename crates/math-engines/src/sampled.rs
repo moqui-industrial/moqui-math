@@ -281,7 +281,8 @@ impl Sampled {
                     mean += before / (k as f64 + 1.0);
                     squares += before * (x - mean);
                 }
-                let variance = if n > 1 { squares / (n as f64 - 1.0) } else { 0.0 };
+                // one sample has none
+                let variance = if n > 1 { squares / (n as f64 - 1.0) } else { f64::NAN };
                 let root_mean_square = (v.iter().map(|x| x * x).sum::<f64>() / n as f64).sqrt();
                 let weighted_mean = match width > 0.0 {
                     true => {

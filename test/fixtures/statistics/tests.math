@@ -1,0 +1,65 @@
+% Tests of hypotheses, an interval of confidence and a bootstrap (Language.md 8.4, Statistics and Probability).
+% The observations and the levels are data of the run: the same models serve any sample.
+
+% Welch's test: two samples with variances of their own
+definition WelchTest : LinearAlgebra, Analysis
+  let x ∈ ℝ^8
+  let y ∈ ℝ^6
+
+  a ≔ var(x) / 8
+  b ≔ var(y) / 6
+  t ≔ (mean(x) − mean(y)) / √(a + b)
+  ν ≔ (a + b)² / (a² / 7 + b² / 5)
+  p ≔ 2 cdf(|t|; distribution = student(ν), upper = 1)
+
+model welch_test ≔ WelchTest
+
+% the interval that holds the mean with the confidence 1 − α
+definition MeanInterval : LinearAlgebra, Analysis
+  let x ∈ ℝ^8
+  let α ∈ ℝ
+
+  h ≔ icdf(α / 2; distribution = student(7), upper = 1) √(var(x) / 8)
+  low ≔ mean(x) − h
+  high ≔ mean(x) + h
+
+model mean_interval ≔ MeanInterval
+
+% independence of the two ways a table of counts is read
+definition ChiSquareTest : LinearAlgebra, Analysis
+  let O ∈ ℝ^{2×3}
+
+  E ≔ sum(O; dim = 2, keepdim = 1) sum(O; dim = 1, keepdim = 1) / sum(O)
+  χ ≔ sum((O − E)² / E)
+  p ≔ cdf(χ; distribution = chi_squared(2), upper = 1)
+
+model chi_square_test ≔ ChiSquareTest
+
+% one way: three groups, one for each row; a place without an observation has the weight 0
+definition AnalysisOfVariance : LinearAlgebra, Analysis
+  let G ∈ ℝ^{3×5}
+  let W ∈ ℝ^{3×5}
+
+  n ≔ sum(W; dim = 2)
+  m ≔ mean(G; weights = W, dim = 2)
+  between ≔ sum(n ⊙ (m − mean(G; weights = W))²)
+  within ≔ sum(n ⊙ var(G; weights = W, dim = 2, correction = 0))
+  F ≔ (between / 2) / (within / (sum(n) − 3))
+  p ≔ cdf(F; distribution = fisher(2, sum(n) − 3), upper = 1)
+
+model analysis_of_variance ≔ AnalysisOfVariance
+
+% the interval of the median between the percentiles of 2000 samples drawn again from the observations
+definition BootstrapMedian : LinearAlgebra, Analysis
+  let x ∈ ℝ^8
+  let seed ∈ ℝ
+  let S ∈ ℝ^{2000×8}
+
+  j ≔ random(seed; distribution = uniform_integer(1, 8), shape = 16000)
+  d ≔ index_select(x; dim = 1, index = j)
+  S ≔ reshape(d)
+  M ≔ median(S; dim = 2)
+  low ≔ quantile(M; q = 0.025)
+  high ≔ quantile(M; q = 0.975)
+
+model bootstrap_median ≔ BootstrapMedian

@@ -114,6 +114,22 @@ impl MathProvider for ArgminProvider {
             "TtTensorMax",
             "TtTensorMin",
             "TtTensorMean",
+            "TtWeightedMean",
+            "TtWeightedVar",
+            "TtTensorQuantile",
+            "TtTensorMoment",
+            "TtCovariance",
+            "TtCorrelation",
+            "TtHistogram",
+            "TtTensorWindows",
+            #[cfg(feature = "probability")]
+            "TtProbabilityDensity",
+            #[cfg(feature = "probability")]
+            "TtCumulativeProbability",
+            #[cfg(feature = "probability")]
+            "TtInverseProbability",
+            #[cfg(feature = "probability")]
+            "TtRandom",
             "TtTensorProd",
             "TtTensorVar",
             "TtTensorArgMax",
@@ -811,6 +827,7 @@ impl Plan for ArgminPlan {
                     let note = format!("SR1 in a trust region, {tr_name} step, exact gradient (dual numbers)");
                     let mut out = problem.outputs(&x, status())?;
                     out.messages.push(format!("argmin: {note}, {it} iterations"));
+                    out.messages.extend(view.draws_note());
                     return Ok(out);
                 }
                 let (x, it, name) = with_line_search!(line_search.as_str(), armijo, fail, ls => match update.as_str() {
@@ -1043,6 +1060,7 @@ impl Plan for ArgminPlan {
         };
         let mut out = problem.outputs(&x, status())?;
         out.messages.push(format!("argmin: {note}, {iterations} iterations"));
+        out.messages.extend(view.draws_note());
         Ok(out)
     }
 }

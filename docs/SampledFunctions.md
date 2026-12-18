@@ -143,4 +143,5 @@ Each call writes a new function. A derivative that was measured, not computed, i
 ## Statistics
 
 `mean`, `median`, `variance` (with n − 1) and `rootMeanSquare` count each sample once. `weightedMean` is the mean over
-the abscissa, ∫ y dx / (b − a), which is the one to use when the samples are not equidistant.
+the abscissa, ∫ y dx / (b − a), which is the one to use when the samples are not equidistant. One sample has no variance:
+the value is not a number. Quantiles, weights, covariances and histograms are in the language (`Language.md` 8.4).
