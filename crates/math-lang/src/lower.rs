@@ -3595,6 +3595,19 @@ impl<'a> Lowerer<'a> {
         if ttype == "TtCdist" && unnamed.len() == 2 {
             second_operand = unnamed.pop();
         }
+        // `interp(x, y, p)`, `integrate(x, y, a, b)`: the samples and what is asked of them, in order
+        let mut sample_operands: Vec<(&'static str, &CallArg)> = Vec::new();
+        if let Some((roles, example)) = sample_roles(&ttype, unnamed.len()) {
+            if roles.len() != unnamed.len() {
+                self.error(
+                    codes::SECOND_DATA_ARGUMENT,
+                    text!("`${operation}` takes its operands in order before `;`, as `${example}`", operation = callee, example),
+                );
+                return (Val::lit(0.0), None);
+            }
+            sample_operands = roles.iter().copied().zip(unnamed.drain(..)).skip(1).collect();
+            unnamed = data_args.iter().filter(|a| a.name.is_none()).take(1).collect();
+        }
         if let [first, second, rest @ ..] = unnamed.as_slice() {
             self.span = second.span;
             let others: Vec<String> = std::iter::once(second).chain(rest).map(|a| print_expr(&a.value)).collect();
@@ -3630,6 +3643,7 @@ impl<'a> Lowerer<'a> {
         } else if ttype == "TtCdist" {
             self.error(codes::SECOND_DATA_ARGUMENT, text!("`${operation}` takes two operands, as `${operation}(a, b)`", operation = callee));
         }
+        args.extend(sample_operands.iter().map(|(role, a)| (*role, Arg::Expr(&a.value))));
         // Sobel_x / Sobel_y: the direction is the operation's parameters
         if let Some(dir) = callee.strip_prefix("Sobel_") {
             let (dx, dy) = if dir == "x" { (1.0, 0.0) } else { (0.0, 1.0) };
@@ -3953,6 +3967,10 @@ impl<'a> Lowerer<'a> {
                 | "TtEmbeddingBag"
                 | "TtCdist"
                 | "TtPdist"
+                | "TtSampledValue"
+                | "TtSampledIntegral"
+                | "TtSampledDerivative"
+                | "TtSampledSmooth"
         ) {
             return None;
         }
@@ -3975,7 +3993,17 @@ impl<'a> Lowerer<'a> {
             _ => None,
         });
         let roles: Vec<(String, Option<Vec<Dim>>)> =
-            ["TotKernel", "TotBias", "TotRunningMean", "TotRunningVar", "TotGrid", "TotPerSampleWeights", "TotRight"]
+            [
+                "TotKernel",
+                "TotBias",
+                "TotRunningMean",
+                "TotRunningVar",
+                "TotGrid",
+                "TotPerSampleWeights",
+                "TotRight",
+                "TotLowerLimit",
+                "TotUpperLimit",
+            ]
             .iter()
             .map(|r| (r.to_string(), role_shape(self, r)))
             .collect();
@@ -7094,6 +7122,9 @@ fn sampling_rule(
     if matches!(ttype, "TtUnfold" | "TtFold" | "TtEmbeddingBag" | "TtCdist" | "TtPdist") {
         return patch_rule(callee, ttype, shape, role, values);
     }
+    if ttype.starts_with("TtSampled") {
+        return sample_rule(callee, ttype, shape, role);
+    }
     let least = match ttype {
         "TtInstanceNorm" | "TtUpsample" => 3,
         "TtGridSample" => 4,
@@ -7385,6 +7416,63 @@ fn patch_rule(
     }
 }
 
+/// The roles of the operands of a calculus on samples, in their order, and how it is written (Language.md 8.4).
+fn sample_roles(ttype: &str, given: usize) -> Option<(&'static [&'static str], &'static str)> {
+    Some(match ttype {
+        "TtSampledValue" => (&["TotSingle", "TotRight", "TotGrid"], "interp(x, y, p)"),
+        "TtSampledIntegral" if given == 2 => (&["TotSingle", "TotRight"], "integrate(x, y)"),
+        "TtSampledIntegral" => (
+            &["TotSingle", "TotRight", "TotLowerLimit", "TotUpperLimit"],
+            "integrate(x, y, a, b)",
+        ),
+        "TtSampledDerivative" => (&["TotSingle", "TotRight"], "differentiate(x, y; order = 1)"),
+        "TtSampledSmooth" => (&["TotSingle", "TotRight"], "smooth(x, y; window = 5)"),
+        _ => return None,
+    })
+}
+
+/// The result's shape of a calculus on samples: the abscissas a vector, a value for each, the limits numbers.
+fn sample_rule(
+    callee: &str,
+    ttype: &str,
+    x: &[Dim],
+    role: &dyn Fn(&str) -> Option<Vec<Dim>>,
+) -> Result<Vec<Dim>, (&'static str, Text)> {
+    let shown = |s: &[Dim]| format!("({})", s.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
+    let y = role("TotRight").unwrap_or_default();
+    let fits = x.len() == 1 && !y.is_empty() && (x[0].size() < 0 || y[0].size() < 0 || x[0].size() == y[0].size());
+    if !fits {
+        return Err((
+            codes::INVALID_INDEX,
+            text!(
+                "`${operation}`: shapes ${a} and ${b} are not N abscissas and N values, one for each",
+                operation = callee,
+                a = shown(x),
+                b = shown(&y)
+            ),
+        ));
+    }
+    for limit in ["TotLowerLimit", "TotUpperLimit"] {
+        if let Some(s) = role(limit)
+            && !s.is_empty()
+        {
+            return Err((
+                codes::INVALID_INDEX,
+                text!("`${operation}`: a limit of shape ${shape} is not a number", operation = callee, shape = shown(&s)),
+            ));
+        }
+    }
+    Ok(match ttype {
+        "TtSampledValue" => role("TotGrid").unwrap_or_default().into_iter().chain(y[1..].iter().cloned()).collect(),
+        "TtSampledIntegral" => y[1..].to_vec(),
+        _ => y,
+    })
+}
+
+/// The interpolations of `interp` and `integrate` that are computed, as the services name them.
+const SAMPLE_MODES: &[(&str, &str)] =
+    &[("linear", "AfiLinearPath"), ("cubic_spline", "AfiInterpCubicSplinesPath"), ("catmull_rom", "AfiCatmullRomSpline")];
+
 /// The names a setting takes as a string, each the enumeration it is held as (Language.md 8.4, 2-bis d and e).
 pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     (
@@ -7406,6 +7494,8 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     ),
     ("TtGridSample", "mode", &[("bilinear", "GsmBilinear"), ("nearest", "GsmNearest"), ("bicubic", "GsmBicubic")]),
     ("TtGridSample", "padding_mode", &[("zeros", "GpmZeros"), ("border", "GpmBorder"), ("reflection", "GpmReflection")]),
+    ("TtSampledValue", "mode", SAMPLE_MODES),
+    ("TtSampledIntegral", "mode", SAMPLE_MODES),
     ("TtEmbeddingBag", "mode", &[("sum", "EbmSum"), ("mean", "EbmMean"), ("max", "EbmMax")]),
 ];
 

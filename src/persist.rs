@@ -3,7 +3,7 @@
 
 use crate::l10n::fail;
 use math_ir::MathIr;
-use math_ir::closure::{Attrs, RecordSource, closure, definition_closure, transformation_closure};
+use math_ir::closure::{Attrs, RecordSource, closure, definition_closure, owned_closure, transformation_closure};
 use math_lang::{StoredDefinition, Translation};
 use math_text::text;
 use moqui_core::entity::{Condition, EntityFacade};
@@ -301,7 +301,7 @@ fn delete_closures(
     let mut protected = BTreeSet::new();
     let mut all = MathIr::new();
     for (m, is_def) in defs.iter().map(|d| (d,true)).chain(models.iter().map(|m| (m,false))) {
-        let read = if is_def { definition_closure(m, &src) } else { closure(m, &src) };
+        let read = if is_def { definition_closure(m, &src) } else { owned_closure(m, &src) };
         let Some(c) = read.map_err(LibError::new)? else {
             return Err(fail(text!("mathModelId ${id} not found", id = m)));
         };

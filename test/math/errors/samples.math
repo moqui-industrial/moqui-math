@@ -1,0 +1,8 @@
+definition Samples : LinearAlgebra, Analysis
+  let x ∈ ℝ^4,  y ∈ ℝ^5,  z ∈ ℝ^4,  P ∈ ℝ^{4×2}
+  a ≔ interp(x, y, 1)
+  b ≔ interp(x, z)
+  c ≔ integrate(x, z, 1)
+  d ≔ integrate(x, z, 1, z)
+  e ≔ smooth(P, z)
+  f ≔ interp(x, z, 1; mode = "cubic")

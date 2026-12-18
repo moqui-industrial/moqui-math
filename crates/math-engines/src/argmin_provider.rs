@@ -173,6 +173,10 @@ impl MathProvider for ArgminProvider {
             "TtEmbeddingBag",
             "TtCdist",
             "TtPdist",
+            "TtSampledValue",
+            "TtSampledIntegral",
+            "TtSampledDerivative",
+            "TtSampledSmooth",
             "TtTensorSort",
             "TtTensorTopK",
             "TtTensorLogSoftmax",
@@ -229,6 +233,17 @@ struct Objective<'p, 'v, 'a> {
     sign: f64,
     rng: Mutex<rand::rngs::StdRng>,
     step: f64,
+    /// The last error of the model: L-BFGS ends on one of its line search with only its text.
+    failed: &'p Mutex<Option<MathError>>,
+}
+
+impl Objective<'_, '_, '_> {
+    fn refused(&self, e: MathError) -> Error {
+        if let Ok(mut last) = self.failed.lock() {
+            *last = Some(e.clone());
+        }
+        Error::new(e)
+    }
 }
 
 impl CostFunction for Objective<'_, '_, '_> {
@@ -236,7 +251,7 @@ impl CostFunction for Objective<'_, '_, '_> {
     type Output = f64;
     fn cost(&self, x: &Self::Param) -> Result<f64, Error> {
         let mut ev = self.problem.eval_at::<f64>(x);
-        let f = self.problem.objective_at(&mut ev).map_err(Error::new)?;
+        let f = self.problem.objective_at(&mut ev).map_err(|e| self.refused(e))?;
         Ok(self.sign * f)
     }
 }
@@ -256,7 +271,7 @@ impl Gradient for Objective<'_, '_, '_> {
                 })
                 .collect();
             let mut ev = self.problem.eval_at::<Dual>(&xd);
-            let f = self.problem.objective_at(&mut ev).map_err(Error::new)?;
+            let f = self.problem.objective_at(&mut ev).map_err(|e| self.refused(e))?;
             g.push(self.sign * f.d);
         }
         Ok(g)
@@ -571,6 +586,7 @@ fn run_gradient<S, H>(
 where
     for<'p, 'v, 'a> S: Solver<Objective<'p, 'v, 'a>, GradState<H>>,
 {
+    let failed = objective.failed;
     let res = Executor::new(
         objective,
         GradTol {
@@ -589,6 +605,11 @@ where
     })
     .timeout(timeout)
     .run()?;
+    if let TerminationStatus::Terminated(TerminationReason::SolverExit(_)) = res.state().get_termination_status()
+        && let Some(e) = failed.lock().ok().and_then(|mut last| last.take())
+    {
+        return Err(Error::new(e));
+    }
     let it = res.state().get_iter();
     Ok((res.state.best_param.clone(), it))
 }
@@ -706,7 +727,9 @@ impl Plan for ArgminPlan {
             _ => 1.0,
         };
         let seed = view.default_of("EngineSeed").unwrap_or_default() as u64;
+        let failed = Mutex::new(None);
         let objective = Objective {
+            failed: &failed,
             problem: &problem,
             sign,
             rng: Mutex::new(rand::rngs::StdRng::seed_from_u64(seed)),

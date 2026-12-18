@@ -708,6 +708,34 @@ attributes, and comments, do not count).
     `p` is a number ≥ 0; p = 0 counts the coordinates that differ.
   - The values move with their derivative; the ids are data.
   - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`).
+- **Samples** (calculus on a function known at points, docs/SampledFunctions.md). The abscissas `x ∈ ℝ^N` and the values
+  `y ∈ ℝ^N`, or `ℝ^{N×…}` with a value of any shape per sample, are arrays as any other: literals, data of the model
+  or the result of another operation. The operands stand in this order before `;`:
+
+  | Written | Record (operands, parameters) | Result |
+  |---|---|---|
+  | `interp(x, y, p; mode = "m", order = n)` | `TtSampledValue` (`TotSingle` x, `TotRight` y, `TotGrid` p; `TotEnumValue` of `ApproxFuncInterpolation`; `SampledValueOrder` 0) | the curve through the samples, or its derivative of order n, at each point of `p`: the shape of `p`, then that of a value |
+  | `integrate(x, y, a, b; mode = "m")` | `TtSampledIntegral` (`TotSingle` x, `TotRight` y, `TotLowerLimit` a, `TotUpperLimit` b, `TotEnumValue`) | ∫ of the curve from a to b; `integrate(x, y)` from the first sample to the last: the shape of a value |
+  | `differentiate(x, y; order = n, window = w, degree = d)` | `TtSampledDerivative` (`TotSingle` x, `TotRight` y; `SampledDerivativeOrder` 1, `SampledDerivativeWindow`, `SampledDerivativeDegree`) | the derivative of order n at each sample: the shape of `y` |
+  | `smooth(x, y; window = w, degree = d)` | `TtSampledSmooth` (`TotSingle` x, `TotRight` y; `SampledSmoothWindow` 5, `SampledSmoothDegree` 2) | the values with their noise reduced: the shape of `y` |
+
+  - `mode` is `"linear"` (the default, `AfiLinearPath`), `"cubic_spline"` (`AfiInterpCubicSplinesPath`, not-a-knot) or
+    `"catmull_rom"` (`AfiCatmullRomSpline`). With straight lines the integral is the trapezoidal rule.
+  - `differentiate` and `smooth` fit a polynomial of degree d on w samples around each. Without `window`,
+    `differentiate` takes the smallest odd number of samples from n + 2 on, or all if fewer. Without `degree` it takes
+    w − 1 on that window and n + 1 on another. These are the formulas of the services, and the same code; the
+    settings of `MoquiConf.xml` are for the services and do not change a model.
+  - At a sample where the curve has a corner, its derivative is the one on the right, and at the last sample the one on
+    the left.
+  - The mean over the abscissa is `integrate(x, y) / (b − a)`. A noisy derivative is smoothed by composition,
+    `smooth(x, differentiate(x, y))`.
+  - Shapes that do not fit are `M007` when translating and `E014` at the run. Abscissas that do not increase, a number
+    that is not finite, a point outside the samples (nothing is extrapolated), a window or a degree the samples do not
+    allow are `E026`.
+  - The results move with the derivative of `y`, of `p`, of `a` and of `b`. The abscissas are data: an unknown among
+    them is `E013`.
+  - Nothing here finds a rule: a derivative of a function known by its rule is `df/dx` (8.11), and its integral 8.12.
+  - The reference executor, faer, argmin and diffsol run them; the others refuse them (`E013`).
 - `s ≔ reshape(e)` is `TtTensorReshape` with `e` as `TotSingle` and `s`'s record as its result (`resultTensorId`,
   `resultMatrixId`, `resultVectorId`): the shape is the result's. `permute(e; axes = (a₁, …, aₙ))` is
   `TtTensorPermute` with `e` as `TotSingle` and one `TotParameter` of `PermuteAxis` per axis, in order, 0-based
@@ -1274,6 +1302,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E023` | A matrix that its decomposition cannot take: not positive definite for `chol`, a zero pivot for `ldl`, not symmetric for `eigh`, `chol` or `ldl`, a value that is not finite; a singular A of `A \ B` or `A⁻¹`, or dependent columns of a least-squares `A \ B` | `E023 Indef_G: TtCholeskyDecomp: the matrix is not positive definite` |
 | `E024` | A constraint that holds a norm, `e^`, `log`, an absolute value or a power and is not one of the conic forms of Clarabel (8.5), or a norm other than the 2-norm or Frobenius in one | `E024 Fit_misfit: a norm NoMatNuclear is not a cone Clarabel takes: only the 2-norm (Frobenius for a matrix)` |
 | `E025` | An integral (8.12) that does not reach its tolerance within its subdivisions, or whose integrand has no finite value at a point | `E025 Areas_A (TtIntegral): the integral does not reach its tolerance: 20.03 with an estimated error of 1.4 after 200 subdivisions; …` |
+| `E026` | Samples that `interp`, `integrate`, `differentiate` or `smooth` cannot take: abscissas that do not increase, a number that is not finite, a point outside them, a window or a degree they do not allow | `E026 Transformation Axis_p (TtSampledValue): 2.5 is outside the samples, from 0 to 2: a sampled function is not extrapolated` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed
@@ -1311,6 +1340,9 @@ operation not in the table is checked by its engine only.
 | `TtUnfold`, `TtFold`, `TtPdist` | `TotSingle` | `TotParameter` |
 | `TtEmbeddingBag` | `TotSingle`, `TotKernel` | `TotPerSampleWeights`, `TotEnumValue` |
 | `TtCdist` | `TotSingle`, `TotRight` | `TotParameter` |
+| `TtSampledValue` | `TotSingle`, `TotRight`, `TotGrid` | `TotEnumValue`, `TotParameter` |
+| `TtSampledIntegral` | `TotSingle`, `TotRight` | `TotLowerLimit` and `TotUpperLimit` together, `TotEnumValue` |
+| `TtSampledDerivative`, `TtSampledSmooth` | `TotSingle`, `TotRight` | `TotParameter` |
 | `TtGridSample` | `TotSingle`, `TotGrid` | `TotEnumValue` (two), `TotParameter` |
 | `TtMaxPool1d`, `TtMaxPool2d`, `TtMaxPool3d`, `TtAvgPool1d`, `TtAvgPool2d`, `TtAvgPool3d`, `TtAdaptiveAvgPool1d`, `TtAdaptiveAvgPool2d`, `TtAdaptiveAvgPool3d`, `TtAdaptiveMaxPool1d`, `TtAdaptiveMaxPool2d`, `TtAdaptiveMaxPool3d` | `TotSingle` | `TotParameter` |
 | `TtLayerNorm`, `TtRMSNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotParameter` |
@@ -1328,7 +1360,11 @@ The DAG of `E012` has an edge from a transformation to each one it reads: an ope
 
 In the `inputs` a set is a list of names (its order is `sequenceNum`) and a tuple set a list of lists of names (8.10); data on sets are a list aligned to the
 members (a list of lists for a matrix) or a map by member name (a map of maps), which does not depend on the order
-of the keys. The `inputs` win over the `where` and are never written to the database.
+of the keys. The `inputs` win over the `where` and are never written to the database. An array takes the samples of
+an `ApproximatedFunction` as `{approximatedFunctionId, part}`, `part` being `"abscissas"` or `"values"`. A stored
+model says the same with a `MathModelData` that names the array (`vectorId`, `matrixId` or `tensorId`) and the
+function (`approximatedFunctionId`), with the purpose `MmdpSampleAbscissas` or `MmdpSampleValues`. The samples are read
+at every run; an array with a value of its own besides is an error. The text has no form for this link.
 
 ## 11. Persistence (`persist`, `replace`)
 
@@ -1397,10 +1433,12 @@ The records of a model are those reached from its `MathModel` by these links, an
    `Parameter`s and `MeshGroup`s with its `mathModelId`;
 3. from any record reached, each field that names a record of the model's kinds: `…VectorId`, `…MatrixId`,
    `…TensorId`, `…TransformationId`, `…ParameterId`, `parameterDefId`, `meshId`, `meshGroupId`, `graphId`,
-   `…VertexId`, `graphEdgeId`, `approximatedFunctionId`, `…CoordinateSystemId`, `parentSystemId`;
+   `…VertexId`, `graphEdgeId`, `approximatedFunctionId`, `parentFunctionId`, `parentPathId`,
+   `…CoordinateSystemId`, `parentSystemId`;
 4. the records that belong to one reached: the components and contents of a `Vector` or `Matrix`; the axes,
    elements and content of a `Tensor`; the operands, child transformations and decomposition or extraction
    records of a `Transformation` and the `ApproximatedFunction`s that approximate it (`modeledTransformationId`);
+   the samples of an `ApproximatedFunction`, its path and trajectory and their points;
    the `MeshGroup`s of a `Mesh`; the vertices and edges of a `Graph`;
 5. sets: the `EnumerationType` or the group `Enumeration` an axis with `TapIndexSet` points at, the group of a
    `Vector`'s `vectorSpaceEnumId` when it is an `EnumGroup`, the member of a `TotIndex` operand; a group's
@@ -1416,6 +1454,8 @@ part of a closure, even when a field names them. Every record the translator wri
   or none of it. The run itself runs after that transaction, outside it.
 - If a `MathModelDef` or `MathModel` of the text is already in the database: error
   `MathModelDef ProductionPlanning, MathModel production_plan already exists: use replace=true to replace it`.
+- A sampled function that a `MathModelData` names is read by the model, not made by it: `replace=true` leaves it, with
+  its samples. The link goes with the model's other links, and the text does not write it again.
 - `replace=true` (a parameter of `load#Math` and `run#MathModel`) deletes the closure of each definition and model of the text
   that is in the database, **except its `MathModel` and `MathModelDef` records**, which keep their ids (runs point at
   the first, the first at the second) and are rewritten; then writes the new translation, in the same transaction.

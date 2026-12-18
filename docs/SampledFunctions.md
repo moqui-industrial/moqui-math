@@ -36,6 +36,9 @@ never used as an abscissa.
 | A `Vector` of one component, with a `Matrix` or a `Parameter` | That component | The `Matrix` or the `Parameter` |
 | No sample rows, and a `sampleTensorId` of shape `[N, 1 + D]` | The first column | The other columns |
 
+A function has its samples in one form: rows and a `sampleTensorId` together are refused. Components are indexed from 0
+without gaps, and the matrices of a function are all between the same spaces.
+
 If one point of a trajectory has its time, all must have it. A `Vector` is a list and a `Matrix` is the list of its rows.
 
 One value beside the abscissa, in a `Vector` of two components or in a table `[N, 2]`, is a number, or a list of one if the
@@ -44,6 +47,37 @@ trajectory's point is a list in any case, and a `Parameter` is a number in any c
 what its values are, so that they are read back in the same shape.
 
 Anything else is refused, with the number of the sample.
+
+## In a model
+
+The same calculus is in the language and in a `Transformation` (`Language.md` 8.4): `interp`, `integrate`,
+`differentiate` and `smooth`. It runs the code of the services on arrays, so it composes with the rest of a model:
+
+```text
+definition Axis : LinearAlgebra, Analysis
+  let x, y ∈ ℝ^5
+  speed ≔ differentiate(x, y)
+  length ≔ integrate(x, y; mode = "cubic_spline")
+model axis ≔ Axis
+```
+
+The arrays are data of the model, or the samples of a stored function:
+
+```js
+const samples = part => ({ approximatedFunctionId: "AXIS_1", part })
+ec.service.sync().name("moqui.math.MathServices.run#MathModel")
+    .parameters({ mathModelId: "axis", inputs: { x: samples("abscissas"), y: samples("values") } }).call()
+```
+
+For a stored model the link is a record, and the seed of the model (`read#MathModel`) holds the samples too:
+
+```xml
+<moqui.math.MathModelData mathModelDataId="axis_x" mathModelId="axis" vectorId="Axis_x"
+    approximatedFunctionId="AXIS_1" purposeEnumId="MmdpSampleAbscissas"/>
+```
+
+The defaults of the language are fixed, and the settings below are for the services only: a model gives the same numbers
+on every server. The unit of an array is the one its symbol declares; times are in seconds.
 
 ## Between the samples
 
@@ -59,7 +93,8 @@ Another interpolation is refused, and never replaced by one of these. The integr
 straight lines it is the trapezoidal rule. Nothing is extrapolated: a point outside the samples is an error.
 
 `derivativeOrder` of `evaluate` derives the interpolating curve. From order 4, and from order 2 with straight lines, it
-is 0 everywhere. This is a property of the curve, not of the function that was sampled. For the derivative of the
+is 0 everywhere. At a sample where the curve has a corner the derivative is the one on the right, and at the last sample
+the one on the left. This is a property of the curve, not of the function that was sampled. For the derivative of the
 function use `derive`.
 
 ## Derivation and smoothing

@@ -40,7 +40,7 @@ feature("path events use the shared approximated function key in both directions
             create("moqui.math.ApproximatedFunction", {
                 approximatedFunctionId,
                 vectorSpaceEnumId: "EuclideanSpace2D",
-                codomainTypeEnumId: "AfcVector",
+                codomainTypeEnumId: "AfctVector",
                 dataStorageEnumId: "AfdsPointTable"
             })
             return create("moqui.math.ParametricPath", {approximatedFunctionId})

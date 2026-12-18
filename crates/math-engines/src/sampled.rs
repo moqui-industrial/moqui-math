@@ -22,6 +22,18 @@ pub enum Interpolation {
     CatmullRom,
 }
 
+impl Interpolation {
+    /// The curve of an `ApproxFuncInterpolation` that is computed here.
+    pub fn of(id: &str) -> Option<Self> {
+        match id {
+            "AfiPiecewise" | "AfiLinearPath" => Some(Interpolation::Linear),
+            "AfiInterpCubicSplinesPath" => Some(Interpolation::CubicSpline),
+            "AfiCatmullRomSpline" => Some(Interpolation::CatmullRom),
+            _ => None,
+        }
+    }
+}
+
 /// The local polynomial of [`Sampled::local`]: of `degree` on `window` samples.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Local {
@@ -38,6 +50,25 @@ impl Local {
             window,
             degree: window.saturating_sub(1),
         }
+    }
+
+    /// The polynomial of a derivative of `order` with what is given of it: the one of [`Local::differences`], or on
+    /// another window, which is for noise, the lowest degree that has the derivative with its change along the window.
+    pub fn derivative(
+        order: usize,
+        window: Option<usize>,
+        degree: Option<usize>,
+        extra: usize,
+        samples: usize,
+    ) -> Self {
+        let differences = Self::differences(order, extra, samples);
+        let window = window.unwrap_or(differences.window);
+        let degree = degree.unwrap_or(if window == differences.window {
+            differences.degree
+        } else {
+            (order + 1).min(window.saturating_sub(1))
+        });
+        Local { window, degree }
     }
 }
 

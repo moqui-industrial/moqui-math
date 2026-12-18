@@ -5238,3 +5238,151 @@ fn argmin_and_the_reference_read_data_at_the_tuples() {
     let e = run_on("MmsmFaer", &src, Inputs::default(), &["total"]).unwrap_err();
     assert_eq!(e.code, Some("E013"), "{e}");
 }
+
+/// Plan 7187983, M3: the calculus on samples of x³ at spacings that differ. A polynomial of degree 3 on 5 samples and a
+/// not-a-knot spline are exact on it, so every value is worked out by hand; straight lines give the trapezoids.
+#[test]
+fn reference_calculus_on_samples() {
+    let src = "definition Axis : LinearAlgebra, Analysis
+
+  let x, y ∈ ℝ^5,  Y ∈ ℝ^{5×2},  M ∈ ℝ^{5×4×4},  p ∈ ℝ^3,  q ∈ ℝ^{2×2},  b ∈ ℝ
+
+  d₁ ≔ differentiate(x, y; window = 5, degree = 3)
+  d₂ ≔ differentiate(x, y; order = 2, window = 5, degree = 3)
+  d₃ ≔ differentiate(x, y; order = 3, window = 5, degree = 3)
+  s ≔ smooth(x, y; window = 5, degree = 3)
+  v ≔ interp(x, y, p; mode = \"cubic_spline\")
+  w ≔ interp(x, Y, q; mode = \"cubic_spline\", order = 1)
+  l ≔ interp(x, y, p)
+  n ≔ interp(x, y, x; order = 1)
+  i₁ ≔ integrate(x, y; mode = \"cubic_spline\")
+  i₂ ≔ integrate(x, y)
+  i₃ ≔ integrate(x, Y, 0.1, b; mode = \"cubic_spline\")
+  D ≔ differentiate(x, M; window = 5, degree = 3)
+  I ≔ integrate(x, M; mode = \"cubic_spline\")
+  m ≔ integrate(x, y; mode = \"cubic_spline\") / 2
+  a ≔ smooth(x, differentiate(x, y; window = 5, degree = 3))
+
+model axis ≔ Axis
+";
+    let x: [f64; 5] = [0.0, 0.1, 0.45, 1.2, 2.0];
+    let cube = |v: &f64| v.powi(3);
+    let y: Vec<f64> = x.iter().map(cube).collect();
+    // an element of the matrix is (r + 1) x³ + c
+    let element = |v: f64, k: usize| ((k / 4) as f64 + 1.0) * v.powi(3) + (k % 4) as f64;
+    let inputs = tensor_inputs(&[
+        ("x", vec![5], x.to_vec()),
+        ("y", vec![5], y.clone()),
+        ("Y", vec![5, 2], y.iter().flat_map(|v| [*v, 2.0 * v + 1.0]).collect()),
+        ("M", vec![5, 4, 4], x.iter().flat_map(|v| (0..16).map(move |k| element(*v, k))).collect()),
+        ("p", vec![3], vec![0.0, 0.7, 2.0]),
+        ("q", vec![2, 2], vec![0.2, 0.45, 1.5, 2.0]),
+        ("b", vec![], vec![1.0]),
+    ]);
+    let out = run_on("MmsmReference", src, inputs.clone(), &[]).unwrap();
+    assert_eq!(out.tensors, run_on("MmsmFaer", src, inputs, &[]).unwrap().tensors);
+    let is = |name: &str, shape: &[usize], want: &[f64]| {
+        let t = &out.tensors[name];
+        assert_eq!(t.shape, shape, "{name}");
+        assert_eq!(t.data.len(), want.len(), "{name}");
+        assert!(t.data.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-10), "{name}: {:?} is not {want:?}", t.data);
+    };
+    let of = |f: &dyn Fn(f64) -> f64| x.iter().map(|v| f(*v)).collect::<Vec<f64>>();
+    let first = of(&|v| 3.0 * v * v);
+    is("d₁", &[5], &first);
+    is("d₂", &[5], &of(&|v| 6.0 * v));
+    is("d₃", &[5], &[6.0; 5]);
+    is("s", &[5], &y);
+    is("a", &[5], &first);
+    is("v", &[3], &[0.0, 0.343, 8.0]);
+    is("w", &[2, 2, 2], &[0.12, 0.24, 0.6075, 1.215, 6.75, 13.5, 12.0, 24.0]);
+    // between 0.45 and 1.2 a third of the way: 0.091125 + (1.728 − 0.091125)/3
+    is("l", &[3], &[0.0, 0.63675, 8.0]);
+    let slope = |i: usize| (y[i + 1] - y[i]) / (x[i + 1] - x[i]);
+    // at a corner the slope on the right, at the last sample the one on the left
+    is("n", &[5], &[slope(0), slope(1), slope(2), slope(3), slope(3)]);
+    is("i₁", &[], &[4.0]);
+    is("m", &[], &[2.0]);
+    let trapezoids: f64 = (0..4).map(|i| 0.5 * (y[i] + y[i + 1]) * (x[i + 1] - x[i])).sum();
+    is("i₂", &[], &[trapezoids]);
+    let quarter = (1.0 - 1e-4) / 4.0;
+    is("i₃", &[2], &[quarter, 2.0 * quarter + 0.9]);
+    let d: Vec<f64> = x.iter().flat_map(|v| (0..16).map(move |k| ((k / 4) as f64 + 1.0) * 3.0 * v * v)).collect();
+    is("D", &[5, 4, 4], &d);
+    let i: Vec<f64> = (0..16).map(|k| 4.0 * ((k / 4) as f64 + 1.0) + 2.0 * (k % 4) as f64).collect();
+    is("I", &[4, 4], &i);
+}
+
+/// What the samples cannot give is refused with its code, never completed or extrapolated.
+#[test]
+fn samples_that_do_not_fit_are_refused() {
+    let with = |rule: &str, x: &[f64], y: &[f64]| {
+        let n = x.len();
+        let src = format!(
+            "definition Axis : LinearAlgebra, Analysis\n\n  let x, y ∈ ℝ^{n}\n\n  r ≔ {rule}\n\nmodel axis ≔ Axis\n"
+        );
+        let inputs = tensor_inputs(&[("x", vec![n], x.to_vec()), ("y", vec![n], y.to_vec())]);
+        let e = run_on("MmsmReference", &src, inputs, &[]).unwrap_err();
+        (e.code.map(|c| c.to_string()).unwrap_or_default(), e.to_string())
+    };
+    let (x, y) = ([0.0, 1.0, 2.0], [0.0, 1.0, 8.0]);
+    for (rule, x, y, says) in [
+        ("interp(x, y, 2.5)", x, y, "2.5 is outside the samples"),
+        ("integrate(x, y, −1, 1)", x, y, "−1 is outside the samples"),
+        ("integrate(x, y)", [0.0, 1.0, 1.0], y, "must increase"),
+        ("smooth(x, y)", x, y, "a window of 5 samples on 3"),
+        ("differentiate(x, y; order = 3)", x, y, "degree 3 at least"),
+        ("differentiate(x, y; window = 3, degree = 3)", x, y, "window of 4 samples"),
+        ("interp(x, y, 1)", x, [0.0, f64::NAN, 1.0], "not a finite number"),
+    ] {
+        let (code, message) = with(rule, &x, &y);
+        assert_eq!(code, "E026", "{rule}: {message}");
+        let says = says.replace('−', "-");
+        assert!(message.contains(&says), "{rule}: {message}");
+    }
+}
+
+/// The results move with the values, the points and the limits: the corner values of a curve, the point where it takes a
+/// value and the limit that gives an area are found again.
+#[test]
+fn argmin_through_samples() {
+    let src = "definition Fit : Nlp, Optimisation
+
+  let x, y ∈ ℝ^5,  t ∈ ℝ^5
+
+  min_{z ∈ ℝ^5, p ∈ ℝ, b ∈ ℝ}  ‖smooth(x, z; window = 5, degree = 4) − t‖² + (interp(x, y, p; mode = \"cubic_spline\") − 0.343)² + (integrate(x, y, 0, b; mode = \"cubic_spline\") − 0.25)²
+
+model fit ≔ Fit solved by QuasiNewton
+  where x = [0; 0.1; 0.45; 1.2; 2],  y = [0; 0.001; 0.091125; 1.728; 8],  t = [1; 2; -1; 0.5; 3]
+  starting from p = 0.72, b = 0.95
+";
+    let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
+    let z = &out.tensors["z"].data;
+    assert_eq!(out.status.as_deref(), Some("Solved"));
+    assert!(z.iter().zip([1.0, 2.0, -1.0, 0.5, 3.0]).all(|(g, w)| (g - w).abs() < 1e-5), "{z:?}");
+    assert!((scalar(&out, "p") - 0.7).abs() < 1e-5, "{:?}", out.tensors);
+    assert!((scalar(&out, "b") - 1.0).abs() < 1e-5, "{:?}", out.tensors);
+    // a step out of the samples ends the run with the model's error, not with the start called a solution
+    let e = run_on("MmsmArgmin", &src.replace("p = 0.72", "p = 1"), Inputs::default(), &[]).unwrap_err();
+    assert_eq!(e.code, Some("E026"), "{e}");
+}
+
+/// A measured table drives an equation of state: x' = u(t), u straight between (0, 0), (1, 2), (2, 2): x(2) = 1 + 2.
+#[test]
+fn diffsol_reads_a_table_at_the_time() {
+    let src = "definition Driven : ODEs, Analysis
+
+  let a, u ∈ ℝ^3
+  let t ∈ [0, 2]
+  let x ∈ ℝ
+
+  ẋ = interp(a, u, t)
+
+model driven ≔ Driven solved by OdeBdf
+  where a = [0; 1; 2],  u = [0; 2; 2]
+  starting from x = 0
+";
+    let out = run_on("MmsmDiffsol", src, Inputs::default(), &[]).unwrap();
+    let last = out.tensors["x"].data.last().copied().unwrap();
+    assert!((last - 3.0).abs() < 1e-3, "{:?}", out.tensors);
+}

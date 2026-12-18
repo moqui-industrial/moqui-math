@@ -3994,7 +3994,7 @@ along with this software (see the LICENSE.md file). If not, see
     <entity entity-name="ParametricPath" package="moqui.math" use="configuration" cache="true" enable-audit-log="true" short-alias="parametricPaths">
         <description>An abstract parametric path representing the parameterized evolution in any abstract space, relative to a coordinate system or reference frame.
             It can represent a spatial, thermodynamic, economic, or logical state-space path.
-            ParametricPath is vector-based so set ApproximatedFunction.codomainTypeEnumId = AfcVector and sampleVectorId for samples.</description>
+            ParametricPath is vector-based so set ApproximatedFunction.codomainTypeEnumId = AfctVector and sampleVectorId for samples.</description>
         <field name="approximatedFunctionId" type="id" is-pk="true"/>
         <field name="parentPathId" type="id">
             <description>If you want to allow hierarchical/compound paths.

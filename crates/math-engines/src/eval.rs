@@ -6,6 +6,7 @@
 use crate::jet::{self, Jet};
 use crate::model::{ModelView, Operand, OperandRef};
 use crate::quadrature::{self, Tolerance};
+use crate::sampled::{Interpolation, Local, Sampled};
 use crate::tensor::TensorData;
 use crate::{MathError, Text, text};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -1681,7 +1682,14 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtEmbeddingBag",
     "TtCdist",
     "TtPdist",
+    "TtSampledValue",
+    "TtSampledIntegral",
+    "TtSampledDerivative",
+    "TtSampledSmooth",
 ];
+
+/// The samples beyond the order in the window of `differentiate` (Language.md 8.4): of second order, at the ends too.
+const DERIVATIVE_EXTRA_SAMPLES: usize = 2;
 
 /// The linear algebra an engine lends to the walk (Language.md 8.4): `TtTensorSolve` (A, B), `TtMatrixInverse` and
 /// `TtMatrixPseudoInverse` (A). The error is a code (`E023`) or none for shapes that do not fit (`E014`), and its text.
@@ -1890,6 +1898,166 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
         }
         Ok(None)
+    }
+
+    /// The calculus on samples (Language.md 8.4), by the kernel of the services (`sampled.rs`). Every operation is
+    /// linear in the values: with unknowns among them the kernel gives the weights, as the images of the unit values.
+    fn samples(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+        let coded = |code: &'static str, m: Text| {
+            MathError::coded(
+                code,
+                text!("Transformation ${id} (${operation}): ${problem}", id, operation = ttype, problem = @m),
+                id,
+            )
+        };
+        let refused = |m: Text| coded("E026", m);
+        let given = |role: &str| ops.iter().find(|o| o.role == role || o.role.starts_with(role) && role == "TotRight");
+        let missing = |role: &str| {
+            coded("E010", text!("the role ${role} is missing", role))
+        };
+        let x = self.operand(given("TotSingle").ok_or_else(|| missing("TotSingle"))?)?;
+        let y = self.operand(given("TotRight").ok_or_else(|| missing("TotRight"))?)?;
+        if x.shape.len() != 1 || y.shape.first() != x.shape.first() {
+            return Err(coded(
+                "E014",
+                text!(
+                    "`${operation}`: shapes ${a} and ${b} are not N abscissas and N values, one for each",
+                    operation = ttype,
+                    a = format!("{:?}", x.shape),
+                    b = format!("{:?}", y.shape)
+                ),
+            ));
+        }
+        let n = x.data.len();
+        let at: Option<Vec<f64>> = x.data.iter().map(T::as_constant).collect();
+        let at = at.ok_or_else(|| coded("E013", text!("an unknown among the abscissas of the samples")))?;
+        let value_shape = y.shape[1..].to_vec();
+        let width: usize = value_shape.iter().product();
+        let known: Option<Vec<f64>> = y.data.iter().map(T::as_constant).collect();
+        let rows = match &known {
+            Some(v) => (0..n).map(|i| v[i * width..(i + 1) * width].to_vec()).collect(),
+            None => (0..n).map(|i| (0..n).map(|j| f64::from(i == j)).collect()).collect(),
+        };
+        let samples = Sampled::new(at, rows).map_err(refused)?;
+        // a row of the kernel's answer as a value of the samples
+        let value = |row: &[f64]| -> Result<Vec<T>, MathError> {
+            if known.is_some() {
+                return Ok(row.iter().map(|v| T::constant(*v)).collect());
+            }
+            (0..width)
+                .map(|c| {
+                    let used = row.iter().enumerate().filter(|(_, w)| **w != 0.0);
+                    sum_of(used.map(|(i, w)| T::constant(*w).mul(&y.data[i * width + c])))
+                })
+                .collect::<Result<_, Text>>()
+                .map_err(|m| coded("E013", m))
+        };
+        let whole = |def: &str, v: f64| {
+            if v >= 0.0 && v.fract() == 0.0 && v < 1e9 {
+                Ok(v as usize)
+            } else {
+                Err(refused(text!("${parameter} = ${value} is not a whole number from 0 on", parameter = def, value = v)))
+            }
+        };
+        if let "TtSampledDerivative" | "TtSampledSmooth" = ttype {
+            let (order, local) = if ttype == "TtSampledSmooth" {
+                let of = |def: &str| whole(def, self.setting(ops, def, ttype, id)?);
+                let (window, degree) = (of("SampledSmoothWindow")?, of("SampledSmoothDegree")?);
+                (0, Local { window, degree })
+            } else {
+                let order = "SampledDerivativeOrder";
+                let order = whole(order, self.setting(ops, order, ttype, id)?)?;
+                let of = |def: &str| self.param(ops, def)?.map(|v| whole(def, v)).transpose();
+                let (window, degree) = (of("SampledDerivativeWindow")?, of("SampledDerivativeDegree")?);
+                (order, Local::derivative(order, window, degree, DERIVATIVE_EXTRA_SAMPLES, n))
+            };
+            let made = samples.local(order, local).map_err(refused)?;
+            let mut data = Vec::with_capacity(y.data.len());
+            for row in made.y() {
+                data.extend(value(row)?);
+            }
+            return Ok(Tens { shape: y.shape.clone(), data });
+        }
+        let mode = ops.iter().find_map(|o| match &o.operand {
+            Operand::Enum(e) if o.role == "TotEnumValue" => Some(e.as_str()),
+            _ => None,
+        });
+        let how = Interpolation::of(mode.unwrap_or("AfiLinearPath")).ok_or_else(|| {
+            refused(text!(
+                "the interpolation ${interpolation} is not computed here",
+                interpolation = mode.unwrap_or_default()
+            ))
+        })?;
+        // a point that is an unknown moves the result as the cubic it stands on, without remainder
+        let place = |p: &T| -> Result<(f64, Option<T>), MathError> {
+            let v = p
+                .primal()
+                .ok_or_else(|| coded("E013", text!("this engine has no value for a point that is an unknown")))?;
+            let moves = match p.as_constant() {
+                Some(_) => None,
+                None => Some(p.sub(&T::constant(v)).map_err(|m| coded("E013", m))?),
+            };
+            Ok((v, moves))
+        };
+        // Σ cₖ dᵏ⁺ᶠ / (k + f)!, for the derivatives c₀, c₁, … of the curve at the point
+        let series = |v: f64, d: &T, order: usize, first: i32| -> Result<Vec<T>, MathError> {
+            let mut sum: Vec<T> = vec![T::constant(0.0); width];
+            let mut factorial = 1.0;
+            for k in 0..4 {
+                let power = k + first;
+                factorial *= f64::from(power.max(1));
+                let c = samples.evaluate(&[v], order + k as usize, how).map_err(refused)?;
+                let step = match power {
+                    0 => T::constant(1.0),
+                    1 => d.clone(),
+                    _ => d.powf(f64::from(power)).map_err(|m| coded("E013", m))?,
+                };
+                for (s, c) in sum.iter_mut().zip(value(&c[0])?) {
+                    let term = c.mul(&step).and_then(|t| t.div(&T::constant(factorial)));
+                    *s = term.and_then(|t| s.add(&t)).map_err(|m| coded("E013", m))?;
+                }
+            }
+            Ok(sum)
+        };
+        if ttype == "TtSampledValue" {
+            let order = whole("SampledValueOrder", self.setting(ops, "SampledValueOrder", ttype, id)?)?;
+            let p = self.operand(given("TotGrid").ok_or_else(|| missing("TotGrid"))?)?;
+            let places = p.data.iter().map(place).collect::<Result<Vec<_>, _>>()?;
+            let points: Vec<f64> = places.iter().map(|(v, _)| *v).collect();
+            let found = samples.evaluate(&points, order, how).map_err(refused)?;
+            let mut data = Vec::with_capacity(found.len() * width);
+            for (row, (v, moves)) in found.iter().zip(&places) {
+                data.extend(match moves {
+                    None => value(row)?,
+                    Some(d) => series(*v, d, order, 0)?,
+                });
+            }
+            let shape = p.shape.iter().copied().chain(value_shape).collect();
+            return Ok(Tens { shape, data });
+        }
+        let ends = (samples.x()[0], samples.x()[n - 1]);
+        let (a, b) = match (given("TotLowerLimit"), given("TotUpperLimit")) {
+            (None, None) => ((ends.0, None), (ends.1, None)),
+            (Some(a), Some(b)) => {
+                let (a, b) = (self.operand(a)?, self.operand(b)?);
+                let (1, 1) = (a.data.len(), b.data.len()) else {
+                    return Err(coded("E014", text!("a limit of integration is not a number")));
+                };
+                (place(&a.data[0])?, place(&b.data[0])?)
+            }
+            (None, _) => return Err(missing("TotLowerLimit")),
+            (_, None) => return Err(missing("TotUpperLimit")),
+        };
+        let mut data = value(&samples.integrate(a.0, b.0, how).map_err(refused)?)?;
+        for (limit, sign) in [(a, -1.0), (b, 1.0)] {
+            if let (v, Some(d)) = limit {
+                for (s, t) in data.iter_mut().zip(series(v, &d, 0, 1)?) {
+                    let term = t.mul(&T::constant(sign)).and_then(|t| s.add(&t));
+                    *s = term.map_err(|m| coded("E013", m))?;
+                }
+            }
+        }
+        Ok(Tens { shape: value_shape, data })
     }
 
     fn node(&mut self, id: &str) -> Result<Tens<T>, MathError> {
@@ -3635,6 +3803,9 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let mut out_shape = x.shape[..rank - 1].to_vec();
                 out_shape.push(r);
                 Ok(Tens { shape: out_shape, data })
+            }
+            "TtSampledValue" | "TtSampledIntegral" | "TtSampledDerivative" | "TtSampledSmooth" => {
+                self.samples(id, &ttype, &ops)
             }
             // the 1-based positions of the elements that are not 0, one row each
             "TtTensorNonzero" => {

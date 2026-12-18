@@ -1,5 +1,6 @@
 //! Native `type="rust"` service implementations for `moqui.math.MathServices.*`.
 
+use crate::sampled::Part;
 use crate::conf::MathConf;
 use crate::l10n::{fail, localized};
 use crate::path_guard::resolve_under_root;
@@ -437,9 +438,9 @@ fn numeric(v: &Value, name: &str) -> Result<TensorData, Text> {
     Ok(TensorData { shape, data: parts.into_iter().flat_map(|p| p.data).collect() })
 }
 
-/// The caller's `inputs` (T4.2–T4.3): numbers, lists, lists of lists, set members (lists of names) and
-/// `{location}` of a `.npy` under `data-root`.
-pub(crate) fn read_inputs(parameters: &Parameters, conf: &MathConf) -> Result<Inputs, LibError> {
+/// The caller's `inputs` (T4.2–T4.3): numbers, lists, lists of lists, set members (lists of names),
+/// `{location}` of a `.npy` under `data-root` and `{approximatedFunctionId, part}` of a sampled function.
+pub(crate) fn read_inputs(ec: &ExecutionContext, parameters: &Parameters, conf: &MathConf) -> Result<Inputs, LibError> {
     let mut inputs = Inputs::default();
     let Some(Value::Map(map)) = parameters.get("inputs") else {
         return Ok(inputs);
@@ -464,6 +465,16 @@ pub(crate) fn read_inputs(parameters: &Parameters, conf: &MathConf) -> Result<In
                     _ => Vec::new(),
                 };
                 inputs.tuples.insert(name.clone(), items.iter().map(names).collect());
+            }
+            Value::Map(m) if m.contains_key("approximatedFunctionId") => {
+                let text = |k: &str| m.get(k).and_then(Value::as_str).unwrap_or_default();
+                let part = match text("part") {
+                    "abscissas" => Part::Abscissas,
+                    "values" => Part::Values,
+                    _ => return Err(fail(text!("inputs.${name}: part is \"abscissas\" or \"values\"", name))),
+                };
+                let samples = crate::sampled::array(ec, conf, text("approximatedFunctionId"), part)?;
+                inputs.tensors.insert(name.clone(), samples);
             }
             // data on sets by member name: {"standard": 40} or {"machineA": {"standard": 2}} (Language.md 3.4)
             Value::Map(m) if !m.contains_key("location") => {
@@ -790,7 +801,9 @@ fn run(
     let mut given = parameters.clone();
     if let Some(names) = names {
         let written = math_engines::default_outputs(&view);
-        let filed = crate::contents::symbols(&ir, &view.model_id);
+        let linked = crate::sampled::links(&view);
+        let mut filed = crate::contents::symbols(&ir, &view.model_id);
+        filed.extend(linked.iter().map(|l| l.0.as_str()));
         let mut found = ValueMap::default();
         for data in [false, true] {
             for symbol in view.without_value(data) {
@@ -803,11 +816,25 @@ fn run(
                 }
             }
             given.insert("inputs".to_string(), Value::Map(found.clone()));
-            view.bind_inputs(&read_inputs(&given, &conf)?).map_err(failed)?;
+            view.bind_inputs(&read_inputs(ec, &given, &conf)?).map_err(failed)?;
         }
     }
     let parameters = &given;
-    let inputs = read_inputs(parameters, &conf)?;
+    let mut inputs = read_inputs(ec, parameters, &conf)?;
+    for (symbol, function, part) in crate::sampled::links(&view) {
+        if inputs.tensors.contains_key(&symbol) || inputs.keyed.contains_key(&symbol) {
+            continue;
+        }
+        if !view.without_value(true).iter().any(|s| s.name == symbol) {
+            return Err(fail(text!(
+                "`${symbol}` has a value of its own and the samples of ApproximatedFunction ${id}: which one it takes is not said",
+                symbol = &symbol,
+                id = &function
+            )));
+        }
+        inputs.tensors.insert(symbol, crate::sampled::array(ec, &conf, &function, part)?);
+    }
+    let inputs = inputs;
     view.bind_inputs(&inputs).map_err(failed)?;
     let outputs: Vec<String> = match parameters.get("outputs") {
         Some(Value::List(l)) => l.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),

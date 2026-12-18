@@ -30,6 +30,13 @@ const matrix = (id, values) => `<moqui.math.Matrix matrixId="${id}" rows="2" col
     domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>` + values.map((v, i) =>
     `<moqui.math.MatrixComponent matrixComponentId="${id}_${i}" matrixId="${id}" rowIndex="${Math.floor(i / 2)}" colIndex="${i % 2}" realValue="${v}"/>`).join("")
 
+const square = (id, n, values, space) => `<moqui.math.Matrix matrixId="${id}" rows="${n}" cols="${n}" matrixTypeEnumId="MtDense"
+    domainSpaceEnumId="${space}" codomainSpaceEnumId="${space}"/>` + values.map((v, i) =>
+    `<moqui.math.MatrixComponent matrixComponentId="${id}_${i}" matrixId="${id}" rowIndex="${Math.floor(i / n)}" colIndex="${i % n}" realValue="${v}"/>`).join("")
+// x³ at spacings that differ, alone and in each element of a 4 × 4 matrix, (k + 1) x³
+const CUBE = [0, 0.1, 0.45, 1.2, 2]
+const ELEMENTS = [...Array(16).keys()]
+
 // two joints of a trajectory, at times that are not equidistant: t² and 1 − t
 const TIMES = [0, 100, 300, 600]
 const DATA = `<entity-facade-xml type="seed">
@@ -56,6 +63,23 @@ ${[0, 1, 2].map((x, i) => matrix(`SF_POSE_M${i + 1}`, [x, x * x, 1, 0]) + sample
 <moqui.math.Tensor tensorId="SF_TABLE_T" rank="2" shape="[3,2]" size="6"/>
 ${[0, 5, 1, 7, 2, 9].map((v, i) => `<moqui.math.TensorElement tensorElementId="SF_TABLE_${i}" tensorId="SF_TABLE_T" linearIndex="${i}" realValue="${v}"/>`).join("")}
 ${header("SF_TABLE", "AfctScalar", 'sampleTensorId="SF_TABLE_T"')}
+${curve("SF_CUBE", CUBE.map(x => [x, x ** 3]))}
+${header("SF_POSE4", "AfctMatrix")}
+${CUBE.map((x, i) => square(`SF_POSE4_M${i + 1}`, 4, ELEMENTS.map(k => (k + 1) * x ** 3), "EuclideanSpace3D") +
+    sample("SF_POSE4", i + 1, [x], `sampleMatrixId="SF_POSE4_M${i + 1}"`)).join("")}
+${curve("SF_BOTH", [[0, 0], [1, 1]], 'sampleTensorId="SF_TABLE_T"')}
+${curve("SF_TWICE", [[0, 0], [1, 1], [1, 2]])}
+${header("SF_PARTIAL", "AfctVector")}
+<moqui.math.ParametricPath approximatedFunctionId="SF_PARTIAL"/><moqui.math.Trajectory approximatedFunctionId="SF_PARTIAL"/>
+${point("SF_PARTIAL", 1, 0, vector("SF_PARTIAL_1", [1]), 'sampleVectorId="SF_PARTIAL_1"')}${sample("SF_PARTIAL", 2, [1, 2])}
+${header("SF_SPACES", "AfctMatrix")}
+${["Eng2DEuclideanSpace", "EuclideanSpace2D"].map((space, i) => square(`SF_SPACES_M${i + 1}`, 2, [1, 2, 3, 4], space) +
+    sample("SF_SPACES", i + 1, [i], `sampleMatrixId="SF_SPACES_M${i + 1}"`)).join("")}
+${["SF_OUT", "SF_MISSING"].map(id => header(id, "AfctMatrix")).join("")}
+${square("SF_OUT_M", 2, [1, 2, 3, 4], "Eng2DEuclideanSpace").replace('rowIndex="1" colIndex="1"', 'rowIndex="5" colIndex="1"')}
+${sample("SF_OUT", 1, [0], 'sampleMatrixId="SF_OUT_M"')}
+${square("SF_MISSING_M", 2, [1, 2, 3], "Eng2DEuclideanSpace")}${sample("SF_MISSING", 1, [0], 'sampleMatrixId="SF_MISSING_M"')}
+${header("SF_GAP", "AfctScalar")}${sample("SF_GAP", 1, [0, 1]).replace('dimensionIndex="1"', 'dimensionIndex="2"')}
 </entity-facade-xml>`
 
 const S = "moqui.math.MathServices."
@@ -233,5 +257,162 @@ feature("what the samples do not say is refused", {
         absent.includes("SF_NONE not found")
         wide.includes("a window of 9 samples on 4")
         anonymous.includes("MATH_MODEL_RUN")
+    }
+})
+
+const AXIS = `definition SampledAxis : LinearAlgebra, Analysis
+
+  let x, y ∈ ℝ^5
+
+  d ≔ differentiate(x, y; window = 5, degree = 3)
+  dd ≔ differentiate(x, y; order = 2, window = 5, degree = 3)
+  s ≔ smooth(x, y; window = 5, degree = 3)
+  v ≔ interp(x, y, 1.5; mode = "cubic_spline")
+  area ≔ integrate(x, y; mode = "cubic_spline")
+  flat ≔ integrate(x, y)
+
+model sampledAxis ≔ SampledAxis
+`
+const run = extra => call(S + "run#MathModel", extra).results
+const part = (approximatedFunctionId, part) => ({ approximatedFunctionId, part })
+const numbers = v => JSON.parse(JSON.stringify(v))
+
+feature("a service, the text and the stored model without its text give the same numbers on the same samples", {
+    when() {
+        const local = { window: 5, degree: 3 }
+        const spline = { interpolationEnumId: "AfiInterpCubicSplinesPath" }
+        const service = {
+            d: values(on("derive#ApproximatedFunction", "SF_CUBE", local)),
+            dd: values(on("derive#ApproximatedFunction", "SF_CUBE", Object.assign({ derivativeOrder: 2 }, local))),
+            s: values(on("smooth#ApproximatedFunction", "SF_CUBE", local)),
+            v: on("evaluate#ApproximatedFunction", "SF_CUBE", Object.assign({ points: [1.5] }, spline)).values[0],
+            area: on("integrate#ApproximatedFunction", "SF_CUBE", spline).value,
+            flat: on("integrate#ApproximatedFunction", "SF_CUBE").value
+        }
+        const samples = { x: part("SF_CUBE", "abscissas"), y: part("SF_CUBE", "values") }
+        const text = run({ text: AXIS, inputs: samples })
+        const literal = run({ text: AXIS, inputs: { x: CUBE, y: CUBE.map(x => x ** 3) } })
+        call(S + "load#Math", { text: AXIS, persist: true, replace: true })
+        // the link of the stored model to the function: records, with no text
+        const link = (id, symbol, purpose) => `<moqui.math.MathModelData mathModelDataId="${id}" mathModelId="sampledAxis"
+            dataTypeEnumId="MmdtApproxFunc" vectorId="SampledAxis_${symbol}" approximatedFunctionId="SF_CUBE" purposeEnumId="${purpose}"/>`
+        ec.entity.makeDataLoader().xmlText(`<entity-facade-xml type="seed">${link("SF_LINK_X", "x", "MmdpSampleAbscissas")}
+            ${link("SF_LINK_Y", "y", "MmdpSampleValues")}</entity-facade-xml>`).load()
+        const stored = run({ mathModelId: "sampledAxis" })
+        const given = run({ mathModelId: "sampledAxis", inputs: { y: [0, 0, 0, 0, 0] } })
+        const seed = call(S + "read#MathModel", { mathModelId: "sampledAxis" }).xmlText
+        // replacing the model leaves the samples, which it only reads, and drops the link
+        call(S + "load#Math", { text: AXIS, persist: true, replace: true })
+        const kept = on("integrate#ApproximatedFunction", "SF_CUBE").value
+        const unlinked = refusal(() => run({ mathModelId: "sampledAxis" }))
+        // the seed alone gives all of it back: the function is taken away first
+        const rows = (entity, field, value) => ec.entity.find("moqui.math." + entity).condition(field, value).useCache(false).list()
+        rows("ApproximatedFunctionSample", "approximatedFunctionId", "SF_CUBE").forEach(r => r.delete())
+        for (let n = 1; n <= 5; n++) rows("VectorComponent", "vectorId", "SF_CUBE_" + n).forEach(r => r.delete())
+        const emptied = refusal(() => on("integrate#ApproximatedFunction", "SF_CUBE"))
+        ec.entity.makeDataLoader().xmlText(seed).load()
+        return { service, text, literal, stored, given, kept, unlinked, emptied, again: run({ mathModelId: "sampledAxis" }) }
+    },
+    then({ service, text, literal, stored, given, kept, unlinked, emptied, again }) {
+        near(service.d, CUBE.map(x => 3 * x * x))
+        near(service.dd, CUBE.map(x => 6 * x))
+        near(service.s, CUBE.map(x => x ** 3))
+        near(service.v, 3.375)
+        near(service.area, 4)
+        JSON.stringify(Object.keys(service).sort()) == JSON.stringify(Object.keys(numbers(text)).filter(k => k in service).sort())
+        Object.keys(service).every(k => JSON.stringify(numbers(text[k])) == JSON.stringify(numbers(service[k])))
+        Object.keys(service).every(k => JSON.stringify(numbers(literal[k])) == JSON.stringify(numbers(service[k])))
+        Object.keys(service).every(k => JSON.stringify(numbers(stored[k])) == JSON.stringify(numbers(service[k])))
+        Object.keys(service).every(k => JSON.stringify(numbers(again[k])) == JSON.stringify(numbers(service[k])))
+        near(given.area, 0)
+        near(kept, service.flat)
+        unlinked.includes("E015")
+        emptied.includes("no samples")
+    }
+})
+
+feature("a 4 × 4 matrix is derived, written, read back and taken by a model with its shape", {
+    when() {
+        const out = on("derive#ApproximatedFunction", "SF_POSE4", { window: 5, degree: 3, persist: true })
+        const id = out.derivedFunctionId
+        const text = `definition Pose : LinearAlgebra, Analysis
+
+  let x ∈ ℝ^5
+  let M ∈ ℝ^{5×4×4}
+
+  D ≔ differentiate(x, M; window = 5, degree = 3)
+
+model pose ≔ Pose
+`
+        const D = run({ text, inputs: { x: part("SF_POSE4", "abscissas"), M: part("SF_POSE4", "values") } }).D
+        return { made: values(out), back: on("evaluate#ApproximatedFunction", id, { points: CUBE }).values, D }
+    },
+    then({ made, back, D }) {
+        const want = CUBE.map(x => [0, 1, 2, 3].map(r => [0, 1, 2, 3].map(c => (4 * r + c + 1) * 3 * x * x)))
+        near(made, want)
+        near(back, want)
+        near(D, want)
+    }
+})
+
+feature("samples that contradict each other are refused, none is chosen or completed", {
+    when() {
+        const read = id => refusal(() => on("integrate#ApproximatedFunction", id))
+        const text = AXIS.replace("model sampledAxis ≔ SampledAxis", "model sampledAxis ≔ SampledAxis\n  where x = [0; 1; 2; 3; 4]")
+        call(S + "load#Math", { text, persist: true, replace: true })
+        ec.entity.makeDataLoader().xmlText(`<entity-facade-xml type="seed"><moqui.math.MathModelData mathModelDataId="SF_LINK_X"
+            mathModelId="sampledAxis" vectorId="SampledAxis_x" approximatedFunctionId="SF_CUBE" purposeEnumId="MmdpSampleAbscissas"/></entity-facade-xml>`).load()
+        return {
+            both: read("SF_BOTH"), twice: read("SF_TWICE"), partial: read("SF_PARTIAL"), spaces: read("SF_SPACES"),
+            out: read("SF_OUT"), missing: read("SF_MISSING"), gap: read("SF_GAP"),
+            value: refusal(() => run({ mathModelId: "sampledAxis", inputs: { y: [0, 0, 0, 0, 0] } })),
+            part: refusal(() => run({ text: AXIS, inputs: { x: part("SF_CUBE", "times") } })),
+            size: refusal(() => run({ text: AXIS, inputs: { x: part("SF_SQUARE", "abscissas"), y: part("SF_SQUARE", "values") } }))
+        }
+    },
+    then({ both, twice, partial, spaces, out, missing, gap, value, part, size }) {
+        both.includes("which ones are its samples is not said")
+        twice.includes("the abscissas must increase")
+        partial.includes("no pointTimeOffsetMillis")
+        spaces.includes("between other spaces than the first")
+        out.includes("a component outside its 2 × 2")
+        missing.includes("has 3 components, not 2 × 2")
+        gap.includes("are not at 0, 1, 2")
+        value.includes("`x` has a value of its own and the samples")
+        part.includes("part is")
+        size.includes("x") && size.includes("5") && !size.includes("E013")
+    }
+})
+
+feature("nothing is written without persist, without the permission to edit, or when a sample fails half way", {
+    when() {
+        const count = () => ["ApproximatedFunction", "ApproximatedFunctionSample", "Vector", "VectorComponent"].map(e =>
+            Number(ec.entity.find("moqui.math." + e).useCache(false).count())).join()
+        const derive = extra => on("derive#ApproximatedFunction", "SF_CUBE", extra)
+        const before = count()
+        derive({})
+        const unsaved = count()
+        // the third sample breaks a rule of the table: the function and the first two must go too
+        const sql = text => ec.entity.runSqlStatement("transactional", text, 1)
+        sql("ALTER TABLE APPROXIMATED_FUNCTION_SAMPLE ADD CONSTRAINT SF_HALF_WAY CHECK (SEQUENCE_NUM < 3 OR SAMPLE_CODE NOT LIKE 'S0%') NOT VALID")
+        let half
+        try {
+            half = refusal(() => derive({ persist: true }))
+        } finally {
+            sql("ALTER TABLE APPROXIMATED_FUNCTION_SAMPLE DROP CONSTRAINT SF_HALF_WAY")
+        }
+        const after = count()
+        logout()
+        const anonymous = refusal(() => derive({ persist: true }))
+        login("john.doe")
+        const whole = derive({ persist: true }).derivedFunctionId
+        return { before, unsaved, half, after, anonymous, denied: count(), whole }
+    },
+    then({ before, unsaved, half, after, anonymous, whole }) {
+        unsaved == before
+        half != ""
+        after == before
+        anonymous.includes("MATH_MODEL_")
+        whole != null
     }
 })

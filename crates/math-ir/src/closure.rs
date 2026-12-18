@@ -72,7 +72,7 @@ fn target_of(field: &str) -> Option<&'static str> {
         "GraphVertex"
     } else if field == "graphEdgeId" {
         "GraphEdge"
-    } else if field == "approximatedFunctionId" {
+    } else if matches!(field, "approximatedFunctionId" | "parentFunctionId" | "parentPathId") {
         "ApproximatedFunction"
     } else if is("coordinateSystemId") || field == "parentSystemId" {
         "CoordinateSystem"
@@ -118,6 +118,13 @@ fn children(short: &str) -> &'static [(&'static str, &'static str)] {
             ("CoordinateSystemTransformation", "transformationId"),
             ("ApproximatedFunction", "modeledTransformationId"),
         ],
+        "ApproximatedFunction" => &[
+            ("ApproximatedFunctionSample", "approximatedFunctionId"),
+            ("ParametricPath", "approximatedFunctionId"),
+            ("Trajectory", "approximatedFunctionId"),
+            ("ParametricPathPoint", "approximatedFunctionId"),
+            ("TrajectoryPoint", "approximatedFunctionId"),
+        ],
         "Mesh" => &[("MeshGroup", "meshId")],
         "Graph" => &[("GraphVertex", "graphId"), ("GraphEdge", "graphId")],
         "EnumerationType" => &[("Enumeration", "enumTypeId")],
@@ -143,12 +150,21 @@ pub fn closure(
     model_id: &str,
     src: &dyn RecordSource,
 ) -> Result<Option<MathIr>, String> {
-    reached("MathModel", model_id, src)
+    reached("MathModel", model_id, src, true)
+}
+
+/// The closure of a model without the sampled functions it only reads: what goes away with the model (Language.md
+/// 11.3). Samples were measured or computed elsewhere, and other models may read them.
+pub fn owned_closure(
+    model_id: &str,
+    src: &dyn RecordSource,
+) -> Result<Option<MathIr>, String> {
+    reached("MathModel", model_id, src, false)
 }
 
 /// Only records reached from a definition, even before its first instance.
 pub fn definition_closure(id: &str, src: &dyn RecordSource) -> Result<Option<MathIr>, String> {
-    reached("MathModelDef", id, src)
+    reached("MathModelDef", id, src, true)
 }
 
 /// What the `Transformation` `id` reads (Language.md 11.6), as [`closure`] gives a model: `parentTransformationId` is not
@@ -157,14 +173,16 @@ pub fn transformation_closure(
     id: &str,
     src: &dyn RecordSource,
 ) -> Result<Option<MathIr>, String> {
-    reached("Transformation", id, src)
+    reached("Transformation", id, src, true)
 }
 
-/// The records reached from the one of kind `root` with this id.
+/// The records reached from the one of kind `root` with this id; without `functions_read`, not the sampled functions a
+/// `MathModelData` names.
 fn reached(
     root: &'static str,
     id: &str,
     src: &dyn RecordSource,
+    functions_read: bool,
 ) -> Result<Option<MathIr>, String> {
     let mut ir = MathIr::new();
     let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
@@ -198,6 +216,7 @@ fn reached(
                 if *field != own
                     && !value.is_empty()
                     && (root != "Transformation" || field != "parentTransformationId")
+                    && (functions_read || short != "MathModelData" || field != "approximatedFunctionId")
                     && let Some(kind) = target_of(field)
                 {
                     by_id(kind, value, Keep::All);

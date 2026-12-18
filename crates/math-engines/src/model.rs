@@ -1398,6 +1398,20 @@ impl<'a> ModelView<'a> {
         self.array_value("moqui.math.Vector", &v).ok().map(|t| t.data)
     }
 
+    /// The numbers of the model's `Vector` linked with `purpose`, by position from 0: a component without one is left out.
+    pub fn linked_numbers(&self, purpose: &str) -> BTreeMap<usize, f64> {
+        let Some(v) = self.linked(purpose, "vectorId").into_iter().next() else {
+            return BTreeMap::new();
+        };
+        records(self.ir, "moqui.math.VectorComponent")
+            .filter(|(_, c)| c.get("vectorId") == Some(&v))
+            .filter_map(|(_, c)| {
+                let at = c.get("dimensionIndex")?.parse().ok()?;
+                Some((at, c.get("realValue")?.parse().ok()?))
+            })
+            .collect()
+    }
+
     /// The symbolic components of the model's `Vector` linked with `purpose`, in order.
     pub fn linked_symbols(&self, purpose: &str) -> Vec<String> {
         let Some(v) = self.linked(purpose, "vectorId").into_iter().next() else {

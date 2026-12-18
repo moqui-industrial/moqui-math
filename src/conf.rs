@@ -107,7 +107,7 @@ impl MathConf {
             return Err(text!("setting moqui-math@smoothing-degree must be below smoothing-window"));
         }
         conf.default_interpolation = setting("default-interpolation");
-        if crate::sampled::interpolation_of(&conf.default_interpolation).is_none() {
+        if math_engines::sampled::Interpolation::of(&conf.default_interpolation).is_none() {
             return Err(text!(
                 "setting moqui-math@${name} not valid: `${value}`",
                 name = "default-interpolation",

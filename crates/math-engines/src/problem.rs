@@ -493,12 +493,13 @@ impl<'v, 'a> Problem<'v, 'a> {
 
     /// The starting point: `starting from`, else 0 clamped into the bounds.
     pub fn start(&self) -> Vec<f64> {
-        let given = self.view.linked_vector("MmdpInitialCondition");
+        // an unknown that `starting from` does not name starts from 0, the others from their own value
+        let given = self.view.linked_numbers("MmdpInitialCondition");
         let mut x = Vec::with_capacity(self.n);
         for (k, u) in self.unknowns.iter().enumerate() {
             let size: usize = u.shape.iter().product();
             for i in 0..size {
-                let v = given.as_ref().and_then(|g| g.get(k).copied()).unwrap_or(0.0);
+                let v = given.get(&k).copied().unwrap_or(0.0);
                 let (lo, hi) = self.bounds[u.offset + i];
                 x.push(v.clamp(lo, hi));
             }

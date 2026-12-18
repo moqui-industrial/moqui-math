@@ -37,8 +37,13 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 
 | Requirement | Proved by | Compared with | State and limit |
 | --- | --- | --- | --- |
-| The shape of a value after it is written: a list of one, a number, six axes, a matrix | `MathSampled.spec.js` | Values by hand | PASS for 2 × 2; 4 × 4 is OPEN. Before, a list of one was read back as a number |
-| The rest of M3: operations in `Transformation` and `.math`, samples in the closure | | | OPEN |
+| The shape of a value after it is written: a list of one, a number, six axes, matrices 2 × 2 and 4 × 4 | `MathSampled.spec.js` | Values by hand | PASS. Before, a list of one was read back as a number |
+| `interp`, `integrate`, `differentiate`, `smooth` in `.math` and `Transformation`: values, first to third derivative, values of any shape | `engines.rs` `reference_calculus_on_samples` | x = (0, 0.1, 0.45, 1.2, 2), y = x³: 3x², 6x, 6; spline integral 4, trapezoids; below 1e-10; MmsmReference and MmsmFaer alike | PASS. LibTorch, Clarabel and Pumpkin refuse them (`E013`) |
+| The same numbers from the services, the text, the stored model, and its seed loaded again after its samples were deleted | `MathSampled.spec.js` | Equal digit by digit | PASS. The link of a stored model to a function is a record; the text has no form for it |
+| The results move with the values, the points and the limits | `engines.rs` `argmin_through_samples`, `diffsol_reads_a_table_at_the_time` | Values by hand | PASS. A solver that steps over a corner of straight lines is not warned of it |
+| Contradictions: rows and a tensor, abscissas repeated, partial times, indices missing or outside, matrices between other spaces, a value besides the samples | `MathSampled.spec.js`, `engines.rs` `samples_that_do_not_fit_are_refused` | Refused with their names | PASS. Before, a tensor beside rows was ignored, and an index outside a matrix was read as the next element |
+| Nothing written without `persist` or the permission, nor when the third sample fails | `MathSampled.spec.js` | Rows counted | PASS |
+| The function a derived one was computed from, as a record | | | OPEN: `parentFunctionId` is the original and the description names the predecessor. `TransformationOperand` has no field for a function |
 
 ## M8 · Derivation
 
@@ -49,3 +54,11 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | Gradient, Jacobian, Hessian, JVP, VJP | | | OPEN |
 
 M2, M4, M5, M6 and M7 are OPEN.
+
+## Found on the way
+
+| Defect | Proved by | State |
+| --- | --- | --- |
+| `starting from` was ignored, all of it, when it did not name every unknown | `engines.rs` `argmin_through_samples` | Fixed: an unknown without a start is 0, the others keep theirs |
+| An error of the model in the line search of L-BFGS was lost, and the start was returned as `Solved` | The same | Fixed: the model's error |
+| argmin says `Solved` also when it stops at its limit of iterations or of time | | OPEN |

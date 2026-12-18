@@ -1,0 +1,6 @@
+M007 3:3 `interp`: shapes (4) and (5) are not N abscissas and N values, one for each
+M024 4:3 `interp` takes its operands in order before `;`, as `interp(x, y, p)`
+M024 5:3 `integrate` takes its operands in order before `;`, as `integrate(x, y, a, b)`
+M007 6:3 `integrate`: a limit of shape (4) is not a number
+M007 7:3 `smooth`: shapes (4, 2) and (4) are not N abscissas and N values, one for each
+M006 8:23 `mode` of `interp` is "linear", "cubic_spline" or "catmull_rom"

@@ -319,6 +319,13 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtCdist" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Pdist parameters" enumId="PcPdist" parentEnumId="PcDistance"
         enumTypeId="ParameterClass" relatedEnumId="TtPdist" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Parameters of the calculus on samples" enumId="PcSampled" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Interpolation of samples parameters" enumId="PcSampledValue" parentEnumId="PcSampled"
+        enumTypeId="ParameterClass" relatedEnumId="TtSampledValue" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Derivation of samples parameters" enumId="PcSampledDerivative" parentEnumId="PcSampled"
+        enumTypeId="ParameterClass" relatedEnumId="TtSampledDerivative" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Smoothing of samples parameters" enumId="PcSampledSmooth" parentEnumId="PcSampled"
+        enumTypeId="ParameterClass" relatedEnumId="TtSampledSmooth" relatedEnumTypeId="TransformationType"/>
 
     <!-- Visualization parameter classes -->
     <moqui.basic.Enumeration description="Visualization defaults" enumId="PcVisualization" enumTypeId="ParameterClass"/>
@@ -658,6 +665,24 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="DistanceP" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcDistance"
         purposeEnumId="PpMlHyperparameter" parameterCode="p" parameterName="Distance p" defaultValue="2" minValue="0"
         description="The p of the p-norm distance, at least 0; 0 counts the coordinates that differ. torch.cdist(p=2.0)."/>
+    <moqui.math.ParameterDef parameterDefId="SampledValueOrder" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSampledValue"
+        purposeEnumId="PpSolverControl" parameterCode="order" parameterName="Interpolation Derivative Order" defaultValue="0" minValue="0"
+        description="0: the value of the curve; n: its derivative of order n."/>
+    <moqui.math.ParameterDef parameterDefId="SampledDerivativeOrder" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSampledDerivative"
+        purposeEnumId="PpSolverControl" parameterCode="order" parameterName="Sampled Derivative Order" defaultValue="1" minValue="1"
+        description="Order of the derivative at each sample."/>
+    <moqui.math.ParameterDef parameterDefId="SampledDerivativeWindow" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSampledDerivative"
+        purposeEnumId="PpSolverControl" parameterCode="window" parameterName="Sampled Derivative Window" minValue="2"
+        description="Samples of the local polynomial; without it the smallest odd number from order + 2 on."/>
+    <moqui.math.ParameterDef parameterDefId="SampledDerivativeDegree" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSampledDerivative"
+        purposeEnumId="PpSolverControl" parameterCode="degree" parameterName="Sampled Derivative Degree" minValue="0"
+        description="Degree of the local polynomial; without it window - 1, or order + 1 on a window given."/>
+    <moqui.math.ParameterDef parameterDefId="SampledSmoothWindow" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSampledSmooth"
+        purposeEnumId="PpSolverControl" parameterCode="window" parameterName="Smoothing Window" defaultValue="5" minValue="2"
+        description="Samples of the local polynomial."/>
+    <moqui.math.ParameterDef parameterDefId="SampledSmoothDegree" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSampledSmooth"
+        purposeEnumId="PpSolverControl" parameterCode="degree" parameterName="Smoothing Degree" defaultValue="2" minValue="0"
+        description="Degree of the local polynomial."/>
 
     <!-- Visualization and Rendering Defaults -->
     <moqui.math.ParameterDef parameterDefId="VizChartWidth" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgVisualization" classEnumId="PcVizChart"
@@ -1056,6 +1081,11 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtEmbeddingBag" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Bags of rows of an embedding, reduced (torch embedding_bag)"/>
     <moqui.basic.Enumeration enumId="TtCdist" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Distances between the rows of two tensors (torch cdist)"/>
     <moqui.basic.Enumeration enumId="TtPdist" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Distances between the rows of a matrix (torch pdist)"/>
+    <!-- Calculus on samples: abscissas (TotSingle) and values (TotRight), docs/SampledFunctions.md -->
+    <moqui.basic.Enumeration enumId="TtSampledValue" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Curve through samples, or its derivative, at points"/>
+    <moqui.basic.Enumeration enumId="TtSampledIntegral" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Integral of the curve through samples"/>
+    <moqui.basic.Enumeration enumId="TtSampledDerivative" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Derivative at each sample, from a local polynomial"/>
+    <moqui.basic.Enumeration enumId="TtSampledSmooth" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Samples smoothed by a local polynomial"/>
     <moqui.basic.EnumerationType enumTypeId="EmbeddingBagMode" description="Reduction of embedding_bag"/>
     <moqui.basic.Enumeration enumId="EbmSum" enumCode="sum" enumTypeId="EmbeddingBagMode" description="Sum"/>
     <moqui.basic.Enumeration enumId="EbmMean" enumCode="mean" enumTypeId="EmbeddingBagMode" description="Mean"/>
@@ -1258,6 +1288,9 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpSolverControl" parameterCode="maxSolutions" parameterName="CP Largest Number of Solutions" defaultTextValue="1000" minValue="1"
         description="Solutions after which a run with CpAllSolutions stops (status SomeSolutions)."/>
     <!-- phase 3, 2-ter g: the algebraic variables of a model of differential-algebraic equations (Language.md 8.6) -->
+    <!-- The array a MathModelData names (vectorId, matrixId, tensorId) is filled from the samples of its approximatedFunctionId -->
+    <moqui.basic.Enumeration enumId="MmdpSampleAbscissas" enumTypeId="MathModelDataPurpose" description="Abscissas of a sampled function"/>
+    <moqui.basic.Enumeration enumId="MmdpSampleValues" enumTypeId="MathModelDataPurpose" description="Values of a sampled function"/>
     <moqui.basic.Enumeration enumId="MmdpAlgebraicVars" enumTypeId="MathModelDataPurpose" description="Algebraic Variables (of a DAE)"/>
     <moqui.basic.Enumeration enumId="MmdpEvent" enumTypeId="MathModelDataPurpose" description="Event: a relation whose crossing stops the integration"/>
     <moqui.basic.EnumerationType enumTypeId="OdeSdirkScheme" description="diffsol SDIRK Scheme"/>

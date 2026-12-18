@@ -72,7 +72,7 @@ pub fn run_transformation(
             id
         )));
     }
-    let mut inputs = read_inputs(parameters, &conf)?;
+    let mut inputs = read_inputs(ec, parameters, &conf)?;
     alone.check_symbols(&view, &inputs).map_err(failed)?;
     view.bind_inputs(&inputs).map_err(failed)?;
     let files =

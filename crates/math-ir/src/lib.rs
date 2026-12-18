@@ -223,6 +223,17 @@ impl Default for MathIr {
 /// the IR keeps every record of the seed.
 pub fn primary_id_for(entity: &str, attrs: &BTreeMap<String, String>) -> String {
     let short = entity.rsplit('.').next().unwrap_or(entity);
+    // a sample's id is its own only within its function: two functions may each have a P1
+    let of_function: &[&str] = match short {
+        "ApproximatedFunctionSample" | "ParametricPathPoint" | "TrajectoryPoint" => {
+            &["approximatedFunctionId", "approximatedFunctionSampleId"]
+        }
+        "ParametricPath" | "Trajectory" => &["approximatedFunctionId"],
+        _ => &[],
+    };
+    if !of_function.is_empty() && of_function.iter().all(|k| attrs.contains_key(*k)) {
+        return of_function.iter().map(|k| attrs[*k].as_str()).collect::<Vec<_>>().join("|");
+    }
     let mut own = short.to_string();
     if let Some(first) = own.get_mut(0..1) {
         first.make_ascii_lowercase();

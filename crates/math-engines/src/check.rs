@@ -20,6 +20,8 @@ const SOURCE: Slot = &["TotSource"];
 const RUNNING_MEAN: Slot = &["TotRunningMean"];
 const RUNNING_VAR: Slot = &["TotRunningVar"];
 const GRID: Slot = &["TotGrid"];
+const LOWER_LIMIT: Slot = &["TotLowerLimit"];
+const UPPER_LIMIT: Slot = &["TotUpperLimit"];
 const PER_SAMPLE_WEIGHTS: Slot = &["TotPerSampleWeights"];
 const KERNEL: Slot = &["TotKernel", "TotKernelTensor", "TotKernelMatrix", "TotKernelVector"];
 const BIAS: Slot = &["TotBias", "TotBiasTensor", "TotBiasMatrix", "TotBiasVector"];
@@ -80,6 +82,9 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtUnfold" | "TtFold" | "TtPdist" => (&[SINGLE], &[PARAMETER]),
         "TtEmbeddingBag" => (&[SINGLE, KERNEL], &[PER_SAMPLE_WEIGHTS, ENUM_VALUE]),
         "TtCdist" => (&[SINGLE, RIGHT], &[PARAMETER]),
+        "TtSampledValue" => (&[SINGLE, RIGHT, GRID], &[ENUM_VALUE, PARAMETER]),
+        "TtSampledIntegral" => (&[SINGLE, RIGHT], &[LOWER_LIMIT, UPPER_LIMIT, ENUM_VALUE]),
+        "TtSampledDerivative" | "TtSampledSmooth" => (&[SINGLE, RIGHT], &[PARAMETER]),
         "TtGridSample" => (&[SINGLE, GRID], &[ENUM_VALUE, PARAMETER]),
         "TtMaxPool1d"
         | "TtMaxPool2d"

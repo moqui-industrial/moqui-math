@@ -5,6 +5,7 @@ use crate::conf::MathConf;
 use crate::l10n::fail;
 use crate::results::{component, kind_of};
 use crate::services::{require_permission, tensor_value, to_f64, writing};
+use math_engines::model::ModelView;
 use math_engines::sampled::{Interpolation, Local, Sampled};
 use math_engines::tensor::TensorData;
 use math_engines::{Inputs, MathError};
@@ -123,6 +124,17 @@ fn components(
     Ok(out)
 }
 
+/// Whether the components are those of an array of these sizes, each at its place, from 0.
+fn in_place(components: &[(Vec<i64>, f64)], dims: &[usize]) -> bool {
+    let size: usize = dims.iter().product();
+    let at = |place: &[i64]| place.iter().zip(dims).fold(0, |n, (i, d)| n * *d as i64 + i);
+    components.len() == size
+        && components
+            .iter()
+            .enumerate()
+            .all(|(k, (place, _))| place.iter().zip(dims).all(|(i, d)| (0..*d as i64).contains(i)) && at(place) == k as i64)
+}
+
 fn read(ec: &ExecutionContext, facade: &EntityFacade, conf: &MathConf, id: &str) -> Result<Curve, LibError> {
     let _authz = ec.disable_authz();
     let one = [id.to_string()];
@@ -169,6 +181,12 @@ fn read(ec: &ExecutionContext, facade: &EntityFacade, conf: &MathConf, id: &str)
         ],
     )?;
     samples.sort_by_key(|s| whole(s, "sequenceNum"));
+    if let Some(tensor) = text_of(&header, "sampleTensorId").filter(|_| !samples.is_empty()) {
+        return Err(refused(text!(
+            "it has sample rows and the Tensor ${id} of samples: which ones are its samples is not said",
+            id = tensor
+        )));
+    }
     let (x, y, shape, spaces) = if samples.is_empty() {
         let tensor = text_of(&header, "sampleTensorId").ok_or_else(|| refused(text!("no samples")))?;
         let (x, y) = table(facade, conf, tensor).map_err(refused)?;
@@ -275,14 +293,15 @@ fn points(
             return Err(at(text!("no pointTimeOffsetMillis, which other points have")));
         }
         let vector: Option<Vec<f64>> = match text_of(s, "sampleVectorId") {
-            Some(v) => Some(
-                vectors
+            Some(v) => {
+                let found = vectors
                     .get(v)
-                    .ok_or_else(|| at(text!("the Vector ${id} has no components", id = v)))?
-                    .iter()
-                    .map(|c| c.1)
-                    .collect(),
-            ),
+                    .ok_or_else(|| at(text!("the Vector ${id} has no components", id = v)))?;
+                if !in_place(found, &[found.len()]) {
+                    return Err(at(text!("the components of the Vector ${id} are not at 0, 1, 2, …", id = v)));
+                }
+                Some(found.iter().map(|c| c.1).collect())
+            }
             None => None,
         };
         let matrix = match text_of(s, "sampleMatrixId") {
@@ -300,9 +319,18 @@ fn points(
                         cols = dims[1]
                     )));
                 }
-                if spaces.is_none() {
-                    let of = |f: &str| record.get(f).cloned().unwrap_or(Value::Null);
-                    spaces = Some((of("domainSpaceEnumId"), of("codomainSpaceEnumId")));
+                if !in_place(found, &dims) {
+                    return Err(at(text!(
+                        "the Matrix ${id} has a component outside its ${rows} × ${cols}",
+                        id = m,
+                        rows = dims[0],
+                        cols = dims[1]
+                    )));
+                }
+                let of = |f: &str| record.get(f).cloned().unwrap_or(Value::Null);
+                let own = (of("domainSpaceEnumId"), of("codomainSpaceEnumId"));
+                if *spaces.get_or_insert_with(|| own.clone()) != own {
+                    return Err(at(text!("the Matrix ${id} is between other spaces than the first", id = m)));
                 }
                 Some((dims, found.iter().map(|c| c.1).collect::<Vec<f64>>()))
             }
@@ -401,10 +429,15 @@ fn table(facade: &EntityFacade, conf: &MathConf, tensor: &str) -> Result<(Vec<f6
             &ids,
         )
         .map_err(plain)?;
+        let elements = elements.into_values().next().unwrap_or_default();
+        if elements.len() == n * width && !in_place(&elements, &[n * width]) {
+            return Err(text!(
+                "the Tensor ${id} has an element outside its shape ${shape}",
+                id = tensor,
+                shape = declared
+            ));
+        }
         elements
-            .into_values()
-            .next()
-            .unwrap_or_default()
             .into_iter()
             .map(|e| e.1)
             .collect()
@@ -458,16 +491,6 @@ fn table(facade: &EntityFacade, conf: &MathConf, tensor: &str) -> Result<(Vec<f6
     Ok(data.chunks(width).map(|row| (row[0], row[1..].to_vec())).unzip())
 }
 
-/// The curve of an interpolation that is computed here.
-pub(crate) fn interpolation_of(id: &str) -> Option<Interpolation> {
-    match id {
-        "AfiPiecewise" | "AfiLinearPath" => Some(Interpolation::Linear),
-        "AfiInterpCubicSplinesPath" => Some(Interpolation::CubicSpline),
-        "AfiCatmullRomSpline" => Some(Interpolation::CatmullRom),
-        _ => None,
-    }
-}
-
 /// How the function is read between its samples: the parameter, else the function's own, else the conf's.
 fn interpolation(parameters: &Parameters, curve: &Curve, conf: &MathConf) -> Result<Interpolation, LibError> {
     let given = parameters
@@ -477,7 +500,7 @@ fn interpolation(parameters: &Parameters, curve: &Curve, conf: &MathConf) -> Res
     let id = given
         .or(text_of(&curve.header, "interpolationEnumId"))
         .unwrap_or(&conf.default_interpolation);
-    interpolation_of(id).ok_or_else(|| {
+    Interpolation::of(id).ok_or_else(|| {
         fail(text!(
             "interpolation ${interpolation} is not computed here: give interpolationEnumId as AfiPiecewise, AfiInterpCubicSplinesPath or AfiCatmullRomSpline",
             interpolation = id
@@ -508,6 +531,49 @@ fn number(parameters: &Parameters, name: &str) -> Result<Option<f64>, LibError> 
             .map(Some)
             .ok_or_else(|| fail(text!("${name} must be a number", name))),
     }
+}
+
+/// What a model takes of a sampled function: its abscissas, `[N]`, or its values, `[N, …]` (Language.md 8.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Part {
+    Abscissas,
+    Values,
+}
+
+/// The samples of a function as an array of a run.
+pub(crate) fn array(ec: &ExecutionContext, conf: &MathConf, id: &str, part: Part) -> Result<TensorData, LibError> {
+    let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
+    let curve = read(ec, &facade, conf, id)?;
+    let count = curve.samples.x().len();
+    let (shape, data) = match part {
+        Part::Abscissas => (vec![count], curve.samples.x().to_vec()),
+        Part::Values => (
+            std::iter::once(count).chain(curve.shape.iter().copied()).collect(),
+            curve.samples.y().concat(),
+        ),
+    };
+    TensorData::new(shape, data).map_err(|problem| curve.refused(text!("${problem}", problem)))
+}
+
+/// The symbols of a stored model that its `MathModelData` fill with the samples of a function: the symbol, the
+/// function and what of it.
+pub(crate) fn links(view: &ModelView<'_>) -> Vec<(String, String, Part)> {
+    view.model_data()
+        .into_iter()
+        .filter_map(|link| {
+            let part = match link.get("purposeEnumId").map(String::as_str) {
+                Some("MmdpSampleAbscissas") => Part::Abscissas,
+                Some("MmdpSampleValues") => Part::Values,
+                _ => return None,
+            };
+            let object = ["vectorId", "matrixId", "tensorId"].iter().find_map(|f| link.get(*f))?;
+            Some((
+                view.symbol_of_record(object)?.name.clone(),
+                link.get("approximatedFunctionId")?.clone(),
+                part,
+            ))
+        })
+        .collect()
 }
 
 /// The function that a call names, with the conf.
@@ -609,19 +675,18 @@ pub fn derive(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameter
     let (persist, _) = writing(parameters)?;
     let (facade, conf, curve) = open(ec, parameters)?;
     let order = count(parameters, "derivativeOrder", 1)?.unwrap_or(conf.derivation_order);
-    let differences = Local::differences(order, conf.derivation_extra_samples, curve.samples.x().len());
-    let window = count(parameters, "window", 2)?.unwrap_or(differences.window);
-    let degree = match (count(parameters, "degree", 0)?, window == differences.window) {
-        (Some(degree), _) => degree,
-        (None, true) => differences.degree,
-        // a wider window is for noise: the lowest degree that has the derivative with its change along the window
-        (None, false) => (order + 1).min(window - 1),
-    };
+    let local = Local::derivative(
+        order,
+        count(parameters, "window", 2)?,
+        count(parameters, "degree", 0)?,
+        conf.derivation_extra_samples,
+        curve.samples.x().len(),
+    );
     let made = curve
         .samples
-        .local(order, Local { window, degree })
+        .local(order, local)
         .map_err(|e| curve.refused(e))?;
-    made_from(ec, &facade, &conf, &curve, &made, (order, window, degree), persist)
+    made_from(ec, &facade, &conf, &curve, &made, (order, local.window, local.degree), persist)
 }
 
 /// The answer with the samples of the function computed from `curve`, which `persist` writes as a function linked to
