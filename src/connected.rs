@@ -8,7 +8,8 @@ use crate::services::{
 };
 use math_engines::model::{ModelView, SymbolKind};
 use math_engines::tensor::TensorData;
-use math_engines::{MathError, check};
+use math_engines::unroll::unroll;
+use math_engines::{Inputs, MathError, check};
 use math_ir::MathIr;
 use math_text::{Text, text};
 use moqui_core::context::ExecutionContext;
@@ -186,6 +187,10 @@ fn misfit(
     let absent = |view: &ModelView<'_>, symbol: &str| {
         text!("the model ${model} has no symbol ${symbol}", model = &view.model_id, symbol)
     };
+    // the data of a family, `W⁽ˡ⁾`, is a symbol of the stored model only
+    let family = reader.symbol(&c.input).is_none();
+    let shapes = reader;
+    let reader = if family { stored } else { reader };
     let Some(input) = reader.symbol(&c.input) else { return Some(absent(reader, &c.input)) };
     if reads.symbol(&c.symbol).is_none() && c.symbol != "objective" {
         return Some(absent(reads, &c.symbol));
@@ -225,9 +230,11 @@ fn misfit(
     }
     let shape = |view: &ModelView<'_>, symbol: &str| match view.symbol(symbol) {
         Some(s) if s.entity != "moqui.math.Parameter" => view.shape(&s.entity, &s.record).ok(),
-        _ => Some(Vec::new()),
+        Some(_) => Some(Vec::new()),
+        // the objective's value; a family has its members on a first axis, which the run checks
+        None => (symbol == "objective").then(Vec::new),
     };
-    match (shape(reads, &c.symbol), shape(reader, &c.input)) {
+    match (shape(reads, &c.symbol), shape(shapes, &c.input)) {
         (Some(from), Some(to)) if from != to => {
             Some(text!("the shapes differ: ${from}, ${to}", from = format!("{from:?}"), to = format!("{to:?}")))
         }
@@ -253,13 +260,21 @@ fn planned(
     // as the database has them, and with what the call gives them
     let mut stored: HashMap<&str, ModelView<'_>> = HashMap::new();
     let mut given: HashMap<&str, ModelView<'_>> = HashMap::new();
+    // the models with the members of this call in their blocks (Language.md 8.7)
+    let mut unrolled: HashMap<&str, (Option<MathIr>, Inputs)> = HashMap::new();
+    for (id, model) in &models {
+        let mut own = read_inputs(ec, &call_of(id, inputs, &[]), conf)?;
+        let ir = unroll(&model.ir, Some(id), &mut own, conf.max_unrolled_records).map_err(|e| fail(placed(&e, None)))?;
+        unrolled.insert(id, (ir.map(|u| u.ir), own));
+    }
     for (id, model) in &models {
         let failed = |e: MathError| fail(placed(&e, None));
         let view = ModelView::new(&model.ir, Some(id)).map_err(failed)?;
         check::structure(&view).map_err(failed)?;
         stored.insert(id, view);
-        let mut view = ModelView::new(&model.ir, Some(id)).map_err(failed)?;
-        view.bind_inputs(&read_inputs(ec, &call_of(id, inputs, &[]), conf)?).map_err(failed)?;
+        let (ir, own) = &unrolled[id.as_str()];
+        let mut view = ModelView::new(ir.as_ref().unwrap_or(&model.ir), Some(id)).map_err(failed)?;
+        view.bind_inputs(own).map_err(failed)?;
         given.insert(id, view);
     }
     for (id, list) in connections {

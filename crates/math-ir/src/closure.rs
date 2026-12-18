@@ -46,7 +46,7 @@ fn own_field(short: &str) -> String {
 }
 
 /// The kind of record a field names (rule 3).
-fn target_of(field: &str) -> Option<&'static str> {
+pub fn target_of(field: &str) -> Option<&'static str> {
     let is = |suffix: &str| field == suffix || field.ends_with(&capitalized(suffix));
     Some(if field == "indexEnumTypeId" {
         "EnumerationType"
@@ -94,7 +94,7 @@ fn capitalized(s: &str) -> String {
 }
 
 /// The records that belong to one of kind `short` (rule 4), as (kind, field that points back).
-fn children(short: &str) -> &'static [(&'static str, &'static str)] {
+pub fn children(short: &str) -> &'static [(&'static str, &'static str)] {
     match short {
         "MathModelDef" => &[("MathModelDefContent", "mathModelDefId")],
         "Vector" => &[("VectorComponent", "vectorId"), ("VectorContent", "vectorId")],
@@ -316,6 +316,17 @@ impl RecordSource for MathIr {
             .filter(|a| a.get(field).map(String::as_str) == Some(value))
             .cloned()
             .collect())
+    }
+
+    /// One pass over the records for all the values, in the order of the values.
+    fn find_in(&self, entity: &str, field: &str, values: &[String]) -> Result<Vec<Attrs>, String> {
+        let mut found: BTreeMap<&String, Vec<&Attrs>> = values.iter().map(|v| (v, Vec::new())).collect();
+        for a in self.entities.get(entity).into_iter().flat_map(|m| m.values()) {
+            if let Some(list) = a.get(field).and_then(|v| found.get_mut(v)) {
+                list.push(a);
+            }
+        }
+        Ok(values.iter().filter_map(|v| found.remove(v)).flatten().cloned().collect())
     }
 
     fn is_seed(&self, _entity: &str, _id: &str) -> bool {

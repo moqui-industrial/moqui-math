@@ -1,0 +1,5 @@
+definition Free : LinearAlgebra, Analysis
+  let L be a set
+  let x ∈ ℝ^2
+  ∀ ℓ ∈ L:
+    y⁽ˡ⁾ ≔ 2 x

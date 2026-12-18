@@ -25,6 +25,7 @@ pub mod quadrature;
 pub mod sampled;
 pub mod tensor;
 pub mod transformation;
+pub mod unroll;
 pub mod viz;
 
 use math_ir::MathIr;

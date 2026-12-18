@@ -24,6 +24,8 @@ pub struct MathConf {
     pub definition_write_seconds: u64,
     pub transformation_write_seconds: u64,
     pub query_batch_size: usize,
+    /// The most records the blocks `∀` of a model may give in a run (Language.md 8.7).
+    pub max_unrolled_records: usize,
     pub worker_resident_plans: usize,
     pub worker_hello_seconds: u64,
     pub worker_close_seconds: u64,
@@ -89,6 +91,7 @@ impl MathConf {
         conf.definition_write_seconds = positive(&setting("definition-write-seconds"), "definition-write-seconds")?;
         conf.transformation_write_seconds = positive(&setting("transformation-write-seconds"), "transformation-write-seconds")?;
         conf.query_batch_size = positive(&setting("query-batch-size"), "query-batch-size")?;
+        conf.max_unrolled_records = positive(&setting("max-unrolled-records"), "max-unrolled-records")?;
         conf.worker_resident_plans = positive(&setting("worker-resident-plans"), "worker-resident-plans")?;
         conf.worker_hello_seconds = positive(&setting("worker-hello-seconds"), "worker-hello-seconds")?;
         conf.worker_close_seconds = positive(&setting("worker-close-seconds"), "worker-close-seconds")?;
@@ -168,6 +171,7 @@ impl MathConf {
             definition_write_seconds: 0,
             transformation_write_seconds: 0,
             query_batch_size: 0,
+            max_unrolled_records: 0,
             worker_resident_plans: 0,
             worker_hello_seconds: 0,
             worker_close_seconds: 0,

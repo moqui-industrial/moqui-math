@@ -1,0 +1,40 @@
+definition NoSuperscript : LinearAlgebra, Analysis
+  let L be an ordered set
+  let x ∈ ℝ^2
+  ∀ ℓ ∈ L:
+    y ≔ 2 x
+
+definition IndexAsNumber : LinearAlgebra, Analysis
+  let L be an ordered set
+  let x ∈ ℝ^2
+  ∀ ℓ ∈ L:
+    y⁽ˡ⁾ ≔ ℓ x
+
+definition NoStart : LinearAlgebra, Analysis
+  let L be an ordered set
+  let x ∈ ℝ^2
+  ∀ ℓ ∈ L:
+    h⁽ˡ⁺¹⁾ ≔ 2 x
+
+definition OtherShape : LinearAlgebra, Analysis
+  let L be an ordered set
+  let x ∈ ℝ^2
+  h⁽⁰⁾ ≔ 2 x
+  ∀ ℓ ∈ L:
+    h⁽ˡ⁺¹⁾ ≔ sum(h⁽ˡ⁾)
+
+definition Constrained : LinearProgram, Optimisation
+  let L be an ordered set
+  min_{x ∈ ℝ₊^2}  sum(x)
+  ∀ ℓ ∈ L:
+    s.t.
+      c: sum(x) ≥ 1
+
+definition Family : LinearAlgebra, Analysis
+  let L be an ordered set
+  let W⁽ˡ⁾ ∈ ℝ^2 ∀ ℓ ∈ L
+  ∀ ℓ ∈ L:
+    y⁽ˡ⁾ ≔ 2 W⁽ˡ⁾
+
+model family ≔ Family
+  where L = (0, 1), W⁽ˡ⁾ = (1, 2)

@@ -223,8 +223,12 @@ the IR.
 1. Canonical pattern recognition (`x W + b` → `TtAffine`) alongside explicit operator form.
 2. 1-based indexing at surface syntax; 0-based conversion isolated to `lower::index_base`.
 3. LP/MILP stored as canonical expression DAG; solver matrices derived by the executor.
-4. `∀ ℓ ∈ L:` unrolled for fixed sets. A block `∀` over a set without members is refused (`M010`) until it is
-   unrolled at binding (phase 4, section 7).
+4. `∀ ℓ ∈ L:` unrolled for fixed sets. A block `∀` over an ordered set without members is in the
+   records once (`TtForAll`, its body as child transformations, the set in `MathModelData.indexEnumTypeId`), and each
+   run writes its iterations before the engine is chosen (Language.md 8.7). The objects of a family keep `⁽ˡ⁾` and
+   `⁽ˡ⁺¹⁾` in their symbols, so the run has the symbols and the values of the same text with fixed members. The other
+   form, a family as one tensor with the set on its first axis, would give a fixed and a free set two models; it is
+   the form of the inputs only.
 5. `model M ≔ M₀` copies parameters from `M₀` then applies `where` overrides.
 6. Unit symbols mapped to Moqui `Uom` IDs during lowering, found in the seed by abbreviation (superscripts read as digits: `m²/s` → `m2/s`).
 7. Role binding by explicit `role = arg` or symbol homonymy only (never positional).

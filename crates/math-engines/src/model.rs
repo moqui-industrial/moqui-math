@@ -86,6 +86,8 @@ pub struct ModelView<'a> {
     /// in a closure (Language.md 11.5).
     scope: Option<MathIr>,
     symbols: BTreeMap<String, Symbol>,
+    /// The first symbol of each record.
+    by_record: HashMap<String, String>,
     operands: HashMap<String, Vec<OperandRef>>,
     /// The variables of each function, by the transformation that is its rule (Language.md 8.4): no operands of it.
     variables: HashMap<String, Vec<OperandRef>>,
@@ -195,6 +197,7 @@ impl<'a> ModelView<'a> {
             def_id,
             method,
             symbols: BTreeMap::new(),
+            by_record: HashMap::new(),
             operands,
             variables,
             results,
@@ -226,13 +229,20 @@ impl<'a> ModelView<'a> {
             });
         };
         let mut symbols = BTreeMap::new();
+        // what a transformation computes: a number by its record, an array by its record and symbol
+        let mut numbers: HashSet<&String> = HashSet::new();
+        let mut arrays: HashSet<(Option<&String>, &String)> = HashSet::new();
+        for (_, t) in records(self.ir, "moqui.math.Transformation") {
+            numbers.extend(t.get("resultParameterId"));
+            let results = ["resultVectorId", "resultMatrixId", "resultTensorId"].iter().filter_map(|f| t.get(*f));
+            arrays.extend(results.map(|r| (t.get("symbol"), r)));
+        }
         for (id, a) in records(self.ir, "moqui.math.Parameter") {
             let Some(alias) = a.get("parameterAlias") else { continue };
             if !self.owns("moqui.math.Parameter", id) || a.contains_key("mathModelId") {
                 continue;
             }
-            let computed =
-                records(self.ir, "moqui.math.Transformation").any(|(_, t)| t.get("resultParameterId") == Some(id));
+            let computed = numbers.contains(id);
             let kind = if unknowns.contains(alias) {
                 SymbolKind::Unknown
             } else if computed {
@@ -251,12 +261,7 @@ impl<'a> ModelView<'a> {
                 if !self.owns(entity, id) || of_model || (entity == "moqui.math.Vector" && spaces.contains(id)) {
                     continue;
                 }
-                let computed = records(self.ir, "moqui.math.Transformation").any(|(_, t)| {
-                    t.get("symbol") == Some(sym)
-                        && ["resultVectorId", "resultMatrixId", "resultTensorId"]
-                            .iter()
-                            .any(|f| t.get(*f) == Some(id))
-                });
+                let computed = arrays.contains(&(Some(sym), id));
                 let kind = if unknowns.contains(sym) {
                     SymbolKind::Unknown
                 } else if computed {
@@ -278,6 +283,10 @@ impl<'a> ModelView<'a> {
             if let (Some(sym), None, true) = (a.get("symbol"), a.get("purposeEnumId"), self.owns("moqui.math.Transformation", id)) {
                 add(&mut symbols, sym, SymbolKind::Computed, id, "moqui.math.Transformation");
             }
+        }
+        self.by_record.clear();
+        for s in symbols.values() {
+            self.by_record.entry(s.record.clone()).or_insert_with(|| s.name.clone());
         }
         self.symbols = symbols;
     }
@@ -380,7 +389,7 @@ impl<'a> ModelView<'a> {
 
     /// The symbol a record declares, if any.
     pub fn symbol_of_record(&self, record: &str) -> Option<&Symbol> {
-        self.symbols.values().find(|s| s.record == record)
+        self.by_record.get(record).and_then(|name| self.symbols.get(name))
     }
 
     /// Takes the caller's inputs: each must name a declared symbol that is given, not computed or found. Sets
@@ -624,7 +633,7 @@ impl<'a> ModelView<'a> {
         self.symbol_of_record(&t).map(|s| s.name.clone()).unwrap_or(t)
     }
 
-    fn no_members(&self, id: &str) -> MathError {
+    pub(crate) fn no_members(&self, id: &str) -> MathError {
         let t = self.set_type(id);
         MathError::coded(
             "E001",

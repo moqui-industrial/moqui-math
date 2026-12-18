@@ -62,6 +62,8 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         | "TtMinimize"
         | "TtMaximize"
         | "TtTimeDerivative" => (&[SINGLE], &[]),
+        // a block over a set of the run has its body as child transformations (Language.md 8.7)
+        "TtForAll" => (&[], &[]),
         "TtTensorPow" => (&[SINGLE, PARAMETER], &[]),
         "TtTensorConcat" => (&[SINGLE], &[PARAMETER]),
         // phase 3, 2-bis d: indexing (Language.md 8.4); index_put has one TotIndex per axis

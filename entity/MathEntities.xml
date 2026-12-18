@@ -1337,6 +1337,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <!-- Meta -->
             <moqui.basic.Enumeration description="Composition of Transformations" enumId="TtComposition" parentEnumId="TtMeta" enumTypeId="TransformationType"/>
+            <moqui.basic.Enumeration description="Repetition of its child transformations for each member of an ordered set" enumId="TtForAll" parentEnumId="TtMeta" enumTypeId="TransformationType"/>
             <!-- Matrix and tensor specialisations, decompositions, etc. -->
             <moqui.basic.Enumeration description="Decomposition / Factorisation" enumId="TtDecomp" parentEnumId="TtMeta" enumTypeId="TransformationType"/>
             <moqui.basic.Enumeration description="Tensor Decomposition / Factorisation" enumId="TtTensorDecomp" parentEnumId="TtDecomp" enumTypeId="TransformationType"/>

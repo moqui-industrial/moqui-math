@@ -33,7 +33,7 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | `int64` above 2^53 | `tensor_files.rs` | 2^53 − 1, 2^53, 2^53 + 1, + 2, both signs, the extremes | PASS: exact or refused. Before, rounded without an error |
 | Truncated files, trailing bytes, sizes that are no number, a product above `usize`, dtypes not implemented | `tensor_files.rs`, `tensor.rs` | Refused | PASS |
 
-## M2 · Models that read other models
+## M2 · Composition and repetition
 
 | Requirement | Proved by | Compared with | State and limit |
 | --- | --- | --- | --- |
@@ -43,7 +43,10 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | Order, a branch that joins again, calls at once | `MathConnected.spec.js`, `src/connected.rs` | (x² + 1) · 2x² for six x at once: each its own value, its own runs; the shared model runs once | PASS |
 | Cycle, missing symbol or model, unit, type, size, a value given twice: refused before any computation | The same | The message; no `MathModelRun` written | PASS. Units are compared, never converted. The sizes of an ODE or of a list of solutions are checked by the model that reads them |
 | A failure in the middle | The same | Infeasible, and an input missing: the models after it have no run, a result of an earlier call is not used, the call closes as failed | PASS. The models run one after the other, not two branches at once |
-| The block `∀` over a set without members | | | OPEN |
+| A block `∀` over a set whose members come with the run: one model at any depth | `crates/math-engines/tests/blocks.rs`, `MathBlocks.spec.js` | 1, 2, 17 and 1000 iterations against a loop by hand, equal digit by digit; MmsmReference and MmsmFaer against the same text with the members in its definition: the same symbols and values | PASS. 1000 layers of 5 operations take about 2.5 s |
+| Two sets of their own sizes, four depths at once, a decomposition in a block, two values stepped together | The same | By hand | PASS |
+| Members none, repeated, not whole, not increasing, not from the start; data of another size or twice; too many records | `blocks.rs`, `test/math/errors/block_of_the_run` | Their codes: `E002`, `E006`, `E007`, `E015`, `E003`, `E030`, `M010` | PASS. The data of a family come from the inputs or a connection, not from a `where` |
+| The plan a worker keeps | | Its key has the records after the iterations are written | SKIP: no worker here |
 
 ## M3 · Sampled functions
 
@@ -77,3 +80,4 @@ M4, M5, M6 and M7 are OPEN.
 | argmin said `Solved` also when it stopped at its limit of iterations or of time | `engines.rs` `argmin_says_what_stopped_it` | Fixed: `IterationLimit`, `TimeLimit`, `Stalled`. `TimeLimit` has no test |
 | Clarabel and Pumpkin refused `wᵀ C w`, a quadratic form they solve (`TtMatrixTranspose`, `E013`) | `engines.rs` `a_quadratic_form_of_the_unknowns` | Fixed. HiGHS and SCIP still refuse it: the worker cannot be tested here |
 | A number computed by `≔` lost the unit of its `let` | `engines.rs` `a_computed_number_keeps_its_unit` | Fixed |
+| Reading a text of several models took a time that grew with the square of its records | `blocks.rs`, 1000 iterations | Fixed: one pass; from 11 s to 2.5 s |

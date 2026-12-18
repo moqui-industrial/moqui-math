@@ -72,6 +72,7 @@ pub fn lower_file(
         span: Span::default(),
         def: None,
         loop_env: Vec::new(),
+        repeated: HashMap::new(),
         reshape: None,
         value_ctx: 0,
         frames: Default::default(),
@@ -315,11 +316,15 @@ struct DefInfo {
     opt_links: Vec<Link>,
     unknowns: Vec<String>,
     families: HashSet<String>,
+    /// `h⁽ᴸ⁾`, the last value of `h` after a block over a set without members, and `h`.
+    lasts: HashMap<String, String>,
     mesh_dim: Option<i64>,
     mesh_id: Option<String>,
     model_type: Option<String>,
     constraints: usize,
     equations: usize,
+    /// Blocks `∀` over sets without members, numbered as `<Def>_forall_<n>`.
+    blocks: usize,
     /// Events `stop when …`, numbered as `<Def>_event_<n>`.
     events: usize,
     /// ODE states in the order of the equations that give their derivative: (symbol, order of the derivative
@@ -449,6 +454,8 @@ struct Lowerer<'a> {
     def: Option<DefInfo>,
     /// `ℓ = v` while unrolling.
     loop_env: Vec<(String, i64)>,
+    /// The set of each object that a block `∀` over a set without members repeats, by (field, id) (Language.md 8.7).
+    repeated: HashMap<(&'static str, String), String>,
     /// The `reshape(…)` that is the whole right side of the definition being lowered (its address), with the
     /// declared shape of the symbol it defines (Language.md 5).
     reshape: Option<(usize, Vec<Dim>)>,
@@ -640,6 +647,14 @@ impl<'a> Lowerer<'a> {
             } => {
                 self.span = *span;
                 match quantifier {
+                    Some(q) if self.run_set(&q.set).is_some() => {
+                        let (_, set) = self.run_set(&q.set).expect("just seen");
+                        let mark = self.out.len();
+                        for d in decls {
+                            self.decl(d, purpose, unknowns);
+                        }
+                        self.repeat_objects(mark, &set);
+                    }
                     Some(q) => {
                         let values = self.set_values(&q.set);
                         for v in values {
@@ -729,6 +744,10 @@ impl<'a> Lowerer<'a> {
                     name: set_name.clone(),
                     span: *span,
                 };
+                if self.run_set(&set).is_some() {
+                    self.repeated_block(&set, body, purpose, unknowns);
+                    return;
+                }
                 for v in self.set_values(&set) {
                     self.loop_env.push((var.clone(), v));
                     for s in body {
@@ -859,6 +878,15 @@ impl<'a> Lowerer<'a> {
 
     fn local_id(&self, name: &str) -> String {
         let name = self.subst(name);
+        // the object a block repeats, its next and its last value (Language.md 8.7)
+        for (ending, word) in [("⁽ˡ⁾", "each"), ("⁽ˡ⁺¹⁾", "next")] {
+            if let Some(base) = name.strip_suffix(ending) {
+                return format!("{}_{word}", transliterate_ascii(base));
+            }
+        }
+        if let Some(base) = self.d().lasts.get(&name) {
+            return format!("{}_last", transliterate_ascii(base));
+        }
         if let Some(open) = name.find('⁽')
             && name.ends_with('⁾')
         {
@@ -869,6 +897,162 @@ impl<'a> Lowerer<'a> {
             }
         }
         transliterate_ascii(&name)
+    }
+
+    /// The name and the type of an ordered set whose members come with the run (Language.md 8.7).
+    fn run_set(&self, set: &ExprAst) -> Option<(String, String)> {
+        let ExprAst::Ident { name, .. } = set else { return None };
+        match &self.d().syms.get(name)?.kind {
+            Kind::Set { type_id, free: true, ordered: true, .. } => Some((name.clone(), type_id.clone())),
+            _ => None,
+        }
+    }
+
+    /// The objects written since `mark` are repeated over the set: one record for all of them.
+    fn repeat_objects(&mut self, mark: usize, set: &str) {
+        for r in &self.out[mark..] {
+            let (field, symbol) = match r.entity.as_str() {
+                "moqui.math.Parameter" => ("parameterId", "parameterAlias"),
+                "moqui.math.Vector" => ("vectorId", "symbol"),
+                "moqui.math.Matrix" => ("matrixId", "symbol"),
+                "moqui.math.Tensor" => ("tensorId", "symbol"),
+                "moqui.math.Transformation" => ("transformationId", "symbol"),
+                _ => continue,
+            };
+            if r.get(symbol).is_some_and(|s| s.contains("⁽ˡ")) {
+                self.repeated.insert((field, r.id.clone()), set.to_string());
+            }
+        }
+    }
+
+    /// A block `∀ ℓ ∈ L:` over a set whose members come with the run: its records once, under a `TtForAll`, and the
+    /// last value of what it steps (Language.md 8.7).
+    fn repeated_block(&mut self, set: &ExprAst, body: &[StmtAst], purpose: &str, unknowns: bool) {
+        let (set_name, set_type) = self.run_set(set).expect("a set of the run");
+        let mut stepped: Vec<String> = Vec::new();
+        for s in body {
+            let (names, used, span) = match s {
+                StmtAst::Let { decls, quantifier: None, span } => {
+                    let names = decls.iter().flat_map(|d| match d {
+                        DeclAst::Domain { names, .. } => names.clone(),
+                        DeclAst::Value { name, .. } => vec![name.clone()],
+                        DeclAst::Tuples { names, .. } => names.clone(),
+                    });
+                    (names.collect::<Vec<_>>(), Vec::new(), *span)
+                }
+                StmtAst::Define { lhs, expr, span, .. } => {
+                    let names = match lhs {
+                        DefineLhs::Single(n) => vec![n.clone()],
+                        DefineLhs::Function { name, .. } => vec![name.clone()],
+                        DefineLhs::Multi(names) => names.clone(),
+                        DefineLhs::Tucker { core, factors } => {
+                            std::iter::once(core.clone()).chain(factors.iter().cloned()).collect()
+                        }
+                    };
+                    let mut used = Vec::new();
+                    idents_of(expr, &mut used);
+                    (names, used, *span)
+                }
+                other => {
+                    self.span = stmt_span(other);
+                    self.error(
+                        codes::UNORDERED_FORALL,
+                        text!("a block ∀ over ${set}, whose members come with the run, has `let` and `≔` only", set = &set_name),
+                    );
+                    return;
+                }
+            };
+            self.span = span;
+            if let Some(n) = names.iter().find(|n| !n.ends_with("⁽ˡ⁾") && !n.ends_with("⁽ˡ⁺¹⁾")) {
+                self.error(
+                    codes::UNORDERED_FORALL,
+                    text!("`${name}` in a block ∀ is one object for each ℓ: write `${name}⁽ˡ⁾`", name = n),
+                );
+                return;
+            }
+            if used.iter().any(|n| n == "ℓ" || n == "l") {
+                self.error(
+                    codes::UNORDERED_FORALL,
+                    text!("the members of ${set} come with the run: `ℓ` stands in the superscripts `⁽ˡ⁾` and `⁽ˡ⁺¹⁾` only", set = &set_name),
+                );
+                return;
+            }
+            stepped.extend(names.iter().filter_map(|n| n.strip_suffix("⁽ˡ⁺¹⁾")).map(str::to_string));
+        }
+
+        let mark = self.out.len();
+        // what the block steps is read at ⁽ˡ⁾ too: like its start
+        let mut shapes: Vec<(String, Vec<Dim>)> = Vec::new();
+        for base in &stepped {
+            let start = self.d().order.iter().find_map(|n| {
+                let inner = n.strip_prefix(base.as_str())?.strip_prefix('⁽')?.strip_suffix('⁾')?;
+                let digits = !inner.is_empty() && inner.chars().all(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(c));
+                digits.then(|| self.d().syms.get(n).cloned())?
+            });
+            let Some(start) = start else {
+                self.error(
+                    codes::UNORDERED_FORALL,
+                    text!("`${name}⁽ˡ⁺¹⁾` in a block ∀ needs a start before it: `${name}⁽⁰⁾ ≔ …`", name = base),
+                );
+                return;
+            };
+            let name = format!("{base}⁽ˡ⁾");
+            match start.kind {
+                Kind::Scalar => {
+                    let (id, code) = (self.obj_id(&name), self.local_id(&name));
+                    self.scalar_records(&name, &id, &code, "PtNumberDecimal", purpose, None, None, None, None);
+                }
+                _ => self.array_decl(&name, start.shape.clone(), start.elem, None, None, None, false),
+            }
+            shapes.push((base.clone(), start.shape));
+        }
+        let block = {
+            let d = self.dm();
+            d.blocks += 1;
+            format!("{}_forall_{}", d.id, d.blocks)
+        };
+        self.push(
+            "moqui.math.Transformation",
+            &block,
+            vec![
+                ("transformationId", block.clone()),
+                ("symbol", "ℓ".into()),
+                ("transformationTypeEnumId", "TtForAll".into()),
+            ],
+        );
+        self.repeated.insert(("transformationId", block.clone()), set_type.clone());
+        let first = self.out.len();
+        self.dm().links.push(Link::trans(&block, None));
+        for s in body {
+            self.stmt(s, purpose, unknowns);
+        }
+        for i in first..self.out.len() {
+            if self.out[i].entity == "moqui.math.Transformation" && self.out[i].get("parentTransformationId").is_none() {
+                self.set_attr(i, "parentTransformationId", block.clone());
+            }
+        }
+        self.repeat_objects(mark, &set_type);
+        for (base, shape) in shapes {
+            let next = format!("{base}⁽ˡ⁺¹⁾");
+            let Some(sym) = self.d().syms.get(&next).cloned() else { continue };
+            if sym.shape != shape {
+                let label = |s: &[Dim]| format!("[{}]", s.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
+                self.error(
+                    codes::SHAPE_MISMATCH,
+                    text!(
+                        "`${next}` has shape ${given} and its start ${want}: a block ∀ keeps the shape",
+                        next = &next,
+                        given = label(&sym.shape),
+                        want = label(&shape)
+                    ),
+                );
+                return;
+            }
+            let last = format!("{base}⁽{}⁾", raised(&set_name));
+            self.dm().lasts.insert(last.clone(), base);
+            let value = ExprAst::Ident { name: next, span: self.span };
+            self.define_single(&last, &value, None, purpose);
+        }
     }
 
     fn set_values(&mut self, set: &ExprAst) -> Vec<i64> {
@@ -890,10 +1074,7 @@ impl<'a> Lowerer<'a> {
         {
             self.error(
                 codes::UNORDERED_FORALL,
-                text!(
-                    "a block ∀ over ${set}, a set without members: unrolling at binding (Language.md 8.7) is not implemented yet; give the members in the definition, `let ${set} = (…)`",
-                    set = name
-                ),
+                text!("`∀` requires an ordered set, but `${set}` is unordered: `let ${set} be an ordered set`", set = name),
             );
             return Vec::new();
         }
@@ -5886,6 +6067,11 @@ impl<'a> Lowerer<'a> {
                     let mut plain = Vec::new();
                     let mut family = Vec::new();
                     for line in loads {
+                        if let Some((s, ..)) = line.loads.iter().find(|(s, ..)| def.syms.get(s).is_some() && s.contains("⁽ˡ")) {
+                            self.span = line.span;
+                            self.error(codes::UNORDERED_FORALL, family_data(s));
+                            continue;
+                        }
                         for (s, f, n) in line.loads.iter().filter(|(_, f, _)| !escapes_data_root(f)) {
                             if line.quantifier.is_some() && s.contains('⁽') {
                                 family.push((s.clone(), f.clone(), n.clone(), line.quantifier.clone()));
@@ -5953,6 +6139,10 @@ impl<'a> Lowerer<'a> {
 
     fn binding(&mut self, def: &DefInfo, b: &BindingAst, values: &mut Vec<(String, Value)>) {
         self.span = b.span;
+        if let Some(t) = b.targets.iter().find(|t| t.contains("⁽ˡ") && def.syms.contains_key(*t)) {
+            self.error(codes::UNORDERED_FORALL, family_data(t));
+            return;
+        }
         // (a, b) = (1, 2)
         if b.targets.len() > 1 {
             if let ExprAst::Tuple { items, .. } = &b.value {
@@ -6410,6 +6600,7 @@ impl<'a> Lowerer<'a> {
             a.extend(l.purpose.clone().map(|p| ("purposeEnumId", p)));
             if let Some(id) = &l.id {
                 a.push((l.field, id.clone()));
+                a.extend(self.repeated.get(&(l.field, id.clone())).map(|set| ("indexEnumTypeId", set.clone())));
             }
             a.extend(l.uom.clone().map(|u| ("uomId", u)));
             a.extend(l.mesh_group.clone().map(|g| ("meshGroupId", g)));
@@ -7853,6 +8044,34 @@ fn flatten_union(e: &ExprAst, out: &mut Vec<String>) {
         ExprAst::Ident { name, .. } => out.push(name.clone()),
         _ => {}
     }
+}
+
+fn stmt_span(s: &StmtAst) -> Span {
+    match s {
+        StmtAst::Let { span, .. }
+        | StmtAst::LetBe { span, .. }
+        | StmtAst::Define { span, .. }
+        | StmtAst::Objective { span, .. }
+        | StmtAst::Constraints { span, .. }
+        | StmtAst::Forall { span, .. }
+        | StmtAst::Equation { span, .. }
+        | StmtAst::Event { span, .. }
+        | StmtAst::PatchConditions { span, .. }
+        | StmtAst::Opaque { span, .. } => *span,
+    }
+}
+
+/// The `where` of a family over a set whose members come with the run (Language.md 8.7).
+fn family_data(name: &str) -> Text {
+    text!("`${name}` has one value for each member of a set that comes with the run: give it in the inputs", name)
+}
+
+/// A name as a superscript, `L` as `ᴸ`, where each of its letters has one.
+fn raised(name: &str) -> String {
+    const LETTERS: &str = "AᴬBᴮDᴰEᴱGᴳHᴴIᴵJᴶKᴷLᴸMᴹNᴺOᴼPᴾRᴿTᵀUᵁVⱽWᵂ";
+    let one = |c: char| LETTERS.chars().step_by(2).zip(LETTERS.chars().skip(1).step_by(2)).find(|(l, _)| *l == c);
+    let raised: Option<String> = name.chars().map(|c| one(c).map(|(_, r)| r)).collect();
+    raised.unwrap_or_else(|| name.to_string())
 }
 
 /// The families of a definition: bases of symbols declared `∀ ℓ` or used with `⁽ˡ⁾` in a block.

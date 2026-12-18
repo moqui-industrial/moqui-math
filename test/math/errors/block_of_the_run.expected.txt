@@ -1,0 +1,6 @@
+M010 5:5 `y` in a block ∀ is one object for each ℓ: write `y⁽ˡ⁾`
+M010 11:5 the members of L come with the run: `ℓ` stands in the superscripts `⁽ˡ⁾` and `⁽ˡ⁺¹⁾` only
+M010 17:5 `h⁽ˡ⁺¹⁾` in a block ∀ needs a start before it: `h⁽⁰⁾ ≔ …`
+M004 24:5 `h⁽ˡ⁺¹⁾` has shape [] and its start [2]: a block ∀ keeps the shape
+M010 30:5 a block ∀ over L, whose members come with the run, has `let` and `≔` only
+M010 40:21 `W⁽ˡ⁾` has one value for each member of a set that comes with the run: give it in the inputs

@@ -856,6 +856,26 @@ pub(crate) fn run(
         }
         inputs.tensors.insert(symbol, crate::sampled::array(ec, &conf, &function, part)?);
     }
+    let model_id = view.model_id.clone();
+    drop(view);
+    // the blocks over a set whose members come with the run (Language.md 8.7): from here on the model has their
+    // iterations, whose errors have the place of the block
+    let model_hash = format!("sha256:{}", sha256_hex(ir.canonical_json().as_bytes()));
+    let unrolled = math_engines::unroll::unroll(&ir, Some(&model_id), &mut inputs, conf.max_unrolled_records).map_err(failed)?;
+    let (ir, smap) = match unrolled {
+        Some(unrolled) => {
+            let smap = smap.map(|places| {
+                let new = unrolled.origin.iter().filter_map(|(id, from)| Some((id.clone(), places.get(from)?.clone())));
+                places.clone().into_iter().chain(new).collect::<BTreeMap<_, _>>()
+            });
+            (unrolled.ir, smap)
+        }
+        None => (ir, smap.cloned()),
+    };
+    let smap = smap.as_ref();
+    let failed = |e: MathError| fail(placed(&e, smap));
+    let mut view = ModelView::new(&ir, Some(&model_id)).map_err(failed)?;
+    math_engines::check::structure(&view).map_err(failed)?;
     let inputs = inputs;
     view.bind_inputs(&inputs).map_err(failed)?;
     let outputs: Vec<String> = match parameters.get("outputs") {
@@ -876,7 +896,6 @@ pub(crate) fn run(
             )));
         }
     }
-    let model_id = view.model_id.clone();
     let outputs = if outputs.is_empty() { math_engines::default_outputs(&view) } else { outputs };
     let declared: HashMap<String, Declared> = outputs.iter().map(|o| (o.clone(), Declared::of(&view, o))).collect();
     drop(view);
@@ -911,7 +930,7 @@ pub(crate) fn run(
         "sourceHash": source_hash,
         "modelName": model_name,
         // the records it ran, also after a replace (Language.md 11.1)
-        "modelHash": format!("sha256:{}", sha256_hex(ir.canonical_json().as_bytes())),
+        "modelHash": model_hash,
     });
     let start_run = || {
         let mut fields = vec![

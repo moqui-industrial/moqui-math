@@ -200,7 +200,7 @@ From lowest to highest precedence:
   `∀ i ∈ I`. A `where` value on data over such a set needs the set's members in the same `where`, before it, and
   `where J = {}` gives none (`M021`); a `where` cannot change the members of a fixed set (`M022`), nor repeat a
   member (`M014`). A block
-  `∀ ℓ ∈ L:` on it needs `ordered` (`M010`) and is unrolled at binding (8.7), not yet implemented (`M010`).
+  `∀ ℓ ∈ L:` on it needs `ordered` (`M010`) and is unrolled by each run (8.7).
 - **Loading data**: `s ← "file"` is written only in a model's `where in "dir" verified by "manifest":`; in a
   definition it is `M002`. `W ← "model.safetensors"["h.0.attn.c_attn.weight"]` is the tensor of that name in a
   `.safetensors` file; a `.safetensors` file without the name in brackets, or a name after a file of another kind,
@@ -233,7 +233,7 @@ From lowest to highest precedence:
 | `M007` | Index out of bounds, 0-based index (1-based required), or element not in a set with fixed members (`x_{premium}` with `J = {standard}`) |
 | `M008` | Incompatible or unknown physical unit |
 | `M009` | A path of `where in "dir" verified by "manifest": s ← "file"` that could leave `data-root`: absolute, from `~`, or with a `..` component (checked when translating; the run checks it again under `data-root`) |
-| `M010` | `∀` loop over an unordered set (must be ordered `(a, b)`), or a block `∀ ℓ ∈ L:` over a set without members (unrolling at binding is not implemented yet) |
+| `M010` | `∀` loop over an unordered set (must be ordered `(a, b)`), or over an ordered set without members a block that 8.7 does not take: a statement other than `let` and `≔`, `ℓ` outside a superscript, `h⁽ˡ⁺¹⁾` without a start, data of the family in a `where` |
 | `M011` | `Σ` or `Π` without `_{j∈J}` where no symbol of that name is declared: neither a sum nor a symbol |
 | `M012` | `max` / `min` without the subscript that declares the unknowns (`max 3x + 4y`); the undeclared unknowns are not reported again as `M003` |
 | `M013` | Imperative / procedural construct (`for`, `while`, statement `if`) forbidden |
@@ -1002,9 +1002,28 @@ attributes, and comments, do not count).
 - A family declared with `∀ ℓ ∈ L` and a block `∀ ℓ ∈ L:` over an ordered set `L` fixed in the definition are
   unrolled: one object and one transformation per value of `ℓ`, ℓ outer (all members for ℓ = 0, then ℓ = 1).
   `h⁽ˡ⁺¹⁾` with ℓ = 0 is `h_1`; a use of `h⁽ˡ⁾` refers to the transformation of that iteration.
-- Over an ordered set without members (`let L be an ordered set`) a block cannot be unrolled when translating:
-  it is to be unrolled when the model is bound to its members (3.4 of the phase 2 plan). Not implemented yet: the
-  translator refuses the block with `M010`.
+- Over an ordered set without members (`let L be an ordered set`) the same text is unrolled by each run, when the
+  members are known: the records hold the block once, and one model runs at any depth.
+  - **Members** are whole numbers that increase, `(0, 1, 2)` as in a definition: from the model's `where L = (0, 1, 2)`
+    or the run's `inputs`. Others are `E007`; none is `E001` or `E002`, one twice `E006`.
+  - **In the block** there are `let` and `≔`, and `ℓ` is written in the superscripts `⁽ˡ⁾` and `⁽ˡ⁺¹⁾` only. A `≔` of
+    `h⁽ˡ⁺¹⁾` needs a start before the block, `h⁽⁰⁾ ≔ …` or `let h⁽⁰⁾ ∈ …`, of the same shape; the members begin with its
+    index. Anything else is `M010`.
+  - **After the block** `h⁽ᴸ⁾`, the set's name as superscript, is the value that the last iteration gives: with `L = (0, 1, 2)` it is
+    `h⁽³⁾`. A name with letters that have no superscript is written as it is, `h⁽Layers⁾`. A number, `h⁽³⁾`, is the
+    definition's own symbol or an undeclared one.
+  - **Data of the run.** `W⁽ˡ⁾` in the `inputs` is the data of all the members, in order on a first axis:
+    `"W⁽ˡ⁾": [[[1, 0], [0, 1]], [[2, 0], [0, 2]]]` for two matrices. `W⁽⁰⁾`, `W⁽¹⁾` give them one by one. A `where` gives
+    no data of a family over such a set (`M010`).
+  - **Records.** The block is a `Transformation` `<Def>_forall_<n>` of type `TtForAll`, `symbol` the index; its
+    `MathModelData` has `transformationId` and the set, `indexEnumTypeId`. The transformations of its body have it as
+    `parentTransformationId`. Each object of a family has once its record, `<Def>_<base>_each` for `⁽ˡ⁾` and `<Def>_<base>_next` for `⁽ˡ⁺¹⁾`, with
+    the superscript in its symbol, and its `MathModelData` has the set too. `h⁽ᴸ⁾` is a `TtFunctionValue` of
+    `h⁽ˡ⁺¹⁾`: outside the block, a record of the block is the one of its last iteration.
+  - **The run** replaces the block by its iterations before the engine is chosen: to the engine it is the model with
+    the members in its definition, with the same results. The symbols are the same too: `W⁽⁰⁾`, `h⁽¹⁾`. The plans kept by a worker have
+    the members in their key. More than `max-unrolled-records` records (moqui-math, 1 000 000) is `E030`. The
+    digest of the model that a run records (11.1) stays that of the stored records.
 
 ### 8.8 Meshes, boundary conditions and equations
 - `𝓜 = hex(Ω; cells = (…), grading = (…))` is a `Graph` and a `Mesh` `<Def>_calM` (`MtHexahedral`; `MpCFD` in a
@@ -1285,7 +1304,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E004` | Data by member name whose names are not the members | `E004 c: deluxe is missing; premiun is not a member of J` |
 | `E005` | An element `x_{m}` at a member the run's set does not have | `E005 x_{premium}: premium is not a member of J (standard, deluxe)` |
 | `E006` | A member repeated in the `inputs` | `E006 J: standard repeated` |
-| `E007` | A block `∀` over a set not declared `ordered` received from the data | not reachable yet: the translator refuses such a block (`M010`, 8.7) |
+| `E007` | The members given to a set with a block `∀` (8.7) that are not whole numbers that increase | `E007 L: the members of a block ∀ are whole numbers that increase, not 2, 1` |
 | `E010` | A role the operation's type needs is missing (table below), or the parameter it reads by `ParameterDef` (`PowExponent`) | `E010 Transformation MatrixAlgebra_C (TtMatrixProduct): the role TotRight… is missing` |
 | `E011` | An operand, or a link of the model's `MathModelData`, names a record that is not there | `E011 TransformationOperand MatrixAlgebra_C/1: the Matrix X does not exist` |
 | `E012` | A cycle in the DAG, with its path | `E012 cycle: LpModel_c0_Op_0 → LpModel_c0 → LpModel_c0_Op_0` |
@@ -1306,6 +1325,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E027` | A `MathModelConnection` (11.7) whose two symbols do not fit: one not there, an input that is computed, a source that is given, another unit, a type that would lose digits, another size | `E027 minimum_variance.C ← return_covariance.S: the model return_covariance has no symbol S` |
 | `E028` | Connected models that wait for one another, with the path | `E028 cycle of models: a → b → a` |
 | `E029` | A connected model that ended without a complete answer, so that the models after it did not run | `E029 the model dispatch ended as Infeasible: the models that read it did not run` |
+| `E030` | A block `∀` (8.7) that would give more records than `max-unrolled-records` | `E030 the block ∀ ℓ ∈ L with 1000000 members gives 12000000 records, beyond max-unrolled-records (1000000)` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed

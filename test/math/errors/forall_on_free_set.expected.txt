@@ -1,1 +1,0 @@
-M010 3:3 a block ∀ over L, a set without members: unrolling at binding (Language.md 8.7) is not implemented yet; give the members in the definition, `let L = (…)`

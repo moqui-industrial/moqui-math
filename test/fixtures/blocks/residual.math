@@ -1,0 +1,16 @@
+% A stack of residual layers of any depth: the members of L come with the model or the run (Language.md 8.7).
+definition Residual : LinearAlgebra, Analysis
+  let L be an ordered set
+  let D = 2
+  let x ∈ ℝ^D
+  let W⁽ˡ⁾ ∈ ℝ^{D×D},  s⁽ˡ⁾ ∈ ℝ     ∀ ℓ ∈ L
+
+  h⁽⁰⁾ ≔ 2 x
+  ∀ ℓ ∈ L:
+    a⁽ˡ⁾   ≔ W⁽ˡ⁾ h⁽ˡ⁾
+    h⁽ˡ⁺¹⁾ ≔ h⁽ˡ⁾ + s⁽ˡ⁾ a⁽ˡ⁾
+  y ≔ sum(h⁽ᴸ⁾)
+
+model residual ≔ Residual solved by Reference
+model residual_two ≔ Residual solved by Reference
+  where L = (0, 1)
