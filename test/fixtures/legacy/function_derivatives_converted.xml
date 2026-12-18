@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed">
+    <moqui.math.Vector vectorId="AFVf133682882e1cecab23735d8de68ed" dimension="3"/>
+    <moqui.math.Vector vectorId="AFV86977830f8b08a9aaa54d07b64d733" dimension="3"/>
+    <moqui.math.Vector vectorId="AFVba28008c440220b8e4882d6a8249ed" dimension="3"/>
+    <moqui.math.Vector vectorId="AFVffc44d65f20a5372ac3d0c80f0e7ed" dimension="1"/>
+    <moqui.math.Vector vectorId="AFVe979d15f31f30db95dbf227aa7b2c0" dimension="1"/>
+    <moqui.math.Vector vectorId="AFV26107b3b7aa6a3d2a93969c10ec762" dimension="1"/>
+    <moqui.math.Vector vectorId="AFV694cab0bf41ca23c56ed81198d5977" dimension="2"/>
+    <moqui.math.Vector vectorId="AFVbf50b4bce0626ce4da22498e7f4a2d" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="AFVc1bd09c007841e3d2cff7e53575d12" vectorId="AFVf133682882e1cecab23735d8de68ed" dimensionIndex="0" realValue="0.0"/>
+    <moqui.math.VectorComponent vectorComponentId="AFV105cf5964219fc11ed1d5ccedf1029" vectorId="AFVf133682882e1cecab23735d8de68ed" dimensionIndex="1" realValue="0.0"/>
+    <moqui.math.VectorComponent vectorComponentId="AFVc7712f75aced7e9dfa40bd91b7ffff" vectorId="AFVf133682882e1cecab23735d8de68ed" dimensionIndex="2" realValue="-1"/>
+    <moqui.math.VectorComponent vectorComponentId="AFV51a2aeac343e67c563398815e089c0" vectorId="AFV86977830f8b08a9aaa54d07b64d733" dimensionIndex="0" realValue="0.1"/>
+    <moqui.math.VectorComponent vectorComponentId="AFV4975153e423bd948b9fb6151053773" vectorId="AFV86977830f8b08a9aaa54d07b64d733" dimensionIndex="1" realValue="0.2"/>
+    <moqui.math.VectorComponent vectorComponentId="AFVbc47fa18c12b1176e346bbec86d515" vectorId="AFV86977830f8b08a9aaa54d07b64d733" dimensionIndex="2" realValue="-1"/>
+    <moqui.math.VectorComponent vectorComponentId="AFV8cb0f435a7e63d7715e6b354754309" vectorId="AFVba28008c440220b8e4882d6a8249ed" dimensionIndex="0" realValue="0.3"/>
+    <moqui.math.VectorComponent vectorComponentId="AFV8c462418c4a196052891b014532faf" vectorId="AFVba28008c440220b8e4882d6a8249ed" dimensionIndex="1" realValue="0.6"/>
+    <moqui.math.VectorComponent vectorComponentId="AFVe635514fca6ff3218116c2bd159a94" vectorId="AFVba28008c440220b8e4882d6a8249ed" dimensionIndex="2" realValue="-1"/>
+    <moqui.math.VectorComponent vectorComponentId="AFVebffbd59e7d00da43ac08d30fb083c" vectorId="AFVffc44d65f20a5372ac3d0c80f0e7ed" dimensionIndex="0" realValue="0.0"/>
+    <moqui.math.VectorComponent vectorComponentId="AFV6f76b5d8480a2d67a8c32067afd600" vectorId="AFVe979d15f31f30db95dbf227aa7b2c0" dimensionIndex="0" realValue="1.0"/>
+    <moqui.math.VectorComponent vectorComponentId="AFV3d96c95753bb5109cb75c0481bbeba" vectorId="AFV26107b3b7aa6a3d2a93969c10ec762" dimensionIndex="0" realValue="2.0"/>
+    <moqui.math.VectorComponent vectorComponentId="AFV4ddf37d1ec23acc2de6750b831d20d" vectorId="AFV694cab0bf41ca23c56ed81198d5977" dimensionIndex="0" realValue="0.0"/>
+    <moqui.math.VectorComponent vectorComponentId="AFVdff950b2add0125049620770225b27" vectorId="AFV694cab0bf41ca23c56ed81198d5977" dimensionIndex="1" realValue="8"/>
+    <moqui.math.VectorComponent vectorComponentId="AFVdd64b80105b312da9917d180f06ee1" vectorId="AFVbf50b4bce0626ce4da22498e7f4a2d" dimensionIndex="0" realValue="1.0"/>
+    <moqui.math.VectorComponent vectorComponentId="AFVa0f638321a8f20561f1bf38dcecee0" vectorId="AFVbf50b4bce0626ce4da22498e7f4a2d" dimensionIndex="1" realValue="9"/>
+    <moqui.math.Matrix matrixId="AFEfd22b3db4083e289a3e9f8373f6391" rows="3" cols="2" name="errors, a row per sample" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="AFE266ebf5978453093eddad8618bcf25" matrixId="AFEfd22b3db4083e289a3e9f8373f6391" rowIndex="0" colIndex="0" realValue="0.001"/>
+    <moqui.math.MatrixComponent matrixComponentId="AFEda79bc53c2ea36b119790e954ad951" matrixId="AFEfd22b3db4083e289a3e9f8373f6391" rowIndex="0" colIndex="1" realValue="0.0"/>
+    <moqui.math.MatrixComponent matrixComponentId="AFEc1e4c1080fce8df9032b34acedf193" matrixId="AFEfd22b3db4083e289a3e9f8373f6391" rowIndex="1" colIndex="0" realValue="0.002"/>
+    <moqui.math.MatrixComponent matrixComponentId="AFEdd534085e1c3904a2d68301fd7db8f" matrixId="AFEfd22b3db4083e289a3e9f8373f6391" rowIndex="1" colIndex="1" realValue="0.0"/>
+    <moqui.math.MatrixComponent matrixComponentId="AFEf4b1e92af42d8086988b4c66f79f81" matrixId="AFEfd22b3db4083e289a3e9f8373f6391" rowIndex="2" colIndex="0" realValue="0.003"/>
+    <moqui.math.MatrixComponent matrixComponentId="AFE321522ceddfcc681e88a5e5a0907d3" matrixId="AFEfd22b3db4083e289a3e9f8373f6391" rowIndex="2" colIndex="1" realValue="0.0"/>
+    <moqui.math.ApproximatedFunction approximatedFunctionId="AFDfd22b3db4083e289a3e9f8373f6391" vectorSpaceEnumId="Eng2DEuclideanSpace" codomainTypeEnumId="AfctVector" parametrizationDegree="1" dataStorageEnumId="AfdsPointTable" parentFunctionId="LEG_JOINTS" approximatedFunctionTypeEnumId="AftNumericalDerivative" derivativeOrder="1" name="joints" description="From the point derivatives of LEG_JOINTS" errorMatrixId="AFEfd22b3db4083e289a3e9f8373f6391"/>
+    <moqui.math.ApproximatedFunction approximatedFunctionId="AFD8e9263b76c2f41e8b14c149f3b384f" vectorSpaceEnumId="Eng2DEuclideanSpace" codomainTypeEnumId="AfctMatrix" parametrizationDegree="1" dataStorageEnumId="AfdsPointTable" parentFunctionId="LEG_POSE" approximatedFunctionTypeEnumId="AftNumericalDerivative" derivativeOrder="1" description="From the point derivatives of LEG_POSE, AfdpTangentMatrix"/>
+    <moqui.math.ApproximatedFunction approximatedFunctionId="AFD96ac070e78aaf9687eecb0f142171c" vectorSpaceEnumId="Eng2DEuclideanSpace" codomainTypeEnumId="AfctVector" parametrizationDegree="1" dataStorageEnumId="AfdsPointTable" parentFunctionId="LEG_JOINTS" approximatedFunctionTypeEnumId="AftMeasuredDerivative" derivativeOrder="3" description="From the point derivatives of LEG_SPEED"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="AFDfd22b3db4083e289a3e9f8373f6391" approximatedFunctionSampleId="P1" sampleCode="P1" sequenceNum="1" sampleTypeEnumId="AfstCalculatedPoint" sampleVectorId="AFVf133682882e1cecab23735d8de68ed"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="AFDfd22b3db4083e289a3e9f8373f6391" approximatedFunctionSampleId="P2" sampleCode="P2" sequenceNum="2" sampleTypeEnumId="AfstCalculatedPoint" sampleVectorId="AFV86977830f8b08a9aaa54d07b64d733"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="AFDfd22b3db4083e289a3e9f8373f6391" approximatedFunctionSampleId="P3" sampleCode="P3" sequenceNum="3" sampleTypeEnumId="AfstCalculatedPoint" sampleVectorId="AFVba28008c440220b8e4882d6a8249ed"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="AFD8e9263b76c2f41e8b14c149f3b384f" approximatedFunctionSampleId="P1" sampleCode="P1" sequenceNum="1" sampleTypeEnumId="AfstCalculatedPoint" sampleVectorId="AFVffc44d65f20a5372ac3d0c80f0e7ed" sampleMatrixId="LEG_T1"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="AFD8e9263b76c2f41e8b14c149f3b384f" approximatedFunctionSampleId="P2" sampleCode="P2" sequenceNum="2" sampleTypeEnumId="AfstCalculatedPoint" sampleVectorId="AFVe979d15f31f30db95dbf227aa7b2c0" sampleMatrixId="LEG_T2"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="AFD8e9263b76c2f41e8b14c149f3b384f" approximatedFunctionSampleId="P3" sampleCode="P3" sequenceNum="3" sampleTypeEnumId="AfstCalculatedPoint" sampleVectorId="AFV26107b3b7aa6a3d2a93969c10ec762" sampleMatrixId="LEG_T3"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="AFD96ac070e78aaf9687eecb0f142171c" approximatedFunctionSampleId="P1" sampleCode="P1" sequenceNum="1" sampleTypeEnumId="AfstSampledPoint" sampleVectorId="AFV694cab0bf41ca23c56ed81198d5977"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="AFD96ac070e78aaf9687eecb0f142171c" approximatedFunctionSampleId="P2" sampleCode="P2" sequenceNum="2" sampleTypeEnumId="AfstSampledPoint" sampleVectorId="AFVbf50b4bce0626ce4da22498e7f4a2d"/>
+</entity-facade-xml>

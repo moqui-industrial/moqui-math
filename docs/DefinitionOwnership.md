@@ -73,7 +73,23 @@ integrate samples, and the records they write.
 
 The entity `ApproximatedFunctionDerivative`, a derivative per sample, no longer exists.
 The framework does not drop its table, but no service can read it. If it has rows,
-convert them **before** installing this version:
+export them with the version that still has the entity (the derivative rows with their functions, samples,
+trajectory points, `MathModelData`, and the vectors, matrices and tensors with their components) and convert the file:
+
+```sh
+python3 -I scripts/convert_function_derivatives.py export.xml          # preview: a line per series, written or refused
+python3 -I scripts/convert_function_derivatives.py export.xml --kind AXIS_1=measured --kind AXIS_2=computed \
+    --seed converted.xml --report report.json --undo undo.sql
+```
+
+Load `converted.xml` in this version. The ids are computed from the old rows, so a second load changes nothing.
+`report.json` has every old row with its new sample or the reason why it was refused, and `undo.sql` removes exactly
+what `converted.xml` writes. Nothing deletes the old table. A series is refused whole, and the exit code is 1, when the
+rows do not say something: measured or computed (`--kind`), the order, one value per sample, increasing abscissas. A
+tensor of two axes or more is refused too, because a sample holds a vector or a matrix: it is never flattened. Components
+of a vector that is in a file only are not read.
+
+What the conversion does, for a series it refuses and you convert by hand:
 
 1. Group the rows by `approximatedFunctionId`, `derivativeOrder`, `purposeEnumId`, units and
    measurement method.
@@ -85,6 +101,7 @@ convert them **before** installing this version:
    `derivativeVectorId` as `sampleVectorId`, or `derivativeMatrixId` as `sampleMatrixId`. Add
    the abscissa as SampledFunctions.md says. Store the values of `derivativeTensorId` as one
    tensor for the whole series, in `sampleTensorId`.
+   The order is with respect to the original curve: a derivative of a derivative adds its own.
 4. Put the vectors of `errorVectorId` as the rows of one matrix, in `errorMatrixId` of the new
    function.
 

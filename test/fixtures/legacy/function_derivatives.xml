@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Rows as the version before 7187983 stored them (scripts/convert_function_derivatives.py) -->
+<entity-facade-xml type="seed">
+    <!-- A trajectory of two joints at times that are not equidistant, its speed with the error, one row stored twice -->
+    <moqui.math.ApproximatedFunction approximatedFunctionId="LEG_JOINTS" vectorSpaceEnumId="Eng2DEuclideanSpace" codomainTypeEnumId="AfctVector" dataStorageEnumId="AfdsPointTable" name="joints"/>
+    <moqui.math.ParametricPath approximatedFunctionId="LEG_JOINTS"/>
+    <moqui.math.Trajectory approximatedFunctionId="LEG_JOINTS"/>
+    <moqui.math.Vector vectorId="LEG_Q1" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_Q1_0" vectorId="LEG_Q1" dimensionIndex="0" realValue="0.0"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_Q1_1" vectorId="LEG_Q1" dimensionIndex="1" realValue="1.0"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_JOINTS" approximatedFunctionSampleId="P1" sampleCode="P1" sequenceNum="1" sampleVectorId="LEG_Q1"/>
+    <moqui.math.ParametricPathPoint approximatedFunctionId="LEG_JOINTS" approximatedFunctionSampleId="P1"/>
+    <moqui.math.TrajectoryPoint approximatedFunctionId="LEG_JOINTS" approximatedFunctionSampleId="P1" pointTimeOffsetMillis="0"/>
+    <moqui.math.Vector vectorId="LEG_V1" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_V1_0" vectorId="LEG_V1" dimensionIndex="0" realValue="0.0"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_V1_1" vectorId="LEG_V1" dimensionIndex="1" realValue="-1"/>
+    <moqui.math.Vector vectorId="LEG_E1" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_E1_0" vectorId="LEG_E1" dimensionIndex="0" realValue="0.001"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_E1_1" vectorId="LEG_E1" dimensionIndex="1" realValue="0"/>
+    <moqui.math.Vector vectorId="LEG_Q2" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_Q2_0" vectorId="LEG_Q2" dimensionIndex="0" realValue="0.010000000000000002"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_Q2_1" vectorId="LEG_Q2" dimensionIndex="1" realValue="0.9"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_JOINTS" approximatedFunctionSampleId="P2" sampleCode="P2" sequenceNum="2" sampleVectorId="LEG_Q2"/>
+    <moqui.math.ParametricPathPoint approximatedFunctionId="LEG_JOINTS" approximatedFunctionSampleId="P2"/>
+    <moqui.math.TrajectoryPoint approximatedFunctionId="LEG_JOINTS" approximatedFunctionSampleId="P2" pointTimeOffsetMillis="100"/>
+    <moqui.math.Vector vectorId="LEG_V2" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_V2_0" vectorId="LEG_V2" dimensionIndex="0" realValue="0.2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_V2_1" vectorId="LEG_V2" dimensionIndex="1" realValue="-1"/>
+    <moqui.math.Vector vectorId="LEG_E2" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_E2_0" vectorId="LEG_E2" dimensionIndex="0" realValue="0.002"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_E2_1" vectorId="LEG_E2" dimensionIndex="1" realValue="0"/>
+    <moqui.math.Vector vectorId="LEG_Q3" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_Q3_0" vectorId="LEG_Q3" dimensionIndex="0" realValue="0.09"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_Q3_1" vectorId="LEG_Q3" dimensionIndex="1" realValue="0.7"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_JOINTS" approximatedFunctionSampleId="P3" sampleCode="P3" sequenceNum="3" sampleVectorId="LEG_Q3"/>
+    <moqui.math.ParametricPathPoint approximatedFunctionId="LEG_JOINTS" approximatedFunctionSampleId="P3"/>
+    <moqui.math.TrajectoryPoint approximatedFunctionId="LEG_JOINTS" approximatedFunctionSampleId="P3" pointTimeOffsetMillis="300"/>
+    <moqui.math.Vector vectorId="LEG_V3" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_V3_0" vectorId="LEG_V3" dimensionIndex="0" realValue="0.6"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_V3_1" vectorId="LEG_V3" dimensionIndex="1" realValue="-1"/>
+    <moqui.math.Vector vectorId="LEG_E3" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_E3_0" vectorId="LEG_E3" dimensionIndex="0" realValue="0.003"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_E3_1" vectorId="LEG_E3" dimensionIndex="1" realValue="0"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_D3" approximatedFunctionId="LEG_JOINTS" approximatedFunctionSampleId="P3" derivativeOrder="1" derivativeVectorId="LEG_V3" errorVectorId="LEG_E3"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_D1" approximatedFunctionId="LEG_JOINTS" approximatedFunctionSampleId="P1" derivativeOrder="1" derivativeVectorId="LEG_V1" errorVectorId="LEG_E1"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_D2" approximatedFunctionId="LEG_JOINTS" approximatedFunctionSampleId="P2" derivativeOrder="1" derivativeVectorId="LEG_V2" errorVectorId="LEG_E2"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_D2B" approximatedFunctionId="LEG_JOINTS" approximatedFunctionSampleId="P2" derivativeOrder="1" derivativeVectorId="LEG_V2" errorVectorId="LEG_E2"/>
+    <moqui.math.MathModelDef mathModelDefId="LEG_DEF" modelName="LEG_DEF"/>
+    <moqui.math.MathModelData mathModelDataId="LEG_LINK" mathModelDefId="LEG_DEF" approximatedFunctionId="LEG_JOINTS" uomId="LEN_m" fromDate="2025-01-01 00:00:00"/>
+    <!-- A pose and its tangent: matrices, the abscissa in a vector of one -->
+    <moqui.math.ApproximatedFunction approximatedFunctionId="LEG_POSE" vectorSpaceEnumId="Eng2DEuclideanSpace" codomainTypeEnumId="AfctMatrix" dataStorageEnumId="AfdsPointTable"/>
+    <moqui.math.Matrix matrixId="LEG_M1" rows="2" cols="2" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_M1_0" matrixId="LEG_M1" rowIndex="0" colIndex="0" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_M1_1" matrixId="LEG_M1" rowIndex="0" colIndex="1" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_M1_2" matrixId="LEG_M1" rowIndex="1" colIndex="0" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_M1_3" matrixId="LEG_M1" rowIndex="1" colIndex="1" realValue="0"/>
+    <moqui.math.Vector vectorId="LEG_X1" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_X1_0" vectorId="LEG_X1" dimensionIndex="0" realValue="0"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_POSE" approximatedFunctionSampleId="P1" sampleCode="P1" sequenceNum="1" sampleVectorId="LEG_X1" sampleMatrixId="LEG_M1"/>
+    <moqui.math.Matrix matrixId="LEG_T1" rows="2" cols="2" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_T1_0" matrixId="LEG_T1" rowIndex="0" colIndex="0" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_T1_1" matrixId="LEG_T1" rowIndex="0" colIndex="1" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_T1_2" matrixId="LEG_T1" rowIndex="1" colIndex="0" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_T1_3" matrixId="LEG_T1" rowIndex="1" colIndex="1" realValue="0"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_DM1" approximatedFunctionId="LEG_POSE" approximatedFunctionSampleId="P1" derivativeOrder="1" derivativeMatrixId="LEG_T1" purposeEnumId="AfdpTangentMatrix"/>
+    <moqui.math.Matrix matrixId="LEG_M2" rows="2" cols="2" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_M2_0" matrixId="LEG_M2" rowIndex="0" colIndex="0" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_M2_1" matrixId="LEG_M2" rowIndex="0" colIndex="1" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_M2_2" matrixId="LEG_M2" rowIndex="1" colIndex="0" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_M2_3" matrixId="LEG_M2" rowIndex="1" colIndex="1" realValue="0"/>
+    <moqui.math.Vector vectorId="LEG_X2" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_X2_0" vectorId="LEG_X2" dimensionIndex="0" realValue="1"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_POSE" approximatedFunctionSampleId="P2" sampleCode="P2" sequenceNum="2" sampleVectorId="LEG_X2" sampleMatrixId="LEG_M2"/>
+    <moqui.math.Matrix matrixId="LEG_T2" rows="2" cols="2" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_T2_0" matrixId="LEG_T2" rowIndex="0" colIndex="0" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_T2_1" matrixId="LEG_T2" rowIndex="0" colIndex="1" realValue="2"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_T2_2" matrixId="LEG_T2" rowIndex="1" colIndex="0" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_T2_3" matrixId="LEG_T2" rowIndex="1" colIndex="1" realValue="0"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_DM2" approximatedFunctionId="LEG_POSE" approximatedFunctionSampleId="P2" derivativeOrder="1" derivativeMatrixId="LEG_T2" purposeEnumId="AfdpTangentMatrix"/>
+    <moqui.math.Matrix matrixId="LEG_M3" rows="2" cols="2" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_M3_0" matrixId="LEG_M3" rowIndex="0" colIndex="0" realValue="2"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_M3_1" matrixId="LEG_M3" rowIndex="0" colIndex="1" realValue="4"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_M3_2" matrixId="LEG_M3" rowIndex="1" colIndex="0" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_M3_3" matrixId="LEG_M3" rowIndex="1" colIndex="1" realValue="0"/>
+    <moqui.math.Vector vectorId="LEG_X3" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_X3_0" vectorId="LEG_X3" dimensionIndex="0" realValue="2"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_POSE" approximatedFunctionSampleId="P3" sampleCode="P3" sequenceNum="3" sampleVectorId="LEG_X3" sampleMatrixId="LEG_M3"/>
+    <moqui.math.Matrix matrixId="LEG_T3" rows="2" cols="2" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_T3_0" matrixId="LEG_T3" rowIndex="0" colIndex="0" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_T3_1" matrixId="LEG_T3" rowIndex="0" colIndex="1" realValue="4"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_T3_2" matrixId="LEG_T3" rowIndex="1" colIndex="0" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_T3_3" matrixId="LEG_T3" rowIndex="1" colIndex="1" realValue="0"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_DM3" approximatedFunctionId="LEG_POSE" approximatedFunctionSampleId="P3" derivativeOrder="1" derivativeMatrixId="LEG_T3" purposeEnumId="AfdpTangentMatrix"/>
+    <!-- A measured speed, already a derivative of LEG_JOINTS, with its second derivatives as tensors of one axis -->
+    <moqui.math.ApproximatedFunction approximatedFunctionId="LEG_SPEED" vectorSpaceEnumId="Eng2DEuclideanSpace" codomainTypeEnumId="AfctVector" dataStorageEnumId="AfdsPointTable" parentFunctionId="LEG_JOINTS" derivativeOrder="1" approximatedFunctionTypeEnumId="AftMeasuredDerivative"/>
+    <moqui.math.Vector vectorId="LEG_S1" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_S1_0" vectorId="LEG_S1" dimensionIndex="0" realValue="0"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_S1_1" vectorId="LEG_S1" dimensionIndex="1" realValue="0"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_SPEED" approximatedFunctionSampleId="P1" sampleCode="P1" sequenceNum="1" sampleVectorId="LEG_S1"/>
+    <moqui.math.Tensor tensorId="LEG_TS1" rank="1" shape="[1]"/>
+    <moqui.math.TensorElement tensorElementId="LEG_TS1_0" tensorId="LEG_TS1" linearIndex="0" realValue="8"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_DT1" approximatedFunctionId="LEG_SPEED" approximatedFunctionSampleId="P1" derivativeOrder="2" derivativeTensorId="LEG_TS1"/>
+    <moqui.math.Vector vectorId="LEG_S2" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_S2_0" vectorId="LEG_S2" dimensionIndex="0" realValue="1"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_S2_1" vectorId="LEG_S2" dimensionIndex="1" realValue="1"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_SPEED" approximatedFunctionSampleId="P2" sampleCode="P2" sequenceNum="2" sampleVectorId="LEG_S2"/>
+    <moqui.math.Tensor tensorId="LEG_TS2" rank="1" shape="[1]"/>
+    <moqui.math.TensorElement tensorElementId="LEG_TS2_0" tensorId="LEG_TS2" linearIndex="0" realValue="9"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_DT2" approximatedFunctionId="LEG_SPEED" approximatedFunctionSampleId="P2" derivativeOrder="2" derivativeTensorId="LEG_TS2"/>
+    <!-- What cannot be converted without asking: one series for each reason -->
+    <moqui.math.ApproximatedFunction approximatedFunctionId="LEG_WIDE" vectorSpaceEnumId="Eng2DEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable"/>
+    <moqui.math.Vector vectorId="LEG_WIDE_X" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_WIDE_X_0" vectorId="LEG_WIDE_X" dimensionIndex="0" realValue="0"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_WIDE_X_1" vectorId="LEG_WIDE_X" dimensionIndex="1" realValue="1"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_WIDE" approximatedFunctionSampleId="P1" sampleCode="P1" sequenceNum="1" sampleVectorId="LEG_WIDE_X"/>
+    <moqui.math.Vector vectorId="LEG_WIDE_A" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_WIDE_A_0" vectorId="LEG_WIDE_A" dimensionIndex="0" realValue="1"/>
+    <moqui.math.ApproximatedFunction approximatedFunctionId="LEG_BOTH" vectorSpaceEnumId="Eng2DEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable"/>
+    <moqui.math.Vector vectorId="LEG_BOTH_X" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_BOTH_X_0" vectorId="LEG_BOTH_X" dimensionIndex="0" realValue="0"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_BOTH_X_1" vectorId="LEG_BOTH_X" dimensionIndex="1" realValue="1"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_BOTH" approximatedFunctionSampleId="P1" sampleCode="P1" sequenceNum="1" sampleVectorId="LEG_BOTH_X"/>
+    <moqui.math.Vector vectorId="LEG_BOTH_A" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_BOTH_A_0" vectorId="LEG_BOTH_A" dimensionIndex="0" realValue="1"/>
+    <moqui.math.ApproximatedFunction approximatedFunctionId="LEG_TWO" vectorSpaceEnumId="Eng2DEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable"/>
+    <moqui.math.Vector vectorId="LEG_TWO_X" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_TWO_X_0" vectorId="LEG_TWO_X" dimensionIndex="0" realValue="0"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_TWO_X_1" vectorId="LEG_TWO_X" dimensionIndex="1" realValue="1"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_TWO" approximatedFunctionSampleId="P1" sampleCode="P1" sequenceNum="1" sampleVectorId="LEG_TWO_X"/>
+    <moqui.math.Vector vectorId="LEG_TWO_A" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_TWO_A_0" vectorId="LEG_TWO_A" dimensionIndex="0" realValue="1"/>
+    <moqui.math.ApproximatedFunction approximatedFunctionId="LEG_NO_ORDER" vectorSpaceEnumId="Eng2DEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable"/>
+    <moqui.math.Vector vectorId="LEG_NO_ORDER_X" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_NO_ORDER_X_0" vectorId="LEG_NO_ORDER_X" dimensionIndex="0" realValue="0"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_NO_ORDER_X_1" vectorId="LEG_NO_ORDER_X" dimensionIndex="1" realValue="1"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_NO_ORDER" approximatedFunctionSampleId="P1" sampleCode="P1" sequenceNum="1" sampleVectorId="LEG_NO_ORDER_X"/>
+    <moqui.math.Vector vectorId="LEG_NO_ORDER_A" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_NO_ORDER_A_0" vectorId="LEG_NO_ORDER_A" dimensionIndex="0" realValue="1"/>
+    <moqui.math.ApproximatedFunction approximatedFunctionId="LEG_COMPLEX" vectorSpaceEnumId="Eng2DEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable"/>
+    <moqui.math.Vector vectorId="LEG_COMPLEX_X" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_COMPLEX_X_0" vectorId="LEG_COMPLEX_X" dimensionIndex="0" realValue="0"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_COMPLEX_X_1" vectorId="LEG_COMPLEX_X" dimensionIndex="1" realValue="1"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_COMPLEX" approximatedFunctionSampleId="P1" sampleCode="P1" sequenceNum="1" sampleVectorId="LEG_COMPLEX_X"/>
+    <moqui.math.Vector vectorId="LEG_COMPLEX_A" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_COMPLEX_A_0" vectorId="LEG_COMPLEX_A" dimensionIndex="0" realValue="1"/>
+    <moqui.math.ApproximatedFunction approximatedFunctionId="LEG_GAP" vectorSpaceEnumId="Eng2DEuclideanSpace" codomainTypeEnumId="AfctScalar" dataStorageEnumId="AfdsPointTable"/>
+    <moqui.math.Vector vectorId="LEG_GAP_X" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_GAP_X_0" vectorId="LEG_GAP_X" dimensionIndex="0" realValue="0"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_GAP_X_1" vectorId="LEG_GAP_X" dimensionIndex="1" realValue="1"/>
+    <moqui.math.ApproximatedFunctionSample approximatedFunctionId="LEG_GAP" approximatedFunctionSampleId="P1" sampleCode="P1" sequenceNum="1" sampleVectorId="LEG_GAP_X"/>
+    <moqui.math.Vector vectorId="LEG_GAP_A" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_GAP_A_0" vectorId="LEG_GAP_A" dimensionIndex="0" realValue="1"/>
+    <moqui.math.Tensor tensorId="LEG_WIDE_T" rank="2" shape="[2,2]"/>
+    <moqui.math.TensorElement tensorElementId="LEG_WIDE_T0" tensorId="LEG_WIDE_T" linearIndex="0" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="LEG_WIDE_T1" tensorId="LEG_WIDE_T" linearIndex="1" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="LEG_WIDE_T2" tensorId="LEG_WIDE_T" linearIndex="2" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="LEG_WIDE_T3" tensorId="LEG_WIDE_T" linearIndex="3" realValue="3"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_WIDE_D" approximatedFunctionId="LEG_WIDE" approximatedFunctionSampleId="P1" derivativeOrder="1" derivativeTensorId="LEG_WIDE_T"/>
+    <moqui.math.Matrix matrixId="LEG_BOTH_M" rows="2" cols="2" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_BOTH_M_0" matrixId="LEG_BOTH_M" rowIndex="0" colIndex="0" realValue="1"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_BOTH_M_1" matrixId="LEG_BOTH_M" rowIndex="0" colIndex="1" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_BOTH_M_2" matrixId="LEG_BOTH_M" rowIndex="1" colIndex="0" realValue="0"/>
+    <moqui.math.MatrixComponent matrixComponentId="LEG_BOTH_M_3" matrixId="LEG_BOTH_M" rowIndex="1" colIndex="1" realValue="1"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_BOTH_D" approximatedFunctionId="LEG_BOTH" approximatedFunctionSampleId="P1" derivativeOrder="1" derivativeVectorId="LEG_BOTH_A" derivativeMatrixId="LEG_BOTH_M"/>
+    <moqui.math.Vector vectorId="LEG_TWO_B" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_TWO_B_0" vectorId="LEG_TWO_B" dimensionIndex="0" realValue="2"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_TWO_D1" approximatedFunctionId="LEG_TWO" approximatedFunctionSampleId="P1" derivativeOrder="1" derivativeVectorId="LEG_TWO_A"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_TWO_D2" approximatedFunctionId="LEG_TWO" approximatedFunctionSampleId="P1" derivativeOrder="1" derivativeVectorId="LEG_TWO_B"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_NO_ORDER_D" approximatedFunctionId="LEG_NO_ORDER" approximatedFunctionSampleId="P1" derivativeVectorId="LEG_NO_ORDER_A"/>
+    <moqui.math.Vector vectorId="LEG_COMPLEX_B" dimension="1"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_COMPLEX_B_0" vectorId="LEG_COMPLEX_B" dimensionIndex="0" realValue="1" imaginaryValue="2"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_COMPLEX_D" approximatedFunctionId="LEG_COMPLEX" approximatedFunctionSampleId="P1" derivativeOrder="1" derivativeVectorId="LEG_COMPLEX_B"/>
+    <moqui.math.Vector vectorId="LEG_GAP_B" dimension="2"/>
+    <moqui.math.VectorComponent vectorComponentId="LEG_GAP_B_1" vectorId="LEG_GAP_B" dimensionIndex="1" realValue="1"/>
+    <moqui.math.ApproximatedFunctionDerivative approximatedFunctionDerivativeId="LEG_GAP_D" approximatedFunctionId="LEG_GAP" approximatedFunctionSampleId="P1" derivativeOrder="1" derivativeVectorId="LEG_GAP_B"/>
+</entity-facade-xml>
