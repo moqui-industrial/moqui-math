@@ -5,8 +5,8 @@
     <service verb="define" noun="MathSourceParameters" type="interface">
         <description>Common .math source parameters: provide either text or location (never both).</description>
         <in-parameters>
-            <parameter name="text"><description>The .math source itself; its file name in messages is
-                &lt;inline&gt;.math.</description></parameter>
+            <parameter name="text" allow-html="any"><description>The .math source itself (its comparisons, such as
+                a &lt; 3, are no HTML); its file name in messages is &lt;inline&gt;.math.</description></parameter>
             <parameter name="location"><description>Where to read the .math source; a path is resolved under the
                 configured roots (moqui-math@data-root) and a path that leaves them is refused.</description></parameter>
         </in-parameters>

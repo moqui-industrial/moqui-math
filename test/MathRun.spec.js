@@ -373,3 +373,25 @@ feature("the inline limit changes the representation of a boolean result and pre
         tensor.dataTypeEnumId == "DtBool"
     }
 })
+
+// "<" before a name or a digit reads as the start of a tag to the check of service parameters: the source is no HTML
+feature("a text that compares with < is a source, not HTML, for every service that takes one", {
+    when() {
+        login("john.doe")
+        const text = "definition Below : LinearAlgebra, Analysis\n  let x ∈ ℝ^3\n  let b ∈ ℝ^3\n  m ≔ x <b\n  n ≔ (x < 2) ∧ (b > 1)\n\nmodel below ≔ Below solved by Reference\n"
+        const inputs = { x: [1, 2, 3], b: [2, 2, 2] }
+        const r = call("moqui.math.MathServices.run#MathModel", { text, inputs, outputs: ["m", "n"] })
+        const loaded = call("moqui.math.MathServices.load#Math", { text, persist: true, replace: true })
+        const stored = call("moqui.math.MathServices.run#MathModel", { mathModelId: "below", inputs, outputs: ["m", "n"] })
+        return { checked: call("moqui.math.MathServices.check#Math", { text }), loaded, r, stored,
+            xml: call("moqui.math.MathServices.translate#Math", { text }).xmlText }
+    },
+    then({ checked, loaded, r, stored, xml }) {
+        checked.valid
+        loaded.mathModelIds.includes("below")
+        xml.includes("TtTensorLt")
+        JSON.stringify(r.results.m) == "[1,0,0]"
+        JSON.stringify(r.results.n) == "[1,0,0]"
+        JSON.stringify(stored.results) == JSON.stringify(r.results)
+    }
+})
