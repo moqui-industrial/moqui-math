@@ -5,7 +5,8 @@
 The `mr-moqui` branch retains the mathematical entity model and seed identities
 from `main`. Entity definitions, relationships, indexes and SQL views remain XML;
 JavaScript is used for runtime expressions and regression specs, not a duplicate
-schema. No calculation engine or service implementation is added by this step.
+schema. This file describes that first step, which added no calculation engine or service; what came after is in
+[docs/Release.md](docs/Release.md), and the framework it needs in [README.md](README.md), *MR-Moqui runtime*.
 
 `MathViewEntities.xml` already contains the MR Moqui SQL adaptations for matrix
 and tensor projections. `ParametricPath.events` now joins on

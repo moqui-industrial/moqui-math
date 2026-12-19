@@ -590,12 +590,7 @@ mod tests {
 
     #[test]
     fn npy_and_safetensors_parity_with_groovy_math_fixtures() {
-        let gm = PathBuf::from(
-            "/home/igor/development/projects/moqui/moqui-industrial/groovy-math/src/test/resources/models",
-        );
-        if !gm.is_dir() {
-            return;
-        }
+        let gm = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/groovy-math");
         let neg_bytes = std::fs::read(gm.join("decoder_ops/ops/neg.npy")).unwrap();
         let neg = read_npy(&neg_bytes).unwrap();
         assert!(!neg.data.is_empty());

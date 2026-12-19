@@ -1,0 +1,54 @@
+% Inverse of wrist_forward. Supply a right-handed orthonormal frame [n o h].
+% Require a2 > 0 and a nonzero forearm. Each branch selector is +1 or -1.
+% Geometric solutions in degrees modulo 360, before joint limits or calibration.
+definition WristInverse "6R inverse kinematics" : Symbolic, Analysis
+  let a1, a2, a3, d1, d3, d4, d6 ∈ ℝ
+  let x, y, z, nx, ny, nz, ox, oy, oz, hx, hy, hz ∈ ℝ
+  let shoulder, elbow, wrist ∈ ℝ
+
+  let rad = 0.017453292519943295
+  px ≔ x − d6 hx
+  py ≔ y − d6 hy
+  vertical ≔ z − d6 hz − d1
+  radial ≔ px² + py² − d3²
+  reach ≔ shoulder √(maximum(0, radial))
+  base ≔ atan2(py, px) + atan2(d3, reach)
+
+  % Replace the offset forearm by its diagonal and recover the elbow angle.
+  horizontal ≔ reach − a1
+  length ≔ √(a3² + d4²)
+  cosine ≔ (horizontal² + vertical² − a2² − length²) / (2 a2 length)
+  delta ≔ elbow acos(maximum(−1, minimum(1, cosine)))
+  lift ≔ atan2(−horizontal, vertical) − atan2(length sin(delta), a2 + length cos(delta))
+  joint ≔ delta + atan2(d4, a3)
+  bend ≔ lift + joint
+
+  % Project the tool axis into the frame after joint 2.
+  along ≔ hx cos(base) + hy sin(base)
+  hu ≔ hz cos(bend) − along sin(bend)
+  hv ≔ hx sin(base) − hy cos(base)
+  hw ≔ along cos(bend) + hz sin(bend)
+  sine ≔ √(hu² + hv²)
+  tilt ≔ atan2(wrist sine, hw)
+  % At a wrist singularity fix roll to zero and recover the remaining spin.
+  roll ≔ where(sine > 0.000000000001, atan2(−wrist hv, −wrist hu), 0)
+  jx ≔ sin(roll) sin(bend) cos(base) + cos(roll) sin(base)
+  jy ≔ sin(roll) sin(bend) sin(base) − cos(roll) cos(base)
+  jz ≔ −sin(roll) cos(bend)
+  spin ≔ atan2(jx nx + jy ny + jz nz, jx ox + jy oy + jz oz)
+
+  % Discard angles if radial < 0 (mm²) or cosine outside [-1,1], allowing roundoff.
+  % radial = 0, cosine = ±1 or sine = 0 mark singular configurations.
+  q0 ≔ base / rad
+  q1 ≔ lift / rad
+  q2 ≔ joint / rad
+  q3 ≔ roll / rad
+  q4 ≔ tilt / rad
+  q5 ≔ spin / rad
+
+% Matches wrist_forward: q = (0, 0, 0, 0, 90, 0).
+model wrist_inverse ≔ WristInverse solved by Reference
+  where a1 = 100, a2 = 400, a3 = 50, d1 = 250, d3 = 30, d4 = 350, d6 = 100,
+        x = 450, y = −30, z = 600, nx = 1, ny = 0, nz = 0,
+        ox = 0, oy = −1, oz = 0, hx = 0, hy = 0, hz = −1,
+        shoulder = 1, elbow = −1, wrist = 1

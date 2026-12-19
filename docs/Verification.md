@@ -186,6 +186,7 @@ principal components (faer), prediction, metrics. The oracle is `learning.py`, n
 | Limits of the joints | The same | The flag of the oracle for each solution | PASS. Checked, not imposed: argmin takes no bounds here |
 | Singular places: wrist, elbow, shoulder | `robot.rs` `forward`, `the_inverse_at_singular_places` | Rank 5 of the Jacobian; the pose reached within 1e-10 | PASS by the trust region. Gauss–Newton can stop there with an error |
 | A place out of reach | `robot.rs` `a_place_out_of_reach` | The objective is at least the square of the distance that is missing | PASS |
+| The inverse in closed form: two axes in a plane, six with a spherical wrist, each of the eight solutions asked for by its shoulder, elbow and wrist | `robot_closed.rs`, `MathRobot.spec.js`, `test/fixtures/robot/{two_axes,wrist}_{forward,inverse}.math` | Two axes by hand; six by the product of the Denavit and Hartenberg matrices, `wrist.py`, numpy alone | PASS. Angles in degrees modulo a turn, before the limits of the joints. Not compared with a controller |
 
 ## The pipeline of the release
 

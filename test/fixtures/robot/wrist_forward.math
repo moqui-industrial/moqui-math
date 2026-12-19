@@ -1,0 +1,58 @@
+% Spherical wrist, standard DH as in CODESYS Kin_ArticulatedRobot_6DOF.
+% Joint inputs q0..q5 in degrees, zero calibration offsets. Lengths in mm.
+% Tool axes n, o, h are the columns of the rotation matrix in machine coordinates.
+definition WristForward "6R forward kinematics" : Symbolic, Analysis
+  let a1, a2, a3, d1, d3, d4, d6 ∈ ℝ
+  let q0, q1, q2, q3, q4, q5 ∈ ℝ
+
+  let rad = 0.017453292519943295
+  base ≔ rad q0
+  lift ≔ rad q1
+  bend ≔ rad (q1 + q2)
+  roll ≔ rad q3
+  tilt ≔ rad q4
+  spin ≔ rad q5
+
+  % Wrist centre in the rotating base plane. The tangential offset is -d3.
+  reach ≔ a1 − a2 sin(lift) − a3 sin(bend) + d4 cos(bend)
+  height ≔ d1 + a2 cos(lift) + a3 cos(bend) + d4 sin(bend)
+
+  % Columns u, v, w of the frame after joint 2. v = (vx, vy, 0).
+  ux ≔ −sin(bend) cos(base)
+  uy ≔ −sin(bend) sin(base)
+  uz ≔ cos(bend)
+  vx ≔ sin(base)
+  vy ≔ −cos(base)
+  wx ≔ cos(bend) cos(base)
+  wy ≔ cos(bend) sin(base)
+  wz ≔ sin(bend)
+
+  % Wrist rotation Rz(roll) Ry(-tilt) Rz(spin).
+  ix ≔ cos(roll) ux + sin(roll) vx
+  iy ≔ cos(roll) uy + sin(roll) vy
+  iz ≔ cos(roll) uz
+  jx ≔ −sin(roll) ux + cos(roll) vx
+  jy ≔ −sin(roll) uy + cos(roll) vy
+  jz ≔ −sin(roll) uz
+
+  hx ≔ cos(tilt) wx − sin(tilt) ix
+  hy ≔ cos(tilt) wy − sin(tilt) iy
+  hz ≔ cos(tilt) wz − sin(tilt) iz
+  kx ≔ cos(tilt) ix + sin(tilt) wx
+  ky ≔ cos(tilt) iy + sin(tilt) wy
+  kz ≔ cos(tilt) iz + sin(tilt) wz
+  nx ≔ cos(spin) kx + sin(spin) jx
+  ny ≔ cos(spin) ky + sin(spin) jy
+  nz ≔ cos(spin) kz + sin(spin) jz
+  ox ≔ cos(spin) jx − sin(spin) kx
+  oy ≔ cos(spin) jy − sin(spin) ky
+  oz ≔ cos(spin) jz − sin(spin) kz
+
+  x ≔ reach cos(base) + d3 sin(base) + d6 hx
+  y ≔ reach sin(base) − d3 cos(base) + d6 hy
+  z ≔ height + d6 hz
+
+% Tool points down at (450, -30, 600). Request x,y,z,nx,ny,nz,ox,oy,oz,hx,hy,hz.
+model wrist_forward ≔ WristForward solved by Reference
+  where a1 = 100, a2 = 400, a3 = 50, d1 = 250, d3 = 30, d4 = 350, d6 = 100,
+        q0 = 0, q1 = 0, q2 = 0, q3 = 0, q4 = 90, q5 = 0

@@ -492,10 +492,22 @@ For MR-Moqui, follow the Rust-runtime instructions below. For Java Moqui only:
 See [model migration notes](MIGRATION-STATUS.md) for the model scope and focused
 XML/JavaScript regression checks.
 
-On the `mr-moqui` branch this component supplies XML entity definitions and seed
-data for [MR-Moqui](https://github.com/moqui/mr-moqui). Install it under
-`mr-moqui/runtime/components/addon/moqui-math` and run the following commands from the
-framework root:
+On the `mr-moqui` branch this component supplies the entity definitions, the seed data and
+the engines that run a model, in Rust and compiled into the server.
+
+**It needs the framework of
+[moqui-industrial/mr-moqui](https://github.com/moqui-industrial/mr-moqui), branch
+`codex-workbench`.** That branch lets a component run scripts of its own file type, which
+`<script location="component://….math"/>` uses (`moqui_core::native::ScriptRunner`). With
+[moqui/mr-moqui](https://github.com/moqui/mr-moqui), which does not have it, this component
+does not compile.
+
+    git clone -b codex-workbench https://github.com/moqui-industrial/mr-moqui.git
+    cd mr-moqui
+    git clone -b mr-moqui https://github.com/moqui-industrial/moqui-math.git runtime/components/addon/moqui-math
+    ./moq build --release
+
+Then, from the framework root:
 
     ./moq load types=seed components=moqui-math
     ./moq test moqui-math --db fresh

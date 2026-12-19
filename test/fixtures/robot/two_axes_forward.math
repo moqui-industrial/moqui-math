@@ -1,0 +1,12 @@
+% Planar 2R arm. Link lengths a, b in metres, angles in radians.
+% Shoulder q measured counterclockwise from +x, elbow r relative to link a.
+definition PlanarForward "Planar 2R forward kinematics" : Symbolic, Analysis
+  let a, b ∈ ℝ₊, q, r ∈ ℝ
+
+  heading ≔ q + r
+  x ≔ a cos(q) + b cos(heading)
+  y ≔ a sin(q) + b sin(heading)
+
+% Right angle at the elbow: the tip is at (2, 1).
+model two_axes_forward ≔ PlanarForward solved by Reference
+  where a = 2, b = 1, q = 0, r = 1.5707963267948966

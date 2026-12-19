@@ -54,7 +54,7 @@ Work proceeds in the order A–F of that file, one commit per point, and closes 
   (`f : … implemented by "x.onnx" (Onnx)`, transformation type `TtOpaqueFunction`); `arrayChecksum` of
   `VectorContent`, `MatrixContent`, `TensorContent` widened from `text-short` to `text-medium`, filled and checked
   by the server before a run (T7.2), since the translator does not read the manifest; `manifestLocation` on the
-  same three entities (2e (4), Igor's choice), the manifest that verifies the file, so that `contentKey` keeps its
+  same three entities (2e (4)), the manifest that verifies the file, so that `contentKey` keeps its
   meaning in the schema: the tensor named in a container such as a `.safetensors` file.
 - **Seed additions (M1 style):** `EngNDEuclideanSpace`; `TtTensorCos`, `TtTensorSin`; `TtOpaqueFunction`;
   `UT_ANGULAR_VELOCITY`, `UT_KINEMATIC_VISCOSITY` with the units `ANGVEL_rad_s` (`rad/s`) and `KVISC_m2_s`

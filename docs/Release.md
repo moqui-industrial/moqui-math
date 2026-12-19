@@ -23,7 +23,7 @@ here run there.
 | M9 | What a run learned as the input of another model, checked (`{mathModelRunId, symbol}`); a split drawn from a seed |
 | M10 | Models proved, with no new operation: Poisson on a line and a square, an arm of six axes. Three libraries tried and not taken ([Providers.md](Providers.md)) |
 
-The diff is `git diff 7187983..` on the branch `math-language`.
+The diff is `git diff 7187983..` on the branch `mr-moqui`.
 
 **Schema.** One new entity, `MathModelConnection`; one new field, `MathModelRun.parentRunId`. No field was removed.
 

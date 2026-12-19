@@ -1,0 +1,19 @@
+% Position only, same frame and units as two_axes_forward.math. Require a,b > 0.
+% Use branch = 1 or -1 to choose the sign of the relative elbow angle.
+definition PlanarInverse "Planar 2R inverse kinematics" : Symbolic, Analysis
+  let a, b ∈ ℝ₊, x, y, branch ∈ ℝ
+
+  % Cosine rule. A target is reachable iff -1 ≤ c ≤ 1.
+  % Outside this range the angles describe a radial boundary pose only.
+  c ≔ (x² + y² − a² − b²) / (2 a b)
+  % Distance in metres from the target to the reachable annulus.
+  radius ≔ √(x² + y²)
+  inner ≔ maximum(a − b, b − a)
+  miss ≔ maximum(0, maximum(inner − radius, radius − a − b))
+  r ≔ branch acos(maximum(−1, minimum(1, c)))
+  q ≔ atan2(y, x) − atan2(b sin(r), a + b cos(r))
+
+% At full extension or folding the branches coincide modulo 2π.
+% At the origin with equal links q is arbitrary.
+model two_axes_inverse ≔ PlanarInverse solved by Reference
+  where a = 2, b = 1, x = 2, y = 1, branch = 1
