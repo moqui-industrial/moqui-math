@@ -85,3 +85,21 @@ feature("this version stores a definition without a model, its instance in anoth
         near(run.results["Λ"], [[0, 0], [0, 12.5]])
     }
 })
+
+feature("a training is recorded for the third process, which predicts with what it learned", {
+    when() {
+        const home = "component://moqui-math/test/fixtures/learning/learning"
+        const { given, columns: B, lambda } = JSON.parse(ec.resource.getLocationText(home + ".json", false))
+        call(S + "load#Math", { location: home + ".math", persist: true })
+        const N = given.y.map((_, i) => "n" + (i + 1)), g = given.g
+        const run = (mathModelId, inputs, outputs) => call(S + "run#MathModel", { mathModelId, inputs, outputs }).mathModelRunId
+        const scale = run("learn_scale", { N, B, X: given.X, g }, ["μ", "σ", "Z"]), Z = { mathModelRunId: scale }
+        const value = run("learn_value", { N, B, Z, y: given.y, g }, ["b", "w"])
+        const chance = run("learn_class", { N, B, Z, c: given.c, g, "λ": lambda }, ["w", "b"])
+        ec.resource.getLocationReference(EXCHANGE + "trained.json").putText(JSON.stringify({ scale, value, chance }))
+        return { scale, value, chance }
+    },
+    then({ scale, value, chance }) {
+        scale && value && chance
+    }
+})

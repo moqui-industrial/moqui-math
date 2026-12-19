@@ -4713,10 +4713,12 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtRandom" => self.params(ops, "RandomShape")?.iter().map(|n| n.max(0.0) as usize).collect(),
             _ => x.shape.clone(),
         };
+        // without `RandomShape`, a draw for each element of the parameters
+        let drawn = !out_shape.is_empty();
         for p in &parameters {
             let both = crate::tensor::broadcast_shape(&out_shape, &p.shape)
                 .map_err(|e| MathError::coded("E014", e, id))?;
-            if ttype == "TtRandom" && both != out_shape {
+            if ttype == "TtRandom" && drawn && both != out_shape {
                 return Err(shape(text!(
                     "a parameter of shape ${parameter} for draws of shape ${shape}",
                     parameter = format!("{:?}", p.shape),

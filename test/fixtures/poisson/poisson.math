@@ -1,0 +1,24 @@
+% −∇²u = f with u = 0 on the boundary, by differences on equal steps: a row of K for each node inside, which is h² times the
+% equation. Each definition has the f of a known u, and says how far the solution is from it.
+definition PoissonLine "−u″ = f on [0, 1]" : LinearAlgebra, Analysis
+  let V be a set                        % the nodes inside
+  let E ⊆ V × V                         % each node with itself and with its neighbours
+  let K ∈ ℝ^E                           % 2, and −1
+  let x ∈ ℝ^V
+  let h ∈ ℝ₊
+  f ≔ x ⊙ (3 + x) ⊙ exp(x)
+  u ≔ K \ (h² · f)
+  far ≔ max(|u − x ⊙ (1 − x) ⊙ exp(x)|)
+
+definition PoissonSquare "−∇²u = f on the unit square" : LinearAlgebra, Analysis
+  let V be a set
+  let E ⊆ V × V
+  let K ∈ ℝ^E                           % 4, and −1
+  let x, y ∈ ℝ^V
+  let h ∈ ℝ₊
+  f ≔ sin(π · x) ⊙ exp(y) ⊙ (π² · (y ⊙ (1 − y)) + y ⊙ (3 + y))
+  u ≔ K \ (h² · f)
+  far ≔ max(|u − sin(π · x) ⊙ y ⊙ (1 − y) ⊙ exp(y)|)
+
+model poisson_line ≔ PoissonLine solved by Faer
+model poisson_square ≔ PoissonSquare solved by Faer

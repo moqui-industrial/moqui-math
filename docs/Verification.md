@@ -1,6 +1,6 @@
 # Verification
 
-What each requirement of the plan M1–M8 is proved by. A row names the tests that prove it, what they compare, and what
+What each requirement of the plan M1–M10 is proved by. A row names the tests that prove it, what they compare, and what
 stays open. **PASS**: the tests named ran and passed. **OPEN**: not done yet. **BLOCKED** and **SKIP** say why. A test
 that did not run proves nothing.
 
@@ -159,7 +159,33 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | Reverse mode, many inputs and one output | `the_cost_of_forward_and_backward`, `a_gradient_of_many_variables_is_read_backward` | The forward walk | PASS. Used for `gradient`, `vjp` and `hessian`: 1 ms in place of 1 s at 3000 variables; the tape within `max-tensor-bytes` |
 | Rewriting the rule in symbols | — | — | SKIP: nothing computed here needs it |
 
-M9 and M10 are OPEN.
+## M9 · Learning
+
+`test/fixtures/learning/learning.math`: a split of the rows, standardization, linear regression (faer), logistic regression (argmin),
+principal components (faer), prediction, metrics. The oracle is `learning.py`, numpy alone, each step by another road.
+
+| Requirement | Proved by | Compared with | State and limit |
+| --- | --- | --- | --- |
+| Regression, classifier and principal components on faer and argmin | `MathLearning.spec.js` | Normal equations, Newton's method, singular values: 1e-11, 1e-8, 1e-11 | PASS |
+| A split that is the same at every run | `MathLearning.spec.js`, `probability.rs` `draws_for_each_element_of_the_parameters` | Itself; 700 of 1000 rows expected, within four standard deviations | PASS |
+| What was learned is apart from the algorithm: results of a run, not a `MathModelDefContent` | `MathLearning.spec.js` | The records | PASS |
+| Train, write, restart, predict | `rehearse_upgrade.py`, stages upgrade and restart | The oracle, in a process that trained nothing | PASS |
+| What does not fit is refused: other columns or another order, unit, type, shape, a changed model, a run that failed or stopped early, a changed file | `MathLearning.spec.js` | `E031`, and no run is recorded | PASS |
+| Metrics on rows kept out of the training | `MathLearning.spec.js` | R², error, accuracy and lost variance of the oracle, on the rows kept out and on the others | PASS |
+| SmartCore for trees and clusters | [Providers.md](Providers.md), *Libraries tried and not taken* | scikit-learn 1.9.0 | Tried, not taken |
+
+## M10 · Neighbours, meshes, robots
+
+| Requirement | Proved by | Compared with | State and limit |
+| --- | --- | --- | --- |
+| kiddo, parry | [Providers.md](Providers.md), *Libraries tried and not taken* | Exhaustive search | Tried, not taken |
+| Poisson on a line and on a square | `poisson.rs`, `test/fixtures/poisson/poisson.math` | A known solution at 8 to 256 and 8 to 64 steps: the error falls with the square of the step (order 2 within 0.05); one node by hand | PASS. Differences on equal steps; the caller gives the nodes and their pairs. Finite elements and volumes: not begun |
+| `cavity_flow.math` | `MathFromDb.spec.js`, [Release.md](Release.md) | — | A model that is translated and stored only: no engine runs it |
+| Six axes: forward, inverse, forward | `robot.rs`, `MathRobot.spec.js`, `test/fixtures/robot/six_axes.math` | Poses by Denavit and Hartenberg, the joints by the closed solution: `six_axes.py`, numpy alone | PASS |
+| More than one solution | `robot.rs` `every_solution_of_the_inverse` | All 28 joint vectors of five poses, each found from a start near it | PASS. Which one is found depends on the start |
+| Limits of the joints | The same | The flag of the oracle for each solution | PASS. Checked, not imposed: argmin takes no bounds here |
+| Singular places: wrist, elbow, shoulder | `robot.rs` `forward`, `the_inverse_at_singular_places` | Rank 5 of the Jacobian; the pose reached within 1e-10 | PASS by the trust region. Gauss–Newton can stop there with an error |
+| A place out of reach | `robot.rs` `a_place_out_of_reach` | The objective is at least the square of the distance that is missing | PASS |
 
 ## The pipeline of the release
 
@@ -207,3 +233,8 @@ transform, the singular values of the centred features, least squares.
 | A model with a mesh could not be replaced: its vectors were deleted before it | `MathFromDb.spec.js`, every text of the corpus stored, read back and replaced | Fixed: the order of the foreign keys |
 | The seed of `read#MathModel` wrote a `MathModel` before its `MathModelDef`: an empty database refused it | `math-ir` `a_seed_is_in_the_order_of_the_foreign_keys`, `MathPipeline.spec.js` | Fixed |
 | An array that is declared and then computed is linked to its definition twice, as an input and as an output | — | OPEN: no effect on a run |
+| `F_{wb} ≔ …` defined `F` for its own line only: later lines did not know `F` | `lib.rs` (math-lang) `free_indices_are_the_axes_of_the_result` | Fixed |
+| An element before parentheses, `g_n (a − b)`, was read as a call of a function `g_n` | The same | Fixed: a product, as the rule says |
+| A number declared in ℤ and then computed was recorded as a decimal | `engines.rs` `a_computed_number_keeps_its_type` | Fixed |
+| A title of a definition longer than 63 characters ends in an error of the database that names another record | — | OPEN |
+| Gauss–Newton on residuals that reach 0 goes on at the last digit up to its limit of iterations, when `ArgminTolCost` is the default 1e-20 | `six_axes.math` sets 1e-14 | OPEN: the default is for the squared cost, and Gauss–Newton compares the norm |

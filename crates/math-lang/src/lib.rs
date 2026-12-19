@@ -493,6 +493,8 @@ mod tests {
             ("pdist(A)", "dimension=\"6\""),
             ("2 · A", "rows=\"4\" cols=\"3\""),
             ("A · 2", "rows=\"4\" cols=\"3\""),
+            ("random(1; distribution = normal(A, 1))", "rows=\"4\" cols=\"3\""),
+            ("random(1; distribution = binomial(1, t))", "dimension=\"5\""),
         ];
         for (text, shape) in cases {
             let xml = one_definition(&format!(
@@ -521,6 +523,8 @@ mod tests {
             ("let F ∈ ℝ^{W×B}\n  F_{wb} ≔ Σ_{k∈K} P_{wk} G_{kb}", "D_F", "shape=\"[W,B]\""),
             ("s_w ≔ Σ_{k∈K} P_{wk}", "D_s", "shape=\"[W]\""),
             ("H_{wk} ≔ a_w P_{wk}", "D_H", "shape=\"[W,K]\""),
+            ("H_{wk} ≔ a_w P_{wk}\n  u ≔ H† a", "D_H", "shape=\"[W,K]\""),
+            ("H_w ≔ a_w (a_w + Σ_{k∈K} P_{wk} (P_{wk} − 1))", "D_H", "shape=\"[W]\""),
         ] {
             let xml = run(line).unwrap_or_else(|d| panic!("{line}: {d:?}")).xml;
             assert!(xml.contains(&format!("resultTensorId=\"{id}\"")), "{line}: {xml}");

@@ -209,6 +209,30 @@ fn a_run_is_played_again_whatever_the_order() {
     assert!(e.message.contains("the same numbers"), "{e:?}");
 }
 
+/// Without `shape`, a draw for each element of the parameters: a certain and an impossible event by hand, and for equal
+/// parameters the draws of the same `shape`.
+#[test]
+fn draws_for_each_element_of_the_parameters() {
+    let out = run_on(
+        "MmsmReference",
+        &model(&[
+            "a ≔ random(7; distribution = binomial(1, (1, 0, 1, 1, 0)))",
+            "b ≔ random(7; distribution = normal((0, 0, 0), 1), stream = 1)",
+            "m ≔ unsqueeze((0, 1000); dim = 2)",
+            "c ≔ random(7; distribution = normal(m, (1, 1, 1)), stream = 2)",
+            "d ≔ random(7; distribution = normal(0, 1), stream = 3)",
+        ]),
+    )
+    .unwrap();
+    assert_eq!(out.tensors["a"].data, [1.0, 0.0, 1.0, 1.0, 0.0]);
+    let alone = run_on("MmsmFaer", &model(&["b ≔ random(7; distribution = normal(0, 1), shape = 3, stream = 1)"])).unwrap();
+    assert_eq!(out.tensors["b"], alone.tensors["b"]);
+    assert!(out.tensors["d"].shape.is_empty());
+    let c = &out.tensors["c"];
+    assert_eq!(c.shape, [2, 3]);
+    assert!(c.data[..3].iter().all(|x| x.abs() < 10.0) && c.data[3..].iter().all(|x| (x - 1000.0).abs() < 10.0), "{c:?}");
+}
+
 /// A statistical check, apart from the exact ones: 40 000 draws of each distribution, by the distance of Kolmogorov
 /// between their frequencies and the `cdf`. Its limit 1.95 / √N is passed once in a thousand by true draws; the seed is
 /// fixed, so the answer is too.

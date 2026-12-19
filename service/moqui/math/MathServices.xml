@@ -93,7 +93,8 @@
                 where: a number, a list or a list of lists; for a set without members the list of its member names;
                 data by member name as a map ({"standard": 40}, one level per set); a map with location for a .npy
                 file under moqui-math@data-root; a map with approximatedFunctionId and part ("abscissas" or "values")
-                for the samples of a stored function. Never written to the model.</description></parameter>
+                for the samples of a stored function; a map with mathModelRunId and symbol for a result of an
+                earlier run, E031 when it does not fit (Language.md 11.8). Never written to the model.</description></parameter>
             <parameter name="outputs" type="List"><description>The symbols to return; empty for the model's default
                 outputs. The objective's value is returned too when the engine computes one. `chart:x` gives the chart of
                 `x` as a Vega-Lite v5 specification (docs/Usage.md, Charts).</description></parameter>

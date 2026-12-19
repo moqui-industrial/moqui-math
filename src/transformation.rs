@@ -73,6 +73,10 @@ pub fn run_transformation(
         )));
     }
     let mut inputs = read_inputs(ec, parameters, &conf)?;
+    for learned in crate::learned::named(parameters) {
+        let value = crate::learned::value(ec, &conf, &view, &inputs, &learned)?;
+        inputs.tensors.insert(learned.input, value);
+    }
     alone.check_symbols(&view, &inputs).map_err(failed)?;
     view.bind_inputs(&inputs).map_err(failed)?;
     let files =

@@ -430,3 +430,17 @@ Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterE
 
 Methods not in `<method-engine>` (`MmsmJax`, `MmsmJaxJit`, `MmsmOrTools`, `MmsmPetscTao`, `MmsmJena`, `MmsmFem`,
 `MmsmFdm`, …) fail with `no engine for <method>`.
+
+## Libraries tried and not taken (M9, M10)
+
+Each was tried in a program of its own, outside this component, on 2026-12-19. None is a dependency: nothing in the corpus or
+the fixtures needs one yet. The numbers are of the machine of these tests.
+
+| | SmartCore 0.9.1 (trees, clusters) | kiddo 6.4.0 (nearest neighbours) | parry3d-f64 0.31.1 (distances, collisions) |
+| --- | --- | --- | --- |
+| Licence, least Rust | Apache-2.0, 1.85 | MIT or Apache-2.0, 1.89 | Apache-2.0, none stated |
+| Native libraries | none | none without its default features | none |
+| Right? | After train, write, new process, read: the same classes. Held-out rows: forest 0.927, tree 0.874 (scikit-learn 1.9.0: 0.925, 0.871). k-means: the inertia of scikit-learn to 14 digits | The distances of an exhaustive search, to the last digit, for 5 to 100 000 points, on a grid with ties and on a plane | 20 000 pairs of turned boxes: within 3e-15 of an exhaustive search over edges and corners, the same answer on every contact; points and meshes within 3e-16 |
+| Faster? | No kernel here does this | 8 neighbours of 1000 points: 17 times at 1000 points, 150 at 10 000, 1400 at 100 000; slower at 5 | Boxes 7 times; a mesh of 200 triangles 11 times, of 80 000 170 times |
+| What speaks against | The wrong number of columns panics; columns in another order and values that are not numbers give an answer. A model is written as the private fields of the library, 0.9 MB for 50 trees: no data model could read it, and another version may not | The number of axes is fixed when it is compiled. Of points that are equally far, which one it gives is not said | A geometry of its own (shapes, poses), which the entities do not have |
+| When to take it | When trees are needed: with the nodes written as records (column, threshold, branches) and the checks of 11.8 of Language.md before it predicts | When a table of more than some 1000 points is searched: up to there `cdist` and `topk` do it | When a machine's shapes are in the entities |

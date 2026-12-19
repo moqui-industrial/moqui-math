@@ -24,10 +24,10 @@ pub(crate) const LOCATION: &str = moqui_core::service_location!(run_connected_ma
 
 /// A `MathModelConnection`: `input` of the model it is listed under is `symbol` of the model `source`.
 #[derive(Debug, Clone, PartialEq)]
-struct Connection {
-    input: String,
-    source: String,
-    symbol: String,
+pub(crate) struct Connection {
+    pub input: String,
+    pub source: String,
+    pub symbol: String,
 }
 
 /// The connections of each model, by `mathModelId`.
@@ -180,12 +180,22 @@ struct Planned {
     engine: String,
 }
 
-/// Why a connection does not hold (Language.md 11.7, point 1), or nothing.
-fn misfit(
+/// The problem of an input that has a value of its own, from the model, its files or samples.
+fn own_value(stored: &ModelView<'_>, input: &str) -> Option<Text> {
+    let own = crate::contents::symbols(stored.ir, &stored.model_id).contains(&input)
+        || crate::sampled::links(stored).iter().any(|l| l.0 == input)
+        || !stored.without_value(true).iter().any(|s| s.name == input);
+    own.then(|| text!("${symbol} has a value of its own in ${model}", symbol = input, model = &stored.model_id))
+}
+
+/// Why a symbol of one model cannot be the input of another (Language.md 11.7, point 1), or nothing. `over_a_value`: the
+/// input can have a value of its own.
+pub(crate) fn misfit(
     ec: &ExecutionContext,
     (reader, reads, stored): (&ModelView<'_>, &ModelView<'_>, &ModelView<'_>),
     engine: &str,
     c: &Connection,
+    over_a_value: bool,
 ) -> Option<Text> {
     let absent = |view: &ModelView<'_>, symbol: &str| {
         text!("the model ${model} has no symbol ${symbol}", model = &view.model_id, symbol)
@@ -201,12 +211,8 @@ fn misfit(
     if !matches!(input.kind, SymbolKind::Scalar | SymbolKind::Array) || is_result(reader, &c.input) {
         return Some(text!("${symbol} is not data of ${model}", symbol = &c.input, model = &reader.model_id));
     }
-    let filed = crate::contents::symbols(stored.ir, &stored.model_id).contains(&c.input.as_str());
-    if filed
-        || crate::sampled::links(stored).iter().any(|l| l.0 == c.input)
-        || !stored.without_value(true).iter().any(|s| s.name == c.input)
-    {
-        return Some(text!("${symbol} has a value of its own in ${model}", symbol = &c.input, model = &reader.model_id));
+    if let Some(problem) = own_value(stored, &c.input).filter(|_| !over_a_value) {
+        return Some(problem);
     }
     if !is_result(reads, &c.symbol) {
         return Some(text!("${symbol} is not a result of ${model}", symbol = &c.symbol, model = &reads.model_id));
@@ -288,7 +294,7 @@ fn planned(
                 true => Some(text!("the inputs give ${symbol} too: which one it takes is not said", symbol = &c.input)),
                 false => {
                     let views = (&given[id.as_str()], &given[c.source.as_str()], &stored[id.as_str()]);
-                    misfit(ec, views, &models[&c.source].engine, c)
+                    misfit(ec, views, &models[&c.source].engine, c, false)
                 }
             };
             if let Some(problem) = problem {
@@ -322,7 +328,7 @@ fn call_of(model: &str, inputs: &ValueMap, outputs: &[Value]) -> Parameters {
 }
 
 /// Whether what a model ended with can be read by another: an answer, not the place where a limit stopped it.
-fn is_complete(status: Option<&str>, has_objective: bool) -> bool {
+pub(crate) fn is_complete(status: Option<&str>, has_objective: bool) -> bool {
     match status {
         None | Some("Solved" | "Optimal" | "AllSolutions" | "Stopped") => true,
         // of a model with an objective it is a solution not proved to be the best

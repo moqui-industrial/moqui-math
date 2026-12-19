@@ -495,6 +495,8 @@ pub(crate) fn read_inputs(ec: &ExecutionContext, parameters: &Parameters, conf: 
                 }
                 inputs.tensors.insert(name.clone(), TensorData { imaginary: Some(im.data), ..re });
             }
+            // a value of an earlier run: learned::value reads it, for the model that it is given to
+            Value::Map(m) if m.contains_key("mathModelRunId") => {}
             // data on sets by member name: {"standard": 40} or {"machineA": {"standard": 2}} (Language.md 3.4)
             Value::Map(m) if !m.contains_key("location") => {
                 let mut entries = Vec::new();
@@ -556,7 +558,7 @@ fn npy_bytes(t: &TensorData) -> Vec<u8> {
     math_engines::tensor::write_npy(t)
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::Digest;
     let digest = sha2::Sha256::digest(bytes);
     digest.iter().map(|b| format!("{b:02x}")).collect()
@@ -867,6 +869,10 @@ pub(crate) fn run(
     }
     let parameters = &given;
     let mut inputs = read_inputs(ec, parameters, &conf)?;
+    for learned in crate::learned::named(parameters) {
+        let value = crate::learned::value(ec, &conf, &view, &inputs, &learned)?;
+        inputs.tensors.insert(learned.input, value);
+    }
     let parent_run_id = chained.as_ref().map(|c| c.parent_run_id.to_string());
     inputs.tensors.extend(chained.into_iter().flat_map(|c| c.connected));
     for (symbol, function, part) in crate::sampled::links(&view) {

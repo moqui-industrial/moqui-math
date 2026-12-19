@@ -1,0 +1,71 @@
+% Learning on records: what is learned is the result of a run, apart from the definitions that compute it, and the models that
+% predict take it from that run (Language.md 11.8). A row with g = 1 trains, one with g = 0 is kept out and measures.
+% No set has members here: the columns are named by B, so that a coefficient stays with its column.
+definition RowsThatTrain "Which rows train, drawn from a seed" : LinearAlgebra, Analysis
+  let N be a set
+  let seed ∈ ℤ
+  let part ∈ ℝ^N                        % the probability of each row to train
+  g ≔ random(seed; distribution = binomial(1, part))
+
+definition Standardized "Columns in standard deviations from the mean" : LinearAlgebra, Analysis
+  let N, B be sets
+  let X ∈ ℝ^{N×B}
+  let g ∈ ℝ^N
+  μ ≔ mean(X; dim = 1, weights = g)
+  σ ≔ √var(X; dim = 1, weights = g)
+  Z ≔ (X − μ) / σ
+
+definition LeastSquares "A linear regression" : LinearAlgebra, Analysis
+  let N, B be sets
+  let Z ∈ ℝ^{N×B}
+  let y, g ∈ ℝ^N
+  b ≔ mean(y; weights = g)
+  D_{nj} ≔ g_n Z_{nj}
+  t_n ≔ g_n (y_n − b)
+  w ≔ D† t
+
+definition Logistic "The probability of a class" : NonlinearProgram, Optimisation
+  let N, B be sets
+  let Z ∈ ℝ^{N×B}
+  let c, g ∈ ℝ^N                        % c is 1 in the class, 0 out of it
+  let λ ∈ ℝ₊                            % how much the coefficients cost
+  min_{w ∈ ℝ^B, b ∈ ℝ}  Σ_{n∈N} g_n (log(1 + e^{Σ_{j∈B} Z_{nj} w_j + b}) − c_n (Σ_{j∈B} Z_{nj} w_j + b)) + λ/2 Σ_{j∈B} w_j²
+
+definition Components "The two directions of largest variance" : LinearAlgebra, Analysis
+  let N, B be sets
+  let Z ∈ ℝ^{N×B}
+  let g ∈ ℝ^N
+  C ≔ cov(Z; dim = 1, weights = g)
+  Λ V ≔ eigh(C)
+  E ≔ flip(V; dims = (2))[:, 1:2]
+  P ≔ E Eᵀ                              % on the plane of the two: it does not depend on their signs
+
+definition Prediction "What the regression and the classifier say of new rows" : LinearAlgebra, Analysis
+  let M, B be sets
+  let X ∈ ℝ^{M×B}
+  let μ, σ, w, v ∈ ℝ^B
+  let b, a ∈ ℝ
+  Z ≔ (X − μ) / σ
+  value ≔ Z w + b
+  chance ≔ sigmoid(Z v + a)
+
+definition HeldOut "How well rows kept out of the training are predicted" : LinearAlgebra, Analysis
+  let N, B be sets
+  let g, y, c, value, chance ∈ ℝ^N
+  let Z ∈ ℝ^{N×B}
+  let P ∈ ℝ^{B×B}
+  h ≔ 1 − g
+  count ≔ sum(h)
+  rmse ≔ √(sum(h ⊙ (y − value) ⊙ (y − value)) / count)
+  r2 ≔ 1 − sum(h ⊙ (y − value) ⊙ (y − value)) / sum(h ⊙ (y − mean(y; weights = h)) ⊙ (y − mean(y; weights = h)))
+  accuracy ≔ sum(h ⊙ 𝟙(𝟙(chance > 0.5) = c)) / count
+  rest ≔ Z − Z P
+  lost ≔ sum(h ⊙ sum(rest ⊙ rest; dim = 2)) / sum(h ⊙ sum(Z ⊙ Z; dim = 2))
+
+model learn_rows ≔ RowsThatTrain
+model learn_scale ≔ Standardized
+model learn_value ≔ LeastSquares solved by Faer
+model learn_class ≔ Logistic solved by QuasiNewton
+model learn_plane ≔ Components solved by Faer
+model predict_rows ≔ Prediction
+model held_out ≔ HeldOut

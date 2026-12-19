@@ -1,0 +1,40 @@
+% An arm of six joints that turn: where the hand is for the joints (forward), and the joints for a place of the hand
+% (inverse). S_i is the matrix of the twist of a joint, its axis and the moment of a point of it, with every joint
+% at 0, and H the place of the hand there. A joint turned by q moves what follows it by e^{q S} = I + sin q S + (1 − cos q) S S.
+definition ArmForward "The place of the hand for the joints" : LinearAlgebra, Analysis
+  let I = [1 0 0 0; 0 1 0 0; 0 0 1 0; 0 0 0 1]
+  let S_1, S_2, S_3, S_4, S_5, S_6 ∈ ℝ^{4×4}
+  let H ∈ ℝ^{4×4}
+  let q, lower, upper ∈ ℝ^6
+  let G ∈ ℝ^{16×6}
+  A(q) ≔ I + sin(q[1]) · S_1 + (1 − cos(q[1])) · (S_1 S_1)
+  B(q) ≔ I + sin(q[2]) · S_2 + (1 − cos(q[2])) · (S_2 S_2)
+  C(q) ≔ I + sin(q[3]) · S_3 + (1 − cos(q[3])) · (S_3 S_3)
+  D(q) ≔ I + sin(q[4]) · S_4 + (1 − cos(q[4])) · (S_4 S_4)
+  E(q) ≔ I + sin(q[5]) · S_5 + (1 − cos(q[5])) · (S_5 S_5)
+  F(q) ≔ I + sin(q[6]) · S_6 + (1 − cos(q[6])) · (S_6 S_6)
+  P(q) ≔ A(q) B(q) C(q) D(q) E(q) F(q) H
+  T ≔ P(q)
+  J ≔ jacobian(P, q)
+  G ≔ reshape(J)
+  r ≔ rank(G; tol = 1e-9)                % below 6 the hand cannot move in every direction
+  inside ≔ min(𝟙((q ≥ lower) ∧ (q ≤ upper)))
+
+definition ArmInverse "The joints for a place of the hand" : NonlinearProgram, Optimisation
+  let I = [1 0 0 0; 0 1 0 0; 0 0 1 0; 0 0 0 1]
+  let S_1, S_2, S_3, S_4, S_5, S_6 ∈ ℝ^{4×4}
+  let H, T ∈ ℝ^{4×4}
+  let start ∈ ℝ^6                       % where the search begins: which of the solutions it finds depends on it
+  let t ∈ ℝ^6                           % the variable of the functions
+  A(t) ≔ I + sin(t[1]) · S_1 + (1 − cos(t[1])) · (S_1 S_1)
+  B(t) ≔ I + sin(t[2]) · S_2 + (1 − cos(t[2])) · (S_2 S_2)
+  C(t) ≔ I + sin(t[3]) · S_3 + (1 − cos(t[3])) · (S_3 S_3)
+  D(t) ≔ I + sin(t[4]) · S_4 + (1 − cos(t[4])) · (S_4 S_4)
+  E(t) ≔ I + sin(t[5]) · S_5 + (1 − cos(t[5])) · (S_5 S_5)
+  F(t) ≔ I + sin(t[6]) · S_6 + (1 − cos(t[6])) · (S_6 S_6)
+  P(t) ≔ A(t) B(t) C(t) D(t) E(t) F(t) H
+  min_{p ∈ ℝ^6}  ‖P(start + p) − T‖²
+
+model arm_forward ≔ ArmForward solved by Faer
+model arm_inverse ≔ ArmInverse solved by GaussNewton with ArgminTolCost = 1e-14
+model arm_inverse_near_singular ≔ ArmInverse solved by TrustRegion

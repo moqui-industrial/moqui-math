@@ -53,3 +53,24 @@ feature("after a restart connected models run from their records, on tables of t
         near(two, [0.5, 0.5])
     }
 })
+
+feature("after a restart a model predicts with what runs of the process before learned", {
+    when() {
+        ec.artifactExecution.disableAuthz()
+        login("john.doe")
+        const { given, expected, columns: B } = JSON.parse(ec.resource.getLocationText("component://moqui-math/test/fixtures/learning/learning.json", false))
+        const { scale, value, chance } = JSON.parse(ec.resource.getLocationText(EXCHANGE + "trained.json", false))
+        const from = (mathModelRunId, symbol) => ({ mathModelRunId, symbol })
+        const inputs = B => ({ M: given.new.map((_, i) => "m" + i), B, X: given.new, "μ": from(scale), "σ": from(scale),
+            w: from(value), b: from(value), v: from(chance, "w"), a: from(chance, "b") })
+        const predict = B => call(S + "run#MathModel", { mathModelId: "predict_rows", inputs: inputs(B), outputs: ["value", "chance"] }).results
+        return { said: predict(B), expected, turned: failure(() => predict(B.slice().reverse())) }
+    },
+    then({ said, expected, turned }) {
+        // numpy, test/fixtures/learning/learning.py
+        said.value.every((x, i) => Math.abs(x - expected.value[i]) < 1e-7)
+        said.chance.every((x, i) => Math.abs(x - expected.chance[i]) < 1e-7)
+        // the columns in another order are refused, not exchanged
+        String(turned).includes("E031")
+    }
+})

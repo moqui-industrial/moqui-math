@@ -1,9 +1,9 @@
-# Release M1–M8
+# Release M1–M10
 
 What this release has, how to install it and to go back, what ran to prove it, and what it does not do. The proof of each
 requirement is in [Verification.md](Verification.md).
 
-**State.** M1–M8 and the pipeline are done and proved on the engines of this process. The release is **not complete** on one
+**State.** M1–M10 and the pipeline are done and proved on the engines of this process. The release is **not complete** on one
 point: no test ran on a real worker (LibTorch, ONNX, HiGHS, SCIP), since the machine of these tests has none. Run
 `./moq test moqui-math` on a host with the worker ([Worker.md](Worker.md)) before relying on those engines: 12 features that are skipped
 here run there.
@@ -20,6 +20,8 @@ here run there.
 | M6 | Algorithms on `Graph` records: paths, components, flows, centrality |
 | M7 | Sparse systems, least squares, matrix functions |
 | M8 | Gradient, Jacobian, Hessian and their products with a vector |
+| M9 | What a run learned as the input of another model, checked (`{mathModelRunId, symbol}`); a split drawn from a seed |
+| M10 | Models proved, with no new operation: Poisson on a line and a square, an arm of six axes. Three libraries tried and not taken ([Providers.md](Providers.md)) |
 
 The diff is `git diff 7187983..` on the branch `math-language`.
 
@@ -65,4 +67,4 @@ Two changes in what a stored model means:
 - A graph does not feed a `MathModel` directly: its algorithms are services.
 - Connected models run one after the other, not two branches at once.
 - A sparse matrix solves systems (LU); it has no QR, Cholesky or eigenvalues of its own.
-- Training of neural networks and finite elements are not there: `cavity_flow.math` is a model that no engine runs.
+- Decision trees, clustering, training of neural networks, search of neighbours, collisions, finite elements and volumes are not there: `cavity_flow.math` is a model that no engine runs.

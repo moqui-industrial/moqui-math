@@ -2480,13 +2480,19 @@ impl<'a> Lowerer<'a> {
         match kind {
             Kind::Scalar => {
                 let code = self.local_id(name);
-                // the unit of its `let` stays the result's
-                let unit = self.d().syms.get(name).and_then(|s| s.uom.clone()).and_then(|uom| {
-                    let def = self.out.iter().rev().find(|r| r.entity == "moqui.math.ParameterDef" && r.id == id)?;
-                    let (_, uom_type) = def.attrs.iter().find(|(k, _)| k == "uomTypeEnumId")?;
-                    Some((uom, uom_type.clone()))
-                });
-                self.scalar_records(name, &id, &code, "PtNumberDecimal", purpose, None, None, unit, None);
+                // the unit and the type of its `let` stay the result's
+                let declared = self.d().syms.get(name).map(|s| s.uom.clone());
+                let mut kept = ("PtNumberDecimal", None);
+                if let Some(uom) = declared
+                    && let Some(def) = self.out.iter().rev().find(|r| r.entity == "moqui.math.ParameterDef" && r.id == id)
+                {
+                    let of = |field: &str| def.attrs.iter().find(|(k, _)| *k == field).map(|(_, v)| v.clone());
+                    if of("parameterTypeEnumId").as_deref() == Some("PtNumberInteger") {
+                        kept.0 = "PtNumberInteger";
+                    }
+                    kept.1 = uom.zip(of("uomTypeEnumId"));
+                }
+                self.scalar_records(name, &id, &code, kept.0, purpose, None, None, kept.1, None);
                 sym = self.d().syms.get(name).cloned().expect("scalar");
                 result = ("resultParameterId", id.clone());
             }
@@ -3886,7 +3892,8 @@ impl<'a> Lowerer<'a> {
                 };
                 let value = match self.d().syms.get(&self.subst(&full)) {
                     Some(s) => matches!(s.kind, Kind::Scalar | Kind::Vector | Kind::Matrix | Kind::Tensor),
-                    None => is_imaginary_unit(&full),
+                    // `g_n (a − b)`: an element times the parentheses
+                    None => is_imaginary_unit(&full) || self.index_notation(&full).is_some(),
                 };
                 value.then(|| ExprAst::Binary {
                     op: BinOp::Mul,
@@ -4625,9 +4632,11 @@ impl<'a> Lowerer<'a> {
 
     /// The shape of a function of a distribution: that of `x` with its parameters, or the one of the draws.
     fn distribution_shape(&self, ttype: &str, x: &[Dim], drawn: &[i64], parameters: &[&ExprAst]) -> Vec<Dim> {
-        if ttype == "TtRandom" {
+        if ttype == "TtRandom" && !drawn.is_empty() {
             return drawn.iter().map(|n| Dim::N(*n)).collect();
         }
+        // a seed is one number, whose shape is not the one of the draws
+        let x = if ttype == "TtRandom" { &[] } else { x };
         parameters.iter().fold(x.to_vec(), |shape, p| broadcast(&shape, &self.shape_of(p)))
     }
 
@@ -9151,7 +9160,7 @@ fn coord_pair(name: &str) -> Option<(String, String)> {
 
 /// `svd₄` -> (`svd`, Some(4)).
 /// The identifiers an expression uses.
-fn idents_of(e: &ExprAst, out: &mut Vec<String>) {
+pub(crate) fn idents_of(e: &ExprAst, out: &mut Vec<String>) {
     match e {
         ExprAst::Ident { name, .. } => out.push(name.clone()),
         ExprAst::Binary { left, right, .. } => {

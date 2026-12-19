@@ -186,6 +186,10 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                     if base != *s {
                         scope.symbols.insert(base, ty);
                     }
+                    // `F_{ij} ≔ …` with i and j on the right defines `F` too: the lowering says which of the two it is
+                    if let Some(base) = array_of_elements(s, expr) {
+                        scope.symbols.entry(base).or_insert(MathType::Unknown);
+                    }
                     return;
                 }
                 DefineLhs::Multi(names) => {
@@ -702,4 +706,19 @@ fn check_one_based_index(expr: &ExprAst, file: &str, diags: &mut Vec<Diagnostic>
             "index 0 is invalid: .math uses 1-based indexing",
         ));
     }
+}
+
+/// `F` of `F_{ij}` when `e` is written with the indices `i` and `j` (Language.md 5).
+fn array_of_elements(name: &str, e: &ExprAst) -> Option<String> {
+    let letters = |n: &str| -> Option<(String, Vec<char>)> {
+        let (base, suffix) = n.rsplit_once('_')?;
+        let letters: Vec<char> = suffix.chars().filter(|c| !matches!(c, '{' | '}' | ',')).collect();
+        (!base.is_empty() && !letters.is_empty() && letters.iter().all(char::is_ascii_alphabetic))
+            .then(|| (base.to_string(), letters))
+    };
+    let (base, indices) = letters(name)?;
+    let mut names = Vec::new();
+    crate::lower::idents_of(e, &mut names);
+    let used: Vec<char> = names.iter().filter_map(|n| letters(n)).flat_map(|(_, l)| l).collect();
+    indices.iter().all(|i| used.contains(i)).then_some(base)
 }

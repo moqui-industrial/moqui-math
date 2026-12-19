@@ -9,6 +9,7 @@ pub mod engines;
 #[cfg(feature = "graph")]
 mod graph;
 pub mod l10n;
+mod learned;
 pub mod path_guard;
 pub mod persist;
 mod results;

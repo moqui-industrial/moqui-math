@@ -5440,3 +5440,10 @@ fn a_computed_number_keeps_its_unit() {
     assert_eq!((unit("Load_t"), unit("Load_u")), (Some("WT_kg"), None));
     assert_eq!(ir.entities["moqui.math.ParameterDef"]["Load_t"]["uomTypeEnumId"], "UT_WEIGHT_MEASURE");
 }
+
+#[test]
+fn a_computed_number_keeps_its_type() {
+    let ir = ir_of("definition Count : LinearAlgebra, Analysis\n  let k, j ∈ ℤ\n  j ≔ k + 1\n  u ≔ k + 1\n\nmodel count ≔ Count\n");
+    let of = |id: &str| ir.entities["moqui.math.ParameterDef"][id]["parameterTypeEnumId"].as_str();
+    assert_eq!((of("Count_j"), of("Count_u")), ("PtNumberInteger", "PtNumberDecimal"));
+}

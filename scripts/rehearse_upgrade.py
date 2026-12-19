@@ -11,8 +11,9 @@ Processes of the server one after the other on the same database, with the specs
    (this script then converts the export with convert_function_derivatives.py)
 2. upgrade  `moqui load` of the seed of this version on the old tables, which adds the columns; then, in another process,
             the conversion is loaded, undone with undo.sql and loaded again; a definition alone, its instance and
-            models with data files are stored
-3. restart  a new process reads and runs by id what the second wrote: no source text exists anywhere
+            models with data files are stored; models are trained
+3. restart  a new process reads and runs by id what the second wrote: no source text exists anywhere;
+            it predicts with what the second learned
 
 Only the files of the component that the commit has are used for the old version; the binary is the one of today, so what is
 rehearsed is the schema, the records and the export, not the old engines. Nothing of the runtime of the tree is read

@@ -397,7 +397,7 @@ attributes, and comments, do not count).
   `minValue="0"`); the unit gives `parameterUomId` on the `Parameter` and its `uomTypeEnumId` on the definition
   (the `Uom` is found by abbreviation, superscripts read as digits: `m²/s` → `KVISC_m2_s`); `purposeEnumId` from
   the section (8.2). `let B = 2` is the same with `numericValue` on the definition's `Parameter`. A scalar
-  computed by `≔` (`ω_d ≔ …`) is the same pair, without bounds, with the unit of its `let` when it has one, and the transformation's `resultParameterId`.
+  computed by `≔` (`ω_d ≔ …`) is the same pair, without bounds, with the unit of its `let` when it has one and `PtNumberInteger` when that is `∈ ℤ`, and the transformation's `resultParameterId`.
 - **Set**: `let J = {a, b}` or `(a, b)` is an `EnumerationType` `<Def>_J` (`description` the symbol) and one
   `Enumeration` `<Def>_J_<item>` per member, with `enumCode` and `description` = the member and `sequenceNum` =
   its position from 1. `let J be a set` (`sets`, `an ordered set`) is the `EnumerationType` alone: the members
@@ -636,7 +636,7 @@ attributes, and comments, do not count).
   | `pdf(x; distribution = D, log = 0)` | `TtProbabilityDensity` (`DensityLog` 0) | the density at x, of a discrete distribution the probability of x; its logarithm with `log = 1` |
   | `cdf(x; distribution = D, upper = 0)` | `TtCumulativeProbability` (`CumulativeUpper` 0) | P(X ≤ x); with `upper = 1` P(X > x), computed by itself: 1 − P(X ≤ x) has no digits left in the upper tail |
   | `icdf(p; distribution = D, upper = 0)` | `TtInverseProbability` (`InverseUpper` 0) | the x with P(X ≤ x) = p, of a discrete distribution the least with P(X ≤ x) ≥ p; with `upper = 1` the x with P(X > x) = p (discrete: the least with P(X > x) ≤ p) |
-  | `random(s; distribution = D, shape = (n, …), stream = k)` | `TtRandom` (`TotStream`; `RandomShape`, one per axis) | an array of draws from the seed s; one number without `shape` |
+  | `random(s; distribution = D, shape = (n, …), stream = k)` | `TtRandom` (`TotStream`; `RandomShape`, one per axis) | an array of draws from the seed s; without `shape` one for each element of the parameters of D: one number for numbers |
 
   - **Distributions.** D is a name with its parameters in order, each an expression: the name is the
     `TotEnumValue` of `DistributionKind`, the parameters are operands `TotDistributionParameter`. A parameter is
@@ -662,6 +662,8 @@ attributes, and comments, do not count).
     are those of the crate `rand_distr` 0.5 in the row-major order of the array, and for `uniform` and
     `uniform_integer` the 53 high bits of each number. The seed and the stream are whole numbers from 0 to 2⁵³; the
     stream is 0 when left out. The run writes generator, versions, seeds and streams in its messages.
+  - **Training and held-out rows.** `g ≔ random(s; distribution = binomial(1, q))` with `q ∈ ℝ^N` is 1 for a row that trains
+    and 0 for one kept out, for any N, the same at every run. Given as `weights`, it leaves the others out.
   - **Streams.** Each `random` has a generator of its own, so its numbers do not depend on the other operations, nor
     on the order they run in. Two `random` of a run with one seed and one stream would be the same numbers: that is
     `E014`. Give each its `stream`, also the iterations of a block: `random(s; distribution = normal(0, 1),
@@ -1579,6 +1581,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E028` | Connected models that wait for one another, with the path | `E028 cycle of models: a → b → a` |
 | `E029` | A connected model that ended without a complete answer, so that the models after it did not run | `E029 the model dispatch ended as Infeasible: the models that read it did not run` |
 | `E030` | A block `∀` (8.7) that would give more records than `max-unrolled-records` | `E030 the block ∀ ℓ ∈ L with 1000000 members gives 12000000 records, beyond max-unrolled-records (1000000)` |
+| `E031` | An input `{mathModelRunId, symbol}` (11.8) that does not fit: no such run, a run that did not end well or with a complete answer, not one of its results, a model changed after the run, another unit or type, other members of a set or another order | `E031 inputs.w ← run 100012, w: the member 1 of B was load and is speed: the members are to be the same, in the same order` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed
@@ -1871,7 +1874,7 @@ with the `mathModelId` of the last model runs that model and every model it need
 2. The models run one after the other, each after those it reads, each once also when several read it. The `inputs` of
    the call are by `mathModelId`, then by symbol as for `run#MathModel`; the `outputs` are those of the last model.
    A set is given to each model that has it. The values go from one model to the next in memory, exactly as computed, and are
-   never the result of an earlier run.
+   never the result of an earlier run; a caller who wants one names it (11.8).
 3. A model gives its values on only when it ends with a **complete** answer: no status (an evaluation), `Solved`,
    `Optimal`, `AllSolutions`, `Stopped` (an ODE at its event), or `Satisfiable` for a model without an objective. An
    error stops the call with that error, and any other status (`Infeasible`, `IterationLimit`, `Feasible`, …) with
@@ -1882,3 +1885,31 @@ ran is a `MathModelRun` of its own, the last model too, with its results (of a m
 call's `results` has the run of each model by `mathModelId`, and its `parameters` the connections it used. The runs of
 a call that stopped stay: those that ended well with their results, the one that failed with its error; a model that
 did not run has no run. No transaction is open while an engine works, and two calls at once share nothing.
+
+### 11.8 A value of an earlier run as an input
+
+What a model learned is the result of a run, recorded apart from the definitions that compute it. Another model takes it
+from there, in the same process or after a restart: in the `inputs` of `run#MathModel`, of `run#Transformation` and of
+each model of `run#ConnectedMathModels`, an input can be
+
+```
+{ mathModelRunId: "…", symbol: "w" }
+```
+
+`symbol` is a result recorded by that run, and the input's own name when left out. The run is the one that computed the
+value: of `run#ConnectedMathModels` the run of the model (its `runs`), not that of the call. The value is the recorded
+one, digit for digit, from the components or from the file of the result. It wins over a value of the model, as every
+input does. What does not fit is `E031` before any computation, and it is never replaced by another run:
+
+- there is no such run, it did not end well, or it ended with a status that is not a complete answer (11.7, point 3);
+- the symbol is not one of its results, or its values are not there any more or differ from their checksum;
+- the model of the run was changed afterwards: what its symbols mean would not be known. Train again;
+- unit, type and sizes do not fit, as for a connection (11.7, point 1);
+- an axis of both is over a set with members, in the run and in this call, and they are not the same members in the same
+  order: a coefficient would go to another feature. When only one of the two has members, the sizes alone are checked.
+
+The run is not changed. The new run writes in its `parameters` which run each such input came from.
+
+A model is measured on rows that did not train it: draw the split (8.4, training and held-out rows), give it as the
+`weights` of the training and its complement to the model that measures. `test/fixtures/learning/learning.math` does
+this for a regression, a classifier and principal components.
