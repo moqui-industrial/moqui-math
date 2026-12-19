@@ -237,6 +237,11 @@ pub trait Elem: Clone + std::fmt::Debug {
         None
     }
 
+    /// The value as a complex number, when it is known.
+    fn complex(&self) -> Option<num_complex::Complex64> {
+        self.as_constant().map(|v| num_complex::Complex64::new(v, 0.0))
+    }
+
     /// |x|²
     fn squared_modulus(&self) -> Result<Self, Text> {
         self.mul(self)
@@ -1651,6 +1656,25 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtCorrelation",
     "TtHistogram",
     "TtTensorWindows",
+    // M5: signals (Language.md 8.4)
+    #[cfg(feature = "signal")]
+    "TtFourier",
+    #[cfg(feature = "signal")]
+    "TtInverseFourier",
+    #[cfg(feature = "signal")]
+    "TtRealFourier",
+    #[cfg(feature = "signal")]
+    "TtInverseRealFourier",
+    #[cfg(feature = "signal")]
+    "TtFrequencies",
+    #[cfg(feature = "signal")]
+    "TtTaper",
+    #[cfg(feature = "signal")]
+    "TtPowerSpectrum",
+    #[cfg(feature = "signal")]
+    "TtConvolution",
+    #[cfg(feature = "signal")]
+    "TtAutocorrelation",
     // M4: probability (Language.md 8.4)
     #[cfg(feature = "probability")]
     "TtProbabilityDensity",
@@ -3986,6 +4010,10 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 );
                 statistics::windows(&a, axis, length.max(0.0) as usize, step.max(0.0) as usize).map_err(shape)
             }
+            // M5: signals (Language.md 8.4)
+            #[cfg(feature = "signal")]
+            "TtFourier" | "TtInverseFourier" | "TtRealFourier" | "TtInverseRealFourier"
+            | "TtFrequencies" | "TtTaper" | "TtPowerSpectrum" | "TtConvolution" | "TtAutocorrelation" => self.signal(id, &ttype, &ops),
             // M4: probability (Language.md 8.4)
             #[cfg(feature = "probability")]
             "TtProbabilityDensity" | "TtCumulativeProbability" | "TtInverseProbability" | "TtRandom" => {
@@ -4334,6 +4362,101 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
 
     /// The same evaluation in `f64`, for what reads `reads`: `E013` when an unknown without a value is among them.
     /// The functions of a distribution, element by element, and the draws from it (Language.md 8.4, M4).
+    /// An operation on a signal sampled at equal steps (Language.md 8.4, M5).
+    #[cfg(feature = "signal")]
+    fn signal(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+        use crate::signal::{self, Norm, Segments};
+        let shape = |m: Text| MathError::coded("E014", m, id);
+        let missing = |role: &str| {
+            MathError::at(text!("${operation}: the operand ${role} is missing", operation = ttype, role), id)
+        };
+        // the right operand says its kind too: TotRightVector, TotRightTensor
+        let given = |role: &str| ops.iter().find(|o| o.role == role || role == "TotRight" && o.role.starts_with(role));
+        let chosen = ops.iter().find_map(|o| match &o.operand {
+            Operand::Enum(k) => Some(k.as_str()),
+            _ => None,
+        });
+        let x = self.operand(given("TotSingle").ok_or_else(|| missing("TotSingle"))?)?;
+        let uneven = |m: Text| {
+            MathError::coded(
+                "E026",
+                text!("Transformation ${id} (${operation}): ${problem}", id, operation = ttype, problem = @m),
+                id,
+            )
+        };
+        let whole = |v: f64| if v.fract() == 0.0 && v >= 0.0 { v as usize } else { 0 };
+        if ttype == "TtFrequencies" {
+            let step = signal::step(&x).map_err(uneven)?;
+            let n = self.param(ops, "FrequenciesLength")?.map_or(x.data.len(), whole);
+            return signal::frequencies(step, n).map_err(shape);
+        }
+        if ttype == "TtConvolution" {
+            let y = self.operand(given("TotRight").ok_or_else(|| missing("TotRight"))?)?;
+            return signal::convolve(&x, &y, chosen.unwrap_or("CmFull")).map_err(shape);
+        }
+        let axis = match ttype {
+            "TtPowerSpectrum" | "TtAutocorrelation" => 0,
+            _ => axis_at(self.setting(ops, "FourierDim", ttype, id)?, x.shape.len(), "FourierDim").map_err(shape)?,
+        };
+        // the abscissas, checked, give the step
+        let mut step = None;
+        if let Some(at) = given("TotAbscissas") {
+            let t = self.operand(at)?;
+            if x.shape.get(axis) != Some(&t.data.len()) {
+                return Err(shape(text!(
+                    "${count} abscissas for a signal of shape ${shape}",
+                    count = t.data.len(),
+                    shape = format!("{:?}", x.shape)
+                )));
+            }
+            step = Some(signal::step(&t).map_err(uneven)?);
+        }
+        let window = |name: &str, n: usize, periodic: bool| {
+            signal::window(name, n, periodic).ok_or_else(|| shape(text!("${window} is not a window", window = name)))
+        };
+        match ttype {
+            "TtAutocorrelation" => {
+                signal::autocorrelation(&x, whole(self.setting(ops, "AutocorrelationLags", ttype, id)?)).map_err(shape)
+            }
+            "TtTaper" => {
+                let periodic = self.setting(ops, "TaperPeriodic", ttype, id)? != 0.0;
+                let w = window(chosen.ok_or_else(|| missing("TotEnumValue"))?, x.shape[axis], periodic)?;
+                signal::taper(&x, axis, &w).map_err(shape)
+            }
+            "TtPowerSpectrum" => {
+                let step = match (step, given("TotStep")) {
+                    (Some(step), None) => step,
+                    (None, Some(o)) => match self.operand(o)?.data.as_slice() {
+                        [v] => v.as_constant().ok_or_else(|| shape(text!("a transform of expressions of the unknowns")))?,
+                        _ => return Err(shape(text!("the step between two samples is one number"))),
+                    },
+                    _ => return Err(shape(text!("a density of power takes the abscissas or the step, one of the two"))),
+                };
+                let how = Segments {
+                    length: self.param(ops, "SpectrumLength")?.map_or(x.data.len(), whole),
+                    overlap: whole(self.setting(ops, "SpectrumOverlap", ttype, id)?),
+                    detrend: self.setting(ops, "SpectrumDetrend", ttype, id)? != 0.0,
+                };
+                // the length is checked before the window is built
+                let w = window(chosen.unwrap_or("WkHann"), how.length.min(x.data.len()), true)?;
+                signal::power(&x, step, how, &w).map_err(shape)
+            }
+            _ => {
+                let norm = chosen.unwrap_or("FnBackward");
+                let norm = Norm::of(norm).ok_or_else(|| shape(text!("${norm} is not a normalization of a transform", norm)))?;
+                match ttype {
+                    "TtRealFourier" => signal::real_fourier(&x, axis, norm),
+                    "TtInverseRealFourier" => {
+                        let length = whole(self.setting(ops, "FourierLength", ttype, id)?);
+                        signal::inverse_real_fourier(&x, axis, length, norm)
+                    }
+                    _ => signal::fourier(&x, axis, ttype == "TtInverseFourier", norm),
+                }
+                .map_err(shape)
+            }
+        }
+    }
+
     #[cfg(feature = "probability")]
     fn probability(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
         use crate::probability::{Draws, Kind, Law};

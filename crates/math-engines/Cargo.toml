@@ -8,7 +8,7 @@ description = "Pure-Rust execution providers (Reference, faer, Clarabel, argmin,
 # One feature per in-process engine, all on by default: a build without one has no provider for it, and a model
 # of its method is the "not available" error of the run (docs/Providers.md). The Reference engine is always there.
 [features]
-default = ["faer", "clarabel", "argmin", "pumpkin", "diffsol", "probability"]
+default = ["faer", "clarabel", "argmin", "pumpkin", "diffsol", "probability", "signal"]
 faer = ["dep:faer"]
 clarabel = ["dep:clarabel"]
 argmin = ["dep:argmin", "dep:argmin-math", "dep:rand"]
@@ -16,6 +16,8 @@ pumpkin = ["dep:pumpkin-solver"]
 diffsol = ["dep:diffsol"]
 # distributions and random numbers of the shared evaluator (Language.md 8.4)
 probability = ["dep:statrs", "dep:rand_distr", "dep:rand_chacha"]
+# transforms of sampled signals of the shared evaluator (Language.md 8.4)
+signal = ["dep:rustfft"]
 
 [dependencies]
 argmin = { version = "0.10", optional = true }
@@ -33,6 +35,7 @@ rand = { version = "0.8", optional = true }
 # the numbers of a seed are theirs: another minor version may draw others (tests/probability.rs)
 rand_chacha = { version = "0.9", default-features = false, optional = true }
 rand_distr = { version = "0.5", default-features = false, features = ["std"], optional = true }
+rustfft = { version = "6.4", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 statrs = { version = "0.19", default-features = false, features = ["std"], optional = true }

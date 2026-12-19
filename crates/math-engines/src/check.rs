@@ -18,6 +18,8 @@ const CONDITION: Slot = &["TotCondition"];
 const ENUM_VALUE: Slot = &["TotEnumValue"];
 const SOURCE: Slot = &["TotSource"];
 const WEIGHTS: Slot = &["TotWeights"];
+const ABSCISSAS: Slot = &["TotAbscissas"];
+const STEP: Slot = &["TotStep"];
 const EDGES: Slot = &["TotEdges"];
 const DISTRIBUTION_PARAMETER: Slot = &["TotDistributionParameter"];
 const STREAM: Slot = &["TotStream"];
@@ -129,6 +131,14 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtTensorMoment" | "TtCovariance" | "TtCorrelation" => (&[SINGLE], &[WEIGHTS, PARAMETER]),
         "TtHistogram" => (&[SINGLE, EDGES], &[WEIGHTS, PARAMETER]),
         "TtTensorWindows" => (&[SINGLE], &[PARAMETER]),
+        // M5: signals (Language.md 8.4); the abscissas or the step of a density are checked by its value
+        "TtFourier" | "TtRealFourier" => (&[SINGLE], &[ABSCISSAS, ENUM_VALUE, PARAMETER]),
+        "TtInverseFourier" | "TtInverseRealFourier" => (&[SINGLE], &[ENUM_VALUE, PARAMETER]),
+        "TtTaper" => (&[SINGLE, ENUM_VALUE], &[PARAMETER]),
+        "TtFrequencies" => (&[SINGLE], &[PARAMETER]),
+        "TtPowerSpectrum" => (&[SINGLE], &[ABSCISSAS, STEP, ENUM_VALUE, PARAMETER]),
+        "TtConvolution" => (&[SINGLE, RIGHT], &[ENUM_VALUE]),
+        "TtAutocorrelation" => (&[SINGLE], &[ABSCISSAS, PARAMETER]),
         // M4: probability (Language.md 8.4)
         "TtProbabilityDensity" | "TtCumulativeProbability" | "TtInverseProbability" => {
             (&[SINGLE, ENUM_VALUE, DISTRIBUTION_PARAMETER], &[PARAMETER])

@@ -1,0 +1,14 @@
+M024 3:3 `irfft` needs `length`, as `irfft(X; length = 8)`
+M007 4:3 `irfft`: `length = 10` does not fit an axis of length 5
+M035 5:3 TtRealFourier takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
+M006 6:14 `norm` of `fft` is "backward", "forward" or "ortho"
+M024 7:3 `taper` needs `window`, as `taper(x; window = "hann")`
+M024 8:3 `psd` takes the abscissas of the samples or the step between two, one of them: `psd(x; at = t)`, `psd(x; step = Δ)`
+M007 9:3 `psd`: `at` is a vector with the abscissa of each of the 8 samples
+M007 10:3 `psd`: `overlap = 4` does not fit an axis of length 8
+M007 11:3 `psd` takes a vector, not an operand of shape (2, 8)
+M024 12:3 `convolve` takes two operands, as `convolve(a, b)`
+M007 13:3 `autocorr`: `lags = 8` does not fit an axis of length 8
+M007 14:3 `fft` takes an array, not an operand of shape ()
+M007 15:14 `dim = 2` is not an axis of the operand of `fft`: its 1 axes are 1 to 1, or −1 back from the last
+M007 16:3 `frequencies`: `length = 0` does not fit an axis of length 7

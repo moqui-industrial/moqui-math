@@ -37,6 +37,13 @@ computed in the complex algebra, the rest of the model in the real one with all 
 Any other engine, those of the worker too, refuses a model that holds a complex value (`E013`) before it computes: the
 trait's `complex()` is false unless the engine says otherwise.
 
+## Signals
+
+The feature `signal`, on by default, holds the operations on sampled signals (Language.md 8.4, "Signals";
+`crates/math-engines/src/signal.rs`). The transforms are RustFFT's 6.4 (MIT or Apache-2.0, Rust only, in the server already): N log N
+for every length, also a prime one. An `rfft` is the complex transform without the conjugates: the crate `realfft` would save half of
+the time and was left out. A convolution is the sum as written, N M products, never replaced by a transform in silence.
+
 ## Functions and their derivatives
 
 `TtFunctionValue` and `TtDerivative` (Language.md 8.11) are the model's, not an engine's: the evaluator that every
@@ -97,6 +104,7 @@ PyTorch's float32). A test checks that every parameter of the seed is read by th
 
 Operations:
 `TtTensorReal`, `TtTensorImag`, `TtTensorArg`, `TtTensorConj`, `TtMatrixAdjoint`,
+`TtFourier`, `TtInverseFourier`, `TtRealFourier`, `TtInverseRealFourier`, `TtFrequencies`, `TtTaper`, `TtPowerSpectrum`, `TtConvolution`, `TtAutocorrelation`,
 `TtWeightedMean`, `TtWeightedVar`, `TtTensorQuantile`, `TtTensorMoment`, `TtCovariance`, `TtCorrelation`, `TtHistogram`, `TtTensorWindows`,
 `TtProbabilityDensity`, `TtCumulativeProbability`, `TtInverseProbability`, `TtRandom`,
 `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
@@ -180,7 +188,7 @@ Hessian gives; Newton on e^, log and √; Gauss–Newton against numpy's least s
 exact data; particle swarm on Rastrigin's global minimum, the same point on a second run; Brent's ln 2).
 
 Operations:
-`TtWeightedMean`, `TtWeightedVar`, `TtTensorQuantile`, `TtTensorMoment`, `TtCovariance`, `TtCorrelation`, `TtHistogram`, `TtTensorWindows`,
+`TtWeightedMean`, `TtWeightedVar`, `TtTensorQuantile`, `TtTensorMoment`, `TtCovariance`, `TtCorrelation`, `TtHistogram`, `TtTensorWindows`, `TtConvolution`, `TtAutocorrelation`,
 `TtProbabilityDensity`, `TtCumulativeProbability`, `TtInverseProbability`, `TtRandom`,
 `TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`,
 `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`,
@@ -249,7 +257,7 @@ central difference of its closed form with each method; an event stopping at ln 
 against their closed forms with each method, beside a sensitivity, and cut at an event).
 
 Operations:
-`TtWeightedMean`, `TtWeightedVar`, `TtTensorQuantile`, `TtTensorMoment`, `TtCovariance`, `TtCorrelation`, `TtHistogram`, `TtTensorWindows`,
+`TtWeightedMean`, `TtWeightedVar`, `TtTensorQuantile`, `TtTensorMoment`, `TtCovariance`, `TtCorrelation`, `TtHistogram`, `TtTensorWindows`, `TtConvolution`, `TtAutocorrelation`,
 `TtProbabilityDensity`, `TtCumulativeProbability`, `TtInverseProbability`, `TtRandom`,
 `TtFunctionValue`, `TtDerivative`, `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`,
 `TtTensorNeg`, `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`,

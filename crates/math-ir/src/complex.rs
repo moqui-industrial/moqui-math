@@ -44,7 +44,19 @@ const COMPLEX: &[&str] = &[
     "TtTensorCumSum",
     "TtTensorWhere",
     "TtFunctionValue",
+    "TtFourier",
+    "TtInverseFourier",
+    "TtTaper",
+    "TtConvolution",
 ];
+
+/// The operations with a complex result whatever their operands.
+const ALWAYS: &[&str] = &["TtFourier", "TtInverseFourier", "TtRealFourier"];
+
+/// Whether operation `ty` gives complex numbers also from real ones: a transform.
+pub fn gives(ty: &str) -> bool {
+    ALWAYS.contains(&ty)
+}
 
 /// The operations of complex operands with a real result.
 const REAL: &[&str] = &[
@@ -57,6 +69,7 @@ const REAL: &[&str] = &[
     "TtTensorNe",
     "TtTensorIsNan",
     "TtTensorIsInf",
+    "TtInverseRealFourier",
 ];
 
 /// Whether the value of operation `ty` is complex, from its operands as (role, whether it is complex); `None` when it does
@@ -64,10 +77,10 @@ const REAL: &[&str] = &[
 pub fn value<'r>(ty: &str, operands: impl IntoIterator<Item = (&'r str, bool)>) -> Option<bool> {
     let operands: Vec<(&str, bool)> = operands.into_iter().collect();
     if !operands.iter().any(|(_, complex)| *complex) {
-        return Some(false);
+        return Some(gives(ty));
     }
     // a position, a condition and an argument are real
-    let data = |role: &str| !matches!(role, "TotIndex" | "TotCondition" | "TotVariable" | "TotArgument");
+    let data = |role: &str| !matches!(role, "TotIndex" | "TotCondition" | "TotVariable" | "TotArgument" | "TotAbscissas");
     if operands.iter().any(|(role, complex)| *complex && !data(role))
         // the value of a function at a point
         || ty == "TtFunctionValue" && operands.iter().any(|(role, _)| !data(role))
@@ -93,6 +106,12 @@ mod tests {
         assert_eq!(value("TtTensorAbs", [("TotSingle", true)]), Some(false));
         assert_eq!(value("TtTensorIndexSelect", [("TotSingle", true), ("TotIndex", false)]), Some(true));
         assert_eq!(value("TtTensorIndexSelect", [("TotSingle", false), ("TotIndex", true)]), None);
+        // a transform gives complex numbers from real ones; that of real numbers does not take complex ones
+        assert_eq!(value("TtFourier", [("TotSingle", false)]), Some(true));
+        assert_eq!(value("TtFourier", [("TotSingle", true), ("TotAbscissas", true)]), None);
+        assert_eq!(value("TtRealFourier", [("TotSingle", false)]), Some(true));
+        assert_eq!(value("TtRealFourier", [("TotSingle", true)]), None);
+        assert_eq!(value("TtInverseRealFourier", [("TotSingle", true)]), Some(false));
         // `w ≔ z` is the value of z; a function at a point is not taken yet
         assert_eq!(value("TtFunctionValue", [("TotSingle", true)]), Some(true));
         assert_eq!(value("TtFunctionValue", [("TotSingle", true), ("TotVariable", false)]), None);

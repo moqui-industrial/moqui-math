@@ -99,7 +99,19 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | An operation that takes real numbers only | `test/math/errors/complex`, `complex.rs` | `M035` at the translation, `E013` from records | PASS |
 | Protocol of the worker | `docs/Worker.md` | Real numbers only; a complex file is `BAD_INPUT` | Not extended: no engine there would compute them. The refusal of the file has no test |
 
-The signals of M5, M6 and M7 are OPEN.
+## M5 · Signals
+
+| Requirement | Proved by | Compared with | State and limit |
+| --- | --- | --- | --- |
+| `fft`, `ifft`, `rfft`, `irfft` for N = 7, 8, 17, three normalizations | `signals.rs` `transforms_windows_and_densities_are_those_of_numpy_and_scipy` | numpy 2.5.1 within 2e-14, on both engines | PASS |
+| The transform is its sum; impulse, constant, sine of a known frequency; inverse; Parseval | `signals.rs` `a_transform_is_its_sum` | The sum of N² products, N = 1, 2, 7, 8, 17, 97 | PASS |
+| Even and odd length | `signals.rs` `what_does_not_fit_is_an_error_of_the_run_too`, `test/math/errors/signals` | `irfft` always wants `length`; a size that does not fit is `M007`, `E014` | PASS |
+| Windows, density of power by segments, spectrogram | The first | scipy 1.18.0 `get_window`, `welch`; numpy for the spectrogram | PASS |
+| Convolution and autocorrelation | The first; `a_convolution_is_fitted` | numpy; a filter found again by least squares | PASS |
+| Samples at unequal steps | `signals.rs`, `MathSignals.spec.js` | `E026` until the model resamples them with `interp` | PASS. Only where the abscissas are given: a transform alone cannot know |
+| A stored model on signals of any length, from its seed | `MathSignals.spec.js` | By hand | PASS |
+
+M6 and M7 are OPEN.
 
 ## Found on the way
 

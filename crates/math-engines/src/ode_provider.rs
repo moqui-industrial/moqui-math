@@ -106,6 +106,10 @@ impl MathProvider for DiffsolProvider {
             "TtCorrelation",
             "TtHistogram",
             "TtTensorWindows",
+            #[cfg(feature = "signal")]
+            "TtConvolution",
+            #[cfg(feature = "signal")]
+            "TtAutocorrelation",
             #[cfg(feature = "probability")]
             "TtProbabilityDensity",
             #[cfg(feature = "probability")]

@@ -64,6 +64,9 @@ impl Elem for Complex64 {
     fn of_parts(re: f64, im: f64) -> Option<Self> {
         Some(Complex64::new(re, im))
     }
+    fn complex(&self) -> Option<Complex64> {
+        Some(*self)
+    }
     fn add(&self, o: &Self) -> Result<Self, Text> {
         Ok(self + o)
     }
@@ -147,12 +150,13 @@ impl Types {
         for id in view.topological(&roots)? {
             let operands: Vec<(&str, bool)> =
                 view.operands(&id).iter().map(|o| (o.role.as_str(), types.operand(view, o))).collect();
-            if !operands.iter().any(|(_, complex)| *complex) {
-                continue;
-            }
             let attrs = view.transformation(&id);
             let field = |f: &str| attrs.and_then(|a| a.get(f)).filter(|v| !v.is_empty());
             let ty = field("transformationTypeEnumId").cloned().unwrap_or_default();
+            // neither reads a complex number nor gives one, as a transform does
+            if !operands.iter().any(|(_, complex)| *complex) && !math_ir::complex::gives(&ty) {
+                continue;
+            }
             let refused = |m: Text| {
                 MathError::coded(
                     "E013",

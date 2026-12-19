@@ -21,6 +21,8 @@ pub mod model;
 pub mod ode_provider;
 #[cfg(feature = "probability")]
 pub mod probability;
+#[cfg(feature = "signal")]
+pub mod signal;
 pub mod problem;
 #[cfg(feature = "pumpkin")]
 pub mod pumpkin_provider;

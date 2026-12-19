@@ -193,6 +193,24 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtHistogram" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Windows parameters" enumId="PcTensorWindows" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorWindows" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Along the axis of a signal parameters" enumId="PcFourierAxis" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Fourier transform parameters" enumId="PcFourier" parentEnumId="PcFourierAxis"
+        enumTypeId="ParameterClass" relatedEnumId="TtFourier" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Inverse Fourier transform parameters" enumId="PcInverseFourier" parentEnumId="PcFourierAxis"
+        enumTypeId="ParameterClass" relatedEnumId="TtInverseFourier" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Fourier transform of a real signal parameters" enumId="PcRealFourier" parentEnumId="PcFourierAxis"
+        enumTypeId="ParameterClass" relatedEnumId="TtRealFourier" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Inverse Fourier transform to a real signal parameters" enumId="PcInverseRealFourier" parentEnumId="PcFourierAxis"
+        enumTypeId="ParameterClass" relatedEnumId="TtInverseRealFourier" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Window on a signal parameters" enumId="PcTaper" parentEnumId="PcFourierAxis"
+        enumTypeId="ParameterClass" relatedEnumId="TtTaper" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Frequencies of a transform parameters" enumId="PcFrequencies" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtFrequencies" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Density of power parameters" enumId="PcPowerSpectrum" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtPowerSpectrum" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Autocorrelation parameters" enumId="PcAutocorrelation" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtAutocorrelation" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Probability density parameters" enumId="PcProbabilityDensity" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtProbabilityDensity" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Cumulative probability parameters" enumId="PcCumulativeProbability" parentEnumId="PcOperation"
@@ -475,6 +493,38 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis of the windows"
         defaultValue="-1"
         description="Axis the windows run along, 0-based; negative counts from the last. torch.Tensor.unfold(dimension)."/>
+    <moqui.math.ParameterDef parameterDefId="FourierDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcFourierAxis"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis of the signal"
+        defaultValue="-1"
+        description="Axis of the samples, 0-based; negative counts from the last. numpy.fft.fft(axis)."/>
+    <moqui.math.ParameterDef parameterDefId="FourierLength" parameterTypeEnumId="PtNumberInteger" classEnumId="PcInverseRealFourier"
+        purposeEnumId="PpMlHyperparameter" parameterCode="length" parameterName="Samples of the signal"
+        isRequired="Y" minValue="1"
+        description="N of the signal: an even N and the odd one after it have transforms of the same length. numpy.fft.irfft(n)."/>
+    <moqui.math.ParameterDef parameterDefId="TaperPeriodic" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTaper"
+        purposeEnumId="PpMlHyperparameter" parameterCode="periodic" parameterName="Periodic window"
+        defaultValue="1" minValue="0" maxValue="1"
+        description="1: over N steps, for a spectrum; 0: symmetric over N - 1, for a filter. scipy.signal.get_window(fftbins)."/>
+    <moqui.math.ParameterDef parameterDefId="FrequenciesLength" parameterTypeEnumId="PtNumberInteger" classEnumId="PcFrequencies"
+        purposeEnumId="PpMlHyperparameter" parameterCode="length" parameterName="Samples of a segment"
+        minValue="1"
+        description="n of k / (n step); all the abscissas when left out. numpy.fft.rfftfreq(n)."/>
+    <moqui.math.ParameterDef parameterDefId="SpectrumLength" parameterTypeEnumId="PtNumberInteger" classEnumId="PcPowerSpectrum"
+        purposeEnumId="PpMlHyperparameter" parameterCode="length" parameterName="Samples of a segment"
+        minValue="1"
+        description="The whole signal when left out. scipy.signal.welch(nperseg)."/>
+    <moqui.math.ParameterDef parameterDefId="SpectrumOverlap" parameterTypeEnumId="PtNumberInteger" classEnumId="PcPowerSpectrum"
+        purposeEnumId="PpMlHyperparameter" parameterCode="overlap" parameterName="Samples shared by two segments"
+        defaultValue="0" minValue="0"
+        description="Of each segment, those also in the one before. scipy.signal.welch(noverlap)."/>
+    <moqui.math.ParameterDef parameterDefId="SpectrumDetrend" parameterTypeEnumId="PtNumberInteger" classEnumId="PcPowerSpectrum"
+        purposeEnumId="PpMlHyperparameter" parameterCode="detrend" parameterName="Mean taken away"
+        defaultValue="0" minValue="0" maxValue="1"
+        description="1: from each segment its mean. scipy.signal.welch(detrend='constant')."/>
+    <moqui.math.ParameterDef parameterDefId="AutocorrelationLags" parameterTypeEnumId="PtNumberInteger" classEnumId="PcAutocorrelation"
+        purposeEnumId="PpMlHyperparameter" parameterCode="lags" parameterName="Largest distance"
+        isRequired="Y" minValue="0"
+        description="K: the autocorrelation at the distances from 0 to K."/>
     <moqui.math.ParameterDef parameterDefId="DensityLog" parameterTypeEnumId="PtNumberInteger" classEnumId="PcProbabilityDensity"
         purposeEnumId="PpMlHyperparameter" parameterCode="log" parameterName="Logarithm of the density"
         defaultValue="0" minValue="0" maxValue="1"
@@ -1044,6 +1094,8 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Weight of each id of embedding_bag" enumId="TotPerSampleWeights" enumCode="per_sample_weights" optionValue="per_sample_weights" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Grid of the points where grid_sample reads, from -1 to 1" enumId="TotGrid" enumCode="grid" optionValue="grid" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Weights: how many times each observation of a statistic counts" enumId="TotWeights" enumCode="weights" optionValue="weights" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Abscissas of the samples of a signal, at equal steps" enumId="TotAbscissas" enumCode="at" optionValue="at" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Step between two samples of a signal" enumId="TotStep" enumCode="step" optionValue="step" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Edges of the intervals of a histogram, increasing" enumId="TotEdges" enumCode="edges" optionValue="edges" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Parameter of a distribution, in its order" enumId="TotDistributionParameter" enumCode="distributionParameter" optionValue="distributionParameter" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Stream of random numbers: one for each array drawn from a seed" enumId="TotStream" enumCode="stream" optionValue="stream" enumTypeId="TransformationOperandType"/>
@@ -1129,6 +1181,29 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtCorrelation" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Correlation matrix of the variables of a matrix of observations"/>
     <moqui.basic.Enumeration enumId="TtHistogram" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Weights of the elements between each edge and the next"/>
     <moqui.basic.Enumeration enumId="TtTensorWindows" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Windows of consecutive elements along one axis, their elements on a new last axis"/>
+    <!-- M5: signals sampled at equal steps (Language.md 8.4) -->
+    <moqui.basic.Enumeration enumId="TtFourier" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Discrete Fourier transform along one axis, complex"/>
+    <moqui.basic.Enumeration enumId="TtInverseFourier" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Inverse discrete Fourier transform along one axis, complex"/>
+    <moqui.basic.Enumeration enumId="TtRealFourier" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Discrete Fourier transform of a real signal, without the conjugates"/>
+    <moqui.basic.Enumeration enumId="TtInverseRealFourier" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="The real signal of a stated length whose transform is given"/>
+    <moqui.basic.Enumeration enumId="TtFrequencies" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Frequencies of the transform of a signal sampled at the abscissas"/>
+    <moqui.basic.Enumeration enumId="TtTaper" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="A signal times a window along one axis"/>
+    <moqui.basic.Enumeration enumId="TtPowerSpectrum" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="One-sided density of power of a real signal, mean of its segments (Welch)"/>
+    <moqui.basic.Enumeration enumId="TtConvolution" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Discrete convolution of two vectors"/>
+    <moqui.basic.Enumeration enumId="TtAutocorrelation" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Autocorrelation of a vector at the distances from 0 on"/>
+    <moqui.basic.EnumerationType enumTypeId="FourierNorm" description="Where the factor of a Fourier transform stands"/>
+    <moqui.basic.Enumeration enumId="FnBackward" enumCode="backward" enumTypeId="FourierNorm" description="1/N in the inverse"/>
+    <moqui.basic.Enumeration enumId="FnForward" enumCode="forward" enumTypeId="FourierNorm" description="1/N in the transform"/>
+    <moqui.basic.Enumeration enumId="FnOrtho" enumCode="ortho" enumTypeId="FourierNorm" description="1/√N in both"/>
+    <moqui.basic.EnumerationType enumTypeId="WindowKind" description="Window on a signal"/>
+    <moqui.basic.Enumeration enumId="WkBoxcar" enumCode="boxcar" enumTypeId="WindowKind" description="1 everywhere"/>
+    <moqui.basic.Enumeration enumId="WkHann" enumCode="hann" enumTypeId="WindowKind" description="0.5 - 0.5 cos"/>
+    <moqui.basic.Enumeration enumId="WkHamming" enumCode="hamming" enumTypeId="WindowKind" description="0.54 - 0.46 cos"/>
+    <moqui.basic.Enumeration enumId="WkBlackman" enumCode="blackman" enumTypeId="WindowKind" description="0.42 - 0.5 cos + 0.08 cos of twice the angle"/>
+    <moqui.basic.EnumerationType enumTypeId="ConvolutionMode" description="Elements of a convolution that are given"/>
+    <moqui.basic.Enumeration enumId="CmFull" enumCode="full" enumTypeId="ConvolutionMode" description="All, N + M - 1"/>
+    <moqui.basic.Enumeration enumId="CmSame" enumCode="same" enumTypeId="ConvolutionMode" description="The central ones, as many as the longer"/>
+    <moqui.basic.Enumeration enumId="CmValid" enumCode="valid" enumTypeId="ConvolutionMode" description="Those where the shorter lies in the longer"/>
     <moqui.basic.EnumerationType enumTypeId="QuantileMethod" description="Convention of a quantile"/>
     <moqui.basic.Enumeration enumId="QmLinear" enumCode="linear" enumTypeId="QuantileMethod" description="Position (N - 1) p, on a straight line"/>
     <moqui.basic.Enumeration enumId="QmHazen" enumCode="hazen" enumTypeId="QuantileMethod" description="Position N p - 1/2, on a straight line"/>

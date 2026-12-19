@@ -3872,7 +3872,7 @@ impl<'a> Lowerer<'a> {
         let mut unnamed: Vec<&CallArg> = data_args.iter().filter(|a| a.name.is_none()).collect();
         // `cdist(x, y; p = 2)`: its two operands in order, the second TotRight (2-bis e)
         let mut second_operand = None;
-        if ttype == "TtCdist" && unnamed.len() == 2 {
+        if matches!(ttype.as_str(), "TtCdist" | "TtConvolution") && unnamed.len() == 2 {
             second_operand = unnamed.pop();
         }
         // `interp(x, y, p)`, `integrate(x, y, a, b)`: the samples and what is asked of them, in order
@@ -3920,7 +3920,7 @@ impl<'a> Lowerer<'a> {
         }
         if let Some(y) = second_operand {
             args.push(("TotRight", Arg::Expr(&y.value)));
-        } else if ttype == "TtCdist" {
+        } else if matches!(ttype.as_str(), "TtCdist" | "TtConvolution") {
             self.error(codes::SECOND_DATA_ARGUMENT, text!("`${operation}` takes two operands, as `${operation}(a, b)`", operation = callee));
         }
         args.extend(sample_operands.iter().map(|(role, a)| (*role, Arg::Expr(&a.value))));
@@ -4188,8 +4188,9 @@ impl<'a> Lowerer<'a> {
         let spatial = self.spatial_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
         let sampled = self.sampling_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
         let statistic = self.statistic_function(callee, &ttype, &input_shape, &args, axis_args.0, self.diags.len() == diagnosed);
+        let signal = self.signal_function(callee, &ttype, &input_shape, &args, &values, self.diags.len() == diagnosed);
         let (mut v, idx) = self.op(id, parent, &ttype, args);
-        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(reshaped).or(indexed).or(spatial).or(sampled).or(statistic) {
+        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(signal).or(reshaped).or(indexed).or(spatial).or(sampled).or(statistic) {
             v.shape = shape;
         }
         (v, idx)
@@ -4419,6 +4420,55 @@ impl<'a> Lowerer<'a> {
             }
             _ => None,
         }
+    }
+
+    /// What an operation on a signal needs (`M024`, `M007`), and the shape of its result (Language.md 8.4, M5).
+    fn signal_function(
+        &mut self,
+        callee: &str,
+        ttype: &str,
+        shape: &[Dim],
+        args: &[(&str, Arg<'_>)],
+        values: &dyn Fn(&str) -> Vec<i64>,
+        check: bool,
+    ) -> Option<Vec<Dim>> {
+        let expr = |role: &str| {
+            args.iter().find_map(|(r, a)| match a {
+                Arg::Expr(e) if *r == role => Some(self.shape_of(e)),
+                _ => None,
+            })
+        };
+        let choice = args.iter().find_map(|(_, a)| match a {
+            Arg::Fixed(Val { opd: Opd::Enum(k), .. }) => Some(k.clone()),
+            _ => None,
+        });
+        let out = signal_rule(callee, ttype, shape, expr("TotRight").as_deref(), choice.as_deref(), values);
+        let (at, step) = (expr("TotAbscissas"), expr("TotStep"));
+        let axis = values("FourierDim").first().copied().unwrap_or(-1);
+        let axis = if axis < 0 { shape.len() as i64 + axis } else { axis } as usize;
+        let size = shape.get(axis).map_or(-1, Dim::size);
+        let problem = match (&out, &at) {
+            (Err(e), _) => Some(e.clone()),
+            (_, Some(t)) if t.len() != 1 || size >= 0 && t[0].size() >= 0 && t[0].size() != size => Some((
+                codes::INVALID_INDEX,
+                text!(
+                    "`${operation}`: `at` is a vector with the abscissa of each of the ${size} samples",
+                    operation = callee,
+                    size = shape.get(axis).map_or_else(|| "0".into(), Dim::label)
+                ),
+            )),
+            _ if ttype == "TtPowerSpectrum" && at.is_some() == step.is_some() => Some((
+                codes::SECOND_DATA_ARGUMENT,
+                text!("`psd` takes the abscissas of the samples or the step between two, one of them: `psd(x; at = t)`, `psd(x; step = Δ)`"),
+            )),
+            _ => None,
+        };
+        if let Some((code, message)) = problem
+            && check
+        {
+            self.error(code, message);
+        }
+        out.ok().flatten()
     }
 
     /// The shape of a function of a distribution: that of `x` with its parameters, or the one of the draws.
@@ -5520,8 +5570,8 @@ impl<'a> Lowerer<'a> {
             ExprAst::BigOp { body, .. } => self.is_complex_expr(body),
             ExprAst::Call { callee, data_args, .. } => {
                 let ty = self.vocab.transformation(callee).map_or("", |i| i.enum_id.as_str());
-                data_args.iter().any(|a| self.is_complex_expr(&a.value))
-                    && math_ir::complex::value(ty, [("TotSingle", true)]).unwrap_or(false)
+                let complex = data_args.iter().any(|a| self.is_complex_expr(&a.value));
+                math_ir::complex::value(ty, [("TotSingle", complex)]).unwrap_or(false)
             }
             _ => false,
         }
@@ -6138,6 +6188,10 @@ impl<'a> Lowerer<'a> {
                             "WindowsLength" => list("length"),
                             "WindowsStep" => list("step"),
                             "MomentOrder" => list("order"),
+                            "FourierDim" => list("dim").into_iter().map(|d| at(d, rank)).collect(),
+                            "FourierLength" | "FrequenciesLength" | "SpectrumLength" => list("length"),
+                            "SpectrumOverlap" => list("overlap"),
+                            "AutocorrelationLags" => list("lags"),
                             _ => Vec::new(),
                         }
                     };
@@ -6150,6 +6204,18 @@ impl<'a> Lowerer<'a> {
                             _ => Vec::new(),
                         };
                         return self.distribution_shape(&info.enum_id, &shape, &list("shape"), &parameters);
+                    }
+                    let second = data_args.get(1).map(|a| self.shape_of(&a.value));
+                    let mode = match role("mode") {
+                        Some(ExprAst::StringLit { value, .. }) => STRING_CHOICES
+                            .iter()
+                            .find(|(t, _, _)| *t == info.enum_id)
+                            .and_then(|(_, _, c)| c.iter().find(|(n, _)| n == value))
+                            .map(|(_, k)| *k),
+                        _ => None,
+                    };
+                    if let Ok(Some(out)) = signal_rule(callee, &info.enum_id, &shape, second.as_deref(), mode, &values) {
+                        return out;
                     }
                     let edges = role("edges").map(|e| self.shape_of(e));
                     if let Ok(Some(out)) = statistic_rule(callee, &info.enum_id, &shape, edges.as_deref(), &values) {
@@ -7648,6 +7714,115 @@ const DISTRIBUTIONS: &[(&str, &str, &[&str])] = &[
     ("uniform_integer", "DkUniformInteger", &["a", "b"]),
 ];
 
+/// The shape of an operation on a signal, or the code and message of what it misses (Language.md 8.4, M5).
+fn signal_rule(
+    callee: &str,
+    ttype: &str,
+    shape: &[Dim],
+    second: Option<&[Dim]>,
+    choice: Option<&str>,
+    values: &dyn Fn(&str) -> Vec<i64>,
+) -> Result<Option<Vec<Dim>>, (&'static str, Text)> {
+    const SIGNALS: [&str; 9] = [
+        "TtFourier",
+        "TtInverseFourier",
+        "TtRealFourier",
+        "TtInverseRealFourier",
+        "TtFrequencies",
+        "TtTaper",
+        "TtPowerSpectrum",
+        "TtConvolution",
+        "TtAutocorrelation",
+    ];
+    if !SIGNALS.contains(&ttype) {
+        return Ok(None);
+    }
+    let needs = |parameter: &str, example: &str| {
+        (
+            codes::SECOND_DATA_ARGUMENT,
+            text!("`${operation}` needs `${parameter}`, as `${example}`", operation = callee, parameter, example),
+        )
+    };
+    let one = |def: &str| values(def).first().copied();
+    // a size known only at the run stays so
+    let known = |n: i64, f: &dyn Fn(i64) -> i64| Dim::N(if n < 0 { -1 } else { f(n) });
+    let vector = matches!(ttype, "TtFrequencies" | "TtPowerSpectrum" | "TtConvolution" | "TtAutocorrelation");
+    if shape.is_empty() || vector && (shape.len() != 1 || second.is_some_and(|s| s.len() != 1)) {
+        let shown = format!("({})", shape.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
+        return Err((
+            codes::INVALID_INDEX,
+            match vector {
+                true => text!("`${operation}` takes a vector, not an operand of shape ${shape}", operation = callee, shape = shown),
+                false => text!("`${operation}` takes an array, not an operand of shape ${shape}", operation = callee, shape = shown),
+            },
+        ));
+    }
+    let d = one("FourierDim").unwrap_or(-1);
+    let axis = if vector { 0 } else { (if d < 0 { shape.len() as i64 + d } else { d }) as usize };
+    let Some(size) = shape.get(axis).map(Dim::size) else { return Ok(None) };
+    let along = |n: Dim| {
+        let mut out = shape.to_vec();
+        out[axis] = n;
+        Ok(Some(out))
+    };
+    let misfit = |what: &str, given: i64| {
+        Err((
+            codes::INVALID_INDEX,
+            text!(
+                "`${operation}`: `${parameter} = ${value}` does not fit an axis of length ${size}",
+                operation = callee,
+                parameter = what,
+                value = given,
+                size
+            ),
+        ))
+    };
+    match ttype {
+        "TtRealFourier" => along(known(size, &|n| n / 2 + 1)),
+        "TtInverseRealFourier" => {
+            let n = one("FourierLength").ok_or_else(|| needs("length", "irfft(X; length = 8)"))?;
+            if n < 1 || size >= 0 && size != n / 2 + 1 {
+                return misfit("length", n);
+            }
+            along(Dim::N(n))
+        }
+        "TtFrequencies" => match one("FrequenciesLength") {
+            Some(n) if n < 1 => misfit("length", n),
+            n => along(known(n.unwrap_or(size), &|n| n / 2 + 1)),
+        },
+        "TtTaper" if choice.is_none() => Err(needs("window", "taper(x; window = \"hann\")")),
+        "TtPowerSpectrum" => {
+            let (n, overlap) = (one("SpectrumLength").unwrap_or(size), one("SpectrumOverlap").unwrap_or(0));
+            if n == 0 || size >= 0 && n > size {
+                return misfit("length", n);
+            }
+            if overlap < 0 || n >= 0 && overlap >= n {
+                return misfit("overlap", overlap);
+            }
+            along(known(n, &|n| n / 2 + 1))
+        }
+        "TtConvolution" => {
+            let m = second.and_then(|s| s.first()).map_or(-1, Dim::size);
+            along(Dim::N(match (size, m) {
+                (n, m) if n < 0 || m < 0 => -1,
+                (n, m) => match choice {
+                    Some("CmSame") => n.max(m),
+                    Some("CmValid") => (n - m).abs() + 1,
+                    _ => n + m - 1,
+                },
+            }))
+        }
+        "TtAutocorrelation" => {
+            let k = one("AutocorrelationLags").ok_or_else(|| needs("lags", "autocorr(x; lags = 10)"))?;
+            if k < 0 || size >= 0 && k >= size {
+                return misfit("lags", k);
+            }
+            along(Dim::N(k + 1))
+        }
+        _ => Ok(Some(shape.to_vec())),
+    }
+}
+
 /// The shape of a statistic that is not a reduction, or the code and message of what it misses (Language.md 8.4, M4).
 fn statistic_rule(
     callee: &str,
@@ -8125,8 +8300,19 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
             ("inverted_cdf", "QmInvertedCdf"),
         ],
     ),
+    ("TtFourier", "norm", FOURIER_NORMS),
+    ("TtInverseFourier", "norm", FOURIER_NORMS),
+    ("TtRealFourier", "norm", FOURIER_NORMS),
+    ("TtInverseRealFourier", "norm", FOURIER_NORMS),
+    ("TtTaper", "window", WINDOWS),
+    ("TtPowerSpectrum", "window", WINDOWS),
+    ("TtConvolution", "mode", &[("full", "CmFull"), ("same", "CmSame"), ("valid", "CmValid")]),
     ("TtEmbeddingBag", "mode", &[("sum", "EbmSum"), ("mean", "EbmMean"), ("max", "EbmMax")]),
 ];
+
+const FOURIER_NORMS: &[(&str, &str)] = &[("backward", "FnBackward"), ("forward", "FnForward"), ("ortho", "FnOrtho")];
+const WINDOWS: &[(&str, &str)] =
+    &[("boxcar", "WkBoxcar"), ("hann", "WkHann"), ("hamming", "WkHamming"), ("blackman", "WkBlackman")];
 
 const LIST_PARAMETERS: &[&str] =
     &["shape", "repeats", "dims", "pad", "stride", "padding", "dilation", "kernel_size", "output_size", "size", "scale_factor"];

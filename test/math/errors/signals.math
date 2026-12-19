@@ -1,0 +1,17 @@
+definition Signals : LinearAlgebra, Analysis
+  let x ∈ ℝ^8,  t ∈ ℝ^7,  z ∈ ℂ^5,  A ∈ ℝ^{2×8},  s ∈ ℝ
+  a ≔ irfft(z)
+  b ≔ irfft(z; length = 10)
+  c ≔ rfft(z)
+  d ≔ fft(x; norm = "unit")
+  e ≔ taper(x)
+  f ≔ psd(x)
+  g ≔ psd(x; at = t)
+  h ≔ psd(x; step = 1, length = 4, overlap = 4)
+  i ≔ psd(A; step = 1)
+  j ≔ convolve(x)
+  k ≔ autocorr(x; lags = 8)
+  l ≔ fft(s)
+  m ≔ fft(x; dim = 2)
+  n ≔ frequencies(t; length = 0)
+  right ≔ irfft(rfft(A; dim = 2); length = 8) ⊙ A
