@@ -1,0 +1,73 @@
+<?xml version='1.0' encoding='utf-8'?>
+<entity-facade-xml type="seed">
+    <!-- Reference fixture for cstr_m83.math. Requires Moqui Math base seeds. No runtime results. -->
+    <moqui.math.MathModelDef mathModelDefId="CstrModes" modelName="CSTR open loop modes" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucInference" />
+    <moqui.math.Matrix matrixId="CstrModes_H" rows="3" cols="3" matrixTypeEnumId="MtDense" domainSpaceEnumId="Eng3DEuclideanSpace" codomainSpaceEnumId="Eng3DEuclideanSpace" symbol="H" purposeEnumId="MpInput" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_1" sequenceNum="1" dataTypeEnumId="MmdtMatrix" mathModelDefId="CstrModes" purposeEnumId="MmdpModelInputs" matrixId="CstrModes_H" />
+    <moqui.math.Matrix matrixId="CstrModes_A" rows="2" cols="2" matrixTypeEnumId="MtDense" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace" symbol="A" purposeEnumId="MpOutput" />
+    <moqui.math.Transformation transformationId="CstrModes_A" symbol="A" transformationTypeEnumId="TtBlockMatrixExtr" resultMatrixId="CstrModes_A" />
+    <moqui.math.TransformationOperand transformationId="CstrModes_A" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="CstrModes_H" />
+    <moqui.math.BlockMatrixExtraction transformationId="CstrModes_A" startRowBlock="0" endRowBlock="1" startColBlock="0" endColBlock="1" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_2" sequenceNum="2" dataTypeEnumId="MmdtTransformation" mathModelDefId="CstrModes" transformationId="CstrModes_A" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_3" sequenceNum="3" dataTypeEnumId="MmdtMatrix" mathModelDefId="CstrModes" purposeEnumId="MmdpModelOutputs" matrixId="CstrModes_A" />
+    <moqui.math.Matrix matrixId="CstrModes_B" rows="2" cols="1" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace" symbol="B" purposeEnumId="MpOutput" />
+    <moqui.math.Transformation transformationId="CstrModes_B" symbol="B" transformationTypeEnumId="TtBlockMatrixExtr" resultMatrixId="CstrModes_B" />
+    <moqui.math.TransformationOperand transformationId="CstrModes_B" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="CstrModes_H" />
+    <moqui.math.BlockMatrixExtraction transformationId="CstrModes_B" startRowBlock="0" endRowBlock="1" startColBlock="2" endColBlock="2" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_4" sequenceNum="4" dataTypeEnumId="MmdtTransformation" mathModelDefId="CstrModes" transformationId="CstrModes_B" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_5" sequenceNum="5" dataTypeEnumId="MmdtMatrix" mathModelDefId="CstrModes" purposeEnumId="MmdpModelOutputs" matrixId="CstrModes_B" />
+    <moqui.math.Matrix matrixId="CstrModes_C" rows="1" cols="2" matrixTypeEnumId="MtDense" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="C" purposeEnumId="MpOutput" />
+    <moqui.math.Transformation transformationId="CstrModes_C" symbol="C" transformationTypeEnumId="TtBlockMatrixExtr" resultMatrixId="CstrModes_C" />
+    <moqui.math.TransformationOperand transformationId="CstrModes_C" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="CstrModes_H" />
+    <moqui.math.BlockMatrixExtraction transformationId="CstrModes_C" startRowBlock="2" endRowBlock="2" startColBlock="0" endColBlock="1" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_6" sequenceNum="6" dataTypeEnumId="MmdtTransformation" mathModelDefId="CstrModes" transformationId="CstrModes_C" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_7" sequenceNum="7" dataTypeEnumId="MmdtMatrix" mathModelDefId="CstrModes" purposeEnumId="MmdpModelOutputs" matrixId="CstrModes_C" />
+    <moqui.math.Matrix matrixId="CstrModes_D" rows="1" cols="1" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="D" purposeEnumId="MpOutput" />
+    <moqui.math.Transformation transformationId="CstrModes_D" symbol="D" transformationTypeEnumId="TtBlockMatrixExtr" resultMatrixId="CstrModes_D" />
+    <moqui.math.TransformationOperand transformationId="CstrModes_D" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="CstrModes_H" />
+    <moqui.math.BlockMatrixExtraction transformationId="CstrModes_D" startRowBlock="2" endRowBlock="2" startColBlock="2" endColBlock="2" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_8" sequenceNum="8" dataTypeEnumId="MmdtTransformation" mathModelDefId="CstrModes" transformationId="CstrModes_D" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_9" sequenceNum="9" dataTypeEnumId="MmdtMatrix" mathModelDefId="CstrModes" purposeEnumId="MmdpModelOutputs" matrixId="CstrModes_D" />
+    <moqui.math.Matrix matrixId="CstrModes_Z" rows="1" cols="1" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="Z" purposeEnumId="MpOutput" />
+    <moqui.math.Transformation transformationId="CstrModes_Z" symbol="Z" transformationTypeEnumId="TtBlockMatrixExtr" resultMatrixId="CstrModes_Z" />
+    <moqui.math.TransformationOperand transformationId="CstrModes_Z" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="CstrModes_H" />
+    <moqui.math.BlockMatrixExtraction transformationId="CstrModes_Z" startRowBlock="0" endRowBlock="0" startColBlock="0" endColBlock="0" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_10" sequenceNum="10" dataTypeEnumId="MmdtTransformation" mathModelDefId="CstrModes" transformationId="CstrModes_Z" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_11" sequenceNum="11" dataTypeEnumId="MmdtMatrix" mathModelDefId="CstrModes" purposeEnumId="MmdpModelOutputs" matrixId="CstrModes_Z" />
+    <moqui.math.Matrix matrixId="CstrModes_Q" rows="1" cols="1" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="Q" purposeEnumId="MpOutput" />
+    <moqui.math.Transformation transformationId="CstrModes_Q" symbol="Q" transformationTypeEnumId="TtBlockMatrixExtr" resultMatrixId="CstrModes_Q" />
+    <moqui.math.TransformationOperand transformationId="CstrModes_Q" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="CstrModes_H" />
+    <moqui.math.BlockMatrixExtraction transformationId="CstrModes_Q" startRowBlock="1" endRowBlock="1" startColBlock="2" endColBlock="2" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_12" sequenceNum="12" dataTypeEnumId="MmdtTransformation" mathModelDefId="CstrModes" transformationId="CstrModes_Q" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_13" sequenceNum="13" dataTypeEnumId="MmdtMatrix" mathModelDefId="CstrModes" purposeEnumId="MmdpModelOutputs" matrixId="CstrModes_Q" />
+    <moqui.math.Tensor tensorId="CstrModes_P" symbol="P" rank="1" shape="[2]" dataTypeEnumId="DtComplex128" />
+    <moqui.math.TensorAxis tensorId="CstrModes_P" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+    <moqui.math.Transformation transformationId="CstrModes_P" symbol="P" transformationTypeEnumId="TtEigenvalues" resultTensorId="CstrModes_P" />
+    <moqui.math.TransformationOperand transformationId="CstrModes_P" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="CstrModes_A" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_14" sequenceNum="14" dataTypeEnumId="MmdtTransformation" mathModelDefId="CstrModes" transformationId="CstrModes_P" />
+    <moqui.math.MathModelData mathModelDataId="CstrModes_DefData_15" sequenceNum="15" dataTypeEnumId="MmdtTensor" mathModelDefId="CstrModes" purposeEnumId="MmdpModelOutputs" tensorId="CstrModes_P" />
+    <moqui.math.MathModel mathModelId="cstr100" mathModelDefId="CstrModes" solvingMethodEnumId="MmsmFaer" />
+    <moqui.math.Matrix matrixId="cstr100_H" rows="3" cols="3" matrixTypeEnumId="MtDense" domainSpaceEnumId="Eng3DEuclideanSpace" codomainSpaceEnumId="Eng3DEuclideanSpace" parentMatrixId="CstrModes_H" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr100_H_0_0" matrixId="cstr100_H" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="-7.9909" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr100_H_0_1" matrixId="cstr100_H" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="-0.013674" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr100_H_0_2" matrixId="cstr100_H" rowIndex="0" colIndex="2" componentTypeEnumId="MctCanonical" realValue="0" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr100_H_1_0" matrixId="cstr100_H" rowIndex="1" colIndex="0" componentTypeEnumId="MctCanonical" realValue="2922.9" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr100_H_1_1" matrixId="cstr100_H" rowIndex="1" colIndex="1" componentTypeEnumId="MctCanonical" realValue="4.5564" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr100_H_1_2" matrixId="cstr100_H" rowIndex="1" colIndex="2" componentTypeEnumId="MctCanonical" realValue="1.4582" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr100_H_2_0" matrixId="cstr100_H" rowIndex="2" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr100_H_2_1" matrixId="cstr100_H" rowIndex="2" colIndex="1" componentTypeEnumId="MctCanonical" realValue="1" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr100_H_2_2" matrixId="cstr100_H" rowIndex="2" colIndex="2" componentTypeEnumId="MctCanonical" realValue="0" />
+    <moqui.math.MathModelData mathModelDataId="cstr100_Data_1" sequenceNum="1" dataTypeEnumId="MmdtMatrix" mathModelId="cstr100" purposeEnumId="MmdpModelParams" matrixId="cstr100_H" />
+    <moqui.math.MathModel mathModelId="cstr5000" mathModelDefId="CstrModes" solvingMethodEnumId="MmsmFaer" />
+    <moqui.math.Matrix matrixId="cstr5000_H" rows="3" cols="3" matrixTypeEnumId="MtDense" domainSpaceEnumId="Eng3DEuclideanSpace" codomainSpaceEnumId="Eng3DEuclideanSpace" parentMatrixId="CstrModes_H" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr5000_H_0_0" matrixId="cstr5000_H" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="-7.9909" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr5000_H_0_1" matrixId="cstr5000_H" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="-0.013674" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr5000_H_0_2" matrixId="cstr5000_H" rowIndex="0" colIndex="2" componentTypeEnumId="MctCanonical" realValue="0" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr5000_H_1_0" matrixId="cstr5000_H" rowIndex="1" colIndex="0" componentTypeEnumId="MctCanonical" realValue="2922.9" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr5000_H_1_1" matrixId="cstr5000_H" rowIndex="1" colIndex="1" componentTypeEnumId="MctCanonical" realValue="5.1432" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr5000_H_1_2" matrixId="cstr5000_H" rowIndex="1" colIndex="2" componentTypeEnumId="MctCanonical" realValue="0.87136" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr5000_H_2_0" matrixId="cstr5000_H" rowIndex="2" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr5000_H_2_1" matrixId="cstr5000_H" rowIndex="2" colIndex="1" componentTypeEnumId="MctCanonical" realValue="1" />
+    <moqui.math.MatrixComponent matrixComponentId="cstr5000_H_2_2" matrixId="cstr5000_H" rowIndex="2" colIndex="2" componentTypeEnumId="MctCanonical" realValue="0" />
+    <moqui.math.MathModelData mathModelDataId="cstr5000_Data_1" sequenceNum="1" dataTypeEnumId="MmdtMatrix" mathModelId="cstr5000" purposeEnumId="MmdpModelParams" matrixId="cstr5000_H" />
+</entity-facade-xml>

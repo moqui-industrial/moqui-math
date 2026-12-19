@@ -347,6 +347,16 @@ impl Reader<'_> {
         i > 0 && matches!(self.out[i - 1].kind, T::Integral | T::Sum | T::Prod)
     }
 
+    /// Whether what was written last is a declared name, not a function, as an exponent: `λ^n (a + b)` is a product.
+    fn after_power(&self) -> bool {
+        let (name, before) = match self.out.as_slice() {
+            [.., a, b, Token { kind: T::Ident(n), .. }] if b.kind == T::Minus => (n, a),
+            [.., a, Token { kind: T::Ident(n), .. }] => (n, a),
+            _ => return false,
+        };
+        before.kind == T::Caret && self.names.has(name) && !self.names.functions.contains(name)
+    }
+
     /// The sign of the product before a parenthesis that this reading adds, where a name would take it as its argument.
     fn times(&mut self, place: Place, span: Span) {
         let factor = matches!(
@@ -411,6 +421,8 @@ impl Reader<'_> {
                 // the limit of a sum before a parenthesis is not a function
                 if self.after_limit() {
                     self.times(place, t.span);
+                } else if self.after_power() {
+                    self.push(T::Star, t.span);
                 }
                 let end = closed(line, i);
                 self.out.push(t.clone());

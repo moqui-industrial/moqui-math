@@ -1,0 +1,27 @@
+% The transfer function of the reactors of test/math/cstr_m83.math, G(s) = C (s I − A)⁻¹ B + D, in numbers (docs/Architecture.md).
+% One input, one output, two states: the denominator is s² − tr(A) s + det(A) and, with D = 0, the numerator is C B s + m. The
+% zero is −m/(C B): read so it does not depend on the coordinates of the state, as H[1, 1] does.
+definition CstrTransfer "CSTR transfer function" : LinearAlgebra, Analysis
+  let A ∈ ℝ^{2×2},  B ∈ ℝ^{2×1},  C ∈ ℝ^{1×2}
+  let S = [0 1; 1 0]                     % the two states exchanged
+
+  trace ≔ tr(A)
+  determinant ≔ det(A)
+  q ≔ tr(C B)
+  m ≔ det(A − B C) − det(A)
+  zero ≔ −m/q
+  gain ≔ m/determinant                   % G(0); the final value of a step only where the poles are stable
+  poles ≔ eigvals(A)
+
+  F ≔ S⁻¹ A S                            % the same reactor in the other coordinates
+  P ≔ S⁻¹ B
+  R ≔ C S
+  moved_poles ≔ eigvals(F)
+  moved_zero ≔ −(det(F − P R) − det(F))/tr(R P)
+  cell ≔ F[1, 1]                         % what reading the cell gives now: not the zero
+
+model transfer100 ≔ CstrTransfer solved by Faer
+  where A = [-7.9909 -0.013674; 2922.9 4.5564],  B = [0; 1.4582],  C = [0 1]
+
+model transfer5000 ≔ CstrTransfer solved by Faer
+  where A = [-7.9909 -0.013674; 2922.9 5.1432],  B = [0; 0.87136],  C = [0 1]

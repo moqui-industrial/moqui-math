@@ -1,0 +1,16 @@
+% A machine is idle or running. P[i, j] is the probability to go from the state i to the state j in an hour, so a row adds
+% up to 1 and the next distribution is Pᵀ p.
+definition MachineStates "Two states of a machine" : LinearAlgebra, Analysis
+  let P ∈ ℝ^{2×2}
+  let p ∈ ℝ^2
+  let hours ∈ ℕ
+
+  rows ≔ sum(P; dim = 2)
+  next ≔ Pᵀ p
+  K ≔ [P[1, 1] − 1  P[2, 1]; 1  1]
+  steady ≔ K \ (0, 1)                    % the distribution that stays, π = Pᵀ π with sum 1
+  λ ≔ 1 − P[1, 2] − P[2, 1]              % the other eigenvalue: how fast the start is forgotten
+  later ≔ steady + λ^hours (p − steady)
+
+model idle_running ≔ MachineStates solved by Faer
+  where P = [0.8 0.2; 0.1 0.9],  p = (0.25, 0.75),  hours = 5

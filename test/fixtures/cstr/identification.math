@@ -1,0 +1,23 @@
+% The matrices of the small reactor from its records: 30 steps of 6 minutes, with a jacket that jumps by 5 °F either way, and
+% instruments with noise. x_{k+1} = F x_k + G u_k by least squares; a pole of the reactor is ln(λ)/step, λ an eigenvalue
+% of F. From the matrices of the book the poles are −1.7172 ± 0.7804 i. The records are made by oracle.py, not measured.
+definition CstrIdentification "A linear model from the records of a reactor" : LinearAlgebra, Analysis
+  let X ∈ ℝ^{2×31}                       % a row for the concentration, one for the temperature
+  let U ∈ ℝ^{1×30}
+  let step ∈ ℝ
+
+  before ≔ X[:, 1:30]
+  after ≔ X[:, 2:31]
+  Z ≔ cat(before, U; dim = 1)
+  W ≔ after Z†                           % [F G]
+  F ≔ W[:, 1:2]
+  G ≔ W[:, 3:3]
+  poles ≔ log(eigvals(F)) / step
+  residual ≔ after − W Z
+  error ≔ √mean(residual ⊙ residual; dim = 2)
+
+model identified100 ≔ CstrIdentification solved by Faer
+  where step = 0.1,
+        X = [-0.0000004 -0.0004418 -0.0006985 -0.000908 -0.0009783 -0.0001574 0.0003809 0.0007996 0.001912 0.0034872 0.0053423 0.0073376 0.0093728 0.0113778 0.0124052 0.0128166 0.0135619 0.0145241 0.0156135 0.0158669 0.0147309 0.0135314 0.0131136 0.0123773 0.0106427 0.0082461 0.0054621 0.0033676 0.0026294 0.0028644 0.0028963;
+             0.0013 0.8724 0.2146 0.9926 0.2534 -0.7591 -0.2028 -1.062 -2.1241 -3.3115 -4.5442 -5.7728 -6.9594 -8.0892 -7.389 -7.9283 -8.559 -9.2499 -9.9484 -8.8894 -7.3811 -7.3483 -7.5875 -6.2815 -4.6759 -2.8993 -1.0632 -0.9888 -1.3869 -2.1262 -1.3331],
+        U = [5 -5 5 -5 -5 5 -5 -5 -5 -5 -5 -5 -5 5 -5 -5 -5 -5 5 5 -5 -5 5 5 5 5 -5 -5 -5 5]

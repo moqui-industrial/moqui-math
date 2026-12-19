@@ -1,6 +1,8 @@
 //! Sums over whole numbers, determinants and the other operations of the formulas of a book (Language.md 2.5, 8.4, 8.13):
 //! against closed forms, and their derivatives against the rules of calculus.
 
+mod common;
+
 use math_engines::{Inputs, PlanRequest, ProviderRegistry, RunBudget};
 use math_ir::MathIr;
 use math_lang::vocab::seed::SeedVocabulary;
@@ -19,11 +21,13 @@ fn run(body: &str) -> Result<Vec<f64>, String> {
         choices: vocab.parameter_choices(),
         ..Default::default()
     };
+    let ir = MathIr::from_seed_xml(&t.xml)?;
+    common::structured(&ir)?;
     let registry = ProviderRegistry::with_builtin_pure_rust();
     let mut plan = registry
         .get("MmsmFaer")
         .unwrap()
-        .compile(&MathIr::from_seed_xml(&t.xml)?, &req)
+        .compile(&ir, &req)
         .map_err(|e| e.to_string())?;
     let out = plan
         .execute(&Inputs::default(), &RunBudget::new(60, 1 << 30))
@@ -140,6 +144,25 @@ fn a_column_by_a_row_is_a_matrix_and_a_row_by_a_column_a_number() {
     near(&value(&format!("{data}r ≔ Au(vᵀA)")), &[9.0, 24.0, 6.0, 16.0]);
     // the power of the parentheses alone
     near(&value("let P = 3\n  r ≔ P(1 + 1)²"), &[12.0]);
+}
+
+#[test]
+fn parentheses_after_a_power_are_a_factor() {
+    let data = "let a = 2\n  let n = 3\n  let b = 5\n  ";
+    for (formula, expected) in [
+        ("a^n (b − 1)", 32.0),
+        ("a^n(b − 1)", 32.0),
+        ("a^−n (b − 1)", 0.5),
+        ("b + a^n (b − 1)", 37.0),
+        ("a^{n (b − 3)}", 64.0),
+        ("Σ_{k=1}^n (k + b)", 21.0),
+        ("Σ_{k=1}^n a^k (b − 1)", 56.0),
+    ] {
+        near(&value(&format!("{data}r ≔ {formula}")), &[expected]);
+    }
+    // a function keeps its argument
+    near(&value("let a = 2\n  let x ∈ ℝ\n  f(x) ≔ x + 1\n  r ≔ a^f(2)"), &[8.0]);
+    near(&value("let a = 2\n  r ≔ a^abs(−3)"), &[8.0]);
 }
 
 #[test]

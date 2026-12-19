@@ -1,0 +1,17 @@
+% The answer of the linear reactors to a step of 1 °F of the jacket: c and θ are the deviations of concentration and
+% temperature from the operating point, t is in hours.
+definition CstrStep "CSTR step response" : ODEs, Analysis
+  let a, b, g, d, q ∈ ℝ                  % A = [a b; g d], B = [0; q]
+  let u ∈ ℝ
+  let t ∈ [0, 2]
+  let c, θ ∈ ℝ
+  ċ = a c + b θ
+  θ̇ = g c + d θ + q u
+
+model step100 ≔ CstrStep solved by OdeBdf with OdeSampleCount = 81
+  where a = -7.9909,  b = -0.013674,  g = 2922.9,  d = 4.5564,  q = 1.4582,  u = 1
+  starting from c = 0,  θ = 0
+
+model step5000 ≔ CstrStep solved by OdeBdf with OdeSampleCount = 81
+  where a = -7.9909,  b = -0.013674,  g = 2922.9,  d = 5.1432,  q = 0.87136,  u = 1
+  starting from c = 0,  θ = 0

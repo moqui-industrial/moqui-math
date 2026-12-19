@@ -1,0 +1,15 @@
+% Four corners and four sides: a plate, or a frame around a hole? The boundary matrices tell. A column of D is a side, −1
+% where it starts and 1 where it ends; the column of F is the face, with the sides it is bounded by.
+definition SquareCells "Pieces and holes of a figure" : LinearAlgebra, Analysis
+  let D ∈ ℝ^{4×4}
+  let F ∈ ℝ^{4×1}
+
+  closed ≔ ‖D F‖                         % 0: the boundary of a face has no boundary
+  pieces ≔ 4 − rank(D)
+  holes ≔ 4 − rank(D) − rank(F)
+
+model plate ≔ SquareCells solved by Faer
+  where D = [-1 0 0 1; 1 -1 0 0; 0 1 -1 0; 0 0 1 -1],  F = [1; 1; 1; 1]
+
+model hole ≔ SquareCells solved by Faer
+  where D = [-1 0 0 1; 1 -1 0 0; 0 1 -1 0; 0 0 1 -1],  F = [0; 0; 0; 0]

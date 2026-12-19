@@ -1,0 +1,17 @@
+% Module 8, problem M8.3. Time in hours. H = [A B; C D].
+% Specialization: B = [0; Q], C = [0 1], D = 0. Z is the finite zero.
+definition CstrModes "CSTR open loop modes" : LinearAlgebra, Inference
+  let H ∈ ℝ^{3×3}
+  A ≔ H[1:2, 1:2]
+  B ≔ H[1:2, 3:3]
+  C ≔ H[3:3, 1:2]
+  D ≔ H[3:3, 3:3]
+  Z ≔ H[1:1, 1:1]
+  Q ≔ H[2:2, 3:3]
+  P ≔ eigvals(A)
+
+model cstr100 ≔ CstrModes solved by Faer
+  where H = [-7.9909 -0.013674 0; 2922.9 4.5564 1.4582; 0 1 0]
+
+model cstr5000 ≔ CstrModes solved by Faer
+  where H = [-7.9909 -0.013674 0; 2922.9 5.1432 0.87136; 0 1 0]

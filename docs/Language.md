@@ -76,6 +76,7 @@ A formula copied from a book needs its symbols declared and `≔` where its `=` 
 | `Σ_i p_i` | `Σ_{i=1}^n p_i` | n is the length of the first array read at `i` in the sum, or `i ∈ J` where that axis is a set |
 | `x_1`, `x₁`, `A_{12}`, `x_{k+1}`, `a_{ij}` | `x[1]`, `A[1, 2]`, `x[k+1]`, `A[i, j]` | The element, where the array is declared with numbers as lengths and the name with its subscript is not declared. `a_{ij}` is of the matrix `A` where `a` is not declared |
 | `xⁿ`, `x²ⁿ⁺¹`, `∛x` | `x^{n}`, `x^{2n+1}`, the real cube root | |
+| `λ^n (a + b)`, `P^{−k} (1 + r)` | `λ^n · (a + b)` | The parentheses after a power are a factor, unless the exponent is a declared function: `e^f(x)` is e^{f(x)} |
 | `a mod n`, `Re(z)`, `Im(z)`, `⟨u, v⟩` | `remainder(a, n)`, `real(z)`, `imag(z)`, `u · v` | |
 | `‖x‖₁`, `‖x‖₂`, `‖x‖_∞` | `TtNorm` with `NoVec1`, `NoVec2`, `NoVecInf` | Of a matrix `NoMat1`, `NoMat2` (which no engine runs yet) and `NoMatInf` |
 | `∇f(1, 2)`, `∂f/∂x(1, 2)`, `df/dx(2)` | 8.11 | At a point; ∇f of a function of several numbers is the vector of its partial derivatives |

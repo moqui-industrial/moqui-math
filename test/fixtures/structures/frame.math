@@ -1,0 +1,17 @@
+% Three readings of the numbers (3, 4) when the frame changes: the new origin is at t and the new basis is B S, with B
+% orthonormal. A length and the value of a covector on a displacement do not depend on the frame.
+definition FrameChange "A point, a displacement and a covector" : LinearAlgebra, Analysis
+  let S, G ∈ ℝ^{2×2}                     % the new basis in the old one; the metric of the old one
+  let t, v ∈ ℝ^2
+
+  point ≔ S⁻¹ (v − t)
+  displacement ≔ S⁻¹ v
+  covector ≔ Sᵀ v
+  N ≔ Sᵀ G S
+  square_before ≔ vᵀ G v
+  square_after ≔ displacementᵀ N displacement
+  value_before ≔ v · v
+  value_after ≔ covector · displacement
+
+model frame_change ≔ FrameChange solved by Faer
+  where S = [2 0; 0 1],  G = [1 0; 0 1],  t = (1, 2),  v = (3, 4)

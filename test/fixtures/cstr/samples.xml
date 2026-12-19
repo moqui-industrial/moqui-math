@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='utf-8'?>
+<entity-facade-xml type="seed">
+    <!-- Optional numerical evidence, generated independently of the translator. Each row is [time in hours, normalized output]. -->
+    <moqui.math.Tensor tensorId="cstr100_response" rank="2" shape="[6,2]" dataTypeEnumId="DtFloat64" />
+    <moqui.math.TensorAxis tensorId="cstr100_response" axisIndex="0" axisSize="6" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapTime" />
+    <moqui.math.TensorAxis tensorId="cstr100_response" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+    <moqui.math.TensorElement tensorElementId="cstr100_response_0" tensorId="cstr100_response" linearIndex="0" elementTypeEnumId="TctDense" indicesJson="[0,0]" realValue="0" />
+    <moqui.math.TensorElement tensorElementId="cstr100_response_1" tensorId="cstr100_response" linearIndex="1" elementTypeEnumId="TctDense" indicesJson="[0,1]" realValue="0" />
+    <moqui.math.TensorElement tensorElementId="cstr100_response_2" tensorId="cstr100_response" linearIndex="2" elementTypeEnumId="TctDense" indicesJson="[1,0]" realValue="0.25" />
+    <moqui.math.TensorElement tensorElementId="cstr100_response_3" tensorId="cstr100_response" linearIndex="3" elementTypeEnumId="TctDense" indicesJson="[1,1]" realValue="0.509917331459" />
+    <moqui.math.TensorElement tensorElementId="cstr100_response_4" tensorId="cstr100_response" linearIndex="4" elementTypeEnumId="TctDense" indicesJson="[2,0]" realValue="0.5" />
+    <moqui.math.TensorElement tensorElementId="cstr100_response_5" tensorId="cstr100_response" linearIndex="5" elementTypeEnumId="TctDense" indicesJson="[2,1]" realValue="1.13116024853" />
+    <moqui.math.TensorElement tensorElementId="cstr100_response_6" tensorId="cstr100_response" linearIndex="6" elementTypeEnumId="TctDense" indicesJson="[3,0]" realValue="1" />
+    <moqui.math.TensorElement tensorElementId="cstr100_response_7" tensorId="cstr100_response" linearIndex="7" elementTypeEnumId="TctDense" indicesJson="[3,1]" realValue="2.18273935482" />
+    <moqui.math.TensorElement tensorElementId="cstr100_response_8" tensorId="cstr100_response" linearIndex="8" elementTypeEnumId="TctDense" indicesJson="[4,0]" realValue="1.5" />
+    <moqui.math.TensorElement tensorElementId="cstr100_response_9" tensorId="cstr100_response" linearIndex="9" elementTypeEnumId="TctDense" indicesJson="[4,1]" realValue="2.80383866272" />
+    <moqui.math.TensorElement tensorElementId="cstr100_response_10" tensorId="cstr100_response" linearIndex="10" elementTypeEnumId="TctDense" indicesJson="[5,0]" realValue="2" />
+    <moqui.math.TensorElement tensorElementId="cstr100_response_11" tensorId="cstr100_response" linearIndex="11" elementTypeEnumId="TctDense" indicesJson="[5,1]" realValue="3.10182484547" />
+    <moqui.math.ApproximatedFunction approximatedFunctionId="cstr100_step" name="cstr100 normalized step response" description="Linearized response at zero initial deviation. Columns are elapsed time (h) and output per unit step." vectorSpaceEnumId="EngNDEuclideanSpace" codomainTypeEnumId="AfctScalar" parametrizationDegree="1" dataStorageEnumId="AfdsTensor" approximatedFunctionTypeEnumId="AftSampled" sampleTensorId="cstr100_response" />
+    <moqui.math.Tensor tensorId="cstr5000_response" rank="2" shape="[6,2]" dataTypeEnumId="DtFloat64" />
+    <moqui.math.TensorAxis tensorId="cstr5000_response" axisIndex="0" axisSize="6" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapTime" />
+    <moqui.math.TensorAxis tensorId="cstr5000_response" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+    <moqui.math.TensorElement tensorElementId="cstr5000_response_0" tensorId="cstr5000_response" linearIndex="0" elementTypeEnumId="TctDense" indicesJson="[0,0]" realValue="0" />
+    <moqui.math.TensorElement tensorElementId="cstr5000_response_1" tensorId="cstr5000_response" linearIndex="1" elementTypeEnumId="TctDense" indicesJson="[0,1]" realValue="0" />
+    <moqui.math.TensorElement tensorElementId="cstr5000_response_2" tensorId="cstr5000_response" linearIndex="2" elementTypeEnumId="TctDense" indicesJson="[1,0]" realValue="0.25" />
+    <moqui.math.TensorElement tensorElementId="cstr5000_response_3" tensorId="cstr5000_response" linearIndex="3" elementTypeEnumId="TctDense" indicesJson="[1,1]" realValue="0.332621304499" />
+    <moqui.math.TensorElement tensorElementId="cstr5000_response_4" tensorId="cstr5000_response" linearIndex="4" elementTypeEnumId="TctDense" indicesJson="[2,0]" realValue="0.5" />
+    <moqui.math.TensorElement tensorElementId="cstr5000_response_5" tensorId="cstr5000_response" linearIndex="5" elementTypeEnumId="TctDense" indicesJson="[2,1]" realValue="0.825905730518" />
+    <moqui.math.TensorElement tensorElementId="cstr5000_response_6" tensorId="cstr5000_response" linearIndex="6" elementTypeEnumId="TctDense" indicesJson="[3,0]" realValue="1" />
+    <moqui.math.TensorElement tensorElementId="cstr5000_response_7" tensorId="cstr5000_response" linearIndex="7" elementTypeEnumId="TctDense" indicesJson="[3,1]" realValue="2.10171049428" />
+    <moqui.math.TensorElement tensorElementId="cstr5000_response_8" tensorId="cstr5000_response" linearIndex="8" elementTypeEnumId="TctDense" indicesJson="[4,0]" realValue="1.5" />
+    <moqui.math.TensorElement tensorElementId="cstr5000_response_9" tensorId="cstr5000_response" linearIndex="9" elementTypeEnumId="TctDense" indicesJson="[4,1]" realValue="3.68263023586" />
+    <moqui.math.TensorElement tensorElementId="cstr5000_response_10" tensorId="cstr5000_response" linearIndex="10" elementTypeEnumId="TctDense" indicesJson="[5,0]" realValue="2" />
+    <moqui.math.TensorElement tensorElementId="cstr5000_response_11" tensorId="cstr5000_response" linearIndex="11" elementTypeEnumId="TctDense" indicesJson="[5,1]" realValue="5.58086542235" />
+    <moqui.math.ApproximatedFunction approximatedFunctionId="cstr5000_step" name="cstr5000 normalized step response" description="Linearized response at zero initial deviation. Columns are elapsed time (h) and output per unit step." vectorSpaceEnumId="EngNDEuclideanSpace" codomainTypeEnumId="AfctScalar" parametrizationDegree="1" dataStorageEnumId="AfdsTensor" approximatedFunctionTypeEnumId="AftSampled" sampleTensorId="cstr5000_response" />
+</entity-facade-xml>

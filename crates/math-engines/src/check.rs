@@ -359,7 +359,8 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
             };
             // `max(a, b, …)`: one TotSingle per argument (Language.md 8.4)
             let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat")
-                || *slot == INDEX && ty == "TtTensorIndexPut"
+                // one index for each axis, `A[i, j]`
+                || *slot == INDEX && matches!(ty, "TtTensorIndexPut" | "TtTensorElement")
                 || *slot == DISTRIBUTION_PARAMETER
                 || matches!(ty, "TtDerivative" | "TtFunctionValue") && *slot != SINGLE
                 || *slot == ENUM_VALUE && ty == "TtGridSample";

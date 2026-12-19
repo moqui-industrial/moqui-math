@@ -1,0 +1,18 @@
+% A finite set with an operation, given by its table: M[x, y] is the position of x ∘ y among the elements. The laws are
+% counted over all the pairs and triples, so a count of 0 is a proof for this set, not a sample of it.
+definition FiniteOperation "Laws of a finite operation" : LinearAlgebra, Analysis
+  let n ∈ ℕ
+  let M ∈ ℝ^{3×3}
+
+  outside ≔ Σ_{x=1}^n Σ_{y=1}^n 𝟙((M[x, y] < 1) ∨ (M[x, y] > n) ∨ (M[x, y] ≠ round(M[x, y])))
+  not_associative ≔ Σ_{x=1}^n Σ_{y=1}^n Σ_{z=1}^n 𝟙(M[M[x, y], z] ≠ M[x, M[y, z]])
+  not_commutative ≔ Σ_{x=1}^n Σ_{y=1}^n 𝟙(M[x, y] ≠ M[y, x])
+  identities ≔ Σ_{o=1}^n Π_{x=1}^n 𝟙((M[o, x] = x) ∧ (M[x, o] = x))
+
+% ℤ/3ℤ: the elements 0, 1, 2 are at the positions 1, 2, 3
+model addition_modulo_3 ≔ FiniteOperation solved by Faer
+  where n = 3,  M = [1 2 3; 2 3 1; 3 1 2]
+
+% the same set with the subtraction: closed, and nothing else
+model subtraction_modulo_3 ≔ FiniteOperation solved by Faer
+  where n = 3,  M = [1 3 2; 2 1 3; 3 2 1]

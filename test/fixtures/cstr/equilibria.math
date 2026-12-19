@@ -1,0 +1,65 @@
+% Where the reactor can stay. The balance of heat r(θ, u) = 0 is a relation between the jacket u and the reactor θ, both as
+% deviations in °F: for one u it can hold at several θ. Everything comes from the numbers of problem M8.3: the rate at the
+% operating point is k = −a − 1/τ, its slope gives the activation temperature E, and g/k the heat of the reaction.
+definition CstrEquilibrium "Steady states of a reactor" : NonlinearProgram, Optimisation
+  let a, b, g, q ∈ ℝ                     % of H: a = H[1,1], b = H[1,2], g = H[2,1], q = H[2,3]
+  let f, C₀, T₀ ∈ ℝ                      % 1/τ in 1/h; the operating point, in lbmol/ft³ and °R
+  let u ∈ ℝ
+  let start ∈ ℝ                          % which of the solutions is found depends on it
+  let z ∈ ℝ
+
+  k₀ ≔ −a − f
+  E ≔ −b T₀²/(k₀ C₀)
+  J ≔ g/k₀
+  k(z) ≔ k₀ exp(E (1/T₀ − 1/(T₀ + z)))
+  c(z) ≔ (f + k₀) C₀/(f + k(z))          % the concentration that stays with the temperature z
+  r(z) ≔ J (k(z) c(z) − k₀ C₀) − (f + q) z + q u
+
+  min_{p ∈ ℝ}  ‖r(start + p)‖²
+
+% The matrix of the reactor at a temperature θ, and how it behaves near there.
+definition CstrLocal "A reactor near a steady state" : LinearAlgebra, Analysis
+  let a, b, g, q ∈ ℝ
+  let f, C₀, T₀ ∈ ℝ
+  let θ ∈ ℝ
+
+  k₀ ≔ −a − f
+  E ≔ −b T₀²/(k₀ C₀)
+  J ≔ g/k₀
+  k ≔ k₀ exp(E (1/T₀ − 1/(T₀ + θ)))
+  c ≔ (f + k₀) C₀/(f + k)
+  s ≔ k E/(T₀ + θ)² c
+  A ≔ [−f − k  −s; J·k  J·s − f − q]
+  poles ≔ eigvals(A)
+  stable ≔ max(real(poles)) < 0
+
+% The reactor in time, from a temperature of the state chosen at the start: x is the concentration.
+definition CstrDynamics "A reactor in time" : ODEs, Analysis
+  let a, b, g, q ∈ ℝ
+  let f, C₀, T₀ ∈ ℝ
+  let u ∈ ℝ
+  let t ∈ [0, 40]
+  let x, θ ∈ ℝ
+
+  k₀ ≔ −a − f
+  E ≔ −b T₀²/(k₀ C₀)
+  J ≔ g/k₀
+  ẋ = (f + k₀) C₀ − (f + k₀ exp(E (1/T₀ − 1/(T₀ + θ)))) x
+  θ̇ = J (k₀ exp(E (1/T₀ − 1/(T₀ + θ))) x − k₀ C₀) − (f + q) θ + q u
+
+model equilibrium100 ≔ CstrEquilibrium solved by GaussNewton with ArgminTolCost = 1e-14
+  where a = -7.9909,  b = -0.013674,  g = 2922.9,  q = 1.4582,  f = 4,  C₀ = 0.066,  T₀ = 560.77,  u = 0,  start = 10
+model equilibrium5000 ≔ CstrEquilibrium solved by GaussNewton with ArgminTolCost = 1e-14
+  where a = -7.9909,  b = -0.013674,  g = 2922.9,  q = 0.87136,  f = 4,  C₀ = 0.066,  T₀ = 560.77,  u = 0,  start = 10
+
+model local100 ≔ CstrLocal solved by Faer
+  where a = -7.9909,  b = -0.013674,  g = 2922.9,  q = 1.4582,  f = 4,  C₀ = 0.066,  T₀ = 560.77,  θ = 0
+model local5000 ≔ CstrLocal solved by Faer
+  where a = -7.9909,  b = -0.013674,  g = 2922.9,  q = 0.87136,  f = 4,  C₀ = 0.066,  T₀ = 560.77,  θ = 0
+
+model warmer5000 ≔ CstrDynamics solved by OdeBdf
+  where a = -7.9909,  b = -0.013674,  g = 2922.9,  q = 0.87136,  f = 4,  C₀ = 0.066,  T₀ = 560.77,  u = 0
+  starting from x = 0.066,  θ = 1
+model colder5000 ≔ CstrDynamics solved by OdeBdf
+  where a = -7.9909,  b = -0.013674,  g = 2922.9,  q = 0.87136,  f = 4,  C₀ = 0.066,  T₀ = 560.77,  u = 0
+  starting from x = 0.066,  θ = -1

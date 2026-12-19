@@ -23,7 +23,7 @@ was realigned to the plan then.
 | D7 | No JIT, even where a crate offers one (DiffSL of diffsol): ODEs are evaluated by interpreting the IR. | MR-Moqui *No JIT* rule. |
 | D8 | Excluded: JAX, Jena and Oxigraph, PETSc/TAO, OR-Tools, good_lp. Graphs remain declarable as data. | Decisions of 4 December. |
 | D9 | Syntax: that of the examples document, made normative by Appendix A of the plan. | Decisions of 4 December. |
-| D10 | Inference first; training (`TtOptimizer*`, `MmsmLibTorchTraining`) is outside the plan. | Scope. |
+| D10 | Inference first; training (`TtOptimizer*`, `MmsmLibTorchTraining`) is outside the plan. | Scope. Replaced as a direction by G2. |
 | D11 | Regression budget: raised when needed, after measuring, with the measured time in the commit. Heavy checks stay in the acceptance suite. | Approved 5 December. |
 | D12 | 1-based indices in `.math` text; converted to moqui-math's 0-based indices in one place (`lower::index_base`). | Approved 5 December. |
 | D13 | `MathModelSolvingMethod` enums name a method or an engine. A method resolves to an engine through `<moqui-math><method-engine/>` in the conf, with no silent substitution: if the engine is missing, the run fails and the message lists the alternatives. | Consistency with the existing seed. |
@@ -217,6 +217,19 @@ the IR.
 | V10 | The worker's engines are LibTorch, ONNX Runtime, HiGHS and SCIP (`russcip`). OpenCV and OpenFOAM are out (decided 2026-12-11, done 2026-12-12): the vision operations run on LibTorch (`conv2d`, pooling, `grid_sample`, …); `GaussianBlur` and `Sobel` stay in the language with no engine (`E013`). Partial differential equations are deferred: `cavity_flow.math` stays a text of the language, `solved by Fvm`, a method without an engine. | Fewer native libraries, none under GPL; no finite-element library in Rust is mature enough yet. |
 | V11 | A run, and the save with `replace`, build the IR from the translation's records with their final ids (`emit::finalize` in `crates/math-lang`), not by reading its XML again; `translate#Math` and the entity loader still get the XML, written from the same records by `emit::write_xml`. | Review of 12 December, point 4: one parse instead of two, and the shortening of ids and the check of their collisions (`M015`) no longer inside the writer. `tests/direct_ir.rs` checks, on every corpus model and with a definition from the database, that the records give the IR of the XML. |
 | V9 | Maximum and minimum inside an expression are calls, `max(x)` of a vector and `max(a, b, …)` of scalars (`TtTensorMax`, `TtTensorMin`, one `TotSingle` per argument); `max_` and `min_` remain the objective (decided 2026-12-10). | No ambiguity with the objective at the head of a line. |
+
+## The goal (19 December 2026)
+
+Compared with MR-Moqui's `ec.llm` and `ec.ml`, which serve language models and the inference of trained networks, the direction
+of this component was confirmed:
+
+- **G1. `.math` is to data science what SQL is to data.** Mathematics as it is written on paper, declared and not programmed.
+  The aim is that the work a data scientist does in Python can be done here, and that what is missing can be added. Where it
+  stands is in `docs/Architecture.md`, "What Python does today".
+- **G2. LibTorch stays, training included.** Candle, which `ec.ml` is built on, does not replace PyTorch. This replaces the
+  "Inference first" of D10 as the direction; training is still to be built.
+- **G3. The data model is not cut**, its categorical part included.
+- **G4. Control and robotics were looked at and are not a line of work.** The models of the arms stay as tests.
 
 ## Language Design Decisions (12 Points)
 

@@ -1,6 +1,8 @@
 //! Formulas written as a book prints them, each with a value worked out apart (`test/textbook/formulas.txt`). What a
 //! formula may need besides itself is its declarations, and `≔` for the `=` that defines.
 
+mod common;
+
 use math_engines::{Inputs, PlanRequest, ProviderRegistry, RunBudget};
 use math_ir::MathIr;
 use math_lang::vocab::seed::SeedVocabulary;
@@ -27,6 +29,7 @@ fn run(body: &[&str], engine: &str, vocab: &SeedVocabulary) -> Result<Vec<f64>, 
         ..Default::default()
     };
     let ir = MathIr::from_seed_xml(&t.xml)?;
+    common::structured(&ir)?;
     let registry = ProviderRegistry::with_builtin_pure_rust();
     let mut plan = registry
         .get(engine)

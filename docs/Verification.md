@@ -244,6 +244,8 @@ transform, the singular values of the centred features, least squares.
 | `u vᵀ` of two vectors was their scalar product | The same | Fixed: the matrix of the products |
 | `A²` and `\|A\|` of a square matrix were those of the elements, where a book means the matrix product and the determinant | `formulas.rs` `what_can_be_read_in_two_ways_is_an_error` | Fixed: `M036`, with both ways to write it |
 | `x_{k+1}` was read as the name `x_k1` | `textbook.rs` | Fixed: the element `x[k+1]` |
+| An element of a matrix, `A[i, j]`, ran on the engines and was refused by `run#MathModel` (`E017`, role TotIndex repeated), three formulas of the books among them | `MathCases.spec.js`; every model that a test of the engines translates now goes through the check of the server too (`tests/common.rs` `structured`) | Fixed: one index for each axis |
+| `λ^n (a + b)` with `n` a name was λ^(n (a + b)), without an error | `formulas.rs` `parentheses_after_a_power_are_a_factor` | Fixed: the parentheses are a factor, unless the exponent is a declared function |
 
 ## Formulas of books (19 December 2026)
 
@@ -267,3 +269,20 @@ share says what the notation covers, not what any book holds.
 | Determinant of order 5 against the sum over the permutations, its derivative at a singular matrix against the cofactors | `formulas.rs` | PASS |
 | A model is read with the basis, the metric and the origin of its frames; `replace=true` leaves them | `MathFrames.spec.js`, `math-ir` `a_frame_is_read_with_its_basis_metric_origin_and_parent` | PASS |
 | A released definition is not replaced, its changes are in the audit log | `MathFrames.spec.js` | PASS |
+
+## The cases of the architecture (19 December 2026)
+
+The models of `docs/Architecture.md`, on the engines and from the database. The reactors are problem M8.3 of a book on process
+control; the golden of 69 records and the samples were written before the translator ran on the source.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| The source gives the 69 records written apart | `math-lang` `positive_corpus_matches_goldens` | PASS |
+| One definition, two reactors: each model has its own nine coefficients and its poles | `cases.rs` `one_definition_gives_the_poles_of_both_reactors`, `MathCases.spec.js` | PASS |
+| The two coefficients that differ, by SQL on the tables | `MathCases.spec.js` | PASS |
+| Poles and zero are the same in other coordinates of the state | `cases.rs` `the_poles_and_the_zero_do_not_depend_on_the_coordinates` | PASS |
+| The response to a step against a matrix exponential, within 1e-7 | `cases.rs` `the_step_response_…`, `MathCases.spec.js` | PASS |
+| Every steady state of both reactors at four jacket temperatures against a bracketing search, with its poles | `cases.rs` `a_steady_state_depends_on_where_the_search_begins` | PASS |
+| From both sides of the unstable state the equations in time end at the two stable ones | `cases.rs` `near_the_unstable_state_…` | PASS |
+| The matrices and the poles from noisy records against numpy and scipy | `cases.rs` `the_records_of_a_reactor_…` | PASS |
+| The laws of a finite operation, the frames, the holes of a figure, a Markov chain, by hand | `cases.rs`, `MathCases.spec.js` | PASS |
