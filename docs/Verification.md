@@ -67,7 +67,7 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | --- | --- | --- | --- |
 | Order 170 computed, 171 refused, also from records the language did not write | `derivatives.rs`, `test/math/errors/derivative_syntax` | `e^(rate x)` at rates 1/32, 1/2, 16, 32; relative error below 1e-12 | PASS. Before, the 170th derivative of `e^(x/2)` was 0: the Taylor coefficient left the range of `f64` |
 | The coefficient budget at its limit and above | `derivatives.rs` | 9 coefficients for `d⁸f/dx⁸`: 9 passes, 8 is refused | PASS |
-| Gradient, Jacobian, Hessian, JVP, VJP | | | OPEN |
+| Gradient, Jacobian, Hessian, JVP, VJP | Below, *M8 · Derivatives* | | PASS |
 
 ## M4 · Statistics and probability
 
