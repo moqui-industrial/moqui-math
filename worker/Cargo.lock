@@ -501,6 +501,7 @@ dependencies = [
  "libm",
  "math-ir",
  "math-text",
+ "num-complex",
  "serde",
  "serde_json",
 ]
@@ -518,6 +519,7 @@ dependencies = [
 name = "math-lang"
 version = "0.1.0"
 dependencies = [
+ "math-ir",
  "math-text",
  "quick-xml",
  "serde",

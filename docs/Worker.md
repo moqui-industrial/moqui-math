@@ -26,6 +26,9 @@ transformation it is about. OpenCV and OpenFOAM were taken out on 2026-12-12 (`d
 - A process idle for `worker-idle-seconds` is shut down.
 - The members of sets and the tuples of tuple sets that a run gives are in its `Execute` (protocol 7); data by member
   name are put in the order of the members by the server and go as arrays.
+- The arrays are of real numbers, `<f8`, both ways: the server refuses a model with a complex value before `Compile`
+  (`E013`), and the worker a file of complex numbers (`BAD_INPUT`). An engine that takes them needs a protocol 8, with the
+  element type of each array.
 
 ## Resident plans (T7.3)
 

@@ -142,7 +142,7 @@ fn write_result(
     let refused = |problem| {
         fail(text!("the result cannot be written in ${entity} ${id}: ${problem}", entity, id, problem = @problem))
     };
-    if value.data.iter().any(|x| !x.is_finite()) {
+    if value.data.iter().chain(value.imaginary.iter().flatten()).any(|x| !x.is_finite()) {
         return Err(refused(text!("it has values that are not finite")));
     }
     if entity == "moqui.math.Parameter" {
@@ -152,6 +152,9 @@ fn write_result(
                 shape = format!("{:?}", value.shape)
             )));
         };
+        if value.imaginary.is_some() {
+            return Err(refused(text!("it is a complex number, and a Parameter holds a real one")));
+        }
         let mut row = facade.make_value(entity)?;
         row.set("parameterId", Value::string(id));
         row.set("numericValue", Value::F64(*x));
@@ -166,7 +169,7 @@ fn write_result(
             declared = format!("{declared:?}")
         )));
     }
-    let bytes = std::mem::size_of_val(value.data.as_slice());
+    let bytes = value.bytes();
     if bytes > inline_limit {
         return Err(refused(text!(
             "${bytes} bytes beyond ${limit}",
@@ -201,10 +204,10 @@ fn write_result(
         }
     }
     of_record(components)?.delete_all()?;
-    for (i, x) in value.data.iter().enumerate() {
+    for i in 0..value.numel() {
         let mut row = facade.make_value(components)?;
         row.set_sequenced_id_primary(facade)?;
-        for (field, v) in component(kind, id, &declared, i, *x) {
+        for (field, v) in component(kind, id, value, i) {
             row.set(field, v);
         }
         row.create(facade)?;

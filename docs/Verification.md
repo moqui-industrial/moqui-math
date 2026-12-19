@@ -87,7 +87,19 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | Derivatives | `statistics.rs`, `probability.rs` | Central differences; likelihoods with a known maximum | PASS. None through an incomplete gamma or beta function: refused (`E014`) |
 | LibTorch, HiGHS, SCIP, ONNX | | These operations are not in their lists: `E013` | SKIP: no worker here |
 
-M5, M6 and M7 are OPEN.
+## M5 · Complex numbers
+
+| Requirement | Proved by | Compared with | State and limit |
+| --- | --- | --- | --- |
+| ⅈ² = −1, products, quotients, powers, functions, reductions, shapes, `zᴴ w`, `H Hᴴ` | `complex.rs` `the_operations_are_those_of_numpy`, `test/fixtures/complex/numbers.math` | numpy 2.5.1 within 4e-15 on both engines; ⅈ² exactly | PASS |
+| The cuts, a division by 0, moduli of 1e±300 | `complex.rs` `the_unit_the_cuts_and_the_ends_of_the_range` | By hand | PASS |
+| Round trip of `DtComplex128` and `DtComplex64` in `.npy`, by rows and by columns | `complex.rs` `files_keep_both_parts` | The same bits; a number that overflows `complex64` is refused | PASS |
+| Records, seed, results, files, values of a caller, one model into another | `MathComplex.spec.js`, `complex.rs` | By hand; the records read again | PASS |
+| An engine of real numbers refuses | `complex.rs` `an_engine_of_real_numbers_refuses`, `MathComplex.spec.js` | argmin, Clarabel, Pumpkin, diffsol: `E013` before they compute | PASS. LibTorch, ONNX, HiGHS, SCIP: refused by the same function of the server, SKIP here: no worker |
+| An operation that takes real numbers only | `test/math/errors/complex`, `complex.rs` | `M035` at the translation, `E013` from records | PASS |
+| Protocol of the worker | `docs/Worker.md` | Real numbers only; a complex file is `BAD_INPUT` | Not extended: no engine there would compute them. The refusal of the file has no test |
+
+The signals of M5, M6 and M7 are OPEN.
 
 ## Found on the way
 
@@ -102,4 +114,6 @@ M5, M6 and M7 are OPEN.
 | A model with a decomposition, run without naming its outputs, always failed (`E013` for the pair `Λ V`) | `statistics.rs` `the_factors_are_outputs_when_none_is_asked` | Fixed: its factors are the outputs |
 | `min` passed over a value that is not a number, `max` one with the sign bit set | `statistics.rs` `constants_single_and_missing_values` | Fixed: the result is not a number, as in torch |
 | A function with one sample had the variance 0 | `sampled.rs` | Fixed: not a number |
+| A matrix literal with rows of different lengths was stored, with two values at one place | `test/math/errors/matrix_rows` | Fixed: `M004` |
+| An element of a matrix literal that is not a number (`[1 x]`) became 0 | `test/math/errors/matrix_elements` | Fixed: `M002` |
 | A model without `solved by` could not use most functions of 8.4: faer refused them (`E013`) | `statistics.rs`, every case on both engines | Fixed: faer runs all that the reference executor runs |

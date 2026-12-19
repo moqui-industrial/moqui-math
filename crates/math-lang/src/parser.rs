@@ -1575,6 +1575,10 @@ impl<'a> Parser<'a> {
                     self.advance();
                     DomainKind::Bool
                 }
+                "ℂ" => {
+                    self.advance();
+                    DomainKind::Complex
+                }
                 _ => DomainKind::SetExpr(Box::new(self.parse_expr(0))),
             },
             _ => DomainKind::SetExpr(Box::new(self.parse_expr(0))),
@@ -1747,6 +1751,14 @@ impl<'a> Parser<'a> {
         ExprAst::SetLit { items, span: sp }
     }
 
+    /// Whether the last token is a number with `ⅈ` against it, as in `3ⅈ`.
+    fn imaginary_unit_follows(&self) -> bool {
+        let (Some(last), next) = (self.pos.checked_sub(1).and_then(|p| self.tokens.get(p)), self.peek()) else { return false };
+        let TokenKind::Number(_, raw) = &last.kind else { return false };
+        matches!(&next.kind, TokenKind::Ident(n) if n == "ⅈ" || n == "im")
+            && next.span == Span::new(last.span.line, last.span.col + raw.chars().count() as u32)
+    }
+
     fn parse_matrix_lit(&mut self) -> ExprAst {
         let sp = self.advance().span; // [
         let mut rows = Vec::new();
@@ -1761,13 +1773,32 @@ impl<'a> Parser<'a> {
             }
             let before = self.pos;
             // an element is a prefix expression: in `1 −4 1` the minus is the sign of 4
-            current.push(self.parse_expr(13));
+            let start = self.peek().span;
+            let mut element = self.parse_expr(13);
+            if self.imaginary_unit_follows() {
+                let unit = self.parse_prefix();
+                element = ExprAst::Binary { op: BinOp::Mul, left: Box::new(element), right: Box::new(unit), span: start };
+            }
+            current.push(element);
             if self.pos == before {
                 self.advance();
             }
         }
         if !current.is_empty() {
             rows.push(current);
+        }
+        if let Some(row) = rows.iter().position(|r| r.len() != rows[0].len()) {
+            self.diags.push(Diagnostic::new(
+                codes::SHAPE_MISMATCH,
+                self.file,
+                sp,
+                text!(
+                    "row ${row} of the matrix has ${given} elements and the first has ${want}: a space separates two elements, and a sum stands in parentheses",
+                    row = row + 1,
+                    given = rows[row].len(),
+                    want = rows[0].len()
+                ),
+            ));
         }
         self.eat(&TokenKind::RBracket);
         ExprAst::MatrixLit { rows, span: sp }
@@ -1783,6 +1814,15 @@ impl<'a> Parser<'a> {
                     let sp = self.advance().span;
                     lhs = ExprAst::Postfix {
                         op: PostfixOp::Transpose,
+                        expr: Box::new(lhs),
+                        span: sp,
+                    };
+                    continue;
+                }
+                TokenKind::Adjoint => {
+                    let sp = self.advance().span;
+                    lhs = ExprAst::Postfix {
+                        op: PostfixOp::Adjoint,
                         expr: Box::new(lhs),
                         span: sp,
                     };

@@ -6,6 +6,7 @@ pub use math_text::{Text, text};
 #[cfg(feature = "argmin")]
 pub mod argmin_provider;
 pub mod check;
+pub mod complex;
 #[cfg(feature = "clarabel")]
 pub mod clarabel_provider;
 #[cfg(feature = "clarabel")]
@@ -181,6 +182,10 @@ pub trait MathProvider: Send + Sync {
     fn engine(&self) -> &'static str;
     fn version(&self) -> &'static str;
     fn capabilities(&self) -> &[&'static str];
+    /// Whether it computes with complex numbers (Language.md 8.4); a model that has them is refused otherwise.
+    fn complex(&self) -> bool {
+        false
+    }
     fn compile(&self, ir: &MathIr, plan: &PlanRequest) -> Result<Box<dyn Plan>, MathError>;
 }
 
@@ -242,6 +247,9 @@ pub fn require_capabilities(view: &model::ModelView<'_>, provider: &dyn MathProv
             ));
         }
     }
+    if !provider.complex() {
+        complex::refuse(view, provider.engine())?;
+    }
     Ok(())
 }
 
@@ -285,6 +293,10 @@ impl MathProvider for ReferenceProvider {
         eval::REFERENCE_OPERATIONS
     }
 
+    fn complex(&self) -> bool {
+        true
+    }
+
     fn compile(&self, ir: &MathIr, plan: &PlanRequest) -> Result<Box<dyn Plan>, MathError> {
         let view = model::ModelView::new(ir, plan.model_id.as_deref())?;
         crate::require_capabilities(&view, self)?;
@@ -313,10 +325,11 @@ impl Plan for EvalPlan {
         };
         let mut ev: eval::Eval<'_, '_, f64> = eval::Eval::new(&view);
         ev.stop = Some(budget.stop.clone());
+        let mut walk = complex::Walk::new(&mut ev, complex::Types::of(&view)?);
         let mut out = Outputs::default();
         for name in outputs {
             budget.check()?;
-            let value = evaluate_symbol(&view, &mut ev, &name)?;
+            let value = walk.symbol(&name)?;
             out.tensors.insert(name, value);
         }
         out.messages.extend(view.draws_note());
@@ -350,7 +363,7 @@ pub fn evaluate_symbol(
             ));
         }
         model::SymbolKind::Scalar => eval::Tens::scalar(view.parameter_value(&sym.record)?),
-        model::SymbolKind::Array => eval::Tens::from_f64(&view.array_value(&sym.entity, &sym.record)?),
+        model::SymbolKind::Array => return view.array_value(&sym.entity, &sym.record),
         model::SymbolKind::Set | model::SymbolKind::Tuples => {
             return Err(MathError::at(
                 text!("`${name}` is a set, not a value", name),

@@ -45,8 +45,9 @@ Canonical formatting uses Unicode; the lexer always accepts these ASCII equivale
 | --- | --- | --- | --- |
 | `≔` | `:=` | `∈` | `in` |
 | `∀` | `forall` | `≤`, `≥`, `≠` | `<=`, `>=`, `!=` |
-| `Σ`, `Π` | `sum`, `prod` | `ℝ`, `ℝ₊`, `ℤ`, `ℕ`, `𝔹` | `R`, `R+`, `Z`, `N`, `B` (also `Real`, `Int`, `Nat`, `Bool`) |
+| `Σ`, `Π` | `sum`, `prod` | `ℝ`, `ℝ₊`, `ℤ`, `ℕ`, `𝔹`, `ℂ` | `R`, `R+`, `Z`, `N`, `B` (also `Real`, `Int`, `Nat`, `Bool`), `Complex` |
 | `×` | `x` (in `shape` and `set_expr`) | `ᵀ`, `⁻¹`, `†` | `'` or `^T` (not after a number set: `ℤ^T` is ℤ over the set `T`), `^-1`, `^+` |
+| `Aᴴ` | `adjoint(A)` | `ⅈ` | `im` |
 | `‖x‖` | `norm(x)` | `⊗`, `⊙`, `·` | `outer`, `hadamard`, `dot` |
 | `←` | `<-` | `ẋ`, `ẍ` | `dot(x)`, `ddot(x)` |
 | `⪰`, `⪯` | `>>=`, `<<=` | `∉` | `notin` |
@@ -125,7 +126,7 @@ cat_stmt     = "objects" vertex { "," vertex } NL
 quantifier   = "∀" bound_by { "," bound_by } ;                        (* ∀ i ∈ ORIG, j ∈ DEST *)
 bound_by     = ident "∈" set_expr | index_tuple "∈" ident ;          (* ∀ (i, j) ∈ E *)
 index_tuple  = "(" ident "," ident { "," ident } ")" ;
-domain       = ( "ℝ" | "ℝ₊" | "ℤ" | "ℤ₊" | "ℕ" | "𝔹" ) [ "^" ( dim | "{" dim { "×" dim } "}" ) ]   (* ℤ₊ = ℕ, 0 included *)
+domain       = ( "ℝ" | "ℝ₊" | "ℤ" | "ℤ₊" | "ℕ" | "𝔹" | "ℂ" ) [ "^" ( dim | "{" dim { "×" dim } "}" ) ]   (* ℤ₊ = ℕ, 0 included *)
              | interval { "×" interval } | set_expr ;
 interval     = ( "[" | "(" ) expr "," expr ( "]" | ")" ) ;
 dim          = number | ident ;
@@ -179,9 +180,9 @@ From lowest to highest precedence:
 ## 5. Type, Shape, Indexing & Role Rules
 
 - **Declaration before use**: Every symbol (variable, matrix, tensor, function, set, coordinate system) must be declared in `let`, objective unknown, or prior `≔` before use.
-  The one constant of the language is `π` (ASCII `pi`), the number 3.14159…, written as a number wherever a
+  The constants of the language are the imaginary unit `ⅈ` (ASCII `im`, 8.4) and `π` (ASCII `pi`), the number 3.14159…, written as a number wherever a
   number goes, a bound of a domain included (`θ ∈ [0, 2π]` has the upper bound 6.28318…); a definition that
-  declares `π` (or `pi`) uses its own symbol instead.
+  declares `π`, `pi` or `im` uses its own symbol instead.
 - **Type-directed parsing**:
   - `A B` is multiplication if `A` and `B` are values.
   - `x(t)` is function application if `x` is a declared function, otherwise multiplication.
@@ -227,7 +228,7 @@ From lowest to highest precedence:
 | `M001` | Lexical error (unterminated string, invalid character or literal) |
 | `M002` | Syntax / parse error |
 | `M003` | Undeclared symbol |
-| `M004` | Incompatible tensor/matrix shapes or broadcast mismatch (also `A \ B` with B not of A's rows or A with fewer rows than columns, a decomposition of a matrix that is not square, a `⪰` or `⪯` of operands that are not square matrices of one order); a `where` value with another number of elements than the members of its sets, which for a set without members are those the same `where` gives |
+| `M004` | Incompatible tensor/matrix shapes or broadcast mismatch (also `A \ B` with B not of A's rows or A with fewer rows than columns, a decomposition of a matrix that is not square, a `⪰` or `⪯` of operands that are not square matrices of one order); a matrix literal whose rows have different numbers of elements; a `where` value with another number of elements than the members of its sets, which for a set without members are those the same `where` gives |
 | `M005` | Positional argument after `;` where named or homonymous role is required |
 | `M006` | Unknown role / parameter name in a catalog call, or a role / parameter given twice (`LN(x; γ = a, γ = b)`) |
 | `M007` | Index out of bounds, 0-based index (1-based required), or element not in a set with fixed members (`x_{premium}` with `J = {standard}`) |
@@ -258,6 +259,7 @@ From lowest to highest precedence:
 | `M032` | A tuple set used against its declaration (8.10): a tuple of another length than its sets, `∀ i ∈ E` with one index, data over it read at another tuple than the one bound (`x_{ji}` under `(i, j) ∈ E`), an index after the `:` of `Σ_{j : (i, j) ∈ E}` that nothing outside binds, data over two tuple sets with an index in common in one product, or a relation under `∀ (i, j) ∈ E` that does not compare elements |
 | `M033` | A declared function, or a derivative, used against its declaration (8.11): a function given another number of arguments than its variables, `df/dx` where `d` is also a declared symbol, the derivative of what is not a declared function or with respect to what is not one of its variables, of an order above 170, or `f'` without its point |
 | `M034` | An integral against its form (8.12): without limits, with a differential that is not the variable of its integrand, or with a variable already bound; `∞` outside the limits of an integral |
+| `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
 
@@ -404,8 +406,8 @@ attributes, and comments, do not count).
   `codomainSpaceEnumId` that of the rows. A matrix has `purposeEnumId` `MpInput` when declared without value,
   `MpOriginal` with value, `MpOutput` as the result of `≔`; vectors and tensors have none (their purpose types
   have no input or output value). A dimension may be a constant declared with `let N = …`.
-- **Tensor**: rank ≥ 3, or an element domain ℤ, ℕ, 𝔹, or any axis given by a set or by a scalar without value.
-  `rank`, `shape` (`[2,3]`, `[1,n]`), `dataTypeEnumId` (`DtFloat64`, `DtInt64`, `DtBool`). One `TensorAxis` per
+- **Tensor**: rank ≥ 3, or an element domain ℤ, ℕ, 𝔹, ℂ, or any axis given by a set or by a scalar without value.
+  `rank`, `shape` (`[2,3]`, `[1,n]`), `dataTypeEnumId` (`DtFloat64`, `DtInt64`, `DtBool`, `DtComplex128`). One `TensorAxis` per
   axis, row-major `axisStride`, `axisTypeEnumId="TatDense"`; an axis given by a set has `purposeEnumId="TapIndexSet"`,
   `refEntityName="moqui.basic.EnumerationType"`, `refPkPrimaryValue` = the set's type and `label` = the set symbol
   (T1.2); a set without members gives the axis `axisSize="-1"`, the axes before it `axisStride="-1"` and the
@@ -672,6 +674,83 @@ attributes, and comments, do not count).
     them; `icdf` solves the `cdf` of the tail it is in to the last digit.
   - The reference executor, faer, argmin and diffsol run them; the others refuse them (`E013`). They need the feature
     `probability` of the crate, on by default.
+- **Complex numbers** (M5). `ℂ` is the domain, for one number and for an array (`let z ∈ ℂ`, `let H ∈ ℂ^{N×N}`); `ⅈ` is the
+  imaginary unit (ASCII `im`, unless the definition declares that name), written as a factor: `3 − 2 ⅈ`, `[1 ⅈ; −ⅈ (2 + 3ⅈ)]`,
+  `e^{−ⅈ ω t}`. A space separates the elements of
+  a matrix row, so there `3ⅈ` is one element and `3 ⅈ` two; a sum stands in parentheses.
+
+  | Written | Record | Result |
+  |---|---|---|
+  | `real(z)`, `imag(z)` | `TtTensorReal`, `TtTensorImag` | the two parts, real |
+  | `arg(z)` | `TtTensorArg` | the angle in (−π, π], real; 0 for z = 0 |
+  | `|z|` | `TtTensorAbs` | √(a² + b²), real, without overflow on the way |
+  | `conj(z)` | `TtTensorConj` | a − b ⅈ |
+  | `Aᴴ`, `adjoint(A)` | `TtMatrixAdjoint` | the conjugate transpose; of a real matrix the transpose |
+
+  - **Records.** A value of ℂ is a `Tensor` of `DtComplex128`, of rank 0 for one number, whatever its shape; its
+    `TensorElement`s have `realValue` and `imaginaryValue`, an `imaginaryValue` left out is 0. A `Tensor` of `DtComplex64` in
+    the seed is computed in double precision. A `Vector` or a `Matrix` of the seed is complex when one of its
+    components has an `imaginaryValue` that is not 0.
+  - **Operations.** A value is complex when an operand is, but for the functions with a real result above, `‖z‖` = √(Σ |zᵢ|²),
+    `=`, `≠`, `isnan` and `isinf`. Complex operands are taken by: `+`, `−`, `·`, `⊙`, `/`, powers, `√`, `e^`, `log`, `sin`, `cos`,
+    `tan`, `sinh`, `cosh`, `tanh`; the products of matrices and vectors, `⊗`, `xW + b`; `ᵀ`, `permute`, `reshape`, `squeeze`,
+    `unsqueeze`, `expand`, `repeat`, `flip`, `pad`, `cat`, `(a, b, …)`, `x[k]`, slices, `index_select`, `gather`; `sum`, `Σ`,
+    `mean`, `prod`, `cumsum`, `where`. Any other is `M035` at the translation and `E013` at the run: an order
+    (`<`, `max`, `sort`), an objective, a derivative, a decomposition, a linear system.
+  - `xᵀ y` and `x · y` do not conjugate; the Hermitian product is `xᴴ y`, with x conjugated.
+  - A function at a point, `f(2)`, whose rule is complex is not taken yet (`M035`).
+  - `√` and `log` have their cut on the negative real axis, where the angle is π: `√(−1 + 0 ⅈ) = ⅈ`. Of a real operand
+    they stay real: `√(−1)` is not a number. `z^n` of a whole n is a product, any other power e^{p log z}. Division by 0 is
+    not a number in both parts.
+  - **Values from outside.** In `inputs` and in the results a complex value is `{"real": …, "imaginary": …}`, two numbers or two
+    lists of one shape; in a file a `.npy` of `<c16`, or of `<c8` for `DtComplex64`. A complex value for a symbol of ℝ
+    is `E021`, also when its imaginary part is 0; a real value for a symbol of ℂ is taken, also from a file (`<f8` in a
+    `DtComplex128`). A chart, the samples of a function and a `Parameter` take no complex value.
+  - The reference executor and faer run them. An engine of real numbers refuses a model with a complex value, before it
+    computes (`E013`): no imaginary part is ever left out.
+- **Signals** (M5). Transforms of samples taken at equal steps, along the axis `dim`, the last when left out:
+
+  | Written | Record (operands, parameters) | Result |
+  |---|---|---|
+  | `fft(x; dim = k, norm = "backward")` | `TtFourier` (`TotEnumValue` of `FourierNorm`; `FourierDim` −1) | Xₖ = Σₜ xₜ e^{−2πⅈ k t / N}, k from 0 to N − 1, complex |
+  | `ifft(X; …)` | `TtInverseFourier` | xₜ = (1/N) Σₖ Xₖ e^{2πⅈ k t / N}, complex |
+  | `rfft(x; …)` | `TtRealFourier` | of a real x the first ⌊N/2⌋ + 1 elements of `fft(x)`: the others are their conjugates |
+  | `irfft(X; length = N, …)` | `TtInverseRealFourier` (`FourierLength`) | the real signal of N elements whose `rfft` is X |
+  | `frequencies(t; length = n)` | `TtFrequencies` (`FourierLength`) | the frequencies k / (n Δ) of the elements of an `rfft`, for a signal sampled at the abscissas t, Δ apart; n is their number when left out |
+  | `taper(x; window = "w", periodic = 1, dim = k)` | `TtTaper` (`TotEnumValue` of `WindowKind`; `TaperPeriodic` 1, `FourierDim` −1) | x times a window along an axis; of an array of ones it is the window itself |
+  | `psd(x; at = t, length = n, overlap = m, window = "w", detrend = 0)` | `TtPowerSpectrum` (`TotAbscissas` or `TotStep`, `TotEnumValue` of `WindowKind`; `FourierLength`, `SpectrumOverlap` 0, `SpectrumDetrend` 0) | the one-sided density of power of a real vector, ⌊n/2⌋ + 1 elements (Welch) |
+  | `convolve(x, y; mode = "full")` | `TtConvolution` (`TotSingle`, `TotRight`, `TotEnumValue` of `ConvolutionMode`) | cₙ = Σₖ xₖ yₙ₋ₖ of two vectors |
+  | `autocorr(x; lags = K)` | `TtAutocorrelation` (`AutocorrelationLags`) | rₖ = Σₜ (xₜ − x̄)(xₜ₊ₖ − x̄) / Σₜ (xₜ − x̄)², k from 0 to K, of a vector |
+
+  - **Length.** X of an `rfft` has m elements both for N = 2m − 2 and for N = 2m − 1, so `irfft` always wants the original
+    `length` (`M024`), and an X of another size than ⌊N/2⌋ + 1 is an error (`M007`, `E014`). X₀, and X_{N/2} of an even N, are
+    real numbers in the transform of a real signal: an imaginary part there above 1e-9 of the largest |Xₖ| is `E014`,
+    not left out.
+  - **Normalization.** `norm` is where the factor stands, with the names of numpy: `"backward"` 1/N in the inverse,
+    `"forward"` 1/N in the transform, `"ortho"` 1/√N in both (`FnBackward`, `FnForward`, `FnOrtho`). An inverse undoes the transform
+    written with the same `norm`.
+  - **Steps.** A transform has no abscissas: it takes its elements as equally apart. Where the abscissas are there,
+    they are checked: `frequencies(t)`, and `at = t` in `fft`, `rfft`, `psd` and `autocorr` (`TotAbscissas`), stop (`E026`)
+    when an abscissa is more than a millionth of a step, beside its rounding, from its place. Nothing resamples by itself: the samples at
+    equal steps are `interp(t, x, p)` at the points p that the model says. `psd` wants `at = t`, or
+    `step = Δ` (`TotStep`), one of the two (`M024`): a density is per unit of frequency.
+  - **Windows.** wₜ = a₀ − a₁ cos(2πt/M) + a₂ cos(4πt/M): `"boxcar"` 1; `"hann"` 0.5, 0.5; `"hamming"` 0.54, 0.46; `"blackman"` 0.42,
+    0.5, 0.08 (`WkBoxcar`, `WkHann`, `WkHamming`, `WkBlackman`). M is N, as a spectrum wants, or N − 1 with `periodic = 0`, as a filter
+    wants.
+  - **Density.** `psd` cuts x in segments of n elements (`length`, all of x when left out), each `overlap` elements into the one before;
+    what does not fill a segment is left out. The result is the mean over the segments of Δ |Xₖ|² / Σ wₜ², twice that
+    for each k but 0 and, when n is even, n/2: these have no conjugate. Its sum over the frequencies times 1/(n Δ) is the
+    mean square of the signal (Parseval; with a window, of the windowed one over the mean of w²). `window` is `"hann"` when left
+    out; `detrend = 1` takes from each segment its mean.
+  - **Spectrogram.** The transform in short windows is a composition: `rfft(taper(windows(x; length = n, step = s)))`, a row
+    for each window and a column for each frequency.
+  - `convolve` gives the N + M − 1 elements of `"full"`, the max(N, M) central ones of `"same"`, or with `"valid"` the
+    |N − M| + 1 where the shorter lies in the longer (`CmFull`, `CmSame`, `CmValid`). It is the sum as written, N M products; a long one is
+    `irfft(rfft(a) ⊙ rfft(b); length = L)` with a and b filled with zeros to L ≥ N + M − 1 elements (`pad`).
+  - The autocorrelation of a constant is not a number. It is the sum over N − k products, not divided by
+    their number: |rₖ| ≤ 1.
+  - The reference executor and faer run them; a derivative (argmin, diffsol) goes through `convolve` and `autocorr`, and the others are
+    `E013` there. They need the feature `signal` of the crate (RustFFT), on by default.
 - **Shape** (phase 3, 2-bis d). Functions that move, repeat or add elements without computing new values;
   every position and axis is 1-based, as every index of the text (D12), and is held 0-based in the records, as torch:
 
@@ -1013,7 +1092,7 @@ attributes, and comments, do not count).
   sha256 is not the one expected is `E020`, recorded in the `MathModelRun`. A model in the database whose content
   record has no `arrayChecksum` gets it written at its first run. The file's element type must be of the object's
   kind: a floating-point file for ℝ (a `Matrix`, a `Vector`, a `Tensor` of `DtFloat32`/`DtFloat64`), an integer file
-  for ℤ and ℕ (`DtInt…`/`DtUInt…`), a boolean file for 𝔹 (`DtBool`); it may be wider in the declaration, never
+  for ℤ and ℕ (`DtInt…`/`DtUInt…`), a boolean file for 𝔹 (`DtBool`), a complex or a floating-point one for ℂ (`DtComplex…`); it may be wider in the declaration, never
   narrower (a `<f4` file for ℝ, held in `float64`, is read; a `<f8` file for a `DtFloat32` tensor is not). Otherwise,
   or for an element type the server does not read, `E021`. The value read is the object's for the run, as an input of
   its symbol; its shape is checked as an input's (`E003`).
@@ -1411,7 +1490,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E018` | A record computed by more than one transformation (`resultParameterId`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`): which one gives its value is not said | `E018 Parameter Plan_total is computed by 2 transformations: Plan_a, Plan_b` |
 | `E019` | An id of `W[ids]` (`TtEmbedding`) that is not a whole number in `[0, rows of W)` | `E019 Transformation NanoGpt_h_0_Op_0 (TtEmbedding): id 24 is not a row of W_te (0 to 23)` |
 | `E020` | A data file of `where in "dir" verified by "manifest"` that cannot be trusted: outside `data-root`, missing, not in its manifest, whose sha256 is not the manifest's or the record's `arrayChecksum`, not a `.npy` or `.safetensors` that can be read, or a `.safetensors` without the tensor named; an ONNX graph of a function (`implemented by "m.onnx" (Onnx)`) outside `data-root`, missing, whose sha256 is not its `contentHash`, or that ONNX Runtime does not load | `E020 nanogpt_W_te: models/decoders/gpt_small/wte.npy has sha256 9f2c…, its manifest models/decoders/gpt_small/config.json says b0cf…` |
-| `E021` | A data file whose element type is not of its object's kind, is narrower than its `Tensor`'s `dataTypeEnumId`, or is one the server does not read | `E021 nanogpt_ids: models/decoders/gpt_small/input_ids.npy holds float64, ids is int64` |
+| `E021` | A data file whose element type is not of its object's kind, is narrower than its `Tensor`'s `dataTypeEnumId`, or is one the server does not read; a complex value given to a symbol of ℝ | `E021 nanogpt_ids: models/decoders/gpt_small/input_ids.npy holds float64, ids is int64` |
 | `E022` | A setting of the model (a `Parameter` with `mathModelId` of a `ParameterDef` of class `PcEngine<E>`) for another engine than the one chosen for the run | `E022 planner.ArgminMaxIters: ArgminMaxIters is a setting of MmsmArgmin, the model runs on MmsmClarabel` |
 | `E023` | A matrix that its decomposition cannot take: not positive definite for `chol`, a zero pivot for `ldl`, not symmetric for `eigh`, `chol` or `ldl`, a value that is not finite; a singular A of `A \ B` or `A⁻¹`, or dependent columns of a least-squares `A \ B` | `E023 Indef_G: TtCholeskyDecomp: the matrix is not positive definite` |
 | `E024` | A constraint that holds a norm, `e^`, `log`, an absolute value or a power and is not one of the conic forms of Clarabel (8.5), or a norm other than the 2-norm or Frobenius in one | `E024 Fit_misfit: a norm NoMatNuclear is not a cone Clarabel takes: only the 2-norm (Frobenius for a matrix)` |
@@ -1461,6 +1540,12 @@ operation not in the table is checked by its engine only.
 | `TtSampledValue` | `TotSingle`, `TotRight`, `TotGrid` | `TotEnumValue`, `TotParameter` |
 | `TtSampledIntegral` | `TotSingle`, `TotRight` | `TotLowerLimit` and `TotUpperLimit` together, `TotEnumValue` |
 | `TtSampledDerivative`, `TtSampledSmooth` | `TotSingle`, `TotRight` | `TotParameter` |
+| `TtFourier`, `TtRealFourier` | `TotSingle` | `TotAbscissas`, `TotEnumValue`, `TotParameter` |
+| `TtInverseFourier`, `TtInverseRealFourier`, `TtTaper` | `TotSingle` | `TotEnumValue`, `TotParameter` |
+| `TtFrequencies` | `TotSingle` | `TotParameter` |
+| `TtPowerSpectrum` | `TotSingle`, `TotAbscissas` or `TotStep` | `TotEnumValue`, `TotParameter` |
+| `TtConvolution` | `TotSingle`, `TotRight` | `TotEnumValue` |
+| `TtAutocorrelation` | `TotSingle` | `TotAbscissas`, `TotParameter` |
 | `TtGridSample` | `TotSingle`, `TotGrid` | `TotEnumValue` (two), `TotParameter` |
 | `TtMaxPool1d`, `TtMaxPool2d`, `TtMaxPool3d`, `TtAvgPool1d`, `TtAvgPool2d`, `TtAvgPool3d`, `TtAdaptiveAvgPool1d`, `TtAdaptiveAvgPool2d`, `TtAdaptiveAvgPool3d`, `TtAdaptiveMaxPool1d`, `TtAdaptiveMaxPool2d`, `TtAdaptiveMaxPool3d` | `TotSingle` | `TotParameter` |
 | `TtLayerNorm`, `TtRMSNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotParameter` |
@@ -1693,7 +1778,7 @@ with the `mathModelId` of the last model runs that model and every model it need
    - `inputSymbol` is a scalar or an array of its model that is not computed there, `sourceSymbol` one that is
      computed or found (or `objective`); else `E027`;
    - the **unit** of the two symbols is the same: nothing is converted, and a unit on one side only is not the same;
-   - the **type** of the source fits the input's without loss: `𝔹` into `ℤ` into `ℝ`, a narrow type into a wide one.
+   - the **type** of the source fits the input's without loss: `𝔹` into `ℤ` into `ℝ` into `ℂ`, a narrow type into a wide one.
      A symbol without a type is `ℝ`. A `ℝ` into an `ℤ` is `E027`, whatever its value would be;
    - the **sizes**, when the sets of the call and the definitions give both: another number of axes, or another size,
      is `E027`. The others, with those of a source on MmsmDiffsol or MmsmPumpkin (a state over the time, a list of

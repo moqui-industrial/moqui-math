@@ -34,7 +34,7 @@
         },
         {
           "name": "storage.type.math",
-          "match": "ℝ₊|ℝ|ℤ|ℕ|𝔹|\\b(Real|Int|Nat|Bool)\\b"
+          "match": "ℝ₊|ℝ|ℤ|ℕ|𝔹|ℂ|\\b(Real|Int|Nat|Bool|Complex)\\b"
         }
       ]
     },

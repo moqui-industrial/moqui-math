@@ -4,6 +4,7 @@
 //! from live Moqui entity records (`RecordInput`).
 
 pub mod closure;
+pub mod complex;
 
 use quick_xml::Reader;
 use quick_xml::events::Event;

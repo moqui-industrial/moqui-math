@@ -61,7 +61,7 @@ fn layers(n: usize) -> (Vec<f64>, Vec<f64>) {
 }
 
 fn array(shape: &[usize], data: &[f64]) -> TensorData {
-    TensorData { shape: shape.to_vec(), data: data.to_vec() }
+    TensorData { shape: shape.to_vec(), data: data.to_vec(), imaginary: None }
 }
 
 fn inputs_of(n: usize) -> Inputs {

@@ -156,6 +156,7 @@ pub(super) fn read(stored: &StoredDefinition) -> (DefInfo, Vec<IrRecord>) {
             sym.elem = match get(a, "dataTypeEnumId") {
                 Some("DtInt64") => Elem::Int,
                 Some("DtBool") => Elem::Bool,
+                Some("DtComplex128" | "DtComplex64") => Elem::Complex,
                 _ => Elem::Real,
             };
             syms.push((name.to_string(), sym));

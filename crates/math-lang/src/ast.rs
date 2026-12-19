@@ -262,6 +262,7 @@ pub enum DomainKind {
     Int,
     Nat,
     Bool,
+    Complex,
     Interval(Box<ExprAst>, Box<ExprAst>),
     Product(Vec<DomainAst>),
     SetExpr(Box<ExprAst>),
@@ -454,6 +455,8 @@ pub enum UnOp {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PostfixOp {
     Transpose,
+    /// The conjugate transpose, `Aᴴ`.
+    Adjoint,
     Inverse,
     PseudoInv,
     Factorial,

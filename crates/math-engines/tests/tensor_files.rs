@@ -93,7 +93,8 @@ fn a_file_that_does_not_hold_its_shape_is_refused() {
     refused("a negative size", "(1, -1)", &one);
     assert!(read_npy(&npy("<f8", "Maybe", "(1,)", &one)).is_err(), "order");
     assert!(read_npy(&npy(">f8", "False", "(1,)", &one)).is_err(), "big-endian");
-    for dtype in ["<c8", "<c16", "<u8", "<i2"] {
+    // half a complex number in `<c16`
+    for dtype in [">c8", "<c16", "<u8", "<i2"] {
         assert!(read_npy(&npy(dtype, "False", "(1,)", &one)).is_err(), "{dtype}");
     }
     for shape in ["[1,-1]", "[1,\"x\"]", "[4294967297,18446744069414584321]"] {

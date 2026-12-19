@@ -101,6 +101,15 @@ impl Chart {
             })
         };
         let y = get(&self.symbol)?;
+        if y.imaginary.is_some() {
+            return Err(MathError::at(
+                text!(
+                    "chart of `${symbol}`: its values are complex, and a chart draws real numbers: `real(z)`, `imag(z)`, `|z|` or `arg(z)`",
+                    symbol = &self.symbol
+                ),
+                &self.record,
+            ));
+        }
         if y.shape.len() != 1 {
             return Err(self.not_a_vector(&y.shape));
         }
@@ -225,6 +234,7 @@ pub fn table(points: &[(f64, f64)]) -> TensorData {
     TensorData {
         shape: vec![data.len() / 2, 2],
         data,
+        imaginary: None,
     }
 }
 
@@ -441,6 +451,7 @@ impl Plan for CurvePlan {
                 TensorData {
                     shape: vec![data.len()],
                     data,
+                    imaginary: None,
                 },
             );
         }

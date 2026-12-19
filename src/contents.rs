@@ -156,6 +156,8 @@ fn fits(file: (char, usize), decl: (char, usize)) -> bool {
         (f, d) if f == d => file.1 <= decl.1,
         // an unsigned file in a wider signed integer
         ('u', 'i') => file.1 < decl.1,
+        // real numbers in a complex type, whose parts are half of it
+        ('f', 'c') => 2 * file.1 <= decl.1,
         _ => false,
     }
 }
@@ -498,6 +500,8 @@ mod tests {
         assert!(fits(('u', 1), ('i', 8)));
         assert!(!fits(('u', 8), ('i', 8)));
         assert!(!fits(('f', 8), ('i', 8)));
+        assert!(fits(('c', 8), ('c', 16)) && fits(('f', 8), ('c', 16)) && fits(('f', 4), ('c', 8)));
+        assert!(!fits(('c', 16), ('c', 8)) && !fits(('f', 8), ('c', 8)) && !fits(('c', 8), ('f', 8)));
         assert!(!fits(('i', 8), ('f', 8)));
         assert!(fits(('b', 1), ('b', 1)));
     }

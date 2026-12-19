@@ -129,6 +129,7 @@ fn production_plan_is_solved_through_the_protocol() {
     let b = write_npy(&TensorData {
         shape: vec![2],
         data: vec![80.0, 80.0],
+        imaginary: None,
     });
     std::fs::write(dir.join("in_0.npy"), &b).unwrap();
     let r = w.rpc(RequestKind::Execute {
@@ -216,7 +217,7 @@ fn the_members_and_the_tuples_of_the_request_replace_those_of_the_model() {
         .into_iter()
         .enumerate()
     {
-        let bytes = write_npy(&TensorData { shape: vec![3], data });
+        let bytes = write_npy(&TensorData { shape: vec![3], data, imaginary: None });
         let file = format!("in_{n}.npy");
         std::fs::write(dir.join(&file), &bytes).unwrap();
         given.push(InputRef {

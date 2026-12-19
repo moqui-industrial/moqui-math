@@ -883,6 +883,7 @@ impl Plan for PumpkinPlan {
                                 .iter()
                                 .flat_map(|x| x[u.offset..u.offset + size].to_vec())
                                 .collect(),
+                            imaginary: None,
                         },
                     );
                 }

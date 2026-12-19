@@ -26,6 +26,17 @@ no digits left in the far tail of a Student with many degrees of freedom (`src/p
 engine is given in one place, `src/binding.rs` (the `PlanRequest`, the check of the model's settings): the engines
 see the IR and that request, never the entities nor the conf.
 
+## Complex numbers
+
+`MmsmReference` and `MmsmFaer` run the operations that take complex numbers (Language.md 8.4, "Complex numbers";
+`crates/math-ir/src/complex.rs` is the list, for the translator too). The element is `Complex64` of `num-complex` 0.4 (MIT or
+Apache-2.0, Rust only, the type RustFFT computes with); its quotient, root, logarithm and hyperbolic tangent are written in
+`src/complex.rs`, so that a modulus near the ends of the range of `f64` does not overflow on the way. What reads or gives a complex value is
+computed in the complex algebra, the rest of the model in the real one with all its operations.
+
+Any other engine, those of the worker too, refuses a model that holds a complex value (`E013`) before it computes: the
+trait's `complex()` is false unless the engine says otherwise.
+
 ## Functions and their derivatives
 
 `TtFunctionValue` and `TtDerivative` (Language.md 8.11) are the model's, not an engine's: the evaluator that every
@@ -85,6 +96,7 @@ against its float64 golden; the other operations of the decoders with settings f
 PyTorch's float32). A test checks that every parameter of the seed is read by the engines that run its operation.
 
 Operations:
+`TtTensorReal`, `TtTensorImag`, `TtTensorArg`, `TtTensorConj`, `TtMatrixAdjoint`,
 `TtWeightedMean`, `TtWeightedVar`, `TtTensorQuantile`, `TtTensorMoment`, `TtCovariance`, `TtCorrelation`, `TtHistogram`, `TtTensorWindows`,
 `TtProbabilityDensity`, `TtCumulativeProbability`, `TtInverseProbability`, `TtRandom`,
 `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,

@@ -101,4 +101,6 @@ pub mod codes {
     pub const FUNCTION: &str = "M033";
     /// An integral against its form (Language.md 8.12).
     pub const INTEGRAL: &str = "M034";
+    /// A complex number where a real one is wanted (Language.md 8.4).
+    pub const COMPLEX_TYPE: &str = "M035";
 }

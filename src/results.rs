@@ -102,8 +102,9 @@ impl Declared {
     }
 
     /// The logical type is independent of the storage threshold.
-    pub fn element_type(&self) -> &str {
-        self.element.as_deref().unwrap_or("DtFloat64")
+    pub fn element_type(&self, value: &TensorData) -> &str {
+        let default = if value.imaginary.is_some() { "DtComplex128" } else { "DtFloat64" };
+        self.element.as_deref().unwrap_or(default)
     }
 
     pub fn record(&self, id: &str, symbol: &str, value: &TensorData) -> Vec<(&'static str, Value)> {
@@ -135,7 +136,7 @@ impl Declared {
             fields.push(("codomainSpaceEnumId", Value::string(space(rows))));
         } else {
             let axes: Vec<String> = value.shape.iter().map(ToString::to_string).collect();
-            let element = self.element_type();
+            let element = self.element_type(value);
             fields.push(("rank", size(value.shape.len())));
             fields.push(("shape", Value::string(format!("[{}]", axes.join(",")))));
             fields.push(("dataTypeEnumId", Value::string(element)));
@@ -144,10 +145,12 @@ impl Declared {
     }
 }
 
-/// The fields of the `i`-th component, in row order, of the array `id`, but for its own id.
-pub(crate) fn component(kind: &Kind, id: &str, shape: &[usize], i: usize, x: f64) -> Vec<(&'static str, Value)> {
+/// The fields of the `i`-th component, in row order, of `value`, the array `id`, but for its own id.
+pub(crate) fn component(kind: &Kind, id: &str, value: &TensorData, i: usize) -> Vec<(&'static str, Value)> {
     let at = |n: usize| Value::I64(n as i64);
-    let mut fields = vec![(kind.id, Value::string(id)), ("realValue", Value::F64(x))];
+    let shape = &value.shape;
+    let mut fields = vec![(kind.id, Value::string(id)), ("realValue", Value::F64(value.data[i]))];
+    fields.extend(value.imaginary.as_ref().map(|im| ("imaginaryValue", Value::F64(im[i]))));
     if *kind == VECTOR {
         fields.push(("componentTypeEnumId", Value::string("VctCanonical")));
         fields.push(("dimensionIndex", at(i)));
@@ -192,14 +195,25 @@ mod tests {
         let fields = d.record("r", "p", &value(&[8193]));
         let element = fields.into_iter().find(|(f, _)| *f == "dataTypeEnumId").unwrap().1;
         assert_eq!(element.as_str(), Some("DtBool"));
-        assert_eq!(d.element_type(), "DtBool");
+        assert_eq!(d.element_type(&value(&[1])), "DtBool");
+    }
+
+    #[test]
+    fn a_complex_number_keeps_both_parts() {
+        let t = TensorData::complex(vec![2], vec![1.0, 2.0], vec![0.0, -3.0]).unwrap();
+        assert_eq!(Declared::default().element_type(&t), "DtComplex128");
+        let part = |i, n: &str| component(&TENSOR, "t", &t, i).into_iter().find(|(k, _)| *k == n).map(|(_, v)| v);
+        assert_eq!(part(1, "realValue"), Some(Value::F64(2.0)));
+        assert_eq!(part(1, "imaginaryValue"), Some(Value::F64(-3.0)));
+        assert_eq!(part(0, "imaginaryValue"), Some(Value::F64(0.0)));
+        assert!(component(&TENSOR, "t", &value(&[2]), 0).iter().all(|(k, _)| *k != "imaginaryValue"));
     }
 
     #[test]
     fn the_components_of_a_matrix_are_in_row_order() {
         let at: Vec<(i64, i64)> = (0..6)
             .map(|i| {
-                let f = component(&MATRIX, "m", &[2, 3], i, 0.0);
+                let f = component(&MATRIX, "m", &value(&[2, 3]), i);
                 let get = |n: &str| match f.iter().find(|(k, _)| *k == n).unwrap().1 {
                     Value::I64(v) => v,
                     _ => -1,

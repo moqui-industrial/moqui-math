@@ -1109,6 +1109,7 @@ impl Plan for DiffsolPlan {
             TensorData {
                 shape: vec![k],
                 data: ts,
+                imaginary: None,
             },
         );
         for (i, s) in system.states.iter().enumerate() {
@@ -1117,6 +1118,7 @@ impl Plan for DiffsolPlan {
                 TensorData {
                     shape: vec![k],
                     data: ys.iter().map(|y| y[i]).collect(),
+                    imaginary: None,
                 },
             );
         }
@@ -1130,6 +1132,7 @@ impl Plan for DiffsolPlan {
                 TensorData {
                     shape: vec![k],
                     data: ys.iter().map(|y| y[n * (1 + j) + si]).collect(),
+                    imaginary: None,
                 },
             );
         }
@@ -1139,6 +1142,7 @@ impl Plan for DiffsolPlan {
                 TensorData {
                     shape: Vec::new(),
                     data: vec![value],
+                    imaginary: None,
                 },
             );
         }

@@ -520,6 +520,7 @@ impl<'v, 'a> Problem<'v, 'a> {
                 TensorData {
                     shape: u.shape.clone(),
                     data: x[u.offset..u.offset + size].to_vec(),
+                    imaginary: None,
                 },
             );
         }
@@ -531,6 +532,7 @@ impl<'v, 'a> Problem<'v, 'a> {
                 TensorData {
                     shape: Vec::new(),
                     data: vec![f],
+                    imaginary: None,
                 },
             );
         }

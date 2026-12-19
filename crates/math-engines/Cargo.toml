@@ -27,6 +27,7 @@ half = "2.4"
 libm = "0.2"
 math-ir = { path = "../math-ir" }
 math-text = { path = "../math-text" }
+num-complex = { version = "0.4", default-features = false, features = ["std"] }
 pumpkin-solver = { version = "0.2", optional = true }
 rand = { version = "0.8", optional = true }
 # the numbers of a seed are theirs: another minor version may draw others (tests/probability.rs)

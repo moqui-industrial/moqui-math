@@ -93,6 +93,8 @@ pub struct ModelView<'a> {
     variables: HashMap<String, Vec<OperandRef>>,
     /// The transformation that computes a record, by the operand field that reads it (`operandVectorId`, …) and id.
     results: HashMap<(&'static str, String), String>,
+    /// The vectors and matrices with a component that has an imaginary part (Language.md 8.4).
+    complex: HashSet<String>,
     /// The caller's values by symbol.
     inputs: HashMap<String, TensorData>,
     /// The caller's set members by symbol.
@@ -185,6 +187,11 @@ impl<'a> ModelView<'a> {
             }
         }
 
+        let mut complex = HashSet::new();
+        for (entity, field) in [("moqui.math.VectorComponent", "vectorId"), ("moqui.math.MatrixComponent", "matrixId")] {
+            let parts = records(ir, entity).filter(|(_, c)| num(c, "imaginaryValue").is_some_and(|v| v != 0.0));
+            complex.extend(parts.filter_map(|(_, c)| c.get(field).cloned()));
+        }
         let scope = if models.len() > 1
             || records(ir, "moqui.math.MathModelDef").count() > 1
             // a function the model reads brings the records it was made with, whose symbols are not the model's
@@ -203,6 +210,7 @@ impl<'a> ModelView<'a> {
             operands,
             variables,
             results,
+            complex,
             inputs: HashMap::new(),
             sets: HashMap::new(),
             tuples: HashMap::new(),
@@ -494,11 +502,25 @@ impl<'a> ModelView<'a> {
                 ));
             }
             let sym = self.input_symbol(name)?;
-            self.inputs.insert(sym, value.clone());
+            let (entity, record) = (&self.symbols[&sym].entity, &self.symbols[&sym].record);
+            let mut value = value.clone();
+            if entity == "moqui.math.Tensor" && self.is_complex(entity, record) {
+                value.imaginary.get_or_insert_with(|| vec![0.0; value.data.len()]);
+            } else if value.imaginary.is_some() {
+                return Err(MathError::coded(
+                    "E021",
+                    text!("${symbol} is given complex numbers, and it is of real ones", symbol = name),
+                    record,
+                ));
+            }
+            self.inputs.insert(sym, value);
         }
         for (name, entries) in &inputs.keyed {
             let sym = self.input_symbol(name)?;
-            let value = self.keyed_value(&sym, entries)?;
+            let mut value = self.keyed_value(&sym, entries)?;
+            if self.is_complex(&self.symbols[&sym].entity, &self.symbols[&sym].record) {
+                value.imaginary = Some(vec![0.0; value.data.len()]);
+            }
             self.inputs.insert(sym, value);
         }
         Ok(())
@@ -1267,6 +1289,48 @@ impl<'a> ModelView<'a> {
         )
     }
 
+    /// The transformation that computes an array record.
+    pub fn computed_by(&self, entity: &str, id: &str) -> Option<String> {
+        let field = match entity {
+            "moqui.math.Vector" => "operandVectorId",
+            "moqui.math.Matrix" => "operandMatrixId",
+            _ => "operandTensorId",
+        };
+        self.results.get(&(field, id.to_string())).cloned()
+    }
+
+    /// Whether an array record holds complex numbers (Language.md 8.4): a `Tensor` by its type, a `Vector` and a `Matrix`,
+    /// which have none, by their components.
+    pub fn is_complex(&self, entity: &str, id: &str) -> bool {
+        if entity == "moqui.math.Tensor" {
+            let element = self.record(entity, id).and_then(|a| a.get("dataTypeEnumId"));
+            return element.is_some_and(|t| t.starts_with("DtComplex"));
+        }
+        !self.complex.is_empty()
+            && (self.complex.contains(id) || self.copy_of(entity, id).is_some_and(|c| self.complex.contains(&c)))
+    }
+
+    /// A vector or a matrix with complex components, the first by id.
+    pub fn complex_array(&self) -> Option<&String> {
+        self.complex.iter().min()
+    }
+
+    /// The model's own values of an array of its definition, or of the definition's.
+    fn copy_of(&self, entity: &str, id: &str) -> Option<String> {
+        let (parent_field, link_field) = match entity {
+            "moqui.math.Vector" => ("parentVectorId", "vectorId"),
+            "moqui.math.Matrix" => ("parentMatrixId", "matrixId"),
+            _ => ("parentTensorId", "tensorId"),
+        };
+        records(self.ir, entity)
+            .filter(|(_, a)| a.get(parent_field).map(String::as_str) == Some(id))
+            .find(|(cid, _)| {
+                records(self.ir, "moqui.math.MathModelData")
+                    .any(|(_, d)| (d.get("mathModelId") == Some(&self.model_id) || d.get("mathModelDefId") == Some(&self.def_id)) && d.get(link_field) == Some(*cid))
+            })
+            .map(|(cid, _)| cid.clone())
+    }
+
     /// The value of an array record: the caller's, the model's copy, or the definition's own components.
     pub fn array_value(&self, entity: &str, id: &str) -> Result<TensorData, MathError> {
         let sym = self.symbol_of_record(id).cloned();
@@ -1281,30 +1345,13 @@ impl<'a> ModelView<'a> {
             };
             return match shape {
                 Some(shape) if shape.iter().product::<usize>() == v.numel() => {
-                    TensorData::new(shape, v.data.clone()).map_err(|e| MathError::at(e, id))
+                    Ok(TensorData { shape, ..v.clone() })
                 }
                 Some(shape) => Err(self.size_mismatch(id, &s.name, &v.shape, &shape)),
                 None => Ok(v.clone()),
             };
         }
-        let parent_field = match entity {
-            "moqui.math.Vector" => "parentVectorId",
-            "moqui.math.Matrix" => "parentMatrixId",
-            _ => "parentTensorId",
-        };
-        let link_field = match entity {
-            "moqui.math.Vector" => "vectorId",
-            "moqui.math.Matrix" => "matrixId",
-            _ => "tensorId",
-        };
-        let copy = records(self.ir, entity)
-            .filter(|(_, a)| a.get(parent_field).map(String::as_str) == Some(id))
-            .find(|(cid, _)| {
-                records(self.ir, "moqui.math.MathModelData")
-                    .any(|(_, d)| (d.get("mathModelId") == Some(&self.model_id) || d.get("mathModelDefId") == Some(&self.def_id)) && d.get(link_field) == Some(*cid))
-            })
-            .map(|(cid, _)| cid.clone());
-        let source = copy.unwrap_or_else(|| id.to_string());
+        let source = self.copy_of(entity, id).unwrap_or_else(|| id.to_string());
         let shape = match self.shape(entity, &source) {
             Ok(s) => s,
             Err(e) if e.code.is_some() => return Err(e),
@@ -1332,6 +1379,12 @@ impl<'a> ModelView<'a> {
         }
         let n: usize = shape.iter().product();
         let mut data = vec![f64::NAN; n];
+        let mut imaginary = self.is_complex(entity, id).then(|| vec![0.0; n]);
+        let mut part = |c: &Attrs, i: usize| {
+            if let Some(im) = &mut imaginary {
+                im[i] = num(c, "imaginaryValue").unwrap_or(0.0);
+            }
+        };
         let mut found = 0usize;
         match entity {
             "moqui.math.Vector" => {
@@ -1341,6 +1394,7 @@ impl<'a> ModelView<'a> {
                         && (i as usize) < n
                     {
                         data[i as usize] = v;
+                        part(c, i as usize);
                         found += 1;
                     }
                 }
@@ -1354,6 +1408,7 @@ impl<'a> ModelView<'a> {
                         && (r as usize) * cols + (k as usize) < n
                     {
                         data[(r as usize) * cols + k as usize] = v;
+                        part(c, (r as usize) * cols + k as usize);
                         found += 1;
                     }
                 }
@@ -1365,6 +1420,7 @@ impl<'a> ModelView<'a> {
                         && (i as usize) < n
                     {
                         data[i as usize] = v;
+                        part(c, i as usize);
                         found += 1;
                     }
                 }
@@ -1381,7 +1437,7 @@ impl<'a> ModelView<'a> {
                 id,
             ));
         }
-        TensorData::new(shape, data).map_err(|e| MathError::at(e, id))
+        Ok(TensorData { shape, data, imaginary })
     }
 
     /// The value of a `Parameter`: a literal, the model's value of a symbol, or the caller's.

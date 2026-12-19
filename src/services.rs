@@ -424,7 +424,7 @@ fn keyed(v: &Value, path: &mut Vec<String>, out: &mut Vec<(Vec<String>, f64)>, n
 /// A number, a list or a list of lists: its shape and its elements, row-major.
 fn numeric(v: &Value, name: &str) -> Result<TensorData, Text> {
     if let Some(x) = to_f64(v) {
-        return Ok(TensorData { shape: Vec::new(), data: vec![x] });
+        return Ok(TensorData { shape: Vec::new(), data: vec![x], imaginary: None });
     }
     let Value::List(items) = v else {
         return Err(text!("inputs.${name}: a number, a list or a list of lists is expected", name));
@@ -436,7 +436,7 @@ fn numeric(v: &Value, name: &str) -> Result<TensorData, Text> {
     }
     let mut shape = vec![parts.len()];
     shape.extend(inner);
-    Ok(TensorData { shape, data: parts.into_iter().flat_map(|p| p.data).collect() })
+    Ok(TensorData { shape, data: parts.into_iter().flat_map(|p| p.data).collect(), imaginary: None })
 }
 
 /// The caller's `inputs` (T4.2–T4.3): numbers, lists, lists of lists, set members (lists of names),
@@ -477,6 +477,15 @@ pub(crate) fn read_inputs(ec: &ExecutionContext, parameters: &Parameters, conf: 
                 let samples = crate::sampled::array(ec, conf, text("approximatedFunctionId"), part)?;
                 inputs.tensors.insert(name.clone(), samples);
             }
+            // complex numbers by their parts (Language.md 8.4)
+            Value::Map(m) if m.len() == 2 && m.contains_key("real") && m.contains_key("imaginary") => {
+                let part = |k: &str| numeric(&m[k], name).map_err(fail);
+                let (re, im) = (part("real")?, part("imaginary")?);
+                if re.shape != im.shape {
+                    return Err(fail(text!("inputs.${name}: the real and the imaginary parts have different shapes", name)));
+                }
+                inputs.tensors.insert(name.clone(), TensorData { imaginary: Some(im.data), ..re });
+            }
             // data on sets by member name: {"standard": 40} or {"machineA": {"standard": 2}} (Language.md 3.4)
             Value::Map(m) if !m.contains_key("location") => {
                 let mut entries = Vec::new();
@@ -511,7 +520,8 @@ pub(crate) fn read_inputs(ec: &ExecutionContext, parameters: &Parameters, conf: 
     Ok(inputs)
 }
 
-/// A result as the caller gets it: a number, a list or nested lists.
+/// A result as the caller gets it: a number, a list or nested lists; complex numbers as their `real` and `imaginary`
+/// parts.
 pub(crate) fn tensor_value(t: &TensorData) -> Value {
     fn nest(shape: &[usize], data: &[f64]) -> Value {
         match shape {
@@ -523,10 +533,12 @@ pub(crate) fn tensor_value(t: &TensorData) -> Value {
             }
         }
     }
-    if t.data.is_empty() {
-        return Value::List(Vec::new());
-    }
-    nest(&t.shape, &t.data)
+    let part = |data: &[f64]| if data.is_empty() { Value::List(Vec::new()) } else { nest(&t.shape, data) };
+    let Some(im) = &t.imaginary else { return part(&t.data) };
+    let mut parts = ValueMap::default();
+    parts.insert("real".into(), part(&t.data));
+    parts.insert("imaginary".into(), part(im));
+    Value::Map(parts)
 }
 
 #[cfg(test)]
@@ -816,6 +828,10 @@ pub(crate) fn run(
     let method = view.method.clone().unwrap_or_else(|| conf.default_method.clone());
     let registry = crate::engines::registry();
     let (engine, in_worker) = choose_engine(&conf, &method, &registry).map_err(fail)?;
+    // the worker's engines compute with real numbers (docs/Worker.md); those of this process refuse by themselves
+    if in_worker {
+        math_engines::complex::refuse(&view, &engine).map_err(failed)?;
+    }
 
     // a script's inputs are the caller's names: the sets first, which give the arrays their shapes
     let mut given = parameters.clone();
@@ -1182,7 +1198,7 @@ pub(crate) fn run(
             None => declared.get(name).cloned().unwrap_or_default(),
         };
         let kind = what.kind(t);
-        let inline = std::mem::size_of_val(t.data.as_slice()) <= conf.inline_result_bytes;
+        let inline = t.bytes() <= conf.inline_result_bytes;
         // without persist the results are in the response only (Language.md 11.1)
         let write = |entity: &str, fields: &[(&str, Value)]| match recorded {
             true => write_value(ec, entity, fields, false).map(drop),
@@ -1191,15 +1207,15 @@ pub(crate) fn run(
         write(kind.entity, &what.record(&record, name, t))?;
         if inline {
             if let Some((entity, key)) = kind.components {
-                for (i, x) in t.data.iter().enumerate() {
-                    let mut fields = crate::results::component(kind, &record, &t.shape, i, *x);
+                for i in 0..t.numel() {
+                    let mut fields = crate::results::component(kind, &record, t, i);
                     fields.push((key, Value::string(format!("{record}_{i}"))));
                     write(entity, &fields)?;
                 }
             }
             results.insert(name.clone(), tensor_value(t));
         } else {
-            let (data, dtype) = math_engines::tensor::write_typed_npy(t, what.element_type()).map_err(LibError::new)?;
+            let (data, dtype) = math_engines::tensor::write_typed_npy(t, what.element_type(t)).map_err(LibError::new)?;
             let sha = sha256_hex(&data);
             let file_name = format!("{record}.npy");
             std::fs::write(run_dir.join(&file_name), &data)
@@ -1362,7 +1378,7 @@ mod tests {
 
     #[test]
     fn results_inline_or_npy_with_their_shape() {
-        let t = TensorData { shape: vec![2, 2], data: vec![1., 2., 3., 4.] };
+        let t = TensorData { shape: vec![2, 2], data: vec![1., 2., 3., 4.], imaginary: None };
         let v = tensor_value(&t);
         assert_eq!(format!("{v:?}"), format!("{:?}", Value::List(vec![
             Value::List(vec![Value::F64(1.), Value::F64(2.)]),

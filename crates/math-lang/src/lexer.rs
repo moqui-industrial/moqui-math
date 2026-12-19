@@ -84,6 +84,7 @@ pub enum TokenKind {
     Inter,      // ∩
     SetDiff,    // ∖
     Transpose,  // ᵀ / '
+    Adjoint,    // ᴴ
     Inverse,    // ⁻¹
     Backslash,  // \ (left division, `A \ b`)
     PseudoInv,  // †
@@ -587,6 +588,11 @@ impl<'a> Lexer<'a> {
                     self.advance();
                     self.emit(TokenKind::Transpose, sp);
                 }
+                'ᴴ' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Adjoint, sp);
+                }
                 '\'' | '′' => {
                     let sp = self.span();
                     self.advance();
@@ -887,6 +893,7 @@ impl<'a> Lexer<'a> {
                     | TokenKind::RBrace
                     | TokenKind::Prime
                     | TokenKind::Transpose
+                    | TokenKind::Adjoint
             )
         );
         let infix = "∈∉⊆≤≥≠⪯⪰≔←→↦∘×·∗⊙⊗∪∩∖∧∨".contains(symbol);
@@ -1028,6 +1035,7 @@ impl<'a> Lexer<'a> {
             "Int" => TokenKind::Ident("ℤ".to_string()),
             "Nat" => TokenKind::Ident("ℕ".to_string()),
             "Bool" => TokenKind::Ident("𝔹".to_string()),
+            "Complex" => TokenKind::Ident("ℂ".to_string()),
             "subject" => TokenKind::Ident(raw), // parser handles `subject to`
             _ => TokenKind::Ident(raw),
         };
@@ -1052,11 +1060,11 @@ fn editor_symbols() -> impl Iterator<Item = (&'static str, &'static str)> {
 }
 
 fn is_ident_start_char(c: char) -> bool {
-    is_xid_start(c) || matches!(c, 'ℝ' | 'ℤ' | 'ℕ' | '𝔹' | '𝒢' | '𝒯' | '𝓜' | 'ℓ' | 'ẋ' | 'ẍ' | '𝟙')
+    c != 'ᴴ' && is_xid_start(c) || matches!(c, 'ℝ' | 'ℤ' | 'ℕ' | '𝔹' | 'ℂ' | '𝒢' | '𝒯' | '𝓜' | 'ℓ' | 'ẋ' | 'ẍ' | '𝟙')
 }
 
 fn is_ident_continue_char(c: char) -> bool {
-    (c != '_' && is_xid_continue(c))
+    (c != '_' && c != 'ᴴ' && is_xid_continue(c))
         || matches!(
             c,
             '#' | '₀'..='₉' | 'ᵢ' | 'ⱼ' | 'ₙ' | 'ₗ' | 'ᵤ' | 'ℓ' | '₊' | '̃' | '̂' | '̄' | '̇' | '̈'

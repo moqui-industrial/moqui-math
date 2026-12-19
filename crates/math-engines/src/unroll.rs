@@ -239,7 +239,12 @@ fn split_inputs(
                         id,
                     ));
                 }
-                let one = TensorData { shape: all.shape[1..].to_vec(), data: all.data[k * size..(k + 1) * size].to_vec() };
+                let at = k * size..(k + 1) * size;
+                let one = TensorData {
+                    shape: all.shape[1..].to_vec(),
+                    data: all.data[at.clone()].to_vec(),
+                    imaginary: all.imaginary.as_ref().map(|im| im[at].to_vec()),
+                };
                 inputs.tensors.insert(name, one);
             }
         }

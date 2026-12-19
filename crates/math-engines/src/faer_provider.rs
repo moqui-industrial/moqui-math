@@ -39,6 +39,7 @@ pub fn from_faer_mat(m: &Mat<f64>) -> TensorData {
     TensorData {
         shape: vec![r, c],
         data,
+        imaginary: None,
     }
 }
 
@@ -137,6 +138,7 @@ fn diagonal(values: &[f64]) -> TensorData {
     TensorData {
         shape: vec![n, n],
         data,
+        imaginary: None,
     }
 }
 
@@ -368,6 +370,10 @@ impl crate::MathProvider for FaerProvider {
         &FAER_OPERATIONS
     }
 
+    fn complex(&self) -> bool {
+        true
+    }
+
     fn compile(
         &self,
         ir: &math_ir::MathIr,
@@ -477,6 +483,8 @@ impl crate::Plan for FaerPlan {
                 }
             }
         }
+        let types = crate::complex::Types::of(&view)?;
+        let mut walk = crate::complex::Walk::new(&mut ev, types);
         let mut out = crate::Outputs::default();
         for name in outputs {
             budget.check()?;
@@ -506,7 +514,7 @@ impl crate::Plan for FaerPlan {
                     &t,
                 ));
             }
-            let value = crate::evaluate_symbol(&view, &mut ev, &name)?;
+            let value = walk.symbol(&name)?;
             out.tensors.insert(name, value);
         }
         out.messages

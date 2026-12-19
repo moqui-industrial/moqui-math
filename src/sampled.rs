@@ -101,7 +101,7 @@ fn components(
     index: &[&str],
     ids: &[String],
 ) -> Result<HashMap<String, Vec<(Vec<i64>, f64)>>, LibError> {
-    let mut fields = vec![key, "realValue"];
+    let mut fields = vec![key, "realValue", "imaginaryValue"];
     fields.extend(index);
     let mut out: HashMap<String, Vec<(Vec<i64>, f64)>> = HashMap::new();
     for r in rows(facade, batch, entity, key, ids, &fields)? {
@@ -110,6 +110,9 @@ fn components(
         let (Some(place), Some(value)) = (place, r.get("realValue").and_then(to_f64)) else {
             return Err(fail(text!("a component of ${record} has no number", record = id)));
         };
+        if r.get("imaginaryValue").and_then(to_f64).is_some_and(|y| y != 0.0) {
+            return Err(fail(text!("${record} is complex, and the samples of a function are real numbers", record = id)));
+        }
         out.entry(id.to_string()).or_default().push((place, value));
     }
     for (id, c) in &mut out {
@@ -474,12 +477,11 @@ fn table(facade: &EntityFacade, conf: &MathConf, tensor: &str) -> Result<(Vec<f6
             conf.max_tensor_bytes,
         );
         let loaded = loaded.map_err(|e: MathError| e.text)?;
-        loaded
-            .tensors
-            .into_iter()
-            .next()
-            .map(|(_, t)| t.data)
-            .unwrap_or_default()
+        let loaded = loaded.tensors.into_iter().next().map(|(_, t)| t);
+        if loaded.as_ref().is_some_and(|t| t.imaginary.is_some()) {
+            return Err(text!("${record} is complex, and the samples of a function are real numbers", record = tensor));
+        }
+        loaded.map(|t| t.data).unwrap_or_default()
     };
     if data.len() != n * width {
         return Err(text!(
@@ -890,12 +892,9 @@ fn write(
             vec![("dimension", whole_number(values.len()))],
             Some("vectorId"),
         )?;
-        for (i, x) in values.iter().enumerate() {
-            create(
-                "moqui.math.VectorComponent",
-                component(of, &vector, &[values.len()], i, *x),
-                None,
-            )?;
+        let value = TensorData { shape: vec![values.len()], data: values.to_vec(), imaginary: None };
+        for i in 0..values.len() {
+            create("moqui.math.VectorComponent", component(of, &vector, &value, i), None)?;
         }
         Ok(vector)
     };
@@ -916,12 +915,9 @@ fn write(
                 ("codomainSpaceEnumId", codomain),
             ];
             let matrix = create(of.entity, record, Some("matrixId"))?;
-            for (k, v) in y.iter().enumerate() {
-                create(
-                    "moqui.math.MatrixComponent",
-                    component(of, &matrix, &curve.shape, k, *v),
-                    None,
-                )?;
+            let value = TensorData { shape: curve.shape.clone(), data: y.to_vec(), imaginary: None };
+            for k in 0..value.numel() {
+                create("moqui.math.MatrixComponent", component(of, &matrix, &value, k), None)?;
             }
             fields.push(("sampleVectorId", Value::string(vector(&[*x])?)));
             fields.push(("sampleMatrixId", Value::string(matrix)));

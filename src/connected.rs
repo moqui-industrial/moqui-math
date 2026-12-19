@@ -91,6 +91,7 @@ struct Element {
     whole: bool,
     signed: bool,
     bits: u32,
+    complex: bool,
 }
 
 impl Element {
@@ -105,14 +106,16 @@ impl Element {
             "DtFloat16" => (false, true, 11),
             "DtFloat32" => (false, true, 24),
             "DtFloat64" => (false, true, 53),
+            "DtComplex64" => return Self::of("DtFloat32").map(|e| Self { complex: true, ..e }),
+            "DtComplex128" => return Self::of("DtFloat64").map(|e| Self { complex: true, ..e }),
             _ => return None,
         };
-        Some(Self { whole, signed, bits })
+        Some(Self { whole, signed, bits, complex: false })
     }
 
     /// Whether every value of `self` is one of `other`.
     fn fits(self, other: Self) -> bool {
-        self.bits <= other.bits && (self.whole || !other.whole) && (!self.signed || other.signed)
+        self.bits <= other.bits && (self.whole || !other.whole) && (!self.signed || other.signed) && (!self.complex || other.complex)
     }
 }
 
@@ -489,12 +492,13 @@ mod tests {
     fn a_type_fits_where_its_values_are_exact() {
         let fits = |a: &str, b: &str| Element::of(a).unwrap().fits(Element::of(b).unwrap());
         for (a, b) in [("DtBool", "DtUInt8"), ("DtUInt8", "DtInt32"), ("DtInt8", "DtFloat16"), ("DtInt64", "DtFloat64"),
-            ("DtFloat32", "DtFloat64"), ("DtFloat64", "DtFloat64")]
+            ("DtFloat32", "DtFloat64"), ("DtFloat64", "DtFloat64"), ("DtFloat64", "DtComplex128"), ("DtInt8", "DtComplex64"),
+            ("DtComplex64", "DtComplex128")]
         {
             assert!(fits(a, b), "{a} in {b}");
         }
         for (a, b) in [("DtFloat64", "DtInt64"), ("DtInt8", "DtUInt8"), ("DtUInt8", "DtInt8"), ("DtInt32", "DtFloat32"),
-            ("DtFloat64", "DtFloat32"), ("DtUInt8", "DtBool")]
+            ("DtFloat64", "DtFloat32"), ("DtUInt8", "DtBool"), ("DtComplex128", "DtFloat64"), ("DtComplex128", "DtComplex64")]
         {
             assert!(!fits(a, b), "{a} in {b}");
         }

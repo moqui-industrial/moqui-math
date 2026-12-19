@@ -355,7 +355,7 @@ fn as_product(expr: &ExprAst, scope: &Scope, vocab: &dyn Vocabulary) -> Option<(
     let value = matches!(
         scope.symbols.get(&name),
         Some(MathType::Scalar { .. } | MathType::Vector { .. } | MathType::Matrix { .. } | MathType::Tensor { .. })
-    );
+    ) || matches!(name.as_str(), "ⅈ" | "im") && !scope.symbols.contains_key(&name);
     value.then(|| {
         let product = ExprAst::Binary {
             op: BinOp::Mul,
@@ -458,7 +458,7 @@ fn infer_expr(
                 };
             }
             // the constant π (Language.md 4), when the definition does not declare the name; the limits `+∞`, `−∞` (8.12)
-            if matches!(name.as_str(), "π" | "pi" | "+∞" | "−∞") {
+            if matches!(name.as_str(), "π" | "pi" | "ⅈ" | "im" | "+∞" | "−∞") {
                 return MathType::Scalar { unit: None };
             }
             if matches!(name.as_str(), "Σ" | "Π") {
@@ -640,7 +640,7 @@ fn infer_expr(
             }
         }
         ExprAst::Postfix {
-            op: PostfixOp::Transpose,
+            op: PostfixOp::Transpose | PostfixOp::Adjoint,
             expr,
             ..
         } => transposed(infer_expr(expr, scope, file, vocab, diags)),

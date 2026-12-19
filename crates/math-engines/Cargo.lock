@@ -1661,6 +1661,7 @@ dependencies = [
  "math-ir",
  "math-lang",
  "math-text",
+ "num-complex",
  "proptest",
  "pumpkin-solver",
  "rand 0.8.8",

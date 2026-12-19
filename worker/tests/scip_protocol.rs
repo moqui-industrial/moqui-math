@@ -142,6 +142,7 @@ fn a_minlp_is_solved_through_the_protocol() {
     let l = write_npy(&TensorData {
         shape: vec![],
         data: vec![20.0],
+        imaginary: None,
     });
     std::fs::write(dir.join("in_0.npy"), &l).unwrap();
     let r = w.rpc(RequestKind::Execute {

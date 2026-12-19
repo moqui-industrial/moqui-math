@@ -1,0 +1,5 @@
+definition Elements : LinearAlgebra, Analysis
+  let x ∈ ℝ
+  let A = [ 1 x
+            0 1 ]
+  y ≔ x

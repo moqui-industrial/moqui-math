@@ -77,6 +77,7 @@ pub fn lower_file(
         value_ctx: 0,
         frames: Default::default(),
         bools: HashSet::new(),
+        complexes: HashSet::new(),
     };
     // the definitions of the database first, for the models that use them, their records kept apart
     let mut ranges = Vec::new();
@@ -209,6 +210,7 @@ enum Elem {
     Real,
     Int,
     Bool,
+    Complex,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -343,6 +345,8 @@ struct DefInfo {
 enum Value {
     Num(f64),
     Array(Vec<f64>),
+    /// Complex numbers: the real parts and the imaginary ones.
+    Complex(Vec<f64>, Vec<f64>),
     Load {
         location: String,
         manifest: Option<String>,
@@ -466,6 +470,8 @@ struct Lowerer<'a> {
     frames: std::cell::RefCell<Vec<(String, bool)>>,
     /// The transformations (and the symbols they define) whose value is a boolean (Language.md 8.4).
     bools: HashSet<String>,
+    /// The transformations and the tensors whose value is complex (Language.md 8.4).
+    complexes: HashSet<String>,
 }
 
 type Attrs = Vec<(&'static str, String)>;
@@ -553,6 +559,7 @@ impl<'a> Lowerer<'a> {
     fn definition(&mut self, def: &DefinitionAst) {
         self.span = def.span;
         PI_DECLARED.with(|d| d.set(false));
+        IM_DECLARED.with(|d| d.set(false));
         let id = def.name.clone();
         let mut info = DefInfo {
             id: id.clone(),
@@ -848,6 +855,9 @@ impl<'a> Lowerer<'a> {
     fn add_sym(&mut self, name: &str, sym: Sym) {
         if matches!(name, "π" | "pi") {
             PI_DECLARED.with(|d| d.set(true));
+        }
+        if name == "im" {
+            IM_DECLARED.with(|d| d.set(true));
         }
         let d = self.dm();
         if !d.syms.contains_key(name) {
@@ -1147,7 +1157,7 @@ impl<'a> Lowerer<'a> {
                 self.span = *span;
                 for (i, n) in names.iter().enumerate() {
                     let n = self.subst(n);
-                    if domain.shape.is_empty() {
+                    if domain.shape.is_empty() && !matches!(domain.kind, DomainKind::Complex) {
                         self.scalar_decl(&n, domain, unit.as_deref(), aliases.get(i), purpose, None);
                     } else {
                         let shape = self.dims(&domain.shape);
@@ -1263,6 +1273,9 @@ impl<'a> Lowerer<'a> {
         sym.shape = shape.clone();
         sym.elem = elem;
         sym.valued = values.is_some();
+        if elem == Elem::Complex {
+            self.complexes.insert(id.clone());
+        }
         match kind {
             Kind::Vector => {
                 let mut a: Attrs = vec![
@@ -1427,6 +1440,7 @@ impl<'a> Lowerer<'a> {
                 Elem::Real => "DtFloat64",
                 Elem::Int => "DtInt64",
                 Elem::Bool => "DtBool",
+                Elem::Complex => "DtComplex128",
             }
             .into(),
         ));
@@ -1719,6 +1733,23 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// The imaginary parts of the elements just written, the last records.
+    fn imaginary_parts(&mut self, parts: &[f64]) {
+        let from = self.out.len() - parts.len();
+        for (r, v) in self.out[from..].iter_mut().zip(parts).filter(|(_, v)| **v != 0.0) {
+            r.attrs.push(("imaginaryValue".into(), fmt_num(*v)));
+        }
+    }
+
+    /// A complex number of the text as a `Tensor` of rank 0 (Language.md 8.4).
+    fn complex_literal(&mut self, id: &str, (re, im): (f64, f64)) -> Val {
+        self.tensor_record(id, None, &[], Elem::Complex, None);
+        self.tensor_elements(id, &[], &[re]);
+        self.imaginary_parts(&[im]);
+        self.complexes.insert(id.to_string());
+        Val { opd: Opd::Tensor(id.to_string()), shape: Vec::new(), axes: Vec::new() }
+    }
+
     /// `2 A` reads as 2 amperes; when a name of the unit is also a symbol of the definition the literal could be the
     /// product as well, so it is refused (§2.3).
     fn unit_is_symbol(&mut self, value: f64, unit: &str) -> bool {
@@ -1791,15 +1822,31 @@ impl<'a> Lowerer<'a> {
                 );
             }
             ExprAst::MatrixLit { rows, .. } => {
-                let vals: Vec<Vec<f64>> = rows
-                    .iter()
-                    .map(|r| r.iter().map(|e| const_num(e).unwrap_or(0.0)).collect())
-                    .collect();
+                if let Some(e) = rows.iter().flatten().find(|e| const_complex(e).is_none()) {
+                    self.error(
+                        codes::SYNTAX_ERROR,
+                        text!("`${element}` in the matrix `${name}` is not a number", element = print_expr(e), name),
+                    );
+                }
+                let of = |part: fn((f64, f64)) -> f64| -> Vec<Vec<f64>> {
+                    rows.iter().map(|r| r.iter().map(|e| const_complex(e).map_or(0.0, part)).collect()).collect()
+                };
+                let vals = of(|z| z.0);
                 let shape = vec![
                     Dim::N(vals.len() as i64),
                     Dim::N(vals.first().map_or(0, |r| r.len()) as i64),
                 ];
-                self.array_decl(name, shape, Elem::Real, Some(vals), None, None, false);
+                let complex = rows.iter().flatten().any(is_complex_number);
+                let elem = if complex { Elem::Complex } else { Elem::Real };
+                self.array_decl(name, shape, elem, Some(vals), None, None, false);
+                if complex {
+                    self.imaginary_parts(&of(|z| z.1).concat());
+                }
+            }
+            e if is_complex_number(e) => {
+                let (re, im) = const_complex(e).expect("a number");
+                self.array_decl(name, Vec::new(), Elem::Complex, Some(vec![vec![re]]), None, None, false);
+                self.imaginary_parts(&[im]);
             }
             ExprAst::Binary { op: BinOp::Cross, .. } => {
                 // A box `[a, b] × [c, d] × …`: the vectors of its corners.
@@ -2231,8 +2278,20 @@ impl<'a> Lowerer<'a> {
             self.coord_transform(&id, name, &a, &b, m);
             return;
         }
-        // Structured results and extractions
-        if let Some(()) = self.extraction(&id, name, expr, label) {
+        // Structured results and extractions: their records are real matrices
+        let of_complex = match expr {
+            ExprAst::Call { callee, data_args, .. } if matches!(callee.as_str(), "diag" | "triu" | "tril" | "band") => {
+                let complex = data_args.first().is_some_and(|a| self.is_complex_expr(&a.value));
+                if complex {
+                    self.refuse_complex(callee);
+                    return;
+                }
+                false
+            }
+            ExprAst::Index { target, .. } => self.is_complex_expr(target),
+            _ => false,
+        };
+        if !of_complex && let Some(()) = self.extraction(&id, name, expr, label) {
             return;
         }
         // `s ≔ reshape(e)`: the shape is the declared one of `s` (M025 when there is none)
@@ -2268,7 +2327,9 @@ impl<'a> Lowerer<'a> {
         let mut out_link = None;
         // a boolean result is a `Tensor` of `DtBool`, of rank 0 for one value (Language.md 8.4, booleans)
         let boolean = self.is_bool_expr(expr);
-        let kind = if boolean {
+        // and a complex one a `Tensor` of `DtComplex128`
+        let complex = !boolean && self.is_complex_expr(expr);
+        let kind = if boolean || complex {
             Kind::Tensor
         } else if shape.is_empty() {
             Kind::Scalar
@@ -2316,16 +2377,25 @@ impl<'a> Lowerer<'a> {
                 out_link = Some(("MmdtMatrix", "matrixId"));
             }
             _ => {
-                let elem = if boolean { Elem::Bool } else { Elem::Real };
+                let elem = match (boolean, complex) {
+                    (true, _) => Elem::Bool,
+                    (_, true) => Elem::Complex,
+                    _ => Elem::Real,
+                };
                 self.tensor_record(&id, Some(name), &shape, elem, None);
                 sym = Sym::new(Kind::Tensor, id.clone());
+                sym.elem = elem;
                 result = ("resultTensorId", id.clone());
                 out_link = Some(("MmdtTensor", "tensorId"));
             }
         }
         // the right side of `≔` is a value: a comparison there is a boolean
         self.value_ctx += 1;
-        let (v, idx) = self.node(expr, &id, None);
+        // a number of the text is the operand of the value, not the value
+        let (v, idx) = match const_complex(expr).filter(|_| complex) {
+            Some(z) => (self.complex_literal(&format!("{id}_Op_0"), z), None),
+            None => self.node(expr, &id, None),
+        };
         self.value_ctx -= 1;
         let idx = idx.or_else(|| self.value_of(&id, v));
         self.top_attrs(idx, name, label, result);
@@ -2543,6 +2613,10 @@ impl<'a> Lowerer<'a> {
             return;
         };
         let src = &data_args[0].value;
+        if self.is_complex_expr(src) {
+            self.refuse_complex(callee);
+            return;
+        }
         let s = self.shape_of(src);
         let (m, n) = (s.first().map_or(0, Dim::size), s.get(1).map_or(0, Dim::size));
         if square && m != n {
@@ -2696,6 +2770,9 @@ impl<'a> Lowerer<'a> {
         let mut seq = 0;
         for u in unknowns {
             self.span = u.span;
+            if matches!(u.domain.kind, DomainKind::Complex) {
+                self.refuse_complex(if maximize { "max" } else { "min" });
+            }
             for n in &u.names {
                 seq += 1;
                 let id = self.obj_id(n);
@@ -2835,6 +2912,9 @@ impl<'a> Lowerer<'a> {
         );
         self.check_indices(expr, None, &text!("in the objective"));
         let v = self.leaf(expr, &format!("{oid}_Op_0"), &oid);
+        if self.is_complex(&v) {
+            self.refuse_complex(if maximize { "max" } else { "min" });
+        }
         self.place(&oid, 0, "TotSingle", &v);
         links.push(Link::purposed(
             "MmdtTransformation",
@@ -2975,6 +3055,9 @@ impl<'a> Lowerer<'a> {
         if let Some(application) = self.application(e) {
             return self.apply(application, id, parent);
         }
+        if is_complex_number(e) {
+            return (self.complex_literal(id, const_complex(e).expect("a number")), None);
+        }
         match e {
             ExprAst::Number { value, unit, .. } => {
                 if let Some(u) = unit {
@@ -3068,6 +3151,7 @@ impl<'a> Lowerer<'a> {
             ExprAst::Postfix { op, expr, .. } => {
                 let t = match op {
                     PostfixOp::Transpose => "TtMatrixTranspose",
+                    PostfixOp::Adjoint => "TtMatrixAdjoint",
                     PostfixOp::Inverse => "TtMatrixInverse",
                     PostfixOp::PseudoInv => "TtMatrixPseudoInverse",
                     PostfixOp::Factorial => "TtFactorial",
@@ -3658,9 +3742,10 @@ impl<'a> Lowerer<'a> {
                     Some(s) => format!("{callee}_{s}"),
                     None => callee.clone(),
                 };
-                let value = self.d().syms.get(&self.subst(&full)).is_some_and(|s| {
-                    matches!(s.kind, Kind::Scalar | Kind::Vector | Kind::Matrix | Kind::Tensor)
-                });
+                let value = match self.d().syms.get(&self.subst(&full)) {
+                    Some(s) => matches!(s.kind, Kind::Scalar | Kind::Vector | Kind::Matrix | Kind::Tensor),
+                    None => is_imaginary_unit(&full),
+                };
                 value.then(|| ExprAst::Binary {
                     op: BinOp::Mul,
                     left: Box::new(ExprAst::Ident { name: full, span: *span }),
@@ -5328,8 +5413,18 @@ impl<'a> Lowerer<'a> {
         vals: Vec<(&str, Val)>,
         shape: Vec<Dim>,
     ) -> (Val, Option<usize>) {
+        let errors = self.diags.len();
         if self.boolean_types(ttype, &vals) {
             self.bools.insert(id.to_string());
+        }
+        match math_ir::complex::value(ttype, vals.iter().map(|(r, v)| (*r, self.is_complex(v)))) {
+            Some(true) => {
+                self.complexes.insert(id.to_string());
+            }
+            Some(false) => {}
+            // not a second time for a number where a boolean is wanted
+            None if self.diags.len() > errors => {}
+            None => self.refuse_complex(ttype),
         }
         let mut a: Attrs = vec![("transformationId", id.into())];
         a.extend(parent.map(|p| ("parentTransformationId", p.to_string())));
@@ -5383,6 +5478,61 @@ impl<'a> Lowerer<'a> {
             }
             _ => false,
         }
+    }
+
+    fn refuse_complex(&mut self, operation: &str) {
+        self.error(
+            codes::COMPLEX_TYPE,
+            text!(
+                "${operation} takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`",
+                operation
+            ),
+        );
+    }
+
+    /// Whether a value is complex (Language.md 8.4, complex numbers).
+    fn is_complex(&self, v: &Val) -> bool {
+        match &v.opd {
+            Opd::Trans(t) | Opd::Tensor(t) => self.complexes.contains(t),
+            _ => false,
+        }
+    }
+
+    /// Whether the right side of `≔` is complex, read from its form before it is lowered (Language.md 8.4).
+    fn is_complex_expr(&self, e: &ExprAst) -> bool {
+        if is_complex_number(e) {
+            return true;
+        }
+        if let Some((_, f, None, _)) = self.application(e) {
+            return f.trans.is_some_and(|t| self.complexes.contains(&t));
+        }
+        if let Some(product) = self.as_product(e) {
+            return self.is_complex_expr(&product);
+        }
+        match e {
+            ExprAst::Ident { name, .. } => self.ident_base(name).is_some_and(|s| self.complexes.contains(&s.id)),
+            ExprAst::Binary { op, left, right, .. } => {
+                !is_relation(*op) && (self.is_complex_expr(left) || self.is_complex_expr(right))
+            }
+            ExprAst::Unary { expr, .. } | ExprAst::Postfix { expr, .. } | ExprAst::Sqrt { expr, .. } => self.is_complex_expr(expr),
+            ExprAst::Index { target, .. } => self.is_complex_expr(target),
+            ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } => items.iter().any(|i| self.is_complex_expr(i)),
+            ExprAst::BigOp { body, .. } => self.is_complex_expr(body),
+            ExprAst::Call { callee, data_args, .. } => {
+                let ty = self.vocab.transformation(callee).map_or("", |i| i.enum_id.as_str());
+                data_args.iter().any(|a| self.is_complex_expr(&a.value))
+                    && math_ir::complex::value(ty, [("TotSingle", true)]).unwrap_or(false)
+            }
+            _ => false,
+        }
+    }
+
+    /// The symbol a name reads: itself, its base in index notation, or the one it transposes.
+    fn ident_base(&self, raw: &str) -> Option<&Sym> {
+        let syms = &self.d().syms;
+        syms.get(&self.subst(raw))
+            .or_else(|| syms.get(raw.strip_suffix('ᵀ')?))
+            .or_else(|| syms.get(&self.index_notation(raw)?.0))
     }
 
     /// Whether a value is a boolean (Language.md 8.4, booleans).
@@ -5855,7 +6005,7 @@ impl<'a> Lowerer<'a> {
                 _ => self.shape_of(expr),
             },
             ExprAst::Postfix {
-                op: PostfixOp::Transpose,
+                op: PostfixOp::Transpose | PostfixOp::Adjoint,
                 expr,
                 ..
             } => {
@@ -6154,6 +6304,7 @@ impl<'a> Lowerer<'a> {
         self.check_settings(&info);
         let def = self.defs.get(&info.def).cloned().expect("definition");
         PI_DECLARED.with(|d| d.set(def.syms.contains_key("π") || def.syms.contains_key("pi")));
+        IM_DECLARED.with(|d| d.set(def.syms.contains_key("im")));
         // M020: a CP solver takes finite domains only, so every integer unknown needs both bounds
         // the methods of the CP engine: ConstraintProgramming, and the engine named as the method (`solved by Pumpkin`)
         let cp = info.solving.as_deref().is_some_and(|m| {
@@ -6407,12 +6558,16 @@ impl<'a> Lowerer<'a> {
                 Some(v) => set_value(values, target.clone(), Value::Num(v)),
                 None => self.error(codes::SYNTAX_ERROR, format!("`{target}` needs a number")),
             },
-            (_, ExprAst::Tuple { .. }) | (_, ExprAst::MatrixLit { .. }) => {
+            // one complex number, as an array of one
+            (_, e) if matches!(e, ExprAst::Tuple { .. } | ExprAst::MatrixLit { .. })
+                || sym.elem == Elem::Complex && const_complex(e).is_some() =>
+            {
                 let items: Vec<&ExprAst> = match &b.value {
                     ExprAst::MatrixLit { rows, .. } => rows.iter().flatten().collect(),
                     ExprAst::Tuple { items, .. } => items.iter().collect(),
-                    _ => Vec::new(),
+                    e => vec![e],
                 };
+                let complex = sym.elem == Elem::Complex;
                 // a value that is not a number is an error, never a 0
                 // a set without members in the definition takes them from the same where
                 let shape = model_shape(&sym.shape, values, None);
@@ -6431,8 +6586,8 @@ impl<'a> Lowerer<'a> {
                 }
                 match items
                     .iter()
-                    .map(|e| const_num(e).ok_or_else(|| print_expr(e)))
-                    .collect::<Result<Vec<f64>, _>>()
+                    .map(|e| const_complex(e).filter(|z| complex || z.1 == 0.0 && !is_complex_number(e)).ok_or_else(|| print_expr(e)))
+                    .collect::<Result<Vec<(f64, f64)>, _>>()
                 {
                     // M004: as many values as the shape has elements, never truncated or wrapped round
                     Ok(v)
@@ -6453,7 +6608,11 @@ impl<'a> Lowerer<'a> {
                             ),
                         );
                     }
-                    Ok(v) => set_value(values, target.clone(), Value::Array(v)),
+                    Ok(v) if complex => {
+                        let (re, im) = v.into_iter().unzip();
+                        set_value(values, target.clone(), Value::Complex(re, im));
+                    }
+                    Ok(v) => set_value(values, target.clone(), Value::Array(v.into_iter().map(|z| z.0).collect())),
                     Err(bad) => self.error(codes::SYNTAX_ERROR, text!("`${name}`: `${value}` is not a number", name = target, value = bad)),
                 }
             }
@@ -6669,8 +6828,11 @@ impl<'a> Lowerer<'a> {
                             // the model's own tensor: sizes and members from the model's groups
                             let shape = model_shape(&sym.shape, &info.values, Some(name));
                             self.tensor_record(&oid, None, &shape, sym.elem, Some(&sym.id));
-                            if let Value::Array(xs) = v {
+                            if let Value::Array(xs) | Value::Complex(xs, _) = v {
                                 self.tensor_elements(&oid, &shape, xs);
+                            }
+                            if let Value::Complex(_, im) = v {
+                                self.imaginary_parts(im);
                             }
                         }
                     }
@@ -7125,6 +7287,7 @@ fn elem_of(kind: &DomainKind) -> Elem {
     match kind {
         DomainKind::Int | DomainKind::Nat => Elem::Int,
         DomainKind::Bool => Elem::Bool,
+        DomainKind::Complex => Elem::Complex,
         _ => Elem::Real,
     }
 }
@@ -8072,11 +8235,45 @@ const BINARY_IN_ORDER: [&str; 5] = [
 thread_local! {
     /// Does the definition being lowered (or the definition of the model being lowered) declare `π` or `pi`?
     static PI_DECLARED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static IM_DECLARED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// `π` (`pi`) is the constant unless the definition declares the name (Language.md 4).
 fn is_pi_constant(name: &str) -> bool {
     matches!(name, "π" | "pi") && !PI_DECLARED.with(|d| d.get())
+}
+
+/// `ⅈ` (`im`), the imaginary unit, unless the definition declares the name (Language.md 4).
+fn is_imaginary_unit(name: &str) -> bool {
+    name == "ⅈ" || name == "im" && !IM_DECLARED.with(|d| d.get())
+}
+
+/// Arithmetic of numbers with `ⅈ`: the parts of a complex number, of a real one too.
+fn const_complex(e: &ExprAst) -> Option<(f64, f64)> {
+    if let Some(v) = const_num(e) {
+        return Some((v, 0.0));
+    }
+    match e {
+        ExprAst::Ident { name, .. } if is_imaginary_unit(name) => Some((0.0, 1.0)),
+        ExprAst::Unary { op: UnOp::Neg, expr, .. } => const_complex(expr).map(|(a, b)| (-a, -b)),
+        ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } if items.len() == 1 => const_complex(&items[0]),
+        ExprAst::Binary { op, left, right, .. } => {
+            let ((a, b), (c, d)) = (const_complex(left)?, const_complex(right)?);
+            match op {
+                BinOp::Add => Some((a + c, b + d)),
+                BinOp::Sub => Some((a - c, b - d)),
+                BinOp::Mul | BinOp::Dot => Some((a * c - b * d, a * d + b * c)),
+                BinOp::Div if d == 0.0 && c != 0.0 => Some((a / c, b / c)),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Whether an expression is a number written with `ⅈ`.
+fn is_complex_number(e: &ExprAst) -> bool {
+    const_num(e).is_none() && const_complex(e).is_some()
 }
 
 fn const_num(e: &ExprAst) -> Option<f64> {
@@ -8103,7 +8300,11 @@ fn const_num(e: &ExprAst) -> Option<f64> {
 }
 
 /// The functions that act element by element on one operand: its axes are the result's (Language.md 8.4).
-const ELEMENT_WISE: [&str; 36] = [
+const ELEMENT_WISE: [&str; 40] = [
+    "TtTensorReal",
+    "TtTensorImag",
+    "TtTensorArg",
+    "TtTensorConj",
     "TtTensorExp",
     "TtTensorLog",
     "TtTensorSqrt",
@@ -8516,6 +8717,7 @@ fn print_domain(d: &DomainAst) -> String {
         DomainKind::Int => "ℤ".to_string(),
         DomainKind::Nat => "ℕ".to_string(),
         DomainKind::Bool => "𝔹".to_string(),
+        DomainKind::Complex => "ℂ".to_string(),
         DomainKind::Interval(a, b) => format!("[{}, {}]", print_expr(a), print_expr(b)),
         DomainKind::Product(ds) => ds.iter().map(print_domain).collect::<Vec<_>>().join(" × "),
         DomainKind::SetExpr(e) => print_expr(e),
@@ -8574,6 +8776,7 @@ pub fn print_expr(e: &ExprAst) -> String {
         ExprAst::Postfix { op, expr, .. } => {
             let mark = match op {
                 PostfixOp::Transpose => "ᵀ",
+                PostfixOp::Adjoint => "ᴴ",
                 PostfixOp::Inverse => "⁻¹",
                 PostfixOp::PseudoInv => "†",
                 PostfixOp::Factorial => "!",

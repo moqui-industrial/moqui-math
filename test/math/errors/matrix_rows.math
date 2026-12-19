@@ -1,0 +1,8 @@
+definition Rows : LinearAlgebra, Analysis
+  let A = [ 1 2
+            3 4 5 ]
+  let B ∈ ℂ^{2×2}
+  y ≔ B
+
+model rows ≔ Rows
+  where B = [ 1 3 ⅈ; 3ⅈ 2 ]

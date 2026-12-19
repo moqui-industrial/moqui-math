@@ -1,0 +1,22 @@
+definition Complex : LinearAlgebra, Analysis
+  let z ∈ ℂ^3,  H ∈ ℂ^{2×2},  x ∈ ℝ^3,  s ∈ ℝ
+  a ≔ z < x
+  b ≔ max(z)
+  c ≔ sort(z)
+  d ≔ ReLU(z)
+  G ≔ H⁻¹
+  L ≔ chol(H)
+  Λ V ≔ eigh(H)
+  g ≔ atan2(z, x)
+  h ≔ where(z, x, x)
+  f(s) ≔ s z[1]
+  k ≔ f(2)
+  j ≔ ∂f/∂s
+  right ≔ where(|z| > 1, z, x) + conj(z) ⊙ x
+
+definition Least "an objective is a real number" : Nlp, Optimisation
+  let c ∈ ℂ
+  min_{y ∈ ℝ}  (y − c)²
+
+definition Plane "an unknown is real" : Nlp, Optimisation
+  min_{y ∈ ℂ}  |y|

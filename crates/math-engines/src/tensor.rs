@@ -7,7 +7,11 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TensorData {
     pub shape: Vec<usize>,
+    /// Row-major; the real parts of complex numbers.
     pub data: Vec<f64>,
+    /// The imaginary parts, as many as `data`, when the numbers are complex (Language.md 8.4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imaginary: Option<Vec<f64>>,
 }
 
 impl TensorData {
@@ -21,7 +25,7 @@ impl TensorData {
                 data.len()
             ));
         }
-        Ok(Self { shape, data })
+        Ok(Self { shape, data, imaginary: None })
     }
 
     pub fn zeros(shape: Vec<usize>) -> Self {
@@ -29,7 +33,21 @@ impl TensorData {
         Self {
             shape,
             data: vec![0.0; n],
+            imaginary: None,
         }
+    }
+
+    /// Complex numbers from their parts.
+    pub fn complex(shape: Vec<usize>, data: Vec<f64>, imaginary: Vec<f64>) -> Result<Self, String> {
+        if data.len() != imaginary.len() {
+            return Err(format!("{} real parts and {} imaginary ones", data.len(), imaginary.len()));
+        }
+        Ok(Self { imaginary: Some(imaginary), ..Self::new(shape, data)? })
+    }
+
+    /// The bytes of its numbers in memory.
+    pub fn bytes(&self) -> usize {
+        (self.data.len() + self.imaginary.as_ref().map_or(0, Vec::len)) * 8
     }
 
     pub fn numel(&self) -> usize {
@@ -40,8 +58,22 @@ impl TensorData {
 /// Reads a NumPy `.npy` file (v1.0/v2.0/v3.0) into `TensorData`.
 pub fn read_npy(bytes: &[u8]) -> Result<TensorData, String> {
     let (descr, shape, by_columns, data_offset) = npy_header(bytes)?;
-    let t = TensorData::new(shape, decode_typed_bytes(&descr, &bytes[data_offset..])?)?;
+    let raw = &bytes[data_offset..];
+    let t = match descr.as_str() {
+        "<c16" => pairs(shape, decode_typed_bytes("<f8", raw)?)?,
+        "<c8" => pairs(shape, decode_typed_bytes("<f4", raw)?)?,
+        _ => TensorData::new(shape, decode_typed_bytes(&descr, raw)?)?,
+    };
     Ok(if by_columns { from_columns(t) } else { t })
+}
+
+/// Complex numbers written one after the other, each as its real and its imaginary part.
+fn pairs(shape: Vec<usize>, parts: Vec<f64>) -> Result<TensorData, String> {
+    if parts.len() % 2 != 0 {
+        return Err("a complex number without its imaginary part".into());
+    }
+    let (re, im) = parts.chunks_exact(2).map(|p| (p[0], p[1])).unzip();
+    TensorData::complex(shape, re, im)
 }
 
 /// The elements of a tensor stored with its first axis fastest (`fortran_order`), in row-major order.
@@ -54,9 +86,9 @@ fn from_columns(t: TensorData) -> TensorData {
         strides[k] = strides[k - 1] * t.shape[k - 1];
     }
     let mut at = vec![0; t.shape.len()];
-    let mut data = Vec::with_capacity(t.data.len());
+    let mut from = Vec::with_capacity(t.data.len());
     for _ in 0..t.data.len() {
-        data.push(t.data[at.iter().zip(&strides).map(|(i, s)| i * s).sum::<usize>()]);
+        from.push(at.iter().zip(&strides).map(|(i, s)| i * s).sum::<usize>());
         for k in (0..at.len()).rev() {
             at[k] += 1;
             if at[k] < t.shape[k] {
@@ -65,11 +97,12 @@ fn from_columns(t: TensorData) -> TensorData {
             at[k] = 0;
         }
     }
-    TensorData { shape: t.shape, data }
+    let rows = |v: &Vec<f64>| from.iter().map(|i| v[*i]).collect();
+    TensorData { data: rows(&t.data), imaginary: t.imaginary.as_ref().map(rows), shape: t.shape }
 }
 
 /// The element type of a `.npy` file: its kind (`f` floating point, `i` signed integer, `u` unsigned integer, `b`
-/// boolean) and its width in bytes (Language.md 8.6, `E021`).
+/// boolean, `c` complex) and its width in bytes (Language.md 8.6, `E021`).
 pub fn npy_element(bytes: &[u8]) -> Result<(char, usize), String> {
     let (descr, _, _, _) = npy_header(bytes)?;
     if descr == "bf16" {
@@ -80,7 +113,7 @@ pub fn npy_element(bytes: &[u8]) -> Result<(char, usize), String> {
     let kind = match chars.next() {
         Some('V') => 'f',
         Some('?') => return Ok(('b', 1)),
-        Some(k @ ('f' | 'i' | 'u' | 'b')) => k,
+        Some(k @ ('f' | 'i' | 'u' | 'b' | 'c')) => k,
         _ => return Err(format!("unsupported dtype `{descr}`")),
     };
     let width = chars.as_str().parse().map_err(|_| format!("unsupported dtype `{descr}`"))?;
@@ -120,8 +153,16 @@ fn npy_header(bytes: &[u8]) -> Result<(String, Vec<usize>, bool, usize), String>
     Ok((descr, shape, by_columns, data_offset))
 }
 
-/// A `.npy` (v1, little-endian `float64`, C order) of `t`.
+/// A `.npy` (v1, little-endian `float64` or `complex128`, C order) of `t`.
 pub fn write_npy(t: &TensorData) -> Vec<u8> {
+    if let Some(im) = &t.imaginary {
+        let mut out = npy_prefix(t, "<c16");
+        for (x, y) in t.data.iter().zip(im) {
+            out.extend(x.to_le_bytes());
+            out.extend(y.to_le_bytes());
+        }
+        return out;
+    }
     let mut out = npy_prefix(t, "<f8");
     for x in &t.data {
         out.extend(x.to_le_bytes());
@@ -148,6 +189,26 @@ fn npy_prefix(t: &TensorData, descr: &str) -> Vec<u8> {
 
 /// Persist the declared type. Worker transport continues to use write_npy (f64).
 pub fn write_typed_npy(t: &TensorData, element: &str) -> Result<(Vec<u8>, &'static str), String> {
+    if let Some(im) = &t.imaginary {
+        return match element {
+            "DtComplex128" => Ok((write_npy(t), "complex128")),
+            "DtComplex64" => {
+                let mut out = npy_prefix(t, "<c8");
+                for (i, x) in t.data.iter().zip(im).flat_map(|(x, y)| [*x, *y]).enumerate() {
+                    if x.is_finite() && !(x as f32).is_finite() {
+                        return Err(format!("element {} ({x}) cannot be stored as {element}", i / 2));
+                    }
+                    out.extend((x as f32).to_le_bytes());
+                }
+                Ok((out, "complex64"))
+            }
+            _ => Err(format!("complex numbers cannot be stored as {element}")),
+        };
+    }
+    // a real value of a complex record
+    if element.starts_with("DtComplex") {
+        return write_typed_npy(&TensorData { imaginary: Some(vec![0.0; t.data.len()]), ..t.clone() }, element);
+    }
     let (descr, name) = match element {
         "DtFloat64" => return Ok((write_npy(t), "float64")),
         "DtFloat32" => ("<f4", "float32"),
@@ -437,6 +498,7 @@ pub fn unary_map(a: &TensorData, f: impl Fn(f64) -> f64) -> TensorData {
     TensorData {
         shape: a.shape.clone(),
         data: a.data.iter().copied().map(f).collect(),
+        imaginary: None,
     }
 }
 
@@ -516,7 +578,7 @@ fn declared_npy_types_round_trip() {
         assert_eq!(read_npy(&bytes).unwrap().data, t.data);
     }
     for (typ,x) in [("DtBool",2.),("DtUInt8",-1.),("DtInt8",128.),("DtInt32",0.5),
-        ("DtInt64",2f64.powi(63)),("DtFloat16",1e20),("DtFloat32",1e100),("DtComplex64",1.)] {
+        ("DtInt64",2f64.powi(63)),("DtFloat16",1e20),("DtFloat32",1e100),("DtComplex64",1e100)] {
         assert!(write_typed_npy(&TensorData::new(vec![1], vec![x]).unwrap(),typ).is_err());
     }
 }

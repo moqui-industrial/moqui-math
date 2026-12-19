@@ -232,6 +232,10 @@ pub(crate) fn taylor(f: Func, x: f64, order: usize) -> Vec<f64> {
         | Func::Trunc
         | Func::Round
         | Func::Sign
+        | Func::Real
+        | Func::Imag
+        | Func::Arg
+        | Func::Conj
         | Func::Clamp(..)
         | Func::Elu(_)
         | Func::LeakyRelu(_) => {
@@ -443,7 +447,7 @@ mod tests {
         }
     }
 
-    const ALL: [(Func, f64); 33] = [
+    const ALL: [(Func, f64); 37] = [
         (Func::Sqrt, 1.7),
         (Func::Exp, 0.3),
         (Func::Log, 1.7),
@@ -477,6 +481,10 @@ mod tests {
         (Func::Elu(0.7), -0.8),
         (Func::Elu(0.7), 0.8),
         (Func::LeakyRelu(0.1), -0.8),
+        (Func::Real, -0.8),
+        (Func::Imag, -0.8),
+        (Func::Arg, -0.8),
+        (Func::Conj, -0.8),
     ];
 
     /// Up to the second order the coefficients are the derivatives that the dual numbers carry.

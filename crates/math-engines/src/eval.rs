@@ -53,6 +53,12 @@ pub enum Func {
     Elu(f64),
     /// x for x > 0, αx otherwise.
     LeakyRelu(f64),
+    // M5: the parts of a complex number (Language.md 8.4), also of a real one
+    Real,
+    Imag,
+    /// The angle, in (−π, π].
+    Arg,
+    Conj,
 }
 
 /// g′ times an increment, 0 when the increment is 0 even where g′ is infinite: ‖e‖ = √(Σ e²) at e = 0 has the
@@ -122,6 +128,9 @@ pub(crate) fn derivs(f: Func, x: f64) -> (f64, f64, f64) {
         Func::Trunc => (x.trunc(), 0.0, 0.0),
         Func::Round => (x.round_ties_even(), 0.0, 0.0),
         Func::Sign => (sign(x), 0.0, 0.0),
+        Func::Real | Func::Conj => (x, 1.0, 0.0),
+        Func::Imag => (0.0, 0.0, 0.0),
+        Func::Arg => (0f64.atan2(x), 0.0, 0.0),
         Func::Reciprocal => (1.0 / x, -1.0 / (x * x), 2.0 / (x * x * x)),
         Func::Rsqrt => {
             let r = 1.0 / x.sqrt();
@@ -222,6 +231,27 @@ pub trait Elem: Clone + std::fmt::Debug {
     }
 
     fn constant(v: f64) -> Self;
+
+    /// A complex number; `None` for an algebra of real ones.
+    fn of_parts(_re: f64, _im: f64) -> Option<Self> {
+        None
+    }
+
+    /// |x|²
+    fn squared_modulus(&self) -> Result<Self, Text> {
+        self.mul(self)
+    }
+
+    /// Whether two values are equal at the point.
+    fn equals(&self, o: &Self) -> Option<bool> {
+        Some(self.primal()? == o.primal()?)
+    }
+
+    /// Whether the value, or a part of a complex one, has the property.
+    fn any_part(&self, of: fn(f64) -> bool) -> Option<bool> {
+        self.primal().map(of)
+    }
+
     fn as_constant(&self) -> Option<f64>;
     fn add(&self, o: &Self) -> Result<Self, Text>;
     fn sub(&self, o: &Self) -> Result<Self, Text>;
@@ -760,16 +790,30 @@ impl<T: Elem> Tens<T> {
         }
     }
     pub fn from_f64(t: &TensorData) -> Self {
+        debug_assert!(t.imaginary.is_none(), "a complex value read as a real one");
         Tens {
             shape: t.shape.clone(),
             data: t.data.iter().map(|v| T::constant(*v)).collect(),
         }
+    }
+
+    /// A value with its imaginary part, which an algebra of real numbers refuses.
+    pub fn from_data(t: &TensorData) -> Result<Self, Text> {
+        let Some(im) = &t.imaginary else {
+            return Ok(Self::from_f64(t));
+        };
+        let data: Option<Vec<T>> = t.data.iter().zip(im).map(|(re, im)| T::of_parts(*re, *im)).collect();
+        Ok(Tens {
+            shape: t.shape.clone(),
+            data: data.ok_or_else(|| text!("a complex value where this engine computes with real numbers"))?,
+        })
     }
     pub fn to_f64(&self) -> Option<TensorData> {
         let data: Option<Vec<f64>> = self.data.iter().map(Elem::as_constant).collect();
         Some(TensorData {
             shape: self.shape.clone(),
             data: data?,
+            imaginary: None,
         })
     }
     /// Each element as another number.
@@ -853,8 +897,6 @@ fn broadcast3<T: Elem>(
 /// The comparisons that give a boolean (Language.md 8.4, booleans).
 #[derive(Debug, Clone, Copy)]
 enum Cmp {
-    Eq,
-    Ne,
     Lt,
     Le,
     Gt,
@@ -876,15 +918,16 @@ fn boolean<T: Elem>(b: bool) -> T {
 
 /// The value at the point: a boolean is decided by values, never by a polynomial of the unknowns.
 fn point<T: Elem>(x: &T) -> Result<f64, Text> {
-    x.primal()
-        .ok_or_else(|| text!("a comparison or a boolean of the unknowns: only a value at a point decides it"))
+    decided(x.primal())
+}
+
+fn decided<V>(v: Option<V>) -> Result<V, Text> {
+    v.ok_or_else(|| text!("a comparison or a boolean of the unknowns: only a value at a point decides it"))
 }
 
 fn compare<T: Elem>(a: &T, b: &T, c: Cmp) -> Result<T, Text> {
     let (x, y) = (point(a)?, point(b)?);
     Ok(boolean(match c {
-        Cmp::Eq => x == y,
-        Cmp::Ne => x != y,
         Cmp::Lt => x < y,
         Cmp::Le => x <= y,
         Cmp::Gt => x > y,
@@ -1629,6 +1672,12 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorMax",
     "TtTensorMin",
     "TtMatrixTranspose",
+    // M5: complex numbers (Language.md 8.4)
+    "TtMatrixAdjoint",
+    "TtTensorConj",
+    "TtTensorReal",
+    "TtTensorImag",
+    "TtTensorArg",
     "TtTensorSum",
     "TtTensorOuter",
     "TtAffine",
@@ -1872,7 +1921,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         }) {
             return self.transformation(&t);
         }
-        Ok(Tens::from_f64(&self.view.array_value(entity, id)?))
+        Tens::from_data(&self.view.array_value(entity, id)?).map_err(|m| MathError::coded("E013", m, id))
     }
 
     fn role(ops: &[OperandRef], pred: impl Fn(&str) -> bool) -> Option<&OperandRef> {
@@ -2194,6 +2243,11 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtTensorSin" => unary(self, Func::Sin),
             "TtTensorTanh" => unary(self, Func::Tanh),
             "TtTensorAbs" => unary(self, Func::Abs),
+            // M5: the parts of a complex number (Language.md 8.4)
+            "TtTensorReal" => unary(self, Func::Real),
+            "TtTensorImag" => unary(self, Func::Imag),
+            "TtTensorArg" => unary(self, Func::Arg),
+            "TtTensorConj" => unary(self, Func::Conj),
             // phase 3, 2-bis a (Language.md 8.4)
             "TtTensorTan" => unary(self, Func::Tan),
             "TtTensorSinh" => unary(self, Func::Sinh),
@@ -2262,8 +2316,8 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtTensorMaximum" => binary(self, |a, b| a.binary_func(b, Binary::Maximum)),
             "TtTensorMinimum" => binary(self, |a, b| a.binary_func(b, Binary::Minimum)),
             // phase 3, 2-bis b: booleans, held as 1 and 0 (Language.md 8.4)
-            "TtTensorEq" => binary(self, |a, b| compare(a, b, Cmp::Eq)),
-            "TtTensorNe" => binary(self, |a, b| compare(a, b, Cmp::Ne)),
+            "TtTensorEq" => binary(self, |a, b| Ok(boolean(decided(a.equals(b))?))),
+            "TtTensorNe" => binary(self, |a, b| Ok(boolean(!decided(a.equals(b))?))),
             "TtTensorLt" => binary(self, |a, b| compare(a, b, Cmp::Lt)),
             "TtTensorLe" => binary(self, |a, b| compare(a, b, Cmp::Le)),
             "TtTensorGt" => binary(self, |a, b| compare(a, b, Cmp::Gt)),
@@ -2299,11 +2353,11 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
             "TtTensorIsNan" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
-                e(a.map(|x| Ok(boolean(point(x)?.is_nan()))))
+                e(a.map(|x| Ok(boolean(decided(x.any_part(f64::is_nan))?))))
             }
             "TtTensorIsInf" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
-                e(a.map(|x| Ok(boolean(point(x)?.is_infinite()))))
+                e(a.map(|x| Ok(boolean(decided(x.any_part(f64::is_infinite))?))))
             }
             "TtTensorIndicator" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
@@ -2437,9 +2491,10 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 }
                 Ok(Tens::scalar(a.data[k].clone()))
             }
-            "TtMatrixTranspose" => {
+            "TtMatrixTranspose" | "TtMatrixAdjoint" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
-                transpose(&a).map_err(shape)
+                let a = transpose(&a).map_err(shape)?;
+                if ttype == "TtMatrixAdjoint" { e(a.map(|x| x.apply(Func::Conj))) } else { Ok(a) }
             }
             "TtTensorReshape" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
@@ -4087,7 +4142,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 });
                 match kind.as_deref() {
                     None | Some("NoMatFrobenius") | Some("NoVecEuclidean") | Some("NoVecL2") => {
-                        let s = sum_of(a.data.iter().map(|x| x.mul(x)))
+                        let s = sum_of(a.data.iter().map(Elem::squared_modulus))
                             .and_then(|s| s.apply(Func::Sqrt))
                             .map_err(|m| MathError::at(text!("TtNorm: ${problem}", problem = @m), id))?;
                         Ok(Tens::scalar(s))
@@ -4802,6 +4857,10 @@ mod tests {
             (Func::Elu(0.7), -0.8),
             (Func::Elu(0.7), 0.8),
             (Func::LeakyRelu(0.1), -0.8),
+            (Func::Real, -0.8),
+            (Func::Imag, -0.8),
+            (Func::Arg, -0.8),
+            (Func::Conj, -0.8),
         ];
         let h = 1e-5;
         for (f, x) in funcs {

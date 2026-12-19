@@ -1,0 +1,59 @@
+% Complex numbers (Language.md 8.4). The expected values are numpy's: crates/math-engines/tests/complex.rs.
+
+definition ComplexNumbers : LinearAlgebra, Analysis
+  let z, w ∈ ℂ^4
+  let H ∈ ℂ^{2×3}
+  let k ∈ ℂ^2
+  let x ∈ ℝ^4
+  let u = 3 − 4 ⅈ
+
+  total ≔ z + w
+  less ≔ z − 2 w
+  product ≔ z ⊙ w
+  ratio ≔ z / w
+  scaled ≔ ⅈ z + u
+  square ≔ ⅈ²
+  cube ≔ z³
+  inverse ≔ z^{−2}
+  half ≔ z^{0.5}
+  power ≔ z^w
+  root ≔ √z
+  e ≔ exp(z)
+  turn ≔ exp(ⅈ π x)
+  ln ≔ log(z)
+  s ≔ sin(z)
+  c ≔ cos(z)
+  t ≔ tan(z)
+  sh ≔ sinh(z)
+  ch ≔ cosh(z)
+  th ≔ tanh(z)
+  bar ≔ conj(z)
+  re ≔ real(z)
+  im ≔ imag(z)
+  size ≔ |z|
+  angle ≔ arg(z)
+  n ≔ ‖z‖
+  plain ≔ z · w
+  hermitian ≔ zᴴ w
+  energy ≔ zᴴ z
+  K ≔ H Hᴴ
+  T ≔ Hᵀ
+  A ≔ adjoint(H)
+  v ≔ K k
+  all ≔ sum(z)
+  rows ≔ mean(H; dim = 2)
+  up ≔ cumsum(z)
+  times ≔ prod(z)
+  part ≔ z[2:3]
+  one ≔ z[4]
+  block ≔ H[:, 2:3]
+  joined ≔ cat(z, x; dim = 1)
+  back ≔ flip(z; dims = 1)
+  chosen ≔ where(x > 0, z, w)
+  same ≔ z = conj(conj(z))
+  real_only ≔ z = re
+  % real operations beside the complex ones
+  order ≔ sort(size)
+  high ≔ max(re)
+
+model complex_numbers ≔ ComplexNumbers

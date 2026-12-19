@@ -195,7 +195,7 @@ pub fn from_torch(t: &Tensor) -> Result<TensorData, TchError> {
     let n = t.numel();
     let mut data = vec![0.0; n];
     t.f_copy_data(&mut data, n)?;
-    Ok(TensorData { shape, data })
+    Ok(TensorData { shape, data, imaginary: None })
 }
 
 /// The 0-based positions, as LibTorch takes them, of a tensor of indices that holds them 1-based: each a whole number
@@ -331,6 +331,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
             SymbolKind::Scalar => Ok(TensorData {
                 shape: Vec::new(),
                 data: vec![view.parameter_value(&sym.record)?],
+                imaginary: None,
             }),
             SymbolKind::Array => view.array_value(&sym.entity, &sym.record),
             SymbolKind::Set | SymbolKind::Tuples => Err(MathError::at(
@@ -1914,6 +1915,7 @@ mod tests {
         TensorData {
             shape: shape.to_vec(),
             data,
+            imaginary: None,
         }
     }
 
@@ -2657,6 +2659,7 @@ model block ≔ PreLnBlock solved by Direct
                 TensorData {
                     shape: vec![2, 3],
                     data: ids.to_vec(),
+                    imaginary: None,
                 },
             ),
         ]);
@@ -2667,6 +2670,7 @@ model block ≔ PreLnBlock solved by Direct
                 .iter()
                 .flat_map(|&r| w.data[r as usize * 4..r as usize * 4 + 4].to_vec())
                 .collect(),
+            imaginary: None,
         };
         assert_close("W[ids]", &got["h"], &expected);
         BTreeSet::from(["TtEmbedding".to_string()])
@@ -2683,6 +2687,7 @@ model block ≔ PreLnBlock solved by Direct
                     TensorData {
                         shape: vec![2, 3],
                         data: vec![0.0, 1.0, bad, 2.0, 3.0, 4.0],
+                        imaginary: None,
                     },
                 ),
             ]);

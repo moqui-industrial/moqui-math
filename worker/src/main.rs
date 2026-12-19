@@ -61,6 +61,15 @@ fn read_contents(run_dir: &Path, contents: &[InputRef]) -> Result<BTreeMap<Strin
     Ok(files)
 }
 
+/// An array of the protocol, which has real numbers only (docs/Worker.md).
+fn read_real(bytes: &[u8]) -> Result<math_engines::tensor::TensorData, String> {
+    let t = math_engines::tensor::read_npy(bytes)?;
+    match t.imaginary {
+        Some(_) => Err("complex numbers, and the protocol has real ones".into()),
+        None => Ok(t),
+    }
+}
+
 /// The data files of a `Compile`, each read after its path and sha256 are checked.
 fn read_weights(run_dir: &Path, weights: &[InputRef]) -> Result<math_engines::Inputs, String> {
     let mut values = math_engines::Inputs::default();
@@ -74,7 +83,7 @@ fn read_weights(run_dir: &Path, weights: &[InputRef]) -> Result<math_engines::In
                 w.file, w.sha256
             ));
         }
-        let t = math_engines::tensor::read_npy(&bytes).map_err(|e| format!("{}: {e}", w.file))?;
+        let t = read_real(&bytes).map_err(|e| format!("{}: {e}", w.file))?;
         values.tensors.insert(w.symbol.clone(), t);
     }
     Ok(values)
@@ -202,7 +211,7 @@ fn tensor_engine(
     for i in inputs {
         let read = verify_path_under(run_dir, &i.file)
             .and_then(|p| std::fs::read(&p).map_err(|e| format!("{}: {e}", i.file)))
-            .and_then(|bytes| math_engines::tensor::read_npy(&bytes).map_err(|e| format!("{}: {e}", i.file)));
+            .and_then(|bytes| read_real(&bytes).map_err(|e| format!("{}: {e}", i.file)));
         match read {
             Ok(t) => {
                 let before = given.tensors.insert(i.symbol.clone(), t);

@@ -95,6 +95,7 @@ fn values(shape: &[usize], seed: usize) -> TensorData {
         data: (0..n)
             .map(|k| (((k * 37 + seed * 11) % 17) as f64 - 8.0) / 4.0)
             .collect(),
+        imaginary: None,
     }
 }
 
