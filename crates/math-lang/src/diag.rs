@@ -103,4 +103,6 @@ pub mod codes {
     pub const INTEGRAL: &str = "M034";
     /// A complex number where a real one is wanted (Language.md 8.4).
     pub const COMPLEX_TYPE: &str = "M035";
+    /// A formula of a book that can be read in two ways (Language.md 2.5).
+    pub const AMBIGUOUS_NOTATION: &str = "M036";
 }

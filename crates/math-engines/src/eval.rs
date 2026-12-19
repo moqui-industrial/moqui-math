@@ -1286,6 +1286,64 @@ fn sum_of<T: Elem>(items: impl Iterator<Item = Result<T, Text>>) -> Result<T, Te
 }
 
 /// The axes of `a` in the order `axes` (0-based), the data copied in the new row-major order.
+/// The determinant of the n × n matrix `a`: elimination with partial pivoting, and without divisions (Bird, 2011) the last
+/// 3 × 3 block and what is left at a zero pivot, where the derivatives are not zero.
+fn determinant<T: Elem>(mut a: Vec<T>, n: usize) -> Result<T, Text> {
+    let size = |x: &T| x.primal().map(f64::abs).or_else(|| x.complex().map(|c| c.norm()));
+    let mut product = T::constant(1.0);
+    let mut k = 0;
+    while n - k > 3 {
+        let mut pivot = (k, 0.0);
+        for i in k..n {
+            match size(&a[i * n + k]) {
+                Some(s) if s > pivot.1 => pivot = (i, s),
+                Some(_) => {}
+                None => {
+                    pivot.1 = 0.0;
+                    break;
+                }
+            }
+        }
+        if pivot.1 == 0.0 {
+            break;
+        }
+        if pivot.0 != k {
+            (0..n).for_each(|j| a.swap(k * n + j, pivot.0 * n + j));
+            product = product.neg();
+        }
+        for i in k + 1..n {
+            let f = a[i * n + k].div(&a[k * n + k])?;
+            for j in k + 1..n {
+                a[i * n + j] = a[i * n + j].sub(&f.mul(&a[k * n + j])?)?;
+            }
+        }
+        product = product.mul(&a[k * n + k])?;
+        k += 1;
+    }
+    let m = n - k;
+    if m == 0 {
+        return Ok(product);
+    }
+    let rest: Vec<T> = (0..m * m).map(|p| a[(k + p / m) * n + k + p % m].clone()).collect();
+    let mut x = rest.clone();
+    for _ in 1..m {
+        // the strict upper part of x, and on the diagonal minus the sum of what follows it
+        let mut upper = vec![T::constant(0.0); m * m];
+        let mut below = T::constant(0.0);
+        for i in (0..m).rev() {
+            upper[i * m + i] = below.neg();
+            below = below.add(&x[i * m + i])?;
+            for j in i + 1..m {
+                upper[i * m + j] = x[i * m + j].clone();
+            }
+        }
+        x = (0..m * m)
+            .map(|p| sum_of((p / m..m).map(|l| upper[p / m * m + l].mul(&rest[l * m + p % m]))))
+            .collect::<Result<_, _>>()?;
+    }
+    product.mul(&if m % 2 == 0 { x[0].neg() } else { x[0].clone() })
+}
+
 fn permute<T: Elem>(a: &Tens<T>, axes: &[f64]) -> Result<Tens<T>, Text> {
     let rank = a.shape.len();
     let perm: Vec<usize> = axes
@@ -1869,6 +1927,12 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtJvp",
     "TtVjp",
     "TtIntegral",
+    "TtRangeSum",
+    "TtRangeProd",
+    "TtMatrixDeterminant",
+    "TtMatrixTrace",
+    "TtVectorCross",
+    "TtFactorial",
     "TtTensorSplit",
     // phase 3, 2-bis d: shape (Language.md 8.4)
     "TtTensorSqueeze",
@@ -2413,6 +2477,51 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         match ttype.as_str() {
             "TtFunctionValue" => self.function_value(id, &need(single, "TotSingle")?, &ops),
             "TtIntegral" => T::integral(self, id, &ops),
+            "TtRangeSum" | "TtRangeProd" => self.range(id, &ttype, &ops),
+            "TtMatrixDeterminant" | "TtMatrixTrace" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let [n, m] = a.shape[..] else {
+                    return Err(shape(text!("a square matrix is needed, not a value of shape ${shape}", shape = format!("{:?}", a.shape))));
+                };
+                if n != m {
+                    return Err(shape(text!("a square matrix is needed, not a value of shape ${shape}", shape = format!("{:?}", a.shape))));
+                }
+                e(match ttype.as_str() {
+                    "TtMatrixTrace" => sum_of((0..n).map(|i| Ok(a.data[i * n + i].clone()))),
+                    _ => determinant(a.data, n),
+                }
+                .map(Tens::scalar))
+            }
+            "TtVectorCross" => {
+                let a = self.operand(&need(left, "TotLeft")?)?;
+                let b = self.operand(&need(right, "TotRight")?)?;
+                if a.shape != [3] || b.shape != [3] {
+                    return Err(shape(text!(
+                        "two vectors of 3 elements are needed, shapes ${left} and ${right}",
+                        left = format!("{:?}", a.shape),
+                        right = format!("{:?}", b.shape)
+                    )));
+                }
+                let (a, b) = (&a.data, &b.data);
+                let minor = |i: usize, j: usize| a[i].mul(&b[j])?.sub(&a[j].mul(&b[i])?);
+                let data: Result<Vec<T>, Text> = [(1, 2), (2, 0), (0, 1)].into_iter().map(|(i, j)| minor(i, j)).collect();
+                e(data.map(|data| Tens { shape: vec![3], data }))
+            }
+            "TtFactorial" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let mut data = Vec::with_capacity(a.data.len());
+                for x in &a.data {
+                    let Some(n) = x.as_constant() else {
+                        return e(Err(text!("the factorial of an unknown")));
+                    };
+                    // 171! is above the largest number
+                    if n.fract() != 0.0 || !(0.0..=170.0).contains(&n) {
+                        return Err(shape(text!("the factorial is of a whole number from 0 to 170, not of ${number}", number = n)));
+                    }
+                    data.push(T::constant((1..=n as u32).map(f64::from).product()));
+                }
+                Ok(Tens { shape: a.shape, data })
+            }
             "TtDerivative" => T::derivative(self, id, &need(single, "TotSingle")?, &Self::variables(&ops)),
             ty if crate::gradient::TYPES.contains(&ty) => self.array_derivative(id, ty, &ops),
             "TtTensorAdd" => binary(self, T::add),
@@ -2425,6 +2534,11 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
             // `a^b` with an exponent that is not a number: base TotLeft, exponent TotRight (Language.md 8.4)
             "TtTensorPow" if left.is_some() => binary(self, T::pow),
+            "TtTensorPow" if let Some(norm) = self.view.squared_norm(id) => {
+                let inside = self.view.operands(&norm).iter().find(|o| o.role == "TotSingle").cloned();
+                let a = self.operand(&need(inside, "TotSingle")?)?;
+                e(sum_of(a.data.iter().map(Elem::squared_modulus)).map(Tens::scalar))
+            }
             "TtTensorPow" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 let p = self.param(&ops, "PowExponent")?.ok_or_else(|| {
@@ -2671,6 +2785,19 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 let index = ops.iter().find(|o| o.role == "TotIndex").cloned().expect("an index");
                 let k = self.operand(&index)?;
+                // `A[i, j]`: one index for each axis
+                let others: Vec<OperandRef> = ops.iter().filter(|o| o.role == "TotIndex").skip(1).cloned().collect();
+                if !others.is_empty() && others.len() + 1 == a.shape.len() && k.data.len() == 1 {
+                    let mut place = 0;
+                    for (o, n) in std::iter::once(index).chain(others).zip(&a.shape) {
+                        let k = self.operand(&o)?;
+                        let axis: Vec<T> = (0..*n).map(|i| T::constant(i as f64)).collect();
+                        let at = k.data.first().map(|k| T::element(&axis, k)).unwrap_or_else(|| Err(text!("an empty index")));
+                        let at = at.map_err(|m| MathError::at(m, id))?.as_constant().unwrap_or(0.0);
+                        place = place * n + at as usize;
+                    }
+                    return Ok(Tens::scalar(a.data[place].clone()));
+                }
                 if a.shape.len() != 1 || k.data.len() != 1 {
                     return Err(shape(text!(
                         "a vector and one index are needed, shapes ${vector} and ${index}",
@@ -4359,11 +4486,25 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     _ => None,
                 });
                 match kind.as_deref() {
-                    None | Some("NoMatFrobenius") | Some("NoVecEuclidean") | Some("NoVecL2") => {
+                    None | Some("NoMatFrobenius" | "NoVecDefault" | "NoVec2") => {
                         let s = sum_of(a.data.iter().map(Elem::squared_modulus))
                             .and_then(|s| s.apply(Func::Sqrt))
                             .map_err(|m| MathError::at(text!("TtNorm: ${problem}", problem = @m), id))?;
                         Ok(Tens::scalar(s))
+                    }
+                    Some("NoVec1") => e(sum_of(a.data.iter().map(|x| x.apply(Func::Abs))).map(Tens::scalar)),
+                    Some("NoVecInf") => {
+                        let sizes: Result<Vec<T>, Text> = a.data.iter().map(|x| x.apply(Func::Abs)).collect();
+                        e(sizes.and_then(|s| if s.is_empty() { Ok(T::constant(0.0)) } else { T::extremum(&s, true) }).map(Tens::scalar))
+                    }
+                    // the largest sum of the moduli of a column, of a row
+                    Some(k @ ("NoMat1" | "NoMatInf")) if a.shape.len() == 2 && !a.data.is_empty() => {
+                        let (r, c) = (a.shape[0], a.shape[1]);
+                        let sizes: Result<Vec<T>, Text> = match k {
+                            "NoMat1" => (0..c).map(|j| sum_of((0..r).map(|i| a.data[i * c + j].apply(Func::Abs)))).collect(),
+                            _ => (0..r).map(|i| sum_of((0..c).map(|j| a.data[i * c + j].apply(Func::Abs)))).collect(),
+                        };
+                        e(sizes.and_then(|s| T::extremum(&s, true)).map(Tens::scalar))
                     }
                     Some(k) => Err(MathError::coded(
                         "E013",
@@ -4940,6 +5081,80 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         Ok(Tens { shape, data })
     }
 
+    /// `Σ_{k=a}^b e`, `Π_{k=a}^b e` (Language.md 8.13): the term computed for each whole number of the variable.
+    fn range(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+        let role = |r: &str| {
+            ops.iter()
+                .find(|o| o.role == r)
+                .ok_or_else(|| MathError::at(text!("${operation}: the operand ${role} is missing", operation = ttype, role = r), id))
+        };
+        let bad = |problem: Text| {
+            MathError::coded("E014", text!("Transformation ${id} (${operation}): ${problem}", id, operation = ttype, problem = @problem), id)
+        };
+        let (term, variable) = (role("TotSingle")?, record_of(role("TotVariable")?, id)?);
+        let mut limits = [0i64; 2];
+        for (limit, name) in limits.iter_mut().zip(["TotLowerLimit", "TotUpperLimit"]) {
+            let value = self.operand(role(name)?)?;
+            let known = match &value.data[..] {
+                [x] => x.as_constant(),
+                _ => None,
+            };
+            *limit = known
+                .filter(|x| x.fract() == 0.0 && x.abs() < 9e15)
+                .map(|x| x as i64)
+                .ok_or_else(|| {
+                    let given = known.map_or_else(|| format!("{:?}", value.shape), |x| x.to_string());
+                    bad(text!("the limits of a sum are known whole numbers, given ${given}", given))
+                })?;
+        }
+        let dependent = self.dependent_on(term, &variable)?;
+        let before: Vec<Option<Tens<T>>> = dependent.iter().map(|t| self.cache.remove(t)).collect();
+        let outside = self.overrides.remove(&variable);
+        let sum = ttype == "TtRangeSum";
+        let mut run = || -> Result<Option<Tens<T>>, MathError> {
+            let mut total: Option<Tens<T>> = None;
+            for k in limits[0]..=limits[1] {
+                if self.stop.as_ref().is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
+                    return Err(MathError::new("run stopped"));
+                }
+                self.overrides.insert(variable.clone(), Tens::scalar(T::constant(k as f64)));
+                for t in dependent.iter() {
+                    self.cache.remove(t);
+                }
+                let value = self.operand(term)?;
+                total = Some(match total {
+                    None => value,
+                    Some(mut total) => {
+                        if total.shape != value.shape {
+                            return Err(bad(text!(
+                                "the terms have different shapes, ${first} and ${other}",
+                                first = format!("{:?}", total.shape),
+                                other = format!("{:?}", value.shape)
+                            )));
+                        }
+                        for (t, v) in total.data.iter_mut().zip(&value.data) {
+                            *t = if sum { t.add(v) } else { t.mul(v) }.map_err(|m| MathError::at(m, id))?;
+                        }
+                        total
+                    }
+                });
+            }
+            Ok(total)
+        };
+        let total = run();
+        for (t, v) in dependent.iter().zip(before) {
+            match v {
+                Some(v) => self.cache.insert(t.clone(), v),
+                None => self.cache.remove(t),
+            };
+        }
+        match outside {
+            Some(v) => self.overrides.insert(variable, v),
+            None => self.overrides.remove(&variable),
+        };
+        Ok(total?.unwrap_or_else(|| Tens::scalar(T::constant(if sum { 0.0 } else { 1.0 }))))
+    }
+
     /// The transformations to compute for `integrand` whose value depends on the record `variable`.
     fn dependent_on(&mut self, integrand: &OperandRef, variable: &str) -> Result<Rc<[String]>, MathError> {
         let Operand::Transformation(t) = &integrand.operand else {
@@ -4949,11 +5164,14 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         if let Some(known) = self.dependents.get(&key) {
             return Ok(known.clone());
         }
-        let order = self.view.evaluation_order(std::slice::from_ref(t), &|_| false)?;
-        let found: Rc<[String]> = order
-            .into_iter()
-            .filter(|t| self.view.reads(t).contains(variable))
-            .collect();
+        // also those inside an integral or a sum of the integrand, which reads `variable` too: `∫_0^1 ∫_0^1 x² y dy dx`
+        let (mut open, mut seen) = (vec![t.clone()], HashSet::new());
+        while let Some(t) = open.pop() {
+            if seen.insert(t.clone()) {
+                open.extend(self.view.dependencies(&t));
+            }
+        }
+        let found: Rc<[String]> = seen.into_iter().filter(|t| self.view.reads(t).contains(variable)).collect();
         self.dependents.insert(key, found.clone());
         Ok(found)
     }

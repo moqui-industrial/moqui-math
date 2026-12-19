@@ -106,10 +106,6 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="parentParameterDefId" type="id">
             <description>To model a hierarchical relationship between parameters.</description></field>
         <field name="parameterTypeEnumId" type="id" not-null="true"/>
-        <field name="declaredTypeObjectId" type="id">
-            <description>Optional mathematical type of this parameter. The referenced CategoryObject
-                makes a domain type explicit when ParameterType is too generic, for example Vector3,
-                ThermodynamicState or a proposition used as a contract.</description></field>
         <field name="purposeEnumId" type="id"/>
         <field name="groupEnumId" type="id"/>
         <field name="classEnumId" type="id"/>
@@ -135,8 +131,6 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="parentParameterDefId" related="parameterDefId"/></relationship>
         <relationship type="one" title="ParameterType" related="moqui.basic.Enumeration" short-alias="type">
             <key-map field-name="parameterTypeEnumId"/></relationship>
-        <relationship type="one" title="DeclaredType" related="moqui.math.ct.CategoryObject" short-alias="declaredType">
-            <key-map field-name="declaredTypeObjectId" related="categoryObjectId"/></relationship>
         <relationship type="one" title="ParameterPurpose" related="moqui.basic.Enumeration" short-alias="purpose">
             <key-map field-name="purposeEnumId"/></relationship>
         <relationship type="one" title="ParameterGroup" related="moqui.basic.Enumeration" short-alias="group">
@@ -355,8 +349,9 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="dimension" type="number-integer">
             <description>Vector dimension.</description></field>
         <field name="magnitude" type="number-float">
-            <description>Magnitude of the vector. The magnitude (length) of the vector is calculated
-                by the square root of the sum of the squares of its components.</description></field>
+            <description>Optional stored length of the vector: √(vᵀ G v), with G the Gram matrix of its coordinate
+                system (CoordinateSystemMetric). In an orthonormal basis G is the identity, and the length is the square
+                root of the sum of the squares of the components.</description></field>
         <!-- Cache for fast IO or processing -->
         <field name="componentArray" type="text-very-long"/>
         <field name="componentBlob" type="binary-very-long"/>
@@ -1054,12 +1049,21 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="symbol" type="text-short"/>
         <field name="description" type="text-medium"/>
         <field name="originVectorId" type="id">
-            <description>Origin for affine systems.</description></field>
+            <description>Origin for affine systems: a Vector whose components are in the parent system, as its
+                coordinateSystemId says.</description></field>
 
         <relationship type="one" title="Parent" related="moqui.math.CoordinateSystem" short-alias="parent">
             <key-map field-name="parentSystemId" related="coordinateSystemId"/></relationship>
-        <relationship type="one" related="moqui.math.CoordinateSystemTransformation" short-alias="transformationToParent">
+        <!-- no foreign key: the transformation itself names its two systems, so one of the two has to be written first -->
+        <relationship type="one-nofk" related="moqui.math.CoordinateSystemTransformation" short-alias="transformationToParent">
             <key-map field-name="transformationToParentSystemId" related="transformationId"/></relationship>
+        <!-- no foreign key: the origin is a Vector, which can name the system it is expressed in -->
+        <relationship type="one-nofk" title="Origin" related="moqui.math.Vector" short-alias="origin">
+            <key-map field-name="originVectorId" related="vectorId"/></relationship>
+        <relationship type="many" related="moqui.math.CoordinateSystemBaseVector" short-alias="baseVectors">
+            <key-map field-name="coordinateSystemId"/></relationship>
+        <relationship type="one-nofk" related="moqui.math.CoordinateSystemMetric" short-alias="metric">
+            <key-map field-name="coordinateSystemId"/></relationship>
         <relationship type="one" title="VectorSpace" related="moqui.basic.Enumeration" short-alias="vectorSpace">
             <key-map field-name="vectorSpaceEnumId" related="enumId"/></relationship>
         <relationship type="one" title="CoordinateSystemType" related="moqui.basic.Enumeration" short-alias="type">
@@ -1137,19 +1141,22 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration description="Non-Orthogonal Basis Vector" enumId="VpNonOrthogonalBasis" enumTypeId="VectorPurpose"/>
         </seed-data>
         <!-- Seed data for a sample use case (3D Cartesian System):
-            <moqui.math.CoordinateSystem coordinateSystemId="cs3D" name="Cartesian 3D" coordinateSystemTypeEnumId="CstCartesian" vectorSpaceEnumId="EuclideanSpace3D"/>
+            <moqui.math.CoordinateSystem coordinateSystemId="cs3D" name="Cartesian 3D" coordinateSystemTypeEnumId="CstCartesian" vectorSpaceEnumId="Eng3DEuclideanSpace"/>
             <moqui.math.Vector vectorId="vecX" name="i"/>
             <moqui.math.CoordinateSystemBaseVector coordinateSystemId="cs3D" vectorId="vecX" baseIndex="0"
                 vectorPurposeEnumId="VpOrthonormalBasis" dimensionEnumId="DimX"/>
             <moqui.math.Vector vectorId="vecY" name="j"/>
             <moqui.math.CoordinateSystemBaseVector coordinateSystemId="cs3D" vectorId="vecY" baseIndex="1"
                 vectorPurposeEnumId="VpOrthonormalBasis" dimensionEnumId="DimY"/>
-            <moqui.math.Vector vectorId="vecZ" name="z"/>
+            <moqui.math.Vector vectorId="vecZ" name="k"/>
             <moqui.math.CoordinateSystemBaseVector coordinateSystemId="cs3D" vectorId="vecZ" baseIndex="2"
                 vectorPurposeEnumId="VpOrthonormalBasis" dimensionEnumId="DimZ"/> 
         -->
     </entity>
     <entity entity-name="CoordinateSystemMetric" package="moqui.math" use="configuration" cache="true">
+        <description>The metric of a coordinate system: its Gram matrix G, the inner products of the base vectors in the
+            order of baseIndex. Lengths and angles of vectors in the system are computed with it: ⟨u, v⟩ = uᵀ G v. A system
+            without a metric is taken as orthonormal.</description>
         <field name="coordinateSystemId" type="id" is-pk="true"/>
         <field name="gramMatrixId" type="id" not-null="true"/>
         <relationship type="one" related="moqui.math.CoordinateSystem"/>
@@ -1880,7 +1887,7 @@ along with this software (see the LICENSE.md file). If not, see
     </entity>
 
     <!-- ========== Math Model ========== -->
-    <entity entity-name="MathModelDef" package="moqui.math" use="configuration" cache="true">
+    <entity entity-name="MathModelDef" package="moqui.math" use="configuration" cache="true" enable-audit-log="update">
         <description>This entity represents the abstract and reusable definition of the model logic,
             but applied to a context, i.e. a context-aware model.</description>
         <field name="mathModelDefId" type="id" is-pk="true"/>
@@ -1894,7 +1901,8 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="description" type="text-medium"/>
         <field name="versionNumber" type="number-integer"/>
         <field name="releaseStatusId" type="id">
-            <description>The release status.</description></field>
+            <description>The release status. From MathModelApproved to MathModelRetired the definition is released, and
+                replace=true refuses to change it: a change is a new definition, whose parentModelDefId is this one.</description></field>
         <field name="fromDate" type="date-time"/>
         <field name="thruDate" type="date-time"/>
 

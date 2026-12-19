@@ -1,0 +1,1363 @@
+//! Formulas as a book prints them (Language.md 2.5): [`read`] rewrites the words of a definition before the parser, names
+//! written together, functions without parentheses, `e` and `i`; [`unfold`] rewrites the tree after it, sums over whole
+//! numbers, vectors and matrices written out. What can be read in two ways is an error, never a choice.
+
+use crate::ast::*;
+use crate::diag::{Diagnostic, Span, Text, codes, text};
+use crate::lexer::{Token, TokenKind as T};
+use crate::vocab::Vocabulary;
+use std::collections::{HashMap, HashSet};
+
+/// The functions a book writes without parentheses.
+const BARE: &[&str] = &[
+    "sin",
+    "cos",
+    "tan",
+    "sinh",
+    "cosh",
+    "tanh",
+    "arcsin",
+    "arccos",
+    "arctan",
+    "asin",
+    "acos",
+    "atan",
+    "arsinh",
+    "arcosh",
+    "artanh",
+    "exp",
+    "ln",
+    "log",
+    "lg",
+    "log2",
+    "log10",
+    "log_2",
+    "log_10",
+    "log₂",
+    "log₁₀",
+    "det",
+    "tr",
+];
+
+/// `sin⁻¹` is the inverse function.
+const INVERSES: &[(&str, &str)] = &[
+    ("sin", "arcsin"),
+    ("cos", "arccos"),
+    ("tan", "arctan"),
+    ("sinh", "arsinh"),
+    ("cosh", "arcosh"),
+    ("tanh", "artanh"),
+];
+
+/// What a definition declares.
+#[derive(Default)]
+struct Names {
+    all: HashSet<String>,
+    functions: HashSet<String>,
+}
+
+impl Names {
+    fn of(lines: &[&[Token]]) -> Self {
+        let mut names = Self::default();
+        for line in lines {
+            let is_let = matches!(line.first().map(|t| &t.kind), Some(T::Let));
+            if let Some(end) = line.iter().position(|t| t.kind == T::DefAssign) {
+                names
+                    .all
+                    .extend(line[..end].iter().filter_map(ident).map(str::to_string));
+                if let (Some(name), Some(T::LParen)) = (line.first().and_then(ident), line.get(1).map(|t| &t.kind)) {
+                    names.functions.insert(name.to_string());
+                }
+            }
+            for (i, t) in line.iter().enumerate() {
+                let Some(name) = ident(t) else { continue };
+                let mut j = i + 1;
+                while matches!(kind(line, j), Some(T::Comma)) && line.get(j + 1).and_then(ident).is_some() {
+                    j += 2;
+                }
+                // `(i, j) ∈ E`
+                if matches!(kind(line, j), Some(T::RParen)) && matches!(kind(line, j + 1), Some(T::Elem)) {
+                    j += 1;
+                }
+                let bound = match kind(line, j) {
+                    Some(T::Elem | T::In | T::Subset | T::Be) => true,
+                    Some(T::Eq) => is_let || i >= 3 && is_big(&line[i - 3].kind) && line[i - 1].kind == T::LBrace,
+                    // `f : D → C implemented by …`
+                    Some(T::Colon) if i == 0 && line.iter().any(|t| t.kind == T::Implemented) => {
+                        names.functions.insert(name.to_string());
+                        true
+                    }
+                    _ => false,
+                };
+                if bound {
+                    names.all.insert(name.to_string());
+                }
+            }
+        }
+        names
+    }
+
+    fn has(&self, name: &str) -> bool {
+        self.all.contains(name)
+            || self.all.contains(&crate::catalog::homonymy_base(name))
+            || name
+                .rsplit_once('_')
+                .is_some_and(|(base, _)| !base.is_empty() && self.has(base))
+    }
+
+    /// The one way to read `word` as names written together.
+    fn split(&self, word: &str) -> Option<Vec<String>> {
+        let chars: Vec<char> = word.chars().collect();
+        // of each beginning of the word: in how many ways it is names, and the last name of one of them
+        let mut ways: Vec<(usize, usize)> = vec![(1, 0)];
+        for end in 1..=chars.len() {
+            let mut found = (0usize, 0);
+            for start in 0..end {
+                if ways[start].0 == 0 {
+                    continue;
+                }
+                let piece: String = chars[start..end].iter().collect();
+                // `e` at the end of the word: e^x, or e
+                let single = end - start == 1
+                    && (matches!(chars[start], 'π' | 'i') || chars[start] == 'e' && end == chars.len());
+                if single || self.has(&piece) {
+                    found = (found.0 + ways[start].0, start);
+                }
+            }
+            ways.push(found);
+        }
+        if ways[chars.len()].0 != 1 {
+            return None;
+        }
+        let (mut out, mut end) = (Vec::new(), chars.len());
+        while end > 0 {
+            let start = ways[end].1;
+            out.push(chars[start..end].iter().collect::<String>());
+            end = start;
+        }
+        out.reverse();
+        (out.len() > 1).then_some(out)
+    }
+}
+
+fn kind(line: &[Token], i: usize) -> Option<&T> {
+    line.get(i).map(|t| &t.kind)
+}
+
+fn ident(t: &Token) -> Option<&str> {
+    match &t.kind {
+        T::Ident(s) => Some(s),
+        _ => None,
+    }
+}
+
+fn is_big(k: &T) -> bool {
+    matches!(k, T::Sum | T::Prod)
+}
+
+/// The position after the bracket that closes the one at `i`.
+fn closed(line: &[Token], i: usize) -> usize {
+    let mut depth = 0usize;
+    for (j, t) in line.iter().enumerate().skip(i) {
+        match t.kind {
+            T::LParen | T::LBracket | T::LBrace => depth += 1,
+            T::RParen | T::RBracket | T::RBrace => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return j + 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    line.len()
+}
+
+pub fn read(tokens: Vec<Token>, src: &str, file: &str, vocab: &dyn Vocabulary) -> (Vec<Token>, Vec<Diagnostic>) {
+    let text: Vec<Vec<char>> = src.split('\n').map(|l| l.chars().collect()).collect();
+    let (mut out, mut diags) = (Vec::with_capacity(tokens.len()), Vec::new());
+    let mut from = 0;
+    while from < tokens.len() {
+        let top = |t: &Token| matches!(t.kind, T::Definition | T::Model | T::Graph | T::Category) && t.span.col == 1;
+        let to = (from + 1..tokens.len())
+            .find(|i| top(&tokens[*i]))
+            .unwrap_or(tokens.len());
+        let item = &tokens[from..to];
+        from = to;
+        if item[0].kind != T::Definition {
+            out.extend_from_slice(item);
+            continue;
+        }
+        let end_of_line = |t: &Token| matches!(t.kind, T::Newline | T::Indent | T::Dedent | T::Eof);
+        let lines: Vec<&[Token]> = item.split_inclusive(end_of_line).collect();
+        let names = Names::of(&lines);
+        for (i, line) in lines.iter().enumerate() {
+            let skipped = i == 0 || line[0].kind == T::Let || line.iter().any(|t| t.kind == T::Implemented);
+            let start = match skipped {
+                true => line.len(),
+                // the label of a constraint
+                false if matches!((&line[0].kind, kind(line, 1)), (T::Ident(_), Some(T::Colon))) => 2,
+                false => line.iter().position(|t| t.kind == T::DefAssign).map_or(0, |p| p + 1),
+            };
+            for (k, t) in line[..start].iter().enumerate() {
+                // `let z = 1 + 2i`
+                let unit = ident(t) == Some("i")
+                    && line[0].kind == T::Let
+                    && !names.has("i")
+                    && matches!(
+                        line[k - 1].kind,
+                        T::Number(..) | T::Plus | T::Minus | T::Star | T::Dot | T::Eq
+                    );
+                let kind = if unit { T::Ident("ⅈ".into()) } else { t.kind.clone() };
+                out.push(Token { kind, span: t.span });
+            }
+            let mut reader = Reader {
+                names: &names,
+                vocab,
+                text: &text,
+                file,
+                integral: line.iter().any(|t| t.kind == T::Integral),
+                out: Vec::new(),
+                diags: &mut diags,
+            };
+            reader.run(&line[start..], Place::default());
+            out.append(&mut reader.out);
+        }
+    }
+    (out, diags)
+}
+
+/// Where the words being read are.
+#[derive(Clone, Copy, Default)]
+struct Place {
+    /// in the parentheses of a call, where `name = …` is a role
+    call: bool,
+    /// in a matrix, where a space separates two elements
+    matrix: bool,
+}
+
+struct Reader<'a> {
+    names: &'a Names,
+    vocab: &'a dyn Vocabulary,
+    text: &'a [Vec<char>],
+    file: &'a str,
+    /// an integral in the line: `dx` is its differential
+    integral: bool,
+    out: Vec<Token>,
+    diags: &'a mut Vec<Diagnostic>,
+}
+
+impl Reader<'_> {
+    fn push(&mut self, kind: T, span: Span) {
+        self.out.push(Token { kind, span });
+    }
+
+    /// Whether a space, or the beginning of the line, is before the token.
+    fn spaced(&self, t: &Token) -> bool {
+        let before = (t.span.col as usize).checked_sub(2);
+        before.is_none_or(|c| {
+            self.text
+                .get(t.span.line as usize - 1)
+                .and_then(|l| l.get(c))
+                .is_none_or(|c| c.is_whitespace())
+        })
+    }
+
+    fn ambiguous(&mut self, span: Span, msg: Text) {
+        self.diags
+            .push(Diagnostic::new(codes::AMBIGUOUS_NOTATION, self.file, span, msg));
+    }
+
+    /// What is printed from `from` up to `to`.
+    fn printed(&self, from: &Token, to: &Token) -> String {
+        let Some(line) = self.text.get(from.span.line as usize - 1) else {
+            return String::new();
+        };
+        let end = if to.span.line == from.span.line {
+            to.span.col as usize - 1
+        } else {
+            line.len()
+        };
+        line.get(from.span.col as usize - 1..end.min(line.len()))
+            .unwrap_or_default()
+            .iter()
+            .collect::<String>()
+            .trim()
+            .to_string()
+    }
+
+    fn is_differential(&self, word: &str) -> bool {
+        self.integral && word.strip_prefix('d').is_some_and(|v| self.names.has(v))
+    }
+
+    fn known(&self, name: &str) -> bool {
+        self.names.has(name)
+            || self.vocab.transformation(name).is_some()
+            || matches!(
+                name,
+                "e" | "i" | "π" | "pi" | "ⅈ" | "im" | "∞" | "inf" | "integral" | "∛" | "⟨" | "mod"
+            )
+            || self.is_differential(name)
+    }
+
+    /// The end of what belongs to the factor before `i`: subscripts, powers, transposes, indices.
+    fn postfix(&self, line: &[Token], mut i: usize) -> usize {
+        loop {
+            i = match kind(line, i) {
+                Some(T::Caret | T::Underscore) => match kind(line, i + 1) {
+                    Some(T::LBrace | T::LParen) => closed(line, i + 1),
+                    Some(T::Minus) => i + 3,
+                    Some(_) => i + 2,
+                    None => return i,
+                },
+                Some(T::Transpose | T::Adjoint | T::Inverse | T::PseudoInv | T::Prime | T::Bang) => i + 1,
+                Some(T::LBracket) if !self.spaced(&line[i]) => closed(line, i),
+                _ => return i.min(line.len()),
+            };
+        }
+    }
+
+    /// Whether what was written last is the upper limit of an integral or of a sum.
+    fn after_limit(&self) -> bool {
+        let mut i = self.out.len();
+        let back = |i: usize| -> Option<usize> {
+            let k = &self.out.get(i.checked_sub(1)?)?.kind;
+            if *k != T::RBrace {
+                return Some(i - 1);
+            }
+            let mut depth = 0usize;
+            (0..i).rev().find(|j| {
+                match self.out[*j].kind {
+                    T::RBrace => depth += 1,
+                    T::LBrace => depth -= 1,
+                    _ => {}
+                }
+                depth == 0
+            })
+        };
+        for sign in [T::Caret, T::Underscore] {
+            let Some(limit) = back(i) else { return false };
+            let signed = limit > 0 && matches!(self.out[limit - 1].kind, T::Minus | T::Plus);
+            let at = limit - usize::from(signed);
+            if at == 0 || self.out[at - 1].kind != sign {
+                return false;
+            }
+            i = at - 1;
+        }
+        i > 0 && matches!(self.out[i - 1].kind, T::Integral | T::Sum | T::Prod)
+    }
+
+    /// The sign of the product before a parenthesis that this reading adds, where a name would take it as its argument.
+    fn times(&mut self, place: Place, span: Span) {
+        let factor = matches!(
+            self.out.last().map(|t| &t.kind),
+            Some(
+                T::Ident(_)
+                    | T::Number(..)
+                    | T::RParen
+                    | T::RBracket
+                    | T::Transpose
+                    | T::Adjoint
+                    | T::Inverse
+                    | T::PseudoInv
+                    | T::Prime
+                    | T::Bang
+            )
+        );
+        if !factor || place.matrix {
+            return;
+        }
+        if !self.after_limit() {
+            self.push(T::Star, span);
+        } else if let Some(Token {
+            kind: T::Ident(_),
+            span,
+        }) = self.out.last().cloned()
+        {
+            let limit = self.out.pop().expect("a limit");
+            self.push(T::LBrace, span);
+            self.out.push(limit);
+            self.push(T::RBrace, span);
+        }
+    }
+
+    fn run(&mut self, line: &[Token], place: Place) {
+        let mut i = 0;
+        while i < line.len() {
+            i = self.step(line, i, place);
+        }
+    }
+
+    fn step(&mut self, line: &[Token], i: usize, place: Place) -> usize {
+        let t = &line[i];
+        match &t.kind {
+            // the subscripts of names and the binder of a sum are read as they are, the limits of an integral are formulas
+            T::Underscore if matches!(kind(line, i + 1), Some(T::LBrace)) => {
+                let end = closed(line, i + 1);
+                if i > 0 && matches!(line[i - 1].kind, T::Integral) {
+                    self.out.extend_from_slice(&line[i..i + 2]);
+                    self.run(&line[i + 2..end], place);
+                } else {
+                    self.out.extend_from_slice(&line[i..end]);
+                }
+                end
+            }
+            T::Underscore => {
+                let end = (i + 2).min(line.len());
+                self.out.extend_from_slice(&line[i..end]);
+                end
+            }
+            T::LParen => {
+                // the limit of a sum before a parenthesis is not a function
+                if self.after_limit() {
+                    self.times(place, t.span);
+                }
+                let end = closed(line, i);
+                self.out.push(t.clone());
+                let call = matches!(i.checked_sub(1).map(|p| &line[p].kind), Some(T::Ident(_)));
+                self.run(&line[i + 1..end], Place { call, matrix: false });
+                end
+            }
+            T::LBracket => {
+                let end = closed(line, i);
+                let literal =
+                    i == 0 || self.spaced(t) || !matches!(line[i - 1].kind, T::Ident(_) | T::RParen | T::RBracket);
+                if literal && end > i + 1 && line[end - 1].kind == T::RBracket {
+                    self.bracket(line, i, end, place);
+                } else {
+                    self.out.push(t.clone());
+                    self.run(&line[i + 1..end], Place::default());
+                }
+                end
+            }
+            T::Ident(word) => {
+                if place.call && matches!(kind(line, i + 1), Some(T::Eq)) {
+                    self.out.push(t.clone());
+                    return i + 1;
+                }
+                self.word(line, i, word, place)
+            }
+            _ => {
+                self.out.push(t.clone());
+                i + 1
+            }
+        }
+    }
+
+    /// `[…]` that is not an index: a matrix, whose elements a space separates, or the parentheses of a book around one
+    /// formula, `1/2 [(a − b)² + c]`. A sign with a space on both sides is of a difference.
+    fn bracket(&mut self, line: &[Token], i: usize, end: usize, place: Place) {
+        let inside = &line[i + 1..end - 1];
+        let binary = |k: &T| {
+            matches!(
+                k,
+                T::Plus | T::Minus | T::Star | T::Slash | T::Dot | T::Cross | T::Hadamard
+            )
+        };
+        let (mut elements, mut first, mut depth, mut rows, mut plain) = (Vec::new(), 0, 0usize, false, true);
+        for (k, t) in inside.iter().enumerate() {
+            let before = k.checked_sub(1).map(|p| &inside[p].kind);
+            if depth == 0 && k > first {
+                let after_space = inside.get(k + 1).is_none_or(|n| self.spaced(n));
+                let joined = before.is_some_and(|b| binary(b) || matches!(b, T::Caret | T::Underscore | T::Sqrt))
+                    || before
+                        .is_some_and(|b| matches!(b, T::Ident(f) if BARE.contains(&f.as_str()) && !self.names.has(f)))
+                    || k >= 2
+                        && matches!(before, Some(T::Number(..) | T::Inverse))
+                        && matches!(&inside[k - 2].kind, T::Caret)
+                        && matches!(k.checked_sub(3).map(|p| &inside[p].kind), Some(T::Ident(f)) if BARE.contains(&f.as_str()));
+                let separates = matches!(t.kind, T::Semicolon | T::Newline);
+                if separates || self.spaced(t) && !joined && !(binary(&t.kind) && after_space) {
+                    elements.push(first..k);
+                    first = k + usize::from(separates);
+                    rows |= separates;
+                }
+            }
+            match t.kind {
+                T::LParen | T::LBracket | T::LBrace => depth += 1,
+                T::RParen | T::RBracket | T::RBrace => depth = depth.saturating_sub(1),
+                T::Comma | T::Colon if depth == 0 => plain = false,
+                _ => {}
+            }
+        }
+        elements.push(first..inside.len());
+        elements.retain(|e| !e.is_empty());
+        let span = line[i].span;
+        let after = i > 0 && !binary(&line[i - 1].kind);
+        let one = elements.len() == 1 && !rows && inside.iter().any(|t| matches!(t.kind, T::Ident(_)));
+        // a set, an interval, or an index after a space
+        if !plain || after && elements.len() == 1 && !one {
+            self.out.push(line[i].clone());
+            self.run(inside, Place::default());
+            self.out.push(line[end - 1].clone());
+            return;
+        }
+        self.times(place, span);
+        if one {
+            self.push(T::LParen, span);
+            self.run(inside, Place::default());
+            self.push(T::RParen, span);
+            return;
+        }
+        self.out.push(line[i].clone());
+        let mut from = 0;
+        for e in elements {
+            // the ends of the rows
+            self.out.extend_from_slice(&inside[from..e.start]);
+            from = e.end;
+            let element = &inside[e];
+            let (mut depth, mut sum) = (0usize, false);
+            for (k, t) in element.iter().enumerate() {
+                match &t.kind {
+                    T::LParen | T::LBracket | T::LBrace => depth += 1,
+                    T::RParen | T::RBracket | T::RBrace => depth = depth.saturating_sub(1),
+                    k2 if depth == 0 && k > 0 && binary(k2) && !matches!(element[k - 1].kind, T::Caret) => sum = true,
+                    _ => {}
+                }
+            }
+            if sum {
+                self.push(T::LParen, element[0].span);
+                self.run(element, Place::default());
+                self.push(T::RParen, element[0].span);
+            } else {
+                self.run(
+                    element,
+                    Place {
+                        call: false,
+                        matrix: true,
+                    },
+                );
+            }
+        }
+        self.out.extend_from_slice(&inside[from..]);
+        self.out.push(line[end - 1].clone());
+    }
+
+    fn word(&mut self, line: &[Token], i: usize, word: &str, place: Place) -> usize {
+        let t = &line[i];
+        let next = kind(line, i + 1);
+        if !self.names.has(word) {
+            if BARE.contains(&word) {
+                return self.function(line, i, word, place);
+            }
+            match word {
+                "e" if next != Some(&T::Caret) => {
+                    self.times(place, t.span);
+                    for k in [
+                        T::LParen,
+                        T::Ident("exp".into()),
+                        T::LParen,
+                        T::Number(1.0, "1".into()),
+                        T::RParen,
+                        T::RParen,
+                    ] {
+                        self.push(k, t.span);
+                    }
+                    return self.before_parenthesis(line, i + 1, place);
+                }
+                "i" => {
+                    self.push(T::Ident("ⅈ".into()), t.span);
+                    return self.before_parenthesis(line, i + 1, place);
+                }
+                "π" => {
+                    self.out.push(t.clone());
+                    return self.before_parenthesis(line, i + 1, place);
+                }
+                _ => {}
+            }
+        }
+        if !self.known(word) {
+            // `∫ x dx` printed without its space
+            if self.integral {
+                let cut = word.char_indices().skip(1).find(|(at, _)| {
+                    let (head, tail) = word.split_at(*at);
+                    self.is_differential(tail) && (self.names.has(head) || self.names.split(head).is_some())
+                });
+                if let Some((at, _)) = cut {
+                    let (head, tail) = word.split_at(at);
+                    let (head, tail) = (head.to_string(), tail.to_string());
+                    match self.names.split(&head) {
+                        Some(names) => {
+                            self.together(&names, &[], t.span, place);
+                        }
+                        None => self.push(T::Ident(head), t.span),
+                    }
+                    self.push(T::Ident(tail), t.span);
+                    return i + 1;
+                }
+            }
+            // `df/dx` is a derivative, also where `d` is declared: `derivative::resolve` says what is wrong with it
+            let slash = |k: Option<&T>| k == Some(&T::Slash);
+            let quotient = word.strip_prefix('d').is_some_and(|v| self.names.has(v))
+                && (slash(next) || slash(i.checked_sub(1).and_then(|p| kind(line, p))));
+            if !quotient && let Some(names) = self.names.split(word) {
+                return self.product(line, i, &names, place);
+            }
+        }
+        self.out.push(t.clone());
+        i + 1
+    }
+
+    /// A constant before a parenthesis is a factor, not a function.
+    fn before_parenthesis(&mut self, line: &[Token], i: usize, place: Place) -> usize {
+        if matches!(kind(line, i), Some(T::LParen)) && !place.matrix {
+            self.push(T::Star, line[i].span);
+        }
+        i
+    }
+
+    /// The names written together at `i`, with what belongs to the last one.
+    fn product(&mut self, line: &[Token], i: usize, names: &[String], place: Place) -> usize {
+        let t = &line[i];
+        let mut end = self.postfix(line, i + 1);
+        // `4/3πr³`, `1/2πσ`: above or below the line?
+        if i >= 2 && matches!(line[i - 1].kind, T::Number(..)) && line[i - 2].kind == T::Slash && !self.spaced(t) {
+            let (number, all) = (
+                self.printed(&line[i - 1], t),
+                self.printed(t, line.get(end).unwrap_or(t)),
+            );
+            let word = names.concat();
+            let all = if all.is_empty() { word } else { all };
+            self.ambiguous(
+                line[i - 1].span,
+                text!(
+                    "`/${number}${factors}` can be read in two ways: write `/(${number} ${factors})` below the line, or `/${number} · ${factors}` above it",
+                    number,
+                    factors = all
+                ),
+            );
+        }
+        let last = names.last().expect("two names or more");
+        // `kf(x)`: the function takes its argument
+        if matches!(kind(line, end), Some(T::LParen))
+            && (self.names.functions.contains(last) || self.vocab.transformation(last).is_some())
+        {
+            end = self.postfix(line, closed(line, end));
+        }
+        self.together(names, &line[i + 1..end], t.span, place);
+        self.before_parenthesis(line, end, place)
+    }
+
+    fn together(&mut self, names: &[String], rest: &[Token], span: Span, place: Place) {
+        self.times(place, span);
+        self.push(T::LParen, span);
+        for (k, n) in names.iter().enumerate() {
+            if k > 0 {
+                self.push(T::Star, span);
+            }
+            if n == "e" && !self.names.has("e") && !matches!(rest.first().map(|t| &t.kind), Some(T::Caret)) {
+                for k in [T::Ident("exp".into()), T::LParen, T::Number(1.0, "1".into()), T::RParen] {
+                    self.push(k, span);
+                }
+                continue;
+            }
+            let name = if n == "i" && !self.names.has("i") { "ⅈ" } else { n };
+            self.push(T::Ident(name.to_string()), span);
+        }
+        self.run(rest, Place::default());
+        self.push(T::RParen, span);
+    }
+
+    /// `sin x`, `sin² x`, `sin⁻¹ x`, `ln n`: the function with its argument in parentheses.
+    fn function(&mut self, line: &[Token], i: usize, name: &str, place: Place) -> usize {
+        let t = &line[i];
+        let (mut name, mut at) = (name, i + 1);
+        let mut power: &[Token] = &[];
+        if matches!(kind(line, at), Some(T::Inverse))
+            && let Some((_, inverse)) = INVERSES.iter().find(|(f, _)| *f == name)
+        {
+            (name, at) = (inverse, at + 1);
+        }
+        if matches!(kind(line, at), Some(T::Caret)) && matches!(kind(line, at + 1), Some(T::Number(..))) {
+            (power, at) = (&line[at..at + 2], at + 2);
+        }
+        let name_token = |r: &mut Self| r.push(T::Ident(name.to_string()), t.span);
+        if matches!(kind(line, at), Some(T::LParen)) {
+            let end = closed(line, at);
+            name_token(self);
+            self.run(&line[at..end], place);
+            self.out.extend_from_slice(power);
+            return end;
+        }
+        let Some((end, several)) = self.argument(line, at) else {
+            self.out.push(t.clone());
+            return i + 1;
+        };
+        // what follows could belong to the argument
+        let follows = match kind(line, end) {
+            Some(T::Ident(w)) => {
+                !place.matrix
+                    && !self.is_differential(w)
+                    && (self.names.has(w) || !BARE.contains(&w.as_str()))
+                    && self.vocab.transformation(w).is_none()
+                    && !(w == "e" && matches!(kind(line, end + 1), Some(T::Caret)))
+            }
+            Some(T::Slash) => several,
+            _ => false,
+        };
+        if follows && let Some(t_end) = line.get(end) {
+            let argument = self.printed(&line[at], t_end);
+            let stop = self.postfix(line, end + 1 + usize::from(t_end.kind == T::Slash));
+            let rest = self.printed(t_end, line.get(stop).unwrap_or(t_end));
+            let rest = if rest.is_empty() {
+                self.printed(t_end, line.last().unwrap_or(t_end))
+            } else {
+                rest
+            };
+            self.ambiguous(
+                t.span,
+                text!(
+                    "`${function} ${argument} ${rest}` can be read in two ways: write `${function}(${argument} ${rest})` or `${function}(${argument}) ${rest}`",
+                    function = name,
+                    argument,
+                    rest
+                ),
+            );
+        }
+        name_token(self);
+        self.push(T::LParen, t.span);
+        self.run(&line[at..end], Place::default());
+        self.push(T::RParen, t.span);
+        self.out.extend_from_slice(power);
+        end
+    }
+
+    /// The end of the argument of a function without parentheses, what is written together from `i`, and whether it is
+    /// more than one factor.
+    fn argument(&self, line: &[Token], i: usize) -> Option<(usize, bool)> {
+        let (mut k, mut factors) = (i, 0);
+        while let Some(t) = line.get(k) {
+            if factors > 0 && self.spaced(t) {
+                break;
+            }
+            let mut end = match &t.kind {
+                T::Number(..) => k + 1,
+                T::Ident(w) if self.names.has(w) || !BARE.contains(&w.as_str()) => {
+                    factors += usize::from(!self.known(w));
+                    k + 1
+                }
+                T::Sqrt => {
+                    k += 1;
+                    continue;
+                }
+                T::Ident(w) if w == "∛" => {
+                    k += 1;
+                    continue;
+                }
+                T::Pipe if factors == 0 => line
+                    .iter()
+                    .skip(k + 1)
+                    .position(|t| t.kind == T::Pipe)
+                    .map(|p| k + p + 2)?,
+                T::LParen if k > i && line[k - 1].kind == T::Sqrt => closed(line, k),
+                // `det [a b; c d]`
+                T::LBracket if k == i => closed(line, k),
+                _ => break,
+            };
+            end = self.postfix(line, end);
+            if let T::Ident(w) = &t.kind
+                && matches!(kind(line, end), Some(T::LParen))
+                && (self.names.functions.contains(w) || self.vocab.transformation(w).is_some())
+            {
+                end = closed(line, end);
+            }
+            k = end;
+            factors += 1;
+        }
+        (factors > 0).then_some((k, factors > 1))
+    }
+}
+
+/// Sums over whole numbers (Language.md 8.13), vectors and matrices written out (2.5).
+pub fn unfold(ast: &mut FileAst, file: &str) -> Vec<Diagnostic> {
+    let mut diags = Vec::new();
+    for item in &mut ast.items {
+        let TopItem::Definition(def) = item else { continue };
+        let mut u = Unfold {
+            file,
+            ..Default::default()
+        };
+        let stmts = |def: &DefinitionAst| -> Vec<StmtAst> {
+            def.body
+                .iter()
+                .flat_map(|b| match b {
+                    DefBodyItem::Section { stmts, .. } => stmts.clone(),
+                    DefBodyItem::Stmt(s) => vec![s.clone()],
+                })
+                .collect()
+        };
+        stmts(def).iter().for_each(|s| u.look(s));
+        let mut body = Vec::new();
+        for b in std::mem::take(&mut def.body) {
+            match b {
+                DefBodyItem::Section { heading, stmts, span } => {
+                    let stmts = stmts.into_iter().flat_map(|s| u.stmt(s)).collect();
+                    body.push(DefBodyItem::Section { heading, stmts, span });
+                }
+                DefBodyItem::Stmt(s) => body.extend(u.stmt(s).into_iter().map(DefBodyItem::Stmt)),
+            }
+        }
+        def.body = body;
+        diags.append(&mut u.diags);
+    }
+    diags
+}
+
+fn interval(low: ExprAst, high: ExprAst, span: Span) -> ExprAst {
+    ExprAst::Interval {
+        low: Box::new(low),
+        high: Box::new(high),
+        low_closed: true,
+        high_closed: true,
+        span,
+    }
+}
+
+#[derive(Default)]
+struct Unfold<'a> {
+    file: &'a str,
+    /// The names declared as values, whatever their shape, and the sets and indices over sets.
+    values: HashSet<String>,
+    sets: HashSet<String>,
+    /// The names an expression reads.
+    read: HashSet<String>,
+    /// The variables of the sums around the expression being read.
+    over: Vec<String>,
+    /// The variables that a sum has declared.
+    declared: HashSet<String>,
+    /// The matrices of numbers inside formulas, `matrix_1` first.
+    matrices: Vec<Vec<Vec<f64>>>,
+    /// The lengths of the axes of each name, as declared.
+    shapes: HashMap<String, Vec<String>>,
+    before: Vec<StmtAst>,
+    diags: Vec<Diagnostic>,
+}
+
+impl Unfold<'_> {
+    fn error(&mut self, code: &'static str, span: Span, msg: Text) {
+        self.diags.push(Diagnostic::new(code, self.file, span, msg));
+    }
+
+    /// What the definition declares, before any of it is rewritten.
+    fn look(&mut self, s: &StmtAst) {
+        fn expr(u: &mut Unfold<'_>, e: &ExprAst) {
+            match e {
+                ExprAst::Ident { name, .. } => {
+                    u.read.insert(name.clone());
+                    u.read.insert(crate::catalog::homonymy_base(name));
+                    if let Some((base, _)) = name.rsplit_once('_') {
+                        u.read.insert(base.to_string());
+                    }
+                }
+                ExprAst::Call { callee, .. } => {
+                    u.read.insert(callee.clone());
+                }
+                ExprAst::BigOp { var, tuple, set, .. }
+                    if !matches!(**set, ExprAst::Interval { .. })
+                        && !matches!(&**set, ExprAst::Ident { name, .. } if name.is_empty()) =>
+                {
+                    u.sets.insert(var.clone());
+                    u.sets.extend(tuple.iter().cloned());
+                    in_set(u, set);
+                    if let ExprAst::BigOp { body, .. } = e {
+                        expr(u, body);
+                    }
+                    return;
+                }
+                ExprAst::Binary {
+                    op: BinOp::In | BinOp::NotIn,
+                    left,
+                    right,
+                    ..
+                } => {
+                    expr(u, left);
+                    in_set(u, right);
+                    return;
+                }
+                _ => {}
+            }
+            let mut e = e.clone();
+            for c in crate::derivative::children(&mut e) {
+                expr(u, c);
+            }
+        }
+        fn in_set(u: &mut Unfold<'_>, e: &ExprAst) {
+            if let ExprAst::Ident { name, .. } = e {
+                u.sets.insert(name.clone());
+            }
+            let mut e = e.clone();
+            crate::derivative::children(&mut e)
+                .into_iter()
+                .for_each(|c| in_set(u, c));
+        }
+        fn domain(u: &mut Unfold<'_>, d: &DomainAst) {
+            u.sets.extend(d.shape.iter().cloned());
+            match &d.kind {
+                DomainKind::SetExpr(e) => in_set(u, e),
+                DomainKind::Product(ds) => ds.iter().for_each(|d| domain(u, d)),
+                _ => {}
+            }
+        }
+        let quantified = |u: &mut Self, q: &Option<QuantifierAst>| {
+            for q in q.iter().flat_map(|q| std::iter::once(q).chain(&q.also)) {
+                u.sets.insert(q.var.clone());
+                u.sets.extend(q.tuple.iter().cloned());
+                in_set(u, &q.set);
+            }
+        };
+        match s {
+            StmtAst::Let { decls, quantifier, .. } => {
+                quantified(self, quantifier);
+                for d in decls {
+                    match d {
+                        DeclAst::Domain { names, domain: d, .. } => {
+                            self.values.extend(names.iter().cloned());
+                            self.shapes.extend(names.iter().map(|n| (n.clone(), d.shape.clone())));
+                            domain(self, d);
+                        }
+                        DeclAst::Value { name, expr: e, .. } => {
+                            let shape = match e {
+                                ExprAst::Tuple { items, .. } => vec![items.len()],
+                                ExprAst::MatrixLit { rows, .. } => vec![rows.len(), rows.first().map_or(0, Vec::len)],
+                                _ => Vec::new(),
+                            };
+                            self.shapes
+                                .insert(name.clone(), shape.iter().map(usize::to_string).collect());
+                            self.values.insert(name.clone());
+                            expr(self, e);
+                        }
+                        DeclAst::Tuples { names, over, .. } => self.sets.extend(names.iter().chain(over).cloned()),
+                    }
+                }
+            }
+            StmtAst::LetBe { names, .. } => self.sets.extend(names.iter().cloned()),
+            StmtAst::Define { lhs, expr: e, .. } => {
+                match lhs {
+                    DefineLhs::Single(n) => self.values.extend([n.clone()]),
+                    DefineLhs::Function { name, args } => self.values.extend(args.iter().chain([name]).cloned()),
+                    DefineLhs::Multi(n) => self.values.extend(n.iter().cloned()),
+                    DefineLhs::Tucker { core, factors } => self.values.extend(factors.iter().chain([core]).cloned()),
+                }
+                expr(self, e);
+            }
+            StmtAst::Objective { unknowns, expr: e, .. } => {
+                for x in unknowns {
+                    self.values.extend(x.names.iter().cloned());
+                    domain(self, &x.domain);
+                    x.bounds.iter().for_each(|b| expr(self, b));
+                }
+                expr(self, e);
+            }
+            StmtAst::Constraints { items, .. } => {
+                for c in items {
+                    quantified(self, &c.quantifier);
+                    expr(self, &c.relation);
+                }
+            }
+            StmtAst::Forall {
+                var, set_name, body, ..
+            } => {
+                self.sets.extend([var.clone(), set_name.clone()]);
+                body.iter().for_each(|s| self.look(s));
+            }
+            StmtAst::Equation { relations, .. } => relations.iter().for_each(|r| expr(self, r)),
+            StmtAst::Event { relation, .. } => expr(self, relation),
+            StmtAst::PatchConditions { conditions, .. } => {
+                conditions
+                    .iter()
+                    .filter_map(|c| c.relation.as_ref())
+                    .for_each(|r| expr(self, r));
+            }
+            StmtAst::Opaque { .. } => {}
+        }
+    }
+
+    fn stmt(&mut self, mut s: StmtAst) -> Vec<StmtAst> {
+        let mut instead = None;
+        match &mut s {
+            StmtAst::Let { decls, .. } => {
+                for d in decls {
+                    // a vector given by its values: `L` in `∀ ℓ ∈ L` stays the set
+                    if let DeclAst::Value { name, expr, .. } = d
+                        && let ExprAst::Tuple { items, span } = expr
+                        && self.read.contains(name)
+                        && !self.sets.contains(name)
+                        && items.iter().all(|i| crate::lower::const_num(i).is_some())
+                    {
+                        *expr = crate::parser::call_of("vector", std::mem::take(items), *span);
+                    }
+                }
+            }
+            StmtAst::Define { lhs, expr, span, .. } => {
+                let constant =
+                    |rows: &[Vec<ExprAst>]| rows.iter().flatten().all(|e| crate::lower::const_num(e).is_some());
+                match (&*lhs, &*expr) {
+                    (DefineLhs::Single(name), ExprAst::MatrixLit { rows, .. }) if constant(rows) => {
+                        let decls = vec![DeclAst::Value {
+                            name: name.clone(),
+                            expr: expr.clone(),
+                            span: *span,
+                        }];
+                        instead = Some(StmtAst::Let {
+                            decls,
+                            quantifier: None,
+                            span: *span,
+                        });
+                    }
+                    // its elements in order, with the shape the matrix is written in
+                    (DefineLhs::Single(name), ExprAst::MatrixLit { rows, span: at }) => {
+                        let shape = vec![rows.len().to_string(), rows.first().map_or(0, Vec::len).to_string()];
+                        let domain = DomainAst {
+                            kind: DomainKind::Real,
+                            shape,
+                            span: *span,
+                        };
+                        let decls = vec![DeclAst::Domain {
+                            names: vec![name.clone()],
+                            domain,
+                            unit: None,
+                            aliases: Vec::new(),
+                            span: *span,
+                        }];
+                        self.before.push(StmtAst::Let {
+                            decls,
+                            quantifier: None,
+                            span: *span,
+                        });
+                        let items = rows.iter().flatten().cloned().collect();
+                        *expr = crate::parser::call_of("reshape", vec![ExprAst::Tuple { items, span: *at }], *at);
+                        self.expr(expr);
+                    }
+                    _ => self.expr(expr),
+                }
+            }
+            StmtAst::Objective { unknowns, expr, .. } => {
+                unknowns
+                    .iter_mut()
+                    .flat_map(|u| &mut u.bounds)
+                    .for_each(|b| self.expr(b));
+                self.expr(expr);
+            }
+            StmtAst::Constraints { items, .. } => items.iter_mut().for_each(|c| self.expr(&mut c.relation)),
+            StmtAst::Forall { body, .. } => {
+                *body = std::mem::take(body).into_iter().flat_map(|s| self.stmt(s)).collect();
+            }
+            StmtAst::Equation { relations, .. } => relations.iter_mut().for_each(|r| self.expr(r)),
+            StmtAst::Event { relation, .. } => self.expr(relation),
+            StmtAst::PatchConditions { conditions, .. } => {
+                conditions
+                    .iter_mut()
+                    .filter_map(|c| c.relation.as_mut())
+                    .for_each(|r| self.expr(r));
+            }
+            StmtAst::LetBe { .. } | StmtAst::Opaque { .. } => {}
+        }
+        let mut out = std::mem::take(&mut self.before);
+        out.push(instead.unwrap_or(s));
+        out
+    }
+
+    /// `x_1`, `x₁`, `A_{12}` of an array declared with numbers as lengths: the element at that position.
+    fn numbered(&self, name: &str, span: Span) -> Option<ExprAst> {
+        let digit = |c: char| {
+            c.to_digit(10)
+                .or_else(|| ('₀'..='₉').position(|s| s == c).map(|d| d as u32))
+        };
+        let cut = name.trim_end_matches(|c| digit(c).is_some() || c == ',');
+        let sub = &name[cut.len()..];
+        let base = cut.strip_suffix('_').unwrap_or(cut);
+        let shape = self
+            .shapes
+            .get(base)
+            .filter(|s| !s.is_empty() && s.iter().all(|n| n.parse::<u32>().is_ok()))?;
+        let number = |s: &str| s.chars().filter_map(digit).fold(0, |n, d| n * 10 + d);
+        let at: Vec<u32> = match shape.len() {
+            1 => vec![number(sub)],
+            _ if sub.contains(',') => sub.split(',').map(number).collect(),
+            _ => sub.chars().filter_map(digit).collect(),
+        };
+        let inside = at.len() == shape.len()
+            && at
+                .iter()
+                .zip(shape)
+                .all(|(k, n)| *k > 0 && n.parse().is_ok_and(|n| *k <= n));
+        inside.then(|| ExprAst::Index {
+            target: Box::new(ExprAst::Ident {
+                name: base.to_string(),
+                span,
+            }),
+            indices: at
+                .into_iter()
+                .map(|k| IndexSlice {
+                    start: ExprAst::Number {
+                        value: k.into(),
+                        unit: None,
+                        span,
+                    },
+                    end: None,
+                    whole: false,
+                })
+                .collect(),
+            span,
+        })
+    }
+
+    /// The letters of `sub` when each is the variable of a sum around.
+    fn indices(&self, sub: &str, span: Span) -> Option<Vec<IndexSlice>> {
+        let letters: Vec<String> = match self.over.iter().any(|v| v == sub) {
+            true => vec![sub.to_string()],
+            false => sub.chars().filter(|c| *c != ',').map(String::from).collect(),
+        };
+        let all = !letters.is_empty() && letters.iter().all(|l| self.over.contains(l));
+        all.then(|| {
+            letters
+                .into_iter()
+                .map(|name| IndexSlice {
+                    start: ExprAst::Ident { name, span },
+                    end: None,
+                    whole: false,
+                })
+                .collect()
+        })
+    }
+
+    /// The length of the axis that `index` reads in `e`, the first one found: `n` for `x_i` with `x ∈ ℝ^n`.
+    fn axis_of(&self, index: &str, e: &mut ExprAst) -> Option<String> {
+        let found = match e {
+            ExprAst::Ident { name, .. } => name.rsplit_once('_').and_then(|(base, sub)| {
+                let shape = self.shapes.get(base)?;
+                let letters: Vec<String> = match sub == index {
+                    true => vec![sub.to_string()],
+                    false => sub.chars().filter(|c| *c != ',').map(String::from).collect(),
+                };
+                let at = letters.iter().position(|l| l == index)?;
+                (letters.len() == shape.len()).then(|| shape[at].clone())
+            }),
+            ExprAst::Index { target, indices, .. } => {
+                let at = indices
+                    .iter()
+                    .position(|i| matches!(&i.start, ExprAst::Ident { name, .. } if name == index));
+                match (&**target, at) {
+                    (ExprAst::Ident { name, .. }, Some(at)) => self.shapes.get(name).and_then(|s| s.get(at)).cloned(),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        found.or_else(|| {
+            crate::derivative::children(e)
+                .into_iter()
+                .find_map(|c| self.axis_of(index, c))
+        })
+    }
+
+    fn expr(&mut self, e: &mut ExprAst) {
+        match e {
+            ExprAst::Ident { name, span } => {
+                if self.values.contains(name) {
+                    return;
+                }
+                if let Some(element) = self.numbered(name, *span) {
+                    *e = element;
+                } else if let Some((base, sub)) = name.rsplit_once('_')
+                    && let Some(indices) = self.indices(sub, *span)
+                {
+                    // `a_{ij}` is the element of the matrix `A` where `a` is nothing else
+                    let upper = base.to_uppercase();
+                    let matrix = indices.len() > 1 && self.shapes.get(&upper).is_some_and(|s| s.len() == indices.len());
+                    let base = match self.values.contains(base) {
+                        true => base.to_string(),
+                        false if matrix => upper,
+                        false => return,
+                    };
+                    let target = Box::new(ExprAst::Ident {
+                        name: base,
+                        span: *span,
+                    });
+                    *e = ExprAst::Index {
+                        target,
+                        indices,
+                        span: *span,
+                    };
+                }
+                return;
+            }
+            // `Vᵀ` is a name where the definition gives it: `U Σ Vᵀ ≔ svd(A)`
+            ExprAst::Postfix {
+                op: PostfixOp::Transpose,
+                expr,
+                ..
+            } => {
+                if let ExprAst::Ident { name, span } = &**expr
+                    && let name = format!("{name}ᵀ")
+                    && self.values.contains(&name)
+                {
+                    *e = ExprAst::Ident { name, span: *span };
+                    return;
+                }
+            }
+            // a matrix of numbers inside a formula has a name of its own
+            ExprAst::MatrixLit { rows, span } => {
+                let values: Option<Vec<Vec<f64>>> = rows
+                    .iter()
+                    .map(|r| r.iter().map(crate::lower::const_num).collect())
+                    .collect();
+                if let Some(values) = values.filter(|_| self.over.is_empty()) {
+                    let span = *span;
+                    let known = self.matrices.iter().position(|m| *m == values);
+                    let name = format!("matrix_{}", known.unwrap_or(self.matrices.len()) + 1);
+                    if known.is_none() {
+                        self.matrices.push(values);
+                        self.values.insert(name.clone());
+                        let decls = vec![DeclAst::Value {
+                            name: name.clone(),
+                            expr: e.clone(),
+                            span,
+                        }];
+                        self.before.push(StmtAst::Let {
+                            decls,
+                            quantifier: None,
+                            span,
+                        });
+                    }
+                    *e = ExprAst::Ident { name, span };
+                    return;
+                }
+                // of computed elements: its rows one above the other
+                let span = *span;
+                let dim = |k: f64| CallArg {
+                    name: Some("dim".into()),
+                    value: ExprAst::Number {
+                        value: k,
+                        unit: None,
+                        span,
+                    },
+                    span,
+                };
+                let call = |callee: &str, args: Vec<ExprAst>| match crate::parser::call_of(callee, args, span) {
+                    ExprAst::Call {
+                        callee,
+                        subscript,
+                        data_args,
+                        span,
+                        ..
+                    } => ExprAst::Call {
+                        callee,
+                        subscript,
+                        data_args,
+                        role_args: vec![dim(1.0)],
+                        span,
+                    },
+                    other => other,
+                };
+                let rows = std::mem::take(rows)
+                    .into_iter()
+                    .map(|items| call("unsqueeze", vec![ExprAst::Tuple { items, span }]))
+                    .collect();
+                *e = call("cat", rows);
+            }
+            ExprAst::BigOp {
+                var, set, body, span, ..
+            } if matches!(&**set, ExprAst::Ident { name, .. } if name.is_empty()) => {
+                let (var, span) = (var.clone(), *span);
+                match self.axis_of(&var, body) {
+                    Some(length) => {
+                        let ident = |name: String| ExprAst::Ident { name, span };
+                        let number = |value: f64| ExprAst::Number {
+                            value,
+                            unit: None,
+                            span,
+                        };
+                        **set = match length.parse::<f64>() {
+                            Ok(n) => interval(number(1.0), number(n), span),
+                            _ if self.values.contains(&length) => interval(number(1.0), ident(length), span),
+                            _ => ident(length),
+                        };
+                    }
+                    None => {
+                        let msg = text!(
+                            "`Σ_${index}` without its limits: no declared vector or matrix is read at `${index}` in the sum; write `Σ_{${index}=1}^n` or `Σ_{${index} ∈ I}`",
+                            index = var
+                        );
+                        self.error(codes::SYNTAX_ERROR, span, msg);
+                        **set = interval(
+                            ExprAst::Number {
+                                value: 1.0,
+                                unit: None,
+                                span,
+                            },
+                            ExprAst::Number {
+                                value: 1.0,
+                                unit: None,
+                                span,
+                            },
+                            span,
+                        );
+                    }
+                }
+                return self.expr(e);
+            }
+            ExprAst::BigOp {
+                op,
+                var,
+                set,
+                body,
+                span,
+                ..
+            } if !var.is_empty() && matches!(**set, ExprAst::Interval { .. }) => {
+                let ExprAst::Interval { low, high, .. } = &mut **set else {
+                    return;
+                };
+                self.expr(low);
+                self.expr(high);
+                let (op, var, at) = (*op, var.clone(), *span);
+                if self.sets.contains(&var) {
+                    let msg = text!(
+                        "`${variable}` is the variable of a sum over whole numbers, and also a set or an index over a set: give one of them another name",
+                        variable = var
+                    );
+                    self.error(codes::INDEX_BOUND_TWICE, at, msg);
+                }
+                if !self.values.contains(&var) && self.declared.insert(var.clone()) {
+                    let domain = DomainAst {
+                        kind: DomainKind::Int,
+                        shape: Vec::new(),
+                        span: at,
+                    };
+                    let decls = vec![DeclAst::Domain {
+                        names: vec![var.clone()],
+                        domain,
+                        unit: None,
+                        aliases: Vec::new(),
+                        span: at,
+                    }];
+                    self.before.push(StmtAst::Let {
+                        decls,
+                        quantifier: None,
+                        span: at,
+                    });
+                }
+                self.over.push(var.clone());
+                self.expr(body);
+                self.over.pop();
+                let name = if op == BigOpKind::Sum {
+                    "range_sum"
+                } else {
+                    "range_prod"
+                };
+                let args = vec![
+                    (**body).clone(),
+                    ExprAst::Ident { name: var, span: at },
+                    (**low).clone(),
+                    (**high).clone(),
+                ];
+                *e = crate::parser::call_of(name, args, at);
+                return;
+            }
+            _ => {}
+        }
+        for c in crate::derivative::children(e) {
+            self.expr(c);
+        }
+    }
+}

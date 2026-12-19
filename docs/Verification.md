@@ -238,3 +238,31 @@ transform, the singular values of the centred features, least squares.
 | A number declared in ℤ and then computed was recorded as a decimal | `engines.rs` `a_computed_number_keeps_its_type` | Fixed |
 | A title of a definition longer than 63 characters ends in an error of the database that names another record | — | OPEN |
 | Gauss–Newton on residuals that reach 0 goes on at the last digit up to its limit of iterations, when `ArgminTolCost` is the default 1e-20 | `six_axes.math` sets 1e-14 | OPEN: the default is for the squared cost, and Gauss–Newton compares the norm |
+| An integral in an integral whose integrand has a factor of the outer variable alone was wrong, without an error: `∫_0^1 ∫_0^1 x² y dy dx` gave 9.1e-6, not 1/6 | `formulas.rs` `what_depends_on_the_outer_variable_is_computed_again_inside` | Fixed: what reads the outer variable inside the inner integral is computed again |
+| `P (1 + i)^n` with `P` a number was (P (1 + i))^n: the power took the factor before the parentheses | `formulas.rs` `a_column_by_a_row_…`, `textbook.rs` | Fixed |
+| `u vᵀ` of two vectors was their scalar product | The same | Fixed: the matrix of the products |
+| `A²` and `\|A\|` of a square matrix were those of the elements, where a book means the matrix product and the determinant | `formulas.rs` `what_can_be_read_in_two_ways_is_an_error` | Fixed: `M036`, with both ways to write it |
+| `x_{k+1}` was read as the name `x_k1` | `textbook.rs` | Fixed: the element `x[k+1]` |
+
+## Formulas of books (19 December 2026)
+
+Formulas of calculus, geometry, algebra and research papers, written as printed, with the values worked out apart in Python. What was
+added to each: the declaration of its symbols, and `≔` where `=` defines. The second and the third group were written before
+they were run, and measured once, before any change made for them.
+
+| Group | Formulas | Before the notation of Language.md 2.5 | First run after it | Now |
+| --- | --- | --- | --- | --- |
+| 1, used to find what was missing | 84 | 20 (24%) | 64 (76%) | 76 (90%) |
+| 2, not seen before | 74 | 17 (23%) | 59 (80%) | 71 (96%) |
+| 3, not seen before, after the changes for group 2 | 40 | — | 36 (90%) | 39 (98%) |
+
+All in `test/textbook/formulas.txt`, run by `textbook.rs`, but the Kronecker product, which `⊗` gives in another arrangement. Four of
+the refusals are `M036`, with the two ways to write the formula. The formulas are of one author, in characters and not in LaTeX: the
+share says what the notation covers, not what any book holds.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| Sums and products over whole numbers, nested, in and around integrals, derived forward and backward | `formulas.rs` | PASS |
+| Determinant of order 5 against the sum over the permutations, its derivative at a singular matrix against the cofactors | `formulas.rs` | PASS |
+| A model is read with the basis, the metric and the origin of its frames; `replace=true` leaves them | `MathFrames.spec.js`, `math-ir` `a_frame_is_read_with_its_basis_metric_origin_and_parent` | PASS |
+| A released definition is not replaced, its changes are in the audit log | `MathFrames.spec.js` | PASS |

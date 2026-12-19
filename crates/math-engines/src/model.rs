@@ -198,6 +198,8 @@ impl<'a> ModelView<'a> {
             || records(ir, "moqui.math.MathModelDef").count() > 1
             // a function the model reads brings the records it was made with, whose symbols are not the model's
             || records(ir, "moqui.math.MathModelData").any(|(_, a)| a.contains_key("approximatedFunctionId"))
+            // and a coordinate system its origin, base vectors and metric
+            || records(ir, "moqui.math.CoordinateSystem").next().is_some()
         {
             math_ir::closure::owned_closure(&model_id, ir).map_err(MathError::new)?
         } else { None };
@@ -1060,17 +1062,34 @@ impl<'a> ModelView<'a> {
         if known.is_some() && let Some(f) = self.function_under(id) {
             d.retain(|t| *t != f);
         }
+        if known.is_some() && let Some(norm) = self.squared_norm(id) {
+            d = self.dependencies(&norm);
+        }
         d.reverse();
         d
     }
 
-    /// The function of a `TtFunctionValue` with variables or of a derivative, the integrand of a `TtIntegral`: it
+    /// The Euclidean norm that `id` squares, `‖x‖²`: the sum of the squares, computed without the root, which a
+    /// polynomial of the unknowns does not have, nor a derivative at 0.
+    pub(crate) fn squared_norm(&self, id: &str) -> Option<String> {
+        let ty = |t: &str| self.transformation(t)?.get("transformationTypeEnumId").map(String::as_str);
+        let [base, exponent] = self.operands(id) else { return None };
+        let (Operand::Transformation(norm), Operand::Parameter(p)) = (&base.operand, &exponent.operand) else { return None };
+        let two = self.record("moqui.math.Parameter", p)?.get("numericValue")?.parse::<f64>().ok()? == 2.0;
+        let euclidean = self.operands(norm).iter().all(|o| match &o.operand {
+            Operand::Enum(k) => matches!(k.as_str(), "NoMatFrobenius" | "NoVecDefault" | "NoVec2"),
+            _ => true,
+        });
+        (two && euclidean && ty(id) == Some("TtTensorPow") && ty(norm) == Some("TtNorm")).then(|| norm.clone())
+    }
+
+    /// The function of a `TtFunctionValue` with variables or of a derivative, the integrand of a `TtIntegral` or the term of a sum: it
     /// is computed with other values of its variables than those around it, so never before that transformation
     /// (Language.md 8.11, 8.12).
     fn function_under(&self, id: &str) -> Option<String> {
         let ty = self.transformation(id)?.get("transformationTypeEnumId")?;
         let ops = self.operands(id);
-        if !(matches!(ty.as_str(), "TtFunctionValue" | "TtDerivative" | "TtIntegral") || crate::gradient::TYPES.contains(&ty.as_str()))
+        if !(matches!(ty.as_str(), "TtFunctionValue" | "TtDerivative" | "TtIntegral" | "TtRangeSum" | "TtRangeProd") || crate::gradient::TYPES.contains(&ty.as_str()))
             || ops.iter().all(|o| o.role != "TotVariable")
         {
             return None;
@@ -1137,7 +1156,7 @@ impl<'a> ModelView<'a> {
         };
         self.transformation(id)
             .and_then(|a| a.get("transformationTypeEnumId"))
-            .is_some_and(|t| matches!(t.as_str(), "TtFunctionValue" | "TtIntegral"))
+            .is_some_and(|t| matches!(t.as_str(), "TtFunctionValue" | "TtIntegral" | "TtRangeSum" | "TtRangeProd"))
             && self.operands(id).iter().any(|o| o.role == "TotVariable" && of(o))
     }
 

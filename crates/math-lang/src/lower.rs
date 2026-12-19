@@ -1776,6 +1776,18 @@ impl<'a> Lowerer<'a> {
                 let u = unit.as_deref().and_then(|u| self.uom(u));
                 self.scalar_records(name, &id, &code, ptype, purpose, None, None, u, Some(*value));
             }
+            // `let b = −3`, `let q = 1/2`
+            e if const_num(e).is_some() => {
+                let value = const_num(e).expect("a number");
+                let ptype = if value.fract() == 0.0 { "PtNumberInteger" } else { "PtNumberDecimal" };
+                let (id, code) = (self.obj_id(name), self.local_id(name));
+                self.scalar_records(name, &id, &code, ptype, purpose, None, None, None, Some(value));
+            }
+            // `let v = (1, 2)` of a name used as a value (Language.md 2.5)
+            ExprAst::Call { callee, data_args, .. } if callee == "vector" => {
+                let values: Vec<f64> = data_args.iter().filter_map(|a| const_num(&a.value)).collect();
+                self.array_decl(name, vec![Dim::N(values.len() as i64)], Elem::Real, Some(vec![values]), None, None, false);
+            }
             ExprAst::SetLit { items, .. } | ExprAst::Tuple { items, .. } | ExprAst::OrderedLit { items, .. } => {
                 let tid = self.obj_id(name);
                 let members: Vec<String> = items.iter().map(print_expr).collect();
@@ -2391,6 +2403,33 @@ impl<'a> Lowerer<'a> {
         let mark = self.out.len();
         let vals = self.operand_values(id, args);
         self.finish_op(mark, id, parent, "TtIntegral", vals, Vec::new())
+    }
+
+    /// `Σ_{k=a}^b e`, `Π_{k=a}^b e` (Language.md 8.13): the term, the variable and the limits.
+    fn range(&mut self, callee: &str, data_args: &[CallArg], id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let sum = callee == "range_sum";
+        let roles = ["TotSingle", "TotVariable", "TotLowerLimit", "TotUpperLimit"];
+        // a term without operations is still computed for each number
+        let shape = self.shape_of(&data_args[0].value);
+        for (k, a) in data_args.iter().enumerate() {
+            let given = self.shape_of(&a.value);
+            if !given.is_empty() && (k > 0 || !sum) {
+                self.span = a.value.span();
+                self.error(
+                    codes::SHAPE_MISMATCH,
+                    text!(
+                        "`${expression}` is in ${given}: the limits of a sum and the factors of a product are scalars",
+                        expression = print_expr(&a.value),
+                        given = shape_text(&given)
+                    ),
+                );
+                return (Val::lit(0.0), None);
+            }
+        }
+        let args = roles.iter().zip(data_args).map(|(r, a)| (*r, Arg::Expr(&a.value))).collect();
+        let mark = self.out.len();
+        let vals = self.operand_values(id, args);
+        self.finish_op(mark, id, parent, if sum { "TtRangeSum" } else { "TtRangeProd" }, vals, shape)
     }
 
     fn top_attrs(&mut self, idx: Option<usize>, symbol: &str, label: Option<&str>, result: (&'static str, String)) {
@@ -3306,11 +3345,25 @@ impl<'a> Lowerer<'a> {
                 self.op(id, parent, t, vec![("TotSingle", Arg::Expr(expr))])
             }
             ExprAst::Sqrt { expr, .. } => self.op(id, parent, "TtTensorSqrt", vec![("TotSingle", Arg::Expr(expr))]),
+            // a determinant in a book, the moduli of the elements in a program
+            ExprAst::Abs { expr, .. }
+                if matches!(self.shape_of(expr).as_slice(), [r, c] if r.label() == c.label()) && self.axes_of(expr).is_empty() =>
+            {
+                let matrix = print_expr(expr);
+                self.error(
+                    codes::AMBIGUOUS_NOTATION,
+                    text!(
+                        "`|${matrix}|` of a square matrix can be read in two ways: write `det(${matrix})` for the determinant, or `abs(${matrix})` for the absolute value of each element",
+                        matrix
+                    ),
+                );
+                (Val::lit(0.0), None)
+            }
             ExprAst::Abs { expr, .. } => self.op(id, parent, "TtTensorAbs", vec![("TotSingle", Arg::Expr(expr))]),
             ExprAst::Norm { expr, kind, .. } => {
                 let mut args = vec![("TotSingle", Arg::Expr(expr.as_ref()))];
                 if let Some(k) = kind {
-                    match self.norm_order(k) {
+                    match self.norm_order(k, self.shape_of(expr).len()) {
                         Some(en) => args.push((
                             "TotEnumValue",
                             Arg::Fixed(Val {
@@ -3354,15 +3407,14 @@ impl<'a> Lowerer<'a> {
                     ("TotIndex", Arg::Expr(&indices[0].start)),
                 ],
             ),
-            // `x[k]`, a vector at a scalar of data: its element at position k, 1-based (Language.md 8.4)
+            // `x[k]`, `A[i, j]` at scalars of data: the element at that position, 1-based (Language.md 8.4)
             ExprAst::Index { target, indices, .. } if self.scalar_index(target, indices) => self.op(
                 id,
                 parent,
                 "TtTensorElement",
-                vec![
-                    ("TotSingle", Arg::Expr(target.as_ref())),
-                    ("TotIndex", Arg::Expr(&indices[0].start)),
-                ],
+                std::iter::once(("TotSingle", Arg::Expr(target.as_ref())))
+                    .chain(indices.iter().map(|i| ("TotIndex", Arg::Expr(&i.start))))
+                    .collect(),
             ),
             ExprAst::Index { target, indices, .. } if indices.len() == 1 && indices[0].end.is_none() => self.op(
                 id,
@@ -3412,7 +3464,14 @@ impl<'a> Lowerer<'a> {
         }
     }
 
-    fn norm_order(&self, kind: &str) -> Option<String> {
+    fn norm_order(&self, kind: &str, rank: usize) -> Option<String> {
+        // `‖x‖₁` is of a vector or of a matrix, two norms
+        let of = if rank == 2 { "NoMat" } else { "NoVec" };
+        match kind {
+            "1" | "2" => return Some(format!("{of}{kind}")),
+            "∞" | "inf" => return Some(format!("{of}Inf")),
+            _ => {}
+        }
         let all = self.vocab.enums_of_type("NormOrder");
         all.iter()
             .find(|e| e.enum_code.as_deref() == Some(kind))
@@ -3599,6 +3658,12 @@ impl<'a> Lowerer<'a> {
                 },
                 vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
             ),
+            BinOp::Cross => self.op(
+                id,
+                parent,
+                "TtVectorCross",
+                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
+            ),
             BinOp::Outer => self.op(
                 id,
                 parent,
@@ -3640,6 +3705,24 @@ impl<'a> Lowerer<'a> {
                     ExprAst::SetLit { items, .. } if items.len() == 1 => &items[0],
                     _ => right,
                 };
+                // `A²` in a book is `A A`; in a program often the squares of the elements
+                if let [rows, columns] = self.shape_of(left).as_slice()
+                    && rows.label() == columns.label()
+                    && self.axes_of(left).is_empty()
+                {
+                    let matrix = print_expr(left);
+                    let times = const_num(exponent).map_or(2, |p| (p.abs() as usize).clamp(2, 4));
+                    self.error(
+                        codes::AMBIGUOUS_NOTATION,
+                        text!(
+                            "`${power}` of a square matrix can be read in two ways: write `${product}` for the power of the matrix, or `${elements}` for the power of each element",
+                            power = print_expr(whole),
+                            product = vec![matrix.as_str(); times].join(" "),
+                            elements = vec![matrix.as_str(); times].join(" ⊙ ")
+                        ),
+                    );
+                    return (Val::lit(0.0), None);
+                }
                 match const_num(exponent) {
                     Some(p) => self.op(
                         id,
@@ -3800,10 +3883,32 @@ impl<'a> Lowerer<'a> {
         if !la.is_empty() || !ra.is_empty() {
             return "TtTensorMul";
         }
-        if self.shape_of(left).is_empty() || self.shape_of(right).is_empty() {
+        let (l, r) = (self.shape_of(left).len(), self.shape_of(right).len());
+        if l == 0 || r == 0 {
             "TtTensorMul"
+        } else if l == 1 && r == 1 && !self.is_row(left) && self.is_row(right) {
+            "TtTensorOuter"
         } else {
             "TtMatrixProduct"
+        }
+    }
+
+    /// Whether a vector is written as a row, `vᵀ`, `vᵀ A`, `2 vᵀ`: `u vᵀ` is then the matrix of the products of their
+    /// elements (Language.md 5).
+    fn is_row(&self, e: &ExprAst) -> bool {
+        let vector = |e: &ExprAst| self.shape_of(e).len() == 1;
+        match e {
+            ExprAst::Postfix { op: PostfixOp::Transpose | PostfixOp::Adjoint, expr, .. } => vector(expr) && !self.is_row(expr),
+            ExprAst::Postfix { .. } => false,
+            ExprAst::Unary { op: UnOp::Neg, expr, .. } => self.is_row(expr),
+            ExprAst::Binary { op: BinOp::Add | BinOp::Sub, left, right, .. } => self.is_row(left) || self.is_row(right),
+            ExprAst::Binary { op: BinOp::Div, left, .. } => self.is_row(left),
+            ExprAst::Binary { op: BinOp::Mul | BinOp::Dot, left, right, .. } => match vector(e) {
+                true if self.shape_of(left).is_empty() => self.is_row(right),
+                true => self.is_row(left),
+                false => false,
+            },
+            _ => false,
         }
     }
 
@@ -3915,6 +4020,18 @@ impl<'a> Lowerer<'a> {
                 }),
                 _ => None,
             },
+            // `P (1 + i)^n`: the power of the factor in parentheses
+            ExprAst::Binary { op: BinOp::Pow, left, right, span } if self.application(left).is_none() => {
+                match self.as_product(left)? {
+                    ExprAst::Binary { left, right: base, .. } => Some(ExprAst::Binary {
+                        op: BinOp::Mul,
+                        left,
+                        right: Box::new(ExprAst::Binary { op: BinOp::Pow, left: base, right: right.clone(), span: *span }),
+                        span: *span,
+                    }),
+                    _ => None,
+                }
+            }
             _ => None,
         }
     }
@@ -3938,6 +4055,15 @@ impl<'a> Lowerer<'a> {
                 return self.op(id, parent, t, args);
             }
             "integral" if data_args.len() == 4 => return self.integral(data_args, role_args, id, parent),
+            "range_sum" | "range_prod" if data_args.len() == 4 => return self.range(callee, data_args, id, parent),
+            "cross" if data_args.len() == 2 && role_args.is_empty() => {
+                let args = vec![("TotLeft", Arg::Expr(&data_args[0].value)), ("TotRight", Arg::Expr(&data_args[1].value))];
+                return self.op(id, parent, "TtVectorCross", args);
+            }
+            "vector" => {
+                let args = data_args.iter().map(|a| ("TotSingle", Arg::Expr(&a.value))).collect();
+                return self.op(id, parent, "TtTensorConcat", args);
+            }
             "TtDerivative" => return self.derivative(data_args, id, parent),
             ty if is_array_derivative(ty) => return self.array_derivative(e, id, parent),
             "cat" => return self.cat(data_args, role_args, id, parent),
@@ -5186,13 +5312,11 @@ impl<'a> Lowerer<'a> {
         }
     }
 
-    /// `x[k]` with `x` a vector and `k` one scalar index (data: an index of the unknowns is checked before).
+    /// `x[k]`, `A[i, j]` with one scalar index for each axis (data: an index of the unknowns is checked before).
     fn scalar_index(&self, target: &ExprAst, indices: &[IndexSlice]) -> bool {
-        indices.len() == 1
-            && indices[0].end.is_none()
-            && !indices[0].whole
-            && self.shape_of(&indices[0].start).is_empty()
-            && self.shape_of(target).len() == 1
+        !indices.is_empty()
+            && indices.iter().all(|i| i.end.is_none() && !i.whole && self.shape_of(&i.start).is_empty())
+            && self.shape_of(target).len() == indices.len()
     }
 
     fn axes_of_sum(&self, var: &str, body: &ExprAst) -> Vec<String> {
@@ -5914,7 +6038,9 @@ impl<'a> Lowerer<'a> {
                 vals.iter().fold(Vec::new(), |acc, (_, v)| broadcast(&acc, &v.shape))
             }
             "TtFilter2D" => vals[1].1.shape.clone(),
-            "TtVectorDot" | "TtNorm" | "TtTensorSum" | "TtTensorElement" | "TtTensorMax" | "TtTensorMin" => Vec::new(),
+            "TtTensorOuter" => [vals[0].1.shape.clone(), vals[1].1.shape.clone()].concat(),
+            "TtVectorDot" | "TtNorm" | "TtTensorSum" | "TtTensorElement" | "TtTensorMax" | "TtTensorMin" | "TtMatrixDeterminant"
+            | "TtMatrixTrace" => Vec::new(),
             // `(a, b, …)`: as many elements as the items hold, when they are all known
             "TtTensorConcat" => {
                 let mut n = 0;
@@ -6242,8 +6368,13 @@ impl<'a> Lowerer<'a> {
                 _ => [of(1), of(1)].concat(),
             };
         }
-        if matches!(e, ExprAst::Call { callee, .. } if callee == "integral") {
-            return Vec::new();
+        if let ExprAst::Call { callee, data_args, .. } = e {
+            match callee.as_str() {
+                "integral" | "range_prod" | "det" | "tr" => return Vec::new(),
+                "range_sum" => return data_args.first().map(|a| self.shape_of(&a.value)).unwrap_or_default(),
+                "vector" => return vec![Dim::N(data_args.len() as i64)],
+                _ => {}
+            }
         }
         match e {
             ExprAst::Number { .. } => Vec::new(),
@@ -6267,6 +6398,8 @@ impl<'a> Lowerer<'a> {
                     BinOp::Mul => {
                         if l.is_empty() || r.is_empty() || !self.axes_of(e).is_empty() {
                             broadcast(&l, &r)
+                        } else if l.len() == 1 && r.len() == 1 && self.mul_type(left, right) == "TtTensorOuter" {
+                            [l, r].concat()
                         } else {
                             matmul_shape(&l, &r)
                         }
@@ -6283,6 +6416,7 @@ impl<'a> Lowerer<'a> {
                         rows.into_iter().chain(r.get(1).cloned()).collect()
                     }
                     BinOp::Outer => [l, r].concat(),
+                    BinOp::Cross => l,
                     // `2 · x` is each element times the number, as the record says
                     BinOp::Dot if l.is_empty() || r.is_empty() => broadcast(&l, &r),
                     // a comparison or a conjunction of values: element by element (Language.md 8.4, booleans)
@@ -8816,7 +8950,7 @@ fn is_complex_number(e: &ExprAst) -> bool {
     const_num(e).is_none() && const_complex(e).is_some()
 }
 
-fn const_num(e: &ExprAst) -> Option<f64> {
+pub(crate) fn const_num(e: &ExprAst) -> Option<f64> {
     match e {
         ExprAst::Number { value, .. } => Some(*value),
         ExprAst::Ident { name, .. } if is_pi_constant(name) => Some(std::f64::consts::PI),
@@ -9357,6 +9491,12 @@ pub fn print_expr(e: &ExprAst) -> String {
                     return format!("{}({})", name.unwrap_or(ty), names.join(", "));
                 }
                 ("TtFunctionValue", [f, args @ ..]) => return format!("({f})({})", args.join(", ")),
+                ("vector", items) => return format!("({})", items.join(", ")),
+                ("range_sum" | "range_prod", [e, x, a, b]) => {
+                    let sign = if callee == "range_sum" { "Σ" } else { "Π" };
+                    let high = if b.chars().count() == 1 { b.clone() } else { format!("{{{b}}}") };
+                    return format!("{sign}_{{{x}={a}}}^{high} {e}");
+                }
                 ("integral", [e, x, a, b]) => {
                     let limit = |s: &str| match s.chars().count() {
                         1 => s.to_string(),

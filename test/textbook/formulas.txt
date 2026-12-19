@@ -1,0 +1,896 @@
+% Formulas as a book prints them (docs/Language.md 2.5), each with its value worked out apart, in Python. Written for this test
+% in three groups: the first (a, g, l, r) showed what was missing, the second (h…) and the third (t…) were written before
+% being run. `error X` is a formula the language refuses, with what its message holds: ambiguous (M036), or beyond it.
+#analysis a01 Gaussian integral | 1.7724538509055159
+let x ∈ ℝ
+r ≔ ∫_{−∞}^∞ e^{−x²} dx
+#analysis a02 Basel partial sum | 1.6439345666815597
+r ≔ Σ_{n=1}^{1000} 1/n²
+#analysis a03 series of e | 2.718281828459045
+r ≔ Σ_{n=0}^{20} 1/n!
+#analysis a04 derivative of a polynomial | 10.0
+let x ∈ ℝ
+f(x) ≔ x³ − 2x + 1
+r ≔ f'(2)
+#analysis a05 derivative of ln x / x | 1.0
+let x ∈ ℝ
+f(x) ≔ ln(x)/x
+r ≔ f'(1)
+#analysis a06 arc length of a parabola | 1.4789428575445975
+let x ∈ ℝ
+r ≔ ∫_0^1 √(1 + 4x²) dx
+#analysis a07 a limit | error M003
+let x ∈ ℝ
+r ≔ lim_{x→0} sin(x)/x
+#analysis a08 Fourier coefficient | 2.0
+let x ∈ ℝ
+r ≔ 1/π ∫_{−π}^{π} x sin(x) dx
+#analysis a09 Laplacian | 0.0
+let x, y ∈ ℝ
+u(x, y) ≔ e^x sin(y)
+L(x, y) ≔ ∂²u/∂x² + ∂²u/∂y²
+r ≔ L(1, 2)
+#analysis a10 Gamma at one half | 1.7724538509055159
+let t ∈ ℝ
+r ≔ ∫_0^∞ t^{−1/2} e^{−t} dt
+#analysis a11 Stirling | 3598695.6187410373
+let n = 10
+r ≔ √(2πn) (n/e)^n
+#analysis a12 integral over a triangle | 0.041666666666666664
+let x, y ∈ ℝ
+r ≔ ∫_0^1 ∫_0^{1−x} x y dy dx
+#analysis a13 Beta integral | 0.016666666666666666
+let x ∈ ℝ
+r ≔ ∫_0^1 x²(1−x)³ dx
+#analysis a14 normal density | 0.19333405840142465
+let x ∈ ℝ
+let μ = 1
+let σ = 2
+f(x) ≔ 1/(σ√(2π)) e^{−(x−μ)²/(2σ²)}
+r ≔ f(1.5)
+#analysis a15 logistic growth | 33.24278617431193
+let t ∈ ℝ
+let K = 100
+let P₀ = 10
+let k = 0.5
+P(t) ≔ K/(1 + ((K − P₀)/P₀) e^{−kt})
+r ≔ P(3)
+#analysis a16 product rule | 29.5562243957226
+let x ∈ ℝ
+h(x) ≔ x² e^x
+r ≔ dh/dx(2) / 2
+#analysis a17 Wallis product | 1.566893745314081
+r ≔ Π_{n=1}^{100} 4n²/(4n²−1)
+#analysis a18 Simpson rule | 1.7188611518765928
+let x ∈ ℝ
+let a = 0
+let b = 1
+f(x) ≔ e^x
+r ≔ (b−a)/6 (f(a) + 4f((a+b)/2) + f(b))
+#analysis a19 Newton step | 1.5
+let x ∈ ℝ
+let x₀ = 2
+f(x) ≔ x² − 2
+r ≔ x₀ − f(x₀)/f'(x₀)
+#analysis a20 hyperbolic identity | 1.0
+let x = 0.7
+r ≔ cosh² x − sinh² x
+#analysis a21 directional derivative | 3.2
+let x, y ∈ ℝ
+let v = (3/5, 4/5)
+f(x, y) ≔ x² y
+r ≔ ∇f(1, 2) · v
+#analysis a22 Euler identity | 0.0
+r ≔ |e^{iπ} + 1|
+#analysis a23 sine without parentheses | 2.0
+let x ∈ ℝ
+r ≔ ∫_0^π sin x dx
+#analysis a24 integral of the absolute value | 2.5
+let x ∈ ℝ
+r ≔ ∫_{−1}^2 |x| dx
+#analysis a25 damped oscillation | -1.2009216041472504
+let t ∈ ℝ
+let A = 2
+let γ = 0.5
+let ω = 3
+x(t) ≔ A e^{−γt} cos ωt
+r ≔ x(1)
+#analysis a26 harmonic minus log | 0.5822073316515288
+let n = 100
+r ≔ Σ_{k=1}^n 1/k − ln n
+#geometry g01 area of a circle | 28.274333882308138
+let r₀ = 3
+let R = 3
+r ≔ πR²
+#geometry g02 volume of a sphere | 113.09733552923254
+let R = 3
+r ≔ 4/3 πR³
+#geometry g03 Heron | 6.0
+let a = 3
+let b = 4
+let c = 5
+s ≔ (a + b + c)/2
+r ≔ √(s(s−a)(s−b)(s−c))
+#geometry g04 law of cosines | 3.756819543947532
+let a = 3
+let b = 4
+let γ = 1.1
+r ≔ √(a² + b² − 2ab cos γ)
+#geometry g05 distance from a line | 3.2
+let a = 3
+let b = 4
+let c = 5
+let x₀ = 1
+let y₀ = 2
+r ≔ |ax₀ + by₀ + c|/√(a² + b²)
+#geometry g06 angle between vectors | 0.2257261285527342
+let u = (1, 2, 3)
+let v = (4, 5, 6)
+r ≔ arccos((u · v)/(‖u‖ ‖v‖))
+#geometry g07 cross product | -3.0 6.0 -3.0
+let u = (1, 2, 3)
+let v = (4, 5, 6)
+r ≔ u × v
+#geometry g08 triple product | -3.0
+let a = (1, 2, 3)
+let b = (4, 5, 6)
+let c = (7, 8, 10)
+r ≔ a · (b × c)
+#geometry g09 distance of two points | 5.0
+let x₁ = 1
+let x₂ = 4
+let y₁ = 2
+let y₂ = 6
+r ≔ √((x₂ − x₁)² + (y₂ − y₁)²)
+#geometry g10 rotation in the plane | -0.08126851531803325 2.2345906623849485
+let θ = 0.5
+let v = (1, 2)
+R ≔ [cos θ  −sin θ; sin θ  cos θ]
+r ≔ R v
+#geometry g11 projection of a vector | 1.6623376623376624 2.0779220779220777 2.4935064935064934
+let u = (1, 2, 3)
+let v = (4, 5, 6)
+r ≔ (u · v)/(v · v) v
+#geometry g12 area of a regular polygon | 10.392304845413264
+let n = 6
+let l = 2
+r ≔ (n l²)/(4 tan(π/n))
+#geometry g13 curvature of an ellipse | 0.2897760688070826
+let t ∈ ℝ
+x(t) ≔ 3 cos(t)
+y(t) ≔ 2 sin(t)
+κ(t) ≔ |x'(t) y''(t) − y'(t) x''(t)| / (x'(t)² + y'(t)²)^{3/2}
+r ≔ κ(1)
+#geometry g14 haversine | 1053.0346568334885
+let R = 6371
+let φ₁ = 0.8
+let φ₂ = 0.9
+let λ₁ = 0.1
+let λ₂ = 0.3
+r ≔ 2R arcsin √(sin²((φ₂ − φ₁)/2) + cos φ₁ cos φ₂ sin²((λ₂ − λ₁)/2))
+#geometry g15 Ramanujan perimeter of an ellipse | 15.865437575563961
+let a = 3
+let b = 2
+r ≔ π(3(a + b) − √((3a + b)(a + 3b)))
+#geometry g16 distance from a plane | 2.0
+let n = (1, 2, 2)
+let p = (2, 1, 3)
+let d = 4
+r ≔ |n · p − d|/‖n‖
+#geometry g17 Rodrigues | -0.5235931871908935 2.1739020618066682 3.0
+let k = (0, 0, 1)
+let v = (1, 2, 3)
+let θ = 0.7
+r ≔ v cos θ + (k × v) sin θ + k (k · v)(1 − cos θ)
+#geometry g18 length in a metric | 7.211102550927978
+let v = (3, 4)
+let G = [4 0; 0 1]
+r ≔ √(vᵀGv)
+#geometry g19 Gaussian curvature of a graph | -0.027777777777777776
+let x, y ∈ ℝ
+f(x, y) ≔ x y
+K(x, y) ≔ (∂²f/∂x² ∂²f/∂y² − (∂²f/∂x∂y)²)/(1 + (∂f/∂x)² + (∂f/∂y)²)²
+r ≔ K(1, 2)
+#geometry g20 triangle area by a determinant | 6.0
+r ≔ 1/2 |det([0 0 1; 4 0 1; 0 3 1])|
+#geometry g21 spherical coordinates | 0.5180694479998514
+let ρ = 2
+let φ = 0.5
+let θ = 1
+r ≔ ρ sin φ cos θ
+#geometry g22 surface of a cone | 75.39822368615503
+let a = 3
+let h = 4
+r ≔ πa(a + √(h² + a²))
+#geometry g23 shoelace | 6.0
+let x = (0, 4, 0, 0)
+let y = (0, 0, 3, 0)
+r ≔ 1/2 |Σ_{i=1}^3 (x_i y_{i+1} − x_{i+1} y_i)|
+#geometry g24 torus | 394.78417604357435
+let R = 5
+let a = 2
+r ≔ 2π²Ra²
+#algebra l01 quadratic formula | 2.0
+let a = 1
+let b = -3
+let c = 2
+r ≔ (−b + √(b² − 4ac))/(2a)
+#algebra l02 linear system | 1.0 2.0
+let A = [2 1; 1 3]
+let b = (4, 7)
+r ≔ A⁻¹b
+#algebra l03 least squares | 1.0 2.0
+let X = [1 0; 1 1; 1 2]
+let y = (1, 3, 5)
+r ≔ (XᵀX)⁻¹Xᵀy
+#algebra l04 characteristic polynomial | 5.0
+let A = [2 1; 1 3]
+let λ = 5
+let I = [1 0; 0 1]
+r ≔ det(A − λI)
+#algebra l05 trace of a product | 19.0
+let A = [2 1; 1 3]
+let B = [1 2; 3 4]
+r ≔ tr(AB)
+#algebra l06 Cayley–Hamilton | error M036
+let A = [2 1; 1 3]
+let I = [1 0; 0 1]
+r ≔ A² − tr(A)A + det(A)I
+#algebra l07 binomial coefficient | 120.0
+let n = 10
+let k = 3
+r ≔ n!/(k!(n − k)!)
+#algebra l08 sum of the first n numbers | 5050.0
+let n = 100
+r ≔ Σ_{k=1}^n k
+#algebra l09 geometric series | 5.9970703125
+let a = 3
+let q = 0.5
+r ≔ Σ_{k=0}^{10} aq^k
+#algebra l10 Frobenius norm | 5.477225575051661
+let A = [1 2; 3 4]
+r ≔ √(tr(AᵀA))
+#algebra l11 Sherman–Morrison | 0.375 -0.125 -0.125 0.375
+let A = [2 0; 0 2]
+let u = (1, 1)
+let v = (1, 1)
+r ≔ A⁻¹ − (A⁻¹uvᵀA⁻¹)/(1 + vᵀA⁻¹u)
+#algebra l12 quadratic form | 18.0
+let A = [2 1; 1 3]
+let x = (1, 2)
+r ≔ xᵀAx
+#algebra l13 scalar product as a sum | 32.0
+let x = (1, 2, 3)
+let y = (4, 5, 6)
+r ≔ Σ_{i=1}^3 x_i y_i
+#algebra l14 matrix product by elements | error declared
+let A = [2 1; 1 3]
+let B = [1 2; 3 4]
+r_{ij} ≔ Σ_{k=1}^2 A_{ik} B_{kj}
+#algebra l15 de Moivre | 0.0707372016677029
+let θ = 0.5
+let n = 3
+r ≔ Re((cos θ + i sin θ)^n)
+#algebra l16 Cardano | 1.0
+let p = 3
+let q = -4
+r ≔ ∛(−q/2 + √(q²/4 + p³/27)) + ∛(−q/2 − √(q²/4 + p³/27))
+#algebra l17 polynomial as a sum | error position
+let a = (1, 2, 3)
+let x = 2
+r ≔ Σ_{k=0}^2 a_k x^k
+#algebra l18 logarithm in a base | 3.0
+r ≔ log_2(8)
+#algebra l19 remainder | 2.0
+r ≔ 17 mod 5
+#algebra l20 binomial theorem | error M002
+let n = 5
+let x = 2
+let y = 1
+r ≔ Σ_{k=0}^n \binom{n}{k} x^k y^{n−k}
+#algebra l21 Schur complement | 2.0
+let A = [2]
+let B = [3]
+let C = [2]
+let D = [5]
+r ≔ D − CA⁻¹B
+#algebra l23 system in braces | error E013
+let x ∈ ℝ^2
+let A = [2 1; 1 3]
+let b = (4, 7)
+Ax = b
+r ≔ x
+#algebra l24 change of basis | 1.0 0.0 0.0 3.0
+let A = [2 1; 1 2]
+let P = [1 1; -1 1]
+r ≔ P⁻¹AP
+#research r01 ridge regression | 1.0 2.0
+let X = [1 0; 1 1; 1 2]
+let y = (1, 3, 5)
+let λ = 0
+min_{w ∈ ℝ^2} ‖Xw − y‖² + λ‖w‖²
+r ≔ w
+#research r02 equality-constrained quadratic program | 0.5 0.5
+let Q = [2 0; 0 2]
+let A = [1 1]
+let b = [1]
+min_{x ∈ ℝ^2} 1/2 xᵀQx
+s.t. Ax = b
+r ≔ x
+#research r03 attention | 1.6604769013466862 2.6604769013466862 2.3395230986533138 3.3395230986533138
+let Q = [1 0; 0 1]
+let K = [1 0; 0 1]
+let V = [1 2; 3 4]
+let d_k = 2
+r ≔ softmax(QKᵀ/√d_k)V
+#research r04 Kalman gain | 0.6666666666666666 0.0
+let P = [2 0; 0 1]
+let H = [1 0]
+let R = [1]
+r ≔ PHᵀ(HPHᵀ + R)⁻¹
+#research r05 Kullback–Leibler | 0.14384103622589042
+let p = (0.5, 0.5)
+let q = (0.25, 0.75)
+r ≔ Σ_i p_i log(p_i/q_i)
+#research r06 Gaussian log-likelihood | -5.461257141293855
+let x = (1, 2, 3)
+let μ = 1
+let σ = 2
+let n = 3
+r ≔ −n/2 log(2πσ²) − 1/(2σ²) Σ_{i=1}^n (x_i − μ)²
+#research r07 Black–Scholes | 10.45058357218555
+let x ∈ ℝ
+let S₀ = 100
+let K = 100
+let ρ = 0.05
+let σ = 0.2
+let T = 1
+Φ(x) ≔ 1/2 (1 + erf(x/√2))
+d₁ ≔ (ln(S₀/K) + (ρ + σ²/2)T)/(σ√T)
+d₂ ≔ d₁ − σ√T
+r ≔ S₀Φ(d₁) − Ke^{−ρT}Φ(d₂)
+#research r08 entropy | 1.0397207708399179
+let p = (0.5, 0.25, 0.25)
+r ≔ −Σ_i p_i ln p_i
+#research r09 Planck law | error M002
+let h = 6.626e-34
+let ν = 1e14
+let c = 2.998e8
+let k_B = 1.381e-23
+let T = 5000
+r ≔ 10⁹ 2hν³/c² 1/(e^{hν/(k_BT)} − 1)
+#research r10 Mahalanobis distance | 1.224744871391589
+let x = (2, 3)
+let μ = (1, 1)
+let Σ = [2 0; 0 4]
+r ≔ √((x − μ)ᵀΣ⁻¹(x − μ))
+#analysis ha01 error function by its integral | 0.7421009647076605
+let t ∈ ℝ
+r ≔ 2/√π ∫_0^{0.8} e^{−t²} dt
+#analysis ha02 Leibniz series | 3.1465677471829565
+r ≔ 4 Σ_{k=0}^{200} (−1)^k/(2k+1)
+#analysis ha03 simple pendulum period | 2.456919878869914
+let L = 1.5
+let g = 9.81
+r ≔ 2π√(L/g)
+#analysis ha04 mean value | 0.45464871341284085
+let x ∈ ℝ
+let a = 0
+let b = 2
+r ≔ 1/(b − a) ∫_a^b cos x dx
+#analysis ha05 Taylor polynomial of the sine | 0.7833269095868205
+let x = 0.9
+r ≔ Σ_{n=0}^5 (−1)^n x^{2n+1}/(2n+1)!
+#analysis ha06 volume of revolution | 25.132741228718345
+let x ∈ ℝ
+f(x) ≔ √x
+r ≔ π ∫_0^4 [f(x)]² dx
+#analysis ha07 heat kernel | 0.2196956447338612
+let x, t ∈ ℝ
+let α = 0.5
+G(x, t) ≔ 1/√(4παt) e^{−x²/(4αt)}
+r ≔ G(1, 2)
+#analysis ha08 residual of the wave equation | 0.0
+let x, t ∈ ℝ
+let c = 3
+u(x, t) ≔ sin(x − ct)
+R(x, t) ≔ ∂²u/∂t² − c² ∂²u/∂x²
+r ≔ R(0.4, 0.2)
+#analysis ha09 trapezoid rule | 0.7429840978003812
+let x ∈ ℝ
+let h = 0.25
+f(x) ≔ e^{−x²}
+r ≔ h/2 (f(0) + 2 Σ_{k=1}^3 f(kh) + f(1))
+#analysis ha10 logistic derivative | 0.2444583116907459
+let x ∈ ℝ
+σ(x) ≔ 1/(1 + e^{−x})
+r ≔ σ'(0.3)
+#analysis ha11 double integral in polar form | 0.49646632594971785
+let ρ, θ ∈ ℝ
+r ≔ ∫_0^{π/2} ∫_0^1 e^{−ρ²} ρ dρ dθ
+#analysis ha12 Maclaurin of the logarithm | 0.4054651081081644
+let x = 0.5
+r ≔ Σ_{n=1}^{60} (−1)^{n+1} xⁿ/n
+#analysis ha13 Bessel function of order zero | 0.7651976865579666
+let τ ∈ ℝ
+let x = 1
+r ≔ 1/π ∫_0^π cos(x sin τ) dτ
+#analysis ha14 Lorentz factor | 1.25
+let v = 0.6
+let c = 1
+γ ≔ 1/√(1 − v²/c²)
+r ≔ γ
+#analysis ha15 resonance amplitude | 0.3922322702763681
+let F₀ = 2
+let ω₀ = 3
+let ω = 2
+let γ = 0.5
+r ≔ F₀/√((ω₀² − ω²)² + (γω)²)
+#analysis ha16 total differential | 0.8
+let x, y ∈ ℝ
+let dx = 0.1
+let dy = 0.2
+f(x, y) ≔ x²y
+r ≔ ∂f/∂x(1, 3) dx + ∂f/∂y(1, 3) dy
+#analysis ha17 compound interest | 1161.4722313334678
+let P = 1000
+let ρ = 0.05
+let n = 12
+let t = 3
+r ≔ P(1 + ρ/n)^{nt}
+#analysis ha18 half-life | 2.3104906018664844
+let λ = 0.3
+r ≔ ln 2/λ
+#analysis ha19 sum of tan and arctan | 1.20819138213561
+r ≔ tan 0.4 + arctan 1
+#analysis ha20 parametrised arc length | 8.0
+let t ∈ ℝ
+x(t) ≔ t − sin t
+y(t) ≔ 1 − cos t
+r ≔ ∫_0^{2π} √(x'(t)² + y'(t)²) dt
+#geometry hg01 distance from a point to a plane in normal form | 2.4053511772118195
+let a = 2
+let b = 3
+let c = -1
+let d = 4
+let x₁ = 1
+let y₁ = 2
+let z₁ = 3
+r ≔ |ax₁ + by₁ + cz₁ + d|/√(a² + b² + c²)
+#geometry hg02 law of sines | 6.352303667365507
+let a = 5
+let α = 0.6
+let β = 0.8
+r ≔ a sin β/sin α
+#geometry hg03 volume of a tetrahedron | 1.0
+let a = (1, 0, 0)
+let b = (0, 2, 0)
+let c = (0, 0, 3)
+r ≔ |a · (b × c)|/6
+#geometry hg04 area of a triangle in space | 3.5
+let A = (1, 0, 0)
+let B = (0, 2, 0)
+let C = (0, 0, 3)
+r ≔ 1/2 ‖(B − A) × (C − A)‖
+#geometry hg05 reflection | 1.0 2.0 -3.0
+let v = (1, 2, 3)
+let n = (0, 0, 1)
+r ≔ v − 2(v · n)n
+#geometry hg06 Householder matrix | 1.0 0.0 0.0 -1.0
+let I = [1 0; 0 1]
+let v = (0, 1)
+r ≔ I − 2vvᵀ/(vᵀv)
+#geometry hg07 power of a point | 21.0
+let x₀ = 3
+let y₀ = 4
+let R = 2
+r ≔ x₀² + y₀² − R²
+#geometry hg08 surface of a sphere | 78.53981633974483
+let r₁ = 2.5
+r ≔ 4πr₁²
+#geometry hg09 barycentre | 1.3333333333333333 1.0
+let A = (0, 0)
+let B = (4, 0)
+let C = (0, 3)
+r ≔ (A + B + C)/3
+#geometry hg10 Bezier curve of order three | 2.0 1.5
+let P₀ = (0, 0)
+let P₁ = (1, 2)
+let P₂ = (3, 2)
+let P₃ = (4, 0)
+let t = 0.5
+r ≔ (1−t)³P₀ + 3(1−t)²tP₁ + 3(1−t)t²P₂ + t³P₃
+#geometry hg11 rotation about the z axis | -2.0 1.0 3.0
+let α = 1.5707963267948966
+let v = (1, 2, 3)
+R_z ≔ [cos α −sin α 0; sin α cos α 0; 0 0 1]
+r ≔ R_z v
+#geometry hg12 radius of the circumscribed circle | 2.5
+let a = 3
+let b = 4
+let c = 5
+let S = 6
+r ≔ abc/(4S)
+#geometry hg13 eccentricity | 0.8
+let a = 5
+let b = 3
+r ≔ √(1 − b²/a²)
+#geometry hg14 curvature of a plane curve | 0.17888543819998318
+let x ∈ ℝ
+f(x) ≔ x²
+κ(x) ≔ |f''(x)|/(1 + f'(x)²)^{3/2}
+r ≔ κ(1)
+#geometry hg15 perimeter of a polygon | 12.0
+let x = (0, 4, 0, 0)
+let y = (0, 0, 3, 0)
+r ≔ Σ_{i=1}^3 √((x_{i+1} − x_i)² + (y_{i+1} − y_i)²)
+#geometry hg16 solid angle of a cone | 0.7691714484729762
+let θ = 0.5
+r ≔ 2π(1 − cos θ)
+#geometry hg17 chord | 3.4289780745545135
+let R = 5
+let θ = 0.7
+r ≔ 2R sin(θ/2)
+#geometry hg18 stereographic projection | 3.0000000000000004 0.0
+let X = 0.6
+let Y = 0
+let Z = 0.8
+r ≔ (X/(1−Z), Y/(1−Z))
+#geometry hg19 Gram determinant | 54.0
+let u = (1, 2, 3)
+let v = (4, 5, 6)
+r ≔ det [u·u u·v; u·v v·v]
+#geometry hg20 orthogonal projector | 0.3333333333333333 0.3333333333333333 0.3333333333333333 0.3333333333333333 0.3333333333333333 0.3333333333333333 0.3333333333333333 0.3333333333333333 0.3333333333333333
+let A = [1; 1; 1]
+r ≔ A(AᵀA)⁻¹Aᵀ
+#algebra hl01 discriminant of a cubic | 81.0
+let p = -3
+let q = 1
+Δ ≔ −4p³ − 27q²
+r ≔ Δ
+#algebra hl02 sum of squares | 385.0
+let n = 10
+r ≔ n(n+1)(2n+1)/6
+#algebra hl03 inverse of a 2 by 2 matrix | 0.6 -0.2 -0.2 0.4
+let a = 2
+let b = 1
+let c = 1
+let d = 3
+r ≔ 1/(ad − bc) [d −b; −c a]
+#algebra hl04 Cramer | 1.0
+let A = [2 1; 1 3]
+let A₁ = [4 1; 7 3]
+r ≔ det(A₁)/det(A)
+#algebra hl05 Binet formula | 55.0
+let n = 10
+φ ≔ (1 + √5)/2
+ψ ≔ (1 − √5)/2
+r ≔ (φⁿ − ψⁿ)/√5
+#algebra hl06 Rayleigh quotient | 3.6
+let A = [2 1; 1 3]
+let x = (1, 2)
+r ≔ (xᵀAx)/(xᵀx)
+#algebra hl07 commutator | 0.0 1.0 -1.0 0.0
+let A = [1 0; 0 0]
+let B = [0 1; 1 0]
+r ≔ AB − BA
+#algebra hl08 Vandermonde determinant | 6.0
+let x₁ = 1
+let x₂ = 2
+let x₃ = 4
+r ≔ det([1 x₁ x₁²; 1 x₂ x₂²; 1 x₃ x₃²])
+#algebra hl09 modulus of a product | 7.0710678118654755
+let z = 3 + 4ⅈ
+r ≔ |z(1 − i)|
+#algebra hl10 roots of unity | 0.0
+let n = 5
+r ≔ |Σ_{k=0}^{n−1} e^{2πik/n}|
+#algebra hl11 elementary symmetric sum | 11.0
+let x = (1, 2, 3)
+r ≔ 1/2 ((Σ_{i=1}^3 x_i)² − Σ_{i=1}^3 x_i²)
+#algebra hl12 bilinear form | 27.0
+let A = [1 0; 0 3]
+let x = (1, 2)
+let y = (3, 4)
+r ≔ Σ_{i=1}^2 Σ_{j=1}^2 a_{ij} x_i y_j
+#algebra hl13 bilinear form with the matrix named | 27.0
+let A = [1 0; 0 3]
+let x = (1, 2)
+let y = (3, 4)
+r ≔ Σ_{i=1}^2 Σ_{j=1}^2 A_{ij} x_i y_j
+#algebra hl14 trace of a projector | 1.0
+let u = (0.6, 0.8)
+r ≔ tr(uuᵀ)
+#algebra hl15 cube of a matrix | 15.0 20.0 20.0 35.0
+let A = [2 1; 1 3]
+r ≔ AAA
+#algebra hl16 cube of a matrix as a power | error M036
+let A = [2 1; 1 3]
+r ≔ A³
+#algebra hl17 change of base | 3.5608767950073115
+let x = 50
+let b = 3
+r ≔ ln x/ln b
+#algebra hl18 permutations | 336.0
+let n = 8
+let k = 3
+r ≔ n!/(n−k)!
+#algebra hl19 Lagrange interpolation | error M002
+let x = 1.5
+r ≔ (x−2)(x−3)/((1−2)(1−3)) 1 + (x−1)(x−3)/((2−1)(2−3)) 3 + (x−1)(x−2)/((3−1)(3−2)) 2
+#algebra hl20 Lyapunov residual | 0.0 0.0 0.0 0.0
+let A = [-1 0; 0 -2]
+let P = [0.5 0; 0 0.25]
+let I = [1 0; 0 1]
+r ≔ AᵀP + PA + I
+#research hr01 softmax cross entropy | 0.4170300162778335
+let z = (2, 1, 0.1)
+r ≔ −ln(e^{z_1}/Σ_{j=1}^3 e^{z_j})
+#research hr02 Adam step | 0.999000000005
+let θ = 1
+let g = 2
+let η = 0.001
+let β₁ = 0.9
+let β₂ = 0.999
+let ε = 1e-8
+m ≔ (1−β₁)g
+v ≔ (1−β₂)g²
+r ≔ θ − η (m/(1−β₁))/(√(v/(1−β₂)) + ε)
+#research hr03 Gaussian process mean | 0.8
+let k = [0.8 0]
+let K = [1 0; 0 1]
+let y = (1, 2)
+let σ = 0
+let I = [1 0; 0 1]
+r ≔ k(K + σ²I)⁻¹y
+#research hr04 Reynolds and friction factor | 0.01777888199188069
+let ρ = 998
+let v = 2
+let D = 0.05
+let μ = 0.001
+Re_D ≔ ρvD/μ
+r ≔ 0.316/Re_D^{1/4}
+#research hr05 chi-square statistic | 0.75
+let O = (12, 19, 33)
+let E = (10, 20, 30)
+r ≔ Σ_{i=1}^3 (O_i − E_i)²/E_i
+#research hr06 Nernst equation | 0.029563250007873992
+let R = 8.314
+let T = 298
+let z = 2
+let F = 96485
+let Q = 10
+r ≔ RT/(zF) ln Q
+#research hr07 Arrhenius | 146056.54210793955
+let A = 1e13
+let E_a = 75000
+let R = 8.314
+let T = 500
+r ≔ Ae^{−E_a/(RT)}
+#research hr08 Euler buckling load | 3759849.29565309
+let E = 210e9
+let I = 8e-6
+let K = 0.7
+let L = 3
+r ≔ π²EI/(KL)²
+#research hr09 discounted return | 5.23
+let γ = 0.9
+let R = (1, 2, 3)
+r ≔ Σ_{t=1}^3 γ^{t−1} R_t
+#research hr10 pooled variance | 6.1875
+let n₁ = 10
+let n₂ = 8
+let s₁ = 2
+let s₂ = 3
+r ≔ ((n₁−1)s₁² + (n₂−1)s₂²)/(n₁+n₂−2)
+#research hr11 weighted least squares | 1.5555555555555556
+let x = (1, 2)
+let y = (2, 3)
+let w = (1, 2)
+r ≔ Σ_i w_i x_i y_i/Σ_i w_i x_i²
+#research hr12 von Mises stress | 70.0
+let σ₁ = 100
+let σ₂ = 50
+let σ₃ = 20
+r ≔ √(1/2 [(σ₁−σ₂)² + (σ₂−σ₃)² + (σ₃−σ₁)²])
+#research hr13 Shannon capacity | 6658211.482751795
+let B = 1e6
+let S = 100
+let N = 1
+r ≔ B log₂(1 + S/N)
+#research hr14 Kalman update | error E014
+let x = (0, 0)
+let K = (0.4, 0)
+let H = [1 0]
+let z = 2
+r ≔ x + K(z − Hx)
+#analysis ta01 sine integral | 0.946083070367183
+let x ∈ ℝ
+r ≔ ∫_0^1 sin(x)/x dx
+#analysis ta02 exponential generating sum | 15.625000000000002
+let λ = 2.5
+r ≔ e^{−λ} Σ_{k=0}^{60} k(k−1)(k−2) λ^k/k!
+#analysis ta03 Newton's law of cooling | 62.45714617988434
+let T_a = 20
+let T₀ = 90
+let k = 0.1
+let t ∈ ℝ
+T(t) ≔ T_a + (T₀ − T_a)e^{−kt}
+r ≔ T(5)
+#analysis ta04 chain rule | -5.466781571308061
+let x ∈ ℝ
+g(x) ≔ sin(x²)
+r ≔ g'(3)
+#analysis ta05 moment of a distribution | 0.25
+let x ∈ ℝ
+let λ = 2
+r ≔ ∫_0^∞ (x − 1/λ)² λe^{−λx} dx
+#analysis ta06 binomial series | 1.0954451150103321
+let x = 0.2
+let α = 0.5
+r ≔ 1 + Σ_{n=1}^{40} x^n/n! Π_{j=0}^{n−1} (α − j)
+#analysis ta07 Jacobian of polar coordinates | 2.0
+let ρ, θ ∈ ℝ
+x(ρ, θ) ≔ ρ cos θ
+y(ρ, θ) ≔ ρ sin θ
+J(ρ, θ) ≔ det [∂x/∂ρ ∂x/∂θ; ∂y/∂ρ ∂y/∂θ]
+r ≔ J(2, 0.7)
+#analysis ta08 Green integrand | 0.5
+let x, y ∈ ℝ
+P(x, y) ≔ −y²/2
+Q(x, y) ≔ x y
+r ≔ ∫_0^1 ∫_0^1 (∂Q/∂x − ∂P/∂y)/2 dx dy
+#analysis ta09 mean square | 0.5
+let t ∈ ℝ
+let ω = 2π
+r ≔ ∫_0^1 sin² ωt dt
+#analysis ta10 inverse hyperbolic | 1.8184464592320668
+r ≔ ln(3 + √(3² + 1)) − arsinh 3 + arsinh(3)
+#analysis ta11 Euler-Maclaurin for the harmonic number | 4.499205336996345
+let n = 50
+let γ = 0.5772156649015329
+r ≔ ln n + γ + 1/(2n) − 1/(12n²)
+#analysis ta12 gradient descent step | 0.8 1.2
+let x, y ∈ ℝ
+let η = 0.1
+f(x, y) ≔ x² + 2y²
+r ≔ (1, 2) − η∇f(1, 2)
+#geometry tg01 spherical cap | 29.321531433504735
+let h = 2
+let R = 3
+r ≔ πh²/3 (3R − h)
+#geometry tg02 angle at the centre | 1.2870022175865687
+let c = 6
+let R = 5
+r ≔ 2 arcsin(c/(2R))
+#geometry tg03 distance between skew lines | 3.0
+let p = (0, 0, 0)
+let q = (0, 0, 3)
+let u = (1, 0, 0)
+let v = (0, 1, 0)
+n ≔ u × v
+r ≔ |(q − p) · n|/‖n‖
+#geometry tg04 medians | 4.272001872658765
+let a = 3
+let b = 4
+let c = 5
+r ≔ 1/2 √(2b² + 2c² − a²)
+#geometry tg05 ellipse area | 18.84955592153876
+let a = 3
+let b = 2
+r ≔ πab
+#geometry tg06 Frenet torsion of a helix | 0.2
+let a = 2
+let b = 1
+r ≔ b/(a² + b²)
+#geometry tg07 rotation of a point about another | 1.0 2.0
+let θ = π/2
+let c = (1, 1)
+let p = (2, 1)
+R ≔ [cos θ −sin θ; sin θ cos θ]
+r ≔ c + R(p − c)
+#geometry tg08 area element of a sphere | 50.26548245743669
+let θ, φ ∈ ℝ
+let R = 2
+r ≔ ∫_0^{2π} ∫_0^π R² sin θ dθ dφ
+#geometry tg09 truncated cone | 21.991148575128552
+let h = 3
+let R = 2
+let ρ = 1
+r ≔ πh/3 (R² + Rρ + ρ²)
+#geometry tg10 cosine similarity | 0.9746318461970762
+let x = (1, 2, 3)
+let y = (4, 5, 6)
+r ≔ Σ_i x_i y_i/(√(Σ_i x_i²) √(Σ_i y_i²))
+#algebra tl01 Cauchy-Schwarz gap | 54.0
+let u = (1, 2, 3)
+let v = (4, 5, 6)
+r ≔ ‖u‖²‖v‖² − (u · v)²
+#algebra tl02 eigenvalue of a 2 by 2 matrix | 3.618033988749895
+let A = [2 1; 1 3]
+r ≔ 1/2 (tr A + √((tr A)² − 4 det A))
+#algebra tl03 Woodbury check | 0.0 0.0 0.0 0.0
+let A = [2 0; 0 4]
+let U = [1; 1]
+let V = [1 1]
+r ≔ (A + UV)⁻¹ − (A⁻¹ − A⁻¹U([1] + VA⁻¹U)⁻¹VA⁻¹)
+#algebra tl04 norm by the trace | 5.477225575051661
+let A = [1 2; 3 4]
+r ≔ √(Σ_{i=1}^2 Σ_{j=1}^2 a_{ij}²)
+#algebra tl05 sum of a geometric progression | 765.0
+let a₁ = 3
+let q = 2
+let n = 8
+r ≔ a₁(qⁿ − 1)/(q − 1)
+#algebra tl06 Viete | 2.0
+let x₁ = 1
+let x₂ = 2
+r ≔ x₁x₂
+#algebra tl07 complex division | 0.4
+let z = 1 + 2i
+let w = 3 − i
+r ≔ Re(z/w) + 0.3
+#algebra tl08 determinant by the rule of Sarrus | error M036
+let A = [1 2 3; 4 5 6; 7 8 10]
+r ≔ |A|
+#algebra tl09 Gram-Schmidt step | -0.6623376623376624 -0.07792207792207817 0.5064935064935066
+let u = (1, 2, 3)
+let v = (4, 5, 6)
+r ≔ u − ⟨u, v⟩/⟨v, v⟩ v
+#algebra tl10 matrix exponential to second order | 1.005 0.1 0.1 1.005
+let I = [1 0; 0 1]
+let A = [0 0.1; 0.1 0]
+r ≔ I + A + 1/2 AA
+#research tr01 Hill equation | 0.7641509433962265
+let L = 0.9
+let K_d = 0.5
+let n = 2
+r ≔ [L]^n/(K_d^n + [L]^n)
+#research tr02 multivariate normal density | 0.026579957164976357
+let x = (2, 3)
+let μ = (1, 1)
+let Σ = [2 0; 0 4]
+let k = 2
+r ≔ 1/√((2π)^k det(Σ)) exp(−1/2 (x − μ)ᵀΣ⁻¹(x − μ))
+#research tr03 elastic net | 3.05
+let w = (1, -2)
+let y = (0, 0)
+let λ₁ = 0.1
+let λ₂ = 0.05
+let X = [1 0; 0 1]
+r ≔ 1/2 ‖y − Xw‖₂² + λ₁‖w‖₁ + λ₂‖w‖₂²
+#research tr04 Michaelis-Menten with inhibition | 4.0
+let V_max = 10
+let S = 2
+let K_m = 1
+let I = 0.5
+let K_i = 0.25
+v ≔ V_max S/(K_m(1 + I/K_i) + S)
+r ≔ v
+#research tr05 Bellman backup | 3.61
+let ρ = 1
+let γ = 0.9
+let p = (0.3, 0.7)
+let V = (5, 2)
+r ≔ ρ + γ Σ_{s=1}^2 p_s V_s
+#research tr06 drag force | 324.0
+let ρ = 1.2
+let v = 30
+let C_D = 0.3
+let A = 2
+F_D ≔ 1/2 ρv²C_DA
+r ≔ F_D
+#research tr07 batch normalisation | -1.2247356859083902 0.0 1.2247356859083902
+let x = (1, 2, 3)
+let m = 3
+let ε = 1e-5
+μ ≔ 1/m Σ_{i=1}^m x_i
+s ≔ 1/m Σ_{i=1}^m (x_i − μ)²
+r ≔ (x − μ)/√(s + ε)
+#research tr08 Manning formula | 3.064784761275728
+let n = 0.013
+let A = 2
+let R = 0.5
+let S = 0.001
+Q ≔ (1/n)AR^{2/3}S^{1/2}
+r ≔ Q

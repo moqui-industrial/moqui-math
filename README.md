@@ -162,8 +162,6 @@ or `Equation` entity hierarchies:
 - a typing **context** is a `CategoryObject` classified as `CotContext`;
 - a **proposition-as-type** and a **universe** use `CotProposition` and
   `CotUniverse`;
-- `ParameterDef.declaredTypeObjectId` declares the mathematical type expected
-  by a parameter or variable;
 - a typed **term** is a `Morphism` classified as `MtTerm`, from its context to
   its result type;
 - dependent types can be represented by morphisms classified as
@@ -411,7 +409,7 @@ The relational model is reflected 1:1 into the JVM via **Groovy Math** (`groovy-
 | Relational Metamodel Entity | Role / Shape | Declarative DSL / Fluent API | Key Mappings |
 | :--- | :--- | :--- | :--- |
 | `moqui.math.Matrix` | Linear transformation operator | `matrix('A', rows: 2, cols: 3)` | `domainSpaceEnumId`, `codomainSpaceEnumId`, `componentArray` |
-| `moqui.math.Vector` | State or coordinate vector | `vector('x', size: 3)` | `domainSpaceEnumId`, `componentArray` |
+| `moqui.math.Vector` | State or coordinate vector | `vector('x', size: 3)` | `vectorSpaceEnumId`, `coordinateSystemId`, `componentArray` |
 | `moqui.math.Tensor` | Multi-dimensional array | `tensor('T', rank: 3, shape: [10, 10, 10])` | `dataTypeEnumId`, `deviceEnumId`, `shape`, `rank` |
 | `moqui.math.Transformation` | Root operation / morphism | `transformation('Op') { ... }` | `transformationTypeEnumId`, `resultMatrixId`, `resultVectorId` |
 | `moqui.math.TransformationOperand` | Inputs to transformations | `leftMatrix 'A'`, `operandVector 'x'` | `operandTypeEnumId`, `operandMatrixId`, `operandIndex` |

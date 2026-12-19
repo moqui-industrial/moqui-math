@@ -8,6 +8,7 @@ pub mod emit;
 pub mod ids;
 pub mod lexer;
 pub mod lower;
+pub mod notation;
 pub mod parser;
 pub mod resolve;
 pub mod types;
@@ -89,8 +90,11 @@ pub fn translate(
     opts: &Options,
 ) -> Result<Translation, Vec<Diagnostic>> {
     let (tokens, mut diags) = lexer::lex(src, file);
+    let (tokens, n_diags) = notation::read(tokens, src, file, vocab);
+    diags.extend(n_diags);
     let (mut ast, p_diags) = parser::parse(&tokens, file);
     diags.extend(p_diags);
+    diags.extend(notation::unfold(&mut ast, file));
     diags.extend(derivative::resolve(&mut ast, file));
     diags.extend(resolve::check_file(&ast, file, vocab));
     if !diags.is_empty() {

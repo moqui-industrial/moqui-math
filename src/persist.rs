@@ -3,7 +3,7 @@
 
 use crate::l10n::fail;
 use math_ir::MathIr;
-use math_ir::closure::{Attrs, RecordSource, closure, definition_closure, owned_closure, transformation_closure};
+use math_ir::closure::{Attrs, RecordSource, closure, definition_closure, owned_closure, owned_definition_closure, transformation_closure};
 use math_lang::{StoredDefinition, Translation};
 use math_text::text;
 use moqui_core::entity::{Condition, EntityFacade};
@@ -104,6 +104,9 @@ pub fn read_definition(facade: &EntityFacade, conf: &crate::conf::MathConf, comp
     let records = ir.entities.into_iter().flat_map(|(e, m)| m.into_values().map(move |a| (e.clone(), a))).collect();
     Ok(StoredDefinition { def: def.to_string(), records })
 }
+
+/// The statuses in which a definition is released, and no longer replaced (Language.md 11.3).
+const RELEASED: [&str; 4] = ["MathModelApproved", "MathModelProduction", "MathModelDeprecated", "MathModelRetired"];
 
 /// The order in which a closure is deleted: what points at a record goes before it.
 const DELETE_ORDER: [&str; 35] = [
@@ -243,6 +246,21 @@ pub fn write_translation<T>(
             )));
         }
         if replace {
+            let released: Vec<String> = facade
+                .find("moqui.math.MathModelDef")?
+                .condition(Condition::is_in("mathModelDefId", found_defs.iter().map(Value::string).collect()))
+                .condition(Condition::is_in("releaseStatusId", RELEASED.iter().map(|s| Value::string(*s)).collect()))
+                .use_cache(false)
+                .list()?
+                .iter()
+                .filter_map(|v| v.get("mathModelDefId").and_then(Value::as_str).map(str::to_string))
+                .collect();
+            if !found_defs.is_empty() && !released.is_empty() {
+                return Err(fail(text!(
+                    "replace not possible: the definition ${definitions} is released; write the change as a definition with another name",
+                    definitions = released.join(", ")
+                )));
+            }
             // a definition used by a model the text does not define stays as it is
             let users = facade
                 .find("moqui.math.MathModel")?
@@ -287,8 +305,24 @@ pub fn write_translation<T>(
     })
 }
 
-/// Deletes the closure of each model, but for its `MathModel` and `MathModelDef` records and the enumerations that
-/// `rewritten`, the new translation, writes again (Language.md 11.3).
+/// The coordinate systems of `frames` that have what no text writes (an origin, a parent, base vectors, a metric), as
+/// (entity, key): they are not the text's to delete (Language.md 11.3).
+fn frames_with_geometry(facade: &EntityFacade, frames: Option<&BTreeMap<String, Attrs>>) -> Result<Vec<(String, String)>, LibError> {
+    let Some(frames) = frames else { return Ok(Vec::new()) };
+    let ids: Vec<String> = frames.keys().cloned().collect();
+    let mut kept: Vec<String> = frames
+        .iter()
+        .filter(|(_, a)| ["originVectorId", "parentSystemId", "transformationToParentSystemId"].iter().any(|f| a.contains_key(*f)))
+        .map(|(id, _)| id.clone())
+        .collect();
+    for entity in ["moqui.math.CoordinateSystemBaseVector", "moqui.math.CoordinateSystemMetric"] {
+        kept.extend(ids_of(facade, entity, "coordinateSystemId", &ids)?);
+    }
+    Ok(kept.into_iter().map(|id| ("moqui.math.CoordinateSystem".to_string(), id)).collect())
+}
+
+/// Deletes the closure of each model, but for its `MathModel` and `MathModelDef` records and the enumerations and
+/// coordinate systems that `rewritten`, the new translation, writes again (Language.md 11.3).
 fn delete_closures(
     conf: &crate::conf::MathConf,
     facade: &EntityFacade,
@@ -303,7 +337,7 @@ fn delete_closures(
     let mut protected = BTreeSet::new();
     let mut all = MathIr::new();
     for (m, is_def) in defs.iter().map(|d| (d,true)).chain(models.iter().map(|m| (m,false))) {
-        let read = if is_def { definition_closure(m, &src) } else { owned_closure(m, &src) };
+        let read = if is_def { owned_definition_closure(m, &src) } else { owned_closure(m, &src) };
         let Some(c) = read.map_err(LibError::new)? else {
             return Err(fail(text!("mathModelId ${id} not found", id = m)));
         };
@@ -326,6 +360,7 @@ fn delete_closures(
             }
         }
     }
+    protected.extend(frames_with_geometry(facade, all.entities.get("moqui.math.CoordinateSystem"))?);
     for entity in DELETE_ORDER.iter().chain(["moqui.math.MathModelDefContent"].iter()) {
         let Some(recs) = all.entities.get(*entity) else {
             continue;
@@ -336,7 +371,7 @@ fn delete_closures(
         };
         let again = |k: &String| {
             protected.contains(&(entity.to_string(), k.clone())) || stored.entities.get(*entity).is_some_and(|r| r.contains_key(k))
-                || entity.starts_with("moqui.basic.Enumeration")
+                || (entity.starts_with("moqui.basic.Enumeration") || *entity == "moqui.math.CoordinateSystem")
                     && rewritten.entities.get(*entity).is_some_and(|r| r.contains_key(k))
         };
         for wave in dependents_first(recs) {

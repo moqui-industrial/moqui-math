@@ -48,6 +48,11 @@ const COMPLEX: &[&str] = &[
     "TtInverseFourier",
     "TtTaper",
     "TtConvolution",
+    "TtRangeSum",
+    "TtRangeProd",
+    "TtMatrixTrace",
+    "TtMatrixDeterminant",
+    "TtVectorCross",
 ];
 
 /// The operations with a complex result whatever their operands.

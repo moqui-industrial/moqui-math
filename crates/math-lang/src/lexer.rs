@@ -414,12 +414,12 @@ impl<'a> Lexer<'a> {
                     self.advance();
                     self.emit(TokenKind::Forall, sp);
                 }
-                'Σ' => {
+                'Σ' | '∑' => {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::Sum, sp);
                 }
-                'Π' => {
+                'Π' | '∏' => {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::Prod, sp);
@@ -471,7 +471,7 @@ impl<'a> Lexer<'a> {
                     self.advance();
                     self.emit(TokenKind::Plus, sp);
                 }
-                '−' => {
+                '−' | '–' => {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::Minus, sp);
@@ -544,7 +544,7 @@ impl<'a> Lexer<'a> {
                     self.advance();
                     self.emit(TokenKind::Underscore, sp);
                 }
-                '·' => {
+                '·' | '⋅' => {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::Dot, sp);
@@ -615,6 +615,41 @@ impl<'a> Lexer<'a> {
                     self.advance();
                     self.emit(TokenKind::Sqrt, sp);
                 }
+                // `xⁿ`, `x²ⁿ⁺¹`: an exponent printed above the line
+                c if superscript_letter(c).is_some() => {
+                    let sp = self.span();
+                    self.emit(TokenKind::Caret, sp);
+                    self.emit(TokenKind::LBrace, sp);
+                    self.superscript_run();
+                    self.emit(TokenKind::RBrace, sp);
+                }
+                '⟨' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.bracket_depth += 1;
+                    self.emit(TokenKind::Ident("⟨".into()), sp);
+                    self.emit(TokenKind::LParen, sp);
+                }
+                '⟩' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.bracket_depth = self.bracket_depth.saturating_sub(1);
+                    self.emit(TokenKind::RParen, sp);
+                }
+                // `‖x‖₁`, `‖x‖₂`
+                '₀'..='₉' if self.tokens.last().is_some_and(|t| t.kind == TokenKind::NormBar) => {
+                    let sp = self.span();
+                    self.advance();
+                    let digit = ch as u32 - '₀' as u32;
+                    self.emit(TokenKind::Underscore, sp);
+                    self.emit(TokenKind::Number(digit.into(), digit.to_string()), sp);
+                }
+                // read by the parser, as `√`
+                '∛' => {
+                    let sp = self.span();
+                    self.advance();
+                    self.emit(TokenKind::Ident("∛".into()), sp);
+                }
                 '∇' => {
                     let sp = self.span();
                     self.advance();
@@ -644,6 +679,14 @@ impl<'a> Lexer<'a> {
                     // Superscript exponent after an expression: emit Caret + Number; a run of digits is one
                     // number (`10¹¹` is 10^11, not 10^1^1)
                     let sp = self.span();
+                    let run = (0..).map_while(|n| self.peek_n(n)).take_while(|c| superscript_char(*c));
+                    if run.into_iter().any(|c| superscript_letter(c).is_some()) {
+                        self.emit(TokenKind::Caret, sp);
+                        self.emit(TokenKind::LBrace, sp);
+                        self.superscript_run();
+                        self.emit(TokenKind::RBrace, sp);
+                        continue;
+                    }
                     let mut val = 0.0;
                     while let Some(d) = self.peek_n(0).and_then(superscript_digit_value) {
                         val = val * 10.0 + d as f64;
@@ -683,6 +726,31 @@ impl<'a> Lexer<'a> {
             self.emit(TokenKind::Dedent, sp);
         }
         self.emit(TokenKind::Eof, sp);
+    }
+
+    /// The formula of an exponent printed above the line: `2n+1` of `x²ⁿ⁺¹`.
+    fn superscript_run(&mut self) {
+        while let Some(c) = self.peek().filter(|c| superscript_char(*c)) {
+            let sp = self.span();
+            if superscript_digit_value(c).is_some() {
+                let mut value = 0.0;
+                while let Some(d) = self.peek().and_then(superscript_digit_value) {
+                    value = value * 10.0 + f64::from(d);
+                    self.advance();
+                }
+                self.emit(TokenKind::Number(value, value.to_string()), sp);
+                continue;
+            }
+            self.advance();
+            self.emit(
+                match c {
+                    '⁺' => TokenKind::Plus,
+                    '⁻' => TokenKind::Minus,
+                    _ => TokenKind::Ident(superscript_letter(c).unwrap_or(c).to_string()),
+                },
+                sp,
+            );
+        }
     }
 
     fn skip_comment(&mut self) {
@@ -1061,15 +1129,26 @@ fn editor_symbols() -> impl Iterator<Item = (&'static str, &'static str)> {
 }
 
 fn is_ident_start_char(c: char) -> bool {
-    c != 'ᴴ' && is_xid_start(c) || matches!(c, 'ℝ' | 'ℤ' | 'ℕ' | '𝔹' | 'ℂ' | '𝒢' | '𝒯' | '𝓜' | 'ℓ' | 'ẋ' | 'ẍ' | '𝟙')
+    c != 'ᴴ' && c != 'ᵀ' && superscript_letter(c).is_none() && is_xid_start(c) || matches!(c, 'ℝ' | 'ℤ' | 'ℕ' | '𝔹' | 'ℂ' | '𝒢' | '𝒯' | '𝓜' | 'ℓ' | 'ẋ' | 'ẍ' | '𝟙')
 }
 
 fn is_ident_continue_char(c: char) -> bool {
-    (c != '_' && c != 'ᴴ' && is_xid_continue(c))
+    (!matches!(c, '_' | '·' | 'ᴴ' | 'ᵀ') && superscript_letter(c).is_none() && is_xid_continue(c))
         || matches!(
             c,
             '#' | '₀'..='₉' | 'ᵢ' | 'ⱼ' | 'ₙ' | 'ₗ' | 'ᵤ' | 'ℓ' | '₊' | '̃' | '̂' | '̄' | '̇' | '̈'
         )
+}
+
+/// The letter of an exponent printed above the line; `ᵀ` and `ᴴ` are operators.
+fn superscript_letter(c: char) -> Option<char> {
+    const LETTERS: &str = "ᵃaᵇbᶜcᵈdᵉeᶠfᵍgʰhⁱiʲjᵏkˡlᵐmⁿnᵒoᵖpʳrˢsᵗtᵘuᵛvʷwˣxʸyᶻz";
+    let letters: Vec<char> = LETTERS.chars().collect();
+    letters.chunks(2).find(|p| p[0] == c).map(|p| p[1])
+}
+
+fn superscript_char(c: char) -> bool {
+    superscript_digit_value(c).is_some() || superscript_letter(c).is_some() || matches!(c, '⁺' | '⁻')
 }
 
 fn superscript_digit_value(c: char) -> Option<u8> {

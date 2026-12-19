@@ -36,6 +36,8 @@ struct Pass<'a> {
     functions: HashMap<String, Function>,
     /// The line of each declared name.
     lines: HashMap<String, u32>,
+    /// The names declared with axes.
+    arrays: std::collections::HashSet<String>,
     /// The highest order of derivation met in the rule being read.
     order: usize,
     /// The variables of the function being defined and of the integrals around the expression being read (8.12).
@@ -51,6 +53,7 @@ pub fn resolve(ast: &mut FileAst, file: &str) -> Vec<Diagnostic> {
             file,
             functions: HashMap::new(),
             lines: HashMap::new(),
+            arrays: Default::default(),
             order: 0,
             bound: Vec::new(),
             diags: Vec::new(),
@@ -90,7 +93,12 @@ impl Pass<'_> {
                 self.quantifier(quantifier);
                 for d in decls {
                     match d {
-                        DeclAst::Domain { names, span, .. } => names.iter().for_each(|n| self.declare(n, *span)),
+                        DeclAst::Domain { names, domain, span, .. } => {
+                            names.iter().for_each(|n| self.declare(n, *span));
+                            if !domain.shape.is_empty() {
+                                self.arrays.extend(names.iter().cloned());
+                            }
+                        }
                         DeclAst::Value { name, expr, span } => {
                             self.expr(expr);
                             self.declare(name, *span);
@@ -241,6 +249,17 @@ impl Pass<'_> {
                 expr,
                 span,
             } => self.nabla(expr, *span),
+            // `∂f/∂x(1, 2)`: at a point, one value for each variable
+            ExprAst::Binary { op: BinOp::Mul, left, right, span } => match (&**left, &**right) {
+                (ExprAst::Call { callee, data_args, .. }, ExprAst::Tuple { items, .. })
+                    if callee == "TtDerivative"
+                        && matches!(&data_args[0].value, ExprAst::Ident { name, .. }
+                            if self.functions.get(name).is_some_and(|f| f.variables.len() == items.len())) =>
+                {
+                    Some(call_of("TtFunctionValue", [vec![(**left).clone()], items.clone()].concat(), *span))
+                }
+                _ => None,
+            },
             _ => None,
         };
         if let Some(new) = new {
@@ -445,13 +464,31 @@ impl Pass<'_> {
         };
         let function = self.functions.get(&name)?.clone();
         let [own] = function.variables.as_slice() else {
-            let msg = text!(
-                "`∇${function}` is for a function of one variable: write `gradient(${function}, ${variable})`",
-                function = name,
-                variable = function.variables.first().map_or("x", String::as_str)
-            );
-            self.error(span, msg);
-            return None;
+            if function.variables.iter().any(|v| self.arrays.contains(v)) {
+                let msg = text!(
+                    "`∇${function}` is for a function of one variable: write `gradient(${function}, ${variable})`",
+                    function = name,
+                    variable = function.variables.first().map_or("x", String::as_str)
+                );
+                self.error(span, msg);
+                return None;
+            }
+            // of several numbers: the vector of its partial derivatives
+            let point: Option<Vec<ExprAst>> = at.map(|args| args.iter().map(|a| a.value.clone()).collect());
+            if let Some(point) = &point
+                && !self.takes(&name, &function, point.len(), span)
+            {
+                return None;
+            }
+            let mut items = Vec::new();
+            for v in &function.variables {
+                let d = self.derivative(&name, vec![v.clone()], span)?;
+                items.push(match &point {
+                    Some(point) => call_of("TtFunctionValue", [vec![d], point.clone()].concat(), span),
+                    None => d,
+                });
+            }
+            return Some(ExprAst::Tuple { items, span });
         };
         let ident = |name: &String| ExprAst::Ident { name: name.clone(), span };
         let gradient = self.of_array(OF_ARRAYS[0], vec![ident(&name), ident(own)], span)?;
@@ -601,6 +638,20 @@ impl Pass<'_> {
     fn quotient(&mut self, left: &ExprAst, right: &ExprAst) -> Option<ExprAst> {
         let (x, below) = match right {
             ExprAst::Ident { name, .. } => (name.strip_prefix('d')?, 1),
+            // `df/dx(2)`: at a point
+            ExprAst::Call { callee, subscript: None, data_args, role_args, span }
+                if role_args.is_empty() && !self.functions.contains_key(callee) =>
+            {
+                let below = ExprAst::Ident { name: callee.clone(), span: *span };
+                let d = self.quotient(left, &below)?;
+                let point: Vec<ExprAst> = data_args.iter().map(|a| a.value.clone()).collect();
+                return Some(match &d {
+                    ExprAst::Call { callee, .. } if callee == "TtDerivative" => {
+                        call_of("TtFunctionValue", [vec![d], point].concat(), *span)
+                    }
+                    _ => d,
+                });
+            }
             ExprAst::Binary {
                 op: BinOp::Pow,
                 left,
@@ -803,7 +854,7 @@ pub(crate) fn superscript(n: usize) -> String {
 }
 
 /// The expressions directly inside one.
-fn children(e: &mut ExprAst) -> Vec<&mut ExprAst> {
+pub(crate) fn children(e: &mut ExprAst) -> Vec<&mut ExprAst> {
     match e {
         ExprAst::Number { .. } | ExprAst::Ident { .. } | ExprAst::StringLit { .. } => Vec::new(),
         ExprAst::Tuple { items, .. } | ExprAst::SetLit { items, .. } | ExprAst::OrderedLit { items, .. } => {

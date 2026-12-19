@@ -258,6 +258,8 @@ pub fn primary_id_for(entity: &str, attrs: &BTreeMap<String, String>) -> String 
         | "BlockMatrixExtraction"
         | "TensorSlice"
         | "CoordinateSystemTransformation" => &["transformationId"],
+        "CoordinateSystemBaseVector" => &["coordinateSystemId", "vectorId"],
+        "CoordinateSystemMetric" => &["coordinateSystemId"],
         "MorphismComposition" => &["morphismId"],
         "Enumeration" => &["enumId"],
         "EnumGroupMember" => &["enumGroupEnumId", "enumId"],
@@ -598,6 +600,77 @@ mod tests {
         assert!(a.contains(&"Plan_k".to_string()), "{a:?}");
         assert!(!a.iter().any(|p| p.starts_with("Plan_B")), "{a:?}");
         assert!(params("plan_b").contains(&"Plan_B_k".to_string()));
+    }
+
+    /// A vector in a frame that is oblique, has its origin elsewhere and hangs from a parent, with a transformation
+    /// between the two (Language.md 11.2, rule 4, and 11.3).
+    const FRAMES: &str = r#"<entity-facade-xml type="seed">
+        <moqui.math.MathModelDef mathModelDefId="D"/>
+        <moqui.math.MathModel mathModelId="m" mathModelDefId="D"/>
+        <moqui.math.MathModelData mathModelDataId="1" mathModelDefId="D" vectorId="p"/>
+        <moqui.math.Vector vectorId="p" symbol="p" coordinateSystemId="tool"/>
+        <moqui.math.CoordinateSystem coordinateSystemId="tool" parentSystemId="base" originVectorId="o" transformationToParentSystemId="T"/>
+        <moqui.math.CoordinateSystem coordinateSystemId="base"/>
+        <moqui.math.Vector vectorId="o" symbol="o" coordinateSystemId="base"/>
+        <moqui.math.VectorComponent vectorComponentId="o1" vectorId="o" componentIndex="0" realValue="1"/>
+        <moqui.math.CoordinateSystemBaseVector coordinateSystemId="tool" vectorId="e1" baseIndex="0"/>
+        <moqui.math.CoordinateSystemBaseVector coordinateSystemId="tool" vectorId="e2" baseIndex="1"/>
+        <moqui.math.Vector vectorId="e1" symbol="i" coordinateSystemId="tool"/>
+        <moqui.math.Vector vectorId="e2" symbol="j"/>
+        <moqui.math.CoordinateSystemMetric coordinateSystemId="tool" gramMatrixId="G"/>
+        <moqui.math.Matrix matrixId="G" symbol="G"/>
+        <moqui.math.MatrixComponent matrixComponentId="G11" matrixId="G" rowIndex="0" columnIndex="0" realValue="4"/>
+        <moqui.math.Transformation transformationId="T"/>
+        <moqui.math.CoordinateSystemTransformation transformationId="T" sourceCoordinateSystemId="tool" targetCoordinateSystemId="base" matrixId="A"/>
+        <moqui.math.Matrix matrixId="A"/>
+        <moqui.math.CoordinateSystem coordinateSystemId="other"/>
+        <moqui.math.CoordinateSystemBaseVector coordinateSystemId="other" vectorId="x1" baseIndex="0"/>
+        <moqui.math.Vector vectorId="x1"/>
+    </entity-facade-xml>"#;
+
+    #[test]
+    fn a_frame_is_read_with_its_basis_metric_origin_and_parent() {
+        let ir = MathIr::from_seed_xml(FRAMES).unwrap();
+        let all: usize = ir.entities.values().map(BTreeMap::len).sum();
+        let size = |c: &MathIr| c.entities.values().map(BTreeMap::len).sum::<usize>();
+        let c = closure::closure("m", &ir).unwrap().unwrap();
+        assert_eq!(size(&c), all - 3, "all but the frame nothing names: {:?}", c.entities);
+        assert_eq!(c.entities["moqui.math.CoordinateSystemBaseVector"].len(), 2);
+        assert!(!c.entities["moqui.math.CoordinateSystem"].contains_key("other"));
+        let d = closure::definition_closure("D", &ir).unwrap().unwrap();
+        assert_eq!(size(&d), all - 4);
+        let t = closure::transformation_closure("T", &ir).unwrap().unwrap();
+        assert!(t.entities.contains_key("moqui.math.CoordinateSystemMetric"));
+        // the seed it is exported as reads back the same, and no record comes before a frame it has a foreign key to
+        let again = MathIr::from_seed_xml(&c.to_seed_xml()).unwrap();
+        assert_eq!(again.canonical_json(), c.canonical_json());
+        let order = closure::load_order(&c);
+        let at = |entity: &str, field: &str, id: &str| {
+            order.iter().position(|(e, a)| *e == entity && a.get(field).is_some_and(|v| v == id)).unwrap()
+        };
+        let frame = at("moqui.math.CoordinateSystem", "coordinateSystemId", "base");
+        assert!(frame < at("moqui.math.Vector", "vectorId", "o"));
+        let tool = at("moqui.math.CoordinateSystem", "coordinateSystemId", "tool");
+        assert!(frame < tool && tool < at("moqui.math.Vector", "vectorId", "e1"));
+        assert!(tool < at("moqui.math.CoordinateSystemTransformation", "transformationId", "T"));
+    }
+
+    #[test]
+    fn what_goes_with_a_model_leaves_the_frames_it_reads() {
+        let ir = MathIr::from_seed_xml(FRAMES).unwrap();
+        for c in [closure::owned_closure("m", &ir), closure::owned_definition_closure("D", &ir)] {
+            let c = c.unwrap().unwrap();
+            assert!(c.entities["moqui.math.Vector"].keys().eq(["p"]), "{:?}", c.entities);
+            for gone in ["CoordinateSystem", "CoordinateSystemBaseVector", "CoordinateSystemMetric", "Matrix"] {
+                assert!(!c.entities.contains_key(&format!("moqui.math.{gone}")), "{gone}");
+            }
+        }
+        // the frames of a transformation of its own are the model's, without their geometry
+        let own = FRAMES.replace("vectorId=\"p\"/>\n        <moqui.math.Vector", "transformationId=\"T\"/>\n        <moqui.math.Vector");
+        let c = closure::owned_definition_closure("D", &MathIr::from_seed_xml(&own).unwrap()).unwrap().unwrap();
+        assert_eq!(c.entities["moqui.math.CoordinateSystem"].len(), 2);
+        assert!(!c.entities.contains_key("moqui.math.CoordinateSystemMetric"));
+        assert!(!c.entities.contains_key("moqui.math.Vector"));
     }
 
     #[test]

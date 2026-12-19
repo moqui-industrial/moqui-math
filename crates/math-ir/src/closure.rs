@@ -56,7 +56,7 @@ pub fn target_of(field: &str) -> Option<&'static str> {
         "Matrix"
     } else if is("tensorId") {
         "Tensor"
-    } else if is("transformationId") {
+    } else if is("transformationId") || field == "transformationToParentSystemId" {
         "Transformation"
     } else if is("parameterId") {
         "Parameter"
@@ -117,6 +117,8 @@ pub fn load_order(ir: &MathIr) -> Vec<(&str, &Attrs)> {
     let named = |entity: &str, attrs: &Attrs| -> Vec<(&str, &str)> {
         attrs
             .iter()
+            // no foreign key: what a system names by these names the system, and comes after it
+            .filter(|(field, _)| !matches!(field.as_str(), "originVectorId" | "transformationToParentSystemId"))
             .filter_map(|(field, id)| {
                 let (found, records) = ir.entities.get_key_value(&full(loaded_before(field)?))?;
                 let (key, _) = records.get_key_value(id)?;
@@ -182,6 +184,10 @@ pub fn children(short: &str) -> &'static [(&'static str, &'static str)] {
             ("ParametricPathPoint", "approximatedFunctionId"),
             ("TrajectoryPoint", "approximatedFunctionId"),
         ],
+        "CoordinateSystem" => &[
+            ("CoordinateSystemBaseVector", "coordinateSystemId"),
+            ("CoordinateSystemMetric", "coordinateSystemId"),
+        ],
         "Mesh" => &[("MeshGroup", "meshId")],
         "Graph" => &[("GraphVertex", "graphId"), ("GraphEdge", "graphId")],
         "EnumerationType" => &[("Enumeration", "enumTypeId")],
@@ -210,13 +216,18 @@ pub fn closure(
     reached("MathModel", model_id, src, true)
 }
 
-/// The closure of a model without the sampled functions it only reads: what goes away with the model (Language.md
-/// 11.3). Samples were measured or computed elsewhere, and other models may read them.
+/// The closure of a model without what it only reads: what goes away with the model (Language.md 11.3). Samples were
+/// measured or computed elsewhere, and a coordinate system is shared: other models may read them.
 pub fn owned_closure(
     model_id: &str,
     src: &dyn RecordSource,
 ) -> Result<Option<MathIr>, String> {
     reached("MathModel", model_id, src, false)
+}
+
+/// [`definition_closure`] without what the definition only reads, as [`owned_closure`] is for a model.
+pub fn owned_definition_closure(id: &str, src: &dyn RecordSource) -> Result<Option<MathIr>, String> {
+    reached("MathModelDef", id, src, false)
 }
 
 /// Only records reached from a definition, even before its first instance.
@@ -233,13 +244,14 @@ pub fn transformation_closure(
     reached("Transformation", id, src, true)
 }
 
-/// The records reached from the one of kind `root` with this id; without `functions_read`, not the sampled functions a
-/// `MathModelData` names.
+/// The records reached from the one of kind `root` with this id. Without `all_read`, only those it owns: not the sampled
+/// functions a `MathModelData` names, nor a coordinate system that something is expressed in. The two systems of a
+/// transformation are its own, but not their geometry.
 fn reached(
     root: &'static str,
     id: &str,
     src: &dyn RecordSource,
-    functions_read: bool,
+    all_read: bool,
 ) -> Result<Option<MathIr>, String> {
     let mut ir = MathIr::new();
     let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
@@ -273,8 +285,11 @@ fn reached(
                 if *field != own
                     && !value.is_empty()
                     && (root != "Transformation" || field != "parentTransformationId")
-                    && (functions_read || short != "MathModelData" || field != "approximatedFunctionId")
+                    && (all_read || short != "MathModelData" || field != "approximatedFunctionId")
                     && let Some(kind) = target_of(field)
+                    && (all_read
+                        || short != "CoordinateSystem"
+                            && (kind != "CoordinateSystem" || short == "CoordinateSystemTransformation"))
                 {
                     by_id(kind, value, Keep::All);
                 }
@@ -326,6 +341,9 @@ fn reached(
             for (kind, field) in children(short) {
                 // the functions that approximate a transformation are not among what it reads
                 if root == "Transformation" && *kind == "ApproximatedFunction" {
+                    continue;
+                }
+                if short == "CoordinateSystem" && !all_read {
                     continue;
                 }
                 by_field(kind, field, Keep::All);

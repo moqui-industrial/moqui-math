@@ -61,6 +61,39 @@ where there is one, else the one of Julia's completion: `\in` is `∈`, `\R` is 
 characters or the ASCII equivalents, never the commands: `i \in I` is `M001`, with the character to write. The `\` of
 `A \ B` (8.4) takes a space before a name that is also a command.
 
+### 2.5 Formulas as a book prints them
+
+A formula copied from a book needs its symbols declared and `≔` where its `=` defines. The rest is read as it is printed:
+
+| Printed | Read as | Rule |
+| --- | --- | --- |
+| `4ac`, `πr²`, `xᵀAx`, `Ae^{−kt}` | `4 (a · c)`, `(π · r²)`, `xᵀ A x`, `A e^{−(k · t)}` | A word that is not declared, and is in one way only a sequence of declared names (and `π`), is their product. It holds together: `a/πr` is a/(π r) |
+| `sin x`, `cos 2πx`, `ln n`, `det A` | `sin(x)`, `cos(2πx)`, `ln(n)`, `det(A)` | `sin`, `cos`, `tan`, their hyperbolic and inverse functions, `exp`, `ln`, `log`, `det` and `tr` without parentheses take what follows up to the first space |
+| `sin² x`, `sin²(x)`, `sin⁻¹ x` | `sin(x)²`, `arcsin(x)` | A power before the argument is of the value; ⁻¹ of a trigonometric or hyperbolic function is the inverse function |
+| `ln`, `log_2`, `log₂`, `log₁₀`, `lg` | `log`, `log2`, `log10` | `log` alone is the natural logarithm |
+| `e`, `i` | e¹, `ⅈ` | Where the definition does not declare or bind the name; a subscript `x_i` is never the imaginary unit |
+| `Σ_{k=1}^n`, `Π_{k=1}^n` | 8.13 | A sum over whole numbers; `∑` and `∏` are the same characters |
+| `Σ_i p_i` | `Σ_{i=1}^n p_i` | n is the length of the first array read at `i` in the sum, or `i ∈ J` where that axis is a set |
+| `x_1`, `x₁`, `A_{12}`, `x_{k+1}`, `a_{ij}` | `x[1]`, `A[1, 2]`, `x[k+1]`, `A[i, j]` | The element, where the array is declared with numbers as lengths and the name with its subscript is not declared. `a_{ij}` is of the matrix `A` where `a` is not declared |
+| `xⁿ`, `x²ⁿ⁺¹`, `∛x` | `x^{n}`, `x^{2n+1}`, the real cube root | |
+| `a mod n`, `Re(z)`, `Im(z)`, `⟨u, v⟩` | `remainder(a, n)`, `real(z)`, `imag(z)`, `u · v` | |
+| `‖x‖₁`, `‖x‖₂`, `‖x‖_∞` | `TtNorm` with `NoVec1`, `NoVec2`, `NoVecInf` | Of a matrix `NoMat1`, `NoMat2` (which no engine runs yet) and `NoMatInf` |
+| `∇f(1, 2)`, `∂f/∂x(1, 2)`, `df/dx(2)` | 8.11 | At a point; ∇f of a function of several numbers is the vector of its partial derivatives |
+| `min_{x ∈ ℝ^2} e` and `s.t. Ax = b` | 8.5 | Constraints on the line of `s.t.`, with commas between them |
+| `u × v`, `|A|`, `1/2 |x|` | `TtVectorCross`, `TtTensorAbs`, a product | A bar or a double bar after a factor opens one, unless one is open |
+| `[cos θ −sin θ; sin θ cos θ]` | a matrix of computed elements | A space separates two elements; a sign with a space on both sides is of a difference: `[1 − λ  2; 3  4 − λ]` |
+| `1/2 [(a − b)² + c]`, `[f(x)]²` | parentheses | Brackets around one formula with a symbol, that are not an index |
+| `let v = (1, 2)` | a vector | When `v` is used as a value and never as a set |
+
+What the print leaves open is an error, `M036`, that shows both ways to write it, never a choice: `1/2πσ` and `4/3πr³` (is the
+π above or below the line?), `sin ω t` and `cos θ v` (where does the argument end?), `cos 2x/3`, `A²` of a square matrix (`A A` or `A ⊙ A`?) and its `|A|` (the
+determinant, or the absolute values?). A name that is declared is always itself: with `ab` declared, `ab` is not a product.
+
+Not read: the source of a page (`\frac{a}{b}`, `\binom`), limits (`lim`), `∞` in a sum, a subscript counted from 0 (`a_0`: positions
+are from 1), a result element by element (`r_{ij} ≔ …`, 8.13). `A ⊗ B` of two matrices has four axes, one after the other: the
+Kronecker product has the same numbers in another arrangement. `test/textbook/formulas.txt` has the formulas this section was
+measured on, with their values.
+
 ---
 
 ## 3. Normative Grammar (EBNF)
@@ -246,7 +279,7 @@ From lowest to highest precedence:
 | `M015` | Deterministic 40-char ID collision |
 | `M016` | Unknown catalog operation or enum ID |
 | `M017` | Free index: an index of index notation bound neither by an enclosing `Σ`/`Π` nor by the line's `∀` (once per index and line); or the index of a `Σ` that its expression does not use |
-| `M018` | Index bound twice: a `Σ_{i∈…}` inside a line already quantified by `∀ i ∈ …`, or two nested `Σ` with the same index |
+| `M018` | Index bound twice: a `Σ_{i∈…}` inside a line already quantified by `∀ i ∈ …`, or two nested `Σ` over sets with the same index |
 | `M019` | Index on the wrong axis: `a ∈ ℝ^{I×J}` used as `a_{ji}` with `j ∈ J` (one error per use, at the first axis that does not match) |
 | `M020` | An integer unknown of a model `solved by ConstraintProgramming` (or another method of the CP engine, `Pumpkin`) without a finite lower and upper bound: from its domain (𝔹; ℕ gives the lower one), a bound in the subscript (`0 ≤ x ≤ H`), or a constraint on the variable alone (`1 ≤ q ≤ 8`); a CP solver takes finite domains only |
 | `M021` | A set without members has none in the model: a `where` value on data over `J` without `J = {a, b}` before it in the same `where`, or `where J = {}` |
@@ -263,6 +296,7 @@ From lowest to highest precedence:
 | `M032` | A tuple set used against its declaration (8.10): a tuple of another length than its sets, `∀ i ∈ E` with one index, data over it read at another tuple than the one bound (`x_{ji}` under `(i, j) ∈ E`), an index after the `:` of `Σ_{j : (i, j) ∈ E}` that nothing outside binds, data over two tuple sets with an index in common in one product, or a relation under `∀ (i, j) ∈ E` that does not compare elements |
 | `M033` | A declared function, or a derivative, used against its declaration (8.11): a function given another number of arguments than its variables, `df/dx` where `d` is also a declared symbol, the derivative of what is not a declared function or with respect to what is not one of its variables, of an order above 170, or `f'` without its point |
 | `M034` | An integral against its form (8.12): without limits, with a differential that is not the variable of its integrand, or with a variable already bound; `∞` outside the limits of an integral |
+| `M036` | A formula of a book that can be read in two ways (2.5): `1/2πσ`, `sin ω t`, `cos 2x/3`, `A²` and `|A|` of a square matrix; the message shows both |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -450,7 +484,7 @@ attributes, and comments, do not count).
   order: `TtTensorConcat` with each item a `TotSingle`, in order. An item is a scalar (one element) or a vector (its
   elements); a matrix or a tensor among them is `M004`. `‖(1 − x, 10 (y − x²))‖²` is the squared norm of the vector
   of the two residuals. Data written as a tuple in a `where` (`v = (1, 2)`) stay data.
-- `x[k]` with one index `k` that is a scalar of data (a number, a scalar symbol or an expression of them) and `x` a
+- `x[k]` with one index `k` (`A[i, j]` with one for each axis, each a `TotIndex` in order) that is a scalar of data (a number, a scalar symbol or an expression of them) and `x` a
   vector is the element at position `k`, 1-based (D12): `TtTensorElement` with `x` as `TotSingle` and `k` as
   `TotIndex`; a position outside 1 to the length of `x` fails at the run. A vector or tensor of ids, `W[ids]`,
   stays `TtEmbedding` (below).
@@ -981,8 +1015,11 @@ attributes, and comments, do not count).
 - **Linear systems and inverses** (2-ter c): `A \ B` is `TtTensorSolve` with `TotLeft` = A and `TotRight` = B: the X
   of A X = B, B a vector or a matrix with as many rows as A (`M004` otherwise). A square is solved by partial-pivoting
   LU; A with more rows than columns gives the least-squares X (Householder QR); fewer rows than columns is `M004`.
+  `det(A)` is `TtMatrixDeterminant` and `tr(A)` `TtMatrixTrace` of a square matrix (`E014` otherwise), `u × v`
+  `TtVectorCross` of two vectors of 3 elements, `n!` `TtFactorial`, element by element, of whole numbers from 0 to 170.
+  `u vᵀ` of two vectors, the second written as a row (`vᵀ`, `vᵀ A`), is the matrix of the products, `TtTensorOuter`; `uᵀ v` is a number.
   `A⁻¹` is `TtMatrixInverse` (square, LU) and `A†` is `TtMatrixPseudoInverse` (thin SVD: the singular values up to
-  max(m, n) · ε · σ_max count as 0, as numpy's `pinv`; A† is n × m). Only `MmsmFaer` runs them (`E013` elsewhere); at
+  max(m, n) · ε · σ_max count as 0, as numpy's `pinv`; A† is n × m). Only `MmsmFaer` runs `\`, `⁻¹` and `†` (`E013` elsewhere); at
   the run, a square A with a zero pivot is singular and a least-squares A whose columns are dependent (an rᵢᵢ of R
   up to max(m, n) · ε · max |rⱼⱼ| in size, as numpy's `matrix_rank`) has no unique X: both `E023`, as is a value
   that is not finite in the operand or the result.
@@ -1455,7 +1492,8 @@ any other symbol of the definition; a variable keeps its meaning of symbol outsi
 | `vjp(f, x, w)` | `TtVjp` | Jᵀ w, w of the shape of f | that of x |
 
 - They are at the variables themselves, as `df/dx`; at another point they need a name: `G(x) ≔ gradient(f, x)`, then `G(p)`.
-  `∇f` is for a function of one variable, and `∇f(p)` is its gradient at p. `∇u` of the unknown of an equation stays the
+  `∇f` is for a function of one variable, and `∇f(p)` is its gradient at p; of several numbers, `∇f` is the vector of the partial
+  derivatives. `∇u` of the unknown of an equation stays the
   operator of 8.8.
 - The other variables of `f` are held. The first two arguments are names: a declared function and one of its variables (`M033`).
   A declared function with one of these names takes its place.
@@ -1528,6 +1566,31 @@ limit is a `Parameter` of `PdGenericDecimal` with `symbolicValue` `+∞` or `−
 - The derivative of an integral (8.11, or taken by an engine) is the one of its quadrature, with respect to what the
   integrand and the limits read. In a linear, quadratic or constraint model an integral is a number of the data: one
   that reads an unknown is `E013`.
+
+### 8.13 Sums and products over whole numbers
+
+```
+definition Sums "Sums of a book" : LinearAlgebra, Analysis
+
+  let x, y ∈ ℝ^3,  n ∈ ℕ
+  B ≔ Σ_{k=1}^n 1/k²
+  d ≔ Σ_{i=1}^3 x_i y_i
+  q ≔ Σ_{i=1}^3 Σ_{j=1}^3 (x_i − x_j)²
+  W ≔ Π_{k=1}^{100} 4k²/(4k² − 1)
+  s ≔ Σ_{i=1}^2 (x_i y_{i+1} − x_{i+1} y_i)
+```
+
+- `Σ_{k=a}^b e` adds the values of `e` for k = a, a + 1, …, b; `Π` multiplies them. A limit is a number, a name, or an
+  expression in braces. The limits are computed at the run: whole numbers (`E014`), and where b < a the sum is 0 and the
+  product 1. `∞` is not a limit (`M034`): the rest after a finite b is for the author to judge.
+- Inside `e`, `k` is a number: `1/k`, `x^k` and `(−1)^k` read it, and `x_k`, `x_{k+1}`, `x[2k]` are elements, with positions from 1 (D12).
+  `a_{ij}` of a matrix takes both its indices from such sums. Outside, a symbol with the same name keeps its meaning. `k` needs no declaration; a name that is a set, or an
+  index over a set in the same definition, cannot be one (`M018`). A sum inside another may have the same `k`: it is its own.
+- `e` may be a vector or a matrix for `Σ` (all the terms of one shape), and is a number for `Π`.
+- It reaches, as every `Σ`, over the product that follows: `Σ_{k=1}^n 1/k − ln n` is the sum minus the logarithm.
+- The record is `TtRangeSum` or `TtRangeProd`: `e` as `TotSingle`, the variable as `TotVariable`, the limits as
+  `TotLowerLimit` and `TotUpperLimit`. The derivative is that of the terms; unknowns stand in `e`, not in the limits. The sum over a set (`Σ_{j∈J}`)
+  remains the one for data with named members, and the faster: here `e` is computed once for each k.
 
 ## 9. Performance
 
@@ -1729,6 +1792,9 @@ The records of a model are those reached from its `MathModel` by these links, an
    records of a `Transformation` and, in a model, the `ApproximatedFunction`s that approximate it (`modeledTransformationId`);
    the samples of an `ApproximatedFunction`, its path and trajectory and their points;
    the `MeshGroup`s of a `Mesh`; the vertices and edges of a `Graph`;
+   the base vectors of a `CoordinateSystem` (`CoordinateSystemBaseVector`, in the order of `baseIndex`) and its
+   `CoordinateSystemMetric`, with the Gram matrix; a system is read with its origin (`originVectorId`), its parent and
+   the transformation to it (`transformationToParentSystemId`), since coordinates mean nothing without them;
 5. sets: the `EnumerationType` or the group `Enumeration` an axis with `TapIndexSet` points at, the group of a
    `Vector`'s `vectorSpaceEnumId` when it is an `EnumGroup`, the member of a `TotIndex` operand; a group's
    `EnumGroupMember`s, their `Enumeration`s and its `relatedEnumTypeId`; a set type's `Enumeration`s.
@@ -1745,6 +1811,10 @@ part of a closure, even when a field names them. Every record the translator wri
   `MathModelDef ProductionPlanning, MathModel production_plan already exists: use replace=true to replace it`.
 - A sampled function that a `MathModelData` names is read by the model, not made by it: `replace=true` leaves it, with
   its samples. The link goes with the model's other links, and the text does not write it again.
+- A coordinate system is shared: devices, vectors and other models name it. A model reads it whole (11.2, rule 4), and
+  `replace=true` never deletes the base vectors, the metric, the origin or the parent of one. It deletes a system only
+  when the old text made it, the new text does not, and it has none of these, which a text cannot write. A system that
+  the new text makes again keeps its record and its geometry.
 - `replace=true` (a parameter of `load#Math` and `run#MathModel`) deletes the closure of each definition and model of the text
   that is in the database, **except its `MathModel` and `MathModelDef` records**, which keep their ids (runs point at
   the first, the first at the second) and are rewritten; then writes the new translation, in the same transaction.
@@ -1753,6 +1823,11 @@ part of a closure, even when a field names them. Every record the translator wri
   their members, the model's groups) are rewritten in place instead: deleting an `Enumeration` makes the database
   check every table that can point at one. Those the new text no longer has are deleted.
 - A definition used by a `MathModel` the text does not define is not replaced: error listing those models.
+- A released definition (`releaseStatusId` `MathModelApproved`, `MathModelProduction`, `MathModelDeprecated` or
+  `MathModelRetired`) is not replaced either, so that what past runs used stays readable: a change is a definition with
+  another name, whose `parentModelDefId` can name the released one. Changes of a `MathModelDef` are in the audit log. A
+  change made around the services (a matrix edited in the database) is not refused, but the `modelHash` of a run
+  (11.1) then differs from that of the runs before it.
 - Past runs (`MathModelRun`, `MathModelEvent`) and their results (`MathModelData` with `generatedByRunId` and the
   objects they point at) are never deleted. If a record of the closure cannot be deleted because something else
   points at it, the replace fails naming the kind of record, the ids deleted together with it and the database's

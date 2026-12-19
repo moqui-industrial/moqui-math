@@ -11,6 +11,8 @@ pub fn parse(tokens: &[Token], file: &str) -> (FileAst, Vec<Diagnostic>) {
         file,
         diags: Vec::new(),
         integrands: 0,
+        bars: 0,
+        norms: 0,
     };
     let ast = p.parse_file();
     (ast, p.diags)
@@ -23,6 +25,9 @@ struct Parser<'a> {
     diags: Vec<Diagnostic>,
     /// Integrands being parsed: a word `dX` then ends the juxtaposition (`∫_0^T y dt`).
     integrands: usize,
+    /// The bars `|` and `‖` open around this place, inside the innermost brackets: one after a factor then closes.
+    bars: usize,
+    norms: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -106,6 +111,10 @@ impl<'a> Parser<'a> {
             TokenKind::On => {
                 self.advance();
                 Some("on".to_string())
+            }
+            // the letters of a covariance matrix or of a projection
+            TokenKind::Sum | TokenKind::Prod if self.peek_n(1).is_none_or(|t| t.kind != TokenKind::Underscore) => {
+                Some(if self.advance().kind == TokenKind::Sum { "Σ" } else { "Π" }.to_string())
             }
             TokenKind::Partial => {
                 self.advance();
@@ -846,7 +855,30 @@ impl<'a> Parser<'a> {
 
     fn parse_constraints(&mut self) -> Option<StmtAst> {
         let sp = self.advance().span;
+        // `s.t. A x = b` on one line, as a book writes it
+        if !matches!(self.peek().kind, TokenKind::Newline | TokenKind::Eof) {
+            let mut items = vec![self.parse_constraint()];
+            while self.eat(&TokenKind::Comma) {
+                items.push(self.parse_constraint());
+            }
+            self.sync_to_newline();
+            return Some(StmtAst::Constraints { items, span: sp });
+        }
         self.parse_constraints_body(sp)
+    }
+
+    fn parse_constraint(&mut self) -> ConstraintAst {
+        let span = self.peek().span;
+        let label = if matches!(self.peek().kind, TokenKind::Ident(_)) && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::Colon) {
+            let l = self.expect_ident("expected constraint label");
+            self.eat(&TokenKind::Colon);
+            l
+        } else {
+            None
+        };
+        let relation = self.parse_expr(0);
+        let quantifier = self.try_parse_quantifier();
+        ConstraintAst { label, relation, quantifier, span }
     }
 
     fn parse_constraints_body(&mut self, sp: Span) -> Option<StmtAst> {
@@ -858,25 +890,9 @@ impl<'a> Parser<'a> {
                 if matches!(self.peek().kind, TokenKind::Dedent | TokenKind::Eof) {
                     break;
                 }
-                let csp = self.peek().span;
-                let label = if matches!(self.peek().kind, TokenKind::Ident(_))
-                    && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::Colon)
-                {
-                    let l = self.expect_ident("expected constraint label");
-                    self.eat(&TokenKind::Colon);
-                    l
-                } else {
-                    None
-                };
-                let relation = self.parse_expr(0);
-                let quantifier = self.try_parse_quantifier();
+                let constraint = self.parse_constraint();
                 self.sync_to_newline();
-                items.push(ConstraintAst {
-                    label,
-                    relation,
-                    quantifier,
-                    span: csp,
-                });
+                items.push(constraint);
             }
             self.eat(&TokenKind::Dedent);
         }
@@ -1900,6 +1916,13 @@ impl<'a> Parser<'a> {
                 _ => {}
             }
 
+            // `a mod n`, the remainder with the sign of n
+            if matches!(&self.peek().kind, TokenKind::Ident(w) if w == "mod") && 11 >= min_bp {
+                let sp = self.advance().span;
+                let n = self.parse_expr(12);
+                lhs = call_of("remainder", vec![lhs, n], sp);
+                continue;
+            }
             // Infix / juxtaposition
             let Some((op, l_bp, r_bp, consume)) = self.infix_op() else {
                 break;
@@ -1961,9 +1984,65 @@ impl<'a> Parser<'a> {
             | TokenKind::Integral
             | TokenKind::Nabla
             | TokenKind::Partial => (BinOp::Mul, 11, 12, false),
+            // `1/2 |x|`, `λ ‖w‖` (Language.md 2.5)
+            TokenKind::Pipe if self.bars == 0 => (BinOp::Mul, 11, 12, false),
+            TokenKind::NormBar if self.norms == 0 => (BinOp::Mul, 11, 12, false),
             _ => return None,
         };
         Some(op)
+    }
+
+    /// What `read` reads inside brackets, where the bars around them do not close.
+    fn bracketed<R>(&mut self, read: impl FnOnce(&mut Self) -> R) -> R {
+        let around = (std::mem::take(&mut self.bars), std::mem::take(&mut self.norms));
+        let out = read(self);
+        (self.bars, self.norms) = around;
+        out
+    }
+
+    /// The limits after `Σ_{k = `, as the interval of the whole numbers of the sum (Language.md 8.13).
+    fn parse_sum_limits(&mut self, sp: Span) -> ExprAst {
+        let mut low = self.parse_expr(0);
+        self.expect(&TokenKind::RBrace, "expected `}` after the lower limit of the sum");
+        // `^T` is a transpose elsewhere
+        let mut high = if self.at(&TokenKind::Transpose) {
+            let span = self.advance().span;
+            ExprAst::Ident { name: "T".into(), span }
+        } else {
+            self.expect(&TokenKind::Caret, "expected `^` and the upper limit after the lower limit");
+            self.parse_limit()
+        };
+        for limit in [&mut low, &mut high] {
+            if let ExprAst::Ident { name, span } = limit
+                && name.ends_with('∞')
+            {
+                let span = *span;
+                self.diags.push(Diagnostic::new(
+                    codes::INTEGRAL,
+                    self.file,
+                    span,
+                    text!("a sum has a finite number of terms: write the last one in place of `∞`, and judge the rest"),
+                ));
+                *limit = ExprAst::Number { value: 0.0, unit: None, span };
+            }
+        }
+        ExprAst::Interval { low: Box::new(low), high: Box::new(high), low_closed: true, high_closed: true, span: sp }
+    }
+
+    /// Whether the subscript in braces that begins here is computed: `x_{k+1}`, not `x_{ij}` or `x_{-1,1}`.
+    fn computed_subscript(&self) -> bool {
+        let mut first = true;
+        for t in (2..).map_while(|n| self.peek_n(n)) {
+            match t.kind {
+                TokenKind::RBrace | TokenKind::Newline | TokenKind::Eof => return false,
+                TokenKind::Plus => return true,
+                TokenKind::Minus if !first => return true,
+                _ => {}
+            }
+            // a sign begins an element of `_{−1,1}`
+            first = t.kind == TokenKind::Comma;
+        }
+        false
     }
 
     /// A limit of an integral: `0`, `T`, `{e}`, or the infinity `∞`, `+∞`, `−∞` (`inf`, `-inf`), the names `+∞` and
@@ -2071,6 +2150,10 @@ impl<'a> Parser<'a> {
 
     /// The arguments of a call after its `(`, to its `)`: the data ones, then the roles and parameters after `;`.
     fn parse_call_args(&mut self) -> (Vec<CallArg>, Vec<CallArg>) {
+        self.bracketed(Self::parse_call_args_inside)
+    }
+
+    fn parse_call_args_inside(&mut self) -> (Vec<CallArg>, Vec<CallArg>) {
         let mut data_args = Vec::new();
         let mut role_args = Vec::new();
         let mut in_roles = false;
@@ -2234,10 +2317,18 @@ impl<'a> Parser<'a> {
             }
             TokenKind::NormBar => {
                 self.advance();
+                self.norms += 1;
                 let expr = self.parse_expr(0);
+                self.norms -= 1;
                 self.eat(&TokenKind::NormBar);
                 let kind = if self.eat(&TokenKind::Underscore) {
-                    self.expect_ident("expected norm subscript")
+                    if let TokenKind::Number(_, raw) = &self.peek().kind {
+                        let raw = raw.clone();
+                        self.advance();
+                        Some(raw)
+                    } else {
+                        self.expect_ident("expected norm subscript")
+                    }
                 } else {
                     None
                 };
@@ -2249,7 +2340,9 @@ impl<'a> Parser<'a> {
             }
             TokenKind::Pipe => {
                 self.advance();
+                self.bars += 1;
                 let expr = self.parse_expr(0);
+                self.bars -= 1;
                 self.eat(&TokenKind::Pipe);
                 ExprAst::Abs {
                     expr: Box::new(expr),
@@ -2277,7 +2370,7 @@ impl<'a> Parser<'a> {
                     BigOpKind::Prod
                 };
                 if self.eat(&TokenKind::Underscore) {
-                    self.eat(&TokenKind::LBrace);
+                    let braces = self.eat(&TokenKind::LBrace);
                     // `i ∈ I`, `(i, j) ∈ E` or `j, k : (i, j, k) ∈ E` (Language.md 8.10)
                     let mut names = Vec::new();
                     if !self.at(&TokenKind::LParen) {
@@ -2295,11 +2388,22 @@ impl<'a> Parser<'a> {
                     } else {
                         (names.remove(0), Vec::new(), Vec::new())
                     };
-                    if !self.eat(&TokenKind::Elem) {
-                        self.eat(&TokenKind::In);
-                    }
-                    let set = self.parse_expr(0);
-                    self.eat(&TokenKind::RBrace);
+                    // `Σ_i p_i`: over all the positions of what `i` indexes, found by `notation::unfold`
+                    let set = if !by_tuple && !matches!(self.peek().kind, TokenKind::Elem | TokenKind::In | TokenKind::Eq) {
+                        if braces {
+                            self.expect(&TokenKind::RBrace, "expected `∈`, `=` or `}` after the index of the sum");
+                        }
+                        ExprAst::Ident { name: String::new(), span: sp }
+                    } else if tuple.is_empty() && self.eat(&TokenKind::Eq) {
+                        self.parse_sum_limits(sp)
+                    } else {
+                        if !self.eat(&TokenKind::Elem) {
+                            self.eat(&TokenKind::In);
+                        }
+                        let set = self.parse_expr(0);
+                        self.eat(&TokenKind::RBrace);
+                        set
+                    };
                     let body = self.parse_expr(11);
                     ExprAst::BigOp {
                         op,
@@ -2331,7 +2435,7 @@ impl<'a> Parser<'a> {
                 self.advance();
                 ExprAst::StringLit { value: s, span: sp }
             }
-            TokenKind::LBracket => self.parse_matrix_lit(),
+            TokenKind::LBracket => self.bracketed(Self::parse_matrix_lit),
             TokenKind::LBrace => self.parse_set_lit(),
             // `max(x)`, `min(a, b, …)` in an expression; `max_` and `min_` begin the objective (Language.md 8.4)
             TokenKind::Max | TokenKind::Min if self.peek_n(1).is_some_and(|t| t.kind == TokenKind::LParen) => {
@@ -2349,8 +2453,9 @@ impl<'a> Parser<'a> {
             }
             TokenKind::LParen => {
                 self.advance();
+                let around = (std::mem::take(&mut self.bars), std::mem::take(&mut self.norms));
                 let first = self.parse_expr(0);
-                if self.eat(&TokenKind::Comma) {
+                let out = if self.eat(&TokenKind::Comma) {
                     let mut items = vec![first];
                     while !matches!(self.peek().kind, TokenKind::RParen | TokenKind::Eof) {
                         items.push(self.parse_expr(0));
@@ -2363,10 +2468,56 @@ impl<'a> Parser<'a> {
                 } else {
                     self.eat(&TokenKind::RParen);
                     first
+                };
+                (self.bars, self.norms) = around;
+                out
+            }
+            // `⟨u, v⟩`, the scalar product
+            TokenKind::Ident(name) if name == "⟨" => {
+                self.advance();
+                self.expect(&TokenKind::LParen, "expected `⟨u, v⟩`");
+                let (args, _) = self.parse_call_args();
+                let values: Vec<ExprAst> = args.into_iter().map(|a| a.value).collect();
+                let Ok([left, right]) = <[ExprAst; 2]>::try_from(values) else {
+                    self.diags.push(Diagnostic::new(codes::SYNTAX_ERROR, self.file, sp, text!("a scalar product is written `⟨u, v⟩`")));
+                    return ExprAst::Number { value: 0.0, unit: None, span: sp };
+                };
+                ExprAst::Binary { op: BinOp::Dot, left: Box::new(left), right: Box::new(right), span: sp }
+            }
+            // ∛x = sgn(x) |x|^{1/3}, real also for x < 0
+            TokenKind::Ident(name) if name == "∛" => {
+                self.advance();
+                let x = self.parse_prefix();
+                let third = ExprAst::Number { value: 1.0 / 3.0, unit: None, span: sp };
+                let size = ExprAst::Abs { expr: Box::new(x.clone()), span: sp };
+                let root = ExprAst::Binary { op: BinOp::Pow, left: Box::new(size), right: Box::new(third), span: sp };
+                ExprAst::Binary {
+                    op: BinOp::Hadamard,
+                    left: Box::new(call_of("sign", vec![x], sp)),
+                    right: Box::new(root),
+                    span: sp,
                 }
             }
             TokenKind::Ident(name) => {
                 self.advance();
+                // `x_{k+1}` is the element `x[k+1]` (Language.md 8.13)
+                if self.at(&TokenKind::Underscore)
+                    && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::LBrace)
+                    && self.computed_subscript()
+                {
+                    self.advance();
+                    self.advance();
+                    let mut indices = Vec::new();
+                    while !matches!(self.peek().kind, TokenKind::RBrace | TokenKind::Eof) {
+                        let start = self.bracketed(|p| p.parse_expr(0));
+                        indices.push(IndexSlice { start, end: None, whole: false });
+                        if !self.eat(&TokenKind::Comma) {
+                            break;
+                        }
+                    }
+                    self.expect(&TokenKind::RBrace, "expected `}` after the subscript");
+                    return ExprAst::Index { target: Box::new(ExprAst::Ident { name, span: sp }), indices, span: sp };
+                }
                 let subscript = if self.eat(&TokenKind::Underscore) {
                     if self.eat(&TokenKind::LBrace) {
                         let mut sub = String::new();
@@ -2431,7 +2582,7 @@ impl<'a> Parser<'a> {
             _ => {
                 // Handle exponentiated braces like e^{−ζ ωₙ t}
                 if self.eat(&TokenKind::LBrace) {
-                    let inner = self.parse_expr(0);
+                    let inner = self.bracketed(|p| p.parse_expr(0));
                     self.eat(&TokenKind::RBrace);
                     return inner;
                 }

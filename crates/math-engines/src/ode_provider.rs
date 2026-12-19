@@ -189,6 +189,12 @@ impl MathProvider for DiffsolProvider {
             "TtTensorTopK",
             "TtTensorLogSoftmax",
             "TtIntegral",
+            "TtRangeSum",
+            "TtRangeProd",
+            "TtMatrixDeterminant",
+            "TtMatrixTrace",
+            "TtVectorCross",
+            "TtFactorial",
         ]
     }
 

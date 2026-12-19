@@ -1078,9 +1078,15 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- phase 3, 2-ter g: J ≔ ∫_a^b e dt, the integral of e over the variable t from a to b -->
     <moqui.basic.Enumeration enumId="TtIntegral" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Definite integral of the operand over a variable between two limits"/>
-    <moqui.basic.Enumeration description="Variable of a function: of integration, of derivation" enumId="TotVariable" enumCode="variable" optionValue="variable" enumTypeId="TransformationOperandType"/>
-    <moqui.basic.Enumeration description="Lower limit of integration" enumId="TotLowerLimit" enumCode="lowerLimit" optionValue="lowerLimit" enumTypeId="TransformationOperandType"/>
-    <moqui.basic.Enumeration description="Upper limit of integration" enumId="TotUpperLimit" enumCode="upperLimit" optionValue="upperLimit" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Variable of a function: of integration, of derivation, of a sum" enumId="TotVariable" enumCode="variable" optionValue="variable" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Lower limit of integration or of a sum" enumId="TotLowerLimit" enumCode="lowerLimit" optionValue="lowerLimit" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Upper limit of integration or of a sum" enumId="TotUpperLimit" enumCode="upperLimit" optionValue="upperLimit" enumTypeId="TransformationOperandType"/>
+
+    <!-- formulas of a book: sums over whole numbers (Language.md 8.13), det(A) and n! (8.4) -->
+    <moqui.basic.Enumeration enumId="TtRangeSum" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Sum of the operand over the whole numbers of a variable between two limits"/>
+    <moqui.basic.Enumeration enumId="TtRangeProd" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Product of the operand over the whole numbers of a variable between two limits"/>
+    <moqui.basic.Enumeration enumId="TtMatrixDeterminant" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Determinant of a square matrix"/>
+    <moqui.basic.Enumeration enumId="TtFactorial" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Factorial of a whole number, element by element"/>
 
     <!-- phase 4, 2: f(a, b), the value of a function at a point; df/dx, ∂²g/∂x∂y, its derivatives (Language.md 8.11) -->
     <moqui.basic.Enumeration enumId="TtFunctionValue" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Value of a function with the arguments in the place of its variables"/>
