@@ -557,6 +557,7 @@ impl crate::Plan for FaerPlan {
         };
         let mut ev: Eval<'_, '_, f64> = Eval::new(&view);
         ev.stop = Some(budget.stop.clone());
+        ev.max_bytes = budget.max_tensor_bytes;
         ev.linalg = Some(LINEAR_ALGEBRA);
         let mut factors: HashMap<String, TensorData> = HashMap::new();
         for t in view.linked_transformations() {

@@ -15,6 +15,7 @@ pub mod decomp;
 pub mod eval;
 #[cfg(feature = "faer")]
 pub mod faer_provider;
+pub mod gradient;
 #[cfg(feature = "graph")]
 pub mod graph;
 pub mod jet;
@@ -330,6 +331,7 @@ impl Plan for EvalPlan {
         };
         let mut ev: eval::Eval<'_, '_, f64> = eval::Eval::new(&view);
         ev.stop = Some(budget.stop.clone());
+        ev.max_bytes = budget.max_tensor_bytes;
         let mut walk = complex::Walk::new(&mut ev, complex::Types::of(&view)?);
         let mut out = Outputs::default();
         for name in outputs {

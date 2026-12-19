@@ -145,7 +145,21 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | Wrong shapes, wrong sets | `test/math/errors/linear_algebra`, `a_rectangular_set_of_pairs_is_no_system` | By hand | PASS |
 | Sparse QR and Cholesky, iterative solvers, sparse eigenvalues | — | — | SKIP: not asked for; `E013` or no notation |
 
-M8 is OPEN.
+## M8 · Derivatives
+
+| Requirement | Proved by | Compared with | State and limit |
+| --- | --- | --- | --- |
+| Dual, hyper-dual numbers and jets stay | `derivatives.rs`, unchanged | Closed forms | PASS |
+| The derivatives already inside the solvers | `docs/Providers.md`, Functions and their derivatives | Read in the sources | PASS. All exact, none by differences |
+| Gradient, Jacobian, Hessian, J v, Jᵀ w | `array_derivatives.rs` `closed_forms`, `MathDerivatives.spec.js`, `test/math/array_derivatives` | By hand; a Jacobian of a Jacobian too | PASS |
+| ⟨J v, w⟩ = ⟨v, Jᵀ w⟩ | `the_products_agree_with_the_jacobian_and_with_each_other` | 23 rules, one for each kind of operation; J v and Jᵀ w also against J | PASS |
+| Symmetry of the Hessian at regular points | `a_hessian_is_symmetric_and_the_jacobian_of_the_gradient` | Itself, and the Jacobian of the gradient | PASS. Its two halves are computed apart |
+| Chain, integrals, the order a solver adds | `through_an_integral_and_another_derivative`, `an_optimizer_adds_its_order` | By hand | PASS. Forward walks there |
+| Pure and mixed orders, 170 and 171, the budget at its limit and beyond, from a seed too | `derivatives.rs` | Closed forms | PASS |
+| Reverse mode, many inputs and one output | `the_cost_of_forward_and_backward`, `a_gradient_of_many_variables_is_read_backward` | The forward walk | PASS. Used for `gradient`, `vjp` and `hessian`: 1 ms in place of 1 s at 3000 variables; the tape within `max-tensor-bytes` |
+| Rewriting the rule in symbols | — | — | SKIP: nothing computed here needs it |
+
+M9 and M10 are OPEN.
 
 ## Found on the way
 
@@ -167,3 +181,5 @@ M8 is OPEN.
 | An edge or an attribute of a vertex that is not in `V` gave a record that points at nothing | The same | Fixed: `M003` |
 | faer 0.22 panics when a sparse matrix has a zero pivot | `linear_algebra.rs` `a_model_with_a_sparse_matrix` | Fixed with 0.24.4 |
 | A stored decomposition without its operand ended in an error without a code | `structure.rs` `a_broken_model_ends_in_a_result_or_a_code` | Fixed: `E010` |
+| `sigmoid`, `ReLU`, `GELU` and `SiLU` of an unknown or of the variable of a derivative failed, without a code | `array_derivatives.rs` `activations` | Fixed: derived, also far from 0 |
+| A set of n members given to a run took a time that grew as n² | `array_derivatives.rs`, 100 000 members | Fixed: from 20 s to less than 1 s |

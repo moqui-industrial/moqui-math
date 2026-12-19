@@ -1,0 +1,15 @@
+% Derivatives with respect to an array (Language.md 8.11, M8). By hand, with f(x) = x₁² x₂ at x = (3, 2):
+% ∇f = (2 x₁ x₂, x₁²) = (12, 9), H = [2 x₂, 2 x₁; 2 x₁, 0] = [4, 6; 6, 0], J v = 12 v₁ + 9 v₂.
+definition ArrayDerivatives "Gradient, Jacobian, Hessian and their products" : LinearAlgebra, Analysis
+
+  let x, v ∈ ℝ^2
+  let w ∈ ℝ
+  f(x) ≔ x[1]² x[2]
+  g ≔ ∇f
+  p ≔ ∇f(v)
+  J ≔ jacobian(f, x)
+  H ≔ hessian(f, x)
+  a ≔ jvp(f, x, v)
+  b ≔ vjp(f, x, w)
+
+model array_derivatives ≔ ArrayDerivatives

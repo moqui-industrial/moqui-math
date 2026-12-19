@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written from test/math/array_derivatives.math with the rules of docs/Language.md 8.4 and 8.11; never from the
+     translator. -->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="ArrayDerivatives" modelName="Gradient, Jacobian, Hessian and their products" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucAnalysis"/>
+    <moqui.math.Vector vectorId="ArrayDerivatives_x" symbol="x" dimension="2"/>
+    <moqui.math.Vector vectorId="ArrayDerivatives_v" symbol="v" dimension="2"/>
+    <moqui.math.ParameterDef parameterDefId="ArrayDerivatives_w" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="w" parameterName="w"/>
+    <moqui.math.Parameter parameterId="ArrayDerivatives_w" parameterDefId="ArrayDerivatives_w" parameterAlias="w"/>
+    <moqui.math.Transformation transformationId="ArrayDerivatives_f" symbol="f" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="ArrayDerivatives_f_Op_0" parentTransformationId="ArrayDerivatives_f" transformationTypeEnumId="TtTensorPow"/>
+    <moqui.math.Transformation transformationId="ArrayDerivatives_f_Op_0_Op_0" parentTransformationId="ArrayDerivatives_f_Op_0" transformationTypeEnumId="TtTensorElement"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_f_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="ArrayDerivatives_x"/>
+    <moqui.math.Parameter parameterId="ArrayDerivatives_f_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_f_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotIndex" operandParameterId="ArrayDerivatives_f_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_f_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArrayDerivatives_f_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="ArrayDerivatives_f_Op_0_Op_1" parameterDefId="PowExponent" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_f_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="ArrayDerivatives_f_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="ArrayDerivatives_f_Op_1" parentTransformationId="ArrayDerivatives_f" transformationTypeEnumId="TtTensorElement"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_f_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="ArrayDerivatives_x"/>
+    <moqui.math.Parameter parameterId="ArrayDerivatives_f_Op_1_Op_1" parameterDefId="PdGenericDecimal" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_f_Op_1" operandIndex="1" operandTypeEnumId="TotIndex" operandParameterId="ArrayDerivatives_f_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_f" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="ArrayDerivatives_f_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_f" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="ArrayDerivatives_f_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_f" operandIndex="2" operandTypeEnumId="TotFormalVariable" operandVectorId="ArrayDerivatives_x"/>
+    <moqui.math.Vector vectorId="ArrayDerivatives_g" symbol="g" dimension="2"/>
+    <moqui.math.Transformation transformationId="ArrayDerivatives_g" symbol="g" transformationTypeEnumId="TtGradient" resultVectorId="ArrayDerivatives_g"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_g" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArrayDerivatives_f"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_g" operandIndex="1" operandTypeEnumId="TotVariable" operandVectorId="ArrayDerivatives_x"/>
+    <moqui.math.Vector vectorId="ArrayDerivatives_p" symbol="p" dimension="2"/>
+    <moqui.math.Transformation transformationId="ArrayDerivatives_p" symbol="p" transformationTypeEnumId="TtFunctionValue" resultVectorId="ArrayDerivatives_p"/>
+    <moqui.math.Transformation transformationId="ArrayDerivatives_p_Op_0" parentTransformationId="ArrayDerivatives_p" transformationTypeEnumId="TtGradient"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_p_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArrayDerivatives_f"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_p_Op_0" operandIndex="1" operandTypeEnumId="TotVariable" operandVectorId="ArrayDerivatives_x"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_p" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArrayDerivatives_p_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_p" operandIndex="1" operandTypeEnumId="TotVariable" operandVectorId="ArrayDerivatives_x"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_p" operandIndex="2" operandTypeEnumId="TotArgument" operandVectorId="ArrayDerivatives_v"/>
+    <moqui.math.Vector vectorId="ArrayDerivatives_J" symbol="J" dimension="2"/>
+    <moqui.math.Transformation transformationId="ArrayDerivatives_J" symbol="J" transformationTypeEnumId="TtJacobian" resultVectorId="ArrayDerivatives_J"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_J" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArrayDerivatives_f"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_J" operandIndex="1" operandTypeEnumId="TotVariable" operandVectorId="ArrayDerivatives_x"/>
+    <moqui.math.Matrix matrixId="ArrayDerivatives_H" symbol="H" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Transformation transformationId="ArrayDerivatives_H" symbol="H" transformationTypeEnumId="TtHessian" resultMatrixId="ArrayDerivatives_H"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_H" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArrayDerivatives_f"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_H" operandIndex="1" operandTypeEnumId="TotVariable" operandVectorId="ArrayDerivatives_x"/>
+    <moqui.math.ParameterDef parameterDefId="ArrayDerivatives_a" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="a" parameterName="a"/>
+    <moqui.math.Parameter parameterId="ArrayDerivatives_a" parameterDefId="ArrayDerivatives_a" parameterAlias="a"/>
+    <moqui.math.Transformation transformationId="ArrayDerivatives_a" symbol="a" transformationTypeEnumId="TtJvp" resultParameterId="ArrayDerivatives_a"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_a" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArrayDerivatives_f"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_a" operandIndex="1" operandTypeEnumId="TotVariable" operandVectorId="ArrayDerivatives_x"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_a" operandIndex="2" operandTypeEnumId="TotArgument" operandVectorId="ArrayDerivatives_v"/>
+    <moqui.math.Vector vectorId="ArrayDerivatives_b" symbol="b" dimension="2"/>
+    <moqui.math.Transformation transformationId="ArrayDerivatives_b" symbol="b" transformationTypeEnumId="TtVjp" resultVectorId="ArrayDerivatives_b"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_b" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArrayDerivatives_f"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_b" operandIndex="1" operandTypeEnumId="TotVariable" operandVectorId="ArrayDerivatives_x"/>
+    <moqui.math.TransformationOperand transformationId="ArrayDerivatives_b" operandIndex="2" operandTypeEnumId="TotArgument" operandParameterId="ArrayDerivatives_w"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_1" mathModelDefId="ArrayDerivatives" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="ArrayDerivatives_x"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_2" mathModelDefId="ArrayDerivatives" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="ArrayDerivatives_v"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_3" mathModelDefId="ArrayDerivatives" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="ArrayDerivatives_f"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_4" mathModelDefId="ArrayDerivatives" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="ArrayDerivatives_g"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_5" mathModelDefId="ArrayDerivatives" sequenceNum="5" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="ArrayDerivatives_g"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_6" mathModelDefId="ArrayDerivatives" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="ArrayDerivatives_p"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_7" mathModelDefId="ArrayDerivatives" sequenceNum="7" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="ArrayDerivatives_p"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_8" mathModelDefId="ArrayDerivatives" sequenceNum="8" dataTypeEnumId="MmdtTransformation" transformationId="ArrayDerivatives_J"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_9" mathModelDefId="ArrayDerivatives" sequenceNum="9" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="ArrayDerivatives_J"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_10" mathModelDefId="ArrayDerivatives" sequenceNum="10" dataTypeEnumId="MmdtTransformation" transformationId="ArrayDerivatives_H"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_11" mathModelDefId="ArrayDerivatives" sequenceNum="11" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="ArrayDerivatives_H"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_12" mathModelDefId="ArrayDerivatives" sequenceNum="12" dataTypeEnumId="MmdtTransformation" transformationId="ArrayDerivatives_a"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_13" mathModelDefId="ArrayDerivatives" sequenceNum="13" dataTypeEnumId="MmdtTransformation" transformationId="ArrayDerivatives_b"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_14" mathModelDefId="ArrayDerivatives" sequenceNum="14" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="ArrayDerivatives_b"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_15" mathModelDefId="ArrayDerivatives" sequenceNum="15" dataTypeEnumId="MmdtParameter" parameterId="ArrayDerivatives_w"/>
+    <moqui.math.MathModelData mathModelDataId="ArrayDerivatives_DefData_16" mathModelDefId="ArrayDerivatives" sequenceNum="16" dataTypeEnumId="MmdtParameter" parameterId="ArrayDerivatives_a"/>
+    <moqui.math.MathModel mathModelId="array_derivatives" mathModelDefId="ArrayDerivatives"/>
+</entity-facade-xml>

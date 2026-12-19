@@ -1112,6 +1112,8 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtTimeDerivative" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Time Derivative ∂/∂t"/>
     <moqui.basic.Enumeration enumId="TtDivergence" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Divergence ∇·"/>
     <moqui.basic.Enumeration enumId="TtLaplacian" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Laplacian ∇²"/>
+    <moqui.basic.Enumeration enumId="TtJvp" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Jacobian-vector product J_f(x) v"/>
+    <moqui.basic.Enumeration enumId="TtVjp" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Vector-Jacobian product J_f(x)ᵀ w"/>
     <moqui.basic.Enumeration enumId="TtCurl" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Curl ∇×"/>
 
     <!-- Element-wise trigonometric functions: cos and sin appear in closed forms (the damped

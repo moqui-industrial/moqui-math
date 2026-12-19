@@ -486,8 +486,9 @@ impl<'a> ModelView<'a> {
                     &sym.record,
                 ));
             }
-            for (k, m) in members.iter().enumerate() {
-                if members[..k].contains(m) {
+            let mut seen = HashSet::new();
+            for m in members {
+                if !seen.insert(m) {
                     return Err(MathError::coded(
                         "E006",
                         text!("${set}: ${member} repeated", set = name, member = m),
@@ -1060,13 +1061,13 @@ impl<'a> ModelView<'a> {
         d
     }
 
-    /// The function of a `TtFunctionValue` with variables or of a `TtDerivative`, the integrand of a `TtIntegral`: it
+    /// The function of a `TtFunctionValue` with variables or of a derivative, the integrand of a `TtIntegral`: it
     /// is computed with other values of its variables than those around it, so never before that transformation
     /// (Language.md 8.11, 8.12).
     fn function_under(&self, id: &str) -> Option<String> {
         let ty = self.transformation(id)?.get("transformationTypeEnumId")?;
         let ops = self.operands(id);
-        if !matches!(ty.as_str(), "TtFunctionValue" | "TtDerivative" | "TtIntegral")
+        if !(matches!(ty.as_str(), "TtFunctionValue" | "TtDerivative" | "TtIntegral") || crate::gradient::TYPES.contains(&ty.as_str()))
             || ops.iter().all(|o| o.role != "TotVariable")
         {
             return None;

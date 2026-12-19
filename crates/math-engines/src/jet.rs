@@ -317,7 +317,7 @@ pub(crate) fn derivative<T: Elem>(
             },
         }
     };
-    let seed = |x: &T, at: &[bool]| {
+    let seed = |_: usize, x: &T, at: &[bool]| {
         let mut c = spread(x);
         // x + step δ along its own direction
         let direction = records
@@ -346,6 +346,66 @@ pub(crate) fn derivative<T: Elem>(
     })
 }
 
+/// The derivative of `function` along each of `directions` of `variable`, one after the other: each is a direction of
+/// its own, of order 1, beside those the numbers of the walk already have.
+pub(crate) fn along<T: Elem>(
+    walk: &mut Eval<'_, '_, T>,
+    id: &str,
+    function: &OperandRef,
+    variable: &OperandRef,
+    directions: &[Vec<T>],
+    to: impl Fn(&T) -> Jet,
+    from: impl Fn(&Jet) -> T,
+) -> Result<Tens<T>, MathError> {
+    let mut outer: Rc<[usize]> = Rc::new([]);
+    let mut note = |t: &[T]| {
+        if let Some(j) = t.iter().map(&to).find(|j| !j.degrees.is_empty()) {
+            outer = j.degrees;
+        }
+    };
+    walk.overrides.values().for_each(|t| note(&t.data));
+    directions.iter().for_each(|d| note(d));
+    note(&walk.operand(variable)?.data);
+    let inner = vec![1; directions.len()];
+    let degrees: Rc<[usize]> = outer.iter().chain(&inner).copied().collect();
+    let order: usize = degrees.iter().sum();
+    if order > MAX_ORDER {
+        return Err(MathError::coded("E013", too_high(id, order), id));
+    }
+    let limit = walk.view.derivative_coefficients;
+    if size(&degrees) > limit {
+        return Err(MathError::coded("E013", too_wide(id, size(&degrees), limit), id));
+    }
+    let n = size(&inner);
+    // the coefficients of `x`, from the place `at` of the new directions
+    let put = |c: &mut [f64], x: &T, at: usize| {
+        for (k, v) in to(x).c.iter().enumerate() {
+            c[k * n + at] += v;
+        }
+    };
+    let jet = |c: Vec<f64>| match c[1..].iter().all(|v| *v == 0.0) {
+        true => Jet::constant(c[0]),
+        false => Jet { degrees: degrees.clone(), c },
+    };
+    let lift = |x: &T| {
+        let mut c = vec![0.0; size(&degrees)];
+        put(&mut c, x, 0);
+        jet(c)
+    };
+    let seed = |i: usize, x: &T, _: &[bool]| {
+        let mut c = vec![0.0; size(&degrees)];
+        put(&mut c, x, 0);
+        for (d, v) in directions.iter().enumerate() {
+            put(&mut c, &v[i], size(&inner[d + 1..]));
+        }
+        jet(c)
+    };
+    walk.in_numbers(id, function, std::slice::from_ref(variable), lift, seed)?.each(|x| {
+        let c = (0..size(&outer)).map(|k| x.coefficient(k * n + n - 1));
+        from(&Jet { degrees: outer.clone(), c: c.collect() })
+    })
+}
+
 fn too_high(id: &str, order: usize) -> Text {
     crate::text!(
         "Transformation ${id} (TtDerivative): a derivative of order ${order}, above ${limit}, the derivatives that the engine takes by itself included",
@@ -371,6 +431,16 @@ impl Elem for Jet {
 
     fn parts(&self) -> Vec<f64> {
         self.c.clone()
+    }
+
+    fn along(
+        walk: &mut Eval<'_, '_, Self>,
+        id: &str,
+        function: &OperandRef,
+        variable: &OperandRef,
+        directions: &[Vec<Self>],
+    ) -> Result<Tens<Self>, MathError> {
+        along(walk, id, function, variable, directions, Jet::clone, Jet::clone)
     }
 
     fn derivative(

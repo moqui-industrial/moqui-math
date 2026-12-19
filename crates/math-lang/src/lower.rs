@@ -2056,6 +2056,10 @@ impl<'a> Lowerer<'a> {
     fn of_scalars(&self, variables: &[String], e: &ExprAst) -> bool {
         let mut names = variables.to_vec();
         idents_of(e, &mut names);
+        // a derivative with respect to an array is not the one of each element apart
+        if names.iter().any(|n| is_array_derivative(n)) {
+            return false;
+        }
         names.iter().all(|n| match self.d().syms.get(&self.subst(n)) {
             Some(s) if matches!(s.kind, Kind::Function) => s.of_scalars,
             Some(s) => s.shape.is_empty(),
@@ -2095,9 +2099,12 @@ impl<'a> Lowerer<'a> {
         let args = data_args.iter().map(|a| &a.value);
         if callee == "TtFunctionValue" {
             let derivative = &data_args.first()?.value;
-            let ExprAst::Call { data_args: of, .. } = derivative else { return None };
+            let ExprAst::Call { callee: ty, data_args: of, .. } = derivative else { return None };
             let ExprAst::Ident { name, .. } = &of.first()?.value else { return None };
-            let (name, f) = self.function_of(name, None)?;
+            let (name, mut f) = self.function_of(name, None)?;
+            if is_array_derivative(ty) {
+                (f.shape, f.of_scalars) = (self.shape_of(derivative), false);
+            }
             return Some((name, f, Some(derivative), args.skip(1).collect()));
         }
         let (name, f) = self.function_of(callee, subscript.as_deref())?;
@@ -2185,6 +2192,68 @@ impl<'a> Lowerer<'a> {
             args.push((if i == 0 { "TotSingle" } else { "TotVariable" }, Arg::Fixed(v)));
         }
         self.op(id, parent, "TtDerivative", args)
+    }
+
+    /// `TtGradient(f, x)`, `TtJvp(f, x, v)`, … (Language.md 8.11, M8).
+    fn array_derivative(&mut self, e: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let ExprAst::Call { callee, data_args, .. } = e else { unreachable!() };
+        let (name, ty) = crate::derivative::OF_ARRAYS
+            .iter()
+            .find(|(_, t, ..)| t == callee)
+            .map(|(n, t, ..)| (*n, *t))
+            .unwrap_or_default();
+        let function = match &data_args[0].value {
+            ExprAst::Ident { name, .. } => self.function_of(name, None).map(|(_, f)| f),
+            _ => None,
+        };
+        let variable = match &data_args[1].value {
+            ExprAst::Ident { name, .. } => self.ident(name),
+            _ => None,
+        };
+        let (Some(f), Some(x)) = (function, variable) else {
+            let missing = data_args[..2].iter().map(|a| print_expr(&a.value)).collect::<Vec<_>>().join(", ");
+            self.error(codes::UNDECLARED_SYMBOL, format!("undeclared symbol `{missing}`"));
+            return (Val::lit(0.0), None);
+        };
+        if matches!(ty, "TtGradient" | "TtHessian") && !f.shape.is_empty() {
+            self.error(
+                codes::SHAPE_MISMATCH,
+                text!(
+                    "`${operation}` takes a function whose value is a scalar: `${function}` is in ${given}; `jacobian` takes any",
+                    operation = name,
+                    function = print_expr(&data_args[0].value),
+                    given = shape_text(&f.shape)
+                ),
+            );
+            return (Val::lit(0.0), None);
+        }
+        let wanted = match ty {
+            "TtJvp" => Some(x.shape.clone()),
+            "TtVjp" => Some(f.shape.clone()),
+            _ => None,
+        };
+        let given = data_args.get(2).map(|a| self.shape_of(&a.value));
+        if let (Some(wanted), Some(given)) = (wanted, given)
+            && wanted != given
+        {
+            self.error(
+                codes::SHAPE_MISMATCH,
+                text!(
+                    "`${argument}` of `${operation}` is in ${given}, not in ${wanted}",
+                    argument = print_expr(&data_args[2].value),
+                    operation = name,
+                    given = shape_text(&given),
+                    wanted = shape_text(&wanted)
+                ),
+            );
+            return (Val::lit(0.0), None);
+        }
+        let shape = self.shape_of(e);
+        let mut args = vec![("TotSingle", Arg::Fixed(self.sym_val(&f, Vec::new()))), ("TotVariable", Arg::Fixed(x))];
+        args.extend(data_args.get(2).map(|a| ("TotArgument", Arg::Expr(&a.value))));
+        let mark = self.out.len();
+        let vals = self.operand_values(id, args);
+        self.finish_op(mark, id, parent, ty, vals, shape)
     }
 
     /// `∫_a^b e dx; tol = …` (Language.md 8.12): integrand, variable, lower and upper limit, then the options.
@@ -3781,6 +3850,7 @@ impl<'a> Lowerer<'a> {
             }
             "integral" if data_args.len() == 4 => return self.integral(data_args, role_args, id, parent),
             "TtDerivative" => return self.derivative(data_args, id, parent),
+            ty if is_array_derivative(ty) => return self.array_derivative(e, id, parent),
             "cat" => return self.cat(data_args, role_args, id, parent),
             // `split` gives several results: only `a b ≔ split(…)` (Language.md 8.4, 2-bis d)
             "split" => {
@@ -6069,6 +6139,17 @@ impl<'a> Lowerer<'a> {
             && callee == "TtDerivative"
         {
             return data_args.first().map(|f| self.shape_of(&f.value)).unwrap_or_default();
+        }
+        if let ExprAst::Call { callee, data_args, .. } = e
+            && is_array_derivative(callee)
+        {
+            let of = |k: usize| data_args.get(k).map(|a| self.shape_of(&a.value)).unwrap_or_default();
+            return match callee.as_str() {
+                "TtGradient" | "TtVjp" => of(1),
+                "TtJvp" => of(0),
+                "TtJacobian" => [of(0), of(1)].concat(),
+                _ => [of(1), of(1)].concat(),
+            };
         }
         if matches!(e, ExprAst::Call { callee, .. } if callee == "integral") {
             return Vec::new();
@@ -9126,6 +9207,10 @@ pub fn print_expr(e: &ExprAst) -> String {
                     return format!("∂{}{f}/{below}", crate::derivative::superscript(variables.len()));
                 }
                 ("TtTimeDerivative", [x]) => return format!("∂{x}/∂t"),
+                (ty, names) if is_array_derivative(ty) => {
+                    let name = crate::derivative::OF_ARRAYS.iter().find(|(_, t, ..)| *t == ty).map(|(n, ..)| *n);
+                    return format!("{}({})", name.unwrap_or(ty), names.join(", "));
+                }
                 ("TtFunctionValue", [f, args @ ..]) => return format!("({f})({})", args.join(", ")),
                 ("integral", [e, x, a, b]) => {
                     let limit = |s: &str| match s.chars().count() {
@@ -9194,6 +9279,11 @@ pub fn print_expr(e: &ExprAst) -> String {
 }
 
 /// `3`, `2×3`, `1` for a scalar.
+/// Whether `ty` is a derivative with respect to an array (Language.md 8.11, M8).
+fn is_array_derivative(ty: &str) -> bool {
+    crate::derivative::OF_ARRAYS.iter().any(|(_, t, ..)| *t == ty)
+}
+
 fn shape_text(shape: &[Dim]) -> String {
     match shape {
         [] => "ℝ".to_string(),

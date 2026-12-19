@@ -176,7 +176,6 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         | "TtRotaryEmbedding"
         | "TtSvdTruncated"
         | "TtTensorDecomp"
-        | "TtGradient"
         | "TtDivergence"
         | "TtLaplacian"
         | "TtLinearMap"
@@ -213,7 +212,10 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtCumulative" => (&[SINGLE, &["TotDuration"], &["TotDemand"], &["TotCapacity"]], &[]),
         "TtAllDifferent" => (&[SINGLE], &[]),
         "TtDisjunctive" => (&[SINGLE, &["TotDuration"]], &[]),
-        "TtDerivative" => (&[SINGLE, VARIABLE], &[]),
+        "TtDerivative" | "TtJacobian" | "TtHessian" => (&[SINGLE, VARIABLE], &[]),
+        // `∇u` of the unknown of an equation has no variable (Language.md 8.8)
+        "TtGradient" => (&[SINGLE], &[VARIABLE, PARAMETER]),
+        "TtJvp" | "TtVjp" => (&[SINGLE, VARIABLE, &["TotArgument"]], &[]),
         "TtFunctionValue" => (&[SINGLE], &[VARIABLE, &["TotArgument"]]),
         "TtIntegral" => (
             &[SINGLE, &["TotVariable"], &["TotLowerLimit"], &["TotUpperLimit"]],

@@ -1,0 +1,11 @@
+% derivatives with respect to an array (Language.md 8.11, M8): the shapes
+definition Shapes : LinearAlgebra, Analysis
+  let x ∈ ℝ^3
+  let w ∈ ℝ^2
+  f(x) ≔ sum(x ⊙ x)
+  h(x) ≔ 2 x
+  a ≔ gradient(h, x)
+  b ≔ hessian(h, x)
+  g ≔ jvp(h, x, w)
+  i ≔ vjp(h, x, w)
+  l ≔ ∇f(w)

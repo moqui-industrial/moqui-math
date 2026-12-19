@@ -1,0 +1,16 @@
+% derivatives with respect to an array (Language.md 8.11, M8): the names
+definition Wrong : LinearAlgebra, Analysis
+  let x, y ∈ ℝ^3
+  let t ∈ ℝ
+  f(x) ≔ sum(x ⊙ x)
+  k(x, t) ≔ t sum(x)
+  c ≔ gradient(f, y)
+  d ≔ gradient(x, x)
+  e ≔ gradient(f)
+  j ≔ ∇k
+  m ≔ jacobian(f(x), x)
+
+definition Opaque : LinearAlgebra, Analysis
+  let x ∈ ℝ^3
+  f : ℝ^3 → ℝ implemented by "f.onnx" (Onnx)
+  g ≔ gradient(f, x)

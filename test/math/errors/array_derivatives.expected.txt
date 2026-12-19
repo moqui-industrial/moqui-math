@@ -1,0 +1,6 @@
+M033 7:7 `y` is not a variable of `f(x)`
+M033 8:7 `gradient`: `x` is not a declared function
+M033 9:7 `gradient` is written `gradient(f, x)`, with the names of a function and of its variable
+M033 10:7 `∇k` is for a function of one variable: write `gradient(k, x)`
+M033 11:7 `jacobian` is written `jacobian(f, x)`, with the names of a function and of its variable
+M033 16:7 `f` is implemented by a content: it has no rule to derive

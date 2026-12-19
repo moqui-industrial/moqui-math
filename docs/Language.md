@@ -1438,12 +1438,34 @@ any other symbol of the definition; a variable keeps its meaning of symbol outsi
   and no finite difference is taken. Where an operation has no derivative at the point, its value is the one of
   `docs/Providers.md` (0 for `|x|` at 0, and for a step).
 
+**Derivatives with respect to an array** (M8). With x ∈ ℝ^n a variable of `f`, of any shape or a scalar:
+
+| Written | Type | Value | Shape |
+| --- | --- | --- | --- |
+| `gradient(f, x)`, `∇f` | `TtGradient` | ∂f/∂xᵢ, f a scalar | that of x |
+| `jacobian(f, x)` | `TtJacobian` | Jᵢⱼ = ∂fᵢ/∂xⱼ | the axes of f, then those of x |
+| `hessian(f, x)` | `TtHessian` | Hᵢⱼ = ∂²f/∂xᵢ∂xⱼ, f a scalar | the axes of x twice |
+| `jvp(f, x, v)` | `TtJvp` | J v, v of the shape of x | that of f |
+| `vjp(f, x, w)` | `TtVjp` | Jᵀ w, w of the shape of f | that of x |
+
+- They are at the variables themselves, as `df/dx`; at another point they need a name: `G(x) ≔ gradient(f, x)`, then `G(p)`.
+  `∇f` is for a function of one variable, and `∇f(p)` is its gradient at p. `∇u` of the unknown of an equation stays the
+  operator of 8.8.
+- The other variables of `f` are held. The first two arguments are names: a declared function and one of its variables (`M033`).
+  A declared function with one of these names takes its place.
+- The order of derivation is 1, and 2 for `hessian`; it counts as above when functions derive each other.
+- A `jvp`, a `gradient` or a `vjp` costs about as much as f whatever n is; a `jacobian` or a `hessian` as much again for each
+  element of x (`docs/Providers.md`, Functions and their derivatives). `J v` and `Jᵀ w` never make J.
+
 **Records.**
 - A function is its rule, a `Transformation` with a `TotFormalVariable` per variable (8.4).
 - The value of a function is a `TtFunctionValue`: `TotSingle` the function's transformation, then for each variable, in
   order, `TotVariable` the variable's record and `TotArgument` its value.
 - A derivative is a `TtDerivative`: `TotSingle` the function's transformation, then a `TotVariable` per order of
   derivation (`∂²g/∂x∂y` has two, `x` then `y`). At a point it is the `TotSingle` of a `TtFunctionValue`.
+- `TtGradient`, `TtJacobian`, `TtHessian`, `TtJvp` and `TtVjp` of a function: `TotSingle` the function's transformation,
+  `TotVariable` the variable, and for the last two `TotArgument` the array v or w. At a point each is the `TotSingle` of a
+  `TtFunctionValue`, as a derivative is.
 - `f(x, y)` with its own variables adds no record: the operand is the function's transformation.
 - `b ≔ s`, a right side that is a name or a number alone, is a `TtFunctionValue` with that operand as `TotSingle` and no
   variable.
@@ -1576,7 +1598,7 @@ operation not in the table is checked by its engine only.
 | `TtTensorTan`, `TtTensorSinh`, `TtTensorCosh`, `TtTensorAcos`, `TtTensorAsin`, `TtTensorAtan`, `TtTensorAcosh`, `TtTensorAsinh`, `TtTensorAtanh`, `TtTensorErf`, `TtTensorExpm1`, `TtTensorLog1p`, `TtTensorLog2`, `TtTensorLog10`, `TtTensorCeil`, `TtTensorFloor`, `TtTensorTrunc`, `TtTensorRound`, `TtTensorSign`, `TtTensorReciprocal`, `TtTensorRsqrt` | `TotSingle` | — |
 | `TtTensorClamp`, `TtTensorHardTanh`, `TtTensorElu`, `TtTensorLeakyReLu` | `TotSingle` | `TotParameter` |
 | `TtTensorAtan2`, `TtTensorFmod`, `TtTensorRemainder`, `TtTensorMaximum`, `TtTensorMinimum` | `TotLeft…`, `TotRight…` | — |
-| `TtTensorSum`, `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtPositionalEncoding`, `TtRotaryEmbedding`, `TtSvdTruncated`, `TtTensorDecomp`, `TtGradient`, `TtDivergence`, `TtLaplacian`, `TtLinearMap`, `TtOpaqueFunction`, `TtGaussianBlur`, `TtSobel` | `TotSingle` | `TotParameter` |
+| `TtTensorSum`, `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtPositionalEncoding`, `TtRotaryEmbedding`, `TtSvdTruncated`, `TtTensorDecomp`, `TtDivergence`, `TtLaplacian`, `TtLinearMap`, `TtOpaqueFunction`, `TtGaussianBlur`, `TtSobel` | `TotSingle` | `TotParameter` |
 | `TtTensorElement` | `TotSingle`, `TotIndex` | — |
 | `TtTupleSum`, `TtTupleSelect` | `TotSingle`, `TotIndex`, `TotParameter` (`TupleAxis`, one or more) | — |
 | `TtTensorMax`, `TtTensorMin` | `TotSingle` (one or more) | — |
@@ -1609,6 +1631,9 @@ operation not in the table is checked by its engine only.
 | `TtDisjunctive` | `TotSingle`, `TotDuration` | — |
 | `TtIntegral` | `TotSingle`, `TotVariable`, `TotLowerLimit`, `TotUpperLimit` | `TotParameter` |
 | `TtDerivative` | `TotSingle`, `TotVariable` (one per order) | — |
+| `TtGradient` | `TotSingle` | `TotVariable`, none for the unknown of an equation; `TotParameter` |
+| `TtJacobian`, `TtHessian` | `TotSingle`, `TotVariable` | — |
+| `TtJvp`, `TtVjp` | `TotSingle`, `TotVariable`, `TotArgument` | — |
 | `TtFunctionValue` | `TotSingle` | `TotVariable`, `TotArgument` (one of each per variable, in order) |
 
 The DAG of `E012` has an edge from a transformation to each one it reads: an operand that is a `Transformation`, or a

@@ -1,7 +1,8 @@
 //! Functions and their derivatives (Language.md 8.11): what `df/dx`, `f'(x)`, `∂²g/∂x∂y` and `ẋ(0)` mean depends on
 //! what is declared, so the parser leaves them as it reads them (a quotient, a call of `f'`, a call of `partial`) and
 //! [`resolve`], after it, puts in their place `TtDerivative(f, x, …)`, the derivative at the function's own variables,
-//! and `TtFunctionValue(TtDerivative(f, x), a)`, the derivative at a point.
+//! and `TtFunctionValue(TtDerivative(f, x), a)`, the derivative at a point. The same for the derivatives with respect to
+//! an array: `gradient(f, x)` and `∇f` are `TtGradient(f, x)`, `jvp(f, x, v)` is `TtJvp(f, x, v)`.
 
 use crate::ast::*;
 use crate::diag::{Diagnostic, Span, Text, codes, text};
@@ -20,6 +21,15 @@ struct Function {
 }
 
 use math_ir::MAX_DERIVATIVE_ORDER as MAX_ORDER;
+
+/// The derivatives with respect to an array: the name, the operation, its order, whether an array follows the variable.
+pub(crate) const OF_ARRAYS: [(&str, &str, usize, bool); 5] = [
+    ("gradient", "TtGradient", 1, false),
+    ("jacobian", "TtJacobian", 1, false),
+    ("hessian", "TtHessian", 2, false),
+    ("jvp", "TtJvp", 1, true),
+    ("vjp", "TtVjp", 1, true),
+];
 
 struct Pass<'a> {
     file: &'a str,
@@ -226,6 +236,11 @@ impl Pass<'_> {
                 let args: Vec<ExprAst> = data_args.iter().map(|a| a.value.clone()).collect();
                 self.call(&name, args, *span)
             }
+            ExprAst::Unary {
+                op: UnOp::Nabla,
+                expr,
+                span,
+            } => self.nabla(expr, *span),
             _ => None,
         };
         if let Some(new) = new {
@@ -277,7 +292,11 @@ impl Pass<'_> {
                 ..
             } => {
                 let name = match (callee.as_str(), subscript, data_args.first().map(|a| &a.value)) {
-                    ("TtDerivative", _, Some(ExprAst::Ident { name, .. })) => name.clone(),
+                    (ty, _, Some(ExprAst::Ident { name, .. }))
+                        if ty == "TtDerivative" || OF_ARRAYS.iter().any(|(_, t, ..)| *t == ty) =>
+                    {
+                        name.clone()
+                    }
                     (_, Some(s), _) => format!("{callee}_{s}"),
                     _ => callee.clone(),
                 };
@@ -373,8 +392,76 @@ impl Pass<'_> {
                 _ => None,
             },
             "partial" => self.partial(args, span),
-            _ => None,
+            _ => {
+                let of = OF_ARRAYS.iter().find(|(n, ..)| *n == name)?;
+                self.of_array(*of, args, span)
+            }
         }
+    }
+
+    /// `gradient(f, x)`, `jvp(f, x, v)`, …
+    fn of_array(
+        &mut self,
+        (name, ty, order, array): (&str, &str, usize, bool),
+        args: Vec<ExprAst>,
+        span: Span,
+    ) -> Option<ExprAst> {
+        let form = if array { format!("{name}(f, x, v)") } else { format!("{name}(f, x)") };
+        let names = match &args[..] {
+            [ExprAst::Ident { name: f, .. }, ExprAst::Ident { name: x, .. }, rest @ ..]
+                if rest.len() == usize::from(array) =>
+            {
+                Some((f.clone(), x.clone()))
+            }
+            _ => None,
+        };
+        let Some((f, x)) = names else {
+            let msg = text!("`${operation}` is written `${form}`, with the names of a function and of its variable", operation = name, form);
+            self.error(span, msg);
+            return None;
+        };
+        let Some(function) = self.functions.get(&f).cloned() else {
+            let msg = text!("`${operation}`: `${function}` is not a declared function", operation = name, function = f);
+            self.error(span, msg);
+            return None;
+        };
+        self.derivative(&f, vec![x; order], span)?;
+        self.order = self.order.max(function.order + order);
+        Some(call_of(ty, args, span))
+    }
+
+    /// `∇f`, `∇f(x)` and `∇f(p)` of a function of one variable; of anything else the operator of an equation.
+    fn nabla(&mut self, of: &ExprAst, span: Span) -> Option<ExprAst> {
+        let (name, at) = match of {
+            ExprAst::Ident { name, .. } => (name.clone(), None),
+            ExprAst::Call {
+                callee,
+                subscript: None,
+                data_args,
+                role_args,
+                ..
+            } if role_args.is_empty() => (callee.clone(), Some(data_args)),
+            _ => return None,
+        };
+        let function = self.functions.get(&name)?.clone();
+        let [own] = function.variables.as_slice() else {
+            let msg = text!(
+                "`∇${function}` is for a function of one variable: write `gradient(${function}, ${variable})`",
+                function = name,
+                variable = function.variables.first().map_or("x", String::as_str)
+            );
+            self.error(span, msg);
+            return None;
+        };
+        let ident = |name: &String| ExprAst::Ident { name: name.clone(), span };
+        let gradient = self.of_array(OF_ARRAYS[0], vec![ident(&name), ident(own)], span)?;
+        Some(match at {
+            Some(args) if !matches!(&args[..], [a] if matches!(&a.value, ExprAst::Ident { name, .. } if name == own)) => {
+                let args = args.iter().map(|a| a.value.clone()).collect();
+                call_of("TtFunctionValue", [vec![gradient], args].concat(), span)
+            }
+            _ => gradient,
+        })
     }
 
     /// Whether `f` is given as many arguments as it has variables.

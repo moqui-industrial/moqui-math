@@ -3,6 +3,7 @@
 //! directional derivative (exact gradients for argmin, `J v` for diffsol), [`Jet`] those of any order, [`Quad`] keeps a polynomial of degree
 //! at most 2 in the unknowns (the conic form for Clarabel, the linear constraints for Pumpkin).
 
+use crate::gradient::backward_walks;
 use crate::jet::{self, Jet};
 use crate::model::{ModelView, Operand, OperandRef};
 use crate::quadrature::{self, Tolerance};
@@ -210,6 +211,51 @@ pub trait Elem: Clone + std::fmt::Debug {
         })
     }
 
+    /// The derivative of `function` along each of `directions` of `variable`, one after the other (Language.md 8.11, M8).
+    /// An algebra without derivatives takes one that holds no unknown, as above.
+    fn along(
+        walk: &mut Eval<'_, '_, Self>,
+        id: &str,
+        function: &OperandRef,
+        variable: &OperandRef,
+        directions: &[Vec<Self>],
+    ) -> Result<Tens<Self>, MathError> {
+        let mut reads = walk.reads_of(function);
+        reads.insert(record_of(variable, id)?);
+        let unknown = || text!("Transformation ${id} (TtDerivative): this engine does not derive a function of the unknowns", id);
+        let mut numbers = walk.in_f64(&reads, unknown)?;
+        let known = |d: &Vec<Self>| d.iter().map(Self::as_constant).collect::<Option<Vec<f64>>>();
+        let directions: Option<Vec<Vec<f64>>> = directions.iter().map(known).collect();
+        let directions = directions.ok_or_else(|| MathError::coded("E013", unknown(), id))?;
+        let value = f64::along(&mut numbers, id, function, variable, &directions)?;
+        Ok(Tens {
+            shape: value.shape,
+            data: value.data.into_iter().map(Self::constant).collect(),
+        })
+    }
+
+    /// The shape of the function's value and the derivatives of its sum, weighted by `w`, with respect to each element of
+    /// `variable`, in one walk read backward; `None` where this algebra or this function takes forward walks.
+    fn backward(
+        _walk: &mut Eval<'_, '_, Self>,
+        _id: &str,
+        _function: &OperandRef,
+        _variable: &OperandRef,
+        _w: Option<&Tens<Self>>,
+    ) -> Result<Option<(Vec<usize>, Vec<Self>)>, MathError> {
+        Ok(None)
+    }
+
+    /// The same for the second derivatives, by rows: one walk for each element of `variable`.
+    fn backward_twice(
+        _walk: &mut Eval<'_, '_, Self>,
+        _id: &str,
+        _function: &OperandRef,
+        _variable: &OperandRef,
+    ) -> Result<Option<(Vec<usize>, Vec<Self>)>, MathError> {
+        Ok(None)
+    }
+
     /// The integral `id` (Language.md 8.12). An algebra without values takes one that holds no unknown: a number.
     fn integral(walk: &mut Eval<'_, '_, Self>, id: &str, ops: &[OperandRef]) -> Result<Tens<Self>, MathError> {
         let reads = walk.view.reads(id);
@@ -397,11 +443,11 @@ impl Elem for f64 {
                     function,
                     variables,
                     |v| Dual { v: *v, d: 0.0 },
-                    |v, _| Dual { v: *v, d: 1.0 },
+                    |_, v, _| Dual { v: *v, d: 1.0 },
                 )?
                 .each(|x| x.d),
             [_, _] => {
-                let seed = |v: &f64, at: &[bool]| HyperDual {
+                let seed = |_: usize, v: &f64, at: &[bool]| HyperDual {
                     v: *v,
                     a: f64::from(at[0]),
                     b: f64::from(at[1]),
@@ -412,6 +458,57 @@ impl Elem for f64 {
             }
             _ => jet::derivative(walk, id, function, variables, |v| Jet::constant(*v), |j| j.coefficient(0)),
         }
+    }
+
+    fn along(
+        walk: &mut Eval<'_, '_, Self>,
+        id: &str,
+        function: &OperandRef,
+        variable: &OperandRef,
+        directions: &[Vec<Self>],
+    ) -> Result<Tens<Self>, MathError> {
+        let of = std::slice::from_ref(variable);
+        match directions {
+            [a] => walk
+                .in_numbers(id, function, of, |v| Dual::constant(*v), |i, v, _| Dual { v: *v, d: a[i] })?
+                .each(|x| x.d),
+            [a, b] => walk
+                .in_numbers(id, function, of, |v| HyperDual::constant(*v), |i, v, _| HyperDual {
+                    v: *v,
+                    a: a[i],
+                    b: b[i],
+                    ab: 0.0,
+                })?
+                .each(|x| x.ab),
+            _ => jet::along(walk, id, function, variable, directions, |v| Jet::constant(*v), |j| j.coefficient(0)),
+        }
+    }
+
+    fn backward(
+        walk: &mut Eval<'_, '_, Self>,
+        id: &str,
+        function: &OperandRef,
+        variable: &OperandRef,
+        w: Option<&Tens<Self>>,
+    ) -> Result<Option<(Vec<usize>, Vec<Self>)>, MathError> {
+        let mut out = Vec::new();
+        let shape = backward_walks(walk, id, function, variable, w, 1, |_, _, v| v, |g: Vec<f64>| out = g)?;
+        Ok(shape.map(|s| (s, out)))
+    }
+
+    /// The gradient in dual numbers: what it has along eⱼ is the row j of the Hessian.
+    fn backward_twice(
+        walk: &mut Eval<'_, '_, Self>,
+        id: &str,
+        function: &OperandRef,
+        variable: &OperandRef,
+    ) -> Result<Option<(Vec<usize>, Vec<Self>)>, MathError> {
+        let mut out = Vec::new();
+        let n = walk.operand(variable)?.data.len();
+        let seed = |pass: usize, i: usize, v: f64| Dual { v, d: f64::from(i == pass) };
+        let each = |g: Vec<Dual>| out.extend(g.iter().map(|x| x.d));
+        let shape = backward_walks(walk, id, function, variable, None, n, seed, each)?;
+        Ok(shape.map(|s| (s, out)))
     }
 
     fn constant(v: f64) -> Self {
@@ -484,8 +581,34 @@ impl Elem for Dual {
             b: x.d,
             ab: 0.0,
         };
-        walk.in_numbers(id, function, variables, |x| along(x, 0.0), |x, _| along(x, 1.0))?
+        walk.in_numbers(id, function, variables, |x| along(x, 0.0), |_, x, _| along(x, 1.0))?
             .each(|x| Dual { v: x.a, d: x.ab })
+    }
+
+    fn along(
+        walk: &mut Eval<'_, '_, Self>,
+        id: &str,
+        function: &OperandRef,
+        variable: &OperandRef,
+        directions: &[Vec<Self>],
+    ) -> Result<Tens<Self>, MathError> {
+        let [along] = directions else {
+            let to = |x: &Dual| Jet::new(&[1], vec![x.v, x.d]);
+            let from = |j: &Jet| Dual {
+                v: j.coefficient(0),
+                d: j.coefficient(1),
+            };
+            return jet::along(walk, id, function, variable, directions, to, from);
+        };
+        let still = |x: &Dual| HyperDual { v: x.v, a: 0.0, b: x.d, ab: 0.0 };
+        let of = std::slice::from_ref(variable);
+        walk.in_numbers(id, function, of, still, |i, x, _| HyperDual {
+            v: x.v,
+            a: along[i].v,
+            b: x.d,
+            ab: along[i].d,
+        })?
+        .each(|x| Dual { v: x.a, d: x.ab })
     }
 
     fn constant(v: f64) -> Self {
@@ -591,6 +714,23 @@ impl Elem for HyperDual {
             ab: j.coefficient(3),
         };
         jet::derivative(walk, id, function, variables, to, from)
+    }
+
+    fn along(
+        walk: &mut Eval<'_, '_, Self>,
+        id: &str,
+        function: &OperandRef,
+        variable: &OperandRef,
+        directions: &[Vec<Self>],
+    ) -> Result<Tens<Self>, MathError> {
+        let to = |x: &HyperDual| Jet::new(&[1, 1], vec![x.v, x.b, x.a, x.ab]);
+        let from = |j: &Jet| HyperDual {
+            v: j.coefficient(0),
+            a: j.coefficient(2),
+            b: j.coefficient(1),
+            ab: j.coefficient(3),
+        };
+        jet::along(walk, id, function, variable, directions, to, from)
     }
 
     fn constant(v: f64) -> Self {
@@ -1723,6 +1863,11 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTupleSum",
     "TtFunctionValue",
     "TtDerivative",
+    "TtGradient",
+    "TtJacobian",
+    "TtHessian",
+    "TtJvp",
+    "TtVjp",
     "TtIntegral",
     "TtTensorSplit",
     // phase 3, 2-bis d: shape (Language.md 8.4)
@@ -1849,6 +1994,8 @@ pub struct Eval<'v, 'a, T: Elem> {
     pub linalg: Option<LinAlg>,
     /// Set by an engine that runs functions implemented by content (ONNX Runtime); without it they are `E013`.
     pub opaque: Option<Opaque<'v>>,
+    /// The most bytes the tape of a backward derivation takes (`max-tensor-bytes`).
+    pub max_bytes: usize,
     cache: HashMap<String, Tens<T>>,
     /// Of an integrand and its variable, the transformations to compute again at each point of the quadrature.
     dependents: HashMap<(String, String), Rc<[String]>>,
@@ -1862,6 +2009,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             stop: None,
             linalg: None,
             opaque: None,
+            max_bytes: 1 << 28,
             dependents: HashMap::new(),
             cache: HashMap::new(),
         }
@@ -2266,6 +2414,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtFunctionValue" => self.function_value(id, &need(single, "TotSingle")?, &ops),
             "TtIntegral" => T::integral(self, id, &ops),
             "TtDerivative" => T::derivative(self, id, &need(single, "TotSingle")?, &Self::variables(&ops)),
+            ty if crate::gradient::TYPES.contains(&ty) => self.array_derivative(id, ty, &ops),
             "TtTensorAdd" => binary(self, T::add),
             "TtTensorSub" => binary(self, T::sub),
             "TtTensorMul" => binary(self, T::mul),
@@ -4639,7 +4788,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
 
     fn in_f64(&self, reads: &HashSet<String>, unknown: impl Fn() -> Text) -> Result<Eval<'v, 'a, f64>, MathError> {
         let mut numbers: Eval<'v, 'a, f64> = Eval::new(self.view);
-        (numbers.stop, numbers.linalg) = (self.stop.clone(), self.linalg);
+        (numbers.stop, numbers.linalg, numbers.max_bytes) = (self.stop.clone(), self.linalg, self.max_bytes);
         for (r, v) in self.overrides.iter().filter(|(r, _)| reads.contains(*r)) {
             let v = v.to_f64().ok_or_else(|| MathError::coded("E013", unknown(), r))?;
             numbers.overrides.insert(r.clone(), Tens::from_f64(&v));
@@ -4808,21 +4957,21 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
     }
 
     /// The value of `function` in the numbers `U`: everything put in the place of a record goes through `lift`, and
-    /// the variables through `seed`, with their position.
+    /// the variables through `seed`, with the element and the orders that are of the variable.
     pub(crate) fn in_numbers<U: Elem>(
         &mut self,
         id: &str,
         function: &OperandRef,
         variables: &[OperandRef],
         lift: impl Fn(&T) -> U,
-        seed: impl Fn(&T, &[bool]) -> U,
+        seed: impl Fn(usize, &T, &[bool]) -> U,
     ) -> Result<Tens<U>, MathError> {
         let over = |t: &Tens<T>, f: &dyn Fn(&T) -> U| Tens {
             shape: t.shape.clone(),
             data: t.data.iter().map(f).collect(),
         };
         let mut walk: Eval<'v, 'a, U> = Eval::new(self.view);
-        (walk.stop, walk.linalg) = (self.stop.clone(), self.linalg);
+        (walk.stop, walk.linalg, walk.max_bytes) = (self.stop.clone(), self.linalg, self.max_bytes);
         walk.overrides = self
             .overrides
             .iter()
@@ -4833,7 +4982,13 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             let directions: Vec<bool> = records.iter().map(|x| x == r).collect();
             let value = self.operand(v)?;
             walk.overrides
-                .insert(r.clone(), over(&value, &|x| seed(x, &directions)));
+                .insert(
+                    r.clone(),
+                    Tens {
+                        shape: value.shape.clone(),
+                        data: value.data.iter().enumerate().map(|(i, x)| seed(i, x, &directions)).collect(),
+                    },
+                );
         }
         walk.opaque = self.opaque.take();
         let value = walk.operand(function);
@@ -4841,8 +4996,49 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         value
     }
 
+    /// The activations of an expression of the unknowns: forms that stay finite, with their derivatives, for any x.
+    fn activation(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Option<Tens<T>>, MathError> {
+        if !matches!(ttype, "TtTensorReLu" | "TtTensorGelu" | "TtTensorSilu" | "TtTensorSigmoid") {
+            return Ok(None);
+        }
+        let Some(single) = ops.iter().find(|o| o.role == "TotSingle") else {
+            return Ok(None);
+        };
+        let x = self.operand(single)?;
+        if x.data.iter().all(|x| x.as_constant().is_some()) {
+            return Ok(None);
+        }
+        let half = T::constant(0.5);
+        // (1 + g(u)) / 2
+        let gate = |u: T, g: Func| u.apply(g)?.mul(&half)?.add(&half);
+        // σ(x) = (1 + tanh(x/2)) / 2
+        let sigmoid = |x: &T| gate(x.mul(&half)?, Func::Tanh);
+        let tanh = ttype == "TtTensorGelu" && self.setting(ops, "GeluApproximate", ttype, id)? != 0.0;
+        let one = |x: &T| match ttype {
+            "TtTensorReLu" => T::extremum(&[T::constant(0.0), x.clone()], true),
+            "TtTensorSigmoid" => sigmoid(x),
+            "TtTensorSilu" => x.mul(&sigmoid(x)?),
+            _ if tanh => {
+                let cube = x.powf(3.0)?.mul(&T::constant(0.044715))?;
+                let u = x.add(&cube)?.mul(&T::constant((2.0 / std::f64::consts::PI).sqrt()))?;
+                x.mul(&gate(u, Func::Tanh)?)
+            }
+            _ => x.mul(&gate(x.mul(&T::constant(std::f64::consts::FRAC_1_SQRT_2))?, Func::Erf)?),
+        };
+        x.map(one).map(Some).map_err(|m| {
+            MathError::coded(
+                "E013",
+                text!("Transformation ${id} (${operation}): ${problem}", id, operation = ttype, problem = @m),
+                id,
+            )
+        })
+    }
+
     /// Operations computed on numbers only (their operands must not depend on the unknowns).
     fn numeric_only(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+        if let Some(v) = self.activation(id, ttype, ops)? {
+            return Ok(v);
+        }
         let mut by_role: HashMap<String, TensorData> = HashMap::new();
         for o in ops {
             if matches!(o.operand, Operand::Enum(_)) {
@@ -4850,7 +5046,8 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
             let v = self.operand(o)?;
             let n = v.to_f64().ok_or_else(|| {
-                MathError::at(
+                MathError::coded(
+                    "E013",
                     text!(
                         "${operation} of an expression of the unknowns is not supported",
                         operation = ttype

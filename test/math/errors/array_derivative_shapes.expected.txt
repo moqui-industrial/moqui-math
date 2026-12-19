@@ -1,0 +1,5 @@
+M004 7:3 `gradient` takes a function whose value is a scalar: `h` is in ℝ^{3}; `jacobian` takes any
+M004 8:3 `hessian` takes a function whose value is a scalar: `h` is in ℝ^{3}; `jacobian` takes any
+M004 9:3 `w` of `jvp` is in ℝ^{2}, not in ℝ^{3}
+M004 10:3 `w` of `vjp` is in ℝ^{2}, not in ℝ^{3}
+M004 11:3 `w` for `x` of `f` is in ℝ^{2}, not in ℝ^{3}: only a function of scalars alone is applied element by element
