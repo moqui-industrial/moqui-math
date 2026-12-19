@@ -2015,6 +2015,7 @@ impl<'a> Lowerer<'a> {
             }
             DefineLhs::Single(name) => {
                 let name = self.subst(name);
+                let Some(name) = self.defined_by_elements(name, expr) else { return };
                 self.define_single(&name, expr, label, purpose);
             }
             DefineLhs::Function { name, args } => {
@@ -2043,6 +2044,84 @@ impl<'a> Lowerer<'a> {
             DefineLhs::Multi(names) => self.define_decomposition(names, expr),
             DefineLhs::Tucker { core, factors } => self.define_tucker(core, factors, expr),
         }
+    }
+
+    /// The array that `name ≔ e` defines when `e` has free indices: `F` for `F_{ij} ≔ …`, whose indices are the axes of
+    /// `F` in their order (Language.md 8.4); `name` itself otherwise. `None` after an error.
+    fn defined_by_elements(&mut self, name: String, e: &ExprAst) -> Option<String> {
+        let axes = self.axes_of(e);
+        if axes.is_empty() {
+            return Some(name);
+        }
+        let free: Vec<String> = axes
+            .iter()
+            .flat_map(|a| match tuple_letters(a) {
+                t if t.is_empty() => vec![a.clone()],
+                t => t.into_iter().map(str::to_string).collect(),
+            })
+            .collect();
+        let declared = self.index_notation(&name).map(|(base, indices)| (base, indices.concat()));
+        let written = declared.clone().or_else(|| {
+            let (base, suffix) = name.rsplit_once('_')?;
+            let indices: Vec<String> = suffix.chars().filter(|c| !matches!(c, '{' | '}' | ',')).map(String::from).collect();
+            // `K_p` of an undeclared `K` is a name unless its letters are the free indices
+            let same = indices.len() == free.len() && indices.iter().all(|i| free.contains(i));
+            (same && !base.is_empty()).then(|| (base.to_string(), indices))
+        });
+        let name = match written {
+            Some((_, indices)) if indices != free => {
+                self.error(
+                    codes::FREE_INDEX,
+                    text!(
+                        "`${name}`: its indices are ${left}, and the right side gives its elements by ${right}: the two are the same, in the same order",
+                        name,
+                        left = indices.join(", "),
+                        right = free.join(", ")
+                    ),
+                );
+                return None;
+            }
+            Some((base, _)) => base,
+            None => name,
+        };
+        let shape = self.shape_of_elements(e, &axes);
+        if let Some(s) = self.d().syms.get(&name)
+            && s.trans.is_none()
+            && !shape.is_empty()
+            && s.shape != shape
+        {
+            let wanted = shape_text(&s.shape);
+            self.error(
+                codes::SHAPE_MISMATCH,
+                text!("`${name}` is declared in ${wanted}, and its elements are in ${given}", name, wanted, given = shape_text(&shape)),
+            );
+            return None;
+        }
+        Some(name)
+    }
+
+    /// The shape of the elements of `e` by its free indices `axes`: each runs over the set of an axis it is written on.
+    /// Empty when one has no set.
+    fn shape_of_elements(&self, e: &ExprAst, axes: &[String]) -> Vec<Dim> {
+        let mut names = Vec::new();
+        idents_of(e, &mut names);
+        let mut over: HashMap<String, Dim> = HashMap::new();
+        for n in &names {
+            let Some((base, indices)) = self.index_notation(n) else { continue };
+            for (d, i) in self.d().syms[&base].shape.iter().zip(indices) {
+                if let Dim::T { label, .. } = d {
+                    over.insert(tuple_axis(label, &i), d.clone());
+                    for (letter, set) in i.iter().zip(self.tuples_over(label)) {
+                        if let Some(d) = self.set_dim(&set) {
+                            over.entry(letter.clone()).or_insert(d);
+                        }
+                    }
+                } else {
+                    over.insert(i.concat(), d.clone());
+                }
+            }
+        }
+        axes.iter().map(|a| over.get(a).cloned()).collect::<Option<Vec<_>>>().unwrap_or_default()
     }
 
     /// `b ≔ s`, a right side that is a name or a number alone: the value of that operand (Language.md 8.11).
@@ -2379,7 +2458,10 @@ impl<'a> Lowerer<'a> {
         }
         let shape = match &self.reshape {
             Some((at, shape)) if *at == expr as *const ExprAst as usize => shape.clone(),
-            _ => self.shape_of(expr),
+            _ => match self.axes_of(expr) {
+                axes if axes.is_empty() => self.shape_of(expr),
+                axes => self.shape_of_elements(expr, &axes),
+            },
         };
         let mut sym;
         let result: (&'static str, String);
@@ -6192,6 +6274,8 @@ impl<'a> Lowerer<'a> {
                         rows.into_iter().chain(r.get(1).cloned()).collect()
                     }
                     BinOp::Outer => [l, r].concat(),
+                    // `2 · x` is each element times the number, as the record says
+                    BinOp::Dot if l.is_empty() || r.is_empty() => broadcast(&l, &r),
                     // a comparison or a conjunction of values: element by element (Language.md 8.4, booleans)
                     BinOp::Eq | BinOp::Ne | BinOp::Le | BinOp::Ge | BinOp::Lt | BinOp::Gt | BinOp::And | BinOp::Or => {
                         broadcast(&l, &r)
@@ -6370,6 +6454,43 @@ impl<'a> Lowerer<'a> {
                     }
                     if let Ok(Some(out)) = signal_rule(callee, &info.enum_id, &shape, second.as_deref(), mode, &values) {
                         return out;
+                    }
+                    // an interpolation, samples, patches, distances: the operands in order or by name, as their rule reads them
+                    if SHAPED_BY_SAMPLING.contains(&info.enum_id.as_str()) {
+                        let order = sample_roles(&info.enum_id, data_args.len()).map_or(&["TotSingle", "TotRight"][..], |r| r.0);
+                        let of = |r: &str| {
+                            let named = match r {
+                                "TotGrid" => role("grid"),
+                                "TotKernel" => role("weight"),
+                                _ => None,
+                            };
+                            let at = order.iter().position(|o| *o == r).and_then(|i| data_args.get(i)).map(|a| &a.value);
+                            at.or(named).map(|e| self.shape_of(e))
+                        };
+                        let numbers = |def: &str| -> Vec<f64> {
+                            let code = match def {
+                                "UpsampleSize" => "size",
+                                "UpsampleScale" => "scale_factor",
+                                "FoldKernelSize" => "kernel_size",
+                                "FoldDilation" => "dilation",
+                                "FoldPadding" => "padding",
+                                "FoldStride" => "stride",
+                                "FoldOutputSize" => "output_size",
+                                _ => return Vec::new(),
+                            };
+                            role_args
+                                .iter()
+                                .filter(|a| a.name.as_deref() == Some(code))
+                                .flat_map(|a| match &a.value {
+                                    ExprAst::Tuple { items, .. } => items.iter().collect::<Vec<_>>(),
+                                    other => vec![other],
+                                })
+                                .filter_map(|i| const_num(i).or_else(|| self.int_value(i).map(|v| v as f64)))
+                                .collect()
+                        };
+                        if let Ok(out) = sampling_rule(callee, &info.enum_id, &shape, &of, None, &numbers) {
+                            return out;
+                        }
                     }
                     let edges = role("edges").map(|e| self.shape_of(e));
                     if let Ok(Some(out)) = statistic_rule(callee, &info.enum_id, &shape, edges.as_deref(), &values) {
@@ -8099,6 +8220,21 @@ fn statistic_rule(
         _ => Ok(None),
     }
 }
+
+/// The functions of `sampling_rule` whose result has not the shape of their first operand.
+const SHAPED_BY_SAMPLING: &[&str] = &[
+    "TtUpsample",
+    "TtGridSample",
+    "TtUnfold",
+    "TtFold",
+    "TtEmbeddingBag",
+    "TtCdist",
+    "TtPdist",
+    "TtSampledValue",
+    "TtSampledIntegral",
+    "TtSampledDerivative",
+    "TtSampledSmooth",
+];
 
 /// The result's shape of a normalization, an interpolation or a grid sampling, or the code and message of what does
 /// not fit (Language.md 8.4, 2-bis e).

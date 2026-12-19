@@ -2024,7 +2024,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         if let Some(v) = self.overrides.get(id).or_else(|| self.cache.get(id)) {
             return Ok(v.clone());
         }
-        for t in self.view.evaluation_order(&[id.to_string()])? {
+        for t in self.view.evaluation_order(&[id.to_string()], &|t| self.overrides.contains_key(t) || self.cache.contains_key(t))? {
             if let Some(v) = self.overrides.get(&t) {
                 self.cache.insert(t, v.clone());
                 continue;
@@ -4947,7 +4947,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         if let Some(known) = self.dependents.get(&key) {
             return Ok(known.clone());
         }
-        let order = self.view.evaluation_order(std::slice::from_ref(t))?;
+        let order = self.view.evaluation_order(std::slice::from_ref(t), &|_| false)?;
         let found: Rc<[String]> = order
             .into_iter()
             .filter(|t| self.view.reads(t).contains(variable))

@@ -26,7 +26,7 @@ function failure(fn) {
 const CORPUS = ["ampl_diet", "ampl_multmip1", "ampl_steel", "ampl_transport", "damped_oscillator", "derivatives",
     "energy_dispatch", "integrals", "linear_relu", "load_limit", "matrix_decompositions", "matrix_product", "nanogpt", "onnx_classifier",
     "image_filters", "cavity_flow", "ortools_lp", "pca", "premium_floor", "production_plan",
-    "route_transport", "shift_assignment", "shortest_path"]
+    "route_transport", "shift_assignment", "shortest_path", "array_derivatives", "sparse_grid"]
 
 // a JSON value with the keys of its objects in order, so that two equal values print the same
 function sorted(v) {
@@ -37,7 +37,7 @@ function sorted(v) {
     return out
 }
 
-feature("every model of the corpus, loaded with persist, reads back from the database as it was written", {
+feature("every model of the corpus, loaded with persist, reads back from the database as it was written, and can be replaced", {
     when() {
         login("john.doe")
         const differ = []
@@ -65,12 +65,14 @@ feature("every model of the corpus, loaded with persist, reads back from the dat
                 }
                 differ.push(name + ": " + d.slice(0, 6).join(" | "))
             }
+            const again = failure(() => call("moqui.math.MathServices.load#Math", { location, persist: true, replace: true }))
+            if (again) differ.push(name + ": " + again)
         }
         return { differ: differ.join("\n"), models }
     },
     then({ differ, models }) {
-        // 23 files, two of them with two models
-        models == 25
+        // 25 files, two of them with two models
+        models == 27
         differ == ""
     }
 })

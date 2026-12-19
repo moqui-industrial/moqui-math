@@ -472,6 +472,75 @@ mod tests {
         assert!(xml.contains("parameterDefId=\"PositionalEncodingMaxTimescale\" numericValue=\"100\""), "{xml}");
     }
 
+    /// What `a ≔ f(x, …)` records has the shape of the result, not of the first operand (Language.md 8.4). The
+    /// shapes are worked out by hand.
+    #[test]
+    fn a_computed_array_is_recorded_with_its_own_shape() {
+        let cases = [
+            ("interp(t, x, p)", "rows=\"3\" cols=\"2\""),
+            ("interp(t, t, p)", "dimension=\"3\""),
+            ("integrate(t, x)", "dimension=\"2\""),
+            ("integrate(t, x, 0, 1)", "dimension=\"2\""),
+            ("differentiate(t, x; order = 1)", "rows=\"5\" cols=\"2\""),
+            ("smooth(t, x; window = 3)", "rows=\"5\" cols=\"2\""),
+            ("interpolate(X; size = (16,), mode = \"linear\")", "shape=\"[2,3,16]\""),
+            ("interpolate(X; scale_factor = 1.5)", "shape=\"[2,3,12]\""),
+            ("grid_sample(I; grid = g)", "shape=\"[2,3,5,6]\""),
+            ("unfold(I; kernel_size = 2)", "shape=\"[2,12,9]\""),
+            ("fold(U; output_size = (4, 4), kernel_size = 2)", "shape=\"[2,3,4,4]\""),
+            ("embedding_bag(J; weight = A)", "rows=\"7\" cols=\"3\""),
+            ("cdist(A, B)", "rows=\"4\" cols=\"6\""),
+            ("pdist(A)", "dimension=\"6\""),
+            ("2 · A", "rows=\"4\" cols=\"3\""),
+            ("A · 2", "rows=\"4\" cols=\"3\""),
+        ];
+        for (text, shape) in cases {
+            let xml = one_definition(&format!(
+                "  let t ∈ ℝ^5,  x ∈ ℝ^{{5×2}},  p ∈ ℝ^3\n  let X ∈ ℝ^{{2×3×8}},  I ∈ ℝ^{{2×3×4×4}},  g ∈ ℝ^{{2×5×6×2}}\n  \
+                 let U ∈ ℝ^{{2×12×9}},  J ∈ ℝ^{{7×2}},  A ∈ ℝ^{{4×3}},  B ∈ ℝ^{{6×3}}\n  out ≔ {text}"
+            ));
+            let line = xml.lines().find(|l| l.contains(" symbol=\"out\"") && !l.contains("Transformation ")).unwrap_or("no array");
+            assert!(line.contains(shape), "{text}: {line}");
+        }
+    }
+
+    /// `F_{ij} ≔ …` and `F ≔ …` with free indices on the right define an array over the sets of those indices
+    /// (Language.md 8.4).
+    #[test]
+    fn free_indices_are_the_axes_of_the_result() {
+        let of = |line: &str| {
+            format!(
+                "definition D : LinearAlgebra, Analysis\n  let W, B, K be sets\n  let P ∈ ℝ^{{W×K}}\n  let G ∈ ℝ^{{K×B}}\n  let a ∈ ℝ^W\n  {line}\n"
+            )
+        };
+        let vocab = SeedVocabulary::load_from_component_dir(&component_dir()).unwrap();
+        let run = |line: &str| translate(&of(line), "d.math", &vocab, &Options::default());
+        for (line, id, shape) in [
+            ("F_{wb} ≔ Σ_{k∈K} P_{wk} G_{kb}", "D_F", "shape=\"[W,B]\""),
+            ("F ≔ Σ_{k∈K} P_{wk} G_{kb}", "D_F", "shape=\"[W,B]\""),
+            ("let F ∈ ℝ^{W×B}\n  F_{wb} ≔ Σ_{k∈K} P_{wk} G_{kb}", "D_F", "shape=\"[W,B]\""),
+            ("s_w ≔ Σ_{k∈K} P_{wk}", "D_s", "shape=\"[W]\""),
+            ("H_{wk} ≔ a_w P_{wk}", "D_H", "shape=\"[W,K]\""),
+        ] {
+            let xml = run(line).unwrap_or_else(|d| panic!("{line}: {d:?}")).xml;
+            assert!(xml.contains(&format!("resultTensorId=\"{id}\"")), "{line}: {xml}");
+            let tensors = xml.lines().filter(|l| l.contains(&format!("Tensor tensorId=\"{id}\""))).collect::<Vec<_>>();
+            assert!(tensors.iter().all(|l| l.contains(shape)) && !tensors.is_empty(), "{line}: {tensors:?}");
+            assert!(!xml.contains(&format!("parameterId=\"{id}\"")), "{line}: {xml}");
+        }
+        // a name with a subscript stays one, and a number stays a number
+        let xml = run("a_max ≔ amax(a)\n  a_m ≔ mean(a)").unwrap_or_else(|d| panic!("{d:?}")).xml;
+        assert!(xml.contains("resultParameterId=\"D_a_max\"") && xml.contains("resultParameterId=\"D_a_m\""), "{xml}");
+        for (line, code, told) in [
+            ("F_{bw} ≔ Σ_{k∈K} P_{wk} G_{kb}", "M017", "b, w"),
+            ("let F ∈ ℝ^{W×B}\n  F_{wb} ≔ a_w", "M017", "w, b"),
+            ("let F ∈ ℝ^{B×W}\n  F ≔ Σ_{k∈K} P_{wk} G_{kb}", "M004", "F"),
+        ] {
+            let errors = run(line).err().unwrap_or_else(|| panic!("{line}: no error"));
+            assert!(errors.len() == 1 && errors[0].code == code && errors[0].to_string().contains(told), "{line}: {errors:?}");
+        }
+    }
+
     /// T2.5: every field that docs/Language.md sections 7–8 name in backticks (`numericValue`,
     /// `Parameter.numericValue`) exists in the entities of moqui-math or of the framework.
     #[test]

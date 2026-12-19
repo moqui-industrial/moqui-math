@@ -195,6 +195,10 @@ From lowest to highest precedence:
   can bind several, `∀ i ∈ ORIG, j ∈ DEST`. A free index is `M017` (not `M003`), an index bound twice `M018`, an
   index on an axis of another set `M019`. A subscript that is not an index, `x_1` or `x_{premium}`, is an element:
   with fixed members it must be one of them (`M007`); in a set without members the run checks it (`E005`).
+  On the right of `≔` an index may stay free: the result is then an array with an axis for each free index, over its
+  set, in the order in which they are met: `F ≔ Σ_{k∈K} P_{wk} G_{kb}` is in `ℝ^{W×B}`. `F_{wb} ≔ …` is the same and
+  says the order; indices that are not those of the right side, or in another order, are `M017`, and an `F` declared
+  with another shape is `M004`.
 - **Sets without members (F2)**: `let J, I be sets` (order not significant) and `let L be an ordered set` declare
   sets whose members are data of each model (`where J = {a, b}`) or of each run (`inputs`); `let K = {a, b}` keeps
   its members fixed. A set without members is used as any set: dimensions (`ℝ^J`, `ℝ^{I×J}`), `Σ_{j∈J}`,
@@ -1792,7 +1796,8 @@ part of a closure, even when a field names them. Every record the translator wri
   vector a model links as `MmdpIndexSet` is the space of a set, not a symbol), an `EnumerationType` by its `description`, a `Transformation` with a `symbol` and no `purposeEnumId`; the model's value
   of an array is the one that names it as its parent and that a `MathModelData` of the model links. Multi-model texts use the same reachability rules. A test gives other ids to
   every record of the corpus and checks that each model has the same symbols and the same results.
-- `read#MathModel` gives a stored model's closure as seed XML (`xmlText`) and in canonical form (`canonical`);
+- `read#MathModel` gives a stored model's closure as seed XML (`xmlText`), each record after the ones it names, so that
+  a database that has none of them loads it, and in canonical form (`canonical`);
   `load#Math` gives the canonical form of the translation it wrote (`canonical`, with the definitions it took from
   the database), so what is written and what is read back are compared without translating again. A test loads
   every model of the corpus with `persist=true` and checks that the two are the same, and every oracle gives the

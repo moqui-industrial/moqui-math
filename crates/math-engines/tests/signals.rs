@@ -245,3 +245,50 @@ fn a_convolution_is_fitted() {
     let e = run_on("MmsmArgmin", src, &[("y", vector(&[1.0, 2.0]))]).unwrap_err();
     assert_eq!(e.code, Some("E013"), "{e}");
 }
+
+/// A formula of real numbers over a complex value, at any depth: what reads `|S|` is real, what `|S|` reads is not.
+#[test]
+fn real_formulas_over_a_spectrum() {
+    let body = "  S ≔ rfft(x; norm = \"forward\")\n  a ≔ |S|²\n  b ≔ 2 · |S|²\n  c ≔ 2 · |S|² + |S|\n  d ≔ √(real(S) ⊙ real(S) + imag(S) ⊙ imag(S))\n  e ≔ sum(2 · |S|²; dim = 1)\n";
+    let x = &X[..6];
+    for engine in ENGINES {
+        for asked in ["a", "b", "c", "d", "e", "S"] {
+            let src = format!("definition D : LinearAlgebra, Analysis\n  let x ∈ ℝ^6\n{body}\nmodel m ≔ D\n");
+            let seed = SeedVocabulary::load_from_component_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+            let request = PlanRequest {
+                defaults: seed.parameter_defaults(),
+                choices: seed.parameter_choices(),
+                outputs: vec![asked.into()],
+                ..Default::default()
+            };
+            let mut inputs = Inputs::default();
+            inputs.tensors.insert("x".into(), vector(x));
+            let out = ProviderRegistry::with_builtin_pure_rust()
+                .get(engine)
+                .unwrap()
+                .compile(&ir_of(&src), &request)
+                .unwrap()
+                .execute(&inputs, &RunBudget::new(60, 1 << 30))
+                .unwrap_or_else(|e| panic!("{engine} {asked}: {e:?}"));
+            let size: Vec<f64> = (0..4)
+                .map(|k| {
+                    let part = |f: fn(f64) -> f64| {
+                        x.iter().enumerate().map(|(t, v)| v * f(TAU * (k * t) as f64 / 6.0)).sum::<f64>() / 6.0
+                    };
+                    part(f64::cos).hypot(part(f64::sin))
+                })
+                .collect();
+            let each = |f: fn(f64) -> f64| size.iter().map(|s| f(*s)).collect::<Vec<_>>();
+            let want = match asked {
+                "a" => each(|s| s * s),
+                "b" => each(|s| 2.0 * s * s),
+                "c" => each(|s| 2.0 * s * s + s),
+                "d" => size,
+                "e" => vec![each(|s| 2.0 * s * s).iter().sum()],
+                _ => continue,
+            };
+            let got = &out.tensors[asked];
+            assert!(got.data.len() == want.len() && got.data.iter().zip(&want).all(|(g, w)| (g - w).abs() < 1e-14), "{engine} {asked}: {got:?}");
+        }
+    }
+}

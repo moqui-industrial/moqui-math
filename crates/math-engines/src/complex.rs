@@ -254,7 +254,7 @@ impl<'w, 'v, 'a> Walk<'w, 'v, 'a> {
         else {
             return crate::evaluate_symbol(view, self.real, name);
         };
-        for id in view.evaluation_order(std::slice::from_ref(&t))? {
+        for id in view.evaluation_order(std::slice::from_ref(&t), &|id| self.complex.overrides.contains_key(id))? {
             if self.complex.overrides.contains_key(&id) {
                 continue;
             }

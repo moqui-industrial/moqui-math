@@ -106,7 +106,7 @@ pub fn read_definition(facade: &EntityFacade, conf: &crate::conf::MathConf, comp
 }
 
 /// The order in which a closure is deleted: what points at a record goes before it.
-const DELETE_ORDER: [&str; 34] = [
+const DELETE_ORDER: [&str; 35] = [
     "moqui.math.TransformationOperand",
     "moqui.math.MatrixDecomposition",
     "moqui.math.TensorDecompositionFactor",
@@ -115,6 +115,7 @@ const DELETE_ORDER: [&str; 34] = [
     "moqui.math.TriangularExtraction",
     "moqui.math.BandExtraction",
     "moqui.math.BlockMatrixExtraction",
+    "moqui.math.TensorSlice",
     "moqui.math.CoordinateSystemTransformation",
     "moqui.basic.EnumGroupMember",
     "moqui.math.MathModelData",
@@ -126,17 +127,17 @@ const DELETE_ORDER: [&str; 34] = [
     "moqui.math.TensorElement",
     "moqui.math.TensorContent",
     "moqui.math.TensorAxis",
-    "moqui.math.GraphEdge",
     "moqui.math.Transformation",
     "moqui.math.Tensor",
-    "moqui.math.Matrix",
-    "moqui.math.Vector",
     "moqui.math.Parameter",
+    "moqui.math.GraphEdge",
     "moqui.math.ParameterDef",
     "moqui.math.MeshGroup",
     "moqui.math.Mesh",
     "moqui.math.GraphVertex",
+    "moqui.math.Vector",
     "moqui.math.Graph",
+    "moqui.math.Matrix",
     "moqui.math.CoordinateSystem",
     "moqui.math.ApproximatedFunction",
     "moqui.basic.Enumeration",
@@ -188,6 +189,7 @@ fn delete_field(entity: &str) -> &'static str {
         | "TriangularExtraction"
         | "BandExtraction"
         | "BlockMatrixExtraction"
+        | "TensorSlice"
         | "CoordinateSystemTransformation" => "transformationId",
         "TensorAxis" => "tensorId",
         "TensorElementIndex" => "tensorElementId",

@@ -1,0 +1,49 @@
+% From the samples of a vibration to a diagnosis, in five models that run one after the other (Language.md 11.7): the
+% connections between them are records. A window of observation is a column of x, with the samples of all at the times t. No
+% set has members here: the same records run on windows of any number and length.
+definition VibrationUniform "The samples at equal steps" : LinearAlgebra, Analysis
+  let N, M be ordered sets
+  let W be a set
+  let t ∈ ℝ^N
+  let x ∈ ℝ^{N×W}
+  let p ∈ ℝ^M
+  u ≔ interp(t, x, p)            % no model resamples by itself: the uniform times p are said here
+
+definition VibrationSpectrum "Power at each frequency, for each window" : LinearAlgebra, Analysis
+  let M be an ordered set
+  let W be a set
+  let u ∈ ℝ^{M×W}
+  let p ∈ ℝ^M
+  f ≔ frequencies(p)             % and stops if the times p are not equally apart
+  S ≔ rfft(uᵀ; at = p, norm = "forward")
+  P ≔ 2 · |S|²                   % amplitude²/2 of a sinusoid, at each frequency but 0 and the last
+
+definition VibrationFeatures "Power in each band" : LinearAlgebra, Analysis
+  let K be an ordered set
+  let W, B be sets
+  let f ∈ ℝ^K
+  let P ∈ ℝ^{W×K}
+  let low, high ∈ ℝ^B
+  F_{wb} ≔ Σ_{k∈K} P_{wk} 𝟙(f_k ≥ low_b ∧ f_k < high_b)
+
+definition VibrationComponents "Principal components of the features" : LinearAlgebra, Analysis
+  let W, B be sets
+  let F ∈ ℝ^{W×B}
+  Z ≔ F − mean(F; dim = 1, keepdim = 1)
+  C ≔ cov(F; dim = 1)
+  Λ V ≔ eigh(C)
+  r ≔ flip(Λ; dims = (1, 2))
+  v ≔ squeeze(flip(V; dims = (2))[:, 1]; dim = 2)
+  q ≔ sign(sum(v)) Z v           % an eigenvector has no sign of its own: q grows with the power
+
+definition VibrationSeverity "The severity that the first component explains" : QuadraticProgram, Optimisation
+  let W be a set
+  let q ∈ ℝ^W
+  let y ∈ ℝ^W
+  min_{a, c ∈ ℝ}  Σ_{w∈W} (y_w − a q_w − c)²
+
+model vibration_uniform ≔ VibrationUniform
+model vibration_spectrum ≔ VibrationSpectrum
+model vibration_features ≔ VibrationFeatures
+model vibration_components ≔ VibrationComponents solved by Faer
+model vibration_severity ≔ VibrationSeverity solved by Clarabel

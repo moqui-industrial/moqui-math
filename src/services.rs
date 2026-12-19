@@ -744,6 +744,7 @@ pub(crate) struct Ran {
     /// The out-parameters of `run#MathModel`.
     pub result: Parameters,
     /// The symbols it writes.
+    #[cfg_attr(not(feature = "script-runner"), allow(dead_code))]
     pub written: Vec<String>,
     pub tensors: HashMap<String, TensorData>,
 }

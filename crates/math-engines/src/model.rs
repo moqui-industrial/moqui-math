@@ -1052,9 +1052,12 @@ impl<'a> ModelView<'a> {
 
     /// [`Self::dependencies`] reversed, so that popping them visits the operands in their order; without the function
     /// that `id` evaluates at a point or derives when `evaluation` is set.
-    fn dependencies_last_first(&self, id: &str, evaluation: bool) -> Vec<String> {
+    fn dependencies_last_first(&self, id: &str, known: Option<&dyn Fn(&str) -> bool>) -> Vec<String> {
+        if known.is_some_and(|k| k(id)) {
+            return Vec::new();
+        }
         let mut d = self.dependencies(id);
-        if evaluation && let Some(f) = self.function_under(id) {
+        if known.is_some() && let Some(f) = self.function_under(id) {
             d.retain(|t| *t != f);
         }
         d.reverse();
@@ -1189,16 +1192,16 @@ impl<'a> ModelView<'a> {
     /// The transformations under `roots`, each after the ones it reads (topological order); a cycle is `E012`, with
     /// its path.
     pub fn topological(&self, roots: &[String]) -> Result<Vec<String>, MathError> {
-        self.order(roots, false)
+        self.order(roots, None)
     }
 
     /// [`Self::topological`] for a computation: without the functions evaluated at a point or derived, which are
-    /// computed there with their own values of the variables.
-    pub fn evaluation_order(&self, roots: &[String]) -> Result<Vec<String>, MathError> {
-        self.order(roots, true)
+    /// computed there with their own values of the variables. Nothing under a value already `known` is in it.
+    pub fn evaluation_order(&self, roots: &[String], known: &dyn Fn(&str) -> bool) -> Result<Vec<String>, MathError> {
+        self.order(roots, Some(known))
     }
 
-    fn order(&self, roots: &[String], evaluation: bool) -> Result<Vec<String>, MathError> {
+    fn order(&self, roots: &[String], known: Option<&dyn Fn(&str) -> bool>) -> Result<Vec<String>, MathError> {
         let mut order = Vec::new();
         let mut done: HashSet<String> = HashSet::new();
         // depth-first without recursion: a hand-made cycle of any length must not overflow the stack
@@ -1209,7 +1212,7 @@ impl<'a> ModelView<'a> {
             let mut path: Vec<String> = vec![root.clone()];
             // what is on the path, to find a cycle in constant time; the path itself gives its order
             let mut on_path: HashSet<String> = HashSet::from([root.clone()]);
-            let mut pending: Vec<Vec<String>> = vec![self.dependencies_last_first(root, evaluation)];
+            let mut pending: Vec<Vec<String>> = vec![self.dependencies_last_first(root, known)];
             while let Some(next) = pending.last_mut() {
                 match next.pop() {
                     Some(d) if done.contains(&d) => {}
@@ -1224,7 +1227,7 @@ impl<'a> ModelView<'a> {
                                 &d,
                             ));
                         }
-                        pending.push(self.dependencies_last_first(&d, evaluation));
+                        pending.push(self.dependencies_last_first(&d, known));
                         on_path.insert(d.clone());
                         path.push(d);
                     }

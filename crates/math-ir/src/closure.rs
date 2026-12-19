@@ -93,6 +93,62 @@ fn capitalized(s: &str) -> String {
     c
 }
 
+/// The kind of record that a field names when records are loaded: [`target_of`], and the fields that the closure follows
+/// by itself.
+fn loaded_before(field: &str) -> Option<&'static str> {
+    target_of(field).or_else(|| {
+        if field == "mathModelId" {
+            Some("MathModel")
+        } else if field == "enumTypeId" || field.ends_with("EnumTypeId") {
+            Some("EnumerationType")
+        } else if field == "enumId" || field.ends_with("EnumId") {
+            Some("Enumeration")
+        } else {
+            None
+        }
+    })
+}
+
+/// The records of `ir` in an order in which an empty database takes them: each after the ones it names. The rest of the
+/// order is by entity and key.
+pub fn load_order(ir: &MathIr) -> Vec<(&str, &Attrs)> {
+    let mut out = Vec::new();
+    let mut seen: BTreeSet<(&str, &str)> = BTreeSet::new();
+    let named = |entity: &str, attrs: &Attrs| -> Vec<(&str, &str)> {
+        attrs
+            .iter()
+            .filter_map(|(field, id)| {
+                let (found, records) = ir.entities.get_key_value(&full(loaded_before(field)?))?;
+                let (key, _) = records.get_key_value(id)?;
+                (found != entity || *field != own_field(entity.rsplit('.').next()?)).then_some((found.as_str(), key.as_str()))
+            })
+            .collect()
+    };
+    for (entity, records) in &ir.entities {
+        for key in records.keys() {
+            // without recursion: a chain of records of any length. Two records that name each other stay in the order met
+            let mut path: Vec<((&str, &str), Vec<(&str, &str)>)> = Vec::new();
+            let mut next = Some((entity.as_str(), key.as_str()));
+            loop {
+                if let Some(record) = next.take()
+                    && seen.insert(record)
+                {
+                    path.push((record, named(record.0, &ir.entities[record.0][record.1])));
+                }
+                let Some((record, left)) = path.last_mut() else { break };
+                match left.pop() {
+                    Some(first) => next = Some(first),
+                    None => {
+                        out.push((record.0, &ir.entities[record.0][record.1]));
+                        path.pop();
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
 /// The records that belong to one of kind `short` (rule 4), as (kind, field that points back).
 pub fn children(short: &str) -> &'static [(&'static str, &'static str)] {
     match short {
@@ -115,6 +171,7 @@ pub fn children(short: &str) -> &'static [(&'static str, &'static str)] {
             ("TriangularExtraction", "transformationId"),
             ("BandExtraction", "transformationId"),
             ("BlockMatrixExtraction", "transformationId"),
+            ("TensorSlice", "transformationId"),
             ("CoordinateSystemTransformation", "transformationId"),
             ("ApproximatedFunction", "modeledTransformationId"),
         ],

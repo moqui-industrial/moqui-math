@@ -161,6 +161,22 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 
 M9 and M10 are OPEN.
 
+## The pipeline of the release
+
+Samples at unequal times → interpolation at equal steps → spectrum → power in three bands → principal components →
+regression, five models joined by `MathModelConnection` records (`test/fixtures/pipeline/vibration.math`,
+`test/MathPipeline.spec.js`). The oracle is `vibration.py`, numpy alone, each step by another road: the sum that defines the
+transform, the singular values of the centred features, least squares.
+
+| Requirement | Compared with | Result |
+| --- | --- | --- |
+| Several windows of observation, two lengths: 6 windows of 64 points and 9 of 128, from 96 and 192 samples | The same records for both | PASS |
+| Every value between: samples at equal steps, frequencies, power, features, variances, scores | The oracle, 1e-9 of the largest value | PASS |
+| The regression on Clarabel: slope, constant, objective | The oracle, 1e-6 | PASS |
+| The power of each band | Half the square of the amplitude that the data were made with, 5 %: what straight lines between samples lose | PASS |
+| Replay from the seed: the records of `read#MathModel` under other names, for which there never was a text | The same digits | PASS |
+| Points that are not equally apart | — | PASS: `E026` before the spectrum |
+
 ## Found on the way
 
 | Defect | Proved by | State |
@@ -183,3 +199,11 @@ M9 and M10 are OPEN.
 | A stored decomposition without its operand ended in an error without a code | `structure.rs` `a_broken_model_ends_in_a_result_or_a_code` | Fixed: `E010` |
 | `sigmoid`, `ReLU`, `GELU` and `SiLU` of an unknown or of the variable of a derivative failed, without a code | `array_derivatives.rs` `activations` | Fixed: derived, also far from 0 |
 | A set of n members given to a run took a time that grew as n² | `array_derivatives.rs`, 100 000 members | Fixed: from 20 s to less than 1 s |
+| `2 · x` and `x · 2` of an array were recorded as a number | `lib.rs` (math-lang) `a_computed_array_is_recorded_with_its_own_shape` | Fixed: the array's shape |
+| The results of `interp`, `integrate`, `interpolate`, `grid_sample`, `unfold`, `fold`, `embedding_bag`, `cdist` and `pdist` were recorded with the shape of the first operand | The same | Fixed: by the rule that checks their operands |
+| A result with free indices (`F_{wb} ≔ Σ_{k∈K} …`) was recorded as a number, and `F` had no value | `free_indices_are_the_axes_of_the_result` | Fixed: an array over the sets of the indices |
+| A formula of real numbers two steps above a complex value (`|S|²` of `S ≔ rfft(x)`) failed with `E014` | `signals.rs` `real_formulas_over_a_spectrum` | Fixed: nothing under a known value is computed again |
+| A stored model with a slice (`x[:, 1:3]`) or a `split` lost its `TensorSlice`, and could not be replaced | `MathPipeline.spec.js`, `math-ir` `corpus_closures_cover_every_record` | Fixed |
+| A model with a mesh could not be replaced: its vectors were deleted before it | `MathFromDb.spec.js`, every text of the corpus stored, read back and replaced | Fixed: the order of the foreign keys |
+| The seed of `read#MathModel` wrote a `MathModel` before its `MathModelDef`: an empty database refused it | `math-ir` `a_seed_is_in_the_order_of_the_foreign_keys`, `MathPipeline.spec.js` | Fixed |
+| An array that is declared and then computed is linked to its definition twice, as an input and as an output | — | OPEN: no effect on a run |

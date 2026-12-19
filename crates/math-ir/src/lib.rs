@@ -279,30 +279,29 @@ pub fn primary_id_for(entity: &str, attrs: &BTreeMap<String, String>) -> String 
 }
 
 impl MathIr {
-    /// Writes the IR back as `entity-facade-xml` (records sorted by entity and key).
+    /// Writes the IR back as `entity-facade-xml`, each record after the ones it names, so that a database without any
+    /// of them loads it.
     pub fn to_seed_xml(&self) -> String {
         let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<entity-facade-xml type=\"seed\">\n");
-        for (entity, records) in &self.entities {
-            for attrs in records.values() {
-                xml.push_str("    <");
-                xml.push_str(entity);
-                for (k, v) in attrs {
-                    xml.push(' ');
-                    xml.push_str(k);
-                    xml.push_str("=\"");
-                    for ch in v.chars() {
-                        match ch {
-                            '&' => xml.push_str("&amp;"),
-                            '<' => xml.push_str("&lt;"),
-                            '>' => xml.push_str("&gt;"),
-                            '"' => xml.push_str("&quot;"),
-                            _ => xml.push(ch),
-                        }
+        for (entity, attrs) in closure::load_order(self) {
+            xml.push_str("    <");
+            xml.push_str(entity);
+            for (k, v) in attrs {
+                xml.push(' ');
+                xml.push_str(k);
+                xml.push_str("=\"");
+                for ch in v.chars() {
+                    match ch {
+                        '&' => xml.push_str("&amp;"),
+                        '<' => xml.push_str("&lt;"),
+                        '>' => xml.push_str("&gt;"),
+                        '"' => xml.push_str("&quot;"),
+                        _ => xml.push(ch),
                     }
-                    xml.push('"');
                 }
-                xml.push_str("/>\n");
+                xml.push('"');
             }
+            xml.push_str("/>\n");
         }
         xml.push_str("</entity-facade-xml>\n");
         xml
@@ -453,17 +452,87 @@ mod tests {
         assert!(n >= 25, "only {n} corpus files tested");
     }
 
+    /// The texts of the corpus and of the pipelines of the tests.
+    fn texts() -> Vec<PathBuf> {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+        ["test/math", "test/fixtures/pipeline"]
+            .iter()
+            .flat_map(|d| std::fs::read_dir(dir.join(d)).unwrap().flatten().map(|e| e.path()))
+            .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("math"))
+            .collect()
+    }
+
+    /// A seed names a record only after it has written it, by the foreign keys of entity/MathEntities.xml: an empty
+    /// database loads it.
+    #[test]
+    fn a_seed_is_in_the_order_of_the_foreign_keys() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+        let entities = std::fs::read_to_string(dir.join("entity/MathEntities.xml")).unwrap();
+        // entity -> the fields of its key; the keys it names: the entity and, for each field here, the one there
+        let mut keys: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut named: BTreeMap<String, Vec<(String, Vec<(String, String)>)>> = BTreeMap::new();
+        for (id, field) in [("EnumerationType", "enumTypeId"), ("Enumeration", "enumId")] {
+            keys.insert(format!("moqui.basic.{id}"), vec![field.into()]);
+        }
+        named.insert("moqui.basic.Enumeration".into(), vec![("moqui.basic.EnumerationType".into(), vec![])]);
+        let mut entity = String::new();
+        let mut open = false;
+        for part in entities.split('<') {
+            let attr =
+                |name: &str| part.split(&format!(" {name}=\"")).nth(1).and_then(|r| r.split('"').next()).map(str::to_string);
+            if part.starts_with("entity ") || part.starts_with("extend-entity ") {
+                entity = format!("{}.{}", attr("package").unwrap(), attr("entity-name").unwrap());
+            } else if part.starts_with("field ") && attr("is-pk").as_deref() == Some("true") {
+                keys.entry(entity.clone()).or_default().push(attr("name").unwrap());
+            } else if part.starts_with("relationship ") {
+                open = attr("type").as_deref() == Some("one");
+                if open {
+                    named.entry(entity.clone()).or_default().push((attr("related").unwrap(), vec![]));
+                }
+            } else if part.starts_with("key-map ") && open {
+                let here = attr("field-name").unwrap();
+                let there = attr("related").unwrap_or_default();
+                named.get_mut(&entity).unwrap().last_mut().unwrap().1.push((here, there));
+            }
+        }
+        let mut checked = 0;
+        for p in texts() {
+            let src = std::fs::read_to_string(&p).unwrap();
+            let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
+            let ir = MathIr::from_seed_xml(&translate(&src, "t.math", &vocab, &Options::default()).unwrap().xml).unwrap();
+            let order = closure::load_order(&ir);
+            assert_eq!(order.len(), ir.entities.values().map(BTreeMap::len).sum::<usize>(), "{p:?}");
+            let written = |e: &str, attrs: &BTreeMap<String, String>| {
+                keys.get(e).map(|k| (e.to_string(), k.iter().map(|f| attrs.get(f).cloned()).collect::<Vec<_>>()))
+            };
+            let all: std::collections::BTreeSet<_> = order.iter().filter_map(|(e, a)| written(e, a)).collect();
+            let mut before = std::collections::BTreeSet::new();
+            for (e, attrs) in order {
+                for (there, fields) in named.get(e).into_iter().flatten() {
+                    let Some(key) = keys.get(there) else { continue };
+                    let of = |k: &String| match fields.iter().find(|(_, t)| t == k || t.is_empty() && fields.len() == 1) {
+                        Some((here, _)) => attrs.get(here).cloned(),
+                        None => attrs.get(k).cloned(),
+                    };
+                    let target = (there.clone(), key.iter().map(of).collect::<Vec<_>>());
+                    if all.contains(&target) && Some(&target) != written(e, attrs).as_ref() {
+                        assert!(before.contains(&target), "{p:?}: {e} {attrs:?} is before {target:?}");
+                        checked += 1;
+                    }
+                }
+                before.extend(written(e, attrs));
+            }
+        }
+        assert!(checked > 3000, "only {checked} references checked");
+    }
+
     /// Every record of a translated file with models is in the closure of one of its models (Language.md 11.2).
     #[test]
     fn corpus_closures_cover_every_record() {
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
         let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
         let mut failures = Vec::new();
-        for entry in std::fs::read_dir(dir.join("test/math")).unwrap().flatten() {
-            let p = entry.path();
-            if p.extension().and_then(|s| s.to_str()) != Some("math") {
-                continue;
-            }
+        for p in texts() {
             let name = p.file_name().unwrap().to_string_lossy().to_string();
             let src = std::fs::read_to_string(&p).unwrap();
             let ir = MathIr::from_seed_xml(&translate(&src, &name, &vocab, &Options::default()).unwrap().xml).unwrap();
