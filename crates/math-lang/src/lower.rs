@@ -7010,14 +7010,26 @@ impl<'a> Lowerer<'a> {
         let gid = g.name.clone();
         let mut a: Attrs = vec![("graphId", gid.clone())];
         a.extend(g.label.clone().map(|l| ("name", l)));
-        if !g.edges.is_empty() {
-            a.push(("graphTypeEnumId", "GtDirected".into()));
+        let directed = g.edges.iter().filter(|e| e.directed).count();
+        match g.edges.len() {
+            0 => {}
+            n if n == directed => a.push(("graphTypeEnumId", "GtDirected".into())),
+            _ if directed == 0 => a.push(("graphTypeEnumId", "GtUndirected".into())),
+            _ => a.push(("graphTypeEnumId", "GtMixed".into())),
+        }
+        if !g.edges.is_empty() && g.edges.iter().all(|e| e.weight.is_some()) {
+            a.push(("isWeighted", "Y".into()));
         }
         self.push("moqui.math.Graph", &gid, a);
         let vid = |v: &str| format!("{gid}_{}", transliterate_ascii(v));
+        let mut declared = HashSet::new();
         for (v, label, span) in &g.vertices {
             self.span = *span;
             let id = vid(v);
+            if !declared.insert(id.clone()) {
+                self.error(codes::DUPLICATE_SYMBOL, text!("${set}: ${member} repeated", set = "V", member = v));
+                continue;
+            }
             self.push(
                 "moqui.math.GraphVertex",
                 &id,
@@ -7028,31 +7040,50 @@ impl<'a> Lowerer<'a> {
                 ],
             );
         }
-        for (u, r, v, span) in &g.edges {
-            self.span = *span;
+        let vertex = |lw: &mut Self, v: &String| {
+            if !declared.contains(&vid(v)) {
+                lw.error(codes::UNDECLARED_SYMBOL, text!("`${vertex}` is not a vertex of `${graph}`", vertex = v, graph = &gid));
+            }
+        };
+        let mut joined = HashSet::new();
+        for e in &g.edges {
+            self.span = e.span;
+            vertex(self, &e.from);
+            vertex(self, &e.to);
             let id = format!(
                 "{gid}_{}_{}_{}",
-                transliterate_ascii(u),
-                transliterate_ascii(r),
-                transliterate_ascii(v)
+                transliterate_ascii(&e.from),
+                transliterate_ascii(&e.label),
+                transliterate_ascii(&e.to)
             );
-            self.push(
-                "moqui.math.GraphEdge",
-                &id,
-                vec![
-                    ("graphEdgeId", id.clone()),
-                    ("graphId", gid.clone()),
-                    ("edgeTypeEnumId", "GetDirected".into()),
-                    ("fromVertexId", vid(u)),
-                    ("toVertexId", vid(v)),
-                    ("isDirected", "Y".into()),
-                    ("label", r.clone()),
-                ],
-            );
+            if !joined.insert(id.clone()) {
+                self.error(
+                    codes::DUPLICATE_SYMBOL,
+                    text!(
+                        "two edges `${label}` from `${from}` to `${to}`: parallel edges have different labels",
+                        label = &e.label,
+                        from = &e.from,
+                        to = &e.to
+                    ),
+                );
+            }
+            let (kind, flag) = if e.directed { ("GetDirected", "Y") } else { ("GetUndirected", "N") };
+            let mut edge = vec![
+                ("graphEdgeId", id.clone()),
+                ("graphId", gid.clone()),
+                ("edgeTypeEnumId", kind.into()),
+                ("fromVertexId", vid(&e.from)),
+                ("toVertexId", vid(&e.to)),
+                ("isDirected", flag.into()),
+                ("label", e.label.clone()),
+            ];
+            edge.extend(e.weight.map(|w| ("weight", fmt_num(w))));
+            self.push("moqui.math.GraphEdge", &id, edge);
         }
         let mut seen = HashSet::new();
         for (f, v, value, span) in &g.attributes {
             self.span = *span;
+            vertex(self, v);
             let def_id = format!("{gid}_{}", transliterate_ascii(f));
             if seen.insert(f.clone()) {
                 self.push(

@@ -6,6 +6,8 @@ pub mod conf;
 mod connected;
 pub mod contents;
 pub mod engines;
+#[cfg(feature = "graph")]
+mod graph;
 pub mod l10n;
 pub mod path_guard;
 pub mod persist;

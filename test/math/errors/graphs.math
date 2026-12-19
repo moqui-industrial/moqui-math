@@ -1,0 +1,7 @@
+% A graph whose edges or attributes name what is not there, or that would lose an edge
+graph Town
+  V = { a, b, c, b }
+  a —road:4→ b,   a —road:5→ b
+  a —path— d
+  a —ferry:2→ b
+  height(e) = "12 m"

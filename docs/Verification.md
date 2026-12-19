@@ -111,7 +111,24 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | Samples at unequal steps | `signals.rs`, `MathSignals.spec.js` | `E026` until the model resamples them with `interp` | PASS. Only where the abscissas are given: a transform alone cannot know |
 | A stored model on signals of any length, from its seed | `MathSignals.spec.js` | By hand | PASS |
 
-M6 and M7 are OPEN.
+## M6 · Graphs
+
+| Requirement | Proved by | Compared with | State and limit |
+| --- | --- | --- | --- |
+| petgraph as an adapter of `Graph` | `graph.rs`; version 0.8.3, MIT or Apache, Rust only, already used by the server | Identity, direction, weight, parallel edges and isolated vertices are kept beside it: petgraph alone does not say which of two parallel edges a path takes | PASS. Feature `graph` |
+| The graph of `test/math/shortest_path.math` costs 8 | `graphs.rs` `the_shortest_path_costs_8`, `MathGraphs.spec.js` | The linear program, by s → b → a → t | PASS |
+| Dijkstra, Bellman–Ford | `graphs.rs` `distances_are_those_of_floyd_and_warshall` | 400 random graphs of 1 to 7 vertices, with parallel edges, loops and edges without a direction: Floyd and Warshall written in the test, and the sum of each path | PASS |
+| Cycles of negative weight, negative weights for Dijkstra | `negative_weights_and_cycles`, `MathGraphs.spec.js` | By hand; the cycle is named; one of weight 0 and one out of reach are no hindrance | PASS |
+| Isolated vertices, equal paths, parallel edges | `ties_parallel_edges_and_isolated_vertices` | By hand | PASS. A* gives a path of the same weight, which can be another |
+| Other names, another order | `a_new_name_or_order_changes_no_number` | The same distances, depths and counts | PASS. Which of two equal paths is given follows the ids |
+| Breadth and depth first, strong components, order, cycle | `visits`, `orders_and_cycles`, `a_long_chain` | By hand; the edges checked one by one; 200 000 vertices in a row | PASS |
+| A* | `a_star_finds_the_paths_of_dijkstra` | Dijkstra on 200 graphs in the plane; an edge shorter than the straight line is refused | PASS |
+| Spanning forests | `forests_are_the_lightest_of_all` | Every set of edges of 120 graphs | PASS |
+| Adjacency, incidence, degree, Laplacian | `matrices_and_their_identities` | L · 1 = 0, L = D − A, L = B W Bᵀ, symmetry, exactly on whole weights | PASS. Dense: sparse in M7 |
+| Records: validity in time, direction not said or contradictory, weights not declared | `MathGraphs.spec.js` | By hand | PASS |
+| Weights and edges without a direction in `.math` | `test/math/road_network`, `test/math/errors/graphs` | A seed written by hand | PASS |
+
+M7 is OPEN.
 
 ## Found on the way
 
@@ -129,3 +146,5 @@ M6 and M7 are OPEN.
 | A matrix literal with rows of different lengths was stored, with two values at one place | `test/math/errors/matrix_rows` | Fixed: `M004` |
 | An element of a matrix literal that is not a number (`[1 x]`) became 0 | `test/math/errors/matrix_elements` | Fixed: `M002` |
 | A model without `solved by` could not use most functions of 8.4: faer refused them (`E013`) | `statistics.rs`, every case on both engines | Fixed: faer runs all that the reference executor runs |
+| Two edges of a graph with the same ends and label became one record, and one was lost | `test/math/errors/graphs` | Fixed: `M014` |
+| An edge or an attribute of a vertex that is not in `V` gave a record that points at nothing | The same | Fixed: `M003` |

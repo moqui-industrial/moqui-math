@@ -114,7 +114,7 @@ vertex_set   = "V" "=" "{" vertex { "," vertex } "}" NL ;
 vertex       = ident [ string ] ;
 edge_line    = edge { "," edge } NL ;
 edge         = ident arrow ident { arrow ident } ;
-arrow        = "—" ident "→" ;
+arrow        = "—" ident [ ":" [ "-" ] number ] ( "→" | "—" ) ;         (* no spaces inside *)
 attribute    = ident "(" ident ")" "=" ( string | number [ unit ] ) { "," ident "(" ident ")" "=" ( string | number [ unit ] ) } NL ;
 
 category     = "category" ident [ string ] ":" ident NL INDENT { cat_stmt } DEDENT ;
@@ -332,7 +332,7 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 | `diag(A)`, `triu(A)`, `band_{−1,1}(A)`, `A[1:2, 1:2]` | `moqui.math.DiagonalExtraction`, `TriangularExtraction`, `BandExtraction`, `BlockMatrixExtraction` | `transformationId`, `axisOffset`; `transformationId`, `extractionTypeEnumId`; `transformationId`, `lowerBand`, `upperBand`; `transformationId`, `startRowBlock`, `endRowBlock`, `startColBlock`, `endColBlock` |
 | `let world, tcp be coordinate systems`, `T_{world→tcp} ≔ A` | `moqui.math.CoordinateSystem`, `moqui.math.CoordinateSystemTransformation` | `coordinateSystemId`, `name`, `symbol`, `vectorSpaceEnumId`, `coordinateSystemTypeEnumId`; `transformationId`, `sourceCoordinateSystemId`, `targetCoordinateSystemId`, `matrixId` |
 | `Mesh.` section, `Γ_lid`, `u = … on Γ_lid` | `moqui.math.Graph`, `moqui.math.Mesh`, `moqui.math.MeshGroup`, `moqui.math.MathModelData` | `graphId`; `meshId`, `graphId`, `meshTypeEnumId`, `name`; `meshGroupId`, `meshId`, `groupName`; `purposeEnumId`, `meshGroupId`, `transformationId` |
-| `graph G` / `V` / `u —r→ v` / `a(v) = "…"` | `moqui.math.Graph`, `GraphVertex`, `GraphEdge`, `moqui.math.Parameter` | `graphId`, `name`, `graphTypeEnumId`; `graphVertexId`, `graphId`, `label`; `graphEdgeId`, `graphId`, `fromVertexId`, `toVertexId`, `label`, `isDirected`; `parameterId`, `parameterDefId`, `graphVertexId`, `textValue` |
+| `graph G` / `V` / `u —r:w→ v`, `u —r:w— v` / `a(v) = "…"` | `moqui.math.Graph`, `GraphVertex`, `GraphEdge`, `moqui.math.Parameter` | `graphId`, `name`, `graphTypeEnumId`, `isWeighted`; `graphVertexId`, `graphId`, `label`; `graphEdgeId`, `graphId`, `fromVertexId`, `toVertexId`, `label`, `isDirected`, `weight`; `parameterId`, `parameterDefId`, `graphVertexId`, `textValue` |
 | `category C : Small` | `moqui.math.ct.Category`, `CategoryObject`, `Morphism`, `UniversalConstruction`, `MorphismComposition`, `MorphismCompositionComponent` | `categoryId`, `categoryName`, `categoryTypeEnumId`; `categoryObjectId`, `categoryId`, `objectName`, `objectSymbol`, `description`; `morphismId`, `categoryId`, `sourceObjectId`, `targetObjectId`, `morphismName`, `serviceName`; `universalConstructionId`, `constructionTypeEnumId`, `universalObjectId`; `morphismId`, `compositionTypeEnumId`; `componentSeqId`, `componentMorphismId`, `sequenceNum` |
 
 ---
@@ -1211,10 +1211,18 @@ attributes, and comments, do not count).
   (the executor takes space from the mesh and time from the solver control parameters).
 
 ### 8.9 Graphs and categories
-- `graph G "name"` is a `Graph` (`GtDirected` when every edge is an arrow); each vertex a `GraphVertex`
-  `<G>_<v>` with `label` = its string, or its name; each arrow `u —r→ v` a `GraphEdge` `<G>_<u>_<r>_<v>`
-  (`GetDirected`, `isDirected="Y"`, `label` r); a chain gives one edge per arrow. `f(v) = "…"` is a `ParameterDef`
-  `<G>_f` (`PtText`) and a `Parameter` `<G>_<v>.f` with `graphVertexId` and `textValue`.
+- `graph G "name"` is a `Graph`; each vertex a `GraphVertex` `<G>_<v>` with `label` = its string, or its name; each
+  arrow `u —r→ v` a `GraphEdge` `<G>_<u>_<r>_<v>` (`GetDirected`, `isDirected="Y"`, `label` r); a chain gives one edge
+  per arrow. `f(v) = "…"` is a `ParameterDef` `<G>_f` (`PtText`) and a `Parameter` `<G>_<v>.f` with `graphVertexId` and
+  `textValue`.
+- `u —r— v` is an edge without a direction (`GetUndirected`, `isDirected="N"`). The graph is `GtDirected` when every edge
+  has a direction, `GtUndirected` when none has, `GtMixed` otherwise, and has no type without edges. The form without a
+  direction has no ASCII equivalent: `a -r- b` is a subtraction.
+- `u —r:4→ v` and `u —r:4— v` give the edge the `weight` 4: the number after the last `:`, with no spaces. What follows
+  the `:` and is not a number is part of the label (`rdf:type`). The graph is `isWeighted="Y"` when every edge has a weight.
+- Parallel edges have different labels, as `b —road:8→ t` and `b —ferry:9→ t`: two with the same one, or a vertex given
+  twice, are `M014`. An end or an attribute of what is not in `V` is `M003`.
+- The shortest paths, components, orders, forests and matrices of a stored graph are services (`docs/Graphs.md`).
 - `category C "name" : Type` is a `Category`; each object a `CategoryObject` `<C>_<o>` (`objectName` the ASCII
   symbol, `objectSymbol` the symbol, `description` the string); `f : A → B ↦ service` a `Morphism` `<C>_f` with
   `serviceName`. `P = A × B` is the object `P`, a discrete shape `Category` `<C>_P_Shape` with one object per

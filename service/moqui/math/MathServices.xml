@@ -267,6 +267,124 @@
         </out-parameters>
     </service>
 
+    <!-- Algorithms on graphs: docs/Graphs.md -->
+    <service verb="define" noun="GraphParameters" type="interface">
+        <description>The graph of a call, and what of it is read (docs/Graphs.md).</description>
+        <in-parameters>
+            <parameter name="graphId" required="true"><description>The graph, with its vertices and edges in the
+                database.</description></parameter>
+            <parameter name="validDate" type="Timestamp"><description>The vertices and the edges that hold at this time; without
+                it, now. Those withdrawn are always left out.</description></parameter>
+        </in-parameters>
+    </service>
+    <service verb="define" noun="WeightedGraphParameters" type="interface">
+        <description>What the edges of a graph weigh (docs/Graphs.md).</description>
+        <implements service="moqui.math.MathServices.define#GraphParameters"/>
+        <in-parameters>
+            <parameter name="weightBy"><description>weight or length, the field of the edges, or edges, where each counts 1.
+                Without it weight for a graph whose isWeighted is Y, else edges.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="weightBy"><description>What was used as weight.</description></parameter>
+        </out-parameters>
+    </service>
+
+    <service verb="get" noun="GraphStructure" type="rust" location="moqui_math::graph::structure">
+        <description>The degrees and the components of a graph, and an order of its vertices or a cycle. Refuses
+            callers without MATH_MODEL_RUN.</description>
+        <implements service="moqui.math.MathServices.define#GraphParameters"/>
+        <out-parameters>
+            <parameter name="vertices" type="List"><description>For each vertex graphVertexId, degree, inDegree, outDegree,
+                component and strongComponent.</description></parameter>
+            <parameter name="order" type="Integer"><description>The number of vertices.</description></parameter>
+            <parameter name="size" type="Integer"><description>The number of edges.</description></parameter>
+            <parameter name="componentCount" type="Integer"><description>The parts that hold together, whatever the
+                direction of the edges.</description></parameter>
+            <parameter name="strongComponentCount" type="Integer"><description>The parts in which each vertex is reached
+                from every other.</description></parameter>
+            <parameter name="isConnected" type="Boolean"><description>Whether there is one component.</description></parameter>
+            <parameter name="topologicalOrder" type="List"><description>The vertices, each before those its edges lead to;
+                only when every edge has a direction and there is no cycle.</description></parameter>
+            <parameter name="cycleEdges" type="List"><description>The edges of a cycle, when every edge has a direction and
+                there is one.</description></parameter>
+        </out-parameters>
+    </service>
+
+    <service verb="visit" noun="Graph" type="rust" location="moqui_math::graph::visit">
+        <description>The vertices reached from one, in the order of the visit. Refuses callers without
+            MATH_MODEL_RUN.</description>
+        <implements service="moqui.math.MathServices.define#GraphParameters"/>
+        <in-parameters>
+            <parameter name="fromVertexId" required="true"><description>The vertex to start from.</description></parameter>
+            <parameter name="visitOrder"><description>breadth_first, also without it, or depth_first.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="vertices" type="List"><description>For each vertex graphVertexId, its depth and, but for the
+                first, graphEdgeId and previousVertexId, by which it was reached.</description></parameter>
+        </out-parameters>
+    </service>
+
+    <service verb="find" noun="GraphPath" type="rust" location="moqui_math::graph::path">
+        <description>The shortest path between two vertices. Refuses callers without MATH_MODEL_RUN.</description>
+        <implements service="moqui.math.MathServices.define#WeightedGraphParameters"/>
+        <in-parameters>
+            <parameter name="fromVertexId" required="true"><description>The first vertex.</description></parameter>
+            <parameter name="toVertexId" required="true"><description>The last vertex.</description></parameter>
+            <parameter name="algorithm"><description>dijkstra, also without it, bellman_ford for negative weights, or a_star,
+                led by the positions of the vertices.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="isReachable" type="Boolean"><description>Whether there is a path.</description></parameter>
+            <parameter name="distance" type="Double"><description>The sum of the weights of the path.</description></parameter>
+            <parameter name="steps" type="List"><description>For each edge of the path graphEdgeId, fromVertexId, toVertexId
+                and weight.</description></parameter>
+        </out-parameters>
+    </service>
+
+    <service verb="get" noun="GraphDistances" type="rust" location="moqui_math::graph::distances">
+        <description>The distances from one vertex to all those it reaches. Refuses callers without
+            MATH_MODEL_RUN.</description>
+        <implements service="moqui.math.MathServices.define#WeightedGraphParameters"/>
+        <in-parameters>
+            <parameter name="fromVertexId" required="true"><description>The first vertex.</description></parameter>
+            <parameter name="algorithm"><description>dijkstra, also without it, or bellman_ford for negative
+                weights.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="vertices" type="List"><description>For each vertex reached graphVertexId, distance, depth, the
+                number of edges and, but for the first, graphEdgeId and previousVertexId, the last step.</description></parameter>
+        </out-parameters>
+    </service>
+
+    <service verb="get" noun="GraphForest" type="rust" location="moqui_math::graph::forest">
+        <description>The edges that join the vertices of each component with the least weight, for a graph whose edges have
+            no direction. Refuses callers without MATH_MODEL_RUN.</description>
+        <implements service="moqui.math.MathServices.define#WeightedGraphParameters"/>
+        <out-parameters>
+            <parameter name="edges" type="List"><description>The graphEdgeId of each edge taken.</description></parameter>
+            <parameter name="weight" type="Double"><description>The sum of their weights.</description></parameter>
+            <parameter name="treeCount" type="Integer"><description>The number of trees, one for each component.</description></parameter>
+        </out-parameters>
+    </service>
+
+    <service verb="get" noun="GraphMatrix" type="rust" location="moqui_math::graph::matrix">
+        <description>A matrix of a graph. Refuses callers without MATH_MODEL_RUN.</description>
+        <implements service="moqui.math.MathServices.define#WeightedGraphParameters"/>
+        <in-parameters>
+            <parameter name="matrix"><description>adjacency, also without it, incidence, degree or laplacian.</description></parameter>
+            <parameter name="persist" type="Boolean" default-value="false"><description>Write it as the Matrix that the graph
+                names, in place of its values if there is one. Needs MATH_MODEL_EDIT.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="values" type="List"><description>The rows.</description></parameter>
+            <parameter name="rowVertices" type="List"><description>The graphVertexId of each row.</description></parameter>
+            <parameter name="columnVertices" type="List"><description>The graphVertexId of each column.</description></parameter>
+            <parameter name="columnEdges" type="List"><description>The graphEdgeId of each column of the incidence
+                matrix.</description></parameter>
+            <parameter name="matrixId"><description>The Matrix written, with persist=true.</description></parameter>
+        </out-parameters>
+    </service>
+
     <service verb="read" noun="MathModel" type="rust" location="moqui_math::services::read_math_model">
         <description>A stored model as the database has it: the records of its closure (Language.md 11.2) as
             entity-facade-xml, and their canonical form (Language.md 11.5). E016 when there is no such model.</description>

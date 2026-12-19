@@ -36,6 +36,15 @@ pub(crate) fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
     registry.service_function(crate::sampled::STATISTICS, crate::sampled::statistics)?;
     registry.service_function(crate::sampled::SMOOTH, crate::sampled::smooth)?;
     registry.service_function(crate::sampled::DERIVE, crate::sampled::derive)?;
+    #[cfg(feature = "graph")]
+    {
+        registry.service_function(crate::graph::STRUCTURE, crate::graph::structure)?;
+        registry.service_function(crate::graph::VISIT, crate::graph::visit)?;
+        registry.service_function(crate::graph::PATH, crate::graph::path)?;
+        registry.service_function(crate::graph::DISTANCES, crate::graph::distances)?;
+        registry.service_function(crate::graph::FOREST, crate::graph::forest)?;
+        registry.service_function(crate::graph::MATRIX, crate::graph::matrix)?;
+    }
     registry.service_function(
         moqui_core::service_location!(get_provider_status),
         get_provider_status,

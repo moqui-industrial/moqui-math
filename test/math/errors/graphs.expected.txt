@@ -1,0 +1,4 @@
+M014 3:18 V: b repeated
+M014 4:19 two edges `road` from `a` to `b`: parallel edges have different labels
+M003 5:3 `d` is not a vertex of `Town`
+M003 7:3 `e` is not a vertex of `Town`

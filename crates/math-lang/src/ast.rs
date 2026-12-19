@@ -268,12 +268,23 @@ pub enum DomainKind {
     SetExpr(Box<ExprAst>),
 }
 
+/// `from —label:weight→ to`, or `from —label— to` without a direction.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EdgeAst {
+    pub from: String,
+    pub label: String,
+    pub to: String,
+    pub weight: Option<f64>,
+    pub directed: bool,
+    pub span: Span,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GraphAst {
     pub name: String,
     pub label: Option<String>,
     pub vertices: Vec<(String, Option<String>, Span)>,
-    pub edges: Vec<(String, String, String, Span)>,
+    pub edges: Vec<EdgeAst>,
     pub attributes: Vec<(String, String, ExprAst, Span)>,
     pub span: Span,
 }

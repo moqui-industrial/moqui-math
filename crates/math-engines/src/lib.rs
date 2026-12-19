@@ -15,6 +15,8 @@ pub mod decomp;
 pub mod eval;
 #[cfg(feature = "faer")]
 pub mod faer_provider;
+#[cfg(feature = "graph")]
+pub mod graph;
 pub mod jet;
 pub mod model;
 #[cfg(feature = "diffsol")]

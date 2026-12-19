@@ -18,6 +18,7 @@ pub enum TokenKind {
     Number(f64, String), // parsed value + raw text
     StringLit(String),
     Arrow(String), // —label→ or -label->
+    Link(String),  // —label—
 
     // Keywords
     Definition,
@@ -477,7 +478,7 @@ impl<'a> Lexer<'a> {
                 }
                 '—' => {
                     // Graph labeled arrow: —label→
-                    if !self.try_lex_labeled_arrow('—', '→') {
+                    if !self.try_lex_labeled_arrow() {
                         let sp = self.span();
                         self.advance();
                         self.emit(TokenKind::Minus, sp);
@@ -739,18 +740,18 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn try_lex_labeled_arrow(&mut self, open: char, close: char) -> bool {
+    fn try_lex_labeled_arrow(&mut self) -> bool {
         let save = (self.pos, self.line, self.col);
         let sp = self.span();
-        if self.advance() != Some(open) {
+        if self.advance() != Some('—') {
             return false;
         }
         let mut label = String::new();
         while let Some(c) = self.peek() {
-            if c == close {
+            if matches!(c, '→' | '—') {
                 self.advance();
                 if !label.is_empty() {
-                    self.emit(TokenKind::Arrow(label), sp);
+                    self.emit(if c == '→' { TokenKind::Arrow(label) } else { TokenKind::Link(label) }, sp);
                     return true;
                 }
                 break;

@@ -1308,11 +1308,12 @@ impl<'a> Parser<'a> {
                     loop {
                         let esp = self.peek().span;
                         let mut from = self.expect_ident("expected source vertex").unwrap_or_default();
-                        while let TokenKind::Arrow(rel) = &self.peek().kind {
-                            let rel = rel.clone();
+                        while let TokenKind::Arrow(rel) | TokenKind::Link(rel) = &self.peek().kind {
+                            let directed = matches!(self.peek().kind, TokenKind::Arrow(_));
+                            let (label, weight) = label_and_weight(rel);
                             self.advance();
                             let to = self.expect_ident("expected target vertex").unwrap_or_default();
-                            edges.push((from, rel, to.clone(), esp));
+                            edges.push(EdgeAst { from, label, to: to.clone(), weight, directed, span: esp });
                             from = to;
                         }
                         if !self.eat(&TokenKind::Comma) {
@@ -2626,5 +2627,18 @@ fn pass_options(body: &mut ExprAst, options: &[CallArg]) {
         if let Some(inner) = data_args.first_mut() {
             pass_options(&mut inner.value, options);
         }
+    }
+}
+
+/// What is written on an edge (Language.md 8.9): its label and, after the last `:`, a number, its weight.
+fn label_and_weight(written: &str) -> (String, Option<f64>) {
+    let number = |text: &str| {
+        let digits = text.strip_prefix(['-', '−']).unwrap_or(text);
+        let value: f64 = digits.parse().ok().filter(|v: &f64| v.is_finite())?;
+        digits.starts_with(|c: char| c.is_ascii_digit()).then_some(if digits == text { value } else { -value })
+    };
+    match written.rsplit_once(':').map(|(label, text)| (label, number(text))) {
+        Some((label, Some(weight))) if !label.is_empty() => (label.to_string(), Some(weight)),
+        _ => (written.to_string(), None),
     }
 }

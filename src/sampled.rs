@@ -34,7 +34,7 @@ const SAMPLE: &str = "moqui.math.ApproximatedFunctionSample";
 const VECTOR_VALUED: &str = "AfctVector";
 const NUMBER_VALUED: &str = "AfctScalar";
 
-type Row = HashMap<String, Value>;
+pub(crate) type Row = HashMap<String, Value>;
 
 /// A function as its records have it.
 struct Curve {
@@ -47,7 +47,7 @@ struct Curve {
     spaces: Option<(Value, Value)>,
 }
 
-fn text_of<'a>(row: &'a Row, field: &str) -> Option<&'a str> {
+pub(crate) fn text_of<'a>(row: &'a Row, field: &str) -> Option<&'a str> {
     row.get(field).and_then(Value::as_str).filter(|s| !s.is_empty())
 }
 
@@ -61,12 +61,12 @@ fn beside(header: &Row, width: usize) -> Vec<usize> {
     }
 }
 
-fn whole(row: &Row, field: &str) -> Option<i64> {
+pub(crate) fn whole(row: &Row, field: &str) -> Option<i64> {
     row.get(field).and_then(to_f64).map(|v| v as i64)
 }
 
 /// The rows of `entity` whose `field` is one of `ids`, with the fields asked.
-fn rows(
+pub(crate) fn rows(
     facade: &EntityFacade,
     batch: usize,
     entity: &str,

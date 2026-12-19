@@ -290,7 +290,7 @@ It records the fact, and only the fact. Not everything (you drown), not nothing
 | Equations and predicates | Recursive `Transformation` expressions, typed/scalar operands, equality, inequality, membership, constraints, and predicates |
 | Approximated Functions | `ApproximatedFunction`, `ApproximatedFunctionSample` ([calculus on samples](docs/SampledFunctions.md)) |
 | Mathematical Models | `MathModelDef`, `MathModelDefIdentification`, `MathModelDefContent`, `MathModel`, `MathModelRun`, `MathModelEvent`, `MathModelPerf`, `MathModelData` |
-| Graph Theory | `Graph`, `GraphVertex`, `GraphEdge`, `GraphContent` |
+| Graph Theory | `Graph`, `GraphVertex`, `GraphEdge`, `GraphContent` ([algorithms](docs/Graphs.md)) |
 | Finite-Element Mesh | `Mesh`, `MeshContent`, `MeshQuality`, `MeshKCell`, `MeshKCellVertex`, `MeshKCellEdge`, `MeshKCellIncidence`, `MeshGroup`, `MeshGroupMember` |
 | Trajectories | `ParametricPath`, `ParametricPathPoint`, `ParametricPathContent`, `ParametricPathEvent`, `Trajectory`, `TrajectoryPoint`, `TrajectoryPointRun`, `TrajectoryRun`, `TrajectoryStats` |
 | Category Theory | `Category`, `CategoryObject`, `Morphism`, `MorphismComposition`, `MorphismCompositionComponent`, `MorphismParameterBinding`, `Functor`, `FunctorObjectMapping`, `FunctorMorphismMapping`, `NaturalTransformation`, `NaturalTransformationComponent`, `NaturalTransformationComposition` |

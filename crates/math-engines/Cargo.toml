@@ -8,7 +8,7 @@ description = "Pure-Rust execution providers (Reference, faer, Clarabel, argmin,
 # One feature per in-process engine, all on by default: a build without one has no provider for it, and a model
 # of its method is the "not available" error of the run (docs/Providers.md). The Reference engine is always there.
 [features]
-default = ["faer", "clarabel", "argmin", "pumpkin", "diffsol", "probability", "signal"]
+default = ["faer", "clarabel", "argmin", "pumpkin", "diffsol", "probability", "signal", "graph"]
 faer = ["dep:faer"]
 clarabel = ["dep:clarabel"]
 argmin = ["dep:argmin", "dep:argmin-math", "dep:rand"]
@@ -18,6 +18,8 @@ diffsol = ["dep:diffsol"]
 probability = ["dep:statrs", "dep:rand_distr", "dep:rand_chacha"]
 # transforms of sampled signals of the shared evaluator (Language.md 8.4)
 signal = ["dep:rustfft"]
+# algorithms on the records of a Graph (docs/Graphs.md)
+graph = ["dep:petgraph"]
 
 [dependencies]
 argmin = { version = "0.10", optional = true }
@@ -30,6 +32,7 @@ libm = "0.2"
 math-ir = { path = "../math-ir" }
 math-text = { path = "../math-text" }
 num-complex = { version = "0.4", default-features = false, features = ["std"] }
+petgraph = { version = "0.8", default-features = false, features = ["std"], optional = true }
 pumpkin-solver = { version = "0.2", optional = true }
 rand = { version = "0.8", optional = true }
 # the numbers of a seed are theirs: another minor version may draw others (tests/probability.rs)

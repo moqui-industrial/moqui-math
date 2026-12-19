@@ -1,0 +1,15 @@
+% The roads of shortest_path.math as a graph: from s to t the shortest way costs 8, by s → b → a → t.
+% A footpath goes both ways, two roads lead from b to t, and no road leads to the island.
+graph RoadNetwork "Places and roads"
+
+  V = { s "Start", a, b, t "Target", island }
+
+  s —road:4→ a,   s —road:1→ b —road:2→ a —road:5→ t
+  b —road:8→ t,   b —ferry:9.5→ t
+  a —footpath:2.5— b
+  t —slope:−1→ a
+
+% Without weights and without directions
+graph Cabling
+  V = { plc, drive, panel }
+  plc —bus— drive —bus— panel

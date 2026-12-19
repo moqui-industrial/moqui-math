@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by hand from test/math/road_network.math against entity/MathEntities.xml and docs/Language.md 8.9; never
+     regenerated from the translator. RoadNetwork is GtMixed, since its footpath has no direction, and isWeighted, since
+     every edge has a weight; Cabling is GtUndirected. -->
+<entity-facade-xml type="seed">
+    <moqui.math.Graph graphId="RoadNetwork" name="Places and roads" graphTypeEnumId="GtMixed" isWeighted="Y"/>
+    <moqui.math.GraphVertex graphVertexId="RoadNetwork_s" graphId="RoadNetwork" label="Start"/>
+    <moqui.math.GraphVertex graphVertexId="RoadNetwork_a" graphId="RoadNetwork" label="a"/>
+    <moqui.math.GraphVertex graphVertexId="RoadNetwork_b" graphId="RoadNetwork" label="b"/>
+    <moqui.math.GraphVertex graphVertexId="RoadNetwork_t" graphId="RoadNetwork" label="Target"/>
+    <moqui.math.GraphVertex graphVertexId="RoadNetwork_island" graphId="RoadNetwork" label="island"/>
+    <moqui.math.GraphEdge graphEdgeId="RoadNetwork_s_road_a" graphId="RoadNetwork" edgeTypeEnumId="GetDirected" fromVertexId="RoadNetwork_s" toVertexId="RoadNetwork_a" isDirected="Y" label="road" weight="4"/>
+    <moqui.math.GraphEdge graphEdgeId="RoadNetwork_s_road_b" graphId="RoadNetwork" edgeTypeEnumId="GetDirected" fromVertexId="RoadNetwork_s" toVertexId="RoadNetwork_b" isDirected="Y" label="road" weight="1"/>
+    <moqui.math.GraphEdge graphEdgeId="RoadNetwork_b_road_a" graphId="RoadNetwork" edgeTypeEnumId="GetDirected" fromVertexId="RoadNetwork_b" toVertexId="RoadNetwork_a" isDirected="Y" label="road" weight="2"/>
+    <moqui.math.GraphEdge graphEdgeId="RoadNetwork_a_road_t" graphId="RoadNetwork" edgeTypeEnumId="GetDirected" fromVertexId="RoadNetwork_a" toVertexId="RoadNetwork_t" isDirected="Y" label="road" weight="5"/>
+    <moqui.math.GraphEdge graphEdgeId="RoadNetwork_b_road_t" graphId="RoadNetwork" edgeTypeEnumId="GetDirected" fromVertexId="RoadNetwork_b" toVertexId="RoadNetwork_t" isDirected="Y" label="road" weight="8"/>
+    <moqui.math.GraphEdge graphEdgeId="RoadNetwork_b_ferry_t" graphId="RoadNetwork" edgeTypeEnumId="GetDirected" fromVertexId="RoadNetwork_b" toVertexId="RoadNetwork_t" isDirected="Y" label="ferry" weight="9.5"/>
+    <moqui.math.GraphEdge graphEdgeId="RoadNetwork_a_footpath_b" graphId="RoadNetwork" edgeTypeEnumId="GetUndirected" fromVertexId="RoadNetwork_a" toVertexId="RoadNetwork_b" isDirected="N" label="footpath" weight="2.5"/>
+    <moqui.math.GraphEdge graphEdgeId="RoadNetwork_t_slope_a" graphId="RoadNetwork" edgeTypeEnumId="GetDirected" fromVertexId="RoadNetwork_t" toVertexId="RoadNetwork_a" isDirected="Y" label="slope" weight="-1"/>
+
+    <moqui.math.Graph graphId="Cabling" graphTypeEnumId="GtUndirected"/>
+    <moqui.math.GraphVertex graphVertexId="Cabling_plc" graphId="Cabling" label="plc"/>
+    <moqui.math.GraphVertex graphVertexId="Cabling_drive" graphId="Cabling" label="drive"/>
+    <moqui.math.GraphVertex graphVertexId="Cabling_panel" graphId="Cabling" label="panel"/>
+    <moqui.math.GraphEdge graphEdgeId="Cabling_plc_bus_drive" graphId="Cabling" edgeTypeEnumId="GetUndirected" fromVertexId="Cabling_plc" toVertexId="Cabling_drive" isDirected="N" label="bus"/>
+    <moqui.math.GraphEdge graphEdgeId="Cabling_drive_bus_panel" graphId="Cabling" edgeTypeEnumId="GetUndirected" fromVertexId="Cabling_drive" toVertexId="Cabling_panel" isDirected="N" label="bus"/>
+</entity-facade-xml>
