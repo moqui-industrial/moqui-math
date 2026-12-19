@@ -125,14 +125,30 @@ eigenvalues nondecreasing). It also lends the reference executor its linear alge
 partial-pivoting LU for a square A, Householder QR least squares for a tall one), `TtMatrixInverse` (LU) and
 `TtMatrixPseudoInverse` (thin SVD, numpy's cut-off). The rest of the DAG is read by the reference executor with the
 factors in place of their matrices. A matrix a decomposition cannot take (not symmetric, not positive definite, a zero pivot, not
-finite, a singular system, dependent columns of a least-squares system) is `E023`. A decomposition faer does not have (`TtTensorDecomp`, Tucker) is refused at compile. Not used
-yet: full-pivoting LU, column-pivoting QR, Bunch–Kaufman LBLᵀ, the non-symmetric eigendecomposition (complex
-values). A principal component analysis is one model here: the mean, the centred data, their covariance, its `eigh` and the
+finite, a singular system, dependent columns of a least-squares system) is `E023`. A decomposition faer does not have
+(`TtTensorDecomp`, Tucker) is refused at compile.
+
+`TtQrPivotDecomp` is QR with exchanges of the columns, `TtLDLPivotDecomp` Bunch–Kaufman, for indefinite and singular
+matrices. `TtMatrixRank` and `TtMatrixCondition` are read from the singular values. `TtEigenvalues` and `TtEigenvectors`
+are of a general real matrix, always complex, in an order and with a phase that do not depend on faer (Language.md 8.4).
+
+A sparse matrix is an array over a set of pairs (Language.md 8.10): `TtTensorSolve` with a `TotIndex` builds its columns
+(`src/sparse.rs`, CSC with sorted rows; its transpose is the CSR) and solves with the sparse LU of faer (feature
+`sparse-linalg`, no other crate; partial pivoting, columns in COLAMD's order). No array of rows × columns is made. The
+condition of every square system, dense or sparse, is estimated from its factors with a few solutions (Hager and
+Higham) and is in the messages of the run above 1e10; a factor with a zero pivot is `E023`.
+
+The version is faer 0.24 (MIT, Rust only, MSRV 1.84), the one diffsol brings, so that the server has one. The 0.22 used
+before panics when a sparse matrix has a zero pivot. Not used yet: full-pivoting LU, sparse QR and
+Cholesky, sparse eigenvalues, iterative solvers.
+
+A principal component analysis is one model here: the mean, the centred data, their covariance, its `eigh` and the
 scores. Tests: `faer_*`, `a_matrix_a_decomposition_cannot_take_is_e023` and `a_singular_system_is_e023_*` in
-`tests/engines.rs`, against LAPACK (numpy/scipy) values.
+`tests/engines.rs`, and `tests/linear_algebra.rs`, against LAPACK (numpy/scipy) values.
 
 Operations: those of `MmsmReference`, `TtSvd`, `TtSvdTruncated`, `TtLuDecomp`, `TtQrDecomp`, `TtCholeskyDecomp`,
-`TtLDLDecomp`, `TtEigh`, `TtTensorSolve`, `TtMatrixInverse`, `TtMatrixPseudoInverse`
+`TtLDLDecomp`, `TtEigh`, `TtTensorSolve`, `TtMatrixInverse`, `TtMatrixPseudoInverse`, `TtQrPivotDecomp`,
+`TtLDLPivotDecomp`, `TtMatrixRank`, `TtMatrixCondition`, `TtEigenvalues`, `TtEigenvectors`
 
 ### `MmsmClarabel`
 

@@ -124,11 +124,28 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | Breadth and depth first, strong components, order, cycle | `visits`, `orders_and_cycles`, `a_long_chain` | By hand; the edges checked one by one; 200 000 vertices in a row | PASS |
 | A* | `a_star_finds_the_paths_of_dijkstra` | Dijkstra on 200 graphs in the plane; an edge shorter than the straight line is refused | PASS |
 | Spanning forests | `forests_are_the_lightest_of_all` | Every set of edges of 120 graphs | PASS |
-| Adjacency, incidence, degree, Laplacian | `matrices_and_their_identities` | L · 1 = 0, L = D − A, L = B W Bᵀ, symmetry, exactly on whole weights | PASS. Dense: sparse in M7 |
+| Adjacency, incidence, degree, Laplacian | `matrices_and_their_identities` | L · 1 = 0, L = D − A, L = B W Bᵀ, symmetry, exactly on whole weights | PASS. Dense |
 | Records: validity in time, direction not said or contradictory, weights not declared | `MathGraphs.spec.js` | By hand | PASS |
 | Weights and edges without a direction in `.math` | `test/math/road_network`, `test/math/errors/graphs` | A seed written by hand | PASS |
 
-M7 is OPEN.
+## M7 · Sparse algebra
+
+| Requirement | Proved by | Compared with | State and limit |
+| --- | --- | --- | --- |
+| Features of the faer that is resolved | `Cargo.toml`: 0.24.4 with `std`, `linalg`, `sparse-linalg` | The crate's manifest; no native dependency; the same version as diffsol's | PASS. One faer in the server instead of two; no other test changed |
+| Indices, duplicates, zeros, CSC and CSR | `linear_algebra.rs` `a_matrix_by_columns_and_by_rows` | By hand; a duplicate and a place outside are refused, a written 0 stays | PASS |
+| Sparse systems | `a_sparse_system_has_the_dense_solution` | The dense solution within 1e-12 on 15 random systems of 1 to 40 rows with 1 or 3 right sides; relative residual under 1e-15 | PASS |
+| A sparse matrix in a model, its records and seed | `a_model_with_a_sparse_matrix`, `test/math/sparse_grid`, `MathSparse.spec.js` | By hand; the seed from the rules of Language.md, not from the translator | PASS. One form: an array over a set of pairs |
+| Memory on a growing tridiagonal | `the_memory_of_a_tridiagonal_system_grows_as_its_rows` | A counting allocator: 253, 265, 253 bytes per row at 1 000, 10 000, 100 000 rows; about 1.4 kB per row for the run of a model with its names | PASS. A matrix whose factors fill takes more |
+| Singular apart from ill-conditioned | `singular_is_an_error_and_ill_conditioned_a_message`, `a_model_with_a_sparse_matrix` | Empty rows and columns, equal rows: `E023`; Hilbert of 8 (κ₁ 3.4e10) and diag(1, 1e-12): solved, with the message | PASS. A singular matrix whose pivot the rounding makes tiny and not 0 is solved, with a condition above 1e15 in the message |
+| Estimate of the condition | `the_estimate_of_the_condition` | ‖A‖₁ ‖A⁻¹‖₁ computed, on random matrices | PASS. Between a third of it and all of it |
+| QR with exchanges, rank, condition, general eigenvalues | `rank_condition_and_eigenvalues_are_those_of_numpy_and_scipy` | numpy 2.5.1, scipy 1.18.0 on 9 matrices of every shape and rank, and 3 with known eigenvalues | PASS |
+| Indefinite matrices | `an_indefinite_matrix` | L D Lᵀ = A, the blocks of D, on matrices that `ldl` refuses too | PASS |
+| Eigenvectors | `eigenvectors_of_a_general_matrix` | A W = W diag λ, norm 1, phase and order; a defective matrix too | PASS |
+| Wrong shapes, wrong sets | `test/math/errors/linear_algebra`, `a_rectangular_set_of_pairs_is_no_system` | By hand | PASS |
+| Sparse QR and Cholesky, iterative solvers, sparse eigenvalues | — | — | SKIP: not asked for; `E013` or no notation |
+
+M8 is OPEN.
 
 ## Found on the way
 
@@ -148,3 +165,5 @@ M7 is OPEN.
 | A model without `solved by` could not use most functions of 8.4: faer refused them (`E013`) | `statistics.rs`, every case on both engines | Fixed: faer runs all that the reference executor runs |
 | Two edges of a graph with the same ends and label became one record, and one was lost | `test/math/errors/graphs` | Fixed: `M014` |
 | An edge or an attribute of a vertex that is not in `V` gave a record that points at nothing | The same | Fixed: `M003` |
+| faer 0.22 panics when a sparse matrix has a zero pivot | `linear_algebra.rs` `a_model_with_a_sparse_matrix` | Fixed with 0.24.4 |
+| A stored decomposition without its operand ended in an error without a code | `structure.rs` `a_broken_model_ends_in_a_result_or_a_code` | Fixed: `E010` |

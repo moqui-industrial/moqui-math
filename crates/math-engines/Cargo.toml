@@ -26,7 +26,7 @@ argmin = { version = "0.10", optional = true }
 argmin-math = { version = "0.4", features = ["vec"], optional = true }
 clarabel = { version = "0.11", features = ["serde"], optional = true }
 diffsol = { version = "0.20", default-features = false, features = ["nalgebra"], optional = true }
-faer = { version = "0.22", default-features = false, features = ["std", "linalg"], optional = true }
+faer = { version = "0.24", default-features = false, features = ["std", "linalg", "sparse-linalg"], optional = true }
 half = "2.4"
 libm = "0.2"
 math-ir = { path = "../math-ir" }

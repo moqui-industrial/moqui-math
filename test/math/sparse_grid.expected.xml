@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written from test/math/sparse_grid.math with the rules of docs/Language.md 8.4, 8.6 and 8.10; never from the
+     translator. -->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="SparseGrid" modelName="A system over pairs, and a matrix" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucAnalysis"/>
+    <moqui.basic.EnumerationType enumTypeId="SparseGrid_V" description="V"/>
+    <moqui.math.Tensor tensorId="SparseGrid_E" purposeEnumId="TpTupleSet" symbol="E" rank="2" shape="[V,V]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="SparseGrid_E" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="SparseGrid_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="SparseGrid_E" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="SparseGrid_V" label="V"/>
+    <moqui.math.Tensor tensorId="SparseGrid_K" symbol="K" rank="1" shape="[E]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="SparseGrid_K" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="SparseGrid_E" label="E"/>
+    <moqui.math.Tensor tensorId="SparseGrid_b" symbol="b" rank="1" shape="[V]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="SparseGrid_b" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="SparseGrid_V" label="V"/>
+    <moqui.math.Matrix matrixId="SparseGrid_S" symbol="S" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Tensor tensorId="SparseGrid_x" symbol="x" rank="1" shape="[V]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="SparseGrid_x" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="SparseGrid_V" label="V"/>
+    <moqui.math.Transformation transformationId="SparseGrid_x" symbol="x" transformationTypeEnumId="TtTensorSolve" resultTensorId="SparseGrid_x"/>
+    <moqui.math.TransformationOperand transformationId="SparseGrid_x" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="SparseGrid_K"/>
+    <moqui.math.TransformationOperand transformationId="SparseGrid_x" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="SparseGrid_b"/>
+    <moqui.math.TransformationOperand transformationId="SparseGrid_x" operandIndex="2" operandTypeEnumId="TotIndex" operandTensorId="SparseGrid_E"/>
+    <moqui.math.Matrix matrixId="SparseGrid_Q" symbol="Q" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpQrQ" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="SparseGrid_R" symbol="R" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpQrR" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="SparseGrid_P" symbol="P" rows="2" cols="2" matrixTypeEnumId="MtPermutation" purposeEnumId="MpQrP" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Transformation transformationId="SparseGrid_Q_R_P" symbol="Q R P" transformationTypeEnumId="TtQrPivotDecomp"/>
+    <moqui.math.TransformationOperand transformationId="SparseGrid_Q_R_P" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="SparseGrid_S"/>
+    <moqui.math.MatrixDecomposition transformationId="SparseGrid_Q_R_P" leftMatrixId="SparseGrid_Q" diagMatrixId="SparseGrid_R" rightMatrixId="SparseGrid_P"/>
+    <moqui.math.Matrix matrixId="SparseGrid_L" symbol="L" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpLdlL" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="SparseGrid_D" symbol="D" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpLdlD" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Transformation transformationId="SparseGrid_L_D" symbol="L D" transformationTypeEnumId="TtLDLPivotDecomp"/>
+    <moqui.math.TransformationOperand transformationId="SparseGrid_L_D" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="SparseGrid_S"/>
+    <moqui.math.MatrixDecomposition transformationId="SparseGrid_L_D" leftMatrixId="SparseGrid_L" diagMatrixId="SparseGrid_D"/>
+    <moqui.math.ParameterDef parameterDefId="SparseGrid_k" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="k" parameterName="k"/>
+    <moqui.math.Parameter parameterId="SparseGrid_k" parameterDefId="SparseGrid_k" parameterAlias="k"/>
+    <moqui.math.Transformation transformationId="SparseGrid_k" symbol="k" transformationTypeEnumId="TtMatrixRank" resultParameterId="SparseGrid_k"/>
+    <moqui.math.Parameter parameterId="SparseGrid_k_Op_1" parameterDefId="RankTolerance" numericValue="0.1"/>
+    <moqui.math.TransformationOperand transformationId="SparseGrid_k" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="SparseGrid_S"/>
+    <moqui.math.TransformationOperand transformationId="SparseGrid_k" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="SparseGrid_k_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="SparseGrid_c" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="c" parameterName="c"/>
+    <moqui.math.Parameter parameterId="SparseGrid_c" parameterDefId="SparseGrid_c" parameterAlias="c"/>
+    <moqui.math.Transformation transformationId="SparseGrid_c" symbol="c" transformationTypeEnumId="TtMatrixCondition" resultParameterId="SparseGrid_c"/>
+    <moqui.math.TransformationOperand transformationId="SparseGrid_c" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="SparseGrid_S"/>
+    <moqui.math.Tensor tensorId="SparseGrid_lambda" symbol="λ" rank="1" shape="[2]" dataTypeEnumId="DtComplex128"/>
+    <moqui.math.TensorAxis tensorId="SparseGrid_lambda" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Transformation transformationId="SparseGrid_lambda" symbol="λ" transformationTypeEnumId="TtEigenvalues" resultTensorId="SparseGrid_lambda"/>
+    <moqui.math.TransformationOperand transformationId="SparseGrid_lambda" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="SparseGrid_S"/>
+    <moqui.math.Tensor tensorId="SparseGrid_W" symbol="W" rank="2" shape="[2,2]" dataTypeEnumId="DtComplex128"/>
+    <moqui.math.TensorAxis tensorId="SparseGrid_W" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="SparseGrid_W" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Transformation transformationId="SparseGrid_W" symbol="W" transformationTypeEnumId="TtEigenvectors" resultTensorId="SparseGrid_W"/>
+    <moqui.math.TransformationOperand transformationId="SparseGrid_W" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="SparseGrid_S"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_1" mathModelDefId="SparseGrid" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="SparseGrid_K"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_2" mathModelDefId="SparseGrid" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="SparseGrid_b"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_3" mathModelDefId="SparseGrid" sequenceNum="3" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelInputs" matrixId="SparseGrid_S"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_4" mathModelDefId="SparseGrid" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="SparseGrid_x"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_5" mathModelDefId="SparseGrid" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="SparseGrid_x"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_6" mathModelDefId="SparseGrid" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="SparseGrid_Q_R_P"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_7" mathModelDefId="SparseGrid" sequenceNum="7" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="SparseGrid_Q"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_8" mathModelDefId="SparseGrid" sequenceNum="8" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="SparseGrid_R"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_9" mathModelDefId="SparseGrid" sequenceNum="9" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="SparseGrid_P"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_10" mathModelDefId="SparseGrid" sequenceNum="10" dataTypeEnumId="MmdtTransformation" transformationId="SparseGrid_L_D"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_11" mathModelDefId="SparseGrid" sequenceNum="11" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="SparseGrid_L"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_12" mathModelDefId="SparseGrid" sequenceNum="12" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="SparseGrid_D"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_13" mathModelDefId="SparseGrid" sequenceNum="13" dataTypeEnumId="MmdtTransformation" transformationId="SparseGrid_k"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_14" mathModelDefId="SparseGrid" sequenceNum="14" dataTypeEnumId="MmdtTransformation" transformationId="SparseGrid_c"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_15" mathModelDefId="SparseGrid" sequenceNum="15" dataTypeEnumId="MmdtTransformation" transformationId="SparseGrid_lambda"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_16" mathModelDefId="SparseGrid" sequenceNum="16" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="SparseGrid_lambda"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_17" mathModelDefId="SparseGrid" sequenceNum="17" dataTypeEnumId="MmdtTransformation" transformationId="SparseGrid_W"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_18" mathModelDefId="SparseGrid" sequenceNum="18" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="SparseGrid_W"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_19" mathModelDefId="SparseGrid" sequenceNum="19" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="SparseGrid_V"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_20" mathModelDefId="SparseGrid" sequenceNum="20" dataTypeEnumId="MmdtTensor" tensorId="SparseGrid_E"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_21" mathModelDefId="SparseGrid" sequenceNum="21" dataTypeEnumId="MmdtParameter" parameterId="SparseGrid_k"/>
+    <moqui.math.MathModelData mathModelDataId="SparseGrid_DefData_22" mathModelDefId="SparseGrid" sequenceNum="22" dataTypeEnumId="MmdtParameter" parameterId="SparseGrid_c"/>
+    <moqui.math.MathModel mathModelId="sparse_grid" mathModelDefId="SparseGrid"/>
+    <moqui.basic.Enumeration enumId="SparseGrid_V_a" enumTypeId="SparseGrid_V" enumCode="a" description="a"/>
+    <moqui.basic.Enumeration enumId="SparseGrid_V_b" enumTypeId="SparseGrid_V" enumCode="b" description="b"/>
+    <moqui.basic.Enumeration enumId="sparse_grid_V" enumTypeId="EnumGroup" relatedEnumTypeId="SparseGrid_V" description="V of sparse_grid"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="sparse_grid_V" enumId="SparseGrid_V_a" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="sparse_grid_V" enumId="SparseGrid_V_b" sequenceNum="2"/>
+    <moqui.math.Vector vectorId="sparse_grid_V" symbol="V" dimension="2" vectorSpaceEnumId="sparse_grid_V"/>
+    <moqui.math.Tensor tensorId="sparse_grid_E" parentTensorId="SparseGrid_E" purposeEnumId="TpTupleSet" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64" nnz="3"/>
+    <moqui.math.TensorAxis tensorId="sparse_grid_E" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="sparse_grid_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="sparse_grid_E" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="sparse_grid_V" label="V"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_E_3" tensorId="sparse_grid_E" elementTypeEnumId="TctSparse" linearIndex="3" indicesJson="[1,1]" realValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="sparse_grid_E_3" axisIndex="0" dimensionValue="1"/>
+    <moqui.math.TensorElementIndex tensorElementId="sparse_grid_E_3" axisIndex="1" dimensionValue="1"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_E_0" tensorId="sparse_grid_E" elementTypeEnumId="TctSparse" linearIndex="0" indicesJson="[0,0]" realValue="2"/>
+    <moqui.math.TensorElementIndex tensorElementId="sparse_grid_E_0" axisIndex="0" dimensionValue="0"/>
+    <moqui.math.TensorElementIndex tensorElementId="sparse_grid_E_0" axisIndex="1" dimensionValue="0"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_E_1" tensorId="sparse_grid_E" elementTypeEnumId="TctSparse" linearIndex="1" indicesJson="[0,1]" realValue="3"/>
+    <moqui.math.TensorElementIndex tensorElementId="sparse_grid_E_1" axisIndex="0" dimensionValue="0"/>
+    <moqui.math.TensorElementIndex tensorElementId="sparse_grid_E_1" axisIndex="1" dimensionValue="1"/>
+    <moqui.math.Tensor tensorId="sparse_grid_K" parentTensorId="SparseGrid_K" rank="1" shape="[3]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="sparse_grid_K" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="sparse_grid_E" label="E"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_K_0" tensorId="sparse_grid_K" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_K_1" tensorId="sparse_grid_K" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_K_2" tensorId="sparse_grid_K" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="1"/>
+    <moqui.math.Tensor tensorId="sparse_grid_b" parentTensorId="SparseGrid_b" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="sparse_grid_b" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="sparse_grid_V" label="V"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_b_0" tensorId="sparse_grid_b" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_b_1" tensorId="sparse_grid_b" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="8"/>
+    <moqui.math.MathModelData mathModelDataId="sparse_grid_Data_1" mathModelId="sparse_grid" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="sparse_grid_V"/>
+    <moqui.math.MathModelData mathModelDataId="sparse_grid_Data_2" mathModelId="sparse_grid" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpIndexSet" tensorId="sparse_grid_E"/>
+    <moqui.math.MathModelData mathModelDataId="sparse_grid_Data_3" mathModelId="sparse_grid" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="sparse_grid_K"/>
+    <moqui.math.MathModelData mathModelDataId="sparse_grid_Data_4" mathModelId="sparse_grid" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="sparse_grid_b"/>
+</entity-facade-xml>

@@ -433,7 +433,7 @@ impl Plan for CurvePlan {
             ev.stop = Some(budget.stop.clone());
             #[cfg(feature = "faer")]
             {
-                ev.linalg = Some(crate::faer_provider::linear_algebra);
+                ev.linalg = Some(crate::faer_provider::LINEAR_ALGEBRA);
             }
             let mut data = Vec::with_capacity(points.len());
             for x in points {

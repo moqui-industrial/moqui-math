@@ -193,6 +193,8 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtHistogram" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Windows parameters" enumId="PcTensorWindows" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorWindows" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Rank of a matrix parameters" enumId="PcMatrixRank" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtMatrixRank" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Along the axis of a signal parameters" enumId="PcFourierAxis" parentEnumId="PcOperation"
         enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="Fourier transform parameters" enumId="PcFourier" parentEnumId="PcFourierAxis"
@@ -493,6 +495,10 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis of the windows"
         defaultValue="-1"
         description="Axis the windows run along, 0-based; negative counts from the last. torch.Tensor.unfold(dimension)."/>
+    <moqui.math.ParameterDef parameterDefId="RankTolerance" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcMatrixRank"
+        purposeEnumId="PpMlHyperparameter" parameterCode="tol" parameterName="Singular values that count as 0"
+        minValue="0"
+        description="Up to this one; max(m, n) · ε · the largest when left out. numpy.linalg.matrix_rank(tol)."/>
     <moqui.math.ParameterDef parameterDefId="FourierDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcFourierAxis"
         purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis of the signal"
         defaultValue="-1"
@@ -1181,6 +1187,14 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtCorrelation" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Correlation matrix of the variables of a matrix of observations"/>
     <moqui.basic.Enumeration enumId="TtHistogram" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Weights of the elements between each edge and the next"/>
     <moqui.basic.Enumeration enumId="TtTensorWindows" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Windows of consecutive elements along one axis, their elements on a new last axis"/>
+    <!-- M7: linear algebra (Language.md 8.4) -->
+    <moqui.basic.Enumeration enumId="TtQrPivotDecomp" parentEnumId="TtMatrixDecomp" enumTypeId="TransformationType" description="QR decomposition with column pivoting, A = Q R P"/>
+    <moqui.basic.Enumeration enumId="TtLDLPivotDecomp" parentEnumId="TtMatrixDecomp" enumTypeId="TransformationType" description="LDLᵗ decomposition of a symmetric matrix with pivoting, D with blocks of 1 and 2 (Bunch-Kaufman)"/>
+    <moqui.basic.Enumeration enumId="MpQrP" enumTypeId="MatrixPurpose" description="QR P Matrix (permutation of the columns)"/>
+    <moqui.basic.Enumeration enumId="TtMatrixRank" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Rank of a matrix: its singular values above a tolerance"/>
+    <moqui.basic.Enumeration enumId="TtMatrixCondition" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Condition number of a matrix in the norm 2"/>
+    <moqui.basic.Enumeration enumId="TtEigenvalues" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Eigenvalues of a square matrix, complex"/>
+    <moqui.basic.Enumeration enumId="TtEigenvectors" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Eigenvectors of a square matrix in the columns, complex"/>
     <!-- M5: signals sampled at equal steps (Language.md 8.4) -->
     <moqui.basic.Enumeration enumId="TtFourier" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Discrete Fourier transform along one axis, complex"/>
     <moqui.basic.Enumeration enumId="TtInverseFourier" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Inverse discrete Fourier transform along one axis, complex"/>

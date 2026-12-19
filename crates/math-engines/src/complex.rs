@@ -242,7 +242,7 @@ impl<'w, 'v, 'a> Walk<'w, 'v, 'a> {
     /// Beside `real`, whose overrides (the factors of a decomposition) it reads.
     pub fn new(real: &'w mut Eval<'v, 'a, f64>, types: Types) -> Self {
         let mut complex: Eval<'v, 'a, Complex64> = Eval::new(real.view);
-        complex.stop = real.stop.clone();
+        (complex.stop, complex.linalg) = (real.stop.clone(), real.linalg);
         complex.overrides = real.overrides.iter().map(|(k, v)| (k.clone(), lifted(v))).collect::<HashMap<_, _>>();
         Self { real, complex, types }
     }

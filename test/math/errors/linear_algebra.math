@@ -1,0 +1,24 @@
+% sparse systems and the functions of a matrix (Language.md 8.4, 8.10, M7)
+definition Wrong : LinearAlgebra, Analysis
+  let V be a set
+  let T ⊆ V × V × V
+  let U ∈ ℝ^T
+  let b ∈ ℝ^V,  A ∈ ℝ^{2×3},  v ∈ ℝ^2
+  x ≔ U \ b
+  r ≔ rank(v)
+  l ≔ eigvals(A)
+  w ≔ eigvecs(A)
+  k ≔ cond(b)
+  Q R ≔ qrp(A)
+
+definition Oblong : LinearAlgebra, Analysis
+  let I = {a, b},  J = {u, v, w}
+  let E = {(a, u), (b, v)} ⊆ I × J
+  let K ∈ ℝ^E,  b ∈ ℝ^I
+  x ≔ K \ b
+
+definition OtherSide : LinearAlgebra, Analysis
+  let I = {a, b}
+  let E = {(a, a), (b, b)} ⊆ I × I
+  let K ∈ ℝ^E,  c ∈ ℝ^3
+  x ≔ K \ c

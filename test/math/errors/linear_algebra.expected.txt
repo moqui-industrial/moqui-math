@@ -1,0 +1,8 @@
+M004 7:3 a sparse matrix is over a set of pairs: `T` is of tuples of 3
+M004 8:3 `rank` takes a matrix, not an operand of shape (2)
+M004 9:3 `eigvals` takes a square matrix, not one of 2 × 3
+M004 10:3 `eigvecs` takes a square matrix, not one of 2 × 3
+M004 11:3 `cond` takes a matrix, not an operand of shape (V)
+M016 12:3 `qrp` with 2 results is not supported
+M004 18:3 `E` gives a matrix of 2 × 3: a sparse system is square
+M004 24:3 `\` needs as many rows on both sides: A has 2, B 3

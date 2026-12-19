@@ -1104,17 +1104,7 @@ impl<'a> Lowerer<'a> {
             }
             let sym = self.d().syms.get(s).cloned();
             match sym {
-                Some(Sym {
-                    kind: Kind::Set {
-                        type_id, members, free, ..
-                    },
-                    ..
-                }) => out.push(Dim::S {
-                    label: s.clone(),
-                    type_id,
-                    size: if free { -1 } else { members.len() as i64 },
-                    group: None,
-                }),
+                Some(Sym { kind: Kind::Set { .. }, .. }) => out.extend(self.set_dim(s)),
                 Some(Sym {
                     kind: Kind::Tuples { over, tuples, free },
                     id,
@@ -3426,12 +3416,13 @@ impl<'a> Lowerer<'a> {
                 }
                 r
             }
-            BinOp::Solve => self.op(
-                id,
-                parent,
-                "TtTensorSolve",
-                vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))],
-            ),
+            BinOp::Solve => {
+                let args = vec![("TotLeft", Arg::Expr(left)), ("TotRight", Arg::Expr(right))];
+                match self.shape_of(left).as_slice() {
+                    [Dim::T { label, .. }] => self.sparse_solve(&label.clone(), args, id, parent),
+                    _ => self.op(id, parent, "TtTensorSolve", args),
+                }
+            }
             BinOp::Div => {
                 let args = self.pair(left, right);
                 self.op(id, parent, "TtTensorDiv", args)
@@ -4189,8 +4180,17 @@ impl<'a> Lowerer<'a> {
         let sampled = self.sampling_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
         let statistic = self.statistic_function(callee, &ttype, &input_shape, &args, axis_args.0, self.diags.len() == diagnosed);
         let signal = self.signal_function(callee, &ttype, &input_shape, &args, &values, self.diags.len() == diagnosed);
+        let of_matrix = match matrix_rule(callee, &ttype, &input_shape) {
+            Ok(shape) => shape,
+            Err(problem) => {
+                if self.diags.len() == diagnosed {
+                    self.error(codes::SHAPE_MISMATCH, problem);
+                }
+                None
+            }
+        };
         let (mut v, idx) = self.op(id, parent, &ttype, args);
-        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(signal).or(reshaped).or(indexed).or(spatial).or(sampled).or(statistic) {
+        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(of_matrix).or(signal).or(reshaped).or(indexed).or(spatial).or(sampled).or(statistic) {
             v.shape = shape;
         }
         (v, idx)
@@ -4879,6 +4879,70 @@ impl<'a> Lowerer<'a> {
         };
         v.axes = axes;
         (v, idx)
+    }
+
+    /// `K \ b` with K over the pairs of `set`, a sparse matrix (Language.md 8.10).
+    fn sparse_solve<'e>(
+        &mut self,
+        set: &str,
+        mut args: Vec<(&'static str, Arg<'e>)>,
+        id: &str,
+        parent: Option<&str>,
+    ) -> (Val, Option<usize>) {
+        let over = self.tuples_over(set);
+        let sizes = self.dims(&over);
+        let pairs = Val {
+            opd: Opd::Tensor(self.d().syms.get(set).map(|s| s.id.clone()).unwrap_or_default()),
+            shape: self.dims(&[set.to_string()]),
+            axes: Vec::new(),
+        };
+        args.push(("TotIndex", Arg::Fixed(pairs)));
+        let mark = self.out.len();
+        let vals = self.operand_values(id, args);
+        let b = vals.iter().find(|(r, _)| *r == "TotRight").map(|(_, v)| v.shape.clone()).unwrap_or_default();
+        let differ = |x: &Dim, y: &Dim| x.size() >= 0 && y.size() >= 0 && x.size() != y.size();
+        let problem = match (sizes.as_slice(), b.as_slice()) {
+            ([rows, columns], _) if differ(rows, columns) => Some(text!(
+                "`${set}` gives a matrix of ${rows} × ${cols}: a sparse system is square",
+                set,
+                rows = rows.size(),
+                cols = columns.size()
+            )),
+            ([rows, _], [r] | [r, _]) if differ(rows, r) => Some(text!(
+                "`\\` needs as many rows on both sides: A has ${rows}, B ${b_rows}",
+                rows = rows.size(),
+                b_rows = r.size()
+            )),
+            ([_, _], [_] | [_, _]) => None,
+            ([_, _], _) => Some(text!("the right side of `\\` is a vector or a matrix")),
+            _ => Some(text!("a sparse matrix is over a set of pairs: `${set}` is of tuples of ${count}", set, count = sizes.len())),
+        };
+        if let Some(problem) = problem {
+            self.error(codes::SHAPE_MISMATCH, problem);
+        }
+        let shape = sizes.get(1).into_iter().chain(b.get(1)).cloned().collect();
+        self.finish_op(mark, id, parent, "TtTensorSolve", vals, shape)
+    }
+
+    /// The axis of a set.
+    fn set_dim(&self, set: &str) -> Option<Dim> {
+        match self.d().syms.get(set).map(|s| &s.kind) {
+            Some(Kind::Set { type_id, members, free, .. }) => Some(Dim::S {
+                label: set.to_string(),
+                type_id: type_id.clone(),
+                size: if *free { -1 } else { members.len() as i64 },
+                group: None,
+            }),
+            _ => None,
+        }
+    }
+
+    /// The sets of the components of a tuple set.
+    fn tuples_over(&self, set: &str) -> Vec<String> {
+        match self.d().syms.get(set).map(|s| &s.kind) {
+            Some(Kind::Tuples { over, .. }) => over.clone(),
+            _ => Vec::new(),
+        }
     }
 
     /// The axes of a sum over tuples: the indices it keeps, in the order of the tuple, then the others of its
@@ -6039,7 +6103,13 @@ impl<'a> Lowerer<'a> {
                     BinOp::Conv => r,
                     BinOp::Pow => l,
                     // A \ B: A's columns, then B's (Language.md 8.4)
-                    BinOp::Solve => l.get(1).cloned().into_iter().chain(r.get(1).cloned()).collect(),
+                    BinOp::Solve => {
+                        let rows = match l.as_slice() {
+                            [Dim::T { label, .. }] => self.tuples_over(label).get(1).and_then(|s| self.set_dim(s)),
+                            _ => l.get(1).cloned(),
+                        };
+                        rows.into_iter().chain(r.get(1).cloned()).collect()
+                    }
                     BinOp::Outer => [l, r].concat(),
                     // a comparison or a conjunction of values: element by element (Language.md 8.4, booleans)
                     BinOp::Eq | BinOp::Ne | BinOp::Le | BinOp::Ge | BinOp::Lt | BinOp::Gt | BinOp::And | BinOp::Or => {
@@ -6214,6 +6284,9 @@ impl<'a> Lowerer<'a> {
                             .map(|(_, k)| *k),
                         _ => None,
                     };
+                    if let Ok(Some(out)) = matrix_rule(callee, &info.enum_id, &shape) {
+                        return out;
+                    }
                     if let Ok(Some(out)) = signal_rule(callee, &info.enum_id, &shape, second.as_deref(), mode, &values) {
                         return out;
                     }
@@ -7745,6 +7818,30 @@ const DISTRIBUTIONS: &[(&str, &str, &[&str])] = &[
     ("uniform_integer", "DkUniformInteger", &["a", "b"]),
 ];
 
+/// The shape of a function of a matrix, or why its operand is not one (Language.md 8.4, M7).
+fn matrix_rule(callee: &str, ttype: &str, shape: &[Dim]) -> Result<Option<Vec<Dim>>, Text> {
+    if !matches!(ttype, "TtMatrixRank" | "TtMatrixCondition" | "TtEigenvalues" | "TtEigenvectors") {
+        return Ok(None);
+    }
+    let [rows, columns] = shape else {
+        let shown = format!("({})", shape.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
+        return Err(text!("`${operation}` takes a matrix, not an operand of shape ${shape}", operation = callee, shape = shown));
+    };
+    Ok(Some(match ttype {
+        "TtMatrixRank" | "TtMatrixCondition" => Vec::new(),
+        _ if rows.size() >= 0 && columns.size() >= 0 && rows.size() != columns.size() => {
+            return Err(text!(
+                "`${operation}` takes a square matrix, not one of ${rows} × ${cols}",
+                operation = callee,
+                rows = rows.size(),
+                cols = columns.size()
+            ));
+        }
+        "TtEigenvalues" => vec![columns.clone()],
+        _ => vec![rows.clone(), columns.clone()],
+    }))
+}
+
 /// The shape of an operation on a signal, or the code and message of what it misses (Language.md 8.4, M5).
 fn signal_rule(
     callee: &str,
@@ -9249,6 +9346,25 @@ const DECOMPOSITIONS: &[(&str, &str, &[DecompResult], bool)] = &[
         &[
             ("leftMatrixId", "MpLdlL", "MtDense", Side::N, Side::N),
             ("diagMatrixId", "MpLdlD", "MtDiagonal", Side::N, Side::N),
+        ],
+        true,
+    ),
+    (
+        "qrp",
+        "TtQrPivotDecomp",
+        &[
+            ("leftMatrixId", "MpQrQ", "MtDense", Side::M, Side::K),
+            ("diagMatrixId", "MpQrR", "MtDense", Side::K, Side::N),
+            ("rightMatrixId", "MpQrP", "MtPermutation", Side::N, Side::N),
+        ],
+        false,
+    ),
+    (
+        "ldlp",
+        "TtLDLPivotDecomp",
+        &[
+            ("leftMatrixId", "MpLdlL", "MtDense", Side::N, Side::N),
+            ("diagMatrixId", "MpLdlD", "MtDense", Side::N, Side::N),
         ],
         true,
     ),

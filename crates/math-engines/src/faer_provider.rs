@@ -2,6 +2,7 @@
 
 use crate::tensor::TensorData;
 use faer::Mat;
+use crate::eval::Solved;
 use faer::linalg::solvers::Solve;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -142,6 +143,10 @@ fn diagonal(values: &[f64]) -> TensorData {
     }
 }
 
+fn scalar(x: f64) -> TensorData {
+    TensorData { shape: Vec::new(), data: vec![x], imaginary: None }
+}
+
 /// |aᵢⱼ − aⱼᵢ| ≤ 1e-12 · max |aᵢⱼ| (Language.md 8.4).
 fn symmetric(t: &TensorData) -> bool {
     let n = t.shape[0];
@@ -149,9 +154,77 @@ fn symmetric(t: &TensorData) -> bool {
     (0..n).all(|i| (0..i).all(|j| (t.data[i * n + j] - t.data[j * n + i]).abs() <= 1e-12 * scale))
 }
 
+/// The linear algebra that faer lends to the walk of the DAG (Language.md 8.4, 8.10).
+pub const LINEAR_ALGEBRA: crate::eval::LinAlg = crate::eval::LinAlg { dense: linear_algebra, sparse: solve_sparse };
+
+type Refusal = (Option<&'static str>, crate::Text);
+
+/// The order of κ₁ = ‖A‖₁ ‖A⁻¹‖₁ of a system that was factored, from its solutions; singular when one is not finite.
+fn condition<D: faer::linalg::solvers::Solve<f64>>(factors: &D, n: usize, norm: f64) -> Result<f64, NotDecomposable> {
+    let column = |v: &[f64]| Mat::from_fn(n, 1, |i, _| v[i]);
+    let values = |m: Mat<f64>| (0..n).map(|i| m[(i, 0)]).collect::<Vec<f64>>();
+    let inverse = crate::sparse::inverse_norm_one(
+        n,
+        |v| values(factors.solve(column(v))),
+        |v| values(factors.solve_transpose(column(v))),
+    );
+    let condition = norm * inverse;
+    if condition.is_finite() { Ok(condition) } else { Err(NotDecomposable::Singular) }
+}
+
+/// `K \ B` with K over a set of pairs (Language.md 8.10): sparse LU with partial pivoting, the columns in the order that
+/// keeps it sparse. Nothing here is of the size of the dense matrix.
+pub fn solve_sparse(a: &crate::sparse::Sparse, b: &TensorData) -> Result<Solved, Refusal> {
+    use faer::sparse::{SparseColMatRef, SymbolicSparseColMatRef, linalg::LuError};
+    let e023 = |why: NotDecomposable| (Some("E023"), why.text());
+    if a.value.iter().chain(&b.data).any(|x| !x.is_finite()) {
+        return Err(e023(NotDecomposable::NotFinite));
+    }
+    let n = a.rows;
+    let p = b.data.len() / n.max(1);
+    let pattern = SymbolicSparseColMatRef::new_checked(n, n, &a.start, None, &a.index);
+    let lu = SparseColMatRef::new(pattern, &a.value).sp_lu().map_err(|e| match e {
+        LuError::SymbolicSingular { .. } => e023(NotDecomposable::Singular),
+        LuError::Generic(e) => (None, crate::text!("the factors of the sparse matrix: ${problem}", problem = e.to_string())),
+    })?;
+    let condition = condition(&lu, n, a.norm_one()).map_err(e023)?;
+    let x = lu.solve(Mat::from_fn(n, p, |i, j| b.data[i * p + j]));
+    let data: Vec<f64> = (0..n * p).map(|k| x[(k / p, k % p)]).collect();
+    if data.iter().any(|x| !x.is_finite()) {
+        return Err(e023(NotDecomposable::Singular));
+    }
+    Ok(Solved { value: TensorData { shape: b.shape.clone(), data, imaginary: None }, condition: Some(condition) })
+}
+
+/// The eigenvalues of `a`, by their real part and then by the imaginary one, and the eigenvectors in the columns, of
+/// norm 2 equal to 1 and with the element of largest modulus above 0.
+fn eigen(a: &Mat<f64>) -> Result<(TensorData, TensorData), NotDecomposable> {
+    let n = a.nrows();
+    let e = faer::linalg::solvers::Eigen::new_from_real(a.as_ref()).map_err(|_| NotDecomposable::NotFinite)?;
+    let values: Vec<_> = e.S().column_vector().iter().copied().collect();
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|i, j| values[*i].re.total_cmp(&values[*j].re).then(values[*i].im.total_cmp(&values[*j].im)));
+    let mut vectors = (vec![0.0; n * n], vec![0.0; n * n]);
+    for (column, j) in order.iter().enumerate() {
+        let v: Vec<_> = (0..n).map(|i| e.U()[(i, *j)]).collect();
+        let size = |z: &num_complex::Complex64| z.re.hypot(z.im);
+        let largest = v.iter().copied().fold(v[0], |m, z| if size(&z) > size(&m) { z } else { m });
+        let norm = v.iter().map(|z| size(z).powi(2)).sum::<f64>().sqrt();
+        // divided by the phase of its largest element, whose own imaginary part is then 0
+        let turn = largest.conj() / (size(&largest) * norm);
+        for (i, z) in v.iter().enumerate() {
+            let w = z * turn;
+            (vectors.0[i * n + column], vectors.1[i * n + column]) = (w.re, if *z == largest { 0.0 } else { w.im });
+        }
+    }
+    let of = |shape: Vec<usize>, re: Vec<f64>, im: Vec<f64>| TensorData { shape, data: re, imaginary: Some(im) };
+    let sorted = |part: fn(&num_complex::Complex64) -> f64| order.iter().map(|i| part(&values[*i])).collect::<Vec<f64>>();
+    Ok((of(vec![n], sorted(|z| z.re), sorted(|z| z.im)), of(vec![n, n], vectors.0, vectors.1)))
+}
+
 /// `A \ B`, `A⁻¹`, `A†` for the walk of the DAG ([`crate::eval::LinAlg`], Language.md 8.4): LU for a square A, QR
 /// least squares for a tall one, the thin SVD for the pseudoinverse.
-pub fn linear_algebra(ty: &str, args: &[TensorData]) -> Result<TensorData, (Option<&'static str>, crate::Text)> {
+pub fn linear_algebra(ty: &str, args: &[TensorData], parameter: Option<f64>) -> Result<Solved, Refusal> {
     let e023 = |why: NotDecomposable| (Some("E023"), why.text());
     if args.iter().any(|t| t.data.iter().any(|x| !x.is_finite())) {
         return Err(e023(NotDecomposable::NotFinite));
@@ -168,19 +241,24 @@ pub fn linear_algebra(ty: &str, args: &[TensorData]) -> Result<TensorData, (Opti
     }
     let (m, n) = (a.shape[0], a.shape[1]);
     let ma = to_faer_mat(a).map_err(|_| e023(NotDecomposable::NotFinite))?;
-    let lu_of = || -> Result<faer::linalg::solvers::PartialPivLu<f64>, (Option<&'static str>, crate::Text)> {
-        if m != n {
-            return Err((
-                None,
-                crate::text!("A must be square: it is ${rows} × ${cols}", rows = m, cols = n),
-            ));
-        }
+    let square = || match m == n {
+        true => Ok(()),
+        false => Err((None, crate::text!("A must be square: it is ${rows} × ${cols}", rows = m, cols = n))),
+    };
+    let mut condition_of = None;
+    let mut lu_of = || -> Result<faer::linalg::solvers::PartialPivLu<f64>, Refusal> {
+        square()?;
         let lu = ma.partial_piv_lu();
         let u = lu.U();
         if (0..n).any(|i| u[(i, i)] == 0.0) {
             return Err(e023(NotDecomposable::Singular));
         }
+        let norm = (0..n).map(|j| (0..n).map(|i| a.data[i * n + j].abs()).sum()).fold(0.0, f64::max);
+        condition_of = Some(condition(&lu, n, norm).map_err(e023)?);
         Ok(lu)
+    };
+    let singular_values = || -> Result<Vec<f64>, Refusal> {
+        ma.singular_values().map_err(|_| e023(NotDecomposable::NotFinite))
     };
     let out = match ty {
         "TtMatrixInverse" => from_faer_mat(&lu_of()?.solve(Mat::<f64>::identity(n, n))),
@@ -255,6 +333,24 @@ pub fn linear_algebra(ty: &str, args: &[TensorData]) -> Result<TensorData, (Opti
             }
             x
         }
+        "TtMatrixRank" => {
+            let s = singular_values()?;
+            let largest = s.iter().fold(0.0_f64, |x, y| x.max(*y));
+            // numpy's matrix_rank
+            let tol = parameter.unwrap_or(m.max(n) as f64 * f64::EPSILON * largest);
+            scalar(s.iter().filter(|x| **x > tol).count() as f64)
+        }
+        "TtMatrixCondition" => {
+            let s = singular_values()?;
+            let (largest, least) = s.iter().fold((0.0_f64, f64::INFINITY), |(x, y), v| (x.max(*v), y.min(*v)));
+            let condition = if least == 0.0 { f64::INFINITY } else { largest / least };
+            return Ok(Solved { value: scalar(condition), condition: None });
+        }
+        "TtEigenvalues" | "TtEigenvectors" => {
+            square()?;
+            let (values, vectors) = eigen(&ma).map_err(e023)?;
+            if ty == "TtEigenvalues" { values } else { vectors }
+        }
         _ => {
             return Err((
                 None,
@@ -265,7 +361,7 @@ pub fn linear_algebra(ty: &str, args: &[TensorData]) -> Result<TensorData, (Opti
     if out.data.iter().any(|x| !x.is_finite()) {
         return Err(e023(NotDecomposable::Singular));
     }
-    Ok(out)
+    Ok(Solved { value: out, condition: condition_of })
 }
 
 /// The factors of a decomposition of `a`, by their `MatrixDecomposition` field (Language.md 8.4); `None` for a type
@@ -282,7 +378,7 @@ pub fn decompose(
     if a.data.iter().any(|x| !x.is_finite()) {
         return Some(Err(NotDecomposable::NotFinite));
     }
-    let needs_symmetry = matches!(ty, "TtCholeskyDecomp" | "TtLDLDecomp" | "TtEigh");
+    let needs_symmetry = matches!(ty, "TtCholeskyDecomp" | "TtLDLDecomp" | "TtLDLPivotDecomp" | "TtEigh");
     if needs_symmetry && !symmetric(a) {
         return Some(Err(NotDecomposable::NotSymmetric));
     }
@@ -311,6 +407,29 @@ pub fn decompose(
                 ("leftMatrixId", from_faer_mat(&qr.compute_thin_Q())),
                 ("rightMatrixId", from_faer_mat(&qr.thin_R().to_owned())),
             ])
+        }
+        "TtQrPivotDecomp" => {
+            let qr = m.col_piv_qr();
+            let n = m.ncols();
+            // A P₀ᵀ = Q R: the factor on the right is P₀
+            let p = qr.P() * Mat::<f64>::identity(n, n);
+            Ok(vec![
+                ("leftMatrixId", from_faer_mat(&qr.compute_thin_Q())),
+                ("diagMatrixId", from_faer_mat(&qr.thin_R().to_owned())),
+                ("rightMatrixId", from_faer_mat(&p)),
+            ])
+        }
+        "TtLDLPivotDecomp" => {
+            let f = m.lblt(faer::Side::Lower);
+            let n = m.nrows();
+            // P A Pᵀ = L₀ D L₀ᵀ: the exchanges go into L, as for `lu`
+            let l = f.P().inverse() * f.L();
+            let d = Mat::from_fn(n, n, |i, j| match i.abs_diff(j) {
+                0 => f.B_diag().column_vector()[i],
+                1 => f.B_subdiag().column_vector()[i.min(j)],
+                _ => 0.0,
+            });
+            Ok(vec![("leftMatrixId", from_faer_mat(&l)), ("diagMatrixId", from_faer_mat(&d))])
         }
         "TtCholeskyDecomp" => m
             .llt(faer::Side::Lower)
@@ -354,6 +473,8 @@ const DECOMPOSITIONS: &[&str] = &[
     "TtQrDecomp",
     "TtCholeskyDecomp",
     "TtLDLDecomp",
+    "TtQrPivotDecomp",
+    "TtLDLPivotDecomp",
     "TtEigh",
 ];
 
@@ -398,10 +519,16 @@ static FAER_OPERATIONS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
         "TtQrDecomp",
         "TtCholeskyDecomp",
         "TtLDLDecomp",
+        "TtQrPivotDecomp",
+        "TtLDLPivotDecomp",
         "TtEigh",
         "TtTensorSolve",
         "TtMatrixInverse",
         "TtMatrixPseudoInverse",
+        "TtMatrixRank",
+        "TtMatrixCondition",
+        "TtEigenvalues",
+        "TtEigenvectors",
     ];
     [crate::eval::REFERENCE_OPERATIONS, &own].concat()
 });
@@ -430,7 +557,7 @@ impl crate::Plan for FaerPlan {
         };
         let mut ev: Eval<'_, '_, f64> = Eval::new(&view);
         ev.stop = Some(budget.stop.clone());
-        ev.linalg = Some(linear_algebra);
+        ev.linalg = Some(LINEAR_ALGEBRA);
         let mut factors: HashMap<String, TensorData> = HashMap::new();
         for t in view.linked_transformations() {
             let ty = view
@@ -520,6 +647,7 @@ impl crate::Plan for FaerPlan {
         out.messages
             .push("faer: decompositions with faer, the rest of the DAG with the reference executor".into());
         out.messages.extend(view.draws_note());
+        out.messages.extend(view.conditions_note());
         Ok(out)
     }
 }

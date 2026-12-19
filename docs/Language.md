@@ -327,7 +327,7 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 | operands, roles and parameters of an operation | `moqui.math.TransformationOperand` | `transformationId`, `operandIndex`, `operandTypeEnumId`, `operandVectorId`, `operandMatrixId`, `operandTensorId`, `operandEnumId`, `operandTransformationId`, `operandParameterId` |
 | `x(t) ≔ …` | `moqui.math.TransformationOperand` | `transformationId`, `operandIndex`, `operandTypeEnumId`, `operandParameterId` |
 | `U Σ Vᵀ ≔ svd₄(A)` | `moqui.math.MatrixDecomposition` | `transformationId`, `leftMatrixId`, `diagMatrixId`, `rightMatrixId`, `rankApproximation` |
-| `L U ≔ lu(A)`, `Q R ≔ qr(A)`, `L ≔ chol(A)`, `L D ≔ ldl(A)`, `Λ V ≔ eigh(A)` | `moqui.math.MatrixDecomposition` | `transformationId`, `leftMatrixId`, `diagMatrixId`, `rightMatrixId` |
+| `L U ≔ lu(A)`, `Q R ≔ qr(A)`, `L ≔ chol(A)`, `L D ≔ ldl(A)`, `Q R P ≔ qrp(A)`, `L D ≔ ldlp(A)`, `Λ V ≔ eigh(A)` | `moqui.math.MatrixDecomposition` | `transformationId`, `leftMatrixId`, `diagMatrixId`, `rightMatrixId` |
 | `(𝒢; U⁽⁰⁾, …) ≔ tucker(𝒯)` | `moqui.math.TensorDecomposition` / `TensorDecompositionFactor` | `transformationId`, `decompositionMethodEnumId`, `coreTensorId`, `sourceTensorId`; `transformationId`, `modeIndex`, `factorMatrixId` |
 | `diag(A)`, `triu(A)`, `band_{−1,1}(A)`, `A[1:2, 1:2]` | `moqui.math.DiagonalExtraction`, `TriangularExtraction`, `BandExtraction`, `BlockMatrixExtraction` | `transformationId`, `axisOffset`; `transformationId`, `extractionTypeEnumId`; `transformationId`, `lowerBand`, `upperBand`; `transformationId`, `startRowBlock`, `endRowBlock`, `startColBlock`, `endColBlock` |
 | `let world, tcp be coordinate systems`, `T_{world→tcp} ≔ A` | `moqui.math.CoordinateSystem`, `moqui.math.CoordinateSystemTransformation` | `coordinateSystemId`, `name`, `symbol`, `vectorSpaceEnumId`, `coordinateSystemTypeEnumId`; `transformationId`, `sourceCoordinateSystemId`, `targetCoordinateSystemId`, `matrixId` |
@@ -962,13 +962,16 @@ attributes, and comments, do not count).
   | `Q R ≔ qr(A)` | `TtQrDecomp` | Q, m × k, orthonormal columns (`MpQrQ`) | — | R, k × n upper triangular (`MpQrR`) | A = Q R |
   | `L ≔ chol(A)` | `TtCholeskyDecomp` | L, n × n lower triangular (`MpCholL`) | — | — | A = L Lᵀ, A symmetric positive definite |
   | `L D ≔ ldl(A)` | `TtLDLDecomp` | L, n × n unit lower triangular (`MpLdlL`) | D, n × n diagonal (`MpLdlD`) | — | A = L D Lᵀ, A symmetric, without pivoting |
+  | `Q R P ≔ qrp(A)` | `TtQrPivotDecomp` | Q, m × k, orthonormal columns (`MpQrQ`) | R, k × n upper triangular, \|rᵢᵢ\| not increasing (`MpQrR`) | P, n × n permutation (`MpQrP`) | A = Q R P: the columns of A in the order that takes the longest one left each time |
+  | `L D ≔ ldlp(A)` | `TtLDLPivotDecomp` | L, n × n, L = Pᵀ L₀ with L₀ unit lower triangular (`MpLdlL`) | D, n × n symmetric, with blocks of 1 × 1 and 2 × 2 on its diagonal (`MpLdlD`) | — | A = L D Lᵀ, A symmetric, also indefinite or singular (Bunch–Kaufman) |
   | `Λ V ≔ eigh(A)` | `TtEigh` | V, n × n, orthonormal eigenvectors in its columns (`MpEigVectors`) | Λ, n × n diagonal, eigenvalues in nondecreasing order (`MpEigValues`) | — | A = V Λ Vᵀ, A symmetric |
 
-  The signs of Q's columns and of the eigenvectors are those of faer (as with LAPACK, a column may be the negative
-  of another library's). Only the engine `MmsmFaer` computes decompositions (and `MmsmDirect`, the method that runs
-  on it); another engine refuses them (`E013`). A matrix that the decomposition cannot take is `E023` at the run:
-  `chol` of a matrix that is not positive definite, `ldl` with a zero pivot, `eigh`, `chol` or `ldl` of a matrix
-  that is not symmetric (|aᵢⱼ − aⱼᵢ| above 1e-12 · ‖A‖_max), a value that is not finite.
+  `diagMatrixId` is the factor in the middle: that of `qrp` is triangular. The signs of Q's columns and of the
+  eigenvectors are those of faer (as with LAPACK, a column may be the negative of another library's). Only the engine
+  `MmsmFaer` computes decompositions (and `MmsmDirect`, the method that runs on it); another engine refuses them (`E013`).
+  A matrix that the decomposition cannot take is `E023` at the run: `chol` of a matrix that is not positive definite, `ldl`
+  with a zero pivot, `eigh`, `chol`, `ldl` or `ldlp` of a matrix that is not symmetric (|aᵢⱼ − aⱼᵢ| above
+  1e-12 · ‖A‖_max), a value that is not finite.
 - **Linear systems and inverses** (2-ter c): `A \ B` is `TtTensorSolve` with `TotLeft` = A and `TotRight` = B: the X
   of A X = B, B a vector or a matrix with as many rows as A (`M004` otherwise). A square is solved by partial-pivoting
   LU; A with more rows than columns gives the least-squares X (Householder QR); fewer rows than columns is `M004`.
@@ -977,6 +980,24 @@ attributes, and comments, do not count).
   the run, a square A with a zero pivot is singular and a least-squares A whose columns are dependent (an rᵢᵢ of R
   up to max(m, n) · ε · max |rⱼⱼ| in size, as numpy's `matrix_rank`) has no unique X: both `E023`, as is a value
   that is not finite in the operand or the result.
+- **Singular and ill-conditioned systems** (M7). A system that has no unique solution is an error (`E023`): its
+  factors have a pivot that is 0. When the rounding leaves a tiny number in its place, the system is solved as the
+  ill-conditioned ones are, whose solution the rounding can change much, and the messages of the run say so: they name the
+  transformation and the condition of A, κ₁ = ‖A‖₁ ‖A⁻¹‖₁, when it is above 1e10. The relative error of the solution can be
+  about κ₁ · 1e-16, so above 1e16 no digit is certain. The condition is an estimate (Hager and Higham), seldom below a third of
+  the true one and never above it but for rounding. It is there for `\` with a square A, dense or sparse, and for `A⁻¹`.
+- **Rank, condition, eigenvalues** (M7), functions of a matrix of real numbers, on `MmsmFaer`:
+
+  | Written | Type | Result |
+  | --- | --- | --- |
+  | `rank(A)`, `rank(A; tol = t)` | `TtMatrixRank` (`RankTolerance`) | the number of singular values above t; without it max(m, n) · ε · σ_max, as numpy's `matrix_rank` |
+  | `cond(A)` | `TtMatrixCondition` | σ_max / σ_min, the condition in the norm 2, computed and not estimated; infinite when σ_min is 0 |
+  | `eigvals(A)` | `TtEigenvalues` | λ ∈ ℂ^n, the eigenvalues of a square A that need not be symmetric, by their real part and then by the imaginary one |
+  | `eigvecs(A)` | `TtEigenvectors` | V ∈ ℂ^{n×n}: its column j is an eigenvector of λⱼ, of norm 2 equal to 1, whose element of largest modulus is real and above 0 |
+
+  The results of the last two are always complex; for a symmetric A use `eigh`, which is more accurate and gives real numbers.
+  The eigenvectors of a defective matrix are not independent: A V = V diag(λ) holds, and V has no inverse. `cond(eigvecs(A))`
+  is refused, since the operand is complex.
 
 ### 8.5 Optimization
 - The objective is `<Def>_objective`, `TtMaximize`/`TtMinimize` with the expression as `TotSingle`.
@@ -1314,6 +1335,30 @@ model two_machines ≔ ShiftAssignment solved by BranchAndBound
         c = (10, 6, 7, 9, 5, 8)
 ```
 
+**A sparse matrix** (M7) is an array over a set of pairs: with `E ⊆ I × J`, `K ∈ ℝ^E` is a matrix with a row for each member
+of I and a column for each of J, whose element is 0 at every pair that is not in E. There is no other form to learn, and
+nothing of the size I × J is ever made.
+
+```
+definition Grid "A network of conductances" : LinearAlgebra, Analysis
+  let V be a set                       % nodes
+  let E ⊆ V × V                        % pairs with a conductance, the diagonal too
+  let K ∈ ℝ^E,  b ∈ ℝ^V
+  x ≔ K \ b                            % x ∈ ℝ^V
+```
+
+- `K \ b` is the `TtTensorSolve` of 8.4 with the tuple set as `TotIndex`; b is over I, or over I and other columns,
+  and the result over J. I and J have as many members (`M004`, `E014` at the run). It is solved by a sparse LU with
+  partial pivoting and an order of the columns that keeps it sparse (faer, only on `MmsmFaer`).
+- A pair given twice is an error, as for any tuple set: nothing is added up. An element of E that is 0 is a 0 like the
+  others and changes only the time. The order of the pairs does not matter.
+- A matrix with an empty row or column, or with rows that depend on each other, is singular (`E023`, with the limit
+  said in 8.4); one that is only ill-conditioned is said in the messages.
+- K x is a sum over the pairs, `Σ_{j : (i, j) ∈ E} K_{ij} x_j`, in a constraint or an expression over i. `K⁻¹`, `K†` and the
+  decompositions are of dense matrices.
+- The memory is that of the pairs and of the factors. For a matrix in bands it grows as the number of rows; a matrix whose
+  factors fill can still take much more than its elements.
+
 **Records.** No entity changes.
 - The tuple set is a sparse `Tensor` `<Def>_E` (`symbol`, `rank` = the number of sets, `dataTypeEnumId="DtInt64"`,
   `purposeEnumId="TpTupleSet"`, new in the seed) with one `TensorAxis` per set (`TatSparse`, `TapIndexSet`, the set as
@@ -1500,7 +1545,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E020` | A data file of `where in "dir" verified by "manifest"` that cannot be trusted: outside `data-root`, missing, not in its manifest, whose sha256 is not the manifest's or the record's `arrayChecksum`, not a `.npy` or `.safetensors` that can be read, or a `.safetensors` without the tensor named; an ONNX graph of a function (`implemented by "m.onnx" (Onnx)`) outside `data-root`, missing, whose sha256 is not its `contentHash`, or that ONNX Runtime does not load | `E020 nanogpt_W_te: models/decoders/gpt_small/wte.npy has sha256 9f2c…, its manifest models/decoders/gpt_small/config.json says b0cf…` |
 | `E021` | A data file whose element type is not of its object's kind, is narrower than its `Tensor`'s `dataTypeEnumId`, or is one the server does not read; a complex value given to a symbol of ℝ | `E021 nanogpt_ids: models/decoders/gpt_small/input_ids.npy holds float64, ids is int64` |
 | `E022` | A setting of the model (a `Parameter` with `mathModelId` of a `ParameterDef` of class `PcEngine<E>`) for another engine than the one chosen for the run | `E022 planner.ArgminMaxIters: ArgminMaxIters is a setting of MmsmArgmin, the model runs on MmsmClarabel` |
-| `E023` | A matrix that its decomposition cannot take: not positive definite for `chol`, a zero pivot for `ldl`, not symmetric for `eigh`, `chol` or `ldl`, a value that is not finite; a singular A of `A \ B` or `A⁻¹`, or dependent columns of a least-squares `A \ B` | `E023 Indef_G: TtCholeskyDecomp: the matrix is not positive definite` |
+| `E023` | A matrix that its decomposition cannot take: not positive definite for `chol`, a zero pivot for `ldl`, not symmetric for `eigh`, `chol`, `ldl` or `ldlp`, a value that is not finite; a singular A of `A \ B` or `A⁻¹`, or dependent columns of a least-squares `A \ B` | `E023 Indef_G: TtCholeskyDecomp: the matrix is not positive definite` |
 | `E024` | A constraint that holds a norm, `e^`, `log`, an absolute value or a power and is not one of the conic forms of Clarabel (8.5), or a norm other than the 2-norm or Frobenius in one | `E024 Fit_misfit: a norm NoMatNuclear is not a cone Clarabel takes: only the 2-norm (Frobenius for a matrix)` |
 | `E025` | An integral (8.12) that does not reach its tolerance within its subdivisions, or whose integrand has no finite value at a point | `E025 Areas_A (TtIntegral): the integral does not reach its tolerance: 20.03 with an estimated error of 1.4 after 200 subdivisions; …` |
 | `E026` | Samples that `interp`, `integrate`, `differentiate` or `smooth` cannot take: abscissas that do not increase, a number that is not finite, a point outside them, a window or a degree they do not allow; abscissas at unequal steps for a transform | `E026 Transformation Axis_p (TtSampledValue): 2.5 is outside the samples, from 0 to 2: a sampled function is not extrapolated` |
@@ -1525,7 +1570,7 @@ operation not in the table is checked by its engine only.
 | Operations | Needed (`E010`) | Also allowed |
 | --- | --- | --- |
 | `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtMatrixProduct`, `TtVectorDot`, `TtTensorOuter`, `TtLessEqual`, `TtLessThan`, `TtGreaterEqual`, `TtGreaterThan`, `TtEquality`, `TtNotEqual`, `TtAnd` | `TotLeft…`, `TotRight…` | — |
-| `TtTensorNeg`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`, `TtMatrixTranspose`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtMinimize`, `TtMaximize`, `TtTimeDerivative` | `TotSingle` | — |
+| `TtTensorNeg`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`, `TtMatrixTranspose`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, the decompositions of 8.4, `TtMatrixCondition`, `TtEigenvalues`, `TtEigenvectors`, `TtMinimize`, `TtMaximize`, `TtTimeDerivative` | `TotSingle` | — |
 | `TtTensorPow` | `TotSingle`, `TotParameter`; with a `TotLeft…`: `TotLeft…`, `TotRight…` | — |
 | `TtTensorConcat` | `TotSingle` (one or more) | — |
 | `TtTensorTan`, `TtTensorSinh`, `TtTensorCosh`, `TtTensorAcos`, `TtTensorAsin`, `TtTensorAtan`, `TtTensorAcosh`, `TtTensorAsinh`, `TtTensorAtanh`, `TtTensorErf`, `TtTensorExpm1`, `TtTensorLog1p`, `TtTensorLog2`, `TtTensorLog10`, `TtTensorCeil`, `TtTensorFloor`, `TtTensorTrunc`, `TtTensorRound`, `TtTensorSign`, `TtTensorReciprocal`, `TtTensorRsqrt` | `TotSingle` | — |

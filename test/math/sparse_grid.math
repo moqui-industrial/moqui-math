@@ -1,0 +1,19 @@
+% A sparse matrix is an array over a set of pairs (Language.md 8.10, M7), and the functions of a dense one (8.4).
+% By hand: 2 x_a + x_b = 4 and 4 x_b = 8, so x = (1, 2). S has the eigenvalues −1 and 3.
+definition SparseGrid "A system over pairs, and a matrix" : LinearAlgebra, Analysis
+
+  let V be a set
+  let E ⊆ V × V
+  let K ∈ ℝ^E,  b ∈ ℝ^V
+  let S ∈ ℝ^{2×2}
+
+  x ≔ K \ b
+  Q R P ≔ qrp(S)
+  L D ≔ ldlp(S)
+  k ≔ rank(S; tol = 0.1)
+  c ≔ cond(S)
+  λ ≔ eigvals(S)
+  W ≔ eigvecs(S)
+
+model sparse_grid ≔ SparseGrid
+  where V = {a, b}, E = {(b,b), (a,a), (a,b)}, K = (4, 2, 1), b = (4, 8)

@@ -7,6 +7,7 @@ use crate::jet::{self, Jet};
 use crate::model::{ModelView, Operand, OperandRef};
 use crate::quadrature::{self, Tolerance};
 use crate::sampled::{Interpolation, Local, Sampled};
+use crate::sparse::Sparse;
 use crate::statistics::{self, Quantile, Statistic};
 use crate::tensor::TensorData;
 use crate::{MathError, Text, text};
@@ -1783,9 +1784,38 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
 /// The samples beyond the order in the window of `differentiate` (Language.md 8.4): of second order, at the ends too.
 const DERIVATIVE_EXTRA_SAMPLES: usize = 2;
 
-/// The linear algebra an engine lends to the walk (Language.md 8.4): `TtTensorSolve` (A, B), `TtMatrixInverse` and
-/// `TtMatrixPseudoInverse` (A). The error is a code (`E023`) or none for shapes that do not fit (`E014`), and its text.
-pub type LinAlg = fn(&str, &[TensorData]) -> Result<TensorData, (Option<&'static str>, Text)>;
+/// The linear algebra an engine lends to the walk (Language.md 8.4). The error is a code (`E023`) or none for shapes
+/// that do not fit (`E014`), and its text.
+#[derive(Clone, Copy)]
+pub struct LinAlg {
+    /// `TtTensorSolve` (A, B), `TtMatrixInverse`, `TtMatrixPseudoInverse` and the functions of a matrix (A), with the
+    /// value of their parameter.
+    pub dense: fn(&str, &[TensorData], Option<f64>) -> Result<Solved, (Option<&'static str>, Text)>,
+    /// `TtTensorSolve` with A over a set of pairs (Language.md 8.10).
+    pub sparse: fn(&Sparse, &TensorData) -> Result<Solved, (Option<&'static str>, Text)>,
+}
+
+/// A result of linear algebra and, for a square system, an estimate of its condition in the norm 1.
+#[derive(Debug, Clone)]
+pub struct Solved {
+    pub value: TensorData,
+    pub condition: Option<f64>,
+}
+
+/// Why the values over a set of pairs are not the matrix of a system.
+enum NoMatrix {
+    Shape(Text),
+    Other(MathError),
+}
+
+impl NoMatrix {
+    fn at(self, id: &str) -> MathError {
+        match self {
+            Self::Shape(m) => MathError::coded("E014", m, id),
+            Self::Other(e) => e,
+        }
+    }
+}
 
 /// A function implemented by content (`f : D → C implemented by "m.onnx" (Onnx)`): called with the content's id, the
 /// transformation's id and the arguments' values, it gives the call's value (Language.md 8.6).
@@ -2399,7 +2429,8 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     Ok(if point(c)? != 0.0 { a.clone() } else { b.clone() })
                 }))
             }
-            "TtTensorSolve" | "TtMatrixInverse" | "TtMatrixPseudoInverse" => {
+            "TtTensorSolve" | "TtMatrixInverse" | "TtMatrixPseudoInverse" | "TtMatrixRank" | "TtMatrixCondition" | "TtEigenvalues"
+            | "TtEigenvectors" => {
                 let args = if ttype == "TtTensorSolve" {
                     vec![need(left, "TotLeft")?, need(right, "TotRight")?]
                 } else {
@@ -2416,8 +2447,18 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                             .ok_or_else(|| MathError::at("an operand that is not numeric", id))?,
                     );
                 }
-                match linalg(&ttype, &values) {
-                    Ok(t) => Ok(Tens::from_f64(&t)),
+                let pairs = ops.iter().find(|o| ttype == "TtTensorSolve" && o.role == "TotIndex");
+                let solved = match pairs {
+                    Some(o) => (linalg.sparse)(&self.over_pairs(o, &values[0], &values[1]).map_err(|m| m.at(id))?, &values[1]),
+                    None => (linalg.dense)(&ttype, &values, self.param(&ops, "RankTolerance")?),
+                };
+                match solved {
+                    Ok(Solved { value, condition }) => {
+                        if let Some(k) = condition {
+                            self.view.note_condition(id, k);
+                        }
+                        Tens::from_data(&value).map_err(shape)
+                    }
                     Err((None, m)) => Err(shape(m)),
                     Err((Some(code), m)) => Err(MathError::coded(
                         code,
@@ -4358,6 +4399,38 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             Operand::Transformation(t) => self.view.reads(t),
             _ => HashSet::new(),
         }
+    }
+
+    /// The matrix whose elements at the pairs of `index` are `k`, for a system with the right side `b` (Language.md 8.10).
+    fn over_pairs(&self, index: &OperandRef, k: &TensorData, b: &TensorData) -> Result<Sparse, NoMatrix> {
+        let set = match &index.operand {
+            Operand::Tensor(set) if self.view.is_tuples(set) => set,
+            _ => return Err(NoMatrix::Shape(text!("the operand TotIndex is not a tuple set"))),
+        };
+        let sizes = self.view.shape("moqui.math.Tensor", set).map_err(NoMatrix::Other)?;
+        let pairs = self.view.tuple_positions(set).map_err(NoMatrix::Other)?;
+        let [rows, columns] = sizes[..] else {
+            return Err(NoMatrix::Shape(text!("a sparse matrix is over pairs, not over tuples of ${count}", count = sizes.len())));
+        };
+        if k.shape != [pairs.len()] {
+            return Err(NoMatrix::Shape(text!(
+                "${count} pairs, and values of shape ${shape}",
+                count = pairs.len(),
+                shape = format!("{:?}", k.shape)
+            )));
+        }
+        if rows != columns {
+            return Err(NoMatrix::Shape(text!("A must be square: it is ${rows} × ${cols}", rows, cols = columns)));
+        }
+        if !matches!(b.shape[..], [r] | [r, _] if r == rows) {
+            return Err(NoMatrix::Shape(text!(
+                "the right side of a system of ${rows} rows has the shape ${shape}",
+                rows,
+                shape = format!("{:?}", b.shape)
+            )));
+        }
+        let elements: Vec<(usize, usize, f64)> = pairs.iter().zip(&k.data).map(|(p, v)| (p[0], p[1], *v)).collect();
+        Sparse::new(rows, columns, &elements).map_err(NoMatrix::Shape)
     }
 
     /// The same evaluation in `f64`, for what reads `reads`: `E013` when an unknown without a value is among them.

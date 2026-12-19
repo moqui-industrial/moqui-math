@@ -30,6 +30,7 @@ pub mod problem;
 pub mod pumpkin_provider;
 pub mod quadrature;
 pub mod sampled;
+pub mod sparse;
 pub mod statistics;
 pub mod tensor;
 pub mod transformation;

@@ -109,6 +109,8 @@ pub struct ModelView<'a> {
     choices: HashMap<String, String>,
     /// The record that draws from each seed and stream.
     draws: Mutex<BTreeMap<(u64, u64), String>>,
+    /// The condition of each system that was solved.
+    conditions: Mutex<BTreeMap<String, f64>>,
     /// The most Taylor coefficients of a value in a derivation.
     pub(crate) derivative_coefficients: usize,
 }
@@ -219,6 +221,7 @@ impl<'a> ModelView<'a> {
             derivative_coefficients: crate::jet::MAX_COEFFICIENTS,
             choices: HashMap::new(),
             draws: Mutex::default(),
+            conditions: Mutex::default(),
         };
         view.collect_symbols();
         Ok(view)
@@ -383,6 +386,27 @@ impl<'a> ModelView<'a> {
     #[cfg(not(feature = "probability"))]
     pub fn draws_note(&self) -> Option<String> {
         None
+    }
+
+    /// The condition of a system that was solved, the greatest of those of `id`.
+    pub fn note_condition(&self, id: &str, condition: f64) {
+        let mut all = self.conditions.lock().unwrap_or_else(|e| e.into_inner());
+        let known = all.entry(id.to_string()).or_insert(condition);
+        *known = known.max(condition);
+    }
+
+    /// The message of a run that solved systems whose solution the rounding can change much (Language.md 8.4).
+    pub fn conditions_note(&self) -> Option<String> {
+        const MANY: f64 = 1e10;
+        let all = self.conditions.lock().unwrap_or_else(|e| e.into_inner());
+        let shown: Vec<String> =
+            all.iter().filter(|(_, k)| **k > MANY).map(|(id, k)| format!("{id} has the condition {k:.0e}")).collect();
+        (!shown.is_empty()).then(|| {
+            format!(
+                "ill-conditioned systems: {}; the relative error of a solution can be about 1e-16 times that",
+                shown.join(", ")
+            )
+        })
     }
 
     /// The model's engine setting of a `ParameterDef` (`with`, Language.md 8.6), else the seed's default (ADR 0007).

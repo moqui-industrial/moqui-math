@@ -131,6 +131,11 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtTensorMoment" | "TtCovariance" | "TtCorrelation" => (&[SINGLE], &[WEIGHTS, PARAMETER]),
         "TtHistogram" => (&[SINGLE, EDGES], &[WEIGHTS, PARAMETER]),
         "TtTensorWindows" => (&[SINGLE], &[PARAMETER]),
+        // M7: functions of a matrix (Language.md 8.4)
+        "TtMatrixRank" => (&[SINGLE], &[PARAMETER]),
+        "TtSvd" | "TtLuDecomp" | "TtQrDecomp" | "TtCholeskyDecomp" | "TtLDLDecomp" | "TtEigh" | "TtQrPivotDecomp"
+        | "TtLDLPivotDecomp" => (&[SINGLE], &[]),
+        "TtMatrixCondition" | "TtEigenvalues" | "TtEigenvectors" => (&[SINGLE], &[]),
         // M5: signals (Language.md 8.4); the abscissas or the step of a density are checked by its value
         "TtFourier" | "TtRealFourier" => (&[SINGLE], &[ABSCISSAS, ENUM_VALUE, PARAMETER]),
         "TtInverseFourier" | "TtInverseRealFourier" => (&[SINGLE], &[ENUM_VALUE, PARAMETER]),
