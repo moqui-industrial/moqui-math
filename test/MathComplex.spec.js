@@ -137,3 +137,45 @@ feature("a model reads the complex result of another, never in place of real num
         refused.includes("a DtComplex128 does not fit in a DtFloat64")
     }
 })
+
+// e^A, a system and an inverse of complex numbers (Language.md 8.4), every value by hand: a quarter turn, e^{ⅈπ} = −1,
+// the z of CxForm from its y, and the inverse of A, whose determinant is 1
+const SOLVED = `definition CxSolved : LinearAlgebra, Analysis
+  let A = [  1  ⅈ
+            −ⅈ  2 ]
+  let J = [ 0  −1
+            1   0 ]
+  let D = [ (ⅈ π)  0
+              0     1 ]
+  let y ∈ ℂ^2
+  turn ≔ expm(π/2 · J)
+  phase ≔ expm(D)
+  z ≔ A \\ y
+  inverse ≔ A⁻¹
+
+model cx_solved ≔ CxSolved
+  where y = (2 + 5 ⅈ, 8 − 3 ⅈ)
+`
+
+feature("e^A, a system and an inverse of complex numbers are those written by hand", {
+    when() {
+        login("john.doe")
+        load(SOLVED)
+        const r = run("cx_solved", { outputs: ["turn", "phase", "z", "inverse"] })
+        return { engine: r.engine, out: r.results, elementwise: failure(() => call(S + "load#Math", { text:
+            SOLVED.replace("turn ≔ expm(π/2 · J)", "turn ≔ expm((1, 2))"), persist: false })) }
+    },
+    then({ engine, out, elementwise }) {
+        engine == "MmsmFaer"
+        const near = (got, want) => [got].flat(Infinity).every((v, i) => Math.abs(v - [want].flat(Infinity)[i]) < 1e-14)
+        near(out.turn, [[0, -1], [1, 0]])
+        near(out.phase.real, [[-1, 0], [0, Math.E]])
+        near(out.phase.imaginary, [[0, 0], [0, 0]])
+        near(out.z.real, [1, 3])
+        near(out.z.imaginary, [2, -1])
+        near(out.inverse.real, [[2, 0], [0, 1]])
+        near(out.inverse.imaginary, [[0, -1], [1, 0]])
+        // a vector is no matrix: the exponential of a matrix is of a square one
+        elementwise.includes("M004") || elementwise.includes("`expm` takes a matrix")
+    }
+})

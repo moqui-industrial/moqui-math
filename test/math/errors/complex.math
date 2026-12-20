@@ -4,7 +4,7 @@ definition Complex : LinearAlgebra, Analysis
   b ≔ max(z)
   c ≔ sort(z)
   d ≔ ReLU(z)
-  G ≔ H⁻¹
+  G ≔ H†
   L ≔ chol(H)
   Λ V ≔ eigh(H)
   g ≔ atan2(z, x)

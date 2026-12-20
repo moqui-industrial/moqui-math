@@ -222,11 +222,164 @@ fn eigen(a: &Mat<f64>) -> Result<(TensorData, TensorData), NotDecomposable> {
     Ok((of(vec![n], sorted(|z| z.re), sorted(|z| z.im)), of(vec![n, n], vectors.0, vectors.1)))
 }
 
+/// The coefficients b₀ … b_m of the diagonal Padé approximant of degree m to eˣ (Higham 2005, table 2.3).
+fn pade_coefficients(m: usize) -> &'static [f64] {
+    match m {
+        3 => &[120.0, 60.0, 12.0, 1.0],
+        5 => &[30240.0, 15120.0, 3360.0, 420.0, 30.0, 1.0],
+        7 => &[17297280.0, 8648640.0, 1995840.0, 277200.0, 25200.0, 1512.0, 56.0, 1.0],
+        9 => &[17643225600.0, 8821612800.0, 2075673600.0, 302702400.0, 30270240.0, 2162160.0, 110880.0, 3960.0, 90.0, 1.0],
+        _ => &[
+            64764752532480000.0,
+            32382376266240000.0,
+            7771770303897600.0,
+            1187353796428800.0,
+            129060195264000.0,
+            10559470521600.0,
+            670442572800.0,
+            33522128640.0,
+            1323241920.0,
+            40840800.0,
+            960960.0,
+            16380.0,
+            182.0,
+            1.0,
+        ],
+    }
+}
+
+/// The largest 1-norm of A for which the approximant of degree 3, 5, 7, 9 is accurate to the unit roundoff, and θ₁₃
+/// (Higham 2005, table 2.3, as scipy's `expm`).
+const PADE_THETA: [(usize, f64); 4] =
+    [(3, 1.495585217958292e-2), (5, 2.539398330063230e-1), (7, 9.504178996162932e-1), (9, 2.097847961257068)];
+const PADE_THETA_13: f64 = 5.371920351148152;
+
+/// e^A of a square A by scaling and squaring (Language.md 8.4, `expm`), for the real and the complex numbers.
+macro_rules! exponential {
+    ($name:ident, $t:ty, $modulus:expr, $of:expr) => {
+        fn $name(a: &Mat<$t>) -> Mat<$t> {
+            let n = a.nrows();
+            let norm = (0..n).map(|j| (0..n).map(|i| $modulus(a[(i, j)])).sum::<f64>()).fold(0.0, f64::max);
+            let times = |m: &Mat<$t>, c: f64| Mat::from_fn(n, n, |i, j| m[(i, j)] * $of(c));
+            let identity = Mat::<$t>::identity(n, n);
+            let (u, v, squarings) = match PADE_THETA.iter().find(|(_, theta)| norm <= *theta) {
+                Some((m, _)) => {
+                    let b = pade_coefficients(*m);
+                    let a2 = a * a;
+                    // I, A², A⁴, … up to A^{m−1}
+                    let mut even = vec![identity.clone()];
+                    for k in 1..=(m - 1) / 2 {
+                        let next = &even[k - 1] * &a2;
+                        even.push(next);
+                    }
+                    let (mut odd, mut v) = (Mat::<$t>::zeros(n, n), Mat::<$t>::zeros(n, n));
+                    for (k, power) in even.iter().enumerate() {
+                        odd = odd + times(power, b[2 * k + 1]);
+                        v = v + times(power, b[2 * k]);
+                    }
+                    (a * &odd, v, 0)
+                }
+                None => {
+                    // A / 2ˢ, exact: a power of 2
+                    let s = (norm / PADE_THETA_13).log2().ceil().max(0.0) as i32;
+                    let a = times(a, 0.5f64.powi(s));
+                    let b = pade_coefficients(13);
+                    let a2 = &a * &a;
+                    let a4 = &a2 * &a2;
+                    let a6 = &a4 * &a2;
+                    let inner = &a6 * (times(&a6, b[13]) + times(&a4, b[11]) + times(&a2, b[9]))
+                        + times(&a6, b[7])
+                        + times(&a4, b[5])
+                        + times(&a2, b[3])
+                        + times(&identity, b[1]);
+                    let v = &a6 * (times(&a6, b[12]) + times(&a4, b[10]) + times(&a2, b[8]))
+                        + times(&a6, b[6])
+                        + times(&a4, b[4])
+                        + times(&a2, b[2])
+                        + times(&identity, b[0]);
+                    (&a * &inner, v, s)
+                }
+            };
+            // r = (V − U)⁻¹ (V + U), squared s times
+            let mut r = (&v - &u).partial_piv_lu().solve(&v + &u);
+            for _ in 0..squarings {
+                r = &r * &r;
+            }
+            r
+        }
+    };
+}
+exponential!(real_exponential, f64, f64::abs, |c: f64| c);
+exponential!(complex_exponential, faer::c64, |z: faer::c64| z.norm(), |c: f64| faer::c64::new(c, 0.0));
+
+/// `A \ B`, `A⁻¹` and e^A when A or B is complex (Language.md 8.4): as for real numbers, without the estimate of the
+/// condition.
+fn complex_linear_algebra(ty: &str, args: &[TensorData]) -> Result<Solved, Refusal> {
+    let e023 = |why: NotDecomposable| (Some("E023"), why.text());
+    let of = |t: &TensorData, rows: usize, cols: usize| {
+        let im = t.imaginary.clone().unwrap_or_else(|| vec![0.0; t.data.len()]);
+        Mat::from_fn(rows, cols, |i, j| faer::c64::new(t.data[i * cols + j], im[i * cols + j]))
+    };
+    let back = |m: &Mat<faer::c64>, shape: Vec<usize>| {
+        let (r, c) = (m.nrows(), m.ncols());
+        let mut out = TensorData { shape, data: Vec::with_capacity(r * c), imaginary: Some(Vec::with_capacity(r * c)) };
+        for i in 0..r {
+            for j in 0..c {
+                out.data.push(m[(i, j)].re);
+                out.imaginary.as_mut().expect("complex").push(m[(i, j)].im);
+            }
+        }
+        out
+    };
+    let a = &args[0];
+    let (m, n) = (a.shape[0], a.shape[1]);
+    let ma = of(a, m, n);
+    let lu_of = || {
+        let lu = ma.partial_piv_lu();
+        let u = lu.U();
+        match (0..n).any(|i| u[(i, i)] == faer::c64::new(0.0, 0.0)) {
+            true => Err(e023(NotDecomposable::Singular)),
+            false => Ok(lu),
+        }
+    };
+    let out = match ty {
+        "TtMatrixInverse" => back(&lu_of()?.solve(Mat::<faer::c64>::identity(n, n)), vec![n, n]),
+        "TtMatrixExp" => back(&complex_exponential(&ma), vec![n, n]),
+        "TtTensorSolve" => {
+            let b = &args[1];
+            let p = b.shape.get(1).copied().unwrap_or(1);
+            let mb = of(b, m, p);
+            let x = if m == n {
+                lu_of()?.solve(&mb)
+            } else {
+                let qr = ma.qr();
+                let r = qr.thin_R();
+                let rmax = (0..n).fold(0.0_f64, |x, i| x.max(r[(i, i)].norm()));
+                if (0..n).any(|i| r[(i, i)].norm() <= m.max(n) as f64 * f64::EPSILON * rmax) {
+                    return Err(e023(NotDecomposable::DependentColumns));
+                }
+                faer::linalg::solvers::SolveLstsq::solve_lstsq(&qr, &mb)
+            };
+            back(&x, if b.shape.len() == 1 { vec![n] } else { vec![n, p] })
+        }
+        _ => return Err((Some("E013"), crate::text!("the operation does not take complex numbers"))),
+    };
+    let finite = |v: &Vec<f64>| v.iter().all(|x| x.is_finite());
+    if !finite(&out.data) || !out.imaginary.as_ref().is_some_and(finite) {
+        return Err(match ty {
+            "TtMatrixExp" => (Some("E023"), crate::text!("e^A is too large for numbers of 64 bits")),
+            _ => e023(NotDecomposable::Singular),
+        });
+    }
+    Ok(Solved { value: out, condition: None })
+}
+
 /// `A \ B`, `A⁻¹`, `A†` for the walk of the DAG ([`crate::eval::LinAlg`], Language.md 8.4): LU for a square A, QR
 /// least squares for a tall one, the thin SVD for the pseudoinverse.
 pub fn linear_algebra(ty: &str, args: &[TensorData], parameter: Option<f64>) -> Result<Solved, Refusal> {
     let e023 = |why: NotDecomposable| (Some("E023"), why.text());
-    if args.iter().any(|t| t.data.iter().any(|x| !x.is_finite())) {
+    let parts = |t: &TensorData| t.data.iter().chain(t.imaginary.iter().flatten()).any(|x| !x.is_finite());
+    if args.iter().any(parts) {
         return Err(e023(NotDecomposable::NotFinite));
     }
     let a = &args[0];
@@ -240,11 +393,28 @@ pub fn linear_algebra(ty: &str, args: &[TensorData], parameter: Option<f64>) -> 
         ));
     }
     let (m, n) = (a.shape[0], a.shape[1]);
-    let ma = to_faer_mat(a).map_err(|_| e023(NotDecomposable::NotFinite))?;
     let square = || match m == n {
         true => Ok(()),
         false => Err((None, crate::text!("A must be square: it is ${rows} × ${cols}", rows = m, cols = n))),
     };
+    if ty == "TtMatrixExp" {
+        square()?;
+    }
+    if args.iter().any(|t| t.imaginary.is_some()) {
+        if ty == "TtTensorSolve" {
+            let b = &args[1];
+            if b.shape.len() > 2 || b.shape.first() != Some(&m) || m < n {
+                // the same checks as for real numbers, on the parts
+                let parts: Vec<TensorData> =
+                    args.iter().map(|t| TensorData { imaginary: None, ..t.clone() }).collect();
+                return linear_algebra(ty, &parts, parameter).and(Err((None, crate::text!("the operation does not take complex numbers"))));
+            }
+        } else if ty == "TtMatrixInverse" {
+            square()?;
+        }
+        return complex_linear_algebra(ty, args);
+    }
+    let ma = to_faer_mat(a).map_err(|_| e023(NotDecomposable::NotFinite))?;
     let mut condition_of = None;
     let mut lu_of = || -> Result<faer::linalg::solvers::PartialPivLu<f64>, Refusal> {
         square()?;
@@ -350,6 +520,13 @@ pub fn linear_algebra(ty: &str, args: &[TensorData], parameter: Option<f64>) -> 
             square()?;
             let (values, vectors) = eigen(&ma).map_err(e023)?;
             if ty == "TtEigenvalues" { values } else { vectors }
+        }
+        "TtMatrixExp" => {
+            let e = from_faer_mat(&real_exponential(&ma));
+            if e.data.iter().any(|x| !x.is_finite()) {
+                return Err((Some("E023"), crate::text!("e^A is too large for numbers of 64 bits")));
+            }
+            e
         }
         _ => {
             return Err((
@@ -529,6 +706,7 @@ static FAER_OPERATIONS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
         "TtMatrixCondition",
         "TtEigenvalues",
         "TtEigenvectors",
+        "TtMatrixExp",
     ];
     [crate::eval::REFERENCE_OPERATIONS, &own].concat()
 });

@@ -2,7 +2,7 @@ M035 3:3 TtTensorLt takes real numbers, not complex ones: `real(z)`, `imag(z)` a
 M035 4:3 TtTensorMax takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
 M035 5:3 TtTensorSort takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
 M035 6:3 TtTensorReLu takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
-M035 7:3 TtMatrixInverse takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
+M035 7:3 TtMatrixPseudoInverse takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
 M035 8:3 chol takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
 M035 9:3 eigh takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
 M035 10:3 TtTensorAtan2 takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`

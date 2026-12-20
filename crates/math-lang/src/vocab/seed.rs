@@ -190,6 +190,7 @@ impl SeedVocabulary {
             ("cond", "TtMatrixCondition"),
             ("eigvals", "TtEigenvalues"),
             ("eigvecs", "TtEigenvectors"),
+            ("expm", "TtMatrixExp"),
             ("fft", "TtFourier"),
             ("ifft", "TtInverseFourier"),
             ("rfft", "TtRealFourier"),

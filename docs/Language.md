@@ -766,8 +766,9 @@ attributes, and comments, do not count).
     `=`, `≠`, `isnan` and `isinf`. Complex operands are taken by: `+`, `−`, `·`, `⊙`, `/`, powers, `√`, `e^`, `log`, `sin`, `cos`,
     `tan`, `sinh`, `cosh`, `tanh`; the products of matrices and vectors, `⊗`, `xW + b`; `ᵀ`, `permute`, `reshape`, `squeeze`,
     `unsqueeze`, `expand`, `repeat`, `flip`, `pad`, `cat`, `(a, b, …)`, `x[k]`, slices, `index_select`, `gather`; `sum`, `Σ`,
-    `mean`, `prod`, `cumsum`, `where`. Any other is `M035` at the translation and `E013` at the run: an order
-    (`<`, `max`, `sort`), an objective, a derivative, a decomposition, a linear system.
+    `mean`, `prod`, `cumsum`, `where`; `det`, `tr`, and on `MmsmFaer` the dense system `A \ B` (square or least squares),
+    `A⁻¹` and `expm(A)`. Any other is `M035` at the translation and `E013` at the run: an order
+    (`<`, `max`, `sort`), an objective, a derivative, a decomposition, `A†`, `rank`, `cond`, a system over a set of pairs.
   - `xᵀ y` and `x · y` do not conjugate; the Hermitian product is `xᴴ y`, with x conjugated.
   - A function at a point, `f(2)`, whose rule is complex is not taken yet (`M035`).
   - `√` and `log` have their cut on the negative real axis, where the angle is π: `√(−1 + 0 ⅈ) = ⅈ`. Of a real operand
@@ -1053,7 +1054,9 @@ attributes, and comments, do not count).
   max(m, n) · ε · σ_max count as 0, as numpy's `pinv`; A† is n × m). Only `MmsmFaer` runs `\`, `⁻¹` and `†` (`E013` elsewhere); at
   the run, a square A with a zero pivot is singular and a least-squares A whose columns are dependent (an rᵢᵢ of R
   up to max(m, n) · ε · max |rⱼⱼ| in size, as numpy's `matrix_rank`) has no unique X: both `E023`, as is a value
-  that is not finite in the operand or the result.
+  that is not finite in the operand or the result. A or B complex makes the system complex, with the same rules: partial
+  pivoting by the modulus, Householder QR for least squares, the X that minimizes ‖A X − B‖₂ (numpy's `solve` and `lstsq`).
+  Its condition is not estimated, so an ill-conditioned complex system is not said in the messages.
 - **Singular and ill-conditioned systems** (M7). A system that has no unique solution is an error (`E023`): its
   factors have a pivot that is 0. When the rounding leaves a tiny number in its place, the system is solved as the
   ill-conditioned ones are, whose solution the rounding can change much, and the messages of the run say so: they name the
@@ -1068,8 +1071,13 @@ attributes, and comments, do not count).
   | `cond(A)` | `TtMatrixCondition` | σ_max / σ_min, the condition in the norm 2, computed and not estimated; infinite when σ_min is 0 |
   | `eigvals(A)` | `TtEigenvalues` | λ ∈ ℂ^n, the eigenvalues of a square A that need not be symmetric, by their real part and then by the imaginary one |
   | `eigvecs(A)` | `TtEigenvectors` | V ∈ ℂ^{n×n}: its column j is an eigenvector of λⱼ, of norm 2 equal to 1, whose element of largest modulus is real and above 0 |
+  | `expm(A)` | `TtMatrixExp` | e^A = Σₖ Aᵏ/k! of a square A, real or complex, n × n: the solution of Ẋ = A X with X(0) = I at t = 1, so `expm(A t)` is X(t) |
 
-  The results of the last two are always complex; for a symmetric A use `eigh`, which is more accurate and gives real numbers.
+  The results of `eigvals` and `eigvecs` are always complex; for a symmetric A use `eigh`, which is more accurate and gives real numbers.
+  `expm` is the exponential of the matrix, not of its elements: `e^A` stays the exponential of each element, as for every
+  array. It is computed as scipy's `expm` (Higham 2005, scaling and squaring of the diagonal Padé approximants of degree 3,
+  5, 7, 9 or 13, the least that the 1-norm of A allows), and of a complex A it is complex. A value that is not finite is
+  `E023`; a matrix that is not square `M004`.
   The eigenvectors of a defective matrix are not independent: A V = V diag(λ) holds, and V has no inverse. `cond(eigvecs(A))`
   is refused, since the operand is complex.
 

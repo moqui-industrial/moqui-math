@@ -8277,7 +8277,7 @@ const DISTRIBUTIONS: &[(&str, &str, &[&str])] = &[
 
 /// The shape of a function of a matrix, or why its operand is not one (Language.md 8.4, M7).
 fn matrix_rule(callee: &str, ttype: &str, shape: &[Dim]) -> Result<Option<Vec<Dim>>, Text> {
-    if !matches!(ttype, "TtMatrixRank" | "TtMatrixCondition" | "TtEigenvalues" | "TtEigenvectors") {
+    if !matches!(ttype, "TtMatrixRank" | "TtMatrixCondition" | "TtEigenvalues" | "TtEigenvectors" | "TtMatrixExp") {
         return Ok(None);
     }
     let [rows, columns] = shape else {

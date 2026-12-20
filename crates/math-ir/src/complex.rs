@@ -53,6 +53,9 @@ const COMPLEX: &[&str] = &[
     "TtMatrixTrace",
     "TtMatrixDeterminant",
     "TtVectorCross",
+    "TtTensorSolve",
+    "TtMatrixInverse",
+    "TtMatrixExp",
 ];
 
 /// The operations with a complex result whatever their operands.

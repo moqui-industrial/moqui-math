@@ -337,3 +337,16 @@ the rows after it.
 | A recorded run keeps its curve as an `ApproximatedFunction` linked by a `MathModelData` of the run; another model reads its losses, rates and epochs | `MathTraining.spec.js` | PASS |
 | The curve linked by `MathModelRun.approximatedFunctionId` broke the foreign key to `Trajectory`, and with it the store of every training | `MathTraining.spec.js`, before it was kept | Fixed: linked by `MathModelData`, and the relationship of the field made one to `ApproximatedFunction` |
 | The server could not read the curve: built with `arbitrary_precision`, its numbers inside the answer were not `f64` | `math-worker-proto` `a_training_answer_keeps_its_measures_and_its_curve`, with that feature in its tests | Fixed |
+
+## The exponential of a matrix, complex systems (20 December 2026)
+
+The oracle is scipy 1.18.1 and numpy 2.5.5 (`test/fixtures/expm/expm.py`): `expm`, `solve`, `lstsq`, `inv`.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| `expm` as scipy's for the degrees 3, 5, 7, 9 and 13, with and without squarings, real and complex: within 1e-13 of the largest element (2.5e-14 at most) | `math-engines` `matrix_exponential.rs` `the_exponential_is_that_of_scipy` | PASS |
+| A wrong coefficient of degree 13 is seen | the same test, with 181 in place of 182 | Seen, 1.1e-12 |
+| A rotation is e^{θ J}; e^A e^{−A} = I | `matrix_exponential.rs` `the_exponential_keeps_its_identities` | PASS |
+| `A \ B` (square, vector, least squares, real A with complex B) and `A⁻¹` of complex numbers as numpy's, within 1e-13 | `matrix_exponential.rs` `complex_systems_are_those_of_numpy` | PASS |
+| A matrix that is not square, a singular complex system, e^A past the largest number, `A†` of complex numbers are refused | `matrix_exponential.rs` `what_they_refuse` | PASS |
+| Through the server, by hand: a quarter turn, e^{ⅈπ} = −1, z from A z = y, A⁻¹ | `MathComplex.spec.js` | PASS |

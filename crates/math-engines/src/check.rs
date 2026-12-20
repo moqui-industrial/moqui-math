@@ -138,7 +138,7 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtMatrixRank" => (&[SINGLE], &[PARAMETER]),
         "TtSvd" | "TtLuDecomp" | "TtQrDecomp" | "TtCholeskyDecomp" | "TtLDLDecomp" | "TtEigh" | "TtQrPivotDecomp"
         | "TtLDLPivotDecomp" => (&[SINGLE], &[]),
-        "TtMatrixCondition" | "TtEigenvalues" | "TtEigenvectors" => (&[SINGLE], &[]),
+        "TtMatrixCondition" | "TtEigenvalues" | "TtEigenvectors" | "TtMatrixExp" => (&[SINGLE], &[]),
         // M5: signals (Language.md 8.4); the abscissas or the step of a density are checked by its value
         "TtFourier" | "TtRealFourier" => (&[SINGLE], &[ABSCISSAS, ENUM_VALUE, PARAMETER]),
         "TtInverseFourier" | "TtInverseRealFourier" => (&[SINGLE], &[ENUM_VALUE, PARAMETER]),

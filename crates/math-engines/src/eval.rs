@@ -2700,7 +2700,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 }))
             }
             "TtTensorSolve" | "TtMatrixInverse" | "TtMatrixPseudoInverse" | "TtMatrixRank" | "TtMatrixCondition" | "TtEigenvalues"
-            | "TtEigenvectors" => {
+            | "TtEigenvectors" | "TtMatrixExp" => {
                 let args = if ttype == "TtTensorSolve" {
                     vec![need(left, "TotLeft")?, need(right, "TotRight")?]
                 } else {
@@ -2712,10 +2712,11 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let mut values = Vec::new();
                 for a in &args {
                     let v = self.operand(a)?;
-                    values.push(
-                        v.to_f64()
-                            .ok_or_else(|| MathError::at("an operand that is not numeric", id))?,
-                    );
+                    // a complex operand keeps its imaginary part (Language.md 8.4, Complex numbers)
+                    let parts: Option<Vec<num_complex::Complex64>> = v.data.iter().map(Elem::complex).collect();
+                    let parts = parts.ok_or_else(|| MathError::at("an operand that is not numeric", id))?;
+                    let imaginary = parts.iter().any(|z| z.im != 0.0).then(|| parts.iter().map(|z| z.im).collect());
+                    values.push(TensorData { shape: v.shape.clone(), data: parts.iter().map(|z| z.re).collect(), imaginary });
                 }
                 let pairs = ops.iter().find(|o| ttype == "TtTensorSolve" && o.role == "TotIndex");
                 let solved = match pairs {
