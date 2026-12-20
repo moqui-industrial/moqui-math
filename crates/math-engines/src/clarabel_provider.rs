@@ -4,7 +4,7 @@
 //! the conic constraints of [`crate::cones`] in the second-order, exponential and power cones).
 
 use crate::cones::Cone;
-use crate::eval::{Elem, Quad, Tens};
+use crate::eval::{Elem, Quad};
 use crate::model::ModelView;
 use crate::problem::{Domain, Problem, Rel, Sense};
 use crate::{Inputs, MathError, MathProvider, Outputs, Plan, PlanRequest, RunBudget, text};
@@ -254,21 +254,9 @@ impl Plan for ClarabelPlan {
             });
         }
         let x = solver.solution.x.clone();
-        let mut out = problem.outputs(&x, status)?;
+        let mut out = problem.outputs_with(&x, status, &self.request.outputs)?;
         out.messages
             .push(format!("Clarabel: {} iterations", solver.solution.iterations));
-        let mut overrides = std::collections::HashMap::new();
-        for u in &problem.unknowns {
-            let size: usize = u.shape.iter().product();
-            overrides.insert(
-                u.record.clone(),
-                Tens {
-                    shape: u.shape.clone(),
-                    data: x[u.offset..u.offset + size].to_vec(),
-                },
-            );
-        }
-        crate::problem::computed_outputs(&view, &self.request.outputs, overrides, &mut out)?;
         Ok(out)
     }
 }

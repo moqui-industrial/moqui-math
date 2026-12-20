@@ -105,4 +105,6 @@ pub mod codes {
     pub const COMPLEX_TYPE: &str = "M035";
     /// A formula of a book that can be read in two ways (Language.md 2.5).
     pub const AMBIGUOUS_NOTATION: &str = "M036";
+    /// A training, or a start, against its form (Language.md 8.14).
+    pub const TRAINING: &str = "M037";
 }

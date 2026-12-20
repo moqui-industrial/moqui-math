@@ -175,8 +175,8 @@ feature("a failed run recorded with persist keeps its state and message", {
 feature("an engine that is not available is an error naming it and the alternatives; a method without engine too", {
     when() {
         login("john.doe")
-        const simplex = failure(() => call("moqui.math.MathServices.run#MathModel",
-            { text: "definition LpModel : LinearProgram, Optimisation\n\n  max_{x, y ∈ ℝ₊}  3x + 4y\n  s.t.\n    x + 2y ≤ 14\n\nmodel lp ≔ LpModel solved by Simplex\n" }))
+        const simplex = withConf("moqui-math@worker-path", "", () => failure(() => call("moqui.math.MathServices.run#MathModel",
+            { text: "definition LpModel : LinearProgram, Optimisation\n\n  max_{x, y ∈ ℝ₊}  3x + 4y\n  s.t.\n    x + 2y ≤ 14\n\nmodel lp ≔ LpModel solved by Simplex\n" })))
         const jax = failure(() => call("moqui.math.MathServices.run#MathModel",
             { text: "definition D1 : DeepLearningModel, Inference\n  let x ∈ ℝ^{2}\n  y ≔ ReLU(x)\nmodel jax_m ≔ D1 solved by Jax\n" }))
         return { simplex, jax }
@@ -218,7 +218,8 @@ feature("a caller without MATH_MODEL_RUN is refused", {
 feature("get#ProviderStatus lists the registry's engines, the method table and the worker's real state", {
     when() {
         login("john.doe")
-        return { st: call("moqui.math.MathServices.get#ProviderStatus", {}) }
+        // as a server without a worker, also where one is set
+        return { st: withConf("moqui-math@worker-path", "", () => call("moqui.math.MathServices.get#ProviderStatus", {})) }
     },
     then({ st }) {
         st.engines.some(e => e.engine == "MmsmFaer" && e.process == "server" && e.capabilities.includes("TtMatrixProduct"))

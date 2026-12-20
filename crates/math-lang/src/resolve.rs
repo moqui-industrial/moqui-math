@@ -43,10 +43,12 @@ pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diag
                     match body_item {
                         DefBodyItem::Section { stmts, .. } => {
                             for st in stmts {
+                                unknowns_before(&def.body, st, &mut scope);
                                 check_stmt(st, &mut scope, file, vocab, &mut diags);
                             }
                         }
                         DefBodyItem::Stmt(st) => {
+                            unknowns_before(&def.body, st, &mut scope);
                             check_stmt(st, &mut scope, file, vocab, &mut diags);
                         }
                     }
@@ -62,6 +64,23 @@ pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diag
         }
     }
     diags
+}
+
+fn declare_unknowns(unknowns: &[UnknownAst], scope: &mut Scope) {
+    for u in unknowns {
+        let ty = domain_to_type(&u.domain, None, scope);
+        for n in &u.names {
+            scope.symbols.insert(n.clone(), ty.clone());
+            scope.lines.insert(n.clone(), u.span.line);
+        }
+    }
+}
+
+/// The unknowns of the objective before a formula that names them (Language.md 8.5).
+fn unknowns_before(body: &[DefBodyItem], stmt: &StmtAst, scope: &mut Scope) {
+    if let Some((_, unknowns)) = crate::lower::unknowns_of(body, stmt, &|n| scope.symbols.contains_key(n)) {
+        declare_unknowns(unknowns, scope);
+    }
 }
 
 fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabulary, diags: &mut Vec<Diagnostic>) {
@@ -210,13 +229,7 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
             if unknowns.is_empty() {
                 scope.unknowns_missing = true;
             }
-            for u in unknowns {
-                let ty = domain_to_type(&u.domain, None, scope);
-                for n in &u.names {
-                    scope.symbols.insert(n.clone(), ty.clone());
-                    scope.lines.insert(n.clone(), u.span.line);
-                }
-            }
+            declare_unknowns(unknowns, scope);
             infer_expr(expr, scope, file, vocab, diags);
         }
         StmtAst::Constraints { items, .. } => {

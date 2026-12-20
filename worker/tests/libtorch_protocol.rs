@@ -126,6 +126,7 @@ fn compile(w: &mut Worker, plan: &str, ir: MathIr, dir: &Path) {
         ir,
         run_dir: dir.to_string_lossy().into_owned(),
         defaults,
+        choices: Default::default(),
         weights: vec![],
         contents: vec![],
     });
@@ -228,7 +229,7 @@ fn an_engine_error_names_its_transformation() {
             message,
             transformation_id,
         } => {
-            assert_eq!(code, "ENGINE_ERROR");
+            assert_eq!(code, "E014");
             assert!(message.contains("do not fit the matrix product"), "{message}");
             assert_eq!(transformation_id.as_deref(), Some("Bad_C"));
         }
@@ -279,6 +280,7 @@ fn the_values_a_plan_holds_are_used_by_each_execute_and_an_input_covers_them_for
         ir,
         run_dir: dir.to_string_lossy().into_owned(),
         defaults,
+        choices: Default::default(),
         weights,
         contents: vec![],
     });
@@ -301,5 +303,170 @@ fn the_values_a_plan_holds_are_used_by_each_execute_and_an_input_covers_them_for
             ..
         } => assert_eq!((resident_plans, weight_files_read), (1, 2)),
         other => panic!("{other:?}"),
+    }
+}
+
+// ---- trainings (Language.md 8.14) ----
+
+/// What PyTorch gives for the models of test/fixtures/training (training.py).
+fn trainings() -> serde_json::Value {
+    let text = std::fs::read_to_string(component().join("test/fixtures/training/training.json")).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
+fn training_source() -> String {
+    std::fs::read_to_string(component().join("test/fixtures/training/training.math")).unwrap()
+}
+
+/// A number, a list or a list of lists.
+fn tensor(v: &serde_json::Value) -> TensorData {
+    fn walk(v: &serde_json::Value, depth: usize, shape: &mut Vec<usize>, data: &mut Vec<f64>) {
+        match v.as_array() {
+            Some(items) => {
+                if shape.len() == depth {
+                    shape.push(items.len());
+                }
+                items.iter().for_each(|i| walk(i, depth + 1, shape, data));
+            }
+            None => data.push(v.as_f64().unwrap()),
+        }
+    }
+    let (mut shape, mut data) = (Vec::new(), Vec::new());
+    walk(v, 0, &mut shape, &mut data);
+    TensorData { shape, data, imaginary: None }
+}
+
+type Answer = (BTreeMap<String, TensorData>, Option<String>, Vec<String>, BTreeMap<String, f64>);
+
+/// Model `model` of `src` on the data of `case`, with `outputs` besides the objective; the error's code and message.
+fn trained(
+    name: &str,
+    src: &str,
+    model: &str,
+    case: &serde_json::Value,
+    outputs: &[&str],
+) -> Result<Answer, (String, String)> {
+    let dir = run_dir(name);
+    let names = |prefix: &str, n: usize| (1..=n).map(|k| format!("{prefix}{k}")).collect::<Vec<_>>();
+    let mut sets = BTreeMap::from([("N".to_string(), names("n", 10)), ("B".to_string(), names("b", 3))]);
+    let mut given = Vec::new();
+    for (symbol, key) in [("X", "X"), ("y", "y"), ("Y", "Y"), ("c", "c"), ("U₀", "U0"), ("V₀", "V0")] {
+        if let Some(v) = case.get(key) {
+            given.push((symbol, tensor(v)));
+        }
+    }
+    if case.get("U0").is_some() {
+        sets.extend([("H".to_string(), names("h", 5)), ("C".to_string(), names("c", 3))]);
+    }
+    let vocab = vocab();
+    let mut w = Worker::start(&dir);
+    let r = w.rpc(RequestKind::Compile {
+        plan_id: "t".into(),
+        engine: "MmsmLibTorch".into(),
+        model_id: Some(model.into()),
+        ir: ir_of(src),
+        run_dir: dir.to_string_lossy().into_owned(),
+        defaults: vocab.parameter_defaults().into_iter().collect(),
+        choices: vocab.parameter_choices().into_iter().collect(),
+        weights: vec![],
+        contents: vec![],
+    });
+    assert!(matches!(r, ResponseKind::Ok { .. }), "{r:?}");
+    let inputs = write_inputs(&dir, &given);
+    match w.rpc(RequestKind::Execute {
+        plan_id: "t".into(),
+        run_dir: dir.to_string_lossy().into_owned(),
+        inputs,
+        sets,
+        tuples: Default::default(),
+        outputs: outputs.iter().map(|o| o.to_string()).collect(),
+    }) {
+        ResponseKind::Ok { outputs, outcome, messages, measures } => Ok((
+            outputs
+                .iter()
+                .map(|o| (o.symbol.clone(), read_npy(&std::fs::read(dir.join(&o.file)).unwrap()).unwrap()))
+                .collect(),
+            outcome,
+            messages,
+            measures,
+        )),
+        ResponseKind::Error { code, message, .. } => Err((code, message)),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The coefficients, the loss and the steps are PyTorch's: Sgd with momentum and weight decay on all the data, Adam on
+/// shuffled batches whose last one is smaller, AdamW on batches in order of a loss that is a sum.
+#[test]
+fn the_trainings_are_those_of_pytorch() {
+    let oracle = trainings();
+    let src = training_source();
+    for (model, unknowns, computed) in [
+        ("regression", &["w", "b"][..], "r"),
+        ("net", &["U", "u", "V", "v"][..], "score"),
+        ("classifier", &["w", "b"][..], "z"),
+    ] {
+        let case = &oracle[model];
+        let expected = &case["expected"];
+        let outputs = [unknowns, &[computed][..]].concat();
+        let (got, status, messages, measures) = trained(model, &src, model, case, &outputs).unwrap();
+        for name in unknowns.iter().chain(&["objective"]) {
+            let (g, e) = (&got[*name], tensor(&expected[*name]));
+            assert_eq!(g.shape, e.shape, "{model}.{name}");
+            let worst = g.data.iter().zip(&e.data).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+            assert!(worst < 1e-10, "{model}.{name}: largest difference {worst:e}");
+        }
+        // a computed symbol is that of the trained coefficients, on all the rows
+        assert_eq!(got[computed].shape[0], 10, "{model}");
+        assert_eq!(status.as_deref(), Some("Solved"));
+        let count: usize = unknowns.iter().map(|u| got[*u].data.len()).sum();
+        assert_eq!(measures["totalBatches"], expected["steps"].as_f64().unwrap());
+        assert_eq!((measures["paramCount"], measures["trainLossFinal"]), (count as f64, got["objective"].data[0]));
+        let before = format!("loss before {:.6e}", expected["before"].as_f64().unwrap());
+        assert!(messages.iter().any(|m| m.starts_with(&before)), "{messages:?}");
+    }
+}
+
+/// What a training starts from by default is said, the seed and the order of the examples change what it finds, and a
+/// start can be drawn.
+#[test]
+fn the_start_and_the_order_of_a_training() {
+    let oracle = trainings();
+    let (src, net) = (training_source(), &oracle["net"]);
+    let u = |src: &str| trained("order", src, "net", net, &["U", "score"]).unwrap();
+    let first = u(&src);
+    assert!(first.2.iter().any(|m| m == "started from 0: u, v"), "{:?}", first.2);
+    assert_eq!(u(&src).0["U"], first.0["U"], "the same seed");
+    assert_ne!(u(&src.replace("EngineSeed = 7", "EngineSeed = 8")).0["U"], first.0["U"]);
+    assert_ne!(u(&src.replace("EngineSeed = 7", "EngineSeed = 7, LibTorchShuffle = 0")).0["U"], first.0["U"]);
+    let drawn = src
+        .replace("  let U₀ ∈ ℝ^{B×H},  V₀ ∈ ℝ^{H×C}\n", "  let V₀ ∈ ℝ^{H×C}\n  U₀ ≔ random(3; distribution = normal(0, 0.5), shape = (3, 5))\n");
+    let mut without = net.clone();
+    without.as_object_mut().unwrap().remove("U0");
+    // the sets H and C come with U0 in the helper: their members are fixed here
+    let drawn = drawn.replace("let N, B, H, C be sets", "let N, B be sets\n  let H = {h1, h2, h3, h4, h5},  C = {c1, c2, c3}");
+    let (got, ..) = trained("drawn", &drawn, "net", &without, &["U"]).unwrap();
+    assert!(got["objective"].data[0] < 1.0 && got["U"] != first.0["U"], "{:?}", got["objective"]);
+}
+
+/// What a training does not take, with its code (Language.md 10).
+#[test]
+fn what_a_training_refuses() {
+    let oracle = trainings();
+    let (src, case) = (training_source(), &oracle["regression"]);
+    let refused = |from: &str, to: &str| {
+        assert!(src.contains(from), "{from}");
+        trained("refused", &src.replacen(from, to, 1), "regression", case, &["w"]).map(|a| a.0).unwrap_err()
+    };
+    for (from, to, code, what) in [
+        ("b ∈ ℝ}  mean(r", "b ∈ ℝ₊}  mean(r", "E013", "`b` has a bound"),
+        ("b ∈ ℝ}  mean(r", "b ∈ ℤ}  mean(r", "E013", "`b` is a whole number"),
+        ("mean(r ⊙ r)\n", "mean(r ⊙ r)\n  s.t.  cap: b ≤ 1\n", "E013", "takes no constraint"),
+        ("b ∈ ℝ}  mean(r", "b, q ∈ ℝ}  mean(r", "E032", "does not depend on `q`"),
+        ("mean(r ⊙ r)\n", "r\n", "E014", "not a scalar"),
+        ("EngineLearningRate = 0.1", "EngineLearningRate = 1e200", "E032", "the loss is not finite at step"),
+    ] {
+        let (c, message) = refused(from, to);
+        assert!(c == code && message.contains(what), "{to}: {c} {message}");
     }
 }

@@ -1,0 +1,436 @@
+//! A training (Language.md 8.14): the loss is the objective of the model, its unknowns are the coefficients. The gradient
+//! is LibTorch's, taken through the walk of the DAG ([`TorchEval`]), the steps are those of LibTorch's own optimizers.
+//! The rows of a batch take the place of the set `over N` in the data and in the shapes.
+
+use crate::libtorch::{TorchEval, from_torch, run_kind, to_torch};
+use math_engines::model::{ModelView, OperandRef, SymbolKind};
+use math_engines::problem::{Domain, Problem, Sense};
+use math_engines::tensor::TensorData;
+use math_engines::{Inputs, MathError, Text};
+use math_ir::MathIr;
+use std::collections::{BTreeMap, HashMap};
+use tch::nn::{Adam, AdamW, Optimizer, OptimizerConfig, Sgd, VarStore};
+use tch::{Device, Kind, TchError, Tensor};
+
+pub const METHOD: &str = "MmsmLibTorchTraining";
+
+/// What a training gives: its values by symbol, with `objective`, and what the run records.
+pub struct Trained {
+    pub tensors: BTreeMap<String, TensorData>,
+    pub messages: Vec<String>,
+    /// By field of `MathModelPerf`.
+    pub measures: BTreeMap<String, f64>,
+}
+
+/// The settings of the optimizer, from the model or the seed.
+struct Settings {
+    optimizer: String,
+    learning_rate: f64,
+    weight_decay: f64,
+    momentum: f64,
+    beta1: f64,
+    beta2: f64,
+    eps: f64,
+    epochs: usize,
+    batch: usize,
+    seed: i64,
+    shuffle: bool,
+}
+
+impl Settings {
+    fn of(view: &ModelView<'_>) -> Result<Self, MathError> {
+        let number = |def: &str| {
+            view.default_of(def)
+                .ok_or_else(|| MathError::new(Text::from(format!("the seed gives no default for {def}"))))
+        };
+        Ok(Self {
+            optimizer: view.choice_of("LibTorchOptimizer").ok_or_else(|| {
+                MathError::new(Text::from(
+                    "the seed gives no default for LibTorchOptimizer".to_string(),
+                ))
+            })?,
+            learning_rate: number("EngineLearningRate")?,
+            weight_decay: number("EngineWeightDecay")?,
+            momentum: number("LibTorchMomentum")?,
+            beta1: number("EngineBeta1")?,
+            beta2: number("EngineBeta2")?,
+            eps: number("EngineEps")?,
+            epochs: number("EngineEpochs")? as usize,
+            batch: (number("EngineBatchSize")? as usize).max(1),
+            seed: number("EngineSeed")? as i64,
+            shuffle: number("LibTorchShuffle")? != 0.0,
+        })
+    }
+
+    fn build(&self, coefficients: &VarStore) -> Result<Optimizer, MathError> {
+        let lr = self.learning_rate;
+        match self.optimizer.as_str() {
+            "LtoSgd" => Sgd {
+                momentum: self.momentum,
+                dampening: 0.0,
+                wd: self.weight_decay,
+                nesterov: false,
+            }
+            .build(coefficients, lr),
+            "LtoAdam" => Adam {
+                beta1: self.beta1,
+                beta2: self.beta2,
+                wd: self.weight_decay,
+                eps: self.eps,
+                amsgrad: false,
+            }
+            .build(coefficients, lr),
+            "LtoAdamW" => AdamW {
+                beta1: self.beta1,
+                beta2: self.beta2,
+                wd: self.weight_decay,
+                eps: self.eps,
+                amsgrad: false,
+            }
+            .build(coefficients, lr),
+            other => {
+                return Err(MathError::new(Text::from(format!(
+                    "LibTorchOptimizer {other} is not an optimizer of this worker"
+                ))));
+            }
+        }
+        .map_err(|e| torch_error(&e, &self.optimizer))
+    }
+}
+
+fn torch_error(e: &TchError, record: &str) -> MathError {
+    MathError::at(Text::from(format!("LibTorch: {e}")), record)
+}
+
+/// The examples: the set of `over`, how many they are, and the axes over it of each datum, by record.
+struct Examples {
+    set: String,
+    name: String,
+    count: usize,
+    axes: HashMap<String, Vec<i64>>,
+}
+
+/// The values the loss reads on a batch: the coefficients, the data cut to its rows and the others whole.
+fn values_on(
+    held: &HashMap<String, Tensor>,
+    coefficients: &[(String, Tensor)],
+    examples: Option<&Examples>,
+    rows: Option<&Tensor>,
+) -> Result<HashMap<String, Tensor>, MathError> {
+    let mut out: HashMap<String, Tensor> = coefficients
+        .iter()
+        .map(|(r, t)| (r.clone(), t.shallow_clone()))
+        .collect();
+    for (record, t) in held {
+        let mut value = t.shallow_clone();
+        if let (Some(rows), Some(axes)) = (rows, examples.and_then(|e| e.axes.get(record))) {
+            for axis in axes {
+                value = value.f_index_select(*axis, rows).map_err(|e| torch_error(&e, record))?;
+            }
+        }
+        out.insert(record.clone(), value);
+    }
+    Ok(out)
+}
+
+fn loss_on(
+    view: &ModelView<'_>,
+    kind: Kind,
+    objective: (&OperandRef, &str),
+    values: HashMap<String, Tensor>,
+) -> Result<Tensor, MathError> {
+    let mut ev = TorchEval::new(view, kind);
+    ev.arguments = values;
+    let (expression, id) = objective;
+    let loss = ev.operand(expression)?;
+    if loss.numel() != 1 {
+        return Err(MathError::coded(
+            "E014",
+            Text::from(format!(
+                "Transformation {id}: the objective is not a scalar, shape {:?}",
+                loss.size()
+            )),
+            id,
+        ));
+    }
+    loss.f_reshape([0i64; 0].as_slice()).map_err(|e| torch_error(&e, id))
+}
+
+fn number(t: &Tensor, record: &str) -> Result<f64, MathError> {
+    t.f_double_value(&[]).map_err(|e| torch_error(&e, record))
+}
+
+fn refused(what: String, record: &str) -> MathError {
+    MathError::coded("E013", Text::from(what), record)
+}
+
+/// What a training does not take (8.14): constraints, bounds, whole unknowns.
+fn check(problem: &Problem<'_, '_>) -> Result<(), MathError> {
+    if let Some(c) = problem.constraints.iter().chain(&problem.globals).next() {
+        return Err(refused(
+            format!("Transformation {c}: a training takes no constraint, put it in the loss"),
+            c,
+        ));
+    }
+    for u in &problem.unknowns {
+        if problem.domains.get(u.offset).is_some_and(|d| *d != Domain::Continuous) {
+            return Err(refused(
+                format!("`{}` is a whole number: a training finds real ones", u.name),
+                &u.record,
+            ));
+        }
+        if problem
+            .bounds
+            .get(u.offset)
+            .is_some_and(|(lo, hi)| lo.is_finite() || hi.is_finite())
+        {
+            return Err(refused(
+                format!(
+                    "`{0}` has a bound: a training takes none, write it in the mathematics ({0} = e^s)",
+                    u.name
+                ),
+                &u.record,
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn examples(view: &ModelView<'_>) -> Result<Option<Examples>, MathError> {
+    let Some(set) = view.linked("MmdpTrainingData", "indexEnumTypeId").into_iter().next() else {
+        return Ok(None);
+    };
+    let name = view.set_name(&set);
+    let count = match view.set_members(&set) {
+        Some(m) if !m.is_empty() => m.len(),
+        _ => {
+            return Err(MathError::coded(
+                "E001",
+                Text::from(format!(
+                    "set {name} has no members: give them in the where or in the inputs"
+                )),
+                &set,
+            ));
+        }
+    };
+    let mut axes = HashMap::new();
+    for s in view.symbols().filter(|s| s.kind == SymbolKind::Array) {
+        let over: Vec<i64> = view
+            .axis_sets(&s.record)
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| a.as_deref() == Some(set.as_str()))
+            .map(|(i, _)| i as i64)
+            .collect();
+        if !over.is_empty() {
+            axes.insert(s.record.clone(), over);
+        }
+    }
+    Ok(Some(Examples { set, name, count, axes }))
+}
+
+/// Trains the model of `view` and returns its unknowns, `objective` and the computed symbols of `outputs`.
+pub fn train(
+    ir: &MathIr,
+    view: &ModelView<'_>,
+    defaults: &BTreeMap<String, f64>,
+    inputs: &Inputs,
+    outputs: &[String],
+) -> Result<Trained, MathError> {
+    let settings = Settings::of(view)?;
+    let kind = run_kind(ir)?;
+    let problem = Problem::new(view)?;
+    check(&problem)?;
+    let (sense, id) = problem
+        .objective
+        .clone()
+        .ok_or_else(|| MathError::at(Text::from("the model has no objective".to_string()), &view.def_id))?;
+    let expression = view
+        .operands(&id)
+        .iter()
+        .find(|o| o.role == "TotSingle")
+        .cloned()
+        .ok_or_else(|| MathError::at(Text::from("objective without an expression".to_string()), &id))?;
+    let objective = (&expression, id.as_str());
+    let examples = examples(view)?;
+
+    // the data, once; one without a value is missing only where the loss reads it
+    let mut held = HashMap::new();
+    for s in view.symbols().filter(|s| s.kind == SymbolKind::Array) {
+        if let Ok(v) = view.array_value(&s.entity, &s.record) {
+            let t = to_torch(&v)
+                .and_then(|t| t.f_to_kind(kind))
+                .map_err(|e| torch_error(&e, &s.record))?;
+            held.insert(s.record.clone(), t);
+        }
+    }
+
+    let start = problem.start()?;
+    let store = VarStore::new(Device::Cpu);
+    let mut coefficients = Vec::new();
+    for (n, u) in problem.unknowns.iter().enumerate() {
+        let size: usize = u.shape.iter().product();
+        let value = TensorData {
+            shape: u.shape.clone(),
+            data: start[u.offset..u.offset + size].to_vec(),
+            imaginary: None,
+        };
+        let t = to_torch(&value)
+            .and_then(|t| t.f_to_kind(kind))
+            .map_err(|e| torch_error(&e, &u.record))?;
+        coefficients.push((u.record.clone(), store.root().add(&format!("u{n}"), t, true)));
+    }
+    let mut optimizer = settings.build(&store)?;
+
+    // the model with a batch in the place of the set of the examples, one view for each size of a batch. The members of
+    // a batch have names of their own: an element at a fixed member of the set is E005, never the row of a batch
+    let size = examples.as_ref().map(|e| settings.batch.min(e.count));
+    let mut views: HashMap<usize, ModelView<'_>> = HashMap::new();
+    if let (Some(e), Some(size)) = (&examples, size) {
+        let sizes = [size, e.count % size];
+        for b in sizes.into_iter().filter(|b| *b > 0) {
+            let mut cut = ModelView::new(ir, Some(&view.model_id))?;
+            cut.set_defaults(defaults.iter().map(|(k, v)| (k.clone(), *v)).collect());
+            let mut given = inputs.clone();
+            given
+                .tensors
+                .retain(|name, _| name != &e.name && view.symbol(name).is_none_or(|s| !e.axes.contains_key(&s.record)));
+            given
+                .sets
+                .insert(e.name.clone(), (1..=b).map(|k| format!("row {k} of a batch")).collect());
+            cut.bind_inputs(&given)?;
+            views.insert(b, cut);
+        }
+    }
+
+    let whole = || values_on(&held, &coefficients, None, None);
+    let loss_of_all = || tch::no_grad(|| number(&loss_on(view, kind, objective, whole()?)?, &id));
+    let before = loss_of_all()?;
+    tch::manual_seed(settings.seed);
+    let mut steps = 0usize;
+    for epoch in 1..=settings.epochs {
+        let batches: Vec<Option<Tensor>> = match (&examples, size) {
+            (Some(e), Some(size)) => {
+                let n = e.count as i64;
+                let order = match settings.shuffle {
+                    true => Tensor::f_randperm(n, (Kind::Int64, Device::Cpu)),
+                    false => Tensor::f_arange(n, (Kind::Int64, Device::Cpu)),
+                };
+                order
+                    .and_then(|o| o.f_split(size as i64, 0))
+                    .map_err(|e2| torch_error(&e2, &e.set))?
+                    .into_iter()
+                    .map(Some)
+                    .collect()
+            }
+            _ => vec![None],
+        };
+        for rows in &batches {
+            steps += 1;
+            let view = rows.as_ref().and_then(|r| views.get(&r.numel())).unwrap_or(view);
+            let values = values_on(&held, &coefficients, examples.as_ref(), rows.as_ref())?;
+            let loss = loss_on(view, kind, objective, values)?;
+            let value = number(&loss, &id)?;
+            if !value.is_finite() {
+                return Err(not_finite(&id, steps, epoch));
+            }
+            let loss = match sense {
+                Sense::Minimize => loss,
+                Sense::Maximize => loss.f_neg().map_err(|e| torch_error(&e, &id))?,
+            };
+            let no_effect = |name: &str, record: &str| {
+                MathError::coded(
+                    "E032",
+                    Text::from(format!(
+                        "the loss does not depend on `{name}` through operations that have a gradient"
+                    )),
+                    record,
+                )
+            };
+            if !loss.requires_grad() {
+                let u = &problem.unknowns[0];
+                return Err(no_effect(&u.name, &u.record));
+            }
+            optimizer.zero_grad();
+            loss.f_backward().map_err(|e| torch_error(&e, &id))?;
+            if steps == 1 {
+                for (u, (_, t)) in problem.unknowns.iter().zip(&coefficients) {
+                    if !t.grad().defined() {
+                        return Err(no_effect(&u.name, &u.record));
+                    }
+                }
+            }
+            optimizer.step();
+        }
+    }
+    let after = loss_of_all()?;
+    if !after.is_finite() {
+        return Err(not_finite(&id, steps, settings.epochs));
+    }
+
+    let mut tensors = BTreeMap::new();
+    tensors.insert(
+        "objective".to_string(),
+        TensorData {
+            shape: Vec::new(),
+            data: vec![after],
+            imaginary: None,
+        },
+    );
+    for (u, (record, t)) in problem.unknowns.iter().zip(&coefficients) {
+        tensors.insert(
+            u.name.clone(),
+            from_torch(&t.detach()).map_err(|e| torch_error(&e, record))?,
+        );
+    }
+    tch::no_grad(|| -> Result<(), MathError> {
+        let mut ev = TorchEval::new(view, kind);
+        ev.arguments = whole()?;
+        for name in outputs {
+            if !tensors.contains_key(name) {
+                tensors.insert(name.clone(), ev.symbol(name)?);
+            }
+        }
+        Ok(())
+    })?;
+
+    let mut messages = vec![match (&examples, size) {
+        (Some(e), Some(size)) => format!(
+            "training: {} epochs over the {} members of {} in batches of {size}, {steps} steps",
+            settings.epochs, e.count, e.name
+        ),
+        _ => format!("training: {steps} steps on all the data"),
+    }];
+    messages.push(format!("loss before {before:.6e}, after {after:.6e}"));
+    let named = problem.started();
+    let at_zero: Vec<&str> = problem
+        .unknowns
+        .iter()
+        .filter(|u| !named.contains(&u.name))
+        .map(|u| u.name.as_str())
+        .collect();
+    if !at_zero.is_empty() {
+        messages.push(format!("started from 0: {}", at_zero.join(", ")));
+    }
+    let measures = BTreeMap::from([
+        ("epochs".to_string(), settings.epochs as f64),
+        ("totalBatches".to_string(), steps as f64),
+        ("trainLossFinal".to_string(), after),
+        ("paramCount".to_string(), problem.n as f64),
+    ]);
+    Ok(Trained {
+        tensors,
+        messages,
+        measures,
+    })
+}
+
+fn not_finite(id: &str, step: usize, epoch: usize) -> MathError {
+    MathError::coded(
+        "E032",
+        Text::from(format!(
+            "the loss is not finite at step {step} of epoch {epoch}: a smaller EngineLearningRate may help"
+        )),
+        id,
+    )
+}

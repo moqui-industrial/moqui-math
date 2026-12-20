@@ -317,6 +317,8 @@ struct DefInfo {
     links: Vec<Link>,
     opt_links: Vec<Link>,
     unknowns: Vec<String>,
+    /// The unknowns were declared before the objective, by a formula that names them (Language.md 8.5).
+    early: bool,
     families: HashSet<String>,
     /// `h⁽ᴸ⁾`, the last value of `h` after a block over a set without members, and `h`.
     lasts: HashMap<String, String>,
@@ -365,7 +367,10 @@ struct ModelInfo {
     solving: Option<String>,
     /// Symbol -> value, in the order the model gives them (copied models first).
     values: Vec<(String, Value)>,
-    start: Vec<(String, f64)>,
+    /// The start of an unknown or of a state: a number, or the symbol whose value it takes (Language.md 8.14).
+    start: Vec<(String, Result<f64, String>)>,
+    /// The set of the examples of a training, `over N`.
+    over: Option<String>,
     /// Engine settings of `with` by `parameterDefId` (Language.md 8.6), copied models first.
     settings: Vec<(String, SettingValue, Span)>,
 }
@@ -587,10 +592,14 @@ impl<'a> Lowerer<'a> {
                     let purpose = self.section_purpose(heading);
                     let unknowns = heading.trim().eq_ignore_ascii_case("unknowns");
                     for s in stmts {
+                        self.unknowns_named_before(&def.body, s);
                         self.stmt(s, &purpose, unknowns);
                     }
                 }
-                DefBodyItem::Stmt(s) => self.stmt(s, "PpMathModel", false),
+                DefBodyItem::Stmt(s) => {
+                    self.unknowns_named_before(&def.body, s);
+                    self.stmt(s, "PpMathModel", false);
+                }
             }
         }
         let info = self.def.take().expect("definition");
@@ -2947,20 +2956,28 @@ impl<'a> Lowerer<'a> {
 
     // ----------------------------------------------------------------- optimization
 
-    fn objective(&mut self, maximize: bool, unknowns: &[UnknownAst], expr: &ExprAst) {
-        let def = self.d().id.clone();
-        let mut names = Vec::new();
-        let mut bounds: Vec<(Result<f64, String>, Result<f64, String>)> = Vec::new();
-        let mut domains = Vec::new();
-        let mut bound_exprs = Vec::new();
-        let mut seq = 0;
+    /// Declares the unknowns of the objective before a formula that names them (Language.md 8.5). Where no formula does,
+    /// they are declared with the objective.
+    fn unknowns_named_before(&mut self, body: &[DefBodyItem], s: &StmtAst) {
+        if !self.d().unknowns.is_empty() {
+            return;
+        }
+        if let Some((maximize, unknowns)) = unknowns_of(body, s, &|n| self.d().syms.contains_key(n)) {
+            self.declare_unknowns(maximize, unknowns);
+            self.dm().early = true;
+        }
+    }
+
+    fn declare_unknowns(&mut self, maximize: bool, unknowns: &[UnknownAst]) {
+        let mut declared = Vec::new();
         for u in unknowns {
             self.span = u.span;
             if matches!(u.domain.kind, DomainKind::Complex) {
                 self.refuse_complex(if maximize { "max" } else { "min" });
             }
             for n in &u.names {
-                seq += 1;
+                declared.push(n.clone());
+                let seq = declared.len();
                 let id = self.obj_id(n);
                 let elem = elem_of(&u.domain.kind);
                 if u.domain.shape.is_empty() {
@@ -2983,6 +3000,30 @@ impl<'a> Lowerer<'a> {
                     sym.elem = elem;
                     self.add_sym(n, sym);
                 }
+                if matches!(u.domain.kind, DomainKind::Int | DomainKind::Nat) {
+                    let (lo, hi) = match &u.domain.kind {
+                        DomainKind::Nat => (true, false),
+                        _ => (false, false),
+                    };
+                    self.dm().int_bounds.push((n.clone(), lo, hi, u.span));
+                }
+            }
+        }
+        self.dm().unknowns = declared;
+    }
+
+    fn objective(&mut self, maximize: bool, unknowns: &[UnknownAst], expr: &ExprAst) {
+        let def = self.d().id.clone();
+        let mut names = Vec::new();
+        let mut bounds: Vec<(Result<f64, String>, Result<f64, String>)> = Vec::new();
+        let mut domains = Vec::new();
+        let mut bound_exprs = Vec::new();
+        if !std::mem::take(&mut self.dm().early) {
+            self.declare_unknowns(maximize, unknowns);
+        }
+        for u in unknowns {
+            self.span = u.span;
+            for n in &u.names {
                 names.push(n.clone());
                 let inf = |s: &str| Err::<f64, String>(s.to_string());
                 bounds.push(match &u.domain.kind {
@@ -2999,13 +3040,6 @@ impl<'a> Lowerer<'a> {
                     DomainKind::Int | DomainKind::Nat => "VdInteger",
                     _ => "VdContinuous",
                 });
-                if matches!(u.domain.kind, DomainKind::Int | DomainKind::Nat) {
-                    let (lo, hi) = match &u.domain.kind {
-                        DomainKind::Nat => (true, false),
-                        _ => (false, false),
-                    };
-                    self.dm().int_bounds.push((n.clone(), lo, hi, u.span));
-                }
             }
             // each bound to the first unknown of the group it names, else to the first of the group (Language.md 8.5)
             for b in &u.bounds {
@@ -3021,7 +3055,6 @@ impl<'a> Lowerer<'a> {
                 bound_exprs.push((owner, b));
             }
         }
-        self.dm().unknowns = names.clone();
         for (_, b) in &bound_exprs {
             self.note_bounds(b);
         }
@@ -6765,6 +6798,7 @@ impl<'a> Lowerer<'a> {
         };
         if let Some(s) = &m.solving_method {
             info.solving = self.enum_name("MathModelSolvingMethod", s);
+            info.over = None;
         }
         // a setting kept from the copied model is checked at this model's line
         for s in info.settings.iter_mut() {
@@ -6789,6 +6823,26 @@ impl<'a> Lowerer<'a> {
         let def = self.defs.get(&info.def).cloned().expect("definition");
         PI_DECLARED.with(|d| d.set(def.syms.contains_key("π") || def.syms.contains_key("pi")));
         IM_DECLARED.with(|d| d.set(def.syms.contains_key("im")));
+        if let Some((set, span)) = &m.over {
+            let trains = info.solving.as_deref() == Some("MmsmLibTorchTraining");
+            let is_set = matches!(def.syms.get(set).map(|s| &s.kind), Some(Kind::Set { .. }));
+            let axis_of = |s: &Sym| s.trans.is_none() && s.shape.iter().any(|d| matches!(d, Dim::S { label, .. } if label == set));
+            let has_data = def.syms.iter().any(|(n, s)| !def.unknowns.contains(n) && axis_of(s));
+            let in_unknown = def.unknowns.iter().any(|n| def.syms.get(n).is_some_and(axis_of));
+            let problem = if !trains {
+                Some(text!("`over ${set}` is for a training (LibTorchTraining)", set))
+            } else if !is_set {
+                Some(text!("`${set}` after `over` is not a set of the definition", set))
+            } else if !has_data || in_unknown {
+                Some(text!("`over ${set}`: the examples are an axis of the data and of no unknown", set))
+            } else {
+                None
+            };
+            match problem {
+                Some(msg) => self.diags.push(Diagnostic::new(codes::TRAINING, self.file, *span, msg)),
+                None => info.over = Some(set.clone()),
+            }
+        }
         // M020: a CP solver takes finite domains only, so every integer unknown needs both bounds
         // the methods of the CP engine: ConstraintProgramming, and the engine named as the method (`solved by Pumpkin`)
         let cp = info.solving.as_deref().is_some_and(|m| {
@@ -6924,10 +6978,33 @@ impl<'a> Lowerer<'a> {
                 InstanceAst::StartingFrom { bindings, span } => {
                     self.span = *span;
                     for b in bindings {
-                        if let Some(v) = const_num(&b.value) {
-                            for t in &b.targets {
-                                info.start.retain(|(n, _)| n != t);
-                                info.start.push((t.clone(), v));
+                        let start = match (const_num(&b.value), &b.value) {
+                            (Some(v), _) => Some(Ok(v)),
+                            (None, ExprAst::Ident { name, .. })
+                                if def.syms.get(name).is_some_and(|s| {
+                                    matches!(s.kind, Kind::Scalar | Kind::Vector | Kind::Matrix | Kind::Tensor)
+                                }) && !def.unknowns.contains(name)
+                                    && b.targets.iter().all(|t| def.unknowns.contains(t)) =>
+                            {
+                                Some(Err(name.clone()))
+                            }
+                            _ => None,
+                        };
+                        match start {
+                            Some(start) => {
+                                for t in &b.targets {
+                                    info.start.retain(|(n, _)| n != t);
+                                    info.start.push((t.clone(), start.clone()));
+                                }
+                            }
+                            None => {
+                                let names = b.targets.join(", ");
+                                self.diags.push(Diagnostic::new(
+                                    codes::TRAINING,
+                                    self.file,
+                                    b.span,
+                                    text!("`starting from ${names}` takes a number or, for an unknown, a symbol of the definition that has a value", names),
+                                ));
                             }
                         }
                     }
@@ -7390,12 +7467,15 @@ impl<'a> Lowerer<'a> {
                         .find(|(n, _)| {
                             crate::parser::split_time_derivative(n).unwrap_or((0, n.clone())) == (*o, u.clone())
                         })
-                        .map(|(_, v)| *v)
-                        .ok_or_else(|| u.clone())
+                        .map_or_else(|| Err(u.clone()), |(_, v)| v.clone())
                 })
                 .collect();
             self.mixed_vector(&vid, "Initial Point", None, &comps, None);
             links.push(Link::purposed("MmdtVector", "MmdpInitialCondition", "vectorId", &vid));
+        }
+        // the examples of a training (Language.md 8.14)
+        if let Some(Kind::Set { type_id, .. }) = info.over.as_ref().and_then(|s| def.syms.get(s)).map(|s| &s.kind) {
+            links.push(Link::purposed("MmdtIndexType", "MmdpTrainingData", "indexEnumTypeId", type_id));
         }
         self.data_links("mathModelId", name, &links);
     }
@@ -9290,6 +9370,38 @@ fn coord_pair(name: &str) -> Option<(String, String)> {
     let inner = name.strip_prefix("T_{")?.strip_suffix('}')?;
     let (a, b) = inner.split_once('→')?;
     Some((a.trim().to_string(), b.trim().to_string()))
+}
+
+/// The sense and the unknowns of the objective of `body` when formula `s` names one that is not `known` yet: `r ≔ X w + b − y`,
+/// then `min_{w, b} mean(r ⊙ r)` (Language.md 8.5).
+pub(crate) fn unknowns_of<'b>(
+    body: &'b [DefBodyItem],
+    s: &StmtAst,
+    known: &dyn Fn(&str) -> bool,
+) -> Option<(bool, &'b [UnknownAst])> {
+    fn names(s: &StmtAst, out: &mut Vec<String>) {
+        match s {
+            StmtAst::Define { expr, .. } => idents_of(expr, out),
+            StmtAst::Forall { body, .. } => body.iter().for_each(|s| names(s, out)),
+            _ => {}
+        }
+    }
+    let mut used = Vec::new();
+    names(s, &mut used);
+    used.retain(|n| !known(n));
+    if used.is_empty() {
+        return None;
+    }
+    let stmts = body.iter().flat_map(|i| match i {
+        DefBodyItem::Section { stmts, .. } => stmts.as_slice(),
+        DefBodyItem::Stmt(s) => std::slice::from_ref(s),
+    });
+    stmts.into_iter().find_map(|s| match s {
+        StmtAst::Objective { maximize, unknowns, .. } if unknowns.iter().any(|u| u.names.iter().any(|n| used.contains(n))) => {
+            Some((*maximize, unknowns.as_slice()))
+        }
+        _ => None,
+    })
 }
 
 /// `svd₄` -> (`svd`, Some(4)).

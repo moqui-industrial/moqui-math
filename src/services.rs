@@ -608,6 +608,10 @@ pub(crate) fn run_event(ec: &ExecutionContext, run_id: &str, seq: i64, event: &s
     Ok(())
 }
 
+/// The fields of `MathModelPerf` that an engine measures, and whether each is a whole number.
+const PERFORMANCE: &[(&str, bool)] =
+    &[("epochs", true), ("totalBatches", true), ("trainLossFinal", false), ("paramCount", true)];
+
 /// Closes a run: end, duration, state and message.
 pub(crate) fn finish_run(
     ec: &ExecutionContext,
@@ -1091,6 +1095,7 @@ pub(crate) fn run(
                 "ir": &ir,
                 "engine": &engine,
                 "defaults": request.defaults.iter().collect::<BTreeMap<_, _>>(),
+                "choices": request.choices.iter().collect::<BTreeMap<_, _>>(),
                 "data": material,
                 "graphs": graphs.iter().map(|g| (&g.id, &g.sha256)).collect::<Vec<_>>(),
             });
@@ -1106,6 +1111,7 @@ pub(crate) fn run(
                 inputs: &inputs,
                 outputs: &computed,
                 defaults: &request.defaults,
+                choices: &request.choices,
                 run_dir: &run_dir,
                 weights: &weights,
                 contents: &graphs,
@@ -1119,11 +1125,13 @@ pub(crate) fn run(
                     "MmetTimeout",
                     None,
                 ),
-                WorkerFailure::Refused { message, transformation_id, .. } => {
-                    diverged(&match transformation_id {
+                WorkerFailure::Refused { code, message, transformation_id } => {
+                    let mut e = match transformation_id {
                         Some(id) => MathError::at(message, &id),
                         None => MathError::new(message),
-                    })
+                    };
+                    e.code = math_engines::run_code(&code);
+                    diverged(&e)
                 }
                 WorkerFailure::Data { code, message, record } => {
                     diverged(&MathError { code, message: message.to_string(), text: message, record })
@@ -1282,6 +1290,17 @@ pub(crate) fn run(
     for m in &out.messages {
         messages.push_str("; ");
         messages.push_str(m);
+    }
+    // what a training measured (Language.md 8.14)
+    if recorded && !out.measures.is_empty() {
+        let mut fields = vec![("mathModelRunId", Value::string(&run_id))];
+        for (field, whole) in PERFORMANCE {
+            if let Some(v) = out.measures.get(*field) {
+                fields.push((field, if *whole { Value::I64(*v as i64) } else { Value::F64(*v) }));
+            }
+        }
+        fields.push(("totalDurationSec", Value::F64(started.elapsed().as_secs_f64())));
+        write_value(ec, "moqui.math.MathModelPerf", &fields, true)?;
     }
     if recorded {
         let stored = serde_json::Value::Object(std::mem::take(&mut stored)).to_string();

@@ -64,6 +64,7 @@ fn worker_hello_protocol_check_and_security_guards() {
             ir: MathIr::new(),
             run_dir: tmp.to_string_lossy().into_owned(),
             defaults: Default::default(),
+            choices: Default::default(),
             weights: vec![],
             contents: vec![],
         },

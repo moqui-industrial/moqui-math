@@ -104,6 +104,7 @@ fn compile(w: &mut Worker, dir: &Path, plan: &str, claimed: Option<&str>) -> Res
         ir: ir_of(CLASSIFIER),
         run_dir: dir.to_string_lossy().into_owned(),
         defaults: BTreeMap::new(),
+        choices: Default::default(),
         weights: vec![],
         contents: vec![InputRef {
             symbol: "Classifier_f".into(),

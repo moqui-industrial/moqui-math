@@ -286,3 +286,22 @@ control; the golden of 69 records and the samples were written before the transl
 | From both sides of the unstable state the equations in time end at the two stable ones | `cases.rs` `near_the_unstable_state_…` | PASS |
 | The matrices and the poles from noisy records against numpy and scipy | `cases.rs` `the_records_of_a_reactor_…` | PASS |
 | The laws of a finite operation, the frames, the holes of a figure, a Markov chain, by hand | `cases.rs`, `MathCases.spec.js` | PASS |
+
+## Trainings (20 December 2026)
+
+The oracle is PyTorch 2.15.0 (CPU, float64): `test/fixtures/training/training.py` writes the same losses with the layers and the
+losses of `torch.nn` and trains them with `torch.optim`. It does not read moqui-math. Container tests: `podman/test-worker.sh`.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| Coefficients, loss and number of steps as PyTorch's, within 1e-10: Sgd with momentum and weight decay on all the data; Adam on batches in the order of the seed, the last one smaller; AdamW on batches in the order of the data, a loss that is a sum | `libtorch_protocol.rs` `the_trainings_are_those_of_pytorch` | PASS |
+| The same seed gives the same numbers, another seed or order gives others; a start can be drawn; a start from 0 is said | `libtorch_protocol.rs` `the_start_and_the_order_of_a_training` | PASS |
+| A bound, a whole unknown, a constraint, a loss that is not one number, an unknown without effect, a loss that is not finite are refused with their code | `libtorch_protocol.rs` `what_a_training_refuses` | PASS |
+| `over` and `starting from x = s` in the records; `M037` | `math-lang` `a_training_names_its_examples_and_its_start` | PASS |
+| A recorded training, its `MathModelPerf`, a model that predicts with it: the loss again from its probabilities | `MathTraining.spec.js` | PASS |
+| Ten steps and ten more from the earlier run are twenty | `MathTraining.spec.js` | PASS |
+| A formula before the objective names its unknowns, and is an output: argmin and Clarabel against the normal equations | `engines.rs` `a_formula_before_the_objective_names_its_unknowns` | PASS |
+| argmin and Pumpkin did not give the computed symbols asked for | the same test | Fixed |
+| `starting from x = (1, 2, 3)` was left out without a word, and the search began at 0 | `engines.rs` `an_unknown_starts_from_the_value_of_a_symbol` | Fixed: refused, `M037`; a symbol gives the values |
+| The worker did not compile with the crates it is built from, since the image of 17 December | `podman/test-worker.sh`, all its tests | Fixed |
+| An error of the worker's engines lost its code on the way to the server | `MathTraining.spec.js`, `E032` in `MathModelRun.errors` | Fixed |

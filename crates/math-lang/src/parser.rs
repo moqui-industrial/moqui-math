@@ -336,6 +336,12 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
+        let mut over = None;
+        if solving_method.is_some() && matches!(&self.peek().kind, TokenKind::Ident(w) if w == "over") {
+            self.advance();
+            let sp = self.peek().span;
+            over = self.expect_ident("expected the set of the examples after `over`").map(|set| (set, sp));
+        }
         let mut settings = Vec::new();
         if solving_method.is_some() && matches!(&self.peek().kind, TokenKind::Ident(w) if w == "with") {
             self.advance();
@@ -404,6 +410,7 @@ impl<'a> Parser<'a> {
             name,
             target,
             solving_method,
+            over,
             settings,
             instances,
             span: sp,

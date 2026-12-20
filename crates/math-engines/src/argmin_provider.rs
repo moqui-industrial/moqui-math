@@ -794,7 +794,7 @@ impl Plan for ArgminPlan {
             rng: Mutex::new(rand::rngs::StdRng::seed_from_u64(seed)),
             step: problem.default("ArgminAnnealStep")?,
         };
-        let x0 = problem.start();
+        let x0 = problem.start()?;
         let max_iters = problem.default("ArgminMaxIters")? as u64;
         let timeout = Duration::from_secs(budget.max_run_seconds);
         // an error of the model keeps its code and its record
@@ -844,7 +844,7 @@ impl Plan for ArgminPlan {
                     .map_err(fail)?);
                     let x = x.ok_or_else(|| none("SR1"))?;
                     let note = format!("SR1 in a trust region, {tr_name} step, exact gradient (dual numbers)");
-                    let mut out = problem.outputs(&x, status())?;
+                    let mut out = problem.outputs_with(&x, status(), &self.request.outputs)?;
                     out.messages.push(format!("argmin: {note}, {it} iterations"));
                     out.messages.extend(view.draws_note());
                     return Ok(out);
@@ -1077,7 +1077,7 @@ impl Plan for ArgminPlan {
                 )
             }
         };
-        let mut out = problem.outputs(&x, status())?;
+        let mut out = problem.outputs_with(&x, status(), &self.request.outputs)?;
         out.messages.push(format!("argmin: {note}, {iterations} iterations"));
         out.messages.extend(view.draws_note());
         Ok(out)

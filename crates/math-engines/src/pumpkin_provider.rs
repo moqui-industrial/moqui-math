@@ -932,7 +932,7 @@ impl Plan for PumpkinPlan {
         };
         match values {
             Some(x) => {
-                let mut out = problem.outputs(&x, status)?;
+                let mut out = problem.outputs_with(&x, status, &self.request.outputs)?;
                 out.messages.push(format!("Pumpkin: {status}"));
                 Ok(out)
             }

@@ -126,6 +126,7 @@ fn execute(
         outputs: refs,
         outcome: None,
         messages: vec![],
+        measures: Default::default(),
     }
 }
 
@@ -166,6 +167,7 @@ fn main() {
                 ir,
                 run_dir,
                 defaults,
+                choices: _,
                 weights,
                 ..
             } => match plans.entry(plan_id) {
@@ -175,6 +177,7 @@ fn main() {
                         outputs: vec![],
                         outcome: None,
                         messages: vec![],
+                        measures: Default::default(),
                     }
                 }
                 Entry::Vacant(slot) => {
@@ -195,6 +198,7 @@ fn main() {
                         outputs: vec![],
                         outcome: None,
                         messages: vec![],
+                        measures: Default::default(),
                     }
                         }
                         Err(e) => e,
@@ -225,6 +229,7 @@ fn main() {
                         outputs: vec![],
                         outcome: None,
                         messages: vec![],
+                        measures: Default::default(),
                     }
             }
             RequestKind::Ping {} => ResponseKind::Pong {
@@ -243,6 +248,7 @@ fn main() {
                         outputs: vec![],
                         outcome: None,
                         messages: vec![],
+                        measures: Default::default(),
                     }
             }
         };

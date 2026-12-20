@@ -48,6 +48,9 @@ pub struct ModelAst {
     pub name: String,
     pub target: String,
     pub solving_method: Option<String>,
+    /// `solved by LibTorchTraining over N`: the set of the examples, with its span (Language.md 8.14).
+    #[serde(default)]
+    pub over: Option<(String, Span)>,
     /// `with ClarabelMaxIter = 400, ArgminLineSearch = HagerZhang, …`: engine settings by `parameterDefId`, with their
     /// span.
     #[serde(default)]

@@ -102,6 +102,7 @@ fn compile(w: &mut Worker, dir: &Path, plan: &str, src: &str) -> ResponseKind {
         ir: ir_of(src),
         run_dir: dir.to_string_lossy().into_owned(),
         defaults: defaults(),
+        choices: Default::default(),
         weights: vec![],
         contents: vec![],
     })
@@ -148,6 +149,7 @@ fn production_plan_is_solved_through_the_protocol() {
         outputs,
         outcome,
         messages,
+        ..
     } = r
     else {
         panic!("{r:?}")

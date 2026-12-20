@@ -1,0 +1,76 @@
+"""The oracle of the trainings (Language.md 8.14): PyTorch's own layers, losses and optimizers on the same data, starts and
+seeds, in float64. Nothing here reads moqui-math. Run it where PyTorch is installed and keep its output as training.json:
+
+    podman run --rm -v "$PWD/test/fixtures/training:/w:ro" <an image with torch> python -I /w/training.py > training.json
+"""
+import json
+import sys
+
+import torch
+
+torch.set_default_dtype(torch.float64)
+torch.use_deterministic_algorithms(True)
+
+
+def data(rows, cols, k, scale=8.0):
+    """Numbers in [-1, 1] that need no generator."""
+    return torch.tensor([[((i * cols + j) * 37 + k * 11) % 17 - 8 for j in range(cols)] for i in range(rows)]) / scale
+
+
+def train(params, loss_of, n, optimizer, epochs, batch=None, seed=42, shuffle=True):
+    """A plain training loop. `loss_of(rows)` is the loss on those rows; without a batch, on all of them."""
+    torch.manual_seed(seed)
+    everything = torch.arange(n)
+    before = loss_of(everything).item()
+    steps = 0
+    for _ in range(epochs):
+        if batch is None:
+            parts = [everything]
+        else:
+            parts = (torch.randperm(n) if shuffle else everything).split(batch)
+        for rows in parts:
+            optimizer.zero_grad()
+            loss_of(rows).backward()
+            optimizer.step()
+            steps += 1
+    return {"before": before, "objective": loss_of(everything).item(), "steps": steps,
+            **{k: p.detach().tolist() for k, p in params.items()}}
+
+
+def leaf(t):
+    return t.clone().requires_grad_(True)
+
+
+out = {"torch": torch.__version__}
+
+# a regression, all the rows at each step, Sgd with momentum and weight decay, from 0
+X, y = data(10, 3, 1), data(10, 1, 2)[:, 0]
+w, b = leaf(torch.zeros(3)), leaf(torch.zeros(()))
+out["regression"] = {
+    "X": X.tolist(), "y": y.tolist(),
+    "expected": train({"w": w, "b": b}, lambda r: torch.nn.functional.mse_loss(X[r] @ w + b, y[r]), 10,
+                      torch.optim.SGD([w, b], lr=0.1, momentum=0.9, weight_decay=0.01), 20)}
+
+# two layers and a cross entropy, batches of 4 of 10 rows (the last holds 2) in the order of the seed, Adam
+classes = torch.tensor([0, 1, 2, 1, 0, 2, 2, 1, 0, 1])
+Y = torch.nn.functional.one_hot(classes, 3).to(torch.float64)
+U0, V0 = data(3, 5, 3), data(5, 3, 4)
+U, u, V, v = leaf(U0), leaf(torch.zeros(5)), leaf(V0), leaf(torch.zeros(3))
+out["net"] = {
+    "X": X.tolist(), "Y": Y.tolist(), "U0": U0.tolist(), "V0": V0.tolist(),
+    "expected": train({"U": U, "u": u, "V": V, "v": v},
+                      lambda r: torch.nn.functional.cross_entropy(torch.relu(X[r] @ U + u) @ V + v, classes[r]), 10,
+                      torch.optim.Adam([U, u, V, v], lr=0.01), 50, batch=4, seed=7)}
+
+# a classifier whose loss is a sum, batches in the order of the rows, AdamW
+c = torch.tensor([1.0, 0, 1, 1, 0, 0, 1, 0, 1, 0])
+w, b = leaf(torch.full((3,), 0.5)), leaf(torch.tensor(0.25))
+out["classifier"] = {
+    "X": X.tolist(), "c": c.tolist(),
+    "expected": train({"w": w, "b": b},
+                      lambda r: torch.nn.functional.binary_cross_entropy_with_logits(X[r] @ w + b, c[r], reduction="sum"),
+                      10, torch.optim.AdamW([w, b], lr=0.05, weight_decay=0.1, betas=(0.8, 0.99), eps=1e-6), 15,
+                      batch=3, shuffle=False)}
+
+json.dump(out, sys.stdout, indent=1)
+print()

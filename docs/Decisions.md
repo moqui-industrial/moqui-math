@@ -227,9 +227,17 @@ of this component was confirmed:
   The aim is that the work a data scientist does in Python can be done here, and that what is missing can be added. Where it
   stands is in `docs/Architecture.md`, "What Python does today".
 - **G2. LibTorch stays, training included.** Candle, which `ec.ml` is built on, does not replace PyTorch. This replaces the
-  "Inference first" of D10 as the direction; training is still to be built.
+  "Inference first" of D10 as the direction. Training runs since 20 December 2026 (Language.md 8.14).
 - **G3. The data model is not cut**, its categorical part included.
 - **G4. Control and robotics were looked at and are not a line of work.** The models of the arms stay as tests.
+- **G5. A training is a minimum like the others** (20 December 2026). The loss is the objective of the definition, the
+  coefficients are its unknowns; how it is trained (the examples, the optimizer, its numbers, the start) is of the model. So
+  one loss can be solved by argmin on a small case and by LibTorch on a large one, no entity was added, and nothing of PyTorch
+  enters the mathematics (V4). A start is given and never invented: an unknown without one starts from 0, as before, and
+  the run says so.
+- **G6. LibTorch stays in this component's worker**, apart from `mr-gpl-helper`. That repository holds what must be GPL; LibTorch
+  is BSD, ONNX Runtime and HiGHS are MIT, SCIP is Apache with Ipopt (EPL) and MUMPS (CeCILL-C): none of them asks for it. The two have
+  the same shape: a process of its own, JSON lines on stdin and stdout, files under one directory, the versions in the hello.
 
 ## Language Design Decisions (12 Points)
 

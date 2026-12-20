@@ -72,6 +72,7 @@ impl Worker {
             ir: MathIr::new(),
             run_dir: dir.to_string_lossy().into_owned(),
             defaults: Default::default(),
+            choices: Default::default(),
             weights,
             contents: vec![],
         })

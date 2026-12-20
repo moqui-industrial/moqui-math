@@ -118,8 +118,8 @@ fn run_with(
     // the seed's defaults, as run#MathModel sends them: numbers inside a tagged request, read by a build of
     // serde_json with arbitrary_precision (this package's)
     let defaults = SeedVocabulary::load_from_component_dir(Path::new(env!("CARGO_MANIFEST_DIR")))
-        .unwrap()
-        .parameter_defaults();
+        .unwrap();
+    let (defaults, choices) = (defaults.parameter_defaults(), defaults.parameter_choices());
     let job = Job {
         plan_id: plan_id.to_string(),
         engine: "MmsmLibTorch".into(),
@@ -128,6 +128,7 @@ fn run_with(
         inputs: &inputs,
         outputs: &outputs,
         defaults: &defaults,
+        choices: &choices,
         run_dir,
         weights,
         contents: &[],
@@ -340,7 +341,8 @@ fn the_worker_in_its_container_answers_through_the_launcher() {
         1,
         Duration::from_secs(60),
     );
-    assert_eq!(sup.engines().unwrap(), vec!["MmsmLibTorch".to_string()]);
+    // the engines of the image (docs/Worker.md)
+    assert_eq!(sup.engines().unwrap(), ["MmsmHighs", "MmsmLibTorch", "MmsmOnnx", "MmsmScip"]);
     // the run directory under the run root, which the launcher mounts
     let run_dir = std::env::temp_dir()
         .join(format!("moqui-math-sup-{}-container", std::process::id()))

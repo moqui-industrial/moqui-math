@@ -18,8 +18,9 @@ highs = ["dep:highs"]
 scip = ["dep:russcip"]
 
 [dependencies]
-# the reference executor and the model's records only: the in-process engines are the server's
-math-engines = { path = "../crates/math-engines", default-features = false }
+# the reference executor and the model's records only: the in-process engines are the server's. Its distributions and
+# random numbers (pure Rust) are for what a training starts from (Language.md 8.14)
+math-engines = { path = "../crates/math-engines", default-features = false, features = ["probability"] }
 math-ir = { path = "../crates/math-ir" }
 math-worker-proto = { path = "../crates/math-worker-proto" }
 serde = { version = "1", features = ["derive"] }

@@ -12,6 +12,8 @@ mod libtorch;
 #[cfg(feature = "ort")]
 mod onnx;
 mod selftest;
+#[cfg(feature = "libtorch")]
+mod training;
 
 use math_ir::MathIr;
 use math_worker_proto::{InputRef, OutputRef, PROTOCOL, Request, RequestKind, Response, ResponseKind};
@@ -30,6 +32,9 @@ struct ResidentPlan {
     ir: MathIr,
     #[cfg_attr(not(any(feature = "libtorch", feature = "ort")), allow(dead_code))]
     defaults: BTreeMap<String, f64>,
+    /// The seed's choice of each choice setting (`LibTorchOptimizer`).
+    #[cfg_attr(not(feature = "libtorch"), allow(dead_code))]
+    choices: BTreeMap<String, String>,
     /// The values of the model's data files, read once at `Compile`.
     weights: math_engines::Inputs,
     /// The files of the model's contents (ONNX graphs), by content id, read and checked once at `Compile`.
@@ -175,14 +180,17 @@ struct Solved {
     tensors: BTreeMap<String, math_engines::tensor::TensorData>,
     status: Option<String>,
     messages: Vec<String>,
+    /// What the run measured, by field of `MathModelPerf`.
+    measures: BTreeMap<String, f64>,
 }
 
-#[cfg_attr(not(any(feature = "libtorch", feature = "ort")), allow(dead_code))]
+#[cfg_attr(not(feature = "ort"), allow(dead_code))]
 fn computed(tensors: BTreeMap<String, math_engines::tensor::TensorData>) -> Solved {
     Solved {
         tensors,
         status: None,
         messages: Vec::new(),
+        measures: BTreeMap::new(),
     }
 }
 
@@ -229,9 +237,10 @@ fn tensor_engine(
         tensors: out,
         status: outcome,
         messages,
+        measures,
     } = match out {
         Ok(out) => out,
-        Err(e) => return refused("ENGINE_ERROR", e.message, e.record),
+        Err(e) => return refused(e.code.unwrap_or("ENGINE_ERROR"), e.message, e.record),
     };
     let mut refs = Vec::new();
     for (n, (symbol, t)) in out.iter().enumerate() {
@@ -252,6 +261,7 @@ fn tensor_engine(
         outputs: refs,
         outcome,
         messages,
+        measures,
     }
 }
 
@@ -261,7 +271,12 @@ fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs
     #[cfg(feature = "libtorch")]
     if plan.engine == "MmsmLibTorch" {
         return tensor_engine(&mut plan.weights, run_dir, inputs, |given| {
-            libtorch::run(&plan.ir, plan.model_id.as_deref(), &plan.defaults, given, outputs).map(computed)
+            libtorch::run(&plan.ir, plan.model_id.as_deref(), &plan.defaults, &plan.choices, given, outputs).map(|r| Solved {
+                tensors: r.tensors,
+                status: r.status,
+                messages: r.messages,
+                measures: r.measures,
+            })
         });
     }
     #[cfg(feature = "ort")]
@@ -285,6 +300,7 @@ fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs
                 tensors: s.tensors,
                 status: Some(s.status),
                 messages: s.messages,
+                measures: BTreeMap::new(),
             })
         });
     }
@@ -295,6 +311,7 @@ fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs
                 tensors: s.tensors,
                 status: Some(s.status),
                 messages: s.messages,
+                measures: BTreeMap::new(),
             })
         });
     }
@@ -381,6 +398,7 @@ fn main() {
                 ir,
                 run_dir,
                 defaults,
+                choices,
                 weights,
                 contents,
             } => match plans.entry(plan_id) {
@@ -390,6 +408,7 @@ fn main() {
                         outputs: vec![],
                         outcome: None,
                         messages: vec![],
+                        measures: BTreeMap::new(),
                     }
                 }
                 Entry::Vacant(slot) => {
@@ -403,6 +422,7 @@ fn main() {
                                 model_id,
                                 ir,
                                 defaults,
+                                choices,
                                 weights: values,
                                 #[cfg(feature = "ort")]
                                 graphs: onnx::Graphs::new(files),
@@ -411,6 +431,7 @@ fn main() {
                         outputs: vec![],
                         outcome: None,
                         messages: vec![],
+                        measures: BTreeMap::new(),
                     }
                         }
                         Err(message) => refused("SECURITY_OR_HASH_ERROR", message, None),
@@ -463,6 +484,7 @@ fn main() {
                         outputs: vec![],
                         outcome: None,
                         messages: vec![],
+                        measures: BTreeMap::new(),
                     }
             }
             RequestKind::Ping {} => ResponseKind::Pong {
@@ -477,6 +499,7 @@ fn main() {
                         outputs: vec![],
                         outcome: None,
                         messages: vec![],
+                        measures: BTreeMap::new(),
                     }
             }
         };

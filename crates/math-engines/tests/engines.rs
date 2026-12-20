@@ -3933,7 +3933,7 @@ fn argmin_through_normalization_and_interpolation() {
   min_{γ, β ∈ ℝ^2}  ‖BatchNorm(x; γ, β) − t‖² + ‖interpolate(BatchNorm(x; γ, β); size = 6, mode = \"linear\") − u‖²
 
 model fit ≔ Fit solved by QuasiNewton
-  starting from γ = (1, 1),  β = (0, 0)
+  starting from γ = 1,  β = 0
 ";
     // BatchNorm(x) per channel is (−1, 0, 1) / √(var + 10⁻⁵), var = 2/3 and 8/3; with γ = (2, −1), β = (0.5, 3)
     // the targets follow
@@ -4796,13 +4796,13 @@ model patches ≔ Patches
 fn argmin_through_distances_and_bags() {
     let src = "definition Fit : Nlp, Optimisation
 
-  let A ∈ ℝ^{3×2},  t ∈ ℝ^{1×3},  i, s ∈ ℝ^{3×2}
+  let A ∈ ℝ^{3×2},  t ∈ ℝ^{1×3},  i, s ∈ ℝ^{3×2},  x₀ ∈ ℝ^{1×2}
 
   min_{x ∈ ℝ^{1×2}, W ∈ ℝ^{3×2}}  ‖cdist(x, A) − t‖² + ‖embedding_bag(i; W, mode = \"sum\") − s‖²
 
 model fit ≔ Fit solved by QuasiNewton
-  where A = [0 0; 4 0; 0 3],  i = [0 1; 1 2; 2 2],  s = [4 1; 3.5 -0.5; 1 1]
-  starting from x = [2 2]
+  where A = [0 0; 4 0; 0 3],  i = [0 1; 1 2; 2 2],  s = [4 1; 3.5 -0.5; 1 1],  x₀ = [2 2]
+  starting from x = x₀
 ";
     let t = vec![2.0f64.sqrt(), 10.0f64.sqrt(), 5.0f64.sqrt()];
     let out = run_on("MmsmArgmin", src, tensor_inputs(&[("t", vec![1, 3], t)]), &[]).unwrap();
@@ -4816,6 +4816,51 @@ model fit ≔ Fit solved by QuasiNewton
         "{:?}",
         out.tensors
     );
+}
+
+/// Language.md 8.5: a formula before the objective names its unknowns. The line through (0, 1), (1, 3), (2, 5) is 2x + 1,
+/// and the nearest one to (0, 0), (1, 3), (2, 0) is the constant 1: by the normal equations.
+#[test]
+fn a_formula_before_the_objective_names_its_unknowns() {
+    let src = |method: &str| {
+        format!(
+            "definition Line : Nlp, Optimisation\n\n  let x, y ∈ ℝ^3\n  p ≔ a x + b\n  r ≔ p − y\n\n  min_{{a, b ∈ ℝ}}  sum(r ⊙ r)\n\nmodel line ≔ Line solved by {method}\n  where x = (0, 1, 2)\n"
+        )
+    };
+    for (y, want, left) in [([1.0, 3.0, 5.0], [2.0, 1.0], [0.0; 3]), ([0.0, 3.0, 0.0], [0.0, 1.0], [1.0, -2.0, 1.0])] {
+        for (engine, method) in [("MmsmArgmin", "QuasiNewton"), ("MmsmClarabel", "InteriorPoint")] {
+            let inputs = tensor_inputs(&[("y", vec![3], y.to_vec())]);
+            let out = run_on(engine, &src(method), inputs, &["a", "b", "r"]).unwrap();
+            let got = [scalar(&out, "a"), scalar(&out, "b")];
+            assert!(got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-6), "{method}: {got:?}");
+            let r = &out.tensors["r"].data;
+            assert!(r.iter().zip(left).all(|(g, w)| (g - w).abs() < 1e-6), "{method}: {r:?}");
+        }
+    }
+}
+
+/// Language.md 8.14: an unknown starts from the value of a symbol, given or computed. Each element of (x² − 1)² has its
+/// minima at −1 and 1 and a stationary point at 0: the one found tells where the search began.
+#[test]
+fn an_unknown_starts_from_the_value_of_a_symbol() {
+    let src = |start: &str| {
+        format!(
+            "definition Wells : Nlp, Optimisation\n\n  let a, b ∈ ℝ^3,  c ∈ ℝ^2\n  h ≔ −a\n\n  min_{{x ∈ ℝ^3}}  sum((x ⊙ x − 1) ⊙ (x ⊙ x − 1))\n\nmodel wells ≔ Wells solved by QuasiNewton\n  where a = (1.1, −1.05, 0.9),  c = (1, 2)\n  starting from x = {start}\n"
+        )
+    };
+    let found = |start: &str| run_on("MmsmArgmin", &src(start), Inputs::default(), &["x"]);
+    for (start, want) in [("a", [1.0, -1.0, 1.0]), ("h", [-1.0, 1.0, -1.0]), ("1.4", [1.0; 3])] {
+        let x = found(start).unwrap().tensors["x"].data.clone();
+        assert!(x.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-6), "from {start}: {x:?}");
+    }
+    // another shape, and a symbol without a value
+    assert_eq!(found("c").unwrap_err().code, Some("E014"));
+    assert_eq!(found("b").unwrap_err().code, Some("E015"));
+    // what is neither a number nor a symbol with a value is refused: it was left out, and the search began at 0
+    for start in ["(1, 2, 3)", "x", "q"] {
+        let t = math_lang::translate(&src(start), "wells.math", &seed(), &Default::default());
+        assert!(t.is_err_and(|d| d.iter().any(|d| d.code == "M037")), "{start}");
+    }
 }
 
 /// Phase 3, 2-bis d: the derivative follows the values through gather, index_select, scatter_add and slice_scatter;
@@ -4833,7 +4878,7 @@ fn argmin_through_indexing_functions() {
 model fit ≔ Fit solved by QuasiNewton
   where k = (3, 1, 2),  t = (3, 1, 2),  m = (2, 2),  d = (2, 2),
         s = (1, 2, 4),  z = (0, 0, 0, 0),  f = (1, 2, 0, 3)
-  starting from x = (0, 0, 0)
+  starting from x = 0
 ";
     let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
     let x = &out.tensors["x"].data;
@@ -4858,7 +4903,7 @@ fn argmin_through_shape_functions() {
 
 model fit ≔ Fit solved by QuasiNewton
   where t = (0, 3, 2, 1),  r = (1, 2, 3, 1, 2, 3),  w = (1, 2, 3)
-  starting from x = (0, 0, 0)
+  starting from x = 0
 ";
     let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
     let x = &out.tensors["x"].data;

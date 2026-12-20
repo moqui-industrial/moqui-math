@@ -421,6 +421,42 @@ mod tests {
         }
     }
 
+    /// A training (Language.md 8.14): the set of the examples is a link of the model, a start by name is the symbol of its
+    /// component, the optimizer a setting; and what `over` refuses.
+    #[test]
+    fn a_training_names_its_examples_and_its_start() {
+        let vocab = SeedVocabulary::load_from_component_dir(&component_dir()).unwrap();
+        let src = |solved: &str, rest: &str| {
+            format!(
+                "definition Line : NonlinearProgram, Optimisation\n  let N, B, C be sets\n  let X ∈ ℝ^{{N×B}},  y ∈ ℝ^N,  w₀ ∈ ℝ^B\n  \
+                 min_{{w ∈ ℝ^B, b ∈ ℝ}}  mean((X w + b − y) ⊙ (X w + b − y))\n\
+                 model line ≔ Line solved by {solved}\n  starting from w = w₀\n{rest}"
+            )
+        };
+        let xml = |s: &str| translate(s, "line.math", &vocab, &Options::default()).map(|t| t.xml);
+        let training = "LibTorchTraining over N with LibTorchOptimizer = Sgd, EngineEpochs = 3";
+        let got = xml(&src(training, "")).unwrap_or_else(|d| panic!("{d:?}"));
+        assert!(got.contains("solvingMethodEnumId=\"MmsmLibTorchTraining\""), "{got}");
+        assert!(got.contains("parameterDefId=\"LibTorchOptimizer\" mathModelId=\"line\" parameterEnumId=\"LtoSgd\""), "{got}");
+        assert!(got.contains("dimensionIndex=\"0\" componentTypeEnumId=\"VctSymbolic\" symbolicValue=\"w₀\""), "{got}");
+        // the examples are the training's: a copy solved by another method has none
+        let copied = src("LibTorchTraining over N", "model direct ≔ line solved by QuasiNewton\n");
+        let got = xml(&copied).unwrap_or_else(|d| panic!("{d:?}"));
+        let links: Vec<&str> = got.lines().filter(|l| l.contains("MmdpTrainingData")).collect();
+        assert!(links.len() == 1 && links[0].contains("mathModelId=\"line\"") && links[0].contains("indexEnumTypeId="), "{links:?}");
+        for solved in [
+            "QuasiNewton over N",
+            "LibTorchTraining over w",
+            "LibTorchTraining over C",
+            "LibTorchTraining over B",
+        ] {
+            let d = xml(&src(solved, "")).unwrap_err();
+            assert!(d.iter().any(|d| d.code == "M037"), "{solved}: {d:?}");
+        }
+        let d = xml(&src("LibTorchTraining over N with LibTorchOptimizer = Rms", "")).unwrap_err();
+        assert!(d.iter().any(|d| d.code == "M029" && d.message.contains("Adam, AdamW, Sgd")), "{d:?}");
+    }
+
     /// `ẋ = …` is an equation on the time derivative of `x`; `starting from` gives the states in the order of the
     /// equations; `·` between scalars is a product (Language.md 8.4, 8.6).
     #[test]

@@ -306,6 +306,8 @@ pub struct Job<'a> {
     pub outputs: &'a [String],
     /// The seed's `ParameterDef` defaults (ADR 0007), passed on to the worker's engine.
     pub defaults: &'a std::collections::HashMap<String, f64>,
+    /// The seed's choice of each choice setting.
+    pub choices: &'a std::collections::HashMap<String, String>,
     /// Where the inputs are written and the worker writes its outputs.
     pub run_dir: &'a Path,
     /// The model's data files, asked for only when the process does not hold the plan.
@@ -464,6 +466,7 @@ impl Supervisor {
                     ir: job.ir.clone(),
                     run_dir: job.run_dir.to_string_lossy().into_owned(),
                     defaults: job.defaults.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+                    choices: job.choices.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
                     weights,
                     contents,
                 };
@@ -481,7 +484,7 @@ impl Supervisor {
             refused(client.request(execute, left())?)
         })();
         match result {
-            Ok((outputs, outcome, messages)) => {
+            Ok(Answer { outputs, outcome, messages, measures }) => {
                 slot.failures = 0;
                 slot.retry_at = None;
                 drop(slot);
@@ -490,6 +493,7 @@ impl Supervisor {
                     out.status = outcome;
                 }
                 out.messages.extend(messages);
+                out.measures = measures.into_iter().collect();
                 Ok(out)
             }
             Err(e @ (WorkerFailure::Crashed(_) | WorkerFailure::Timeout(_))) => {
@@ -501,14 +505,23 @@ impl Supervisor {
     }
 }
 
-/// The outputs of an `Ok` with its status and messages, or the worker's error.
-fn refused(kind: ResponseKind) -> Result<(Vec<OutputRef>, Option<String>, Vec<String>), WorkerFailure> {
+/// What an `Ok` holds.
+struct Answer {
+    outputs: Vec<OutputRef>,
+    outcome: Option<String>,
+    messages: Vec<String>,
+    measures: std::collections::BTreeMap<String, f64>,
+}
+
+/// The outputs of an `Ok` with its status, messages and measures, or the worker's error.
+fn refused(kind: ResponseKind) -> Result<Answer, WorkerFailure> {
     match kind {
         ResponseKind::Ok {
             outputs,
             outcome,
             messages,
-        } => Ok((outputs, outcome, messages)),
+            measures,
+        } => Ok(Answer { outputs, outcome, messages, measures }),
         ResponseKind::Error {
             code,
             message,

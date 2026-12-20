@@ -1,0 +1,28 @@
+% Trainings against PyTorch (Language.md 8.14): training.py has the same losses written with the layers of torch.nn, and
+% training.json what its optimizers give.
+definition Regression "The squares of the differences" : DeepLearningModel, Training
+  let N, B be sets
+  let X ∈ ℝ^{N×B},  y ∈ ℝ^N
+  r ≔ X w + b − y
+  min_{w ∈ ℝ^B, b ∈ ℝ}  mean(r ⊙ r)
+
+definition Net "Two layers and the probability of a class" : DeepLearningModel, Training
+  let N, B, H, C be sets
+  let X ∈ ℝ^{N×B},  Y ∈ ℝ^{N×C}                     % Y is 1 in the class of the row, 0 elsewhere
+  let U₀ ∈ ℝ^{B×H},  V₀ ∈ ℝ^{H×C}
+  score ≔ ReLU(X U + u) V + v
+  min_{U ∈ ℝ^{B×H}, u ∈ ℝ^H, V ∈ ℝ^{H×C}, v ∈ ℝ^C}  −mean(sum(Y ⊙ log_softmax(score; dim = 2); dim = 2))
+
+definition Classifier "The sum of the logarithms of the probabilities" : DeepLearningModel, Training
+  let N, B be sets
+  let X ∈ ℝ^{N×B},  c ∈ ℝ^N                         % c is 1 in the class, 0 out of it
+  z ≔ X w + b
+  min_{w ∈ ℝ^B, b ∈ ℝ}  Σ_{n∈N} (log(1 + e^{z_n}) − c_n z_n)
+
+model regression ≔ Regression solved by LibTorchTraining with LibTorchOptimizer = Sgd, EngineLearningRate = 0.1, LibTorchMomentum = 0.9, EngineWeightDecay = 0.01, EngineEpochs = 20
+
+model net ≔ Net solved by LibTorchTraining over N with EngineLearningRate = 0.01, EngineEpochs = 50, EngineBatchSize = 4, EngineSeed = 7
+  starting from U = U₀,  V = V₀
+
+model classifier ≔ Classifier solved by LibTorchTraining over N with LibTorchOptimizer = AdamW, EngineLearningRate = 0.05, EngineWeightDecay = 0.1, EngineBeta1 = 0.8, EngineBeta2 = 0.99, EngineEps = 1e-6, EngineEpochs = 15, EngineBatchSize = 3, LibTorchShuffle = 0
+  starting from w = 0.5,  b = 0.25

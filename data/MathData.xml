@@ -1506,6 +1506,20 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="ArgminArmijo" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
         purposeEnumId="PpSolverControl" parameterCode="armijo" parameterName="Backtracking Armijo Constant" defaultTextValue="1e-4" minValue="0" maxValue="1"
         description="The constant c of the sufficient decrease f(x + a d) &lt;= f(x) + c a g.d of the Backtracking line search."/>
+    <!-- The trainings of LibTorch (Language.md 8.14), with the Engine… defaults of the learning rate, epochs, batch and seed -->
+    <moqui.basic.EnumerationType enumTypeId="LibTorchOptimizerKind" description="LibTorch Optimizer"/>
+    <moqui.basic.Enumeration enumId="LtoAdam" enumCode="Adam" enumTypeId="LibTorchOptimizerKind" relatedEnumId="TtOptimizerAdam" relatedEnumTypeId="TransformationType" description="Adam"/>
+    <moqui.basic.Enumeration enumId="LtoAdamW" enumCode="AdamW" enumTypeId="LibTorchOptimizerKind" relatedEnumId="TtOptimizerAdamW" relatedEnumTypeId="TransformationType" description="Adam with the weight decay apart from the gradient"/>
+    <moqui.basic.Enumeration enumId="LtoSgd" enumCode="Sgd" enumTypeId="LibTorchOptimizerKind" relatedEnumId="TtOptimizerSgd" relatedEnumTypeId="TransformationType" description="Gradient descent on batches, with momentum"/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchOptimizer" parameterTypeEnumId="PtEnumeration" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpMlHyperparameter" parameterCode="optimizer" parameterName="LibTorch Optimizer" defaultEnumId="LtoAdam"
+        description="The optimizer of MmsmLibTorchTraining."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchMomentum" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpMomentum" parameterCode="momentum" parameterName="Sgd Momentum" defaultTextValue="0" minValue="0"
+        description="The momentum of the optimizer Sgd. torch.optim.SGD(momentum=0)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchShuffle" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpMlHyperparameter" parameterCode="shuffle" parameterName="Shuffle the Examples" defaultTextValue="1" minValue="0" maxValue="1"
+        description="1: each epoch of a training takes the examples in a new order drawn from EngineSeed; 0: in the order of the data."/>
     <moqui.math.ParameterDef parameterDefId="CpAllSolutions" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEnginePumpkin"
         purposeEnumId="PpSolverControl" parameterCode="allSolutions" parameterName="CP All Solutions" defaultTextValue="0" minValue="0" maxValue="1"
         description="1: a satisfaction model returns every solution, each unknown with one axis more (Language.md 8.5)."/>

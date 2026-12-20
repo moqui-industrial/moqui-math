@@ -5,7 +5,7 @@
 
 use math_engines::model::{ModelView, Operand, OperandRef, SymbolKind};
 use math_engines::tensor::{TensorData, broadcast_shape};
-use math_engines::{Inputs, MathError, Text};
+use math_engines::{Inputs, MathError, PlanRequest, Text};
 use math_ir::MathIr;
 use std::collections::{BTreeMap, HashMap};
 use tch::{Device, Kind, TchError, Tensor};
@@ -225,27 +225,51 @@ fn scalar(v: f64) -> Result<Tensor, TchError> {
     Tensor::f_from_slice(&[v])?.f_reshape([0i64; 0].as_slice())
 }
 
+/// What a run gives: a computation its values only, a training (Language.md 8.14) also what the run records.
+#[derive(Debug, Default)]
+pub struct Ran {
+    pub tensors: BTreeMap<String, TensorData>,
+    pub status: Option<String>,
+    pub messages: Vec<String>,
+    /// By field of `MathModelPerf`.
+    pub measures: BTreeMap<String, f64>,
+}
+
 /// Runs model `model_id` of `ir` and returns `outputs` (the model's outputs when empty), as `EvalPlan` does.
 pub fn run(
     ir: &MathIr,
     model_id: Option<&str>,
     defaults: &BTreeMap<String, f64>,
+    choices: &BTreeMap<String, String>,
     inputs: &Inputs,
     outputs: &[String],
-) -> Result<BTreeMap<String, TensorData>, MathError> {
+) -> Result<Ran, MathError> {
     let mut view = ModelView::new(ir, model_id)?;
-    view.set_defaults(defaults.iter().map(|(k, v)| (k.clone(), *v)).collect());
+    view.set_request(&PlanRequest {
+        defaults: defaults.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+        choices: choices.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        ..Default::default()
+    });
     view.bind_inputs(inputs)?;
     let outputs = if outputs.is_empty() {
         math_engines::default_outputs(&view)
     } else {
         outputs.to_vec()
     };
+    if view.method.as_deref() == Some(crate::training::METHOD) {
+        let t = crate::training::train(ir, &view, defaults, inputs, &outputs)?;
+        return Ok(Ran {
+            tensors: t.tensors,
+            status: Some("Solved".into()),
+            messages: t.messages,
+            measures: t.measures,
+        });
+    }
     let mut ev = TorchEval::new(&view, run_kind(ir)?);
-    let mut out = BTreeMap::new();
+    let mut out = Ran::default();
     for name in outputs {
         let value = ev.symbol(&name)?;
-        out.insert(name, value);
+        out.tensors.insert(name, value);
     }
     Ok(out)
 }
@@ -290,7 +314,7 @@ pub struct TorchEval<'v, 'a> {
     view: &'v ModelView<'a>,
     cache: HashMap<String, Tensor>,
     /// The arguments in the place of the variables of the function under evaluation, by record (Language.md 8.11).
-    arguments: HashMap<String, Tensor>,
+    pub arguments: HashMap<String, Tensor>,
     /// The element type of the run (`run_kind`): every value is held in it.
     kind: Kind,
 }
@@ -324,7 +348,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
             }
             SymbolKind::Unknown => Err(MathError::at(
                 msg(format!(
-                    "`{name}` is an unknown: an optimization engine finds it, not LibTorch"
+                    "`{name}` is an unknown: an optimization engine finds it, or a training (solved by LibTorchTraining)"
                 )),
                 &sym.record,
             )),
@@ -346,7 +370,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
         if let Some(v) = self.cache.get(id) {
             return Ok(v.shallow_clone());
         }
-        for t in self.view.evaluation_order(&[id.to_string()])? {
+        for t in self.view.evaluation_order(&[id.to_string()], &|t| self.cache.contains_key(t))? {
             if !self.cache.contains_key(&t) {
                 let v = self.node(&t).map_err(|e| e.or_at(&t))?;
                 self.cache.insert(t, v);
@@ -370,7 +394,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
     }
 
     /// The value of one operand.
-    fn operand(&mut self, o: &OperandRef) -> Result<Tensor, MathError> {
+    pub fn operand(&mut self, o: &OperandRef) -> Result<Tensor, MathError> {
         let (field, entity, id) = match &o.operand {
             Operand::Transformation(t) => return self.transformation(t),
             Operand::Enum(e) => {
@@ -1942,7 +1966,7 @@ mod tests {
     }
 
     fn torch(ir: &MathIr, given: &Inputs) -> BTreeMap<String, TensorData> {
-        run(ir, None, &defaults(), given, &[]).unwrap_or_else(|e| panic!("LibTorch: {}", e.message))
+        run(ir, None, &defaults(), &Default::default(), given, &[]).map(|r| r.tensors).unwrap_or_else(|e| panic!("LibTorch: {}", e.message))
     }
 
     fn largest_difference(got: &TensorData, expected: &TensorData) -> f64 {
@@ -1978,7 +2002,7 @@ mod tests {
         let ir32 = with_tensors(ir, "dataTypeEnumId", "DtFloat32");
         assert_eq!(run_kind(&ir32).unwrap(), Kind::Float);
         let expected = reference(&ir32, &given);
-        let got = run(&ir32, None, &defaults(), &given, &[]).unwrap();
+        let got = run(&ir32, None, &defaults(), &Default::default(), &given, &[]).unwrap().tensors;
         let mut rounded = false;
         for (name, e) in &expected {
             let worst = largest_difference(&got[name], e);
@@ -1998,11 +2022,11 @@ mod tests {
             ("q", values(&[2, 2, 6, 8], 2, false)),
         ]);
         let cuda = with_tensors(ir_of(ENCODINGS), "deviceEnumId", "DevCuda");
-        let e = run(&cuda, None, &defaults(), &given, &[]).unwrap_err();
+        let e = run(&cuda, None, &defaults(), &Default::default(), &given, &[]).unwrap_err();
         assert_eq!(e.code, Some("E013"), "{}", e.message);
         assert!(e.message.contains("device DevCuda is not available"), "{}", e.message);
         let half = with_tensors(ir_of(ENCODINGS), "dataTypeEnumId", "DtFloat16");
-        let e = run(&half, None, &defaults(), &given, &[]).unwrap_err();
+        let e = run(&half, None, &defaults(), &Default::default(), &given, &[]).unwrap_err();
         assert_eq!(e.code, Some("E013"), "{}", e.message);
         assert!(e.message.contains("data type DtFloat16"), "{}", e.message);
     }
@@ -2639,7 +2663,7 @@ model block ≔ PreLnBlock solved by Direct
             .compile(&ir, &req)
             .and_then(|mut p| p.execute(&given, &RunBudget::new(60, 1 << 30)))
             .unwrap_err();
-        let e = run(&ir, None, &defaults(), &given, &[]).unwrap_err();
+        let e = run(&ir, None, &defaults(), &Default::default(), &given, &[]).unwrap_err();
         assert_eq!(e.code, expected.code, "{} / reference: {}", e.message, expected.message);
         assert_eq!(e.record, expected.record, "{}", e.message);
         assert_eq!(e.code, Some("E014"), "{}", e.message);
@@ -2691,7 +2715,7 @@ model block ≔ PreLnBlock solved by Direct
                     },
                 ),
             ]);
-            let e = run(&ir, None, &defaults(), &given, &[]).unwrap_err();
+            let e = run(&ir, None, &defaults(), &Default::default(), &given, &[]).unwrap_err();
             assert_eq!(e.code, Some("E019"), "{}", e.message);
             assert_eq!(e.record.as_deref(), Some("Embed_h"));
             assert!(
@@ -2710,6 +2734,7 @@ model block ≔ PreLnBlock solved by Direct
             &ir,
             None,
             &defaults(),
+            &Default::default(),
             &inputs(vec![("A", values(&[2, 2], 1, false))]),
             &[],
         )

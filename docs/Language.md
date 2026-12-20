@@ -106,7 +106,7 @@ definition   = "definition" ident [ string ] ":" ident "," ident NL INDENT { sec
 section      = heading "." NL INDENT { stmt } DEDENT ;
 heading      = word { word } ;
 
-model        = "model" ident "≔" ident [ "solved" "by" ident [ "with" setting { "," setting } ] ] NL
+model        = "model" ident "≔" ident [ "solved" "by" ident [ "over" ident ] [ "with" setting { "," setting } ] ] NL
                [ INDENT { instance } DEDENT ] ;
 setting      = ident "=" ( number | ident ) ;
 instance     = "where" binding { "," binding } NL { INDENT binding { "," binding } NL DEDENT }
@@ -297,6 +297,7 @@ From lowest to highest precedence:
 | `M032` | A tuple set used against its declaration (8.10): a tuple of another length than its sets, `∀ i ∈ E` with one index, data over it read at another tuple than the one bound (`x_{ji}` under `(i, j) ∈ E`), an index after the `:` of `Σ_{j : (i, j) ∈ E}` that nothing outside binds, data over two tuple sets with an index in common in one product, or a relation under `∀ (i, j) ∈ E` that does not compare elements |
 | `M033` | A declared function, or a derivative, used against its declaration (8.11): a function given another number of arguments than its variables, `df/dx` where `d` is also a declared symbol, the derivative of what is not a declared function or with respect to what is not one of its variables, of an order above 170, or `f'` without its point |
 | `M034` | An integral against its form (8.12): without limits, with a differential that is not the variable of its integrand, or with a variable already bound; `∞` outside the limits of an integral |
+| `M037` | A training against its form (8.14): `over` with a method that does not train, or with a name that is not a set of the data; `starting from x = s` with `s` not a symbol of the definition that has a value, or of a state of `ẋ = …` |
 | `M036` | A formula of a book that can be read in two ways (2.5): `1/2πσ`, `sin ω t`, `cos 2x/3`, `A²` and `|A|` of a square matrix; the message shows both |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
@@ -1047,6 +1048,9 @@ attributes, and comments, do not count).
 - The objective is `<Def>_objective`, `TtMaximize`/`TtMinimize` with the expression as `TotSingle`.
 - A constraint is `<Def>_<label>` (`<Def>_constraint_<n>` without label), `purposeEnumId="TpConstraint"`,
   `symbol` = the label.
+- A formula before the objective may name its unknowns, as on paper: `r ≔ X w + b − y`, then `min_{w ∈ ℝ^B, b ∈ ℝ} mean(r ⊙ r)`.
+  It is computed with the values that the engine tries, and can be asked for as an output of the solution. The sets and the
+  sizes of the unknowns are declared before it.
 - Each unknown of the subscript is a `Parameter` of `OptimizationVariable` (scalar, `sequenceNum` its position)
   or a `Tensor` (indexed), listed in order by the `Vector` `<Def>_DecisionVars` (`VctSymbolic` components). Its
   domain gives the `Matrix` `<Def>_VarBounds` (2 × number of unknowns, row 0 lower, row 1 upper; an infinite
@@ -1180,7 +1184,8 @@ attributes, and comments, do not count).
   `BF16` are floating point of 64, 32, 16 and 16 bits, `I64` and `I32` integers; another is `E021`.
   A model run by the worker keeps the values read in its resident plan: the next run of the same model, with the same
   files to read and the same manifests, does not read them again (`docs/Worker.md`, Resident plans).
-- `starting from p = 1, e = 1` is the `Vector` `<model>_InitialPoint` over the unknowns in their order. A
+- `starting from p = 1, e = 1` is the `Vector` `<model>_InitialPoint` over the unknowns in their order; a symbol in the
+  place of the number, `U = U₀`, gives an unknown the value of that symbol (8.14). A
   definition without unknowns orders it by the states of its equations `ẋ = …`, in the order of the equations
   (`ẍ = …` gives `x` then `ẋ`), then by its algebraic variables (below).
 - **Differential-algebraic equations** (phase 3, 2-ter g). Beside the equations `ẋ = …`, an equation with no time
@@ -1593,6 +1598,58 @@ definition Sums "Sums of a book" : LinearAlgebra, Analysis
   `TotLowerLimit` and `TotUpperLimit`. The derivative is that of the terms; unknowns stand in `e`, not in the limits. The sum over a set (`Σ_{j∈J}`)
   remains the one for data with named members, and the faster: here `e` is computed once for each k.
 
+### 8.14 Training
+
+A network, or any model with many coefficients, is trained by minimizing a loss. It is written as every minimum (8.5):
+the coefficients are the unknowns, the loss is the objective. `solved by LibTorchTraining` finds them with the gradient
+of LibTorch and the steps of an optimizer.
+
+```
+definition Net "Two layers and the probability of a class" : DeepLearningModel, Training
+
+  let N, B, H, C be sets
+  let X ∈ ℝ^{N×B},  Y ∈ ℝ^{N×C}                     % Y is 1 in the class of the row, 0 elsewhere
+  let U₀ ∈ ℝ^{B×H},  V₀ ∈ ℝ^{H×C}
+  score ≔ ReLU(X U + u) V + v
+  min_{U ∈ ℝ^{B×H}, u ∈ ℝ^H, V ∈ ℝ^{H×C}, v ∈ ℝ^C}  −mean(sum(Y ⊙ log_softmax(score; dim = 2); dim = 2))
+
+model net ≔ Net solved by LibTorchTraining over N with EngineLearningRate = 0.01, EngineEpochs = 50, EngineBatchSize = 32
+  starting from U = U₀, V = V₀
+```
+
+- **The examples, `over N`.** `N` is the set of the examples. An epoch takes all its members once, in batches of
+  `EngineBatchSize`; the last batch holds what is left. Each batch is one step: the loss and its gradient are those of
+  the model with the batch in the place of `N`, so every datum with an axis over `N` is cut to it. A mean over `N` is
+  then the mean over the batch; a sum is the sum over the batch, and its size follows that of the batch.
+  Without `over` every step takes all the data, and a step is an epoch.
+  A mean or a variance of the data over `N` in the model is the batch's too: standardize the columns in a model of its own,
+  as 11.8 does. An element at a fixed member of `N` is `E005`.
+- **Their order.** Each epoch takes the members in a new order, drawn by LibTorch from `EngineSeed`, the one
+  `torch.manual_seed(seed)` and one `torch.randperm` an epoch give. `LibTorchShuffle = 0` keeps the order of the data.
+- **The optimizer** is `LibTorchOptimizer`: `Adam` (the default), `AdamW` or `Sgd`, those of LibTorch. They read
+  `EngineLearningRate` and `EngineWeightDecay`; Adam and AdamW `EngineBeta1`, `EngineBeta2`, `EngineEps`; Sgd
+  `LibTorchMomentum`.
+- **The start.** `starting from U = U₀` gives an unknown the value of a symbol of its shape: an input, a datum of the
+  model, or one that is computed (`U₀ ≔ random(seed; distribution = normal(0, 0.1), shape = (4, 8))`). A number is the
+  value of every element. An unknown that is not named starts from 0, as for every engine (8.6), and the messages of the
+  run name it: the layers of a network that all start from 0 stay equal to one another. The symbol is computed once, by the
+  reference executor, and it reads no unknown. This start is for the unknowns of every engine, not for the
+  states of `ẋ = …` (`M037`).
+- **To go on with a training**, take the start from the earlier run (11.8): `U₀: { mathModelRunId: "…", symbol: "U" }`.
+  The moments of Adam and the momentum start again from 0.
+- **The result** is the unknowns after the last epoch, `objective`, the loss on all the data with them, and the computed
+  symbols asked for, with the same coefficients. The status is `Solved`: all the epochs were made, as for a method that
+  always makes all its moves, and it does not say that the loss is at its minimum. The messages give epochs, steps, and
+  the loss before and after. Judge the model on rows that did not train it (11.8).
+- **What it does not take.** A constraint, or a bound of an unknown (`E013`): write the bound in the mathematics
+  (`σ = e^s`) or in the loss. An unknown in ℤ or 𝔹 (`E013`). A loss on which an unknown has no effect through
+  operations that have a gradient, and a loss that is not finite at a step, are `E032`, with the epoch: nothing is given back.
+- **Records.** `over N` is a `MathModelData` of the model with `indexEnumTypeId` = the set and `purposeEnumId` =
+  `MmdpTrainingData`. `U = U₀` is the component of `<model>_InitialPoint` with `symbolicValue` `U₀`. The optimizer and its
+  numbers are engine settings (8.6). Nothing of it is in the definition: the same loss can be solved by another engine.
+- `over` with another method, with a name that is not a set of the definition, or with a set that is no axis of its
+  data, is `M037`.
+
 ## 9. Performance
 
 - **T3.8 (`bench_10k_lines_under_one_second`, release)**: A generated 10,000-line `.math` file (`definition BigModel` with 9,998 assignments) translates in **0.06s** (< 1.0s budget).
@@ -1646,6 +1703,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E029` | A connected model that ended without a complete answer, so that the models after it did not run | `E029 the model dispatch ended as Infeasible: the models that read it did not run` |
 | `E030` | A block `∀` (8.7) that would give more records than `max-unrolled-records` | `E030 the block ∀ ℓ ∈ L with 1000000 members gives 12000000 records, beyond max-unrolled-records (1000000)` |
 | `E031` | An input `{mathModelRunId, symbol}` (11.8) that does not fit: no such run, a run that did not end well or with a complete answer, not one of its results, a model changed after the run, another unit or type, other members of a set or another order | `E031 inputs.w ← run 100012, w: the member 1 of B was load and is speed: the members are to be the same, in the same order` |
+| `E032` | A training (8.14) whose loss is not finite, or does not depend on an unknown | `E032 the loss is not finite at step 12 of epoch 3: a smaller EngineLearningRate may help` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed

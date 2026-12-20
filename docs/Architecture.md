@@ -414,7 +414,7 @@ The measure is simple: which work can a data scientist do here, from the data to
 | Partial differential equations (FEniCS) | Differences and sparse systems | Only what is written out as a sparse system; a mesh is described, no engine solves on it |
 | Regression, principal components, learning on records (scikit-learn) | Formulas, 11.8 | Runs. Trees, forests and k-means: studied, not there ([Providers.md](Providers.md)) |
 | Neural networks, inference (PyTorch) | `MmsmLibTorch`, `MmsmOnnx` | Built, needs the worker |
-| Neural networks, training (PyTorch) | `MmsmLibTorch` | **To do, and needed for the goal** |
+| Neural networks, training (PyTorch: autograd, SGD, Adam, AdamW, batches) | 8.14, `MmsmLibTorch` | Runs, needs the worker. On the CPU; losses are written as formulas. Dropout, schedules of the learning rate and layers counted by a set are to do |
 | Charts (matplotlib) | `run#MathModel` ([Usage.md](Usage.md)) | Runs. Missing: heat maps, layers |
 | An algorithm that nobody has provided | `MathModelDefContent`, ONNX, a provider in Rust | A function from an ONNX file runs. Another kind of function needs a developer |
 

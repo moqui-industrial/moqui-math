@@ -1,0 +1,129 @@
+/*
+ * Trainings (Language.md 8.14): the gradient and the optimizers of LibTorch on a loss written in .math, through run#MathModel.
+ * The oracle is PyTorch (test/fixtures/training/training.py). With a worker at moqui-math@worker-path that offers MmsmLibTorch
+ * (podman/moqui-math-worker, docs/Worker.md); without one each feature skips, never passes.
+ */
+spec({
+    setup() {
+        ec.artifactExecution.disableAuthz()
+    },
+    cleanup() {
+        ec.artifactExecution.enableAuthz()
+    }
+})
+
+const S = "moqui.math.MathServices."
+const HOME = "component://moqui-math/test/fixtures/training/training"
+const ORACLE = JSON.parse(ec.resource.getLocationText(HOME + ".json", false))
+
+function requireLibTorch() {
+    const st = call(S + "get#ProviderStatus", {})
+    if (!st.workerStatus.engines.includes("MmsmLibTorch")) {
+        skip("no worker offering MmsmLibTorch at moqui-math@worker-path (podman/moqui-math-worker, docs/Worker.md)")
+    }
+}
+
+const named = (prefix, n) => Array.from({ length: n }, (_, i) => prefix + (i + 1))
+const ROWS = named("n", 10), B = named("b", 3)
+const failure = (fn) => {
+    try {
+        fn()
+    } catch (e) {
+        ec.message.clearErrors()
+        return String(e)
+    }
+    return null
+}
+const apart = (a, b) => {
+    const x = [a].flat(Infinity), y = [b].flat(Infinity)
+    return x.length != y.length ? Infinity : Math.max(...x.map((v, i) => Math.abs(v - y[i])))
+}
+
+feature("a network is trained as PyTorch trains it, and a model predicts with what it learned", {
+    when() {
+        login("john.doe")
+        requireLibTorch()
+        call(S + "load#Math", { location: HOME + ".math", persist: true, replace: true })
+        call(S + "load#Math", { persist: true, replace: true, text:
+            "definition NetSays : DeepLearningModel, Inference\n  let M, B, H, C be sets\n  let X ∈ ℝ^{M×B}\n" +
+            "  let U ∈ ℝ^{B×H},  u ∈ ℝ^H,  V ∈ ℝ^{H×C},  v ∈ ℝ^C\n" +
+            "  p ≔ softmax(ReLU(X U + u) V + v; dim = 2)\nmodel net_says ≔ NetSays\n" })
+        const { X, Y, U0, V0, expected } = ORACLE.net
+        const H = named("h", 5), C = named("c", 3)
+        const r = call(S + "run#MathModel", { mathModelId: "net", inputs: { N: ROWS, B, H, C, X, Y, "U₀": U0, "V₀": V0 },
+            outputs: ["U", "u", "V", "v"] })
+        const of = (symbol) => ({ mathModelRunId: r.mathModelRunId, symbol })
+        const said = call(S + "run#MathModel", { mathModelId: "net_says", outputs: ["p"],
+            inputs: { M: ROWS, B, H, C, X, U: of("U"), u: of("u"), V: of("V"), v: of("v") } }).results.p
+        // the loss again, from the probabilities of the model that predicts
+        const loss = -said.map((row, n) => Math.log(row[Y[n].indexOf(1)])).reduce((a, b) => a + b) / said.length
+        return {
+            r, loss, expected,
+            perf: ec.entity.find("moqui.math.MathModelPerf").condition("mathModelRunId", r.mathModelRunId).one(),
+            messages: ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", r.mathModelRunId).one().messages
+        }
+    },
+    then({ r, loss, expected, perf, messages }) {
+        r.engine == "MmsmLibTorch"
+        r.status == "Solved"
+        ["U", "u", "V", "v", "objective"].every((k) => apart(r.results[k], expected[k]) < 1e-10)
+        Math.abs(loss - expected.objective) < 1e-10
+        perf.epochs == 50
+        perf.totalBatches == 150
+        perf.paramCount == 38
+        Math.abs(perf.trainLossFinal - expected.objective) < 1e-10
+        messages.includes("training: 50 epochs over the 10 members of N in batches of 4, 150 steps")
+        messages.includes("started from 0: u, v")
+    }
+})
+
+feature("a training goes on from an earlier run: ten steps and ten more are twenty", {
+    when() {
+        login("john.doe")
+        requireLibTorch()
+        const text = (epochs) =>
+            "definition GoOn : DeepLearningModel, Training\n  let N, B be sets\n  let X ∈ ℝ^{N×B},  y ∈ ℝ^N,  w₀ ∈ ℝ^B,  b₀ ∈ ℝ\n" +
+            "  r ≔ X w + b − y\n  min_{w ∈ ℝ^B, b ∈ ℝ}  mean(r ⊙ r)\n" +
+            "model go_on ≔ GoOn solved by LibTorchTraining with LibTorchOptimizer = Sgd, EngineLearningRate = 0.1, EngineEpochs = " +
+            epochs + "\n  starting from w = w₀,  b = b₀\n"
+        const { X, y } = ORACLE.regression
+        const train = (epochs, w, b) => call(S + "run#MathModel", { text: text(epochs), persist: true, replace: true,
+            inputs: { N: ROWS, B, X, y, "w₀": w, "b₀": b }, outputs: ["w", "b"] })
+        const whole = train(20, [0, 0, 0], 0).results
+        // the model stays the same between the two halves: a changed one could not be read (11.8)
+        const first = train(10, [0, 0, 0], 0)
+        const of = (symbol) => ({ mathModelRunId: first.mathModelRunId, symbol })
+        const second = call(S + "run#MathModel", { mathModelId: "go_on",
+            inputs: { N: ROWS, B, X, y, "w₀": of("w"), "b₀": of("b") }, outputs: ["w", "b"] }).results
+        return { whole, first: first.results, second }
+    },
+    then({ whole, first, second }) {
+        apart(first.w, whole.w) > 1e-6
+        apart(second.w, whole.w) < 1e-12
+        apart(second.b, whole.b) < 1e-12
+        second.objective < first.objective
+    }
+})
+
+feature("a training whose loss grows without end fails with its code and gives nothing back", {
+    when() {
+        login("john.doe")
+        requireLibTorch()
+        const { X, y } = ORACLE.regression
+        const err = failure(() => call(S + "run#MathModel", { persist: true, replace: true, inputs: { N: ROWS, B, X, y }, outputs: ["w"], text:
+            "definition TooFast : DeepLearningModel, Training\n  let N, B be sets\n  let X ∈ ℝ^{N×B},  y ∈ ℝ^N\n  r ≔ X w − y\n" +
+            "  min_{w ∈ ℝ^B}  mean(r ⊙ r)\n" +
+            "model too_fast ≔ TooFast solved by LibTorchTraining with LibTorchOptimizer = Sgd, EngineLearningRate = 1e200\n" }))
+        const last = ec.entity.find("moqui.math.MathModelRun").condition("mathModelId", "too_fast").one()
+        return {
+            err, last,
+            results: Number(ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", last.mathModelRunId).count())
+        }
+    },
+    then({ err, last, results }) {
+        err.includes("E032")
+        err.includes("the loss is not finite at step")
+        JSON.parse(last.errors).code == "E032"
+        results == 0
+    }
+})

@@ -8,8 +8,9 @@ use std::collections::BTreeMap;
 /// seed's `ParameterDef` defaults (ADR 0007), so that the worker's engines read them as the server's do. 4: resident
 /// plans (docs/Worker.md, T7.3): `Compile` carries the model's data files, `Execute` its run directory, `Pong` the
 /// files read and the bytes held. 7: `Execute` carries the members of the sets and the tuples of the tuple sets that the
-/// run gives (Language.md 3.4, 8.10).
-pub const PROTOCOL: u32 = 7;
+/// run gives (Language.md 3.4, 8.10). 8: `Compile` carries the seed's choices, `Ok` what a training measured (Language.md
+/// 8.14).
+pub const PROTOCOL: u32 = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -54,6 +55,9 @@ pub enum RequestKind {
         /// The seed's defaults by `parameterDefId` (`LayerNormEpsilon`, …), for the parameters a model leaves out.
         #[serde(default, deserialize_with = "numbers")]
         defaults: BTreeMap<String, f64>,
+        /// The seed's `defaultEnumId` of each choice setting (`LibTorchOptimizer`), by `parameterDefId`.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        choices: BTreeMap<String, String>,
         /// The model's data files in `run_dir`, read once and kept with the plan.
         #[serde(default)]
         weights: Vec<InputRef>,
@@ -123,6 +127,9 @@ pub enum ResponseKind {
         /// What the run should record (iterations, the MIP gap).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         messages: Vec<String>,
+        /// What the run measured, by field of `MathModelPerf` (`epochs`, `trainLossFinal`).
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "numbers")]
+        measures: BTreeMap<String, f64>,
     },
     Pong {
         resident_plans: usize,
@@ -160,6 +167,7 @@ mod tests {
                     ir: MathIr::new(),
                     run_dir: "/tmp/run1".into(),
                     defaults: BTreeMap::from([("LayerNormEpsilon".into(), 1e-5)]),
+                    choices: BTreeMap::from([("LibTorchOptimizer".into(), "LtoAdam".into())]),
                     weights: vec![InputRef {
                         symbol: "W".into(),
                         file: "w_0.npy".into(),

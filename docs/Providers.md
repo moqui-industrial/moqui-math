@@ -351,6 +351,15 @@ with MHA against the groovy-math float64 golden. Beyond the reference: `TtEmbedd
 of `W`, `E019` otherwise), checked against rows picked by hand. The heads of a decoder (`reshape`, `permute`, a
 slice, RoPE and SDPA with a mask on `[B, H, T, d]`) are checked against the reference in one model.
 
+**Training** (`MmsmLibTorchTraining`, Language.md 8.14). The loss is walked with the same code, and LibTorch takes its gradient
+(`worker/src/training.rs`); the steps are those of its own `Adam`, `AdamW` and `SGD`. An operation here has the gradient that
+LibTorch gives it: none for `argmax`, the comparisons and the roundings. What a training starts from is computed by the
+reference executor, so a `random` there draws the same numbers as in the server. Settings: `LibTorchOptimizer` (`Adam`, the
+default, `AdamW`, `Sgd`), `LibTorchMomentum` (0), `LibTorchShuffle` (1), `EngineLearningRate` (0.001), `EngineWeightDecay` (0: in
+PyTorch that of AdamW is 0.01), `EngineBeta1`, `EngineBeta2`, `EngineEps`, `EngineEpochs` (10), `EngineBatchSize` (32),
+`EngineSeed` (42). Against PyTorch 2.15.0 on the same data, starts and seeds, coefficients and losses agree within 1e-10
+(`test/fixtures/training`).
+
 Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtFunctionValue`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
 `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtMatrixProduct`,

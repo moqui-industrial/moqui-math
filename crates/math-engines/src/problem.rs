@@ -7,7 +7,7 @@ use crate::eval::{Elem, Eval, Tens};
 use crate::model::{ModelView, Operand, SymbolKind};
 use crate::tensor::TensorData;
 use crate::{MathError, Outputs, text};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sense {
@@ -491,20 +491,58 @@ impl<'v, 'a> Problem<'v, 'a> {
         Ok(())
     }
 
-    /// The starting point: `starting from`, else 0 clamped into the bounds.
-    pub fn start(&self) -> Vec<f64> {
+    /// The starting point: `starting from`, else 0 clamped into the bounds. A symbol in the place of the number gives
+    /// its value (Language.md 8.14).
+    pub fn start(&self) -> Result<Vec<f64>, MathError> {
         // an unknown that `starting from` does not name starts from 0, the others from their own value
         let given = self.view.linked_numbers("MmdpInitialCondition");
+        let named = self.start_symbols();
         let mut x = Vec::with_capacity(self.n);
+        let mut ev: Eval<'_, '_, f64> = Eval::new(self.view);
         for (k, u) in self.unknowns.iter().enumerate() {
             let size: usize = u.shape.iter().product();
-            for i in 0..size {
-                let v = given.get(&k).copied().unwrap_or(0.0);
+            let values = match named.get(&k) {
+                Some(name) => {
+                    let t = crate::evaluate_symbol(self.view, &mut ev, name)?;
+                    if t.shape != u.shape {
+                        return Err(MathError::coded(
+                            "E014",
+                            text!(
+                                "`${unknown}` of shape ${shape} cannot start from `${name}`, of shape ${other}",
+                                unknown = u.name.clone(),
+                                shape = format!("{:?}", u.shape),
+                                name,
+                                other = format!("{:?}", t.shape)
+                            ),
+                            &u.record,
+                        ));
+                    }
+                    t.data
+                }
+                None => vec![given.get(&k).copied().unwrap_or(0.0); size],
+            };
+            for (i, v) in values.into_iter().enumerate() {
                 let (lo, hi) = self.bounds[u.offset + i];
                 x.push(v.clamp(lo, hi));
             }
         }
-        x
+        Ok(x)
+    }
+
+    /// The symbols that unknowns start from, by the position of the unknown.
+    fn start_symbols(&self) -> BTreeMap<usize, String> {
+        let mut named = self.view.linked_names("MmdpInitialCondition");
+        // an unknown without a start has its own name there
+        named.retain(|k, name| self.unknowns.get(*k).is_some_and(|u| u.name != *name));
+        named
+    }
+
+    /// The names of the unknowns that `starting from` gives a start to.
+    pub fn started(&self) -> Vec<String> {
+        let named = self.start_symbols();
+        let given = self.view.linked_numbers("MmdpInitialCondition");
+        let has = |k: &usize| named.contains_key(k) || given.contains_key(k);
+        self.unknowns.iter().enumerate().filter(|(k, _)| has(k)).map(|(_, u)| u.name.clone()).collect()
     }
 
     /// The outputs of a solution: each unknown with its shape, and `objective`.
@@ -536,6 +574,14 @@ impl<'v, 'a> Problem<'v, 'a> {
                 },
             );
         }
+        Ok(out)
+    }
+
+    /// [`Self::outputs`] with the computed symbols of `requested`, at the solution.
+    pub fn outputs_with(&self, x: &[f64], status: &str, requested: &[String]) -> Result<Outputs, MathError> {
+        let mut out = self.outputs(x, status)?;
+        let overrides = self.eval_at::<f64>(x).overrides;
+        computed_outputs(self.view, requested, overrides, &mut out)?;
         Ok(out)
     }
 

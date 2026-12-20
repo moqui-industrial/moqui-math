@@ -12,22 +12,24 @@ container (below). Its engines: `MmsmLibTorch` (feature `libtorch`), `MmsmOnnx` 
 `docs/Providers.md`. `Hello` offers an
 engine, with its operations as capabilities, only when `Execute` runs it; for the others `Execute` answers
 `ENGINE_NOT_BUILT`. An engine on tensors writes each output as
-`out_<n>.npy` in the run directory, `float64`, with its sha256; an error of the engine is `ENGINE_ERROR` with the
+`out_<n>.npy` in the run directory, `float64`, with its sha256; an error of the engine is its code of Language.md 10, or `ENGINE_ERROR` when it has none, with the
 transformation it is about. OpenCV and OpenFOAM were taken out on 2026-12-12 (`docs/Decisions.md`, V10).
 
 ## Supervisor (T6.3)
 
 - `worker-processes` processes (default 1), one request at a time each; a run takes a free one.
 - A process is started on demand, with an empty environment, and refused unless its `Hello` has protocol
-  `PROTOCOL` (7): the message names both versions.
+  `PROTOCOL` (8): the message names both versions.
 - A crash fails the run (`MmetDiverged`, "the worker ended during the run"); a run that exceeds
   `max-run-seconds` kills the process (`MmetTimeout`). The next run starts a new process after a backoff of
   1, 2, 4 … s, up to 60 s, growing with consecutive failures.
 - A process idle for `worker-idle-seconds` is shut down.
 - The members of sets and the tuples of tuple sets that a run gives are in its `Execute` (protocol 7); data by member
   name are put in the order of the members by the server and go as arrays.
+- `Compile` carries the seed's choices beside its defaults, and an `Ok` may give what the run measured, which the server writes
+  in `MathModelPerf` (protocol 8: the trainings of Language.md 8.14).
 - The arrays are of real numbers, `<f8`, both ways: the server refuses a model with a complex value before `Compile`
-  (`E013`), and the worker a file of complex numbers (`BAD_INPUT`). An engine that takes them needs a protocol 8, with the
+  (`E013`), and the worker a file of complex numbers (`BAD_INPUT`). An engine that takes them needs another protocol, with the
   element type of each array.
 
 ## Resident plans (T7.3)
@@ -36,7 +38,7 @@ A compiled plan stays in the worker process with its data files (Language.md 8.6
 of the same model sends only its inputs:
 
 - The plan's id is its key: `<mathModelId>@<sha256>` of the canonical form, that is the IR as JSON (its maps are
-  ordered), the engine, the defaults, and for each data file the run reads (those the inputs do not give) its symbol,
+  ordered), the engine, the defaults and the choices, and for each data file the run reads (those the inputs do not give) its symbol,
   its `contentLocation`, its `contentKey` (the tensor of a `.safetensors` file) and the sha256 of its manifest. A
   model changed in any record, a file given by the inputs in one run and not in another, or a manifest rewritten for
   new weights is another key, and is compiled again.
@@ -58,7 +60,7 @@ stop and the resident plans (a second run without `Compile`, a changed model com
 
 ## Isolation Boundary (D6)
 
-All C/C++ backed engines execute in a separate `moqui-math-worker` process, never linked into the `moqui` server binary. Communication uses line-delimited JSON (`crates/math-worker-proto`, `PROTOCOL = 7`) over stdin/stdout; tensor payloads pass via files under `run-root/<mathModelRunId>/` with SHA-256 verification.
+All C/C++ backed engines execute in a separate `moqui-math-worker` process, never linked into the `moqui` server binary. Communication uses line-delimited JSON (`crates/math-worker-proto`, `PROTOCOL = 8`) over stdin/stdout; tensor payloads pass via files under `run-root/<mathModelRunId>/` with SHA-256 verification.
 
 ## Feature & License Table (T6.6)
 

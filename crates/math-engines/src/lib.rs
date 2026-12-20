@@ -79,6 +79,8 @@ pub struct Outputs {
     pub status: Option<String>,
     /// What the run should record: method, gradients, iterations.
     pub messages: Vec<String>,
+    /// What the run measured, by field of `MathModelPerf`: a training gives its epochs, its batches and its loss.
+    pub measures: HashMap<String, f64>,
 }
 
 #[derive(Debug, Clone)]
@@ -281,6 +283,16 @@ pub fn default_outputs(view: &model::ModelView<'_>) -> Vec<String> {
         .filter(|s| !view.is_open_function(&s.name))
         .map(|s| s.name.clone())
         .collect()
+}
+
+/// A code of the catalogue of run errors (Language.md 10), from the text an engine in another process sends.
+pub fn run_code(code: &str) -> Option<&'static str> {
+    const CODES: &[&str] = &[
+        "E001", "E002", "E003", "E004", "E005", "E006", "E007", "E010", "E011", "E012", "E013", "E014", "E015", "E016",
+        "E017", "E018", "E019", "E020", "E021", "E022", "E023", "E024", "E025", "E026", "E027", "E028", "E029", "E030",
+        "E031", "E032",
+    ];
+    CODES.iter().find(|c| **c == code).copied()
 }
 
 /// The reference executor: the DAG in topological order, on `f64`.
