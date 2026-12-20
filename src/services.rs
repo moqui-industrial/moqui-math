@@ -614,7 +614,7 @@ const PERFORMANCE: &[(&str, bool)] =
 
 /// The curve of a training (Language.md 8.14): an `ApproximatedFunction` of the run, one sample an epoch whose vector is
 /// the epoch, the loss after it and its learning rate, linked to the run as its outputs are: a `MathModelData` with
-/// `generatedByRunId`. `MathModelRun.approximatedFunctionId` is not used: its relationship asks for a `Trajectory`.
+/// `generatedByRunId`, and named by `MathModelRun.approximatedFunctionId`.
 fn store_curve(ec: &ExecutionContext, run_id: &str, model_id: &str, curve: &[[f64; 3]]) -> Result<(), LibError> {
     let function = format!("{run_id}_Curve");
     write_value(
@@ -671,6 +671,12 @@ fn store_curve(ec: &ExecutionContext, run_id: &str, model_id: &str, curve: &[[f6
             ("generatedByRunId", Value::string(run_id)),
             ("fromDate", now()),
         ],
+        false,
+    )?;
+    write_value(
+        ec,
+        "moqui.math.MathModelRun",
+        &[("mathModelRunId", Value::string(run_id)), ("approximatedFunctionId", Value::string(&function))],
         false,
     )
     .map(drop)

@@ -178,6 +178,7 @@ feature("a training with a cosine rate keeps its curve, and another model reads 
     then({ r, expected, run, curve, read }) {
         ["w", "b", "objective"].every((k) => apart(r.results[k], expected[k]) < 1e-10)
         curve.purposeEnumId == "AfpTrainingCurve"
+        run.approximatedFunctionId == curve.approximatedFunctionId
         // the epochs, the losses and the rates of CosineAnnealingLR, one sample an epoch
         read.epochs == 210
         Math.abs(read.total[0] - expected.curve.map((p) => p[1]).reduce((a, b) => a + b)) < 1e-9

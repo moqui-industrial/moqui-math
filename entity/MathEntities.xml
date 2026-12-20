@@ -2303,7 +2303,7 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="mathModelRunId" type="id" is-pk="true"/>
         <field name="mathModelId" type="id" not-null="true"/>
         <field name="approximatedFunctionId" type="id">
-            <description>A trajectory produced or consumed by the run of the model.
+            <description>The ApproximatedFunction produced or consumed by the run of the model: a trajectory, or the curve of a training.
                 A row in the Trajectory entity that stores the ordered sample list - times -> state-vectors, curve in phase-space, optimisation search path, etc.
                 For ODE/PDE integrations, transient FEM/FVM, Kalman filters, adaptive dashboards, etc.
                 After each solver step get (t, state) pairs, store them under a single trajectory entry to be able to:
@@ -2328,7 +2328,8 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="userId" type="id" default="ec.user.userId"/>
 
         <relationship type="one" related="moqui.math.MathModel" short-alias="model"/>
-        <relationship type="one" related="moqui.math.Trajectory" short-alias="trajectory"/>
+        <!-- any ApproximatedFunction: a Trajectory (moqui-device) or the curve of a training (Language.md 8.14) -->
+        <relationship type="one" related="moqui.math.ApproximatedFunction" short-alias="approxFunction"/>
         <relationship type="one" title="Parent" related="moqui.math.MathModelRun" short-alias="parent">
             <key-map field-name="parentRunId" related="mathModelRunId"/></relationship>
         <relationship type="one-nofk" related="moqui.security.UserAccount"/>

@@ -251,8 +251,9 @@ of this component was confirmed:
   are not there yet. The curve is the loss on all the data after each epoch, as `objective` is, not the mean of the batches:
   it costs one evaluation an epoch and says what the coefficients are worth. It is an `ApproximatedFunction` linked to the run
   as its outputs are (`MathModelData`, `generatedByRunId`), as moqui-device links a planned trajectory, so that another model
-  reads it as any sampled function. `MathModelRun.approximatedFunctionId` describes such a curve, but its relationship asks
-  for a `Trajectory` and so for a `ParametricPath`: the field is left as it is.
+  reads it as any sampled function. `MathModelRun.approximatedFunctionId` names it too: its relationship asked for a
+  `Trajectory`, and so for a `ParametricPath`; on 20 December it was made one to `ApproximatedFunction`, which a trajectory
+  of moqui-device still is.
 
 ## Language Design Decisions (12 Points)
 

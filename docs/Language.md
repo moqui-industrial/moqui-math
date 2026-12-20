@@ -1689,7 +1689,8 @@ model net ≔ Net solved by LibTorchTraining over N with EngineLearningRate = 0.
 - **The curve.** After each epoch the loss is computed again on all the data, without dropout, as `objective` is: the loss
   of the coefficients the epoch ends with, not the mean of the losses of its batches. A recorded run keeps it as an
   `ApproximatedFunction` (`purposeEnumId` `AfpTrainingCurve`), linked as its outputs are: a `MathModelData` of the model with
-  `generatedByRunId` the run, `dataTypeEnumId` `MmdtApproxFunc`, `purposeEnumId` `MmdpModelOutputs`. One sample
+  `generatedByRunId` the run, `dataTypeEnumId` `MmdtApproxFunc`, `purposeEnumId` `MmdpModelOutputs`, and
+  `MathModelRun.approximatedFunctionId` names it. One sample
   for each epoch, whose vector is (e, the loss after epoch e, η_e). Its last loss is `objective`. Another model reads it
   as any sampled function (the `inputs` of 10): `{approximatedFunctionId: "…", part: "values"}` is the matrix of the losses and the
   rates, one row an epoch, and `part: "abscissas"` the epochs. A run that is not recorded gives no curve.

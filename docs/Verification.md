@@ -335,5 +335,5 @@ the rows after it.
 | An error of one epoch in `Step` is seen | the same test, with `epoch / s` in place of `(epoch − 1) / s` | Seen, 0.25 on `U` |
 | The schedule a choice and its numbers within their bounds, `M029` otherwise | `math-lang` `a_training_names_its_examples_and_its_start` | PASS |
 | A recorded run keeps its curve as an `ApproximatedFunction` linked by a `MathModelData` of the run; another model reads its losses, rates and epochs | `MathTraining.spec.js` | PASS |
-| The curve linked by `MathModelRun.approximatedFunctionId` broke the foreign key to `Trajectory`, and with it the store of every training | `MathTraining.spec.js`, before it was kept | Fixed: linked by `MathModelData` |
+| The curve linked by `MathModelRun.approximatedFunctionId` broke the foreign key to `Trajectory`, and with it the store of every training | `MathTraining.spec.js`, before it was kept | Fixed: linked by `MathModelData`, and the relationship of the field made one to `ApproximatedFunction` |
 | The server could not read the curve: built with `arbitrary_precision`, its numbers inside the answer were not `f64` | `math-worker-proto` `a_training_answer_keeps_its_measures_and_its_curve`, with that feature in its tests | Fixed |
