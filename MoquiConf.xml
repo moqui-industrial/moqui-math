@@ -8,6 +8,7 @@
          max-tensor-bytes: maximum tensor payload size in bytes.
          worker-idle-seconds: idle timeout before shutting down a worker process.
          worker-processes: worker processes run in parallel, one request at a time each.
+         worker-max-memory-mb: the most memory a worker process may use (0 = the memory of the machine); docs/Worker.md.
          inline-result-bytes: maximum in-memory f64 payload stored as components, shared by both run services.
          definition-write-seconds and transformation-write-seconds: transaction limits.
          query-batch-size: maximum IDs per closure read. max-unrolled-records: the most records the blocks
@@ -21,7 +22,7 @@
          worker-poll-ms and worker-poll-min-ms bound the idle monitor interval. -->
     <moqui-math worker-path="" run-root="runtime/math/runs" data-root="runtime/math/data"
             max-run-seconds="600" max-tensor-bytes="1073741824" worker-idle-seconds="300"
-            worker-processes="1"
+            worker-processes="1" worker-max-memory-mb="0"
             inline-result-bytes="65536" definition-write-seconds="600" transformation-write-seconds="60"
             derivative-coefficients="4096" default-interpolation="AfiPiecewise" smoothing-window="5"
             smoothing-degree="2" derivation-order="1" derivation-extra-samples="2"

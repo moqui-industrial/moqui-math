@@ -91,6 +91,7 @@ pub struct SupervisorConf {
     pub poll_ms: Duration,
     pub poll_min_ms: Duration,
     pub processes: usize,
+    pub max_memory_mb: u64,
     pub idle: Duration,
 }
 
@@ -118,6 +119,7 @@ impl Client {
         std::fs::create_dir_all(&conf.run_root)
             .map_err(|e| WorkerFailure::Unavailable(text!("run-root ${path}: ${problem}", path = conf.run_root.display(), problem = e)))?;
         let mut child = Command::new(&conf.worker_path)
+            .arg(format!("--max-memory-mb={}", conf.max_memory_mb))
             .current_dir(&conf.run_root)
             .env_clear()
             .stdin(Stdio::piped())
@@ -656,6 +658,7 @@ pub fn supervisor(conf: &MathConf) -> Result<Arc<Supervisor>, Text> {
         poll_ms: Duration::from_millis(conf.worker_poll_ms),
         poll_min_ms: Duration::from_millis(conf.worker_poll_min_ms),
         processes: conf.worker_processes,
+        max_memory_mb: conf.worker_max_memory_mb,
         idle: Duration::from_secs(conf.worker_idle_seconds),
     };
     let mut all = SUPERVISORS.lock().map_err(|e| Text::from(e.to_string()))?;

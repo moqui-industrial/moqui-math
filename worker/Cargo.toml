@@ -31,5 +31,10 @@ ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "
 highs = { version = "=2.4.0", optional = true }
 russcip = { version = "=0.11.0", default-features = false, features = ["bindgen"], optional = true }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# the limits the worker puts on itself (docs/Worker.md, "What the worker may do")
+landlock = "0.4.8"
+rustix = { version = "1.1", features = ["event", "process"] }
+
 [dev-dependencies]
 math-lang = { path = "../crates/math-lang" }

@@ -146,6 +146,7 @@ against its float64 golden; the other operations of the decoders with settings f
 PyTorch's float32). A test checks that every parameter of the seed is read by the engines that run its operation.
 
 Operations:
+`TtLossMse`, `TtLossL1`, `TtLossBceWithLogits`, `TtLossCrossEntropy`, `TtDropout`, 
 `TtTensorReal`, `TtTensorImag`, `TtTensorArg`, `TtTensorConj`, `TtMatrixAdjoint`,
 `TtFourier`, `TtInverseFourier`, `TtRealFourier`, `TtInverseRealFourier`, `TtFrequencies`, `TtTaper`, `TtPowerSpectrum`, `TtConvolution`, `TtAutocorrelation`,
 `TtWeightedMean`, `TtWeightedVar`, `TtTensorQuantile`, `TtTensorMoment`, `TtCovariance`, `TtCorrelation`, `TtHistogram`, `TtTensorWindows`,
@@ -247,6 +248,7 @@ Hessian gives; Newton on e^, log and √; Gauss–Newton against numpy's least s
 exact data; particle swarm on Rastrigin's global minimum, the same point on a second run; Brent's ln 2).
 
 Operations:
+`TtLossMse`, `TtLossL1`, `TtLossBceWithLogits`, `TtLossCrossEntropy`, 
 `TtWeightedMean`, `TtWeightedVar`, `TtTensorQuantile`, `TtTensorMoment`, `TtCovariance`, `TtCorrelation`, `TtHistogram`, `TtTensorWindows`, `TtConvolution`, `TtAutocorrelation`,
 `TtProbabilityDensity`, `TtCumulativeProbability`, `TtInverseProbability`, `TtRandom`,
 `TtMinimize`, `TtMaximize`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`,
@@ -316,6 +318,7 @@ central difference of its closed form with each method; an event stopping at ln 
 against their closed forms with each method, beside a sensitivity, and cut at an event).
 
 Operations:
+`TtLossMse`, `TtLossL1`, `TtLossBceWithLogits`, `TtLossCrossEntropy`, 
 `TtWeightedMean`, `TtWeightedVar`, `TtTensorQuantile`, `TtTensorMoment`, `TtCovariance`, `TtCorrelation`, `TtHistogram`, `TtTensorWindows`, `TtConvolution`, `TtAutocorrelation`,
 `TtProbabilityDensity`, `TtCumulativeProbability`, `TtInverseProbability`, `TtRandom`,
 `TtFunctionValue`, `TtDerivative`, `TtGradient`, `TtJacobian`, `TtHessian`, `TtJvp`, `TtVjp`, `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtEquality`, `TtTimeDerivative`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`,
@@ -360,7 +363,8 @@ PyTorch that of AdamW is 0.01), `EngineBeta1`, `EngineBeta2`, `EngineEps`, `Engi
 `EngineSeed` (42). Against PyTorch 2.15.0 on the same data, starts and seeds, coefficients and losses agree within 1e-10
 (`test/fixtures/training`).
 
-Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtFunctionValue`, `TtTensorPow`,
+Operations: `TtLossMse`, `TtLossL1`, `TtLossBceWithLogits`, `TtLossCrossEntropy`, `TtDropout`, 
+`TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtFunctionValue`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`,
 `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtMatrixProduct`,
 `TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`, `TtAffine`, `TtNorm`,

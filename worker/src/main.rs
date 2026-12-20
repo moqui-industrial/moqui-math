@@ -11,6 +11,7 @@ mod scip_engine;
 mod libtorch;
 #[cfg(feature = "ort")]
 mod onnx;
+mod sandbox;
 mod selftest;
 #[cfg(feature = "libtorch")]
 mod training;
@@ -327,7 +328,10 @@ fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs
 
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("--self-test") {
-        let checks = selftest::run();
+        let held = sandbox::enter(None, std::env::args());
+        let mut checks = selftest::run();
+        checks.push(("memory", held.memory));
+        checks.push(("files and network", held.files_and_network.and_then(|_| sandbox::check())));
         let mut failed = false;
         for (library, result) in &checks {
             match result {
@@ -338,11 +342,14 @@ fn main() {
                 }
             }
         }
-        if checks.is_empty() {
-            println!("no native library in this build");
-        }
         std::process::exit(i32::from(failed));
     }
+    // the supervisor starts the worker in the run root
+    let held = sandbox::enter(std::env::current_dir().ok().as_deref(), std::env::args());
+    for problem in [held.files_and_network.err(), held.memory.err()].into_iter().flatten() {
+        eprintln!("moqui-math-worker: {problem}");
+    }
+    sandbox::end_with_the_supervisor();
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
     let mut plans: HashMap<String, ResidentPlan> = HashMap::new();

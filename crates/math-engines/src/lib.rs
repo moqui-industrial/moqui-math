@@ -19,6 +19,7 @@ pub mod gradient;
 #[cfg(feature = "graph")]
 pub mod graph;
 pub mod jet;
+pub mod loss;
 pub mod model;
 #[cfg(feature = "diffsol")]
 pub mod ode_provider;

@@ -3,6 +3,7 @@
 //! `float64`. The operations and their meaning are those of `docs/Providers.md`; where an operation does not fit its
 //! operands, the error is the reference's (`E013`, `E014`), never a LibTorch panic: only fallible calls are used.
 
+use math_engines::loss::{self, Classes, Reduction};
 use math_engines::model::{ModelView, Operand, OperandRef, SymbolKind};
 use math_engines::tensor::{TensorData, broadcast_shape};
 use math_engines::{Inputs, MathError, PlanRequest, Text};
@@ -116,6 +117,12 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorSort",
     "TtTensorTopK",
     "TtTensorLogSoftmax",
+    // the losses and dropout (Language.md 8.4)
+    "TtLossMse",
+    "TtLossL1",
+    "TtLossBceWithLogits",
+    "TtLossCrossEntropy",
+    "TtDropout",
     // phase 3, 2-bis d: shape (Language.md 8.4)
     "TtTensorSqueeze",
     "TtTensorUnsqueeze",
@@ -317,6 +324,8 @@ pub struct TorchEval<'v, 'a> {
     pub arguments: HashMap<String, Tensor>,
     /// The element type of the run (`run_kind`): every value is held in it.
     kind: Kind,
+    /// Whether the walk is a step of a training: only there `Dropout` drops (Language.md 8.14).
+    pub training: bool,
 }
 
 impl<'v, 'a> TorchEval<'v, 'a> {
@@ -326,6 +335,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
             cache: HashMap::new(),
             arguments: HashMap::new(),
             kind,
+            training: false,
         }
     }
 
@@ -1517,6 +1527,98 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                     Ok(out)
                 }
             }
+            "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy" => {
+                let said = self.operand(&need(single, "TotSingle")?)?;
+                let target = self.operand(&need(right, "TotRight")?)?;
+                let text_err = |m: Text| MathError::coded("E014", m, id);
+                let chosen = ops.iter().find_map(|o| match &o.operand {
+                    Operand::Enum(k) => Some(k.as_str()),
+                    _ => None,
+                });
+                let reduction = Reduction::of(chosen)
+                    .ok_or_else(|| shape_err(format!("{} is not a reduction of a loss", chosen.unwrap_or_default())))?;
+                let by = match reduction {
+                    Reduction::Mean => tch::Reduction::Mean,
+                    Reduction::Sum => tch::Reduction::Sum,
+                    Reduction::Each => tch::Reduction::None,
+                };
+                if op != "TtLossCrossEntropy" {
+                    loss::same_shape(&op, &shape(&said), &shape(&target)).map_err(text_err)?;
+                    return match op.as_str() {
+                        "TtLossMse" => said.f_mse_loss(&target, by),
+                        "TtLossL1" => said.f_l1_loss(&target, by),
+                        _ => said.f_binary_cross_entropy_with_logits(&target, None::<&Tensor>, None::<&Tensor>, by),
+                    }
+                    .map_err(lt);
+                }
+                // written with log_softmax: torch's cross_entropy gives no derivative for the weights
+                let classes = Classes::of(&shape(&said)).map_err(text_err)?;
+                let positions = classes.positions(&shape(&said), &shape(&target)).map_err(text_err)?;
+                let smoothing = loss::smoothing(self.setting(&ops, id, &op, "LabelSmoothing")?).map_err(text_err)?;
+                let (axis, count) = (classes.axis as i64, classes.count as i64);
+                // the weights along the axis of the classes
+                let weights = match ops.iter().find(|o| o.role == "TotWeights").cloned() {
+                    Some(w) => {
+                        let w = self.operand(&w)?;
+                        classes.weights(&shape(&w)).map_err(text_err)?;
+                        let mut along = vec![1i64; said.dim()];
+                        along[classes.axis] = count;
+                        Some(w.f_reshape(along.as_slice()).map_err(lt)?)
+                    }
+                    None => None,
+                };
+                let known = match positions {
+                    true => {
+                        let at = from_torch(&target).map_err(lt)?;
+                        let at = at.data.iter().map(|k| Ok(classes.at(Some(*k), id)? as i64));
+                        let at = at.collect::<Result<Vec<i64>, MathError>>()?;
+                        Some(
+                            Tensor::f_from_slice(&at)
+                                .and_then(|t| t.f_reshape(target.size().as_slice()))
+                                .and_then(|t| t.f_unsqueeze(axis))
+                                .map_err(lt)?,
+                        )
+                    }
+                    false => None,
+                };
+                let terms = || -> Result<(Tensor, Option<Tensor>), TchError> {
+                    let logs = said.f_log_softmax(axis, self.kind)?;
+                    let t = match &known {
+                        Some(at) => logs.f_zeros_like()?.f_scatter_value(axis, at, 1.0)?,
+                        None => target,
+                    };
+                    let t = match smoothing == 0.0 {
+                        true => t,
+                        false => t.f_mul_scalar(1.0 - smoothing)?.f_add_scalar(smoothing / count as f64)?,
+                    };
+                    let mut each = t.f_mul(&logs)?;
+                    // the mean over positions counts each with the weight of its class
+                    let mut counted = None;
+                    if let Some(w) = &weights {
+                        each = each.f_mul(w)?;
+                        if let Some(at) = &known {
+                            counted = Some(w.f_expand_as(&said)?.f_gather(axis, at, false)?.f_sum(self.kind)?);
+                        }
+                    }
+                    Ok((each.f_sum_dim_intlist(axis, false, self.kind)?.f_neg()?, counted))
+                };
+                let (each, counted) = terms().map_err(lt)?;
+                match (reduction, counted) {
+                    (Reduction::Each, _) => Ok(each),
+                    (Reduction::Sum, _) => each.f_sum(self.kind).map_err(lt),
+                    (Reduction::Mean, None) => each.f_mean(self.kind).map_err(lt),
+                    (Reduction::Mean, Some(n)) => each.f_sum(self.kind).and_then(|s| s.f_div(&n)).map_err(lt),
+                }
+            }
+            "TtDropout" => {
+                let p = loss::dropped(self.setting(&ops, id, &op, "DropoutProbability")?)
+                    .map_err(|m| MathError::coded("E014", m, id))?;
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                match self.training {
+                    true => x.f_dropout(p, true).map_err(lt),
+                    false => Ok(x),
+                }
+            }
             "TtTensorOuter" => {
                 let a = self.operand(&need(left, "TotLeft")?)?;
                 let b = self.operand(&need(right, "TotRight")?)?;
@@ -2087,6 +2189,31 @@ mod tests {
 model ops ≔ TensorOps solved by Direct
 ";
 
+    const LOSS_OPS: &str = "definition LossOps \"The losses, each with its reductions and targets\" : DeepLearningModel, Inference
+
+  let a, b ∈ ℝ^{3×2},  z ∈ ℝ^{4×3},  q ∈ ℝ^{4×3},  k ∈ ℝ^4,  w ∈ ℝ^3
+  let T ∈ ℝ^{2×3×2},  m ∈ ℝ^{2×2},  s ∈ ℝ
+
+  l₁ ≔ mse_loss(a, b)
+  l₂ ≔ mse_loss(a, b; reduction = \"none\")
+  l₃ ≔ l1_loss(a, b)
+  l₄ ≔ l1_loss(a, b; reduction = \"sum\")
+  l₅ ≔ bce_with_logits(a, b)
+  l₆ ≔ bce_with_logits(a, b; reduction = \"none\")
+  l₇ ≔ cross_entropy(z, k)
+  l₈ ≔ cross_entropy(z, k; weights = w, label_smoothing = 0.3)
+  l₉ ≔ cross_entropy(z, k; weights = w, label_smoothing = 0.3, reduction = \"none\")
+  c₁ ≔ cross_entropy(z, q)
+  c₂ ≔ cross_entropy(z, q; weights = w, label_smoothing = 0.3)
+  c₃ ≔ cross_entropy(z, q; weights = w, reduction = \"sum\")
+  c₄ ≔ cross_entropy(T, m; weights = w)
+  c₅ ≔ cross_entropy(T, m; reduction = \"none\")
+  c₆ ≔ cross_entropy(w, s)
+  d ≔ Dropout(a; p = 0.9)
+
+model losses ≔ LossOps solved by Direct
+";
+
     const INDEXED_OPS: &str =
         "definition IndexedOps \"Sums, dot product, element, attention\" : DeepLearningModel, Inference
 
@@ -2479,6 +2606,20 @@ model functions ≔ FunctionOps solved by Direct
                         &[-1.0, -1.0, 0.3, -0.2, 1.2, 0.5, 0.9, 1.1, -0.6, 0.4, 0.0, 0.0],
                     ),
                 ),
+            ]),
+        ));
+        seen.extend(parity(
+            LOSS_OPS,
+            &inputs(vec![
+                ("a", values(&[3, 2], 60, false)),
+                ("b", values(&[3, 2], 61, true)),
+                ("z", values(&[4, 3], 62, false)),
+                ("q", values(&[4, 3], 63, true)),
+                ("k", fixed(vec![4], &[3.0, 1.0, 1.0, 2.0])),
+                ("w", values(&[3], 64, true)),
+                ("T", values(&[2, 3, 2], 65, false)),
+                ("m", fixed(vec![2, 2], &[1.0, 3.0, 2.0, 2.0])),
+                ("s", fixed(vec![], &[2.0])),
             ]),
         ));
         seen.extend(parity(

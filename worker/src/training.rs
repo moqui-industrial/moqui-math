@@ -138,8 +138,10 @@ fn loss_on(
     kind: Kind,
     objective: (&OperandRef, &str),
     values: HashMap<String, Tensor>,
+    training: bool,
 ) -> Result<Tensor, MathError> {
     let mut ev = TorchEval::new(view, kind);
+    ev.training = training;
     ev.arguments = values;
     let (expression, id) = objective;
     let loss = ev.operand(expression)?;
@@ -304,7 +306,7 @@ pub fn train(
     }
 
     let whole = || values_on(&held, &coefficients, None, None);
-    let loss_of_all = || tch::no_grad(|| number(&loss_on(view, kind, objective, whole()?)?, &id));
+    let loss_of_all = || tch::no_grad(|| number(&loss_on(view, kind, objective, whole()?, false)?, &id));
     let before = loss_of_all()?;
     tch::manual_seed(settings.seed);
     let mut steps = 0usize;
@@ -329,7 +331,7 @@ pub fn train(
             steps += 1;
             let view = rows.as_ref().and_then(|r| views.get(&r.numel())).unwrap_or(view);
             let values = values_on(&held, &coefficients, examples.as_ref(), rows.as_ref())?;
-            let loss = loss_on(view, kind, objective, values)?;
+            let loss = loss_on(view, kind, objective, values, true)?;
             let value = number(&loss, &id)?;
             if !value.is_finite() {
                 return Err(not_finite(&id, steps, epoch));

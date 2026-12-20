@@ -4181,7 +4181,7 @@ impl<'a> Lowerer<'a> {
         let mut unnamed: Vec<&CallArg> = data_args.iter().filter(|a| a.name.is_none()).collect();
         // `cdist(x, y; p = 2)`: its two operands in order, the second TotRight (2-bis e)
         let mut second_operand = None;
-        if matches!(ttype.as_str(), "TtCdist" | "TtConvolution") && unnamed.len() == 2 {
+        if two_operands(&ttype) && unnamed.len() == 2 {
             second_operand = unnamed.pop();
         }
         // `interp(x, y, p)`, `integrate(x, y, a, b)`: the samples and what is asked of them, in order
@@ -4229,7 +4229,7 @@ impl<'a> Lowerer<'a> {
         }
         if let Some(y) = second_operand {
             args.push(("TotRight", Arg::Expr(&y.value)));
-        } else if matches!(ttype.as_str(), "TtCdist" | "TtConvolution") {
+        } else if two_operands(&ttype) {
             self.error(codes::SECOND_DATA_ARGUMENT, text!("`${operation}` takes two operands, as `${operation}(a, b)`", operation = callee));
         }
         args.extend(sample_operands.iter().map(|(role, a)| (*role, Arg::Expr(&a.value))));
@@ -4498,6 +4498,7 @@ impl<'a> Lowerer<'a> {
         let sampled = self.sampling_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
         let statistic = self.statistic_function(callee, &ttype, &input_shape, &args, axis_args.0, self.diags.len() == diagnosed);
         let signal = self.signal_function(callee, &ttype, &input_shape, &args, &values, self.diags.len() == diagnosed);
+        let of_loss = self.loss_function(callee, &ttype, &input_shape, &args, self.diags.len() == diagnosed);
         let of_matrix = match matrix_rule(callee, &ttype, &input_shape) {
             Ok(shape) => shape,
             Err(problem) => {
@@ -4508,7 +4509,7 @@ impl<'a> Lowerer<'a> {
             }
         };
         let (mut v, idx) = self.op(id, parent, &ttype, args);
-        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(of_matrix).or(signal).or(reshaped).or(indexed).or(spatial).or(sampled).or(statistic) {
+        if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(of_matrix).or(of_loss).or(signal).or(reshaped).or(indexed).or(spatial).or(sampled).or(statistic) {
             v.shape = shape;
         }
         (v, idx)
@@ -4800,6 +4801,33 @@ impl<'a> Lowerer<'a> {
     }
 
     /// What a statistic needs (`M024`, `M007`) and the shape of a result that is not a reduction's (Language.md 8.4, M4).
+    /// The result's shape of a loss, its operands checked (Language.md 8.4).
+    fn loss_function(
+        &mut self,
+        callee: &str,
+        ttype: &str,
+        shape: &[Dim],
+        args: &[(&str, Arg<'_>)],
+        check: bool,
+    ) -> Option<Vec<Dim>> {
+        let shape_of = |role: &str| {
+            args.iter().find_map(|(r, a)| match a {
+                Arg::Expr(e) if *r == role => Some(self.shape_of(e)),
+                _ => None,
+            })
+        };
+        let each = args.iter().any(|(_, a)| matches!(a, Arg::Fixed(Val { opd: Opd::Enum(k), .. }) if k == "LrNone"));
+        match loss_rule(callee, ttype, shape, shape_of("TotRight").as_deref(), shape_of("TotWeights").as_deref(), each) {
+            Ok(out) => out,
+            Err(message) => {
+                if check {
+                    self.error(codes::SHAPE_MISMATCH, message);
+                }
+                None
+            }
+        }
+    }
+
     fn statistic_function(
         &mut self,
         callee: &str,
@@ -6668,6 +6696,10 @@ impl<'a> Lowerer<'a> {
                             return out;
                         }
                     }
+                    let each = matches!(role("reduction"), Some(ExprAst::StringLit { value, .. }) if value == "none");
+                    if let Ok(Some(out)) = loss_rule(callee, &info.enum_id, &shape, second.as_deref(), None, each) {
+                        return out;
+                    }
                     let edges = role("edges").map(|e| self.shape_of(e));
                     if let Ok(Some(out)) = statistic_rule(callee, &info.enum_id, &shape, edges.as_deref(), &values) {
                         return out;
@@ -8444,6 +8476,68 @@ fn statistic_rule(
     }
 }
 
+/// The operations whose two operands stand in order before `;`, the second `TotRight`.
+fn two_operands(ttype: &str) -> bool {
+    matches!(
+        ttype,
+        "TtCdist" | "TtConvolution" | "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy"
+    )
+}
+
+/// The result's shape of a loss (Language.md 8.4): a number, or with `each` one term for each element or example. What
+/// does not fit is a message.
+fn loss_rule(
+    callee: &str,
+    ttype: &str,
+    said: &[Dim],
+    target: Option<&[Dim]>,
+    weights: Option<&[Dim]>,
+    each: bool,
+) -> Result<Option<Vec<Dim>>, Text> {
+    let fits = |a: &[Dim], b: &[Dim]| {
+        a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.size() < 0 || b.size() < 0 || a.size() == b.size())
+    };
+    let shown = |s: &[Dim]| format!("({})", s.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
+    let terms = match ttype {
+        "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" => {
+            if let Some(y) = target.filter(|y| !fits(said, y)) {
+                return Err(text!(
+                    "`${operation}`: shapes ${a} and ${b} are not the same: one target for each value",
+                    operation = callee,
+                    a = shown(said),
+                    b = shown(y)
+                ));
+            }
+            said.to_vec()
+        }
+        "TtLossCrossEntropy" => {
+            if said.is_empty() {
+                return Err(text!("`cross_entropy` takes the score of each class: an operand without axes has none"));
+            }
+            let mut rest = said.to_vec();
+            let classes = rest.remove(usize::from(said.len() > 1));
+            if let Some(y) = target.filter(|y| !fits(&rest, y) && !fits(said, y)) {
+                return Err(text!(
+                    "`cross_entropy`: a target of shape ${target} for scores of shape ${scores}: it has the shape ${rest}, the position of each class, or that of the scores, their probabilities",
+                    target = shown(y),
+                    scores = shown(said),
+                    rest = shown(&rest)
+                ));
+            }
+            if let Some(w) = weights.filter(|w| !fits(w, std::slice::from_ref(&classes))) {
+                return Err(text!(
+                    "`cross_entropy`: weights of shape ${weights} for ${count} classes: one for each class",
+                    weights = shown(w),
+                    count = classes.label()
+                ));
+            }
+            rest
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(if each { terms } else { Vec::new() }))
+}
+
 /// The functions of `sampling_rule` whose result has not the shape of their first operand.
 const SHAPED_BY_SAMPLING: &[&str] = &[
     "TtUpsample",
@@ -8875,9 +8969,14 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     ("TtTaper", "window", WINDOWS),
     ("TtPowerSpectrum", "window", WINDOWS),
     ("TtConvolution", "mode", &[("full", "CmFull"), ("same", "CmSame"), ("valid", "CmValid")]),
+    ("TtLossMse", "reduction", LOSS_REDUCTIONS),
+    ("TtLossL1", "reduction", LOSS_REDUCTIONS),
+    ("TtLossBceWithLogits", "reduction", LOSS_REDUCTIONS),
+    ("TtLossCrossEntropy", "reduction", LOSS_REDUCTIONS),
     ("TtEmbeddingBag", "mode", &[("sum", "EbmSum"), ("mean", "EbmMean"), ("max", "EbmMax")]),
 ];
 
+const LOSS_REDUCTIONS: &[(&str, &str)] = &[("mean", "LrMean"), ("sum", "LrSum"), ("none", "LrNone")];
 const FOURIER_NORMS: &[(&str, &str)] = &[("backward", "FnBackward"), ("forward", "FnForward"), ("ortho", "FnOrtho")];
 const WINDOWS: &[(&str, &str)] =
     &[("boxcar", "WkBoxcar"), ("hann", "WkHann"), ("hamming", "WkHamming"), ("blackman", "WkBlackman")];

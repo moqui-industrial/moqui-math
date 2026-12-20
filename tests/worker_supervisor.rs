@@ -55,6 +55,7 @@ fn supervisor(name: &str, worker: PathBuf, processes: usize, idle: Duration) -> 
         poll_ms: Duration::from_millis(1000),
         poll_min_ms: Duration::from_millis(10),
         processes,
+        max_memory_mb: 0,
         idle,
     })
 }
@@ -355,4 +356,67 @@ fn the_worker_in_its_container_answers_through_the_launcher() {
     for (got, expected) in c.data.iter().zip(product(A1)) {
         assert!((got - expected).abs() < 1e-9, "{:?} against {:?}", c.data, product(A1));
     }
+}
+
+/// The containers of the worker's image that run.
+fn containers() -> std::collections::BTreeSet<String> {
+    let out = std::process::Command::new("podman")
+        .args(["ps", "-q", "--filter", "ancestor=localhost/moqui-math-worker:native"])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout).lines().map(str::to_string).collect()
+}
+
+/// A training past its time: the launcher is killed, and the container that computes goes with it.
+#[test]
+#[ignore = "needs podman and the image localhost/moqui-math-worker:native (podman/build-worker.sh)"]
+fn a_run_past_its_time_leaves_no_container_that_computes() {
+    let before = containers();
+    let sup = supervisor(
+        "late",
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("podman/moqui-math-worker"),
+        1,
+        Duration::from_secs(60),
+    );
+    sup.engines().unwrap();
+    let vocab = SeedVocabulary::load_from_component_dir(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let src = "definition Long : DeepLearningModel, Training\n  let y ∈ ℝ^2\n  min_{w ∈ ℝ^2} mse_loss(w, y)\n\
+               model long ≔ Long solved by LibTorchTraining with EngineEpochs = 1000000000\n";
+    let t = translate(src, "t.math", &vocab, &Options::default()).unwrap_or_else(|d| panic!("{d:?}"));
+    let ir = MathIr::from_seed_xml(&t.xml).unwrap();
+    let mut given = Inputs::default();
+    given.tensors.insert("y".into(), TensorData::new(vec![2], vec![1.0, 2.0]).unwrap());
+    let run_dir = std::env::temp_dir()
+        .join(format!("moqui-math-sup-{}-late", std::process::id()))
+        .join("run-1");
+    std::fs::create_dir_all(&run_dir).unwrap();
+    let (defaults, choices) = (vocab.parameter_defaults(), vocab.parameter_choices());
+    let job = Job {
+        plan_id: "long@1".into(),
+        engine: "MmsmLibTorch".into(),
+        model_id: Some("long".into()),
+        ir: &ir,
+        inputs: &given,
+        outputs: &["w".to_string()],
+        defaults: &defaults,
+        choices: &choices,
+        run_dir: &run_dir,
+        weights: &|| Ok(HashMap::new()),
+        contents: &[],
+    };
+    let e = sup.run(&job, Duration::from_secs(3)).unwrap_err();
+    assert!(matches!(e, WorkerFailure::Timeout(_)), "{e:?}");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut left: Vec<String>;
+    loop {
+        left = containers().difference(&before).cloned().collect();
+        if left.is_empty() || Instant::now() > deadline {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    for id in &left {
+        let _ = std::process::Command::new("podman").args(["kill", id]).output();
+    }
+    assert!(left.is_empty(), "still computing after the run was given up: {left:?}");
 }

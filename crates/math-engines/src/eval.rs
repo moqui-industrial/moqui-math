@@ -5,6 +5,7 @@
 
 use crate::gradient::backward_walks;
 use crate::jet::{self, Jet};
+use crate::loss::{self, Reduction};
 use crate::model::{ModelView, Operand, OperandRef};
 use crate::quadrature::{self, Tolerance};
 use crate::sampled::{Interpolation, Local, Sampled};
@@ -1063,7 +1064,7 @@ fn boolean<T: Elem>(b: bool) -> T {
 }
 
 /// The value at the point: a boolean is decided by values, never by a polynomial of the unknowns.
-fn point<T: Elem>(x: &T) -> Result<f64, Text> {
+pub(crate) fn point<T: Elem>(x: &T) -> Result<f64, Text> {
     decided(x.primal())
 }
 
@@ -1741,7 +1742,7 @@ fn pick<T: Elem>(l: &[T], max: bool) -> Result<T, Text> {
 }
 
 /// xᵢ − ln Σⱼ e^{xⱼ}, shifted by the largest value for the exponentials.
-fn log_softmax<T: Elem>(l: &[T]) -> Result<Vec<T>, Text> {
+pub(crate) fn log_softmax<T: Elem>(l: &[T]) -> Result<Vec<T>, Text> {
     let values = l.iter().map(point).collect::<Result<Vec<f64>, Text>>()?;
     let top = T::constant(values.iter().copied().fold(f64::NEG_INFINITY, f64::max));
     let exps = l.iter().map(|x| x.sub(&top)?.apply(Func::Exp));
@@ -1892,6 +1893,12 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorSort",
     "TtTensorTopK",
     "TtTensorLogSoftmax",
+    // the losses and dropout (Language.md 8.4)
+    "TtLossMse",
+    "TtLossL1",
+    "TtLossBceWithLogits",
+    "TtLossCrossEntropy",
+    "TtDropout",
     "TtTensorMax",
     "TtTensorMin",
     "TtMatrixTranspose",
@@ -4447,6 +4454,31 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 } else {
                     out
                 })
+            }
+            "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy" => {
+                let said = self.operand(&need(single, "TotSingle")?)?;
+                let target = self.operand(&need(right, "TotRight")?)?;
+                let chosen = ops.iter().find_map(|o| match &o.operand {
+                    Operand::Enum(k) => Some(k.as_str()),
+                    _ => None,
+                });
+                let reduction = Reduction::of(chosen).ok_or_else(|| {
+                    shape(text!("${reduction} is not a reduction of a loss", reduction = chosen.unwrap_or_default()))
+                })?;
+                if ttype != "TtLossCrossEntropy" {
+                    return loss::each(&ttype, &said, &target, reduction).map_err(shape);
+                }
+                let weights = match ops.iter().find(|o| o.role == "TotWeights").cloned() {
+                    Some(w) => Some(self.operand(&w)?),
+                    None => None,
+                };
+                let smoothing = loss::smoothing(self.setting(&ops, "LabelSmoothing", &ttype, id)?).map_err(shape)?;
+                loss::cross_entropy(id, &said, &target, weights.as_ref(), smoothing, reduction)
+            }
+            // only a training drops (Language.md 8.14)
+            "TtDropout" => {
+                loss::dropped(self.setting(&ops, "DropoutProbability", &ttype, id)?).map_err(shape)?;
+                self.operand(&need(single, "TotSingle")?)
             }
             "TtTensorOuter" => {
                 let a = self.operand(&need(left, "TotLeft")?)?;

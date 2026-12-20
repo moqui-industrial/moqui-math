@@ -32,6 +32,27 @@ transformation it is about. OpenCV and OpenFOAM were taken out on 2026-12-12 (`d
   (`E013`), and the worker a file of complex numbers (`BAD_INPUT`). An engine that takes them needs another protocol, with the
   element type of each array.
 
+## What the worker may do
+
+Native libraries compute in the worker on data that others wrote. Before it reads a request the process gives up what it does not need
+(`worker/src/sandbox.rs`), in a container and on the host alike:
+
+- **Files** (Landlock, Linux 5.13). It reads the libraries, its own `/proc/self` and what describes the processors and the memory. In the run
+  root, the directory the supervisor starts it in, it reads, creates and writes files. Every other file is closed, also when a
+  request names it, and no program can be started.
+- **Network** (Landlock, Linux 6.7). No TCP connection, in or out. UDP is not covered: in the container there is no network at all.
+- **Memory.** `moqui-math@worker-max-memory-mb` is the most the process may write (`RLIMIT_DATA`), the memory of the machine when it is 0, the
+  default. The supervisor gives it as `--max-memory-mb=<n>`. An allocation past it fails: LibTorch answers with an error, and
+  a library that cannot go on ends the process, which is a failed run and not a machine without memory.
+- **No core file**: it would hold the data of the runs.
+
+The process ends when its standard input is closed, two seconds later when it is computing: a run past `max-run-seconds`, or a server that
+died, leaves no container that computes for nobody.
+
+A kernel that does not know Landlock, or another system, leaves files and network open: the worker says so once on its standard error and
+goes on. `--self-test` tries a file and a connection and fails when they are not refused. A worker on the host has the rights of the
+server's user in everything else: the container stays the recommended way.
+
 ## Resident plans (T7.3)
 
 A compiled plan stays in the worker process with its data files (Language.md 8.6) already read, so that the next run

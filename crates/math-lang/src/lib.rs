@@ -421,6 +421,30 @@ mod tests {
         }
     }
 
+    /// The operands of a loss, their shapes and its reduction (Language.md 8.4).
+    #[test]
+    fn a_loss_compares_two_operands_of_its_shapes() {
+        let vocab = SeedVocabulary::load_from_component_dir(&component_dir()).unwrap();
+        let xml = |s: &str| translate(s, "loss.math", &vocab, &Options::default()).map(|t| t.xml);
+        let got = |body: &str| xml(&format!("definition D : LinearAlgebra, Analysis\n  let N, C be sets\n  let a ∈ ℝ^{{4×1}},  b ∈ ℝ^4,  z ∈ ℝ^{{4×3}},  w ∈ ℝ^2\n  let s ∈ ℝ^{{N×C}},  k ∈ ℝ^N\n  {body}\n"));
+        let ok = got("l ≔ cross_entropy(s, k; reduction = \"sum\")").unwrap();
+        assert!(ok.contains("transformationTypeEnumId=\"TtLossCrossEntropy\"") && ok.contains("\"LrSum\""), "{ok}");
+        // each term, one for each example: it adds to a vector over them
+        got("l ≔ cross_entropy(s, k; reduction = \"none\") + k").unwrap();
+        got("l ≔ cross_entropy(z, b) + mse_loss(b, b) + l1_loss(z, z)").unwrap();
+        for (body, code, what) in [
+            ("l ≔ mse_loss(a, b)", "M004", "shapes (4, 1) and (4) are not the same"),
+            ("l ≔ cross_entropy(z, w)", "M004", "a target of shape (2) for scores of shape (4, 3)"),
+            ("l ≔ cross_entropy(z, b; weights = w)", "M004", "weights of shape (2) for 3 classes"),
+            ("l ≔ mse_loss(b)", "M024", "takes two operands"),
+            ("l ≔ mse_loss(b, b; reduction = \"max\")", "M006", "\"mean\", \"sum\" or \"none\""),
+            ("l ≔ mse_loss(b, b; label_smoothing = 0.1)", "M006", "label_smoothing"),
+        ] {
+            let d = got(body).unwrap_err();
+            assert!(d.iter().any(|d| d.code == code && d.message.to_string().contains(what)), "{body}: {d:?}");
+        }
+    }
+
     /// A training (Language.md 8.14): the set of the examples is a link of the model, a start by name is the symbol of its
     /// component, the optimizer a setting; and what `over` refuses.
     #[test]

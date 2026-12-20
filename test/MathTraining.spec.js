@@ -127,3 +127,31 @@ feature("a training whose loss grows without end fails with its code and gives n
         results == 0
     }
 })
+
+feature("a training with dropout and the positions of the classes is PyTorch's, and the stored loss keeps its reduction", {
+    when() {
+        login("john.doe")
+        requireLibTorch()
+        call(S + "load#Math", { location: HOME + ".math", persist: true, replace: true })
+        const { X, y, U0, V0, expected } = ORACLE.dropped
+        const r = call(S + "run#MathModel", { mathModelId: "dropped", outputs: ["U", "u", "V", "v"],
+            inputs: { N: ROWS, B, H: named("h", 5), C: named("c", 3), X, y, "U₀": U0, "V₀": V0 } })
+        const each = call(S + "run#MathModel", { persist: true, replace: true, outputs: ["l"], text:
+            "definition EachLoss : LinearAlgebra, Analysis\n  let a, b ∈ ℝ^3\n  l ≔ mse_loss(a, b; reduction = \"none\")\nmodel each_loss ≔ EachLoss\n",
+            inputs: { a: [1, 2, 3], b: [1, 0, 6] } }).results.l
+        const bad = failure(() => call(S + "run#MathModel", { mathModelId: "dropped",
+            inputs: { N: ROWS, B, H: named("h", 5), C: named("c", 3), X, y: y.map((k) => k - 1), "U₀": U0, "V₀": V0 } }))
+        return {
+            r, expected, each, bad,
+            reduction: ec.entity.find("moqui.math.TransformationOperand").condition("transformationId", "EachLoss_l")
+                .condition("operandTypeEnumId", "TotEnumValue").list().length
+        }
+    },
+    then({ r, expected, each, bad, reduction }) {
+        ["U", "u", "V", "v", "objective"].every((k) => apart(r.results[k], expected[k]) < 1e-10)
+        apart(each, [0, 4, 9]) == 0
+        reduction == 1
+        bad.includes("E019")
+        bad.includes("from 1 to 3")
+    }
+})

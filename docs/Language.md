@@ -619,6 +619,35 @@ attributes, and comments, do not count).
     there (derivative 0); `any` has none (a boolean).
   - The reference executor, argmin, diffsol and LibTorch run them; Clarabel takes only `sum` (a linear map);
     Pumpkin takes `sum`, `max` and `min` (with `dim` and `keepdim` too, 2-ter f); the others refuse them (`E013`).
+- **Losses and dropout.** A loss compares what a model says with what it should say. Its two operands stand in order before
+  `;`, as in torch: what the model says, `TotSingle`, and the target, `TotRight`:
+
+  | Written | Record (parameters) | Each term |
+  |---|---|---|
+  | `mse_loss(ŷ, y)`, `MSE(ŷ, y)` | `TtLossMse` | (ŷᵢ − yᵢ)² |
+  | `l1_loss(ŷ, y)`, `MAE(ŷ, y)` | `TtLossL1` | \|ŷᵢ − yᵢ\| |
+  | `cross_entropy(z, y; weights = w, label_smoothing = ε)` | `TtLossCrossEntropy` (`TotWeights`; `LabelSmoothing` 0) | −Σ_c w_c t_c ln softmax(z)_c, one for each example; z are the scores, not the probabilities |
+  | `binary_cross_entropy_with_logits(z, y)`, `bce_with_logits(z, y)` | `TtLossBceWithLogits` | ln(1 + e^{zᵢ}) − yᵢ zᵢ: −ln of the probability σ(zᵢ) gives to yᵢ |
+  | `Dropout(x; p = 0.5)` | `TtDropout` (`DropoutProbability` 0.5) | in a training each element is 0 with probability p, else xᵢ / (1 − p); in every other run x itself |
+
+  - `reduction` (`TotEnumValue` of `LossReduction`) says what is given of the terms: `"mean"`, also when it is left out, `"sum"`,
+    or `"none"`, all of them.
+  - The two operands of `mse_loss`, `l1_loss` and `binary_cross_entropy_with_logits` have the same shape (`M004`, or `E014` where it is known
+    only at the run): torch would stretch `N × 1` against `N` to `N × N`, and the loss would be of pairs that do not exist. The target of
+    the last one is a probability, 0 or 1 for a class that is known; it is not checked, as in torch.
+  - The classes of `cross_entropy` are the second axis of `z ∈ ℝ^{N×C}` or `ℝ^{N×C×…}`, as in torch, and the only one of a vector.
+    The target has one of two forms, told apart by its shape. Without the axis of the classes (`y ∈ ℝ^N`) it holds the position of the class,
+    from 1 to C as every index of the text (D12) and as `argmax(z; dim = 2)` gives it: torch counts them from 0. Then t is 1 in that class.
+    A value that is not such a position is `E019`. With the shape of `z` it holds the probability of every class, t = y.
+  - `label_smoothing = ε`, from 0 to 1, takes (1 − ε) t + ε / C in the place of t. `weights = w` has one value for each class. With positions the
+    mean is then over Σ w_{y_n}, as torch; with probabilities it is over the number of examples, as torch.
+  - `cross_entropy` and `binary_cross_entropy_with_logits` read scores because ln σ(z) and ln softmax(z) keep their digits where the probability is 0 or 1 to the last one.
+  - The target and the weights of a loss are data or computed; a derivative goes through the target too when it depends on the
+    unknowns, but not through a position, nor through the weights where a position picks them. The derivative of `l1_loss` where the two are equal is 0.
+  - `Dropout` draws from `EngineSeed` at each step of a training (8.14), with the generator of LibTorch; the loss before and after and the outputs
+    are those of the model without it, as after torch's `model.eval()`. p is from 0 to 1.
+  - The reference executor, argmin, diffsol and LibTorch run the losses; the others refuse them (`E013`). The reference executor and
+    LibTorch run `Dropout`; argmin and diffsol refuse it (`E013`): they have no steps to draw for, and would leave it out in silence.
 - **Statistics** (M4). Functions of one operand, `TotSingle`, on a set of observations:
 
   | Written | Record (operands, parameters) | Result |
@@ -1611,7 +1640,7 @@ definition Net "Two layers and the probability of a class" : DeepLearningModel, 
   let X ∈ ℝ^{N×B},  Y ∈ ℝ^{N×C}                     % Y is 1 in the class of the row, 0 elsewhere
   let U₀ ∈ ℝ^{B×H},  V₀ ∈ ℝ^{H×C}
   score ≔ ReLU(X U + u) V + v
-  min_{U ∈ ℝ^{B×H}, u ∈ ℝ^H, V ∈ ℝ^{H×C}, v ∈ ℝ^C}  −mean(sum(Y ⊙ log_softmax(score; dim = 2); dim = 2))
+  min_{U ∈ ℝ^{B×H}, u ∈ ℝ^H, V ∈ ℝ^{H×C}, v ∈ ℝ^C}  cross_entropy(score, Y)
 
 model net ≔ Net solved by LibTorchTraining over N with EngineLearningRate = 0.01, EngineEpochs = 50, EngineBatchSize = 32
   starting from U = U₀, V = V₀
@@ -1626,6 +1655,10 @@ model net ≔ Net solved by LibTorchTraining over N with EngineLearningRate = 0.
   as 11.8 does. An element at a fixed member of `N` is `E005`.
 - **Their order.** Each epoch takes the members in a new order, drawn by LibTorch from `EngineSeed`, the one
   `torch.manual_seed(seed)` and one `torch.randperm` an epoch give. `LibTorchShuffle = 0` keeps the order of the data.
+- **The loss** is a function of 8.4 (`mse_loss`, `l1_loss`, `cross_entropy`, `binary_cross_entropy_with_logits`) or any formula: a
+  penalty of the coefficients, `cross_entropy(score, Y) + λ sum(U ⊙ U)`, is written as it reads.
+- **Dropout.** `score ≔ Dropout(ReLU(X U + u); p = 0.2) V + v` drops elements at each step. The draws follow those of the order of the examples in the
+  generator of `EngineSeed`, in the order in which the model is computed. A name that is read twice (`h ≔ Dropout(…)`) is drawn once a step.
 - **The optimizer** is `LibTorchOptimizer`: `Adam` (the default), `AdamW` or `Sgd`, those of LibTorch. They read
   `EngineLearningRate` and `EngineWeightDecay`; Adam and AdamW `EngineBeta1`, `EngineBeta2`, `EngineEps`; Sgd
   `LibTorchMomentum`.
@@ -1690,7 +1723,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E016` | A `mathModelId` or `transformationId` that is not in the database | `E016 mathModelId no_such_model not found` |
 | `E017` | A role repeated, or a role the operation's type does not have | `E017 Transformation MatrixAlgebra_C (TtMatrixProduct): role TotLeft repeated` |
 | `E018` | A record computed by more than one transformation (`resultParameterId`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`): which one gives its value is not said | `E018 Parameter Plan_total is computed by 2 transformations: Plan_a, Plan_b` |
-| `E019` | An id of `W[ids]` (`TtEmbedding`) that is not a whole number in `[0, rows of W)` | `E019 Transformation NanoGpt_h_0_Op_0 (TtEmbedding): id 24 is not a row of W_te (0 to 23)` |
+| `E019` | An id of `W[ids]` (`TtEmbedding`) that is not a whole number in `[0, rows of W)`; a target of `cross_entropy` that is not the position of a class, from 1 | `E019 Transformation NanoGpt_h_0_Op_0 (TtEmbedding): id 24 is not a row of W_te (0 to 23)` |
 | `E020` | A data file of `where in "dir" verified by "manifest"` that cannot be trusted: outside `data-root`, missing, not in its manifest, whose sha256 is not the manifest's or the record's `arrayChecksum`, not a `.npy` or `.safetensors` that can be read, or a `.safetensors` without the tensor named; an ONNX graph of a function (`implemented by "m.onnx" (Onnx)`) outside `data-root`, missing, whose sha256 is not its `contentHash`, or that ONNX Runtime does not load | `E020 nanogpt_W_te: models/decoders/gpt_small/wte.npy has sha256 9f2c…, its manifest models/decoders/gpt_small/config.json says b0cf…` |
 | `E021` | A data file whose element type is not of its object's kind, is narrower than its `Tensor`'s `dataTypeEnumId`, or is one the server does not read; a complex value given to a symbol of ℝ | `E021 nanogpt_ids: models/decoders/gpt_small/input_ids.npy holds float64, ids is int64` |
 | `E022` | A setting of the model (a `Parameter` with `mathModelId` of a `ParameterDef` of class `PcEngine<E>`) for another engine than the one chosen for the run | `E022 planner.ArgminMaxIters: ArgminMaxIters is a setting of MmsmArgmin, the model runs on MmsmClarabel` |
@@ -1741,6 +1774,9 @@ operation not in the table is checked by its engine only.
 | `TtUnfold`, `TtFold`, `TtPdist` | `TotSingle` | `TotParameter` |
 | `TtEmbeddingBag` | `TotSingle`, `TotKernel` | `TotPerSampleWeights`, `TotEnumValue` |
 | `TtCdist` | `TotSingle`, `TotRight` | `TotParameter` |
+| `TtLossMse`, `TtLossL1`, `TtLossBceWithLogits` | `TotSingle`, `TotRight` | `TotEnumValue` |
+| `TtLossCrossEntropy` | `TotSingle`, `TotRight` | `TotWeights`, `TotEnumValue`, `TotParameter` |
+| `TtDropout` | `TotSingle` | `TotParameter` |
 | `TtSampledValue` | `TotSingle`, `TotRight`, `TotGrid` | `TotEnumValue`, `TotParameter` |
 | `TtSampledIntegral` | `TotSingle`, `TotRight` | `TotLowerLimit` and `TotUpperLimit` together, `TotEnumValue` |
 | `TtSampledDerivative`, `TtSampledSmooth` | `TotSingle`, `TotRight` | `TotParameter` |

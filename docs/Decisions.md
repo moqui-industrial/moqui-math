@@ -238,6 +238,13 @@ of this component was confirmed:
 - **G6. LibTorch stays in this component's worker**, apart from `mr-gpl-helper`. That repository holds what must be GPL; LibTorch
   is BSD, ONNX Runtime and HiGHS are MIT, SCIP is Apache with Ipopt (EPL) and MUMPS (CeCILL-C): none of them asks for it. The two have
   the same shape: a process of its own, JSON lines on stdin and stdout, files under one directory, the versions in the hello.
+  From it comes the idea of a process that limits itself (Landlock, a limit of memory); the code is written here, since that
+  repository is GPL and this one is not.
+- **G7. The losses are torch's, the positions are the language's.** Names, reductions and the two means of
+  `cross_entropy` are those of torch, so that a training gives the same numbers. Two things differ on purpose: the classes count
+  from 1 as every position of the text (D12), and operands of different shapes are refused where torch stretches them.
+  `Dropout` is an operation of the model, not a mode of the run: only `LibTorchTraining` draws, and an engine that has no steps
+  refuses it.
 
 ## Language Design Decisions (12 Points)
 

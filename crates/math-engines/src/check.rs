@@ -125,6 +125,9 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtTensorMax" | "TtTensorMin" | "TtTensorMean" | "TtTensorProd" | "TtTensorVar" | "TtTensorArgMax"
         | "TtTensorArgMin" | "TtTensorAny" | "TtTensorCumSum" | "TtTensorSort" | "TtTensorTopK"
         | "TtTensorLogSoftmax" => (&[SINGLE], &[PARAMETER]),
+        "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" => (&[SINGLE, RIGHT], &[ENUM_VALUE]),
+        "TtLossCrossEntropy" => (&[SINGLE, RIGHT], &[WEIGHTS, ENUM_VALUE, PARAMETER]),
+        "TtDropout" => (&[SINGLE], &[PARAMETER]),
         // M4: statistics (Language.md 8.4)
         "TtWeightedMean" | "TtWeightedVar" => (&[SINGLE, WEIGHTS], &[PARAMETER]),
         "TtTensorQuantile" => (&[SINGLE], &[WEIGHTS, ENUM_VALUE, PARAMETER]),

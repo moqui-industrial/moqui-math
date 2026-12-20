@@ -151,6 +151,8 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtTensorClamp" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Hard tanh parameters" enumId="PcHardTanh" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorHardTanh" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Cross entropy parameters" enumId="PcLossCrossEntropy" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtLossCrossEntropy" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Softmax family parameters" enumId="PcSoftmax" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="Softmax parameters" enumId="PcTensorSoftmax" parentEnumId="PcSoftmax"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorSoftmax" relatedEnumTypeId="TransformationType"/>
@@ -392,6 +394,10 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="eps" parameterName="ε (numerical stability)"
         defaultValue="1e-6" minValue="0"
         description="Added to the mean square before the square root. transformers LlamaRMSNorm(eps=1e-6); torch.nn.RMSNorm(eps=None) uses the machine epsilon of the dtype instead. Zhang &amp; Sennrich 2019, Root Mean Square Layer Normalization."/>
+    <moqui.math.ParameterDef parameterDefId="LabelSmoothing" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcLossCrossEntropy"
+        purposeEnumId="PpMlHyperparameter" parameterCode="label_smoothing" parameterName="Label smoothing (ε)"
+        defaultValue="0" minValue="0" maxValue="1"
+        description="(1 - ε) t + ε / C in the place of the target t, with C classes. torch.nn.CrossEntropyLoss(label_smoothing=0.0); Szegedy et al. 2016."/>
     <moqui.math.ParameterDef parameterDefId="DropoutProbability" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcDropout"
         purposeEnumId="PpMlHyperparameter" parameterCode="p" parameterName="Drop probability"
         defaultValue="0.5" minValue="0" maxValue="1"
@@ -1226,6 +1232,10 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="CmFull" enumCode="full" enumTypeId="ConvolutionMode" description="All, N + M - 1"/>
     <moqui.basic.Enumeration enumId="CmSame" enumCode="same" enumTypeId="ConvolutionMode" description="The central ones, as many as the longer"/>
     <moqui.basic.Enumeration enumId="CmValid" enumCode="valid" enumTypeId="ConvolutionMode" description="Those where the shorter lies in the longer"/>
+    <moqui.basic.EnumerationType enumTypeId="LossReduction" description="What a loss gives of its terms"/>
+    <moqui.basic.Enumeration enumId="LrMean" enumCode="mean" enumTypeId="LossReduction" description="Their mean"/>
+    <moqui.basic.Enumeration enumId="LrSum" enumCode="sum" enumTypeId="LossReduction" description="Their sum"/>
+    <moqui.basic.Enumeration enumId="LrNone" enumCode="none" enumTypeId="LossReduction" description="Each term"/>
     <moqui.basic.EnumerationType enumTypeId="QuantileMethod" description="Convention of a quantile"/>
     <moqui.basic.Enumeration enumId="QmLinear" enumCode="linear" enumTypeId="QuantileMethod" description="Position (N - 1) p, on a straight line"/>
     <moqui.basic.Enumeration enumId="QmHazen" enumCode="hazen" enumTypeId="QuantileMethod" description="Position N p - 1/2, on a straight line"/>

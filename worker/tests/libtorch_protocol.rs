@@ -143,7 +143,7 @@ fn hello_offers_libtorch_with_its_operations() {
         } => {
             assert!(engines.iter().any(|e| e == "MmsmLibTorch"), "{engines:?}");
             let ops = &capabilities["MmsmLibTorch"];
-            assert_eq!(ops.len(), 149, "{ops:?}");
+            assert_eq!(ops.len(), 154, "{ops:?}");
             assert!(ops.iter().any(|o| o == "TtAffine") && ops.iter().any(|o| o == "TtMultiHeadAttention"));
         }
         other => panic!("{other:?}"),
@@ -447,6 +447,25 @@ fn the_start_and_the_order_of_a_training() {
     let drawn = drawn.replace("let N, B, H, C be sets", "let N, B be sets\n  let H = {h1, h2, h3, h4, h5},  C = {c1, c2, c3}");
     let (got, ..) = trained("drawn", &drawn, "net", &without, &["U"]).unwrap();
     assert!(got["objective"].data[0] < 1.0 && got["U"] != first.0["U"], "{:?}", got["objective"]);
+}
+
+/// Dropout draws as torch draws it, only in the steps; the loss before and after and the outputs are without it.
+#[test]
+fn dropout_is_that_of_pytorch() {
+    let oracle = trainings();
+    let (src, case) = (training_source(), &oracle["dropped"]);
+    let expected = &case["expected"];
+    let run = |src: &str| trained("dropped", src, "dropped", case, &["U", "u", "V", "v", "score"]).unwrap();
+    let (got, _, messages, _) = run(&src);
+    for name in ["U", "u", "V", "v", "objective"] {
+        let (g, e) = (&got[name], tensor(&expected[name]));
+        let worst = g.data.iter().zip(&e.data).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+        assert!(g.shape == e.shape && worst < 1e-10, "{name}: largest difference {worst:e}");
+    }
+    let before = format!("loss before {:.6e}", expected["before"].as_f64().unwrap());
+    assert!(messages.iter().any(|m| m.starts_with(&before)), "{messages:?}");
+    // without it the coefficients are others
+    assert_ne!(run(&src.replace("p = 0.3", "p = 0")).0["U"], got["U"]);
 }
 
 /// What a training does not take, with its code (Language.md 10).

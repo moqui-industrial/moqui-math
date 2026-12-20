@@ -17,11 +17,15 @@ def data(rows, cols, k, scale=8.0):
     return torch.tensor([[((i * cols + j) * 37 + k * 11) % 17 - 8 for j in range(cols)] for i in range(rows)]) / scale
 
 
-def train(params, loss_of, n, optimizer, epochs, batch=None, seed=42, shuffle=True):
-    """A plain training loop. `loss_of(rows)` is the loss on those rows; without a batch, on all of them."""
+def train(params, loss_of, n, optimizer, epochs, batch=None, seed=42, shuffle=True, module=None):
+    """A plain training loop. `loss_of(rows)` is the loss on those rows; without a batch, on all of them. `module` is what
+    tells a training from an evaluation."""
+    module = module or torch.nn.Identity()
     torch.manual_seed(seed)
     everything = torch.arange(n)
+    module.eval()
     before = loss_of(everything).item()
+    module.train()
     steps = 0
     for _ in range(epochs):
         if batch is None:
@@ -33,6 +37,7 @@ def train(params, loss_of, n, optimizer, epochs, batch=None, seed=42, shuffle=Tr
             loss_of(rows).backward()
             optimizer.step()
             steps += 1
+    module.eval()
     return {"before": before, "objective": loss_of(everything).item(), "steps": steps,
             **{k: p.detach().tolist() for k, p in params.items()}}
 
@@ -71,6 +76,21 @@ out["classifier"] = {
                       lambda r: torch.nn.functional.binary_cross_entropy_with_logits(X[r] @ w + b, c[r], reduction="sum"),
                       10, torch.optim.AdamW([w, b], lr=0.05, weight_decay=0.1, betas=(0.8, 0.99), eps=1e-6), 15,
                       batch=3, shuffle=False)}
+
+# the network again with dropout, on its data (torch draws the order of an epoch, then a mask at each step), and the loss
+# written with one: `before` and `objective` are without it
+U, u, V, v = leaf(U0), leaf(torch.zeros(5)), leaf(V0), leaf(torch.zeros(3))
+drop = torch.nn.Dropout(0.3)
+
+
+def dropped(r):
+    return torch.nn.functional.cross_entropy(drop(torch.relu(X[r] @ U + u)) @ V + v, classes[r], label_smoothing=0.1)
+
+
+out["dropped"] = {
+    "X": X.tolist(), "y": (classes + 1).tolist(), "U0": U0.tolist(), "V0": V0.tolist(),
+    "expected": train({"U": U, "u": u, "V": V, "v": v}, dropped, 10, torch.optim.Adam([U, u, V, v], lr=0.01), 12,
+                      batch=4, seed=7, module=drop)}
 
 json.dump(out, sys.stdout, indent=1)
 print()

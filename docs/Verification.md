@@ -305,3 +305,20 @@ losses of `torch.nn` and trains them with `torch.optim`. It does not read moqui-
 | `starting from x = (1, 2, 3)` was left out without a word, and the search began at 0 | `engines.rs` `an_unknown_starts_from_the_value_of_a_symbol` | Fixed: refused, `M037`; a symbol gives the values |
 | The worker did not compile with the crates it is built from, since the image of 17 December | `podman/test-worker.sh`, all its tests | Fixed |
 | An error of the worker's engines lost its code on the way to the server | `MathTraining.spec.js`, `E032` in `MathModelRun.errors` | Fixed |
+
+### Losses, dropout, limits of the worker
+
+The oracle of the losses is `torch.nn.functional` 2.15.0 (`test/fixtures/training/losses.py`), value and gradient.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| `mse_loss`, `l1_loss`, `binary_cross_entropy_with_logits`, `cross_entropy` (positions, probabilities, weights, smoothing, a vector, three axes), each with every reduction: value and gradient within 1e-13 | `math-engines` `losses.rs` `the_losses_are_those_of_torch` | PASS |
+| LibTorch gives what the reference gives | worker, `libtorch.rs`, `LOSS_OPS` | PASS |
+| A loss as the objective of argmin, against its closed form | `losses.rs` `argmin_takes_a_loss_as_its_objective` | PASS |
+| A training with dropout, positions and smoothing as PyTorch's, within 1e-10 | `libtorch_protocol.rs` `dropout_is_that_of_pytorch` | PASS |
+| Dropout is the operand itself in every other run; argmin refuses it | `losses.rs` `dropout_drops_in_a_training_only` | PASS |
+| `N × 1` against `N`, a missing operand, a wrong reduction, a class that is not there | `math-lang` `a_loss_compares_two_operands_of_its_shapes`; `losses.rs` `what_a_loss_refuses_at_the_run` | PASS |
+| The same training through the server | `MathTraining.spec.js` | PASS |
+| `/etc/passwd`, a TCP connection, a run directory outside of the run root are refused by the kernel | `worker_security.rs` | PASS |
+| A run past its time left its container computing: the launcher was killed, the worker in it was not | `worker_supervisor.rs` `a_run_past_its_time_leaves_no_container_that_computes` | Fixed |
+| An array past the memory given is an error, one within it runs | `worker_security.rs` `an_array_larger_than_the_memory_given_is_an_error` | PASS |

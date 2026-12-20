@@ -45,6 +45,8 @@ pub struct MathConf {
     pub worker_idle_seconds: u64,
     /// Worker processes run in parallel, one request at a time each (T6.3).
     pub worker_processes: usize,
+    /// The most memory of a worker process, in megabytes; 0 is the memory of the machine.
+    pub worker_max_memory_mb: u64,
     /// `<method-engine method engine>` in conf order.
     pub method_engine: Vec<(String, String)>,
 }
@@ -131,6 +133,7 @@ impl MathConf {
         conf.max_tensor_bytes = number(&setting("max-tensor-bytes"), "max-tensor-bytes")?;
         conf.worker_idle_seconds = number(&setting("worker-idle-seconds"), "worker-idle-seconds")?;
         conf.worker_processes = number(&setting("worker-processes"), "worker-processes")?;
+        conf.worker_max_memory_mb = number(&setting("worker-max-memory-mb"), "worker-max-memory-mb")?;
         if conf.worker_processes == 0 {
             return Err(text!("setting moqui-math@worker-processes not valid: it must be at least 1"));
         }
@@ -190,6 +193,7 @@ impl MathConf {
             max_tensor_bytes: 0,
             worker_idle_seconds: 0,
             worker_processes: 0,
+            worker_max_memory_mb: 0,
             method_engine,
         })
     }
