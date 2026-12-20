@@ -486,7 +486,7 @@ impl Supervisor {
             refused(client.request(execute, left())?)
         })();
         match result {
-            Ok(Answer { outputs, outcome, messages, measures }) => {
+            Ok(Answer { outputs, outcome, messages, measures, curve }) => {
                 slot.failures = 0;
                 slot.retry_at = None;
                 drop(slot);
@@ -496,6 +496,7 @@ impl Supervisor {
                 }
                 out.messages.extend(messages);
                 out.measures = measures.into_iter().collect();
+                out.curve = curve;
                 Ok(out)
             }
             Err(e @ (WorkerFailure::Crashed(_) | WorkerFailure::Timeout(_))) => {
@@ -513,6 +514,7 @@ struct Answer {
     outcome: Option<String>,
     messages: Vec<String>,
     measures: std::collections::BTreeMap<String, f64>,
+    curve: Vec<[f64; 3]>,
 }
 
 /// The outputs of an `Ok` with its status, messages and measures, or the worker's error.
@@ -523,7 +525,8 @@ fn refused(kind: ResponseKind) -> Result<Answer, WorkerFailure> {
             outcome,
             messages,
             measures,
-        } => Ok(Answer { outputs, outcome, messages, measures }),
+            curve,
+        } => Ok(Answer { outputs, outcome, messages, measures, curve }),
         ResponseKind::Error {
             code,
             message,

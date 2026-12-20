@@ -9,3 +9,7 @@ description = "Pure-Rust IPC protocol for moqui-math <-> moqui-math-worker"
 math-ir = { path = "../math-ir" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[dev-dependencies]
+# as the server builds it: inside a tagged enum a number is then not an f64 unless it is read through a Value
+serde_json = { version = "1", features = ["arbitrary_precision"] }

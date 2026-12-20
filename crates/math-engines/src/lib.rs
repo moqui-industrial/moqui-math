@@ -82,6 +82,8 @@ pub struct Outputs {
     pub messages: Vec<String>,
     /// What the run measured, by field of `MathModelPerf`: a training gives its epochs, its batches and its loss.
     pub measures: HashMap<String, f64>,
+    /// The curve of a training (Language.md 8.14): the epoch, the loss after it and the learning rate of its steps.
+    pub curve: Vec<[f64; 3]>,
 }
 
 #[derive(Debug, Clone)]

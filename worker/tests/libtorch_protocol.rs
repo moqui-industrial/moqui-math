@@ -336,7 +336,7 @@ fn tensor(v: &serde_json::Value) -> TensorData {
     TensorData { shape, data, imaginary: None }
 }
 
-type Answer = (BTreeMap<String, TensorData>, Option<String>, Vec<String>, BTreeMap<String, f64>);
+type Answer = (BTreeMap<String, TensorData>, Option<String>, Vec<String>, BTreeMap<String, f64>, Vec<[f64; 3]>);
 
 /// Model `model` of `src` on the data of `case`, with `outputs` besides the objective; the error's code and message.
 fn trained(
@@ -381,7 +381,7 @@ fn trained(
         tuples: Default::default(),
         outputs: outputs.iter().map(|o| o.to_string()).collect(),
     }) {
-        ResponseKind::Ok { outputs, outcome, messages, measures } => Ok((
+        ResponseKind::Ok { outputs, outcome, messages, measures, curve } => Ok((
             outputs
                 .iter()
                 .map(|o| (o.symbol.clone(), read_npy(&std::fs::read(dir.join(&o.file)).unwrap()).unwrap()))
@@ -389,14 +389,30 @@ fn trained(
             outcome,
             messages,
             measures,
+            curve,
         )),
         ResponseKind::Error { code, message, .. } => Err((code, message)),
         other => panic!("{other:?}"),
     }
 }
 
+/// The curve of a training is PyTorch's: the epochs, the loss after each within 1e-10 and its learning rate within
+/// 1e-13 of it (PyTorch finds it by recurrence, step after step); its last loss is the objective.
+fn same_curve(model: &str, got: &[[f64; 3]], expected: &serde_json::Value, objective: f64) {
+    let expected = expected["curve"].as_array().unwrap();
+    assert_eq!(got.len(), expected.len(), "{model}: epochs");
+    for (g, e) in got.iter().zip(expected) {
+        let e: Vec<f64> = e.as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+        assert_eq!(g[0], e[0], "{model}: epoch");
+        assert!((g[1] - e[1]).abs() < 1e-10, "{model}: loss after epoch {}: {} and {}", e[0], g[1], e[1]);
+        assert!((g[2] - e[2]).abs() <= 1e-13 * e[2].abs(), "{model}: rate of epoch {}: {} and {}", e[0], g[2], e[2]);
+    }
+    assert_eq!(got.last().unwrap()[1], objective, "{model}: the last loss is the objective");
+}
+
 /// The coefficients, the loss and the steps are PyTorch's: Sgd with momentum and weight decay on all the data, Adam on
-/// shuffled batches whose last one is smaller, AdamW on batches in order of a loss that is a sum.
+/// shuffled batches whose last one is smaller, AdamW on batches in order of a loss that is a sum; with the rate
+/// constant, and with the rate of StepLR, CosineAnnealingLR and ExponentialLR.
 #[test]
 fn the_trainings_are_those_of_pytorch() {
     let oracle = trainings();
@@ -405,11 +421,14 @@ fn the_trainings_are_those_of_pytorch() {
         ("regression", &["w", "b"][..], "r"),
         ("net", &["U", "u", "V", "v"][..], "score"),
         ("classifier", &["w", "b"][..], "z"),
+        ("stepped", &["U", "u", "V", "v"][..], "score"),
+        ("cosine", &["w", "b"][..], "r"),
+        ("exponential", &["w", "b"][..], "z"),
     ] {
         let case = &oracle[model];
         let expected = &case["expected"];
         let outputs = [unknowns, &[computed][..]].concat();
-        let (got, status, messages, measures) = trained(model, &src, model, case, &outputs).unwrap();
+        let (got, status, messages, measures, curve) = trained(model, &src, model, case, &outputs).unwrap();
         for name in unknowns.iter().chain(&["objective"]) {
             let (g, e) = (&got[*name], tensor(&expected[*name]));
             assert_eq!(g.shape, e.shape, "{model}.{name}");
@@ -424,6 +443,9 @@ fn the_trainings_are_those_of_pytorch() {
         assert_eq!((measures["paramCount"], measures["trainLossFinal"]), (count as f64, got["objective"].data[0]));
         let before = format!("loss before {:.6e}", expected["before"].as_f64().unwrap());
         assert!(messages.iter().any(|m| m.starts_with(&before)), "{messages:?}");
+        same_curve(model, &curve, expected, got["objective"].data[0]);
+        let said = messages.iter().any(|m| m.starts_with("learning rate from "));
+        assert_eq!(said, ["stepped", "cosine", "exponential"].contains(&model), "{model}: {messages:?}");
     }
 }
 
@@ -456,7 +478,7 @@ fn dropout_is_that_of_pytorch() {
     let (src, case) = (training_source(), &oracle["dropped"]);
     let expected = &case["expected"];
     let run = |src: &str| trained("dropped", src, "dropped", case, &["U", "u", "V", "v", "score"]).unwrap();
-    let (got, _, messages, _) = run(&src);
+    let (got, _, messages, _, curve) = run(&src);
     for name in ["U", "u", "V", "v", "objective"] {
         let (g, e) = (&got[name], tensor(&expected[name]));
         let worst = g.data.iter().zip(&e.data).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
@@ -464,6 +486,8 @@ fn dropout_is_that_of_pytorch() {
     }
     let before = format!("loss before {:.6e}", expected["before"].as_f64().unwrap());
     assert!(messages.iter().any(|m| m.starts_with(&before)), "{messages:?}");
+    // the loss after each epoch is without dropout, and draws nothing that the next epoch would miss
+    same_curve("dropped", &curve, expected, got["objective"].data[0]);
     // without it the coefficients are others
     assert_ne!(run(&src.replace("p = 0.3", "p = 0")).0["U"], got["U"]);
 }

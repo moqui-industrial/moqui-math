@@ -245,6 +245,14 @@ of this component was confirmed:
   from 1 as every position of the text (D12), and operands of different shapes are refused where torch stretches them.
   `Dropout` is an operation of the model, not a mode of the run: only `LibTorchTraining` draws, and an engine that has no steps
   refuses it.
+- **G8. The rate of an epoch is a formula, the curve a record.** The schedules are engine settings with the closed form of
+  PyTorch's `StepLR`, `ExponentialLR` and `CosineAnnealingLR`, set once an epoch; PyTorch finds the same rates step after step,
+  equal within 1e-13. Schedules that read a validation loss (`ReduceLROnPlateau`) or change the rate at each step (`OneCycleLR`)
+  are not there yet. The curve is the loss on all the data after each epoch, as `objective` is, not the mean of the batches:
+  it costs one evaluation an epoch and says what the coefficients are worth. It is an `ApproximatedFunction` linked to the run
+  as its outputs are (`MathModelData`, `generatedByRunId`), as moqui-device links a planned trajectory, so that another model
+  reads it as any sampled function. `MathModelRun.approximatedFunctionId` describes such a curve, but its relationship asks
+  for a `Trajectory` and so for a `ParametricPath`: the field is left as it is.
 
 ## Language Design Decisions (12 Points)
 

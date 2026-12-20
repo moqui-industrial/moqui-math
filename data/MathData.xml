@@ -1530,6 +1530,23 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="LibTorchShuffle" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
         purposeEnumId="PpMlHyperparameter" parameterCode="shuffle" parameterName="Shuffle the Examples" defaultTextValue="1" minValue="0" maxValue="1"
         description="1: each epoch of a training takes the examples in a new order drawn from EngineSeed; 0: in the order of the data."/>
+    <moqui.basic.EnumerationType enumTypeId="LibTorchLrScheduleKind" description="LibTorch Learning Rate Schedule"/>
+    <moqui.basic.Enumeration enumId="LtsConstant" enumCode="Constant" enumTypeId="LibTorchLrScheduleKind" sequenceNum="1" description="The same learning rate in every epoch"/>
+    <moqui.basic.Enumeration enumId="LtsStep" enumCode="Step" enumTypeId="LibTorchLrScheduleKind" sequenceNum="2" description="The rate times LibTorchLrGamma every LibTorchLrStepSize epochs (StepLR)"/>
+    <moqui.basic.Enumeration enumId="LtsExponential" enumCode="Exponential" enumTypeId="LibTorchLrScheduleKind" sequenceNum="3" description="The rate times LibTorchLrGamma every epoch (ExponentialLR)"/>
+    <moqui.basic.Enumeration enumId="LtsCosine" enumCode="Cosine" enumTypeId="LibTorchLrScheduleKind" sequenceNum="4" description="Half a cosine from the rate to LibTorchLrMin over the epochs (CosineAnnealingLR)"/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchLrSchedule" parameterTypeEnumId="PtEnumeration" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpLearningRate" parameterCode="lrSchedule" parameterName="Learning Rate Schedule" defaultEnumId="LtsConstant"
+        description="How the learning rate of MmsmLibTorchTraining changes from one epoch to the next (Language.md 8.14)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchLrStepSize" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpLearningRate" parameterCode="lrStepSize" parameterName="Learning Rate Step Size" defaultTextValue="1" minValue="1"
+        description="Epochs between two changes of the rate of the schedule Step. StepLR(step_size)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchLrGamma" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpLearningRate" parameterCode="lrGamma" parameterName="Learning Rate Factor" defaultTextValue="0.1" minValue="0"
+        description="What the rate is multiplied by at each change of the schedules Step and Exponential. StepLR(gamma=0.1)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchLrMin" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpLearningRate" parameterCode="lrMin" parameterName="Smallest Learning Rate" defaultTextValue="0" minValue="0"
+        description="The rate the schedule Cosine ends at. CosineAnnealingLR(eta_min=0)."/>
     <moqui.math.ParameterDef parameterDefId="CpAllSolutions" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEnginePumpkin"
         purposeEnumId="PpSolverControl" parameterCode="allSolutions" parameterName="CP All Solutions" defaultTextValue="0" minValue="0" maxValue="1"
         description="1: a satisfaction model returns every solution, each unknown with one axis more (Language.md 8.5)."/>

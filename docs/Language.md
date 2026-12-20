@@ -1662,6 +1662,18 @@ model net ≔ Net solved by LibTorchTraining over N with EngineLearningRate = 0.
 - **The optimizer** is `LibTorchOptimizer`: `Adam` (the default), `AdamW` or `Sgd`, those of LibTorch. They read
   `EngineLearningRate` and `EngineWeightDecay`; Adam and AdamW `EngineBeta1`, `EngineBeta2`, `EngineEps`; Sgd
   `LibTorchMomentum`.
+- **The learning rate over the epochs** is `LibTorchLrSchedule`. With η = `EngineLearningRate`, E = `EngineEpochs` and the
+  epochs e = 1 … E, every step of epoch e takes η_e:
+
+  | `LibTorchLrSchedule` | η_e | PyTorch, one `scheduler.step()` after each epoch |
+  | --- | --- | --- |
+  | `Constant` (the default) | η | no scheduler |
+  | `Step` | η γ^⌊(e − 1)/s⌋ | `StepLR(step_size = s, gamma = γ)` |
+  | `Exponential` | η γ^(e − 1) | `ExponentialLR(gamma = γ)` |
+  | `Cosine` | η_min + (η − η_min)(1 + cos(π (e − 1)/E))/2 | `CosineAnnealingLR(T_max = E, eta_min = η_min)` |
+
+  s is `LibTorchLrStepSize` (1), γ `LibTorchLrGamma` (0.1), η_min `LibTorchLrMin` (0). A setting that the chosen schedule does not read
+  is left as it is. The moments of Adam and the momentum of Sgd do not start again when the rate changes.
 - **The start.** `starting from U = U₀` gives an unknown the value of a symbol of its shape: an input, a datum of the
   model, or one that is computed (`U₀ ≔ random(seed; distribution = normal(0, 0.1), shape = (4, 8))`). A number is the
   value of every element. An unknown that is not named starts from 0, as for every engine (8.6), and the messages of the
@@ -1674,6 +1686,13 @@ model net ≔ Net solved by LibTorchTraining over N with EngineLearningRate = 0.
   symbols asked for, with the same coefficients. The status is `Solved`: all the epochs were made, as for a method that
   always makes all its moves, and it does not say that the loss is at its minimum. The messages give epochs, steps, and
   the loss before and after. Judge the model on rows that did not train it (11.8).
+- **The curve.** After each epoch the loss is computed again on all the data, without dropout, as `objective` is: the loss
+  of the coefficients the epoch ends with, not the mean of the losses of its batches. A recorded run keeps it as an
+  `ApproximatedFunction` (`purposeEnumId` `AfpTrainingCurve`), linked as its outputs are: a `MathModelData` of the model with
+  `generatedByRunId` the run, `dataTypeEnumId` `MmdtApproxFunc`, `purposeEnumId` `MmdpModelOutputs`. One sample
+  for each epoch, whose vector is (e, the loss after epoch e, η_e). Its last loss is `objective`. Another model reads it
+  as any sampled function (the `inputs` of 10): `{approximatedFunctionId: "…", part: "values"}` is the matrix of the losses and the
+  rates, one row an epoch, and `part: "abscissas"` the epochs. A run that is not recorded gives no curve.
 - **What it does not take.** A constraint, or a bound of an unknown (`E013`): write the bound in the mathematics
   (`σ = e^s`) or in the loss. An unknown in ℤ or 𝔹 (`E013`). A loss on which an unknown has no effect through
   operations that have a gradient, and a loss that is not finite at a step, are `E032`, with the epoch: nothing is given back.

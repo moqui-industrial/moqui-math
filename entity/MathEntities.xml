@@ -1805,6 +1805,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- Approximated Function Purpose -->
             <moqui.basic.EnumerationType description="Approximated Function Purpose" enumTypeId="ApproxFuncPurpose"/>
             <moqui.basic.Enumeration description="Numerical Function" enumId="AfpNumericalFunction" enumTypeId="ApproxFuncPurpose"/>
+            <moqui.basic.Enumeration description="Training Curve" enumId="AfpTrainingCurve" parentEnumId="AfpNumericalFunction" enumTypeId="ApproxFuncPurpose"/>
             <moqui.basic.Enumeration description="Geometric Curve" enumId="AfpGeometricCurve" enumTypeId="ApproxFuncPurpose"/>
             <moqui.basic.Enumeration description="Trajectory" enumId="AfpTrajectory" enumTypeId="ApproxFuncPurpose"/>
             <moqui.basic.Enumeration description="Robot Motion" enumId="AfpRobotMotion" parentEnumId="AfpTrajectory" enumTypeId="ApproxFuncPurpose"/>

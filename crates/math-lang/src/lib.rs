@@ -479,6 +479,14 @@ mod tests {
         }
         let d = xml(&src("LibTorchTraining over N with LibTorchOptimizer = Rms", "")).unwrap_err();
         assert!(d.iter().any(|d| d.code == "M029" && d.message.contains("Adam, AdamW, Sgd")), "{d:?}");
+        // the schedule of the learning rate is a choice, its numbers are numbers within their bounds
+        let scheduled = "LibTorchTraining over N with LibTorchLrSchedule = Cosine, LibTorchLrMin = 0.001, LibTorchLrStepSize = 2";
+        let got = xml(&src(scheduled, "")).unwrap_or_else(|d| panic!("{d:?}"));
+        assert!(got.contains("parameterDefId=\"LibTorchLrSchedule\" mathModelId=\"line\" parameterEnumId=\"LtsCosine\""), "{got}");
+        let d = xml(&src("LibTorchTraining over N with LibTorchLrSchedule = OneCycle", "")).unwrap_err();
+        assert!(d.iter().any(|d| d.code == "M029" && d.message.contains("Constant, Step, Exponential, Cosine")), "{d:?}");
+        let d = xml(&src("LibTorchTraining over N with LibTorchLrStepSize = 0", "")).unwrap_err();
+        assert!(d.iter().any(|d| d.code == "M029" && d.message.contains("below its minimum 1")), "{d:?}");
     }
 
     /// `ẋ = …` is an equation on the time derivative of `x`; `starting from` gives the states in the order of the

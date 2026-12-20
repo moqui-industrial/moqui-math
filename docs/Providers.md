@@ -358,7 +358,8 @@ slice, RoPE and SDPA with a mask on `[B, H, T, d]`) are checked against the refe
 (`worker/src/training.rs`); the steps are those of its own `Adam`, `AdamW` and `SGD`. An operation here has the gradient that
 LibTorch gives it: none for `argmax`, the comparisons and the roundings. What a training starts from is computed by the
 reference executor, so a `random` there draws the same numbers as in the server. Settings: `LibTorchOptimizer` (`Adam`, the
-default, `AdamW`, `Sgd`), `LibTorchMomentum` (0), `LibTorchShuffle` (1), `EngineLearningRate` (0.001), `EngineWeightDecay` (0: in
+default, `AdamW`, `Sgd`), `LibTorchMomentum` (0), `LibTorchShuffle` (1), `LibTorchLrSchedule` (`Constant`, the default, `Step`,
+`Exponential`, `Cosine`), `LibTorchLrStepSize` (1), `LibTorchLrGamma` (0.1), `LibTorchLrMin` (0), `EngineLearningRate` (0.001), `EngineWeightDecay` (0: in
 PyTorch that of AdamW is 0.01), `EngineBeta1`, `EngineBeta2`, `EngineEps`, `EngineEpochs` (10), `EngineBatchSize` (32),
 `EngineSeed` (42). Against PyTorch 2.15.0 on the same data, starts and seeds, coefficients and losses agree within 1e-10
 (`test/fixtures/training`).

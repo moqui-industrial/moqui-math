@@ -612,6 +612,70 @@ pub(crate) fn run_event(ec: &ExecutionContext, run_id: &str, seq: i64, event: &s
 const PERFORMANCE: &[(&str, bool)] =
     &[("epochs", true), ("totalBatches", true), ("trainLossFinal", false), ("paramCount", true)];
 
+/// The curve of a training (Language.md 8.14): an `ApproximatedFunction` of the run, one sample an epoch whose vector is
+/// the epoch, the loss after it and its learning rate, linked to the run as its outputs are: a `MathModelData` with
+/// `generatedByRunId`. `MathModelRun.approximatedFunctionId` is not used: its relationship asks for a `Trajectory`.
+fn store_curve(ec: &ExecutionContext, run_id: &str, model_id: &str, curve: &[[f64; 3]]) -> Result<(), LibError> {
+    let function = format!("{run_id}_Curve");
+    write_value(
+        ec,
+        "moqui.math.ApproximatedFunction",
+        &[
+            ("approximatedFunctionId", Value::string(&function)),
+            ("purposeEnumId", Value::string("AfpTrainingCurve")),
+            ("vectorSpaceEnumId", Value::string("EngNDEuclideanSpace")),
+            ("codomainTypeEnumId", Value::string("AfctVector")),
+            ("parametrizationDegree", Value::I64(1)),
+            ("dataStorageEnumId", Value::string("AfdsPointTable")),
+            ("approximatedFunctionTypeEnumId", Value::string("AftSampled")),
+            // stored, so in English (Language.md 6.1)
+            ("name", Value::string("Training curve")),
+            ("description", Value::string(format!("Run {run_id}: epoch, loss after it, learning rate"))),
+        ],
+        false,
+    )?;
+    let vector = crate::results::kind_of("moqui.math.Vector");
+    let (entity, key) = vector.components.expect("a vector has components");
+    for (i, point) in curve.iter().enumerate() {
+        let id = format!("{function}_{}", i + 1);
+        write_value(ec, vector.entity, &[(vector.id, Value::string(&id)), ("dimension", Value::I64(3))], false)?;
+        let value = math_engines::tensor::TensorData { shape: vec![3], data: point.to_vec(), imaginary: None };
+        for k in 0..3 {
+            let mut fields = crate::results::component(vector, &id, &value, k);
+            fields.push((key, Value::string(format!("{id}_{k}"))));
+            write_value(ec, entity, &fields, false)?;
+        }
+        write_value(
+            ec,
+            "moqui.math.ApproximatedFunctionSample",
+            &[
+                ("approximatedFunctionId", Value::string(&function)),
+                ("approximatedFunctionSampleId", Value::string(format!("{:06}", i + 1))),
+                ("sampleTypeEnumId", Value::string("AfstCalculatedPoint")),
+                ("sampleCode", Value::string(format!("E{:06}", i + 1))),
+                ("sequenceNum", Value::I64(i as i64 + 1)),
+                ("sampleVectorId", Value::string(&id)),
+            ],
+            false,
+        )?;
+    }
+    write_value(
+        ec,
+        "moqui.math.MathModelData",
+        &[
+            ("mathModelDataId", Value::string(format!("{run_id}_Data_Curve"))),
+            ("mathModelId", Value::string(model_id)),
+            ("dataTypeEnumId", Value::string("MmdtApproxFunc")),
+            ("purposeEnumId", Value::string("MmdpModelOutputs")),
+            ("approximatedFunctionId", Value::string(&function)),
+            ("generatedByRunId", Value::string(run_id)),
+            ("fromDate", now()),
+        ],
+        false,
+    )
+    .map(drop)
+}
+
 /// Closes a run: end, duration, state and message.
 pub(crate) fn finish_run(
     ec: &ExecutionContext,
@@ -1301,6 +1365,9 @@ pub(crate) fn run(
         }
         fields.push(("totalDurationSec", Value::F64(started.elapsed().as_secs_f64())));
         write_value(ec, "moqui.math.MathModelPerf", &fields, true)?;
+    }
+    if recorded && !out.curve.is_empty() {
+        store_curve(ec, &run_id, &model_id, &out.curve)?;
     }
     if recorded {
         let stored = serde_json::Value::Object(std::mem::take(&mut stored)).to_string();

@@ -127,6 +127,7 @@ fn execute(
         outcome: None,
         messages: vec![],
         measures: Default::default(),
+        curve: Vec::new(),
     }
 }
 
@@ -178,6 +179,7 @@ fn main() {
                         outcome: None,
                         messages: vec![],
                         measures: Default::default(),
+                        curve: Vec::new(),
                     }
                 }
                 Entry::Vacant(slot) => {
@@ -199,6 +201,7 @@ fn main() {
                         outcome: None,
                         messages: vec![],
                         measures: Default::default(),
+                        curve: Vec::new(),
                     }
                         }
                         Err(e) => e,
@@ -230,6 +233,7 @@ fn main() {
                         outcome: None,
                         messages: vec![],
                         measures: Default::default(),
+                        curve: Vec::new(),
                     }
             }
             RequestKind::Ping {} => ResponseKind::Pong {
@@ -249,6 +253,7 @@ fn main() {
                         outcome: None,
                         messages: vec![],
                         measures: Default::default(),
+                        curve: Vec::new(),
                     }
             }
         };

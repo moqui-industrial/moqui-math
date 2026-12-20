@@ -17,9 +17,10 @@ def data(rows, cols, k, scale=8.0):
     return torch.tensor([[((i * cols + j) * 37 + k * 11) % 17 - 8 for j in range(cols)] for i in range(rows)]) / scale
 
 
-def train(params, loss_of, n, optimizer, epochs, batch=None, seed=42, shuffle=True, module=None):
+def train(params, loss_of, n, optimizer, epochs, batch=None, seed=42, shuffle=True, module=None, scheduler=None):
     """A plain training loop. `loss_of(rows)` is the loss on those rows; without a batch, on all of them. `module` is what
-    tells a training from an evaluation."""
+    tells a training from an evaluation, `scheduler(optimizer)` makes the scheduler of the learning rate, stepped after each
+    epoch. `curve` is, for each epoch, the epoch, the loss on all the rows after it, in evaluation, and its learning rate."""
     module = module or torch.nn.Identity()
     torch.manual_seed(seed)
     everything = torch.arange(n)
@@ -27,7 +28,10 @@ def train(params, loss_of, n, optimizer, epochs, batch=None, seed=42, shuffle=Tr
     before = loss_of(everything).item()
     module.train()
     steps = 0
-    for _ in range(epochs):
+    curve = []
+    lr_of = scheduler(optimizer) if scheduler else None
+    for epoch in range(1, epochs + 1):
+        rate = optimizer.param_groups[0]["lr"]
         if batch is None:
             parts = [everything]
         else:
@@ -37,8 +41,14 @@ def train(params, loss_of, n, optimizer, epochs, batch=None, seed=42, shuffle=Tr
             loss_of(rows).backward()
             optimizer.step()
             steps += 1
+        module.eval()
+        with torch.no_grad():
+            curve.append([epoch, loss_of(everything).item(), rate])
+        module.train()
+        if lr_of:
+            lr_of.step()
     module.eval()
-    return {"before": before, "objective": loss_of(everything).item(), "steps": steps,
+    return {"before": before, "objective": loss_of(everything).item(), "steps": steps, "curve": curve,
             **{k: p.detach().tolist() for k, p in params.items()}}
 
 
@@ -91,6 +101,30 @@ out["dropped"] = {
     "X": X.tolist(), "y": (classes + 1).tolist(), "U0": U0.tolist(), "V0": V0.tolist(),
     "expected": train({"U": U, "u": u, "V": V, "v": v}, dropped, 10, torch.optim.Adam([U, u, V, v], lr=0.01), 12,
                       batch=4, seed=7, module=drop)}
+
+# the learning rate over the epochs: the network with Sgd and a rate halved every 3 epochs, the regression with Adam and half
+# a cosine, the classifier with AdamW and a rate times 0.9 every epoch
+U, u, V, v = leaf(U0), leaf(torch.zeros(5)), leaf(V0), leaf(torch.zeros(3))
+out["stepped"] = {
+    "X": X.tolist(), "Y": Y.tolist(), "U0": U0.tolist(), "V0": V0.tolist(),
+    "expected": train({"U": U, "u": u, "V": V, "v": v},
+                      lambda r: torch.nn.functional.cross_entropy(torch.relu(X[r] @ U + u) @ V + v, classes[r]), 10,
+                      torch.optim.SGD([U, u, V, v], lr=0.2, momentum=0.9), 10, batch=4, seed=7,
+                      scheduler=lambda o: torch.optim.lr_scheduler.StepLR(o, step_size=3, gamma=0.5))}
+w, b = leaf(torch.zeros(3)), leaf(torch.zeros(()))
+out["cosine"] = {
+    "X": X.tolist(), "y": y.tolist(),
+    "expected": train({"w": w, "b": b}, lambda r: torch.nn.functional.mse_loss(X[r] @ w + b, y[r]), 10,
+                      torch.optim.Adam([w, b], lr=0.1), 20,
+                      scheduler=lambda o: torch.optim.lr_scheduler.CosineAnnealingLR(o, T_max=20, eta_min=0.001))}
+w, b = leaf(torch.full((3,), 0.5)), leaf(torch.tensor(0.25))
+out["exponential"] = {
+    "X": X.tolist(), "c": c.tolist(),
+    "expected": train({"w": w, "b": b},
+                      lambda r: torch.nn.functional.binary_cross_entropy_with_logits(X[r] @ w + b, c[r], reduction="sum"),
+                      10, torch.optim.AdamW([w, b], lr=0.05, weight_decay=0.1, betas=(0.8, 0.99), eps=1e-6), 15,
+                      batch=3, shuffle=False,
+                      scheduler=lambda o: torch.optim.lr_scheduler.ExponentialLR(o, gamma=0.9))}
 
 json.dump(out, sys.stdout, indent=1)
 print()

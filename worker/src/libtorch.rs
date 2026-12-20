@@ -240,6 +240,8 @@ pub struct Ran {
     pub messages: Vec<String>,
     /// By field of `MathModelPerf`.
     pub measures: BTreeMap<String, f64>,
+    /// The epoch, the loss after it and its learning rate.
+    pub curve: Vec<[f64; 3]>,
 }
 
 /// Runs model `model_id` of `ir` and returns `outputs` (the model's outputs when empty), as `EvalPlan` does.
@@ -270,6 +272,7 @@ pub fn run(
             status: Some("Solved".into()),
             messages: t.messages,
             measures: t.measures,
+            curve: t.curve,
         });
     }
     let mut ev = TorchEval::new(&view, run_kind(ir)?);

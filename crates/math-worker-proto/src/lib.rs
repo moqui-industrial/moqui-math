@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 /// plans (docs/Worker.md, T7.3): `Compile` carries the model's data files, `Execute` its run directory, `Pong` the
 /// files read and the bytes held. 7: `Execute` carries the members of the sets and the tuples of the tuple sets that the
 /// run gives (Language.md 3.4, 8.10). 8: `Compile` carries the seed's choices, `Ok` what a training measured (Language.md
-/// 8.14).
-pub const PROTOCOL: u32 = 8;
+/// 8.14). 9: `Ok` carries the curve of a training, the loss and the learning rate after each epoch.
+pub const PROTOCOL: u32 = 9;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -99,6 +99,18 @@ fn numbers<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<String, f6
         .collect()
 }
 
+/// The points of a curve, read through `serde_json::Value` as `numbers` reads its numbers: inside a tagged enum a number
+/// of a server built with `arbitrary_precision` would not be an `f64`.
+fn points<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<[f64; 3]>, D::Error> {
+    let raw = Vec::<Vec<serde_json::Value>>::deserialize(d)?;
+    raw.into_iter()
+        .map(|p| match p.iter().map(serde_json::Value::as_f64).collect::<Option<Vec<f64>>>() {
+            Some(v) if v.len() == 3 => Ok([v[0], v[1], v[2]]),
+            _ => Err(serde::de::Error::custom(format!("a point of a curve is three numbers, not {p:?}"))),
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Response {
@@ -130,6 +142,10 @@ pub enum ResponseKind {
         /// What the run measured, by field of `MathModelPerf` (`epochs`, `trainLossFinal`).
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "numbers")]
         measures: BTreeMap<String, f64>,
+        /// The curve of a training (Language.md 8.14): for each epoch, the epoch, the loss on all the data after it and the
+        /// learning rate of its steps.
+        #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "points")]
+        curve: Vec<[f64; 3]>,
     },
     Pong {
         resident_plans: usize,
@@ -219,5 +235,24 @@ mod tests {
 
         let bad_missing = r#"{"id":1,"kind":{"op":"Hello"}}"#;
         assert!(serde_json::from_str::<Request>(bad_missing).is_err());
+    }
+
+    /// What a training measured and its curve come back as they went, with the numbers of `arbitrary_precision`.
+    #[test]
+    fn a_training_answer_keeps_its_measures_and_its_curve() {
+        let answer = Response {
+            id: 7,
+            kind: ResponseKind::Ok {
+                outputs: vec![],
+                outcome: Some("Solved".into()),
+                messages: vec!["training: 2 steps on all the data".into()],
+                measures: BTreeMap::from([("epochs".into(), 2.0), ("trainLossFinal".into(), 0.25)]),
+                curve: vec![[1.0, 0.5, 0.1], [2.0, 0.25, 0.05]],
+            },
+        };
+        let json = serde_json::to_string(&answer).unwrap();
+        assert_eq!(serde_json::from_str::<Response>(&json).unwrap(), answer);
+        let short = json.replace("[2.0,0.25,0.05]", "[2.0,0.25]");
+        assert!(serde_json::from_str::<Response>(&short).is_err());
     }
 }

@@ -155,3 +155,33 @@ feature("a training with dropout and the positions of the classes is PyTorch's, 
         bad.includes("from 1 to 3")
     }
 })
+
+feature("a training with a cosine rate keeps its curve, and another model reads it as a matrix", {
+    when() {
+        login("john.doe")
+        requireLibTorch()
+        call(S + "load#Math", { location: HOME + ".math", persist: true, replace: true })
+        const { X, y, expected } = ORACLE.cosine
+        const r = call(S + "run#MathModel", { mathModelId: "cosine", inputs: { N: ROWS, B, X, y }, outputs: ["w", "b"] })
+        const run = ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", r.mathModelRunId).one()
+        const link = ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", r.mathModelRunId)
+            .condition("dataTypeEnumId", "MmdtApproxFunc").one()
+        const id = link.approximatedFunctionId
+        const curve = ec.entity.find("moqui.math.ApproximatedFunction").condition("approximatedFunctionId", id).one()
+        const part = (part) => ({ approximatedFunctionId: id, part })
+        const read = call(S + "run#MathModel", { text:
+            "definition CurveRead : DeepLearningModel, Inference\n  let L ∈ ℝ^{20×2},  t ∈ ℝ^20\n" +
+            "  total ≔ sum(L; dim = 1)\n  epochs ≔ sum(t)\nmodel curve_read ≔ CurveRead\n",
+            inputs: { L: part("values"), t: part("abscissas") }, outputs: ["total", "epochs"] }).results
+        return { r, expected, run, curve, read }
+    },
+    then({ r, expected, run, curve, read }) {
+        ["w", "b", "objective"].every((k) => apart(r.results[k], expected[k]) < 1e-10)
+        curve.purposeEnumId == "AfpTrainingCurve"
+        // the epochs, the losses and the rates of CosineAnnealingLR, one sample an epoch
+        read.epochs == 210
+        Math.abs(read.total[0] - expected.curve.map((p) => p[1]).reduce((a, b) => a + b)) < 1e-9
+        Math.abs(read.total[1] - expected.curve.map((p) => p[2]).reduce((a, b) => a + b)) < 1e-12
+        run.messages.includes("learning rate from 1.000000e-1 to 1.609427e-3")
+    }
+})

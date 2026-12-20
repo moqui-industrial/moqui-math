@@ -183,6 +183,8 @@ struct Solved {
     messages: Vec<String>,
     /// What the run measured, by field of `MathModelPerf`.
     measures: BTreeMap<String, f64>,
+    /// The curve of a training.
+    curve: Vec<[f64; 3]>,
 }
 
 #[cfg_attr(not(feature = "ort"), allow(dead_code))]
@@ -192,6 +194,7 @@ fn computed(tensors: BTreeMap<String, math_engines::tensor::TensorData>) -> Solv
         status: None,
         messages: Vec::new(),
         measures: BTreeMap::new(),
+        curve: Vec::new(),
     }
 }
 
@@ -239,6 +242,7 @@ fn tensor_engine(
         status: outcome,
         messages,
         measures,
+        curve,
     } = match out {
         Ok(out) => out,
         Err(e) => return refused(e.code.unwrap_or("ENGINE_ERROR"), e.message, e.record),
@@ -263,6 +267,7 @@ fn tensor_engine(
         outcome,
         messages,
         measures,
+        curve,
     }
 }
 
@@ -277,6 +282,7 @@ fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs
                 status: r.status,
                 messages: r.messages,
                 measures: r.measures,
+                curve: r.curve,
             })
         });
     }
@@ -302,6 +308,7 @@ fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs
                 status: Some(s.status),
                 messages: s.messages,
                 measures: BTreeMap::new(),
+                curve: Vec::new(),
             })
         });
     }
@@ -313,6 +320,7 @@ fn execute(plan: &mut ResidentPlan, run_dir: &Path, inputs: &[InputRef], outputs
                 status: Some(s.status),
                 messages: s.messages,
                 measures: BTreeMap::new(),
+                curve: Vec::new(),
             })
         });
     }
@@ -416,6 +424,7 @@ fn main() {
                         outcome: None,
                         messages: vec![],
                         measures: BTreeMap::new(),
+                        curve: Vec::new(),
                     }
                 }
                 Entry::Vacant(slot) => {
@@ -439,6 +448,7 @@ fn main() {
                         outcome: None,
                         messages: vec![],
                         measures: BTreeMap::new(),
+                        curve: Vec::new(),
                     }
                         }
                         Err(message) => refused("SECURITY_OR_HASH_ERROR", message, None),
@@ -492,6 +502,7 @@ fn main() {
                         outcome: None,
                         messages: vec![],
                         measures: BTreeMap::new(),
+                        curve: Vec::new(),
                     }
             }
             RequestKind::Ping {} => ResponseKind::Pong {
@@ -507,6 +518,7 @@ fn main() {
                         outcome: None,
                         messages: vec![],
                         measures: BTreeMap::new(),
+                        curve: Vec::new(),
                     }
             }
         };

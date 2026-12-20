@@ -322,3 +322,18 @@ The oracle of the losses is `torch.nn.functional` 2.15.0 (`test/fixtures/trainin
 | `/etc/passwd`, a TCP connection, a run directory outside of the run root are refused by the kernel | `worker_security.rs` | PASS |
 | A run past its time left its container computing: the launcher was killed, the worker in it was not | `worker_supervisor.rs` `a_run_past_its_time_leaves_no_container_that_computes` | Fixed |
 | An array past the memory given is an error, one within it runs | `worker_security.rs` `an_array_larger_than_the_memory_given_is_an_error` | PASS |
+
+### The learning rate over the epochs, the curve of a training
+
+The oracle is PyTorch 2.15.0: `training.py` steps `StepLR`, `CosineAnnealingLR` and `ExponentialLR` after each epoch and computes the loss on all
+the rows after it.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| Coefficients and loss as PyTorch's within 1e-10 with the rates of `Step` (Sgd, batches), `Cosine` (Adam, all the rows), `Exponential` (AdamW, batches in order) | `libtorch_protocol.rs` `the_trainings_are_those_of_pytorch` | PASS |
+| The curve of every training, dropout included: the loss after each epoch within 1e-10, its rate within 1e-13 of it, the last loss the objective | `libtorch_protocol.rs` `same_curve` | PASS |
+| An error of one epoch in `Step` is seen | the same test, with `epoch / s` in place of `(epoch − 1) / s` | Seen, 0.25 on `U` |
+| The schedule a choice and its numbers within their bounds, `M029` otherwise | `math-lang` `a_training_names_its_examples_and_its_start` | PASS |
+| A recorded run keeps its curve as an `ApproximatedFunction` linked by a `MathModelData` of the run; another model reads its losses, rates and epochs | `MathTraining.spec.js` | PASS |
+| The curve linked by `MathModelRun.approximatedFunctionId` broke the foreign key to `Trajectory`, and with it the store of every training | `MathTraining.spec.js`, before it was kept | Fixed: linked by `MathModelData` |
+| The server could not read the curve: built with `arbitrary_precision`, its numbers inside the answer were not `f64` | `math-worker-proto` `a_training_answer_keeps_its_measures_and_its_curve`, with that feature in its tests | Fixed |

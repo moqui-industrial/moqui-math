@@ -20,6 +20,8 @@ pub struct Trained {
     pub messages: Vec<String>,
     /// By field of `MathModelPerf`.
     pub measures: BTreeMap<String, f64>,
+    /// For each epoch: the epoch, the loss on all the data after it and the learning rate of its steps.
+    pub curve: Vec<[f64; 3]>,
 }
 
 /// The settings of the optimizer, from the model or the seed.
@@ -35,6 +37,10 @@ struct Settings {
     batch: usize,
     seed: i64,
     shuffle: bool,
+    schedule: String,
+    step_size: usize,
+    gamma: f64,
+    lr_min: f64,
 }
 
 impl Settings {
@@ -59,6 +65,34 @@ impl Settings {
             batch: (number("EngineBatchSize")? as usize).max(1),
             seed: number("EngineSeed")? as i64,
             shuffle: number("LibTorchShuffle")? != 0.0,
+            schedule: view.choice_of("LibTorchLrSchedule").ok_or_else(|| {
+                MathError::new(Text::from(
+                    "the seed gives no default for LibTorchLrSchedule".to_string(),
+                ))
+            })?,
+            step_size: (number("LibTorchLrStepSize")? as usize).max(1),
+            gamma: number("LibTorchLrGamma")?,
+            lr_min: number("LibTorchLrMin")?,
+        })
+    }
+
+    /// The learning rate of the steps of epoch `epoch`, counted from 1 (Language.md 8.14): what PyTorch's scheduler gives
+    /// after `epoch - 1` calls of `step()`.
+    fn rate(&self, epoch: usize) -> Result<f64, MathError> {
+        let (lr, done) = (self.learning_rate, (epoch - 1) as f64);
+        Ok(match self.schedule.as_str() {
+            "LtsConstant" => lr,
+            "LtsStep" => lr * self.gamma.powf(((epoch - 1) / self.step_size) as f64),
+            "LtsExponential" => lr * self.gamma.powf(done),
+            "LtsCosine" => {
+                let turn = std::f64::consts::PI * done / self.epochs as f64;
+                self.lr_min + (lr - self.lr_min) * (1.0 + turn.cos()) / 2.0
+            }
+            other => {
+                return Err(MathError::new(Text::from(format!(
+                    "LibTorchLrSchedule {other} is not a schedule of this worker"
+                ))));
+            }
         })
     }
 
@@ -310,7 +344,10 @@ pub fn train(
     let before = loss_of_all()?;
     tch::manual_seed(settings.seed);
     let mut steps = 0usize;
+    let mut curve = Vec::with_capacity(settings.epochs);
     for epoch in 1..=settings.epochs {
+        let rate = settings.rate(epoch)?;
+        optimizer.set_lr(rate);
         let batches: Vec<Option<Tensor>> = match (&examples, size) {
             (Some(e), Some(size)) => {
                 let n = e.count as i64;
@@ -364,11 +401,17 @@ pub fn train(
             }
             optimizer.step();
         }
+        // the loss of the coefficients the epoch ends with, without dropout; it draws nothing
+        let loss = loss_of_all()?;
+        if !loss.is_finite() {
+            return Err(not_finite(&id, steps, epoch));
+        }
+        curve.push([epoch as f64, loss, rate]);
     }
-    let after = loss_of_all()?;
-    if !after.is_finite() {
-        return Err(not_finite(&id, steps, settings.epochs));
-    }
+    let after = match curve.last() {
+        Some(last) => last[1],
+        None => loss_of_all()?,
+    };
 
     let mut tensors = BTreeMap::new();
     tensors.insert(
@@ -404,6 +447,9 @@ pub fn train(
         _ => format!("training: {steps} steps on all the data"),
     }];
     messages.push(format!("loss before {before:.6e}, after {after:.6e}"));
+    if let (Some(first), Some(last), false) = (curve.first(), curve.last(), settings.schedule == "LtsConstant") {
+        messages.push(format!("learning rate from {:.6e} to {:.6e}", first[2], last[2]));
+    }
     let named = problem.started();
     let at_zero: Vec<&str> = problem
         .unknowns
@@ -424,6 +470,7 @@ pub fn train(
         tensors,
         messages,
         measures,
+        curve,
     })
 }
 

@@ -19,7 +19,7 @@ transformation it is about. OpenCV and OpenFOAM were taken out on 2026-12-12 (`d
 
 - `worker-processes` processes (default 1), one request at a time each; a run takes a free one.
 - A process is started on demand, with an empty environment, and refused unless its `Hello` has protocol
-  `PROTOCOL` (8): the message names both versions.
+  `PROTOCOL` (9): the message names both versions.
 - A crash fails the run (`MmetDiverged`, "the worker ended during the run"); a run that exceeds
   `max-run-seconds` kills the process (`MmetTimeout`). The next run starts a new process after a backoff of
   1, 2, 4 … s, up to 60 s, growing with consecutive failures.
@@ -27,7 +27,8 @@ transformation it is about. OpenCV and OpenFOAM were taken out on 2026-12-12 (`d
 - The members of sets and the tuples of tuple sets that a run gives are in its `Execute` (protocol 7); data by member
   name are put in the order of the members by the server and go as arrays.
 - `Compile` carries the seed's choices beside its defaults, and an `Ok` may give what the run measured, which the server writes
-  in `MathModelPerf` (protocol 8: the trainings of Language.md 8.14).
+  in `MathModelPerf` (protocol 8: the trainings of Language.md 8.14). An `Ok` of a training gives its curve, the epoch, the loss
+  after it and its learning rate, which the server keeps as an `ApproximatedFunction` of the run (protocol 9).
 - The arrays are of real numbers, `<f8`, both ways: the server refuses a model with a complex value before `Compile`
   (`E013`), and the worker a file of complex numbers (`BAD_INPUT`). An engine that takes them needs another protocol, with the
   element type of each array.
