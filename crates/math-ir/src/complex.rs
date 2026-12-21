@@ -72,6 +72,7 @@ const REAL: &[&str] = &[
     "TtTensorImag",
     "TtTensorArg",
     "TtTensorAbs",
+    "TtMatrixIdentity",
     "TtNorm",
     "TtTensorEq",
     "TtTensorNe",

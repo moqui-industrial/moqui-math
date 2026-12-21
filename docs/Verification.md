@@ -378,6 +378,19 @@ printed. Two gave a wrong number without a word, and are mended here; what else 
 | `x_k(1 − x_k)` in a sum is the element times the parentheses. It was the whole vector | `test/textbook/formulas.txt` b01–b03 | PASS |
 | `Σ_{i∈N} y_i` with N = {1, 3} takes the positions 1 and 3. It took them all | b04, b05, b07 | PASS |
 | The indices of a definition `≔` are checked against the axes as those of a constraint | b06; a free index stays one of the elements defined, `engines.rs` `argmin_and_the_reference_read_data_at_the_tuples` | PASS |
+| The seventy-eight formulas are a fixed exam: each as printed, with its value from numpy and scipy, or the refusal the user decided (`lim`, `Σ^∞`, `∬_D`, recurrences, `f_x`, `f⁽ᵏ⁾`, names of a dialect, braces, round brackets) and those still beyond the language (`c_{ij} ≔ …`, `|φ'(t)|` of a vector, an equation for another method, `(A|b)`, `div`) | `test/textbook/formulas.txt` exam | PASS: 53 values, 25 refusals; before 28 values |
+| `A²`, `A^{−2}`, `A⁰` of a square matrix are powers of the matrix, `|A|` and `|Σ|^{1/2}` the determinant (they were `M036`) | exam C09, I11; l06, hl16, tl08 (values by hand); n01, n11 | PASS |
+| `I`, `I_2`, `λI` beside a square matrix are its identity, `TtMatrixIdentity` | exam C08, D11; n06, n12; `identity_alone.math` | PASS |
+| `p ± q` is the vector of both readings, all the signs together | exam D02; n02 | PASS |
+| `max_i e`, `min_i e` over the axis read at i; of a computed vector its largest element | exam D03, D14 | PASS |
+| `max{f(x) : 0 ≤ x ≤ 1}`, `sup`, `inf` over an interval by 2000 steps and the golden section; over a set by its members | exam F02, F30; n03, n04 | PASS |
+| `Π_{j=1, j≠i}^n`, `Σ_{j≠i}` leave out the term at `j = i` | exam D12; n05 | PASS |
+| `I(y ≠ ŷ)` is the indicator, `C(n, k)` and `binom(n, k)` the binomial coefficient of a real n | exam I12, F16, F11; n08 | PASS |
+| The dots stand for a sum or a product: the general term from two terms and the last one, or an arithmetic progression; otherwise `M036`. The product is one factor: `/k!` divides it | exam F10, I04; n07, n10; `dots_without_term.math` | PASS |
+| `R²`, `S²` defined by the definition are names; `x̄`, `ȳ` are means; `n` not declared is the length read by its sums, the same in all | exam I05, D06, I01, I03; n13 | PASS |
+| `f_k(x) ≔ …` is a function of k and x, `f_3(2)` its value; of an index over a set it is refused, not a vector of values | exam F01, D09, I10; n09 | PASS |
+| `a₁₁a₂₂` of a declared `A`, `t_i` with `let i = 1`, and `β₁x_i` (it was two readings, `x_` a name) are elements and products | exam C07, D12, I13 | PASS |
+| `min_{β₀, β₁} …` takes the domains of the `let` that declares them | exam I13 | PASS |
 
 ## Heat maps and fields in the charts (21 December 2026)
 

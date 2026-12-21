@@ -1,0 +1,3 @@
+definition Dots : LinearAlgebra, Analysis
+  let n = 4
+  r ≔ 1 + 2 + ⋯ + n²

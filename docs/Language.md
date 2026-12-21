@@ -88,12 +88,25 @@ A formula copied from a book needs its symbols declared and `≔` where its `=` 
 | `[cos θ −sin θ; sin θ cos θ]` | a matrix of computed elements | A space separates two elements; a sign with a space on both sides is of a difference: `[1 − λ  2; 3  4 − λ]` |
 | `1/2 [(a − b)² + c]`, `[f(x)]²` | parentheses | Brackets around one formula with a symbol, that are not an index |
 | `let v = (1, 2)` | a vector | When `v` is used as a value and never as a set |
+| `A²`, `A³`, `A^{−2}`, `A⁰` | `A A`, `A A A`, `A⁻¹ A⁻¹`, the identity | The power of a square matrix: two axes of the same declared length, or over the same set; the exponent is a known whole number from −16 to 16. The power of each element is `A ⊙ A` |
+| `|A|`, `|Σ|^{1/2}` | `det(A)`, `det(Σ)^{1/2}` | The determinant of a square matrix; `abs(A)` is the absolute value of each element. `‖A‖` without index is the Frobenius norm |
+| `I`, `I_3`, `I₃`, `A − λI` | the identity matrix | Where the definition does not declare `I`: of the shape of the square matrix it is added to or subtracted from, also as a factor (`λI`); `I_3` must have its length |
+| `p ± q`, `a ∓ b` | the vector `(p + q, p − q)` | All signs of the formula change together, the upper ones first: `x ± y ∓ z` is `(x + y − z, x − y + z)` |
+| `max_i e`, `min_i e` | the largest, the smallest value of `e` for i = 1 … n | n as in `Σ_i`; `e` is a scalar for each i, the index one letter: `max_i Σ_{j=1}^n |a_{ij}|` |
+| `max{f(x) : 0 ≤ x ≤ 1}`, `sup{|f(x)| : x ∈ [a, b]}`, `min`, `inf` | the largest, the smallest value on the interval | `f` continuous on a closed interval of known ends; 2000 equal steps and then the golden section between the steps around the best one, to 10⁻¹² of the interval. Over a set of numbers, `max{f(x) : x ∈ {1, 2, 5}}` is over its members |
+| `Π_{j=1, j≠i}^n`, `Σ_{j=1, j≠i}^n` | the factor 1, the term 0 where `j = i` | `where(j ≠ i, e, 1)`, `where(j ≠ i, e, 0)` |
+| `I(y_i ≠ ŷ_i)` | `𝟙(y_i ≠ ŷ_i)` | Where the definition does not declare `I` |
+| `C(n, k)`, `binom(n, k)` | n(n − 1)⋯(n − k + 1)/k! | k a whole number from 0; n any number. `C` where the definition does not declare it |
+| `e₁² + e₂² + ⋯ + e_n²`, `α(α − 1)⋯(α − k + 1)` | `Σ_{k=1}^n e_k²`, `Π_{j=0}^{k−1} (α − j)` | The two terms before the dots differ only in a number that grows by one, and the term after them gives the upper limit; or the three terms are in an arithmetic progression. `…` and `...` are the same as `⋯`; otherwise `M036` |
+| `R² ≔ 1 − RSS/TSS`, `S²` | the name `R²` | A name with a power that the definition defines, where the name alone is not declared. `R2` is another name, also allowed |
+| `x̄`, `ȳ` | `mean(x)` | Where the definition does not declare `x̄` and declares `x` |
+| `Σ_{i=1}^n x_i`, `1/n` | n = the length of `x` | Where the definition does not declare `n`: the length of the arrays read at the index of the sums that end at `n`, the same in all of them |
+| `f_k(x) ≔ …`, `f_3(2)`, `T_k(x)` | `f(k, x) ≔ …`, `f(3, 2)` | A function with a subscript in its definition is a function also of the subscript |
 
 What the print leaves open is an error, `M036`, that shows both ways to write it, never a choice: `1/2πσ` and `4/3πr³` (is the
-π above or below the line?), `sin ω t` and `cos θ v` (where does the argument end?), `cos 2x/3`, `A²` of a square matrix (`A A` or `A ⊙ A`?) and its `|A|` (the
-determinant, or the absolute values?). A name that is declared is always itself: with `ab` declared, `ab` is not a product.
+π above or below the line?), `sin ω t` and `cos θ v` (where does the argument end?), `cos 2x/3`. A name that is declared is always itself: with `ab` declared, `ab` is not a product.
 
-Not read: the source of a page (`\frac{a}{b}`, `\binom`), limits (`lim`), `∞` in a sum, a subscript counted from 0 (`a_0`: positions
+Not read: the source of a page (`\frac{a}{b}`, `\binom`), limits (`lim`), `∞` in a sum, integrals on a domain (`∬_D`), recurrences (`x_{k+1} = …`), the derivatives `f_x`, `f⁽ᵏ⁾` (8.11 has `∂f/∂x`), a subscript counted from 0 (`a_0`: positions
 are from 1), a result element by element (`r_{ij} ≔ …`, 8.13). `A ⊗ B` of two matrices has four axes, one after the other: the
 Kronecker product has the same numbers in another arrangement. `test/textbook/formulas.txt` has the formulas this section was
 measured on, with their values.
@@ -309,7 +322,7 @@ From lowest to highest precedence:
 | `M034` | An integral against its form (8.12): without limits, with a differential that is not the variable of its integrand, or with a variable already bound; `∞` outside the limits of an integral |
 | `M037` | A training against its form (8.14): `over` with a method that does not train, or with a name that is not a set of the data; `starting from x = s` with `s` not a symbol of the definition that has a value, or of a state of `ẋ = …` |
 | `M038` | A weak form against its rules (8.15): a region that is not a domain or a part of its boundary, a space on something that is not a mesh, a form without `∀ v ∈ V`, an integrand that is not a number, `∇` of something that is not a field, a second mesh |
-| `M036` | A formula of a book that can be read in two ways (2.5): `1/2πσ`, `sin ω t`, `cos 2x/3`, `A²` and `|A|` of a square matrix; the message shows both |
+| `M036` | A formula of a book that can be read in two ways (2.5): `1/2πσ`, `sin ω t`, `cos 2x/3`, dots without a general term; the message shows both |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -1151,7 +1164,7 @@ attributes, and comments, do not count).
 - **Linear systems and inverses** (2-ter c): `A \ B` is `TtTensorSolve` with `TotLeft` = A and `TotRight` = B: the X
   of A X = B, B a vector or a matrix with as many rows as A (`M004` otherwise). A square is solved by partial-pivoting
   LU; A with more rows than columns gives the least-squares X (Householder QR); fewer rows than columns is `M004`.
-  `det(A)` is `TtMatrixDeterminant` and `tr(A)` `TtMatrixTrace` of a square matrix (`E014` otherwise), `u × v`
+  `det(A)` and `|A|` are `TtMatrixDeterminant`, `tr(A)` `TtMatrixTrace` and `I` beside `A` `TtMatrixIdentity` (its operand `A`) of a square matrix (`E014` otherwise), `u × v`
   `TtVectorCross` of two vectors of 3 elements, `n!` `TtFactorial`, element by element, of whole numbers from 0 to 170.
   `u vᵀ` of two vectors, the second written as a row (`vᵀ`, `vᵀ A`), is the matrix of the products, `TtTensorOuter`; `uᵀ v` is a number.
   `A⁻¹` is `TtMatrixInverse` (square, LU) and `A†` is `TtMatrixPseudoInverse` (thin SVD: the singular values up to
@@ -1737,7 +1750,8 @@ definition Sums "Sums of a book" : LinearAlgebra, Analysis
 - `e` may be a vector or a matrix for `Σ` (all the terms of one shape), and is a number for `Π`.
 - It reaches, as every `Σ`, over the product that follows: `Σ_{k=1}^n 1/k − ln n` is the sum minus the logarithm.
 - The record is `TtRangeSum` or `TtRangeProd`: `e` as `TotSingle`, the variable as `TotVariable`, the limits as
-  `TotLowerLimit` and `TotUpperLimit`. The derivative is that of the terms; unknowns stand in `e`, not in the limits. The sum over a set (`Σ_{j∈J}`)
+  `TotLowerLimit` and `TotUpperLimit`. `max_i e`, `min_i e` (2.5) are `TtRangeMax`, `TtRangeMin` with the same operands, and
+  `max{e : a ≤ x ≤ b}`, `min{…}` over an interval `TtIntervalMax`, `TtIntervalMin`, `x` the variable. The derivative is that of the terms; unknowns stand in `e`, not in the limits. The sum over a set (`Σ_{j∈J}`)
   remains the one for data with named members, and the faster: here `e` is computed once for each k.
 
 ### 8.14 Training

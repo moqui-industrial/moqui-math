@@ -65,6 +65,7 @@ impl MathProvider for PumpkinProvider {
             "TtRangeProd",
             "TtMatrixDeterminant",
             "TtMatrixTrace",
+            "TtMatrixIdentity",
             "TtVectorCross",
             "TtFactorial",
             "TtTensorUnsqueeze",

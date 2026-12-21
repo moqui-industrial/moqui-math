@@ -15,6 +15,7 @@ pub fn parse(tokens: &[Token], file: &str) -> (FileAst, Vec<Diagnostic>) {
         forms: 0,
         bars: 0,
         norms: 0,
+        excluded: None,
     };
     let ast = p.parse_file();
     (ast, p.diags)
@@ -27,6 +28,8 @@ struct Parser<'a> {
     diags: Vec<Diagnostic>,
     /// Integrands being parsed: a word `dX` then ends the juxtaposition (`∫_0^T y dt`).
     integrands: usize,
+    /// The condition of `Σ_{j=1, j≠i}^n`, `Π_{j≠i}` being parsed (Language.md 2.5).
+    excluded: Option<ExprAst>,
     /// Where the measure of the integral over a region being parsed is.
     measure: Option<usize>,
     /// The integrals over a region around this place, inside the innermost square brackets.
@@ -833,6 +836,13 @@ impl<'a> Parser<'a> {
                 if !self.eat(&TokenKind::Comma) {
                     break;
                 }
+            }
+            // `min_{β₀, β₁} …` of unknowns declared before, as a book writes it (Language.md 2.5)
+            if self.at(&TokenKind::RBrace) && !names.is_empty() {
+                let before = ExprAst::Ident { name: String::new(), span: usp };
+                let domain = DomainAst { kind: DomainKind::SetExpr(Box::new(before)), shape: Vec::new(), span: usp };
+                unknowns.push(UnknownAst { names, domain, bounds: Vec::new(), span: usp });
+                break;
             }
             self.eat(&TokenKind::Elem);
             self.eat(&TokenKind::In);
@@ -1813,6 +1823,61 @@ impl<'a> Parser<'a> {
         expr
     }
 
+    /// `{f(x) : 0 ≤ x ≤ 1}`, `{f(x) : x ∈ [a, b]}`, `{f(x) : x ∈ {1, 2}}` after `max`, `min`, `sup` or `inf`: the call
+    /// `interval_max(f(x), x, a, b)`, or `interval_max(f(x), x, {1, 2})` that `notation::unfold` writes out.
+    fn parse_extremum(&mut self, largest: bool, sp: Span) -> ExprAst {
+        self.advance(); // {
+        let body = self.parse_expr(0);
+        self.expect(&TokenKind::Colon, "expected `:` and the condition, as in `max{f(x) : 0 ≤ x ≤ 1}`");
+        let callee = if largest { "interval_max" } else { "interval_min" };
+        // `x ∈ [a, b]`: an interval, not a matrix
+        if let Some(TokenKind::Ident(x)) = self.peek_n(0).map(|t| t.kind.clone())
+            && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::Elem)
+            && self.peek_n(2).is_some_and(|t| t.kind == TokenKind::LBracket)
+        {
+            let at = self.peek().span;
+            (0..3).for_each(|_| {
+                self.advance();
+            });
+            let low = self.parse_expr(0);
+            self.expect(&TokenKind::Comma, "expected `,` between the ends of the interval");
+            let high = self.parse_expr(0);
+            self.expect(&TokenKind::RBracket, "expected `]` after the interval");
+            self.expect(&TokenKind::RBrace, "expected `}` after the condition");
+            return call_of(callee, vec![body, ExprAst::Ident { name: x, span: at }, low, high], sp);
+        }
+        let condition = self.parse_expr(0);
+        self.expect(&TokenKind::RBrace, "expected `}` after the condition");
+        let compare = |op: &BinOp| matches!(op, BinOp::Le | BinOp::Lt);
+        let args = match condition {
+            ExprAst::Binary { op: BinOp::In, left, right, .. } => match *right {
+                ExprAst::Interval { low, high, .. } => Some(vec![*left, *low, *high]),
+                set @ ExprAst::SetLit { .. } => Some(vec![*left, set]),
+                _ => None,
+            },
+            // `a ≤ x ≤ b`, read as `(a ≤ x) ≤ b`
+            ExprAst::Binary { op, left, right: high, .. } if compare(&op) => match *left {
+                ExprAst::Binary { op, left: low, right: x, .. } if compare(&op) => Some(vec![*x, *low, *high]),
+                _ => None,
+            },
+            _ => None,
+        };
+        match args {
+            Some(args) if matches!(args[0], ExprAst::Ident { .. }) => {
+                call_of(callee, std::iter::once(body).chain(args).collect(), sp)
+            }
+            _ => {
+                self.diags.push(Diagnostic::new(
+                    codes::SYNTAX_ERROR,
+                    self.file,
+                    sp,
+                    text!("the condition of `max{…}` is `a ≤ x ≤ b`, `x ∈ [a, b]` or `x ∈ {…}` of one variable"),
+                ));
+                ExprAst::Number { value: 0.0, unit: None, span: sp }
+            }
+        }
+    }
+
     fn parse_set_lit(&mut self) -> ExprAst {
         let sp = self.advance().span; // {
         let mut items = Vec::new();
@@ -2091,6 +2156,9 @@ impl<'a> Parser<'a> {
     /// The limits after `Σ_{k = `, as the interval of the whole numbers of the sum (Language.md 8.13).
     fn parse_sum_limits(&mut self, sp: Span) -> ExprAst {
         let mut low = self.parse_expr(0);
+        if self.eat(&TokenKind::Comma) {
+            self.excluded = Some(self.parse_expr(0));
+        }
         self.expect(&TokenKind::RBrace, "expected `}` after the lower limit of the sum");
         // `^T` is a transpose elsewhere
         let mut high = if self.at(&TokenKind::Transpose) {
@@ -2543,6 +2611,14 @@ impl<'a> Parser<'a> {
                         (names.remove(0), Vec::new(), Vec::new())
                     };
                     // `Σ_i p_i`: over all the positions of what `i` indexes, found by `notation::unfold`
+                    let outer = self.excluded.take();
+                    // `Σ_{j≠i}`: over all the positions but one
+                    if !by_tuple && braces && self.at(&TokenKind::Ne) {
+                        let at = self.advance().span;
+                        let other = self.parse_expr(0);
+                        let var = ExprAst::Ident { name: var.clone(), span: at };
+                        self.excluded = Some(ExprAst::Binary { op: BinOp::Ne, left: Box::new(var), right: Box::new(other), span: at });
+                    }
                     let set = if !by_tuple && !matches!(self.peek().kind, TokenKind::Elem | TokenKind::In | TokenKind::Eq) {
                         if braces {
                             self.expect(&TokenKind::RBrace, "expected `∈`, `=` or `}` after the index of the sum");
@@ -2558,7 +2634,12 @@ impl<'a> Parser<'a> {
                         self.eat(&TokenKind::RBrace);
                         set
                     };
-                    let body = self.parse_expr(11);
+                    let excluded = std::mem::replace(&mut self.excluded, outer);
+                    let mut body = self.parse_expr(11);
+                    if let Some(condition) = excluded {
+                        let neutral = ExprAst::Number { value: if op == BigOpKind::Sum { 0.0 } else { 1.0 }, unit: None, span: sp };
+                        body = call_of("where", vec![condition, body, neutral], sp);
+                    }
                     ExprAst::BigOp {
                         op,
                         var,
@@ -2592,6 +2673,43 @@ impl<'a> Parser<'a> {
             TokenKind::LBracket => self.bracketed(Self::parse_matrix_lit),
             TokenKind::LBrace => self.parse_set_lit(),
             // `max(x)`, `min(a, b, …)` in an expression; `max_` and `min_` begin the objective (Language.md 8.4)
+            // `max{f(x) : 0 ≤ x ≤ 1}`, `sup{…}`: over an interval or the members of a set (Language.md 2.5)
+            TokenKind::Max | TokenKind::Min if self.peek_n(1).is_some_and(|t| t.kind == TokenKind::LBrace) => {
+                let largest = self.advance().kind == TokenKind::Max;
+                self.parse_extremum(largest, sp)
+            }
+            TokenKind::Ident(ref w)
+                if matches!(w.as_str(), "sup" | "inf") && self.peek_n(1).is_some_and(|t| t.kind == TokenKind::LBrace) =>
+            {
+                let largest = w == "sup";
+                self.advance();
+                self.parse_extremum(largest, sp)
+            }
+            // `max_i e`: the largest of `e` for each i, as `Σ_i e` (Language.md 2.5)
+            TokenKind::Ident(ref w)
+                if let Some((which, var)) = w.split_once('_')
+                    && matches!(which, "max" | "min")
+                    && var.chars().count() == 1
+                    && var.chars().all(char::is_alphabetic)
+                    && self.peek_n(1).is_some_and(|t| {
+                        matches!(
+                            t.kind,
+                            TokenKind::Ident(_)
+                                | TokenKind::Number(..)
+                                | TokenKind::LParen
+                                | TokenKind::Pipe
+                                | TokenKind::NormBar
+                                | TokenKind::Sum
+                                | TokenKind::Prod
+                                | TokenKind::Sqrt
+                        )
+                    }) =>
+            {
+                let (callee, var) = (format!("range_{which}"), var.to_string());
+                self.advance();
+                let body = self.parse_expr(11);
+                call_of(&callee, vec![body, ExprAst::Ident { name: var, span: sp }], sp)
+            }
             TokenKind::Max | TokenKind::Min if self.peek_n(1).is_some_and(|t| t.kind == TokenKind::LParen) => {
                 let callee = if self.advance().kind == TokenKind::Max { "max" } else { "min" };
                 self.advance();

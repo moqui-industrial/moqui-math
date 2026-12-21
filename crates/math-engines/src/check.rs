@@ -256,9 +256,11 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
             &[SINGLE, &["TotVariable"], &["TotLowerLimit"], &["TotUpperLimit"]],
             &[PARAMETER],
         ),
-        "TtRangeSum" | "TtRangeProd" => (&[SINGLE, &["TotVariable"], &["TotLowerLimit"], &["TotUpperLimit"]], &[]),
+        "TtRangeSum" | "TtRangeProd" | "TtRangeMax" | "TtRangeMin" | "TtIntervalMax" | "TtIntervalMin" => {
+            (&[SINGLE, &["TotVariable"], &["TotLowerLimit"], &["TotUpperLimit"]], &[])
+        }
         "TtVectorCross" => (&[LEFT, RIGHT], &[]),
-        "TtMatrixDeterminant" | "TtMatrixTrace" | "TtFactorial" => (&[SINGLE], &[]),
+        "TtMatrixDeterminant" | "TtMatrixTrace" | "TtMatrixIdentity" | "TtFactorial" => (&[SINGLE], &[]),
         _ => return None,
     })
 }

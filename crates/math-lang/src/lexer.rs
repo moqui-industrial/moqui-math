@@ -70,6 +70,9 @@ pub enum TokenKind {
     RightArrow, // →
     MapsTo,     // ↦ / |->
     Plus,       // +
+    PlusMinus,  // ± (Language.md 2.5)
+    MinusPlus,  // ∓
+    Ellipsis,   // ⋯ / … / ...
     Minus,      // − / -
     Star,       // *
     Slash,      // /
@@ -303,10 +306,26 @@ impl<'a> Lexer<'a> {
                     self.advance();
                     self.emit(TokenKind::Semicolon, sp);
                 }
+                '.' if self.peek_n(1) == Some('.') && self.peek_n(2) == Some('.') => {
+                    let sp = self.span();
+                    (0..3).for_each(|_| {
+                        self.advance();
+                    });
+                    self.emit(TokenKind::Ellipsis, sp);
+                }
                 '.' => {
                     let sp = self.span();
                     self.advance();
                     self.emit(TokenKind::Period, sp);
+                }
+                '±' | '∓' | '⋯' | '…' => {
+                    let sp = self.span();
+                    let kind = match self.advance() {
+                        Some('±') => TokenKind::PlusMinus,
+                        Some('∓') => TokenKind::MinusPlus,
+                        _ => TokenKind::Ellipsis,
+                    };
+                    self.emit(kind, sp);
                 }
                 ':' => {
                     let sp = self.span();

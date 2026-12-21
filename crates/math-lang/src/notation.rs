@@ -98,11 +98,22 @@ impl Names {
     }
 
     fn has(&self, name: &str) -> bool {
+        // `a₁₂`, `a_{ij}`: an element, of the matrix `A` where `a` is not declared
+        let element = |base: &str| {
+            !base.is_empty() && (self.has(base) || base.to_lowercase() == base && self.all.contains(&base.to_uppercase()))
+        };
+        // `x_` is no name: `β₁x_i` is β₁ x_i
+        if name.ends_with('_') {
+            return false;
+        }
+        let below = name.trim_end_matches(|c| ('₀'..='₉').contains(&c));
+        if below.len() < name.len() && self.all.contains(&plain(name)) {
+            return true;
+        }
         self.all.contains(name)
             || self.all.contains(&crate::catalog::homonymy_base(name))
-            || name
-                .rsplit_once('_')
-                .is_some_and(|(base, _)| !base.is_empty() && self.has(base))
+            || name.rsplit_once('_').is_some_and(|(base, sub)| !sub.is_empty() && element(base))
+            || below.len() < name.len() && element(below)
     }
 
     /// The one way to read `word` as names written together.
@@ -118,8 +129,11 @@ impl Names {
                 }
                 let piece: String = chars[start..end].iter().collect();
                 // `e` at the end of the word: e^x, or e
+                // `λI`: the identity, where the definition does not declare `I` (Language.md 2.5)
                 let single = end - start == 1
-                    && (matches!(chars[start], 'π' | 'i') || chars[start] == 'e' && end == chars.len());
+                    && (matches!(chars[start], 'π' | 'i')
+                        || chars[start] == 'e' && end == chars.len()
+                        || chars[start] == 'I' && !self.has("I"));
                 if single || self.has(&piece) {
                     found = (found.0 + ways[start].0, start);
                 }
@@ -189,6 +203,7 @@ pub fn read(tokens: Vec<Token>, src: &str, file: &str, vocab: &dyn Vocabulary) -
             continue;
         }
         let end_of_line = |t: &Token| matches!(t.kind, T::Newline | T::Indent | T::Dedent | T::Eof);
+        let item = spelled(item, file, &mut diags);
         let lines: Vec<&[Token]> = item.split_inclusive(end_of_line).collect();
         let names = Names::of(&lines);
         for (i, line) in lines.iter().enumerate() {
@@ -211,6 +226,7 @@ pub fn read(tokens: Vec<Token>, src: &str, file: &str, vocab: &dyn Vocabulary) -
                 let kind = if unit { T::Ident("ⅈ".into()) } else { t.kind.clone() };
                 out.push(Token { kind, span: t.span });
             }
+            let rhs = book_forms(&line[start..], &names, file, &mut diags);
             let mut reader = Reader {
                 names: &names,
                 vocab,
@@ -220,11 +236,412 @@ pub fn read(tokens: Vec<Token>, src: &str, file: &str, vocab: &dyn Vocabulary) -
                 out: Vec::new(),
                 diags: &mut diags,
             };
-            reader.run(&line[start..], Place::default());
+            reader.run(&rhs, Place::default());
             out.append(&mut reader.out);
         }
     }
     (out, diags)
+}
+
+/// The names of a definition as a book writes them (Language.md 2.5): `R² ≔ …` defines the name `R²` where `R` is
+/// nothing else, `f_k(x) ≔ …` the function `f(k, x)`, and `f_3(2)` is `f(3, 2)`.
+fn spelled(item: &[Token], file: &str, diags: &mut Vec<Diagnostic>) -> Vec<Token> {
+    let end_of_line = |t: &Token| matches!(t.kind, T::Newline | T::Indent | T::Dedent | T::Eof);
+    let lines: Vec<&[Token]> = item.split_inclusive(end_of_line).collect();
+    let power = |line: &[Token], at: usize| match (kind(line, at), kind(line, at + 1), kind(line, at + 2)) {
+        (Some(T::Ident(x)), Some(T::Caret), Some(T::Number(k, _))) if k.fract() == 0.0 && (2.0..=9.0).contains(k) => {
+            let digit = ['²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'][*k as usize - 2];
+            Some((x.clone(), format!("{x}{digit}")))
+        }
+        _ => None,
+    };
+    // `let k ∈ {1, 2}`, `k ∈ K`: an index over a set, whose function is a value for each member
+    let over_set = |name: &str| {
+        lines.iter().filter(|l| matches!(l.first().map(|t| &t.kind), Some(T::Let))).any(|l| {
+            l.iter().enumerate().any(|(i, t)| {
+                ident(t) == Some(name)
+                    && matches!(kind(l, i + 1), Some(T::Elem))
+                    && match kind(l, i + 2) {
+                        Some(T::LBrace) => true,
+                        Some(T::Ident(set)) => !matches!(set.as_str(), "ℝ" | "ℤ" | "ℕ" | "ℂ" | "𝔹"),
+                        _ => false,
+                    }
+            })
+        })
+    };
+    let (mut powers, mut functions) = (HashMap::new(), HashSet::new());
+    let mut plain = HashSet::new();
+    for line in &lines {
+        let Some(end) = line.iter().position(|t| t.kind == T::DefAssign) else {
+            if matches!(line.first().map(|t| &t.kind), Some(T::Let)) {
+                plain.extend(line.iter().filter_map(ident).map(str::to_string));
+            }
+            continue;
+        };
+        match power(line, 0) {
+            Some((x, name)) if end == 3 => {
+                powers.insert(x, name);
+            }
+            _ => {
+                if let (Some(name), Some(T::LParen)) = (line.first().and_then(ident), kind(line, 1))
+                    && let Some((base, sub)) = name.rsplit_once('_')
+                    && !base.is_empty()
+                    && !sub.is_empty()
+                {
+                    functions.insert(base.to_string());
+                    if over_set(sub) {
+                        diags.push(Diagnostic::new(
+                            codes::AMBIGUOUS_NOTATION,
+                            file,
+                            line[0].span,
+                            text!(
+                                "`${function}(…)`: `${index}` is an index over a set, and `${base}` would have a value for each member; declare `${index} ∈ ℤ` for a function of a whole number, or write `${base}(…)` without the subscript",
+                                function = name,
+                                index = sub,
+                                base
+                            ),
+                        ));
+                    }
+                }
+                plain.extend(line[..end].iter().filter_map(ident).map(str::to_string));
+            }
+        }
+    }
+    powers.retain(|x, _| !plain.contains(x));
+    let mut out = Vec::with_capacity(item.len());
+    let mut i = 0;
+    while i < item.len() {
+        let t = &item[i];
+        if let Some((x, name)) = power(item, i)
+            && powers.get(&x) == Some(&name)
+        {
+            out.push(Token { kind: T::Ident(name), span: t.span });
+            i += 3;
+            continue;
+        }
+        if let (Some(name), Some(T::LParen)) = (ident(t), kind(item, i + 1))
+            && let Some((base, sub)) = name.rsplit_once('_')
+            && functions.contains(base)
+            && !sub.is_empty()
+        {
+            let first = match sub.parse::<f64>() {
+                Ok(v) => T::Number(v, sub.to_string()),
+                Err(_) => T::Ident(sub.to_string()),
+            };
+            for kind in [T::Ident(base.to_string()), T::LParen, first, T::Comma] {
+                out.push(Token { kind, span: t.span });
+            }
+            i += 2;
+            continue;
+        }
+        out.push(t.clone());
+        i += 1;
+    }
+    out
+}
+
+/// The dots and the signs `±`, `∓` of the formula on the right of `≔` (Language.md 2.5).
+fn book_forms(line: &[Token], names: &Names, file: &str, diags: &mut Vec<Diagnostic>) -> Vec<Token> {
+    let mut line = line.to_vec();
+    for _ in 0..8 {
+        let Some(at) = line.iter().position(|t| t.kind == T::Ellipsis) else { break };
+        match dots(&line, at, names) {
+            Some(written) => line = written,
+            None => {
+                diags.push(Diagnostic::new(
+                    codes::AMBIGUOUS_NOTATION,
+                    file,
+                    line[at].span,
+                    text!(
+                        "the terms around `⋯` do not give the general term: two terms before the dots that differ only in a number growing by one and the last term after them, or three terms in an arithmetic progression; or write `Σ_{k=1}^n …`, `Π_{k=1}^n …`"
+                    ),
+                ));
+                // the dots and the sign after them, without a second error
+                line.remove(at);
+                if matches!(line.get(at).map(|t| &t.kind), Some(T::Plus | T::Star | T::Dot)) {
+                    line.remove(at);
+                }
+                break;
+            }
+        }
+    }
+    if !line.iter().any(|t| matches!(t.kind, T::PlusMinus | T::MinusPlus)) {
+        return line;
+    }
+    // `p ± q` is `(p + q, p − q)`: all the signs change together
+    let end = line.iter().rposition(|t| !matches!(t.kind, T::Newline | T::Indent | T::Dedent | T::Eof)).map_or(0, |e| e + 1);
+    let span = line[0].span;
+    let signed = |upper: bool| {
+        line[..end].iter().map(move |t| {
+            let kind = match (&t.kind, upper) {
+                (T::PlusMinus, true) | (T::MinusPlus, false) => T::Plus,
+                (T::PlusMinus, false) | (T::MinusPlus, true) => T::Minus,
+                (k, _) => k.clone(),
+            };
+            Token { kind, span: t.span }
+        })
+    };
+    let mut out = vec![Token { kind: T::Ident("vector".into()), span }, Token { kind: T::LParen, span }];
+    out.extend(signed(true));
+    out.push(Token { kind: T::Comma, span });
+    out.extend(signed(false));
+    out.push(Token { kind: T::RParen, span });
+    out.extend_from_slice(&line[end..]);
+    out
+}
+
+/// A linear combination of names and a number (the name ""), read from the tokens of a term.
+type Linear = std::collections::BTreeMap<String, f64>;
+
+fn linear(tokens: &[Token]) -> Option<Linear> {
+    fn sum(t: &[Token], i: &mut usize) -> Option<Linear> {
+        let mut total = product(t, i)?;
+        while let Some(sign) = t.get(*i).and_then(|t| match t.kind {
+            T::Plus => Some(1.0),
+            T::Minus => Some(-1.0),
+            _ => None,
+        }) {
+            *i += 1;
+            for (k, v) in product(t, i)? {
+                *total.entry(k).or_default() += sign * v;
+            }
+        }
+        Some(total)
+    }
+    fn product(t: &[Token], i: &mut usize) -> Option<Linear> {
+        let mut total = factor(t, i)?;
+        while matches!(t.get(*i).map(|t| &t.kind), Some(T::Star | T::Dot | T::Number(..) | T::Ident(_) | T::LParen)) {
+            if matches!(t[*i].kind, T::Star | T::Dot) {
+                *i += 1;
+            }
+            let other = factor(t, i)?;
+            let number = |l: &Linear| l.keys().all(String::is_empty).then(|| l.get("").copied().unwrap_or(0.0));
+            total = match (number(&total), number(&other)) {
+                (Some(c), _) => other.into_iter().map(|(k, v)| (k, c * v)).collect(),
+                (_, Some(c)) => total.into_iter().map(|(k, v)| (k, c * v)).collect(),
+                _ => return None,
+            };
+        }
+        Some(total)
+    }
+    fn factor(t: &[Token], i: &mut usize) -> Option<Linear> {
+        let token = t.get(*i)?;
+        *i += 1;
+        match &token.kind {
+            T::Number(v, _) => Some(Linear::from([(String::new(), *v)])),
+            T::Ident(n) if !matches!(t.get(*i).map(|t| &t.kind), Some(T::LParen | T::Caret | T::Underscore)) => {
+                Some(Linear::from([(n.clone(), 1.0)]))
+            }
+            T::Minus => Some(factor(t, i)?.into_iter().map(|(k, v)| (k, -v)).collect()),
+            T::LParen => {
+                let inside = sum(t, i)?;
+                (t.get(*i)?.kind == T::RParen).then(|| *i += 1)?;
+                Some(inside)
+            }
+            _ => None,
+        }
+    }
+    let mut i = 0;
+    let found = sum(tokens, &mut i)?;
+    (i == tokens.len()).then_some(found)
+}
+
+/// The tokens of a linear combination, `k − 1`.
+fn linear_tokens(l: &Linear, span: Span) -> Vec<Token> {
+    let mut out = Vec::new();
+    let number = |v: f64| T::Number(v, format!("{v}"));
+    for (name, v) in l.iter().filter(|(_, v)| **v != 0.0) {
+        if *v < 0.0 || !out.is_empty() {
+            out.push(Token { kind: if *v < 0.0 { T::Minus } else { T::Plus }, span });
+        }
+        if name.is_empty() || v.abs() != 1.0 {
+            out.push(Token { kind: number(v.abs()), span });
+        }
+        if !name.is_empty() {
+            if v.abs() != 1.0 {
+                out.push(Token { kind: T::Star, span });
+            }
+            out.push(Token { kind: T::Ident(name.clone()), span });
+        }
+    }
+    if out.is_empty() {
+        out.push(Token { kind: number(0.0), span });
+    }
+    out
+}
+
+/// The formula with the sum or the product that the dots at `at` stand for, where the terms show the general term.
+fn dots(line: &[Token], at: usize, names: &Names) -> Option<Vec<Token>> {
+    let opens = |k: &T| matches!(k, T::LParen | T::LBracket | T::LBrace);
+    let shuts = |k: &T| matches!(k, T::RParen | T::RBracket | T::RBrace);
+    let last = line.iter().rposition(|t| !matches!(t.kind, T::Newline | T::Indent | T::Dedent | T::Eof))? + 1;
+    // the innermost group around the dots
+    let (mut start, mut depth) = (0, 0i32);
+    for i in (0..at).rev() {
+        depth += i32::from(shuts(&line[i].kind)) - i32::from(opens(&line[i].kind));
+        if depth < 0 {
+            start = i + 1;
+            break;
+        }
+    }
+    let (mut end, mut depth) = (last, 0i32);
+    for (i, t) in line.iter().enumerate().take(last).skip(at + 1) {
+        depth += i32::from(opens(&t.kind)) - i32::from(shuts(&t.kind));
+        if depth < 0 {
+            end = i;
+            break;
+        }
+    }
+    // the separators of the terms of a sum, outside any bracket
+    let top = |from: usize, to: usize| -> Vec<usize> {
+        let mut depth = 0i32;
+        (from..to)
+            .filter(|&i| {
+                depth += i32::from(opens(&line[i].kind)) - i32::from(shuts(&line[i].kind));
+                depth == 0 && matches!(line[i].kind, T::Plus | T::Minus) && i > from
+            })
+            .collect()
+    };
+    let factor_before = |e: usize| -> Option<usize> {
+        match line.get(e.checked_sub(1)?)?.kind {
+            T::RParen => {
+                let mut depth = 0i32;
+                (start..e).rev().find(|&i| {
+                    depth += i32::from(shuts(&line[i].kind)) - i32::from(opens(&line[i].kind));
+                    depth == 0
+                })
+            }
+            T::Ident(_) | T::Number(..) => Some(e - 1),
+            _ => None,
+        }
+    };
+    let sum = kind(line, at.wrapping_sub(1)) == Some(&T::Plus) && kind(line, at + 1) == Some(&T::Plus);
+    let (first, second, after) = if sum {
+        let before = top(start, at - 1);
+        let (&s2, rest) = before.split_last()?;
+        (line[s2].kind == T::Plus).then_some(())?;
+        let s1 = rest.last().map_or(start, |s| s + 1);
+        let after_end = top(at + 2, end).first().copied().unwrap_or(end);
+        (s1..s2, s2 + 1..at - 1, at + 2..after_end)
+    } else {
+        let s2 = factor_before(at)?;
+        let gap = usize::from(matches!(kind(line, s2.wrapping_sub(1)), Some(T::Star | T::Dot)));
+        let s1 = factor_before(s2 - gap)?;
+        let from = at + 1 + usize::from(matches!(kind(line, at + 1), Some(T::Star | T::Dot)));
+        let to = match kind(line, from)? {
+            T::LParen => closed(line, from),
+            T::Ident(_) | T::Number(..) => from + 1,
+            _ => return None,
+        };
+        (s1..s2 - gap, s2..at, from..to)
+    };
+    if first.is_empty() || second.is_empty() || after.is_empty() {
+        return None;
+    }
+    let span = line[at].span;
+    let used: HashSet<&str> = line.iter().filter_map(ident).collect();
+    let var = ["k", "j", "i", "m", "l", "p", "q"].into_iter().find(|v| !names.has(v) && !used.contains(v))?.to_string();
+    let tok = |kind: T| Token { kind, span };
+    let num = |v: f64| tok(T::Number(v, format!("{v}")));
+    let big = tok(if sum { T::Sum } else { T::Prod });
+    let (t1, t2, tn) = (&line[first.clone()], &line[second], &line[after.clone()]);
+    let mut written: Vec<Token> = Vec::new();
+    // three terms in an arithmetic progression: Σ_{k=0}^{m} (t₁ + d k)
+    if let (Some(l1), Some(l2), Some(ln)) = (linear(t1), linear(t2), linear(tn)) {
+        let minus = |a: &Linear, b: &Linear| -> Linear {
+            let mut out = a.clone();
+            for (k, v) in b {
+                *out.entry(k.clone()).or_default() -= v;
+            }
+            out.retain(|_, v| *v != 0.0);
+            out
+        };
+        let step = minus(&l2, &l1);
+        if let ([(name, d)], Some(m)) = (step.iter().collect::<Vec<_>>().as_slice(), Some(minus(&ln, &l1)))
+            && name.is_empty()
+        {
+            let d = **d;
+            let count: Linear = m.into_iter().map(|(k, v)| (k, v / d)).collect();
+            written.extend([big.clone(), tok(T::Underscore), tok(T::LBrace), tok(T::Ident(var.clone())), tok(T::Eq), num(0.0)]);
+            written.extend([tok(T::RBrace), tok(T::Caret), tok(T::LBrace)]);
+            written.extend(linear_tokens(&count, span));
+            written.extend([tok(T::RBrace), tok(T::LParen), tok(T::LParen)]);
+            written.extend_from_slice(t1);
+            written.extend([tok(T::RParen), tok(if d < 0.0 { T::Minus } else { T::Plus }), num(d.abs()), tok(T::Star)]);
+            written.extend([tok(T::Ident(var.clone())), tok(T::RParen)]);
+        }
+    }
+    // two terms that differ in a number growing by one, and the last one: Σ_{k=a}^{n} t(k)
+    if written.is_empty() {
+        if t1.len() != t2.len() || t1.len() != tn.len() {
+            return None;
+        }
+        let (mut term, mut limits) = (Vec::new(), None::<(f64, T)>);
+        let digits = |s: &str| (!s.is_empty() && s.chars().all(|c| c.is_ascii_digit())).then(|| s.parse::<f64>().ok()).flatten();
+        for ((a, b), c) in t1.iter().zip(t2).zip(tn) {
+            if a.kind == b.kind && b.kind == c.kind {
+                term.push(a.clone());
+                continue;
+            }
+            let (low, upper, kind) = match (&a.kind, &b.kind, &c.kind) {
+                (T::Number(x, _), T::Number(y, _), last) if *y == x + 1.0 && matches!(last, T::Number(..) | T::Ident(_)) => {
+                    (*x, last.clone(), T::Ident(var.clone()))
+                }
+                (T::Ident(x), T::Ident(y), T::Ident(z)) => {
+                    let (x, y, z) = (&plain(x), &plain(y), &plain(z));
+                    let common = x.chars().zip(y.chars()).take_while(|(p, q)| p == q).count();
+                    let prefix: String = x.chars().take(common).collect();
+                    let (sx, sy) = (&x[prefix.len()..], &y[prefix.len()..]);
+                    let sz = z.strip_prefix(prefix.as_str())?;
+                    let (lx, ly) = (digits(sx)?, digits(sy)?);
+                    if ly != lx + 1.0 || !prefix.ends_with('_') || sz.is_empty() {
+                        return None;
+                    }
+                    let upper = match digits(sz) {
+                        Some(v) => T::Number(v, sz.to_string()),
+                        None => T::Ident(sz.to_string()),
+                    };
+                    (lx, upper, T::Ident(format!("{prefix}{var}")))
+                }
+                _ => return None,
+            };
+            if limits.as_ref().is_some_and(|(l, u)| *l != low || *u != upper) {
+                return None;
+            }
+            limits = Some((low, upper));
+            term.push(Token { kind, span: a.span });
+        }
+        let (low, upper) = limits?;
+        written.extend([big, tok(T::Underscore), tok(T::LBrace), tok(T::Ident(var.clone())), tok(T::Eq), num(low)]);
+        written.extend([tok(T::RBrace), tok(T::Caret), tok(T::LBrace), tok(upper), tok(T::RBrace), tok(T::LParen)]);
+        written.extend(term);
+        written.push(tok(T::RParen));
+    }
+    // the sum is one factor: `α(α − 1)⋯(α − k + 1)/k!` divides the product
+    let mut out = line[..first.start].to_vec();
+    out.push(tok(T::LParen));
+    out.extend(written);
+    out.push(tok(T::RParen));
+    out.extend_from_slice(&line[after.end..]);
+    Some(out)
+}
+
+/// `e₁` as `e_1`: the digits below the line after an underscore.
+fn plain(s: &str) -> String {
+    let cut = s.trim_end_matches(|c| ('₀'..='₉').contains(&c));
+    let sub: String = s[cut.len()..].chars().map(|c| char::from(b'0' + (c as u32 - '₀' as u32) as u8)).collect();
+    if sub.is_empty() { s.to_string() } else { format!("{cut}_{sub}") }
+}
+
+/// `x` of `x̄`, `y` of `ȳ`: the name under a bar.
+fn barred(word: &str) -> Option<String> {
+    if let Some(base) = word.strip_suffix('\u{304}') {
+        return Some(base.to_string());
+    }
+    let mut chars = word.chars();
+    let (Some(c), None) = (chars.next(), chars.next()) else { return None };
+    let at = "āēīōūȳĀĒĪŌŪȲ".chars().position(|b| b == c)?;
+    "aeiouyAEIOUY".chars().nth(at).map(String::from)
 }
 
 /// Where the words being read are.
@@ -553,6 +970,29 @@ impl Reader<'_> {
             self.push(t.kind.clone(), t.span);
             return i + 1;
         }
+        // `x̄` is the mean of `x`, where the definition does not declare it
+        if let Some(base) = barred(word)
+            && !self.names.has(word)
+            && self.names.has(&base)
+        {
+            self.times(place, t.span);
+            for kind in [T::LParen, T::Ident("mean".into()), T::LParen, T::Ident(base.clone()), T::RParen, T::RParen] {
+                self.push(kind, t.span);
+            }
+            return self.before_parenthesis(line, i + 1, place);
+        }
+        // `I(y ≠ ŷ)` is the indicator, `C(n, k)` the binomial coefficient, where the definition does not declare them
+        if next == Some(&T::LParen) && !self.names.has(word) {
+            let instead = match word {
+                "I" => Some("𝟙"),
+                "C" => Some("binom"),
+                _ => None,
+            };
+            if let Some(instead) = instead {
+                self.push(T::Ident(instead.into()), t.span);
+                return i + 1;
+            }
+        }
         if !self.names.has(word) {
             if BARE.contains(&word) {
                 return self.function(line, i, word, place);
@@ -820,6 +1260,14 @@ pub fn unfold(ast: &mut FileAst, file: &str) -> Vec<Diagnostic> {
     diags
 }
 
+/// The domain of the unknowns of `min_{β₀, β₁}` that a `let` declares before.
+fn before(d: &DomainAst) -> bool {
+    matches!(&d.kind, DomainKind::SetExpr(e) if matches!(&**e, ExprAst::Ident { name, .. } if name.is_empty()))
+}
+
+/// The variable of the product that a binomial coefficient is: no name of a book.
+const BINOMIAL_INDEX: &str = "ȷ";
+
 fn interval(low: ExprAst, high: ExprAst, span: Span) -> ExprAst {
     ExprAst::Interval {
         low: Box::new(low),
@@ -848,6 +1296,9 @@ struct Unfold<'a> {
     shapes: HashMap<String, Vec<String>>,
     /// The sets of whole numbers, with their members.
     positions: HashMap<String, Vec<f64>>,
+    /// The domains of the names declared by `let`, and the unknowns of an objective that a `let` declares.
+    domains: HashMap<String, DomainAst>,
+    declared_before: HashSet<String>,
     before: Vec<StmtAst>,
     diags: Vec<Diagnostic>,
 }
@@ -930,6 +1381,7 @@ impl Unfold<'_> {
                 for d in decls {
                     match d {
                         DeclAst::Domain { names, domain: d, .. } => {
+                            self.domains.extend(names.iter().map(|n| (n.clone(), d.clone())));
                             self.values.extend(names.iter().cloned());
                             self.shapes.extend(names.iter().map(|n| (n.clone(), d.shape.clone())));
                             domain(self, d);
@@ -966,6 +1418,9 @@ impl Unfold<'_> {
                 expr(self, e);
             }
             StmtAst::Objective { unknowns, expr: e, .. } => {
+                for x in unknowns.iter().filter(|x| before(&x.domain)) {
+                    self.declared_before.extend(x.names.iter().cloned());
+                }
                 for x in unknowns {
                     self.values.extend(x.names.iter().cloned());
                     domain(self, &x.domain);
@@ -999,6 +1454,43 @@ impl Unfold<'_> {
 
     fn stmt(&mut self, mut s: StmtAst) -> Vec<StmtAst> {
         let mut instead = None;
+        // `let β₀, β₁ ∈ ℝ` then `min_{β₀, β₁} …`: the unknowns have the domain of the `let`, which declares them no more
+        match &mut s {
+            StmtAst::Let { decls, .. } if !self.declared_before.is_empty() => {
+                for d in decls.iter_mut() {
+                    if let DeclAst::Domain { names, .. } = d {
+                        names.retain(|n| !self.declared_before.contains(n));
+                    }
+                }
+                decls.retain(|d| !matches!(d, DeclAst::Domain { names, .. } if names.is_empty()));
+                if decls.is_empty() {
+                    return Vec::new();
+                }
+            }
+            StmtAst::Objective { unknowns, .. } => {
+                let mut split = Vec::new();
+                for x in std::mem::take(unknowns) {
+                    if !before(&x.domain) {
+                        split.push(x);
+                        continue;
+                    }
+                    for n in &x.names {
+                        let Some(domain) = self.domains.get(n).cloned() else {
+                            let msg = text!("`${name}` is an unknown of the objective, and no `let` declares it: write `${name} ∈ ℝ` in the subscript", name = n.clone());
+                            self.error(codes::UNDECLARED_SYMBOL, x.span, msg);
+                            continue;
+                        };
+                        split.push(UnknownAst { names: vec![n.clone()], domain, bounds: Vec::new(), span: x.span });
+                    }
+                }
+                *unknowns = split;
+            }
+            _ => {}
+        }
+        match &mut s {
+            StmtAst::Define { expr, .. } | StmtAst::Objective { expr, .. } => self.understood(expr),
+            _ => {}
+        }
         match &mut s {
             StmtAst::Let { decls, .. } => {
                 for d in decls {
@@ -1082,6 +1574,51 @@ impl Unfold<'_> {
         out
     }
 
+    /// `n` that the definition does not declare, in `Σ_{i=1}^n x_i` and `1/n`: the length of the arrays read at the index
+    /// of the sums that end at `n`, the same in all of them (Language.md 2.5).
+    fn understood(&mut self, e: &mut ExprAst) {
+        const N: &str = "n";
+        if self.values.contains(N) || self.sets.contains(N) || self.shapes.values().flatten().any(|l| l == N) {
+            return;
+        }
+        fn ends(u: &Unfold<'_>, e: &ExprAst, found: &mut Vec<(Option<String>, Span)>) {
+            if let ExprAst::BigOp { var, set, body, span, .. } = e
+                && let ExprAst::Interval { high, .. } = &**set
+                && matches!(&**high, ExprAst::Ident { name, .. } if name == N)
+            {
+                found.push((u.axis_of(var, &mut (**body).clone()), *span));
+            }
+            let mut e = e.clone();
+            for c in crate::derivative::children(&mut e) {
+                ends(u, c, found);
+            }
+        }
+        let mut found = Vec::new();
+        ends(self, e, &mut found);
+        let Some((Some(length), _)) = found.first().cloned() else { return };
+        if let Some((other, span)) = found.iter().find(|(l, _)| l.as_ref() != Some(&length)) {
+            let msg = text!(
+                "`n` is not declared, and the sums that end at it read arrays of different lengths, ${first} and ${other}: declare `n`",
+                first = length,
+                other = other.clone().unwrap_or_else(|| "?".into())
+            );
+            self.error(codes::AMBIGUOUS_NOTATION, *span, msg);
+            return;
+        }
+        fn put(e: &mut ExprAst, length: &str) {
+            match e {
+                ExprAst::Ident { name, span } if name == N => {
+                    *e = match length.parse::<f64>() {
+                        Ok(value) => ExprAst::Number { value, unit: None, span: *span },
+                        Err(_) => ExprAst::Ident { name: length.to_string(), span: *span },
+                    }
+                }
+                _ => crate::derivative::children(e).into_iter().for_each(|c| put(c, length)),
+            }
+        }
+        put(e, &length);
+    }
+
     /// `x_1`, `x₁`, `A_{12}` of an array declared with numbers as lengths: the element at that position.
     fn numbered(&self, name: &str, span: Span) -> Option<ExprAst> {
         let digit = |c: char| {
@@ -1091,6 +1628,13 @@ impl Unfold<'_> {
         let cut = name.trim_end_matches(|c| digit(c).is_some() || c == ',');
         let sub = &name[cut.len()..];
         let base = cut.strip_suffix('_').unwrap_or(cut);
+        // `a₁₂` of the matrix `A`, where `a` is nothing else
+        let upper = base.to_uppercase();
+        let base = match self.shapes.contains_key(base) || self.values.contains(base) {
+            true => base,
+            false if self.shapes.get(&upper).is_some_and(|s| s.len() > 1) => upper.as_str(),
+            false => base,
+        };
         let shape = self
             .shapes
             .get(base)
@@ -1127,13 +1671,15 @@ impl Unfold<'_> {
         })
     }
 
-    /// The letters of `sub` when each is the variable of a sum around.
+    /// The letters of `sub` when each is the variable of a sum around or a declared scalar.
     fn indices(&self, sub: &str, span: Span) -> Option<Vec<IndexSlice>> {
         let letters: Vec<String> = match self.over.iter().any(|v| v == sub) {
             true => vec![sub.to_string()],
             false => sub.chars().filter(|c| *c != ',').map(String::from).collect(),
         };
-        let all = !letters.is_empty() && letters.iter().all(|l| self.over.contains(l));
+        // the variable of a sum around, or a declared scalar: `t_i` with `let i = 1`
+        let index = |l: &String| self.over.contains(l) || self.values.contains(l) && self.shapes.get(l).is_some_and(Vec::is_empty);
+        let all = !letters.is_empty() && letters.iter().all(index);
         all.then(|| {
             letters
                 .into_iter()
@@ -1150,7 +1696,11 @@ impl Unfold<'_> {
     fn axis_of(&self, index: &str, e: &mut ExprAst) -> Option<String> {
         let found = match e {
             ExprAst::Ident { name, .. } => name.rsplit_once('_').and_then(|(base, sub)| {
-                let shape = self.shapes.get(base)?;
+                // `a_{ij}` of the matrix `A`, where `a` is nothing else
+                let shape = self.shapes.get(base).or_else(|| match self.values.contains(base) {
+                    false => self.shapes.get(&base.to_uppercase()).filter(|s| s.len() > 1),
+                    true => None,
+                })?;
                 let letters: Vec<String> = match sub == index {
                     true => vec![sub.to_string()],
                     false => sub.chars().filter(|c| *c != ',').map(String::from).collect(),
@@ -1236,6 +1786,16 @@ impl Unfold<'_> {
         }
     }
 
+    /// The variable `var` by the expression `by`.
+    fn put(e: &mut ExprAst, var: &str, by: &ExprAst) {
+        match e {
+            ExprAst::Ident { name, .. } if name == var => *e = by.clone(),
+            _ => crate::derivative::children(e)
+                .into_iter()
+                .for_each(|c| Self::put(c, var, by)),
+        }
+    }
+
     /// The variable `var` of a sum by the number of a position.
     fn at_position(e: &mut ExprAst, var: &str, value: f64) {
         match e {
@@ -1253,6 +1813,84 @@ impl Unfold<'_> {
     }
 
     fn expr(&mut self, e: &mut ExprAst) {
+        // `binom(n, k)`: n(n − 1)⋯(n − k + 1)/k!, `Π_{ȷ=1}^k (n − k + ȷ)/ȷ` (Language.md 2.5)
+        if let ExprAst::Call { callee, data_args, role_args, span, .. } = e
+            && callee == "binom"
+            && !self.values.contains(callee)
+            && role_args.is_empty()
+            && let [n, k] = data_args.as_slice()
+        {
+            let (n, k, span) = (n.value.clone(), k.value.clone(), *span);
+            let var = || ExprAst::Ident { name: BINOMIAL_INDEX.into(), span };
+            let bin = |op, left, right| ExprAst::Binary { op, left: Box::new(left), right: Box::new(right), span };
+            let one = ExprAst::Number { value: 1.0, unit: None, span };
+            let body = bin(BinOp::Div, bin(BinOp::Add, bin(BinOp::Sub, n, k.clone()), var()), var());
+            *e = ExprAst::BigOp {
+                op: BigOpKind::Prod,
+                var: BINOMIAL_INDEX.into(),
+                tuple: Vec::new(),
+                summed: Vec::new(),
+                set: Box::new(interval(one, k, span)),
+                body: Box::new(body),
+                span,
+            };
+            return self.expr(e);
+        }
+        // `max_i e`: over the positions that `i` reads, as `Σ_i e`; of a computed vector, its largest element
+        if let ExprAst::Call { callee, data_args, span, .. } = e
+            && matches!(callee.as_str(), "range_max" | "range_min")
+            && let [body, var] = data_args.as_slice()
+            && let ExprAst::Ident { name: var, .. } = &var.value
+        {
+            let (largest, var, span) = (callee == "range_max", var.clone(), *span);
+            let mut body = body.value.clone();
+            if self.axis_of(&var, &mut body.clone()).is_some() {
+                *e = ExprAst::BigOp {
+                    op: BigOpKind::Sum,
+                    var,
+                    tuple: Vec::new(),
+                    summed: Vec::new(),
+                    set: Box::new(ExprAst::Ident { name: String::new(), span }),
+                    body: Box::new(body),
+                    span,
+                };
+                self.expr(e);
+                if let ExprAst::Call { callee, .. } = e {
+                    *callee = if largest { "range_max" } else { "range_min" }.into();
+                }
+                return;
+            }
+            fn whole(e: &mut ExprAst, var: &str) {
+                match e {
+                    ExprAst::Ident { name, .. } if name.strip_suffix(var).is_some_and(|b| b.ends_with('_') && b.len() > 1) => {
+                        name.truncate(name.len() - var.len() - 1);
+                    }
+                    _ => crate::derivative::children(e).into_iter().for_each(|c| whole(c, var)),
+                }
+            }
+            whole(&mut body, &var);
+            self.expr(&mut body);
+            *e = crate::parser::call_of(if largest { "max" } else { "min" }, vec![body], span);
+            return;
+        }
+        // `max{f(x) : x ∈ {1, 2, 5}}`: the largest of its values at the members
+        if let ExprAst::Call { callee, data_args, span, .. } = e
+            && matches!(callee.as_str(), "interval_max" | "interval_min")
+            && let [body, var, set] = data_args.as_slice()
+            && let (ExprAst::Ident { name: var, .. }, ExprAst::SetLit { items, .. }) = (&var.value, &set.value)
+        {
+            let callee = if callee == "interval_max" { "max" } else { "min" };
+            let terms = items
+                .iter()
+                .map(|m| {
+                    let mut term = body.value.clone();
+                    Self::put(&mut term, var, m);
+                    term
+                })
+                .collect();
+            *e = crate::parser::call_of(callee, terms, *span);
+            return self.expr(e);
+        }
         if let Some((left, right)) = self.factors(e) {
             *e = ExprAst::Binary {
                 op: BinOp::Mul,

@@ -232,7 +232,7 @@ r ≔ det(A − λI)
 let A = [2 1; 1 3]
 let B = [1 2; 3 4]
 r ≔ tr(AB)
-#algebra l06 Cayley–Hamilton | error M036
+#algebra l06 Cayley–Hamilton | 0 0 0 0
 let A = [2 1; 1 3]
 let I = [1 0; 0 1]
 r ≔ A² − tr(A)A + det(A)I
@@ -604,7 +604,7 @@ r ≔ tr(uuᵀ)
 #algebra hl15 cube of a matrix | 15.0 20.0 20.0 35.0
 let A = [2 1; 1 3]
 r ≔ AAA
-#algebra hl16 cube of a matrix as a power | error M036
+#algebra hl16 cube of a matrix as a power | 15 20 20 35
 let A = [2 1; 1 3]
 r ≔ A³
 #algebra hl17 change of base | 3.5608767950073115
@@ -830,7 +830,7 @@ r ≔ x₁x₂
 let z = 1 + 2i
 let w = 3 − i
 r ≔ Re(z/w) + 0.3
-#algebra tl08 determinant by the rule of Sarrus | error M036
+#algebra tl08 determinant by the rule of Sarrus | -3
 let A = [1 2 3; 4 5 6; 7 8 10]
 r ≔ |A|
 #algebra tl09 Gram-Schmidt step | -0.6623376623376624 -0.07792207792207817 0.5064935064935066
@@ -920,3 +920,409 @@ r ≔ Σ_{i∈S} y_i
 let y = (2, 3)
 let S = {1, 3}
 r ≔ Σ_{i∈S} y_i
+% The seventy-eight formulas of four printed books as they are printed, each with its value worked out in Python apart (exam),
+% and the notes of the rules of Language.md 2.5 written for them, worked out by hand.
+#exam F01 family f_k(x) | 0.5714285714285714
+let x ∈ ℝ,  k ∈ ℝ
+f_k(x) ≔ x²/(k + x²)
+r ≔ f_3(2)
+#exam F02 sup of a family | 0.16666666666666669
+let x ∈ [0, 1]
+let k = 5
+f(x) ≔ x/(1 + kx²)
+r ≔ sup{|f(x)| : x ∈ [0, 0.2]}
+#exam F03 integral with k | 0.49663102650045726
+let x ∈ ℝ
+let k = 5
+r ≔ ∫_0^1 k x e^{−kx²} dx
+#exam F04 series to infinity | error a sum has a finite number of terms
+let x = 1
+r ≔ Σ_{k=0}^∞ x^k/k!
+#exam F05 Maclaurin by derivatives | error M002
+let x ∈ ℝ
+f(x) ≔ e^x
+r ≔ Σ_{k=0}^4 f^{(k)}(0)/k! 1^k
+#exam F06 arctg x | error undeclared symbol `arctg`
+let x = 0.5
+r ≔ arctg x
+#exam F07 sen, tg | error undeclared symbol `sen`
+let x = 0.5
+r ≔ sen x + tg x
+#exam F08 series of log(1+x) | 0.40546510809804365
+let x = 0.5
+r ≔ Σ_{k=1}^{30} (−1)^{k−1} x^k/k
+#exam F09 log(1 + x) | 0.4054651081081644
+let x = 0.5
+r ≔ log(1 + x)
+#exam F10 product with dots | -0.0625
+let α = 1.5
+let k = 3
+r ≔ α(α − 1)⋯(α − k + 1)/k!
+#exam F11 binomial as (α over k) | -0.0625
+let α = 1.5
+let k = 3
+r ≔ binom(α, k)
+#exam F12 Fourier coefficient | -0.14147106052612918
+let x ∈ ℝ
+let k = 3
+r ≔ 1/π ∫_{−π}^π |x| cos kx dx
+#exam F13 orthogonality | 0.0
+let x ∈ ℝ
+let m = 2
+let k = 3
+r ≔ ∫_{−π}^π sin mx cos kx dx
+#exam F14 Fourier sum with a_k | 1.008470556783852
+let x = 1
+let k ∈ ℕ
+a_k ≔ 2((−1)^k − 1)/(πk²)
+r ≔ π/2 + Σ_{k=1}^5 a_k cos kx
+#exam F15 distance in ℝⁿ | 5.196152422706632
+let x = (1, 2, 3)
+let y = (4, 5, 6)
+r ≔ √(Σ_{i=1}^3 (x_i − y_i)²)
+#exam F16 Bernstein polynomial | 0.1425
+let x = 0.3
+let t ∈ ℝ
+let n = 4
+f(t) ≔ t²
+r ≔ Σ_{k=0}^n C(n, k) f(k/n) x^k (1 − x)^{n−k}
+#exam F17 partial f_x | error unknown operation `f_x`
+let x, y ∈ ℝ
+f(x, y) ≔ x²y + xy
+r ≔ f_x(2, 2) + f_y(2, 0)·0 + 4
+#exam F18 Hessian determinant | error unknown operation `f_xx`
+let x, y ∈ ℝ
+f(x, y) ≔ x²y + y²
+r ≔ f_xx(1, 2) f_yy(1, 2) − f_xy(1, 2)²
+#exam F19 partial ∂f/∂x | 9.0
+let x, y ∈ ℝ
+f(x, y) ≔ x²y + xy
+r ≔ ∂f/∂x(1, 3)
+#exam F20 directional derivative | 3.2
+let x, y ∈ ℝ
+f(x, y) ≔ x²y
+let λ = (0.6, 0.8)
+r ≔ ∇f(1, 2) · λ
+#exam F21 double integral over D | error unexpected character `∬`
+let x, y ∈ ℝ
+let D = {(x, y) ∈ ℝ² : 0 ≤ x ≤ 1, 0 ≤ y ≤ 1 − x}
+r ≔ ∬_D xy dx dy
+#exam F22 iterated ∫dϑ∫ρdρ | error the differential of the integral
+let ϑ, ρ ∈ ℝ
+r ≔ ∫_0^{2π} dϑ ∫_0^1 ρ dρ
+#exam F23 length of a curve | error the integrand, the variable and the limits of an integral are scalars
+let t ∈ ℝ
+φ(t) ≔ (cos t, sin t)
+r ≔ ∫_0^{2π} |φ'(t)| dt
+#exam F24 length by coordinates | 6.283185307179586
+let t ∈ ℝ
+x(t) ≔ cos t
+y(t) ≔ sin t
+r ≔ ∫_0^{2π} √(x'(t)² + y'(t)²) dt
+#exam F25 Cauchy problem y' = 2xy | error does not run TtEquality
+let x ∈ [0, 1]
+let y ∈ ℝ
+y' = 2xy
+y(0) = 1
+r ≔ y(1)
+#exam F26 function by cases | error M002
+let x ∈ ℝ
+f(x) ≔ {x² if x > 0; −x if x ≤ 0}
+r ≔ f(2) + f(−0.5)
+#exam F27 limit | error unknown operation `lim`
+let k ∈ ℕ
+r ≔ lim_{k→∞} (1 + 1/k)^k
+#exam F28 derivative of a quotient | -0.30116867893975674
+let x ∈ ℝ
+f(x) ≔ sin x/x
+r ≔ f'(1)
+#exam F29 divergence | error undeclared symbol `div`
+let x, y, z ∈ ℝ
+F(x, y, z) ≔ (x², y², z²)
+r ≔ div F(1, 1, 1)
+#exam F30 max over a set | 0.25
+let x ∈ ℝ
+f(x) ≔ x(1 − x)
+r ≔ max{f(x) : 0 ≤ x ≤ 1}
+#exam C01 matrix in parentheses | error M002
+let A = (1 2; 3 4)
+r ≔ det A
+#exam C02 matrix in brackets | -2.0
+let A = [1 2; 3 4]
+r ≔ det A
+#exam C03 system in braces | error M002
+let x, y ∈ ℝ
+{ x + y = 3
+ x − y = −1 }
+r ≔ (x, y)
+#exam C04 rank rg(A) | error unknown operation `rg`
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+r ≔ rg(A)
+#exam C05 augmented matrix (A|b) | error `rank` takes a matrix
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+r ≔ rank(A|b)
+#exam C06 linear combination | 3.0 1.0 4.0
+let v₁ = (1, 1, 0)
+let v₂ = (0, 1, −2)
+let λ₁ = 3
+let λ₂ = −2
+r ≔ λ₁v₁ + λ₂v₂
+#exam C07 a₁₁a₂₂ − a₁₂a₂₁ | 5.0
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+r ≔ a₁₁a₂₂ − a₁₂a₂₁
+#exam C08 characteristic polynomial | -2.0
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+let λ = 2
+r ≔ det(A − λI)
+#exam C09 power A² | 5.0 5.0 1.0 5.0 11.0 7.0 1.0 7.0 17.0
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+r ≔ A²
+#exam C10 product by elements | error undeclared symbol `a_ik`
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+c_{ij} ≔ Σ_{k=1}^3 a_{ik} a_{kj}
+r ≔ c
+#exam C11 trace | 9.0
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+r ≔ Σ_{i=1}^3 a_{ii}
+#exam C12 projection | 1.5 1.5 0.0
+let v = (1, 2, 3)
+let u = (1, 1, 0)
+r ≔ ⟨v, u⟩/⟨u, u⟩ u
+#exam C13 inverse, x = A⁻¹b | 0.3333333333333333 0.33333333333333337 0.6666666666666666
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+r ≔ A⁻¹b
+#exam C14 Ax = b as an equation | error does not run TtEquality
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+let x ∈ ℝ^3
+Ax = b
+r ≔ x
+#exam C15 eigenvalues of a symmetric | error unknown operation `eigvalsh`
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+r ≔ eigvalsh(A)
+#exam C16 ᵗA, transpose before | error unexpected token `Caret`
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+r ≔ ᵗA
+#exam C17 quadratic form | error unexpected token `Caret`
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+r ≔ ᵗb A b
+#exam I01 MSE | 0.0214
+let x = (1, 2, 3, 4, 5)
+let y = (2.1, 3.9, 6.2, 7.8, 10.1)
+let β₀ = 0.0500000000000016
+let β₁ = 1.9899999999999998
+let t ∈ ℝ
+f(t) ≔ β₀ + β₁t
+MSE ≔ 1/n Σ_{i=1}^n (y_i − f(x_i))²
+r ≔ MSE
+#exam I02 slope with x̄ | 1.9899999999999998
+let x = (1, 2, 3, 4, 5)
+let y = (2.1, 3.9, 6.2, 7.8, 10.1)
+let n = 5
+x̄ ≔ 1/n Σ_{i=1}^n x_i
+ȳ ≔ 1/n Σ_{i=1}^n y_i
+β̂₁ ≔ Σ_{i=1}^n (x_i − x̄)(y_i − ȳ)/Σ_{i=1}^n (x_i − x̄)²
+r ≔ β̂₁
+#exam I03 x̄ understood | 1.9899999999999998
+let x = (1, 2, 3, 4, 5)
+let y = (2.1, 3.9, 6.2, 7.8, 10.1)
+r ≔ Σ_{i=1}^n (x_i − x̄)(y_i − ȳ)/Σ_{i=1}^n (x_i − x̄)²
+#exam I04 e₁² + e₂² + ⋯ + e_n² | 0.107
+let e = (0.05999999999999872, -0.13000000000000123, 0.17999999999999972, -0.21000000000000085, 0.09999999999999787)
+let n = 5
+r ≔ e₁² + e₂² + ⋯ + e_n²
+#exam I05 R² as a name | 0.9973053289009771
+let RSS = 0.107
+let TSS = 39.708
+R² ≔ 1 − RSS/TSS
+r ≔ R²
+#exam I06 F statistic | 1110.3084112149534
+let RSS = 0.107
+let TSS = 39.708
+let n = 5
+let p = 1
+F ≔ ((TSS − RSS)/p)/(RSS/(n − p − 1))
+r ≔ F
+#exam I07 logistic | 0.6224593312018546
+let β₀ = −1
+let β₁ = 0.5
+let X ∈ ℝ
+p(X) ≔ e^{β₀+β₁X}/(1 + e^{β₀+β₁X})
+r ≔ p(3)
+#exam I08 Gini | 0.62
+let p̂ = (0.2, 0.3, 0.5)
+let K = 3
+G ≔ Σ_{k=1}^K p̂_k(1 − p̂_k)
+r ≔ G
+#exam I09 entropy | 1.0296530140645737
+let p̂ = (0.2, 0.3, 0.5)
+r ≔ −Σ_{k=1}^3 p̂_k log p̂_k
+#exam I10 LDA δ_k(x) | -0.7352228043259361
+let μ = (0, 1.5)
+let π = (0.7, 0.3)
+let σ = 2
+let x ∈ ℝ
+let k ∈ ℤ
+δ_k(x) ≔ x · μ_k/σ² − μ_k²/(2σ²) + log(π_k)
+r ≔ δ_2(2)
+#exam I11 multivariate normal | 0.03836759318252469
+let x = (1, −1)
+let μ = (0, 0)
+let Σ = [2 0.5; 0.5 1]
+let p = 2
+r ≔ 1/((2π)^{p/2}|Σ|^{1/2}) exp(−1/2 (x − μ)ᵀΣ⁻¹(x − μ))
+#exam I12 error rate with I(·) | 0.4
+let y = (1, 2, 1, 2, 1)
+let ŷ = (1, 2, 2, 2, 2)
+let n = 5
+r ≔ 1/n Σ_{i=1}^n I(y_i ≠ ŷ_i)
+#exam I13 ridge | 1.0450000000000008 1.6583333333333332
+let x = (1, 2, 3, 4, 5)
+let y = (2.1, 3.9, 6.2, 7.8, 10.1)
+let λ = 2
+let β₀, β₁ ∈ ℝ
+min_{β₀, β₁} Σ_{i=1}^5 (y_i − β₀ − β₁x_i)² + λβ₁²
+r ≔ (β₀, β₁)
+#exam I14 sum over i ∈ N₀ | 4.15
+let x = (1, 2, 3, 4, 5)
+let y = (2.1, 3.9, 6.2, 7.8, 10.1)
+let N₀ = {1, 3}
+r ≔ 1/2 Σ_{i∈N₀} y_i
+#exam I15 one-half ½ | 4.5
+let x = 3
+r ≔ ½x²
+#exam D01 condition number | 5.066228051190222
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+κ ≔ ‖A‖ ‖A⁻¹‖
+r ≔ κ
+#exam D02 p ± √(p² − q) | 5.0 1.0
+let p = 3
+let q = 5
+r ≔ p ± √(p² − q)
+#exam D03 ‖A‖_∞ = max_i Σ_j |a_ij| | 5.0
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+r ≔ max_i Σ_{j=1}^3 |a_{ij}|
+#exam D04 normal equations | 0.0500000000000016 1.9899999999999998
+let A = [1 1; 1 2; 1 3; 1 4; 1 5]
+let b = (2.1, 3.9, 6.2, 7.8, 10.1)
+r ≔ (AᵀA)⁻¹Aᵀb
+#exam D05 Newton x_{k+1} | error undeclared symbol `x_0`
+let x ∈ ℝ
+let k ∈ ℕ
+f(x) ≔ x² − 2
+x_0 = 1
+x_{k+1} = x_k − f(x_k)/f'(x_k)
+r ≔ x_6
+#exam D06 S² as a name | 2.5
+let x = (1, 2, 3, 4, 5)
+let n = 5
+let x̄ = 3
+S² ≔ 1/(n − 1) Σ_{i=1}^n (x_i − x̄)²
+r ≔ S²
+#exam D07 trapezoidal sum | 1.7197134913893146
+let x ∈ ℝ
+let a = 0
+let b = 1
+let n = 10
+h ≔ (b − a)/n
+f(x) ≔ e^x
+r ≔ h(1/2 f(a) + Σ_{i=1}^{n−1} f(a + ih) + 1/2 f(b))
+#exam D08 Simpson | 1.7188611518765928
+let x ∈ ℝ
+let a = 0
+let b = 1
+f(x) ≔ e^x
+r ≔ (b − a)/6 (f(a) + 4f((a + b)/2) + f(b))
+#exam D09 Chebyshev T_k(x) | -0.7919999999999997
+let x ∈ ℝ,  k ∈ ℝ
+T_k(x) ≔ cos(k arccos x)
+r ≔ T_3(0.3)
+#exam D10 Cardano | 0.32748000207332617
+let q = 2
+let r₀ = 1
+r ≔ ∛(r₀ + √(q³ + r₀²)) + ∛(r₀ − √(q³ + r₀²))
+#exam D11 Householder | 0.8571428571428572 -0.2857142857142857 -0.42857142857142855 -0.2857142857142857 0.4285714285714286 -0.8571428571428571 -0.42857142857142855 -0.8571428571428571 -0.2857142857142858
+let v = (1, 2, 3)
+r ≔ I − 2 vvᵀ/(vᵀv)
+#exam D12 Lagrange basis | 0.375
+let t = (1, 2, 3)
+let x = 1.5
+let i = 1
+let n = 3
+r ≔ Π_{j=1, j≠i}^n (x − t_j)/(t_i − t_j)
+#exam D13 condition of a function | error M002
+let x ∈ ℝ
+h(x) ≔ sin x
+r ≔ |h'(0.5) 0.5/h(0.5)|
+#exam D14 spectral radius | 4.732050807568877
+let A = [2 1 0; 1 3 1; 0 1 4]
+let b = (1, 2, 3)
+λ ≔ eigvals(A)
+r ≔ max_i |λ_i|
+#exam D15 relative residual | 0.02672612419124244
+let b = (1, 2, 3)
+let Δb = (0, 0, 0.1)
+r ≔ ‖Δb‖/‖b‖
+#exam D16 recursion by three terms | error undeclared symbol `T_0`
+let x = 0.3
+let k ∈ ℕ
+T_0 = 1
+T_1 = x
+T_{k+1} = 2xT_k − T_{k−1}
+r ≔ T_4
+#notes n01 the power and the inverse of a matrix, A⁰ the identity | 1.6 -0.2 -0.2 1.4
+let A = [2 1; 1 3]
+r ≔ A⁰ + A⁻¹
+#notes n02 all the signs change together | -1 3
+let x = 1
+let y = 2
+let z = 4
+r ≔ x ± y ∓ z
+#notes n03 the smallest value at the members of a set | 1
+let x ∈ ℝ
+f(x) ≔ (x − 2)²
+r ≔ min{f(x) : x ∈ {1, 3, 5}}
+#notes n04 inf over an interval | -1
+let x ∈ ℝ
+r ≔ inf{x² − 2x : x ∈ [−1, 3]}
+#notes n05 a sum without one term | 8
+r ≔ Σ_{j=1, j≠2}^4 j
+#notes n06 the identity with its length | -1
+let A = [2 1; 1 3]
+r ≔ det(A − 2I_2)
+#notes n07 dots of an arithmetic progression, in ASCII | 55
+let n = 10
+r ≔ 1 + 2 + ... + n
+#notes n08 binomial coefficients, k = 0 the empty product | 7
+r ≔ C(4, 2) + binom(5, 0)
+#notes n09 a function of an index over a set | error is an index over a set
+let μ = (0, 1.5)
+let x ∈ ℝ
+let k ∈ {1, 2}
+δ_k(x) ≔ x · μ_k
+r ≔ δ_2(2)
+#notes n10 dots without a general term | error do not give the general term
+let n = 4
+r ≔ 1 + 2 + ⋯ + n²
+#notes n11 a power of a matrix that is not whole | error known whole exponent
+let A = [2 1; 1 3]
+r ≔ A^{0.5}
+#notes n12 the identity alone | error is the identity where it is added
+r ≔ I
+#notes n13 n of arrays of two lengths | error arrays of different lengths
+let x = (1, 2, 3)
+let y = (1, 2)
+r ≔ Σ_{i=1}^n x_i + Σ_{j=1}^n y_j

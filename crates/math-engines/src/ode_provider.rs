@@ -197,6 +197,7 @@ impl MathProvider for DiffsolProvider {
             "TtRangeProd",
             "TtMatrixDeterminant",
             "TtMatrixTrace",
+            "TtMatrixIdentity",
             "TtVectorCross",
             "TtFactorial",
         ]

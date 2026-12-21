@@ -482,6 +482,10 @@ fn infer_expr(
             if matches!(name.as_str(), "π" | "pi" | "ⅈ" | "im" | "+∞" | "−∞") {
                 return MathType::Scalar { unit: None };
             }
+            // the identity, whose shape the translator takes from the square matrix beside it (Language.md 2.5)
+            if name == "I" || name.starts_with("I_") && !scope.symbols.contains_key("I") {
+                return MathType::Unknown;
+            }
             if matches!(name.as_str(), "Σ" | "Π") {
                 diags.push(Diagnostic::new(
                     codes::AMBIGUOUS_SUM,

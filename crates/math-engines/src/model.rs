@@ -1121,7 +1121,7 @@ impl<'a> ModelView<'a> {
         if matches!(ty.as_str(), "TtDomainIntegral" | "TtMeshNodes") {
             return self.dependencies(id).into_iter().next();
         }
-        if !(matches!(ty.as_str(), "TtFunctionValue" | "TtDerivative" | "TtIntegral" | "TtRangeSum" | "TtRangeProd") || crate::gradient::TYPES.contains(&ty.as_str()))
+        if !(matches!(ty.as_str(), "TtFunctionValue" | "TtDerivative" | "TtIntegral") || RANGES.contains(&ty.as_str()) || crate::gradient::TYPES.contains(&ty.as_str()))
             || ops.iter().all(|o| o.role != "TotVariable")
         {
             return None;
@@ -1188,7 +1188,7 @@ impl<'a> ModelView<'a> {
         };
         self.transformation(id)
             .and_then(|a| a.get("transformationTypeEnumId"))
-            .is_some_and(|t| matches!(t.as_str(), "TtFunctionValue" | "TtIntegral" | "TtRangeSum" | "TtRangeProd"))
+            .is_some_and(|t| matches!(t.as_str(), "TtFunctionValue" | "TtIntegral") || RANGES.contains(&t.as_str()))
             && self.operands(id).iter().any(|o| o.role == "TotVariable" && of(o))
     }
 
@@ -1653,3 +1653,6 @@ impl<'a> ModelView<'a> {
         out
     }
 }
+
+/// The operations that compute their term for each value of a variable (Language.md 2.5, 8.13).
+const RANGES: [&str; 6] = ["TtRangeSum", "TtRangeProd", "TtRangeMax", "TtRangeMin", "TtIntervalMax", "TtIntervalMin"];

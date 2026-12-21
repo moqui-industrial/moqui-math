@@ -180,8 +180,6 @@ fn what_can_be_read_in_two_ways_is_an_error() {
         ("r ≔ 1/2πx", ["/(2 πx)", "/2 · πx"]),
         ("r ≔ sin x y", ["sin(x y)", "sin(x) y"]),
         ("r ≔ cos 2x/y", ["cos(2x /y)", "cos(2x) /y"]),
-        ("r ≔ A²", ["`A A`", "`A ⊙ A`"]),
-        ("r ≔ |A|", ["`det(A)`", "`abs(A)`"]),
     ] {
         let e = check_err(&format!("let x = 1\n  let y = 2\n  let A = [1 2; 3 4]\n  {formula}"));
         assert!(
@@ -189,6 +187,21 @@ fn what_can_be_read_in_two_ways_is_an_error() {
             "{formula}: {e}"
         );
     }
+}
+
+/// `A²` of a square matrix is `A A`, `|A|` its determinant and `I` beside it its identity, as in a book (Language.md 2.5);
+/// of an array that is not a square matrix they stay element by element. Values by hand.
+#[test]
+fn a_square_matrix_has_its_power_its_determinant_and_its_identity() {
+    let a = "let A = [1 2; 3 4]\n  ";
+    near(&value(&format!("{a}r ≔ A²")), &[7.0, 10.0, 15.0, 22.0]);
+    near(&value(&format!("{a}r ≔ A³")), &[37.0, 54.0, 81.0, 118.0]);
+    near(&value(&format!("{a}r ≔ A^{{−2}} A²")), &[1.0, 0.0, 0.0, 1.0]);
+    near(&value(&format!("{a}r ≔ |A|")), &[-2.0]);
+    near(&value(&format!("{a}r ≔ abs(A − 2I)")), &[1.0, 2.0, 3.0, 2.0]);
+    near(&value(&format!("{a}r ≔ A ⊙ A")), &[1.0, 4.0, 9.0, 16.0]);
+    near(&value("let B = [1 2 3; 4 5 6]\n  r ≔ B²"), &[1.0, 4.0, 9.0, 16.0, 25.0, 36.0]);
+    near(&value("let B = [1 −2 3; 4 5 −6]\n  r ≔ |B|"), &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
 }
 
 /// `e^A` of a square matrix is the exponential of the matrix, `exp(A)` that of its elements (Language.md 2.5): a quarter turn,

@@ -161,6 +161,7 @@ impl MathProvider for ArgminProvider {
             "TtRangeProd",
             "TtMatrixDeterminant",
             "TtMatrixTrace",
+            "TtMatrixIdentity",
             "TtVectorCross",
             "TtFactorial",
             "TtTensorExpand",

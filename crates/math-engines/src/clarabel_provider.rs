@@ -51,6 +51,7 @@ impl MathProvider for ClarabelProvider {
             "TtRangeProd",
             "TtMatrixDeterminant",
             "TtMatrixTrace",
+            "TtMatrixIdentity",
             "TtVectorCross",
             "TtFactorial",
             "TtTensorUnsqueeze",

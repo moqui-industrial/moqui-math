@@ -1944,8 +1944,13 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtIntegral",
     "TtRangeSum",
     "TtRangeProd",
+    "TtRangeMax",
+    "TtRangeMin",
+    "TtIntervalMax",
+    "TtIntervalMin",
     "TtMatrixDeterminant",
     "TtMatrixTrace",
+    "TtMatrixIdentity",
     "TtVectorCross",
     "TtFactorial",
     "TtTensorSplit",
@@ -2832,6 +2837,18 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
             "TtIntegral" => T::integral(self, id, &ops),
             "TtRangeSum" | "TtRangeProd" => self.range(id, &ttype, &ops),
+            "TtRangeMax" | "TtRangeMin" | "TtIntervalMax" | "TtIntervalMin" => self.extremum(id, &ttype, &ops),
+            // the identity of the shape of a square matrix (Language.md 2.5)
+            "TtMatrixIdentity" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                match a.shape[..] {
+                    [n, m] if n == m => {
+                        let data = (0..n * n).map(|k| T::constant(if k % (n + 1) == 0 { 1.0 } else { 0.0 })).collect();
+                        Ok(Tens { shape: a.shape, data })
+                    }
+                    _ => Err(shape(text!("a square matrix is needed, not a value of shape ${shape}", shape = format!("{:?}", a.shape)))),
+                }
+            }
             "TtMatrixDeterminant" | "TtMatrixTrace" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 let [n, m] = a.shape[..] else {
@@ -5518,6 +5535,110 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
     }
 
     /// `Σ_{k=a}^b e`, `Π_{k=a}^b e` (Language.md 8.13): the term computed for each whole number of the variable.
+    /// `max_i e`, `min_i e` over the whole numbers from a to b, and `max{e : a ≤ x ≤ b}`, `min{…}` over an interval: 2000
+    /// equal steps, then the golden section between the steps around the best one (Language.md 2.5).
+    fn extremum(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+        let role = |r: &str| {
+            ops.iter()
+                .find(|o| o.role == r)
+                .ok_or_else(|| MathError::at(text!("${operation}: the operand ${role} is missing", operation = ttype, role = r), id))
+        };
+        let bad = |problem: Text| {
+            MathError::coded("E014", text!("Transformation ${id} (${operation}): ${problem}", id, operation = ttype, problem = @problem), id)
+        };
+        let whole = matches!(ttype, "TtRangeMax" | "TtRangeMin");
+        let largest = matches!(ttype, "TtRangeMax" | "TtIntervalMax");
+        let (term, variable) = (role("TotSingle")?, record_of(role("TotVariable")?, id)?);
+        let mut limits = [0f64; 2];
+        for (limit, name) in limits.iter_mut().zip(["TotLowerLimit", "TotUpperLimit"]) {
+            let value = self.operand(role(name)?)?;
+            let known = match &value.data[..] {
+                [x] => x.as_constant(),
+                _ => None,
+            };
+            *limit = known
+                .filter(|x| x.is_finite() && (!whole || x.fract() == 0.0))
+                .ok_or_else(|| {
+                    let given = known.map_or_else(|| format!("{:?}", value.shape), |x| x.to_string());
+                    bad(text!("the limits are known finite numbers, whole for the positions, given ${given}", given))
+                })?;
+        }
+        let [a, b] = limits;
+        if a > b {
+            return Err(bad(text!("the lower limit ${low} is above the upper one ${high}", low = a, high = b)));
+        }
+        let dependent = self.dependent_on(term, &variable)?;
+        let before: Vec<Option<Tens<T>>> = dependent.iter().map(|t| self.cache.remove(t)).collect();
+        let outside = self.overrides.remove(&variable);
+        let mut run = || -> Result<T, MathError> {
+            // the value at x, as a number to make as large as possible
+            let mut at = |x: f64| -> Result<(f64, T), MathError> {
+                if self.stop.as_ref().is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
+                    return Err(MathError::new("run stopped"));
+                }
+                self.overrides.insert(variable.clone(), Tens::scalar(T::constant(x)));
+                for t in dependent.iter() {
+                    self.cache.remove(t);
+                }
+                let value = self.operand(term)?;
+                let [only] = &value.data[..] else {
+                    return Err(bad(text!("the term is a scalar for each value of the variable, given ${shape}", shape = format!("{:?}", value.shape))));
+                };
+                let score = only.parts()[0];
+                if score.is_nan() {
+                    return Err(bad(text!("the term is not a number at ${x}", x)));
+                }
+                Ok((if largest { score } else { -score }, only.clone()))
+            };
+            let steps = if whole { (b - a) as usize } else { 2000 };
+            let step = if steps == 0 { 0.0 } else { (b - a) / steps as f64 };
+            let mut best = (0usize, at(a)?);
+            for k in 1..=steps {
+                let x = if k == steps { b } else { a + step * k as f64 };
+                let found = at(x)?;
+                if found.0 > best.1.0 {
+                    best = (k, found);
+                }
+            }
+            if whole || steps == 0 {
+                return Ok(best.1.1);
+            }
+            // the golden section between the steps on the two sides of the best one
+            let (mut lo, mut hi) = (a + step * best.0.saturating_sub(1) as f64, (a + step * (best.0 + 1) as f64).min(b));
+            let ratio = (5f64.sqrt() - 1.0) / 2.0;
+            let (mut x1, mut x2) = (hi - ratio * (hi - lo), lo + ratio * (hi - lo));
+            let (mut f1, mut f2) = (at(x1)?, at(x2)?);
+            for _ in 0..200 {
+                if hi - lo <= (b - a) * 1e-12 {
+                    break;
+                }
+                if f1.0 >= f2.0 {
+                    (hi, x2, f2) = (x2, x1, f1);
+                    x1 = hi - ratio * (hi - lo);
+                    f1 = at(x1)?;
+                } else {
+                    (lo, x1, f1) = (x1, x2, f2);
+                    x2 = lo + ratio * (hi - lo);
+                    f2 = at(x2)?;
+                }
+            }
+            let inside = if f1.0 >= f2.0 { f1 } else { f2 };
+            Ok(if inside.0 > best.1.0 { inside.1 } else { best.1.1 })
+        };
+        let found = run();
+        for (t, v) in dependent.iter().zip(before) {
+            match v {
+                Some(v) => self.cache.insert(t.clone(), v),
+                None => self.cache.remove(t),
+            };
+        }
+        match outside {
+            Some(v) => self.overrides.insert(variable, v),
+            None => self.overrides.remove(&variable),
+        };
+        Ok(Tens::scalar(found?))
+    }
+
     fn range(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
         let role = |r: &str| {
             ops.iter()

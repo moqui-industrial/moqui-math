@@ -1,0 +1,1 @@
+M036 3:15 the terms around `⋯` do not give the general term: two terms before the dots that differ only in a number growing by one and the last term after them, or three terms in an arithmetic progression; or write `Σ_{k=1}^n …`, `Π_{k=1}^n …`

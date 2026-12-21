@@ -1250,6 +1250,7 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration description="Matrix Transpose" enumId="TtMatrixTranspose" parentEnumId="TtUnaryLin" enumTypeId="TransformationType"/>
             <moqui.basic.Enumeration description="Matrix Conjugate Transpose / Adjoint" enumId="TtMatrixAdjoint" parentEnumId="TtUnaryLin" enumTypeId="TransformationType"/>
             <moqui.basic.Enumeration description="Matrix Trace" enumId="TtMatrixTrace" parentEnumId="TtUnaryLin" enumTypeId="TransformationType"/>
+            <moqui.basic.Enumeration description="Identity matrix of the shape of a square matrix" enumId="TtMatrixIdentity" parentEnumId="TtUnaryLin" enumTypeId="TransformationType"/>
             <moqui.basic.Enumeration description="Matrix Diagonal" enumId="TtMatrixDiagonal" parentEnumId="TtUnaryLin" enumTypeId="TransformationType"/>
             <moqui.basic.Enumeration description="Matrix AntiDiagonal" enumId="TtMatrixAntiDiagonal" parentEnumId="TtUnaryLin" enumTypeId="TransformationType"/>
             <moqui.basic.Enumeration description="Matrix Vectorize" enumId="TtMatrixVectorize" parentEnumId="TtUnaryLin" enumTypeId="TransformationType"/>

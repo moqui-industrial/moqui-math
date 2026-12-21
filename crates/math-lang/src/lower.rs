@@ -2483,6 +2483,14 @@ impl<'a> Lowerer<'a> {
     /// `Σ_{k=a}^b e`, `Π_{k=a}^b e` (Language.md 8.13): the term, the variable and the limits.
     fn range(&mut self, callee: &str, data_args: &[CallArg], id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
         let sum = callee == "range_sum";
+        let ttype = match callee {
+            "range_sum" => "TtRangeSum",
+            "range_prod" => "TtRangeProd",
+            "range_max" => "TtRangeMax",
+            "range_min" => "TtRangeMin",
+            "interval_max" => "TtIntervalMax",
+            _ => "TtIntervalMin",
+        };
         let roles = ["TotSingle", "TotVariable", "TotLowerLimit", "TotUpperLimit"];
         // a term without operations is still computed for each number
         let shape = self.shape_of(&data_args[0].value);
@@ -2504,7 +2512,7 @@ impl<'a> Lowerer<'a> {
         let args = roles.iter().zip(data_args).map(|(r, a)| (*r, Arg::Expr(&a.value))).collect();
         let mark = self.out.len();
         let vals = self.operand_values(id, args);
-        self.finish_op(mark, id, parent, if sum { "TtRangeSum" } else { "TtRangeProd" }, vals, shape)
+        self.finish_op(mark, id, parent, ttype, vals, shape)
     }
 
     fn top_attrs(&mut self, idx: Option<usize>, symbol: &str, label: Option<&str>, result: (&'static str, String)) {
@@ -3334,6 +3342,18 @@ impl<'a> Lowerer<'a> {
     }
 
     fn node_inner(&mut self, e: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        // `A − λI`: the identity of the shape of the square matrix (Language.md 2.5)
+        if let ExprAst::Binary { op: op @ (BinOp::Add | BinOp::Sub), left, right, span } = e {
+            let rewritten = match (self.is_square(left), self.is_square(right)) {
+                (true, _) if let Some(r) = self.with_identity(right, left) => Some(((**left).clone(), r)),
+                (_, true) if let Some(l) = self.with_identity(left, right) => Some((l, (**right).clone())),
+                _ => None,
+            };
+            if let Some((left, right)) = rewritten {
+                let e = ExprAst::Binary { op: *op, left: Box::new(left), right: Box::new(right), span: *span };
+                return self.node(&e, id, parent);
+            }
+        }
         if let Some(product) = self.as_product(e) {
             return self.node(&product, id, parent);
         }
@@ -3419,6 +3439,17 @@ impl<'a> Lowerer<'a> {
                 if is_pi_constant(name) {
                     return (Val::lit(std::f64::consts::PI), None);
                 }
+                if name == "I" || name.starts_with("I_") {
+                    self.span = e.span();
+                    self.error(
+                        codes::UNDECLARED_SYMBOL,
+                        text!(
+                            "`${name}` is the identity where it is added to a square matrix or subtracted from it; elsewhere declare it",
+                            name = name.clone()
+                        ),
+                    );
+                    return (Val::lit(0.0), None);
+                }
                 self.error(codes::UNDECLARED_SYMBOL, format!("undeclared symbol `{name}`"));
                 (Val::lit(0.0), None)
             }
@@ -3444,19 +3475,9 @@ impl<'a> Lowerer<'a> {
                 self.op(id, parent, t, vec![("TotSingle", Arg::Expr(expr))])
             }
             ExprAst::Sqrt { expr, .. } => self.op(id, parent, "TtTensorSqrt", vec![("TotSingle", Arg::Expr(expr))]),
-            // a determinant in a book, the moduli of the elements in a program
-            ExprAst::Abs { expr, .. }
-                if matches!(self.shape_of(expr).as_slice(), [r, c] if r.label() == c.label()) && self.axes_of(expr).is_empty() =>
-            {
-                let matrix = print_expr(expr);
-                self.error(
-                    codes::AMBIGUOUS_NOTATION,
-                    text!(
-                        "`|${matrix}|` of a square matrix can be read in two ways: write `det(${matrix})` for the determinant, or `abs(${matrix})` for the absolute value of each element",
-                        matrix
-                    ),
-                );
-                (Val::lit(0.0), None)
+            // `|A|` of a square matrix is its determinant, as in a book (Language.md 2.5)
+            ExprAst::Abs { expr, .. } if self.is_square(expr) => {
+                self.op(id, parent, "TtMatrixDeterminant", vec![("TotSingle", Arg::Expr(expr))])
             }
             ExprAst::Abs { expr, .. } => self.op(id, parent, "TtTensorAbs", vec![("TotSingle", Arg::Expr(expr))]),
             ExprAst::Norm { expr, kind, .. } => {
@@ -3810,23 +3831,35 @@ impl<'a> Lowerer<'a> {
                     ExprAst::SetLit { items, .. } if items.len() == 1 => &items[0],
                     _ => right,
                 };
-                // `A²` in a book is `A A`; in a program often the squares of the elements
-                if let [rows, columns] = self.shape_of(left).as_slice()
-                    && rows.label() == columns.label()
-                    && self.axes_of(left).is_empty()
-                {
-                    let matrix = print_expr(left);
-                    let times = const_num(exponent).map_or(2, |p| (p.abs() as usize).clamp(2, 4));
-                    self.error(
-                        codes::AMBIGUOUS_NOTATION,
-                        text!(
-                            "`${power}` of a square matrix can be read in two ways: write `${product}` for the power of the matrix, or `${elements}` for the power of each element",
-                            power = print_expr(whole),
-                            product = vec![matrix.as_str(); times].join(" "),
-                            elements = vec![matrix.as_str(); times].join(" ⊙ ")
-                        ),
-                    );
-                    return (Val::lit(0.0), None);
+                // `A²` of a square matrix is `A A`, as in a book (Language.md 2.5)
+                if self.is_square(left) {
+                    let power = const_num(exponent).filter(|p| p.fract() == 0.0 && p.abs() <= 16.0);
+                    let Some(power) = power else {
+                        self.error(
+                            codes::SHAPE_MISMATCH,
+                            text!(
+                                "`${power}`: the power of a square matrix has a known whole exponent from −16 to 16; `${elements}` is the power of each element",
+                                power = print_expr(whole),
+                                elements = format!("{} ⊙ …", print_expr(left))
+                            ),
+                        );
+                        return (Val::lit(0.0), None);
+                    };
+                    let span = whole.span();
+                    if power == 0.0 {
+                        return self.op(id, parent, "TtMatrixIdentity", vec![("TotSingle", Arg::Expr(left))]);
+                    }
+                    let factor = match power < 0.0 {
+                        true => ExprAst::Postfix { op: PostfixOp::Inverse, expr: Box::new(left.clone()), span },
+                        false => left.clone(),
+                    };
+                    let product = (1..power.abs() as usize).fold(factor.clone(), |acc, _| ExprAst::Binary {
+                        op: BinOp::Mul,
+                        left: Box::new(acc),
+                        right: Box::new(factor.clone()),
+                        span,
+                    });
+                    return self.node(&product, id, parent);
                 }
                 match const_num(exponent) {
                     Some(p) => self.op(
@@ -4162,8 +4195,11 @@ impl<'a> Lowerer<'a> {
                 let args = data_args.iter().map(|a| ("TotSingle", Arg::Expr(&a.value))).collect();
                 return self.op(id, parent, t, args);
             }
+            IDENTITY => return self.op(id, parent, "TtMatrixIdentity", vec![("TotSingle", Arg::Expr(&data_args[0].value))]),
             "integral" if data_args.len() == 4 => return self.integral(data_args, role_args, id, parent),
-            "range_sum" | "range_prod" if data_args.len() == 4 => return self.range(callee, data_args, id, parent),
+            "range_sum" | "range_prod" | "range_max" | "range_min" | "interval_max" | "interval_min" if data_args.len() == 4 => {
+                return self.range(callee, data_args, id, parent);
+            }
             "cross" if data_args.len() == 2 && role_args.is_empty() => {
                 let args = vec![("TotLeft", Arg::Expr(&data_args[0].value)), ("TotRight", Arg::Expr(&data_args[1].value))];
                 return self.op(id, parent, "TtVectorCross", args);
@@ -6065,6 +6101,54 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// `e` with the identity `I` of the shape of `square`, where `I` is a term or a factor and the definition does not declare it.
+    fn with_identity(&mut self, e: &ExprAst, square: &ExprAst) -> Option<ExprAst> {
+        match e {
+            ExprAst::Ident { name, span } => {
+                let size = name.strip_prefix("I_").or((name == "I").then_some(""))?;
+                if self.d().syms.contains_key(name) || self.d().syms.contains_key("I") {
+                    return None;
+                }
+                if let (Ok(n), [Dim::N(k), _]) = (size.parse::<i64>(), self.shape_of(square).as_slice())
+                    && n != *k
+                {
+                    self.span = *span;
+                    self.error(
+                        codes::SHAPE_MISMATCH,
+                        text!(
+                            "`${identity}` is added to `${matrix}` of ${rows} rows",
+                            identity = name.clone(),
+                            matrix = print_expr(square),
+                            rows = k.to_string()
+                        ),
+                    );
+                }
+                let arg = CallArg { name: None, value: square.clone(), span: *span };
+                Some(ExprAst::Call { callee: IDENTITY.into(), subscript: None, data_args: vec![arg], role_args: Vec::new(), span: *span })
+            }
+            ExprAst::Binary { op: op @ (BinOp::Mul | BinOp::Dot | BinOp::Div), left, right, span } => {
+                let (l, r) = match self.with_identity(left, square) {
+                    Some(l) => (l, (**right).clone()),
+                    None if *op != BinOp::Div => ((**left).clone(), self.with_identity(right, square)?),
+                    None => return None,
+                };
+                Some(ExprAst::Binary { op: *op, left: Box::new(l), right: Box::new(r), span: *span })
+            }
+            ExprAst::Unary { op: UnOp::Neg, expr, span } => {
+                Some(ExprAst::Unary { op: UnOp::Neg, expr: Box::new(self.with_identity(expr, square)?), span: *span })
+            }
+            ExprAst::Tuple { items, span } if items.len() == 1 => {
+                Some(ExprAst::Tuple { items: vec![self.with_identity(&items[0], square)?], span: *span })
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether `e` is a square matrix: two axes of the same declared length, or over the same set (Language.md 2.5).
+    fn is_square(&self, e: &ExprAst) -> bool {
+        matches!(self.shape_of(e).as_slice(), [r, c] if r.same_axis(c) && *r != Dim::N(-1)) && self.axes_of(e).is_empty()
+    }
+
     /// Creates the transformation `id` with these operands.
     fn op(&mut self, id: &str, parent: Option<&str>, ttype: &str, args: Vec<(&str, Arg<'_>)>) -> (Val, Option<usize>) {
         let mark = self.out.len();
@@ -6739,6 +6823,7 @@ impl<'a> Lowerer<'a> {
                 s.reverse();
                 s
             }
+            ExprAst::Abs { expr, .. } if self.is_square(expr) => Vec::new(),
             ExprAst::Postfix { expr, .. } | ExprAst::Sqrt { expr, .. } | ExprAst::Abs { expr, .. } => {
                 self.shape_of(expr)
             }
@@ -6776,6 +6861,9 @@ impl<'a> Lowerer<'a> {
                     })
                 };
                 let axis_args = (given("dim"), given("keepdim").is_some_and(|x| x != 0.0), given("k"));
+                if callee == IDENTITY {
+                    return data_args.first().map_or_else(Vec::new, |a| self.shape_of(&a.value));
+                }
                 if matches!(callee.as_str(), "max" | "min") && role_args.is_empty() || callee == "div" {
                     return Vec::new();
                 }
@@ -9666,6 +9754,9 @@ fn const_complex(e: &ExprAst) -> Option<(f64, f64)> {
 fn is_complex_number(e: &ExprAst) -> bool {
     const_num(e).is_none() && const_complex(e).is_some()
 }
+
+/// The call that `I` becomes, where it is the identity (Language.md 2.5): no name of a file is written so.
+const IDENTITY: &str = "𝕀 identity";
 
 pub(crate) fn const_num(e: &ExprAst) -> Option<f64> {
     match e {

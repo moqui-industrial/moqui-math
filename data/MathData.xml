@@ -1190,6 +1190,10 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- formulas of a book: sums over whole numbers (Language.md 8.13), det(A) and n! (8.4) -->
     <moqui.basic.Enumeration enumId="TtRangeSum" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Sum of the operand over the whole numbers of a variable between two limits"/>
     <moqui.basic.Enumeration enumId="TtRangeProd" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Product of the operand over the whole numbers of a variable between two limits"/>
+    <moqui.basic.Enumeration enumId="TtRangeMax" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Largest value of the operand over the whole numbers of a variable between two limits"/>
+    <moqui.basic.Enumeration enumId="TtRangeMin" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Smallest value of the operand over the whole numbers of a variable between two limits"/>
+    <moqui.basic.Enumeration enumId="TtIntervalMax" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Largest value of the operand over the closed interval of a variable"/>
+    <moqui.basic.Enumeration enumId="TtIntervalMin" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Smallest value of the operand over the closed interval of a variable"/>
     <moqui.basic.Enumeration enumId="TtMatrixDeterminant" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Determinant of a square matrix"/>
     <moqui.basic.Enumeration enumId="TtFactorial" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Factorial of a whole number, element by element"/>
 
