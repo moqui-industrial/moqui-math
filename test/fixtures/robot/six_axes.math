@@ -36,5 +36,5 @@ definition ArmInverse "The joints for a place of the hand" : NonlinearProgram, O
   min_{p ∈ ℝ^6}  ‖P(start + p) − T‖²
 
 model arm_forward ≔ ArmForward solved by Faer
-model arm_inverse ≔ ArmInverse solved by GaussNewton with ArgminTolCost = 1e-14
+model arm_inverse ≔ ArmInverse solved by GaussNewton
 model arm_inverse_near_singular ≔ ArmInverse solved by TrustRegion

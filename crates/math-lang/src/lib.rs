@@ -581,6 +581,31 @@ mod tests {
         }
     }
 
+    /// An array declared by a `let` and computed by a `≔` is one output: one record, one link, with the unit of
+    /// its `let` (Language.md 8.3).
+    #[test]
+    fn an_array_declared_then_computed_is_one_output() {
+        for (decl, value, record, unit) in [
+            ("let v ∈ ℝ^2", "A b", "<moqui.math.Vector vectorId=\"Rel_v\"", None),
+            ("let v ∈ ℝ^2 m", "A b", "<moqui.math.Vector vectorId=\"Rel_v\"", Some("uomId=\"LEN_m\"")),
+            ("let v ∈ ℝ^{2×2}", "A A", "<moqui.math.Matrix matrixId=\"Rel_v\"", None),
+        ] {
+            let xml = one_definition(&format!("  let A = [1 2; 3 4]\n  let b = (1, 1)\n  {decl}\n  v ≔ {value}"));
+            let records = xml.lines().filter(|l| l.contains(record)).count();
+            assert_eq!(records, 1, "{decl}: {xml}");
+            let links: Vec<&str> = xml
+                .lines()
+                .filter(|l| l.contains("<moqui.math.MathModelData ") && !l.contains("MmdtTransformation"))
+                .filter(|l| l.contains("Id=\"Rel_v\""))
+                .collect();
+            assert_eq!(links.len(), 1, "{decl}: {links:?}");
+            assert!(links[0].contains("purposeEnumId=\"MmdpModelOutputs\""), "{decl}: {}", links[0]);
+            if let Some(unit) = unit {
+                assert!(links[0].contains(unit), "{decl}: {}", links[0]);
+            }
+        }
+    }
+
     /// `F_{ij} ≔ …` and `F ≔ …` with free indices on the right define an array over the sets of those indices
     /// (Language.md 8.4).
     #[test]

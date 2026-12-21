@@ -47,9 +47,9 @@ definition CstrDynamics "A reactor in time" : ODEs, Analysis
   ẋ = (f + k₀) C₀ − (f + k₀ exp(E (1/T₀ − 1/(T₀ + θ)))) x
   θ̇ = J (k₀ exp(E (1/T₀ − 1/(T₀ + θ))) x − k₀ C₀) − (f + q) θ + q u
 
-model equilibrium100 ≔ CstrEquilibrium solved by GaussNewton with ArgminTolCost = 1e-14
+model equilibrium100 ≔ CstrEquilibrium solved by GaussNewton
   where a = -7.9909,  b = -0.013674,  g = 2922.9,  q = 1.4582,  f = 4,  C₀ = 0.066,  T₀ = 560.77,  u = 0,  start = 10
-model equilibrium5000 ≔ CstrEquilibrium solved by GaussNewton with ArgminTolCost = 1e-14
+model equilibrium5000 ≔ CstrEquilibrium solved by GaussNewton
   where a = -7.9909,  b = -0.013674,  g = 2922.9,  q = 0.87136,  f = 4,  C₀ = 0.066,  T₀ = 560.77,  u = 0,  start = 10
 
 model local100 ≔ CstrLocal solved by Faer

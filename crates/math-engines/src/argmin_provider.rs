@@ -979,7 +979,7 @@ impl Plan for ArgminPlan {
                     )
                 })?;
                 let solver = GaussNewton::new()
-                    .with_tolerance(problem.default("ArgminTolCost")?)
+                    .with_tolerance(problem.default("ArgminGaussNewtonTol")?)
                     .map_err(fail)?;
                 let res = Executor::new(Residuals { problem: &problem, e }, solver)
                     .configure(|s| s.param(x0).max_iters(max_iters))

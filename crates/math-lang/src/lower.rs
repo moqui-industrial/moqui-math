@@ -331,6 +331,8 @@ struct Link {
 #[derive(Debug, Clone, Default)]
 struct DefInfo {
     id: String,
+    /// The names that a `≔` of the definition computes: declared before, they are no input.
+    computed: HashSet<String>,
     syms: HashMap<String, Sym>,
     /// Declared symbols in order (for model values).
     order: Vec<String>,
@@ -599,6 +601,17 @@ impl<'a> Lowerer<'a> {
             ..Default::default()
         };
         collect_families(&def.body, &mut info.families);
+        for s in def.body.iter().flat_map(|b| match b {
+            DefBodyItem::Section { stmts, .. } => stmts.iter().collect::<Vec<_>>(),
+            DefBodyItem::Stmt(s) => vec![s],
+        }) {
+            if let StmtAst::Define { lhs: DefineLhs::Single(n), .. } = s {
+                info.computed.insert(n.clone());
+            }
+            if let StmtAst::Define { lhs: DefineLhs::Multi(ns), .. } = s {
+                info.computed.extend(ns.iter().cloned());
+            }
+        }
         info.model_type = Some(def.model_type.clone());
         self.def = Some(info);
 
@@ -1196,12 +1209,13 @@ impl<'a> Lowerer<'a> {
                     } else {
                         let shape = self.dims(&domain.shape);
                         let elem = elem_of(&domain.kind);
-                        let link_purpose = if unknowns {
-                            "MmdpModelOutputs"
-                        } else {
-                            "MmdpModelInputs"
+                        // computed later by a `≔`, it is an output there, not an input
+                        let link_purpose = match (unknowns, self.d().computed.contains(&n)) {
+                            (true, _) => Some("MmdpModelOutputs"),
+                            (false, true) => None,
+                            (false, false) => Some("MmdpModelInputs"),
                         };
-                        self.array_decl(&n, shape, elem, None, Some(link_purpose), unit.as_deref(), unknowns);
+                        self.array_decl(&n, shape, elem, None, link_purpose, unit.as_deref(), unknowns);
                     }
                 }
             }
@@ -1312,6 +1326,14 @@ impl<'a> Lowerer<'a> {
         sym.valued = values.is_some();
         if elem == Elem::Complex {
             self.complexes.insert(id.clone());
+        }
+        // an array computed later by a `≔` gets its record and its link there, as the output of its computation,
+        // with the unit declared here
+        let computed = values.is_none() && link_purpose.is_none() && self.d().computed.contains(name);
+        if computed {
+            sym.uom = uom;
+            self.add_sym(name, sym);
+            return;
         }
         match kind {
             Kind::Vector => {
@@ -2588,6 +2610,8 @@ impl<'a> Lowerer<'a> {
         let mut sym;
         let result: (&'static str, String);
         let mut out_link = None;
+        // the unit of an array declared by a `let` before (a scalar keeps its own in its records)
+        let declared_uom = self.d().syms.get(name).filter(|s| s.kind != Kind::Scalar).and_then(|s| s.uom.clone());
         // a boolean result is a `Tensor` of `DtBool`, of rank 0 for one value (Language.md 8.4, booleans)
         let boolean = self.is_bool_expr(expr);
         // and a complex one a `Tensor` of `DtComplex128`
@@ -2678,7 +2702,7 @@ impl<'a> Lowerer<'a> {
                 purpose: Some("MmdpModelOutputs".into()),
                 field: f,
                 id: Some(id),
-                uom: None,
+                uom: declared_uom,
                 mesh_group: None, space: None,
             });
         }

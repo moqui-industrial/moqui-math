@@ -1,0 +1,3 @@
+definition Long "A title of a definition that goes well beyond the sixty-three characters" : LinearAlgebra, Analysis
+  let x = 2
+  r ≔ x²

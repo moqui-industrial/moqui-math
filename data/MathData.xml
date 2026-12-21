@@ -1633,6 +1633,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="ArgminTolCost" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
         purposeEnumId="PpSolverControl" parameterCode="tolCost" parameterName="argmin Cost Change Tolerance" defaultTextValue="1e-20" minValue="0"
         description="Change of the cost between iterations at which L-BFGS and BFGS stop."/>
+    <moqui.math.ParameterDef parameterDefId="ArgminGaussNewtonTol" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
+        purposeEnumId="PpSolverControl" parameterCode="gaussNewtonTol" parameterName="argmin Gauss-Newton Tolerance" defaultTextValue="1e-14" minValue="0"
+        description="Change of the norm of the residuals between iterations at which Gauss-Newton stops: a norm, not its square."/>
     <moqui.math.ParameterDef parameterDefId="ArgminLbfgsMemory" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineArgmin"
         purposeEnumId="PpSolverControl" parameterCode="lbfgsMemory" parameterName="L-BFGS Memory" defaultTextValue="7" minValue="0"
         description="Number of past updates L-BFGS keeps."/>

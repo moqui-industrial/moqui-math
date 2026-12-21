@@ -233,16 +233,16 @@ transform, the singular values of the centred features, least squares.
 | A stored model with a slice (`x[:, 1:3]`) or a `split` lost its `TensorSlice`, and could not be replaced | `MathPipeline.spec.js`, `math-ir` `corpus_closures_cover_every_record` | Fixed |
 | A model with a mesh could not be replaced: its vectors were deleted before it | `MathFromDb.spec.js`, every text of the corpus stored, read back and replaced | Fixed: the order of the foreign keys |
 | The seed of `read#MathModel` wrote a `MathModel` before its `MathModelDef`: an empty database refused it | `math-ir` `a_seed_is_in_the_order_of_the_foreign_keys`, `MathPipeline.spec.js` | Fixed |
-| An array that is declared and then computed is linked to its definition twice, as an input and as an output | — | OPEN: no effect on a run |
+| An array that is declared and then computed is linked to its definition twice, as an input and as an output | `lib.rs` (math-lang) `an_array_declared_then_computed_is_one_output` | Fixed: one record and the output link, with the unit of its `let` |
 | `F_{wb} ≔ …` defined `F` for its own line only: later lines did not know `F` | `lib.rs` (math-lang) `free_indices_are_the_axes_of_the_result` | Fixed |
 | An element before parentheses, `g_n (a − b)`, was read as a call of a function `g_n` | The same | Fixed: a product, as the rule says |
 | A number declared in ℤ and then computed was recorded as a decimal | `engines.rs` `a_computed_number_keeps_its_type` | Fixed |
-| A title of a definition longer than 63 characters ends in an error of the database that names another record | — | OPEN |
-| Gauss–Newton on residuals that reach 0 goes on at the last digit up to its limit of iterations, when `ArgminTolCost` is the default 1e-20 | `six_axes.math` sets 1e-14 | OPEN: the default is for the squared cost, and Gauss–Newton compares the norm |
+| A title of a definition longer than 63 characters ends in an error of the database that names another record | `title_too_long.math` | Fixed: `M023` before the database; a longer `modelName` would be a change of the entity |
+| Gauss–Newton on residuals that reach 0 goes on at the last digit up to its limit of iterations, when `ArgminTolCost` is the default 1e-20 | `six_axes.math`, `equilibria.math` without a tolerance of their own (`robot.rs`, `MathRobot.spec.js`) | Fixed: its own `ArgminGaussNewtonTol`, 1e-14 on the norm |
 | An integral in an integral whose integrand has a factor of the outer variable alone was wrong, without an error: `∫_0^1 ∫_0^1 x² y dy dx` gave 9.1e-6, not 1/6 | `formulas.rs` `what_depends_on_the_outer_variable_is_computed_again_inside` | Fixed: what reads the outer variable inside the inner integral is computed again |
 | `P (1 + i)^n` with `P` a number was (P (1 + i))^n: the power took the factor before the parentheses | `formulas.rs` `a_column_by_a_row_…`, `textbook.rs` | Fixed |
 | `u vᵀ` of two vectors was their scalar product | The same | Fixed: the matrix of the products |
-| `A²` and `\|A\|` of a square matrix were those of the elements, where a book means the matrix product and the determinant | `formulas.rs` `what_can_be_read_in_two_ways_is_an_error` | Fixed: `M036`, with both ways to write it |
+| `A²` and `\|A\|` of a square matrix were those of the elements, where a book means the matrix product and the determinant | `formulas.rs` `a_square_matrix_has_its_power_its_determinant_and_its_identity` | Fixed: first `M036`, now the power of the matrix and the determinant (21 December 2026) |
 | `x_{k+1}` was read as the name `x_k1` | `textbook.rs` | Fixed: the element `x[k+1]` |
 | An element of a matrix, `A[i, j]`, ran on the engines and was refused by `run#MathModel` (`E017`, role TotIndex repeated), three formulas of the books among them | `MathCases.spec.js`; every model that a test of the engines translates now goes through the check of the server too (`tests/common.rs` `structured`) | Fixed: one index for each axis |
 | `λ^n (a + b)` with `n` a name was λ^(n (a + b)), without an error | `formulas.rs` `parentheses_after_a_power_are_a_factor` | Fixed: the parentheses are a factor, unless the exponent is a declared function |
