@@ -859,6 +859,26 @@ impl Reader<'_> {
                 }
                 end
             }
+            // `/2h`: is h above or below the line?
+            T::Number(..)
+                if i > 0
+                    && line[i - 1].kind == T::Slash
+                    && matches!(kind(line, i + 1), Some(T::Ident(w)) if !BARE.contains(&w.as_str()))
+                    && !self.spaced(&line[i + 1]) =>
+            {
+                let (number, factors) = (self.printed(t, &line[i + 1]), self.printed(&line[i + 1], line.get(i + 2).unwrap_or(&line[i + 1])));
+                let factors = if factors.is_empty() { ident(&line[i + 1]).unwrap_or_default().to_string() } else { factors };
+                self.ambiguous(
+                    t.span,
+                    text!(
+                        "`/${number}${factors}` can be read in two ways: write `/(${number} ${factors})` below the line, or `/${number} · ${factors}` above it",
+                        number,
+                        factors
+                    ),
+                );
+                self.out.push(t.clone());
+                i + 1
+            }
             T::Ident(word) => {
                 if place.call && matches!(kind(line, i + 1), Some(T::Eq)) {
                     self.out.push(t.clone());
@@ -1299,6 +1319,8 @@ struct Unfold<'a> {
     /// The domains of the names declared by `let`, and the unknowns of an objective that a `let` declares.
     domains: HashMap<String, DomainAst>,
     declared_before: HashSet<String>,
+    /// The names that `let x = …` gives a value.
+    lets: HashSet<String>,
     before: Vec<StmtAst>,
     diags: Vec<Diagnostic>,
 }
@@ -1387,6 +1409,7 @@ impl Unfold<'_> {
                             domain(self, d);
                         }
                         DeclAst::Value { name, expr: e, .. } => {
+                            self.lets.insert(name.clone());
                             let shape = match e {
                                 ExprAst::Tuple { items, .. } => vec![items.len()],
                                 ExprAst::MatrixLit { rows, .. } => vec![rows.len(), rows.first().map_or(0, Vec::len)],
@@ -1546,6 +1569,17 @@ impl Unfold<'_> {
                         self.expr(expr);
                     }
                     _ => self.expr(expr),
+                }
+                // `f(x) ≔ x²`: an argument that no `let` declares is a real number
+                if let DefineLhs::Function { args, .. } = &*lhs {
+                    for a in args.clone() {
+                        let declared = self.domains.contains_key(&a) || self.lets.contains(&a) || self.sets.contains(&a);
+                        if !declared && self.declared.insert(a.clone()) {
+                            let domain = DomainAst { kind: DomainKind::Real, shape: Vec::new(), span: *span };
+                            let decls = vec![DeclAst::Domain { names: vec![a], domain, unit: None, aliases: Vec::new(), span: *span }];
+                            self.before.push(StmtAst::Let { decls, quantifier: None, span: *span });
+                        }
+                    }
                 }
             }
             StmtAst::Objective { unknowns, expr, .. } => {

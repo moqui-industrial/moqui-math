@@ -101,10 +101,11 @@ A formula copied from a book needs its symbols declared and `≔` where its `=` 
 | `R² ≔ 1 − RSS/TSS`, `S²` | the name `R²` | A name with a power that the definition defines, where the name alone is not declared. `R2` is another name, also allowed |
 | `x̄`, `ȳ` | `mean(x)` | Where the definition does not declare `x̄` and declares `x` |
 | `Σ_{i=1}^n x_i`, `1/n` | n = the length of `x` | Where the definition does not declare `n`: the length of the arrays read at the index of the sums that end at `n`, the same in all of them |
+| `f(x) ≔ x²` | `let x ∈ ℝ` | The argument of a function that no `let` declares is a real number |
 | `f_k(x) ≔ …`, `f_3(2)`, `T_k(x)` | `f(k, x) ≔ …`, `f(3, 2)` | A function with a subscript in its definition is a function also of the subscript |
 
 What the print leaves open is an error, `M036`, that shows both ways to write it, never a choice: `1/2πσ` and `4/3πr³` (is the
-π above or below the line?), `sin ω t` and `cos θ v` (where does the argument end?), `cos 2x/3`. A name that is declared is always itself: with `ab` declared, `ab` is not a product.
+π above or below the line?), `(f(x + h) − f(x − h))/2h` (h above or below?), `sin ω t` and `cos θ v` (where does the argument end?), `cos 2x/3`. A name that is declared is always itself: with `ab` declared, `ab` is not a product.
 
 Not read: the source of a page (`\frac{a}{b}`, `\binom`), limits (`lim`), `∞` in a sum, integrals on a domain (`∬_D`), recurrences (`x_{k+1} = …`), the derivatives `f_x`, `f⁽ᵏ⁾` (8.11 has `∂f/∂x`), a subscript counted from 0 (`a_0`: positions
 are from 1), a result element by element (`r_{ij} ≔ …`, 8.13). `A ⊗ B` of two matrices has four axes, one after the other: the

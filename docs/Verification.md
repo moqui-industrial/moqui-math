@@ -391,6 +391,9 @@ printed. Two gave a wrong number without a word, and are mended here; what else 
 | `f_k(x) ≔ …` is a function of k and x, `f_3(2)` its value; of an index over a set it is refused, not a vector of values | exam F01, D09, I10; n09 | PASS |
 | `a₁₁a₂₂` of a declared `A`, `t_i` with `let i = 1`, and `β₁x_i` (it was two readings, `x_` a name) are elements and products | exam C07, D12, I13 | PASS |
 | `min_{β₀, β₁} …` takes the domains of the `let` that declares them | exam I13 | PASS |
+| Forty-five formulas never run before (norms, interpolation, quadrature, least squares, statistics, analysis), written before the run with values from numpy and scipy: 39 right at the first run | `test/textbook/formulas.txt` new | PASS: 44 values, 1 refusal |
+| `(f(x + h) − f(x − h))/2h` gave the quotient times h without a word: a number after `/` with a name against it is `M036`, as `1/2πσ` | new Q05 | PASS |
+| The argument of `f(x) ≔ …` that no `let` declares is a real number; one that `let x = 1` gives keeps its value outside | new P02, Q01–Q04, A04, A05 | PASS |
 
 ## Heat maps and fields in the charts (21 December 2026)
 
