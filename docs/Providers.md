@@ -179,7 +179,7 @@ checked against R, computes the statistics and the p-values. Compared with scipy
 Operations:
 `TtButterworth`, `TtChebyshev1`, `TtFirDesign`, `TtFilterOnce`, `TtFilterBothWays`, `TtFilterResponse`,
 `TtTTest`, `TtAnova`, `TtLevene`, `TtKruskalWallis`, `TtMannWhitney`, `TtWilcoxon`, `TtKolmogorovSmirnov`, `TtChiSquareTest`, `TtFisherExact`,
-`TtShapiroWilk`, `TtJarqueBera`, `TtNormalTest`, `TtCorrelationTest`, `TtTukey`, `TtPValueAdjust`,
+`TtShapiroWilk`, `TtJarqueBera`, `TtNormalTest`, `TtCorrelationTest`, `TtTukey`, `TtTukeyInterval`, `TtTwoWayAnova`, `TtPValueAdjust`,
 `TtDecisionTree`, `TtRandomForest`, `TtGradientBoosting`, `TtTreePredict`, `TtTreeProbability`, `TtTreeImportance`, `TtKMeans`,
 `TtLossMse`, `TtLossL1`, `TtLossBceWithLogits`, `TtLossCrossEntropy`, `TtDropout`, 
 `TtTensorReal`, `TtTensorImag`, `TtTensorArg`, `TtTensorConj`, `TtMatrixAdjoint`,

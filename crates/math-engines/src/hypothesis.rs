@@ -134,6 +134,221 @@ pub fn tukey(groups: &[Vec<f64>]) -> Result<Vec<f64>, Text> {
     Ok(out)
 }
 
+/// `tukey_interval`: for each pair the interval of the mean of i less that of j, all the pairs together at `level`
+/// (Tukey–Kramer, scipy's `tukey_hsd(…).confidence_interval(level)`): the lower ends, K × K, then the upper ones. The
+/// quantile of the studentized range is found from its distribution to the last digits, where `qtukey` stops at 1e-4.
+pub fn tukey_interval(groups: &[Vec<f64>], level: f64) -> Result<Vec<f64>, Text> {
+    let k = groups.len();
+    if k < 2 {
+        return Err(text!(
+            "${count} samples, where the test takes at least ${least}",
+            count = k,
+            least = 2
+        ));
+    }
+    if !(level > 0.0 && level < 1.0) {
+        return Err(text!("the level is ${level}: it is between 0 and 1", level));
+    }
+    let total: usize = groups.iter().map(Vec::len).sum();
+    if groups.iter().any(Vec::is_empty) || total < k + 2 {
+        return Err(text!(
+            "a sample of ${count} values, where the test takes at least ${least}",
+            count = total,
+            least = k + 2
+        ));
+    }
+    let means: Vec<f64> = groups.iter().map(|g| g.iter().sum::<f64>() / g.len() as f64).collect();
+    let within: f64 = groups
+        .iter()
+        .zip(&means)
+        .map(|(g, m)| g.iter().map(|v| (v - m) * (v - m)).sum::<f64>())
+        .sum();
+    let df = (total - k) as f64;
+    let square = within / df;
+    let q = studentized_range_quantile(level, k as f64, df)?;
+    let mut lower = vec![0.0; k * k];
+    let mut upper = vec![0.0; k * k];
+    for i in 0..k {
+        for j in 0..k {
+            let size = 1.0 / groups[i].len() as f64 + 1.0 / groups[j].len() as f64;
+            let half = q * (square / 2.0 * size).sqrt();
+            let difference = means[i] - means[j];
+            lower[i * k + j] = difference - half;
+            upper[i * k + j] = difference + half;
+        }
+    }
+    lower.extend(upper);
+    Ok(lower)
+}
+
+/// The q with P(Q ≤ q) = p for the range of `means` means over a deviation of `df` degrees of freedom, by halving the
+/// interval where the distribution of `ptukey` crosses p.
+fn studentized_range_quantile(p: f64, means: f64, df: f64) -> Result<f64, Text> {
+    let below = |q: f64| st::ptukey(q, means, df, 1.0, true);
+    let start = st::qtukey(p, means, df, 1.0, true);
+    if !start.is_finite() {
+        return Err(text!("the studentized range has no quantile ${level} for ${means} means and ${df} degrees of freedom", level = p, means, df));
+    }
+    let (mut lo, mut hi) = ((start - 1.0).max(0.0), start + 1.0);
+    while below(hi) < p {
+        hi *= 2.0;
+        if hi > 1e6 {
+            return Err(text!("the studentized range has no quantile ${level} for ${means} means and ${df} degrees of freedom", level = p, means, df));
+        }
+    }
+    while lo > 0.0 && below(lo) > p {
+        lo /= 2.0;
+    }
+    for _ in 0..200 {
+        let mid = (lo + hi) / 2.0;
+        if mid <= lo || mid >= hi {
+            break;
+        }
+        if below(mid) < p {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok((lo + hi) / 2.0)
+}
+
+/// The levels of a factor, whole numbers from 1, as positions from 0, and their number.
+fn levels(of: &[f64], values: usize, which: &str) -> Result<(Vec<usize>, usize), Text> {
+    if of.len() != values {
+        return Err(text!(
+            "${values} values with the level of ${levels}: one level of each factor for each value",
+            values,
+            levels = of.len()
+        ));
+    }
+    let mut out = Vec::with_capacity(of.len());
+    for v in of {
+        if v.fract() != 0.0 || *v < 1.0 || *v > values as f64 {
+            return Err(text!(
+                "the level ${level} of factor ${factor} is not a whole number from 1 to the number of its levels",
+                level = v,
+                factor = which
+            ));
+        }
+        out.push(*v as usize - 1);
+    }
+    let count = out.iter().max().map_or(0, |m| m + 1);
+    if count < 2 {
+        return Err(text!("factor ${factor} has ${count} level: it takes two at least", factor = which, count));
+    }
+    Ok((out, count))
+}
+
+/// The squares left by the least-squares fit of `y` on `columns`, by Householder's reflections.
+fn left_over(columns: &[&Vec<f64>], y: &[f64]) -> f64 {
+    let n = y.len();
+    let mut a: Vec<Vec<f64>> = columns.iter().map(|c| (*c).clone()).collect();
+    let mut r = y.to_vec();
+    let mut rank = 0;
+    for k in 0..a.len() {
+        if rank >= n {
+            break;
+        }
+        let norm = a[k][rank..].iter().map(|v| v * v).sum::<f64>().sqrt();
+        if norm == 0.0 {
+            continue;
+        }
+        let alpha = if a[k][rank] > 0.0 { -norm } else { norm };
+        let mut v: Vec<f64> = a[k][rank..].to_vec();
+        v[0] -= alpha;
+        let length: f64 = v.iter().map(|x| x * x).sum();
+        if length == 0.0 {
+            continue;
+        }
+        let reflect = |c: &mut [f64]| {
+            let dot: f64 = v.iter().zip(c.iter()).map(|(x, y)| x * y).sum();
+            let f = 2.0 * dot / length;
+            c.iter_mut().zip(&v).for_each(|(c, x)| *c -= f * x);
+        };
+        for column in a.iter_mut().skip(k) {
+            reflect(&mut column[rank..]);
+        }
+        reflect(&mut r[rank..]);
+        rank += 1;
+    }
+    r[rank..].iter().map(|v| v * v).sum()
+}
+
+/// `anova2`: two factors (Language.md 8.4). A row for A, for B, for A × B with `interaction`, and for the residual, each
+/// F, p, ν, ν_res, SS; the residual's F, p and ν_res are not numbers. The levels are coded to add up to 0 and an effect's SS
+/// is what the fit loses without it, after the effects that `kind` 1, 2 or 3 puts before it.
+pub fn two_way(y: &[f64], a: &[f64], b: &[f64], interaction: bool, kind: f64) -> Result<Vec<f64>, Text> {
+    use statrs::distribution::{ContinuousCDF, FisherSnedecor};
+    if ![1.0, 2.0, 3.0].contains(&kind) {
+        return Err(text!("the type of the sums of squares is ${kind}: 1, 2 or 3", kind));
+    }
+    let n = y.len();
+    let (a, na) = levels(a, n, "A")?;
+    let (b, nb) = levels(b, n, "B")?;
+    let mut seen = vec![false; na * nb];
+    for (i, j) in a.iter().zip(&b) {
+        seen[i * nb + j] = true;
+    }
+    if let Some(at) = seen.iter().position(|s| !s) {
+        return Err(text!(
+            "no value with the level ${a} of A and the level ${b} of B: every pair of levels needs one",
+            a = at / nb + 1,
+            b = at % nb + 1
+        ));
+    }
+    // a level i below the last is its own column, the last is −1 in all
+    let coded = |levels: &[usize], count: usize| -> Vec<Vec<f64>> {
+        (0..count - 1)
+            .map(|c| levels.iter().map(|l| if *l == c { 1.0 } else if *l == count - 1 { -1.0 } else { 0.0 }).collect())
+            .collect()
+    };
+    let one = vec![vec![1.0; n]];
+    let ca = coded(&a, na);
+    let cb = coded(&b, nb);
+    let cab: Vec<Vec<f64>> = ca
+        .iter()
+        .flat_map(|x| cb.iter().map(move |z| x.iter().zip(z).map(|(p, q)| p * q).collect()))
+        .collect();
+    let fit = |blocks: &[&Vec<Vec<f64>>]| {
+        let columns: Vec<&Vec<f64>> = blocks.iter().flat_map(|b| b.iter()).collect();
+        left_over(&columns, y)
+    };
+    let full: Vec<&Vec<Vec<f64>>> = if interaction { vec![&one, &ca, &cb, &cab] } else { vec![&one, &ca, &cb] };
+    let width: usize = full.iter().map(|b| b.len()).sum();
+    if n <= width {
+        return Err(text!(
+            "${values} values for ${coefficients} coefficients: the residual has no degree of freedom",
+            values = n,
+            coefficients = width
+        ));
+    }
+    let residual = fit(&full);
+    let main = fit(&[&one, &ca, &cb]);
+    let mut effects = match kind as u8 {
+        1 => vec![(fit(&[&one]) - fit(&[&one, &ca]), ca.len()), (fit(&[&one, &ca]) - main, cb.len())],
+        2 => vec![(fit(&[&one, &cb]) - main, ca.len()), (fit(&[&one, &ca]) - main, cb.len())],
+        _ if interaction => vec![
+            (fit(&[&one, &cb, &cab]) - residual, ca.len()),
+            (fit(&[&one, &ca, &cab]) - residual, cb.len()),
+        ],
+        _ => vec![(fit(&[&one, &cb]) - main, ca.len()), (fit(&[&one, &ca]) - main, cb.len())],
+    };
+    if interaction {
+        effects.push((main - residual, cab.len()));
+    }
+    let nu_res = (n - width) as f64;
+    let mut out = Vec::with_capacity(5 * (effects.len() + 1));
+    for (ss, nu) in effects {
+        let nu = nu as f64;
+        let f = (ss / nu) / (residual / nu_res);
+        let p = FisherSnedecor::new(nu, nu_res).map(|d| d.sf(f)).unwrap_or(f64::NAN);
+        out.extend([f, p, nu, nu_res, ss]);
+    }
+    out.extend([f64::NAN, f64::NAN, nu_res, f64::NAN, residual]);
+    Ok(out)
+}
+
 /// The tests of one sample, or of two.
 pub fn of_samples(ttype: &str, x: &[f64], y: Option<&[f64]>, how: &How) -> Result<Vec<f64>, Text> {
     let second = || y.ok_or_else(|| text!("the test takes two samples"));

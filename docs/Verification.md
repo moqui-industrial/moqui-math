@@ -445,6 +445,11 @@ definitions.
 | The correction of Yates never goes past 0; a sample of any unit has the same normality | `the_tests_are_those_of_scipy` (`chi2_even`), `the_unit_of_the_data_changes_no_test_of_shape` | PASS. The crate alone fails both |
 | Equal values, samples too small, wrong counts and groups: not a number, or `E014`; shapes `M007`, operands `M024` | `hypothesis.rs` `equal_values_are_no_panic`, `what_cannot_be_tested_is_an_error`, `test/math/errors/tests.math` | PASS |
 | Samples from the inputs of a run, with the groups of a column | `MathHypothesis.spec.js` | PASS |
+| `anova2` of two factors, unbalanced (3 × 2 levels, 2 to 5 values a pair), by the three types of sums of squares, with and without the interaction, within 1e-9 of an oracle written in numpy by other roads (the effects of a QR decomposition for type 1, Wald tests for types 2 and 3: `test/fixtures/hypothesis/factors.py`); a balanced design whose three types are one and equal to the sums of the textbook; one value a pair without the interaction; type 3 within 1e-9 of anofox-statistics' `two_way_anova` too; names take the rows | `hypothesis.rs` `two_factors_are_those_of_the_oracle` | PASS |
+| The intervals of Tukey of four samples at 0.95 and 0.9 within 1e-9 of scipy's `tukey_hsd(…).confidence_interval`, the diagonal included; one column with its groups the same | `hypothesis.rs` `tukey_intervals_are_those_of_scipy` | PASS |
+| The quantile of the studentized range found from `ptukey` by halving: `qtukey` alone stops at 1e-4 | the same test, within 1e-9 | PASS |
+| A pair of levels without a value, a factor of one level, no degree of freedom left, a level that is not a whole number: `E014` | `hypothesis.rs` `what_two_factors_refuse` | PASS |
+| Two factors and the intervals of Tukey through `run#MathModel` | `MathHypothesis.spec.js` | PASS |
 
 ## Weak forms on a mesh (21 December 2026)
 

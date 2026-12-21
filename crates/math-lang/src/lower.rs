@@ -4859,6 +4859,7 @@ impl<'a> Lowerer<'a> {
                 "TotUpperLimit",
                 "TotStart",
                 "TotGroups",
+                "TotSecondGroups",
                 "TotExpected",
                 "TotRate",
                 "TotFrequency",
@@ -5336,7 +5337,9 @@ impl<'a> Lowerer<'a> {
     fn define_test(&mut self, names: &[String], expr: &ExprAst, purpose: &str) {
         let ExprAst::Call { callee, span, .. } = expr else { return };
         let shape = self.shape_of(expr);
-        let [Dim::N(count)] = shape[..] else {
+        // a vector gives its elements; the table of anova2 its rows, the intervals of Tukey their two ends
+        let by_rows = self.vocab.transformation(callee).is_some_and(|t| matches!(t.enum_id.as_str(), "TtTwoWayAnova" | "TtTukeyInterval"));
+        let (Some(Dim::N(count)), true) = (shape.first().cloned(), shape.len() == 1 || by_rows) else {
             self.error(
                 codes::SECOND_DATA_ARGUMENT,
                 text!("`${operation}` gives one array: write it as `P ≔ ${operation}(…)`", operation = callee),
@@ -5356,15 +5359,35 @@ impl<'a> Lowerer<'a> {
         // the vector is a step of the calculation, as an operand is: the names are the results
         self.dm().links.truncate(links);
         for (k, name) in names.iter().enumerate() {
-            let element = ExprAst::Index {
+            let mut indices = vec![IndexSlice {
+                start: ExprAst::Number { value: (k + 1) as f64, unit: None, span: *span },
+                end: None,
+                whole: false,
+            }];
+            indices.extend((1..shape.len()).map(|_| IndexSlice {
+                start: ExprAst::Number { value: 1.0, unit: None, span: *span },
+                end: None,
+                whole: true,
+            }));
+            let mut element = ExprAst::Index {
                 target: Box::new(ExprAst::Ident { name: whole.clone(), span: *span }),
-                indices: vec![IndexSlice {
-                    start: ExprAst::Number { value: (k + 1) as f64, unit: None, span: *span },
-                    end: None,
-                    whole: false,
-                }],
+                indices,
                 span: *span,
             };
+            // a slice keeps its axis: the part is without it
+            if shape.len() > 1 {
+                element = ExprAst::Call {
+                    callee: "squeeze".into(),
+                    subscript: None,
+                    data_args: vec![CallArg { name: None, value: element, span: *span }],
+                    role_args: vec![CallArg {
+                        name: Some("dim".into()),
+                        value: ExprAst::Number { value: 1.0, unit: None, span: *span },
+                        span: *span,
+                    }],
+                    span: *span,
+                };
+            }
             let name = self.subst(name);
             self.define_single(&name, &element, None, purpose);
         }
@@ -7033,6 +7056,7 @@ impl<'a> Lowerer<'a> {
                                 "FoldStride" => "stride",
                                 "FoldOutputSize" => "output_size",
                                 "KMeansClusters" => "k",
+                                "AnovaInteraction" => "interaction",
                                 SAMPLES => return vec![data_args.len() as f64],
                                 BAND => return vec![data_args.len().saturating_sub(1) as f64],
                                 "FilterRipple" => "ripple",
@@ -8864,11 +8888,13 @@ const HYPOTHESIS_TESTS: &[&str] = &[
     "TtNormalTest",
     "TtCorrelationTest",
     "TtTukey",
+    "TtTukeyInterval",
+    "TtTwoWayAnova",
     "TtPValueAdjust",
 ];
 
 /// Those that take any number of samples, or one with the group of each value.
-const OF_GROUPS: &[&str] = &["TtAnova", "TtLevene", "TtKruskalWallis", "TtTukey"];
+const OF_GROUPS: &[&str] = &["TtAnova", "TtLevene", "TtKruskalWallis", "TtTukey", "TtTukeyInterval"];
 
 /// The filters of Language.md 8.4: their designs, then what takes one.
 const FILTERS: &[&str] = &["TtButterworth", "TtChebyshev1", "TtFirDesign", "TtFilterOnce", "TtFilterBothWays", "TtFilterResponse"];
@@ -8977,7 +9003,7 @@ fn test_rule(
         }
         _ => axes(shape, 1)?,
     }
-    for r in ["TotRight", "TotGroups", "TotExpected"] {
+    for r in ["TotRight", "TotGroups", "TotSecondGroups", "TotExpected"] {
         let Some(s) = role(r) else { continue };
         axes(&s, 1)?;
         // a value of each for each of the first, where they are pairs
@@ -9005,6 +9031,18 @@ fn test_rule(
                 _ => -1,
             };
             return Ok(vec![Dim::N(k), Dim::N(k)]);
+        }
+        "TtTukeyInterval" => {
+            let k = match values(SAMPLES).first() {
+                Some(k) if *k > 1.0 => *k as i64,
+                _ => -1,
+            };
+            return Ok(vec![Dim::N(2), Dim::N(k), Dim::N(k)]);
+        }
+        // a row for each factor, for their interaction unless left out, and for the residual
+        "TtTwoWayAnova" => {
+            let interaction = values("AnovaInteraction").first().is_none_or(|v| *v != 0.0);
+            return Ok(vec![Dim::N(if interaction { 4 } else { 3 }), Dim::N(5)]);
         }
         _ => 2,
     };
@@ -9518,6 +9556,7 @@ fn sample_roles(ttype: &str, given: usize) -> Option<(&'static [&'static str], &
         "TtFilterOnce" => (&["TotSingle", "TotRight"], "filter(s, x)"),
         "TtFilterBothWays" => (&["TotSingle", "TotRight"], "filtfilt(s, x)"),
         "TtFilterResponse" => (&["TotSingle", "TotRight"], "freqz(s, f; rate = 100)"),
+        "TtTwoWayAnova" => (&["TotSingle", "TotGroups", "TotSecondGroups"], "anova2(y, g, h)"),
         _ => return None,
     })
 }

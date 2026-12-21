@@ -2062,6 +2062,10 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     #[cfg(feature = "hypothesis")]
     "TtTukey",
     #[cfg(feature = "hypothesis")]
+    "TtTukeyInterval",
+    #[cfg(feature = "hypothesis")]
+    "TtTwoWayAnova",
+    #[cfg(feature = "hypothesis")]
     "TtPValueAdjust",
     "TtSampledValue",
     "TtSampledIntegral",
@@ -2561,13 +2565,14 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         let first = numbers("TotSingle")?;
         let second = numbers("TotRight")?.pop();
         let groups = numbers("TotGroups")?.pop();
+        let second_groups = numbers("TotSecondGroups")?.pop();
         let expected = numbers("TotExpected")?.pop();
         let Some((shape, data)) = first.first() else {
             return Err(coded("E010", text!("the role ${role} is missing", role = "TotSingle")));
         };
         let table = ttype == "TtFisherExact" || ttype == "TtChiSquareTest" && shape.len() == 2;
         let axes = if table { 2 } else { 1 };
-        for (shape, _) in first.iter().chain(&second).chain(&groups).chain(&expected) {
+        for (shape, _) in first.iter().chain(&second).chain(&groups).chain(&second_groups).chain(&expected) {
             if shape.len() != axes {
                 return Err(bad(text!(
                     "`${operation}` takes an operand of ${count} axes, not ${rank}",
@@ -2610,6 +2615,23 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let k = groups.len();
                 let data = tests::tukey(&groups).map_err(bad)?;
                 return Ok(Tens { shape: vec![k, k], data: data.into_iter().map(T::constant).collect() });
+            }
+            "TtTukeyInterval" => {
+                let groups = samples().map_err(bad)?;
+                let k = groups.len();
+                let level = set("TukeyLevel")?.unwrap_or(0.95);
+                let data = tests::tukey_interval(&groups, level).map_err(bad)?;
+                return Ok(Tens { shape: vec![2, k, k], data: data.into_iter().map(T::constant).collect() });
+            }
+            "TtTwoWayAnova" => {
+                let (Some((_, a)), Some((_, b))) = (&groups, &second_groups) else {
+                    return Err(coded("E010", text!("the role ${role} is missing", role = "TotGroups, TotSecondGroups")));
+                };
+                let interaction = set("AnovaInteraction")?.unwrap_or(1.0) != 0.0;
+                let kind = set("AnovaSumType")?.unwrap_or(2.0);
+                let rows = tests::two_way(data, a, b, interaction, kind).map_err(bad)?;
+                let count = rows.len() / 5;
+                return Ok(Tens { shape: vec![count, 5], data: rows.into_iter().map(T::constant).collect() });
             }
             "TtChiSquareTest" if table => tests::independence(data, shape[0], shape[1], how.correction),
             "TtChiSquareTest" => tests::fit(data, expected.as_ref().map(|(_, e)| e.as_slice())),
@@ -4641,7 +4663,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             #[cfg(feature = "hypothesis")]
             "TtTTest" | "TtAnova" | "TtLevene" | "TtKruskalWallis" | "TtMannWhitney" | "TtWilcoxon" | "TtKolmogorovSmirnov"
             | "TtChiSquareTest" | "TtFisherExact" | "TtShapiroWilk" | "TtJarqueBera" | "TtNormalTest" | "TtCorrelationTest"
-            | "TtTukey" | "TtPValueAdjust" => self.hypothesis(id, &ttype, &ops),
+            | "TtTukey" | "TtTukeyInterval" | "TtTwoWayAnova" | "TtPValueAdjust" => self.hypothesis(id, &ttype, &ops),
             // the 1-based positions of the elements that are not 0, one row each
             "TtTensorNonzero" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;

@@ -379,6 +379,10 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtTTest" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Analysis of variance parameters" enumId="PcAnova" parentEnumId="PcMeanTest"
         enumTypeId="ParameterClass" relatedEnumId="TtAnova" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Two-way analysis of variance parameters" enumId="PcTwoWayAnova" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTwoWayAnova" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Tukey interval parameters" enumId="PcTukeyInterval" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTukeyInterval" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Parameters of the tests with a correction for continuity" enumId="PcCorrectedTest" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="Mann-Whitney test parameters" enumId="PcMannWhitney" parentEnumId="PcCorrectedTest"
         enumTypeId="ParameterClass" relatedEnumId="TtMannWhitney" relatedEnumTypeId="TransformationType"/>
@@ -887,6 +891,15 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="TestLevel" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTTest"
         parameterCode="level" parameterName="Confidence Level" defaultValue="0.95" minValue="0" maxValue="1"
         description="Of the interval of the mean, or of the difference of the means."/>
+    <moqui.math.ParameterDef parameterDefId="AnovaInteraction" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTwoWayAnova"
+        parameterCode="interaction" parameterName="Interaction of the Factors" defaultValue="1" minValue="0" maxValue="1"
+        description="1 fits the interaction of the two factors and gives its row; 0 fits the two factors alone."/>
+    <moqui.math.ParameterDef parameterDefId="AnovaSumType" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTwoWayAnova"
+        parameterCode="type" parameterName="Type of the Sums of Squares" defaultValue="2" minValue="1" maxValue="3"
+        description="1: each effect after those before it; 2: each factor after the other, the interaction after both; 3: each after all the others. car::Anova(type)."/>
+    <moqui.math.ParameterDef parameterDefId="TukeyLevel" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTukeyInterval"
+        parameterCode="level" parameterName="Confidence Level" defaultValue="0.95" minValue="0" maxValue="1"
+        description="Of the intervals of all the pairs together. scipy confidence_interval(confidence_level=0.95)."/>
     <moqui.math.ParameterDef parameterDefId="TestCorrection" parameterTypeEnumId="PtNumberInteger" classEnumId="PcCorrectedTest"
         parameterCode="correction" parameterName="Correction for Continuity" defaultValue="1" minValue="0" maxValue="1"
         description="Of Yates for a 2 x 2 table, of half a rank where a test of ranks goes over to the normal distribution."/>
@@ -1234,6 +1247,7 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Frequency where a filter ends, two for a band" enumId="TotFrequency" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Samples of a signal in a unit of time" enumId="TotRate" enumCode="rate" optionValue="rate" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Group of each value of a sample, from 1 to the number of the groups" enumId="TotGroups" enumCode="groups" optionValue="groups" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Level of the second factor of each value, from 1 to the number of its levels" enumId="TotSecondGroups" enumCode="secondGroups" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Expected counts of a test" enumId="TotExpected" enumCode="expected" optionValue="expected" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="First centres of a clustering, one per row" enumId="TotStart" enumCode="start" optionValue="start" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Source: the elements written, added or reduced at positions (scatter, index_put)" enumId="TotSource" enumCode="src" optionValue="values" enumTypeId="TransformationOperandType"/>
@@ -1485,6 +1499,8 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtNormalTest" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Test of D'Agostino and Pearson that a sample is normal: K-squared, p"/>
     <moqui.basic.Enumeration enumId="TtCorrelationTest" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Correlation of two samples and the test that it is 0: r, p"/>
     <moqui.basic.Enumeration enumId="TtTukey" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Test of Tukey on every pair of samples: the matrix of the p-values"/>
+    <moqui.basic.Enumeration enumId="TtTukeyInterval" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Intervals of Tukey of the difference of the means of every pair of samples: their lower and upper ends"/>
+    <moqui.basic.Enumeration enumId="TtTwoWayAnova" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Analysis of variance of two factors: F, p, degrees of freedom and sum of squares of each effect and of the residual"/>
     <moqui.basic.Enumeration enumId="TtPValueAdjust" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Correction of the p-values of many tests"/>
     <moqui.basic.EnumerationType enumTypeId="TestAlternative" description="What a hypothesis test sets against its hypothesis"/>
     <moqui.basic.Enumeration enumId="TaTwoSided" enumCode="two-sided" enumTypeId="TestAlternative" description="Different"/>

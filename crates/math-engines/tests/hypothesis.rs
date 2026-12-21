@@ -269,3 +269,110 @@ fn what_cannot_be_tested_is_an_error() {
         assert!(e.to_string().contains(said), "{body}: {e}");
     }
 }
+
+fn factors() -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/hypothesis/factors.json");
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+/// A table of rows with null for what is not a number.
+fn rows(v: &Value) -> Vec<f64> {
+    v.as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|r| r.as_array().unwrap().iter().map(|c| c.as_f64().unwrap_or(f64::NAN)))
+        .collect()
+}
+
+/// Relative distance, where both may be not a number.
+fn near_table(what: &str, got: &[f64], want: &[f64], tolerance: f64) {
+    assert_eq!(got.len(), want.len(), "{what}");
+    for (a, b) in got.iter().zip(want) {
+        let same = a.is_nan() && b.is_nan() || a == b || (a - b).abs() <= tolerance * b.abs().max(1e-300);
+        assert!(same, "{what}: {got:?}, oracle {want:?}");
+    }
+}
+
+/// Two factors of 3 and 2 levels with 2 to 5 values in a pair, by the three types of the sums of squares, with and without
+/// the interaction; a balanced design whose three types are one and whose sums are those of the textbook; one value in
+/// each pair without the interaction. The oracle is written in numpy by other roads (`factors.py`): the effects of a QR
+/// decomposition and Wald tests, where this fits models and compares what they leave.
+#[test]
+fn two_factors_are_those_of_the_oracle() {
+    let o = factors();
+    let (y, a, b) = (vector(&o["y"]), vector(&o["a"]), vector(&o["b"]));
+    for kind in ["1", "2", "3"] {
+        let got = value(&format!("r ≔ anova2({y}, {a}, {b}; type = {kind})"));
+        near_table(&format!("type {kind}"), &got, &rows(&o["anova"][kind]), 1e-9);
+        let got = value(&format!("r ≔ anova2({y}, {a}, {b}; type = {kind}, interaction = 0)"));
+        near_table(&format!("additive type {kind}"), &got, &rows(&o["additive"][kind]), 1e-9);
+    }
+    let bal = &o["balanced"];
+    let got = value(&format!("r ≔ anova2({}, {}, {})", vector(&bal["y"]), vector(&bal["a"]), vector(&bal["b"])));
+    near_table("balanced", &got, &rows(&bal["table"]), 1e-9);
+    let sums: Vec<f64> = got.chunks(5).map(|r| r[4]).collect();
+    near_table("textbook", &sums, &flat(&bal["textbook"]), 1e-9);
+    let one = &o["single"];
+    let got = value(&format!(
+        "r ≔ anova2({}, {}, {}; interaction = 0)",
+        vector(&one["y"]),
+        vector(&one["a"]),
+        vector(&one["b"])
+    ));
+    near_table("one value in each pair", &got, &rows(&one["table"]), 1e-9);
+    // names take the rows
+    let out = run(&format!("A B AB R ≔ anova2({y}, {a}, {b})"), &["A", "AB", "R"]).unwrap();
+    let table = rows(&o["anova"]["2"]);
+    near_table("row A", &out.tensors["A"].data, &table[..5], 1e-9);
+    near_table("row A × B", &out.tensors["AB"].data, &table[10..15], 1e-9);
+    assert_eq!(out.tensors["R"].shape, [5]);
+    // and type 3 is anofox-statistics' own, a third road
+    let (ys, al, bl) = (flat(&o["y"]), flat(&o["a"]), flat(&o["b"]));
+    let levels = |v: &[f64]| v.iter().map(|x| *x as usize - 1).collect::<Vec<_>>();
+    let r = anofox_statistics::two_way_anova(&ys, &levels(&al), &levels(&bl)).unwrap();
+    let got = value(&format!("r ≔ anova2({y}, {a}, {b}; type = 3)"));
+    for (row, of) in [(0, &r.factor_a), (1, &r.factor_b), (2, &r.interaction)] {
+        near(&format!("anofox row {row}"), &[got[row * 5 + 4], got[row * 5]], &[of.ss, of.f_statistic.unwrap()], 1e-9);
+    }
+}
+
+/// The intervals of Tukey of four samples of 7 to 12 values, at 0.95 and 0.9, against scipy's `tukey_hsd`.
+#[test]
+fn tukey_intervals_are_those_of_scipy() {
+    let o = factors();
+    let t = &o["tukey"];
+    let samples: Vec<String> = t["samples"].as_array().unwrap().iter().map(vector).collect();
+    for level in ["0.95", "0.9"] {
+        let out = run(&format!("L U ≔ tukey_interval({}; level = {level})", samples.join(", ")), &["L", "U"]).unwrap();
+        let want = &t["intervals"][level];
+        assert_eq!(out.tensors["L"].shape, [4, 4]);
+        near(&format!("lower {level}"), &out.tensors["L"].data, &flat(&want[0]), 1e-9);
+        near(&format!("upper {level}"), &out.tensors["U"].data, &flat(&want[1]), 1e-9);
+    }
+    // the samples in one column with their groups are the same
+    let mut column = Vec::new();
+    let mut groups = Vec::new();
+    for (k, s) in t["samples"].as_array().unwrap().iter().enumerate() {
+        for v in flat(s) {
+            column.push(format!("{v:?}"));
+            groups.push(format!("{}", k + 1));
+        }
+    }
+    let a = value(&format!("r ≔ tukey_interval({})", samples.join(", ")));
+    let b = value(&format!("r ≔ tukey_interval(({}); groups = ({}))", column.join(", "), groups.join(", ")));
+    near("one column", &a, &b, 1e-12);
+}
+
+#[test]
+fn what_two_factors_refuse() {
+    let refused = |body: &str, part: &str| {
+        let e = run(body, &["r"]).unwrap_err();
+        assert_eq!(e.code, Some("E014"), "{e}");
+        assert!(e.to_string().contains(part), "{e}");
+    };
+    let y = "(1, 2, 3, 4, 5, 6, 7, 8)";
+    refused(&format!("r ≔ anova2({y}, (1, 1, 1, 1, 2, 2, 2, 2), (1, 1, 1, 1, 1, 1, 1, 2))"), "no value with the level 1 of A and the level 2 of B");
+    refused(&format!("r ≔ anova2({y}, (1, 1, 1, 1, 1, 1, 1, 1), (1, 2, 1, 2, 1, 2, 1, 2))"), "factor A has 1 level");
+    refused(&format!("r ≔ anova2({y}, (1, 1, 2, 2, 3, 3, 4, 4), (1, 2, 1, 2, 1, 2, 1, 2))"), "no degree of freedom");
+    refused(&format!("r ≔ anova2({y}, (1, 1, 1, 1.5, 2, 2, 2, 2), (1, 2, 1, 2, 1, 2, 1, 2))"), "the level 1.5 of factor A");
+}

@@ -406,7 +406,7 @@ The measure is simple: which work can a data scientist do here, from the data to
 | --- | --- | --- |
 | Arrays, linear algebra, decompositions (numpy, scipy) | Language.md 8.4, faer | Runs. The exponential of a matrix, systems and inverses with complex numbers too. Missing: decompositions, rank and condition of complex matrices |
 | Tables: selecting, joining, grouping (pandas) | Entities, views and SQL, whose results are the `inputs` | Outside `.math`, by choice: the data already have a language |
-| Statistics, distributions, random numbers (scipy.stats) | 8.4 | Runs, with fifteen hypothesis tests |
+| Statistics, distributions, random numbers (scipy.stats, statsmodels) | 8.4 | Runs, with fifteen hypothesis tests, the intervals of Tukey and the analysis of variance of two factors (types 1, 2 and 3) |
 | Fourier, spectra, filters and their design (scipy.signal) | 8.4 | Runs: Butterworth, Chebyshev I and windowed finite sums. Missing: elliptic and Chebyshev II filters, wavelets |
 | Derivatives, integrals (autograd, scipy.integrate) | 8.11, 8.12 | Runs |
 | Optimization and constraints (scipy.optimize, cvxpy, OR-Tools) | 8.5 | Runs; HiGHS and SCIP need the worker. Semidefinite problems have no engine |

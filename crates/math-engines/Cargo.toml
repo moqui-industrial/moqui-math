@@ -26,7 +26,7 @@ graph = ["dep:petgraph"]
 learn = ["dep:smartcore", "dep:linfa", "dep:linfa-clustering", "dep:ndarray", "dep:rand_xoshiro"]
 
 # hypothesis tests of the shared evaluator (Language.md 8.4)
-hypothesis = ["dep:anofox-statistics"]
+hypothesis = ["dep:anofox-statistics", "dep:statrs"]
 
 [dependencies]
 anofox-statistics = { version = "0.10", optional = true }

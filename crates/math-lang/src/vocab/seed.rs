@@ -128,6 +128,8 @@ impl SeedVocabulary {
             ("predict_proba", "TtTreeProbability"),
             ("kmeans", "TtKMeans"),
             ("boost", "TtGradientBoosting"),
+            ("anova2", "TtTwoWayAnova"),
+            ("tukey_interval", "TtTukeyInterval"),
             ("importance", "TtTreeImportance"),
             ("t_test", "TtTTest"),
             ("anova", "TtAnova"),

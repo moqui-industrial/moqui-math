@@ -724,7 +724,7 @@ attributes, and comments, do not count).
     with weights.
 - **Hypothesis tests.** A test gives a vector: its statistic, its p-value p, then what else the table says, in that order. Names on the
   left of `≔` take its elements from the first on, as many as are wanted: `t p ≔ t_test(x, y)`, `F p ν₁ ν₂ ≔ anova(a, b, c)`; one name
-  alone is the vector: `r ≔ t_test(x, y)` and `r[2]`. The samples `x ∈ ℝ^N`, `y ∈ ℝ^M` stand before `;`:
+  alone is the vector: `r ≔ t_test(x, y)` and `r[2]`. Of `anova2` and `tukey_interval` they take the parts along the first axis; `tukey` gives one array. The samples `x ∈ ℝ^N`, `y ∈ ℝ^M` stand before `;`:
 
   | Written | Record (operands, parameters) | Result | Hypothesis that p speaks of |
   |---|---|---|---|
@@ -742,9 +742,23 @@ attributes, and comments, do not count).
   | `shapiro(x)`, `jarque_bera(x)`, `normal_test(x)` | `TtShapiroWilk`, `TtJarqueBera`, `TtNormalTest` | W, JB or K², p | x is drawn from a normal distribution; `normal_test` is D'Agostino and Pearson's |
   | `corr_test(x, y; method = "pearson")` | `TtCorrelationTest` (`TotEnumValue` of `CorrelationMethod`) | r, p | the correlation is 0; `"spearman"` of the ranks, `"kendall"` τ_b |
   | `tukey(x₁, x₂, …)` | `TtTukey` | the K × K matrix of p | the means of the samples i and j are equal, all the pairs together (Tukey–Kramer) |
+  | `tukey_interval(x₁, x₂, …; level = 0.95)` | `TtTukeyInterval` (`TukeyLevel` 0.95) | 2 × K × K: the lower and the upper ends of the interval of the mean of i less that of j, all the pairs together | — |
+  | `anova2(y, g, h; interaction = 1, type = 2)` | `TtTwoWayAnova` (`TotSingle` y, `TotGroups` g, `TotSecondGroups` h; `AnovaInteraction` 1, `AnovaSumType` 2) | a row for A, for B, for A × B and for the residual, each F, p, ν, ν_res, SS | the factor, or the interaction, moves no mean |
   | `p_adjust(p; method = "holm")` | `TtPValueAdjust` (`TotEnumValue` of `PValueMethod`) | the p of many tests, corrected: as many | — |
 
-  - **Samples in one column.** `anova`, `levene`, `kruskal` and `tukey` take several samples, or one vector with the group of each value:
+  - **Two factors.** `anova2` reads y with the level of factor A of each value in g and that of factor B in h, whole numbers from 1 to
+    the number of levels, every pair of levels with a value. It fits the means by least squares, with the levels coded to add up to
+    0, and an effect's SS is what the model loses without it: with `type = 1` A, then B, then A × B, each after those before it
+    (R's `aov`); with `type = 2` A and B each after the other, A × B after both (R's `car::Anova`, the default); with `type = 3`
+    each after all the others (`car::Anova(type = "III")`). In a design where every pair has as many values the three are one. F is
+    the mean square of the effect over that of the residual, p its upper tail with ν and ν_res degrees of freedom. The row of the
+    residual holds ν_res and its SS, its F, p and ν_res not a number. `interaction = 0` fits A and B alone, without the row of A × B:
+    so with one value for each pair. Names take the rows: `A B AB R ≔ anova2(y, g, h)`.
+  - **The intervals of Tukey** are those of `tukey`, Tukey–Kramer, of the level `level`: the difference of the means
+    ± q s √((1/nᵢ + 1/nⱼ)/2), q the quantile of the studentized range of K means with N − K degrees of freedom, s² the mean square
+    within the samples; on the diagonal ± q s √(1/nᵢ), as scipy's `tukey_hsd(…).confidence_interval(level)`. Names take the two
+    ends: `L U ≔ tukey_interval(x₁, x₂, x₃)`.
+  - **Samples in one column.** `anova`, `levene`, `kruskal`, `tukey` and `tukey_interval` take several samples, or one vector with the group of each value:
     `anova(y; groups = g)` (`TotGroups`), as a table of the database holds them. The groups are the whole numbers from 1 to K, each with its
     values; another number is `E014`.
   - `alternative` is `"two-sided"` when left out, `"less"` or `"greater"` (`TaTwoSided`, `TaLess`, `TaGreater` of `TestAlternative`), in `t_test`,

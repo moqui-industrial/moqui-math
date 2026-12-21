@@ -29,6 +29,7 @@ const RUNNING_VAR: Slot = &["TotRunningVar"];
 const FREQUENCY: Slot = &["TotFrequency"];
 const RATE: Slot = &["TotRate"];
 const GROUPS: Slot = &["TotGroups"];
+const SECOND_GROUPS: Slot = &["TotSecondGroups"];
 const EXPECTED: Slot = &["TotExpected"];
 const START: Slot = &["TotStart"];
 const GRID: Slot = &["TotGrid"];
@@ -124,6 +125,8 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtKolmogorovSmirnov" | "TtCorrelationTest" => (&[SINGLE, RIGHT], &[ENUM_VALUE]),
         "TtAnova" => (&[SINGLE], &[GROUPS, PARAMETER]),
         "TtLevene" | "TtKruskalWallis" | "TtTukey" => (&[SINGLE], &[GROUPS]),
+        "TtTukeyInterval" => (&[SINGLE], &[GROUPS, PARAMETER]),
+        "TtTwoWayAnova" => (&[SINGLE, GROUPS, SECOND_GROUPS], &[PARAMETER]),
         "TtChiSquareTest" => (&[SINGLE], &[EXPECTED, PARAMETER]),
         "TtFisherExact" | "TtPValueAdjust" => (&[SINGLE], &[ENUM_VALUE]),
         "TtShapiroWilk" | "TtJarqueBera" | "TtNormalTest" => (&[SINGLE], &[]),
@@ -396,7 +399,7 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
             };
             // `max(a, b, …)`: one TotSingle per argument (Language.md 8.4)
             let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat"
-                | "TtAnova" | "TtLevene" | "TtKruskalWallis" | "TtTukey")
+                | "TtAnova" | "TtLevene" | "TtKruskalWallis" | "TtTukey" | "TtTukeyInterval")
                 // one index for each axis, `A[i, j]`
                 || *slot == INDEX && matches!(ty, "TtTensorIndexPut" | "TtTensorElement")
                 || *slot == DISTRIBUTION_PARAMETER
