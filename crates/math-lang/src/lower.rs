@@ -4561,6 +4561,32 @@ impl<'a> Lowerer<'a> {
         if ttype == "TtTensorTopK" {
             self.top_k_fits(callee, &input_shape, axis_args);
         }
+        // what a filter lets through: the record always says it, and it has its number of frequencies (Language.md 8.4)
+        if FILTERS[..3].contains(&ttype.as_str()) {
+            let count = args.iter().filter(|(r, _)| *r == "TotFrequency").count();
+            let kind = args.iter().find_map(|(_, a)| match a {
+                Arg::Fixed(Val { opd: Opd::Enum(k), .. }) if k.starts_with("Fk") => Some(k.clone()),
+                _ => None,
+            });
+            match &kind {
+                Some(k) if (count == 2) != matches!(k.as_str(), "FkBandpass" | "FkBandstop") => {
+                    self.error(
+                        codes::SECOND_DATA_ARGUMENT,
+                        text!("`${operation}`: a lowpass or a highpass has one frequency, a band has its two ends, not ${count}", operation = callee, count),
+                    );
+                    return (Val::lit(0.0), None);
+                }
+                None => args.push((
+                    "TotEnumValue",
+                    Arg::Fixed(Val {
+                        opd: Opd::Enum(if count == 2 { "FkBandpass" } else { "FkLowpass" }.into()),
+                        shape: Vec::new(),
+                        axes: Vec::new(),
+                    }),
+                )),
+                _ => {}
+            }
+        }
         // classes or numbers: the record always says which (Language.md 8.4)
         if matches!(ttype.as_str(), "TtDecisionTree" | "TtRandomForest") && !args.iter().any(|(r, _)| *r == "TotEnumValue") {
             let classes = second_operand.is_some_and(|y| {
@@ -4710,10 +4736,22 @@ impl<'a> Lowerer<'a> {
                 | "TtSampledDerivative"
                 | "TtSampledSmooth"
         ) && !HYPOTHESIS_TESTS.contains(&ttype)
+            && !FILTERS.contains(&ttype)
         {
             return None;
         }
         let values = |def: &str| -> Vec<f64> {
+            // the order of a filter, or the number of its coefficients, where the text says it
+            if def == BAND {
+                return vec![args.iter().filter(|(r, _)| *r == "TotFrequency").count() as f64];
+            }
+            if def == ORDER {
+                let n = args.iter().find_map(|(r, a)| match a {
+                    Arg::Expr(e) if *r == "TotSingle" => self.int_value(e),
+                    _ => None,
+                });
+                return n.map(|n| n as f64).into_iter().collect();
+            }
             // how many samples a test has
             if def == SAMPLES {
                 return vec![args.iter().filter(|(r, _)| *r == "TotSingle").count() as f64];
@@ -4749,6 +4787,8 @@ impl<'a> Lowerer<'a> {
                 "TotStart",
                 "TotGroups",
                 "TotExpected",
+                "TotRate",
+                "TotFrequency",
             ]
             .iter()
             .map(|r| (r.to_string(), role_shape(self, r)))
@@ -6824,7 +6864,7 @@ impl<'a> Lowerer<'a> {
                         return out;
                     }
                     // an interpolation, samples, patches, distances: the operands in order or by name, as their rule reads them
-                    if SHAPED_BY_SAMPLING.contains(&info.enum_id.as_str()) || HYPOTHESIS_TESTS.contains(&info.enum_id.as_str()) {
+                    if SHAPED_BY_SAMPLING.contains(&info.enum_id.as_str()) || HYPOTHESIS_TESTS.contains(&info.enum_id.as_str()) || FILTERS.contains(&info.enum_id.as_str()) {
                         let order = sample_roles(&info.enum_id, data_args.len()).map_or(&["TotSingle", "TotRight"][..], |r| r.0);
                         let of = |r: &str| {
                             let named = match r {
@@ -6833,6 +6873,7 @@ impl<'a> Lowerer<'a> {
                                 "TotStart" => role("start"),
                                 "TotGroups" => role("groups"),
                                 "TotExpected" => role("expected"),
+                                "TotRate" => role("rate"),
                                 _ => None,
                             };
                             let at = order.iter().position(|o| *o == r).and_then(|i| data_args.get(i)).map(|a| &a.value);
@@ -6849,6 +6890,12 @@ impl<'a> Lowerer<'a> {
                                 "FoldOutputSize" => "output_size",
                                 "KMeansClusters" => "k",
                                 SAMPLES => return vec![data_args.len() as f64],
+                                BAND => return vec![data_args.len().saturating_sub(1) as f64],
+                                "FilterRipple" => "ripple",
+                                ORDER => {
+                                    let n = data_args.first().and_then(|a| self.int_value(&a.value));
+                                    return n.map(|n| n as f64).into_iter().collect();
+                                }
                                 _ => return Vec::new(),
                             };
                             role_args
@@ -8678,6 +8725,81 @@ const HYPOTHESIS_TESTS: &[&str] = &[
 /// Those that take any number of samples, or one with the group of each value.
 const OF_GROUPS: &[&str] = &["TtAnova", "TtLevene", "TtKruskalWallis", "TtTukey"];
 
+/// The filters of Language.md 8.4: their designs, then what takes one.
+const FILTERS: &[&str] = &["TtButterworth", "TtChebyshev1", "TtFirDesign", "TtFilterOnce", "TtFilterBothWays", "TtFilterResponse"];
+
+/// What `filter_rule` asks for the first operand of a design, which is no parameter.
+const ORDER: &str = "#order";
+/// And for the number of its frequencies, 1 or 2 with 2 for a kind that has a band.
+const BAND: &str = "#band";
+
+/// The result's shape of a filter, of what it gives of a signal or of its response (Language.md 8.4), or the code and
+/// message of what does not fit.
+fn filter_rule(
+    callee: &str,
+    ttype: &str,
+    shape: &[Dim],
+    role: &dyn Fn(&str) -> Option<Vec<Dim>>,
+    values: &dyn Fn(&str) -> Vec<f64>,
+) -> Result<Vec<Dim>, (&'static str, Text)> {
+    let needs = |parameter: &str| {
+        let example = sample_roles(ttype, 2).map_or("", |r| r.1);
+        (
+            codes::SECOND_DATA_ARGUMENT,
+            text!("`${operation}` needs `${parameter}`, as `${example}`", operation = callee, parameter, example),
+        )
+    };
+    let shown = |s: &[Dim]| format!("({})", s.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
+    let one = |s: &[Dim]| match s.is_empty() {
+        true => Ok(()),
+        false => Err((
+            codes::INVALID_INDEX,
+            text!("`${operation}` takes numbers, not an operand of shape ${shape}", operation = callee, shape = shown(s)),
+        )),
+    };
+    if !matches!(ttype, "TtFilterOnce" | "TtFilterBothWays") {
+        one(&role("TotRate").ok_or_else(|| needs("rate"))?)?;
+    }
+    if matches!(ttype, "TtButterworth" | "TtChebyshev1" | "TtFirDesign") {
+        one(shape)?;
+        one(&role("TotFrequency").unwrap_or_default())?;
+        if ttype == "TtChebyshev1" && values("FilterRipple").is_empty() {
+            return Err(needs("ripple"));
+        }
+        // a band has two sections of order 2 where a lowpass has one
+        let band = values(BAND).first() == Some(&2.0);
+        let count = |n: f64| if band { n as i64 } else { (n as i64 + 1) / 2 };
+        let n = values(ORDER).first().copied();
+        return Ok(match ttype {
+            "TtFirDesign" => vec![Dim::N(n.map_or(-1, |n| n as i64))],
+            _ => vec![Dim::N(n.map_or(-1, count)), Dim::N(6)],
+        });
+    }
+    let filter = match shape {
+        [_] => true,
+        [_, columns] => columns.size() < 0 || columns.size() == 6,
+        _ => false,
+    };
+    if !filter {
+        return Err((
+            codes::INVALID_INDEX,
+            text!(
+                "`${operation}`: an operand of shape ${shape} is not a filter: sections in rows of 6, or a vector of coefficients",
+                operation = callee,
+                shape = shown(shape)
+            ),
+        ));
+    }
+    let x = role("TotRight").unwrap_or_default();
+    if x.is_empty() && ttype != "TtFilterResponse" {
+        return Err((
+            codes::INVALID_INDEX,
+            text!("`${operation}` takes an array, not an operand of shape ${shape}", operation = callee, shape = shown(&x)),
+        ));
+    }
+    Ok(x)
+}
+
 /// What `test_rule` asks for the number of samples, which is no parameter.
 const SAMPLES: &str = "#samples";
 
@@ -8844,6 +8966,9 @@ fn sampling_rule(
     }
     if matches!(ttype, "TtDecisionTree" | "TtRandomForest" | "TtTreePredict" | "TtTreeProbability" | "TtKMeans") {
         return learning_rule(callee, ttype, shape, role, values);
+    }
+    if FILTERS.contains(&ttype) {
+        return filter_rule(callee, ttype, shape, role, values);
     }
     if HYPOTHESIS_TESTS.contains(&ttype) {
         return test_rule(callee, ttype, shape, role, values);
@@ -9224,6 +9349,20 @@ fn sample_roles(ttype: &str, given: usize) -> Option<(&'static [&'static str], &
         ),
         "TtSampledDerivative" => (&["TotSingle", "TotRight"], "differentiate(x, y; order = 1)"),
         "TtSampledSmooth" => (&["TotSingle", "TotRight"], "smooth(x, y; window = 5)"),
+        "TtButterworth" | "TtChebyshev1" | "TtFirDesign" => (
+            match given {
+                3 => &["TotSingle", "TotFrequency", "TotFrequency"],
+                _ => &["TotSingle", "TotFrequency"],
+            },
+            match ttype {
+                "TtButterworth" => "butter(4, 10; rate = 100)",
+                "TtChebyshev1" => "cheby1(4, 10; rate = 100, ripple = 1)",
+                _ => "firwin(51, 10; rate = 100)",
+            },
+        ),
+        "TtFilterOnce" => (&["TotSingle", "TotRight"], "filter(s, x)"),
+        "TtFilterBothWays" => (&["TotSingle", "TotRight"], "filtfilt(s, x)"),
+        "TtFilterResponse" => (&["TotSingle", "TotRight"], "freqz(s, f; rate = 100)"),
         _ => return None,
     })
 }
@@ -9321,6 +9460,10 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     ("TtEmbeddingBag", "mode", &[("sum", "EbmSum"), ("mean", "EbmMean"), ("max", "EbmMax")]),
     ("TtDecisionTree", "criterion", TREE_CRITERIA),
     ("TtRandomForest", "criterion", TREE_CRITERIA),
+    ("TtButterworth", "kind", FILTER_KINDS),
+    ("TtChebyshev1", "kind", FILTER_KINDS),
+    ("TtFirDesign", "kind", FILTER_KINDS),
+    ("TtFirDesign", "window", WINDOWS),
     ("TtTTest", "alternative", ALTERNATIVES),
     ("TtMannWhitney", "alternative", ALTERNATIVES),
     ("TtWilcoxon", "alternative", ALTERNATIVES),
@@ -9341,6 +9484,8 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     ),
 ];
 
+const FILTER_KINDS: &[(&str, &str)] =
+    &[("lowpass", "FkLowpass"), ("highpass", "FkHighpass"), ("bandpass", "FkBandpass"), ("bandstop", "FkBandstop")];
 const ALTERNATIVES: &[(&str, &str)] = &[("two-sided", "TaTwoSided"), ("less", "TaLess"), ("greater", "TaGreater")];
 
 const TREE_CRITERIA: &[(&str, &str)] = &[("gini", "TcGini"), ("entropy", "TcEntropy"), ("squared_error", "TcSquaredError")];

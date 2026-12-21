@@ -368,6 +368,20 @@ the gains by itself.
 | Classes outside 1 to K, a table that is not a tree, probabilities of numbers: `E014`; shapes: `M007`, `M024` | `trees.rs` `what_cannot_be_learnt_is_an_error`, `test/math/errors/learning.math` | PASS |
 | The table of a tree and of a forest stored by a run, read by another model | `MathTrees.spec.js` | PASS |
 
+## Filters (21 December 2026)
+
+The oracle is scipy 1.18.1 (`test/fixtures/filters/filters.py`): `butter`, `cheby1`, `firwin`, `sosfilt`, `sosfiltfilt`, `lfilter`, `filtfilt`, `freqz`.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| 60 filters of Butterworth and Chebyshev, orders 1 to 7, the four kinds: response, signal once and there and back | `math-engines` `filters.rs` `the_filters_are_those_of_scipy` | PASS, within 1e-9; 1e-6 at 1/4000 of the rate |
+| 33 finite sums by a window | the same | PASS, within 1e-12 |
+| A filter of order 1 at a quarter of the rate, a finite sum over the rows of a matrix, the gain 1/√2 at the frequency | `filters.rs` `small_filters_by_hand` | PASS |
+| The kind left out is that of the number of frequencies, and the record says it | `filters.rs` `a_kind_left_out_is_that_of_its_frequencies`, `test/math/signal_filters.math` | PASS |
+| A derivative through the filtered signal | `filters.rs` `a_derivative_goes_through_a_filter` | PASS |
+| Orders, frequencies, bands, rates and ripples that are none; a signal too short: `E014`; a missing `rate`, `ripple` or end of the band, shapes: `M024`, `M007` | `filters.rs` `what_is_no_filter_is_an_error`, `test/math/errors/filters.math` | PASS |
+| The signal of a run through a filter; the filter that a run gave used by another model | `MathFilters.spec.js` | PASS |
+
 ## Hypothesis tests (21 December 2026)
 
 The oracle is scipy 1.18.1 (`test/fixtures/hypothesis/hypothesis.py`); Holm, Hochberg and Hommel, which scipy does not have, are written there from their

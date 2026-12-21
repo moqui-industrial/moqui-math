@@ -1,0 +1,8 @@
+M024 3:3 `butter` needs `rate`, as `butter(4, 10; rate = 100)`
+M024 4:3 `cheby1` needs `ripple`, as `cheby1(4, 10; rate = 100, ripple = 1)`
+M024 5:3 `butter`: a lowpass or a highpass has one frequency, a band has its two ends, not 1
+M024 6:3 `butter`: a lowpass or a highpass has one frequency, a band has its two ends, not 2
+M007 7:3 `filter`: an operand of shape (3, 4) is not a filter: sections in rows of 6, or a vector of coefficients
+M007 8:3 `firwin` takes numbers, not an operand of shape (2)
+M006 9:33 `kind` of `butter` is "lowpass", "highpass", "bandpass" or "bandstop"
+M007 10:3 `filtfilt` takes an array, not an operand of shape ()

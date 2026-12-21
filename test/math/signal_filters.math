@@ -1,0 +1,5 @@
+% What lies between 1 and 3 hertz of a signal with 10 samples a second: two frequencies are a band, of two sections for the order 2.
+definition SignalFilters "A band of a signal" : LinearAlgebra, Analysis
+  let x ∈ ℝ^40
+  s ≔ butter(2, 1, 3; rate = 10)
+  y ≔ filtfilt(s, x)

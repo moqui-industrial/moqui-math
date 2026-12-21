@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Golden of signal_filters.math, written by hand from Language.md 8.4 (Filters); never regenerated from the translator. -->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="SignalFilters" modelName="A band of a signal" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucAnalysis"/>
+    <moqui.math.Vector vectorId="SignalFilters_x" symbol="x" dimension="40"/>
+    <!-- the filter: two sections in rows of 6; its kind is said though the text leaves it out -->
+    <moqui.math.Matrix matrixId="SignalFilters_s" rows="2" cols="6" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace" symbol="s" purposeEnumId="MpOutput"/>
+    <moqui.math.Transformation transformationId="SignalFilters_s" symbol="s" transformationTypeEnumId="TtButterworth" resultMatrixId="SignalFilters_s"/>
+    <moqui.math.Parameter parameterId="SignalFilters_s_Op_0" parameterDefId="PdGenericDecimal" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="SignalFilters_s" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="SignalFilters_s_Op_0"/>
+    <moqui.math.Parameter parameterId="SignalFilters_s_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="SignalFilters_s" operandIndex="1" operandTypeEnumId="TotFrequency" operandParameterId="SignalFilters_s_Op_1"/>
+    <moqui.math.Parameter parameterId="SignalFilters_s_Op_2" parameterDefId="PdGenericDecimal" numericValue="3"/>
+    <moqui.math.TransformationOperand transformationId="SignalFilters_s" operandIndex="2" operandTypeEnumId="TotFrequency" operandParameterId="SignalFilters_s_Op_2"/>
+    <moqui.math.Parameter parameterId="SignalFilters_s_Op_3" parameterDefId="PdGenericDecimal" numericValue="10"/>
+    <moqui.math.TransformationOperand transformationId="SignalFilters_s" operandIndex="3" operandTypeEnumId="TotRate" operandParameterId="SignalFilters_s_Op_3"/>
+    <moqui.math.TransformationOperand transformationId="SignalFilters_s" operandIndex="4" operandTypeEnumId="TotEnumValue" operandEnumId="FkBandpass"/>
+    <moqui.math.Vector vectorId="SignalFilters_y" symbol="y" dimension="40"/>
+    <moqui.math.Transformation transformationId="SignalFilters_y" symbol="y" transformationTypeEnumId="TtFilterBothWays" resultVectorId="SignalFilters_y"/>
+    <moqui.math.TransformationOperand transformationId="SignalFilters_y" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="SignalFilters_s"/>
+    <moqui.math.TransformationOperand transformationId="SignalFilters_y" operandIndex="1" operandTypeEnumId="TotRightVector" operandVectorId="SignalFilters_x"/>
+    <moqui.math.MathModelData mathModelDataId="SignalFilters_DefData_1" mathModelDefId="SignalFilters" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="SignalFilters_x"/>
+    <moqui.math.MathModelData mathModelDataId="SignalFilters_DefData_2" mathModelDefId="SignalFilters" sequenceNum="2" dataTypeEnumId="MmdtTransformation" transformationId="SignalFilters_s"/>
+    <moqui.math.MathModelData mathModelDataId="SignalFilters_DefData_3" mathModelDefId="SignalFilters" sequenceNum="3" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="SignalFilters_s"/>
+    <moqui.math.MathModelData mathModelDataId="SignalFilters_DefData_4" mathModelDefId="SignalFilters" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="SignalFilters_y"/>
+    <moqui.math.MathModelData mathModelDataId="SignalFilters_DefData_5" mathModelDefId="SignalFilters" sequenceNum="5" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="SignalFilters_y"/>
+</entity-facade-xml>

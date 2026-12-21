@@ -2010,6 +2010,19 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTreeProbability",
     #[cfg(feature = "learn")]
     "TtKMeans",
+    // filters (Language.md 8.4)
+    #[cfg(feature = "signal")]
+    "TtButterworth",
+    #[cfg(feature = "signal")]
+    "TtChebyshev1",
+    #[cfg(feature = "signal")]
+    "TtFirDesign",
+    #[cfg(feature = "signal")]
+    "TtFilterOnce",
+    #[cfg(feature = "signal")]
+    "TtFilterBothWays",
+    #[cfg(feature = "signal")]
+    "TtFilterResponse",
     // hypothesis tests (Language.md 8.4)
     #[cfg(feature = "hypothesis")]
     "TtTTest",
@@ -2407,6 +2420,75 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             shape,
             data: data.into_iter().map(T::constant).collect(),
         })
+    }
+
+    /// Filters (Language.md 8.4): their design and their response from numbers, what they give of any signal.
+    #[cfg(feature = "signal")]
+    fn filtered(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+        use crate::filters::{self, Band, Filter};
+        let coded = |code: &'static str, m: Text| {
+            MathError::coded(
+                code,
+                text!("Transformation ${id} (${operation}): ${problem}", id, operation = ttype, problem = @m),
+                id,
+            )
+        };
+        let bad = |m: Text| coded("E014", m);
+        let mut read = |role: &str| -> Result<Vec<Tens<T>>, MathError> {
+            ops.iter().filter(|o| o.role == role || role == "TotRight" && o.role.starts_with(role)).map(|o| self.operand(o)).collect()
+        };
+        let constants = |x: &Tens<T>| -> Result<Vec<f64>, MathError> {
+            let data: Option<Vec<f64>> = x.data.iter().map(T::as_constant).collect();
+            data.ok_or_else(|| coded("E013", text!("an unknown among the operands of `${operation}`, which has no derivative", operation = ttype)))
+        };
+        let missing = |role: &str| coded("E010", text!("the role ${role} is missing", role));
+        let number = |x: &Tens<T>, what: &str| match constants(x)?[..] {
+            [v] => Ok(v),
+            _ => Err(bad(text!("${what} of a filter is one number, not an array of shape ${shape}", what, shape = format!("{:?}", x.shape)))),
+        };
+        let first = read("TotSingle")?.pop().ok_or_else(|| missing("TotSingle"))?;
+        let rate = match read("TotRate")?.pop() {
+            Some(r) => Some(number(&r, "rate")?),
+            None => None,
+        };
+        if matches!(ttype, "TtButterworth" | "TtChebyshev1" | "TtFirDesign") {
+            let edges = read("TotFrequency")?.iter().map(|f| number(f, "frequency")).collect::<Result<Vec<_>, _>>()?;
+            let choice = |prefix: &str| {
+                ops.iter().find_map(|o| match &o.operand {
+                    Operand::Enum(e) if e.starts_with(prefix) => Some(e.as_str()),
+                    _ => None,
+                })
+            };
+            let kind = choice("Fk").ok_or_else(|| missing("TotEnumValue"))?;
+            let band = Band::of(kind, &edges, rate.ok_or_else(|| missing("TotRate"))?).map_err(bad)?;
+            let count = number(&first, "order")?;
+            let (columns, data) = match ttype {
+                "TtFirDesign" => (0, filters::window_design(count, band, choice("Wk").unwrap_or("WkHamming")).map_err(bad)?),
+                _ => {
+                    let ripple = match ttype {
+                        "TtChebyshev1" => Some(self.setting(ops, "FilterRipple", ttype, id)?),
+                        _ => None,
+                    };
+                    (filters::COLUMNS, filters::design(count, ripple, band).map_err(bad)?)
+                }
+            };
+            let shape = if columns == 0 { vec![data.len()] } else { vec![data.len() / columns, columns] };
+            return Ok(Tens { shape, data: data.into_iter().map(T::constant).collect() });
+        }
+        let filter = Filter::of(&first.shape, &constants(&first)?).map_err(bad)?;
+        let x = read("TotRight")?.pop().ok_or_else(|| missing("TotRight"))?;
+        if ttype != "TtFilterResponse" {
+            return filter.apply(&x, ttype == "TtFilterBothWays").map_err(bad);
+        }
+        let rate = rate.ok_or_else(|| missing("TotRate"))?;
+        if !(rate.is_finite() && rate > 0.0) {
+            return Err(bad(text!("the rate ${rate} of the samples is not a number above 0", rate)));
+        }
+        let data = constants(&x)?.into_iter().map(|f| {
+            let h = filter.response(f / rate);
+            T::of_parts(h.re, h.im).ok_or_else(|| bad(text!("a complex value where this engine computes with real numbers")))
+        });
+        Ok(Tens { data: data.collect::<Result<_, _>>()?, shape: x.shape })
     }
 
     /// The hypothesis tests (Language.md 8.4), on numbers: none of them has a derivative.
@@ -4498,6 +4580,10 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             #[cfg(feature = "learn")]
             "TtDecisionTree" | "TtRandomForest" | "TtTreePredict" | "TtTreeProbability" | "TtKMeans" => {
                 self.learnt(id, &ttype, &ops)
+            }
+            #[cfg(feature = "signal")]
+            "TtButterworth" | "TtChebyshev1" | "TtFirDesign" | "TtFilterOnce" | "TtFilterBothWays" | "TtFilterResponse" => {
+                self.filtered(id, &ttype, &ops)
             }
             #[cfg(feature = "hypothesis")]
             "TtTTest" | "TtAnova" | "TtLevene" | "TtKruskalWallis" | "TtMannWhitney" | "TtWilcoxon" | "TtKolmogorovSmirnov"

@@ -59,7 +59,7 @@ const COMPLEX: &[&str] = &[
 ];
 
 /// The operations with a complex result whatever their operands.
-const ALWAYS: &[&str] = &["TtFourier", "TtInverseFourier", "TtRealFourier", "TtEigenvalues", "TtEigenvectors"];
+const ALWAYS: &[&str] = &["TtFourier", "TtInverseFourier", "TtRealFourier", "TtFilterResponse", "TtEigenvalues", "TtEigenvectors"];
 
 /// Whether operation `ty` gives complex numbers also from real ones: a transform.
 pub fn gives(ty: &str) -> bool {

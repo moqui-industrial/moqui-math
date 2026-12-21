@@ -49,7 +49,7 @@ fn transform(lane: &mut [Complex64], inverse: bool, norm: Norm) {
 }
 
 /// The lanes of `x` along `axis`, each through `f`, which may give another length.
-fn lanes<A: Clone, B: Clone>(
+pub(crate) fn lanes<A: Clone, B: Clone>(
     (shape, data): (&[usize], &[A]),
     axis: usize,
     length: usize,

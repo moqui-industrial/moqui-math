@@ -1,0 +1,11 @@
+definition Filters : LinearAlgebra, Analysis
+  let x ∈ ℝ^20,  A ∈ ℝ^{3×4},  v ∈ ℝ^2
+  a ≔ butter(4, 10)
+  b ≔ cheby1(4, 10; rate = 100)
+  c ≔ butter(4, 10; rate = 100, kind = "bandpass")
+  d ≔ butter(4, 10, 20; rate = 100, kind = "lowpass")
+  e ≔ filter(A, x)
+  f ≔ firwin(11, 10; rate = v)
+  g ≔ butter(4, 10; rate = 100, kind = "low")
+  h ≔ filtfilt(x, 3)
+model filters ≔ Filters

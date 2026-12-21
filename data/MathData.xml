@@ -370,6 +370,8 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtRandomForest" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="K-means parameters" enumId="PcKMeans" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtKMeans" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Chebyshev filter parameters" enumId="PcChebyshev1" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtChebyshev1" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Parameters of the tests of means" enumId="PcMeanTest" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="t-test parameters" enumId="PcTTest" parentEnumId="PcMeanTest"
         enumTypeId="ParameterClass" relatedEnumId="TtTTest" relatedEnumTypeId="TransformationType"/>
@@ -859,6 +861,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="KMeansSeed" parameterTypeEnumId="PtNumberInteger" classEnumId="PcKMeans"
         purposeEnumId="PpMlHyperparameter" parameterCode="seed" parameterName="K-means Seed" defaultValue="0" minValue="0"
         description="Of the rows drawn as first centres. scikit-learn random_state."/>
+    <moqui.math.ParameterDef parameterDefId="FilterRipple" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcChebyshev1"
+        parameterCode="ripple" parameterName="Filter Ripple"
+        description="The largest loss in what the filter lets through, in decibel; required. scipy rp."/>
     <moqui.math.ParameterDef parameterDefId="TestEqualVar" parameterTypeEnumId="PtNumberInteger" classEnumId="PcMeanTest"
         parameterCode="equal_var" parameterName="Equal Variances" defaultValue="1" minValue="0" maxValue="1"
         description="1 when the samples are taken to have one variance, 0 for the test of Welch. scipy equal_var."/>
@@ -1203,6 +1208,8 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Edges of the intervals of a histogram, increasing" enumId="TotEdges" enumCode="edges" optionValue="edges" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Parameter of a distribution, in its order" enumId="TotDistributionParameter" enumCode="distributionParameter" optionValue="distributionParameter" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Stream of random numbers: one for each array drawn from a seed" enumId="TotStream" enumCode="stream" optionValue="stream" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Frequency where a filter ends, two for a band" enumId="TotFrequency" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Samples of a signal in a unit of time" enumId="TotRate" enumCode="rate" optionValue="rate" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Group of each value of a sample, from 1 to the number of the groups" enumId="TotGroups" enumCode="groups" optionValue="groups" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Expected counts of a test" enumId="TotExpected" enumCode="expected" optionValue="expected" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="First centres of a clustering, one per row" enumId="TotStart" enumCode="start" optionValue="start" enumTypeId="TransformationOperandType"/>
@@ -1423,6 +1430,18 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TcGini" enumCode="gini" enumTypeId="TreeCriterion" description="Gini index of the classes"/>
     <moqui.basic.Enumeration enumId="TcEntropy" enumCode="entropy" enumTypeId="TreeCriterion" description="Entropy of the classes"/>
     <moqui.basic.Enumeration enumId="TcSquaredError" enumCode="squared_error" enumTypeId="TreeCriterion" description="Squared distance of the numbers from their mean"/>
+    <!-- filters (Language.md 8.4) -->
+    <moqui.basic.Enumeration enumId="TtButterworth" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Filter of Butterworth: its sections of order 2"/>
+    <moqui.basic.Enumeration enumId="TtChebyshev1" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Filter of Chebyshev of the first kind: its sections of order 2"/>
+    <moqui.basic.Enumeration enumId="TtFirDesign" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Filter of a finite sum by a window: its coefficients"/>
+    <moqui.basic.Enumeration enumId="TtFilterOnce" parentEnumId="TtBinaryLin" enumTypeId="TransformationType" description="A signal through a filter"/>
+    <moqui.basic.Enumeration enumId="TtFilterBothWays" parentEnumId="TtBinaryLin" enumTypeId="TransformationType" description="A signal through a filter there and back, without delay"/>
+    <moqui.basic.Enumeration enumId="TtFilterResponse" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Response of a filter at each frequency"/>
+    <moqui.basic.EnumerationType enumTypeId="FilterKind" description="What a filter lets through"/>
+    <moqui.basic.Enumeration enumId="FkLowpass" enumCode="lowpass" enumTypeId="FilterKind" description="Below a frequency"/>
+    <moqui.basic.Enumeration enumId="FkHighpass" enumCode="highpass" enumTypeId="FilterKind" description="Above a frequency"/>
+    <moqui.basic.Enumeration enumId="FkBandpass" enumCode="bandpass" enumTypeId="FilterKind" description="Between two frequencies"/>
+    <moqui.basic.Enumeration enumId="FkBandstop" enumCode="bandstop" enumTypeId="FilterKind" description="Outside two frequencies"/>
     <!-- hypothesis tests (Language.md 8.4) -->
     <moqui.basic.Enumeration enumId="TtTTest" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Test of Student or Welch on one mean or two: t, p, degrees of freedom, confidence interval"/>
     <moqui.basic.Enumeration enumId="TtAnova" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Analysis of variance of the means of samples: F, p, degrees of freedom"/>

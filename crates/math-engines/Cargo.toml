@@ -19,7 +19,7 @@ diffsol = ["dep:diffsol"]
 # distributions and random numbers of the shared evaluator (Language.md 8.4)
 probability = ["dep:statrs", "dep:rand_distr", "dep:rand_chacha"]
 # transforms of sampled signals of the shared evaluator (Language.md 8.4)
-signal = ["dep:rustfft"]
+signal = ["dep:rustfft", "dep:numeris"]
 # algorithms on the records of a Graph (docs/Graphs.md)
 graph = ["dep:petgraph"]
 # trees, forests and k-means of the shared evaluator (Language.md 8.4)
@@ -44,6 +44,7 @@ math-ir = { path = "../math-ir" }
 math-text = { path = "../math-text" }
 ndarray = { version = "0.16", optional = true }
 num-complex = { version = "0.4", default-features = false, features = ["std"] }
+numeris = { version = "0.7", default-features = false, features = ["std", "control"], optional = true }
 petgraph = { version = "0.8", default-features = false, features = ["std"], optional = true }
 pumpkin-solver = { version = "0.2", optional = true }
 rand = { version = "0.8", optional = true }

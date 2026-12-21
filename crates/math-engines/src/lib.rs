@@ -28,6 +28,8 @@ pub mod model;
 pub mod ode_provider;
 #[cfg(feature = "fem")]
 pub mod outline;
+#[cfg(feature = "signal")]
+pub mod filters;
 #[cfg(feature = "hypothesis")]
 pub mod hypothesis;
 #[cfg(feature = "learn")]

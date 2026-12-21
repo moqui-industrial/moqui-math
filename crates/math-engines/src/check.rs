@@ -26,6 +26,8 @@ const DISTRIBUTION_PARAMETER: Slot = &["TotDistributionParameter"];
 const STREAM: Slot = &["TotStream"];
 const RUNNING_MEAN: Slot = &["TotRunningMean"];
 const RUNNING_VAR: Slot = &["TotRunningVar"];
+const FREQUENCY: Slot = &["TotFrequency"];
+const RATE: Slot = &["TotRate"];
 const GROUPS: Slot = &["TotGroups"];
 const EXPECTED: Slot = &["TotExpected"];
 const START: Slot = &["TotStart"];
@@ -110,6 +112,11 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtDecisionTree" | "TtRandomForest" => (&[SINGLE, RIGHT, ENUM_VALUE], &[PARAMETER]),
         "TtTreePredict" | "TtTreeProbability" => (&[SINGLE, RIGHT], &[]),
         "TtKMeans" => (&[SINGLE], &[START, PARAMETER]),
+        // filters (Language.md 8.4)
+        "TtButterworth" | "TtFirDesign" => (&[SINGLE, FREQUENCY, RATE, ENUM_VALUE], &[]),
+        "TtChebyshev1" => (&[SINGLE, FREQUENCY, RATE, ENUM_VALUE], &[PARAMETER]),
+        "TtFilterOnce" | "TtFilterBothWays" => (&[SINGLE, RIGHT], &[]),
+        "TtFilterResponse" => (&[SINGLE, RIGHT, RATE], &[]),
         // hypothesis tests (Language.md 8.4)
         "TtTTest" => (&[SINGLE], &[RIGHT, ENUM_VALUE, PARAMETER]),
         "TtWilcoxon" => (&[SINGLE], &[RIGHT, ENUM_VALUE, PARAMETER]),
@@ -391,8 +398,9 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
                 // one index for each axis, `A[i, j]`
                 || *slot == INDEX && matches!(ty, "TtTensorIndexPut" | "TtTensorElement")
                 || *slot == DISTRIBUTION_PARAMETER
+                || *slot == FREQUENCY
                 || matches!(ty, "TtDerivative" | "TtFunctionValue" | "TtFieldValue") && *slot != SINGLE
-                || *slot == ENUM_VALUE && ty == "TtGridSample";
+                || *slot == ENUM_VALUE && matches!(ty, "TtGridSample" | "TtFirDesign");
             if seen.contains(slot) && *slot != PARAMETER && !many {
                 return Err(at(text!("role ${role} repeated", role = o.role)));
             }

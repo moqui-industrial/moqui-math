@@ -872,6 +872,28 @@ attributes, and comments, do not count).
     their number: |rₖ| ≤ 1.
   - The reference executor and faer run them; a derivative (argmin, diffsol) goes through `convolve` and `autocorr`, and the others are
     `E013` there. They need the feature `signal` of the crate (RustFFT), on by default.
+- **Filters** of a signal sampled at equal steps, `rate` samples in a unit of time (hertz where the time is in seconds):
+
+  | Written | Record (operands, parameters) | Result |
+  |---|---|---|
+  | `s ≔ butter(n, f; rate = r, kind = "lowpass")` | `TtButterworth` (`TotSingle` n, `TotFrequency` f, `TotRate` r, `TotEnumValue` of `FilterKind`) | the filter of Butterworth of order n: a matrix, a row b₀ b₁ b₂ 1 a₁ a₂ for each section of order 2 |
+  | `s ≔ cheby1(n, f; rate = r, ripple = d, kind = "lowpass")` | `TtChebyshev1` (as `butter`, and `FilterRipple`) | the filter of Chebyshev of the first kind, with waves of d decibel in what it lets through |
+  | `h ≔ firwin(n, f; rate = r, kind = "lowpass", window = "hamming")` | `TtFirDesign` (as `butter`, `TotEnumValue` of `WindowKind` too) | the n coefficients of the filter hₖ of a finite sum, by a window |
+  | `y ≔ filter(s, x)` | `TtFilterOnce` (`TotSingle` s, `TotRight` x) | the filtered signal, each sample from those up to it: the shape of x |
+  | `y ≔ filtfilt(s, x)` | `TtFilterBothWays` (as `filter`) | the filter there and back: no delay, twice the attenuation |
+  | `H ≔ freqz(s, f; rate = r)` | `TtFilterResponse` (`TotSingle` s, `TotRight` f, `TotRate` r) | the response H(f) ∈ ℂ at each frequency: \|H\| the gain, `arg(H)` the phase |
+
+  - `kind` is `"lowpass"`, `"highpass"` with one frequency, `"bandpass"`, `"bandstop"` with the two ends of the band, `butter(4, 5, 15; rate = 100, kind = "bandpass")`
+    (`FkLowpass`, `FkHighpass`, `FkBandpass`, `FkBandstop`). Without it one frequency is a lowpass and two are a bandpass; the record always says which.
+    A band of order n has n sections, a lowpass or a highpass ⌈n/2⌉.
+  - The frequency of `butter` is where the gain is 1/√2, that of `cheby1` where its waves end, that of `firwin` where the ideal response ends. Each is between 0 and r/2.
+  - `s` of `filter`, `filtfilt` and `freqz` is what a design gives: sections (S × 6, as scipy's `sos`), or a vector of coefficients. They are arrays as any other: written, stored, given to a run.
+  - x is filtered along its last axis: a matrix holds a signal in each row. Before its first sample it was 0.
+  - `filtfilt` goes on beyond each end with the signal turned about it, 3 samples for each coefficient, as scipy: a signal that is not longer is `E014`.
+  - A finite sum with an even number of coefficients gives 0 at r/2: a highpass or a bandstop of `firwin` takes an odd one.
+  - An order that is not from 1 to 24, a frequency outside its interval, a band that is empty are `E014`; a missing `rate` or `ripple`, another number of
+    frequencies `M024`. A derivative (argmin, diffsol) goes through the signal of `filter` and `filtfilt`, not through the filter (`E013`).
+  - The reference executor and faer run them (feature `signal`, the crate numeris).
 - **Shape** (phase 3, 2-bis d). Functions that move, repeat or add elements without computing new values;
   every position and axis is 1-based, as every index of the text (D12), and is held 0-based in the records, as torch:
 
@@ -2000,6 +2022,9 @@ operation not in the table is checked by its engine only.
 | `TtUnfold`, `TtFold`, `TtPdist` | `TotSingle` | `TotParameter` |
 | `TtEmbeddingBag` | `TotSingle`, `TotKernel` | `TotPerSampleWeights`, `TotEnumValue` |
 | `TtCdist` | `TotSingle`, `TotRight` | `TotParameter` |
+| `TtButterworth`, `TtChebyshev1`, `TtFirDesign` | `TotSingle`, `TotFrequency` (one or two), `TotRate`, `TotEnumValue` (two of `TtFirDesign`) | `TotParameter` of `TtChebyshev1` |
+| `TtFilterOnce`, `TtFilterBothWays` | `TotSingle`, `TotRight` | — |
+| `TtFilterResponse` | `TotSingle`, `TotRight`, `TotRate` | — |
 | `TtTTest`, `TtWilcoxon` | `TotSingle` | `TotRight`, `TotEnumValue`, `TotParameter` |
 | `TtMannWhitney` | `TotSingle`, `TotRight` | `TotEnumValue`, `TotParameter` |
 | `TtKolmogorovSmirnov`, `TtCorrelationTest` | `TotSingle`, `TotRight` | `TotEnumValue` |
