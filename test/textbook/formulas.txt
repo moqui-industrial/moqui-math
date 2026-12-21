@@ -894,3 +894,29 @@ let R = 0.5
 let S = 0.001
 Q ≔ (1/n)AR^{2/3}S^{1/2}
 r ≔ Q
+#books b01 sum of x_k(1 − x_k) | 0.62
+let x = (0.2, 0.3, 0.5)
+r ≔ Σ_{k=1}^3 x_k(1 − x_k)
+#books b02 the power is of the parentheses | 0.223
+let x = (0.2, 0.3, 0.5)
+r ≔ Σ_{k=1}^3 x_k (1 − x_k)² − 0.177
+#books b03 a matrix element before parentheses | 46.0
+let A = [1 2; 3 4]
+let y = (1, 2)
+r ≔ Σ_{i=1}^2 Σ_{j=1}^2 A_{ij}(y_i + y_j) + 13
+#books b04 a sum over chosen positions | 4.15
+let y = (2.1, 3.9, 6.2, 7.8, 10.1)
+let N₀ = {1, 3}
+r ≔ 1/2 Σ_{i∈N₀} y_i
+#books b05 a product over chosen positions, twice read | 45.0
+let y = (2, 3, 4, 5)
+let S = {2, 4}
+r ≔ Π_{i∈S} y_i(y_i − 2) 
+#books b06 names over an axis of a number | error M019
+let y = (2, 3, 4, 5)
+let S = {a, b}
+r ≔ Σ_{i∈S} y_i
+#books b07 an index past the end | error position
+let y = (2, 3)
+let S = {1, 3}
+r ≔ Σ_{i∈S} y_i

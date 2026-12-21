@@ -75,6 +75,8 @@ A formula copied from a book needs its symbols declared and `≔` where its `=` 
 | `Σ_{k=1}^n`, `Π_{k=1}^n` | 8.13 | A sum over whole numbers; `∑` and `∏` are the same characters |
 | `Σ_i p_i` | `Σ_{i=1}^n p_i` | n is the length of the first array read at `i` in the sum, or `i ∈ J` where that axis is a set |
 | `x_1`, `x₁`, `A_{12}`, `x_{k+1}`, `a_{ij}` | `x[1]`, `A[1, 2]`, `x[k+1]`, `A[i, j]` | The element, where the array is declared with numbers as lengths and the name with its subscript is not declared. `a_{ij}` is of the matrix `A` where `a` is not declared |
+| `x_k(1 − x_k)`, `a_{ij}(b − c)²` | `x[k] · (1 − x[k])` | An element before parentheses is a factor, the postfix and the power are of the parentheses |
+| `Σ_{i ∈ N} y_i` with `N = {1, 3}` | `y[1] + y[3]` | The positions of a set of whole numbers, where the axis has a number as length; `Π` the same |
 | `e^A`, `e^{A t}` | `expm(A)`, `expm(A t)` | The exponential of a matrix, where the exponent is a square matrix: two axes of the same declared length, or over the same set. Of any other array it is that of each element; `exp(A)` always is |
 | `xⁿ`, `x²ⁿ⁺¹`, `∛x` | `x^{n}`, `x^{2n+1}`, the real cube root | |
 | `λ^n (a + b)`, `P^{−k} (1 + r)` | `λ^n · (a + b)` | The parentheses after a power are a factor, unless the exponent is a declared function: `e^f(x)` is e^{f(x)} |
@@ -289,7 +291,7 @@ From lowest to highest precedence:
 | `M016` | Unknown catalog operation or enum ID |
 | `M017` | Free index: an index of index notation bound neither by an enclosing `Σ`/`Π` nor by the line's `∀` (once per index and line); or the index of a `Σ` that its expression does not use |
 | `M018` | Index bound twice: a `Σ_{i∈…}` inside a line already quantified by `∀ i ∈ …`, or two nested `Σ` over sets with the same index |
-| `M019` | Index on the wrong axis: `a ∈ ℝ^{I×J}` used as `a_{ji}` with `j ∈ J` (one error per use, at the first axis that does not match) |
+| `M019` | Index on the wrong axis: `a ∈ ℝ^{I×J}` used as `a_{ji}` with `j ∈ J` (one error per use, at the first axis that does not match). Also a set of fixed members over an axis with a number as length, when they are not as many, or are numbers other than 1 to that length |
 | `M020` | An integer unknown of a model `solved by ConstraintProgramming` (or another method of the CP engine, `Pumpkin`) without a finite lower and upper bound: from its domain (𝔹; ℕ gives the lower one), a bound in the subscript (`0 ≤ x ≤ H`), or a constraint on the variable alone (`1 ≤ q ≤ 8`); a CP solver takes finite domains only |
 | `M021` | A set without members has none in the model: a `where` value on data over `J` without `J = {a, b}` before it in the same `where`, or `where J = {}` |
 | `M022` | A `where` that gives members to a set with fixed members in the definition (`let J = {a, b}` … `where J = {a, c}`) |

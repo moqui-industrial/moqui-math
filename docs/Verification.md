@@ -368,6 +368,17 @@ the gains by itself.
 | Classes outside 1 to K, a table that is not a tree, probabilities of numbers: `E014`; shapes: `M007`, `M024` | `trees.rs` `what_cannot_be_learnt_is_an_error`, `test/math/errors/learning.math` | PASS |
 | The table of a tree and of a forest stored by a run, read by another model | `MathTrees.spec.js` | PASS |
 
+## Formulas of four printed books (21 December 2026)
+
+Seventy-eight formulas of a book of analysis, one of linear algebra, one of statistical learning and one of numerical analysis, written as
+printed. Two gave a wrong number without a word, and are mended here; what else the language refuses is in `Language.md` 2.5.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| `x_k(1 − x_k)` in a sum is the element times the parentheses. It was the whole vector | `test/textbook/formulas.txt` b01–b03 | PASS |
+| `Σ_{i∈N} y_i` with N = {1, 3} takes the positions 1 and 3. It took them all | b04, b05, b07 | PASS |
+| The indices of a definition `≔` are checked against the axes as those of a constraint | b06, `test/math/errors/tuple_sets.math` | PASS |
+
 ## Heat maps and fields in the charts (21 December 2026)
 
 Each specification is checked against the published schema of Vega-Lite v5.23. None has been looked at in a viewer yet.

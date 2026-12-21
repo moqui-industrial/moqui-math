@@ -846,6 +846,8 @@ struct Unfold<'a> {
     matrices: Vec<Vec<Vec<f64>>>,
     /// The lengths of the axes of each name, as declared.
     shapes: HashMap<String, Vec<String>>,
+    /// The sets of whole numbers, with their members.
+    positions: HashMap<String, Vec<f64>>,
     before: Vec<StmtAst>,
     diags: Vec<Diagnostic>,
 }
@@ -941,6 +943,12 @@ impl Unfold<'_> {
                             self.shapes
                                 .insert(name.clone(), shape.iter().map(usize::to_string).collect());
                             self.values.insert(name.clone());
+                            if let ExprAst::SetLit { items, .. } = e
+                                && let Some(at) = items.iter().map(crate::lower::const_num).collect::<Option<Vec<_>>>()
+                                && at.iter().all(|k| k.fract() == 0.0)
+                            {
+                                self.positions.insert(name.clone(), at);
+                            }
                             expr(self, e);
                         }
                         DeclAst::Tuples { names, over, .. } => self.sets.extend(names.iter().chain(over).cloned()),
@@ -1168,7 +1176,91 @@ impl Unfold<'_> {
         })
     }
 
+    /// `x_k(1 − x_k)`: the element, and the parentheses with the power and the postfix that follow them.
+    fn factors(&self, e: &ExprAst) -> Option<(ExprAst, ExprAst)> {
+        match e {
+            ExprAst::Call {
+                callee,
+                subscript,
+                data_args,
+                role_args,
+                span,
+            } if role_args.is_empty() => {
+                let name = match subscript {
+                    Some(sub) => format!("{callee}_{sub}"),
+                    None => callee.clone(),
+                };
+                let (base, sub) = name.rsplit_once('_')?;
+                self.shapes.get(base).filter(|s| !s.is_empty())?;
+                let [only] = data_args.as_slice() else { return None };
+                if only.name.is_some() || self.values.contains(&name) {
+                    return None;
+                }
+                let element = self.numbered(&name, *span).or_else(|| {
+                    let indices = self.indices(sub, *span)?;
+                    let target = Box::new(ExprAst::Ident {
+                        name: base.to_string(),
+                        span: *span,
+                    });
+                    Some(ExprAst::Index {
+                        target,
+                        indices,
+                        span: *span,
+                    })
+                })?;
+                Some((element, only.value.clone()))
+            }
+            ExprAst::Binary {
+                op: BinOp::Pow,
+                left,
+                right,
+                span,
+            } => self.factors(left).map(|(element, rest)| {
+                let power = ExprAst::Binary {
+                    op: BinOp::Pow,
+                    left: Box::new(rest),
+                    right: right.clone(),
+                    span: *span,
+                };
+                (element, power)
+            }),
+            ExprAst::Postfix { op, expr, span } => self.factors(expr).map(|(element, rest)| {
+                let after = ExprAst::Postfix {
+                    op: *op,
+                    expr: Box::new(rest),
+                    span: *span,
+                };
+                (element, after)
+            }),
+            _ => None,
+        }
+    }
+
+    /// The variable `var` of a sum by the number of a position.
+    fn at_position(e: &mut ExprAst, var: &str, value: f64) {
+        match e {
+            ExprAst::Ident { name, span } if name == var => {
+                *e = ExprAst::Number {
+                    value,
+                    unit: None,
+                    span: *span,
+                }
+            }
+            _ => crate::derivative::children(e)
+                .into_iter()
+                .for_each(|c| Self::at_position(c, var, value)),
+        }
+    }
+
     fn expr(&mut self, e: &mut ExprAst) {
+        if let Some((left, right)) = self.factors(e) {
+            *e = ExprAst::Binary {
+                op: BinOp::Mul,
+                span: left.span(),
+                left: Box::new(left),
+                right: Box::new(right),
+            };
+        }
         match e {
             ExprAst::Ident { name, span } => {
                 if self.values.contains(name) {
@@ -1313,6 +1405,43 @@ impl Unfold<'_> {
                     }
                 }
                 return self.expr(e);
+            }
+            // `Σ_{i ∈ N} y_i` with `N = {1, 3}` and y ∈ ℝ^5: the terms at those positions
+            ExprAst::BigOp {
+                op,
+                var,
+                tuple,
+                set,
+                body,
+                span,
+                ..
+            } if tuple.is_empty()
+                && matches!(&**set, ExprAst::Ident { name, .. } if self.positions.contains_key(name))
+                && self
+                    .axis_of(var, &mut (**body).clone())
+                    .is_some_and(|length| length.parse::<f64>().is_ok()) =>
+            {
+                let ExprAst::Ident { name, .. } = &**set else { return };
+                let (positions, var, span) = (self.positions[name].clone(), var.clone(), *span);
+                let join = if *op == BigOpKind::Sum { BinOp::Add } else { BinOp::Mul };
+                self.over.push(var.clone());
+                self.expr(body);
+                self.over.pop();
+                let term = |k: f64| {
+                    let mut term = (**body).clone();
+                    Self::at_position(&mut term, &var, k);
+                    term
+                };
+                let whole = positions.into_iter().map(term).reduce(|a, b| ExprAst::Binary {
+                    op: join,
+                    left: Box::new(a),
+                    right: Box::new(b),
+                    span,
+                });
+                if let Some(whole) = whole {
+                    *e = whole;
+                }
+                return;
             }
             ExprAst::BigOp {
                 op,

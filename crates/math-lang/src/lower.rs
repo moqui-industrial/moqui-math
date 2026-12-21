@@ -2087,6 +2087,11 @@ impl<'a> Lowerer<'a> {
     // ----------------------------------------------------------------- ≔
 
     fn define(&mut self, lhs: &DefineLhs, expr: &ExprAst, label: Option<&str>, purpose: &str) {
+        // the indices that its sums bind are those of the axes; a free one is of the elements that the line defines
+        let before = self.diags.len();
+        self.check_indices(expr, None, &Text::from(""));
+        let found = self.diags.split_off(before);
+        self.diags.extend(found.into_iter().filter(|d| d.code != codes::FREE_INDEX));
         match lhs {
             DefineLhs::Single(name) if is_decomposition_call(expr) => {
                 let name = self.subst(name);
@@ -5830,6 +5835,25 @@ impl<'a> Lowerer<'a> {
                                 .push(Diagnostic::new(codes::FREE_INDEX, self.file, *span, msg));
                         }
                         Some(Some(set)) => {
+                            if let (None, Dim::N(n)) = (&sets[k], &self.d().syms[&base].shape[k])
+                                && let Some(Kind::Set { members, free: false, .. }) = self.d().syms.get(&set).map(|s| &s.kind)
+                                && *n > 0
+                                && (members.len() as i64 != *n
+                                    || members.iter().all(|m| m.parse::<i64>().is_ok())
+                                        && (1..=*n).any(|i| !members.contains(&i.to_string())))
+                            {
+                                let msg = text!(
+                                    "${symbol}: axis ${axis} has ${length} positions, and the members of ${set} are {${members}}: declare the axis over the set, `ℝ^${set}`, or use the numbers of the positions",
+                                    symbol = base,
+                                    axis = k + 1,
+                                    length = n,
+                                    members = members.join(", "),
+                                    set
+                                );
+                                self.diags
+                                    .push(Diagnostic::new(codes::INDEX_AXIS_MISMATCH, self.file, *span, msg));
+                                return;
+                            }
                             if let Some(axis_set) = &sets[k]
                                 && *axis_set != set
                             {
