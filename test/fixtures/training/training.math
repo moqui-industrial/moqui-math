@@ -45,3 +45,15 @@ model cosine ≔ Regression solved by LibTorchTraining with EngineLearningRate =
 
 model exponential ≔ Classifier solved by LibTorchTraining over N with LibTorchOptimizer = AdamW, EngineLearningRate = 0.05, EngineWeightDecay = 0.1, EngineBeta1 = 0.8, EngineBeta2 = 0.99, EngineEps = 1e-6, EngineEpochs = 15, EngineBatchSize = 3, LibTorchShuffle = 0, LibTorchLrSchedule = Exponential, LibTorchLrGamma = 0.9
   starting from w = 0.5,  b = 0.25
+
+% the rate cut when the loss stops falling, one cycle over the steps with the momentum against it, and the gradient held
+% (ReduceLROnPlateau, OneCycleLR, clip_grad_norm_ and clip_grad_value_ in training.py)
+model plateau ≔ Regression solved by LibTorchTraining with EngineLearningRate = 0.1, EngineEpochs = 40, LibTorchLrSchedule = Plateau, LibTorchLrGamma = 0.5, LibTorchLrPatience = 2, LibTorchLrThreshold = 0.01, LibTorchLrCooldown = 1, LibTorchLrMin = 0.002
+
+model onecycle ≔ Net solved by LibTorchTraining over N with EngineLearningRate = 0.05, EngineEpochs = 10, EngineBatchSize = 4, EngineSeed = 7, LibTorchLrSchedule = OneCycle
+  starting from U = U₀,  V = V₀
+
+model clipped ≔ Net solved by LibTorchTraining over N with LibTorchOptimizer = Sgd, LibTorchMomentum = 0.9, EngineLearningRate = 0.5, EngineEpochs = 10, EngineBatchSize = 4, EngineSeed = 7, LibTorchLrSchedule = OneCycle, LibTorchLrPctStart = 0.25, LibTorchLrDivFactor = 10, LibTorchLrFinalDivFactor = 100, LibTorchClipNorm = 0.25
+  starting from U = U₀,  V = V₀
+
+model clamped ≔ Regression solved by LibTorchTraining with EngineLearningRate = 0.1, EngineEpochs = 20, LibTorchClipValue = 0.05

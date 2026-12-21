@@ -1826,9 +1826,25 @@ model net ≔ Net solved by LibTorchTraining over N with EngineLearningRate = 0.
   | `Step` | η γ^⌊(e − 1)/s⌋ | `StepLR(step_size = s, gamma = γ)` |
   | `Exponential` | η γ^(e − 1) | `ExponentialLR(gamma = γ)` |
   | `Cosine` | η_min + (η − η_min)(1 + cos(π (e − 1)/E))/2 | `CosineAnnealingLR(T_max = E, eta_min = η_min)` |
+  | `Plateau` | η, times γ after more than p epochs whose loss is not below (1 − θ) times the least so far, never below η_min | `ReduceLROnPlateau(factor = γ, patience = p, threshold = θ, cooldown = c, min_lr = η_min)`, `step(loss)` after each epoch |
+  | `OneCycle` | by step: from η/d up to η in the first fraction f of the steps, then down to η/(d d_f), each half a cosine | `OneCycleLR(max_lr = η, total_steps = E × steps of an epoch, pct_start = f, div_factor = d, final_div_factor = d_f)`, `step()` after each step |
 
   s is `LibTorchLrStepSize` (1), γ `LibTorchLrGamma` (0.1), η_min `LibTorchLrMin` (0). A setting that the chosen schedule does not read
   is left as it is. The moments of Adam and the momentum of Sgd do not start again when the rate changes.
+  - `Plateau` reads the loss on all the data after each epoch, that of the curve, and counts p = `LibTorchLrPatience` (10)
+    epochs, θ = `LibTorchLrThreshold` (1e-4), and after a cut rests c = `LibTorchLrCooldown` (0) epochs, whose losses do not
+    count. A cut smaller than 1e-8 is not made, as in PyTorch.
+  - `OneCycle` changes the rate at every step, numbered k = 0 … K − 1 over all the epochs: up to the step f K − 1 the rate
+    goes from η/d to η, after it from η to η/(d d_f), as `η_end + (η_start − η_end)(1 + cos(π t))/2`, t the fraction of the
+    part gone. f is `LibTorchLrPctStart` (0.3), d `LibTorchLrDivFactor` (25), d_f `LibTorchLrFinalDivFactor` (1e4).
+    The momentum goes the other way, from m_max = `LibTorchMaxMomentum` (0.95) down to m_min = `LibTorchBaseMomentum`
+    (0.85) and back, by the same cosines: the β₁ of Adam and AdamW, the momentum of Sgd, in the place of `EngineBeta1` and
+    `LibTorchMomentum`; `LibTorchCycleMomentum = 0` leaves them as they are. This is PyTorch's default of two parts and
+    cosines, `cycle_momentum = True`.
+  - In the curve, η_e is the rate of the last step of epoch e.
+- **Clipping.** Before each step the gradient is held: with `LibTorchClipValue` = v > 0 each element within [−v, v], as
+  `clip_grad_value_`; then with `LibTorchClipNorm` = g > 0 all of it, as one vector, to a norm of at most g, times
+  g/(‖∇‖ + 10⁻⁶) when that is below 1, as `clip_grad_norm_`. 0, the default of both, holds nothing.
 - **The start.** `starting from U = U₀` gives an unknown the value of a symbol of its shape: an input, a datum of the
   model, or one that is computed (`U₀ ≔ random(seed; distribution = normal(0, 0.1), shape = (4, 8))`). A number is the
   value of every element. An unknown that is not named starts from 0, as for every engine (8.6), and the messages of the

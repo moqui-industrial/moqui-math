@@ -426,7 +426,10 @@ slice, RoPE and SDPA with a mask on `[B, H, T, d]`) are checked against the refe
 LibTorch gives it: none for `argmax`, the comparisons and the roundings. What a training starts from is computed by the
 reference executor, so a `random` there draws the same numbers as in the server. Settings: `LibTorchOptimizer` (`Adam`, the
 default, `AdamW`, `Sgd`), `LibTorchMomentum` (0), `LibTorchShuffle` (1), `LibTorchLrSchedule` (`Constant`, the default, `Step`,
-`Exponential`, `Cosine`), `LibTorchLrStepSize` (1), `LibTorchLrGamma` (0.1), `LibTorchLrMin` (0), `EngineLearningRate` (0.001), `EngineWeightDecay` (0: in
+`Exponential`, `Cosine`, `Plateau`, `OneCycle`), `LibTorchLrStepSize` (1), `LibTorchLrGamma` (0.1), `LibTorchLrMin` (0),
+`LibTorchLrPatience` (10), `LibTorchLrThreshold` (1e-4), `LibTorchLrCooldown` (0), `LibTorchLrPctStart` (0.3),
+`LibTorchLrDivFactor` (25), `LibTorchLrFinalDivFactor` (1e4), `LibTorchCycleMomentum` (1), `LibTorchMaxMomentum` (0.95),
+`LibTorchBaseMomentum` (0.85), `LibTorchClipNorm` (0), `LibTorchClipValue` (0), `EngineLearningRate` (0.001), `EngineWeightDecay` (0: in
 PyTorch that of AdamW is 0.01), `EngineBeta1`, `EngineBeta2`, `EngineEps`, `EngineEpochs` (10), `EngineBatchSize` (32),
 `EngineSeed` (42). Against PyTorch 2.15.0 on the same data, starts and seeds, coefficients and losses agree within 1e-10
 (`test/fixtures/training`).

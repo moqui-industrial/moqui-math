@@ -41,6 +41,17 @@ struct Settings {
     step_size: usize,
     gamma: f64,
     lr_min: f64,
+    patience: usize,
+    threshold: f64,
+    cooldown: usize,
+    pct_start: f64,
+    div_factor: f64,
+    final_div_factor: f64,
+    cycle_momentum: bool,
+    max_momentum: f64,
+    base_momentum: f64,
+    clip_norm: f64,
+    clip_value: f64,
 }
 
 impl Settings {
@@ -73,11 +84,22 @@ impl Settings {
             step_size: (number("LibTorchLrStepSize")? as usize).max(1),
             gamma: number("LibTorchLrGamma")?,
             lr_min: number("LibTorchLrMin")?,
+            patience: number("LibTorchLrPatience")? as usize,
+            threshold: number("LibTorchLrThreshold")?,
+            cooldown: number("LibTorchLrCooldown")? as usize,
+            pct_start: number("LibTorchLrPctStart")?,
+            div_factor: number("LibTorchLrDivFactor")?,
+            final_div_factor: number("LibTorchLrFinalDivFactor")?,
+            cycle_momentum: number("LibTorchCycleMomentum")? != 0.0,
+            max_momentum: number("LibTorchMaxMomentum")?,
+            base_momentum: number("LibTorchBaseMomentum")?,
+            clip_norm: number("LibTorchClipNorm")?,
+            clip_value: number("LibTorchClipValue")?,
         })
     }
 
     /// The learning rate of the steps of epoch `epoch`, counted from 1 (Language.md 8.14): what PyTorch's scheduler gives
-    /// after `epoch - 1` calls of `step()`.
+    /// after `epoch - 1` calls of `step()`. Plateau and OneCycle are [`Schedule`]'s.
     fn rate(&self, epoch: usize) -> Result<f64, MathError> {
         let (lr, done) = (self.learning_rate, (epoch - 1) as f64);
         Ok(match self.schedule.as_str() {
@@ -129,6 +151,97 @@ impl Settings {
             }
         }
         .map_err(|e| torch_error(&e, &self.optimizer))
+    }
+}
+
+/// A schedule of the learning rate as PyTorch's scheduler keeps it: the rate of Plateau and what it counts, the steps of
+/// OneCycle.
+struct Schedule<'a> {
+    settings: &'a Settings,
+    rate: f64,
+    best: f64,
+    bad: usize,
+    resting: usize,
+    total: usize,
+}
+
+impl<'a> Schedule<'a> {
+    fn new(settings: &'a Settings, steps_per_epoch: usize) -> Result<Self, MathError> {
+        let total = settings.epochs * steps_per_epoch;
+        if settings.schedule == "LtsOneCycle" && !(settings.div_factor > 0.0 && settings.final_div_factor > 0.0) {
+            return Err(MathError::new(Text::from(format!(
+                "OneCycle divides the rate by LibTorchLrDivFactor {} and LibTorchLrFinalDivFactor {}: both are above 0",
+                settings.div_factor, settings.final_div_factor
+            ))));
+        }
+        let first_end = settings.pct_start * total as f64 - 1.0;
+        if settings.schedule == "LtsOneCycle" && (first_end == 0.0 || first_end >= total as f64 - 1.0) {
+            return Err(MathError::new(Text::from(format!(
+                "OneCycle rises until the step {first_end} of {total}, counted from 0: it is to rise and fall over steps; \
+                 take another LibTorchLrPctStart or more steps"
+            ))));
+        }
+        Ok(Self {
+            settings,
+            rate: settings.learning_rate,
+            best: f64::INFINITY,
+            bad: 0,
+            resting: 0,
+            total,
+        })
+    }
+
+    /// The rate, and the momentum when the schedule moves it, of step `step` of epoch `epoch`, both counted from 0 and 1.
+    fn at(&self, epoch: usize, step: usize) -> Result<(f64, Option<f64>), MathError> {
+        let s = self.settings;
+        match s.schedule.as_str() {
+            "LtsPlateau" => Ok((self.rate, None)),
+            "LtsOneCycle" => {
+                // OneCycleLR with two parts and cosines: the first ends at the step pct_start · total − 1
+                let cos = |start: f64, end: f64, part: f64| end + (start - end) / 2.0 * ((std::f64::consts::PI * part).cos() + 1.0);
+                let max = s.learning_rate;
+                let initial = max / s.div_factor;
+                let min = initial / s.final_div_factor;
+                let first_end = s.pct_start * self.total as f64 - 1.0;
+                let last_end = self.total as f64 - 1.0;
+                let k = step as f64;
+                let (rate, momentum) = if k <= first_end {
+                    let part = k / first_end;
+                    (cos(initial, max, part), cos(s.max_momentum, s.base_momentum, part))
+                } else {
+                    let part = (k - first_end) / (last_end - first_end);
+                    (cos(max, min, part), cos(s.base_momentum, s.max_momentum, part))
+                };
+                Ok((rate, s.cycle_momentum.then_some(momentum)))
+            }
+            _ => Ok((s.rate(epoch)?, None)),
+        }
+    }
+
+    /// After an epoch, with the loss on all the data: ReduceLROnPlateau's `step(loss)`, mode min, threshold relative.
+    fn after_epoch(&mut self, loss: f64) {
+        let s = self.settings;
+        if s.schedule != "LtsPlateau" {
+            return;
+        }
+        if loss < self.best * (1.0 - s.threshold) {
+            self.best = loss;
+            self.bad = 0;
+        } else {
+            self.bad += 1;
+        }
+        if self.resting > 0 {
+            self.resting -= 1;
+            self.bad = 0;
+        }
+        if self.bad > s.patience {
+            let cut = (self.rate * s.gamma).max(s.lr_min);
+            if self.rate - cut > 1e-8 {
+                self.rate = cut;
+            }
+            self.resting = s.cooldown;
+            self.bad = 0;
+        }
     }
 }
 
@@ -345,9 +458,13 @@ pub fn train(
     tch::manual_seed(settings.seed);
     let mut steps = 0usize;
     let mut curve = Vec::with_capacity(settings.epochs);
+    let per_epoch = match (&examples, size) {
+        (Some(e), Some(size)) => e.count.div_ceil(size),
+        _ => 1,
+    };
+    let mut schedule = Schedule::new(&settings, per_epoch)?;
     for epoch in 1..=settings.epochs {
-        let rate = settings.rate(epoch)?;
-        optimizer.set_lr(rate);
+        let mut rate = settings.learning_rate;
         let batches: Vec<Option<Tensor>> = match (&examples, size) {
             (Some(e), Some(size)) => {
                 let n = e.count as i64;
@@ -365,6 +482,12 @@ pub fn train(
             _ => vec![None],
         };
         for rows in &batches {
+            let (at, momentum) = schedule.at(epoch, steps)?;
+            rate = at;
+            optimizer.set_lr(rate);
+            if let Some(m) = momentum {
+                optimizer.set_momentum(m);
+            }
             steps += 1;
             let view = rows.as_ref().and_then(|r| views.get(&r.numel())).unwrap_or(view);
             let values = values_on(&held, &coefficients, examples.as_ref(), rows.as_ref())?;
@@ -399,6 +522,13 @@ pub fn train(
                     }
                 }
             }
+            // the gradient held by element, then as a whole, as clip_grad_value_ and clip_grad_norm_
+            if settings.clip_value > 0.0 {
+                optimizer.clip_grad_value(settings.clip_value);
+            }
+            if settings.clip_norm > 0.0 {
+                optimizer.clip_grad_norm(settings.clip_norm);
+            }
             optimizer.step();
         }
         // the loss of the coefficients the epoch ends with, without dropout; it draws nothing
@@ -407,6 +537,7 @@ pub fn train(
             return Err(not_finite(&id, steps, epoch));
         }
         curve.push([epoch as f64, loss, rate]);
+        schedule.after_epoch(loss);
     }
     let after = match curve.last() {
         Some(last) => last[1],

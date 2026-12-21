@@ -325,14 +325,19 @@ The oracle of the losses is `torch.nn.functional` 2.15.0 (`test/fixtures/trainin
 
 ### The learning rate over the epochs, the curve of a training
 
-The oracle is PyTorch 2.15.0: `training.py` steps `StepLR`, `CosineAnnealingLR` and `ExponentialLR` after each epoch and computes the loss on all
-the rows after it.
+The oracle is PyTorch 2.15.0: `training.py` steps `StepLR`, `CosineAnnealingLR` and `ExponentialLR` after each epoch,
+`ReduceLROnPlateau` after each epoch with its loss, `OneCycleLR` after each step, clips the gradient by value and by norm
+before each step, and computes the loss on all the rows after each epoch.
 
 | Requirement | Test | Result |
 | --- | --- | --- |
 | Coefficients and loss as PyTorch's within 1e-10 with the rates of `Step` (Sgd, batches), `Cosine` (Adam, all the rows), `Exponential` (AdamW, batches in order) | `libtorch_protocol.rs` `the_trainings_are_those_of_pytorch` | PASS |
 | The curve of every training, dropout included: the loss after each epoch within 1e-10, its rate within 1e-13 of it, the last loss the objective | `libtorch_protocol.rs` `same_curve` | PASS |
 | An error of one epoch in `Step` is seen | the same test, with `epoch / s` in place of `(epoch − 1) / s` | Seen, 0.25 on `U` |
+| Coefficients, loss and curve as PyTorch's within 1e-10 with `Plateau` (Adam; patience, threshold, cooldown and floor all reached: five cuts down to 0.002), `OneCycle` (Adam, its β₁ cycled, 30 steps over 10 epochs) and `OneCycle` with Sgd, its momentum cycled and the gradient held to a norm of 0.25 | `libtorch_protocol.rs` `the_trainings_are_those_of_pytorch` (`plateau`, `onecycle`, `clipped`) | PASS |
+| Each element of the gradient held within ±0.05 (Adam) as `clip_grad_value_` | the same test (`clamped`) | PASS |
+| The clipping is seen: without it PyTorch ends at another loss (0.6409 for 0.6319 by norm, 0.26743 for 0.26683 by element), far beyond 1e-10 | `training.py` run without `clip_norm` and `clip_value` | Seen |
+| The cases of `training.py` before these are the same to the last digit after its loop read the rate before each step | `training.json` before and after, compared | Same |
 | The schedule a choice and its numbers within their bounds, `M029` otherwise | `math-lang` `a_training_names_its_examples_and_its_start` | PASS |
 | A recorded run keeps its curve as an `ApproximatedFunction` linked by a `MathModelData` of the run; another model reads its losses, rates and epochs | `MathTraining.spec.js` | PASS |
 | The curve linked by `MathModelRun.approximatedFunctionId` broke the foreign key to `Trajectory`, and with it the store of every training | `MathTraining.spec.js`, before it was kept | Fixed: linked by `MathModelData`, and the relationship of the field made one to `ApproximatedFunction` |

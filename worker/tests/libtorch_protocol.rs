@@ -412,7 +412,8 @@ fn same_curve(model: &str, got: &[[f64; 3]], expected: &serde_json::Value, objec
 
 /// The coefficients, the loss and the steps are PyTorch's: Sgd with momentum and weight decay on all the data, Adam on
 /// shuffled batches whose last one is smaller, AdamW on batches in order of a loss that is a sum; with the rate
-/// constant, and with the rate of StepLR, CosineAnnealingLR and ExponentialLR.
+/// constant, and with the rate of StepLR, CosineAnnealingLR, ExponentialLR, ReduceLROnPlateau and OneCycleLR (which moves
+/// the beta1 of Adam and the momentum of Sgd too), and with the gradient clipped by norm and by element.
 #[test]
 fn the_trainings_are_those_of_pytorch() {
     let oracle = trainings();
@@ -424,6 +425,10 @@ fn the_trainings_are_those_of_pytorch() {
         ("stepped", &["U", "u", "V", "v"][..], "score"),
         ("cosine", &["w", "b"][..], "r"),
         ("exponential", &["w", "b"][..], "z"),
+        ("plateau", &["w", "b"][..], "r"),
+        ("onecycle", &["U", "u", "V", "v"][..], "score"),
+        ("clipped", &["U", "u", "V", "v"][..], "score"),
+        ("clamped", &["w", "b"][..], "r"),
     ] {
         let case = &oracle[model];
         let expected = &case["expected"];
@@ -445,7 +450,11 @@ fn the_trainings_are_those_of_pytorch() {
         assert!(messages.iter().any(|m| m.starts_with(&before)), "{messages:?}");
         same_curve(model, &curve, expected, got["objective"].data[0]);
         let said = messages.iter().any(|m| m.starts_with("learning rate from "));
-        assert_eq!(said, ["stepped", "cosine", "exponential"].contains(&model), "{model}: {messages:?}");
+        assert_eq!(
+            said,
+            ["stepped", "cosine", "exponential", "plateau", "onecycle", "clipped"].contains(&model),
+            "{model}: {messages:?}"
+        );
     }
 }
 

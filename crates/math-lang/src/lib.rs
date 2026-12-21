@@ -486,8 +486,13 @@ mod tests {
         let scheduled = "LibTorchTraining over N with LibTorchLrSchedule = Cosine, LibTorchLrMin = 0.001, LibTorchLrStepSize = 2";
         let got = xml(&src(scheduled, "")).unwrap_or_else(|d| panic!("{d:?}"));
         assert!(got.contains("parameterDefId=\"LibTorchLrSchedule\" mathModelId=\"line\" parameterEnumId=\"LtsCosine\""), "{got}");
-        let d = xml(&src("LibTorchTraining over N with LibTorchLrSchedule = OneCycle", "")).unwrap_err();
-        assert!(d.iter().any(|d| d.code == "M029" && d.message.contains("Constant, Step, Exponential, Cosine")), "{d:?}");
+        let d = xml(&src("LibTorchTraining over N with LibTorchLrSchedule = Cyclic", "")).unwrap_err();
+        assert!(
+            d.iter().any(|d| d.code == "M029" && d.message.contains("Constant, Step, Exponential, Cosine, Plateau, OneCycle")),
+            "{d:?}"
+        );
+        let d = xml(&src("LibTorchTraining over N with LibTorchLrPctStart = 1.5", "")).unwrap_err();
+        assert!(d.iter().any(|d| d.code == "M029" && d.message.contains("above its maximum 1")), "{d:?}");
         let d = xml(&src("LibTorchTraining over N with LibTorchLrStepSize = 0", "")).unwrap_err();
         assert!(d.iter().any(|d| d.code == "M029" && d.message.contains("below its minimum 1")), "{d:?}");
     }

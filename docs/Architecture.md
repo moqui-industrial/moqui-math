@@ -414,7 +414,7 @@ The measure is simple: which work can a data scientist do here, from the data to
 | Partial differential equations (FEniCS) | 8.15, `MmsmFem` | Runs: linear weak forms, stationary and in time (first and second derivative), on segments, triangles and tetrahedra; polygons and disks with holes in the plane. Missing: equations that are not linear, solids that are not a box |
 | Regression, principal components, learning on records (scikit-learn) | Formulas, 11.8 | Runs, with trees, forests, gradient boosting, the importance of the columns and k-means |
 | Neural networks, inference (PyTorch) | `MmsmLibTorch`, `MmsmOnnx` | Built, needs the worker |
-| Neural networks, training (PyTorch: autograd, SGD, Adam, AdamW, batches) | 8.14, `MmsmLibTorch` | Runs, needs the worker. On the CPU; losses of torch or any formula, dropout, schedules of the learning rate, the curve of the loss. Layers counted by a set are to do |
+| Neural networks, training (PyTorch: autograd, SGD, Adam, AdamW, batches) | 8.14, `MmsmLibTorch` | Runs, needs the worker. On the CPU; losses of torch or any formula, dropout, schedules of the learning rate (step, exponential, cosine, on a plateau, one cycle), clipping of the gradient, the curve of the loss. Layers counted by a set are to do |
 | Charts (matplotlib) | `run#MathModel` ([Usage.md](Usage.md)) | Runs: lines, points, heat maps, fields on a mesh. Missing: layers |
 | An algorithm that nobody has provided | `MathModelDefContent`, ONNX, a provider in Rust | A function from an ONNX file runs. Another kind of function needs a developer |
 

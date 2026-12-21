@@ -1730,18 +1730,53 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="LtsStep" enumCode="Step" enumTypeId="LibTorchLrScheduleKind" sequenceNum="2" description="The rate times LibTorchLrGamma every LibTorchLrStepSize epochs (StepLR)"/>
     <moqui.basic.Enumeration enumId="LtsExponential" enumCode="Exponential" enumTypeId="LibTorchLrScheduleKind" sequenceNum="3" description="The rate times LibTorchLrGamma every epoch (ExponentialLR)"/>
     <moqui.basic.Enumeration enumId="LtsCosine" enumCode="Cosine" enumTypeId="LibTorchLrScheduleKind" sequenceNum="4" description="Half a cosine from the rate to LibTorchLrMin over the epochs (CosineAnnealingLR)"/>
+    <moqui.basic.Enumeration enumId="LtsPlateau" enumCode="Plateau" enumTypeId="LibTorchLrScheduleKind" sequenceNum="5" description="The rate times LibTorchLrGamma when the loss stops falling for LibTorchLrPatience epochs (ReduceLROnPlateau)"/>
+    <moqui.basic.Enumeration enumId="LtsOneCycle" enumCode="OneCycle" enumTypeId="LibTorchLrScheduleKind" sequenceNum="6" description="Up to the rate and down far below it over the steps, the momentum the other way (OneCycleLR)"/>
     <moqui.math.ParameterDef parameterDefId="LibTorchLrSchedule" parameterTypeEnumId="PtEnumeration" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
         purposeEnumId="PpLearningRate" parameterCode="lrSchedule" parameterName="Learning Rate Schedule" defaultEnumId="LtsConstant"
-        description="How the learning rate of MmsmLibTorchTraining changes from one epoch to the next (Language.md 8.14)."/>
+        description="How the learning rate of MmsmLibTorchTraining changes from one epoch, or one step, to the next (Language.md 8.14)."/>
     <moqui.math.ParameterDef parameterDefId="LibTorchLrStepSize" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
         purposeEnumId="PpLearningRate" parameterCode="lrStepSize" parameterName="Learning Rate Step Size" defaultTextValue="1" minValue="1"
         description="Epochs between two changes of the rate of the schedule Step. StepLR(step_size)."/>
     <moqui.math.ParameterDef parameterDefId="LibTorchLrGamma" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
         purposeEnumId="PpLearningRate" parameterCode="lrGamma" parameterName="Learning Rate Factor" defaultTextValue="0.1" minValue="0"
-        description="What the rate is multiplied by at each change of the schedules Step and Exponential. StepLR(gamma=0.1)."/>
+        description="What the rate is multiplied by at each change of the schedules Step, Exponential and Plateau. StepLR(gamma=0.1), ReduceLROnPlateau(factor=0.1)."/>
     <moqui.math.ParameterDef parameterDefId="LibTorchLrMin" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
         purposeEnumId="PpLearningRate" parameterCode="lrMin" parameterName="Smallest Learning Rate" defaultTextValue="0" minValue="0"
-        description="The rate the schedule Cosine ends at. CosineAnnealingLR(eta_min=0)."/>
+        description="The rate the schedule Cosine ends at, and below which Plateau does not cut. CosineAnnealingLR(eta_min=0), ReduceLROnPlateau(min_lr=0)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchLrPatience" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpLearningRate" parameterCode="lrPatience" parameterName="Learning Rate Patience" defaultTextValue="10" minValue="0"
+        description="Epochs without a fall of the loss after which Plateau cuts the rate: it cuts at the next one. ReduceLROnPlateau(patience=10)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchLrThreshold" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpLearningRate" parameterCode="lrThreshold" parameterName="Learning Rate Threshold" defaultTextValue="0.0001" minValue="0"
+        description="The part of the least loss so far that a loss falls by to count as a fall for Plateau. ReduceLROnPlateau(threshold=1e-4)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchLrCooldown" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpLearningRate" parameterCode="lrCooldown" parameterName="Learning Rate Cooldown" defaultTextValue="0" minValue="0"
+        description="Epochs after a cut of Plateau whose losses are not counted. ReduceLROnPlateau(cooldown=0)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchLrPctStart" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpLearningRate" parameterCode="lrPctStart" parameterName="Learning Rate Rising Part" defaultTextValue="0.3" minValue="0" maxValue="1"
+        description="The part of the steps in which OneCycle raises the rate. OneCycleLR(pct_start=0.3)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchLrDivFactor" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpLearningRate" parameterCode="lrDivFactor" parameterName="Learning Rate Start Divisor" defaultTextValue="25" minValue="0"
+        description="OneCycle starts at EngineLearningRate over this. OneCycleLR(div_factor=25)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchLrFinalDivFactor" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpLearningRate" parameterCode="lrFinalDivFactor" parameterName="Learning Rate End Divisor" defaultTextValue="10000" minValue="0"
+        description="OneCycle ends at its start over this. OneCycleLR(final_div_factor=1e4)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchCycleMomentum" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpMomentum" parameterCode="cycleMomentum" parameterName="Cycle the Momentum" defaultTextValue="1" minValue="0" maxValue="1"
+        description="1: OneCycle moves the momentum of Sgd and the beta1 of Adam against the rate; 0: they stay. OneCycleLR(cycle_momentum=True)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchMaxMomentum" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpMomentum" parameterCode="maxMomentum" parameterName="Largest Momentum" defaultTextValue="0.95" minValue="0" maxValue="1"
+        description="The momentum of OneCycle at the start and at the end. OneCycleLR(max_momentum=0.95)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchBaseMomentum" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpMomentum" parameterCode="baseMomentum" parameterName="Least Momentum" defaultTextValue="0.85" minValue="0" maxValue="1"
+        description="The momentum of OneCycle when the rate is largest. OneCycleLR(base_momentum=0.85)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchClipNorm" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpMlHyperparameter" parameterCode="clipNorm" parameterName="Gradient Norm Limit" defaultTextValue="0" minValue="0"
+        description="Above 0, the norm of the whole gradient is held to at most this before each step; 0 holds nothing. clip_grad_norm_(max_norm)."/>
+    <moqui.math.ParameterDef parameterDefId="LibTorchClipValue" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
+        purposeEnumId="PpMlHyperparameter" parameterCode="clipValue" parameterName="Gradient Element Limit" defaultTextValue="0" minValue="0"
+        description="Above 0, each element of the gradient is held within plus or minus this before each step; 0 holds nothing. clip_grad_value_(clip_value)."/>
     <moqui.math.ParameterDef parameterDefId="CpAllSolutions" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEnginePumpkin"
         purposeEnumId="PpSolverControl" parameterCode="allSolutions" parameterName="CP All Solutions" defaultTextValue="0" minValue="0" maxValue="1"
         description="1: a satisfaction model returns every solution, each unknown with one axis more (Language.md 8.5)."/>

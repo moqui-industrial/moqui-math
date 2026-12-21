@@ -186,3 +186,19 @@ feature("a training with a cosine rate keeps its curve, and another model reads 
         run.messages.includes("learning rate from 1.000000e-1 to 1.609427e-3")
     }
 })
+
+feature("one cycle of the rate and a clipped gradient train as PyTorch, through the settings of the model", {
+    when() {
+        login("john.doe")
+        requireLibTorch()
+        call(S + "load#Math", { location: HOME + ".math", persist: true, replace: true })
+        const { X, Y, U0, V0, expected } = ORACLE.clipped
+        const H = named("h", 5), C = named("c", 3)
+        const r = call(S + "run#MathModel", { mathModelId: "clipped", inputs: { N: ROWS, B, H, C, X, Y, "U₀": U0, "V₀": V0 },
+            outputs: ["U", "u", "V", "v"] })
+        return { r, expected }
+    },
+    then({ r, expected }) {
+        ["U", "u", "V", "v", "objective"].every((k) => apart(r.results[k], expected[k]) < 1e-10)
+    }
+})
