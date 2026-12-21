@@ -377,7 +377,7 @@ printed. Two gave a wrong number without a word, and are mended here; what else 
 | --- | --- | --- |
 | `x_k(1 − x_k)` in a sum is the element times the parentheses. It was the whole vector | `test/textbook/formulas.txt` b01–b03 | PASS |
 | `Σ_{i∈N} y_i` with N = {1, 3} takes the positions 1 and 3. It took them all | b04, b05, b07 | PASS |
-| The indices of a definition `≔` are checked against the axes as those of a constraint | b06, `test/math/errors/tuple_sets.math` | PASS |
+| The indices of a definition `≔` are checked against the axes as those of a constraint | b06; a free index stays one of the elements defined, `engines.rs` `argmin_and_the_reference_read_data_at_the_tuples` | PASS |
 
 ## Heat maps and fields in the charts (21 December 2026)
 

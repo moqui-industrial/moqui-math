@@ -2091,7 +2091,7 @@ impl<'a> Lowerer<'a> {
         let before = self.diags.len();
         self.check_indices(expr, None, &Text::from(""));
         let found = self.diags.split_off(before);
-        self.diags.extend(found.into_iter().filter(|d| d.code != codes::FREE_INDEX));
+        self.diags.extend(found.into_iter().filter(|d| matches!(d.code, codes::INDEX_AXIS_MISMATCH | codes::INDEX_BOUND_TWICE)));
         match lhs {
             DefineLhs::Single(name) if is_decomposition_call(expr) => {
                 let name = self.subst(name);

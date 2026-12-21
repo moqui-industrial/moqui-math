@@ -14,5 +14,4 @@ M017 23:5 `Σ_{i,j ∈ …}`: no element of its expression is at the index i,j, 
 M032 24:5 this relation under `∀ (i, j) ∈ E` has no translation: only comparisons of elements, with ∧ and ∨ between them
 M032 32:11 E is a tuple set over I × I: its tuples have 2 indices, `(i, j, …) ∈ E`, not 1
 M032 33:11 E is a tuple set over I × I: its tuples have 2 indices, `(i, j, …) ∈ E`, not 3
-M032 34:31 c has values at the tuples of E only, and no `(j, i) ∈ E` is bound here: that tuple may not be in E
 M032 34:3 elements over E and over E with the index i in common are in one product or sum: take the ones that do not depend on the summed index out of it
