@@ -1,0 +1,7 @@
+M024 3:3 `tree` takes two operands, as `tree(a, b)`
+M007 4:3 `tree`: values of shape (5) for rows of shape (6, 2): one value for each row
+M007 5:3 `tree` takes an operand of 2 axes, not 1
+M006 6:20 `criterion` of `forest` is "gini", "entropy" or "squared_error"
+M007 8:3 `predict` takes an operand of 2 axes, not 1
+M024 9:3 `kmeans` needs `k`, as `kmeans(X; k = 3)`
+M007 10:3 `kmeans`: first centres of shape (2, 3), not (3, 2): one row for each cluster

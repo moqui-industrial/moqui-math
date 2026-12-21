@@ -67,4 +67,4 @@ Two changes in what a stored model means:
 - A graph does not feed a `MathModel` directly: its algorithms are services.
 - Connected models run one after the other, not two branches at once.
 - A sparse matrix solves systems (LU); it has no QR, Cholesky or eigenvalues of its own.
-- Decision trees, clustering, training of neural networks, search of neighbours, collisions, finite elements and volumes are not there: `cavity_flow.math` is a model that no engine runs.
+- Gradient boosting, search of neighbours, collisions, finite elements and volumes are not there: `cavity_flow.math` is a model that no engine runs.

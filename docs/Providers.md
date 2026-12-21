@@ -145,7 +145,20 @@ Tests: `tests/reference.rs`, `tests/recipes.rs` (parity 1e-6 with the groovy-mat
 against its float64 golden; the other operations of the decoders with settings far from their defaults, within 1e-5 of
 PyTorch's float32). A test checks that every parameter of the seed is read by the engines that run its operation.
 
+**Trees, forests, k-means** (`learn.rs`, cargo feature `learn`, Language.md 8.4). smartcore 0.9.1 (Apache-2.0) divides the nodes,
+linfa 0.9 (MIT or Apache-2.0) moves the centres; both are Rust only. Compared with scikit-learn 1.10.0 (`tests/trees.rs`,
+`test/fixtures/trees`):
+
+- A tree is node by node that of scikit-learn, thresholds and probabilities included, where each node has one best division. On a tie the two
+  may take different ones: on 300 rows, without a limit of depth, all the nodes that differed were ties.
+- smartcore keeps its nodes private, so they are read from what it serializes: its version is pinned. It counts the root as a level of
+  `max_depth`, `depth` does not. Its probabilities have 32 bits: those of one tree are counted again in 64, those of a forest
+  keep about 7 digits.
+- linfa counts the old centre among the rows of its cluster, and goes to the same end as Lloyd in other steps; the means of the clusters are taken
+  at the end. The centres are those of scikit-learn within 1e-12.
+
 Operations:
+`TtDecisionTree`, `TtRandomForest`, `TtTreePredict`, `TtTreeProbability`, `TtKMeans`,
 `TtLossMse`, `TtLossL1`, `TtLossBceWithLogits`, `TtLossCrossEntropy`, `TtDropout`, 
 `TtTensorReal`, `TtTensorImag`, `TtTensorArg`, `TtTensorConj`, `TtMatrixAdjoint`,
 `TtFourier`, `TtInverseFourier`, `TtRealFourier`, `TtInverseRealFourier`, `TtFrequencies`, `TtTaper`, `TtPowerSpectrum`, `TtConvolution`, `TtAutocorrelation`,
@@ -453,7 +466,8 @@ Methods not in `<method-engine>` (`MmsmJax`, `MmsmJaxJit`, `MmsmOrTools`, `MmsmP
 
 ## Libraries tried and not taken (M9, M10)
 
-Each was tried in a program of its own, outside this component, on 2026-12-19. None is a dependency: nothing in the corpus or
+Each was tried in a program of its own, outside this component, on 2026-12-19. SmartCore was taken two days later for `tree` and
+`forest`, its nodes written as the rows of a table (`MmsmReference`); the others are no dependency: nothing in the corpus or
 the fixtures needs one yet. The numbers are of the machine of these tests.
 
 | | SmartCore 0.9.1 (trees, clusters) | kiddo 6.4.0 (nearest neighbours) | parry3d-f64 0.31.1 (distances, collisions) |

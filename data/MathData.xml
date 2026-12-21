@@ -363,6 +363,13 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Fold parameters" enumId="PcFold" parentEnumId="PcFolding"
         enumTypeId="ParameterClass" relatedEnumId="TtFold" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Distance parameters" enumId="PcDistance" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Tree parameters" enumId="PcTree" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Decision tree parameters" enumId="PcDecisionTree" parentEnumId="PcTree"
+        enumTypeId="ParameterClass" relatedEnumId="TtDecisionTree" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Random forest parameters" enumId="PcRandomForest" parentEnumId="PcTree"
+        enumTypeId="ParameterClass" relatedEnumId="TtRandomForest" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="K-means parameters" enumId="PcKMeans" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtKMeans" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Cdist parameters" enumId="PcCdist" parentEnumId="PcDistance"
         enumTypeId="ParameterClass" relatedEnumId="TtCdist" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Pdist parameters" enumId="PcPdist" parentEnumId="PcDistance"
@@ -809,6 +816,33 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="DistanceP" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcDistance"
         purposeEnumId="PpMlHyperparameter" parameterCode="p" parameterName="Distance p" defaultValue="2" minValue="0"
         description="The p of the p-norm distance, at least 0; 0 counts the coordinates that differ. torch.cdist(p=2.0)."/>
+    <moqui.math.ParameterDef parameterDefId="TreeDepth" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTree"
+        purposeEnumId="PpMlHyperparameter" parameterCode="depth" parameterName="Tree Depth" minValue="1"
+        description="Questions from the root to the farthest leaf; no limit when left out. scikit-learn max_depth."/>
+    <moqui.math.ParameterDef parameterDefId="TreeMinSamplesLeaf" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTree"
+        purposeEnumId="PpMlHyperparameter" parameterCode="min_samples_leaf" parameterName="Rows of a Leaf" defaultValue="1" minValue="1"
+        description="The fewest rows a leaf may have. scikit-learn min_samples_leaf."/>
+    <moqui.math.ParameterDef parameterDefId="TreeMinSamplesSplit" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTree"
+        purposeEnumId="PpMlHyperparameter" parameterCode="min_samples_split" parameterName="Rows of a Divided Node" defaultValue="2" minValue="2"
+        description="The fewest rows a node needs to be divided. scikit-learn min_samples_split."/>
+    <moqui.math.ParameterDef parameterDefId="ForestTrees" parameterTypeEnumId="PtNumberInteger" classEnumId="PcRandomForest"
+        purposeEnumId="PpMlHyperparameter" parameterCode="trees" parameterName="Forest Trees" defaultValue="100" minValue="1" maxValue="65535"
+        description="Trees of the forest. scikit-learn n_estimators."/>
+    <moqui.math.ParameterDef parameterDefId="ForestMaxFeatures" parameterTypeEnumId="PtNumberInteger" classEnumId="PcRandomForest"
+        purposeEnumId="PpMlHyperparameter" parameterCode="max_features" parameterName="Columns Tried at a Node" minValue="1"
+        description="When left out, the square root of their number for classes and all for numbers. scikit-learn max_features."/>
+    <moqui.math.ParameterDef parameterDefId="ForestSeed" parameterTypeEnumId="PtNumberInteger" classEnumId="PcRandomForest"
+        purposeEnumId="PpMlHyperparameter" parameterCode="seed" parameterName="Forest Seed" defaultValue="0" minValue="0"
+        description="Of the rows and columns drawn for each tree. scikit-learn random_state."/>
+    <moqui.math.ParameterDef parameterDefId="KMeansClusters" parameterTypeEnumId="PtNumberInteger" classEnumId="PcKMeans"
+        purposeEnumId="PpMlHyperparameter" parameterCode="k" parameterName="Clusters" minValue="1"
+        description="Number of centres; required. scikit-learn n_clusters."/>
+    <moqui.math.ParameterDef parameterDefId="KMeansRuns" parameterTypeEnumId="PtNumberInteger" classEnumId="PcKMeans"
+        purposeEnumId="PpMlHyperparameter" parameterCode="runs" parameterName="K-means Runs" defaultValue="10" minValue="1"
+        description="Starts tried, the best is kept; one with given centres. scikit-learn n_init."/>
+    <moqui.math.ParameterDef parameterDefId="KMeansSeed" parameterTypeEnumId="PtNumberInteger" classEnumId="PcKMeans"
+        purposeEnumId="PpMlHyperparameter" parameterCode="seed" parameterName="K-means Seed" defaultValue="0" minValue="0"
+        description="Of the rows drawn as first centres. scikit-learn random_state."/>
     <moqui.math.ParameterDef parameterDefId="SampledValueOrder" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSampledValue"
         purposeEnumId="PpSolverControl" parameterCode="order" parameterName="Interpolation Derivative Order" defaultValue="0" minValue="0"
         description="0: the value of the curve; n: its derivative of order n."/>
@@ -1117,6 +1151,7 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Edges of the intervals of a histogram, increasing" enumId="TotEdges" enumCode="edges" optionValue="edges" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Parameter of a distribution, in its order" enumId="TotDistributionParameter" enumCode="distributionParameter" optionValue="distributionParameter" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Stream of random numbers: one for each array drawn from a seed" enumId="TotStream" enumCode="stream" optionValue="stream" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="First centres of a clustering, one per row" enumId="TotStart" enumCode="start" optionValue="start" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Source: the elements written, added or reduced at positions (scatter, index_put)" enumId="TotSource" enumCode="src" optionValue="values" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Index set: the space indexed by a set of the model, whose vectorSpaceEnumId is the group of its members" enumId="MmdpIndexSet" enumTypeId="MathModelDataPurpose"/>
 
@@ -1316,6 +1351,16 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtEmbeddingBag" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Bags of rows of an embedding, reduced (torch embedding_bag)"/>
     <moqui.basic.Enumeration enumId="TtCdist" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Distances between the rows of two tensors (torch cdist)"/>
     <moqui.basic.Enumeration enumId="TtPdist" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Distances between the rows of a matrix (torch pdist)"/>
+    <!-- trees, forests and clusters (Language.md 8.4) -->
+    <moqui.basic.Enumeration enumId="TtDecisionTree" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Decision tree learnt from rows and their values: a table with one row per node"/>
+    <moqui.basic.Enumeration enumId="TtRandomForest" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Trees learnt from rows drawn with repetition: their tables one after the other"/>
+    <moqui.basic.Enumeration enumId="TtTreePredict" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Value or class of each row by a tree or a forest"/>
+    <moqui.basic.Enumeration enumId="TtTreeProbability" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Probability of each class for each row by a tree or a forest"/>
+    <moqui.basic.Enumeration enumId="TtKMeans" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Centres with the least sum of squared distances from the rows"/>
+    <moqui.basic.EnumerationType enumTypeId="TreeCriterion" description="What a division of a tree makes least"/>
+    <moqui.basic.Enumeration enumId="TcGini" enumCode="gini" enumTypeId="TreeCriterion" description="Gini index of the classes"/>
+    <moqui.basic.Enumeration enumId="TcEntropy" enumCode="entropy" enumTypeId="TreeCriterion" description="Entropy of the classes"/>
+    <moqui.basic.Enumeration enumId="TcSquaredError" enumCode="squared_error" enumTypeId="TreeCriterion" description="Squared distance of the numbers from their mean"/>
     <!-- Calculus on samples: abscissas (TotSingle) and values (TotRight), docs/SampledFunctions.md -->
     <moqui.basic.Enumeration enumId="TtSampledValue" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Curve through samples, or its derivative, at points"/>
     <moqui.basic.Enumeration enumId="TtSampledIntegral" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Integral of the curve through samples"/>

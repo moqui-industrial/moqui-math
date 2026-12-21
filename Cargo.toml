@@ -21,7 +21,7 @@ tracing = "0.1"
 
 # The in-process engines this server registers, one feature each (docs/Providers.md); all by default.
 [features]
-default = ["script-runner", "faer", "clarabel", "argmin", "pumpkin", "diffsol", "probability", "signal", "graph"]
+default = ["script-runner", "faer", "clarabel", "argmin", "pumpkin", "diffsol", "probability", "signal", "graph", "learn"]
 # Requires the native ScriptRunner interface in the host framework.
 script-runner = []
 faer = ["math-engines/faer"]
@@ -32,3 +32,4 @@ diffsol = ["math-engines/diffsol"]
 probability = ["math-engines/probability"]
 signal = ["math-engines/signal"]
 graph = ["math-engines/graph"]
+learn = ["math-engines/learn"]

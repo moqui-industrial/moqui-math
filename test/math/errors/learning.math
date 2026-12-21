@@ -1,0 +1,10 @@
+definition Learning : LinearAlgebra, Analysis
+  let X ∈ ℝ^{6×2},  y ∈ ℝ^6,  v ∈ ℝ^5,  Z ∈ ℝ^{3×2},  S ∈ ℝ^{2×3}
+  a ≔ tree(X)
+  b ≔ tree(X, v)
+  c ≔ tree(y, y)
+  d ≔ forest(X, y; criterion = "mean")
+  T ≔ tree(X, y; depth = 2)
+  e ≔ predict(T, y)
+  g ≔ kmeans(X)
+  h ≔ kmeans(X; k = 3, start = S)

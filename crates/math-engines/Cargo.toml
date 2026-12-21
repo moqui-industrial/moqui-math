@@ -8,7 +8,7 @@ description = "Pure-Rust execution providers (Reference, faer, Clarabel, argmin,
 # One feature per in-process engine, all on by default: a build without one has no provider for it, and a model
 # of its method is the "not available" error of the run (docs/Providers.md). The Reference engine is always there.
 [features]
-default = ["faer", "clarabel", "argmin", "pumpkin", "diffsol", "probability", "signal", "graph"]
+default = ["faer", "clarabel", "argmin", "pumpkin", "diffsol", "probability", "signal", "graph", "learn"]
 faer = ["dep:faer"]
 clarabel = ["dep:clarabel"]
 argmin = ["dep:argmin", "dep:argmin-math", "dep:rand"]
@@ -20,6 +20,8 @@ probability = ["dep:statrs", "dep:rand_distr", "dep:rand_chacha"]
 signal = ["dep:rustfft"]
 # algorithms on the records of a Graph (docs/Graphs.md)
 graph = ["dep:petgraph"]
+# trees, forests and k-means of the shared evaluator (Language.md 8.4)
+learn = ["dep:smartcore", "dep:linfa", "dep:linfa-clustering", "dep:ndarray", "dep:rand_xoshiro"]
 
 [dependencies]
 argmin = { version = "0.10", optional = true }
@@ -29,8 +31,12 @@ diffsol = { version = "0.20", default-features = false, features = ["nalgebra"],
 faer = { version = "0.24", default-features = false, features = ["std", "linalg", "sparse-linalg"], optional = true }
 half = "2.4"
 libm = "0.2"
+# the trees of smartcore are read from what it writes of itself (src/learn.rs): another version may write them otherwise
+linfa = { version = "0.9", default-features = false, optional = true }
+linfa-clustering = { version = "0.9", default-features = false, optional = true }
 math-ir = { path = "../math-ir" }
 math-text = { path = "../math-text" }
+ndarray = { version = "0.16", optional = true }
 num-complex = { version = "0.4", default-features = false, features = ["std"] }
 petgraph = { version = "0.8", default-features = false, features = ["std"], optional = true }
 pumpkin-solver = { version = "0.2", optional = true }
@@ -38,9 +44,11 @@ rand = { version = "0.8", optional = true }
 # the numbers of a seed are theirs: another minor version may draw others (tests/probability.rs)
 rand_chacha = { version = "0.9", default-features = false, optional = true }
 rand_distr = { version = "0.5", default-features = false, features = ["std"], optional = true }
+rand_xoshiro = { version = "0.6", optional = true }
 rustfft = { version = "6.4", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+smartcore = { version = "=0.9.1", features = ["serde"], optional = true }
 statrs = { version = "0.19", default-features = false, features = ["std"], optional = true }
 
 [dev-dependencies]

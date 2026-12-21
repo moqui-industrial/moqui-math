@@ -404,7 +404,7 @@ The measure is simple: which work can a data scientist do here, from the data to
 
 | Work, and where it is done in Python | Here | State |
 | --- | --- | --- |
-| Arrays, linear algebra, decompositions (numpy, scipy) | Language.md 8.4, faer | Runs. Missing: the exponential of a matrix (`exp(A)` is of each element), systems and inverses with complex numbers |
+| Arrays, linear algebra, decompositions (numpy, scipy) | Language.md 8.4, faer | Runs. The exponential of a matrix, systems and inverses with complex numbers too. Missing: decompositions, rank and condition of complex matrices |
 | Tables: selecting, joining, grouping (pandas) | Entities, views and SQL, whose results are the `inputs` | Outside `.math`, by choice: the data already have a language |
 | Statistics, distributions, random numbers (scipy.stats) | 8.4 | Runs. Missing: the ready-made hypothesis tests |
 | Fourier, spectra, filters by convolution (scipy.signal) | 8.4 | Runs. Missing: the design of filters |
@@ -412,9 +412,9 @@ The measure is simple: which work can a data scientist do here, from the data to
 | Optimization and constraints (scipy.optimize, cvxpy, OR-Tools) | 8.5 | Runs; HiGHS and SCIP need the worker. Semidefinite problems have no engine |
 | Ordinary and algebraic differential equations (solve_ivp) | 8.6 | Runs |
 | Partial differential equations (FEniCS) | Differences and sparse systems | Only what is written out as a sparse system; a mesh is described, no engine solves on it |
-| Regression, principal components, learning on records (scikit-learn) | Formulas, 11.8 | Runs. Trees, forests and k-means: studied, not there ([Providers.md](Providers.md)) |
+| Regression, principal components, learning on records (scikit-learn) | Formulas, 11.8 | Runs, with trees, forests and k-means. Missing: gradient boosting |
 | Neural networks, inference (PyTorch) | `MmsmLibTorch`, `MmsmOnnx` | Built, needs the worker |
-| Neural networks, training (PyTorch: autograd, SGD, Adam, AdamW, batches) | 8.14, `MmsmLibTorch` | Runs, needs the worker. On the CPU; losses of torch or any formula, dropout. Schedules of the learning rate and layers counted by a set are to do |
+| Neural networks, training (PyTorch: autograd, SGD, Adam, AdamW, batches) | 8.14, `MmsmLibTorch` | Runs, needs the worker. On the CPU; losses of torch or any formula, dropout, schedules of the learning rate, the curve of the loss. Layers counted by a set are to do |
 | Charts (matplotlib) | `run#MathModel` ([Usage.md](Usage.md)) | Runs. Missing: heat maps, layers |
 | An algorithm that nobody has provided | `MathModelDefContent`, ONNX, a provider in Rust | A function from an ONNX file runs. Another kind of function needs a developer |
 

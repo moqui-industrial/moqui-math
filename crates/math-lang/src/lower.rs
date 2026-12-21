@@ -4492,6 +4492,21 @@ impl<'a> Lowerer<'a> {
         if ttype == "TtTensorTopK" {
             self.top_k_fits(callee, &input_shape, axis_args);
         }
+        // classes or numbers: the record always says which (Language.md 8.4)
+        if matches!(ttype.as_str(), "TtDecisionTree" | "TtRandomForest") && !args.iter().any(|(r, _)| *r == "TotEnumValue") {
+            let classes = second_operand.is_some_and(|y| {
+                matches!(&y.value, ExprAst::Ident { name, .. }
+                    if self.ident_base(name).is_some_and(|s| matches!(s.elem, Elem::Int | Elem::Bool)))
+            });
+            args.push((
+                "TotEnumValue",
+                Arg::Fixed(Val {
+                    opd: Opd::Enum(if classes { "TcGini" } else { "TcSquaredError" }.into()),
+                    shape: Vec::new(),
+                    axes: Vec::new(),
+                }),
+            ));
+        }
         let values = |def: &str| -> Vec<i64> {
             args.iter()
                 .filter_map(|(r, a)| match a {
@@ -4616,6 +4631,11 @@ impl<'a> Lowerer<'a> {
                 | "TtEmbeddingBag"
                 | "TtCdist"
                 | "TtPdist"
+                | "TtDecisionTree"
+                | "TtRandomForest"
+                | "TtTreePredict"
+                | "TtTreeProbability"
+                | "TtKMeans"
                 | "TtSampledValue"
                 | "TtSampledIntegral"
                 | "TtSampledDerivative"
@@ -4652,6 +4672,7 @@ impl<'a> Lowerer<'a> {
                 "TotRight",
                 "TotLowerLimit",
                 "TotUpperLimit",
+                "TotStart",
             ]
             .iter()
             .map(|r| (r.to_string(), role_shape(self, r)))
@@ -6682,6 +6703,7 @@ impl<'a> Lowerer<'a> {
                             let named = match r {
                                 "TotGrid" => role("grid"),
                                 "TotKernel" => role("weight"),
+                                "TotStart" => role("start"),
                                 _ => None,
                             };
                             let at = order.iter().position(|o| *o == r).and_then(|i| data_args.get(i)).map(|a| &a.value);
@@ -6696,6 +6718,7 @@ impl<'a> Lowerer<'a> {
                                 "FoldPadding" => "padding",
                                 "FoldStride" => "stride",
                                 "FoldOutputSize" => "output_size",
+                                "KMeansClusters" => "k",
                                 _ => return Vec::new(),
                             };
                             role_args
@@ -8497,6 +8520,7 @@ fn two_operands(ttype: &str) -> bool {
     matches!(
         ttype,
         "TtCdist" | "TtConvolution" | "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy"
+            | "TtDecisionTree" | "TtRandomForest" | "TtTreePredict" | "TtTreeProbability"
     )
 }
 
@@ -8563,6 +8587,11 @@ const SHAPED_BY_SAMPLING: &[&str] = &[
     "TtEmbeddingBag",
     "TtCdist",
     "TtPdist",
+    "TtDecisionTree",
+    "TtRandomForest",
+    "TtTreePredict",
+    "TtTreeProbability",
+    "TtKMeans",
     "TtSampledValue",
     "TtSampledIntegral",
     "TtSampledDerivative",
@@ -8592,6 +8621,9 @@ fn sampling_rule(
     }
     if ttype.starts_with("TtSampled") {
         return sample_rule(callee, ttype, shape, role);
+    }
+    if matches!(ttype, "TtDecisionTree" | "TtRandomForest" | "TtTreePredict" | "TtTreeProbability" | "TtKMeans") {
+        return learning_rule(callee, ttype, shape, role, values);
     }
     let least = match ttype {
         "TtInstanceNorm" | "TtUpsample" => 3,
@@ -8722,6 +8754,80 @@ fn sampling_rule(
                 )));
             }
             Ok(vec![shape[0].clone(), shape[1].clone(), grid[1].clone(), grid[2].clone()])
+        }
+    }
+}
+
+/// The result's shape of a tree, a forest, what they predict, or centres (Language.md 8.4), or the code and message of
+/// what does not fit: the rows of a table and the classes are known at the run.
+fn learning_rule(
+    callee: &str,
+    ttype: &str,
+    shape: &[Dim],
+    role: &dyn Fn(&str) -> Option<Vec<Dim>>,
+    values: &dyn Fn(&str) -> Vec<f64>,
+) -> Result<Vec<Dim>, (&'static str, Text)> {
+    let same = |a: &Dim, b: &Dim| a.size() < 0 || b.size() < 0 || a.size() == b.size();
+    let shown = |s: &[Dim]| format!("({})", s.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
+    let unknown = || Dim::N(-1);
+    if shape.len() != 2 {
+        return Err((
+            codes::INVALID_INDEX,
+            text!("`${operation}` takes an operand of ${count} axes, not ${rank}", operation = callee, count = 2, rank = shape.len()),
+        ));
+    }
+    match ttype {
+        "TtKMeans" => {
+            let Some(k) = values("KMeansClusters").first().copied() else {
+                return Err((
+                    codes::SECOND_DATA_ARGUMENT,
+                    text!(
+                        "`${operation}` needs `${parameter}`, as `${example}`",
+                        operation = callee,
+                        parameter = "k",
+                        example = format!("{callee}(X; k = 3)")
+                    ),
+                ));
+            };
+            let out = vec![Dim::N(k as i64), shape[1].clone()];
+            match role("TotStart") {
+                Some(s) if s.len() != 2 || !same(&s[0], &out[0]) || !same(&s[1], &out[1]) => Err((
+                    codes::INVALID_INDEX,
+                    text!(
+                        "`${operation}`: first centres of shape ${given}, not ${shape}: one row for each cluster",
+                        operation = callee,
+                        given = shown(&s),
+                        shape = shown(&out)
+                    ),
+                )),
+                _ => Ok(out),
+            }
+        }
+        "TtDecisionTree" | "TtRandomForest" => match role("TotRight") {
+            Some(y) if y.len() != 1 || !same(&y[0], &shape[0]) => Err((
+                codes::INVALID_INDEX,
+                text!(
+                    "`${operation}`: values of shape ${given} for rows of shape ${shape}: one value for each row",
+                    operation = callee,
+                    given = shown(&y),
+                    shape = shown(shape)
+                ),
+            )),
+            _ => Ok(vec![unknown(), unknown()]),
+        },
+        _ => {
+            let Some(rows) = role("TotRight") else { return Ok(vec![unknown()]) };
+            if rows.len() != 2 {
+                return Err((
+                    codes::INVALID_INDEX,
+                    text!("`${operation}` takes an operand of ${count} axes, not ${rank}", operation = callee, count = 2, rank = rows.len()),
+                ));
+            }
+            let mut out = vec![rows[0].clone()];
+            if ttype == "TtTreeProbability" {
+                out.push(unknown());
+            }
+            Ok(out)
         }
     }
 }
@@ -8990,7 +9096,11 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     ("TtLossBceWithLogits", "reduction", LOSS_REDUCTIONS),
     ("TtLossCrossEntropy", "reduction", LOSS_REDUCTIONS),
     ("TtEmbeddingBag", "mode", &[("sum", "EbmSum"), ("mean", "EbmMean"), ("max", "EbmMax")]),
+    ("TtDecisionTree", "criterion", TREE_CRITERIA),
+    ("TtRandomForest", "criterion", TREE_CRITERIA),
 ];
+
+const TREE_CRITERIA: &[(&str, &str)] = &[("gini", "TcGini"), ("entropy", "TcEntropy"), ("squared_error", "TcSquaredError")];
 
 const LOSS_REDUCTIONS: &[(&str, &str)] = &[("mean", "LrMean"), ("sum", "LrSum"), ("none", "LrNone")];
 const FOURIER_NORMS: &[(&str, &str)] = &[("backward", "FnBackward"), ("forward", "FnForward"), ("ortho", "FnOrtho")];

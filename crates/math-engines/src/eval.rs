@@ -1991,6 +1991,17 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtEmbeddingBag",
     "TtCdist",
     "TtPdist",
+    // trees, forests and clusters (Language.md 8.4)
+    #[cfg(feature = "learn")]
+    "TtDecisionTree",
+    #[cfg(feature = "learn")]
+    "TtRandomForest",
+    #[cfg(feature = "learn")]
+    "TtTreePredict",
+    #[cfg(feature = "learn")]
+    "TtTreeProbability",
+    #[cfg(feature = "learn")]
+    "TtKMeans",
     "TtSampledValue",
     "TtSampledIntegral",
     "TtSampledDerivative",
@@ -2239,6 +2250,113 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
         }
         Ok(None)
+    }
+
+    /// Trees, forests and clusters (Language.md 8.4), learnt from numbers: none of them has a derivative.
+    #[cfg(feature = "learn")]
+    fn learnt(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+        use crate::learn::{self, Draws, Growth, Rows};
+        let coded = |code: &'static str, m: Text| {
+            MathError::coded(
+                code,
+                text!("Transformation ${id} (${operation}): ${problem}", id, operation = ttype, problem = @m),
+                id,
+            )
+        };
+        let bad = |m: Text| coded("E014", m);
+        let mut numbers = |role: &str| -> Result<Option<(Vec<usize>, Vec<f64>)>, MathError> {
+            let Some(o) = ops.iter().find(|o| o.role == role || o.role.starts_with(role) && role == "TotRight") else {
+                return Ok(None);
+            };
+            let t = self.operand(o)?;
+            let data: Option<Vec<f64>> = t.data.iter().map(T::as_constant).collect();
+            let data = data.ok_or_else(|| {
+                coded("E013", text!("an unknown among the operands of `${operation}`, which has no derivative", operation = ttype))
+            })?;
+            Ok(Some((t.shape, data)))
+        };
+        let missing = |role: &str| coded("E010", text!("the role ${role} is missing", role));
+        let first = numbers("TotSingle")?.ok_or_else(|| missing("TotSingle"))?;
+        let second = numbers("TotRight")?;
+        let start = numbers("TotStart")?;
+        let rows = |(shape, _): &(Vec<usize>, Vec<f64>)| match shape[..] {
+            [count, width] => Ok((count, width)),
+            _ => Err(bad(text!(
+                "`${operation}` takes an operand of ${count} axes, not ${rank}",
+                operation = ttype,
+                count = 2,
+                rank = shape.len()
+            ))),
+        };
+        let (count, width) = rows(&first)?;
+        let x = Rows { count, width, data: &first.1 };
+        // a whole number of the operation, from its least value on
+        let whole = |def: &str, least: f64| -> Result<Option<f64>, MathError> {
+            let v = self.param(ops, def)?.or_else(|| self.view.default_of(def));
+            match v {
+                Some(v) if v.fract() != 0.0 || v < least || v > 9_007_199_254_740_992.0 => {
+                    Err(bad(text!("${parameter} is ${value}, not a whole number from ${least}", parameter = def, value = v, least)))
+                }
+                v => Ok(v),
+            }
+        };
+        let set = |def: &str, least: f64| {
+            whole(def, least)?.ok_or_else(|| {
+                bad(text!("${operation}: ${parameter} not given and without a default in the seed", operation = ttype, parameter = def))
+            })
+        };
+        let (shape, data) = match ttype {
+            "TtKMeans" => {
+                let k = set("KMeansClusters", 1.0)? as usize;
+                let given = match &start {
+                    Some(s) => {
+                        let (count, width) = rows(s)?;
+                        Some(Rows { count, width, data: &s.1 })
+                    }
+                    None => None,
+                };
+                let (runs, seed) = (set("KMeansRuns", 1.0)? as usize, set("KMeansSeed", 0.0)? as u64);
+                (vec![k, width], learn::centres(x, k, given, runs, seed).map_err(bad)?)
+            }
+            "TtDecisionTree" | "TtRandomForest" => {
+                let y = second.ok_or_else(|| missing("TotRight"))?;
+                let criterion = ops.iter().find(|o| o.role == "TotEnumValue").and_then(|o| match &o.operand {
+                    Operand::Enum(e) => Some(e.as_str()),
+                    _ => None,
+                });
+                let growth = Growth {
+                    depth: whole("TreeDepth", 1.0)?.map(|d| d as usize),
+                    leaf: set("TreeMinSamplesLeaf", 1.0)? as usize,
+                    split: set("TreeMinSamplesSplit", 2.0)? as usize,
+                };
+                let draws = match ttype {
+                    "TtRandomForest" => Some(Draws {
+                        trees: set("ForestTrees", 1.0)? as usize,
+                        features: whole("ForestMaxFeatures", 1.0)?.map(|m| m as usize),
+                        seed: set("ForestSeed", 0.0)? as u64,
+                    }),
+                    _ => None,
+                };
+                let criterion = criterion.ok_or_else(|| missing("TotEnumValue"))?;
+                let (columns, data) = learn::grow(x, &y.1, criterion, growth, draws).map_err(bad)?;
+                (vec![data.len() / columns, columns], data)
+            }
+            _ => {
+                let z = second.ok_or_else(|| missing("TotRight"))?;
+                let (count, columns) = rows(&z)?;
+                let parts = ttype == "TtTreeProbability";
+                let data = learn::predict(x, Rows { count, width: columns, data: &z.1 }, parts).map_err(bad)?;
+                let mut shape = vec![count];
+                if parts {
+                    shape.push(width - learn::COLUMNS);
+                }
+                (shape, data)
+            }
+        };
+        Ok(Tens {
+            shape,
+            data: data.into_iter().map(T::constant).collect(),
+        })
     }
 
     /// The calculus on samples (Language.md 8.4), by the kernel of the services (`sampled.rs`). Every operation is
@@ -4229,6 +4347,10 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
             "TtSampledValue" | "TtSampledIntegral" | "TtSampledDerivative" | "TtSampledSmooth" => {
                 self.samples(id, &ttype, &ops)
+            }
+            #[cfg(feature = "learn")]
+            "TtDecisionTree" | "TtRandomForest" | "TtTreePredict" | "TtTreeProbability" | "TtKMeans" => {
+                self.learnt(id, &ttype, &ops)
             }
             // the 1-based positions of the elements that are not 0, one row each
             "TtTensorNonzero" => {

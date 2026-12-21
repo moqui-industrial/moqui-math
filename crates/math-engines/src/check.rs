@@ -25,6 +25,7 @@ const DISTRIBUTION_PARAMETER: Slot = &["TotDistributionParameter"];
 const STREAM: Slot = &["TotStream"];
 const RUNNING_MEAN: Slot = &["TotRunningMean"];
 const RUNNING_VAR: Slot = &["TotRunningVar"];
+const START: Slot = &["TotStart"];
 const GRID: Slot = &["TotGrid"];
 const LOWER_LIMIT: Slot = &["TotLowerLimit"];
 const UPPER_LIMIT: Slot = &["TotUpperLimit"];
@@ -95,6 +96,10 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtUnfold" | "TtFold" | "TtPdist" => (&[SINGLE], &[PARAMETER]),
         "TtEmbeddingBag" => (&[SINGLE, KERNEL], &[PER_SAMPLE_WEIGHTS, ENUM_VALUE]),
         "TtCdist" => (&[SINGLE, RIGHT], &[PARAMETER]),
+        // trees, forests and clusters (Language.md 8.4)
+        "TtDecisionTree" | "TtRandomForest" => (&[SINGLE, RIGHT, ENUM_VALUE], &[PARAMETER]),
+        "TtTreePredict" | "TtTreeProbability" => (&[SINGLE, RIGHT], &[]),
+        "TtKMeans" => (&[SINGLE], &[START, PARAMETER]),
         "TtSampledValue" => (&[SINGLE, RIGHT, GRID], &[ENUM_VALUE, PARAMETER]),
         "TtSampledIntegral" => (&[SINGLE, RIGHT], &[LOWER_LIMIT, UPPER_LIMIT, ENUM_VALUE]),
         "TtSampledDerivative" | "TtSampledSmooth" => (&[SINGLE, RIGHT], &[PARAMETER]),

@@ -23,6 +23,8 @@ pub mod loss;
 pub mod model;
 #[cfg(feature = "diffsol")]
 pub mod ode_provider;
+#[cfg(feature = "learn")]
+pub mod learn;
 #[cfg(feature = "probability")]
 pub mod probability;
 #[cfg(feature = "signal")]

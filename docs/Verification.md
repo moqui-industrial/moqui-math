@@ -172,7 +172,7 @@ principal components (faer), prediction, metrics. The oracle is `learning.py`, n
 | Train, write, restart, predict | `rehearse_upgrade.py`, stages upgrade and restart | The oracle, in a process that trained nothing | PASS |
 | What does not fit is refused: other columns or another order, unit, type, shape, a changed model, a run that failed or stopped early, a changed file | `MathLearning.spec.js` | `E031`, and no run is recorded | PASS |
 | Metrics on rows kept out of the training | `MathLearning.spec.js` | R², error, accuracy and lost variance of the oracle, on the rows kept out and on the others | PASS |
-| SmartCore for trees and clusters | [Providers.md](Providers.md), *Libraries tried and not taken* | scikit-learn 1.9.0 | Tried, not taken |
+| SmartCore for trees and clusters | [Providers.md](Providers.md), *Libraries tried and not taken* | scikit-learn 1.9.0 | Tried; taken on 21 December for trees and forests, below |
 
 ## M10 · Neighbours, meshes, robots
 
@@ -352,3 +352,18 @@ The oracle is scipy 1.18.1 and numpy 2.5.5 (`test/fixtures/expm/expm.py`): `expm
 | `e^{…}` had the shape of `e`, a number: `e^{A t} v` was a product element by element | the same test | Fixed |
 | A matrix that is not square, a singular complex system, e^A past the largest number, `A†` of complex numbers are refused | `matrix_exponential.rs` `what_they_refuse` | PASS |
 | Through the server, by hand: a quarter turn, e^{ⅈπ} = −1, z from A z = y, A⁻¹ | `MathComplex.spec.js` | PASS |
+
+## Trees, forests and k-means (21 December 2026)
+
+The oracle is scikit-learn 1.10.0 (`test/fixtures/trees/trees.py`), on data where every node has one best division: `unique` there finds
+the gains by itself.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| A tree by Gini index, entropy and squared error is node by node that of scikit-learn, its thresholds equal and its probabilities within 1e-15; its predictions on 400 rows it did not see too | `math-engines` `trees.rs` `the_trees_are_those_of_scikit_learn` | PASS |
+| A forest of 100 trees, for classes and for numbers, scores on rows it did not see within 4 standard deviations of the mean of 30 forests of scikit-learn; one seed, one forest | `trees.rs` `a_forest_scores_as_those_of_scikit_learn` | PASS |
+| k-means from given centres within 1e-12; from drawn ones the least sum of squares, for 5 seeds; the unit of the data and equal rows change nothing | `trees.rs` `the_centres_are_those_of_scikit_learn` | PASS |
+| `tree`, `forest`, `predict`, `predict_proba`, `kmeans` in formulas, checked by hand | `trees.rs` `trees_and_centres_are_written_as_formulas` | PASS |
+| `y` in ℤ holds classes, in ℝ numbers, a written criterion wins, and the record says which | `trees.rs` `whole_numbers_are_classes` | PASS |
+| Classes outside 1 to K, a table that is not a tree, probabilities of numbers: `E014`; shapes: `M007`, `M024` | `trees.rs` `what_cannot_be_learnt_is_an_error`, `test/math/errors/learning.math` | PASS |
+| The table of a tree and of a forest stored by a run, read by another model | `MathTrees.spec.js` | PASS |
