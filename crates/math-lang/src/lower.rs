@@ -4653,15 +4653,21 @@ impl<'a> Lowerer<'a> {
             }
         }
         // classes or numbers: the record always says which (Language.md 8.4)
-        if matches!(ttype.as_str(), "TtDecisionTree" | "TtRandomForest") && !args.iter().any(|(r, _)| *r == "TotEnumValue") {
+        if matches!(ttype.as_str(), "TtDecisionTree" | "TtRandomForest" | "TtGradientBoosting")
+            && !args.iter().any(|(r, _)| *r == "TotEnumValue")
+        {
             let classes = second_operand.is_some_and(|y| {
                 matches!(&y.value, ExprAst::Ident { name, .. }
                     if self.ident_base(name).is_some_and(|s| matches!(s.elem, Elem::Int | Elem::Bool)))
             });
+            let (of_classes, of_numbers) = match ttype.as_str() {
+                "TtGradientBoosting" => ("BlLogLoss", "BlSquaredError"),
+                _ => ("TcGini", "TcSquaredError"),
+            };
             args.push((
                 "TotEnumValue",
                 Arg::Fixed(Val {
-                    opd: Opd::Enum(if classes { "TcGini" } else { "TcSquaredError" }.into()),
+                    opd: Opd::Enum(if classes { of_classes } else { of_numbers }.into()),
                     shape: Vec::new(),
                     axes: Vec::new(),
                 }),
@@ -4795,6 +4801,8 @@ impl<'a> Lowerer<'a> {
                 | "TtRandomForest"
                 | "TtTreePredict"
                 | "TtTreeProbability"
+                | "TtGradientBoosting"
+                | "TtTreeImportance"
                 | "TtKMeans"
                 | "TtSampledValue"
                 | "TtSampledIntegral"
@@ -8835,6 +8843,7 @@ fn two_operands(ttype: &str) -> bool {
         ttype,
         "TtCdist" | "TtConvolution" | "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy"
             | "TtDecisionTree" | "TtRandomForest" | "TtTreePredict" | "TtTreeProbability"
+            | "TtGradientBoosting" | "TtTreeImportance"
             | "TtMannWhitney" | "TtKolmogorovSmirnov" | "TtCorrelationTest"
     )
 }
@@ -9069,6 +9078,8 @@ const SHAPED_BY_SAMPLING: &[&str] = &[
     "TtRandomForest",
     "TtTreePredict",
     "TtTreeProbability",
+    "TtGradientBoosting",
+    "TtTreeImportance",
     "TtKMeans",
     "TtSampledValue",
     "TtSampledIntegral",
@@ -9100,7 +9111,11 @@ fn sampling_rule(
     if ttype.starts_with("TtSampled") {
         return sample_rule(callee, ttype, shape, role);
     }
-    if matches!(ttype, "TtDecisionTree" | "TtRandomForest" | "TtTreePredict" | "TtTreeProbability" | "TtKMeans") {
+    if matches!(
+        ttype,
+        "TtDecisionTree" | "TtRandomForest" | "TtGradientBoosting" | "TtTreePredict" | "TtTreeProbability" | "TtTreeImportance"
+            | "TtKMeans"
+    ) {
         return learning_rule(callee, ttype, shape, role, values);
     }
     if FILTERS.contains(&ttype) {
@@ -9287,7 +9302,7 @@ fn learning_rule(
                 _ => Ok(out),
             }
         }
-        "TtDecisionTree" | "TtRandomForest" => match role("TotRight") {
+        "TtDecisionTree" | "TtRandomForest" | "TtGradientBoosting" => match role("TotRight") {
             Some(y) if y.len() != 1 || !same(&y[0], &shape[0]) => Err((
                 codes::INVALID_INDEX,
                 text!(
@@ -9306,6 +9321,10 @@ fn learning_rule(
                     codes::INVALID_INDEX,
                     text!("`${operation}` takes an operand of ${count} axes, not ${rank}", operation = callee, count = 2, rank = rows.len()),
                 ));
+            }
+            // the importance of each column of the rows
+            if ttype == "TtTreeImportance" {
+                return Ok(vec![rows[1].clone()]);
             }
             let mut out = vec![rows[0].clone()];
             if ttype == "TtTreeProbability" {
@@ -9596,6 +9615,7 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     ("TtEmbeddingBag", "mode", &[("sum", "EbmSum"), ("mean", "EbmMean"), ("max", "EbmMax")]),
     ("TtDecisionTree", "criterion", TREE_CRITERIA),
     ("TtRandomForest", "criterion", TREE_CRITERIA),
+    ("TtGradientBoosting", "loss", &[("squared_error", "BlSquaredError"), ("log_loss", "BlLogLoss")]),
     ("TtButterworth", "kind", FILTER_KINDS),
     ("TtChebyshev1", "kind", FILTER_KINDS),
     ("TtFirDesign", "kind", FILTER_KINDS),

@@ -109,8 +109,8 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtEmbeddingBag" => (&[SINGLE, KERNEL], &[PER_SAMPLE_WEIGHTS, ENUM_VALUE]),
         "TtCdist" => (&[SINGLE, RIGHT], &[PARAMETER]),
         // trees, forests and clusters (Language.md 8.4)
-        "TtDecisionTree" | "TtRandomForest" => (&[SINGLE, RIGHT, ENUM_VALUE], &[PARAMETER]),
-        "TtTreePredict" | "TtTreeProbability" => (&[SINGLE, RIGHT], &[]),
+        "TtDecisionTree" | "TtRandomForest" | "TtGradientBoosting" => (&[SINGLE, RIGHT, ENUM_VALUE], &[PARAMETER]),
+        "TtTreePredict" | "TtTreeProbability" | "TtTreeImportance" => (&[SINGLE, RIGHT], &[]),
         "TtKMeans" => (&[SINGLE], &[START, PARAMETER]),
         // filters (Language.md 8.4)
         "TtButterworth" | "TtFirDesign" => (&[SINGLE, FREQUENCY, RATE, ENUM_VALUE], &[]),

@@ -1,6 +1,6 @@
 /*
- * Trees, forests and k-means (Language.md 8.4) through run#MathModel: a recorded run keeps the table of a tree, and another
- * model predicts with it. The oracle is scikit-learn (test/fixtures/trees/trees.py).
+ * Trees, forests, boosting and k-means (Language.md 8.4) through run#MathModel: a recorded run keeps the table of a tree,
+ * and another model predicts with it. The oracle is scikit-learn (test/fixtures/trees/trees.py and boost.py).
  */
 spec({
     setup() {
@@ -13,6 +13,7 @@ spec({
 
 const S = "moqui.math.MathServices."
 const DATA = JSON.parse(ec.resource.getLocationText("component://moqui-math/test/fixtures/trees/trees.json", false))
+const BOOST = JSON.parse(ec.resource.getLocationText("component://moqui-math/test/fixtures/trees/boost.json", false))
 const named = (prefix, n) => Array.from({ length: n }, (_, i) => prefix + (i + 1))
 const N = named("n", DATA.x.length), B = named("b", 4), M = named("m", DATA.z.length), K = ["k1", "k2", "k3"]
 const load = (text) => call(S + "load#Math", { persist: true, replace: true, text })
@@ -46,6 +47,27 @@ feature("a tree and a forest that a run learnt are stored, and another model pre
         F.location.endsWith(".npy")
         F.shape[1] == 9
         said.f.filter((v, i) => v == DATA.z_classes[i]).length / said.f.length > 0.6
+    }
+})
+
+feature("a boosting that a run learnt is stored, and another model gives the probabilities of scikit-learn with it", {
+    when() {
+        login("john.doe")
+        load("definition BoostLearns : LinearAlgebra, Analysis\n  let N, B be sets\n  let X ∈ ℝ^{N×B}\n  let c ∈ ℤ^N\n" +
+            "  G ≔ boost(X, c; trees = 20, depth = 3, min_samples_leaf = 5, min_samples_split = 12)\n  w ≔ importance(G, X)\n" +
+            "model boost_learns ≔ BoostLearns\n")
+        load("definition BoostSays : LinearAlgebra, Analysis\n  let M, B, R, C be sets\n  let Z ∈ ℝ^{M×B}\n  let G ∈ ℝ^{R×C}\n" +
+            "  p ≔ predict_proba(G, Z)\nmodel boost_says ≔ BoostSays\n")
+        const learnt = run("boost_learns", { N: named("n", BOOST.x.length), B, X: BOOST.x, c: BOOST.binary }, ["G", "w"])
+        const { G, w } = learnt.results
+        const rows = G.shape ? G.shape[0] : G.length
+        const said = run("boost_says", { M: named("m", BOOST.z.length), B, R: named("r", rows), C: named("c", 7), Z: BOOST.z,
+            G: { mathModelRunId: learnt.mathModelRunId, symbol: "G" } }, ["p"]).results
+        return { w, said }
+    },
+    then({ w, said }) {
+        apart(w, BOOST.boost.binary.importance) < 1e-12
+        apart(said.p, BOOST.boost.binary.proba) < 1e-12
     }
 })
 

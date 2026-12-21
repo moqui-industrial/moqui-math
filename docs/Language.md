@@ -1043,21 +1043,45 @@ attributes, and comments, do not count).
     `p` is a number ≥ 0; p = 0 counts the coordinates that differ.
   - The values move with their derivative; the ids are data.
   - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`).
-- **Trees, forests and clusters**, learnt from the rows of a matrix `X ∈ ℝ^{N×P}`, one observation each:
+- **Trees, forests, boosting and clusters**, learnt from the rows of a matrix `X ∈ ℝ^{N×P}`, one observation each:
 
   | Written | Record (operands, parameters) | Result |
   |---|---|---|
   | `T ≔ tree(X, y; criterion = "c", depth = d, min_samples_leaf = a, min_samples_split = b)` | `TtDecisionTree` (`TotSingle` X, `TotRight` y; `TotEnumValue` of `TreeCriterion`; `TreeDepth`, `TreeMinSamplesLeaf` 1, `TreeMinSamplesSplit` 2) | the tree that tells `y ∈ ℝ^N` from the columns of X: a table, one row per node |
   | `F ≔ forest(X, y; trees = n, max_features = m, seed = s, …)` | `TtRandomForest` (as `tree`, and `ForestTrees` 100, `ForestMaxFeatures`, `ForestSeed` 0) | n trees, each on N rows drawn with repetition and with m columns tried at each node: their tables one after the other |
+  | `G ≔ boost(X, y; loss = "l", trees = n, learning_rate = η, depth = d, …)` | `TtGradientBoosting` (`TotSingle` X, `TotRight` y; `TotEnumValue` of `BoostLoss`; `BoostTrees` 100, `BoostLearningRate` 0.1, `BoostDepth` 3, `TreeMinSamplesLeaf` 1, `TreeMinSamplesSplit` 2) | n trees one after the other, each on what those before it left: their sum |
   | `ŷ ≔ predict(T, Z)` | `TtTreePredict` (`TotSingle` T, `TotRight` Z) | for each row of `Z ∈ ℝ^{M×P}` its value, or its class: M |
   | `p ≔ predict_proba(T, Z)` | `TtTreeProbability` (as `predict`) | for each row of Z the probability of each class: M × K |
+  | `w ≔ importance(T, X)` | `TtTreeImportance` (`TotSingle` T, `TotRight` X) | the share of each column of X in what the divisions of T take from the impurity: P |
   | `μ ≔ kmeans(X; k = K, start = S, runs = r, seed = s)` | `TtKMeans` (`TotSingle` X, `TotStart` S; `KMeansClusters`, `KMeansRuns` 10, `KMeansSeed` 0) | the K centres with the least sum of squared distances from the rows to the nearest: K × P |
 
   - **The table of a tree** is an array as any other: it can be an output, be stored, and be given to another model (11.8). It
     has as many rows as nodes, known at the run, and the columns: 1 the number of the tree; 2 the column of X that the node
     reads, 0 for a leaf; 3 its threshold; 4 the row of the table to go to when the element is ≤ the threshold; 5 the
-    row when it is greater; 6 the value of a leaf, its class or its mean, 0 elsewhere; for classes, from 7 on, the part of
-    each class in a leaf, 0 elsewhere. Trees, columns, rows and classes count from 1. The first row of a tree is its root.
+    row when it is greater; 6 the value of a leaf, its class or its mean, and for a division what it takes from the
+    impurity of the node times its rows (N·i − N_≤·i_≤ − N_>·i_>, i the squares about the mean over N, the Gini index or
+    the entropy); for classes, from 7 on, the part of each class in a leaf, 0 elsewhere. Trees, columns, rows and classes
+    count from 1. The first row of a tree is its root.
+  - **The table of a boosting** has the columns 1 to 6 and a seventh, the class whose score the tree adds, 0 for numbers.
+    Its first rows are tree 0, the start, each a leaf alone: for numbers one, the mean of `y`; for K classes one for each
+    class in order, `log p_k − mean_j log p_j`, p_k the part of the rows of class k, and for two classes 0 for the first
+    and `log(p₂/(1 − p₂))` for the second, whose score alone the trees then move. A table whose first row is of tree 0 is
+    a sum: `predict` gives for numbers the start plus the leaves where the row ends, one per tree; for classes it adds
+    each leaf to the score of its class, `predict_proba` gives the softmax of the scores and `predict` the class of the
+    largest, the first on a tie.
+  - **Boosting** grows each tree, as for numbers (squared error), on what the trees before it left, all of whose leaves
+    are then multiplied by `learning_rate`: for `loss = "squared_error"` (`BlSquaredError`) `y` less the sum so far, the
+    leaf being the mean of its rows; for `"log_loss"` (`BlLogLoss`) with classes 1 to K, the indicator of the class less
+    its probability, one tree for each class at each step (one alone for two classes), the leaf being one step of Newton,
+    `(K − 1)/K · Σ r / Σ p (1 − p)` over its rows (without the factor for two classes; 0 where the sum below is 0). These are
+    scikit-learn's `GradientBoostingRegressor` and `GradientBoostingClassifier` with every row and every column at each
+    step, and the parts p_k kept within ε of 0 and 1 as there. Without `loss`, a `y` declared in ℤ or 𝔹 holds classes
+    (`"log_loss"`), any other numbers; every class from 1 to K needs a row, and two classes at least, else `E014`.
+  - **The importance** of a column is the share of the column in what the divisions of a tree take from the impurity
+    (column 6), all the divisions of a tree together being 1: for a forest the mean over its trees of their shares,
+    as scikit-learn's `feature_importances_`; for a boosting the share of all its divisions together, as scikit-learn
+    too. A tree of one leaf has no share; with no division at all every share is 0. X gives the number of columns, as
+    for `predict`: a division on a column that X does not have is `E014`.
   - A tree knows the columns of X by their place alone: Z has the same ones in the same order. A column that Z does not have is
     `E014`; others, or another order, are not seen.
   - **Classes or numbers.** `criterion` is `"gini"` (`TcGini`) or `"entropy"` (`TcEntropy`) for classes, `"squared_error"`
@@ -1073,7 +1097,8 @@ attributes, and comments, do not count).
     by the seed (0 for `tree`), where another program may take the other one.
   - Shapes that do not fit are `M007` when translating and `E014` at the run, as is a number that is not finite. Nothing here has a
     derivative: an unknown among the operands is `E013`.
-  - The reference executor and faer run them (smartcore for trees and forests, linfa for k-means); the others refuse them (`E013`).
+  - The reference executor and faer run them (smartcore for the trees of trees, forests and boosting, linfa for k-means);
+    the others refuse them (`E013`).
 - **Samples** (calculus on a function known at points, docs/SampledFunctions.md). The abscissas `x ∈ ℝ^N` and the values
   `y ∈ ℝ^N`, or `ℝ^{N×…}` with a value of any shape per sample, are arrays as any other: literals, data of the model
   or the result of another operation. The operands stand in this order before `;`:

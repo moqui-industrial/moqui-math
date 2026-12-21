@@ -127,6 +127,8 @@ impl SeedVocabulary {
             ("predict", "TtTreePredict"),
             ("predict_proba", "TtTreeProbability"),
             ("kmeans", "TtKMeans"),
+            ("boost", "TtGradientBoosting"),
+            ("importance", "TtTreeImportance"),
             ("t_test", "TtTTest"),
             ("anova", "TtAnova"),
             ("levene", "TtLevene"),

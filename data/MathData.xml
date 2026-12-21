@@ -368,6 +368,8 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtDecisionTree" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Random forest parameters" enumId="PcRandomForest" parentEnumId="PcTree"
         enumTypeId="ParameterClass" relatedEnumId="TtRandomForest" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Gradient boosting parameters" enumId="PcGradientBoosting" parentEnumId="PcTree"
+        enumTypeId="ParameterClass" relatedEnumId="TtGradientBoosting" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="K-means parameters" enumId="PcKMeans" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtKMeans" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Chebyshev filter parameters" enumId="PcChebyshev1" parentEnumId="PcOperation"
@@ -852,6 +854,15 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="ForestSeed" parameterTypeEnumId="PtNumberInteger" classEnumId="PcRandomForest"
         purposeEnumId="PpMlHyperparameter" parameterCode="seed" parameterName="Forest Seed" defaultValue="0" minValue="0"
         description="Of the rows and columns drawn for each tree. scikit-learn random_state."/>
+    <moqui.math.ParameterDef parameterDefId="BoostTrees" parameterTypeEnumId="PtNumberInteger" classEnumId="PcGradientBoosting"
+        purposeEnumId="PpMlHyperparameter" parameterCode="trees" parameterName="Boosting Trees" defaultValue="100" minValue="1"
+        description="Steps of the boosting, each one tree, or one for each class of three or more. scikit-learn n_estimators."/>
+    <moqui.math.ParameterDef parameterDefId="BoostLearningRate" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcGradientBoosting"
+        purposeEnumId="PpMlHyperparameter" parameterCode="learning_rate" parameterName="Boosting Learning Rate" defaultValue="0.1" minValue="0"
+        description="What the leaves of each tree are multiplied by, above 0. scikit-learn learning_rate."/>
+    <moqui.math.ParameterDef parameterDefId="BoostDepth" parameterTypeEnumId="PtNumberInteger" classEnumId="PcGradientBoosting"
+        purposeEnumId="PpMlHyperparameter" parameterCode="depth" parameterName="Boosting Tree Depth" defaultValue="3" minValue="1"
+        description="Questions from the root to the farthest leaf of each tree. scikit-learn max_depth."/>
     <moqui.math.ParameterDef parameterDefId="KMeansClusters" parameterTypeEnumId="PtNumberInteger" classEnumId="PcKMeans"
         purposeEnumId="PpMlHyperparameter" parameterCode="k" parameterName="Clusters" minValue="1"
         description="Number of centres; required. scikit-learn n_clusters."/>
@@ -1429,6 +1440,8 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtRandomForest" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Trees learnt from rows drawn with repetition: their tables one after the other"/>
     <moqui.basic.Enumeration enumId="TtTreePredict" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Value or class of each row by a tree or a forest"/>
     <moqui.basic.Enumeration enumId="TtTreeProbability" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Probability of each class for each row by a tree or a forest"/>
+    <moqui.basic.Enumeration enumId="TtGradientBoosting" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Trees one after the other, each learnt from what those before it left: their sum tells a value or the scores of the classes"/>
+    <moqui.basic.Enumeration enumId="TtTreeImportance" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Share of each column in what the divisions of a tree, a forest or a boosting take from the impurity"/>
     <moqui.basic.Enumeration enumId="TtKMeans" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Centres with the least sum of squared distances from the rows"/>
     <!-- weak forms on a mesh (Language.md 8.15) -->
     <moqui.basic.Enumeration enumId="TtFunctionSpace" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="Continuous functions that are polynomials on each cell of a mesh"/>
@@ -1442,6 +1455,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TcGini" enumCode="gini" enumTypeId="TreeCriterion" description="Gini index of the classes"/>
     <moqui.basic.Enumeration enumId="TcEntropy" enumCode="entropy" enumTypeId="TreeCriterion" description="Entropy of the classes"/>
     <moqui.basic.Enumeration enumId="TcSquaredError" enumCode="squared_error" enumTypeId="TreeCriterion" description="Squared distance of the numbers from their mean"/>
+    <moqui.basic.EnumerationType enumTypeId="BoostLoss" description="What a boosting makes least"/>
+    <moqui.basic.Enumeration enumId="BlSquaredError" enumCode="squared_error" enumTypeId="BoostLoss" description="Squared distance of the sum of the trees from the values"/>
+    <moqui.basic.Enumeration enumId="BlLogLoss" enumCode="log_loss" enumTypeId="BoostLoss" description="Minus the logarithm of the probability of the class of each row"/>
     <!-- filters (Language.md 8.4) -->
     <moqui.basic.Enumeration enumId="TtButterworth" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Filter of Butterworth: its sections of order 2"/>
     <moqui.basic.Enumeration enumId="TtChebyshev1" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Filter of Chebyshev of the first kind: its sections of order 2"/>

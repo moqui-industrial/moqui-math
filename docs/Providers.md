@@ -180,7 +180,7 @@ Operations:
 `TtButterworth`, `TtChebyshev1`, `TtFirDesign`, `TtFilterOnce`, `TtFilterBothWays`, `TtFilterResponse`,
 `TtTTest`, `TtAnova`, `TtLevene`, `TtKruskalWallis`, `TtMannWhitney`, `TtWilcoxon`, `TtKolmogorovSmirnov`, `TtChiSquareTest`, `TtFisherExact`,
 `TtShapiroWilk`, `TtJarqueBera`, `TtNormalTest`, `TtCorrelationTest`, `TtTukey`, `TtPValueAdjust`,
-`TtDecisionTree`, `TtRandomForest`, `TtTreePredict`, `TtTreeProbability`, `TtKMeans`,
+`TtDecisionTree`, `TtRandomForest`, `TtGradientBoosting`, `TtTreePredict`, `TtTreeProbability`, `TtTreeImportance`, `TtKMeans`,
 `TtLossMse`, `TtLossL1`, `TtLossBceWithLogits`, `TtLossCrossEntropy`, `TtDropout`, 
 `TtTensorReal`, `TtTensorImag`, `TtTensorArg`, `TtTensorConj`, `TtMatrixAdjoint`,
 `TtFourier`, `TtInverseFourier`, `TtRealFourier`, `TtInverseRealFourier`, `TtFrequencies`, `TtTaper`, `TtPowerSpectrum`, `TtConvolution`, `TtAutocorrelation`,

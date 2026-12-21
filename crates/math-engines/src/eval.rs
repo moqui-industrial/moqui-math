@@ -2014,6 +2014,10 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     #[cfg(feature = "learn")]
     "TtTreeProbability",
     #[cfg(feature = "learn")]
+    "TtGradientBoosting",
+    #[cfg(feature = "learn")]
+    "TtTreeImportance",
+    #[cfg(feature = "learn")]
     "TtKMeans",
     // filters (Language.md 8.4)
     #[cfg(feature = "signal")]
@@ -2409,14 +2413,45 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let (columns, data) = learn::grow(x, &y.1, criterion, growth, draws).map_err(bad)?;
                 (vec![data.len() / columns, columns], data)
             }
+            "TtGradientBoosting" => {
+                let y = second.ok_or_else(|| missing("TotRight"))?;
+                let loss = ops
+                    .iter()
+                    .find(|o| o.role == "TotEnumValue")
+                    .and_then(|o| match &o.operand {
+                        Operand::Enum(e) => Some(e.as_str()),
+                        _ => None,
+                    })
+                    .ok_or_else(|| missing("TotEnumValue"))?;
+                let growth = Growth {
+                    depth: Some(set("BoostDepth", 1.0)? as usize),
+                    leaf: set("TreeMinSamplesLeaf", 1.0)? as usize,
+                    split: set("TreeMinSamplesSplit", 2.0)? as usize,
+                };
+                let boosting = learn::Boosting {
+                    trees: set("BoostTrees", 1.0)? as usize,
+                    rate: self
+                        .param(ops, "BoostLearningRate")?
+                        .or_else(|| self.view.default_of("BoostLearningRate"))
+                        .ok_or_else(|| missing("BoostLearningRate"))?,
+                };
+                let (columns, data) = learn::boost(x, &y.1, loss, growth, boosting).map_err(bad)?;
+                (vec![data.len() / columns, columns], data)
+            }
+            "TtTreeImportance" => {
+                let z = second.ok_or_else(|| missing("TotRight"))?;
+                let (_, columns) = rows(&z)?;
+                (vec![columns], learn::importance(x, columns).map_err(bad)?)
+            }
             _ => {
                 let z = second.ok_or_else(|| missing("TotRight"))?;
                 let (count, columns) = rows(&z)?;
                 let parts = ttype == "TtTreeProbability";
                 let data = learn::predict(x, Rows { count, width: columns, data: &z.1 }, parts).map_err(bad)?;
                 let mut shape = vec![count];
+                // the classes: the parts of a tree or a forest, the start of a boosting
                 if parts {
-                    shape.push(width - learn::COLUMNS);
+                    shape.push(if count == 0 { 0 } else { data.len() / count });
                 }
                 (shape, data)
             }
@@ -4595,7 +4630,8 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 self.samples(id, &ttype, &ops)
             }
             #[cfg(feature = "learn")]
-            "TtDecisionTree" | "TtRandomForest" | "TtTreePredict" | "TtTreeProbability" | "TtKMeans" => {
+            "TtDecisionTree" | "TtRandomForest" | "TtGradientBoosting" | "TtTreePredict" | "TtTreeProbability"
+            | "TtTreeImportance" | "TtKMeans" => {
                 self.learnt(id, &ttype, &ops)
             }
             #[cfg(feature = "signal")]

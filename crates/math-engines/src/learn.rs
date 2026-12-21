@@ -1,5 +1,6 @@
-//! Trees, forests and clusters learnt from the rows of a matrix (Language.md 8.4): smartcore divides the nodes, linfa
-//! moves the centres. A tree is a table of numbers with one row per node, which `predict` reads by itself.
+//! Trees, forests, gradient boosting and clusters learnt from the rows of a matrix (Language.md 8.4): smartcore divides
+//! the nodes, linfa moves the centres. A tree is a table of numbers with one row per node, which `predict` reads by
+//! itself.
 
 use crate::{Text, text};
 use linfa::DatasetBase;
@@ -24,6 +25,8 @@ const COLUMN: usize = 1;
 const THRESHOLD: usize = 2;
 const NEXT: usize = 3;
 const VALUE: usize = 5;
+/// The column of a boosted table after the first six: the class whose score the tree adds, 0 for numbers.
+const CLASS: usize = COLUMNS;
 
 /// A matrix in row-major order.
 #[derive(Clone, Copy)]
@@ -77,21 +80,7 @@ pub fn grow(
     growth: Growth,
     draws: Option<Draws>,
 ) -> Result<(usize, Vec<f64>), Text> {
-    x.finite("X")?;
-    if y.len() != x.count {
-        return Err(text!(
-            "${values} values for ${rows} rows",
-            values = y.len(),
-            rows = x.count
-        ));
-    }
-    if let Some(v) = y.iter().find(|v| !v.is_finite()) {
-        return Err(text!(
-            "${what} holds ${value}, which is not a finite number",
-            what = "y",
-            value = v
-        ));
-    }
+    learnable(x, y)?;
     if let Some(m) = draws.and_then(|d| d.features).filter(|m| *m > x.width) {
         return Err(text!(
             "max_features is ${given}, of ${count} columns",
@@ -99,9 +88,8 @@ pub fn grow(
             count = x.width
         ));
     }
-    let matrix = DenseMatrix::new(x.count, x.width, x.data.to_vec(), false).map_err(|e| failed(&e.to_string()))?;
-    // smartcore counts the root as a level
-    let depth = growth.depth.map(|d| d.min(usize::from(u16::MAX) - 1) as u16 + 1);
+    let matrix = dense(x)?;
+    let depth = levels(growth);
     let split = match criterion {
         "TcGini" => Some(SplitCriterion::Gini),
         "TcEntropy" => Some(SplitCriterion::Entropy),
@@ -136,18 +124,8 @@ pub fn grow(
         return Ok((COLUMNS, table(&json, &[], 0)?));
     };
     // the classes are 1 to K, and those that no row has are columns of zeros
-    let mut present: Vec<i64> = Vec::new();
-    for v in y {
-        if v.fract() != 0.0 || *v < 1.0 || *v > x.count as f64 {
-            return Err(text!(
-                "the class ${value} is not a whole number from 1 to ${count}, the number of rows",
-                value = v,
-                count = x.count
-            ));
-        }
-        present.push(*v as i64);
-    }
-    let labels = present.clone();
+    let labels = classes_of(y, x.count)?;
+    let mut present = labels.clone();
     present.sort_unstable();
     present.dedup();
     let classes = present.last().copied().unwrap_or(0) as usize;
@@ -189,6 +167,271 @@ pub fn grow(
     Ok((COLUMNS + classes, cells))
 }
 
+/// What `grow` and `boost` check of the rows and their values.
+fn learnable(x: Rows<'_>, y: &[f64]) -> Result<(), Text> {
+    x.finite("X")?;
+    if y.len() != x.count {
+        return Err(text!(
+            "${values} values for ${rows} rows",
+            values = y.len(),
+            rows = x.count
+        ));
+    }
+    if let Some(v) = y.iter().find(|v| !v.is_finite()) {
+        return Err(text!(
+            "${what} holds ${value}, which is not a finite number",
+            what = "y",
+            value = v
+        ));
+    }
+    Ok(())
+}
+
+/// The classes of the rows, whole numbers from 1 to the number of rows.
+fn classes_of(y: &[f64], rows: usize) -> Result<Vec<i64>, Text> {
+    y.iter()
+        .map(|v| {
+            if v.fract() != 0.0 || *v < 1.0 || *v > rows as f64 {
+                Err(text!(
+                    "the class ${value} is not a whole number from 1 to ${count}, the number of rows",
+                    value = v,
+                    count = rows
+                ))
+            } else {
+                Ok(*v as i64)
+            }
+        })
+        .collect()
+}
+
+fn dense(x: Rows<'_>) -> Result<DenseMatrix<f64>, Text> {
+    DenseMatrix::new(x.count, x.width, x.data.to_vec(), false).map_err(|e| failed(&e.to_string()))
+}
+
+/// The depth as smartcore takes it: it counts the root as a level.
+fn levels(growth: Growth) -> Option<u16> {
+    growth.depth.map(|d| d.min(usize::from(u16::MAX) - 1) as u16 + 1)
+}
+
+/// How many trees a boosting adds, and how much of each.
+#[derive(Clone, Copy, Debug)]
+pub struct Boosting {
+    pub trees: usize,
+    pub rate: f64,
+}
+
+/// The table of the gradient boosting that tells `y` from the rows of `x` (Language.md 8.4), as scikit-learn's
+/// `GradientBoostingRegressor` and `GradientBoostingClassifier` with all the rows and all the columns at each stage: its
+/// width and its elements. Each tree learns, from the squares of its residuals, what the trees before left: for numbers
+/// `y` less the sum so far, for classes the indicator of the class less its probability; the leaves of a tree for
+/// classes are one step of Newton on the log-loss. The rows of tree 0 are the start, the leaves hold their part already
+/// multiplied by the rate.
+pub fn boost(x: Rows<'_>, y: &[f64], loss: &str, growth: Growth, boosting: Boosting) -> Result<(usize, Vec<f64>), Text> {
+    learnable(x, y)?;
+    if !(boosting.rate > 0.0 && boosting.rate.is_finite()) {
+        return Err(text!("the learning rate is ${rate}: it is above 0", rate = boosting.rate));
+    }
+    if boosting.trees == 0 {
+        return Err(text!("a boosting of no trees"));
+    }
+    let matrix = dense(x)?;
+    let parameters = DecisionTreeRegressorParameters {
+        max_depth: levels(growth),
+        min_samples_leaf: growth.leaf,
+        min_samples_split: growth.split,
+        seed: Some(0),
+    };
+    let width = COLUMNS + 1;
+    let n = x.count;
+    let mut cells = Vec::new();
+    let start_row = |cells: &mut Vec<f64>, value: f64, class: usize| {
+        let mut row = vec![0.0; width];
+        row[VALUE] = value;
+        row[CLASS] = class as f64;
+        cells.extend(row);
+    };
+    // one tree on `target`, its leaves set by `leaf` from the rows that end there, added to the table and to `raw`
+    let mut number = 0;
+    let mut add = |cells: &mut Vec<f64>,
+                   target: &[f64],
+                   class: usize,
+                   leaf: &dyn Fn(&[usize]) -> Option<f64>,
+                   raw: &mut dyn FnMut(usize, f64)|
+     -> Result<(), Text> {
+        let tree = table(&json(DecisionTreeRegressor::fit(&matrix, &target.to_vec(), parameters.clone()))?, &[], 0)?;
+        let mut ends = vec![Vec::new(); tree.len() / COLUMNS];
+        for i in 0..n {
+            ends[descend(&tree, COLUMNS, 0, x.row(i))?].push(i);
+        }
+        number += 1;
+        let first = cells.len() / width;
+        for (node, row) in tree.chunks(COLUMNS).enumerate() {
+            let mut out = vec![0.0; width];
+            out[..COLUMNS].copy_from_slice(row);
+            out[0] = number as f64;
+            out[CLASS] = class as f64;
+            if row[COLUMN] == 0.0 {
+                let value = leaf(&ends[node]).unwrap_or(row[VALUE]);
+                for i in &ends[node] {
+                    raw(*i, boosting.rate * value);
+                }
+                out[VALUE] = boosting.rate * value;
+            } else {
+                out[NEXT] += first as f64;
+                out[NEXT + 1] += first as f64;
+            }
+            cells.extend(out);
+        }
+        Ok(())
+    };
+    match loss {
+        "BlSquaredError" => {
+            let start = y.iter().sum::<f64>() / n as f64;
+            start_row(&mut cells, start, 0);
+            let mut raw = vec![start; n];
+            for _ in 0..boosting.trees {
+                let left: Vec<f64> = y.iter().zip(&raw).map(|(v, r)| v - r).collect();
+                add(&mut cells, &left, 0, &|_| None, &mut |i, d| raw[i] += d)?;
+            }
+        }
+        "BlLogLoss" => {
+            let labels = classes_of(y, n)?;
+            let classes = labels.iter().copied().max().unwrap_or(0) as usize;
+            if classes < 2 {
+                return Err(text!("boosting tells two classes or more, and the rows have one"));
+            }
+            let mut counts = vec![0.0; classes];
+            labels.iter().for_each(|c| counts[*c as usize - 1] += 1.0);
+            if let Some(k) = counts.iter().position(|c| *c == 0.0) {
+                return Err(text!(
+                    "the class ${class} has no rows: boosting tells only the classes that rows have",
+                    class = k + 1
+                ));
+            }
+            // as scikit-learn, the parts of the classes kept from 0 and 1 by the precision of the numbers
+            let part = |c: f64| (c / n as f64).clamp(f64::EPSILON, 1.0 - f64::EPSILON);
+            if classes == 2 {
+                // one score, of the second class against the first
+                let p = part(counts[1]);
+                let start = (p / (1.0 - p)).ln();
+                start_row(&mut cells, 0.0, 1);
+                start_row(&mut cells, start, 2);
+                let second: Vec<f64> = labels.iter().map(|c| if *c == 2 { 1.0 } else { 0.0 }).collect();
+                let mut raw = vec![start; n];
+                for _ in 0..boosting.trees {
+                    let left: Vec<f64> = second.iter().zip(&raw).map(|(v, r)| v - 1.0 / (1.0 + (-r).exp())).collect();
+                    let leaf = |rows: &[usize]| newton(rows, &left, &|i| second[i], 1.0);
+                    add(&mut cells, &left, 2, &leaf, &mut |i, d| raw[i] += d)?;
+                }
+            } else {
+                let logs: Vec<f64> = counts.iter().map(|c| part(*c).ln()).collect();
+                let mean = logs.iter().sum::<f64>() / classes as f64;
+                let mut raw = Vec::with_capacity(n * classes);
+                for _ in 0..n {
+                    raw.extend(logs.iter().map(|l| l - mean));
+                }
+                for (k, l) in logs.iter().enumerate() {
+                    start_row(&mut cells, l - mean, k + 1);
+                }
+                let factor = (classes - 1) as f64 / classes as f64;
+                for _ in 0..boosting.trees {
+                    // the residuals of every class from the scores at the start of the stage
+                    let mut left = vec![0.0; n * classes];
+                    for i in 0..n {
+                        let scores = &raw[i * classes..(i + 1) * classes];
+                        let top = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                        let e: Vec<f64> = scores.iter().map(|s| (s - top).exp()).collect();
+                        let sum: f64 = e.iter().sum();
+                        for k in 0..classes {
+                            let is = if labels[i] as usize == k + 1 { 1.0 } else { 0.0 };
+                            left[k * n + i] = is - e[k] / sum;
+                        }
+                    }
+                    for k in 0..classes {
+                        let of_class = &left[k * n..(k + 1) * n];
+                        let is = |i: usize| if labels[i] as usize == k + 1 { 1.0 } else { 0.0 };
+                        let leaf = |rows: &[usize]| newton(rows, of_class, &is, factor);
+                        add(&mut cells, of_class, k + 1, &leaf, &mut |i, d| raw[i * classes + k] += d)?;
+                    }
+                }
+            }
+        }
+        other => return Err(text!("${loss} is not a loss of boosting", loss = other)),
+    }
+    Ok((width, cells))
+}
+
+/// One step of Newton on the log-loss for the rows of a leaf, as scikit-learn: the sum of the residuals, times `factor`,
+/// over the sum of p (1 − p), p the probability that the residual was taken from; 0 where that sum is nothing.
+fn newton(rows: &[usize], left: &[f64], is: &dyn Fn(usize) -> f64, factor: f64) -> Option<f64> {
+    let mut numerator = 0.0;
+    let mut denominator = 0.0;
+    for i in rows {
+        numerator += left[*i];
+        let p = is(*i) - left[*i];
+        denominator += p * (1.0 - p);
+    }
+    numerator *= factor;
+    Some(if denominator.abs() > 1e-150 { numerator / denominator } else { 0.0 })
+}
+
+/// The share of each of `columns` columns in what the divisions of the trees of a table take from the impurity, as
+/// scikit-learn's `feature_importances_`: for a forest the mean of the shares of its trees, for a boosting the share of
+/// all its divisions together. Trees of one leaf have no share; with no division at all, every share is 0.
+pub fn importance(tree: Rows<'_>, columns: usize) -> Result<Vec<f64>, Text> {
+    if tree.count == 0 || tree.width < COLUMNS {
+        return Err(text!(
+            "a table of ${rows} rows and ${columns} columns is not a tree",
+            rows = tree.count,
+            columns = tree.width
+        ));
+    }
+    let boosted = tree.row(0)[0] == 0.0;
+    let mut shares: Vec<Vec<f64>> = Vec::new();
+    let mut current: Option<f64> = None;
+    for i in 0..tree.count {
+        let row = tree.row(i);
+        if boosted && row[0] == 0.0 {
+            continue;
+        }
+        if current != Some(row[0]) {
+            current = Some(row[0]);
+            shares.push(vec![0.0; columns]);
+        }
+        if row[COLUMN] == 0.0 {
+            continue;
+        }
+        let column = row[COLUMN];
+        if column.fract() != 0.0 || column < 1.0 || column > columns as f64 {
+            return Err(text!(
+                "the row ${row} of the tree reads the column ${column}, of ${count}",
+                row = i + 1,
+                column,
+                count = columns
+            ));
+        }
+        if let Some(share) = shares.last_mut() {
+            share[column as usize - 1] += row[VALUE];
+        }
+    }
+    let normal = |v: &mut Vec<f64>| {
+        let sum: f64 = v.iter().sum();
+        if sum > 0.0 {
+            v.iter_mut().for_each(|s| *s /= sum);
+        }
+    };
+    let divided: Vec<Vec<f64>> = shares.into_iter().filter(|s| s.iter().any(|v| *v != 0.0)).collect();
+    let mut out = vec![0.0; columns];
+    for mut share in divided {
+        if !boosted {
+            normal(&mut share);
+        }
+        out.iter_mut().zip(&share).for_each(|(o, s)| *o += s);
+    }
+    normal(&mut out);
+    Ok(out)
+}
+
 fn failed(problem: &str) -> Text {
     text!("smartcore: ${problem}", problem)
 }
@@ -227,6 +470,8 @@ fn table(model: &Value, present: &[i64], classes: usize) -> Result<Vec<f64>, Tex
                 row[THRESHOLD] = n["split_value"].as_f64().ok_or_else(unread)?;
                 row[NEXT] = (first + next + 1) as f64;
                 row[NEXT + 1] = (first + next + 2) as f64;
+                // what the division takes from the impurity of the node, weighted by its rows
+                row[VALUE] = n["split_score"].as_f64().ok_or_else(unread)?;
             } else {
                 let output = &node["Leaf"]["output"];
                 if present.is_empty() {
@@ -332,6 +577,9 @@ pub fn predict(tree: Rows<'_>, x: Rows<'_>, parts: bool) -> Result<Vec<f64>, Tex
             value = v
         ));
     }
+    if tree.row(0)[0] == 0.0 {
+        return predict_boosted(tree, x, parts);
+    }
     let classes = tree.width - COLUMNS;
     if parts && classes == 0 {
         return Err(text!("the tree gives numbers, not classes: it has no probabilities"));
@@ -355,6 +603,63 @@ pub fn predict(tree: Rows<'_>, x: Rows<'_>, parts: bool) -> Result<Vec<f64>, Tex
             out.push(largest(&sum));
         } else {
             out.extend(sum.iter().map(|s| s / roots.len() as f64));
+        }
+    }
+    Ok(out)
+}
+
+/// What a boosted table says of the rows of `x`: the sum of its trees, for classes a score each, whose softmax is the
+/// probability of each class and whose largest the class.
+fn predict_boosted(tree: Rows<'_>, x: Rows<'_>, parts: bool) -> Result<Vec<f64>, Text> {
+    if tree.width != COLUMNS + 1 {
+        return Err(text!(
+            "a boosted table has ${width} columns, not ${columns}",
+            width = COLUMNS + 1,
+            columns = tree.width
+        ));
+    }
+    let starts = (0..tree.count).take_while(|i| tree.row(*i)[0] == 0.0).count();
+    let numbers = starts == 1 && tree.row(0)[CLASS] == 0.0;
+    for i in 0..starts {
+        if !numbers && tree.row(i)[CLASS] != (i + 1) as f64 {
+            return Err(text!(
+                "the row ${row} of the start is of the class ${class}, not ${expected}",
+                row = i + 1,
+                class = tree.row(i)[CLASS],
+                expected = i + 1
+            ));
+        }
+    }
+    if parts && numbers {
+        return Err(text!("the tree gives numbers, not classes: it has no probabilities"));
+    }
+    let roots: Vec<usize> = (starts..tree.count)
+        .filter(|i| *i == starts || tree.row(*i)[0] != tree.row(*i - 1)[0])
+        .collect();
+    let mut out = Vec::with_capacity(x.count * if parts { starts } else { 1 });
+    for i in 0..x.count {
+        let mut scores: Vec<f64> = (0..starts).map(|s| tree.row(s)[VALUE]).collect();
+        for root in &roots {
+            let leaf = tree.row(descend(tree.data, tree.width, *root, x.row(i))?);
+            let class = if numbers { 1.0 } else { leaf[CLASS] };
+            if class.fract() != 0.0 || class < 1.0 || class > starts as f64 {
+                return Err(text!(
+                    "a tree of the table adds to the class ${class}, of ${count}",
+                    class,
+                    count = starts
+                ));
+            }
+            scores[class as usize - 1] += leaf[VALUE];
+        }
+        if numbers {
+            out.push(scores[0]);
+        } else if parts {
+            let top = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            let e: Vec<f64> = scores.iter().map(|s| (s - top).exp()).collect();
+            let sum: f64 = e.iter().sum();
+            out.extend(e.iter().map(|v| v / sum));
+        } else {
+            out.push(largest(&scores));
         }
     }
     Ok(out)

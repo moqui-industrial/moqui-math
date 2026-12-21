@@ -353,7 +353,7 @@ The oracle is scipy 1.18.1 and numpy 2.5.5 (`test/fixtures/expm/expm.py`): `expm
 | A matrix that is not square, a singular complex system, e^A past the largest number, `A†` of complex numbers are refused | `matrix_exponential.rs` `what_they_refuse` | PASS |
 | Through the server, by hand: a quarter turn, e^{ⅈπ} = −1, z from A z = y, A⁻¹ | `MathComplex.spec.js` | PASS |
 
-## Trees, forests and k-means (21 December 2026)
+## Trees, forests, boosting and k-means (21 December 2026)
 
 The oracle is scikit-learn 1.10.0 (`test/fixtures/trees/trees.py`), on data where every node has one best division: `unique` there finds
 the gains by itself.
@@ -367,6 +367,11 @@ the gains by itself.
 | `y` in ℤ holds classes, in ℝ numbers, a written criterion wins, and the record says which | `trees.rs` `whole_numbers_are_classes` | PASS |
 | Classes outside 1 to K, a table that is not a tree, probabilities of numbers: `E014`; shapes: `M007`, `M024` | `trees.rs` `what_cannot_be_learnt_is_an_error`, `test/math/errors/learning.math` | PASS |
 | The table of a tree and of a forest stored by a run, read by another model | `MathTrees.spec.js` | PASS |
+| Gradient boosting of numbers (30 steps), of two classes (20) and of three (10) against scikit-learn's `GradientBoostingRegressor` and `GradientBoostingClassifier` (`test/fixtures/trees/boost.py`, data where the tree of every step has one best division at each node): start, predictions, probabilities and importances on 400 rows it did not see within 1e-12 | `trees.rs` `boosting_is_that_of_scikit_learn` | PASS |
+| The importance of each column of a tree by Gini index, entropy and squared error within 1e-12 of scikit-learn's `feature_importances_`; that of a forest the mean of its trees' and adding up to 1; a division on a column X does not have: `E014` | `trees.rs` `importances_are_those_of_scikit_learn` | PASS |
+| `boost`, `importance` in formulas, checked by hand (the table of two steps, its sum, one step of Newton for two classes); the decrease of a division in column 6 of the table | `trees.rs` `boosting_and_importance_are_written_as_formulas`, `trees_and_centres_are_written_as_formulas` | PASS |
+| One class, a class without rows, a rate of 0, probabilities of numbers, a start of the wrong class: `E014` | `trees.rs` `what_cannot_be_learnt_is_an_error` | PASS |
+| A boosting stored by a run, read by another model: the probabilities and importances of scikit-learn within 1e-12 | `MathTrees.spec.js` | PASS |
 
 ## Formulas of four printed books (21 December 2026)
 

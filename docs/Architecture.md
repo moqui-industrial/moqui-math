@@ -412,7 +412,7 @@ The measure is simple: which work can a data scientist do here, from the data to
 | Optimization and constraints (scipy.optimize, cvxpy, OR-Tools) | 8.5 | Runs; HiGHS and SCIP need the worker. Semidefinite problems have no engine |
 | Ordinary and algebraic differential equations (solve_ivp) | 8.6 | Runs |
 | Partial differential equations (FEniCS) | 8.15, `MmsmFem` | Runs: linear weak forms, stationary and in time (first and second derivative), on segments, triangles and tetrahedra; polygons and disks with holes in the plane. Missing: equations that are not linear, solids that are not a box |
-| Regression, principal components, learning on records (scikit-learn) | Formulas, 11.8 | Runs, with trees, forests and k-means. Missing: gradient boosting |
+| Regression, principal components, learning on records (scikit-learn) | Formulas, 11.8 | Runs, with trees, forests, gradient boosting, the importance of the columns and k-means |
 | Neural networks, inference (PyTorch) | `MmsmLibTorch`, `MmsmOnnx` | Built, needs the worker |
 | Neural networks, training (PyTorch: autograd, SGD, Adam, AdamW, batches) | 8.14, `MmsmLibTorch` | Runs, needs the worker. On the CPU; losses of torch or any formula, dropout, schedules of the learning rate, the curve of the loss. Layers counted by a set are to do |
 | Charts (matplotlib) | `run#MathModel` ([Usage.md](Usage.md)) | Runs: lines, points, heat maps, fields on a mesh. Missing: layers |

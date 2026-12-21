@@ -4,15 +4,19 @@
 mod common;
 
 use common::ir_of;
-use math_engines::learn::{COLUMNS, Draws, Growth, Rows, centres, grow, predict};
+use math_engines::learn::{Boosting, COLUMNS, Draws, Growth, Rows, boost, centres, grow, importance, predict};
 use math_engines::{Inputs, MathError, Outputs, PlanRequest, ProviderRegistry, RunBudget};
 use math_lang::vocab::seed::SeedVocabulary;
 use serde_json::Value;
 use std::path::Path;
 
-fn oracle() -> Value {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/trees/trees.json");
+fn fixture(name: &str) -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/trees").join(name);
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+fn oracle() -> Value {
+    fixture("trees.json")
 }
 
 fn flat(v: &Value) -> Vec<f64> {
@@ -146,6 +150,92 @@ fn a_forest_scores_as_those_of_scikit_learn() {
     }
 }
 
+/// Gradient boosting of numbers, of two classes and of three, against scikit-learn: its start, what it says of rows it
+/// never saw and the importance of each column; the trees of a stage learn what the stages before left.
+#[test]
+fn boosting_is_that_of_scikit_learn() {
+    let o = fixture("boost.json");
+    let (x, z) = (matrix(&o["x"]), matrix(&o["z"]));
+    let rate = o["learning_rate"].as_f64().unwrap();
+    for (name, loss, y) in [
+        ("regression", "BlSquaredError", "y"),
+        ("binary", "BlLogLoss", "binary"),
+        ("classes", "BlLogLoss", "classes"),
+    ] {
+        let want = &o["boost"][name];
+        let trees = o["stages"][name].as_u64().unwrap() as usize;
+        let (width, data) = boost(rows(&x), &flat(&o[y]), loss, GROWTH, Boosting { trees, rate }).unwrap();
+        assert_eq!(width, COLUMNS + 1, "{name}");
+        let table = (data, width);
+        // the start: one row for numbers, one for each class, the first at 0 for two classes
+        let start: Vec<&[f64]> = table.0.chunks(width).take_while(|r| r[0] == 0.0).collect();
+        let mut said: Vec<f64> = start.iter().map(|r| r[5]).collect();
+        if name == "binary" {
+            assert_eq!(said[0], 0.0, "{name}");
+            said.remove(0);
+        }
+        let start_want = flat(&want["start"]);
+        assert_eq!(said.len(), start_want.len(), "{name}");
+        for (a, b) in said.iter().zip(&start_want) {
+            assert!((a - b).abs() < 1e-12, "{name} start: {a} {b}");
+        }
+        let got = predict(rows(&table), rows(&z), false).unwrap();
+        assert_eq!(got.len(), flat(&want["predict"]).len(), "{name}");
+        for (a, b) in got.iter().zip(flat(&want["predict"])) {
+            assert!((a - b).abs() < 1e-12, "{name}: {a} {b}");
+        }
+        if name != "regression" {
+            let got = predict(rows(&table), rows(&z), true).unwrap();
+            let want = flat(&want["proba"]);
+            assert_eq!(got.len(), want.len(), "{name}");
+            for (a, b) in got.iter().zip(&want) {
+                assert!((a - b).abs() < 1e-12, "{name} proba: {a} {b}");
+            }
+        }
+        let got = importance(rows(&table), 4).unwrap();
+        assert_eq!(got.len(), 4);
+        for (a, b) in got.iter().zip(flat(&want["importance"])) {
+            assert!((a - b).abs() < 1e-12, "{name} importance: {a} {b}");
+        }
+    }
+}
+
+/// The importance of each column of a tree is the share of the impurity its divisions take away, as scikit-learn's
+/// `feature_importances_`; for a forest the mean of the shares of its trees.
+#[test]
+fn importances_are_those_of_scikit_learn() {
+    let o = fixture("boost.json");
+    let x = matrix(&o["x"]);
+    for (code, name, y) in [
+        ("TcGini", "gini", "classes"),
+        ("TcEntropy", "entropy", "classes"),
+        ("TcSquaredError", "squared_error", "y"),
+    ] {
+        let (width, data) = grow(rows(&x), &flat(&o[y]), code, GROWTH, None).unwrap();
+        let got = importance(rows(&(data, width)), 4).unwrap();
+        for (a, b) in got.iter().zip(flat(&o["importance"][name])) {
+            assert!((a - b).abs() < 1e-12, "{name}: {a} {b}");
+        }
+    }
+    // a forest draws its rows: its shares add up to one, and are the mean of those of its trees
+    let draws = Some(Draws { trees: 7, features: None, seed: 0 });
+    let (width, data) = grow(rows(&x), &flat(&o["y"]), "TcSquaredError", GROWTH, draws).unwrap();
+    let got = importance(rows(&(data.clone(), width)), 4).unwrap();
+    assert!((got.iter().sum::<f64>() - 1.0).abs() < 1e-12, "{got:?}");
+    let mut mean = [0.0; 4];
+    for t in 1..=7 {
+        let one: Vec<f64> = data.chunks(width).filter(|r| r[0] == t as f64).flatten().copied().collect();
+        let share = importance(rows(&(one, width)), 4).unwrap();
+        mean.iter_mut().zip(&share).for_each(|(m, s)| *m += s / 7.0);
+    }
+    for (a, b) in got.iter().zip(&mean) {
+        assert!((a - b).abs() < 1e-12, "{got:?} {mean:?}");
+    }
+    // a column the table reads beyond those given
+    let e = importance(rows(&(vec![1.0, 3.0, 0.5, 2.0, 3.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 2.0], 6)), 2);
+    assert!(e.unwrap_err().to_string().contains("column 3"));
+}
+
 #[test]
 fn the_centres_are_those_of_scikit_learn() {
     let o = &oracle()["kmeans"];
@@ -231,11 +321,12 @@ fn trees_and_centres_are_written_as_formulas() {
         "e ≔ mean(predict(T, X) − y)",
     ])
     .unwrap();
-    // one question: is the first column at most (3 + 10)/2; its rows are the second and the third of the table
+    // one question: is the first column at most (3 + 10)/2; its rows are the second and the third of the table; it
+    // takes 6 · 9 from the squares of y about their mean, 9 the variance of the six values
     assert_eq!(
         value(&out, "T"),
         [
-            1.0, 1.0, 6.5, 2.0, 3.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 7.0
+            1.0, 1.0, 6.5, 2.0, 3.0, 54.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 7.0
         ]
     );
     assert_eq!(out.tensors["T"].shape, [3, 6]);
@@ -251,6 +342,51 @@ fn trees_and_centres_are_written_as_formulas() {
     assert_eq!(value(&out, "μ"), [2.0, 5.0, 11.0, 5.0]);
     assert_eq!(value(&out, "g"), [1.0, 1.0, 1.0, 2.0, 2.0, 2.0]);
     assert_eq!(value(&out, "e"), [0.0]);
+}
+
+/// Boosting and importance written as in Language.md, with numbers that a hand can check: the mean 4, residuals ±3 whose
+/// leaves are halved, then ±1.5; for two classes one step of Newton, −1.5 / (6 · ¼ / 2) = −2, halved.
+#[test]
+fn boosting_and_importance_are_written_as_formulas() {
+    let out = run(&[
+        "let X = [1 5; 2 5; 3 5; 10 5; 11 5; 12 5]",
+        "let y = (1, 1, 1, 7, 7, 7)",
+        "let c = (1, 1, 1, 2, 2, 2)",
+        "let Z = [0 0; 6.4 0; 6.6 0]",
+        "G ≔ boost(X, y; trees = 2, learning_rate = 0.5, depth = 1)",
+        "ŷ ≔ predict(G, Z)",
+        "w ≔ importance(G, X)",
+        "H ≔ boost(X, c; loss = \"log_loss\", trees = 1, learning_rate = 0.5)",
+        "ĉ ≔ predict(H, Z)",
+        "p ≔ predict_proba(H, Z)",
+        "T ≔ tree(X, y)",
+        "v ≔ importance(T, X)",
+    ])
+    .unwrap();
+    assert_eq!(out.tensors["G"].shape, [7, 7]);
+    assert_eq!(
+        value(&out, "G"),
+        [
+            0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, //
+            1.0, 1.0, 6.5, 3.0, 4.0, 54.0, 0.0, //
+            1.0, 0.0, 0.0, 0.0, 0.0, -1.5, 0.0, //
+            1.0, 0.0, 0.0, 0.0, 0.0, 1.5, 0.0, //
+            2.0, 1.0, 6.5, 6.0, 7.0, 13.5, 0.0, //
+            2.0, 0.0, 0.0, 0.0, 0.0, -0.75, 0.0, //
+            2.0, 0.0, 0.0, 0.0, 0.0, 0.75, 0.0,
+        ]
+    );
+    assert_eq!(value(&out, "ŷ"), [1.75, 1.75, 6.25]);
+    assert_eq!(value(&out, "w"), [1.0, 0.0]);
+    assert_eq!(value(&out, "v"), [1.0, 0.0]);
+    assert_eq!(value(&out, "ĉ"), [1.0, 1.0, 2.0]);
+    assert_eq!(out.tensors["p"].shape, [3, 2]);
+    assert_eq!(out.tensors["w"].shape, [2]);
+    let near = 1.0 / (1.0 + (-1.0f64).exp());
+    let p = value(&out, "p");
+    for (a, b) in p.iter().zip([near, 1.0 - near, near, 1.0 - near, 1.0 - near, near]) {
+        assert!((a - b).abs() < 1e-15, "{p:?}");
+    }
 }
 
 #[test]
@@ -290,6 +426,31 @@ fn what_cannot_be_learnt_is_an_error() {
         ],
         "E014",
         "max_features is 2",
+    );
+    refused(
+        &[x, "let y = (1, 1, 1)", "G ≔ boost(X, y; loss = \"log_loss\")"],
+        "E014",
+        "two classes or more",
+    );
+    refused(
+        &[x, "let y = (1, 3, 3)", "G ≔ boost(X, y; loss = \"log_loss\")"],
+        "E014",
+        "the class 2 has no rows",
+    );
+    refused(
+        &[x, "let y = (1, 2, 3)", "G ≔ boost(X, y; learning_rate = 0)"],
+        "E014",
+        "the learning rate is 0",
+    );
+    refused(
+        &[x, "let y = (1, 2, 3)", "p ≔ predict_proba(boost(X, y), X)"],
+        "E014",
+        "no probabilities",
+    );
+    refused(
+        &[x, "let G = [0 0 0 0 0 0 2; 1 0 0 0 0 1 2]", "p ≔ predict(G, X)"],
+        "E014",
+        "the start is of the class 2",
     );
     refused(&[x, "let T = [1 1 0 1 1 0]", "p ≔ predict(T, X)"], "E014", "go round");
     refused(
