@@ -944,6 +944,14 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpRendering" parameterCode="colorScheme" parameterName="Color Scheme"
         defaultTextValue="category10"
         description="Default Vega/D3 categorical color palette scheme name."/>
+    <moqui.math.ParameterDef parameterDefId="VizPaletteSequential" parameterTypeEnumId="PtTextShort" groupEnumId="PgVizPalette" classEnumId="PcVizPalette"
+        purposeEnumId="PpRendering" parameterCode="sequentialScheme" parameterName="Sequential Color Scheme"
+        defaultTextValue="blues"
+        description="Vega scheme of a heat map whose values have one sign: one hue from the least to the largest."/>
+    <moqui.math.ParameterDef parameterDefId="VizPaletteDiverging" parameterTypeEnumId="PtTextShort" groupEnumId="PgVizPalette" classEnumId="PcVizPalette"
+        purposeEnumId="PpRendering" parameterCode="divergingScheme" parameterName="Diverging Color Scheme"
+        defaultTextValue="blueorange"
+        description="Vega scheme of a heat map whose values have both signs: two hues, the neutral one at 0."/>
     <moqui.math.ParameterDef parameterDefId="VizMarkStrokeWidth" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgVizMarks" classEnumId="PcVizMarks"
         purposeEnumId="PpRendering" parameterCode="strokeWidth" parameterName="Mark Stroke Width"
         defaultTextValue="2.0" minValue="0.1"

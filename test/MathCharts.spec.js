@@ -66,6 +66,40 @@ feature("a recorded run stores the points of its charts, beside the other output
     }
 })
 
+feature("heat-map: a recorded run draws a matrix and a field on a mesh, and stores three columns for each", {
+    when() {
+        login("john.doe")
+        const chart = (text, output, inputs) => {
+            const r = run({ text, persist: true, replace: true, outputs: [output], inputs })
+            const data = ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", r.mathModelRunId).list()
+            const tensors = data.filter(d => d.tensorId != null)
+                .map(d => ec.entity.find("moqui.math.Tensor").condition("tensorId", d.tensorId).one())
+            return { names: Object.keys(r.results).join(), spec: JSON.parse(JSON.stringify(r.results[output])),
+                stored: tensors.map(t => t.symbol + t.shape).join() }
+        }
+        return {
+            matrix: chart("definition DrawnTable : LinearAlgebra, Analysis\n  let A ∈ ℝ^{2×3}\n  B ≔ 2 · A\n" +
+                "model drawn_table ≔ DrawnTable solved by Direct\n", "chart:B", { A: [[1, 2, 3], [4, 5, 6]] }),
+            field: chart("definition DrawnField : PDEs, Analysis\n  let Ω = [0, 2] × [0, 1],  (x, y) ∈ Ω\n" +
+                "  let 𝓣 = triangles(Ω; cells = (2, 2))\n  let V = P₁(𝓣),  u ∈ V\n  ∫_Ω ∇u·∇v = 0   ∀ v ∈ V\n  u = x on ∂Ω\n" +
+                "model drawn_field ≔ DrawnField solved by Fem\n", "chart:u")
+        }
+    },
+    then({ matrix, field }) {
+        matrix.names == "chart:B"
+        matrix.stored == "chart:B[6,3]"
+        matrix.spec.mark.type == "rect"
+        matrix.spec.data.values[2].x == 3
+        matrix.spec.data.values[2].y == 1
+        matrix.spec.data.values[2].value == 6
+        matrix.spec.encoding.color.scale.scheme == "blues"
+        field.names == "chart:u"
+        field.stored == "chart:u[8,3]"
+        field.spec.data.values.length == 24
+        field.spec.height == 300
+    }
+})
+
 feature("a symbol that has no chart is an error at its line, and an undeclared one too", {
     when() {
         login("john.doe")

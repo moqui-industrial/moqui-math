@@ -341,6 +341,11 @@ pub fn solved_fields(view: &ModelView<'_>) -> Vec<String> {
     out
 }
 
+/// Whether a record is a field on the mesh of the model.
+pub fn is_field(view: &ModelView<'_>, record: &str) -> bool {
+    is_weak(view) && Links::of(view).fields.iter().any(|f| f.record == record)
+}
+
 /// Whether the fields change with the time: a derivative with respect to it is in the equations.
 pub fn in_time(view: &ModelView<'_>) -> bool {
     let derivative = |id: &String| {
@@ -372,6 +377,12 @@ impl Plan for FemPlan {
         let mut fem = Fem::new(&view, budget)?;
         let mut out = Outputs::default();
         out.messages.push(fem.solve()?);
+        let (meshes, outputs): (Vec<String>, Vec<String>) =
+            outputs.into_iter().partition(|o| o.starts_with(crate::MESH));
+        for name in meshes {
+            let pieces = fem.pieces(&name[crate::MESH.len()..])?;
+            out.tensors.insert(name, pieces);
+        }
         if !fem.samples.is_empty() {
             fem.over_time(&outputs, &mut out)?;
             return Ok(out);
@@ -1225,6 +1236,38 @@ impl<'v, 'a> Fem<'v, 'a> {
         }
         self.view.note_condition(first, factor.condition);
         Ok(factor)
+    }
+
+    /// The mesh of a field as its chart draws it (`crate::MESH`): a cell of degree 2 in the cells that its nodes make, so
+    /// that the value of each node is seen.
+    fn pieces(&self, name: &str) -> Result<TensorData, MathError> {
+        let link = self
+            .view
+            .symbol(name)
+            .and_then(|s| self.links.fields.iter().find(|f| f.record == s.record));
+        let link = link.ok_or_else(|| MathError::at("the space has no field in the model", &self.view.def_id))?;
+        let (d, nodes) = (self.mesh.dimension, &self.spaces[&link.space].nodes);
+        // the vertices of the cell, then the middles of its edges in the order of `mesh::edges`
+        let parts: &[&[usize]] = match (d, nodes.degree) {
+            (1, 1) => &[&[0, 1]],
+            (1, _) => &[&[0, 2], &[2, 1]],
+            (2, 1) => &[&[0, 1, 2]],
+            (2, _) => &[&[0, 3, 4], &[3, 1, 5], &[4, 5, 2], &[3, 5, 4]],
+            _ => &[&[0, 1, 2, 3]],
+        };
+        let mut data = Vec::with_capacity(self.mesh.count() * parts.len() * (d + 1) * (d + 1));
+        for c in 0..self.mesh.count() {
+            let cell = nodes.cell(c);
+            for n in parts.iter().flat_map(|p| p.iter()).map(|i| cell[*i]) {
+                data.push((n + 1) as f64);
+                data.extend_from_slice(&nodes.points[n * d..(n + 1) * d]);
+            }
+        }
+        Ok(TensorData {
+            shape: vec![data.len() / ((d + 1) * (d + 1)), d + 1, d + 1],
+            data,
+            imaginary: None,
+        })
     }
 
     /// The outputs of fields that change: `t`, and what is computed from it or from them with a first axis for the times.

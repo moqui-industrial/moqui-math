@@ -7,7 +7,7 @@ use crate::path_guard::resolve_under_root;
 use crate::results::Declared;
 use math_engines::model::ModelView;
 use math_engines::tensor::TensorData;
-use math_engines::viz::{self, Chart, Drawn};
+use math_engines::viz::{self, Chart};
 use math_engines::{Inputs, MathError, Outputs, RunBudget};
 use math_ir::MathIr;
 use math_lang::vocab::Vocabulary;
@@ -1011,7 +1011,7 @@ pub(crate) fn run(
             computed.push(name);
         }
     }
-    let curves: Vec<Chart> = charts.iter().filter(|c| matches!(c.drawn, Drawn::Curve { .. })).cloned().collect();
+    let curves: Vec<Chart> = charts.iter().filter(|c| c.is_function()).cloned().collect();
     // a run of curves only has nothing for the method's engine, whose settings are checked all the same
     let method_engine = engine;
     let (engine, in_worker) = match computed.is_empty() {

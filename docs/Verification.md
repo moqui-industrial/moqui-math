@@ -368,6 +368,19 @@ the gains by itself.
 | Classes outside 1 to K, a table that is not a tree, probabilities of numbers: `E014`; shapes: `M007`, `M024` | `trees.rs` `what_cannot_be_learnt_is_an_error`, `test/math/errors/learning.math` | PASS |
 | The table of a tree and of a forest stored by a run, read by another model | `MathTrees.spec.js` | PASS |
 
+## Heat maps and fields in the charts (21 December 2026)
+
+Each specification is checked against the published schema of Vega-Lite v5.23. None has been looked at in a viewer yet.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| A function of two variables over its intervals and over given points, the first variable across | `math-engines` `charts.rs` `a_function_of_two_variables_is_a_heat_map` | PASS |
+| A matrix as it is written, with the members of its sets; two hues around 0 for values of both signs | `charts.rs` `a_matrix_is_a_heat_map_as_it_is_written` | PASS |
+| A field over an interval, of degree 1 and 2, and in time within the limit of the cells | `charts.rs` `a_field_over_an_interval`, `a_field_in_time_is_drawn_over_time_and_place` | PASS |
+| A field over the plane: the triangles cover the domain, in its proportions, with the exact values of a linear field; the last instant | `charts.rs` `a_field_of_the_plane_is_its_triangles` | PASS |
+| What has no chart says why | `charts.rs` `what_is_not_drawn_says_why` | PASS |
+| The specification of a run and the three columns stored | `MathCharts.spec.js` | PASS |
+
 ## Filters (21 December 2026)
 
 The oracle is scipy 1.18.1 (`test/fixtures/filters/filters.py`): `butter`, `cheby1`, `firwin`, `sosfilt`, `sosfiltfilt`, `lfilter`, `filtfilt`, `freqz`.

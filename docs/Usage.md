@@ -106,9 +106,19 @@ depends on the symbol:
 | A function whose variable is given as a list in the `inputs` | A line through those points, in their order |
 | A state of a system `ẋ = …` | A line over the samples of `t` |
 | A vector, given, computed or found by a solver | A point for each element, in order, named by the members of its set, or numbered from 1 |
+| A function with two variables that have no value, `f(x, y) ≔ …` | A heat map over 81 × 81 points of their intervals, the first variable across; a list in the `inputs` gives the points of a variable, taken in growing order |
+| A matrix, given, computed or found by a solver | A heat map as the matrix is written, the first row at the top, with the members of its sets, or numbers from 1 |
+| A field on a mesh of an interval, `u ∈ P₁(𝓣)` | A line through its nodes |
+| The same field in time, `∂u/∂t` | A heat map, the time across and the interval up |
+| A field on a mesh of a domain of the plane | The triangles of the mesh, each with the colour of the mean of its corners, in the true proportions of the domain; in time, at the last instant, which the subtitle says |
 
-Anything else is an error that says why: a scalar, a matrix, a function of two variables without a value, a variable
-whose interval is not finite (give its points in the `inputs`), more than 10,000 points.
+Anything else is an error that says why: a scalar, an array of three axes or more, a function of three variables without a
+value, a variable whose interval is not finite (give its points in the `inputs`), a field in a solid, more than 10,000 points or cells.
+
+- The colours of a heat map are one hue from the least value to the largest; where the values have both signs they are two hues with the
+  neutral one at 0, equally far from it on both sides.
+- A cell of degree 2 is drawn as the smaller ones that its nodes make: two intervals, four triangles. A field of vectors is drawn by its length.
+- A field in time over an interval with more than 10,000 values is drawn at fewer instants, at equal steps and with the last one.
 
 - A function is computed point by point by the reference executor, whatever the model's method: it may not read the unknowns
   of a solver. Each chart has its own points. The other outputs of the run are computed as always, and a list given to the
@@ -117,5 +127,6 @@ whose interval is not finite (give its points in the `inputs`), more than 10,000
   `t (s)`. The symbol of a definition `≔` declares no unit, so its axis has none. The values are in the model's units.
 - A value that is not a finite number (`1/x` at 0) is `null`, which leaves a gap.
 - Size, background, grid, ticks and marks are the `Viz…` defaults of the seed (`data/MathData.xml`).
-- A recorded run stores what was drawn, as the result `chart:NAME`: a table of two columns, abscissa and value, without the
-  values that are not finite numbers. The specification is not stored.
+- A recorded run stores what was drawn, as the result `chart:NAME`: a table of two columns, abscissa and value, or of three for a
+  heat map, the place of each cell across and up (the column and the row of a matrix, the middle of a triangle) and its value,
+  without the values that are not finite numbers. The specification is not stored.

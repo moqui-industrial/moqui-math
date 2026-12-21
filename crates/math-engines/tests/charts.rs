@@ -4,7 +4,7 @@ mod common;
 use common::{corpus, ir_of};
 use math_engines::model::ModelView;
 use math_engines::tensor::TensorData;
-use math_engines::viz::{Chart, CurvePlan, Drawn, table};
+use math_engines::viz::{Cell, Chart, CurvePlan, Points, table};
 use math_engines::{Inputs, MathError, Plan, PlanRequest, ProviderRegistry, RunBudget};
 use math_lang::vocab::Vocabulary;
 use math_lang::vocab::seed::SeedVocabulary;
@@ -49,13 +49,30 @@ fn schema() -> jsonschema::Validator {
 
 type Given<'a> = &'a [(&'a str, Vec<f64>)];
 
+/// `chart` with each input of six numbers as a matrix 2 × 3.
+fn shaped(src: &str, name: &str, given: Given<'_>) -> Result<(Chart, Points, Value), MathError> {
+    charted(src, "MmsmReference", name, given, |n| {
+        if n == 6 { vec![2, 3] } else { vec![n] }
+    })
+}
+
+fn chart(src: &str, engine: &str, name: &str, given: Given<'_>) -> Result<(Chart, Points, Value), MathError> {
+    charted(src, engine, name, given, |n| vec![n])
+}
+
 /// The chart of a symbol with its points and its specification, as `run#MathModel` makes them.
-fn chart(src: &str, engine: &str, name: &str, given: Given<'_>) -> Result<(Chart, Vec<(f64, f64)>, Value), MathError> {
+fn charted(
+    src: &str,
+    engine: &str,
+    name: &str,
+    given: Given<'_>,
+    shape: fn(usize) -> Vec<usize>,
+) -> Result<(Chart, Points, Value), MathError> {
     let ir = ir_of(src);
     let seed = SeedVocabulary::load_from_component_dir(&component()).expect("seed vocabulary");
     let mut inputs = Inputs::default();
     for (n, data) in given {
-        let t = TensorData::new(vec![data.len()], data.clone()).unwrap();
+        let t = TensorData::new(shape(data.len()), data.clone()).unwrap();
         inputs.tensors.insert(n.to_string(), t);
     }
     let mut view = ModelView::new(&ir, None)?;
@@ -68,14 +85,14 @@ fn chart(src: &str, engine: &str, name: &str, given: Given<'_>) -> Result<(Chart
         ..Default::default()
     };
     let budget = RunBudget::new(60, 1 << 30);
-    let out = match chart.drawn {
-        Drawn::Curve { .. } => CurvePlan {
+    let out = match chart.is_function() {
+        true => CurvePlan {
             ir: ir.clone(),
             request,
             charts: vec![chart.clone()],
         }
         .execute(&inputs, &budget)?,
-        _ => ProviderRegistry::with_builtin_pure_rust()
+        false => ProviderRegistry::with_builtin_pure_rust()
             .get(engine)
             .expect("engine")
             .compile(&ir, &request)?
@@ -90,6 +107,20 @@ fn chart(src: &str, engine: &str, name: &str, given: Given<'_>) -> Result<(Chart
     let problems: Vec<String> = schema.iter_errors(&spec).map(|e| e.to_string()).collect();
     assert!(problems.is_empty(), "{name}: {problems:?}");
     Ok((chart, points, spec))
+}
+
+fn line(points: &Points) -> &[(f64, f64)] {
+    match points {
+        Points::Line(p) => p,
+        _ => panic!("a line: {points:?}"),
+    }
+}
+
+fn cells(points: &Points) -> &[Cell] {
+    match points {
+        Points::Cells { cells, .. } => cells,
+        _ => panic!("cells: {points:?}"),
+    }
 }
 
 fn refused(body: &str, name: &str, given: Given<'_>) -> String {
@@ -146,8 +177,8 @@ fn a_function_over_given_points_in_their_order() {
     let src = "definition D \"charts\" : LinearAlgebra, Analysis\n  let x, s ∈ ℝ\n  let a ∈ ℝ\n  g(s) ≔ a s²\n  f(x) ≔ g(x) + ∫_0^x s ds + 1/x\nmodel m ≔ D solved by Direct\n  where a = 2\n";
     let (c, points, spec) = chart(src, "MmsmReference", "f", &[("x", vec![2.0, 0.0, 1.0])]).unwrap();
     // 2 x² + x²/2 + 1/x
-    assert_eq!(points[0], (2.0, 10.5));
-    assert_eq!(points[2], (1.0, 3.5));
+    assert_eq!(line(&points)[0], (2.0, 10.5));
+    assert_eq!(line(&points)[2], (1.0, 3.5));
     assert!(spec["data"]["values"][1]["y"].is_null());
     assert_eq!(
         (c.x.name.as_str(), spec["encoding"]["x"]["title"].as_str()),
@@ -162,8 +193,8 @@ fn a_function_over_given_points_in_their_order() {
 fn a_state_over_the_samples_of_t() {
     let src = "definition D \"Decay\" : ODEs, Analysis\n  let t ∈ [0, 2] s\n  let y ∈ ℝ\n  ẏ = −y\nmodel m ≔ D solved by OdeRungeKutta\n  starting from y = 1\n";
     let (_, points, spec) = chart(src, "MmsmDiffsol", "y", &[]).unwrap();
-    assert_eq!(points.len(), 101);
-    assert!(points.iter().all(|(t, y)| (y - (-t).exp()).abs() < 1e-6));
+    assert_eq!(line(&points).len(), 101);
+    assert!(line(&points).iter().all(|(t, y)| (y - (-t).exp()).abs() < 1e-6));
     assert_eq!(spec["encoding"]["x"]["title"], "t (s)");
     assert_eq!(spec["mark"]["type"], "line");
 }
@@ -195,15 +226,171 @@ fn the_elements_of_a_vector_by_the_names_of_its_set() {
 
 #[test]
 fn what_is_not_drawn_says_why() {
-    let body = "  let x, y ∈ ℝ,  s ∈ [0, 1],  k ∈ ℝ\n  let M ∈ ℝ^{2×2}\n  g(x, y) ≔ x + y\n  f(x) ≔ x²\n  h(s) ≔ (s, 2 · s)\n  q(s) ≔ 1\n  N ≔ 2 M";
-    assert!(refused(body, "g", &[]).contains("`x`, `y` have no value"));
+    let body = "  let x, y ∈ ℝ,  s ∈ [0, 1],  k ∈ ℝ\n  let M ∈ ℝ^{2×2×2}\n  g(x, y) ≔ x + y\n  p(x, y, s) ≔ x + y + s\n  f(x) ≔ x²\n  h(s) ≔ (s, 2 · s)\n  q(s) ≔ 1\n  N ≔ 2 M";
+    assert!(refused(body, "p", &[]).contains("have no value, two variables at most"));
+    assert!(refused(body, "g", &[]).contains("the interval of `x` is not finite"));
     assert!(refused(body, "f", &[]).contains("the interval of `x` is not finite"));
     assert!(refused(body, "h", &[]).contains("of shape [2]"));
     assert!(refused(body, "q", &[]).contains("every variable has a value"));
     assert!(refused(body, "k", &[]).contains("no chart of `k`"));
     assert!(refused(body, "M", &[]).contains("no chart of `M`"));
-    assert!(refused(body, "N", &[("M", vec![1.0; 4])]).contains("N"));
+    assert!(refused(body, "N", &[]).contains("N"));
     assert!(refused(body, "z", &[]).contains("not declared"));
     let many = vec![0.5; 10_001];
     assert!(refused(body, "f", &[("x", many)]).contains("10001 points, at most 10000"));
+}
+
+#[test]
+fn a_function_of_two_variables_is_a_heat_map() {
+    let src = "definition D \"charts\" : LinearAlgebra, Analysis\n  let y ∈ [0, 1],  x ∈ [−2, 2]\n  let k ∈ ℝ\n  f(x, y) ≔ k x + y\nmodel m ≔ D solved by Direct\n  where k = 10\n";
+    let (c, points, spec) = chart(src, "MmsmReference", "f", &[]).unwrap();
+    let all = cells(&points);
+    // the first variable that the function takes goes across, not the first declared
+    assert_eq!((c.x.name.as_str(), c.y.name.as_str()), ("x", "y"));
+    assert_eq!(all.len(), 81 * 81);
+    assert!(all.iter().all(|c| (c.value - (10.0 * c.at.0 + c.at.1)).abs() < 1e-12));
+    let area: f64 = all
+        .iter()
+        .map(|c| (c.corners[1].0 - c.corners[0].0) * (c.corners[1].1 - c.corners[0].1))
+        .sum();
+    assert!((area - 4.0).abs() < 1e-12);
+    assert_eq!(spec["mark"]["type"], "rect");
+    // −20 to 21: as far from 0 on both sides
+    assert_eq!(
+        spec["encoding"]["color"]["scale"]["domain"],
+        serde_json::json!([-21.0, 21.0])
+    );
+    assert_eq!(spec["encoding"]["color"]["scale"]["scheme"], "blueorange");
+    // points given in any order: around 0, 1 and 3 up to half way
+    let (_, points, spec) = chart(
+        src,
+        "MmsmReference",
+        "f",
+        &[("x", vec![3.0, 0.0, 1.0]), ("y", vec![1.0])],
+    )
+    .unwrap();
+    let got: Vec<(f64, f64, f64)> = cells(&points)
+        .iter()
+        .map(|c| (c.corners[0].0, c.corners[1].0, c.value))
+        .collect();
+    assert_eq!(got, [(0.0, 0.5, 1.0), (0.5, 2.0, 11.0), (2.0, 3.0, 31.0)]);
+    assert_eq!(
+        spec["encoding"]["color"]["scale"],
+        serde_json::json!({ "scheme": "blues" })
+    );
+    assert_eq!(table(&points).shape, [3, 3]);
+}
+
+#[test]
+fn a_matrix_is_a_heat_map_as_it_is_written() {
+    let src = "definition D \"Costs\" : LinearAlgebra, Analysis\n  let I = {rome, turin},  J = {wood, iron, clay}\n  let c ∈ ℝ^{I×J}\n  let A ∈ ℝ^{2×3}\n  d ≔ 2 c\n  B ≔ 3 · A\nmodel m ≔ D solved by Direct\n";
+    let ir = ir_of(src);
+    assert!(ModelView::new(&ir, None).is_ok());
+    let given: Given<'_> = &[
+        ("c", vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
+        ("A", vec![-1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
+    ];
+    for (name, scale) in [("c", 1.0), ("d", 2.0)] {
+        let (_, points, spec) = shaped(src, name, given).unwrap();
+        let v = spec["data"]["values"].as_array().unwrap();
+        // the third element is that of the first row and the last column
+        assert_eq!(
+            v[2],
+            serde_json::json!({ "x": "clay", "y": "rome", "value": 3.0 * scale }),
+            "{name}"
+        );
+        assert_eq!(
+            v[3],
+            serde_json::json!({ "x": "wood", "y": "turin", "value": 4.0 * scale }),
+            "{name}"
+        );
+        assert_eq!(
+            (&spec["encoding"]["x"]["title"], &spec["encoding"]["y"]["title"]),
+            (&"J".into(), &"I".into())
+        );
+        assert!(spec["encoding"]["y"]["sort"].is_null());
+        assert_eq!(table(&points).data[6..9], [3.0, 1.0, 3.0 * scale]);
+    }
+    let (_, _, spec) = shaped(src, "B", given).unwrap();
+    assert_eq!(
+        spec["data"]["values"][5],
+        serde_json::json!({ "x": 3, "y": 2, "value": 18.0 })
+    );
+    assert_eq!(spec["encoding"]["x"]["type"], "ordinal");
+    assert_eq!(
+        spec["encoding"]["color"]["scale"]["domain"],
+        serde_json::json!([-18.0, 18.0])
+    );
+}
+
+/// A form whose solution is known by hand, over the mesh and the space of `body`.
+fn field(body: &str) -> (Chart, Points, Value) {
+    let src = format!("definition D \"A field\" : PDEs, Analysis\n{body}\nmodel m ≔ D solved by Fem\n");
+    chart(&src, "MmsmFem", "u", &[]).unwrap()
+}
+
+#[test]
+fn a_field_over_an_interval() {
+    // −u″ = 2 with u = 0 at both ends: u = x (1 − x), exact at the nodes
+    for (space, count) in [("P₁", 5), ("P₂", 9)] {
+        let (_, points, spec) = field(&format!(
+            "  let Ω = [0, 1],  x ∈ Ω\n  let 𝓣 = segments(Ω; cells = 4)\n  let V = {space}(𝓣),  u ∈ V\n  ∫_Ω ∇u·∇v = ∫_Ω 2 v   ∀ v ∈ V\n  u = 0 on ∂Ω"
+        ));
+        let p = line(&points);
+        assert_eq!(p.len(), count, "{space}");
+        assert!(p.windows(2).all(|w| w[0].0 < w[1].0));
+        assert!(p.iter().all(|(x, u)| (u - x * (1.0 - x)).abs() < 1e-12), "{p:?}");
+        assert_eq!(
+            (&spec["mark"]["type"], &spec["encoding"]["x"]["title"]),
+            (&"line".into(), &"x".into())
+        );
+    }
+}
+
+#[test]
+fn a_field_in_time_is_drawn_over_time_and_place() {
+    // ∂u/∂t = 1 from u = 0, with nothing at the ends: u = t everywhere. 601 nodes at 21 instants are more than 10,000: one instant every two
+    let (_, points, spec) = field(
+        "  let t ∈ [0, 2] s\n  let Ω = [0, 3],  x ∈ Ω\n  let 𝓣 = segments(Ω; cells = 600)\n  let V = P₁(𝓣),  u ∈ V\n  ∫_Ω ∂u/∂t v = ∫_Ω v   ∀ v ∈ V\n  u = 0 at t = 0",
+    );
+    let all = cells(&points);
+    assert!(all.len() <= 10_000 && all.len() == 11 * 601, "{}", all.len());
+    assert!(all.iter().all(|c| (c.value - c.at.0).abs() < 1e-6));
+    assert_eq!(all.last().unwrap().at, (2.0, 3.0));
+    let area: f64 = all
+        .iter()
+        .map(|c| (c.corners[1].0 - c.corners[0].0) * (c.corners[1].1 - c.corners[0].1))
+        .sum();
+    assert!((area - 6.0).abs() < 1e-9);
+    assert_eq!(
+        (&spec["encoding"]["x"]["title"], &spec["encoding"]["y"]["title"]),
+        (&"t (s)".into(), &"x".into())
+    );
+}
+
+#[test]
+fn a_field_of_the_plane_is_its_triangles() {
+    // a field that is linear on the boundary, without a source, is linear inside: u = x + 2 y
+    for (space, count) in [("P₁", 16), ("P₂", 64)] {
+        let (_, points, spec) = field(&format!(
+            "  let Ω = [0, 4] × [0, 1],  (x, y) ∈ Ω\n  let 𝓣 = triangles(Ω; cells = (4, 2))\n  let V = {space}(𝓣),  u ∈ V\n  ∫_Ω ∇u·∇v = 0   ∀ v ∈ V\n  u = x + 2 y on ∂Ω"
+        ));
+        let all = cells(&points);
+        assert_eq!(all.len(), count, "{space}");
+        assert!(all.iter().all(|c| (c.value - (c.at.0 + 2.0 * c.at.1)).abs() < 1e-12));
+        let area = |c: &Cell| {
+            let [a, b, c] = c.corners[..] else { panic!("a triangle") };
+            ((b.0 - a.0) * (c.1 - a.1) - (c.0 - a.0) * (b.1 - a.1)).abs() / 2.0
+        };
+        assert!((all.iter().map(area).sum::<f64>() - 4.0).abs() < 1e-12);
+        // within 600 × 400, four times as wide as high
+        assert_eq!((&spec["width"], &spec["height"]), (&600.into(), &150.into()));
+        assert_eq!(spec["data"]["values"].as_array().unwrap().len(), 3 * count);
+    }
+    // in time: the last instant, with its time
+    let (_, points, spec) = field(
+        "  let t ∈ [0, 2] s\n  let Ω = [0, 1] × [0, 1]\n  let 𝓣 = triangles(Ω; cells = (2, 2))\n  let V = P₁(𝓣),  u ∈ V\n  ∫_Ω ∂u/∂t v = ∫_Ω v   ∀ v ∈ V\n  u = 0 at t = 0",
+    );
+    assert!(cells(&points).iter().all(|c| (c.value - 2.0).abs() < 1e-6));
+    assert_eq!(spec["title"]["subtitle"], "t = 2 s");
 }

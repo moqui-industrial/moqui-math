@@ -415,7 +415,7 @@ The measure is simple: which work can a data scientist do here, from the data to
 | Regression, principal components, learning on records (scikit-learn) | Formulas, 11.8 | Runs, with trees, forests and k-means. Missing: gradient boosting |
 | Neural networks, inference (PyTorch) | `MmsmLibTorch`, `MmsmOnnx` | Built, needs the worker |
 | Neural networks, training (PyTorch: autograd, SGD, Adam, AdamW, batches) | 8.14, `MmsmLibTorch` | Runs, needs the worker. On the CPU; losses of torch or any formula, dropout, schedules of the learning rate, the curve of the loss. Layers counted by a set are to do |
-| Charts (matplotlib) | `run#MathModel` ([Usage.md](Usage.md)) | Runs. Missing: heat maps, layers |
+| Charts (matplotlib) | `run#MathModel` ([Usage.md](Usage.md)) | Runs: lines, points, heat maps, fields on a mesh. Missing: layers |
 | An algorithm that nobody has provided | `MathModelDefContent`, ONNX, a provider in Rust | A function from an ONNX file runs. Another kind of function needs a developer |
 
 A row is done when real work goes through it, with its test against the Python library. What is missing comes in by the [extension rule](#11-when-the-architecture-earns-its-cost).

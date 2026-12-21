@@ -277,6 +277,10 @@ pub fn require_capabilities(view: &model::ModelView<'_>, provider: &dyn MathProv
     Ok(())
 }
 
+/// The prefix of the output that gives the mesh of a field to its chart: `mesh:u` has a row for each interval, triangle or
+/// tetrahedron, with the node of each corner, from 1, and its coordinates.
+pub const MESH: &str = "mesh:";
+
 /// The fields that a weak form finds (only the engine of finite elements runs one).
 pub fn weak_fields(view: &model::ModelView<'_>) -> Vec<String> {
     #[cfg(feature = "fem")]
