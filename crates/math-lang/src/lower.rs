@@ -2122,6 +2122,7 @@ impl<'a> Lowerer<'a> {
             DefineLhs::Multi(names) if matches!(expr, ExprAst::Call { callee, .. } if callee == "split") => {
                 self.define_split(names, expr, purpose)
             }
+            DefineLhs::Multi(names) if self.tested(expr) => self.define_test(names, expr, purpose),
             DefineLhs::Multi(names) => self.define_decomposition(names, expr),
             DefineLhs::Tucker { core, factors } => self.define_tucker(core, factors, expr),
         }
@@ -4250,8 +4251,21 @@ impl<'a> Lowerer<'a> {
         let mut unnamed: Vec<&CallArg> = data_args.iter().filter(|a| a.name.is_none()).collect();
         // `cdist(x, y; p = 2)`: its two operands in order, the second TotRight (2-bis e)
         let mut second_operand = None;
-        if two_operands(&ttype) && unnamed.len() == 2 {
+        if (two_operands(&ttype) || matches!(ttype.as_str(), "TtTTest" | "TtWilcoxon")) && unnamed.len() == 2 {
             second_operand = unnamed.pop();
+        }
+        // `anova(a, b, c)`: one TotSingle for each sample; one alone needs the group of its values
+        let mut samples: Vec<&CallArg> = Vec::new();
+        if OF_GROUPS.contains(&ttype.as_str()) {
+            let grouped = role_args.iter().any(|a| a.name.as_deref() == Some("groups") || matches!(&a.value, ExprAst::Ident { name, .. } if a.name.is_none() && name == "groups"));
+            if grouped != (unnamed.len() == 1) {
+                self.error(
+                    codes::SECOND_DATA_ARGUMENT,
+                    text!("`${operation}` takes two or more samples, `${operation}(a, b)`, or one with the group of each value, `${operation}(y; groups = g)`", operation = callee),
+                );
+                return (Val::lit(0.0), None);
+            }
+            samples = unnamed.drain(1..).collect();
         }
         // `interp(x, y, p)`, `integrate(x, y, a, b)`: the samples and what is asked of them, in order
         let mut sample_operands: Vec<(&'static str, &CallArg)> = Vec::new();
@@ -4302,6 +4316,7 @@ impl<'a> Lowerer<'a> {
             self.error(codes::SECOND_DATA_ARGUMENT, text!("`${operation}` takes two operands, as `${operation}(a, b)`", operation = callee));
         }
         args.extend(sample_operands.iter().map(|(role, a)| (*role, Arg::Expr(&a.value))));
+        args.extend(samples.iter().map(|a| ("TotSingle", Arg::Expr(&a.value))));
         // Sobel_x / Sobel_y: the direction is the operation's parameters
         if let Some(dir) = callee.strip_prefix("Sobel_") {
             let (dx, dy) = if dir == "x" { (1.0, 0.0) } else { (0.0, 1.0) };
@@ -4694,10 +4709,15 @@ impl<'a> Lowerer<'a> {
                 | "TtSampledIntegral"
                 | "TtSampledDerivative"
                 | "TtSampledSmooth"
-        ) {
+        ) && !HYPOTHESIS_TESTS.contains(&ttype)
+        {
             return None;
         }
         let values = |def: &str| -> Vec<f64> {
+            // how many samples a test has
+            if def == SAMPLES {
+                return vec![args.iter().filter(|(r, _)| *r == "TotSingle").count() as f64];
+            }
             args.iter()
                 .filter_map(|(r, a)| match a {
                     Arg::Param(d, v) if *r == "TotParameter" && d == def => Some(*v),
@@ -4727,6 +4747,8 @@ impl<'a> Lowerer<'a> {
                 "TotLowerLimit",
                 "TotUpperLimit",
                 "TotStart",
+                "TotGroups",
+                "TotExpected",
             ]
             .iter()
             .map(|r| (r.to_string(), role_shape(self, r)))
@@ -5187,6 +5209,51 @@ impl<'a> Lowerer<'a> {
             let name = self.subst(name);
             self.define_single(&name, &piece, None, purpose);
             start += size;
+        }
+    }
+
+    /// `expr` is a hypothesis test (Language.md 8.4).
+    fn tested(&self, expr: &ExprAst) -> bool {
+        matches!(expr, ExprAst::Call { callee, .. }
+            if self.vocab.transformation(callee).is_some_and(|t| HYPOTHESIS_TESTS.contains(&t.enum_id.as_str())))
+    }
+
+    /// `t p ≔ t_test(x, y)`: the vector of the test, computed once, and each name the element at its place
+    /// (Language.md 8.4).
+    fn define_test(&mut self, names: &[String], expr: &ExprAst, purpose: &str) {
+        let ExprAst::Call { callee, span, .. } = expr else { return };
+        let shape = self.shape_of(expr);
+        let [Dim::N(count)] = shape[..] else {
+            self.error(
+                codes::SECOND_DATA_ARGUMENT,
+                text!("`${operation}` gives one array: write it as `P ≔ ${operation}(…)`", operation = callee),
+            );
+            return;
+        };
+        if count >= 0 && names.len() as i64 > count || count < 0 {
+            self.error(
+                codes::SECOND_DATA_ARGUMENT,
+                text!("`${operation}` gives ${count} results, not ${names}", operation = callee, count, names = names.len()),
+            );
+            return;
+        }
+        let whole = names.join(" ");
+        let links = self.dm().links.len();
+        self.define_single(&whole, expr, None, purpose);
+        // the vector is a step of the calculation, as an operand is: the names are the results
+        self.dm().links.truncate(links);
+        for (k, name) in names.iter().enumerate() {
+            let element = ExprAst::Index {
+                target: Box::new(ExprAst::Ident { name: whole.clone(), span: *span }),
+                indices: vec![IndexSlice {
+                    start: ExprAst::Number { value: (k + 1) as f64, unit: None, span: *span },
+                    end: None,
+                    whole: false,
+                }],
+                span: *span,
+            };
+            let name = self.subst(name);
+            self.define_single(&name, &element, None, purpose);
         }
     }
 
@@ -6757,13 +6824,15 @@ impl<'a> Lowerer<'a> {
                         return out;
                     }
                     // an interpolation, samples, patches, distances: the operands in order or by name, as their rule reads them
-                    if SHAPED_BY_SAMPLING.contains(&info.enum_id.as_str()) {
+                    if SHAPED_BY_SAMPLING.contains(&info.enum_id.as_str()) || HYPOTHESIS_TESTS.contains(&info.enum_id.as_str()) {
                         let order = sample_roles(&info.enum_id, data_args.len()).map_or(&["TotSingle", "TotRight"][..], |r| r.0);
                         let of = |r: &str| {
                             let named = match r {
                                 "TotGrid" => role("grid"),
                                 "TotKernel" => role("weight"),
                                 "TotStart" => role("start"),
+                                "TotGroups" => role("groups"),
+                                "TotExpected" => role("expected"),
                                 _ => None,
                             };
                             let at = order.iter().position(|o| *o == r).and_then(|i| data_args.get(i)).map(|a| &a.value);
@@ -6779,6 +6848,7 @@ impl<'a> Lowerer<'a> {
                                 "FoldStride" => "stride",
                                 "FoldOutputSize" => "output_size",
                                 "KMeansClusters" => "k",
+                                SAMPLES => return vec![data_args.len() as f64],
                                 _ => return Vec::new(),
                             };
                             role_args
@@ -8582,7 +8652,96 @@ fn two_operands(ttype: &str) -> bool {
         ttype,
         "TtCdist" | "TtConvolution" | "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy"
             | "TtDecisionTree" | "TtRandomForest" | "TtTreePredict" | "TtTreeProbability"
+            | "TtMannWhitney" | "TtKolmogorovSmirnov" | "TtCorrelationTest"
     )
+}
+
+/// The hypothesis tests of Language.md 8.4.
+const HYPOTHESIS_TESTS: &[&str] = &[
+    "TtTTest",
+    "TtAnova",
+    "TtLevene",
+    "TtKruskalWallis",
+    "TtMannWhitney",
+    "TtWilcoxon",
+    "TtKolmogorovSmirnov",
+    "TtChiSquareTest",
+    "TtFisherExact",
+    "TtShapiroWilk",
+    "TtJarqueBera",
+    "TtNormalTest",
+    "TtCorrelationTest",
+    "TtTukey",
+    "TtPValueAdjust",
+];
+
+/// Those that take any number of samples, or one with the group of each value.
+const OF_GROUPS: &[&str] = &["TtAnova", "TtLevene", "TtKruskalWallis", "TtTukey"];
+
+/// What `test_rule` asks for the number of samples, which is no parameter.
+const SAMPLES: &str = "#samples";
+
+/// The result's shape of a hypothesis test (Language.md 8.4), or the code and message of what does not fit.
+fn test_rule(
+    callee: &str,
+    ttype: &str,
+    shape: &[Dim],
+    role: &dyn Fn(&str) -> Option<Vec<Dim>>,
+    values: &dyn Fn(&str) -> Vec<f64>,
+) -> Result<Vec<Dim>, (&'static str, Text)> {
+    let shown = |s: &[Dim]| format!("({})", s.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
+    let axes = |s: &[Dim], count: usize| match s.len() == count {
+        true => Ok(()),
+        false => Err((
+            codes::INVALID_INDEX,
+            text!("`${operation}` takes an operand of ${count} axes, not ${rank}", operation = callee, count, rank = s.len()),
+        )),
+    };
+    match (ttype, shape.len()) {
+        ("TtChiSquareTest", 2) | ("TtFisherExact", _) => {
+            axes(shape, 2)?;
+            let two = |d: &Dim| d.size() < 0 || d.size() == 2;
+            if ttype == "TtFisherExact" && !shape.iter().all(two) {
+                return Err((
+                    codes::INVALID_INDEX,
+                    text!("`${operation}` takes a 2 × 2 table of counts, not one of shape ${shape}", operation = callee, shape = shown(shape)),
+                ));
+            }
+        }
+        _ => axes(shape, 1)?,
+    }
+    for r in ["TotRight", "TotGroups", "TotExpected"] {
+        let Some(s) = role(r) else { continue };
+        axes(&s, 1)?;
+        // a value of each for each of the first, where they are pairs
+        let pairs = r != "TotRight" || matches!(ttype, "TtWilcoxon" | "TtCorrelationTest");
+        if pairs && (shape.len() != 1 || shape[0].size() >= 0 && s[0].size() >= 0 && shape[0].size() != s[0].size()) {
+            return Err((
+                codes::INVALID_INDEX,
+                text!(
+                    "`${operation}`: operands of shapes ${a} and ${b}, where each value of the first has one of the second",
+                    operation = callee,
+                    a = shown(shape),
+                    b = shown(&s)
+                ),
+            ));
+        }
+    }
+    let count = match ttype {
+        "TtTTest" => 5,
+        "TtAnova" | "TtLevene" => 4,
+        "TtKruskalWallis" | "TtChiSquareTest" => 3,
+        "TtPValueAdjust" => return Ok(shape.to_vec()),
+        "TtTukey" => {
+            let k = match values(SAMPLES).first() {
+                Some(k) if *k > 1.0 => *k as i64,
+                _ => -1,
+            };
+            return Ok(vec![Dim::N(k), Dim::N(k)]);
+        }
+        _ => 2,
+    };
+    Ok(vec![Dim::N(count)])
 }
 
 /// The result's shape of a loss (Language.md 8.4): a number, or with `each` one term for each element or example. What
@@ -8685,6 +8844,9 @@ fn sampling_rule(
     }
     if matches!(ttype, "TtDecisionTree" | "TtRandomForest" | "TtTreePredict" | "TtTreeProbability" | "TtKMeans") {
         return learning_rule(callee, ttype, shape, role, values);
+    }
+    if HYPOTHESIS_TESTS.contains(&ttype) {
+        return test_rule(callee, ttype, shape, role, values);
     }
     let least = match ttype {
         "TtInstanceNorm" | "TtUpsample" => 3,
@@ -9159,7 +9321,27 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     ("TtEmbeddingBag", "mode", &[("sum", "EbmSum"), ("mean", "EbmMean"), ("max", "EbmMax")]),
     ("TtDecisionTree", "criterion", TREE_CRITERIA),
     ("TtRandomForest", "criterion", TREE_CRITERIA),
+    ("TtTTest", "alternative", ALTERNATIVES),
+    ("TtMannWhitney", "alternative", ALTERNATIVES),
+    ("TtWilcoxon", "alternative", ALTERNATIVES),
+    ("TtKolmogorovSmirnov", "alternative", ALTERNATIVES),
+    ("TtFisherExact", "alternative", ALTERNATIVES),
+    ("TtCorrelationTest", "method", &[("pearson", "CmtPearson"), ("spearman", "CmtSpearman"), ("kendall", "CmtKendall")]),
+    (
+        "TtPValueAdjust",
+        "method",
+        &[
+            ("holm", "PamHolm"),
+            ("bonferroni", "PamBonferroni"),
+            ("hochberg", "PamHochberg"),
+            ("hommel", "PamHommel"),
+            ("fdr_bh", "PamFdrBh"),
+            ("fdr_by", "PamFdrBy"),
+        ],
+    ),
 ];
+
+const ALTERNATIVES: &[(&str, &str)] = &[("two-sided", "TaTwoSided"), ("less", "TaLess"), ("greater", "TaGreater")];
 
 const TREE_CRITERIA: &[(&str, &str)] = &[("gini", "TcGini"), ("entropy", "TcEntropy"), ("squared_error", "TcSquaredError")];
 

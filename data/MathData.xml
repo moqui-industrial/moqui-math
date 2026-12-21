@@ -370,6 +370,18 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtRandomForest" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="K-means parameters" enumId="PcKMeans" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtKMeans" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Parameters of the tests of means" enumId="PcMeanTest" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="t-test parameters" enumId="PcTTest" parentEnumId="PcMeanTest"
+        enumTypeId="ParameterClass" relatedEnumId="TtTTest" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Analysis of variance parameters" enumId="PcAnova" parentEnumId="PcMeanTest"
+        enumTypeId="ParameterClass" relatedEnumId="TtAnova" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Parameters of the tests with a correction for continuity" enumId="PcCorrectedTest" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Mann-Whitney test parameters" enumId="PcMannWhitney" parentEnumId="PcCorrectedTest"
+        enumTypeId="ParameterClass" relatedEnumId="TtMannWhitney" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Wilcoxon test parameters" enumId="PcWilcoxon" parentEnumId="PcCorrectedTest"
+        enumTypeId="ParameterClass" relatedEnumId="TtWilcoxon" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Chi-square test parameters" enumId="PcChiSquareTest" parentEnumId="PcCorrectedTest"
+        enumTypeId="ParameterClass" relatedEnumId="TtChiSquareTest" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Function space parameters" enumId="PcFunctionSpace" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtFunctionSpace" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Finite element engine defaults" enumId="PcEngineFem" parentEnumId="PcEngine"
@@ -847,6 +859,21 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="KMeansSeed" parameterTypeEnumId="PtNumberInteger" classEnumId="PcKMeans"
         purposeEnumId="PpMlHyperparameter" parameterCode="seed" parameterName="K-means Seed" defaultValue="0" minValue="0"
         description="Of the rows drawn as first centres. scikit-learn random_state."/>
+    <moqui.math.ParameterDef parameterDefId="TestEqualVar" parameterTypeEnumId="PtNumberInteger" classEnumId="PcMeanTest"
+        parameterCode="equal_var" parameterName="Equal Variances" defaultValue="1" minValue="0" maxValue="1"
+        description="1 when the samples are taken to have one variance, 0 for the test of Welch. scipy equal_var."/>
+    <moqui.math.ParameterDef parameterDefId="TTestMean" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTTest"
+        parameterCode="mean" parameterName="Mean of the Hypothesis" defaultValue="0"
+        description="Of the sample, or of the difference of the two. scipy popmean."/>
+    <moqui.math.ParameterDef parameterDefId="TTestPaired" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTTest"
+        parameterCode="paired" parameterName="Paired Samples" defaultValue="0" minValue="0" maxValue="1"
+        description="1 for the differences of the values in pairs. scipy ttest_rel."/>
+    <moqui.math.ParameterDef parameterDefId="TestLevel" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTTest"
+        parameterCode="level" parameterName="Confidence Level" defaultValue="0.95" minValue="0" maxValue="1"
+        description="Of the interval of the mean, or of the difference of the means."/>
+    <moqui.math.ParameterDef parameterDefId="TestCorrection" parameterTypeEnumId="PtNumberInteger" classEnumId="PcCorrectedTest"
+        parameterCode="correction" parameterName="Correction for Continuity" defaultValue="1" minValue="0" maxValue="1"
+        description="Of Yates for a 2 x 2 table, of half a rank where a test of ranks goes over to the normal distribution."/>
     <moqui.math.ParameterDef parameterDefId="FemDegree" parameterTypeEnumId="PtNumberInteger" classEnumId="PcFunctionSpace"
         purposeEnumId="PpSolverControl" parameterCode="degree" parameterName="Degree of a Function Space" minValue="1" maxValue="2"
         description="Of the polynomials on each cell: 1 for P₁, 2 for P₂."/>
@@ -1176,6 +1203,8 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Edges of the intervals of a histogram, increasing" enumId="TotEdges" enumCode="edges" optionValue="edges" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Parameter of a distribution, in its order" enumId="TotDistributionParameter" enumCode="distributionParameter" optionValue="distributionParameter" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Stream of random numbers: one for each array drawn from a seed" enumId="TotStream" enumCode="stream" optionValue="stream" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Group of each value of a sample, from 1 to the number of the groups" enumId="TotGroups" enumCode="groups" optionValue="groups" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Expected counts of a test" enumId="TotExpected" enumCode="expected" optionValue="expected" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="First centres of a clustering, one per row" enumId="TotStart" enumCode="start" optionValue="start" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Source: the elements written, added or reduced at positions (scatter, index_put)" enumId="TotSource" enumCode="src" optionValue="values" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Index set: the space indexed by a set of the model, whose vectorSpaceEnumId is the group of its members" enumId="MmdpIndexSet" enumTypeId="MathModelDataPurpose"/>
@@ -1394,6 +1423,37 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TcGini" enumCode="gini" enumTypeId="TreeCriterion" description="Gini index of the classes"/>
     <moqui.basic.Enumeration enumId="TcEntropy" enumCode="entropy" enumTypeId="TreeCriterion" description="Entropy of the classes"/>
     <moqui.basic.Enumeration enumId="TcSquaredError" enumCode="squared_error" enumTypeId="TreeCriterion" description="Squared distance of the numbers from their mean"/>
+    <!-- hypothesis tests (Language.md 8.4) -->
+    <moqui.basic.Enumeration enumId="TtTTest" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Test of Student or Welch on one mean or two: t, p, degrees of freedom, confidence interval"/>
+    <moqui.basic.Enumeration enumId="TtAnova" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Analysis of variance of the means of samples: F, p, degrees of freedom"/>
+    <moqui.basic.Enumeration enumId="TtLevene" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Test of Brown and Forsythe that variances are equal: F, p, degrees of freedom"/>
+    <moqui.basic.Enumeration enumId="TtKruskalWallis" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Test of Kruskal and Wallis on the ranks of samples: H, p, degrees of freedom"/>
+    <moqui.basic.Enumeration enumId="TtMannWhitney" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Test of Mann and Whitney on the ranks of two samples: U, p"/>
+    <moqui.basic.Enumeration enumId="TtWilcoxon" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Signed-rank test of Wilcoxon: W, p"/>
+    <moqui.basic.Enumeration enumId="TtKolmogorovSmirnov" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Test of Kolmogorov and Smirnov on two samples: D, p"/>
+    <moqui.basic.Enumeration enumId="TtChiSquareTest" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Chi-square test of a table of counts or of counts against expected ones: chi-square, p, degrees of freedom"/>
+    <moqui.basic.Enumeration enumId="TtFisherExact" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Exact test of Fisher on a 2 x 2 table of counts: odds ratio, p"/>
+    <moqui.basic.Enumeration enumId="TtShapiroWilk" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Test of Shapiro and Wilk that a sample is normal: W, p"/>
+    <moqui.basic.Enumeration enumId="TtJarqueBera" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Test of Jarque and Bera that a sample is normal: JB, p"/>
+    <moqui.basic.Enumeration enumId="TtNormalTest" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Test of D'Agostino and Pearson that a sample is normal: K-squared, p"/>
+    <moqui.basic.Enumeration enumId="TtCorrelationTest" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Correlation of two samples and the test that it is 0: r, p"/>
+    <moqui.basic.Enumeration enumId="TtTukey" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Test of Tukey on every pair of samples: the matrix of the p-values"/>
+    <moqui.basic.Enumeration enumId="TtPValueAdjust" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Correction of the p-values of many tests"/>
+    <moqui.basic.EnumerationType enumTypeId="TestAlternative" description="What a hypothesis test sets against its hypothesis"/>
+    <moqui.basic.Enumeration enumId="TaTwoSided" enumCode="two-sided" enumTypeId="TestAlternative" description="Different"/>
+    <moqui.basic.Enumeration enumId="TaLess" enumCode="less" enumTypeId="TestAlternative" description="Less"/>
+    <moqui.basic.Enumeration enumId="TaGreater" enumCode="greater" enumTypeId="TestAlternative" description="Greater"/>
+    <moqui.basic.EnumerationType enumTypeId="CorrelationMethod" description="Correlation of two samples"/>
+    <moqui.basic.Enumeration enumId="CmtPearson" enumCode="pearson" enumTypeId="CorrelationMethod" description="Of the values"/>
+    <moqui.basic.Enumeration enumId="CmtSpearman" enumCode="spearman" enumTypeId="CorrelationMethod" description="Of the ranks"/>
+    <moqui.basic.Enumeration enumId="CmtKendall" enumCode="kendall" enumTypeId="CorrelationMethod" description="Of the order of the pairs, tau-b"/>
+    <moqui.basic.EnumerationType enumTypeId="PValueMethod" description="Correction of the p-values of many tests"/>
+    <moqui.basic.Enumeration enumId="PamHolm" enumCode="holm" enumTypeId="PValueMethod" description="Holm"/>
+    <moqui.basic.Enumeration enumId="PamBonferroni" enumCode="bonferroni" enumTypeId="PValueMethod" description="Bonferroni"/>
+    <moqui.basic.Enumeration enumId="PamHochberg" enumCode="hochberg" enumTypeId="PValueMethod" description="Hochberg"/>
+    <moqui.basic.Enumeration enumId="PamHommel" enumCode="hommel" enumTypeId="PValueMethod" description="Hommel"/>
+    <moqui.basic.Enumeration enumId="PamFdrBh" enumCode="fdr_bh" enumTypeId="PValueMethod" description="False discovery rate, Benjamini and Hochberg"/>
+    <moqui.basic.Enumeration enumId="PamFdrBy" enumCode="fdr_by" enumTypeId="PValueMethod" description="False discovery rate, Benjamini and Yekutieli"/>
     <!-- Calculus on samples: abscissas (TotSingle) and values (TotRight), docs/SampledFunctions.md -->
     <moqui.basic.Enumeration enumId="TtSampledValue" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Curve through samples, or its derivative, at points"/>
     <moqui.basic.Enumeration enumId="TtSampledIntegral" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Integral of the curve through samples"/>

@@ -704,6 +704,45 @@ attributes, and comments, do not count).
     elements it reads, the counts of a `histogram` and its edges none.
   - The reference executor, faer, argmin and diffsol run them; the others refuse them (`E013`), also `mean` and `var`
     with weights.
+- **Hypothesis tests.** A test gives a vector: its statistic, its p-value p, then what else the table says, in that order. Names on the
+  left of `≔` take its elements from the first on, as many as are wanted: `t p ≔ t_test(x, y)`, `F p ν₁ ν₂ ≔ anova(a, b, c)`; one name
+  alone is the vector: `r ≔ t_test(x, y)` and `r[2]`. The samples `x ∈ ℝ^N`, `y ∈ ℝ^M` stand before `;`:
+
+  | Written | Record (operands, parameters) | Result | Hypothesis that p speaks of |
+  |---|---|---|---|
+  | `t_test(x; mean = m)` | `TtTTest` (`TotSingle` x; `TTestMean` 0, `TestLevel` 0.95) | t, p, ν, a, b | the mean of x is m; [a, b] is the confidence interval of the mean |
+  | `t_test(x, y; equal_var = 1, paired = 0, mean = m)` | `TtTTest` (`TotRight` y; `TestEqualVar` 1, `TTestPaired` 0) | t, p, ν, a, b | the difference of the means, x less y, is m; Welch with `equal_var = 0`; the differences xᵢ − yᵢ with `paired = 1` |
+  | `anova(x₁, x₂, …; equal_var = 1)` | `TtAnova` (one `TotSingle` per sample; `TestEqualVar` 1) | F, p, ν₁, ν₂ | the means are equal; Welch with `equal_var = 0` |
+  | `levene(x₁, x₂, …)` | `TtLevene` | F, p, ν₁, ν₂ | the variances are equal, by the distances from the median (Brown–Forsythe) |
+  | `kruskal(x₁, x₂, …)` | `TtKruskalWallis` | H, p, ν | the samples have one distribution, by the ranks |
+  | `mann_whitney(x, y)` | `TtMannWhitney` (`TestCorrection` 1) | U, p | P(X > Y) = P(X < Y); U counts the pairs with xᵢ > yⱼ, half for the equal ones |
+  | `wilcoxon(x)`, `wilcoxon(x, y)` | `TtWilcoxon` (`TestCorrection` 1) | W, p | x, or the differences xᵢ − yᵢ, are symmetric about 0; W is the sum of the ranks of those above 0; the zeros are left out |
+  | `ks_test(x, y)` | `TtKolmogorovSmirnov` | D, p | the samples have one distribution; D is the largest distance of their cumulative frequencies |
+  | `chi2_test(O; correction = 1)` | `TtChiSquareTest` (`TotSingle` O; `TestCorrection` 1) | χ², p, ν | rows and columns of the table of counts O are independent; Yates' correction, of 2 × 2 tables only |
+  | `chi2_test(o; expected = e)` | `TtChiSquareTest` (`TotExpected` e) | χ², p, ν | the counts of the vector o come from the expected ones e; all equal without `expected` |
+  | `fisher_exact(O)` | `TtFisherExact` | the odds ratio O₁₁ O₂₂ / (O₁₂ O₂₁), p | rows and columns of a 2 × 2 table are independent |
+  | `shapiro(x)`, `jarque_bera(x)`, `normal_test(x)` | `TtShapiroWilk`, `TtJarqueBera`, `TtNormalTest` | W, JB or K², p | x is drawn from a normal distribution; `normal_test` is D'Agostino and Pearson's |
+  | `corr_test(x, y; method = "pearson")` | `TtCorrelationTest` (`TotEnumValue` of `CorrelationMethod`) | r, p | the correlation is 0; `"spearman"` of the ranks, `"kendall"` τ_b |
+  | `tukey(x₁, x₂, …)` | `TtTukey` | the K × K matrix of p | the means of the samples i and j are equal, all the pairs together (Tukey–Kramer) |
+  | `p_adjust(p; method = "holm")` | `TtPValueAdjust` (`TotEnumValue` of `PValueMethod`) | the p of many tests, corrected: as many | — |
+
+  - **Samples in one column.** `anova`, `levene`, `kruskal` and `tukey` take several samples, or one vector with the group of each value:
+    `anova(y; groups = g)` (`TotGroups`), as a table of the database holds them. The groups are the whole numbers from 1 to K, each with its
+    values; another number is `E014`.
+  - `alternative` is `"two-sided"` when left out, `"less"` or `"greater"` (`TaTwoSided`, `TaLess`, `TaGreater` of `TestAlternative`), in `t_test`,
+    `mann_whitney`, `wilcoxon`, `ks_test` and `fisher_exact`: x is less, or greater, than y or than m; in `ks_test` the
+    cumulative frequency of x is. The interval of a one-sided `t_test` has an infinite end.
+  - `level` is the confidence of the interval of `t_test`, between 0 and 1.
+  - `method` of `p_adjust` is `"holm"` (the default), `"bonferroni"`, `"hochberg"`, `"hommel"`, `"fdr_bh"` or `"fdr_by"` (`PamHolm`, `PamBonferroni`,
+    `PamHochberg`, `PamHommel`, `PamFdrBh`, `PamFdrBy`).
+  - **Exact or not.** Without equal values, p of `mann_whitney` is counted over all the orders when N M ≤ 10 000, that of `wilcoxon` when at most 300
+    differences are not 0; else it is that of the normal distribution, with `correction` of half a rank. p of `ks_test` is exact when N M ≤ 10⁸, equal values
+    included. scipy goes over to the normal distribution sooner, and its `ks_2samp` does not see the equal values. p of `"kendall"` is that of the normal distribution always.
+  - The defaults are those of scipy: `equal_var = 1`, where R has Welch; but `correction = 1` in `wilcoxon`, as R.
+  - A sample too small, a count that is not a whole number from 0, a value that is not finite, samples `paired` of two lengths, expected counts with
+    another sum are `E014`; shapes that do not fit `M007`, more names than results `M024`. Where all values are equal a statistic can be 0/0: it is not a number, and so is p.
+  - Nothing here has a derivative: an unknown among the operands is `E013`.
+  - The reference executor and faer run them (feature `hypothesis`, the crate anofox-statistics); the others refuse them (`E013`).
 - **Probability** (M4). Functions of one operand, `TotSingle`, with a distribution:
 
   | Written | Record (operands, parameters) | Result |
@@ -1961,6 +2000,13 @@ operation not in the table is checked by its engine only.
 | `TtUnfold`, `TtFold`, `TtPdist` | `TotSingle` | `TotParameter` |
 | `TtEmbeddingBag` | `TotSingle`, `TotKernel` | `TotPerSampleWeights`, `TotEnumValue` |
 | `TtCdist` | `TotSingle`, `TotRight` | `TotParameter` |
+| `TtTTest`, `TtWilcoxon` | `TotSingle` | `TotRight`, `TotEnumValue`, `TotParameter` |
+| `TtMannWhitney` | `TotSingle`, `TotRight` | `TotEnumValue`, `TotParameter` |
+| `TtKolmogorovSmirnov`, `TtCorrelationTest` | `TotSingle`, `TotRight` | `TotEnumValue` |
+| `TtAnova`, `TtLevene`, `TtKruskalWallis`, `TtTukey` | `TotSingle` (one or more) | `TotGroups`; `TotParameter` of `TtAnova` |
+| `TtChiSquareTest` | `TotSingle` | `TotExpected`, `TotParameter` |
+| `TtFisherExact`, `TtPValueAdjust` | `TotSingle` | `TotEnumValue` |
+| `TtShapiroWilk`, `TtJarqueBera`, `TtNormalTest` | `TotSingle` | — |
 | `TtLossMse`, `TtLossL1`, `TtLossBceWithLogits` | `TotSingle`, `TotRight` | `TotEnumValue` |
 | `TtLossCrossEntropy` | `TotSingle`, `TotRight` | `TotWeights`, `TotEnumValue`, `TotParameter` |
 | `TtFunctionSpace` | `TotParameter` | — |

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Golden of hypothesis_tests.math, written by hand from Language.md 8.4 (Hypothesis tests); never regenerated from the translator. -->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="HypothesisTests" modelName="Two machines compared" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucAnalysis"/>
+    <moqui.math.Vector vectorId="HypothesisTests_x" symbol="x" dimension="3"/>
+    <moqui.math.Vector vectorId="HypothesisTests_y" symbol="y" dimension="3"/>
+    <!-- the test once, a vector of five results that is a step and not a result of the model -->
+    <moqui.math.Vector vectorId="HypothesisTests_t_p" symbol="t p" dimension="5"/>
+    <moqui.math.Transformation transformationId="HypothesisTests_t_p" symbol="t p" transformationTypeEnumId="TtTTest" resultVectorId="HypothesisTests_t_p"/>
+    <moqui.math.TransformationOperand transformationId="HypothesisTests_t_p" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="HypothesisTests_x"/>
+    <moqui.math.TransformationOperand transformationId="HypothesisTests_t_p" operandIndex="1" operandTypeEnumId="TotRightVector" operandVectorId="HypothesisTests_y"/>
+    <moqui.math.Parameter parameterId="HypothesisTests_t_p_Op_2" parameterDefId="TestEqualVar" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="HypothesisTests_t_p" operandIndex="2" operandTypeEnumId="TotParameter" operandParameterId="HypothesisTests_t_p_Op_2"/>
+    <moqui.math.TransformationOperand transformationId="HypothesisTests_t_p" operandIndex="3" operandTypeEnumId="TotEnumValue" operandEnumId="TaLess"/>
+    <!-- each name the element at its place -->
+    <moqui.math.ParameterDef parameterDefId="HypothesisTests_t" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="t" parameterName="t"/>
+    <moqui.math.Parameter parameterId="HypothesisTests_t" parameterDefId="HypothesisTests_t" parameterAlias="t"/>
+    <moqui.math.Transformation transformationId="HypothesisTests_t" symbol="t" transformationTypeEnumId="TtTensorElement" resultParameterId="HypothesisTests_t"/>
+    <moqui.math.TransformationOperand transformationId="HypothesisTests_t" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="HypothesisTests_t_p"/>
+    <moqui.math.Parameter parameterId="HypothesisTests_t_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="HypothesisTests_t" operandIndex="1" operandTypeEnumId="TotIndex" operandParameterId="HypothesisTests_t_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="HypothesisTests_p" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="p" parameterName="p"/>
+    <moqui.math.Parameter parameterId="HypothesisTests_p" parameterDefId="HypothesisTests_p" parameterAlias="p"/>
+    <moqui.math.Transformation transformationId="HypothesisTests_p" symbol="p" transformationTypeEnumId="TtTensorElement" resultParameterId="HypothesisTests_p"/>
+    <moqui.math.TransformationOperand transformationId="HypothesisTests_p" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="HypothesisTests_t_p"/>
+    <moqui.math.Parameter parameterId="HypothesisTests_p_Op_1" parameterDefId="PdGenericDecimal" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="HypothesisTests_p" operandIndex="1" operandTypeEnumId="TotIndex" operandParameterId="HypothesisTests_p_Op_1"/>
+    <moqui.math.Vector vectorId="HypothesisTests_F" symbol="F" dimension="4"/>
+    <moqui.math.Transformation transformationId="HypothesisTests_F" symbol="F" transformationTypeEnumId="TtAnova" resultVectorId="HypothesisTests_F"/>
+    <moqui.math.TransformationOperand transformationId="HypothesisTests_F" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="HypothesisTests_x"/>
+    <moqui.math.TransformationOperand transformationId="HypothesisTests_F" operandIndex="1" operandTypeEnumId="TotSingle" operandVectorId="HypothesisTests_y"/>
+    <moqui.math.MathModelData mathModelDataId="HypothesisTests_DefData_1" mathModelDefId="HypothesisTests" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="HypothesisTests_x"/>
+    <moqui.math.MathModelData mathModelDataId="HypothesisTests_DefData_2" mathModelDefId="HypothesisTests" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelInputs" vectorId="HypothesisTests_y"/>
+    <moqui.math.MathModelData mathModelDataId="HypothesisTests_DefData_3" mathModelDefId="HypothesisTests" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="HypothesisTests_t"/>
+    <moqui.math.MathModelData mathModelDataId="HypothesisTests_DefData_4" mathModelDefId="HypothesisTests" sequenceNum="4" dataTypeEnumId="MmdtTransformation" transformationId="HypothesisTests_p"/>
+    <moqui.math.MathModelData mathModelDataId="HypothesisTests_DefData_5" mathModelDefId="HypothesisTests" sequenceNum="5" dataTypeEnumId="MmdtTransformation" transformationId="HypothesisTests_F"/>
+    <moqui.math.MathModelData mathModelDataId="HypothesisTests_DefData_6" mathModelDefId="HypothesisTests" sequenceNum="6" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="HypothesisTests_F"/>
+    <moqui.math.MathModelData mathModelDataId="HypothesisTests_DefData_7" mathModelDefId="HypothesisTests" sequenceNum="7" dataTypeEnumId="MmdtParameter" parameterId="HypothesisTests_t"/>
+    <moqui.math.MathModelData mathModelDataId="HypothesisTests_DefData_8" mathModelDefId="HypothesisTests" sequenceNum="8" dataTypeEnumId="MmdtParameter" parameterId="HypothesisTests_p"/>
+    <moqui.math.MathModel mathModelId="hypothesis_tests" mathModelDefId="HypothesisTests"/>
+    <moqui.math.Vector vectorId="hypothesis_tests_x" dimension="3" parentVectorId="HypothesisTests_x"/>
+    <moqui.math.VectorComponent vectorComponentId="hypothesis_tests_x_0" vectorId="hypothesis_tests_x" dimensionIndex="0" componentTypeEnumId="VctCanonical" realValue="1"/>
+    <moqui.math.VectorComponent vectorComponentId="hypothesis_tests_x_1" vectorId="hypothesis_tests_x" dimensionIndex="1" componentTypeEnumId="VctCanonical" realValue="2"/>
+    <moqui.math.VectorComponent vectorComponentId="hypothesis_tests_x_2" vectorId="hypothesis_tests_x" dimensionIndex="2" componentTypeEnumId="VctCanonical" realValue="3"/>
+    <moqui.math.Vector vectorId="hypothesis_tests_y" dimension="3" parentVectorId="HypothesisTests_y"/>
+    <moqui.math.VectorComponent vectorComponentId="hypothesis_tests_y_0" vectorId="hypothesis_tests_y" dimensionIndex="0" componentTypeEnumId="VctCanonical" realValue="3"/>
+    <moqui.math.VectorComponent vectorComponentId="hypothesis_tests_y_1" vectorId="hypothesis_tests_y" dimensionIndex="1" componentTypeEnumId="VctCanonical" realValue="4"/>
+    <moqui.math.VectorComponent vectorComponentId="hypothesis_tests_y_2" vectorId="hypothesis_tests_y" dimensionIndex="2" componentTypeEnumId="VctCanonical" realValue="5"/>
+    <moqui.math.MathModelData mathModelDataId="hypothesis_tests_Data_1" mathModelId="hypothesis_tests" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="hypothesis_tests_x"/>
+    <moqui.math.MathModelData mathModelDataId="hypothesis_tests_Data_2" mathModelId="hypothesis_tests" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelParams" vectorId="hypothesis_tests_y"/>
+</entity-facade-xml>

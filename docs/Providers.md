@@ -157,7 +157,19 @@ linfa 0.9 (MIT or Apache-2.0) moves the centres; both are Rust only. Compared wi
 - linfa counts the old centre among the rows of its cluster, and goes to the same end as Lloyd in other steps; the means of the clusters are taken
   at the end. The centres are those of scikit-learn within 1e-12.
 
+**Hypothesis tests** (`hypothesis.rs`, cargo feature `hypothesis`, Language.md 8.4). anofox-statistics 0.10 (MIT, Rust only), which is
+checked against R, computes the statistics and the p-values. Compared with scipy 1.18.1 (`tests/hypothesis.rs`,
+`test/fixtures/hypothesis`): within 1e-9 of the value, also of a p-value of 1e-68; 1e-6 for `shapiro` and `tukey`.
+
+- Two places where the crate is not right are set right before it: the correction of Yates of a 2 × 2 table with counts nearer than half a
+  count to the expected ones goes past 0 there, where R and scipy stop; a sample with a width below 1e-10 is a constant for its tests of
+  normality, so they are given the sample between 0 and 1.
+- What it is given is checked here first, so that a wrong sample is `E014` with its reason.
+- It brings statrs 0.18 and nalgebra 0.33 beside the statrs 0.19 of the distributions: two versions in the server.
+
 Operations:
+`TtTTest`, `TtAnova`, `TtLevene`, `TtKruskalWallis`, `TtMannWhitney`, `TtWilcoxon`, `TtKolmogorovSmirnov`, `TtChiSquareTest`, `TtFisherExact`,
+`TtShapiroWilk`, `TtJarqueBera`, `TtNormalTest`, `TtCorrelationTest`, `TtTukey`, `TtPValueAdjust`,
 `TtDecisionTree`, `TtRandomForest`, `TtTreePredict`, `TtTreeProbability`, `TtKMeans`,
 `TtLossMse`, `TtLossL1`, `TtLossBceWithLogits`, `TtLossCrossEntropy`, `TtDropout`, 
 `TtTensorReal`, `TtTensorImag`, `TtTensorArg`, `TtTensorConj`, `TtMatrixAdjoint`,

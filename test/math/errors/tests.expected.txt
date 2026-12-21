@@ -1,0 +1,11 @@
+M007 3:3 `t_test` takes an operand of 1 axes, not 2
+M024 4:3 `mann_whitney` takes two operands, as `mann_whitney(a, b)`
+M007 5:3 `corr_test`: operands of shapes (6) and (5), where each value of the first has one of the second
+M024 6:3 `anova` takes two or more samples, `anova(a, b)`, or one with the group of each value, `anova(y; groups = g)`
+M007 7:3 `anova`: operands of shapes (6) and (5), where each value of the first has one of the second
+M007 8:3 `fisher_exact` takes a 2 × 2 table of counts, not one of shape (3, 2)
+M006 9:21 `alternative` of `ks_test` is "two-sided", "less" or "greater"
+M024 10:3 `ks_test` gives 2 results, not 3
+M024 11:3 `tukey` gives one array: write it as `P ≔ tukey(…)`
+M007 12:3 `chi2_test`: operands of shapes (6) and (5), where each value of the first has one of the second
+M024 13:20 `shapiro` takes one data argument before `;`: give the others by role after it, as `shapiro(x; y)`

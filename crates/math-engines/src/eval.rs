@@ -2010,6 +2010,37 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTreeProbability",
     #[cfg(feature = "learn")]
     "TtKMeans",
+    // hypothesis tests (Language.md 8.4)
+    #[cfg(feature = "hypothesis")]
+    "TtTTest",
+    #[cfg(feature = "hypothesis")]
+    "TtAnova",
+    #[cfg(feature = "hypothesis")]
+    "TtLevene",
+    #[cfg(feature = "hypothesis")]
+    "TtKruskalWallis",
+    #[cfg(feature = "hypothesis")]
+    "TtMannWhitney",
+    #[cfg(feature = "hypothesis")]
+    "TtWilcoxon",
+    #[cfg(feature = "hypothesis")]
+    "TtKolmogorovSmirnov",
+    #[cfg(feature = "hypothesis")]
+    "TtChiSquareTest",
+    #[cfg(feature = "hypothesis")]
+    "TtFisherExact",
+    #[cfg(feature = "hypothesis")]
+    "TtShapiroWilk",
+    #[cfg(feature = "hypothesis")]
+    "TtJarqueBera",
+    #[cfg(feature = "hypothesis")]
+    "TtNormalTest",
+    #[cfg(feature = "hypothesis")]
+    "TtCorrelationTest",
+    #[cfg(feature = "hypothesis")]
+    "TtTukey",
+    #[cfg(feature = "hypothesis")]
+    "TtPValueAdjust",
     "TtSampledValue",
     "TtSampledIntegral",
     "TtSampledDerivative",
@@ -2376,6 +2407,100 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             shape,
             data: data.into_iter().map(T::constant).collect(),
         })
+    }
+
+    /// The hypothesis tests (Language.md 8.4), on numbers: none of them has a derivative.
+    #[cfg(feature = "hypothesis")]
+    fn hypothesis(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+        use crate::hypothesis::{self as tests, How};
+        let coded = |code: &'static str, m: Text| {
+            MathError::coded(
+                code,
+                text!("Transformation ${id} (${operation}): ${problem}", id, operation = ttype, problem = @m),
+                id,
+            )
+        };
+        let bad = |m: Text| coded("E014", m);
+        let mut numbers = |role: &str| -> Result<Vec<(Vec<usize>, Vec<f64>)>, MathError> {
+            let mut out = Vec::new();
+            for o in ops.iter().filter(|o| o.role == role || o.role.starts_with(role) && role == "TotRight") {
+                let t = self.operand(o)?;
+                let data: Option<Vec<f64>> = t.data.iter().map(T::as_constant).collect();
+                let data = data.ok_or_else(|| {
+                    coded("E013", text!("an unknown among the operands of `${operation}`, which has no derivative", operation = ttype))
+                })?;
+                if let Some(v) = data.iter().find(|v| !v.is_finite()) {
+                    return Err(bad(text!("the value ${value} of a sample is not a finite number", value = v)));
+                }
+                out.push((t.shape, data));
+            }
+            Ok(out)
+        };
+        let first = numbers("TotSingle")?;
+        let second = numbers("TotRight")?.pop();
+        let groups = numbers("TotGroups")?.pop();
+        let expected = numbers("TotExpected")?.pop();
+        let Some((shape, data)) = first.first() else {
+            return Err(coded("E010", text!("the role ${role} is missing", role = "TotSingle")));
+        };
+        let table = ttype == "TtFisherExact" || ttype == "TtChiSquareTest" && shape.len() == 2;
+        let axes = if table { 2 } else { 1 };
+        for (shape, _) in first.iter().chain(&second).chain(&groups).chain(&expected) {
+            if shape.len() != axes {
+                return Err(bad(text!(
+                    "`${operation}` takes an operand of ${count} axes, not ${rank}",
+                    operation = ttype,
+                    count = axes,
+                    rank = shape.len()
+                )));
+            }
+        }
+        // a parameter that the test has, and its default
+        let set = |def: &str| self.param(ops, def).map(|v| v.or_else(|| self.view.default_of(def)));
+        let how = How {
+            alternative: tests::Alternative::TwoSided,
+            mean: set("TTestMean")?.unwrap_or(0.0),
+            level: set("TestLevel")?.unwrap_or(0.95),
+            equal_var: set("TestEqualVar")?.unwrap_or(1.0) != 0.0,
+            paired: set("TTestPaired")?.unwrap_or(0.0) != 0.0,
+            correction: set("TestCorrection")?.unwrap_or(1.0) != 0.0,
+        };
+        let choice = ops.iter().find(|o| o.role == "TotEnumValue").and_then(|o| match &o.operand {
+            Operand::Enum(e) => Some(e.as_str()),
+            _ => None,
+        });
+        let how = match (ttype, choice) {
+            ("TtCorrelationTest" | "TtPValueAdjust", _) | (_, None) => how,
+            (_, Some(e)) => How {
+                alternative: tests::alternative(e).ok_or_else(|| bad(text!("${value} is not an alternative of a test", value = e)))?,
+                ..how
+            },
+        };
+        let samples = || match &groups {
+            Some((_, g)) => tests::by_group(data, g),
+            None => Ok(first.iter().map(|(_, x)| x.clone()).collect()),
+        };
+        let y = second.as_ref().map(|(_, y)| y.as_slice());
+        let out = match ttype {
+            "TtAnova" | "TtLevene" | "TtKruskalWallis" => samples().and_then(|g| tests::of_groups(ttype, &g, &how)),
+            "TtTukey" => {
+                let groups = samples().map_err(bad)?;
+                let k = groups.len();
+                let data = tests::tukey(&groups).map_err(bad)?;
+                return Ok(Tens { shape: vec![k, k], data: data.into_iter().map(T::constant).collect() });
+            }
+            "TtChiSquareTest" if table => tests::independence(data, shape[0], shape[1], how.correction),
+            "TtChiSquareTest" => tests::fit(data, expected.as_ref().map(|(_, e)| e.as_slice())),
+            "TtFisherExact" => tests::fisher(data, shape[0], shape[1], &how),
+            "TtPValueAdjust" => tests::adjust(data, choice.unwrap_or("PamHolm")),
+            "TtCorrelationTest" => match y {
+                Some(y) => tests::correlation(data, y, choice.unwrap_or("CmtPearson")),
+                None => Err(text!("the test takes two samples")),
+            },
+            _ => tests::of_samples(ttype, data, y, &how),
+        }
+        .map_err(bad)?;
+        Ok(Tens { shape: vec![out.len()], data: out.into_iter().map(T::constant).collect() })
     }
 
     /// The calculus on samples (Language.md 8.4), by the kernel of the services (`sampled.rs`). Every operation is
@@ -4374,6 +4499,10 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             "TtDecisionTree" | "TtRandomForest" | "TtTreePredict" | "TtTreeProbability" | "TtKMeans" => {
                 self.learnt(id, &ttype, &ops)
             }
+            #[cfg(feature = "hypothesis")]
+            "TtTTest" | "TtAnova" | "TtLevene" | "TtKruskalWallis" | "TtMannWhitney" | "TtWilcoxon" | "TtKolmogorovSmirnov"
+            | "TtChiSquareTest" | "TtFisherExact" | "TtShapiroWilk" | "TtJarqueBera" | "TtNormalTest" | "TtCorrelationTest"
+            | "TtTukey" | "TtPValueAdjust" => self.hypothesis(id, &ttype, &ops),
             // the 1-based positions of the elements that are not 0, one row each
             "TtTensorNonzero" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;

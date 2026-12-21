@@ -1,0 +1,14 @@
+definition Tests : LinearAlgebra, Analysis
+  let x ∈ ℝ^6,  y ∈ ℝ^5,  X ∈ ℝ^{6×2},  g ∈ ℤ^5,  O ∈ ℤ^{3×2}
+  a ≔ t_test(X, y)
+  b ≔ mann_whitney(x)
+  c ≔ corr_test(x, y)
+  d ≔ anova(x)
+  e ≔ anova(x; groups = g)
+  f ≔ fisher_exact(O)
+  h ≔ ks_test(x, y; alternative = "more")
+  D p ν ≔ ks_test(x, y)
+  u v ≔ tukey(x, y)
+  q ≔ chi2_test(x; expected = y)
+  w s ≔ shapiro(x, y)
+model tests ≔ Tests

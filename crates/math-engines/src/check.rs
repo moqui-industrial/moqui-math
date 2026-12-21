@@ -26,6 +26,8 @@ const DISTRIBUTION_PARAMETER: Slot = &["TotDistributionParameter"];
 const STREAM: Slot = &["TotStream"];
 const RUNNING_MEAN: Slot = &["TotRunningMean"];
 const RUNNING_VAR: Slot = &["TotRunningVar"];
+const GROUPS: Slot = &["TotGroups"];
+const EXPECTED: Slot = &["TotExpected"];
 const START: Slot = &["TotStart"];
 const GRID: Slot = &["TotGrid"];
 const LOWER_LIMIT: Slot = &["TotLowerLimit"];
@@ -108,6 +110,16 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtDecisionTree" | "TtRandomForest" => (&[SINGLE, RIGHT, ENUM_VALUE], &[PARAMETER]),
         "TtTreePredict" | "TtTreeProbability" => (&[SINGLE, RIGHT], &[]),
         "TtKMeans" => (&[SINGLE], &[START, PARAMETER]),
+        // hypothesis tests (Language.md 8.4)
+        "TtTTest" => (&[SINGLE], &[RIGHT, ENUM_VALUE, PARAMETER]),
+        "TtWilcoxon" => (&[SINGLE], &[RIGHT, ENUM_VALUE, PARAMETER]),
+        "TtMannWhitney" => (&[SINGLE, RIGHT], &[ENUM_VALUE, PARAMETER]),
+        "TtKolmogorovSmirnov" | "TtCorrelationTest" => (&[SINGLE, RIGHT], &[ENUM_VALUE]),
+        "TtAnova" => (&[SINGLE], &[GROUPS, PARAMETER]),
+        "TtLevene" | "TtKruskalWallis" | "TtTukey" => (&[SINGLE], &[GROUPS]),
+        "TtChiSquareTest" => (&[SINGLE], &[EXPECTED, PARAMETER]),
+        "TtFisherExact" | "TtPValueAdjust" => (&[SINGLE], &[ENUM_VALUE]),
+        "TtShapiroWilk" | "TtJarqueBera" | "TtNormalTest" => (&[SINGLE], &[]),
         "TtSampledValue" => (&[SINGLE, RIGHT, GRID], &[ENUM_VALUE, PARAMETER]),
         "TtSampledIntegral" => (&[SINGLE, RIGHT], &[LOWER_LIMIT, UPPER_LIMIT, ENUM_VALUE]),
         "TtSampledDerivative" | "TtSampledSmooth" => (&[SINGLE, RIGHT], &[PARAMETER]),
@@ -374,7 +386,8 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
                 )));
             };
             // `max(a, b, …)`: one TotSingle per argument (Language.md 8.4)
-            let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat")
+            let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat"
+                | "TtAnova" | "TtLevene" | "TtKruskalWallis" | "TtTukey")
                 // one index for each axis, `A[i, j]`
                 || *slot == INDEX && matches!(ty, "TtTensorIndexPut" | "TtTensorElement")
                 || *slot == DISTRIBUTION_PARAMETER

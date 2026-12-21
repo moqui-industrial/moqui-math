@@ -368,6 +368,20 @@ the gains by itself.
 | Classes outside 1 to K, a table that is not a tree, probabilities of numbers: `E014`; shapes: `M007`, `M024` | `trees.rs` `what_cannot_be_learnt_is_an_error`, `test/math/errors/learning.math` | PASS |
 | The table of a tree and of a forest stored by a run, read by another model | `MathTrees.spec.js` | PASS |
 
+## Hypothesis tests (21 December 2026)
+
+The oracle is scipy 1.18.1 (`test/fixtures/hypothesis/hypothesis.py`); Holm, Hochberg and Hommel, which scipy does not have, are written there from their
+definitions.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| The fifteen tests with their alternatives, equal values, exact and normal p-values, p-values down to 1e-68 | `math-engines` `hypothesis.rs` `the_tests_are_those_of_scipy` | PASS, within 1e-9 of the value; 1e-6 for `shapiro` and `tukey` |
+| `t p ν ≔ t_test(x, y)` gives each name its result, checked by hand; the vector behind them is not a result of the model | `hypothesis.rs` `a_test_gives_its_results_a_name_each`, `test/math/hypothesis_tests.math` | PASS |
+| One column with the group of each value gives the same as the samples apart | `hypothesis.rs` `one_column_with_its_groups_is_the_samples` | PASS |
+| The correction of Yates never goes past 0; a sample of any unit has the same normality | `the_tests_are_those_of_scipy` (`chi2_even`), `the_unit_of_the_data_changes_no_test_of_shape` | PASS. The crate alone fails both |
+| Equal values, samples too small, wrong counts and groups: not a number, or `E014`; shapes `M007`, operands `M024` | `hypothesis.rs` `equal_values_are_no_panic`, `what_cannot_be_tested_is_an_error`, `test/math/errors/tests.math` | PASS |
+| Samples from the inputs of a run, with the groups of a column | `MathHypothesis.spec.js` | PASS |
+
 ## Weak forms on a mesh (21 December 2026)
 
 The oracle is scikit-fem 12.0.2 (`test/fixtures/fem/fem.py`) on the same irregular meshes, with coefficients that are polynomials, so that both

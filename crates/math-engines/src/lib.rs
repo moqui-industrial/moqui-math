@@ -28,6 +28,8 @@ pub mod model;
 pub mod ode_provider;
 #[cfg(feature = "fem")]
 pub mod outline;
+#[cfg(feature = "hypothesis")]
+pub mod hypothesis;
 #[cfg(feature = "learn")]
 pub mod learn;
 #[cfg(feature = "probability")]
@@ -307,6 +309,8 @@ pub fn default_outputs(view: &model::ModelView<'_>) -> Vec<String> {
                 || fields.contains(&s.name)
         })
         .filter(|s| !view.is_open_function(&s.name))
+        // `t p ≔ t_test(x, y)`: the vector behind the two names is not a result
+        .filter(|s| !(s.name.contains(' ') && s.name.split(' ').all(|n| view.symbol(n).is_some())))
         .map(|s| s.name.clone())
         .collect()
 }
