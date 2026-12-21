@@ -263,7 +263,11 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                 check_stmt(st, scope, file, vocab, diags);
             }
         }
-        StmtAst::Equation { relations, .. } => {
+        StmtAst::Equation { relations, quantifier, .. } => {
+            // the test functions of a weak form (Language.md 8.15)
+            for q in quantifier.iter().flat_map(|q| q.binders()) {
+                scope.symbols.insert(q.var.clone(), MathType::Unknown);
+            }
             for r in relations {
                 infer_expr(r, scope, file, vocab, diags);
             }
@@ -531,6 +535,11 @@ fn infer_expr(
             ..
         } => {
             let before = diags.len();
+            // `∫_Ω e` is a number, `{(x, y) ∈ ∂Ω : c}` a region (Language.md 8.15)
+            if callee == crate::forms::OVER || callee == crate::forms::PART {
+                infer_expr(&data_args[if callee == crate::forms::OVER { 0 } else { 2 }].value, scope, file, vocab, diags);
+                return if callee == crate::forms::OVER { MathType::Scalar { unit: None } } else { MathType::Unknown };
+            }
             let types: Vec<MathType> = data_args
                 .iter()
                 .map(|a| infer_expr(&a.value, scope, file, vocab, diags))

@@ -214,7 +214,8 @@ pub(crate) fn misfit(
     if let Some(problem) = own_value(stored, &c.input).filter(|_| !over_a_value) {
         return Some(problem);
     }
-    if !is_result(reads, &c.symbol) {
+    // a field of a weak form is a datum or an unknown by what the run gives: here it can be read, above it can be given
+    if !is_result(reads, &c.symbol) && !math_engines::weak_fields(reads).contains(&c.symbol) {
         return Some(text!("${symbol} is not a result of ${model}", symbol = &c.symbol, model = &reads.model_id));
     }
     let units = (unit(reads, &c.symbol), unit(reader, &c.input));

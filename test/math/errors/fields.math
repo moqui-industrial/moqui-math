@@ -1,0 +1,24 @@
+definition Records : PDEs, Analysis
+  let n ∈ ℕ
+  let Ω = [0, 1] × [0, 1],  (x, y) ∈ Ω
+  let 𝓣 = triangles(Ω; cells = (2, 2))
+  let 𝓢 = triangles(Ω; cells = (4, 4))
+  let V = P₁(𝓣),  u ∈ V
+  let W = P₂(𝓣)^2,  w ∈ W
+  let Λ = {(x, y) ∈ ∂Ω : x + 1}
+  let Γ = {(x, y) ∈ ∂Ω : x = 0}
+  ∫_Ω ∇u v = 0   ∀ v ∈ V
+  ∫_Ω w·v = 0   ∀ v ∈ W
+  w = 1 on Γ
+  w₃ = 0 on Γ
+  u = (1, 2) on Γ
+  c ≔ u(1, 2, 3)
+  d ≔ ∫_{Γ} ∇u·n
+
+definition Cells : PDEs, Analysis
+  let Ω = [0, 1] × [0, 1]
+  let 𝓣 = triangles(Ω; cells = (2, 2 m))
+
+definition Line : PDEs, Analysis
+  let Ω = [0, 1] × [0, 1]
+  let 𝓣 = segments(Ω; cells = 3)

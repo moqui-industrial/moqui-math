@@ -50,6 +50,7 @@
         <method-engine method="MmsmOdeBdf" engine="MmsmDiffsol"/>
         <method-engine method="MmsmOdeRungeKutta" engine="MmsmDiffsol"/>
         <method-engine method="MmsmOdeSdirk" engine="MmsmDiffsol"/>
+        <method-engine method="MmsmFem" engine="MmsmFem"/>
         <method-engine method="MmsmLibTorch" engine="MmsmLibTorch"/>
         <method-engine method="MmsmLibTorchTraining" engine="MmsmLibTorch"/>
         <method-engine method="MmsmOnnx" engine="MmsmOnnx"/>

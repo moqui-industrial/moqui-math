@@ -305,6 +305,14 @@ pub trait Elem: Clone + std::fmt::Debug {
         self.primal().map(of)
     }
 
+    /// The value where the algebra has one for each of many points (src/fem.rs), or the only one.
+    fn samples(&self) -> Option<Vec<f64>> {
+        self.as_constant().map(|v| vec![v])
+    }
+    fn of_samples(v: Vec<f64>) -> Self {
+        Self::constant(v[0])
+    }
+
     fn as_constant(&self) -> Option<f64>;
     fn add(&self, o: &Self) -> Result<Self, Text>;
     fn sub(&self, o: &Self) -> Result<Self, Text>;
@@ -413,7 +421,7 @@ pub trait Elem: Clone + std::fmt::Debug {
     }
 }
 
-fn func_f64(f: Func, x: f64) -> f64 {
+pub(crate) fn func_f64(f: Func, x: f64) -> f64 {
     match f {
         Func::Sqrt => x.sqrt(),
         Func::Exp => x.exp(),
@@ -2011,6 +2019,14 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
 /// The samples beyond the order in the window of `differentiate` (Language.md 8.4): of second order, at the ends too.
 const DERIVATIVE_EXTRA_SAMPLES: usize = 2;
 
+/// The mesh an engine lends to the walk (Language.md 8.15).
+pub trait OnMesh {
+    /// The value of an integral over a domain, of the nodes of a space or of the cells of the mesh.
+    fn whole(&self, id: &str) -> Result<TensorData, MathError>;
+    /// The values of the field of `id` at points, given by coordinate, and the number of its components.
+    fn at(&self, id: &str, points: &[Vec<f64>]) -> Result<(Vec<f64>, Option<usize>), MathError>;
+}
+
 /// The linear algebra an engine lends to the walk (Language.md 8.4). The error is a code (`E023`) or none for shapes
 /// that do not fit (`E014`), and its text.
 #[derive(Clone, Copy)]
@@ -2076,6 +2092,8 @@ pub struct Eval<'v, 'a, T: Elem> {
     pub linalg: Option<LinAlg>,
     /// Set by an engine that runs functions implemented by content (ONNX Runtime); without it they are `E013`.
     pub opaque: Option<Opaque<'v>>,
+    /// Set by the engine of finite elements; without it the operations on a mesh are `E013`.
+    pub mesh: Option<&'v dyn OnMesh>,
     /// The most bytes the tape of a backward derivation takes (`max-tensor-bytes`).
     pub max_bytes: usize,
     cache: HashMap<String, Tens<T>>,
@@ -2091,6 +2109,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             stop: None,
             linalg: None,
             opaque: None,
+            mesh: None,
             max_bytes: 1 << 28,
             dependents: HashMap::new(),
             cache: HashMap::new(),
@@ -2601,6 +2620,9 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         }
         match ttype.as_str() {
             "TtFunctionValue" => self.function_value(id, &need(single, "TotSingle")?, &ops),
+            "TtDomainIntegral" | "TtFieldValue" | "TtFieldGradient" | "TtBoundaryNormal" | "TtMeshNodes" | "TtMeshCells" => {
+                self.on_mesh(id, &ttype, &ops)
+            }
             "TtIntegral" => T::integral(self, id, &ops),
             "TtRangeSum" | "TtRangeProd" => self.range(id, &ttype, &ops),
             "TtMatrixDeterminant" | "TtMatrixTrace" => {
@@ -4846,6 +4868,50 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         }
     }
 
+    /// What is read on the mesh of a weak form (Language.md 8.15): `u(a, b)`, an integral over a domain, its nodes.
+    fn on_mesh(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+        let Some(mesh) = self.mesh else {
+            return Err(MathError::coded(
+                "E013",
+                text!("Transformation ${id} (${operation}): this engine has no mesh (MmsmFem does)", id, operation = ttype),
+                id,
+            ));
+        };
+        let arguments: Vec<&OperandRef> = ops.iter().filter(|o| o.role == "TotArgument").collect();
+        if arguments.is_empty() {
+            return Ok(Tens::from_f64(&mesh.whole(id)?));
+        }
+        let mut coordinates = Vec::new();
+        for a in arguments {
+            coordinates.push(self.operand(a)?);
+        }
+        let shape = coordinates.iter().map(|c| c.shape.clone()).max_by_key(Vec::len).unwrap_or_default();
+        let count = shape.iter().product::<usize>();
+        if coordinates.iter().any(|c| c.shape != shape && !c.shape.is_empty()) {
+            return Err(MathError::coded("E014", text!("Transformation ${id} (${operation}): the coordinates have different sizes", id, operation = ttype), id));
+        }
+        let mut samples = Vec::new();
+        for c in &coordinates {
+            let of: Option<Vec<Vec<f64>>> = c.data.iter().map(Elem::samples).collect();
+            samples.push(of.ok_or_else(|| {
+                MathError::coded("E013", text!("Transformation ${id} (${operation}): the point of a field is an expression of the unknowns", id, operation = ttype), id)
+            })?);
+        }
+        let of = |k: usize, i: usize| &samples[k][if samples[k].len() == 1 { 0 } else { i }];
+        let mut out: Vec<T> = Vec::new();
+        let mut components = None;
+        for i in 0..count {
+            let many = (0..samples.len()).map(|k| of(k, i).len()).max().unwrap_or(1);
+            let points: Vec<Vec<f64>> =
+                (0..samples.len()).map(|k| if of(k, i).len() == many { of(k, i).clone() } else { vec![of(k, i)[0]; many] }).collect();
+            let (values, c) = mesh.at(id, &points)?;
+            components = c;
+            let width = c.unwrap_or(1);
+            out.extend((0..width).map(|c| T::of_samples(values.iter().skip(c).step_by(width).copied().collect())));
+        }
+        Ok(Tens { shape: shape.into_iter().chain(components).collect(), data: out })
+    }
+
     /// The matrix whose elements at the pairs of `index` are `k`, for a system with the right side `b` (Language.md 8.10).
     fn over_pairs(&self, index: &OperandRef, k: &TensorData, b: &TensorData) -> Result<Sparse, NoMatrix> {
         let set = match &index.operand {
@@ -5086,7 +5152,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
 
     fn in_f64(&self, reads: &HashSet<String>, unknown: impl Fn() -> Text) -> Result<Eval<'v, 'a, f64>, MathError> {
         let mut numbers: Eval<'v, 'a, f64> = Eval::new(self.view);
-        (numbers.stop, numbers.linalg, numbers.max_bytes) = (self.stop.clone(), self.linalg, self.max_bytes);
+        (numbers.stop, numbers.linalg, numbers.max_bytes, numbers.mesh) = (self.stop.clone(), self.linalg, self.max_bytes, self.mesh);
         for (r, v) in self.overrides.iter().filter(|(r, _)| reads.contains(*r)) {
             let v = v.to_f64().ok_or_else(|| MathError::coded("E013", unknown(), r))?;
             numbers.overrides.insert(r.clone(), Tens::from_f64(&v));
@@ -5346,7 +5412,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             data: t.data.iter().map(f).collect(),
         };
         let mut walk: Eval<'v, 'a, U> = Eval::new(self.view);
-        (walk.stop, walk.linalg, walk.max_bytes) = (self.stop.clone(), self.linalg, self.max_bytes);
+        (walk.stop, walk.linalg, walk.max_bytes, walk.mesh) = (self.stop.clone(), self.linalg, self.max_bytes, self.mesh);
         walk.overrides = self
             .overrides
             .iter()

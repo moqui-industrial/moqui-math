@@ -1,5 +1,5 @@
 //! Pure-Rust execution providers and registry (`MmsmReference`, `MmsmFaer`,
-//! `MmsmClarabel`, `MmsmArgmin`, `MmsmPumpkin`, `MmsmDiffsol`).
+//! `MmsmClarabel`, `MmsmArgmin`, `MmsmPumpkin`, `MmsmDiffsol`, `MmsmFem`).
 
 pub use math_text::{Text, text};
 
@@ -15,14 +15,19 @@ pub mod decomp;
 pub mod eval;
 #[cfg(feature = "faer")]
 pub mod faer_provider;
+#[cfg(feature = "fem")]
+pub mod fem;
 pub mod gradient;
 #[cfg(feature = "graph")]
 pub mod graph;
 pub mod jet;
 pub mod loss;
+pub mod mesh;
 pub mod model;
 #[cfg(feature = "diffsol")]
 pub mod ode_provider;
+#[cfg(feature = "fem")]
+pub mod outline;
 #[cfg(feature = "learn")]
 pub mod learn;
 #[cfg(feature = "probability")]
@@ -222,6 +227,8 @@ impl ProviderRegistry {
         reg.register(Arc::new(pumpkin_provider::PumpkinProvider));
         #[cfg(feature = "diffsol")]
         reg.register(Arc::new(ode_provider::DiffsolProvider));
+        #[cfg(feature = "fem")]
+        reg.register(Arc::new(fem::FemProvider));
         reg
     }
 
@@ -266,6 +273,16 @@ pub fn require_capabilities(view: &model::ModelView<'_>, provider: &dyn MathProv
     Ok(())
 }
 
+/// The fields that a weak form finds (only the engine of finite elements runs one).
+pub fn weak_fields(view: &model::ModelView<'_>) -> Vec<String> {
+    #[cfg(feature = "fem")]
+    if fem::is_weak(view) {
+        return fem::solved_fields(view);
+    }
+    let _ = view;
+    Vec::new()
+}
+
 /// The outputs a run returns when the caller names none: the model's computed symbols and unknowns.
 pub fn default_outputs(view: &model::ModelView<'_>) -> Vec<String> {
     // a system of ODEs (only diffsol runs one): the time, then the states
@@ -273,6 +290,7 @@ pub fn default_outputs(view: &model::ModelView<'_>) -> Vec<String> {
     if ode_provider::is_ode(view) {
         return ode_provider::ode_outputs(view);
     }
+    let fields = weak_fields(view);
     // `V Λ ≔ eigh(C)`: the transformation has no value of its own, its factors have
     let factors = |s: &model::Symbol| view.record("moqui.math.MatrixDecomposition", &s.record);
     let matrices: HashSet<&String> = view
@@ -284,6 +302,7 @@ pub fn default_outputs(view: &model::ModelView<'_>) -> Vec<String> {
         .filter(|s| {
             matches!(s.kind, model::SymbolKind::Computed | model::SymbolKind::Unknown) && factors(s).is_none()
                 || matrices.contains(&s.record)
+                || fields.contains(&s.name)
         })
         .filter(|s| !view.is_open_function(&s.name))
         .map(|s| s.name.clone())
@@ -295,7 +314,7 @@ pub fn run_code(code: &str) -> Option<&'static str> {
     const CODES: &[&str] = &[
         "E001", "E002", "E003", "E004", "E005", "E006", "E007", "E010", "E011", "E012", "E013", "E014", "E015", "E016",
         "E017", "E018", "E019", "E020", "E021", "E022", "E023", "E024", "E025", "E026", "E027", "E028", "E029", "E030",
-        "E031", "E032",
+        "E031", "E032", "E033",
     ];
     CODES.iter().find(|c| **c == code).copied()
 }

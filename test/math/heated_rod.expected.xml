@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written from test/math/heated_rod.math with the rules of docs/Language.md 8.8 and 8.15; never from the translator. -->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="HeatedRod" modelName="A rod with a source, held at zero at one end" modelTypeEnumId="MmtPDEs" usageContextEnumId="MmucAnalysis"/>
+    <moqui.math.ParameterDef parameterDefId="HeatedRod_k" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="k" parameterName="k"/>
+    <moqui.math.Parameter parameterId="HeatedRod_k" parameterDefId="HeatedRod_k" parameterAlias="k"/>
+    <moqui.math.ParameterDef parameterDefId="HeatedRod_r" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" parameterCode="r" parameterName="r" minValue="0"/>
+    <moqui.math.Parameter parameterId="HeatedRod_r" parameterDefId="HeatedRod_r" parameterAlias="r"/>
+    <!-- the interval and its coordinate -->
+    <moqui.math.Vector vectorId="HeatedRod_Omega_min" name="Ω min" dimension="1" vectorSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.VectorComponent vectorComponentId="HeatedRod_Omega_min_0" vectorId="HeatedRod_Omega_min" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="0"/>
+    <moqui.math.Vector vectorId="HeatedRod_Omega_max" name="Ω max" dimension="1" vectorSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.VectorComponent vectorComponentId="HeatedRod_Omega_max_0" vectorId="HeatedRod_Omega_max" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="1"/>
+    <moqui.math.ParameterDef parameterDefId="HeatedRod_x" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="x" parameterName="x"/>
+    <moqui.math.Parameter parameterId="HeatedRod_x" parameterDefId="HeatedRod_x" parameterAlias="x"/>
+    <!-- the mesh: its generator, and its whole boundary -->
+    <moqui.math.Graph graphId="HeatedRod_u1d4e3" name="𝓣"/>
+    <moqui.math.Mesh meshId="HeatedRod_u1d4e3" graphId="HeatedRod_u1d4e3" meshTypeEnumId="MtSegment" purposeEnumId="MpFEM" name="𝓣" boundingBoxMinVectorId="HeatedRod_Omega_min" boundingBoxMaxVectorId="HeatedRod_Omega_max" topology="{&quot;generator&quot;:&quot;segments&quot;,&quot;domain&quot;:&quot;Ω&quot;,&quot;cells&quot;:[&quot;2 r&quot;]}"/>
+    <moqui.math.MeshGroup meshGroupId="HeatedRod_Omega_boundary" meshId="HeatedRod_u1d4e3" purposeEnumId="MgpBoundaryCondition" groupName="∂Ω"/>
+    <!-- the space and its field -->
+    <moqui.math.Transformation transformationId="HeatedRod_V" symbol="V" transformationTypeEnumId="TtFunctionSpace" purposeEnumId="TpFunctionSpace"/>
+    <moqui.math.Parameter parameterId="HeatedRod_V_Op_0" parameterDefId="FemDegree" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_V" operandIndex="0" operandTypeEnumId="TotParameter" operandParameterId="HeatedRod_V_Op_0"/>
+    <moqui.math.Vector vectorId="HeatedRod_u" symbol="u" dimension="-1"/>
+    <!-- the part of the boundary where x = 0 -->
+    <moqui.math.MeshGroup meshGroupId="HeatedRod_Gamma" meshId="HeatedRod_u1d4e3" purposeEnumId="MgpBoundaryCondition" groupName="Γ"/>
+    <moqui.math.Transformation transformationId="HeatedRod_Gamma_condition" transformationTypeEnumId="TtTensorEq" purposeEnumId="TpPredicate"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_Gamma_condition" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="HeatedRod_x"/>
+    <moqui.math.Parameter parameterId="HeatedRod_Gamma_condition_Op_1" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_Gamma_condition" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="HeatedRod_Gamma_condition_Op_1"/>
+    <!-- the weak form: k ∇u · ∇v on the left, v on the domain plus v on the boundary on the right -->
+    <moqui.math.Vector vectorId="HeatedRod_v" name="v" dimension="-1"/>
+    <moqui.math.Transformation transformationId="HeatedRod_equation_1" transformationTypeEnumId="TtEquality" purposeEnumId="TpEquation"/>
+    <moqui.math.Transformation transformationId="HeatedRod_equation_1_Op_0" parentTransformationId="HeatedRod_equation_1" transformationTypeEnumId="TtDomainIntegral"/>
+    <moqui.math.Transformation transformationId="HeatedRod_equation_1_Op_0_Op_0" parentTransformationId="HeatedRod_equation_1_Op_0" transformationTypeEnumId="TtVectorDot"/>
+    <moqui.math.Transformation transformationId="HeatedRod_equation_1_Op_0_Op_0_Op_0" parentTransformationId="HeatedRod_equation_1_Op_0_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="HeatedRod_equation_1_Op_0_Op_0_Op_0_Op_1" parentTransformationId="HeatedRod_equation_1_Op_0_Op_0_Op_0" transformationTypeEnumId="TtFieldGradient"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1_Op_0_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="HeatedRod_u"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="HeatedRod_k"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="HeatedRod_equation_1_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="HeatedRod_equation_1_Op_0_Op_0_Op_1" parentTransformationId="HeatedRod_equation_1_Op_0_Op_0" transformationTypeEnumId="TtFieldGradient"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="HeatedRod_v"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="HeatedRod_equation_1_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="HeatedRod_equation_1_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="HeatedRod_equation_1_Op_0_Op_0"/>
+    <moqui.math.Transformation transformationId="HeatedRod_equation_1_Op_1" parentTransformationId="HeatedRod_equation_1" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="HeatedRod_equation_1_Op_1_Op_0" parentTransformationId="HeatedRod_equation_1_Op_1" transformationTypeEnumId="TtDomainIntegral"/>
+    <moqui.math.Transformation transformationId="HeatedRod_equation_1_Op_1_Op_0_Op_0" parentTransformationId="HeatedRod_equation_1_Op_1_Op_0" transformationTypeEnumId="TtFieldValue"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1_Op_1_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="HeatedRod_v"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="HeatedRod_equation_1_Op_1_Op_0_Op_0"/>
+    <moqui.math.Transformation transformationId="HeatedRod_equation_1_Op_1_Op_1" parentTransformationId="HeatedRod_equation_1_Op_1" transformationTypeEnumId="TtDomainIntegral"/>
+    <moqui.math.Transformation transformationId="HeatedRod_equation_1_Op_1_Op_1_Op_0" parentTransformationId="HeatedRod_equation_1_Op_1_Op_1" transformationTypeEnumId="TtFieldValue"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1_Op_1_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="HeatedRod_v"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="HeatedRod_equation_1_Op_1_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="HeatedRod_equation_1_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="HeatedRod_equation_1_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="HeatedRod_equation_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_equation_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="HeatedRod_equation_1_Op_1"/>
+    <!-- u = 0 on Γ, and u(0.5) -->
+    <moqui.math.Transformation transformationId="HeatedRod_u_Gamma" transformationTypeEnumId="TtEquality"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_u_Gamma" operandIndex="0" operandTypeEnumId="TotLeftVector" operandVectorId="HeatedRod_u"/>
+    <moqui.math.Parameter parameterId="HeatedRod_u_Gamma_Op_1" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_u_Gamma" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="HeatedRod_u_Gamma_Op_1"/>
+    <moqui.math.ParameterDef parameterDefId="HeatedRod_c" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="c" parameterName="c"/>
+    <moqui.math.Parameter parameterId="HeatedRod_c" parameterDefId="HeatedRod_c" parameterAlias="c"/>
+    <moqui.math.Transformation transformationId="HeatedRod_c" symbol="c" transformationTypeEnumId="TtFieldValue" resultParameterId="HeatedRod_c"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_c" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="HeatedRod_u"/>
+    <moqui.math.Parameter parameterId="HeatedRod_c_Op_1" parameterDefId="PdGenericDecimal" numericValue="0.5"/>
+    <moqui.math.TransformationOperand transformationId="HeatedRod_c" operandIndex="1" operandTypeEnumId="TotArgument" operandParameterId="HeatedRod_c_Op_1"/>
+    <!-- the links, in the order of the text; the scalars after them -->
+    <moqui.math.MathModelData mathModelDataId="HeatedRod_DefData_1" mathModelDefId="HeatedRod" sequenceNum="1" dataTypeEnumId="MmdtParameter" purposeEnumId="MmdpCoordinate" parameterId="HeatedRod_x"/>
+    <moqui.math.MathModelData mathModelDataId="HeatedRod_DefData_2" mathModelDefId="HeatedRod" sequenceNum="2" purposeEnumId="MmdpRegion" meshGroupId="HeatedRod_Omega_boundary"/>
+    <moqui.math.MathModelData mathModelDataId="HeatedRod_DefData_3" mathModelDefId="HeatedRod" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="HeatedRod_V"/>
+    <moqui.math.MathModelData mathModelDataId="HeatedRod_DefData_4" mathModelDefId="HeatedRod" sequenceNum="4" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="HeatedRod_u" transformationId="HeatedRod_V"/>
+    <moqui.math.MathModelData mathModelDataId="HeatedRod_DefData_5" mathModelDefId="HeatedRod" sequenceNum="5" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpRegion" transformationId="HeatedRod_Gamma_condition" meshGroupId="HeatedRod_Gamma"/>
+    <moqui.math.MathModelData mathModelDataId="HeatedRod_DefData_6" mathModelDefId="HeatedRod" sequenceNum="6" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpTestFunction" vectorId="HeatedRod_v" transformationId="HeatedRod_V"/>
+    <moqui.math.MathModelData mathModelDataId="HeatedRod_DefData_7" mathModelDefId="HeatedRod" sequenceNum="7" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpRegion" transformationId="HeatedRod_equation_1_Op_1_Op_1" meshGroupId="HeatedRod_Omega_boundary"/>
+    <moqui.math.MathModelData mathModelDataId="HeatedRod_DefData_8" mathModelDefId="HeatedRod" sequenceNum="8" dataTypeEnumId="MmdtTransformation" transformationId="HeatedRod_equation_1"/>
+    <moqui.math.MathModelData mathModelDataId="HeatedRod_DefData_9" mathModelDefId="HeatedRod" sequenceNum="9" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpBcDirichlet" transformationId="HeatedRod_u_Gamma" meshGroupId="HeatedRod_Gamma"/>
+    <moqui.math.MathModelData mathModelDataId="HeatedRod_DefData_10" mathModelDefId="HeatedRod" sequenceNum="10" dataTypeEnumId="MmdtTransformation" transformationId="HeatedRod_c"/>
+    <moqui.math.MathModelData mathModelDataId="HeatedRod_DefData_11" mathModelDefId="HeatedRod" sequenceNum="11" dataTypeEnumId="MmdtParameter" parameterId="HeatedRod_k"/>
+    <moqui.math.MathModelData mathModelDataId="HeatedRod_DefData_12" mathModelDefId="HeatedRod" sequenceNum="12" dataTypeEnumId="MmdtParameter" parameterId="HeatedRod_r"/>
+    <moqui.math.MathModelData mathModelDataId="HeatedRod_DefData_13" mathModelDefId="HeatedRod" sequenceNum="13" dataTypeEnumId="MmdtParameter" parameterId="HeatedRod_c"/>
+    <moqui.math.MathModel mathModelId="rod" mathModelDefId="HeatedRod" solvingMethodEnumId="MmsmFem"/>
+    <moqui.math.Parameter parameterId="rod.k" parameterDefId="HeatedRod_k" parameterAlias="k" mathModelId="rod" numericValue="2"/>
+    <moqui.math.Parameter parameterId="rod.r" parameterDefId="HeatedRod_r" parameterAlias="r" mathModelId="rod" numericValue="4"/>
+</entity-facade-xml>

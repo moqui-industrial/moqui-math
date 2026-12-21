@@ -31,7 +31,7 @@ No imperative loops (`for`, `while`), imperative conditionals (`if ... { ... }`)
 - Significant indentation (`INDENT` / `DEDENT` / `NL`) delimits bodies of `definition`, section headings, `model`, `s.t.`/`subject to`, `∀ ...:`, `graph`, and `category`.
 
 ### 2.3 Numbers, Units, and Strings
-- Numeric literals: integers (`42`), decimals (`0.12`), scientific notation (`1e-5`, `1.5e+3`), and Unicode superscript exponents (`10⁻⁵` ≡ `1e-5`, `10⁻⁶` ≡ `1e-6`).
+- Numeric literals: integers (`42`), decimals (`0.12`), scientific notation (`1e-5`, `1.5e+3`), and Unicode superscript exponents (`10⁻⁵` ≡ `1e-5`, `10⁻⁶` ≡ `1e-6`), and the printed fractions `½`, `¼`, `¾`, `⅓`, `⅔`.
 - Optional SI/Moqui unit suffix after a numeric literal or domain (e.g. `rad/s`, `m`, `s`, `m²/s`, `kg/m³`, `USD`).
   A unit name that is also a symbol of the definition makes the literal ambiguous: with `let A ∈ ℝ^{2×2}`,
   `b ≔ 2 A` could be 2 amperes or twice A, so it is M031. Write `2 · A` (or `2*A`) for the product, or rename
@@ -126,6 +126,8 @@ be_kind      = "coordinate" ( "system" | "systems" )
              | [ "a" | "an" ] [ "ordered" ] ( "set" | "sets" ) ;   (* other words: M002 *)
 decl         = ident_list "∈" domain [ unit ] [ "as" ident_list ]
              | ident "=" ( expr | set_lit | ordered_lit | matrix_lit | set_expr )
+             | "(" ident "," ident { "," ident } ")" "∈" ident                  (* the coordinates of a point of a domain, 8.15 *)
+             | ident "=" "{" ( ident | "(" ident_list ")" ) "∈" "∂" ident ":" expr "}"   (* a part of a boundary, 8.15 *)
              | ident_list "⊆" ident "×" ident { "×" ident }                (* tuple sets without members, 8.10 *)
              | ident "=" tuple_set "⊆" ident "×" ident { "×" ident } ;      (* a tuple set with fixed members *)
 tuple_set    = "{" tuple { "," tuple } "}" ;
@@ -139,6 +141,7 @@ unknown      = ident_list "∈" domain { "," relation } ;
 constraints  = ( "s.t." | "subject" "to" ) NL INDENT { [ ident ":" ] relation [ quantifier ] NL } DEDENT ;
 forall       = "∀" ident "∈" ident ":" NL INDENT { stmt } DEDENT ;
 equation     = relation { "," relation } [ "in" set_expr ] NL
+             | relation quantifier NL                                      (* a weak form: … = … ∀ v ∈ V, 8.15 *)
              | relation "on" ident { "," relation "on" ident } NL
              | ident "empty" NL ;
 event        = "stop" "when" relation NL ;
@@ -182,6 +185,9 @@ arg          = ident "=" expr | expr ;
 big_op       = ( "Σ" | "Π" ) "_" "{" ident "∈" set_expr "}" atom
              | "Σ" "_" "{" [ ident { "," ident } ":" ] index_tuple "∈" ident "}" atom   (* 8.10 *)
              | "∫" "_" limit "^" limit expr differential [ ";" arg_list ] ;      (* ∫_0^T y₁ dt; 8.12 *)
+             | "∫" "_" region ( product | expr measure ) ;                  (* ∫_Ω ∇u·∇v; ∫_{Γ} a + b ds; 8.15 *)
+region       = ident | "{" [ "∂" ] ident "}" ;
+measure      = "dx" | "dA" | "dV" | "dΩ" | "ds" | "dS" | "dΓ" | "dσ" ;
 limit        = number | ident | [ "+" | "−" ] "∞" | "{" ( expr | [ "+" | "−" ] "∞" ) "}" ;
 differential = "d" ident ;                                  (* one word: `dt` *)
 index_list   = index { "," index } ;
@@ -299,6 +305,7 @@ From lowest to highest precedence:
 | `M033` | A declared function, or a derivative, used against its declaration (8.11): a function given another number of arguments than its variables, `df/dx` where `d` is also a declared symbol, the derivative of what is not a declared function or with respect to what is not one of its variables, of an order above 170, or `f'` without its point |
 | `M034` | An integral against its form (8.12): without limits, with a differential that is not the variable of its integrand, or with a variable already bound; `∞` outside the limits of an integral |
 | `M037` | A training against its form (8.14): `over` with a method that does not train, or with a name that is not a set of the data; `starting from x = s` with `s` not a symbol of the definition that has a value, or of a state of `ẋ = …` |
+| `M038` | A weak form against its rules (8.15): a region that is not a domain or a part of its boundary, a space on something that is not a mesh, a form without `∀ v ∈ V`, an integrand that is not a number, `∇` of something that is not a field, a second mesh |
 | `M036` | A formula of a book that can be read in two ways (2.5): `1/2πσ`, `sin ω t`, `cos 2x/3`, `A²` and `|A|` of a square matrix; the message shows both |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
@@ -358,6 +365,7 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 | `let s ∈ [a, b] u as code` (scalar) | `moqui.math.ParameterDef`, `moqui.math.Parameter` | `parameterDefId`, `parameterTypeEnumId`, `parameterCode`, `parameterName`, `purposeEnumId`, `minValue`, `maxValue`, `uomTypeEnumId`; `parameterId`, `parameterDefId`, `parameterAlias`, `parameterUomId`, `numericValue` |
 | `where s = 0.12 u` | `moqui.math.Parameter` | `parameterId`, `parameterDefId`, `parameterAlias`, `mathModelId`, `numericValue`, `parameterUomId` |
 | unknowns of `max_{…}` / `min_{…}` | `moqui.math.Parameter`, `moqui.math.Vector`, `moqui.math.VectorComponent`, `moqui.math.Matrix`, `moqui.math.MatrixComponent` | `parameterId`, `parameterDefId`, `parameterAlias`; `vectorId`, `dimension`; `vectorComponentId`, `dimensionIndex`, `componentTypeEnumId`, `symbolicValue`; `matrixId`, `rows`, `cols`; `matrixComponentId`, `rowIndex`, `colIndex`, `realValue`, `symbolicValue` |
+| `𝓣 = triangles(Ω; …)`, `Γ = {… ∈ ∂Ω : …}`, `V = P₂(𝓣)`, `u ∈ V`, `∫_Ω e`, `u = g on Γ` (8.15) | `moqui.math.Mesh`, `moqui.math.MeshGroup`, `moqui.math.Transformation`, `moqui.math.MathModelData` | `meshId`, `topology`, `boundingBoxMinVectorId`, `boundingBoxMaxVectorId`; `meshGroupId`, `groupName`; `transformationTypeEnumId`, `purposeEnumId`; `transformationId`, `meshGroupId`, `purposeEnumId` |
 | `let J = {a, b}`, `let L = (0, 1)` | `moqui.basic.EnumerationType`, `moqui.basic.Enumeration` | `enumTypeId`, `description`; `enumId`, `enumTypeId`, `enumCode`, `sequenceNum`, `description` |
 | `let v ∈ ℝ^3` | `moqui.math.Vector` / `VectorComponent` | `vectorId`, `symbol`, `dimension`; `vectorComponentId`, `vectorId`, `dimensionIndex`, `realValue` |
 | `let A ∈ ℝ^{2×3}` / `B = [...]` | `moqui.math.Matrix` / `MatrixComponent` | `matrixId`, `symbol`, `rows`, `cols`, `matrixTypeEnumId`, `purposeEnumId`, `domainSpaceEnumId`, `codomainSpaceEnumId`; `matrixComponentId`, `matrixId`, `rowIndex`, `colIndex`, `componentTypeEnumId`, `realValue` |
@@ -1744,6 +1752,103 @@ model net ≔ Net solved by LibTorchTraining over N with EngineLearningRate = 0.
 - `over` with another method, with a name that is not a set of the definition, or with a set that is no axis of its
   data, is `M037`.
 
+### 8.15 Partial differential equations: weak forms on a mesh
+
+An equation of a field on a domain is written as a book on finite elements writes it: the domain, its mesh, the space of the
+functions that are polynomials on each cell, and the weak form for every test function. `solved by Fem` finds the field.
+
+```
+definition HeatedPlate "Heat in a plate: a source inside, a flux from one side, the others at zero" : PDEs, Analysis
+
+  let r ∈ ℕ,  k, q ∈ ℝ
+  let Ω = [0, 1] × [0, 2],  (x, y) ∈ Ω
+  let 𝓣 = triangles(Ω; cells = (r, 2 r))
+  let V = P₂(𝓣),  u ∈ V
+  let Γ_q = {(x, y) ∈ ∂Ω : x = 1},  Γ_0 = {(x, y) ∈ ∂Ω : x = 0 ∨ y = 0 ∨ y = 2}
+  f(x, y) ≔ 10 sin(π x)
+
+  ∫_Ω k ∇u·∇v = ∫_Ω f v + ∫_{Γ_q} q v   ∀ v ∈ V
+  u = 0 on Γ_0
+
+  c ≔ u(0.5, 1)                                  % the temperature at a point
+  Φ ≔ ∫_{Γ_0} k ∇u·n                             % the heat that leaves
+  X ≔ nodes(V)                                   % where the values of u are
+
+model plate ≔ HeatedPlate solved by Fem
+  where r = 16, k = 2, q = 5
+```
+
+**The domain and its mesh.**
+
+| Written | Is |
+| --- | --- |
+| `let Ω = [a, b]`, `[a, b] × [c, d]`, `[a, b] × [c, d] × [e, f]` | an interval, a rectangle, a box; an end is a number or the name of a scalar |
+| `let (x, y) ∈ Ω`, `let x ∈ Ω` in one dimension | the coordinates of a point of Ω, for functions and integrands |
+| `𝓣 = segments(Ω; cells = a)` | a equal segments |
+| `𝓣 = triangles(Ω; cells = (a, b))` | a × b equal rectangles, each cut in two triangles by the diagonal from its lowest corner to its highest |
+| `𝓣 = tetrahedra(Ω; cells = (a, b, c))` | a × b × c equal boxes, each cut in the six tetrahedra around that diagonal |
+| `Ω = polygon((0, 0), (2, 0), (2, 1), (0, 2))` | the inside of a polygon, from its corners in order; `polygon(X)` with `X ∈ ℝ^{N×2}` its corners as data |
+| `D = disk((a, b), R)` | the disk of centre (a, b) and radius R |
+| `Ω = [0, 4] × [0, 1] ∖ D` | a rectangle, a polygon or a disk without others inside it: its holes. `∖ D ∖ E` and `∖ (D ∪ E)` are the same |
+| `𝓣 = triangles(Ω; size = h)` | triangles of any domain of the plane, none larger than an equilateral one of side h |
+| `Ω = mesh(X, C)` | a mesh given by data: `X ∈ ℝ^{N×d}` the points, `C ∈ ℤ^{M×(d+1)}` the points of each cell, counted from 1. It is a domain and its mesh at once: `V = P₁(Ω)` |
+
+- A number of cells is a number, or a product of a number and a scalar (`2 r`; not `2 m`, which is two metres, nor `2 n`, since `n` is the normal). A definition has one mesh.
+- `V = P₁(𝓣)`, `V = P₂(𝓣)` are the continuous functions that are polynomials of degree 1 or 2 on each cell; `P₁(𝓣)^2` those with 2
+  components. `let u, w ∈ V` are functions of the space (*fields*).
+- `size` is a number, a scalar or a product of the two. The triangles are a constrained Delaunay triangulation, refined where the area is too large or an angle is below 25°
+  (corners of the domain that are narrower stay). The same domain and size give the same mesh. A circle is the polygon with its corners on it and sides
+  not longer than h, sixteen or more: its area is short by a part in h². A hole is inside the domain and touches neither its boundary nor another hole (`E033`).
+- `∂Ω` is the boundary: the sides of one cell only. With `Ω = Q ∖ D`, `∂D` is the part around the hole and `∂Q` the outer one. `Γ = {(x, y) ∈ ∂Ω : c}` is a part of it: the sides whose vertices and centre all satisfy `c`.
+  An equality in `c` holds within `FemBoundaryTolerance` (10⁻⁸) of the size of the mesh, for points of a file.
+
+**The form.** `∫_Ω e` and `∫_{Γ} e` are integrals over the domain and over a part of its boundary (`∫_{∂Ω}`: all of it). They hold a
+product: `∫_Ω a b + ∫_Ω c`. A sum goes in parentheses, or before a measure (`dx`, ` dA`, ` dV`, `dΩ`, and `ds`, ` dS`, `dΓ` on a boundary):
+`∫_Ω (a + b)` and `∫_Ω a + b dx` are the same. Under them:
+
+- `u` is the value of the field at the point, `∇u` its gradient: `(∂u/∂x, ∂u/∂y)`, and for a field with components the matrix with
+  `∂uᵢ/∂xⱼ` in row i and column j. `∇·u` is its trace and `∂u/∂x` the derivative of a field without components.
+- `A : B` is `Σᵢⱼ Aᵢⱼ Bᵢⱼ`.
+- `f` alone, a function of the coordinates, is `f(x, y)`.
+- `n`, when the definition has no symbol of that name, is the outward unit normal of a boundary.
+- A function of a field is written out where it is used: with `w ∈ V`, `ε(w) ≔ (∇w + (∇w)ᵀ)/2` makes `ε(u) : ε(v)` readable.
+- `∇²u` is not a value of a function of these spaces (`M038`): integrate by parts, as the weak form does.
+
+**The equation.** `… = … ∀ v ∈ V` holds for each v of V that is 0 where u is given. Every term has v, or its gradient, once. More test functions, `∀ v ∈ V, q ∈ Q`, or more
+equations, make a system with an unknown for each: a fluid with its pressure (P₂ and P₁). An unknown pairs with the test function of the same space, in
+order. The equation is linear in the unknowns, otherwise `E033`.
+
+**What is given.** `u = g on Γ`, with `g` a number, a function of the coordinates or a vector, sets the values of u at the nodes of Γ; `u₁ = 0 on Γ` one
+component. Where two parts meet, the condition written last holds. What is not given is natural: the flux that the
+form leaves on the boundary is zero. A field given in the `inputs`, by its values at the nodes (the `u` of another run, 11.8), is a datum and not an unknown.
+
+**After it.** A definition reads the solution as any array: `u` alone is the vector of its values at the nodes (a matrix, a row for each node, when it has components), `max(u)` its largest.
+- `u(a, b)` is its value at a point (with one argument and a field in it, `p (∇·v)`, it is a product); with vectors a and b of the same length, at each point. A point outside the mesh is `E033`.
+- An integral outside an equation is a number: `E ≔ ½ ∫_Ω k ∇u·∇u`, `e ≔ √∫_Ω (u − g)²`.
+- `nodes(V)` is the matrix of the coordinates of the nodes, a row each: the vertices, then for P₂ the midpoints of the edges. `cells(𝓣)` is
+  the matrix of the vertices of each cell, counted from 1.
+
+**How it is computed.** Lagrange elements on straight cells. The integrals are the sums of Gauss–Jacobi rules exact for polynomials of degree 2p + `FemExtraDegree` (2), with p the degree
+of the highest space: a form with constant or linear coefficients is integrated exactly. The system is solved by faer: the sparse Cholesky factor when it is
+symmetric and positive definite, as for heat and elasticity, otherwise the sparse LU (8.10). One that is singular (no value given anywhere, or a condition beyond
+1/ε) is `E023`; a pressure known but for a constant is one too: add `10⁻¹⁰ ∫_Ω p q`, or leave a side free. The error of u falls as h^{p+1}, with h the size of the cells, when the solution is smooth: solve with r cells and 2 r, and compare.
+
+**Records.** No table is added.
+- `Ω`, `𝓣` and the parts of the boundary are those of 8.8. The mesh is its generator, in `topology`: its cells are made at the run. With `size` it has the lines too:
+  `{"generator":"triangles","domain":"Ω","outline":{"box":[["0","4"],["0","1"]]},"holes":[{"name":"D","disk":[1,0.5,"R"]}],"size":"h"}`, or `"polygon"` with
+  the corners or the name of their matrix. `∂D` is a `MeshGroup` `<Def>_D_boundary` with that `groupName`; in the id of `u = 0 on ∂D`, `<Def>_u_u2202D`, `∂` is its code, as every
+  character without letters for it.
+- `V` is a `TtFunctionSpace` (`purposeEnumId` `TpFunctionSpace`) with the parameters `FemDegree` and, with components, `FemComponents`. A field is a
+  `Vector`, or a `Matrix`, whose `MathModelData` has also the `transformationId` of its space; a test function has the purpose `MmdpTestFunction`.
+- A coordinate is a `Parameter` with the purpose `MmdpCoordinate`, and its number in `sequenceNum` order.
+- `∫_Ω e` is a `TtDomainIntegral` of e. On a part of the boundary, a `MathModelData` with the purpose `MmdpRegion` has its `transformationId`
+  and the `meshGroupId`. The condition `c` of a part is a `TpPredicate` linked in the same way.
+- Under it `u` is `TtFieldValue(u)`, `∇u` `TtFieldGradient(u)`, `n` `TtBoundaryNormal`; `u(a, b)` is `TtFieldValue(u, a, b)`.
+- `u = g on Γ` is a `TtEquality` of u and g, linked with `MmdpBcDirichlet` and the `meshGroupId`.
+- What does not fit is `M038`.
+
+**Not here yet:** time in a weak form (`∂u/∂t`), equations that are not linear, curved cells, solids that are not a box but by data, degrees above 2.
+
 ## 9. Performance
 
 - **T3.8 (`bench_10k_lines_under_one_second`, release)**: A generated 10,000-line `.math` file (`definition BigModel` with 9,998 assignments) translates in **0.06s** (< 1.0s budget).
@@ -1798,6 +1903,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E030` | A block `∀` (8.7) that would give more records than `max-unrolled-records` | `E030 the block ∀ ℓ ∈ L with 1000000 members gives 12000000 records, beyond max-unrolled-records (1000000)` |
 | `E031` | An input `{mathModelRunId, symbol}` (11.8) that does not fit: no such run, a run that did not end well or with a complete answer, not one of its results, a model changed after the run, another unit or type, other members of a set or another order | `E031 inputs.w ← run 100012, w: the member 1 of B was load and is speed: the members are to be the same, in the same order` |
 | `E032` | A training (8.14) whose loss is not finite, or does not depend on an unknown | `E032 the loss is not finite at step 12 of epoch 3: a smaller EngineLearningRate may help` |
+| `E033` | A weak form (8.15) that is not linear in its unknowns, has a term without a test function or an unknown without one; a mesh with a flat cell or a point that is not there; a part of the boundary with no side; a point outside the mesh | `E033 no side of the mesh is in the part Γ of the boundary: its condition holds on none` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed
@@ -1814,7 +1920,7 @@ operation not in the table is checked by its engine only.
 
 | Operations | Needed (`E010`) | Also allowed |
 | --- | --- | --- |
-| `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtMatrixProduct`, `TtVectorDot`, `TtTensorOuter`, `TtLessEqual`, `TtLessThan`, `TtGreaterEqual`, `TtGreaterThan`, `TtEquality`, `TtNotEqual`, `TtAnd` | `TotLeft…`, `TotRight…` | — |
+| `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtMatrixProduct`, `TtVectorDot`, `TtTensorOuter`, `TtLessEqual`, `TtLessThan`, `TtGreaterEqual`, `TtGreaterThan`, `TtEquality`, `TtNotEqual`, `TtAnd` | `TotLeft…`, `TotRight…` | `TotParameter` for `TtEquality` (`u₁ = 0 on Γ`, 8.15) |
 | `TtTensorNeg`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`, `TtMatrixTranspose`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, the decompositions of 8.4, `TtMatrixCondition`, `TtEigenvalues`, `TtEigenvectors`, `TtMinimize`, `TtMaximize`, `TtTimeDerivative` | `TotSingle` | — |
 | `TtTensorPow` | `TotSingle`, `TotParameter`; with a `TotLeft…`: `TotLeft…`, `TotRight…` | — |
 | `TtTensorConcat` | `TotSingle` (one or more) | — |
@@ -1837,6 +1943,10 @@ operation not in the table is checked by its engine only.
 | `TtCdist` | `TotSingle`, `TotRight` | `TotParameter` |
 | `TtLossMse`, `TtLossL1`, `TtLossBceWithLogits` | `TotSingle`, `TotRight` | `TotEnumValue` |
 | `TtLossCrossEntropy` | `TotSingle`, `TotRight` | `TotWeights`, `TotEnumValue`, `TotParameter` |
+| `TtFunctionSpace` | `TotParameter` | — |
+| `TtDomainIntegral`, `TtFieldGradient`, `TtMeshNodes` | `TotSingle` | — |
+| `TtFieldValue` | `TotSingle` | `TotArgument` (one for each coordinate) |
+| `TtBoundaryNormal`, `TtMeshCells` | — | — |
 | `TtDropout` | `TotSingle` | `TotParameter` |
 | `TtSampledValue` | `TotSingle`, `TotRight`, `TotGrid` | `TotEnumValue`, `TotParameter` |
 | `TtSampledIntegral` | `TotSingle`, `TotRight` | `TotLowerLimit` and `TotUpperLimit` together, `TotEnumValue` |

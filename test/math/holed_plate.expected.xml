@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written from test/math/holed_plate.math with the rules of docs/Language.md 8.8 and 8.15; never from the translator. -->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="HoledPlate" modelName="A plate with a round hole, held at zero around it" modelTypeEnumId="MmtPDEs" usageContextEnumId="MmucAnalysis"/>
+    <moqui.math.ParameterDef parameterDefId="HoledPlate_R" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="R" parameterName="R"/>
+    <moqui.math.Parameter parameterId="HoledPlate_R" parameterDefId="HoledPlate_R" parameterAlias="R"/>
+    <moqui.math.ParameterDef parameterDefId="HoledPlate_h" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="h" parameterName="h"/>
+    <moqui.math.Parameter parameterId="HoledPlate_h" parameterDefId="HoledPlate_h" parameterAlias="h"/>
+    <!-- the mesh: its generator with the lines of the domain, its whole boundary and the line of the hole -->
+    <moqui.math.Graph graphId="HoledPlate_u1d4e3" name="𝓣"/>
+    <moqui.math.Mesh meshId="HoledPlate_u1d4e3" graphId="HoledPlate_u1d4e3" meshTypeEnumId="MtTriangle" purposeEnumId="MpFEM" name="𝓣" topology="{&quot;generator&quot;:&quot;triangles&quot;,&quot;domain&quot;:&quot;Ω&quot;,&quot;outline&quot;:{&quot;box&quot;:[[&quot;0&quot;,&quot;4&quot;],[&quot;0&quot;,&quot;1&quot;]]},&quot;holes&quot;:[{&quot;name&quot;:&quot;D&quot;,&quot;disk&quot;:[1,0.5,&quot;R&quot;]}],&quot;size&quot;:&quot;h&quot;}"/>
+    <moqui.math.MeshGroup meshGroupId="HoledPlate_Omega_boundary" meshId="HoledPlate_u1d4e3" purposeEnumId="MgpBoundaryCondition" groupName="∂Ω"/>
+    <moqui.math.MeshGroup meshGroupId="HoledPlate_D_boundary" meshId="HoledPlate_u1d4e3" purposeEnumId="MgpBoundaryCondition" groupName="∂D"/>
+    <!-- the space and its field -->
+    <moqui.math.Transformation transformationId="HoledPlate_V" symbol="V" transformationTypeEnumId="TtFunctionSpace" purposeEnumId="TpFunctionSpace"/>
+    <moqui.math.Parameter parameterId="HoledPlate_V_Op_0" parameterDefId="FemDegree" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="HoledPlate_V" operandIndex="0" operandTypeEnumId="TotParameter" operandParameterId="HoledPlate_V_Op_0"/>
+    <moqui.math.Vector vectorId="HoledPlate_u" symbol="u" dimension="-1"/>
+    <!-- u = 0 on ∂D -->
+    <moqui.math.Transformation transformationId="HoledPlate_u_u2202D" transformationTypeEnumId="TtEquality"/>
+    <moqui.math.TransformationOperand transformationId="HoledPlate_u_u2202D" operandIndex="0" operandTypeEnumId="TotLeftVector" operandVectorId="HoledPlate_u"/>
+    <moqui.math.Parameter parameterId="HoledPlate_u_u2202D_Op_1" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="HoledPlate_u_u2202D" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="HoledPlate_u_u2202D_Op_1"/>
+    <!-- the links, in the order of the text; the scalars after them -->
+    <moqui.math.MathModelData mathModelDataId="HoledPlate_DefData_1" mathModelDefId="HoledPlate" sequenceNum="1" purposeEnumId="MmdpRegion" meshGroupId="HoledPlate_Omega_boundary"/>
+    <moqui.math.MathModelData mathModelDataId="HoledPlate_DefData_2" mathModelDefId="HoledPlate" sequenceNum="2" purposeEnumId="MmdpRegion" meshGroupId="HoledPlate_D_boundary"/>
+    <moqui.math.MathModelData mathModelDataId="HoledPlate_DefData_3" mathModelDefId="HoledPlate" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="HoledPlate_V"/>
+    <moqui.math.MathModelData mathModelDataId="HoledPlate_DefData_4" mathModelDefId="HoledPlate" sequenceNum="4" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="HoledPlate_u" transformationId="HoledPlate_V"/>
+    <moqui.math.MathModelData mathModelDataId="HoledPlate_DefData_5" mathModelDefId="HoledPlate" sequenceNum="5" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpBcDirichlet" transformationId="HoledPlate_u_u2202D" meshGroupId="HoledPlate_D_boundary"/>
+    <moqui.math.MathModelData mathModelDataId="HoledPlate_DefData_6" mathModelDefId="HoledPlate" sequenceNum="6" dataTypeEnumId="MmdtParameter" parameterId="HoledPlate_R"/>
+    <moqui.math.MathModelData mathModelDataId="HoledPlate_DefData_7" mathModelDefId="HoledPlate" sequenceNum="7" dataTypeEnumId="MmdtParameter" parameterId="HoledPlate_h"/>
+</entity-facade-xml>

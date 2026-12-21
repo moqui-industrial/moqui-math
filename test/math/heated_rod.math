@@ -1,0 +1,14 @@
+definition HeatedRod "A rod with a source, held at zero at one end" : PDEs, Analysis
+  let k ∈ ℝ,  r ∈ ℕ
+  let Ω = [0, 1],  x ∈ Ω
+  let 𝓣 = segments(Ω; cells = 2 r)
+  let V = P₁(𝓣),  u ∈ V
+  let Γ = {x ∈ ∂Ω : x = 0}
+
+  ∫_Ω k ∇u·∇v = ∫_Ω v + ∫_{∂Ω} v   ∀ v ∈ V
+  u = 0 on Γ
+
+  c ≔ u(0.5)
+
+model rod ≔ HeatedRod solved by Fem
+  where k = 2, r = 4

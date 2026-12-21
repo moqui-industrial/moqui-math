@@ -1,0 +1,11 @@
+M038 5:7 `𝓢` is a second mesh: a definition has one
+M038 8:7 a part of a boundary is where a condition holds, `x = 0` or `x > 1 ∧ y = 0`: `x + 1` is not one
+M038 10:3 the integrand `∇u v` is in ℝ^{2}: an integral over a domain is of a number
+M038 11:3 `v` is already a function of another space
+M038 11:3 the integrand `w · v` is in ℝ^{2}: an integral over a domain is of a number
+M038 13:3 `w[3] = 0`: `w` has 2 components, and the value given is in ℝ
+M038 14:3 `u = (1, 2)`: `u` has 1 components, and the value given is in ℝ^{2}
+M038 15:3 `u(1, 2, 3)`: a point of the mesh has 2 coordinates
+M038 16:3 the integrand `∇u · n` is in ℝ^{2}: here `n` is a symbol of the definition, and not the normal of the boundary, because it is declared: give it another name
+M038 20:7 the ends of `Ω` and the cells of its mesh are numbers or scalars, and a number of cells also a number times a scalar, `2 r`, whose name is not a unit (`2 m` is two metres)
+M038 24:7 `segments(…)`: a mesh is `segments(Ω; cells = 8)`, `triangles(Ω; cells = (8, 4))` of a rectangle, `triangles(Ω; size = 0.1)` of any domain of the plane, `tetrahedra(Ω; cells = (8, 4, 4))` or `mesh(X, C)`, with X ∈ ℝ^{N×d} and C ∈ ℤ^{M×(d+1)}

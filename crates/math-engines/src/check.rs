@@ -13,6 +13,7 @@ const RIGHT: Slot = &["TotRight", "TotRightTensor", "TotRightMatrix", "TotRightV
 const SINGLE: Slot = &["TotSingle"];
 const VARIABLE: Slot = &["TotVariable"];
 const PARAMETER: Slot = &["TotParameter"];
+const ARGUMENT: Slot = &["TotArgument"];
 const INDEX: Slot = &["TotIndex"];
 const CONDITION: Slot = &["TotCondition"];
 const ENUM_VALUE: Slot = &["TotEnumValue"];
@@ -52,6 +53,8 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
     Some(match ty {
         "TtTensorAdd" | "TtTensorSub" | "TtTensorMul" | "TtTensorDiv" | "TtMatrixProduct" | "TtVectorDot"
         | "TtTensorOuter" => (&[LEFT, RIGHT], &[]),
+        // `u₁ = 0 on Γ` has its component (Language.md 8.15)
+        "TtEquality" => (&[LEFT, RIGHT], &[PARAMETER]),
         relation if RELATIONS.contains(&relation) => (&[LEFT, RIGHT], &[]),
         "TtTensorNeg"
         | "TtTensorSqrt"
@@ -78,6 +81,11 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtForAll" => (&[], &[]),
         "TtTensorPow" => (&[SINGLE, PARAMETER], &[]),
         "TtTensorConcat" => (&[SINGLE], &[PARAMETER]),
+        // weak forms on a mesh (Language.md 8.15)
+        "TtFunctionSpace" => (&[PARAMETER], &[]),
+        "TtDomainIntegral" | "TtFieldGradient" | "TtMeshNodes" => (&[SINGLE], &[]),
+        "TtFieldValue" => (&[SINGLE], &[ARGUMENT]),
+        "TtBoundaryNormal" | "TtMeshCells" => (&[], &[]),
         // phase 3, 2-bis d: indexing (Language.md 8.4); index_put has one TotIndex per axis
         "TtTensorGather" | "TtTensorIndexSelect" | "TtTensorIndexFill" => (&[SINGLE, INDEX], &[PARAMETER]),
         "TtTensorScatter" => (&[SINGLE, INDEX], &[SOURCE, PARAMETER]),
@@ -370,7 +378,7 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
                 // one index for each axis, `A[i, j]`
                 || *slot == INDEX && matches!(ty, "TtTensorIndexPut" | "TtTensorElement")
                 || *slot == DISTRIBUTION_PARAMETER
-                || matches!(ty, "TtDerivative" | "TtFunctionValue") && *slot != SINGLE
+                || matches!(ty, "TtDerivative" | "TtFunctionValue" | "TtFieldValue") && *slot != SINGLE
                 || *slot == ENUM_VALUE && ty == "TtGridSample";
             if seen.contains(slot) && *slot != PARAMETER && !many {
                 return Err(at(text!("role ${role} repeated", role = o.role)));

@@ -11,6 +11,7 @@ use crate::vocab::{Vocabulary, resolve_enum_name, setting_engine, unit_abbreviat
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 
+mod fields;
 mod stored;
 pub use stored::StoredDefinition;
 
@@ -255,6 +256,10 @@ enum Kind {
         low: Vec<String>,
         high: Vec<String>,
     },
+    /// A domain of the plane with its lines (Language.md 8.15), the outer first: the name of the shape and its JSON.
+    Region {
+        lines: Vec<(Option<String>, String)>,
+    },
 }
 
 /// A symbol of a definition: what it is, the id of its object, its shape and, when `≔` defines it,
@@ -288,6 +293,10 @@ impl DefInfo {
 }
 
 impl Sym {
+    fn kind_is_scalar(&self) -> bool {
+        matches!(self.kind, Kind::Scalar)
+    }
+
     fn new(kind: Kind, id: String) -> Self {
         Self {
             kind,
@@ -315,6 +324,8 @@ struct Link {
     id: Option<String>,
     uom: Option<String>,
     mesh_group: Option<String>,
+    /// The space of a field (Language.md 8.15), in `transformationId` beside the field's own record.
+    space: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -333,6 +344,12 @@ struct DefInfo {
     lasts: HashMap<String, String>,
     mesh_dim: Option<i64>,
     mesh_id: Option<String>,
+    /// The group of the whole boundary of the mesh.
+    boundary_id: Option<String>,
+    /// The spaces and the fields of 8.15, and the coordinates of a point.
+    spaces: HashMap<String, fields::Field>,
+    fields: HashMap<String, fields::Field>,
+    coordinates: Vec<String>,
     model_type: Option<String>,
     constraints: usize,
     equations: usize,
@@ -625,7 +642,7 @@ impl<'a> Lowerer<'a> {
             };
             if !roots.iter().any(|l| l.field == field && l.id.as_ref() == Some(&r.id)) {
                 roots.push(Link { field, data_type: Some(kind.into()), id: Some(r.id.clone()),
-                    purpose: None, uom: None, mesh_group: None });
+                    purpose: None, uom: None, mesh_group: None, space: None });
             }
         }
         self.data_links("mathModelDefId", &id, &roots);
@@ -784,9 +801,13 @@ impl<'a> Lowerer<'a> {
             StmtAst::Equation {
                 relations,
                 domain,
+                quantifier,
                 span,
             } => {
                 self.span = *span;
+                if let Some(q) = quantifier {
+                    self.test_functions(q);
+                }
                 for r in relations {
                     let n = {
                         let d = self.dm();
@@ -1163,6 +1184,9 @@ impl<'a> Lowerer<'a> {
                 span,
             } => {
                 self.span = *span;
+                if self.field_or_point(names, domain, unit.as_deref(), purpose) {
+                    return;
+                }
                 for (i, n) in names.iter().enumerate() {
                     let n = self.subst(n);
                     if domain.shape.is_empty() && !matches!(domain.kind, DomainKind::Complex) {
@@ -1333,7 +1357,7 @@ impl<'a> Lowerer<'a> {
             field: f,
             id: Some(id),
             uom,
-            mesh_group: None,
+            mesh_group: None, space: None,
         });
         self.add_sym(name, sym);
     }
@@ -1880,26 +1904,7 @@ impl<'a> Lowerer<'a> {
                         high.push(print_expr(h));
                     }
                 }
-                let n = low.len() as i64;
-                self.dm().mesh_dim = Some(n);
-                let base = self.obj_id(name);
-                let lo: Vec<Result<f64, String>> = low.iter().map(|s| Err(s.clone())).collect();
-                let hi: Vec<Result<f64, String>> = high.iter().map(|s| Err(s.clone())).collect();
-                self.mixed_vector(
-                    &format!("{base}_min"),
-                    &format!("{name} min"),
-                    None,
-                    &lo,
-                    Some(space(n)),
-                );
-                self.mixed_vector(
-                    &format!("{base}_max"),
-                    &format!("{name} max"),
-                    None,
-                    &hi,
-                    Some(space(n)),
-                );
-                self.add_sym(name, Sym::new(Kind::Box { low, high }, base));
+                self.region_box(name, low, high);
             }
             ExprAst::Call {
                 callee,
@@ -1912,6 +1917,10 @@ impl<'a> Lowerer<'a> {
                 flatten_union(expr, &mut patches);
                 let mesh = self.d().mesh_id.clone();
                 for p in patches {
+                    // a part declared with its condition (Language.md 8.15)
+                    if self.d().syms.contains_key(&p) {
+                        continue;
+                    }
                     let id = self.obj_id(&p);
                     let mut a: Attrs = vec![("meshGroupId", id.clone())];
                     a.extend(mesh.clone().map(|m| ("meshId", m)));
@@ -1921,6 +1930,7 @@ impl<'a> Lowerer<'a> {
                     self.add_sym(&p, Sym::new(Kind::Patch, id));
                 }
             }
+            e if self.mesh_or_space(name, e) => {}
             _ => {
                 let id = self.obj_id(name);
                 self.error(
@@ -1931,8 +1941,31 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// The records of the box with these corners, one text for each axis.
+    fn region_box(&mut self, name: &str, low: Vec<String>, high: Vec<String>) {
+        let n = low.len() as i64;
+        self.dm().mesh_dim = Some(n);
+        let base = self.obj_id(name);
+        let lo: Vec<Result<f64, String>> = low.iter().map(|s| Err(s.clone())).collect();
+        let hi: Vec<Result<f64, String>> = high.iter().map(|s| Err(s.clone())).collect();
+        self.mixed_vector(
+            &format!("{base}_min"),
+            &format!("{name} min"),
+            None,
+            &lo,
+            Some(space(n)),
+        );
+        self.mixed_vector(
+            &format!("{base}_max"),
+            &format!("{name} max"),
+            None,
+            &hi,
+            Some(space(n)),
+        );
+        self.add_sym(name, Sym::new(Kind::Box { low, high }, base));
+    }
+
     fn mesh(&mut self, name: &str, data_args: &[CallArg], role_args: &[CallArg]) {
-        let id = self.obj_id(name);
         let domain = data_args.first().map(|a| print_expr(&a.value)).unwrap_or_default();
         let mut topo = format!("{{\"generator\":\"hex\",\"domain\":{}", json_str(&domain));
         for a in role_args {
@@ -1945,21 +1978,26 @@ impl<'a> Lowerer<'a> {
             }
         }
         topo.push('}');
-        self.push(
-            "moqui.math.Graph",
-            &id,
-            vec![("graphId", id.clone()), ("name", name.into())],
-        );
         let purpose = self
             .d()
             .model_type
             .clone()
             .and_then(|t| resolve_enum_name(self.vocab, "MeshPurpose", &t).ok());
-        let boxed = self.d().syms.get(&domain).map(|s| s.id.clone());
+        self.mesh_record(name, "MtHexahedral", purpose, Some(&domain), topo);
+    }
+
+    fn mesh_record(&mut self, name: &str, mesh_type: &str, purpose: Option<String>, domain: Option<&str>, topo: String) {
+        let id = self.obj_id(name);
+        self.push(
+            "moqui.math.Graph",
+            &id,
+            vec![("graphId", id.clone()), ("name", name.into())],
+        );
+        let boxed = domain.and_then(|d| self.d().syms.get(d)).filter(|s| matches!(s.kind, Kind::Box { .. })).map(|s| s.id.clone());
         let mut a: Attrs = vec![
             ("meshId", id.clone()),
             ("graphId", id.clone()),
-            ("meshTypeEnumId", "MtHexahedral".into()),
+            ("meshTypeEnumId", mesh_type.into()),
         ];
         a.extend(purpose.map(|p| ("purposeEnumId", p)));
         a.push(("name", name.into()));
@@ -1989,10 +2027,13 @@ impl<'a> Lowerer<'a> {
                 field: "",
                 id: None,
                 uom: None,
-                mesh_group: Some(group),
+                mesh_group: Some(group), space: None,
             });
             return;
         };
+        if self.given_on(rel, &c.patch, &group) {
+            return;
+        }
         let ExprAst::Binary {
             op: BinOp::Eq,
             left,
@@ -2031,7 +2072,7 @@ impl<'a> Lowerer<'a> {
             field: "vectorId",
             id: Some(id),
             uom: None,
-            mesh_group: Some(group),
+            mesh_group: Some(group), space: None,
         });
     }
 
@@ -2050,7 +2091,9 @@ impl<'a> Lowerer<'a> {
             }
             DefineLhs::Function { name, args } => {
                 let id = self.obj_id(name);
-                let (shape, of_scalars) = (self.shape_of(expr), self.of_scalars(args, expr));
+                let shape = self.shape_of(expr);
+                // `t(x) ≔ (x, 1)` is a vector at each x: it is not applied element by element
+                let of_scalars = shape.is_empty() && self.of_scalars(args, expr);
                 // the rule, then its signature: the variables in order (Language.md 8.4)
                 let (v, idx) = self.node(expr, &id, None);
                 let idx = idx.or_else(|| self.value_of(&id, v));
@@ -2614,7 +2657,7 @@ impl<'a> Lowerer<'a> {
                 field: f,
                 id: Some(id),
                 uom: None,
-                mesh_group: None,
+                mesh_group: None, space: None,
             });
         }
     }
@@ -2792,7 +2835,7 @@ impl<'a> Lowerer<'a> {
             field: (result.1).1,
             id: Some(id.into()),
             uom: None,
-            mesh_group: None,
+            mesh_group: None, space: None,
         });
         Some(())
     }
@@ -4095,6 +4138,9 @@ impl<'a> Lowerer<'a> {
         else {
             unreachable!()
         };
+        if let Some(form) = self.form_call(e, id, parent) {
+            return form;
+        }
         match callee.as_str() {
             // `max(x)`, `min(a, b, …)`: each argument a TotSingle, in order (Language.md 8.4)
             "max" | "min" if role_args.is_empty() => {
@@ -5815,6 +5861,9 @@ impl<'a> Lowerer<'a> {
         if let Some(product) = self.as_product(e) {
             return self.axes_of(&product);
         }
+        if self.form_shape(e).is_some() {
+            return Vec::new();
+        }
         if let Some((_, f, _, args)) = self.application(e) {
             if !f.of_scalars {
                 return Vec::new();
@@ -6442,6 +6491,9 @@ impl<'a> Lowerer<'a> {
     fn shape_of(&self, e: &ExprAst) -> Vec<Dim> {
         if let Some(product) = self.as_product(e) {
             return self.shape_of(&product);
+        }
+        if let Some(shape) = self.form_shape(e) {
+            return shape;
         }
         if let Some((_, f, _, args)) = self.application(e) {
             if !f.of_scalars {
@@ -7567,6 +7619,7 @@ impl<'a> Lowerer<'a> {
                 a.extend(self.repeated.get(&(l.field, id.clone())).map(|set| ("indexEnumTypeId", set.clone())));
             }
             a.extend(l.uom.clone().map(|u| ("uomId", u)));
+            a.extend(l.space.clone().map(|t| ("transformationId", t)));
             a.extend(l.mesh_group.clone().map(|g| ("meshGroupId", g)));
             self.push("moqui.math.MathModelData", &did, a);
         }
@@ -7845,7 +7898,7 @@ impl Link {
             field: "transformationId",
             id: Some(id.into()),
             uom: None,
-            mesh_group: None,
+            mesh_group: None, space: None,
         }
     }
     fn output(dt: &'static str, field: &'static str, id: &str) -> Self {
@@ -7858,7 +7911,7 @@ impl Link {
             field,
             id: Some(id.into()),
             uom: None,
-            mesh_group: None,
+            mesh_group: None, space: None,
         }
     }
 }
@@ -9727,6 +9780,7 @@ fn print_domain(d: &DomainAst) -> String {
         DomainKind::RealPos => "ℝ₊".to_string(),
         DomainKind::Int => "ℤ".to_string(),
         DomainKind::Nat => "ℕ".to_string(),
+        DomainKind::Point(region) => region.clone(),
         DomainKind::Bool => "𝔹".to_string(),
         DomainKind::Complex => "ℂ".to_string(),
         DomainKind::Interval(a, b) => format!("[{}, {}]", print_expr(a), print_expr(b)),
@@ -9834,6 +9888,17 @@ pub fn print_expr(e: &ExprAst) -> String {
                     let high = if b.chars().count() == 1 { b.clone() } else { format!("{{{b}}}") };
                     return format!("{sign}_{{{x}={a}}}^{high} {e}");
                 }
+                // the forms of a mesh (Language.md 8.15), as they are written
+                (crate::forms::OVER, [e, region]) => {
+                    let region = if region.chars().count() > 1 { format!("{{{region}}}") } else { region.clone() };
+                    return format!("∫_{region} {e}");
+                }
+                (crate::forms::VALUE, [u]) => return u.clone(),
+                (crate::forms::VALUE, [u, at @ ..]) => return format!("{u}({})", at.join(", ")),
+                (crate::forms::GRADIENT, [u]) => return format!("∇{u}"),
+                (crate::forms::NORMAL, []) => return "n".into(),
+                (crate::forms::DOUBLE_DOT, [a, b]) => return format!("{a} : {b}"),
+                (crate::forms::PART, [x, region, c]) => return format!("{{{x} ∈ {region} : {c}}}"),
                 ("integral", [e, x, a, b]) => {
                     let limit = |s: &str| match s.chars().count() {
                         1 => s.to_string(),

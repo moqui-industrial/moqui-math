@@ -1,0 +1,23 @@
+definition Shapes : PDEs, Analysis
+  let X ∈ ℝ^{4×3}
+  let A = polygon((0, 0), (1, 0))
+  let B = polygon(X)
+  let C = disk(1, 2)
+  let D = disk((0, 0), 2 m)
+
+definition Holes : PDEs, Analysis
+  let D = disk((1, 1), 0.5)
+  let E = [0, 4] × [0, 2] ∖ D
+  let F = polygon((0, 0), (9, 0), (0, 9)) ∖ E
+  let G = [0, 4] × [0, 2] ∖ D ∖ D
+
+definition Lines : PDEs, Analysis
+  let D = disk((1, 1), 0.5)
+  let Ω = [0, 4] × [0, 2] ∖ D,  (x, y) ∈ Ω
+  let Γ = {(x, y) ∈ ∂Ω : x = 0}
+  let 𝓣 = triangles(Ω; size = 0.1)
+  let Λ = {(x, y) ∈ ∂D : x > 1}
+
+definition Cells : PDEs, Analysis
+  let Ω = polygon((0, 0), (9, 0), (0, 9))
+  let 𝓣 = triangles(Ω; cells = (2, 2))

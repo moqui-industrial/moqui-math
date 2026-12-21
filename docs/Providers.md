@@ -198,8 +198,7 @@ condition of every square system, dense or sparse, is estimated from its factors
 Higham) and is in the messages of the run above 1e10; a factor with a zero pivot is `E023`.
 
 The version is faer 0.24 (MIT, Rust only, MSRV 1.84), the one diffsol brings, so that the server has one. The 0.22 used
-before panics when a sparse matrix has a zero pivot. Not used yet: full-pivoting LU, sparse QR and
-Cholesky, sparse eigenvalues, iterative solvers.
+before panics when a sparse matrix has a zero pivot. The sparse Cholesky factor serves `MmsmFem`. Not used yet: full-pivoting LU, sparse QR, sparse eigenvalues, iterative solvers.
 
 A principal component analysis is one model here: the mean, the centred data, their covariance, its `eigh` and the
 scores. Tests: `faer_*`, `a_matrix_a_decomposition_cannot_take_is_e023` and `a_singular_system_is_e023_*` in
@@ -208,6 +207,32 @@ scores. Tests: `faer_*`, `a_matrix_a_decomposition_cannot_take_is_e023` and `a_s
 Operations: those of `MmsmReference`, `TtSvd`, `TtSvdTruncated`, `TtLuDecomp`, `TtQrDecomp`, `TtCholeskyDecomp`,
 `TtLDLDecomp`, `TtEigh`, `TtTensorSolve`, `TtMatrixInverse`, `TtMatrixPseudoInverse`, `TtQrPivotDecomp`,
 `TtLDLPivotDecomp`, `TtMatrixRank`, `TtMatrixCondition`, `TtEigenvalues`, `TtEigenvectors`, `TtMatrixExp`
+
+### `MmsmFem`
+
+Method `MmsmFem`. Weak forms on a mesh (Language.md 8.15), feature `fem`, on by default, which needs `faer`: heat, diffusion with
+transport, elasticity, Stokes, on segments, triangles and tetrahedra, with Lagrange elements of degree 1 and 2.
+
+`src/outline.rs` makes the triangles of a polygon or a disk with holes with spade 2.15.1 (MIT or Apache-2.0, Rust only): a constrained Delaunay
+triangulation refined until no angle is under 25° and no triangle too large; 100 000 triangles in 0.12 s, 410 000 in 0.33 s. The version is fixed,
+since the values of a field are in the order of its points. What spade does not say is checked before and after: lines that touch,
+holes outside the domain, the area covered.
+`src/mesh.rs` makes the mesh (the grids of a box, or points and cells given), its boundary, the nodes, the rules of Gauss–Jacobi. `src/fem.rs`
+reads each integral at the points of many cells in one walk of its DAG, with numbers that are polynomials of the fields at
+those points; so the form is whatever the model writes, with any function of the coordinates as a coefficient. Where a condition
+(`where(x < 1, …)`) goes different ways at different points, the walk is divided. The system goes to faer: the sparse
+Cholesky factor when it is symmetric and positive definite, otherwise the sparse LU of `A \ b`.
+
+On the machine of these tests a square of 20 000 triangles with P₂ (40 401 values) takes 1.1 s, one of 80 000 (160 801 values)
+7.5 s, nearly all in the factor: assembling is 0.1 s and 0.4 s. The messages of a run say the cells, the values and the
+elements of the matrix; a mesh or a matrix beyond `max-tensor-bytes` stops the run.
+
+Checked against scikit-fem 12.0.2 on irregular meshes, within 1e-10, and against solutions known by hand (`tests/fem.rs`,
+`test/fixtures/fem`). The libraries compared before writing it are in [Decisions.md](Decisions.md) (G10).
+
+Operations: those of `MmsmReference`, `TtEquality`, `TtTensorSolve`, `TtMatrixInverse`, `TtMatrixPseudoInverse`, `TtMatrixRank`,
+`TtMatrixCondition`, `TtEigenvalues`, `TtEigenvectors`, `TtMatrixExp`, `TtFunctionSpace`, `TtDomainIntegral`, `TtFieldValue`,
+`TtFieldGradient`, `TtBoundaryNormal`, `TtMeshNodes`, `TtMeshCells`
 
 ### `MmsmClarabel`
 
@@ -461,7 +486,7 @@ Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterE
 
 ## Methods without an engine (D13)
 
-Methods not in `<method-engine>` (`MmsmJax`, `MmsmJaxJit`, `MmsmOrTools`, `MmsmPetscTao`, `MmsmJena`, `MmsmFem`,
+Methods not in `<method-engine>` (`MmsmJax`, `MmsmJaxJit`, `MmsmOrTools`, `MmsmPetscTao`, `MmsmJena`,
 `MmsmFdm`, …) fail with `no engine for <method>`.
 
 ## Libraries tried and not taken (M9, M10)

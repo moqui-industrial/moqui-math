@@ -1,0 +1,14 @@
+M038 7:7 `a` is not a mesh: a space of functions is on one, `P₁(𝓣)`
+M038 8:7 `a` is not a domain: the coordinates of a point are of an interval, a box or a mesh
+M038 9:7 the coordinates are already `x, y`: a definition has one name for each
+M038 10:7 a part of a boundary is written `{(x, y) ∈ ∂Ω : x = 0}`, with Ω a domain
+M038 14:3 a weak form holds for every test function: `… = … ∀ v ∈ V`
+M038 15:25 `a` is not a space of functions on a mesh: a weak form holds `∀ v ∈ V`, with `V = P₁(𝓣)`
+M038 16:3 `∀` after an equation is for a weak form, with an integral over a domain
+M038 17:3 a weak form is an equality, `… = … ∀ v ∈ V`
+M038 18:3 `Θ` is not a domain nor a part of its boundary: an integral is over `Ω`, `∂Ω` or `Γ = {(x, y) ∈ ∂Ω : …}`
+M038 19:7 `f` alone is its value at the point, and the coordinates are `x, y`: write `let (x, y) ∈ Ω` and `f(x, y) ≔ …`
+M038 20:7 `∇` under an integral is of a field, a function of a space such as `u ∈ P₁(𝓣)`: `a` is not one
+M038 21:8 `∇²u` is not a value of a function made of polynomials on each cell: integrate by parts, `−∫_Ω ∇²u v = ∫_Ω ∇u·∇v − ∫_{∂Ω} ∇u·n v`
+M038 22:8 `∇·` under an integral is of a field with components: `a` is not one
+M038 23:8 an integral over a domain inside another one

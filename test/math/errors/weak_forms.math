@@ -1,0 +1,23 @@
+definition Form : PDEs, Analysis
+  let a, b ∈ ℝ
+  let Ω = [0, 1] × [0, 1],  (x, y) ∈ Ω
+  let 𝓣 = triangles(Ω; cells = (2, 2))
+  let V = P₁(𝓣),  u ∈ V
+  let W = P₂(𝓣)^2,  w ∈ W
+  let Q = P₁(a)
+  let (r, s) ∈ a
+  let (p, q) ∈ Ω
+  let Γ = {(x, y) ∈ a : x = 0}
+  let Λ = {(x, y) ∈ ∂Ω : x = 0}
+  f(x) ≔ x
+  g(x, y) ≔ (x, y)
+  ∫_Ω ∇u·∇v = ∫_Ω v
+  ∫_Ω ∇u·∇v = ∫_Ω v   ∀ v ∈ a
+  a u = b   ∀ v ∈ V
+  ∫_Ω ∇u·∇v ≤ ∫_Ω v   ∀ v ∈ V
+  ∫_Θ u v = 0   ∀ v ∈ V
+  ∫_Ω f v = 0   ∀ v ∈ V
+  ∫_Ω ∇a·∇v = 0   ∀ v ∈ V
+  ∫_Ω (∇²u) v = 0   ∀ v ∈ V
+  ∫_Ω (∇·a) v = 0   ∀ v ∈ V
+  ∫_Ω (∫_Ω u) v = 0   ∀ v ∈ V

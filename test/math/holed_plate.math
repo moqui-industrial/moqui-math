@@ -1,0 +1,7 @@
+definition HoledPlate "A plate with a round hole, held at zero around it" : PDEs, Analysis
+  let R, h ∈ ℝ
+  let D = disk((1, 0.5), R)
+  let Ω = [0, 4] × [0, 1] ∖ D
+  let 𝓣 = triangles(Ω; size = h)
+  let V = P₂(𝓣),  u ∈ V
+  u = 0 on ∂D

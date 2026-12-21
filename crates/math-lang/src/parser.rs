@@ -11,6 +11,8 @@ pub fn parse(tokens: &[Token], file: &str) -> (FileAst, Vec<Diagnostic>) {
         file,
         diags: Vec::new(),
         integrands: 0,
+        measure: None,
+        forms: 0,
         bars: 0,
         norms: 0,
     };
@@ -25,6 +27,10 @@ struct Parser<'a> {
     diags: Vec<Diagnostic>,
     /// Integrands being parsed: a word `dX` then ends the juxtaposition (`∫_0^T y dt`).
     integrands: usize,
+    /// Where the measure of the integral over a region being parsed is.
+    measure: Option<usize>,
+    /// The integrals over a region around this place, inside the innermost square brackets.
+    forms: usize,
     /// The bars `|` and `‖` open around this place, inside the innermost brackets: one after a factor then closes.
     bars: usize,
     norms: usize,
@@ -709,6 +715,23 @@ impl<'a> Parser<'a> {
                 }
             }
             let dsp = self.peek().span;
+            // `(x, y) ∈ Ω`: the coordinates of a point (Language.md 8.15)
+            if self.at(&TokenKind::LParen) {
+                let names = self.parse_index_tuple();
+                self.expect(&TokenKind::Elem, "expected `∈` after the coordinates of a point");
+                let region = self.expect_ident("expected the name of a domain").unwrap_or_default();
+                decls.push(DeclAst::Domain {
+                    names,
+                    domain: DomainAst { kind: DomainKind::Point(region), shape: Vec::new(), span: dsp },
+                    unit: None,
+                    aliases: Vec::new(),
+                    span: dsp,
+                });
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+                continue;
+            }
             let mut idents = Vec::new();
             while let Some(id) = self.expect_ident("expected identifier in `let`") {
                 idents.push(id);
@@ -1058,10 +1081,12 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
+        let quantifier = self.try_parse_quantifier();
         self.sync_to_newline();
         Some(StmtAst::Equation {
             relations,
             domain,
+            quantifier,
             span: sp,
         })
     }
@@ -1735,6 +1760,18 @@ impl<'a> Parser<'a> {
 
     fn parse_interval_expr(&mut self) -> ExprAst {
         let sp = self.peek().span;
+        let mut expr = self.parse_box();
+        // `[0, 4] × [0, 1] ∖ D`: a rectangle with holes (Language.md 8.15)
+        while self.eat(&TokenKind::SetDiff) {
+            let hole = self.parse_expr(10);
+            expr = ExprAst::Binary { op: BinOp::SetDiff, left: Box::new(expr), right: Box::new(hole), span: sp };
+        }
+        expr
+    }
+
+    /// `[a, b] × [c, d] × …`
+    fn parse_box(&mut self) -> ExprAst {
+        let sp = self.peek().span;
         let low_closed = self.advance().kind == TokenKind::LBracket;
         let low = self.parse_expr(0);
         self.eat(&TokenKind::Comma);
@@ -1751,7 +1788,8 @@ impl<'a> Parser<'a> {
             span: sp,
         };
         while self.eat(&TokenKind::Cross) {
-            let next = self.parse_expr_or_domain_value();
+            let interval = self.at(&TokenKind::LBracket) && self.looks_like_interval();
+            let next = if interval { self.parse_box() } else { self.parse_expr_or_domain_value() };
             expr = ExprAst::Binary {
                 op: BinOp::Cross,
                 left: Box::new(expr),
@@ -1770,6 +1808,16 @@ impl<'a> Parser<'a> {
             if !self.eat(&TokenKind::Comma) {
                 break;
             }
+        }
+        // `{(x, y) ∈ ∂Ω : x = 0}`: a part of a boundary (Language.md 8.15)
+        if let [ExprAst::Binary { op: BinOp::In, left, right, .. }] = items.as_slice()
+            && self.at(&TokenKind::Colon)
+        {
+            let (point, region) = ((**left).clone(), (**right).clone());
+            self.advance();
+            let condition = self.parse_expr(0);
+            self.expect(&TokenKind::RBrace, "expected `}` after the condition of a part of the boundary");
+            return call_of(crate::forms::PART, vec![point, region, condition], sp);
         }
         self.eat(&TokenKind::RBrace);
         ExprAst::SetLit { items, span: sp }
@@ -1881,6 +1929,7 @@ impl<'a> Parser<'a> {
                 }
                 TokenKind::LBracket => {
                     let sp = self.advance().span;
+                    let forms = std::mem::take(&mut self.forms);
                     let mut indices = Vec::new();
                     while !matches!(self.peek().kind, TokenKind::RBracket | TokenKind::Eof) {
                         // `:` alone, the whole axis of a tensor slice
@@ -1913,6 +1962,7 @@ impl<'a> Parser<'a> {
                         }
                     }
                     self.eat(&TokenKind::RBracket);
+                    self.forms = forms;
                     lhs = ExprAst::Index {
                         target: Box::new(lhs),
                         indices,
@@ -1928,6 +1978,13 @@ impl<'a> Parser<'a> {
                 let sp = self.advance().span;
                 let n = self.parse_expr(12);
                 lhs = call_of("remainder", vec![lhs, n], sp);
+                continue;
+            }
+            // `A : B` under an integral over a region (Language.md 8.15)
+            if self.forms > 0 && self.at(&TokenKind::Colon) && 11 >= min_bp {
+                let sp = self.advance().span;
+                let right = self.parse_expr(12);
+                lhs = call_of(crate::forms::DOUBLE_DOT, vec![lhs, right], sp);
                 continue;
             }
             // Infix / juxtaposition
@@ -1981,6 +2038,8 @@ impl<'a> Parser<'a> {
             TokenKind::Inter => (BinOp::Inter, 11, 12, true),
             TokenKind::Compose => (BinOp::Compose, 11, 12, true),
             TokenKind::Caret => (BinOp::Pow, 15, 14, true), // right-associative
+            // the measure that ends the integrand of `∫_Ω` (Language.md 8.15)
+            TokenKind::Ident(_) if self.measure == Some(self.pos) => return None,
             // Juxtaposition multiplication: `3x`, `A B`, `ωₙ √(1 − ζ²)`, `e^{...} cos(...)`
             TokenKind::Ident(s) if self.integrands > 0 && self.is_differential(s) => return None,
             TokenKind::Ident(_)
@@ -2090,6 +2149,9 @@ impl<'a> Parser<'a> {
     /// `∫_a^b e dt; tol = …`: the call `integral(e, t, a, b; tol = …)` (Language.md 8.12).
     fn parse_integral(&mut self, sp: Span) -> ExprAst {
         self.advance();
+        if let Some(region) = self.eat_region() {
+            return self.parse_integral_over(region, sp);
+        }
         let limits = if self.eat(&TokenKind::Underscore) {
             let lower = self.parse_limit();
             self.expect(&TokenKind::Caret, "expected `^` and the upper limit after the lower limit");
@@ -2155,6 +2217,59 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// `_Ω`, `_Γ_N`, `_∂Ω`, `_{∂Ω}` after an `∫`, without an upper limit: the region of the integral (Language.md 8.15).
+    fn eat_region(&mut self) -> Option<ExprAst> {
+        let kind = |n: usize| self.peek_n(n).map(|t| &t.kind);
+        if kind(0) != Some(&TokenKind::Underscore) {
+            return None;
+        }
+        let braces = usize::from(kind(1) == Some(&TokenKind::LBrace));
+        let boundary = usize::from(kind(1 + braces) == Some(&TokenKind::Partial));
+        let end = 2 + braces + boundary;
+        if !matches!(kind(1 + braces + boundary), Some(TokenKind::Ident(_)))
+            || braces == 1 && kind(end) != Some(&TokenKind::RBrace)
+            || matches!(kind(end + braces), Some(TokenKind::Caret | TokenKind::Transpose))
+        {
+            return None;
+        }
+        (0..=braces).for_each(|_| {
+            self.advance();
+        });
+        let span = self.peek().span;
+        let name = self.expect_ident("expected the region of the integral")?;
+        (0..braces).for_each(|_| {
+            self.advance();
+        });
+        Some(ExprAst::Ident { name, span })
+    }
+
+    /// The integrand of `∫_Ω`: up to its measure when there is one, sums included; else a product.
+    fn parse_integral_over(&mut self, region: ExprAst, sp: Span) -> ExprAst {
+        let mut depth = 0i32;
+        let measure = (0..).map_while(|n| self.peek_n(n).map(|t| (n, &t.kind))).find_map(|(n, k)| {
+            match k {
+                TokenKind::LParen | TokenKind::LBracket | TokenKind::LBrace => depth += 1,
+                TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace => depth -= 1,
+                _ => {}
+            }
+            match k {
+                TokenKind::Newline | TokenKind::Eof | TokenKind::Eq | TokenKind::Integral | TokenKind::Forall => Some(None),
+                _ if depth < 0 => Some(None),
+                TokenKind::Ident(w) if depth == 0 && n > 0 && MEASURES.contains(&w.as_str()) => Some(Some(self.pos + n)),
+                _ => None,
+            }
+        });
+        let around = std::mem::replace(&mut self.measure, measure.flatten());
+        self.forms += 1;
+        let body = self.parse_expr(if self.measure.is_some() { 0 } else { 11 });
+        self.forms -= 1;
+        if self.measure == Some(self.pos) {
+            self.advance();
+        }
+        self.measure = around;
+        call_of(crate::forms::OVER, vec![body, region], sp)
+    }
+
     /// The arguments of a call after its `(`, to its `)`: the data ones, then the roles and parameters after `;`.
     fn parse_call_args(&mut self) -> (Vec<CallArg>, Vec<CallArg>) {
         self.bracketed(Self::parse_call_args_inside)
@@ -2204,6 +2319,16 @@ impl<'a> Parser<'a> {
     fn parse_partial(&mut self, sp: Span) -> ExprAst {
         self.advance();
         let order = self.eat_superscript().unwrap_or(1);
+        // `∂Ω` alone, the boundary of a domain
+        if order == 1
+            && let TokenKind::Ident(domain) = &self.peek().kind
+            && domain.chars().next().is_some_and(char::is_uppercase)
+            && self.peek_n(1).is_none_or(|t| !matches!(t.kind, TokenKind::Slash | TokenKind::LParen | TokenKind::Caret))
+        {
+            let name = format!("∂{domain}");
+            self.advance();
+            return ExprAst::Ident { name, span: sp };
+        }
         let mut args = vec![self.parse_expr(13)];
         if self.eat(&TokenKind::Slash) {
             while args.len() <= order && self.eat(&TokenKind::Partial) {
@@ -2766,6 +2891,9 @@ mod tests {
         assert!(count >= 17, "expected >= 17 corpus files, found {count}");
     }
 }
+
+/// The measures that end an integrand over a region (Language.md 8.15).
+const MEASURES: [&str; 8] = ["dx", "dA", "dV", "dΩ", "ds", "dS", "dΓ", "dσ"];
 
 /// What sets the quadrature of an integral: the `parameterCode`s of `PcIntegral` in the seed (Language.md 8.12).
 const INTEGRAL_OPTIONS: [&str; 3] = ["tol", "tolAbs", "subdivisions"];

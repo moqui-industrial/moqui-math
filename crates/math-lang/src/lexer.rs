@@ -644,6 +644,19 @@ impl<'a> Lexer<'a> {
                     self.emit(TokenKind::Underscore, sp);
                     self.emit(TokenKind::Number(digit.into(), digit.to_string()), sp);
                 }
+                // the fractions of a printed page
+                '½' | '¼' | '¾' | '⅓' | '⅔' => {
+                    let sp = self.span();
+                    self.advance();
+                    let value = match ch {
+                        '½' => 0.5,
+                        '¼' => 0.25,
+                        '¾' => 0.75,
+                        '⅓' => 1.0 / 3.0,
+                        _ => 2.0 / 3.0,
+                    };
+                    self.emit(TokenKind::Number(value, value.to_string()), sp);
+                }
                 // read by the parser, as `√`
                 '∛' => {
                     let sp = self.span();

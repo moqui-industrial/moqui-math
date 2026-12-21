@@ -56,6 +56,7 @@ Two changes in what a stored model means:
 | `MmsmClarabel` | Clarabel | ran |
 | `MmsmArgmin` | argmin | ran |
 | `MmsmDiffsol` | diffsol | ran |
+| `MmsmFem` | this component, faer 0.24.4, spade 2.15.1 | ran |
 | `MmsmPumpkin` | Pumpkin | ran |
 | `MmsmLibTorch`, `MmsmOnnx`, `MmsmHighs`, `MmsmScip` | in the worker | **did not run** |
 
@@ -66,5 +67,5 @@ Two changes in what a stored model means:
 - Units are compared, never converted.
 - A graph does not feed a `MathModel` directly: its algorithms are services.
 - Connected models run one after the other, not two branches at once.
-- A sparse matrix solves systems (LU); it has no QR, Cholesky or eigenvalues of its own.
-- Gradient boosting, search of neighbours, collisions, finite elements and volumes are not there: `cavity_flow.math` is a model that no engine runs.
+- A sparse matrix solves systems (LU); it has no QR or eigenvalues of its own.
+- Gradient boosting, search of neighbours, collisions and finite volumes are not there; finite elements solve linear stationary problems (Language.md 8.15): `cavity_flow.math` is a model that no engine runs.

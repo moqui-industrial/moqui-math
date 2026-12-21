@@ -169,10 +169,12 @@ pub enum StmtAst {
         body: Vec<StmtAst>,
         span: Span,
     },
-    /// `rel, rel [in D]`: equations, with the domain they hold on.
+    /// `rel, rel [in D]`: equations, with the domain they hold on; `rel ∀ v ∈ V`: a weak form (Language.md 8.15).
     Equation {
         relations: Vec<ExprAst>,
         domain: Option<ExprAst>,
+        #[serde(default)]
+        quantifier: Option<QuantifierAst>,
         span: Span,
     },
     /// `stop when a = b`: an event that ends the integration (Language.md 8.5).
@@ -269,6 +271,8 @@ pub enum DomainKind {
     Interval(Box<ExprAst>, Box<ExprAst>),
     Product(Vec<DomainAst>),
     SetExpr(Box<ExprAst>),
+    /// `(x, y) ∈ Ω`: the coordinates of a point of a region (Language.md 8.15).
+    Point(String),
 }
 
 /// `from —label:weight→ to`, or `from —label— to` without a direction.

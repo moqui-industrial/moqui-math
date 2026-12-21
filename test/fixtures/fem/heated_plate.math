@@ -1,0 +1,18 @@
+definition HeatedPlate "Heat in a plate" : PDEs, Analysis
+
+  let r ∈ ℕ,  k, q ∈ ℝ
+  let Ω = [0, 1] × [0, 2],  (x, y) ∈ Ω
+  let 𝓣 = triangles(Ω; cells = (r, 2 r))
+  let V = P₂(𝓣),  u ∈ V
+  let Γ_q = {(x, y) ∈ ∂Ω : x = 1},  Γ_0 = {(x, y) ∈ ∂Ω : x = 0 ∨ y = 0 ∨ y = 2}
+  f(x, y) ≔ 10 sin(π x)
+
+  ∫_Ω k ∇u·∇v = ∫_Ω f v + ∫_{Γ_q} q v   ∀ v ∈ V
+  u = 0 on Γ_0
+
+  c ≔ u(0.5, 1)
+  Φ ≔ ∫_{Γ_0} k ∇u·n
+  X ≔ nodes(V)
+
+model plate ≔ HeatedPlate solved by Fem
+  where r = 16, k = 2, q = 5

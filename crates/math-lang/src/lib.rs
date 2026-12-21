@@ -5,6 +5,7 @@ pub mod catalog;
 pub mod derivative;
 pub mod diag;
 pub mod emit;
+pub mod forms;
 pub mod ids;
 pub mod lexer;
 pub mod lower;
@@ -95,6 +96,7 @@ pub fn translate(
     let (mut ast, p_diags) = parser::parse(&tokens, file);
     diags.extend(p_diags);
     diags.extend(notation::unfold(&mut ast, file));
+    diags.extend(forms::resolve(&mut ast, file));
     diags.extend(derivative::resolve(&mut ast, file));
     diags.extend(resolve::check_file(&ast, file, vocab));
     if !diags.is_empty() {
@@ -335,6 +337,7 @@ mod tests {
                 let (tokens, _) = lexer::lex(&src, &fname);
                 parser::parse(&tokens, &fname).0
             };
+            forms::resolve(&mut ast, &fname);
             derivative::resolve(&mut ast, &fname);
             let ir = lower::lower_file(&ast, &fname, &vocab, &[]).unwrap();
             let again = lower::lower_file(&ast, &fname, &vocab, &[]).unwrap();

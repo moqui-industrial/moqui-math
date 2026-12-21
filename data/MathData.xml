@@ -370,6 +370,10 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtRandomForest" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="K-means parameters" enumId="PcKMeans" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtKMeans" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Function space parameters" enumId="PcFunctionSpace" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtFunctionSpace" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Finite element engine defaults" enumId="PcEngineFem" parentEnumId="PcEngine"
+        enumTypeId="ParameterClass" relatedEnumId="MmsmFem" relatedEnumTypeId="MathModelSolvingMethod"/>
     <moqui.basic.Enumeration description="Cdist parameters" enumId="PcCdist" parentEnumId="PcDistance"
         enumTypeId="ParameterClass" relatedEnumId="TtCdist" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Pdist parameters" enumId="PcPdist" parentEnumId="PcDistance"
@@ -843,6 +847,21 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="KMeansSeed" parameterTypeEnumId="PtNumberInteger" classEnumId="PcKMeans"
         purposeEnumId="PpMlHyperparameter" parameterCode="seed" parameterName="K-means Seed" defaultValue="0" minValue="0"
         description="Of the rows drawn as first centres. scikit-learn random_state."/>
+    <moqui.math.ParameterDef parameterDefId="FemDegree" parameterTypeEnumId="PtNumberInteger" classEnumId="PcFunctionSpace"
+        purposeEnumId="PpSolverControl" parameterCode="degree" parameterName="Degree of a Function Space" minValue="1" maxValue="2"
+        description="Of the polynomials on each cell: 1 for P₁, 2 for P₂."/>
+    <moqui.math.ParameterDef parameterDefId="FemComponents" parameterTypeEnumId="PtNumberInteger" classEnumId="PcFunctionSpace"
+        purposeEnumId="PpSolverControl" parameterCode="components" parameterName="Components of a Function Space" minValue="1"
+        description="Of its functions, when they are vectors: 2 for P₁(𝓣)^2."/>
+    <moqui.math.ParameterDef parameterDefId="FemComponent" parameterTypeEnumId="PtNumberInteger" classEnumId="PcFunctionSpace"
+        purposeEnumId="PpBoundaryCondition" parameterCode="component" parameterName="Component Given on a Boundary" minValue="1"
+        description="The one of `u₁ = 0 on Γ`, counted from 1; all of them when left out."/>
+    <moqui.math.ParameterDef parameterDefId="FemExtraDegree" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineFem"
+        purposeEnumId="PpSolverControl" parameterCode="extraDegree" parameterName="Extra Degree of the Integrals" defaultTextValue="2" minValue="0" maxValue="20"
+        description="The integrals are exact for polynomials of twice the degree of the space plus this one: more for coefficients that vary much in a cell."/>
+    <moqui.math.ParameterDef parameterDefId="FemBoundaryTolerance" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineFem"
+        purposeEnumId="PpSolverControl" parameterCode="boundaryTolerance" parameterName="Tolerance of an Equality on a Boundary" defaultTextValue="1e-8" minValue="0"
+        description="`x = 0` in a part of a boundary holds within this share of the largest side of the mesh."/>
     <moqui.math.ParameterDef parameterDefId="SampledValueOrder" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSampledValue"
         purposeEnumId="PpSolverControl" parameterCode="order" parameterName="Interpolation Derivative Order" defaultValue="0" minValue="0"
         description="0: the value of the curve; n: its derivative of order n."/>
@@ -1357,6 +1376,14 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtTreePredict" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Value or class of each row by a tree or a forest"/>
     <moqui.basic.Enumeration enumId="TtTreeProbability" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Probability of each class for each row by a tree or a forest"/>
     <moqui.basic.Enumeration enumId="TtKMeans" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Centres with the least sum of squared distances from the rows"/>
+    <!-- weak forms on a mesh (Language.md 8.15) -->
+    <moqui.basic.Enumeration enumId="TtFunctionSpace" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="Continuous functions that are polynomials on each cell of a mesh"/>
+    <moqui.basic.Enumeration enumId="TtDomainIntegral" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="Integral over a domain or a part of its boundary"/>
+    <moqui.basic.Enumeration enumId="TtFieldValue" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="Value of a function of a space at a point"/>
+    <moqui.basic.Enumeration enumId="TtFieldGradient" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="Gradient of a function of a space at a point"/>
+    <moqui.basic.Enumeration enumId="TtBoundaryNormal" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="Outward unit normal of a boundary at a point"/>
+    <moqui.basic.Enumeration enumId="TtMeshNodes" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="Coordinates of the nodes of a space of functions"/>
+    <moqui.basic.Enumeration enumId="TtMeshCells" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="Vertices of the cells of a mesh"/>
     <moqui.basic.EnumerationType enumTypeId="TreeCriterion" description="What a division of a tree makes least"/>
     <moqui.basic.Enumeration enumId="TcGini" enumCode="gini" enumTypeId="TreeCriterion" description="Gini index of the classes"/>
     <moqui.basic.Enumeration enumId="TcEntropy" enumCode="entropy" enumTypeId="TreeCriterion" description="Entropy of the classes"/>
@@ -1398,6 +1425,13 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- `Γ empty on a patch`: no solution across the patch (2-D case in a 3-D mesh), as an `empty` patch of a finite-volume code. -->
     <moqui.basic.Enumeration enumId="MmdpBcEmpty" parentEnumId="MmdpBoundaryCondition" enumTypeId="MathModelDataPurpose" description="Empty Boundary (no solution across the patch)"/>
+
+    <!-- Weak forms on a mesh (Language.md 8.15) -->
+    <moqui.basic.Enumeration enumId="MmdpTestFunction" enumTypeId="MathModelDataPurpose" description="Test function of a weak form"/>
+    <moqui.basic.Enumeration enumId="MmdpCoordinate" enumTypeId="MathModelDataPurpose" description="Coordinate of a point of the domain"/>
+    <moqui.basic.Enumeration enumId="MmdpRegion" enumTypeId="MathModelDataPurpose" description="Part of a mesh, where an integral is taken or a condition holds"/>
+    <moqui.basic.Enumeration enumId="TpFunctionSpace" enumTypeId="TransformationPurpose" description="Function Space"/>
+    <moqui.basic.Enumeration enumId="MtSegment" enumTypeId="MeshType" description="Segment Mesh"/>
 
     <!-- Units used by .math declarations that the framework's UnitData does not have. -->
     <moqui.basic.Enumeration description="Angular Velocity" enumId="UT_ANGULAR_VELOCITY" enumTypeId="UomType"/>

@@ -258,6 +258,12 @@ of this component was confirmed:
   elements, `expm(A)` another name of `e^A`. For a day `e^A` was the exponential of the elements: no model used it so. The rule reads the
   declared axes, never the number of members, so that data do not change what a formula means. `A²` stays an error that shows
   both readings (`M036`). `\`, `⁻¹` and `expm` take complex matrices on faer; `A†`, `rank`, `cond` and the decompositions do not yet.
+- **G10. The form of a partial differential equation is the model's, the assembly is ours** (21 December, plan approved by Igor). A
+  library was looked for first. `ndelement` and `ndgrid` 0.4 (BSD-3) want OpenBLAS and LAPACK; `gemlab` 7.0 (MIT) wants C libraries;
+  `fenris` 0.0.33 has not moved since 2023; `tpt-fem` 0.2 has fixed problems only and few users; `formoniq` 0.2 takes
+  differential forms. None assembles a weak form written by the user: they would give shape functions and
+  tables of quadrature, about a hundred lines, tested here against the exact integrals of polynomials. So the assembly is here and the
+  linear algebra is faer's. The triangles of a polygon with holes are spade's, a problem of geometry that does not depend on the form. No entity was added: a mesh is still its generator, a space and an integral are `Transformation`s.
 
 ## Language Design Decisions (12 Points)
 

@@ -196,6 +196,29 @@ pub fn solve_sparse(a: &crate::sparse::Sparse, b: &TensorData) -> Result<Solved,
     Ok(Solved { value: TensorData { shape: b.shape.clone(), data, imaginary: None }, condition: Some(condition) })
 }
 
+/// The solution of a symmetric positive definite system, by the sparse factor L Lᵀ in an order that keeps it sparse, far
+/// faster than the LU of the same matrix; `None` when it is not symmetric or not positive definite.
+pub fn solve_positive(a: &crate::sparse::Sparse, b: &TensorData) -> Option<Solved> {
+    use faer::sparse::{SparseColMatRef, SymbolicSparseColMatRef};
+    // symmetric but for the rounding of the sums that made it
+    const ROUNDING: f64 = 1e-13;
+    let n = a.rows;
+    let t = a.transposed();
+    let largest = a.value.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    let symmetric = (&t.start, &t.index) == (&a.start, &a.index)
+        && a.value.iter().zip(&t.value).all(|(x, y)| (x - y).abs() <= ROUNDING * largest);
+    if !symmetric || !largest.is_finite() || b.data.iter().any(|x| !x.is_finite()) || b.data.len() != n {
+        return None;
+    }
+    let pattern = SymbolicSparseColMatRef::new_checked(n, n, &a.start, None, &a.index);
+    let factor = SparseColMatRef::new(pattern, &a.value).sp_cholesky(faer::Side::Lower).ok()?;
+    let condition = condition(&factor, n, a.norm_one()).ok()?;
+    let x = factor.solve(Mat::from_fn(n, 1, |i, _| b.data[i]));
+    let data: Vec<f64> = (0..n).map(|k| x[(k, 0)]).collect();
+    let value = TensorData { shape: b.shape.clone(), data, imaginary: None };
+    value.data.iter().all(|x| x.is_finite()).then_some(Solved { value, condition: Some(condition) })
+}
+
 /// The eigenvalues of `a`, by their real part and then by the imaginary one, and the eigenvectors in the columns, of
 /// norm 2 equal to 1 and with the element of largest modulus above 0.
 fn eigen(a: &Mat<f64>) -> Result<(TensorData, TensorData), NotDecomposable> {

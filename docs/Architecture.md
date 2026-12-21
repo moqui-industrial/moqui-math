@@ -411,7 +411,7 @@ The measure is simple: which work can a data scientist do here, from the data to
 | Derivatives, integrals (autograd, scipy.integrate) | 8.11, 8.12 | Runs |
 | Optimization and constraints (scipy.optimize, cvxpy, OR-Tools) | 8.5 | Runs; HiGHS and SCIP need the worker. Semidefinite problems have no engine |
 | Ordinary and algebraic differential equations (solve_ivp) | 8.6 | Runs |
-| Partial differential equations (FEniCS) | Differences and sparse systems | Only what is written out as a sparse system; a mesh is described, no engine solves on it |
+| Partial differential equations (FEniCS) | 8.15, `MmsmFem` | Runs: linear and stationary weak forms on segments, triangles and tetrahedra; polygons and disks with holes in the plane. Missing: time, equations that are not linear, solids that are not a box |
 | Regression, principal components, learning on records (scikit-learn) | Formulas, 11.8 | Runs, with trees, forests and k-means. Missing: gradient boosting |
 | Neural networks, inference (PyTorch) | `MmsmLibTorch`, `MmsmOnnx` | Built, needs the worker |
 | Neural networks, training (PyTorch: autograd, SGD, Adam, AdamW, batches) | 8.14, `MmsmLibTorch` | Runs, needs the worker. On the CPU; losses of torch or any formula, dropout, schedules of the learning rate, the curve of the loss. Layers counted by a set are to do |

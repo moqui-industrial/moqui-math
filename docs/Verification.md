@@ -367,3 +367,30 @@ the gains by itself.
 | `y` in ℤ holds classes, in ℝ numbers, a written criterion wins, and the record says which | `trees.rs` `whole_numbers_are_classes` | PASS |
 | Classes outside 1 to K, a table that is not a tree, probabilities of numbers: `E014`; shapes: `M007`, `M024` | `trees.rs` `what_cannot_be_learnt_is_an_error`, `test/math/errors/learning.math` | PASS |
 | The table of a tree and of a forest stored by a run, read by another model | `MathTrees.spec.js` | PASS |
+
+## Weak forms on a mesh (21 December 2026)
+
+The oracle is scikit-fem 12.0.2 (`test/fixtures/fem/fem.py`) on the same irregular meshes, with coefficients that are polynomials, so that both
+integrate exactly; and solutions known by hand on the meshes the engine makes.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| Heat with transport, reaction, a flux, a Robin condition and a value that varies, P₁ and P₂: the values at every node, a value at a point, an integral, the flux through the boundary | `math-engines` `fem.rs` `a_scalar_field_on_an_irregular_mesh_is_that_of_scikit_fem` | PASS, 1e-10 |
+| Elasticity in the plane with one component given, and its energy | `fem.rs` `a_field_of_displacements_is_that_of_scikit_fem` | PASS, 1e-10 |
+| Stokes, P₂ and P₁, as one equation and as two | `fem.rs` `a_fluid_and_its_pressure_are_those_of_scikit_fem` | PASS, 1e-10 |
+| Tetrahedra with P₁ and P₂, elasticity in space; a line | `fem.rs` `fields_in_space_…`, `a_field_on_a_line_…` | PASS, 1e-10 |
+| The error falls as h² with P₁ and h³ with P₂ | `fem.rs` `the_error_falls_with_the_cells_as_it_should` | PASS |
+| A polynomial of the space is found to the rounding on each mesh the engine makes, in 1, 2 and 3 dimensions | `fem.rs` `a_polynomial_of_the_space_is_found_exactly` | PASS |
+| The rules are exact for the monomials of their degree up to 12; a box is filled once, its boundary closes; the functions are 1 at their node | `mesh.rs`, unit tests | PASS |
+| A coefficient that jumps, a field given by another run, vectors of points, `max(u)` | `fem.rs` | PASS |
+| Not linear, singular, a term without a test function, an empty part, a flat cell, a point outside: `E023`, `E033` | `fem.rs` `what_is_not_a_linear_form_with_a_solution_is_refused` | PASS |
+| What does not fit is `M038`, one message for each | `test/math/errors/weak_forms.math`, `fields.math` | PASS |
+| The records are those of 8.15 | `test/math/heated_rod.expected.xml`, written by hand | PASS |
+| `t(x, y) ≔ (x, 1)` was taken for a number where it was used | `fem.rs`, the traction of the elastic case | Fixed: only a function whose value is a number is applied element by element |
+| Through the server, from the text and from the database, and the field of a run as a datum of another | `MathFem.spec.js` | PASS |
+| A field found by a run was refused as a datum of another (`E031 … is not a result`) | `MathFem.spec.js` `a field that a run found is a datum of another model` | Fixed: the fields a weak form finds are results |
+| Domains with corners and holes: a polynomial of the space is exact on an L with a round hole and one given by data, with the length and the flux of each line `∂D`, `∂Q` | `fem.rs` `a_domain_with_holes_has_the_exact_solution_and_its_lines` | PASS |
+| A ring against ln(r/b)/ln(a/b) and the flux 2π/ln(b/a), with the error in h² | `fem.rs` `a_ring_has_the_solution_of_the_book` | PASS |
+| The triangles cover the domain and nothing else, no angle under 25°, none too large, Euler's number, the same mesh each time | `outline.rs` unit tests | PASS |
+| Lines that touch, cross or repeat, holes outside, sizes that are not positive, meshes too large | `outline.rs`, `fem.rs` `a_domain_that_cannot_be_is_refused_at_the_run`, `errors/domains.math` | PASS |
+| The records of a plate with a hole | `holed_plate.math` against the records written by hand | PASS |

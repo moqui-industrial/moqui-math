@@ -1089,6 +1089,10 @@ impl<'a> ModelView<'a> {
     fn function_under(&self, id: &str) -> Option<String> {
         let ty = self.transformation(id)?.get("transformationTypeEnumId")?;
         let ops = self.operands(id);
+        // an integrand on a mesh is read at the points of its cells, and a space is no value (Language.md 8.15)
+        if matches!(ty.as_str(), "TtDomainIntegral" | "TtMeshNodes") {
+            return self.dependencies(id).into_iter().next();
+        }
         if !(matches!(ty.as_str(), "TtFunctionValue" | "TtDerivative" | "TtIntegral" | "TtRangeSum" | "TtRangeProd") || crate::gradient::TYPES.contains(&ty.as_str()))
             || ops.iter().all(|o| o.role != "TotVariable")
         {
