@@ -190,3 +190,31 @@ fn what_can_be_read_in_two_ways_is_an_error() {
         );
     }
 }
+
+/// `e^A` of a square matrix is the exponential of the matrix, `exp(A)` that of its elements (Language.md 2.5): a quarter turn,
+/// by hand; and an array that is not a square matrix keeps the exponential of its elements.
+#[test]
+fn e_to_a_square_matrix_is_the_exponential_of_the_matrix() {
+    let e = std::f64::consts::E;
+    let turn = "let J = [0 1; −1 0]\n  let v = (1, 0)\n  t ≔ π/2\n  ";
+    near(&value(&format!("{turn}r ≔ e^{{J t}}")), &[0.0, 1.0, -1.0, 0.0]);
+    // a factor of a product: a matrix by a vector, not element by element
+    near(&value(&format!("{turn}r ≔ e^{{J t}} v")), &[0.0, -1.0]);
+    near(&value(&format!("{turn}r ≔ e^{{−J t}} e^{{J t}}")), &[1.0, 0.0, 0.0, 1.0]);
+    near(&value("let J = [0 1; 0 0]\n  r ≔ e^J"), &[1.0, 1.0, 0.0, 1.0]);
+    near(&value("let J = [0 1; 0 0]\n  r ≔ expm(J)"), &[1.0, 1.0, 0.0, 1.0]);
+    near(&value("let J = [0 1; 0 0]\n  r ≔ exp(J)"), &[1.0, e, 1.0, 1.0]);
+    near(&value("let B = [0 1 0; 0 0 1]\n  r ≔ e^B"), &[1.0, e, 1.0, 1.0, 1.0, e]);
+    near(&value("let v = (0, 1)\n  r ≔ e^v"), &[1.0, e]);
+    // two sets with as many members are two axes
+    let vocab = SeedVocabulary::load_from_component_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+    let operation = |axes: &str| {
+        let src = format!(
+            "definition D : LinearAlgebra, Analysis\n  let I = {{a, b}},  K = {{c, d}}\n  let M ∈ ℝ^{{{axes}}}\n  r ≔ e^M\n"
+        );
+        let xml = translate(&src, "t.math", &vocab, &Options::default()).unwrap_or_else(|d| panic!("{d:?}")).xml;
+        (xml.contains("\"TtMatrixExp\""), xml.contains("\"TtTensorExp\""))
+    };
+    assert_eq!(operation("I×I"), (true, false));
+    assert_eq!(operation("I×K"), (false, true));
+}

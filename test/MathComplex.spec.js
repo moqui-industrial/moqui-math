@@ -148,7 +148,7 @@ const SOLVED = `definition CxSolved : LinearAlgebra, Analysis
   let D = [ (ⅈ π)  0
               0     1 ]
   let y ∈ ℂ^2
-  turn ≔ expm(π/2 · J)
+  turn ≔ e^{π/2 · J}
   phase ≔ expm(D)
   z ≔ A \\ y
   inverse ≔ A⁻¹
@@ -163,7 +163,7 @@ feature("e^A, a system and an inverse of complex numbers are those written by ha
         load(SOLVED)
         const r = run("cx_solved", { outputs: ["turn", "phase", "z", "inverse"] })
         return { engine: r.engine, out: r.results, elementwise: failure(() => call(S + "load#Math", { text:
-            SOLVED.replace("turn ≔ expm(π/2 · J)", "turn ≔ expm((1, 2))"), persist: false })) }
+            SOLVED.replace("turn ≔ e^{π/2 · J}", "turn ≔ expm((1, 2))"), persist: false })) }
     },
     then({ engine, out, elementwise }) {
         engine == "MmsmFaer"

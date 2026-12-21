@@ -254,10 +254,10 @@ of this component was confirmed:
   reads it as any sampled function. `MathModelRun.approximatedFunctionId` names it too: its relationship asked for a
   `Trajectory`, and so for a `ParametricPath`; on 20 December it was made one to `ApproximatedFunction`, which a trajectory
   of moqui-device still is.
-- **G9. `expm(A)` is the exponential of a matrix, `e^A` stays that of its elements.** On paper e^{At} of a square A is
-  the matrix exponential, but `e^x` of an array is element by element in every model written so far, as in torch and
-  numpy: a meaning that changed with the shape of the operand would change results in silence. The name is scipy's.
-  `\`, `⁻¹` and `expm` take complex matrices on faer; `A†`, `rank`, `cond` and the decompositions do not yet.
+- **G9. `e^A` of a square matrix is the exponential of the matrix**, as a book prints it (21 December, Igor); `exp(A)` is that of the
+  elements, `expm(A)` another name of `e^A`. For a day `e^A` was the exponential of the elements: no model used it so. The rule reads the
+  declared axes, never the number of members, so that data do not change what a formula means. `A²` stays an error that shows
+  both readings (`M036`). `\`, `⁻¹` and `expm` take complex matrices on faer; `A†`, `rank`, `cond` and the decompositions do not yet.
 
 ## Language Design Decisions (12 Points)
 

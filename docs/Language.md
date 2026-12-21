@@ -75,6 +75,7 @@ A formula copied from a book needs its symbols declared and `≔` where its `=` 
 | `Σ_{k=1}^n`, `Π_{k=1}^n` | 8.13 | A sum over whole numbers; `∑` and `∏` are the same characters |
 | `Σ_i p_i` | `Σ_{i=1}^n p_i` | n is the length of the first array read at `i` in the sum, or `i ∈ J` where that axis is a set |
 | `x_1`, `x₁`, `A_{12}`, `x_{k+1}`, `a_{ij}` | `x[1]`, `A[1, 2]`, `x[k+1]`, `A[i, j]` | The element, where the array is declared with numbers as lengths and the name with its subscript is not declared. `a_{ij}` is of the matrix `A` where `a` is not declared |
+| `e^A`, `e^{A t}` | `expm(A)`, `expm(A t)` | The exponential of a matrix, where the exponent is a square matrix: two axes of the same declared length, or over the same set. Of any other array it is that of each element; `exp(A)` always is |
 | `xⁿ`, `x²ⁿ⁺¹`, `∛x` | `x^{n}`, `x^{2n+1}`, the real cube root | |
 | `λ^n (a + b)`, `P^{−k} (1 + r)` | `λ^n · (a + b)` | The parentheses after a power are a factor, unless the exponent is a declared function: `e^f(x)` is e^{f(x)} |
 | `a mod n`, `Re(z)`, `Im(z)`, `⟨u, v⟩` | `remainder(a, n)`, `real(z)`, `imag(z)`, `u · v` | |
@@ -512,7 +513,7 @@ attributes, and comments, do not count).
   written. An enumerated option is a `TotEnumValue` operand (`‖A‖_F` → `TtNorm` with `NoMatFrobenius`).
 - Catalog (plan, Appendix B): juxtaposition or `*` of two matrices is `TtMatrixProduct`; when one side is scalar
   it is `TtTensorMul`; `⊙` is `TtTensorMul`, `/` `TtTensorDiv`, unary `−` `TtTensorNeg`, `√` `TtTensorSqrt`, `e^{…}`
-  and `exp` `TtTensorExp` (when `e` is not a declared symbol), `GELU(x; approximate = 1)` the tanh approximation
+  and `exp` `TtTensorExp` (when `e` is not a declared symbol; `e^A` of a square matrix is `TtMatrixExp`), `GELU(x; approximate = 1)` the tanh approximation
   of `TtTensorGelu` (`GeluApproximate`, GPT-2's `gelu_new`; `GELU(x)` the exact one), `cos`/`sin` `TtTensorCos`/`TtTensorSin`,
   `Aᵀ` `TtMatrixTranspose`, `⊗` `TtTensorOuter`, `∗` `TtFilter2D` (left operand the kernel `TotKernelMatrix`,
   right the input `TotSingle`), `W[ids]` with integer indices `TtEmbedding` (weight `TotKernelMatrix`, input
@@ -1074,8 +1075,9 @@ attributes, and comments, do not count).
   | `expm(A)` | `TtMatrixExp` | e^A = Σₖ Aᵏ/k! of a square A, real or complex, n × n: the solution of Ẋ = A X with X(0) = I at t = 1, so `expm(A t)` is X(t) |
 
   The results of `eigvals` and `eigvecs` are always complex; for a symmetric A use `eigh`, which is more accurate and gives real numbers.
-  `expm` is the exponential of the matrix, not of its elements: `e^A` stays the exponential of each element, as for every
-  array. It is computed as scipy's `expm` (Higham 2005, scaling and squaring of the diagonal Padé approximants of degree 3,
+  `e^A` and `e^{A t}` of a square matrix are written for `expm(A)` and `expm(A t)`, as a book prints them (2.5): `x ≔ e^{A t} x₀` is
+  the state of ẋ = A x at the time t. `exp(A)` is the exponential of each element, of every array; so is `e^{B}` of a B that is not a
+  square matrix. An axis over I and one over J are two axes, also when the sets have as many members. It is computed as scipy's `expm` (Higham 2005, scaling and squaring of the diagonal Padé approximants of degree 3,
   5, 7, 9 or 13, the least that the 1-norm of A allows), and of a complex A it is complex. A value that is not finite is
   `E023`; a matrix that is not square `M004`.
   The eigenvectors of a defective matrix are not independent: A V = V diag(λ) holds, and V has no inverse. `cond(eigvecs(A))`

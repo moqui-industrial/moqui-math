@@ -348,5 +348,7 @@ The oracle is scipy 1.18.1 and numpy 2.5.5 (`test/fixtures/expm/expm.py`): `expm
 | A wrong coefficient of degree 13 is seen | the same test, with 181 in place of 182 | Seen, 1.1e-12 |
 | A rotation is e^{θ J}; e^A e^{−A} = I | `matrix_exponential.rs` `the_exponential_keeps_its_identities` | PASS |
 | `A \ B` (square, vector, least squares, real A with complex B) and `A⁻¹` of complex numbers as numpy's, within 1e-13 | `matrix_exponential.rs` `complex_systems_are_those_of_numpy` | PASS |
+| `e^A`, `e^{A t} v` as on paper; `exp(A)`, a vector, a matrix that is not square and one over two sets element by element | `formulas.rs` `e_to_a_square_matrix_is_the_exponential_of_the_matrix` | PASS |
+| `e^{…}` had the shape of `e`, a number: `e^{A t} v` was a product element by element | the same test | Fixed |
 | A matrix that is not square, a singular complex system, e^A past the largest number, `A†` of complex numbers are refused | `matrix_exponential.rs` `what_they_refuse` | PASS |
 | Through the server, by hand: a quarter turn, e^{ⅈπ} = −1, z from A z = y, A⁻¹ | `MathComplex.spec.js` | PASS |

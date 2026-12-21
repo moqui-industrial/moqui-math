@@ -196,6 +196,15 @@ impl Dim {
             Dim::P { label, .. } => label.clone(),
         }
     }
+    /// Whether two axes are one: the same length, given by a number or by one parameter, or the same set.
+    fn same_axis(&self, other: &Dim) -> bool {
+        match (self, other) {
+            (Dim::N(a), Dim::N(b)) => a == b,
+            (Dim::P { param_id: a, .. }, Dim::P { param_id: b, .. }) => a == b,
+            (Dim::S { type_id: a, .. }, Dim::S { type_id: b, .. }) => a == b,
+            _ => false,
+        }
+    }
     /// How many indices index notation writes for the axis.
     fn arity(&self) -> usize {
         match self {
@@ -3731,7 +3740,13 @@ impl<'a> Lowerer<'a> {
             ),
             BinOp::Pow => {
                 if matches!(left, ExprAst::Ident { name, .. } if name == "e" && !self.d().syms.contains_key("e")) {
-                    return self.op(id, parent, "TtTensorExp", vec![("TotSingle", Arg::Expr(right))]);
+                    // e^A of a square matrix is the exponential of the matrix, as on paper; `exp(A)` that of its elements
+                    // (Language.md 2.5): by the declared axes, never by how many members two sets have
+                    let ttype = match self.shape_of(right).as_slice() {
+                        [rows, columns] if rows.same_axis(columns) && self.axes_of(right).is_empty() => "TtMatrixExp",
+                        _ => "TtTensorExp",
+                    };
+                    return self.op(id, parent, ttype, vec![("TotSingle", Arg::Expr(right))]);
                 }
                 // `x^{0.5}`: the exponent in braces is the number it holds, as `x²` (Language.md 8.4)
                 let exponent = match right {
@@ -6467,7 +6482,8 @@ impl<'a> Lowerer<'a> {
                     }
                     BinOp::Add | BinOp::Sub | BinOp::Hadamard | BinOp::Div => broadcast(&l, &r),
                     BinOp::Conv => r,
-                    BinOp::Pow => l,
+                    // e^A has the axes of A
+                    BinOp::Pow => broadcast(&l, &r),
                     // A \ B: A's columns, then B's (Language.md 8.4)
                     BinOp::Solve => {
                         let rows = match l.as_slice() {
