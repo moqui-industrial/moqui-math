@@ -26,6 +26,41 @@ fn length(e: &ExprAst) -> String {
     }
 }
 
+/// `u = g`, `u₁ = g`, `∂u/∂t = g`: the name, the component, whether it is the derivative, and g.
+fn given(relation: &ExprAst) -> Option<(String, Option<f64>, bool, &ExprAst)> {
+    let ExprAst::Binary {
+        op: BinOp::Eq,
+        left,
+        right,
+        ..
+    } = relation
+    else {
+        return None;
+    };
+    Some(match left.as_ref() {
+        ExprAst::Ident { name, .. } => (name.clone(), None, false, right),
+        ExprAst::Index { target, indices, .. } => match (target.as_ref(), indices.as_slice()) {
+            (ExprAst::Ident { name, .. }, [k]) => (name.clone(), const_num(&k.start), false, right),
+            _ => return None,
+        },
+        ExprAst::Call { data_args, .. } => match data_args.first().map(|a| &a.value) {
+            // the value of the field, which the pass on the forms wrote
+            Some(ExprAst::Call { callee, data_args, .. }) if callee == forms::VALUE => {
+                (print_expr(&data_args[0].value), None, true, right)
+            }
+            _ => return None,
+        },
+        _ => return None,
+    })
+}
+
+fn relation_left(relation: &ExprAst) -> &ExprAst {
+    match relation {
+        ExprAst::Binary { left, .. } => left,
+        e => e,
+    }
+}
+
 /// Whether the symbol `name` is in `e`.
 fn reads(e: &ExprAst, name: &str) -> bool {
     let mut e = e.clone();
@@ -613,26 +648,69 @@ impl Lowerer<'_> {
 
     /// `u = g on Γ` of a field; false when it is a condition of 8.8.
     pub(super) fn given_on(&mut self, relation: &ExprAst, patch: &str, group: &str) -> bool {
-        let ExprAst::Binary {
-            op: BinOp::Eq,
-            left,
-            right,
-            ..
-        } = relation
-        else {
+        let Some((name, component, false, right)) = given(relation) else {
             return false;
         };
-        let (name, component) = match left.as_ref() {
-            ExprAst::Ident { name, .. } => (name, None),
-            ExprAst::Index { target, indices, .. } => match (target.as_ref(), indices.as_slice()) {
-                (ExprAst::Ident { name, .. }, [k]) => (name, const_num(&k.start)),
-                _ => return false,
-            },
-            _ => return false,
-        };
-        let Some(field) = self.d().fields.get(name).cloned() else {
+        if !self.d().fields.contains_key(&name) {
             return false;
+        }
+        let of = format!("{}_{}", self.obj_id(&name), self.local_id(patch));
+        if let Some(id) = self.equal_to(relation, &name, component, false, right, of) {
+            let mut l = Link::purposed("MmdtTransformation", "MmdpBcDirichlet", "transformationId", &id);
+            l.mesh_group = Some(group.to_string());
+            self.dm().links.push(l);
+        }
+        true
+    }
+
+    /// `u = g at t = 0`, `∂u/∂t = w at t = 0`.
+    pub(super) fn start_of_field(&mut self, relation: &ExprAst, time: &ExprAst) {
+        let known = given(relation).filter(|g| self.d().fields.contains_key(&g.0));
+        let Some((name, component, rate, right)) = known else {
+            let msg = text!(
+                "`${condition}` at a time is the start of a field, `u = g at t = 0` or `∂u/∂t = w at t = 0`, with `u ∈ V`",
+                condition = print_expr(relation)
+            );
+            return self.error(codes::WEAK_FORM, msg);
         };
+        let begins = self.d().starts;
+        if begins.is_none() || const_num(time) != begins {
+            let msg = match begins {
+                Some(t) => text!(
+                    "the start of `${name}` is given at t = ${given}, and the interval of `t` begins at ${begins}",
+                    name,
+                    given = print_expr(time),
+                    begins = t
+                ),
+                None => text!(
+                    "the time of `${name}` is not declared: write `let t ∈ [0, 10]` before its start",
+                    name
+                ),
+            };
+            return self.error(codes::WEAK_FORM, msg);
+        }
+        let of = format!("{}{}_start", self.obj_id(&name), if rate { "_rate" } else { "" });
+        if let Some(id) = self.equal_to(relation, &name, component, rate, right, of) {
+            self.dm().links.push(Link::purposed(
+                "MmdtTransformation",
+                "MmdpInitialCondition",
+                "transformationId",
+                &id,
+            ));
+        }
+    }
+
+    /// The `TtEquality` of a field, or of its derivative with respect to the time, and the value given to it.
+    fn equal_to(
+        &mut self,
+        relation: &ExprAst,
+        name: &str,
+        component: Option<f64>,
+        rate: bool,
+        right: &ExprAst,
+        mut id: String,
+    ) -> Option<String> {
+        let field = self.d().fields.get(name).cloned()?;
         let wanted = if component.is_some() { Vec::new() } else { field.shape() };
         let given = self.shape_of(right);
         let count = field.components.unwrap_or(0) as f64;
@@ -647,22 +725,21 @@ impl Lowerer<'_> {
                     shape = shape_text(&given)
                 ),
             );
-            return true;
+            return None;
         }
-        let mut id = format!("{}_{}", self.obj_id(name), self.local_id(patch));
         if let Some(k) = component {
             id.push_str(&format!("_{k}"));
         }
         let mark = self.out.len();
-        let u = self.ident(name).expect("a field");
-        let mut args = vec![("TotLeft", Arg::Fixed(u)), ("TotRight", Arg::Expr(right))];
+        let u = match rate {
+            false => Arg::Fixed(self.ident(name).expect("a field")),
+            true => Arg::Expr(relation_left(relation)),
+        };
+        let mut args = vec![("TotLeft", u), ("TotRight", Arg::Expr(right))];
         args.extend(component.map(|k| ("TotParameter", Arg::Param("FemComponent".into(), k))));
         let vals = self.operand_values(&id, args);
         self.finish_op(mark, &id, None, "TtEquality", vals, Vec::new());
-        let mut l = Link::purposed("MmdtTransformation", "MmdpBcDirichlet", "transformationId", &id);
-        l.mesh_group = Some(group.to_string());
-        self.dm().links.push(l);
-        true
+        Some(id)
     }
 
     /// The calls of this section.

@@ -1062,6 +1062,7 @@ impl<'a> Parser<'a> {
                 let first = PatchConditionAst {
                     relation: Some(rel),
                     patch,
+                    time: None,
                     span: rsp,
                 };
                 let mut conditions = vec![first];
@@ -1070,6 +1071,16 @@ impl<'a> Parser<'a> {
                 }
                 self.sync_to_newline();
                 return Some(StmtAst::PatchConditions { conditions, span: sp });
+            }
+            // `u = g at t = 0`: the start of a field (Language.md 8.15)
+            if self.at_a_time() {
+                self.advance();
+                self.advance();
+                self.advance();
+                let time = Some(self.parse_expr(0));
+                self.sync_to_newline();
+                let start = PatchConditionAst { relation: Some(rel), patch: String::new(), time, span: rsp };
+                return Some(StmtAst::PatchConditions { conditions: vec![start], span: sp });
             }
             relations.push(rel);
             if !self.eat(&TokenKind::Comma) {
@@ -1104,6 +1115,7 @@ impl<'a> Parser<'a> {
                 conditions.push(PatchConditionAst {
                     relation: None,
                     patch,
+                    time: None,
                     span: csp,
                 });
             } else {
@@ -1121,6 +1133,7 @@ impl<'a> Parser<'a> {
                 conditions.push(PatchConditionAst {
                     relation: Some(rel),
                     patch,
+                    time: None,
                     span: csp,
                 });
             }
@@ -2009,7 +2022,16 @@ impl<'a> Parser<'a> {
         lhs
     }
 
+    /// Whether `at t =` is here, which ends the relation before it.
+    fn at_a_time(&self) -> bool {
+        let word = |n: usize, w: &str| self.peek_n(n).is_some_and(|t| matches!(&t.kind, TokenKind::Ident(i) if i == w));
+        word(0, "at") && word(1, "t") && self.peek_n(2).is_some_and(|t| t.kind == TokenKind::Eq)
+    }
+
     fn infix_op(&self) -> Option<(BinOp, u8, u8, bool)> {
+        if self.at_a_time() {
+            return None;
+        }
         let op = match &self.peek().kind {
             TokenKind::Or => (BinOp::Or, 1, 2, true),
             TokenKind::And => (BinOp::And, 3, 4, true),

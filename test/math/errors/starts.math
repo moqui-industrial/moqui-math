@@ -1,0 +1,10 @@
+definition Starts : PDEs, Analysis
+  let k ∈ ℝ
+  let Ω = [0, 1],  x ∈ Ω
+  let 𝓣 = segments(Ω; cells = 4)
+  let V = P₁(𝓣),  u ∈ V
+  u = 0 at t = 0
+  let t ∈ [1, 2]
+  u = 0 at t = 0
+  k = 0 at t = 1
+  u = (1, 2) at t = 1

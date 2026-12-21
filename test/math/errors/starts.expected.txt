@@ -1,0 +1,4 @@
+M038 6:3 the time of `u` is not declared: write `let t ∈ [0, 10]` before its start
+M038 8:3 the start of `u` is given at t = 0, and the interval of `t` begins at 1
+M038 9:3 `k = 0` at a time is the start of a field, `u = g at t = 0` or `∂u/∂t = w at t = 0`, with `u ∈ V`
+M038 10:3 `u = (1, 2)`: `u` has 1 components, and the value given is in ℝ^{2}

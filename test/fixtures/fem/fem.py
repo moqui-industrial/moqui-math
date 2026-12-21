@@ -106,4 +106,34 @@ f = f + LinearForm(lambda v, w: 0.5 * v).assemble(end)
 x = np.zeros(B.N); D = B.get_dofs(lambda x: np.isclose(x[0], 0)).all(); x[D] = 2
 x = solve(*condense(a, f, x=x, D=D))
 out["line"] = mesh_of(line) | {"u": nodes(B, x)}
+# 6. fields that change with the time, on the mesh of 1: M u' + K u = b from u = x y, and the wave M w'' + C w' + K w = 0 from
+# w = sin(pi x) sin(pi y), w' = x (1 - x) y (1 - y). The values at the end are those of the exponential of the matrix
+from scipy.linalg import expm
+def at_the_end(A, b, y, T):
+    n = len(y)
+    E = np.zeros((n + 1, n + 1)); E[:n, :n] = A; E[:n, n] = b
+    return (expm(T * E) @ np.append(y, 1))[:n]
+B = Basis(tri, ElementTriP2(), intorder=8)
+M = BilinearForm(lambda u, v, w: (1 + w.x[0]) * u * v).assemble(B).toarray()
+K = BilinearForm(lambda u, v, w: dot(grad(u), grad(v)) + 3 * grad(u)[0] * v).assemble(B).toarray()
+b = LinearForm(lambda v, w: 5 * w.x[1] * v).assemble(B)
+D = B.get_dofs(lambda x: np.isclose(x[0], 0)).all()
+I = np.setdiff1d(np.arange(B.N), D)
+x = B.doflocs[0] * B.doflocs[1]
+x[D] = 0
+Mi = np.linalg.inv(M[np.ix_(I, I)])
+x[I] = at_the_end(-Mi @ K[np.ix_(I, I)], Mi @ b[I], x[I], 0.2)
+out["time"] = {"u": nodes(B, x)}
+D = B.get_dofs().all()
+I = np.setdiff1d(np.arange(B.N), D)
+n = len(I)
+M = BilinearForm(lambda u, v, w: u * v).assemble(B).toarray()[np.ix_(I, I)]
+K = BilinearForm(lambda u, v, w: 2 * dot(grad(u), grad(v))).assemble(B).toarray()[np.ix_(I, I)]
+Mi = np.linalg.inv(M)
+X, Y = B.doflocs[:, I]
+A = np.block([[np.zeros((n, n)), np.eye(n)], [-Mi @ K, -0.5 * np.eye(n)]])
+w = np.zeros(B.N)
+w[I] = at_the_end(A, np.zeros(2 * n), np.concatenate([np.sin(np.pi * X) * np.sin(np.pi * Y), X * (1 - X) * Y * (1 - Y)]), 1.0)[:n]
+out["wave"] = {"u": nodes(B, w)}
+
 json.dump(out, sys.stdout)

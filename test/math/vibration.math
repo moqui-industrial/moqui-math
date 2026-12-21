@@ -1,0 +1,8 @@
+definition Vibration "A string that moves freely" : PDEs, Analysis
+  let t ∈ [0, 2]
+  let Ω = [0, 1],  x ∈ Ω
+  let 𝓣 = segments(Ω; cells = 4)
+  let V = P₁(𝓣),  u ∈ V
+  ∫_Ω (∂²u/∂t²) v = 0   ∀ v ∈ V
+  u = x at t = 0
+  ∂u/∂t = 1 at t = 0

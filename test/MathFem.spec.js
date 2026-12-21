@@ -101,6 +101,28 @@ feature("a plate with a hole, from the text and from its records, in triangles t
     }
 })
 
+feature("a field that changes with the time: its values at each time, from the text and from its records", {
+    when() {
+        login("john.doe")
+        const text = "definition FemCool : PDEs, Analysis\n  let k ∈ ℝ\n  let t ∈ [0, 1]\n  let Ω = [0, 1],  x ∈ Ω\n  let 𝓣 = segments(Ω; cells = 20)\n" +
+            "  let V = P₂(𝓣),  u ∈ V\n  ∫_Ω (∂u/∂t) v + k ∫_Ω ∇u·∇v = 0   ∀ v ∈ V\n  u = 0 on ∂Ω\n  u = sin(π x) at t = 0\n" +
+            "  c ≔ u(0.5)\nmodel fem_cool ≔ FemCool solved by Fem\n  where k = 0.1\n"
+        const direct = call(S + "run#MathModel", { text }).results
+        load(text)
+        const stored = run("fem_cool")
+        const kept = ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", stored.mathModelRunId).useCache(false).one()
+        return { direct, stored: stored.results, messages: String(kept.messages) }
+    },
+    then({ direct, stored, messages }) {
+        direct.t.length == 21 && direct.t[20] == 1
+        direct.u.length == 21 && direct.u.every(row => row.length == 41)
+        // u = sin(π x) e^{−k π² t}
+        near(direct.c, direct.t.map(t => Math.exp(-0.1 * Math.PI ** 2 * t)), 2e-5)
+        near(stored.u.flat(), direct.u.flat(), 0)
+        messages.includes("steps in time")
+    }
+})
+
 feature("what has no solution or does not fit is said, in the user's language", {
     when() {
         login("john.doe")

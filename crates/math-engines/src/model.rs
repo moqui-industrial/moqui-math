@@ -423,6 +423,34 @@ impl<'a> ModelView<'a> {
             .or_else(|| self.defaults.get(parameter_def).copied())
     }
 
+    /// The record of the independent variable, `let t ∈ [t₀, t₁]`, and its interval.
+    pub fn time_interval(&self) -> Result<(String, f64, f64), MathError> {
+        let view = self;
+        let t = view.symbol("t").ok_or_else(|| {
+            MathError::at(
+                "the independent variable is missing: declare `let t ∈ [t₀, t₁]`",
+                &view.def_id,
+            )
+        })?;
+        let def = view
+            .parameter_def(&t.record)
+            .and_then(|d| view.record("moqui.math.ParameterDef", d));
+        let bound = |f: &str| def.and_then(|a| a.get(f)).and_then(|v| v.parse::<f64>().ok());
+        let (Some(t0), Some(t1)) = (bound("minValue"), bound("maxValue")) else {
+            return Err(MathError::at(
+                "the interval of `t` is not closed: declare `let t ∈ [t₀, t₁]`",
+                &t.record,
+            ));
+        };
+        if t1 <= t0 {
+            return Err(MathError::at(
+                text!("the interval of `t` is empty: [${from}, ${to}]", from = t0, to = t1),
+                &t.record,
+            ));
+        }
+        Ok((t.record.clone(), t0, t1))
+    }
+
     /// What the request of a run gives beside the records: the seed's defaults and choices, and the server's limits.
     pub fn set_request(&mut self, request: &crate::PlanRequest) {
         self.set_defaults(request.defaults.clone());

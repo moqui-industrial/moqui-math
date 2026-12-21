@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written from test/math/vibration.math with the rules of docs/Language.md 8.8 and 8.15; never from the translator. -->
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="Vibration" modelName="A string that moves freely" modelTypeEnumId="MmtPDEs" usageContextEnumId="MmucAnalysis"/>
+    <moqui.math.ParameterDef parameterDefId="Vibration_t" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="t" parameterName="t" minValue="0" maxValue="2"/>
+    <moqui.math.Parameter parameterId="Vibration_t" parameterDefId="Vibration_t" parameterAlias="t"/>
+    <moqui.math.Vector vectorId="Vibration_Omega_min" name="Ω min" dimension="1" vectorSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.VectorComponent vectorComponentId="Vibration_Omega_min_0" vectorId="Vibration_Omega_min" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="0"/>
+    <moqui.math.Vector vectorId="Vibration_Omega_max" name="Ω max" dimension="1" vectorSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.VectorComponent vectorComponentId="Vibration_Omega_max_0" vectorId="Vibration_Omega_max" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="1"/>
+    <moqui.math.ParameterDef parameterDefId="Vibration_x" parameterTypeEnumId="PtNumberDecimal" purposeEnumId="PpMathModel" parameterCode="x" parameterName="x"/>
+    <moqui.math.Parameter parameterId="Vibration_x" parameterDefId="Vibration_x" parameterAlias="x"/>
+    <moqui.math.Graph graphId="Vibration_u1d4e3" name="𝓣"/>
+    <moqui.math.Mesh meshId="Vibration_u1d4e3" graphId="Vibration_u1d4e3" meshTypeEnumId="MtSegment" purposeEnumId="MpFEM" name="𝓣" boundingBoxMinVectorId="Vibration_Omega_min" boundingBoxMaxVectorId="Vibration_Omega_max" topology="{&quot;generator&quot;:&quot;segments&quot;,&quot;domain&quot;:&quot;Ω&quot;,&quot;cells&quot;:[4]}"/>
+    <moqui.math.MeshGroup meshGroupId="Vibration_Omega_boundary" meshId="Vibration_u1d4e3" purposeEnumId="MgpBoundaryCondition" groupName="∂Ω"/>
+    <moqui.math.Transformation transformationId="Vibration_V" symbol="V" transformationTypeEnumId="TtFunctionSpace" purposeEnumId="TpFunctionSpace"/>
+    <moqui.math.Parameter parameterId="Vibration_V_Op_0" parameterDefId="FemDegree" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_V" operandIndex="0" operandTypeEnumId="TotParameter" operandParameterId="Vibration_V_Op_0"/>
+    <moqui.math.Vector vectorId="Vibration_u" symbol="u" dimension="-1"/>
+    <!-- the weak form: the derivative of the derivative of u, times v -->
+    <moqui.math.Vector vectorId="Vibration_v" name="v" dimension="-1"/>
+    <moqui.math.Transformation transformationId="Vibration_equation_1" transformationTypeEnumId="TtEquality" purposeEnumId="TpEquation"/>
+    <moqui.math.Transformation transformationId="Vibration_equation_1_Op_0" parentTransformationId="Vibration_equation_1" transformationTypeEnumId="TtDomainIntegral"/>
+    <moqui.math.Transformation transformationId="Vibration_equation_1_Op_0_Op_0" parentTransformationId="Vibration_equation_1_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="Vibration_equation_1_Op_0_Op_0_Op_0" parentTransformationId="Vibration_equation_1_Op_0_Op_0" transformationTypeEnumId="TtTimeDerivative"/>
+    <moqui.math.Transformation transformationId="Vibration_equation_1_Op_0_Op_0_Op_0_Op_0" parentTransformationId="Vibration_equation_1_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTimeDerivative"/>
+    <moqui.math.Transformation transformationId="Vibration_equation_1_Op_0_Op_0__50d6e671" parentTransformationId="Vibration_equation_1_Op_0_Op_0_Op_0_Op_0" transformationTypeEnumId="TtFieldValue"/>
+    <moqui.math.Transformation transformationId="Vibration_equation_1_Op_0_Op_0_Op_1" parentTransformationId="Vibration_equation_1_Op_0_Op_0" transformationTypeEnumId="TtFieldValue"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_equation_1_Op_0_Op_0__50d6e671" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="Vibration_u"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_equation_1_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="Vibration_equation_1_Op_0_Op_0__50d6e671"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_equation_1_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="Vibration_equation_1_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_equation_1_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="Vibration_v"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_equation_1_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="Vibration_equation_1_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_equation_1_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="Vibration_equation_1_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_equation_1_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="Vibration_equation_1_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_equation_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="Vibration_equation_1_Op_0"/>
+    <moqui.math.Parameter parameterId="Vibration_equation_1_Op_1" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_equation_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="Vibration_equation_1_Op_1"/>
+    <!-- u = x and ∂u/∂t = 1 at t = 0 -->
+    <moqui.math.Transformation transformationId="Vibration_u_start" transformationTypeEnumId="TtEquality"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_u_start" operandIndex="0" operandTypeEnumId="TotLeftVector" operandVectorId="Vibration_u"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_u_start" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="Vibration_x"/>
+    <moqui.math.Transformation transformationId="Vibration_u_rate_start" transformationTypeEnumId="TtEquality"/>
+    <moqui.math.Transformation transformationId="Vibration_u_rate_start_Op_0" parentTransformationId="Vibration_u_rate_start" transformationTypeEnumId="TtTimeDerivative"/>
+    <moqui.math.Transformation transformationId="Vibration_u_rate_start_Op_0_Op_0" parentTransformationId="Vibration_u_rate_start_Op_0" transformationTypeEnumId="TtFieldValue"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_u_rate_start_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandVectorId="Vibration_u"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_u_rate_start_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="Vibration_u_rate_start_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_u_rate_start" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="Vibration_u_rate_start_Op_0"/>
+    <moqui.math.Parameter parameterId="Vibration_u_rate_start_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="Vibration_u_rate_start" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="Vibration_u_rate_start_Op_1"/>
+    <!-- the links, in the order of the text; the scalars after them -->
+    <moqui.math.MathModelData mathModelDataId="Vibration_DefData_1" mathModelDefId="Vibration" sequenceNum="1" dataTypeEnumId="MmdtParameter" purposeEnumId="MmdpCoordinate" parameterId="Vibration_x"/>
+    <moqui.math.MathModelData mathModelDataId="Vibration_DefData_2" mathModelDefId="Vibration" sequenceNum="2" purposeEnumId="MmdpRegion" meshGroupId="Vibration_Omega_boundary"/>
+    <moqui.math.MathModelData mathModelDataId="Vibration_DefData_3" mathModelDefId="Vibration" sequenceNum="3" dataTypeEnumId="MmdtTransformation" transformationId="Vibration_V"/>
+    <moqui.math.MathModelData mathModelDataId="Vibration_DefData_4" mathModelDefId="Vibration" sequenceNum="4" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="Vibration_u" transformationId="Vibration_V"/>
+    <moqui.math.MathModelData mathModelDataId="Vibration_DefData_5" mathModelDefId="Vibration" sequenceNum="5" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpTestFunction" vectorId="Vibration_v" transformationId="Vibration_V"/>
+    <moqui.math.MathModelData mathModelDataId="Vibration_DefData_6" mathModelDefId="Vibration" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="Vibration_equation_1"/>
+    <moqui.math.MathModelData mathModelDataId="Vibration_DefData_7" mathModelDefId="Vibration" sequenceNum="7" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInitialCondition" transformationId="Vibration_u_start"/>
+    <moqui.math.MathModelData mathModelDataId="Vibration_DefData_8" mathModelDefId="Vibration" sequenceNum="8" dataTypeEnumId="MmdtTransformation" purposeEnumId="MmdpInitialCondition" transformationId="Vibration_u_rate_start"/>
+    <moqui.math.MathModelData mathModelDataId="Vibration_DefData_9" mathModelDefId="Vibration" sequenceNum="9" dataTypeEnumId="MmdtParameter" parameterId="Vibration_t"/>
+</entity-facade-xml>

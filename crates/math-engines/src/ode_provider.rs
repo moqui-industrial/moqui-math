@@ -450,28 +450,7 @@ impl OdeSystem {
                 }
             }
         }
-        let t = view.symbol("t").ok_or_else(|| {
-            MathError::at(
-                "the independent variable is missing: declare `let t ∈ [t₀, t₁]`",
-                &view.def_id,
-            )
-        })?;
-        let def = view
-            .parameter_def(&t.record)
-            .and_then(|d| view.record("moqui.math.ParameterDef", d));
-        let bound = |f: &str| def.and_then(|a| a.get(f)).and_then(|v| v.parse::<f64>().ok());
-        let (Some(t0), Some(t1)) = (bound("minValue"), bound("maxValue")) else {
-            return Err(MathError::at(
-                "the interval of `t` is not closed: declare `let t ∈ [t₀, t₁]`",
-                &t.record,
-            ));
-        };
-        if t1 <= t0 {
-            return Err(MathError::at(
-                text!("the interval of `t` is empty: [${from}, ${to}]", from = t0, to = t1),
-                &t.record,
-            ));
-        }
+        let (time, t0, t1) = view.time_interval()?;
         // the integrals `J ≔ ∫_a^b e dt` over `t` (Language.md 8.6)
         let mut integrals = Vec::new();
         for id in view.linked_transformations() {
@@ -495,7 +474,7 @@ impl OdeSystem {
                 ));
             };
             // over another variable it is a value as any other, computed where an equation reads it (Language.md 8.12)
-            if !matches!(&variable.operand, Operand::Parameter(r) if *r == t.record) {
+            if !matches!(&variable.operand, Operand::Parameter(r) if *r == time) {
                 continue;
             }
             integrals.push(Integral {
@@ -525,7 +504,7 @@ impl OdeSystem {
                 view.transformation(&id)
                     .is_some_and(|a| a.get("transformationTypeEnumId").map(String::as_str) == Some("TtIntegral"))
                     && view.operands(&id).iter().any(|o| {
-                        o.role == "TotVariable" && matches!(&o.operand, Operand::Parameter(r) if *r == t.record)
+                        o.role == "TotVariable" && matches!(&o.operand, Operand::Parameter(r) if *r == time)
                     });
             if over_t && states.iter().any(|s| view.reads(&id).contains(&s.record)) {
                 return Err(MathError::coded(
@@ -542,7 +521,7 @@ impl OdeSystem {
             states,
             derivative,
             derivative_nodes,
-            time: (t.record.clone(), t0, t1),
+            time: (time, t0, t1),
             differential,
             events,
             integrals,

@@ -393,4 +393,11 @@ integrate exactly; and solutions known by hand on the meshes the engine makes.
 | A ring against ln(r/b)/ln(a/b) and the flux 2π/ln(b/a), with the error in h² | `fem.rs` `a_ring_has_the_solution_of_the_book` | PASS |
 | The triangles cover the domain and nothing else, no angle under 25°, none too large, Euler's number, the same mesh each time | `outline.rs` unit tests | PASS |
 | Lines that touch, cross or repeat, holes outside, sizes that are not positive, meshes too large | `outline.rs`, `fem.rs` `a_domain_that_cannot_be_is_refused_at_the_run`, `errors/domains.math` | PASS |
+| Time: heat with transport and a wave with friction on an irregular mesh against `scipy.linalg.expm` of the matrices of scikit-fem | `fem.rs` `fields_in_time_are_those_of_the_exponential` | PASS: 1e-3 at the tolerance 1e-5, 2e-6 at 1e-8 |
+| A source, a value on the boundary and a coefficient that change with the time; outputs at every time | `fem.rs` `a_field_that_follows_its_source_and_its_boundary` | PASS: error 1.8e-5 at 1e-5, under 5e-8 at 1e-8 |
+| Stokes in time: the pressure, which has no derivative, is of order 1 in the step (1.6e-3 at 1e-5, 2e-4 at 1e-8) and has a value at the start | `fem.rs` `a_pressure_follows_the_velocity` | PASS |
+| A start that is missing, at another time, of what is not a field; three derivatives; a form that is not linear | `fem.rs` `a_start_that_is_missing_…`, `errors/starts.math` | PASS |
+| The records of `∂²u/∂t²` and of its two starts | `vibration.math` against the records written by hand | PASS |
+| `at` before `t =` was read as `a t` where a symbol `a` is declared | `fem.rs`, Stokes in time | Fixed: the three words are one |
+| In time through the server, from the text and from the database | `MathFem.spec.js` | PASS |
 | The records of a plate with a hole | `holed_plate.math` against the records written by hand | PASS |

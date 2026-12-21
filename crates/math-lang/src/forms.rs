@@ -90,6 +90,22 @@ fn ident(name: &str, span: Span) -> ExprAst {
     }
 }
 
+/// `∂u/∂t` or `u̇`: the name of u.
+pub(crate) fn rate_of(e: &ExprAst) -> Option<&str> {
+    match e {
+        ExprAst::Call { callee, data_args, .. } => match (callee.as_str(), data_args.as_slice()) {
+            ("TtTimeDerivative", [u]) => Some(&u.value),
+            ("partial", [u, t]) if print_expr(&t.value) == "t" => Some(&u.value),
+            _ => None,
+        },
+        _ => None,
+    }
+    .and_then(|u| match u {
+        ExprAst::Ident { name, .. } => Some(name.as_str()),
+        _ => None,
+    })
+}
+
 /// Whether `e` has an integral over a region in it.
 fn has_integral(e: &ExprAst) -> bool {
     let mut e = e.clone();
@@ -409,6 +425,16 @@ impl Pass<'_> {
         }
         let field = match left.as_ref() {
             ExprAst::Ident { name, .. } => name,
+            // `∂u/∂t = w at t = 0`
+            ExprAst::Call { .. } if c.time.is_some() => match rate_of(left) {
+                Some(name) => {
+                    let (name, span) = (name.to_string(), left.span());
+                    let value = call_of(VALUE, vec![ident(&name, span)], span);
+                    **left = call_of("TtTimeDerivative", vec![value], span);
+                    return self.inside(right, false, 0);
+                }
+                None => return,
+            },
             ExprAst::Index { target, indices, .. } if indices.len() == 1 => match target.as_ref() {
                 ExprAst::Ident { name, .. } => name,
                 _ => return,
@@ -562,7 +588,10 @@ impl Pass<'_> {
                 } else if boundary && name == "n" && !self.names.contains(name) {
                     call_of(NORMAL, Vec::new(), *span)
                 } else if let Some(variables) = self.functions.get(name) {
-                    if variables.len() != self.coordinates.len() {
+                    // `f(x, y, t) ≔ …` is f at the point and at the time
+                    let time =
+                        variables.len() == self.coordinates.len() + 1 && variables.last().is_some_and(|v| v == "t");
+                    if variables.len() != self.coordinates.len() && !time {
                         let msg = text!(
                             "`${function}` alone is its value at the point, and the coordinates are `${coordinates}`: write `let (x, y) ∈ Ω` and `${function}(x, y) ≔ …`",
                             function = name,
@@ -570,7 +599,8 @@ impl Pass<'_> {
                         );
                         return self.error(*span, msg);
                     }
-                    call_of(name, self.coordinates.iter().map(|c| ident(c, *span)).collect(), *span)
+                    let at = self.coordinates.iter().map(String::as_str).chain(time.then_some("t"));
+                    call_of(name, at.map(|c| ident(c, *span)).collect(), *span)
                 } else {
                     return;
                 }
@@ -616,6 +646,12 @@ impl Pass<'_> {
                         return self.error(*span, msg);
                     }
                 },
+                // `∂u/∂t`, `∂²u/∂t²`
+                "partial" if data_args.len() > 1 && data_args[1..].iter().all(|a| print_expr(&a.value) == "t") => {
+                    self.inside(&mut data_args[0].value, boundary, depth);
+                    let rate = |e: ExprAst, _: &CallArg| call_of("TtTimeDerivative", vec![e], *span);
+                    data_args[1..].iter().fold(data_args[0].value.clone(), rate)
+                }
                 "partial" if data_args.len() == 2 => {
                     let along = print_expr(&data_args[1].value);
                     let axis = self.coordinates.iter().position(|c| *c == along);

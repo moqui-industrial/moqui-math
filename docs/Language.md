@@ -143,6 +143,7 @@ forall       = "∀" ident "∈" ident ":" NL INDENT { stmt } DEDENT ;
 equation     = relation { "," relation } [ "in" set_expr ] NL
              | relation quantifier NL                                      (* a weak form: … = … ∀ v ∈ V, 8.15 *)
              | relation "on" ident { "," relation "on" ident } NL
+             | relation "at" "t" "=" number NL                             (* the start of a field, 8.15 *)
              | ident "empty" NL ;
 event        = "stop" "when" relation NL ;
 opaque       = ident ":" domain "→" domain "implemented" "by" string [ "(" ident ")" ] NL ;
@@ -1828,6 +1829,24 @@ form leaves on the boundary is zero. A field given in the `inputs`, by its value
 - `nodes(V)` is the matrix of the coordinates of the nodes, a row each: the vertices, then for P₂ the midpoints of the edges. `cells(𝓣)` is
   the matrix of the vertices of each cell, counted from 1.
 
+**Time.** With `let t ∈ [t₀, t₁]` a field changes with the time when its derivative `∂u/∂t` is in the weak form, and has its value at the start:
+
+```
+  let t ∈ [0, 0.5]
+  ∫_Ω (∂u/∂t) v + ∫_Ω k ∇u·∇v = ∫_Ω f v   ∀ v ∈ V
+  u = 0 on ∂Ω
+  u = g at t = 0
+```
+
+- `∂²u/∂t²` is a wave or a body that moves: it asks for `∂u/∂t = w at t = 0` too. Higher derivatives are `E033`. The derivatives stand under an integral of the equation only.
+- `t` is a number anywhere: in a source, in a value given on the boundary, in a coefficient. A function of the coordinates and of `t`, in that order, `f(x, y, t) ≔ …`, is `f` alone too.
+- A field whose derivative is not in the equations, as the pressure of a fluid, follows the others at every time, and has no value at the start. It is less exact: its error
+  falls as the step, the one of the others as its cube.
+- `t = 0` after `at` is the start of the interval of `t`; the value is a number, a vector or a function of the coordinates. On a part of the boundary where u is given, that value holds from the start.
+- The results are at `FemSampleCount` (21) times equally spaced, start and end included: `t` is their list, and `u` has a first axis for them, `u[i]` the values at the nodes at the time `t[i]`. What is computed from u or from t, `c ≔ u(0.5, 1)`, `E ≔ ∫_Ω u`, has one value for each time.
+- The method is a diagonally implicit Runge–Kutta of order 3, stable for fields that decay fast (L-stable). Each step is done once whole and once in two halves: their difference is the error of the
+  step, held under `FemTimeTolerance` (10⁻⁵) of the largest size (mean square over the nodes) that the field has had. The matrix is factored again only when the step or the coefficients change. The error of the cells is apart: it is that of a form without time.
+
 **How it is computed.** Lagrange elements on straight cells. The integrals are the sums of Gauss–Jacobi rules exact for polynomials of degree 2p + `FemExtraDegree` (2), with p the degree
 of the highest space: a form with constant or linear coefficients is integrated exactly. The system is solved by faer: the sparse Cholesky factor when it is
 symmetric and positive definite, as for heat and elasticity, otherwise the sparse LU (8.10). One that is singular (no value given anywhere, or a condition beyond
@@ -1844,10 +1863,11 @@ symmetric and positive definite, as for heat and elasticity, otherwise the spars
 - `∫_Ω e` is a `TtDomainIntegral` of e. On a part of the boundary, a `MathModelData` with the purpose `MmdpRegion` has its `transformationId`
   and the `meshGroupId`. The condition `c` of a part is a `TpPredicate` linked in the same way.
 - Under it `u` is `TtFieldValue(u)`, `∇u` `TtFieldGradient(u)`, `n` `TtBoundaryNormal`; `u(a, b)` is `TtFieldValue(u, a, b)`.
-- `u = g on Γ` is a `TtEquality` of u and g, linked with `MmdpBcDirichlet` and the `meshGroupId`.
+- `u = g on Γ` is a `TtEquality` of u and g, linked with `MmdpBcDirichlet` and the `meshGroupId`; `u = g at t = 0` one linked with `MmdpInitialCondition`, `<Def>_u_start`, and `<Def>_u_rate_start`
+  for `∂u/∂t = w at t = 0`, whose left side is `TtTimeDerivative(TtFieldValue(u))`, as `∂u/∂t` in a form.
 - What does not fit is `M038`.
 
-**Not here yet:** time in a weak form (`∂u/∂t`), equations that are not linear, curved cells, solids that are not a box but by data, degrees above 2.
+**Not here yet:** equations that are not linear, curved cells, solids that are not a box but by data, degrees above 2.
 
 ## 9. Performance
 

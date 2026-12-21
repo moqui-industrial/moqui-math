@@ -346,6 +346,8 @@ struct DefInfo {
     mesh_id: Option<String>,
     /// The group of the whole boundary of the mesh.
     boundary_id: Option<String>,
+    /// The start of the interval of `t`.
+    starts: Option<f64>,
     /// The spaces and the fields of 8.15, and the coordinates of a point.
     spaces: HashMap<String, fields::Field>,
     fields: HashMap<String, fields::Field>,
@@ -1243,6 +1245,9 @@ impl<'a> Lowerer<'a> {
             _ => ("PtNumberDecimal", None, None),
         };
         let u = unit.and_then(|u| self.uom(u));
+        if name == "t" && matches!(domain.kind, DomainKind::Interval(..)) {
+            self.dm().starts = min;
+        }
         self.scalar_records(name, &id, &code, ptype, purpose, min, max, u, value);
     }
 
@@ -2013,6 +2018,9 @@ impl<'a> Lowerer<'a> {
 
     fn patch_condition(&mut self, c: &PatchConditionAst) {
         self.span = c.span;
+        if let (Some(time), Some(relation)) = (&c.time, &c.relation) {
+            return self.start_of_field(relation, time);
+        }
         let group = match self.d().syms.get(&c.patch) {
             Some(s) => s.id.clone(),
             None => {

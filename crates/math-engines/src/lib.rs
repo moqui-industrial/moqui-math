@@ -291,6 +291,8 @@ pub fn default_outputs(view: &model::ModelView<'_>) -> Vec<String> {
         return ode_provider::ode_outputs(view);
     }
     let fields = weak_fields(view);
+    #[cfg(feature = "fem")]
+    let fields = if fem::in_time(view) { [vec!["t".to_string()], fields].concat() } else { fields };
     // `V Λ ≔ eigh(C)`: the transformation has no value of its own, its factors have
     let factors = |s: &model::Symbol| view.record("moqui.math.MatrixDecomposition", &s.record);
     let matrices: HashSet<&String> = view

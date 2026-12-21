@@ -197,11 +197,13 @@ pub enum StmtAst {
     },
 }
 
-/// A boundary condition: `relation on patch`, or `patch empty` (no relation).
+/// A boundary condition: `relation on patch`, or `patch empty` (no relation); or the start of a field, `relation at t = 0`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PatchConditionAst {
     pub relation: Option<ExprAst>,
     pub patch: String,
+    /// The time of `u = g at t = 0` (Language.md 8.15), whose patch is empty.
+    pub time: Option<ExprAst>,
     pub span: Span,
 }
 

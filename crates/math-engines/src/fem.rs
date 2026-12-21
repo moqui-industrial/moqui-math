@@ -7,6 +7,7 @@
 //! coefficient of the derivative i of v times the derivative j of u is what the element matrix needs.
 
 use crate::eval::{Binary, Elem, Eval, Func, OnMesh, Quad, Tens, func_f64};
+use crate::faer_provider::Factor;
 use crate::mesh::{Bary, Geometry, Mesh, Nodes, Side, on_side, rule};
 use crate::model::{ModelView, Operand, OperandRef};
 use crate::outline::{self, Loop};
@@ -17,6 +18,8 @@ use math_ir::MathIr;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::LazyLock;
+
+mod time;
 
 /// The points of one walk of an integrand.
 const POINTS: usize = 2048;
@@ -305,6 +308,7 @@ static OPERATIONS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
         "TtDomainIntegral",
         "TtFieldValue",
         "TtFieldGradient",
+        "TtTimeDerivative",
         "TtBoundaryNormal",
         "TtMeshNodes",
         "TtMeshCells",
@@ -337,6 +341,19 @@ pub fn solved_fields(view: &ModelView<'_>) -> Vec<String> {
     out
 }
 
+/// Whether the fields change with the time: a derivative with respect to it is in the equations.
+pub fn in_time(view: &ModelView<'_>) -> bool {
+    let derivative = |id: &String| {
+        view.transformation(id)
+            .and_then(|a| a.get("transformationTypeEnumId"))
+            .is_some_and(|t| t == "TtTimeDerivative")
+    };
+    is_weak(view)
+        && view
+            .topological(&Links::of(view).equations)
+            .is_ok_and(|all| all.iter().any(derivative))
+}
+
 struct FemPlan {
     ir: MathIr,
     request: PlanRequest,
@@ -355,6 +372,10 @@ impl Plan for FemPlan {
         let mut fem = Fem::new(&view, budget)?;
         let mut out = Outputs::default();
         out.messages.push(fem.solve()?);
+        if !fem.samples.is_empty() {
+            fem.over_time(&outputs, &mut out)?;
+            return Ok(out);
+        }
         let mut ev: Eval<'_, '_, f64> = fem.walk();
         for name in outputs {
             budget.check()?;
@@ -391,6 +412,8 @@ struct Links {
     groups: Vec<String>,
     /// `u = g on Γ`: the equality and the part, in the order written.
     given: Vec<(String, String)>,
+    /// `u = g at t = 0`: the equality.
+    start: Vec<String>,
 }
 
 impl Links {
@@ -418,6 +441,7 @@ impl Links {
                     }
                 }
                 (Some("MmdpBcDirichlet"), Some(t), Some(g)) => out.given.push((t, g)),
+                (Some("MmdpInitialCondition"), Some(t), None) => out.start.push(t),
                 (p, Some(t), None) => match array {
                     Some(record) if purpose(&t) == Some("TpFunctionSpace") => {
                         let link = Link { record, space: t };
@@ -469,12 +493,17 @@ struct Fem<'v, 'a> {
     sides: HashMap<String, Vec<Side>>,
     /// The values of the fields given and, after the solution, of those found.
     known: HashMap<String, TensorData>,
+    /// `t` and its value, in a model whose fields change with it.
+    time: Option<(String, f64)>,
+    /// The fields found at each time asked for.
+    samples: Vec<(f64, HashMap<String, TensorData>)>,
     /// The degree of the rules.
     degree: usize,
     tolerance: f64,
 }
 
 /// The place of a field among the variables of a [`Form`], and of its values in the system.
+#[derive(Clone)]
 struct Unknown {
     record: String,
     space: String,
@@ -483,6 +512,8 @@ struct Unknown {
     /// Its first value among those of all the unknowns.
     offset: usize,
     test: bool,
+    /// Which derivative of it with respect to the time: 0 for itself.
+    rate: usize,
 }
 
 /// Some cells or sides, and the points of their rules.
@@ -572,6 +603,8 @@ impl<'v, 'a> Fem<'v, 'a> {
             spaces,
             sides: HashMap::new(),
             known: HashMap::new(),
+            time: None,
+            samples: Vec::new(),
             degree: 2 * highest + extra as usize,
             tolerance: default("FemBoundaryTolerance")? * mesh.size(),
             links,
@@ -744,6 +777,14 @@ impl<'v, 'a> Fem<'v, 'a> {
         ev.mesh = Some(self);
         ev.overrides
             .extend(self.known.iter().map(|(r, v)| (r.clone(), Tens::from_f64(v))));
+        if let Some((record, t)) = &self.time {
+            let t = TensorData {
+                shape: Vec::new(),
+                data: vec![*t],
+                imaginary: None,
+            };
+            ev.overrides.insert(record.clone(), Tens::from_f64(&t));
+        }
         ev
     }
 
@@ -843,6 +884,7 @@ impl<'v, 'a> Fem<'v, 'a> {
         // the basis of each space at the points, once
         let mut bases: HashMap<&str, Vec<Vec<[f64; 4]>>> = HashMap::new();
         for id in self.view.topological(std::slice::from_ref(root))? {
+            let mut rate = 0;
             let gradient = match self.kind(&id) {
                 "TtBoundaryNormal" => {
                     if !chunk.on_sides {
@@ -870,9 +912,23 @@ impl<'v, 'a> Fem<'v, 'a> {
                 }
                 "TtFieldGradient" => true,
                 "TtFieldValue" if self.view.operands(&id).len() == 1 => false,
+                "TtTimeDerivative" => {
+                    rate = self.rate_of(&id).map_or(0, |(_, k)| k);
+                    if rate == 0 {
+                        return Err(MathError::coded(
+                            "E033",
+                            text!("`∂…/∂t` in a weak form is of a field, `∂u/∂t`"),
+                            &id,
+                        ));
+                    }
+                    false
+                }
                 _ => continue,
             };
-            let record = self.field_of(&id)?;
+            let record = match self.rate_of(&id) {
+                Some((r, _)) => r,
+                None => self.field_of(&id)?,
+            };
             let link = self
                 .links
                 .fields
@@ -891,7 +947,7 @@ impl<'v, 'a> Fem<'v, 'a> {
                 .flatten()
                 .collect();
             let mut data = Vec::with_capacity(count * parts.len());
-            if let Some(values) = self.known.get(record) {
+            if let Some(values) = self.known.get(record).filter(|_| rate == 0) {
                 let basis = bases.entry(space_id).or_insert_with(|| {
                     (from..to)
                         .map(|p| {
@@ -914,14 +970,17 @@ impl<'v, 'a> Fem<'v, 'a> {
                     }
                 }
             } else {
-                let unknown = unknowns.iter().find(|u| u.record == record).ok_or_else(|| {
-                    let name = self.view.symbol_of_record(record).map_or(record, |s| s.name.as_str());
-                    MathError::coded(
-                        "E033",
-                        text!("`${name}` is not known: no equation of the model finds it", name),
-                        &id,
-                    )
-                })?;
+                let unknown = unknowns
+                    .iter()
+                    .find(|u| u.record == record && u.rate == rate)
+                    .ok_or_else(|| {
+                        let name = self.view.symbol_of_record(record).map_or(record, |s| s.name.as_str());
+                        let msg = match rate {
+                            0 => text!("`${name}` is not known: no equation of the model finds it", name),
+                            _ => text!("`∂${name}/∂t` stands in an equation that finds `${name}` only", name),
+                        };
+                        MathError::coded("E033", msg, &id)
+                    })?;
                 for c in 0..count {
                     data.extend(parts.iter().map(|k| match numbers {
                         true => Form::constant(1.0),
@@ -1019,104 +1078,46 @@ impl<'v, 'a> Fem<'v, 'a> {
                 first,
                 offset: size,
                 test: false,
+                rate: 0,
             });
             first += space.components.unwrap_or(1) * (d + 1);
             size += space.size(d);
         }
-        let fixed = self.fixed(&unknowns, size)?;
-        // the free values, by their place in the system
-        let mut free = vec![usize::MAX; size];
-        let mut count = 0;
-        for (i, f) in fixed.iter().enumerate() {
-            if f.is_none() {
-                free[i] = count;
-                count += 1;
+        let found = unknowns.len();
+        // the derivatives with respect to the time are variables of the form too, their columns after those of the values
+        for k in 0..found {
+            for rate in 1..=self.order_of(&unknowns[k].record)? {
+                let u = &unknowns[k];
+                let of = Unknown {
+                    record: u.record.clone(),
+                    space: u.space.clone(),
+                    first,
+                    offset: u.offset + rate * size,
+                    test: false,
+                    rate,
+                };
+                first += self.spaces[&u.space].components.unwrap_or(1) * (d + 1);
+                unknowns.push(of);
             }
         }
+        if unknowns.len() > found {
+            return self.march(unknowns, first, found, size);
+        }
+        let fixed = self.fixed(&unknowns, size)?;
+        let (free, count) = numbered(&fixed);
         let mut system = System {
             fixed,
             free,
             rhs: vec![0.0; count],
             elements: Vec::new(),
             limit: self.budget.max_tensor_bytes,
+            whole: false,
         };
-        // a test function of an equation goes with the next unknown of its space
-        let mut taken: HashSet<usize> = HashSet::new();
-        let found = unknowns.len();
-        for (e, reads) in self.links.equations.iter().zip(&reads) {
-            unknowns.truncate(found);
-            let mut next = first;
-            for t in self.links.tests.iter().filter(|t| reads.contains(&t.record)) {
-                let of = (0..found).find(|k| unknowns[*k].space == t.space && !taken.contains(k)).ok_or_else(|| {
-                    MathError::coded(
-                        "E033",
-                        text!("the equations have more test functions than unknowns in the space `${space}`: each unknown has one", space = self.name(&t.space)),
-                        e,
-                    )
-                })?;
-                taken.insert(of);
-                let offset = unknowns[of].offset;
-                unknowns.push(Unknown {
-                    record: t.record.clone(),
-                    space: t.space.clone(),
-                    first: next,
-                    offset,
-                    test: true,
-                });
-                next += self.spaces[&t.space].components.unwrap_or(1) * (d + 1);
-            }
-            self.equation(e, &unknowns, first, &mut system)?;
-        }
-        unknowns.truncate(found);
-        if let Some(k) = (0..found).find(|k| !taken.contains(k)) {
-            let name = self
-                .view
-                .symbol_of_record(&unknowns[k].record)
-                .map_or(unknowns[k].record.as_str(), |s| s.name.as_str());
-            return Err(MathError::coded(
-                "E033",
-                text!(
-                    "the unknown `${name}` has no test function of its space: a weak form has one for each unknown",
-                    name
-                ),
-                &unknowns[k].record,
-            ));
-        }
+        self.assemble(&mut unknowns, first, found, &mut system, Which::All)?;
         let elements = system.merged(true)?;
         let values = match count {
             0 => Vec::new(),
-            _ => {
-                let first = &self.links.equations[0];
-                let matrix = Sparse::new(count, count, &elements).map_err(|m| MathError::at(m, first))?;
-                let singular = || {
-                    MathError::coded(
-                        "E023",
-                        text!(
-                            "the system of the weak form is singular: it does not say which solution, as when no value of the unknown is given on any part of the boundary"
-                        ),
-                        first,
-                    )
-                };
-                let b = TensorData {
-                    shape: vec![count],
-                    data: std::mem::take(&mut system.rhs),
-                    imaginary: None,
-                };
-                let positive = crate::faer_provider::solve_positive(&matrix, &b);
-                let solved = positive.map_or_else(|| crate::faer_provider::solve_sparse(&matrix, &b), Ok);
-                let solved = solved.map_err(|(code, m)| match code {
-                    Some("E023") if matrix.value.iter().chain(&b.data).all(|v| v.is_finite()) => singular(),
-                    Some(code) => MathError::coded(code, m, first),
-                    None => MathError::at(m, first),
-                })?;
-                if let Some(k) = solved.condition {
-                    if k > SINGULAR {
-                        return Err(singular());
-                    }
-                    self.view.note_condition(first, k);
-                }
-                solved.value.data
-            }
+            _ => self.factored(count, &elements)?.solve(&system.rhs),
         };
         let all: Vec<f64> = system
             .fixed
@@ -1143,6 +1144,150 @@ impl<'v, 'a> Fem<'v, 'a> {
         ))
     }
 
+    /// Adds the equations to the system, or the integrals of one kind. `found` is the number of the unknowns, whose
+    /// derivatives follow them; `first` the first variable for the test functions.
+    fn assemble(
+        &self,
+        unknowns: &mut Vec<Unknown>,
+        first: usize,
+        found: usize,
+        system: &mut System,
+        which: Which,
+    ) -> Result<(), MathError> {
+        let d = self.mesh.dimension;
+        // a test function of an equation goes with the next unknown of its space
+        let mut taken: HashSet<usize> = HashSet::new();
+        let variables = unknowns.len();
+        for e in &self.links.equations {
+            let reads = self.view.reads(e);
+            unknowns.truncate(variables);
+            let mut next = first;
+            for t in self.links.tests.iter().filter(|t| reads.contains(&t.record)) {
+                let of = (0..found).find(|k| unknowns[*k].space == t.space && !taken.contains(k)).ok_or_else(|| {
+                    MathError::coded(
+                        "E033",
+                        text!("the equations have more test functions than unknowns in the space `${space}`: each unknown has one", space = self.name(&t.space)),
+                        e,
+                    )
+                })?;
+                taken.insert(of);
+                let offset = unknowns[of].offset;
+                unknowns.push(Unknown {
+                    record: t.record.clone(),
+                    space: t.space.clone(),
+                    first: next,
+                    offset,
+                    test: true,
+                    rate: 0,
+                });
+                next += self.spaces[&t.space].components.unwrap_or(1) * (d + 1);
+            }
+            self.equation(e, unknowns, first, system, which)?;
+        }
+        unknowns.truncate(variables);
+        if let Some(k) = (0..found).find(|k| !taken.contains(k)) {
+            let name = self
+                .view
+                .symbol_of_record(&unknowns[k].record)
+                .map_or(unknowns[k].record.as_str(), |s| s.name.as_str());
+            return Err(MathError::coded(
+                "E033",
+                text!(
+                    "the unknown `${name}` has no test function of its space: a weak form has one for each unknown",
+                    name
+                ),
+                &unknowns[k].record,
+            ));
+        }
+        Ok(())
+    }
+
+    /// The factor of the matrix of these elements.
+    fn factored(&self, count: usize, elements: &[(usize, usize, f64)]) -> Result<Factor, MathError> {
+        let first = &self.links.equations[0];
+        let matrix = Sparse::new(count, count, elements).map_err(|m| MathError::at(m, first))?;
+        let singular = || {
+            MathError::coded(
+                "E023",
+                text!(
+                    "the system of the weak form is singular: it does not say which solution, as when no value of the unknown is given on any part of the boundary"
+                ),
+                first,
+            )
+        };
+        let factor = Factor::of(&matrix).map_err(|(code, m)| match code {
+            Some("E023") if matrix.value.iter().all(|v| v.is_finite()) => singular(),
+            Some(code) => MathError::coded(code, m, first),
+            None => MathError::at(m, first),
+        })?;
+        if factor.condition > SINGULAR {
+            return Err(singular());
+        }
+        self.view.note_condition(first, factor.condition);
+        Ok(factor)
+    }
+
+    /// The outputs of fields that change: `t`, and what is computed from it or from them with a first axis for the times.
+    fn over_time(&mut self, outputs: &[String], out: &mut Outputs) -> Result<(), MathError> {
+        let samples = std::mem::take(&mut self.samples);
+        let record = self.time.as_ref().map(|t| t.0.clone()).unwrap_or_default();
+        let changes = |name: &String| {
+            let read = |id: String| {
+                let reads = self.view.reads(&id);
+                reads.contains(&record) || samples[0].1.keys().any(|r| reads.contains(r))
+            };
+            let itself = self
+                .view
+                .symbol(name)
+                .is_some_and(|s| samples[0].1.contains_key(&s.record));
+            itself || self.view.transformation_of(name).is_some_and(read)
+        };
+        let changing: Vec<bool> = outputs.iter().map(changes).collect();
+        let mut stacked: Vec<Option<TensorData>> = vec![None; outputs.len()];
+        let count = samples.len();
+        let times: Vec<f64> = samples.iter().map(|s| s.0).collect();
+        for (k, (t, fields)) in samples.into_iter().enumerate() {
+            self.budget.check()?;
+            self.known.extend(fields);
+            self.time = Some((record.clone(), t));
+            let mut ev: Eval<'_, '_, f64> = self.walk();
+            for ((name, changes), stack) in outputs.iter().zip(&changing).zip(&mut stacked) {
+                if name == "t" || k > 0 && !changes {
+                    continue;
+                }
+                let field = self.view.symbol(name).and_then(|s| self.known.get(&s.record));
+                let value = match field {
+                    Some(v) => v.clone(),
+                    None => crate::evaluate_symbol(self.view, &mut ev, name)?,
+                };
+                match stack {
+                    None if *changes => {
+                        let shape = [vec![count], value.shape].concat();
+                        *stack = Some(TensorData { shape, ..value });
+                    }
+                    None => *stack = Some(value),
+                    Some(s) => {
+                        s.data.extend(value.data);
+                        if let (Some(a), Some(b)) = (&mut s.imaginary, value.imaginary) {
+                            a.extend(b);
+                        }
+                    }
+                }
+            }
+        }
+        for (name, value) in outputs.iter().zip(stacked) {
+            let times = TensorData {
+                shape: vec![count],
+                data: times.clone(),
+                imaginary: None,
+            };
+            out.tensors.insert(name.clone(), value.unwrap_or(times));
+        }
+        out.messages.extend(self.view.draws_note());
+        out.messages.extend(self.view.conditions_note());
+        Ok(())
+    }
+
     fn name(&self, space: &str) -> String {
         self.view
             .transformation(space)
@@ -1164,33 +1309,41 @@ impl<'v, 'a> Fem<'v, 'a> {
             let Some(u) = unknowns.iter().find(|u| Some(&u.record) == record) else {
                 continue;
             };
-            let value = ops
-                .iter()
-                .find(|o| o.role.starts_with("TotRight"))
-                .ok_or_else(|| MathError::at("a condition without its value", id))?;
-            let component = ops.iter().find_map(|o| match &o.operand {
-                Operand::Parameter(p) if self.view.parameter_def(p) == Some("FemComponent") => {
-                    self.view.parameter_value(p).ok()
-                }
-                _ => None,
-            });
             let space = &self.spaces[&u.space];
-            let count = space.components.unwrap_or(1);
             let mut nodes: Vec<usize> = self.sides[group].iter().flat_map(|s| space.nodes.on(d, *s)).collect();
             nodes.sort_unstable();
             nodes.dedup();
-            for chunk in nodes.chunks(POINTS) {
-                self.budget.check()?;
-                self.set_nodes(value, id, space, chunk, &mut |node, given| {
-                    match component {
-                        Some(k) => fixed[u.offset + node * count + k as usize - 1] = Some(given[0]),
-                        None => (0..count)
-                            .for_each(|c| fixed[u.offset + node * count + c] = Some(given[c.min(given.len() - 1)])),
-                    };
-                })?;
-            }
+            self.set_given(id, u, &nodes, &mut fixed)?;
         }
         Ok(fixed)
+    }
+
+    /// Sets the values that the equality `id` gives to `u` at these nodes.
+    fn set_given(&self, id: &str, u: &Unknown, nodes: &[usize], values: &mut [Option<f64>]) -> Result<(), MathError> {
+        let ops = self.view.operands(id);
+        let value = ops
+            .iter()
+            .find(|o| o.role.starts_with("TotRight"))
+            .ok_or_else(|| MathError::at("a condition without its value", id))?;
+        let component = ops.iter().find_map(|o| match &o.operand {
+            Operand::Parameter(p) if self.view.parameter_def(p) == Some("FemComponent") => {
+                self.view.parameter_value(p).ok()
+            }
+            _ => None,
+        });
+        let space = &self.spaces[&u.space];
+        let count = space.components.unwrap_or(1);
+        for chunk in nodes.chunks(POINTS) {
+            self.budget.check()?;
+            self.set_nodes(value, id, space, chunk, &mut |node, given| {
+                match component {
+                    Some(k) => values[u.offset + node * count + k as usize - 1] = Some(given[0]),
+                    None => (0..count)
+                        .for_each(|c| values[u.offset + node * count + c] = Some(given[c.min(given.len() - 1)])),
+                };
+            })?;
+        }
+        Ok(())
     }
 
     /// The value of a condition at some nodes, divided where a condition inside it holds at some of them only.
@@ -1231,7 +1384,14 @@ impl<'v, 'a> Fem<'v, 'a> {
     }
 
     /// Adds an equation to the system: `left − right` is a sum of integrals times numbers.
-    fn equation(&self, id: &str, unknowns: &[Unknown], tests: usize, system: &mut System) -> Result<(), MathError> {
+    fn equation(
+        &self,
+        id: &str,
+        unknowns: &[Unknown],
+        tests: usize,
+        system: &mut System,
+        which: Which,
+    ) -> Result<(), MathError> {
         let view = self.view;
         // an integral with a test function is a term; another one is a number
         let terms: Vec<String> = view
@@ -1244,6 +1404,16 @@ impl<'v, 'a> Fem<'v, 'a> {
                     .any(|r| self.links.tests.iter().any(|f| f.record == *r))
             })
             .collect();
+        let time = self.time.as_ref().map(|t| t.0.as_str());
+        // whether the numbers before the integrals change with the time: they have no value without it
+        let factors_change = time.is_some_and(|t| {
+            let mut ev: Eval<'_, 'a, Quad> = self.walk();
+            ev.overrides.remove(t);
+            for (k, t) in terms.iter().enumerate() {
+                ev.overrides.insert(t.clone(), Tens::scalar(Quad::var(k)));
+            }
+            view.operands(id).iter().any(|o| ev.operand(o).is_err())
+        });
         let mut ev: Eval<'_, 'a, Quad> = self.walk();
         for (k, t) in terms.iter().enumerate() {
             ev.overrides.insert(t.clone(), Tens::scalar(Quad::var(k)));
@@ -1274,6 +1444,10 @@ impl<'v, 'a> Fem<'v, 'a> {
             return Err(without());
         }
         for (k, factor) in &sum.lin {
+            let changes = factors_change || time.is_some_and(|t| view.reads(&terms[*k]).contains(t));
+            if which != Which::All && changes != (which == Which::Changing) {
+                continue;
+            }
             self.term(&terms[*k], *factor, unknowns, tests, system)?;
         }
         Ok(())
@@ -1456,6 +1630,30 @@ struct System {
     rhs: Vec<f64>,
     elements: Vec<(usize, usize, f64)>,
     limit: usize,
+    /// Whether the columns are all the values, those given too, and their derivatives after them.
+    whole: bool,
+}
+
+/// The integrals of an equation to add: all, those that do not change with the time, or those that do.
+#[derive(Clone, Copy, PartialEq)]
+enum Which {
+    All,
+    Still,
+    Changing,
+}
+
+/// The number of each free value among them, and how many they are.
+fn numbered(fixed: &[Option<f64>]) -> (Vec<usize>, usize) {
+    let mut count = 0;
+    let number = |f: &Option<f64>| match f {
+        Some(_) => usize::MAX,
+        None => {
+            count += 1;
+            count - 1
+        }
+    };
+    let free = fixed.iter().map(number).collect();
+    (free, count)
 }
 
 impl System {
@@ -1468,6 +1666,12 @@ impl System {
             let at = self.free[*row];
             self.rhs[at] -= load[i];
             for (column, value) in columns.iter().zip(&matrix[i * columns.len()..]) {
+                if self.whole {
+                    if *value != 0.0 {
+                        self.elements.push((at, *column, *value));
+                    }
+                    continue;
+                }
                 match self.fixed[*column] {
                     Some(known) => self.rhs[at] -= value * known,
                     None if *value != 0.0 => self.elements.push((at, self.free[*column], *value)),

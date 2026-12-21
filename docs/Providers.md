@@ -227,12 +227,17 @@ On the machine of these tests a square of 20 000 triangles with P₂ (40 401 val
 7.5 s, nearly all in the factor: assembling is 0.1 s and 0.4 s. The messages of a run say the cells, the values and the
 elements of the matrix; a mesh or a matrix beyond `max-tensor-bytes` stops the run.
 
+`src/fem/time.rs` goes through the time: `K₂ ü + K₁ u̇ + K₀ u = b(t)` with Alexander's diagonally implicit Runge–Kutta of order 3 (L-stable, the last
+stage is the end of the step), so that each stage is one system of the size of the form, and the factor is the same while the step is.
+The integrals without `t` are done once. A step is compared with its two halves, and is halved or doubled inside the interval between two samples, which it meets exactly. diffsol was
+not taken for this: here its matrices would be dense. Order 3 is lost where a value given on the boundary changes: a field without a derivative has order 1.
+
 Checked against scikit-fem 12.0.2 on irregular meshes, within 1e-10, and against solutions known by hand (`tests/fem.rs`,
 `test/fixtures/fem`). The libraries compared before writing it are in [Decisions.md](Decisions.md) (G10).
 
 Operations: those of `MmsmReference`, `TtEquality`, `TtTensorSolve`, `TtMatrixInverse`, `TtMatrixPseudoInverse`, `TtMatrixRank`,
 `TtMatrixCondition`, `TtEigenvalues`, `TtEigenvectors`, `TtMatrixExp`, `TtFunctionSpace`, `TtDomainIntegral`, `TtFieldValue`,
-`TtFieldGradient`, `TtBoundaryNormal`, `TtMeshNodes`, `TtMeshCells`
+`TtFieldGradient`, `TtTimeDerivative`, `TtBoundaryNormal`, `TtMeshNodes`, `TtMeshCells`
 
 ### `MmsmClarabel`
 

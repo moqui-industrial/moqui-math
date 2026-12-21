@@ -8,13 +8,23 @@ use math_engines::tensor::TensorData;
 use math_engines::{Inputs, MathError, Outputs, PlanRequest, ProviderRegistry, RunBudget};
 use serde_json::Value;
 
-const DEFAULTS: [(&str, f64); 2] = [("FemExtraDegree", 2.0), ("FemBoundaryTolerance", 1e-8)];
+const DEFAULTS: [(&str, f64); 4] = [
+    ("FemExtraDegree", 2.0),
+    ("FemBoundaryTolerance", 1e-8),
+    ("FemTimeTolerance", 1e-5),
+    ("FemSampleCount", 21.0),
+];
 
 fn run(src: &str, inputs: &Inputs, outputs: &[&str]) -> Result<Outputs, MathError> {
+    run_with(src, inputs, outputs, &[])
+}
+
+/// A run with other settings than those of the seed.
+fn run_with(src: &str, inputs: &Inputs, outputs: &[&str], set: &[(&str, f64)]) -> Result<Outputs, MathError> {
     let ir = common::ir_of(src);
     let request = PlanRequest {
         outputs: outputs.iter().map(|o| o.to_string()).collect(),
-        defaults: DEFAULTS.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
+        defaults: DEFAULTS.iter().chain(set).map(|(k, v)| (k.to_string(), *v)).collect(),
         ..Default::default()
     };
     let registry = ProviderRegistry::with_builtin_pure_rust();
@@ -61,6 +71,10 @@ fn mesh_of(v: &Value) -> Inputs {
 
 /// The values of a field against `[[coordinates], [components]]` of the oracle, whatever the order of the nodes.
 fn same_field(out: &Outputs, field: &str, nodes: &str, expected: &Value, components: usize) {
+    near_field(out, field, nodes, expected, components, 1e-10);
+}
+
+fn near_field(out: &Outputs, field: &str, nodes: &str, expected: &Value, components: usize, tolerance: f64) {
     let (u, x) = (&out.tensors[field], &out.tensors[nodes]);
     let expected = expected.as_array().expect("nodes");
     let d = x.shape[1];
@@ -76,7 +90,7 @@ fn same_field(out: &Outputs, field: &str, nodes: &str, expected: &Value, compone
         for (c, v) in values.iter().enumerate() {
             let own = u.data[node * components + c];
             assert!(
-                (own - v).abs() <= 1e-10 * largest,
+                (own - v).abs() <= tolerance * largest,
                 "{field} at {at:?}: {own}, expected {v}"
             );
         }
@@ -619,4 +633,171 @@ model bad ≔ Bad solved by Fem
     assert!(said("[0, 4] × [0, 3]", "0").contains("a number above 0, not 0"));
     assert!(said("[4, 0] × [0, 3]", "0.1").contains("the domain of the mesh is empty"));
     assert!(said("[0, 4] × [0, 3]", "0.0001").contains("max-tensor-bytes"));
+}
+
+/// The last of the times of the outputs that have them.
+fn at_the_end(out: &Outputs, field: &str) -> Outputs {
+    let mut last = Outputs::default();
+    let count = out.tensors["t"].data.len();
+    for (name, v) in &out.tensors {
+        let v = if name == field {
+            let size = v.data.len() / count;
+            TensorData {
+                shape: v.shape[1..].to_vec(),
+                data: v.data[size * (count - 1)..].to_vec(),
+                imaginary: None,
+            }
+        } else {
+            v.clone()
+        };
+        last.tensors.insert(name.clone(), v);
+    }
+    last
+}
+
+/// Heat with transport and a wave with friction on an irregular mesh, against the exponential of the matrices that
+/// scikit-fem makes.
+#[test]
+fn fields_in_time_are_those_of_the_exponential() {
+    let oracle = oracle();
+    let inputs = mesh_of(&oracle["tri"]);
+    let heat = format!(
+        "definition Warm \"Warm\" : PDEs, Analysis
+{PLANE}
+  let t ∈ [0, 0.2]
+  let V = P₂(Ω),  u ∈ V
+  let Γ = {{(x, y) ∈ ∂Ω : x = 0}}
+  ∫_Ω (1 + x) (∂u/∂t) v + ∫_Ω ∇u·∇v + 3 ∫_Ω (∂u/∂x) v = 5 ∫_Ω y v   ∀ v ∈ V
+  u = 0 on Γ
+  u = x y at t = 0
+  X_u ≔ nodes(V)
+model warm ≔ Warm solved by Fem
+"
+    );
+    let wave = format!(
+        "definition Drum \"Drum\" : PDEs, Analysis
+{PLANE}
+  let t ∈ [0, 1]
+  let V = P₂(Ω),  u ∈ V
+  ∫_Ω (∂²u/∂t²) v + 0.5 ∫_Ω (∂u/∂t) v + ∫_Ω 2 ∇u·∇v = 0   ∀ v ∈ V
+  u = 0 on ∂Ω
+  u = sin(π x) sin(π y) at t = 0
+  ∂u/∂t = x (1 − x) y (1 − y) at t = 0
+  X_u ≔ nodes(V)
+model drum ≔ Drum solved by Fem
+"
+    );
+    for (src, name) in [(heat, "time"), (wave, "wave")] {
+        for (tolerance, wanted) in [(1e-5, 1e-3), (1e-8, 2e-6)] {
+            let set = [("FemTimeTolerance", tolerance), ("FemSampleCount", 5.0)];
+            let out = run_with(&src, &inputs, &[], &set).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(out.tensors["t"].shape, [5]);
+            assert_eq!(out.tensors["u"].shape, [5, 63]);
+            eprintln!("{name} {tolerance}: {}", out.messages[0]);
+            near_field(&at_the_end(&out, "u"), "u", "X_u", &oracle[name]["u"], 1, wanted);
+        }
+    }
+}
+
+/// A solution that is in the space at every time, with a source, a value on the boundary and a coefficient that change: what
+/// is left is the error of the steps.
+#[test]
+fn a_field_that_follows_its_source_and_its_boundary() {
+    let src = "definition Follow \"Follow\" : PDEs, Analysis
+  let t ∈ [1, 3],  h ∈ ℝ
+  let Ω = [0, 1] × [0, 1],  (x, y) ∈ Ω
+  let 𝓣 = triangles(Ω; size = h)
+  let V = P₂(𝓣),  u ∈ V
+  g(x, y, t) ≔ (x^2 + x y) sin(t)
+  f(x, y, t) ≔ (x^2 + x y) cos(t) − 2 t sin(t)
+  ∫_Ω (∂u/∂t) v + t ∫_Ω ∇u·∇v = ∫_Ω f v   ∀ v ∈ V
+  u = g on ∂Ω
+  u = g at t = 1
+  e ≔ √(∫_Ω (u − g)^2)
+  c ≔ u(0.5, 0.5)
+  A ≔ ∫_Ω 1
+  s ≔ 2 t
+model follow ≔ Follow solved by Fem
+  where h = 0.3
+";
+    let at = |tolerance: f64| {
+        let out = run_with(src, &Inputs::default(), &[], &[("FemTimeTolerance", tolerance)])
+            .unwrap_or_else(|e| panic!("{e}"));
+        let worst = out.tensors["e"].data.iter().fold(0.0f64, |m, e| m.max(*e));
+        (out, worst)
+    };
+    // the tolerance is of a step: the errors of the steps add up, and fall with it
+    let ((out, loose), (_, tight)) = (at(1e-5), at(1e-8));
+    assert!(loose < 5e-5 && tight < 5e-8, "{loose} {tight}");
+    let t = &out.tensors["t"].data;
+    assert_eq!((t.len(), t[0], t[20]), (21, 1.0, 3.0));
+    for (t, c) in t.iter().zip(&out.tensors["c"].data) {
+        assert!((c - 0.5 * t.sin()).abs() < 5e-5, "{t}: {c}");
+    }
+    assert_eq!(out.tensors["A"].shape, [0usize; 0]);
+    assert!(out.tensors["s"].data.iter().zip(t).all(|(s, t)| *s == 2.0 * t));
+}
+
+/// A fluid that slows down: the velocity has a derivative and the pressure has none.
+#[test]
+fn a_pressure_follows_the_velocity() {
+    let src = "definition Slow \"Slow\" : PDEs, Analysis
+  let t ∈ [0, 1]
+  let Ω = [0, 1] × [0, 1],  (x, y) ∈ Ω
+  let 𝓣 = triangles(Ω; cells = (3, 3))
+  let V = P₂(𝓣)^2,  Q = P₁(𝓣),  u ∈ V,  p ∈ Q
+  g(x, y, t) ≔ (cos(t) y^2, cos(t) x^2)
+  f(x, y, t) ≔ (1 − sin(t) y^2 − 2 cos(t), −sin(t) x^2 − 2 cos(t))
+  ∫_Ω (∂u/∂t)·v + ∫_Ω ∇u : ∇v − ∫_Ω p (∇·v) + ∫_Ω q (∇·u) + 10^(−9) ∫_Ω p q = ∫_Ω f·v   ∀ v ∈ V, q ∈ Q
+  u = g on ∂Ω
+  u = g at t = 0
+  a ≔ u(0.5, 0.25)
+  b ≔ p(1, 0.5) − p(0, 0.5)
+model slow ≔ Slow solved by Fem
+";
+    // the largest error of the pressure, whose difference between two sides is 1, since ∇p = (1, 0)
+    let pressure = |tolerance: f64| {
+        let out = run_with(src, &Inputs::default(), &[], &[("FemTimeTolerance", tolerance)])
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            (&out.tensors["u"].shape[..], &out.tensors["a"].shape[..]),
+            (&[21, 49, 2][..], &[21, 2][..])
+        );
+        for (k, t) in out.tensors["t"].data.iter().enumerate() {
+            let a = &out.tensors["a"].data[2 * k..2 * k + 2];
+            assert!(
+                (a[0] - t.cos() / 16.0).abs() < tolerance && (a[1] - t.cos() / 4.0).abs() < tolerance,
+                "{t}: {a:?}"
+            );
+        }
+        let b = &out.tensors["b"].data;
+        eprintln!("{tolerance}: {} {b:?}", out.messages[0]);
+        b.iter().fold(0.0f64, |m, b| m.max((b - 1.0).abs()))
+    };
+    // it is of order 1 in the step, and the steps are 8 times as many
+    let (loose, tight) = (pressure(1e-5), pressure(1e-8));
+    assert!(loose < 5e-3 && tight < loose / 7.0, "{loose} {tight}");
+}
+
+#[test]
+fn a_start_that_is_missing_or_a_form_that_is_not_one_is_refused() {
+    let src = |form: &str, start: &str| {
+        format!(
+            "definition Bad \"Bad\" : PDEs, Analysis
+  let t ∈ [0, 1]
+  let Ω = [0, 1],  x ∈ Ω
+  let 𝓣 = segments(Ω; cells = 4)
+  let V = P₁(𝓣),  u ∈ V
+  {form} + ∫_Ω ∇u·∇v = 0   ∀ v ∈ V
+{start}  u = 0 on ∂Ω
+model bad ≔ Bad solved by Fem
+"
+        )
+    };
+    let said = |form: &str, start: &str| error(&src(form, start), &Inputs::default());
+    let start = "  u = 1 at t = 0\n";
+    assert!(said("∫_Ω (∂u/∂t) v", "").contains("the field `u` has no value at the start: write `u = … at t = 0`"));
+    assert!(said("∫_Ω (∂²u/∂t²) v", start).contains("write `∂u/∂t = … at t = 0`"));
+    assert!(said("∫_Ω (∂³u/∂t³) v", start).contains("two derivatives with respect to the time at most"));
+    assert!(said("∫_Ω (∂u/∂t) u v", start).contains("E033"));
 }

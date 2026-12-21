@@ -548,6 +548,11 @@ impl Reader<'_> {
     fn word(&mut self, line: &[Token], i: usize, word: &str, place: Place) -> usize {
         let t = &line[i];
         let next = kind(line, i + 1);
+        // `u = g at t = 0` (Language.md 8.15), whatever `a` is
+        if word == "at" && matches!(next, Some(T::Ident(n)) if n == "t") && kind(line, i + 2) == Some(&T::Eq) {
+            self.push(t.kind.clone(), t.span);
+            return i + 1;
+        }
         if !self.names.has(word) {
             if BARE.contains(&word) {
                 return self.function(line, i, word, place);

@@ -196,27 +196,56 @@ pub fn solve_sparse(a: &crate::sparse::Sparse, b: &TensorData) -> Result<Solved,
     Ok(Solved { value: TensorData { shape: b.shape.clone(), data, imaginary: None }, condition: Some(condition) })
 }
 
-/// The solution of a symmetric positive definite system, by the sparse factor L Lᵀ in an order that keeps it sparse, far
-/// faster than the LU of the same matrix; `None` when it is not symmetric or not positive definite.
-pub fn solve_positive(a: &crate::sparse::Sparse, b: &TensorData) -> Option<Solved> {
-    use faer::sparse::{SparseColMatRef, SymbolicSparseColMatRef};
-    // symmetric but for the rounding of the sums that made it
-    const ROUNDING: f64 = 1e-13;
-    let n = a.rows;
-    let t = a.transposed();
-    let largest = a.value.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-    let symmetric = (&t.start, &t.index) == (&a.start, &a.index)
-        && a.value.iter().zip(&t.value).all(|(x, y)| (x - y).abs() <= ROUNDING * largest);
-    if !symmetric || !largest.is_finite() || b.data.iter().any(|x| !x.is_finite()) || b.data.len() != n {
-        return None;
+/// The factor of a sparse matrix, for one right side after another: L Lᵀ in an order that keeps it sparse when the matrix is
+/// symmetric and positive definite, which is far faster, otherwise L U.
+pub struct Factor {
+    kind: FactorKind,
+    /// The estimate of the condition number.
+    pub condition: f64,
+}
+
+enum FactorKind {
+    Positive(faer::sparse::linalg::solvers::Llt<usize, f64>),
+    General(faer::sparse::linalg::solvers::Lu<usize, f64>),
+}
+
+impl Factor {
+    pub fn of(a: &crate::sparse::Sparse) -> Result<Self, Refusal> {
+        use faer::sparse::{SparseColMatRef, SymbolicSparseColMatRef, linalg::LuError};
+        // symmetric but for the rounding of the sums that made it
+        const ROUNDING: f64 = 1e-13;
+        let e023 = |why: NotDecomposable| (Some("E023"), why.text());
+        if a.value.iter().any(|x| !x.is_finite()) {
+            return Err(e023(NotDecomposable::NotFinite));
+        }
+        let n = a.rows;
+        let pattern = || SymbolicSparseColMatRef::new_checked(n, n, &a.start, None, &a.index);
+        let t = a.transposed();
+        let largest = a.value.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        let symmetric = (&t.start, &t.index) == (&a.start, &a.index)
+            && a.value.iter().zip(&t.value).all(|(x, y)| (x - y).abs() <= ROUNDING * largest);
+        if symmetric
+            && let Ok(factor) = SparseColMatRef::new(pattern(), &a.value).sp_cholesky(faer::Side::Lower)
+            && let Ok(condition) = condition(&factor, n, a.norm_one())
+        {
+            return Ok(Self { kind: FactorKind::Positive(factor), condition });
+        }
+        let factor = SparseColMatRef::new(pattern(), &a.value).sp_lu().map_err(|e| match e {
+            LuError::SymbolicSingular { .. } => e023(NotDecomposable::Singular),
+            LuError::Generic(e) => (None, crate::text!("the factors of the sparse matrix: ${problem}", problem = e.to_string())),
+        })?;
+        let condition = condition(&factor, n, a.norm_one()).map_err(e023)?;
+        Ok(Self { kind: FactorKind::General(factor), condition })
     }
-    let pattern = SymbolicSparseColMatRef::new_checked(n, n, &a.start, None, &a.index);
-    let factor = SparseColMatRef::new(pattern, &a.value).sp_cholesky(faer::Side::Lower).ok()?;
-    let condition = condition(&factor, n, a.norm_one()).ok()?;
-    let x = factor.solve(Mat::from_fn(n, 1, |i, _| b.data[i]));
-    let data: Vec<f64> = (0..n).map(|k| x[(k, 0)]).collect();
-    let value = TensorData { shape: b.shape.clone(), data, imaginary: None };
-    value.data.iter().all(|x| x.is_finite()).then_some(Solved { value, condition: Some(condition) })
+
+    pub fn solve(&self, b: &[f64]) -> Vec<f64> {
+        let b = Mat::from_fn(b.len(), 1, |i, _| b[i]);
+        let x = match &self.kind {
+            FactorKind::Positive(f) => f.solve(b),
+            FactorKind::General(f) => f.solve(b),
+        };
+        (0..x.nrows()).map(|k| x[(k, 0)]).collect()
+    }
 }
 
 /// The eigenvalues of `a`, by their real part and then by the imaginary one, and the eigenvectors in the columns, of

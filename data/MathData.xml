@@ -862,6 +862,12 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="FemBoundaryTolerance" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineFem"
         purposeEnumId="PpSolverControl" parameterCode="boundaryTolerance" parameterName="Tolerance of an Equality on a Boundary" defaultTextValue="1e-8" minValue="0"
         description="`x = 0` in a part of a boundary holds within this share of the largest side of the mesh."/>
+    <moqui.math.ParameterDef parameterDefId="FemTimeTolerance" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineFem"
+        purposeEnumId="PpSolverControl" parameterCode="timeTolerance" parameterName="Tolerance of a Step in Time" defaultTextValue="1e-5" minValue="0"
+        description="The error of a step in time of a weak form, as a share of the largest size of the field."/>
+    <moqui.math.ParameterDef parameterDefId="FemSampleCount" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineFem"
+        purposeEnumId="PpSolverControl" parameterCode="sampleCount" parameterName="Times of a Field" defaultTextValue="21" minValue="2"
+        description="The times at which a field that changes is returned, start and end included."/>
     <moqui.math.ParameterDef parameterDefId="SampledValueOrder" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSampledValue"
         purposeEnumId="PpSolverControl" parameterCode="order" parameterName="Interpolation Derivative Order" defaultValue="0" minValue="0"
         description="0: the value of the curve; n: its derivative of order n."/>
