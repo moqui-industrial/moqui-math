@@ -226,7 +226,7 @@ impl<'a> Schedule<'a> {
         if s.schedule != "LtsPlateau" {
             return;
         }
-        if loss < self.best * (1.0 - s.threshold) {
+        if loss < self.best - s.threshold * self.best.abs().max(1e-12) {
             self.best = loss;
             self.bad = 0;
         } else {

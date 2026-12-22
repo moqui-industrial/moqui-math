@@ -83,14 +83,16 @@ impl CandleBackend {
     }
 }
 
-/// Operations supported by `CandleProvider`.
+/// Operations actually implemented in `CandleEval`'s dispatcher.
 pub const OPERATIONS: &[&str] = &[
     "TtTensorAdd",
     "TtTensorSub",
     "TtTensorMul",
     "TtTensorDiv",
     "TtTensorNeg",
-    "TtFunctionValue",
+    "TtTensorNegate",
+    "TtMinimize",
+    "TtMaximize",
     "TtTensorPow",
     "TtTensorSqrt",
     "TtTensorExp",
@@ -110,20 +112,14 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorElement",
     "TtMatrixTranspose",
     "TtTensorSum",
-    "TtTensorOuter",
     "TtAffine",
     "TtNorm",
-    "TtMatrixUpperTriang",
     "TtLayerNorm",
     "TtRMSNorm",
     "TtScaledDotProductAttention",
     "TtMultiHeadAttention",
-    "TtPositionalEncoding",
-    "TtRotaryEmbedding",
     "TtEmbedding",
     "TtTensorReshape",
-    "TtTensorPermute",
-    "TtTensorSplit",
     "TtTensorConcat",
     "TtTensorErf",
     "TtTensorCeil",
@@ -150,22 +146,6 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorArgMax",
     "TtTensorArgMin",
     "TtTensorCumSum",
-    "TtTensorSort",
-    "TtTensorGather",
-    "TtTensorIndexSelect",
-    "TtTensorScatter",
-    "TtTensorScatterAdd",
-    "TtTensorIndexAdd",
-    "TtTensorSqueeze",
-    "TtTensorUnsqueeze",
-    "TtTensorExpand",
-    "TtTensorRepeat",
-    "TtTensorFlip",
-    "TtTensorPad",
-    "TtConv1d",
-    "TtConv2d",
-    "TtMaxPool2d",
-    "TtAvgPool2d",
     "TtLossMse",
     "TtLossL1",
     "TtLossBceWithLogits",
@@ -182,6 +162,38 @@ pub struct CandleProvider {
 impl CandleProvider {
     pub fn with_backend(backend: CandleBackend, dtype: Option<DType>) -> Self {
         Self { backend, dtype }
+    }
+
+    pub fn from_descriptor(backend: &str, ordinal: usize, dtype: &str) -> Result<Self, MathError> {
+        let b = match backend.trim().to_ascii_lowercase().as_str() {
+            "" | "cpu" => CandleBackend::Cpu,
+            "cuda" => CandleBackend::Cuda(ordinal),
+            "metal" => CandleBackend::Metal(ordinal),
+            "vulkan" => CandleBackend::Vulkan(ordinal),
+            other => {
+                return Err(MathError::coded_free(
+                    "E013",
+                    text!("Unsupported Candle backend in resourceDescriptor: ${other}", other),
+                ));
+            }
+        };
+        let dt = match dtype.trim().to_ascii_lowercase().as_str() {
+            "" => None,
+            "float64" | "f64" => Some(DType::F64),
+            "float32" | "f32" => Some(DType::F32),
+            "bfloat16" | "bf16" => Some(DType::BF16),
+            "float16" | "f16" => Some(DType::F16),
+            other => {
+                return Err(MathError::coded_free(
+                    "E013",
+                    text!("Unsupported Candle dtype in resourceDescriptor: ${other}", other),
+                ));
+            }
+        };
+        if let Some(d) = dt {
+            Self::validate_dtype_for_device(d, b)?;
+        }
+        Ok(Self { backend: b, dtype: dt })
     }
 
     pub fn validate_dtype_for_device(dtype: DType, backend: CandleBackend) -> Result<(), MathError> {
@@ -420,16 +432,16 @@ impl<'v, 'a> CandleEval<'v, 'a> {
         Ok(None)
     }
 
-    fn one_based_dim(&self, rank: usize, dim_1based: i64, id: &str) -> Result<usize, MathError> {
-        let d = if dim_1based < 0 {
-            rank as i64 + dim_1based
+    fn one_based_dim(&self, rank: usize, dim_ir: i64, id: &str) -> Result<usize, MathError> {
+        let d = if dim_ir < 0 {
+            rank as i64 + dim_ir
         } else {
-            dim_1based - 1
+            dim_ir
         };
         if d < 0 || d >= rank as i64 {
             return Err(MathError::coded(
                 "E014",
-                text!("Transformation ${id}: dim ${dim_1based} out of range for rank ${rank}", id, dim_1based, rank),
+                text!("Transformation ${id}: dim ${dim_ir} out of range for rank ${rank}", id, dim_ir, rank),
                 id,
             ));
         }
@@ -594,15 +606,27 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                 // R1: scaled L2 / Frobenius norm to avoid overflow/underflow at 1e+/-200
                 let x = self.operand(&need(single.clone(), "TotSingle")?)?;
                 let abs_x = x.abs().map_err(|e| ce(e, id))?;
-                let max_val = abs_x.max_all().map_err(|e| ce(e, id))?;
-                let max_f64 = max_val.to_dtype(DType::F64).and_then(|t| t.to_scalar::<f64>()).unwrap_or(0.0);
-                if max_f64 == 0.0 {
-                    scalar_tensor(0.0, self.device, self.dtype, id)
-                } else {
-                    let scaled = x.broadcast_div(&max_val).map_err(|e| ce(e, id))?;
-                    let norm = scaled.sqr().and_then(|s| s.sum_all()).and_then(|s| s.sqrt()).map_err(|e| ce(e, id))?;
-                    norm.broadcast_mul(&max_val).map_err(|e| ce(e, id))
-                }
+                let kind = ops.iter().find_map(|o| match &o.operand {
+                    Operand::Enum(k) => Some(k.as_str()),
+                    _ => None,
+                });
+                match kind {
+                    Some("NoVec1") => abs_x.sum_all(),
+                    Some("NoVecInf") => abs_x.max_all(),
+                    Some("NoMat1") if x.rank() == 2 => abs_x.sum(0).and_then(|v| v.max_all()),
+                    Some("NoMatInf") if x.rank() == 2 => abs_x.sum(1).and_then(|v| v.max_all()),
+                    None | Some("NoVecDefault" | "NoVec2" | "NoMatFrobenius") => {
+                        let scale = abs_x.max_all().map_err(|e| ce(e, id))?.detach();
+                        let m = scale.to_dtype(DType::F64).and_then(|v| v.to_scalar::<f64>()).map_err(|e| ce(e, id))?;
+                        if m == 0.0 {
+                            x.sum_all().and_then(|s| s.affine(0.0, 0.0))
+                        } else {
+                            x.broadcast_div(&scale).and_then(|v| v.sqr()).and_then(|v| v.sum_all())
+                                .and_then(|v| v.sqrt()).and_then(|v| v.broadcast_mul(&scale))
+                        }
+                    }
+                    Some(k) => return Err(MathError::coded("E013", text!("Unsupported norm ${k}", k), id)),
+                }.map_err(|e| ce(e, id))
             }
             "TtTensorSum" => {
                 let x = self.operand(&need(single.clone(), "TotSingle")?)?;
@@ -626,11 +650,25 @@ impl<'v, 'a> CandleEval<'v, 'a> {
             }
             "TtTensorVar" => {
                 let x = self.operand(&need(single.clone(), "TotSingle")?)?;
-                let dim = match self.param_f64(&ops, "ReductionDim")? {
-                    Some(d) => self.one_based_dim(x.rank(), d as i64, id)?,
-                    None => x.rank().saturating_sub(1),
-                };
-                x.var(dim).map_err(|e| ce(e, id))
+                let correction = self.param_f64(&ops, "VarCorrection")?.or_else(|| self.view.default_of("VarCorrection"))
+                    .ok_or_else(|| MathError::at(text!("Missing VarCorrection"), id))?;
+                let keep = self.param_f64(&ops, "ReductionKeepdim")?.unwrap_or(0.0) != 0.0;
+                let axis = self.param_f64(&ops, "ReductionDim")?.map(|d| self.one_based_dim(x.rank(), d as i64, id)).transpose()?;
+                let n = axis.map_or_else(|| x.elem_count(), |d| x.dims()[d]);
+                let mean = match axis {
+                    Some(d) => x.mean_keepdim(d),
+                    None => x.mean_all(),
+                }.map_err(|e| ce(e, id))?;
+                let squares = x.broadcast_sub(&mean).and_then(|v| v.sqr()).map_err(|e| ce(e, id))?;
+                let sum = match axis {
+                    Some(d) if keep => squares.sum_keepdim(d),
+                    Some(d) => squares.sum(d),
+                    None if keep => squares.sum_all().and_then(|v| v.reshape(vec![1; x.rank()])),
+                    None => squares.sum_all(),
+                }.map_err(|e| ce(e, id))?;
+                let denominator = n as f64 - correction;
+                let factor = if denominator > 0.0 { denominator.recip() } else { f64::NAN };
+                sum.affine(factor, 0.0).map_err(|e| ce(e, id))
             }
             "TtTensorMax" => {
                 let x = self.operand(&need(single.clone(), "TotSingle")?)?;
@@ -918,26 +956,25 @@ impl<'v, 'a> CandleEval<'v, 'a> {
             }
             "TtLossCrossEntropy" => {
                 let logits = self.operand(&need(left.clone().or_else(|| single.clone()), "TotLeft")?)?;
-                let target = self.operand(&need(right.clone(), "TotRight")?)?;
-                // moqui-math classes are 1-based in Language.md 8.4 (or 0-based when boolean); validate & shift 1-based to 0-based
+                let target_ref = need(right.clone(), "TotRight")?;
+                let boolean = match &target_ref.operand {
+                    Operand::Tensor(r) | Operand::Transformation(r) => self.view.record("moqui.math.Tensor", r)
+                        .and_then(|attrs| attrs.get("dataTypeEnumId")).is_some_and(|ty| ty == "DtBool"),
+                    Operand::Parameter(r) => self.view.parameter_def(r) == Some("PdGenericBoolean"),
+                    _ => false,
+                };
+                let target = self.operand(&target_ref)?;
                 let classes = *logits.dims().last().ok_or_else(|| MathError::coded("E014", text!("cross_entropy expects rank >= 1"), id))?;
                 let host_t = from_candle(&target, id)?;
-                let shifted: Vec<u32> = host_t
-                    .data
-                    .iter()
-                    .map(|v| {
-                        let idx = (*v as i64) - 1;
-                        if v.fract() != 0.0 || idx < 0 || idx >= classes as i64 {
-                            Err(MathError::coded(
-                                "E014",
-                                text!("Transformation ${id}: class index ${v} out of 1..=${classes}", id, v, classes),
-                                id,
-                            ))
-                        } else {
-                            Ok(idx as u32)
-                        }
-                    })
-                    .collect::<Result<Vec<u32>, _>>()?;
+                let first = if boolean { 0.0 } else { 1.0 };
+                let shifted = host_t.data.iter().map(|&v| {
+                    let index = v - first;
+                    if v.fract() == 0.0 && index >= 0.0 && index < classes as f64 && (!boolean || v <= 1.0) {
+                        Ok(index as u32)
+                    } else {
+                        Err(MathError::coded("E019", text!("Invalid class index ${v}", v), id))
+                    }
+                }).collect::<Result<Vec<_>, _>>()?;
                 let idx_t = Tensor::from_vec(shifted, host_t.shape.as_slice(), self.device).map_err(|e| ce(e, id))?;
                 let label_smoothing = self.param_f64(&ops, "LabelSmoothing")?.unwrap_or(0.0);
                 if label_smoothing > 0.0 {

@@ -263,7 +263,7 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::Tensor::squeeze",
@@ -283,7 +283,7 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::Tensor::unsqueeze",
@@ -303,7 +303,7 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::Tensor::flatten",
@@ -443,7 +443,7 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::Tensor::repeat",
@@ -463,7 +463,7 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::Tensor::pad_with_zeros",
@@ -483,7 +483,7 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::Tensor::pad_with_same",
@@ -503,7 +503,7 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::Tensor::flip",
@@ -523,7 +523,7 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::Tensor::roll",
@@ -623,7 +623,7 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::Tensor::gather",
@@ -643,7 +643,7 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::Tensor::scatter",
@@ -663,7 +663,7 @@
         "vulkan"
       ],
       "autograd": "no",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::Tensor::scatter_add",
@@ -683,7 +683,7 @@
         "vulkan"
       ],
       "autograd": "no",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::Tensor::index_add",
@@ -703,7 +703,7 @@
         "vulkan"
       ],
       "autograd": "no",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::Tensor::where_cond",
@@ -783,7 +783,7 @@
         "vulkan"
       ],
       "autograd": "no",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_core::sort::arg_sort_last_dim",
@@ -2583,7 +2583,7 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_nn::rotary_emb::rope_i",
@@ -2603,7 +2603,7 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_nn::rotary_emb::rope_thd",
@@ -2623,7 +2623,7 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "verified_cpu"
+      "status": "planned"
     },
     {
       "symbol": "candle_nn::rnn::lstm",
@@ -3017,6 +3017,6 @@
       "reason": "Model-construction helpers; moqui-math builds parameters from IR and MathModelData"
     }
   ],
-  "verified_cpu_count": 44,
-  "planned_count": 105
+  "verified_cpu_count": 27,
+  "planned_count": 122
 }

@@ -101,6 +101,8 @@
             <parameter name="async" type="Boolean" default-value="false"><description>Not implemented: true is an
                 error that says so, never a silent synchronous run. In production a service job calls this service
                 (Decisions.md F6).</description></parameter>
+            <parameter name="resourceDescriptor" type="Map"><description>Optional compute resource descriptor
+                resolved by moqui-device (backend, deviceId, ordinal, dtype, reservationToken, reservationVersion).</description></parameter>
         </in-parameters>
         <out-parameters>
             <parameter name="results" type="Map"><description>Each output by symbol: its values, or for a result

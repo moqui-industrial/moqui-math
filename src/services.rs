@@ -1225,8 +1225,54 @@ pub(crate) fn run(
             });
         }
         inputs.tensors.extend(load(&inputs).map_err(|e| diverged(&e))?);
-        let provider = registry.get(&engine).expect("chosen from the registry");
-        let plan = provider.compile(&ir, &request).map_err(|e| diverged(&e))?;
+        let descriptor = parameters.get("resourceDescriptor").and_then(|v| match v {
+            Value::Map(m) => Some(m),
+            _ => None,
+        });
+        let plan = if let Some(desc) = descriptor {
+            let backend = desc.get("backend").and_then(Value::as_str).unwrap_or("cpu");
+            let ordinal = desc
+                .get("ordinal")
+                .and_then(|v| match v {
+                    Value::I64(n) => usize::try_from(*n).ok(),
+                    Value::I32(n) => usize::try_from(*n).ok(),
+                    Value::F64(n) if *n >= 0.0 => Some(*n as usize),
+                    _ => None,
+                })
+                .unwrap_or(0);
+            let dtype = desc.get("dtype").and_then(Value::as_str).unwrap_or("");
+            if engine == "MmsmCandle" {
+                #[cfg(feature = "candle")]
+                {
+                    let cp = math_engines::candle_provider::CandleProvider::from_descriptor(backend, ordinal, dtype)
+                        .map_err(|e| diverged(&e))?;
+                    math_engines::MathProvider::compile(&cp, &ir, &request).map_err(|e| diverged(&e))?
+                }
+                #[cfg(not(feature = "candle"))]
+                {
+                    return Err(diverged(&MathError::coded_free(
+                        "E013",
+                        text!("MmsmCandle feature is disabled in this build"),
+                    )));
+                }
+            } else {
+                if !backend.eq_ignore_ascii_case("cpu") && !backend.is_empty() {
+                    return Err(diverged(&MathError::coded_free(
+                        "E013",
+                        text!(
+                            "resourceDescriptor backend ${backend} requires MmsmCandle, not ${engine}",
+                            backend,
+                            engine
+                        ),
+                    )));
+                }
+                let provider = registry.get(&engine).expect("chosen from the registry");
+                provider.compile(&ir, &request).map_err(|e| diverged(&e))?
+            }
+        } else {
+            let provider = registry.get(&engine).expect("chosen from the registry");
+            provider.compile(&ir, &request).map_err(|e| diverged(&e))?
+        };
         let budget = RunBudget::new(conf.max_run_seconds, conf.max_tensor_bytes);
         match execute_with_timeout(plan, inputs, budget, limit, &run_id) {
             Ok(out) => Ok(with_curves(out)),

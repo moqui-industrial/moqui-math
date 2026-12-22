@@ -7265,13 +7265,14 @@ impl<'a> Lowerer<'a> {
             let trains = info
                 .solving
                 .as_deref()
-                .is_some_and(|s| matches!(s, "MmsmLibTorchTraining" | "MmsmCandleTraining"));
+                .and_then(|method| self.vocab.enum_info(method))
+                .is_some_and(|method| method.option_value.as_deref() == Some("training"));
             let is_set = matches!(def.syms.get(set).map(|s| &s.kind), Some(Kind::Set { .. }));
             let axis_of = |s: &Sym| s.trans.is_none() && s.shape.iter().any(|d| matches!(d, Dim::S { label, .. } if label == set));
             let has_data = def.syms.iter().any(|(n, s)| !def.unknowns.contains(n) && axis_of(s));
             let in_unknown = def.unknowns.iter().any(|n| def.syms.get(n).is_some_and(axis_of));
             let problem = if !trains {
-                Some(text!("`over ${set}` is for a training (LibTorchTraining or CandleTraining)", set))
+                Some(text!("`over ${set}` requires a training method", set))
             } else if !is_set {
                 Some(text!("`${set}` after `over` is not a set of the definition", set))
             } else if !has_data || in_unknown {

@@ -53,43 +53,36 @@ struct Settings {
 
 impl Settings {
     fn of(view: &ModelView<'_>) -> Result<Self, MathError> {
-        let number = |primary: &str, alias: Option<&str>, fallback: f64| -> f64 {
-            view.default_of(primary)
-                .or_else(|| alias.and_then(|a| view.default_of(a)))
-                .unwrap_or(fallback)
-        };
-        let choice = |primary: &str, alias: Option<&str>, fallback: &str| -> String {
-            view.choice_of(primary)
-                .or_else(|| alias.and_then(|a| view.choice_of(a)))
-                .unwrap_or_else(|| fallback.to_string())
-        };
+        let missing = |key: &str| MathError::coded_free("E013", text!("Missing training setting ${key}", key));
+        let number = |key: &str| view.default_of(key).ok_or_else(|| missing(key));
+        let choice = |key: &str| view.choice_of(key).ok_or_else(|| missing(key));
         Ok(Self {
-            optimizer: choice("EngineOptimizer", Some("LibTorchOptimizer"), "LtoAdam"),
-            learning_rate: number("EngineLearningRate", None, 1e-3),
-            weight_decay: number("EngineWeightDecay", None, 0.0),
-            momentum: number("EngineMomentum", Some("LibTorchMomentum"), 0.0),
-            beta1: number("EngineBeta1", None, 0.9),
-            beta2: number("EngineBeta2", None, 0.999),
-            eps: number("EngineEps", None, 1e-8),
-            epochs: number("EngineEpochs", None, 1.0).max(1.0) as usize,
-            batch: (number("EngineBatchSize", None, 32.0).max(1.0)) as usize,
-            seed: number("EngineSeed", None, 0.0) as u64,
-            shuffle: number("EngineShuffle", Some("LibTorchShuffle"), 1.0) != 0.0,
-            schedule: choice("EngineLrSchedule", Some("LibTorchLrSchedule"), "LtsConstant"),
-            step_size: (number("EngineLrStepSize", Some("LibTorchLrStepSize"), 1.0).max(1.0)) as usize,
-            gamma: number("EngineLrGamma", Some("LibTorchLrGamma"), 0.1),
-            lr_min: number("EngineLrMin", Some("LibTorchLrMin"), 0.0),
-            patience: number("EngineLrPatience", Some("LibTorchLrPatience"), 10.0).max(0.0) as usize,
-            threshold: number("EngineLrThreshold", Some("LibTorchLrThreshold"), 1e-4),
-            cooldown: number("EngineLrCooldown", Some("LibTorchLrCooldown"), 0.0).max(0.0) as usize,
-            pct_start: number("EngineLrPctStart", Some("LibTorchLrPctStart"), 0.3),
-            div_factor: number("EngineLrDivFactor", Some("LibTorchLrDivFactor"), 25.0),
-            final_div_factor: number("EngineLrFinalDivFactor", Some("LibTorchLrFinalDivFactor"), 10000.0),
-            cycle_momentum: number("EngineCycleMomentum", Some("LibTorchCycleMomentum"), 1.0) != 0.0,
-            max_momentum: number("EngineMaxMomentum", Some("LibTorchMaxMomentum"), 0.95),
-            base_momentum: number("EngineBaseMomentum", Some("LibTorchBaseMomentum"), 0.85),
-            clip_norm: number("EngineClipNorm", Some("LibTorchClipNorm"), 0.0),
-            clip_value: number("EngineClipValue", Some("LibTorchClipValue"), 0.0),
+            optimizer: choice("EngineOptimizer")?,
+            learning_rate: number("EngineLearningRate")?,
+            weight_decay: number("EngineWeightDecay")?,
+            momentum: number("EngineMomentum")?,
+            beta1: number("EngineBeta1")?,
+            beta2: number("EngineBeta2")?,
+            eps: number("EngineEps")?,
+            epochs: number("EngineEpochs")?.max(1.0) as usize,
+            batch: (number("EngineBatchSize")?.max(1.0)) as usize,
+            seed: number("EngineSeed")? as u64,
+            shuffle: number("EngineShuffle")? != 0.0,
+            schedule: choice("EngineLrSchedule")?,
+            step_size: (number("EngineLrStepSize")?.max(1.0)) as usize,
+            gamma: number("EngineLrGamma")?,
+            lr_min: number("EngineLrMin")?,
+            patience: number("EngineLrPatience")?.max(0.0) as usize,
+            threshold: number("EngineLrThreshold")?,
+            cooldown: number("EngineLrCooldown")?.max(0.0) as usize,
+            pct_start: number("EngineLrPctStart")?,
+            div_factor: number("EngineLrDivFactor")?,
+            final_div_factor: number("EngineLrFinalDivFactor")?,
+            cycle_momentum: number("EngineCycleMomentum")? != 0.0,
+            max_momentum: number("EngineMaxMomentum")?,
+            base_momentum: number("EngineBaseMomentum")?,
+            clip_norm: number("EngineClipNorm")?,
+            clip_value: number("EngineClipValue")?,
         })
     }
 }
