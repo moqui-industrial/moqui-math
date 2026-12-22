@@ -246,6 +246,8 @@ reads each integral at the points of many cells in one walk of its DAG, with num
 those points; so the form is whatever the model writes, with any function of the coordinates as a coefficient. Where a condition
 (`where(x < 1, …)`) goes different ways at different points, the walk is divided. The system goes to faer: the sparse
 Cholesky factor when it is symmetric and positive definite, otherwise the sparse LU of `A \ b`.
+A form that is not linear in its fields is solved by Newton's method with a line search (as PETSc SNES): the same walk, with each
+field as its value at the step plus a correction whose products are left out, gives the residual and its exact derivative at once.
 
 On the machine of these tests a square of 20 000 triangles with P₂ (40 401 values) takes 1.1 s, one of 80 000 (160 801 values)
 7.5 s, nearly all in the factor: assembling is 0.1 s and 0.4 s. The messages of a run say the cells, the values and the

@@ -1965,7 +1965,23 @@ product: `∫_Ω a b + ∫_Ω c`. A sum goes in parentheses, or before a measure
 
 **The equation.** `… = … ∀ v ∈ V` holds for each v of V that is 0 where u is given. Every term has v, or its gradient, once. More test functions, `∀ v ∈ V, q ∈ Q`, or more
 equations, make a system with an unknown for each: a fluid with its pressure (P₂ and P₁). An unknown pairs with the test function of the same space, in
-order. The equation is linear in the unknowns, otherwise `E033`.
+order.
+
+**Equations that are not linear.** The unknowns may stand in a term in any way that has a derivative: a product of fields
+(`∫_Ω u² v`, `∫_Ω (1 + u²) ∇u·∇v`), a power, a function (`e^u`, `√(1 + ∇u·∇u)`), a division by them. The test function stays
+linear: once in each term, as a factor, never inside a function, a power or a denominator (`E033`).
+- The fields are found by Newton's method. The first values u₀ are those given on the boundary, and 0 elsewhere. Each step
+  solves the equation made linear at uₖ, with its derivative computed exactly from the form, for a correction δ that is 0 where
+  u is given, and uₖ₊₁ = uₖ + λ δ. λ is 1, or half of it as long as the residual, the square root of the sum of the squares of
+  the equations at the values that are not given, does not fall to (1 − 10⁻⁴ λ) times the one at uₖ (a line search, as
+  PETSc's): from a start far from the solution a whole step can make it worse. After 20 halvings without it, the step is `E034`.
+- It stops when max |δ| ≤ `FemNewtonTolerance` (10⁻¹⁰) · max(1, max |uₖ₊₁|). Not reaching it within `FemNewtonSteps` (50)
+  steps is `E034`, with the last correction in the message; so is a value that is not finite. Near a solution the correction is
+  about the square of the one before, so a few steps are enough. The messages of the run say how many steps it took.
+- A form that is linear is solved in one step, as before, without Newton.
+- The integrals are sums over the points of the same rules as a linear form (How it is computed), which are not exact for a
+  function that is not a polynomial: the error that they add falls as fast as that of the cells.
+- In time (`∂u/∂t`), a form that is not linear is `E033`: not here yet.
 
 **What is given.** `u = g on Γ`, with `g` a number, a function of the coordinates or a vector, sets the values of u at the nodes of Γ; `u₁ = 0 on Γ` one
 component. Where two parts meet, the condition written last holds. What is not given is natural: the flux that the
@@ -2015,7 +2031,7 @@ symmetric and positive definite, as for heat and elasticity, otherwise the spars
   for `∂u/∂t = w at t = 0`, whose left side is `TtTimeDerivative(TtFieldValue(u))`, as `∂u/∂t` in a form.
 - What does not fit is `M038`.
 
-**Not here yet:** equations that are not linear, curved cells, solids that are not a box but by data, degrees above 2.
+**Not here yet:** equations that are not linear in time, curved cells, solids that are not a box but by data, degrees above 2.
 
 ## 9. Performance
 
@@ -2071,7 +2087,8 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E030` | A block `∀` (8.7) that would give more records than `max-unrolled-records` | `E030 the block ∀ ℓ ∈ L with 1000000 members gives 12000000 records, beyond max-unrolled-records (1000000)` |
 | `E031` | An input `{mathModelRunId, symbol}` (11.8) that does not fit: no such run, a run that did not end well or with a complete answer, not one of its results, a model changed after the run, another unit or type, other members of a set or another order | `E031 inputs.w ← run 100012, w: the member 1 of B was load and is speed: the members are to be the same, in the same order` |
 | `E032` | A training (8.14) whose loss is not finite, or does not depend on an unknown | `E032 the loss is not finite at step 12 of epoch 3: a smaller EngineLearningRate may help` |
-| `E033` | A weak form (8.15) that is not linear in its unknowns, has a term without a test function or an unknown without one; a mesh with a flat cell or a point that is not there; a part of the boundary with no side; a point outside the mesh | `E033 no side of the mesh is in the part Γ of the boundary: its condition holds on none` |
+| `E033` | A weak form (8.15) that is not linear in its test functions, nor in its unknowns in time, has a term without a test function or an unknown without one; a mesh with a flat cell or a point that is not there; a part of the boundary with no side; a point outside the mesh | `E033 no side of the mesh is in the part Γ of the boundary: its condition holds on none` |
+| `E034` | Newton's method of a weak form that is not linear (8.15) did not reach `FemNewtonTolerance` within `FemNewtonSteps` steps, or met a value that is not finite | `E034 Newton's method did not converge in 50 steps: the last correction is 3.2e-2 of the field` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed

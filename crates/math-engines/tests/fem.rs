@@ -8,11 +8,13 @@ use math_engines::tensor::TensorData;
 use math_engines::{Inputs, MathError, Outputs, PlanRequest, ProviderRegistry, RunBudget};
 use serde_json::Value;
 
-const DEFAULTS: [(&str, f64); 4] = [
+const DEFAULTS: [(&str, f64); 6] = [
     ("FemExtraDegree", 2.0),
     ("FemBoundaryTolerance", 1e-8),
     ("FemTimeTolerance", 1e-5),
     ("FemSampleCount", 21.0),
+    ("FemNewtonTolerance", 1e-10),
+    ("FemNewtonSteps", 50.0),
 ];
 
 fn run(src: &str, inputs: &Inputs, outputs: &[&str]) -> Result<Outputs, MathError> {
@@ -473,13 +475,14 @@ model bad ≔ Bad solved by Fem
             form("", "∫_Ω ∇u·∇v = ∫_Ω v   ∀ v ∈ V", ""),
             "E023: the system of the weak form is singular",
         ),
+        // not linear: Newton's method starts from u = 0, where the derivative of u² is 0
         (
             form(left, "∫_Ω u^2 v = ∫_Ω v   ∀ v ∈ V", given),
-            "E033: the weak form is not linear in the unknowns",
+            "E023: the system of the weak form is singular",
         ),
         (
-            form(left, "∫_Ω exp(u) v = ∫_Ω v   ∀ v ∈ V", given),
-            "E033: the weak form is not linear in the unknowns",
+            form(left, "∫_Ω exp(v) = ∫_Ω u v   ∀ v ∈ V", given),
+            "E033: the weak form is not linear in its test functions",
         ),
         (
             form(left, "∫_Ω ∇u·∇v = ∫_Ω x   ∀ v ∈ V", given),
@@ -801,3 +804,111 @@ model bad ≔ Bad solved by Fem
     assert!(said("∫_Ω (∂³u/∂t³) v", start).contains("two derivatives with respect to the time at most"));
     assert!(said("∫_Ω (∂u/∂t) u v", start).contains("E033"));
 }
+
+/// The error of a field found by Newton's method, against the solution known by hand, on r cells and on 2 r.
+fn errors(src: &dyn Fn(usize) -> String, cells: usize) -> (f64, f64, String) {
+    let one = |r: usize| {
+        let out = run(&src(r), &Inputs::default(), &["e"]).unwrap_or_else(|e| panic!("{e}\n{}", src(r)));
+        let said = out.messages.iter().find(|m| m.contains("Newton")).cloned().unwrap_or_default();
+        (out.tensors["e"].data[0], said)
+    };
+    let ((a, _), (b, said)) = (one(cells), one(2 * cells));
+    (a, b, said)
+}
+
+/// −((1 + u²) u′)′ = f on [0, 1] with u = sin πx: f = π² sin πx (1 + sin² πx) − 2π² sin πx cos² πx, by hand. The error falls
+/// as h^{p+1}, as for a linear form (Language.md 8.15, Equations that are not linear).
+#[test]
+fn a_diffusion_that_grows_with_the_field_has_the_solution_of_the_book() {
+    for degree in [1, 2] {
+        let src = |r: usize| {
+            format!(
+                "definition Rod \"Rod\" : PDEs, Analysis
+  let r ∈ ℕ
+  let Ω = [0, 1],  x ∈ Ω
+  let 𝓣 = segments(Ω; cells = r)
+  let V = P_{degree}(𝓣),  u ∈ V
+  f(x) ≔ π^2 sin(π x) (1 + sin(π x)^2) − 2 π^2 sin(π x) cos(π x)^2
+  g(x) ≔ sin(π x)
+  ∫_Ω (1 + u^2) ∇u·∇v = ∫_Ω f v   ∀ v ∈ V
+  u = 0 on ∂Ω
+  e ≔ √(∫_Ω (u − g)^2)
+model rod ≔ Rod solved by Fem
+  where r = {r}
+"
+            )
+        };
+        let (a, b, said) = errors(&src, 16);
+        let order = (a / b).log2();
+        assert!((order - (degree + 1) as f64).abs() < 0.1, "P{degree}: {a} {b}, order {order}");
+        assert!(said.contains("Newton's method in"), "{said}");
+    }
+}
+
+/// Scherk's minimal surface u = ln(cos y / cos x) on [−1, 1]²: ∇·(∇u / √(1 + |∇u|²)) = 0, with u given on the boundary.
+/// A root and a division of the unknowns. From the values of the boundary and 0 inside, the first steps are halved.
+#[test]
+fn a_minimal_surface_is_that_of_scherk() {
+    for degree in [1, 2] {
+        let src = |r: usize| {
+            format!(
+                "definition Scherk \"Scherk\" : PDEs, Analysis
+  let r ∈ ℕ
+  let Ω = [−1, 1] × [−1, 1],  (x, y) ∈ Ω
+  let 𝓣 = triangles(Ω; cells = (r, r))
+  let V = P_{degree}(𝓣),  u ∈ V
+  g(x, y) ≔ log(cos(y) / cos(x))
+  ∫_Ω ∇u·∇v / √(1 + ∇u·∇u) = 0   ∀ v ∈ V
+  u = g on ∂Ω
+  e ≔ √(∫_Ω (u − g)^2)
+model scherk ≔ Scherk solved by Fem
+  where r = {r}
+"
+            )
+        };
+        let (a, b, said) = errors(&src, 16);
+        let order = (a / b).log2();
+        assert!((order - (degree + 1) as f64).abs() < 0.1, "P{degree}: {a} {b}, order {order}");
+        assert!(said.contains("Newton's method in"), "{said}");
+    }
+}
+
+/// What Newton's method does not finish, and a form that is not linear in time.
+#[test]
+fn what_newton_does_not_finish_is_said() {
+    let src = "definition Scherk \"Scherk\" : PDEs, Analysis
+  let Ω = [−1, 1] × [−1, 1],  (x, y) ∈ Ω
+  let 𝓣 = triangles(Ω; cells = (8, 8))
+  let V = P₁(𝓣),  u ∈ V
+  g(x, y) ≔ log(cos(y) / cos(x))
+  ∫_Ω ∇u·∇v / √(1 + ∇u·∇u) = 0   ∀ v ∈ V
+  u = g on ∂Ω
+model scherk ≔ Scherk solved by Fem
+";
+    let e = run_with(src, &Inputs::default(), &["u"], &[("FemNewtonSteps", 1.0)]).unwrap_err().to_string();
+    assert!(e.starts_with("E034: Newton's method did not converge in 1 steps: the last correction is "), "{e}");
+    // e^u = 1: u = 0 but for the rounding of the sums
+    let src = "definition Flat \"Flat\" : PDEs, Analysis
+  let Ω = [0, 1] × [0, 1],  (x, y) ∈ Ω
+  let 𝓣 = triangles(Ω; cells = (2, 2))
+  let V = P₁(𝓣),  u ∈ V
+  let Γ = {(x, y) ∈ ∂Ω : x = 0}
+  ∫_Ω exp(u) v = ∫_Ω v   ∀ v ∈ V
+  u = 0 on Γ
+model flat ≔ Flat solved by Fem
+";
+    let out = run(src, &Inputs::default(), &["u"]).unwrap();
+    assert!(out.tensors["u"].data.iter().all(|x| x.abs() < 1e-15), "{:?}", out.tensors["u"]);
+    let in_time = "definition Hot \"Hot\" : PDEs, Analysis
+  let t ∈ [0, 1]
+  let Ω = [0, 1],  x ∈ Ω
+  let 𝓣 = segments(Ω; cells = 4)
+  let V = P₁(𝓣),  u ∈ V
+  ∫_Ω (∂u/∂t) v + ∫_Ω (1 + u^2) ∇u·∇v = 0   ∀ v ∈ V
+  u = 0 on ∂Ω
+  u = x at t = 0
+model hot ≔ Hot solved by Fem
+";
+    assert!(error(in_time, &Inputs::default()).starts_with("E033: the weak form is not linear in the unknowns"));
+}
+

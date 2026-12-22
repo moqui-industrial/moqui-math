@@ -515,3 +515,18 @@ below 3:1 against the surface, which the legend, the tooltips and the stored tab
 | Two states of one unit on one chart, `x, y (m)`; of two units refused, naming the two charts to draw | `charts.rs` `states_share_a_chart_when_their_values_share_a_unit` | PASS |
 | A function with a vector, variables of two units, two sets, a heat map, an empty name, 9 symbols, an undeclared one: refused with the two symbols named | `charts.rs` `what_cannot_share_a_chart_says_why` | PASS |
 | Through the server: the specification, the stored table `[6,3]` of a recorded run, a refusal | `MathCharts.spec.js` | PASS |
+
+## Weak forms that are not linear (22 December 2026)
+
+Language.md 8.15, Equations that are not linear. The oracle is the solution known by hand: the error must fall as h^{p+1}, as
+for a linear form, on r and 2 r cells.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| −((1 + u²) u′)′ = f with u = sin πx: the order of the error is 2 for P₁ and 3 for P₂, within 0.1 | `math-engines` `fem.rs` `a_diffusion_that_grows_with_the_field_has_the_solution_of_the_book` | PASS |
+| Scherk's minimal surface (a root and a division of the unknowns): the order of the error is 2 for P₁ and 3 for P₂, within 0.1 | `fem.rs` `a_minimal_surface_is_that_of_scherk` | PASS: 9 steps for P₂ on 32 × 32, the first ones halved |
+| A whole Newton step from the values of the boundary and 0 inside made the residual larger and diverged on 16 × 16 | the same test | Fixed: a line search halves the step |
+| Not converged within `FemNewtonSteps`, a test function inside a function, a product of two test functions, a form not linear in time, a derivative of 0 at the start | `fem.rs` `what_newton_does_not_finish_is_said`, `what_is_not_a_linear_form_with_a_solution_is_refused` | PASS: `E034`, `E033`, `E033`, `E033`, `E023` |
+| `∫ u² v = ∫ v` and `∫ eᵘ v = ∫ v` were refused as not linear | the same tests | Changed: the second is solved (u = 0 within 1e-15), the first is singular at the start u = 0 |
+| Through the server: u = x of a conductivity 1 + u², exact at the nodes within 1e-10 | `MathFem.spec.js` | PASS |
+| Through the server, the refusal in the user's language took `∫ u² v = ∫ v` as not linear | `MathFem.spec.js` | Changed: `∫ eᵛ = ∫ u v`, not linear in v |

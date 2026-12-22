@@ -130,7 +130,8 @@ feature("what has no solution or does not fit is said, in the user's language", 
             `  let V = P₁(𝓣),  u ∈ V\n  ${equation}\n${more || ""}model fem_bad ≔ FemBad solved by Fem\n`
         const said = (text) => failure(() => call(S + "run#MathModel", { text }))
         const free = said(form("∫_Ω ∇u·∇v = ∫_Ω v   ∀ v ∈ V"))
-        const curved = said(form("∫_Ω u^2 v = ∫_Ω v   ∀ v ∈ V"))
+        // since 22 December 2026 a form not linear in u is solved; one not linear in v is not
+        const curved = said(form("∫_Ω exp(v) = ∫_Ω u v   ∀ v ∈ V"))
         const untested = said(form("∫_Ω ∇u·∇u = 0"))
         ec.user.setLocale("it")
         const italian = said(form("∫_Ω ∇u·∇v = ∫_Ω v   ∀ v ∈ V"))
@@ -139,8 +140,38 @@ feature("what has no solution or does not fit is said, in the user's language", 
     },
     then({ free, curved, untested, italian }) {
         free.includes("E023: the system of the weak form is singular")
-        curved.includes("E033: the weak form is not linear in the unknowns")
+        curved.includes("E033: the weak form is not linear in its test functions")
         untested.includes("M038: a weak form holds for every test function") || untested.includes("M038")
         italian.includes("il sistema della forma debole è singolare")
+    }
+})
+
+// −((1 + u²) u′)′ = −2x with u(0) = 0, u(1) = 1 has u = x, by hand: a field of the space, found by Newton's method at every
+// node within its tolerance (Language.md 8.15, Equations that are not linear)
+const NONLINEAR = `definition Stiffening "A rod whose conductivity grows with its temperature" : PDEs, Analysis
+  let Ω = [0, 1],  x ∈ Ω
+  let 𝓣 = segments(Ω; cells = 8)
+  let V = P₁(𝓣),  u ∈ V
+  let Γ₀ = {x ∈ ∂Ω : x = 0},  Γ₁ = {x ∈ ∂Ω : x = 1}
+  f(x) ≔ −2 x
+  ∫_Ω (1 + u^2) ∇u·∇v = ∫_Ω f v   ∀ v ∈ V
+  u = 0 on Γ₀
+  u = 1 on Γ₁
+  X ≔ nodes(V)
+
+model stiffening ≔ Stiffening solved by Fem
+`
+
+feature("a form that is not linear is solved by Newton's method", {
+    when() {
+        login("john.doe")
+        load(NONLINEAR)
+        const r = run("stiffening", {}, ["u", "X"])
+        return { u: r.results.u, x: r.results.X, messages: String(ec.entity.find("moqui.math.MathModelRun")
+            .condition("mathModelRunId", r.mathModelRunId).useCache(false).one().messages) }
+    },
+    then({ u, x, messages }) {
+        near(u, x.map(row => row[0]), 1e-10)
+        messages.includes("Newton's method in")
     }
 })

@@ -69,14 +69,27 @@ impl Val {
     fn is_zero(&self) -> bool {
         *self == Val::One(0.0)
     }
+
+    /// 0 at every point.
+    fn vanishes(&self) -> bool {
+        match self {
+            Val::One(v) => *v == 0.0,
+            Val::Each(v) => v.iter().all(|x| *x == 0.0),
+        }
+    }
 }
 
 /// A polynomial of degree at most 2 in the values and the derivatives of the fields, at each point.
+///
+/// For Newton's method (Language.md 8.15, Equations that are not linear) the variables below `cut` are the corrections δ of
+/// the unknowns at the values of the step, in `c`: a product of two of them is left out, and a function of them is its
+/// value and its derivative there. A variable from `cut` up is of a test function, which stays linear. `cut` is 0 otherwise.
 #[derive(Debug, Clone)]
 pub struct Form {
     c: Val,
     lin: BTreeMap<usize, Val>,
     quad: BTreeMap<(usize, usize), Val>,
+    cut: usize,
 }
 
 impl Form {
@@ -85,6 +98,7 @@ impl Form {
             c,
             lin: BTreeMap::new(),
             quad: BTreeMap::new(),
+            cut: 0,
         }
     }
 
@@ -95,8 +109,22 @@ impl Form {
         }
     }
 
+    /// The value `c` of an unknown at the points, and its correction, the variable `i`, for Newton's method.
+    fn step(c: Val, i: usize, cut: usize) -> Self {
+        Self {
+            lin: BTreeMap::from([(i, Val::One(1.0))]),
+            cut,
+            ..Self::known(c)
+        }
+    }
+
     fn is_known(&self) -> bool {
         self.lin.is_empty() && self.quad.is_empty()
+    }
+
+    /// Whether it holds a test function, for Newton's method.
+    fn has_tests(&self) -> bool {
+        !self.quad.is_empty() || self.lin.keys().any(|k| *k >= self.cut)
     }
 
     fn scale(&self, k: &Val) -> Self {
@@ -109,6 +137,7 @@ impl Form {
             }
         };
         let mut out = Self::known(by(&self.c));
+        out.cut = self.cut;
         out.lin = self
             .lin
             .iter()
@@ -136,6 +165,7 @@ impl Form {
             }
         }
         let mut out = self.clone();
+        out.cut = self.cut.max(o.cut);
         out.c = out.c.with(&o.c, |x, y| x + k * y);
         join(&mut out.lin, &o.lin, k);
         join(&mut out.quad, &o.quad, k);
@@ -147,6 +177,64 @@ impl Form {
             "${function} of the unknowns: not a polynomial of degree 2",
             function = what
         )
+    }
+
+    fn test_inside(what: String) -> Text {
+        text!("${operation} of a test function: a weak form is linear in its test functions", operation = what)
+    }
+
+    /// g(self) with g and its derivative at each point by `g`, for Newton's method: without a test function.
+    fn chain(&self, what: &str, g: impl Fn(f64) -> (f64, f64)) -> Result<Self, Text> {
+        if self.has_tests() {
+            return Err(Self::test_inside(what.to_string()));
+        }
+        let (value, slope) = match &self.c {
+            Val::One(v) => {
+                let (a, b) = g(*v);
+                (Val::One(a), Val::One(b))
+            }
+            Val::Each(v) => {
+                let (a, b): (Vec<f64>, Vec<f64>) = v.iter().map(|v| g(*v)).unzip();
+                (Val::Each(a.into()), Val::Each(b.into()))
+            }
+        };
+        let mut out = Self { c: Val::One(0.0), ..self.scale(&slope) };
+        out.c = value;
+        Ok(out)
+    }
+
+    /// The product for Newton's method: the terms of two corrections are left out.
+    fn product(&self, o: &Self) -> Result<Self, Text> {
+        let cut = self.cut.max(o.cut);
+        let lines = |f: &Self| Self { quad: BTreeMap::new(), c: Val::One(0.0), ..f.clone() };
+        let mut out = lines(self).scale(&o.c).plus(&lines(o).scale(&self.c), 1.0);
+        let squares = |f: &Self| Self { lin: BTreeMap::new(), c: Val::One(0.0), ..f.clone() };
+        out = out.plus(&squares(self).scale(&o.c), 1.0).plus(&squares(o).scale(&self.c), 1.0);
+        out.c = self.c.with(&o.c, |a, b| a * b);
+        out.cut = cut;
+        let twice = || Err(text!("a product of two test functions: a weak form is linear in its test functions"));
+        for (i, a) in &self.lin {
+            for (j, b) in &o.lin {
+                match (*i < cut, *j < cut) {
+                    (true, true) => {}
+                    (false, false) => return twice(),
+                    _ => {
+                        let product = Self {
+                            quad: BTreeMap::from([((*i.min(j), *i.max(j)), a.with(b, |a, b| a * b))]),
+                            cut,
+                            ..Self::known(Val::One(0.0))
+                        };
+                        out = out.plus(&product, 1.0);
+                    }
+                }
+            }
+        }
+        // a correction and a test function times a correction is left out; times a test function it is not linear
+        let beside = |q: &Self, l: &Self| q.quad.is_empty() || l.quad.is_empty() && l.lin.keys().all(|k| *k < cut);
+        if !beside(self, o) || !beside(o, self) {
+            return twice();
+        }
+        Ok(out)
     }
 }
 
@@ -186,6 +274,9 @@ impl Elem for Form {
         if self.is_known() {
             return Ok(o.scale(&self.c));
         }
+        if self.cut.max(o.cut) > 0 {
+            return self.product(o);
+        }
         if !self.quad.is_empty() || !o.quad.is_empty() {
             return Err(text!("a polynomial of degree above 2"));
         }
@@ -193,6 +284,7 @@ impl Elem for Form {
             quad: BTreeMap::new(),
             c: Val::One(0.0),
             lin: self.lin.clone(),
+            cut: 0,
         };
         let mut out = lines.scale(&o.c).plus(&o.scale(&self.c), 1.0);
         for (i, a) in &self.lin {
@@ -208,7 +300,12 @@ impl Elem for Form {
     }
     fn div(&self, o: &Self) -> Result<Self, Text> {
         if !o.is_known() {
-            return Err(text!("a division by an expression of the unknowns"));
+            if o.cut == 0 {
+                return Err(text!("a division by an expression of the unknowns"));
+            }
+            // 1/o and its derivative, then the product
+            let inverse = o.chain("a division", |v| (1.0 / v, -1.0 / (v * v)))?;
+            return self.mul(&inverse);
         }
         if self.is_known() {
             return Ok(Self::known(self.c.with(&o.c, |a, b| a / b)));
@@ -226,6 +323,10 @@ impl Elem for Form {
             0.0 => Ok(Self::constant(1.0)),
             1.0 => Ok(self.clone()),
             2.0 => self.mul(self),
+            _ if self.cut > 0 => self.chain("a power", |v| {
+                let p = |x: f64, e: f64| Elem::powf(&x, e).unwrap_or(f64::NAN);
+                (p(v, e), e * p(v, e - 1.0))
+            }),
             _ => Err(text!(
                 "power ${exponent} of the unknowns: not a polynomial of degree 2",
                 exponent = e
@@ -234,6 +335,12 @@ impl Elem for Form {
     }
     fn apply(&self, f: Func) -> Result<Self, Text> {
         if !self.is_known() {
+            if self.cut > 0 {
+                return self.chain(&format!("{f:?}"), |v| {
+                    let (value, slope, _) = crate::eval::derivs(f, v);
+                    (value, slope)
+                });
+            }
             return Err(Self::unknown(format!("{f:?}")));
         }
         Ok(Self::known(self.c.try_each(|v| Ok(func_f64(f, v)))?))
@@ -242,6 +349,8 @@ impl Elem for Form {
         match p.as_constant() {
             Some(k) => self.powf(k),
             None if self.is_known() && p.is_known() => Ok(Self::known(self.c.with(&p.c, f64::powf))),
+            // a^p = e^{p log a}
+            None if self.cut.max(p.cut) > 0 => p.mul(&self.apply(Func::Log)?)?.apply(Func::Exp),
             None => Err(Self::unknown("Pow".into())),
         }
     }
@@ -511,6 +620,18 @@ struct Fem<'v, 'a> {
     /// The degree of the rules.
     degree: usize,
     tolerance: f64,
+    /// The values of a step of Newton's method, while it assembles the equations made linear there.
+    newton: std::cell::RefCell<Option<Newton>>,
+    /// Whether a form was found not linear in its unknowns.
+    nonlinear: std::cell::Cell<bool>,
+}
+
+/// A step of Newton's method (Language.md 8.15, Equations that are not linear).
+struct Newton {
+    /// The first variable of the test functions.
+    cut: usize,
+    /// The values of the unknowns at the step.
+    values: HashMap<String, TensorData>,
 }
 
 /// The place of a field among the variables of a [`Form`], and of its values in the system.
@@ -618,6 +739,8 @@ impl<'v, 'a> Fem<'v, 'a> {
             samples: Vec::new(),
             degree: 2 * highest + extra as usize,
             tolerance: default("FemBoundaryTolerance")? * mesh.size(),
+            newton: std::cell::RefCell::new(None),
+            nonlinear: std::cell::Cell::new(false),
             links,
             mesh,
             loops,
@@ -852,8 +975,18 @@ impl<'v, 'a> Fem<'v, 'a> {
                 // what stands when the fields are numbers fails only for them
                 let linear = unknowns.is_empty() || self.form(integrand, chunk, (from, to), unknowns, true).is_err();
                 let record = e.record.clone().unwrap_or_default();
+                let newton = self.newton.borrow().is_some();
+                if !linear && !newton {
+                    self.nonlinear.set(true);
+                }
                 return Err(if linear {
                     e
+                } else if newton {
+                    MathError::coded(
+                        "E033",
+                        text!("the weak form is not linear in its test functions: ${problem}", problem = @e.text),
+                        &record,
+                    )
                 } else {
                     MathError::coded(
                         "E033",
@@ -992,11 +1125,38 @@ impl<'v, 'a> Fem<'v, 'a> {
                         };
                         MathError::coded("E033", msg, &id)
                     })?;
-                for c in 0..count {
-                    data.extend(parts.iter().map(|k| match numbers {
-                        true => Form::constant(1.0),
-                        false => Form::var(unknown.first + c * (d + 1) + k),
-                    }));
+                let newton = self.newton.borrow();
+                let cut = newton.as_ref().map_or(0, |n| n.cut);
+                match newton.as_ref().and_then(|n| n.values.get(record)).filter(|_| !numbers && !unknown.test) {
+                    // the value of the step and its correction
+                    Some(values) => {
+                        let basis = bases.entry(space_id).or_insert_with(|| {
+                            (from..to)
+                                .map(|p| {
+                                    self.basis(chunk, space_id, p, &mut at_point);
+                                    at_point.clone()
+                                })
+                                .collect()
+                        });
+                        for c in 0..count {
+                            for k in &parts {
+                                let of = |p: usize| {
+                                    let nodes = space.nodes.cell(places[p].0);
+                                    basis[p].iter().zip(nodes).map(|(b, n)| b[*k] * values.data[n * count + c]).sum::<f64>()
+                                };
+                                let value = Form::of_samples((0..places.len()).map(of).collect()).c;
+                                data.push(Form::step(value, unknown.first + c * (d + 1) + k, cut));
+                            }
+                        }
+                    }
+                    None => {
+                        for c in 0..count {
+                            data.extend(parts.iter().map(|k| match numbers {
+                                true => Form::constant(1.0),
+                                false => Form { cut, ..Form::var(unknown.first + c * (d + 1) + k) },
+                            }));
+                        }
+                    }
                 }
             }
             ev.overrides.insert(id, Tens { shape, data });
@@ -1124,7 +1284,12 @@ impl<'v, 'a> Fem<'v, 'a> {
             limit: self.budget.max_tensor_bytes,
             whole: false,
         };
-        self.assemble(&mut unknowns, first, found, &mut system, Which::All)?;
+        match self.assemble(&mut unknowns, first, found, &mut system, Which::All) {
+            Ok(()) => {}
+            // a form that is not linear in its unknowns: Newton's method
+            Err(_) if self.nonlinear.get() => return self.newton(unknowns, first, found, system.fixed),
+            Err(e) => return Err(e),
+        }
         let elements = system.merged(true)?;
         let values = match count {
             0 => Vec::new(),
@@ -1152,6 +1317,125 @@ impl<'v, 'a> Fem<'v, 'a> {
             "finite elements: {} cells, {size} values, {count} of them unknown, {} elements of the matrix",
             self.mesh.count(),
             elements.len()
+        ))
+    }
+
+    /// The unknowns of a form that is not linear in them, by Newton's method from the values given on the boundary and 0
+    /// elsewhere (Language.md 8.15, Equations that are not linear); what was done, in words.
+    fn newton(&mut self, mut unknowns: Vec<Unknown>, first: usize, found: usize, fixed: Vec<Option<f64>>) -> Result<String, MathError> {
+        let d = self.mesh.dimension;
+        let default = |p: &str| {
+            self.view
+                .default_of(p)
+                .ok_or_else(|| MathError::new(text!("the seed gives no default for ${parameter}", parameter = p)))
+        };
+        let (tolerance, most) = (default("FemNewtonTolerance")?, default("FemNewtonSteps")?);
+        if !(tolerance > 0.0) || !(most >= 1.0) || most.fract() != 0.0 {
+            return Err(MathError::at(
+                text!("FemNewtonTolerance is a number above 0 and FemNewtonSteps a whole number from 1"),
+                &self.view.model_id,
+            ));
+        }
+        let (free, count) = numbered(&fixed);
+        // the correction is 0 where the values are given
+        let still: Vec<Option<f64>> = fixed.iter().map(|f| f.map(|_| 0.0)).collect();
+        let mut all: Vec<f64> = fixed.iter().map(|f| f.unwrap_or(0.0)).collect();
+        let found_ones: Vec<Unknown> = unknowns[..found].to_vec();
+        let fields = |all: &[f64]| -> HashMap<String, TensorData> {
+            found_ones
+                .iter()
+                .map(|u| {
+                    let space = &self.spaces[&u.space];
+                    let data = all[u.offset..u.offset + space.size(d)].to_vec();
+                    (u.record.clone(), TensorData { shape: space.shape(d), data, imaginary: None })
+                })
+                .collect()
+        };
+        let id = self.links.equations[0].clone();
+        // the system made linear at the values `all`, its elements, and the size of its residual
+        let at = |fem: &Self, all: &[f64], unknowns: &mut Vec<Unknown>| -> Result<(System, Vec<(usize, usize, f64)>, f64), MathError> {
+            *fem.newton.borrow_mut() = Some(Newton { cut: first, values: fields(all) });
+            let mut system = System {
+                fixed: still.clone(),
+                free: free.clone(),
+                rhs: vec![0.0; count],
+                elements: Vec::new(),
+                limit: fem.budget.max_tensor_bytes,
+                whole: false,
+            };
+            let assembled = fem.assemble(unknowns, first, found, &mut system, Which::All);
+            *fem.newton.borrow_mut() = None;
+            assembled?;
+            let elements = system.merged(true)?;
+            let residual = system.rhs.iter().map(|r| r * r).sum::<f64>().sqrt();
+            Ok((system, elements, residual))
+        };
+        let not_finite = || MathError::coded("E034", text!("Newton's method met a value that is not finite"), &id);
+        let (mut system, mut elements, mut residual) = at(self, &all, &mut unknowns)?;
+        let mut change = f64::NAN;
+        for step in 1..=most as usize {
+            self.budget.check()?;
+            if !residual.is_finite() {
+                return Err(not_finite());
+            }
+            let delta = match count {
+                0 => Vec::new(),
+                _ => self.factored(count, &elements)?.solve(&system.rhs),
+            };
+            change = delta.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+            if !change.is_finite() {
+                return Err(not_finite());
+            }
+            let moved = |all: &[f64], lambda: f64| {
+                let mut next = all.to_vec();
+                for (k, f) in free.iter().enumerate() {
+                    if fixed[k].is_none() {
+                        next[k] += lambda * delta[*f];
+                    }
+                }
+                next
+            };
+            let whole = moved(&all, 1.0);
+            let largest = whole.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+            if change <= tolerance * largest.max(1.0) {
+                self.known.extend(fields(&whole));
+                return Ok(format!(
+                    "finite elements: {} cells, {} values, {count} of them unknown, {} elements of the matrix; Newton's method in {step} steps, the last correction {change:.1e}",
+                    self.mesh.count(),
+                    whole.len(),
+                    elements.len()
+                ));
+            }
+            // the line search: half the step as long as the residual does not fall
+            let mut lambda = 1.0;
+            let mut halvings = 0;
+            loop {
+                let next = if lambda == 1.0 { whole.clone() } else { moved(&all, lambda) };
+                let (s, e, r) = at(self, &next, &mut unknowns)?;
+                if r.is_finite() && r <= (1.0 - 1e-4 * lambda) * residual {
+                    (all, system, elements, residual) = (next, s, e, r);
+                    break;
+                }
+                halvings += 1;
+                if halvings > 20 {
+                    return Err(MathError::coded(
+                        "E034",
+                        text!("Newton's method found no step that lowers the residual at its step ${step}", step),
+                        &id,
+                    ));
+                }
+                lambda /= 2.0;
+            }
+        }
+        let largest = all.iter().fold(0.0_f64, |m, x| m.max(x.abs())).max(1.0);
+        Err(MathError::coded(
+            "E034",
+            text!(
+                "Newton's method did not converge in ${steps} steps: the last correction is ${change} of the field",
+                steps = most,
+                change = format!("{:.1e}", change / largest)
+            ),
+            &id,
         ))
     }
 
@@ -1564,10 +1848,11 @@ impl<'v, 'a> Fem<'v, 'a> {
                 &mut pieces,
             )?;
             for (_, _, f) in &pieces {
-                if f.lin.keys().any(|v| *v < tests) || f.c.uniform() != Some(0.0) {
+                // a product with a test function of value 0 leaves coefficients that are 0 at every point
+                if f.lin.iter().any(|(v, c)| *v < tests && !c.vanishes()) || !f.c.vanishes() {
                     return Err(refused(text!("a term of the weak form has no test function")));
                 }
-                if f.quad.keys().any(|(a, b)| *b < tests || *a >= tests) {
+                if f.quad.iter().any(|((a, b), c)| (*b < tests || *a >= tests) && !c.vanishes()) {
                     return Err(refused(text!(
                         "the weak form is not linear in the unknowns and in the test functions"
                     )));

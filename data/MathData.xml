@@ -921,6 +921,12 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="FemTimeTolerance" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineFem"
         purposeEnumId="PpSolverControl" parameterCode="timeTolerance" parameterName="Tolerance of a Step in Time" defaultTextValue="1e-5" minValue="0"
         description="The error of a step in time of a weak form, as a share of the largest size of the field."/>
+    <moqui.math.ParameterDef parameterDefId="FemNewtonTolerance" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineFem"
+        purposeEnumId="PpSolverControl" parameterCode="newtonTolerance" parameterName="Tolerance of Newton's Method" defaultTextValue="1e-10" minValue="0"
+        description="Newton's method of a weak form that is not linear stops when its correction is at most this share of the largest value of the field, or of 1."/>
+    <moqui.math.ParameterDef parameterDefId="FemNewtonSteps" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineFem"
+        purposeEnumId="PpSolverControl" parameterCode="newtonSteps" parameterName="Steps of Newton's Method" defaultTextValue="50" minValue="1"
+        description="The most steps of Newton's method of a weak form that is not linear."/>
     <moqui.math.ParameterDef parameterDefId="FemSampleCount" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineFem"
         purposeEnumId="PpSolverControl" parameterCode="sampleCount" parameterName="Times of a Field" defaultTextValue="21" minValue="2"
         description="The times at which a field that changes is returned, start and end included."/>
