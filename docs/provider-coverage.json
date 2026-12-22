@@ -1,0 +1,3022 @@
+{
+  "candle_repo": "https://github.com/moqui/candle",
+  "candle_rev": "f56391a037a48006af968518fca08551cbb7bbe0",
+  "candle_version": "0.11.1",
+  "included_count": 149,
+  "excluded_groups": 8,
+  "entries": [
+    {
+      "symbol": "candle_core::Tensor::zeros",
+      "category": "creation",
+      "semantics": "Zero-filled tensor of shape and dtype",
+      "math_signature": "zeros(shape; dtype)",
+      "enum": "TtTensorZeros",
+      "roles_params": "shape, dtype",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "f32,f64,i64,u8,bf16,f16",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::ones",
+      "category": "creation",
+      "semantics": "One-filled tensor of shape and dtype",
+      "math_signature": "ones(shape; dtype)",
+      "enum": "TtTensorOnes",
+      "roles_params": "shape, dtype",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "f32,f64,i64,u8,bf16,f16",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::full",
+      "category": "creation",
+      "semantics": "Constant-filled tensor",
+      "math_signature": "fill(shape, value)",
+      "enum": "TtTensorFull",
+      "roles_params": "shape, value",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "f32,f64,i64,u8",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::eye",
+      "category": "creation",
+      "semantics": "Identity matrix of size N x N",
+      "math_signature": "eye(n)",
+      "enum": "TtMatrixIdentity",
+      "roles_params": "n",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "2D",
+      "dtypes": "f32,f64",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::arange",
+      "category": "creation",
+      "semantics": "1D range [start, end)",
+      "math_signature": "arange(start, end)",
+      "enum": "TtTensorArange",
+      "roles_params": "start, end",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "1D",
+      "dtypes": "f32,f64,i64,u32",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::arange_step",
+      "category": "creation",
+      "semantics": "1D range [start, end) with step",
+      "math_signature": "arange(start, end; step)",
+      "enum": "TtTensorArange",
+      "roles_params": "start, end, step",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "1D",
+      "dtypes": "f32,f64,i64",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::rand",
+      "category": "creation",
+      "semantics": "Uniform random U(lo, hi)",
+      "math_signature": "rand_uniform(shape; lo, hi)",
+      "enum": "TtRandomUniform",
+      "roles_params": "shape, lo, hi",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "f32,f64",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::randn",
+      "category": "creation",
+      "semantics": "Normal random N(mean, std)",
+      "math_signature": "rand_normal(shape; mean, std)",
+      "enum": "TtRandomNormal",
+      "roles_params": "shape, mean, std",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "f32,f64",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::from_vec",
+      "category": "creation",
+      "semantics": "Tensor from host Vec and shape",
+      "math_signature": "literal/input tensor",
+      "enum": "N/A",
+      "roles_params": "data, shape",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::reshape",
+      "category": "shape",
+      "semantics": "Reshape tensor preserving element count",
+      "math_signature": "reshape(x, shape)",
+      "enum": "TtTensorReshape",
+      "roles_params": "x, shape",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::transpose",
+      "category": "shape",
+      "semantics": "Swap two dimensions",
+      "math_signature": "transpose(x; dim0, dim1)",
+      "enum": "TtTensorTranspose",
+      "roles_params": "x, dim0, dim1",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=2D",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::t",
+      "category": "shape",
+      "semantics": "Matrix transpose (last 2 dims)",
+      "math_signature": "x\u1d40",
+      "enum": "TtTensorTranspose",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "2D",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::permute",
+      "category": "shape",
+      "semantics": "Permute tensor dimensions",
+      "math_signature": "permute(x, dims)",
+      "enum": "TtTensorPermute",
+      "roles_params": "x, dims",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::squeeze",
+      "category": "shape",
+      "semantics": "Remove size-1 dimension",
+      "math_signature": "squeeze(x; dim)",
+      "enum": "TtTensorSqueeze",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::unsqueeze",
+      "category": "shape",
+      "semantics": "Insert size-1 dimension",
+      "math_signature": "unsqueeze(x; dim)",
+      "enum": "TtTensorUnsqueeze",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::flatten",
+      "category": "shape",
+      "semantics": "Flatten dimension range",
+      "math_signature": "flatten(x; start, end)",
+      "enum": "TtTensorFlatten",
+      "roles_params": "x, start, end",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_as",
+      "category": "shape",
+      "semantics": "Broadcast tensor to target shape",
+      "math_signature": "broadcast(x, shape)",
+      "enum": "TtTensorBroadcast",
+      "roles_params": "x, shape",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::expand",
+      "category": "shape",
+      "semantics": "Expand singleton dimensions",
+      "math_signature": "expand(x, shape)",
+      "enum": "TtTensorBroadcast",
+      "roles_params": "x, shape",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::cat",
+      "category": "shape",
+      "semantics": "Concatenate tensors along dim",
+      "math_signature": "concat(xs; dim)",
+      "enum": "TtTensorConcat",
+      "roles_params": "xs, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::stack",
+      "category": "shape",
+      "semantics": "Stack tensors along new dim",
+      "math_signature": "stack(xs; dim)",
+      "enum": "TtTensorStack",
+      "roles_params": "xs, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::narrow",
+      "category": "indexing",
+      "semantics": "Slice contiguous sub-range along dim",
+      "math_signature": "slice(x; dim, start, len)",
+      "enum": "TtTensorSlice",
+      "roles_params": "x, dim, start, len",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::chunk",
+      "category": "indexing",
+      "semantics": "Split tensor into N chunks along dim",
+      "math_signature": "chunk(x; chunks, dim)",
+      "enum": "TtTensorSplit",
+      "roles_params": "x, chunks, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::repeat",
+      "category": "shape",
+      "semantics": "Repeat tensor along each dim",
+      "math_signature": "repeat(x, repeats)",
+      "enum": "TtTensorRepeat",
+      "roles_params": "x, repeats",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::pad_with_zeros",
+      "category": "shape",
+      "semantics": "Zero-pad tensor along dim",
+      "math_signature": "pad(x; dim, left, right)",
+      "enum": "TtTensorPad",
+      "roles_params": "x, dim, left, right",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::pad_with_same",
+      "category": "shape",
+      "semantics": "Edge-replicate pad along dim",
+      "math_signature": "pad_edge(x; dim, left, right)",
+      "enum": "TtTensorPad",
+      "roles_params": "x, dim, left, right",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::flip",
+      "category": "shape",
+      "semantics": "Reverse elements along dims",
+      "math_signature": "flip(x, dims)",
+      "enum": "TtTensorFlip",
+      "roles_params": "x, dims",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::roll",
+      "category": "shape",
+      "semantics": "Circular shift along dim",
+      "math_signature": "roll(x; shift, dim)",
+      "enum": "TtTensorRoll",
+      "roles_params": "x, shift, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::tril2",
+      "category": "shape",
+      "semantics": "Lower triangular mask/matrix",
+      "math_signature": "tril(x; k)",
+      "enum": "TtMatrixTril",
+      "roles_params": "x, k",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "2D",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::triu2",
+      "category": "shape",
+      "semantics": "Upper triangular mask/matrix",
+      "math_signature": "triu(x; k)",
+      "enum": "TtMatrixTriu",
+      "roles_params": "x, k",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "2D",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::to_dtype",
+      "category": "dtype",
+      "semantics": "Cast tensor to target DType",
+      "math_signature": "cast(x; dtype)",
+      "enum": "TtTensorCast",
+      "roles_params": "x, dtype",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::index_select",
+      "category": "indexing",
+      "semantics": "Select slices by 1D integer index tensor",
+      "math_signature": "index_select(x, idx; dim)",
+      "enum": "TtTensorIndexSelect",
+      "roles_params": "x, idx, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::gather",
+      "category": "indexing",
+      "semantics": "Gather values along dim by index tensor",
+      "math_signature": "gather(x, idx; dim)",
+      "enum": "TtTensorGather",
+      "roles_params": "x, idx, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::scatter",
+      "category": "indexing",
+      "semantics": "Scatter src into tensor along dim",
+      "math_signature": "scatter(x, idx, src; dim)",
+      "enum": "TtTensorScatter",
+      "roles_params": "x, idx, src, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::scatter_add",
+      "category": "indexing",
+      "semantics": "Scatter-add src into tensor along dim",
+      "math_signature": "scatter_add(x, idx, src; dim)",
+      "enum": "TtTensorScatterAdd",
+      "roles_params": "x, idx, src, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::index_add",
+      "category": "indexing",
+      "semantics": "Add src rows at index positions along dim",
+      "math_signature": "index_add(x, idx, src; dim)",
+      "enum": "TtTensorIndexAdd",
+      "roles_params": "x, idx, src, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::where_cond",
+      "category": "indexing",
+      "semantics": "Elementwise ternary select(cond, t, f)",
+      "math_signature": "where(cond, a, b)",
+      "enum": "TtTensorWhere",
+      "roles_params": "cond, a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::meshgrid",
+      "category": "creation",
+      "semantics": "Coordinate grids from 1D vectors",
+      "math_signature": "meshgrid(xs)",
+      "enum": "TtTensorMeshgrid",
+      "roles_params": "xs",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "1D->ND",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::unfold",
+      "category": "shape",
+      "semantics": "Sliding window view along dim",
+      "math_signature": "unfold(x; dim, size, step)",
+      "enum": "TtTensorUnfold",
+      "roles_params": "x, dim, size, step",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::sort::sort_last_dim",
+      "category": "indexing",
+      "semantics": "Sort along last dimension",
+      "math_signature": "sort(x; asc)",
+      "enum": "TtTensorSort",
+      "roles_params": "x, asc",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::sort::arg_sort_last_dim",
+      "category": "indexing",
+      "semantics": "Indices that sort last dimension",
+      "math_signature": "argsort(x; asc)",
+      "enum": "TtTensorArgSort",
+      "roles_params": "x, asc",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_add",
+      "category": "arithmetic",
+      "semantics": "Elementwise addition with broadcasting",
+      "math_signature": "a + b",
+      "enum": "TtAdd",
+      "roles_params": "a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_sub",
+      "category": "arithmetic",
+      "semantics": "Elementwise subtraction with broadcasting",
+      "math_signature": "a - b",
+      "enum": "TtSubtract",
+      "roles_params": "a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_mul",
+      "category": "arithmetic",
+      "semantics": "Elementwise multiplication with broadcasting",
+      "math_signature": "a \u2299 b",
+      "enum": "TtMultiply",
+      "roles_params": "a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_div",
+      "category": "arithmetic",
+      "semantics": "Elementwise division with broadcasting",
+      "math_signature": "a / b",
+      "enum": "TtDivide",
+      "roles_params": "a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_pow",
+      "category": "arithmetic",
+      "semantics": "Elementwise power a^b with broadcasting",
+      "math_signature": "a ^ b",
+      "enum": "TtPower",
+      "roles_params": "a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::powf",
+      "category": "arithmetic",
+      "semantics": "Elementwise scalar power x^p",
+      "math_signature": "x ^ p",
+      "enum": "TtPower",
+      "roles_params": "x, p",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::affine",
+      "category": "arithmetic",
+      "semantics": "Elementwise a*x + b",
+      "math_signature": "a*x + b",
+      "enum": "TtAffine",
+      "roles_params": "x, mul, add",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::neg",
+      "category": "arithmetic",
+      "semantics": "Elementwise negation -x",
+      "math_signature": "-x",
+      "enum": "TtNegate",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float,i64",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::abs",
+      "category": "arithmetic",
+      "semantics": "Elementwise absolute value |x|",
+      "math_signature": "|x|",
+      "enum": "TtAbs",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float,i64",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::sqr",
+      "category": "arithmetic",
+      "semantics": "Elementwise square x\u00b2",
+      "math_signature": "x\u00b2",
+      "enum": "TtSquare",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::sqrt",
+      "category": "arithmetic",
+      "semantics": "Elementwise square root \u221ax",
+      "math_signature": "\u221ax",
+      "enum": "TtSqrt",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::recip",
+      "category": "arithmetic",
+      "semantics": "Elementwise reciprocal 1/x",
+      "math_signature": "1/x",
+      "enum": "TtReciprocal",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::exp",
+      "category": "arithmetic",
+      "semantics": "Elementwise exponential e^x",
+      "math_signature": "exp(x)",
+      "enum": "TtExp",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::log",
+      "category": "arithmetic",
+      "semantics": "Elementwise natural logarithm ln(x)",
+      "math_signature": "ln(x)",
+      "enum": "TtLog",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::sin",
+      "category": "arithmetic",
+      "semantics": "Elementwise sine",
+      "math_signature": "sin(x)",
+      "enum": "TtSin",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::cos",
+      "category": "arithmetic",
+      "semantics": "Elementwise cosine",
+      "math_signature": "cos(x)",
+      "enum": "TtCos",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::tanh",
+      "category": "arithmetic",
+      "semantics": "Elementwise hyperbolic tangent",
+      "math_signature": "tanh(x)",
+      "enum": "TtTanh",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::erf",
+      "category": "arithmetic",
+      "semantics": "Elementwise Gauss error function",
+      "math_signature": "erf(x)",
+      "enum": "TtErf",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::ceil",
+      "category": "arithmetic",
+      "semantics": "Elementwise ceiling",
+      "math_signature": "ceil(x)",
+      "enum": "TtCeil",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::floor",
+      "category": "arithmetic",
+      "semantics": "Elementwise floor",
+      "math_signature": "floor(x)",
+      "enum": "TtFloor",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::round",
+      "category": "arithmetic",
+      "semantics": "Elementwise round to nearest",
+      "math_signature": "round(x)",
+      "enum": "TtRound",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::sign",
+      "category": "arithmetic",
+      "semantics": "Elementwise sign (-1, 0, +1)",
+      "math_signature": "sign(x)",
+      "enum": "TtSign",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float,i64",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::clamp",
+      "category": "arithmetic",
+      "semantics": "Elementwise clamp to [min, max]",
+      "math_signature": "clamp(x; min, max)",
+      "enum": "TtClamp",
+      "roles_params": "x, min, max",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_maximum",
+      "category": "arithmetic",
+      "semantics": "Elementwise max(a, b)",
+      "math_signature": "max(a, b)",
+      "enum": "TtMaximum",
+      "roles_params": "a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_minimum",
+      "category": "arithmetic",
+      "semantics": "Elementwise min(a, b)",
+      "math_signature": "min(a, b)",
+      "enum": "TtMinimum",
+      "roles_params": "a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_eq",
+      "category": "comparison",
+      "semantics": "Elementwise equality a == b (u8 mask)",
+      "math_signature": "a = b",
+      "enum": "TtEqual",
+      "roles_params": "a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_ne",
+      "category": "comparison",
+      "semantics": "Elementwise inequality a != b (u8 mask)",
+      "math_signature": "a \u2260 b",
+      "enum": "TtNotEqual",
+      "roles_params": "a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_lt",
+      "category": "comparison",
+      "semantics": "Elementwise a < b (u8 mask)",
+      "math_signature": "a < b",
+      "enum": "TtLess",
+      "roles_params": "a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_le",
+      "category": "comparison",
+      "semantics": "Elementwise a <= b (u8 mask)",
+      "math_signature": "a \u2264 b",
+      "enum": "TtLessEqual",
+      "roles_params": "a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_gt",
+      "category": "comparison",
+      "semantics": "Elementwise a > b (u8 mask)",
+      "math_signature": "a > b",
+      "enum": "TtGreater",
+      "roles_params": "a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_ge",
+      "category": "comparison",
+      "semantics": "Elementwise a >= b (u8 mask)",
+      "math_signature": "a \u2265 b",
+      "enum": "TtGreaterEqual",
+      "roles_params": "a, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "broadcast",
+      "dtypes": "all",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::sum",
+      "category": "reduction",
+      "semantics": "Sum over specified dims",
+      "math_signature": "sum(x; dim)",
+      "enum": "TtTensorSum",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::sum_keepdim",
+      "category": "reduction",
+      "semantics": "Sum keeping reduced dims as 1",
+      "math_signature": "sum(x; dim, keepdim=true)",
+      "enum": "TtTensorSum",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::sum_all",
+      "category": "reduction",
+      "semantics": "Scalar sum over all elements",
+      "math_signature": "sum(x)",
+      "enum": "TtTensorSum",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any->0D",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::mean",
+      "category": "reduction",
+      "semantics": "Mean over specified dims",
+      "math_signature": "mean(x; dim)",
+      "enum": "TtTensorMean",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::mean_keepdim",
+      "category": "reduction",
+      "semantics": "Mean keeping reduced dims as 1",
+      "math_signature": "mean(x; dim, keepdim=true)",
+      "enum": "TtTensorMean",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::mean_all",
+      "category": "reduction",
+      "semantics": "Scalar mean over all elements",
+      "math_signature": "mean(x)",
+      "enum": "TtTensorMean",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any->0D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::var",
+      "category": "reduction",
+      "semantics": "Biased variance along dim (N)",
+      "math_signature": "var(x; dim)",
+      "enum": "TtTensorVar",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::var_keepdim",
+      "category": "reduction",
+      "semantics": "Biased variance keeping dim",
+      "math_signature": "var(x; dim, keepdim=true)",
+      "enum": "TtTensorVar",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::max",
+      "category": "reduction",
+      "semantics": "Max along dim",
+      "math_signature": "max(x; dim)",
+      "enum": "TtTensorMax",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::max_keepdim",
+      "category": "reduction",
+      "semantics": "Max keeping dim",
+      "math_signature": "max(x; dim, keepdim=true)",
+      "enum": "TtTensorMax",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::max_all",
+      "category": "reduction",
+      "semantics": "Scalar max over all elements",
+      "math_signature": "max(x)",
+      "enum": "TtTensorMax",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any->0D",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::min",
+      "category": "reduction",
+      "semantics": "Min along dim",
+      "math_signature": "min(x; dim)",
+      "enum": "TtTensorMin",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::min_keepdim",
+      "category": "reduction",
+      "semantics": "Min keeping dim",
+      "math_signature": "min(x; dim, keepdim=true)",
+      "enum": "TtTensorMin",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::min_all",
+      "category": "reduction",
+      "semantics": "Scalar min over all elements",
+      "math_signature": "min(x)",
+      "enum": "TtTensorMin",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any->0D",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::argmax",
+      "category": "reduction",
+      "semantics": "Index of maximum along dim",
+      "math_signature": "argmax(x; dim)",
+      "enum": "TtTensorArgMax",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::argmax_keepdim",
+      "category": "reduction",
+      "semantics": "Index of maximum keeping dim",
+      "math_signature": "argmax(x; dim, keepdim=true)",
+      "enum": "TtTensorArgMax",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::argmin",
+      "category": "reduction",
+      "semantics": "Index of minimum along dim",
+      "math_signature": "argmin(x; dim)",
+      "enum": "TtTensorArgMin",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::argmin_keepdim",
+      "category": "reduction",
+      "semantics": "Index of minimum keeping dim",
+      "math_signature": "argmin(x; dim, keepdim=true)",
+      "enum": "TtTensorArgMin",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::cumsum",
+      "category": "reduction",
+      "semantics": "Cumulative sum along dim",
+      "math_signature": "cumsum(x; dim)",
+      "enum": "TtTensorCumSum",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "float,int",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::log_sum_exp",
+      "category": "reduction",
+      "semantics": "Numerically stable log(sum(exp(x)))",
+      "math_signature": "logsumexp(x; dim)",
+      "enum": "TtLogSumExp",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::matmul",
+      "category": "linalg",
+      "semantics": "Matrix / batched matrix multiply",
+      "math_signature": "A B",
+      "enum": "TtMatrixMultiply",
+      "roles_params": "A, B",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=2D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::broadcast_matmul",
+      "category": "linalg",
+      "semantics": "Batched matmul with broadcasting",
+      "math_signature": "A B",
+      "enum": "TtMatrixMultiply",
+      "roles_params": "A, B",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=2D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::mv",
+      "category": "linalg",
+      "semantics": "Matrix-vector multiply",
+      "math_signature": "A v",
+      "enum": "TtMatrixMultiply",
+      "roles_params": "A, v",
+      "ir_support": "direct",
+      "adapter": "composition",
+      "shapes": "2D x 1D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::dot",
+      "category": "linalg",
+      "semantics": "1D vector dot product",
+      "math_signature": "u \u22c5 v",
+      "enum": "TtDotProduct",
+      "roles_params": "u, v",
+      "ir_support": "direct",
+      "adapter": "composition",
+      "shapes": "1D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::norm",
+      "category": "linalg",
+      "semantics": "Scaled Lp / Frobenius norm",
+      "math_signature": "\u2016x\u2016",
+      "enum": "TtNorm",
+      "roles_params": "x, order",
+      "ir_support": "direct",
+      "adapter": "composition",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_core::Tensor::relu",
+      "category": "activation",
+      "semantics": "Rectified linear unit max(0, x)",
+      "math_signature": "ReLU(x)",
+      "enum": "TtRelu",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::gelu",
+      "category": "activation",
+      "semantics": "Gaussian error linear unit (tanh approx)",
+      "math_signature": "GeLU(x)",
+      "enum": "TtGelu",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::gelu_erf",
+      "category": "activation",
+      "semantics": "Exact GeLU using erf",
+      "math_signature": "GeLU(x)",
+      "enum": "TtGelu",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::silu",
+      "category": "activation",
+      "semantics": "Sigmoid linear unit x * sigmoid(x)",
+      "math_signature": "SiLU(x)",
+      "enum": "TtSilu",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::elu",
+      "category": "activation",
+      "semantics": "Exponential linear unit",
+      "math_signature": "ELU(x; alpha)",
+      "enum": "TtElu",
+      "roles_params": "x, alpha",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::ops::sigmoid",
+      "category": "activation",
+      "semantics": "Logistic sigmoid 1/(1+e^-x)",
+      "math_signature": "sigmoid(x)",
+      "enum": "TtSigmoid",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::ops::hard_sigmoid",
+      "category": "activation",
+      "semantics": "Piecewise linear sigmoid",
+      "math_signature": "hard_sigmoid(x)",
+      "enum": "TtHardSigmoid",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::ops::leaky_relu",
+      "category": "activation",
+      "semantics": "Leaky ReLU max(alpha*x, x)",
+      "math_signature": "leaky_relu(x; slope)",
+      "enum": "TtLeakyRelu",
+      "roles_params": "x, slope",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::ops::selu",
+      "category": "activation",
+      "semantics": "Scaled exponential linear unit",
+      "math_signature": "selu(x)",
+      "enum": "TtSelu",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::ops::mish",
+      "category": "activation",
+      "semantics": "x * tanh(softplus(x))",
+      "math_signature": "mish(x)",
+      "enum": "TtMish",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::ops::swiglu",
+      "category": "activation",
+      "semantics": "SwiGLU gated activation",
+      "math_signature": "swiglu(x)",
+      "enum": "TtSwiglu",
+      "roles_params": "x",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::ops::softmax",
+      "category": "activation",
+      "semantics": "Softmax normalization along dim",
+      "math_signature": "softmax(x; dim)",
+      "enum": "TtSoftmax",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::ops::log_softmax",
+      "category": "activation",
+      "semantics": "Log-softmax along dim",
+      "math_signature": "log_softmax(x; dim)",
+      "enum": "TtLogSoftmax",
+      "roles_params": "x, dim",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::activation::prelu",
+      "category": "activation",
+      "semantics": "Parametric ReLU",
+      "math_signature": "prelu(x, w)",
+      "enum": "TtPrelu",
+      "roles_params": "x, w",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::ops::dropout",
+      "category": "regularization",
+      "semantics": "Random zeroing with 1/(1-p) scaling",
+      "math_signature": "dropout(x; p)",
+      "enum": "TtDropout",
+      "roles_params": "x, p",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_nn::linear::linear",
+      "category": "layer",
+      "semantics": "Affine linear layer x W\u1d40 + b",
+      "math_signature": "linear(x, W, b)",
+      "enum": "TtLinear",
+      "roles_params": "x, W, b",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=2D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::layer_norm::layer_norm",
+      "category": "normalization",
+      "semantics": "Layer normalization with affine gamma, beta",
+      "math_signature": "LN(x; gamma, beta, eps)",
+      "enum": "TtLayerNorm",
+      "roles_params": "x, gamma, beta, eps",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_nn::layer_norm::rms_norm",
+      "category": "normalization",
+      "semantics": "Root mean square normalization",
+      "math_signature": "RMSNorm(x; gamma, eps)",
+      "enum": "TtRmsNorm",
+      "roles_params": "x, gamma, eps",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::batch_norm::BatchNorm",
+      "category": "normalization",
+      "semantics": "Batch normalization (train/eval)",
+      "math_signature": "BN(x; gamma, beta, mean, var)",
+      "enum": "TtBatchNorm",
+      "roles_params": "x, gamma, beta",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=2D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::group_norm::group_norm",
+      "category": "normalization",
+      "semantics": "Group normalization",
+      "math_signature": "GN(x; groups, gamma, beta, eps)",
+      "enum": "TtGroupNorm",
+      "roles_params": "x, groups, gamma, beta",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=2D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::embedding::embedding",
+      "category": "layer",
+      "semantics": "Lookup embedding table",
+      "math_signature": "E[idx]",
+      "enum": "TtEmbedding",
+      "roles_params": "idx, W",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_nn::encoding::one_hot",
+      "category": "encoding",
+      "semantics": "One-hot integer encoding",
+      "math_signature": "one_hot(idx; depth)",
+      "enum": "TtOneHot",
+      "roles_params": "idx, depth",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "i64,u32",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "no",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::sampling::gumbel_softmax",
+      "category": "sampling",
+      "semantics": "Gumbel-Softmax differentiable sample",
+      "math_signature": "gumbel_softmax(logits; tau)",
+      "enum": "TtGumbelSoftmax",
+      "roles_params": "logits, tau",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": ">=1D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::conv::conv1d",
+      "category": "conv",
+      "semantics": "1D convolution",
+      "math_signature": "conv1d(x, k; stride, pad, dilation, groups)",
+      "enum": "TtConv1D",
+      "roles_params": "x, k",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "3D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::conv::conv_transpose1d",
+      "category": "conv",
+      "semantics": "1D transposed convolution",
+      "math_signature": "conv_transpose1d(x, k)",
+      "enum": "TtConvTranspose1D",
+      "roles_params": "x, k",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "3D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::conv::conv2d",
+      "category": "conv",
+      "semantics": "2D convolution",
+      "math_signature": "conv2d(x, k; stride, pad, dilation, groups)",
+      "enum": "TtConv2D",
+      "roles_params": "x, k",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "4D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::conv::conv_transpose2d",
+      "category": "conv",
+      "semantics": "2D transposed convolution",
+      "math_signature": "conv_transpose2d(x, k)",
+      "enum": "TtConvTranspose2D",
+      "roles_params": "x, k",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "4D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::avg_pool2d",
+      "category": "pooling",
+      "semantics": "2D average pooling",
+      "math_signature": "avg_pool2d(x; kernel, stride)",
+      "enum": "TtAvgPool2D",
+      "roles_params": "x, kernel, stride",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "4D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::max_pool2d",
+      "category": "pooling",
+      "semantics": "2D max pooling",
+      "math_signature": "max_pool2d(x; kernel, stride)",
+      "enum": "TtMaxPool2D",
+      "roles_params": "x, kernel, stride",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "4D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::upsample_nearest1d",
+      "category": "upsample",
+      "semantics": "1D nearest-neighbor upsampling",
+      "math_signature": "upsample_nearest1d(x; size)",
+      "enum": "TtUpsample",
+      "roles_params": "x, size",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "3D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::upsample_nearest2d",
+      "category": "upsample",
+      "semantics": "2D nearest-neighbor upsampling",
+      "math_signature": "upsample_nearest2d(x; h, w)",
+      "enum": "TtUpsample",
+      "roles_params": "x, h, w",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "4D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::upsample_bilinear2d",
+      "category": "upsample",
+      "semantics": "2D bilinear upsampling",
+      "math_signature": "upsample_bilinear2d(x; h, w)",
+      "enum": "TtUpsample",
+      "roles_params": "x, h, w",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "4D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::rotary_emb::rope",
+      "category": "attention",
+      "semantics": "Rotary position embedding (non-interleaved)",
+      "math_signature": "rope(x, cos, sin)",
+      "enum": "TtRotaryEmbedding",
+      "roles_params": "x, cos, sin",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "4D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_nn::rotary_emb::rope_i",
+      "category": "attention",
+      "semantics": "Rotary position embedding (interleaved)",
+      "math_signature": "rope_i(x, cos, sin)",
+      "enum": "TtRotaryEmbedding",
+      "roles_params": "x, cos, sin",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "4D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_nn::rotary_emb::rope_thd",
+      "category": "attention",
+      "semantics": "Rotary position embedding (THD layout)",
+      "math_signature": "rope_thd(x, cos, sin)",
+      "enum": "TtRotaryEmbedding",
+      "roles_params": "x, cos, sin",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "4D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "verified_cpu"
+    },
+    {
+      "symbol": "candle_nn::rnn::lstm",
+      "category": "rnn",
+      "semantics": "Long Short-Term Memory recurrent layer",
+      "math_signature": "lstm(x, state)",
+      "enum": "TtLstm",
+      "roles_params": "x, state",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "3D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::rnn::gru",
+      "category": "rnn",
+      "semantics": "Gated Recurrent Unit layer",
+      "math_signature": "gru(x, h)",
+      "enum": "TtGru",
+      "roles_params": "x, h",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "3D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_core::Tensor::backward",
+      "category": "autograd",
+      "semantics": "Reverse-mode automatic differentiation",
+      "math_signature": "grad(loss, params)",
+      "enum": "N/A",
+      "roles_params": "loss",
+      "ir_support": "training_loop",
+      "adapter": "direct",
+      "shapes": "0D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::loss::nll",
+      "category": "loss",
+      "semantics": "Negative log-likelihood loss",
+      "math_signature": "nll(log_probs, target)",
+      "enum": "TtNllLoss",
+      "roles_params": "log_probs, target",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "2D/1D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::loss::cross_entropy",
+      "category": "loss",
+      "semantics": "Cross-entropy loss from logits and class indices",
+      "math_signature": "cross_entropy(logits, target)",
+      "enum": "TtCrossEntropy",
+      "roles_params": "logits, target",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "2D/1D",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::loss::mse",
+      "category": "loss",
+      "semantics": "Mean squared error loss",
+      "math_signature": "mean((pred - target)\u00b2)",
+      "enum": "TtMseLoss",
+      "roles_params": "pred, target",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::loss::binary_cross_entropy_with_logit",
+      "category": "loss",
+      "semantics": "Binary cross-entropy with logits",
+      "math_signature": "bce_with_logits(logits, target)",
+      "enum": "TtBceWithLogits",
+      "roles_params": "logits, target",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::loss::huber",
+      "category": "loss",
+      "semantics": "Smooth L1 / Huber loss",
+      "math_signature": "huber(pred, target; delta)",
+      "enum": "TtHuberLoss",
+      "roles_params": "pred, target, delta",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::optim::SGD",
+      "category": "optimizer",
+      "semantics": "Stochastic Gradient Descent (momentum in adapter)",
+      "math_signature": "SGD(lr, momentum)",
+      "enum": "N/A",
+      "roles_params": "lr, momentum",
+      "ir_support": "training_loop",
+      "adapter": "composition",
+      "shapes": "N/A",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::optim::AdamW",
+      "category": "optimizer",
+      "semantics": "AdamW optimizer with decoupled weight decay",
+      "math_signature": "AdamW(lr, beta1, beta2, eps, wd)",
+      "enum": "N/A",
+      "roles_params": "lr, betas, eps, wd",
+      "ir_support": "training_loop",
+      "adapter": "direct",
+      "shapes": "N/A",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "yes",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::attention::cpu_flash::flash_attn",
+      "category": "fork_op",
+      "semantics": "CPU FlashAttention (no AD, inference only)",
+      "math_signature": "N/A (inference-only)",
+      "enum": "N/A",
+      "roles_params": "q, k, v, scale",
+      "ir_support": "not_applicable",
+      "adapter": "excluded_inference",
+      "shapes": "4D",
+      "dtypes": "f32,f16,bf16",
+      "devices": [
+        "cpu"
+      ],
+      "autograd": "inference_only",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::fused::causal_conv1d",
+      "category": "fork_op",
+      "semantics": "Fused causal 1D depthwise conv (inference only)",
+      "math_signature": "N/A (inference-only)",
+      "enum": "N/A",
+      "roles_params": "x, w, b",
+      "ir_support": "not_applicable",
+      "adapter": "excluded_inference",
+      "shapes": "3D",
+      "dtypes": "f32,f16,bf16",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "inference_only",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::fused::silu_mul",
+      "category": "fork_op",
+      "semantics": "Fused SiLU(a) * b",
+      "math_signature": "silu(a) \u2299 b",
+      "enum": "N/A",
+      "roles_params": "a, b",
+      "ir_support": "not_applicable",
+      "adapter": "composition",
+      "shapes": "any",
+      "dtypes": "float",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "inference_only",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::fused::qk_norm_rope",
+      "category": "fork_op",
+      "semantics": "Fused QK RMSNorm + RoPE (inference only)",
+      "math_signature": "N/A (inference-only)",
+      "enum": "N/A",
+      "roles_params": "q, k, w, cos, sin",
+      "ir_support": "not_applicable",
+      "adapter": "excluded_inference",
+      "shapes": "4D",
+      "dtypes": "f32,f16,bf16",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "inference_only",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::fused::topk_softmax",
+      "category": "fork_op",
+      "semantics": "Fused Top-K + Softmax for MoE routing",
+      "math_signature": "N/A (inference-only)",
+      "enum": "N/A",
+      "roles_params": "logits, k",
+      "ir_support": "not_applicable",
+      "adapter": "excluded_inference",
+      "shapes": "2D",
+      "dtypes": "f32",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "inference_only",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::gated_delta_net::gated_delta_net",
+      "category": "fork_op",
+      "semantics": "Fused Gated DeltaNet recurrence (inference only)",
+      "math_signature": "N/A (inference-only)",
+      "enum": "N/A",
+      "roles_params": "q, k, v, g, beta, state",
+      "ir_support": "not_applicable",
+      "adapter": "excluded_inference",
+      "shapes": "4D",
+      "dtypes": "f32,f16,bf16",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "inference_only",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::hyper_connection::hc_mix",
+      "category": "fork_op",
+      "semantics": "Hyper-connection mix/combine (inference only)",
+      "math_signature": "N/A (inference-only)",
+      "enum": "N/A",
+      "roles_params": "x, weights",
+      "ir_support": "not_applicable",
+      "adapter": "excluded_inference",
+      "shapes": "any",
+      "dtypes": "f32,f16,bf16",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "inference_only",
+      "status": "planned"
+    },
+    {
+      "symbol": "candle_nn::moe::moe_gemm",
+      "category": "fork_op",
+      "semantics": "Mixture-of-Experts grouped GEMM (inference only)",
+      "math_signature": "N/A (inference-only)",
+      "enum": "N/A",
+      "roles_params": "x, w, indices",
+      "ir_support": "not_applicable",
+      "adapter": "excluded_inference",
+      "shapes": "3D",
+      "dtypes": "f32,f16,bf16,quant",
+      "devices": [
+        "cpu",
+        "cuda",
+        "metal",
+        "vulkan"
+      ],
+      "autograd": "inference_only",
+      "status": "planned"
+    }
+  ],
+  "excluded": [
+    {
+      "module": "candle_core::backend",
+      "reason": "Internal BackendStorage / BackendDevice traits and CPU/CUDA/Metal/Vulkan storage buffers"
+    },
+    {
+      "module": "candle_core::dummy_*",
+      "reason": "Compile-time stub backends when GPU features are disabled"
+    },
+    {
+      "module": "candle_core::display",
+      "reason": "Tensor formatting and PrinterOptions"
+    },
+    {
+      "module": "candle_core::npy / pickle / safetensors",
+      "reason": "File format serialization; moqui-math uses contents.rs and tensor.rs"
+    },
+    {
+      "module": "candle_core::quantized",
+      "reason": "GGUF/k-quant inference-only quantized storage (no autograd)"
+    },
+    {
+      "module": "candle_core::vulkan_shared / accelerate / mkl",
+      "reason": "Platform-specific FFI / driver wrappers"
+    },
+    {
+      "module": "candle_nn::kv_cache",
+      "reason": "Stateful LLM KV-cache for autoregressive production inference in ec.ml"
+    },
+    {
+      "module": "candle_nn::var_builder / var_map / init / sequential / func",
+      "reason": "Model-construction helpers; moqui-math builds parameters from IR and MathModelData"
+    }
+  ],
+  "verified_cpu_count": 44,
+  "planned_count": 105
+}

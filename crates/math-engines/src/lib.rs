@@ -19,6 +19,10 @@ pub use math_text::{Text, text};
 
 #[cfg(feature = "argmin")]
 pub mod argmin_provider;
+#[cfg(feature = "candle")]
+pub mod candle_provider;
+#[cfg(feature = "candle")]
+pub mod candle_training;
 pub mod check;
 pub mod complex;
 #[cfg(feature = "clarabel")]
@@ -247,6 +251,8 @@ impl ProviderRegistry {
         reg.register(Arc::new(ode_provider::DiffsolProvider));
         #[cfg(feature = "fem")]
         reg.register(Arc::new(fem::FemProvider));
+        #[cfg(feature = "candle")]
+        reg.register(Arc::new(candle_provider::CandleProvider::default()));
         reg
     }
 

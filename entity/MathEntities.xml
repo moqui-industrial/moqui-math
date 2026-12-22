@@ -2244,6 +2244,8 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration enumId="MmsmJaxJit" parentEnumId="MmsmJax" enumTypeId="MathModelSolvingMethod" description="Google JAX XLA JIT Compiled / Autograd Runtime"/>
             <moqui.basic.Enumeration enumId="MmsmLibTorch" enumTypeId="MathModelSolvingMethod" description="LibTorch Native Runtime"/>
             <moqui.basic.Enumeration enumId="MmsmLibTorchTraining" parentEnumId="MmsmLibTorch" enumTypeId="MathModelSolvingMethod" description="LibTorch Autograd &amp; Training Runtime"/>
+            <moqui.basic.Enumeration enumId="MmsmCandle" enumTypeId="MathModelSolvingMethod" description="Candle Pure-Rust Tensor Runtime"/>
+            <moqui.basic.Enumeration enumId="MmsmCandleTraining" parentEnumId="MmsmCandle" enumTypeId="MathModelSolvingMethod" description="Candle Autograd &amp; Training Runtime"/>
             <moqui.basic.Enumeration enumId="MmsmPetscTao" enumTypeId="MathModelSolvingMethod" description="PETSc / TAO Numerical Optimizer"/>
             <moqui.basic.Enumeration enumId="MmsmOrTools" enumTypeId="MathModelSolvingMethod" description="Google OR-Tools Mathematical Optimization"/>
             <moqui.basic.Enumeration enumId="MmsmJena" enumTypeId="MathModelSolvingMethod" description="Apache Jena Semantic Reasoner &amp; SPARQL Engine"/>

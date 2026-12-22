@@ -8,7 +8,14 @@ description = "Pure-Rust execution providers (Reference, faer, Clarabel, argmin,
 # One feature per in-process engine, all on by default: a build without one has no provider for it, and a model
 # of its method is the "not available" error of the run (docs/Providers.md). The Reference engine is always there.
 [features]
-default = ["faer", "clarabel", "argmin", "pumpkin", "diffsol", "probability", "signal", "graph", "learn", "fem", "hypothesis"]
+default = ["faer", "clarabel", "argmin", "pumpkin", "diffsol", "probability", "signal", "graph", "learn", "fem", "hypothesis", "candle"]
+candle = ["dep:candle-core", "dep:candle-nn"]
+candle-cuda = ["candle", "candle-core/cuda", "candle-nn/cuda"]
+candle-cudnn = ["candle-cuda", "candle-core/cudnn", "candle-nn/cudnn"]
+candle-cutile = ["candle-cuda", "candle-core/cutile", "candle-nn/cutile"]
+candle-metal = ["candle", "candle-core/metal", "candle-nn/metal"]
+candle-vulkan = ["candle", "candle-core/vulkan", "candle-nn/vulkan"]
+candle-accelerate = ["candle", "candle-core/accelerate", "candle-nn/accelerate"]
 faer = ["dep:faer"]
 # weak forms on a mesh (Language.md 8.15)
 fem = ["faer", "dep:spade"]
@@ -32,6 +39,8 @@ hypothesis = ["dep:anofox-statistics", "dep:statrs"]
 anofox-statistics = { version = "0.10", optional = true }
 argmin = { version = "0.10", optional = true }
 argmin-math = { version = "0.4", features = ["vec"], optional = true }
+candle-core = { git = "https://github.com/moqui/candle", rev = "f56391a037a48006af968518fca08551cbb7bbe0", default-features = false, optional = true }
+candle-nn = { git = "https://github.com/moqui/candle", rev = "f56391a037a48006af968518fca08551cbb7bbe0", default-features = false, optional = true }
 clarabel = { version = "0.11", features = ["serde"], optional = true }
 diffsol = { version = "0.20", default-features = false, features = ["nalgebra"], optional = true }
 faer = { version = "0.24", default-features = false, features = ["std", "linalg", "sparse-linalg"], optional = true }
@@ -78,6 +87,10 @@ required-features = ["faer", "clarabel", "argmin", "pumpkin", "diffsol"]
 [[test]]
 name = "structure"
 required-features = ["faer", "clarabel", "argmin", "pumpkin", "diffsol"]
+
+[[test]]
+name = "candle"
+required-features = ["candle"]
 
 [[test]]
 name = "charts"

@@ -295,6 +295,8 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Engine-scoped parameter" enumId="PcEngine" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="LibTorch engine defaults" enumId="PcEngineLibTorch" parentEnumId="PcEngine"
         enumTypeId="ParameterClass" relatedEnumId="MmsmLibTorch" relatedEnumTypeId="MathModelSolvingMethod"/>
+    <moqui.basic.Enumeration description="Candle engine defaults" enumId="PcEngineCandle" parentEnumId="PcEngine"
+        enumTypeId="ParameterClass" relatedEnumId="MmsmCandle" relatedEnumTypeId="MathModelSolvingMethod"/>
     <moqui.basic.Enumeration description="JAX engine defaults" enumId="PcEngineJax" parentEnumId="PcEngine"
         enumTypeId="ParameterClass" relatedEnumId="MmsmJax" relatedEnumTypeId="MathModelSolvingMethod"/>
     <moqui.basic.Enumeration description="OR-Tools engine defaults" enumId="PcEngineOrTools" parentEnumId="PcEngine"
@@ -1817,6 +1819,61 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="LibTorchClipValue" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngineLibTorch"
         purposeEnumId="PpMlHyperparameter" parameterCode="clipValue" parameterName="Gradient Element Limit" defaultTextValue="0" minValue="0"
         description="Above 0, each element of the gradient is held within plus or minus this before each step; 0 holds nothing. clip_grad_value_(clip_value)."/>
+    <!-- Shared training hyperparameters (F3: usable by both CandleTraining and LibTorchTraining; LibTorch* remain aliases) -->
+    <moqui.math.ParameterDef parameterDefId="EngineOptimizer" parameterTypeEnumId="PtEnumeration" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpMlHyperparameter" parameterCode="optimizer" parameterName="Training Optimizer" defaultEnumId="LtoAdam"
+        description="The optimizer of a training run (MmsmCandleTraining or MmsmLibTorchTraining)."/>
+    <moqui.math.ParameterDef parameterDefId="EngineMomentum" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpMomentum" parameterCode="momentum" parameterName="Sgd Momentum" defaultTextValue="0" minValue="0"
+        description="The momentum of the optimizer Sgd."/>
+    <moqui.math.ParameterDef parameterDefId="EngineShuffle" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpMlHyperparameter" parameterCode="shuffle" parameterName="Shuffle the Examples" defaultTextValue="1" minValue="0" maxValue="1"
+        description="1: each epoch takes examples in a new order drawn from EngineSeed; 0: in the order of the data."/>
+    <moqui.math.ParameterDef parameterDefId="EngineLrSchedule" parameterTypeEnumId="PtEnumeration" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpLearningRate" parameterCode="lrSchedule" parameterName="Learning Rate Schedule" defaultEnumId="LtsConstant"
+        description="How the learning rate changes across epochs or steps."/>
+    <moqui.math.ParameterDef parameterDefId="EngineLrStepSize" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpLearningRate" parameterCode="lrStepSize" parameterName="Learning Rate Step Size" defaultTextValue="1" minValue="1"
+        description="Epochs between two changes of the rate of the schedule Step."/>
+    <moqui.math.ParameterDef parameterDefId="EngineLrGamma" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpLearningRate" parameterCode="lrGamma" parameterName="Learning Rate Factor" defaultTextValue="0.1" minValue="0"
+        description="Factor applied by Step, Exponential and Plateau learning rate schedules."/>
+    <moqui.math.ParameterDef parameterDefId="EngineLrMin" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpLearningRate" parameterCode="lrMin" parameterName="Smallest Learning Rate" defaultTextValue="0" minValue="0"
+        description="Minimum learning rate for Cosine and Plateau schedules."/>
+    <moqui.math.ParameterDef parameterDefId="EngineLrPatience" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpLearningRate" parameterCode="lrPatience" parameterName="Learning Rate Patience" defaultTextValue="10" minValue="0"
+        description="Epochs without improvement after which Plateau cuts the rate."/>
+    <moqui.math.ParameterDef parameterDefId="EngineLrThreshold" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpLearningRate" parameterCode="lrThreshold" parameterName="Learning Rate Threshold" defaultTextValue="0.0001" minValue="0"
+        description="Relative improvement threshold for Plateau."/>
+    <moqui.math.ParameterDef parameterDefId="EngineLrCooldown" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpLearningRate" parameterCode="lrCooldown" parameterName="Learning Rate Cooldown" defaultTextValue="0" minValue="0"
+        description="Cooldown epochs after a Plateau cut."/>
+    <moqui.math.ParameterDef parameterDefId="EngineLrPctStart" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpLearningRate" parameterCode="lrPctStart" parameterName="Learning Rate Rising Part" defaultTextValue="0.3" minValue="0" maxValue="1"
+        description="Fraction of steps in which OneCycle raises the rate."/>
+    <moqui.math.ParameterDef parameterDefId="EngineLrDivFactor" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpLearningRate" parameterCode="lrDivFactor" parameterName="Learning Rate Start Divisor" defaultTextValue="25" minValue="0"
+        description="OneCycle initial rate divisor."/>
+    <moqui.math.ParameterDef parameterDefId="EngineLrFinalDivFactor" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpLearningRate" parameterCode="lrFinalDivFactor" parameterName="Learning Rate End Divisor" defaultTextValue="10000" minValue="0"
+        description="OneCycle final rate divisor."/>
+    <moqui.math.ParameterDef parameterDefId="EngineCycleMomentum" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpMomentum" parameterCode="cycleMomentum" parameterName="Cycle the Momentum" defaultTextValue="1" minValue="0" maxValue="1"
+        description="1: OneCycle cycles momentum against the learning rate; 0: constant."/>
+    <moqui.math.ParameterDef parameterDefId="EngineMaxMomentum" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpMomentum" parameterCode="maxMomentum" parameterName="Largest Momentum" defaultTextValue="0.95" minValue="0" maxValue="1"
+        description="OneCycle momentum at start and end."/>
+    <moqui.math.ParameterDef parameterDefId="EngineBaseMomentum" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpMomentum" parameterCode="baseMomentum" parameterName="Least Momentum" defaultTextValue="0.85" minValue="0" maxValue="1"
+        description="OneCycle momentum at peak learning rate."/>
+    <moqui.math.ParameterDef parameterDefId="EngineClipNorm" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpMlHyperparameter" parameterCode="clipNorm" parameterName="Gradient Norm Limit" defaultTextValue="0" minValue="0"
+        description="Above 0, total gradient norm limit before each step; 0 disables."/>
+    <moqui.math.ParameterDef parameterDefId="EngineClipValue" parameterTypeEnumId="PtNumberDecimal" groupEnumId="PgEngineDefaults" classEnumId="PcEngine"
+        purposeEnumId="PpMlHyperparameter" parameterCode="clipValue" parameterName="Gradient Element Limit" defaultTextValue="0" minValue="0"
+        description="Above 0, per-element gradient clip limit before each step; 0 disables."/>
     <moqui.math.ParameterDef parameterDefId="CpAllSolutions" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEnginePumpkin"
         purposeEnumId="PpSolverControl" parameterCode="allSolutions" parameterName="CP All Solutions" defaultTextValue="0" minValue="0" maxValue="1"
         description="1: a satisfaction model returns every solution, each unknown with one axis more (Language.md 8.5)."/>

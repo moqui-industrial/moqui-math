@@ -7202,6 +7202,20 @@ impl<'a> Lowerer<'a> {
                 self.diags.push(Diagnostic::new(codes::SETTING, self.file, *span, msg));
             }
         }
+        // F3: detect conflicts between shared Engine* training settings and historical LibTorch* aliases
+        for (name, _, span) in &info.settings {
+            if let Some(suffix) = name.strip_prefix("Engine") {
+                let alias = format!("LibTorch{suffix}");
+                if info.settings.iter().any(|(n, _, _)| n == &alias) {
+                    self.diags.push(Diagnostic::new(
+                        codes::SETTING,
+                        self.file,
+                        *span,
+                        text!("`${name}` and its alias `${alias}` cannot both be set on the same model", name, alias),
+                    ));
+                }
+            }
+        }
     }
 
     fn model(&mut self, m: &ModelAst) {
@@ -7248,13 +7262,16 @@ impl<'a> Lowerer<'a> {
         PI_DECLARED.with(|d| d.set(def.syms.contains_key("π") || def.syms.contains_key("pi")));
         IM_DECLARED.with(|d| d.set(def.syms.contains_key("im")));
         if let Some((set, span)) = &m.over {
-            let trains = info.solving.as_deref() == Some("MmsmLibTorchTraining");
+            let trains = info
+                .solving
+                .as_deref()
+                .is_some_and(|s| matches!(s, "MmsmLibTorchTraining" | "MmsmCandleTraining"));
             let is_set = matches!(def.syms.get(set).map(|s| &s.kind), Some(Kind::Set { .. }));
             let axis_of = |s: &Sym| s.trans.is_none() && s.shape.iter().any(|d| matches!(d, Dim::S { label, .. } if label == set));
             let has_data = def.syms.iter().any(|(n, s)| !def.unknowns.contains(n) && axis_of(s));
             let in_unknown = def.unknowns.iter().any(|n| def.syms.get(n).is_some_and(axis_of));
             let problem = if !trains {
-                Some(text!("`over ${set}` is for a training (LibTorchTraining)", set))
+                Some(text!("`over ${set}` is for a training (LibTorchTraining or CandleTraining)", set))
             } else if !is_set {
                 Some(text!("`${set}` after `over` is not a set of the definition", set))
             } else if !has_data || in_unknown {

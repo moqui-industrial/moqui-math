@@ -21,7 +21,7 @@ tracing = "0.1"
 
 # The in-process engines this server registers, one feature each (docs/Providers.md); all by default.
 [features]
-default = ["script-runner", "faer", "clarabel", "argmin", "pumpkin", "diffsol", "probability", "signal", "graph", "learn", "hypothesis", "fem"]
+default = ["script-runner", "faer", "clarabel", "argmin", "pumpkin", "diffsol", "probability", "signal", "graph", "learn", "hypothesis", "fem", "candle"]
 # Requires the native ScriptRunner interface in the host framework.
 script-runner = []
 faer = ["math-engines/faer"]
@@ -35,3 +35,10 @@ graph = ["math-engines/graph"]
 learn = ["math-engines/learn"]
 hypothesis = ["math-engines/hypothesis"]
 fem = ["math-engines/fem"]
+candle = ["math-engines/candle"]
+candle-cuda = ["candle", "math-engines/candle-cuda"]
+candle-cudnn = ["candle-cuda", "math-engines/candle-cudnn"]
+candle-cutile = ["candle-cuda", "math-engines/candle-cutile"]
+candle-metal = ["candle", "math-engines/candle-metal"]
+candle-vulkan = ["candle", "math-engines/candle-vulkan"]
+candle-accelerate = ["candle", "math-engines/candle-accelerate"]

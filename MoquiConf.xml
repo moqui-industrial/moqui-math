@@ -53,6 +53,8 @@
         <method-engine method="MmsmFem" engine="MmsmFem"/>
         <method-engine method="MmsmLibTorch" engine="MmsmLibTorch"/>
         <method-engine method="MmsmLibTorchTraining" engine="MmsmLibTorch"/>
+        <method-engine method="MmsmCandle" engine="MmsmCandle"/>
+        <method-engine method="MmsmCandleTraining" engine="MmsmCandle"/>
         <method-engine method="MmsmOnnx" engine="MmsmOnnx"/>
         <!-- Each engine runs as its own method: `solved by Clarabel` (Language.md 8.6) -->
         <method-engine method="MmsmReference" engine="MmsmReference"/>
