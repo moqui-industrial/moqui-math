@@ -1899,7 +1899,7 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="usageContextEnumId" type="id"/>
         <field name="domainEnumId" type="id"/>
         <field name="serviceName" type="text-medium"/>
-        <field name="modelName" type="text-short"/>
+        <field name="modelName" type="text-medium"/>
         <field name="description" type="text-medium"/>
         <field name="versionNumber" type="number-integer"/>
         <field name="releaseStatusId" type="id">

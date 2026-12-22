@@ -8,8 +8,8 @@ use crate::types::{Dim, MathType, check_matmul, units_compatible};
 use crate::vocab::Vocabulary;
 use std::collections::HashMap;
 
-/// The longest title of a definition: `MathModelDef.modelName` is `text-short` (Language.md 3).
-const MAX_TITLE: usize = 63;
+/// The longest title of a definition: `MathModelDef.modelName` is `text-medium` (Language.md 3).
+const MAX_TITLE: usize = 255;
 
 #[derive(Debug, Default)]
 pub struct Scope {
@@ -41,7 +41,7 @@ pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diag
                         ),
                     ));
                 }
-                // the title is the record's `modelName`, a text of 63 characters
+                // the title is the record's `modelName`, a text of 255 characters
                 if let Some(title) = &def.label
                     && title.chars().count() > MAX_TITLE
                 {

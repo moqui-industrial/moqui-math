@@ -106,7 +106,18 @@ fn charted(
     let schema = schema();
     let problems: Vec<String> = schema.iter_errors(&spec).map(|e| e.to_string()).collect();
     assert!(problems.is_empty(), "{name}: {problems:?}");
+    keep(name, &spec);
     Ok((chart, points, spec))
+}
+
+/// With `MATH_CHART_DUMP=<directory>` each specification is written there as `<test>-<symbol>.json`, to be looked at in
+/// a Vega-Lite viewer; without it nothing is written.
+fn keep(name: &str, spec: &Value) {
+    if let Ok(dir) = std::env::var("MATH_CHART_DUMP") {
+        let test = std::thread::current().name().unwrap_or("test").replace("::", "-");
+        let file = PathBuf::from(dir).join(format!("{test}-{}.json", name.replace([',', ' '], "")));
+        std::fs::write(file, serde_json::to_string_pretty(spec).unwrap()).expect("chart file");
+    }
 }
 
 fn line(points: &Points) -> &[(f64, f64)] {
@@ -219,9 +230,17 @@ fn the_elements_of_a_vector_by_the_names_of_its_set() {
         );
         assert!(spec["encoding"]["x"]["sort"].is_null());
     }
-    let (_, _, spec) = chart(src, "MmsmReference", "w", &[c, u]).unwrap();
+    let (_, _, spec) = chart(src, "MmsmReference", "w", &[c.clone(), u.clone()]).unwrap();
     assert_eq!(spec["data"]["values"][1]["x"], 2);
     assert_eq!(spec["encoding"]["x"]["type"], "ordinal");
+    // names and numbers of at most 12 characters are written across, longer ones slanted (docs/Usage.md)
+    assert_eq!(spec["encoding"]["x"]["axis"]["labelAngle"], 0);
+    let (_, _, spec) = chart(src, "MmsmReference", "c", &[c, u.clone()]).unwrap();
+    assert_eq!(spec["encoding"]["x"]["axis"]["labelAngle"], 0);
+    let long = "definition D \"Stock\" : LinearAlgebra, Analysis\n  let J = {stainless_steel, wood}\n  let c ∈ ℝ^{J}\nmodel m ≔ D solved by Direct\n";
+    let (_, _, spec) = chart(long, "MmsmReference", "c", &[("c", vec![1.0, 2.0])]).unwrap();
+    assert_eq!(spec["encoding"]["x"]["axis"]["labelAngle"], -45);
+    assert!(spec["encoding"]["y"]["axis"].get("labelAngle").is_none());
 }
 
 #[test]
@@ -310,6 +329,10 @@ fn a_matrix_is_a_heat_map_as_it_is_written() {
         );
         assert!(spec["encoding"]["y"]["sort"].is_null());
         assert_eq!(table(&points).data[6..9], [3.0, 1.0, 3.0 * scale]);
+        // no grid lines over the cells, whatever VizAxesGrid says
+        for axis in ["x", "y"] {
+            assert_eq!(spec["encoding"][axis]["axis"]["grid"], false, "{name} {axis}");
+        }
     }
     let (_, _, spec) = shaped(src, "B", given).unwrap();
     assert_eq!(
@@ -393,6 +416,18 @@ fn a_field_of_the_plane_is_its_triangles() {
     );
     assert!(cells(&points).iter().all(|c| (c.value - 2.0).abs() < 1e-6));
     assert_eq!(spec["title"]["subtitle"], "t = 2 s");
+    // 2 everywhere up to rounding: the middle colour, from 1 to 3, not the rounding spread over the hue
+    let all = cells(&points);
+    let (low, high) = all.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), c| (a.min(c.value), b.max(c.value)));
+    assert!(high - low <= 1e-12 * 2.0, "{low} {high}");
+    let domain: Vec<f64> = spec["encoding"]["fill"]["scale"]["domain"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    assert!((domain[0] - 1.0).abs() < 1e-12 && (domain[1] - 3.0).abs() < 1e-12, "{domain:?}");
+    // one legend of the colours: fill and stroke alike, so that Vega-Lite merges them and keeps it
+    assert!(spec["encoding"]["fill"].get("legend").is_none());
+    assert_eq!(spec["encoding"]["stroke"], spec["encoding"]["fill"]);
+    for axis in ["x", "y"] {
+        assert_eq!(spec["encoding"][axis]["axis"]["grid"], false);
+    }
 }
 
 type Series = Vec<Vec<(f64, f64)>>;
@@ -427,6 +462,7 @@ fn layered(src: &str, engine: &str, list: &str, given: Given<'_>) -> Result<(Lay
     let spec = layers.specification(&series, &unit, &|id| seed.parameter_def(id).and_then(|d| d.default_value.clone()));
     let problems: Vec<String> = schema().iter_errors(&spec).map(|e| e.to_string()).collect();
     assert!(problems.is_empty(), "{list}: {problems:?}");
+    keep(list, &spec);
     Ok((layers, series, spec))
 }
 
@@ -464,7 +500,7 @@ fn several_symbols_are_the_series_of_one_chart() {
     assert_eq!(series, vec![vec![(1.0, 1.0), (2.0, 2.0), (3.0, 3.0)], vec![(1.0, 11.0), (2.0, 22.0), (3.0, 33.0)]]);
     assert_eq!(spec["mark"]["type"], "point");
     assert_eq!(spec["data"]["values"][4], serde_json::json!({ "series": "w", "x": "b", "y": 22.0 }));
-    assert_eq!(spec["encoding"]["x"]["sort"], Value::Null);
+    assert_eq!(spec["encoding"]["x"]["sort"], Value::Null);    assert_eq!(spec["encoding"]["x"]["axis"]["labelAngle"], 0);
 }
 
 /// What cannot share the axes of one chart says which two symbols do not agree.

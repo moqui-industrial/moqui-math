@@ -132,7 +132,12 @@ value, a variable whose interval is not finite (give its points in the `inputs`)
   columns: the number of the series in the order written, from 1, the abscissa and the value. The result is named as asked,
   `chart:x,v`.
 - The colours of a heat map are one hue from the least value to the largest; where the values have both signs they are two hues with the
-  neutral one at 0, equally far from it on both sides.
+  neutral one at 0, equally far from it on both sides. Values that differ by no more than rounding, by at most 10⁻¹² of the
+  largest in size, are one value: they are drawn in the middle colour of the hue, from half that value to one and a half
+  times it, and not spread over the whole hue as if the field varied. A legend gives the colours of the values, also for the
+  triangles of a field of the plane. A heat map has no grid lines: its cells cover the plane.
+- The names or numbers of the positions on the horizontal axis are written across when none is longer than 12
+  characters, and slanted at 45 degrees when one is.
 - A cell of degree 2 is drawn as the smaller ones that its nodes make: two intervals, four triangles. A field of vectors is drawn by its length.
 - A field in time over an interval with more than 10,000 values is drawn at fewer instants, at equal steps and with the last one.
 

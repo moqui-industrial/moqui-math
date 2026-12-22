@@ -1,3 +1,3 @@
-definition Long "A title of a definition that goes well beyond the sixty-three characters" : LinearAlgebra, Analysis
+definition Long "A title of a definition that goes well beyond the sixty-three characters of a short text, which the record kept before the twenty-second of December, and now also beyond the two hundred and fifty-five characters of a medium text, which the record keeps today" : LinearAlgebra, Analysis
   let x = 2
   r ≔ x²

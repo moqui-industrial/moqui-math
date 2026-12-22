@@ -334,6 +334,15 @@ impl Chart {
             Drawn::Elements { names } => {
                 let mut c = channel(field, if names[k].is_some() { "nominal" } else { "ordinal" }, axis);
                 c["sort"] = Value::Null;
+                // across when every name is short, else slanted (docs/Usage.md)
+                if field == "x" {
+                    let longest = names[k].as_ref().map_or(0, |n| n.iter().map(|s| s.chars().count()).max().unwrap_or(0));
+                    let angle = if longest > LONGEST_ACROSS { -45 } else { 0 };
+                    match c.get_mut("axis") {
+                        Some(a) => a["labelAngle"] = json!(angle),
+                        None => c["axis"] = json!({ "labelAngle": angle }),
+                    }
+                }
                 c
             }
             _ => channel(field, "quantitative", axis),
@@ -371,6 +380,13 @@ impl Chart {
                 if corners > 0 {
                     for c in [&mut x, &mut y] {
                         c["scale"] = json!({ "zero": false, "nice": false });
+                    }
+                }
+                // the cells cover the plane: no grid lines over them
+                for c in [&mut x, &mut y] {
+                    match c.get_mut("axis") {
+                        Some(a) => a["grid"] = json!(false),
+                        None => c["axis"] = json!({ "grid": false }),
                     }
                 }
                 if let (Some(t), Drawn::Field { time: Some(axis) }) = (time, &self.drawn) {
@@ -422,8 +438,9 @@ impl Chart {
                                 c.corners.iter().enumerate().map(corner)
                             })
                             .collect();
-                        let mut line = color.clone();
-                        line["legend"] = Value::Null;
+                        // one legend for both: fill and stroke alike, which Vega-Lite merges; a legend hidden on one of
+                        // them would hide the merged one
+                        let line = color.clone();
                         let encoding = json!({
                             "x": x, "y": y, "detail": { "field": "cell", "type": "nominal" },
                             "order": { "field": "corner", "type": "quantitative" }, "fill": color, "stroke": line
@@ -480,12 +497,24 @@ pub fn table(points: &Points) -> TensorData {
 
 /// The colours of the values: one hue from the least to the largest, or two with the neutral one at 0, equally far from
 /// it on both sides, where the values have both signs.
+/// The relative difference of values that are one value but for rounding.
+const ROUNDING: f64 = 1e-12;
+
+/// The longest name of a position written across the horizontal axis; longer ones are slanted.
+const LONGEST_ACROSS: usize = 12;
+
 fn colors(cells: &[Cell], style: Style<'_>) -> Value {
     let finite = || cells.iter().map(|c| c.value).filter(|v| v.is_finite());
     let (low, high) = finite().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
     let both = low < 0.0 && high > 0.0;
     let mut scale = json!({});
-    if both {
+    // one value up to rounding: the middle colour, not the noise spread over the hue (docs/Usage.md)
+    let size = low.abs().max(high.abs());
+    if low.is_finite() && size > 0.0 && high - low <= ROUNDING * size {
+        let middle = (low + high) / 2.0;
+        let half = middle.abs() / 2.0;
+        scale["domain"] = json!([middle - half, middle + half]);
+    } else if both {
         let far = high.max(-low);
         scale["domain"] = json!([-far, far]);
     }

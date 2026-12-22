@@ -1,1 +1,1 @@
-M023 1:1 the title of `Long` has 72 characters, at most 63: the record keeps no more
+M023 1:1 the title of `Long` has 258 characters, at most 255: the record keeps no more

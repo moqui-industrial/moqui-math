@@ -112,6 +112,23 @@ function rightOperand(fields) {
     })
 }
 
+feature("a title of 255 characters is stored in modelName and reads back whole", {
+    when() {
+        login("john.doe")
+        // 255 characters: the width of text-medium, the type of MathModelDef.modelName
+        const title = ("A long title of a definition, written as a sentence, which the record keeps whole. ").repeat(4).slice(0, 255)
+        const text = "definition LongTitled \"" + title + "\" : LinearAlgebra, Analysis\n  let x ∈ ℝ\n  r ≔ 2 x\n\nmodel long_titled ≔ LongTitled\n"
+        const loaded = call("moqui.math.MathServices.load#Math", { text, persist: true, replace: true })
+        const def = ec.entity.find("moqui.math.MathModelDef").condition("mathModelDefId", "LongTitled").useCache(false).one()
+        return { title, stored: def ? def.modelName : null, ids: loaded.mathModelIds }
+    },
+    then({ title, stored, ids }) {
+        title.length == 255
+        stored == title
+        ids.length == 1
+    }
+})
+
 feature("a stored model runs by its mathModelId, recorded, as from its text; and each run reads the database again", {
     when() {
         login("john.doe")

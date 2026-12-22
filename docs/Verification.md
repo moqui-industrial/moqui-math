@@ -237,7 +237,7 @@ transform, the singular values of the centred features, least squares.
 | `F_{wb} ≔ …` defined `F` for its own line only: later lines did not know `F` | `lib.rs` (math-lang) `free_indices_are_the_axes_of_the_result` | Fixed |
 | An element before parentheses, `g_n (a − b)`, was read as a call of a function `g_n` | The same | Fixed: a product, as the rule says |
 | A number declared in ℤ and then computed was recorded as a decimal | `engines.rs` `a_computed_number_keeps_its_type` | Fixed |
-| A title of a definition longer than 63 characters ends in an error of the database that names another record | `title_too_long.math` | Fixed: `M023` before the database; a longer `modelName` would be a change of the entity |
+| A title of a definition longer than 63 characters ends in an error of the database that names another record | `title_too_long.math` | Fixed: `MathModelDef.modelName` is `text-medium` (255 characters, 22 December 2026); `M023` before the database above that |
 | Gauss–Newton on residuals that reach 0 goes on at the last digit up to its limit of iterations, when `ArgminTolCost` is the default 1e-20 | `six_axes.math`, `equilibria.math` without a tolerance of their own (`robot.rs`, `MathRobot.spec.js`) | Fixed: its own `ArgminGaussNewtonTol`, 1e-14 on the norm |
 | An integral in an integral whose integrand has a factor of the outer variable alone was wrong, without an error: `∫_0^1 ∫_0^1 x² y dy dx` gave 9.1e-6, not 1/6 | `formulas.rs` `what_depends_on_the_outer_variable_is_computed_again_inside` | Fixed: what reads the outer variable inside the inner integral is computed again |
 | `P (1 + i)^n` with `P` a number was (P (1 + i))^n: the power took the factor before the parentheses | `formulas.rs` `a_column_by_a_row_…`, `textbook.rs` | Fixed |
@@ -530,3 +530,26 @@ for a linear form, on r and 2 r cells.
 | `∫ u² v = ∫ v` and `∫ eᵘ v = ∫ v` were refused as not linear | the same tests | Changed: the second is solved (u = 0 within 1e-15), the first is singular at the start u = 0 |
 | Through the server: u = x of a conductivity 1 + u², exact at the nodes within 1e-10 | `MathFem.spec.js` | PASS |
 | Through the server, the refusal in the user's language took `∫ u² v = ∫ v` as not linear | `MathFem.spec.js` | Changed: `∫ eᵛ = ∫ u v`, not linear in v |
+
+## Charts as a viewer draws them (22 December 2026)
+
+docs/Usage.md, Charts. Until now the specifications were checked against the Vega-Lite schema only. The chart tests now
+write each specification to a directory when `MATH_CHART_DUMP` names one; each was compiled by Vega-Lite 6.5.0 and Vega
+6.4.3 to SVG and drawn by a headless Chrome, and the 17 pictures were looked at. Four faults were seen that the schema
+cannot see, and are fixed with a test each:
+
+| Requirement | Test | Status |
+|---|---|---|
+| A field equal everywhere up to rounding (2 ± 10⁻¹⁴) is drawn in one colour, from 1 to 3, and not with the rounding spread over the whole hue | `charts.rs` `a_field_of_the_plane_is_its_triangles` | PASS |
+| The triangles of a field of the plane have a legend of their colours: fill and stroke alike, which Vega-Lite merges, where a hidden stroke legend hid both | `charts.rs` `a_field_of_the_plane_is_its_triangles` | PASS |
+| A heat map has no grid lines over its cells | `charts.rs` `a_matrix_is_a_heat_map_as_it_is_written`, `a_field_of_the_plane_is_its_triangles` | PASS |
+| Names and numbers of positions are written across the axis up to 12 characters, slanted at 45 degrees beyond, also for several series | `charts.rs` `the_elements_of_a_vector_by_the_names_of_its_set`, `several_symbols_are_the_series_of_one_chart` | PASS |
+
+## Titles of definitions up to 255 characters (22 December 2026)
+
+`MathModelDef.modelName` is `text-medium`, 255 characters, as Igor approved on 22 December 2026.
+
+| Requirement | Test | Status |
+|---|---|---|
+| A title of 255 characters is stored and read back whole | `MathFromDb.spec.js` "a title of 255 characters …" | PASS |
+| A title of 258 characters is `M023` before the database, with the limit 255 | `test/math/errors/title_too_long.math` | PASS |

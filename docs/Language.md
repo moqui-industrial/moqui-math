@@ -309,7 +309,7 @@ From lowest to highest precedence:
 | `M020` | An integer unknown of a model `solved by ConstraintProgramming` (or another method of the CP engine, `Pumpkin`) without a finite lower and upper bound: from its domain (𝔹; ℕ gives the lower one), a bound in the subscript (`0 ≤ x ≤ H`), or a constraint on the variable alone (`1 ≤ q ≤ 8`); a CP solver takes finite domains only |
 | `M021` | A set without members has none in the model: a `where` value on data over `J` without `J = {a, b}` before it in the same `where`, or `where J = {}` |
 | `M022` | A `where` that gives members to a set with fixed members in the definition (`let J = {a, b}` … `where J = {a, c}`) |
-| `M023` | A definition's name longer than the Moqui id width of 40 characters, or its title longer than the 63 characters of `modelName` |
+| `M023` | A definition's name longer than the Moqui id width of 40 characters, or its title longer than the 255 characters of `modelName` |
 | `M024` | A catalog call with more than one data argument before the `;` (`Attention(Q, K, V)`): only the first is its `TotSingle`; the others are given by role after the `;` (`Attention(Q; K, V)`) |
 | `M025` | `reshape(e)` that is not the whole right side of `s ≔` with `s` declared as a vector, matrix or tensor: the shape it gives is the declared one of `s` |
 | `M026` | `permute(e; axes = (…))` whose axes are not each number from 1 to the rank once, or are not as many as the axes of `e` |
