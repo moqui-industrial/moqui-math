@@ -2,12 +2,10 @@ M035 3:3 TtTensorLt takes real numbers, not complex ones: `real(z)`, `imag(z)` a
 M035 4:3 TtTensorMax takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
 M035 5:3 TtTensorSort takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
 M035 6:3 TtTensorReLu takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
-M035 7:3 TtMatrixPseudoInverse takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
-M035 8:3 chol takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
-M035 9:3 eigh takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
-M035 10:3 TtTensorAtan2 takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
-M030 11:3 TtTensorWhere takes booleans, not a number: `x ≠ 0` is the boolean of a number `x`
-M035 13:3 TtFunctionValue takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
-M035 14:3 TtDerivative takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
-M035 19:8 min takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
-M035 22:8 min takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
+M035 7:3 TtTensorAtan2 takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
+M030 8:3 TtTensorWhere takes booleans, not a number: `x ≠ 0` is the boolean of a number `x`
+M035 10:3 TtFunctionValue takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
+M035 11:3 TtDerivative takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
+M035 14:3 TtTensorMax takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
+M035 20:8 min takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`
+M035 23:8 min takes real numbers, not complex ones: `real(z)`, `imag(z)` and `|z|` are the real numbers of a complex `z`

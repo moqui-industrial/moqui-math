@@ -203,8 +203,10 @@ Method `MmsmDirect`. Dense linear algebra: the decompositions the model states a
 eigenvalues nondecreasing). It also lends the reference executor its linear algebra: `TtTensorSolve` (`A \ B`:
 partial-pivoting LU for a square A, Householder QR least squares for a tall one), `TtMatrixInverse` (LU) and
 `TtMatrixPseudoInverse` (thin SVD, numpy's cut-off), and `TtMatrixExp` (`expm`: scaling and squaring of Padé
-approximants, Higham 2005, as scipy). `\`, `⁻¹` and `expm` take complex matrices too, with the same methods on
-complex numbers; checked against scipy 1.18.1 and numpy 2.5.5 in `tests/matrix_exponential.rs` (`test/fixtures/expm`). The rest of the DAG is read by the reference executor with the
+approximants, Higham 2005, as scipy). `\`, `⁻¹`, `†`, `expm`, `rank`, `cond`, `eigvals`, `eigvecs` and every decomposition
+take complex matrices too, with the same methods on complex numbers (Hermitian where the real ones need symmetry; the
+estimate of the condition is LAPACK's `zlacon`); checked against scipy 1.18.1 and numpy 2.5.5 in
+`tests/matrix_exponential.rs` (`test/fixtures/expm`) and `tests/complex.rs` (`test/fixtures/complex/decompositions.py`). The rest of the DAG is read by the reference executor with the
 factors in place of their matrices. A matrix a decomposition cannot take (not symmetric, not positive definite, a zero pivot, not
 finite, a singular system, dependent columns of a least-squares system) is `E023`. A decomposition faer does not have
 (`TtTensorDecomp`, Tucker) is refused at compile.

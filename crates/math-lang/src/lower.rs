@@ -2906,10 +2906,8 @@ impl<'a> Lowerer<'a> {
             return;
         };
         let src = &data_args[0].value;
-        if self.is_complex_expr(src) {
-            self.refuse_complex(callee);
-            return;
-        }
+        // the factors of a complex matrix are complex, but for the real ones (Language.md 8.4, Of a complex matrix)
+        let complex = self.is_complex_expr(src);
         let s = self.shape_of(src);
         let (m, n) = (s.first().map_or(0, Dim::size), s.get(1).map_or(0, Dim::size));
         if square && m != n {
@@ -2943,6 +2941,9 @@ impl<'a> Lowerer<'a> {
             let (r, c) = (size(rows), size(cols));
             let oid = self.obj_id(nm);
             self.matrix_record(&oid, Some(nm), r, c, mt, Some(purpose));
+            if complex && !math_ir::complex::real_factor(ttype, field) {
+                self.complexes.insert(oid.clone());
+            }
             let mut sym = Sym::new(Kind::Matrix, oid.clone());
             sym.shape = vec![Dim::N(r), Dim::N(c)];
             self.add_sym(nm, sym);
@@ -6316,7 +6317,8 @@ impl<'a> Lowerer<'a> {
     /// Whether a value is complex (Language.md 8.4, complex numbers).
     fn is_complex(&self, v: &Val) -> bool {
         match &v.opd {
-            Opd::Trans(t) | Opd::Tensor(t) => self.complexes.contains(t),
+            // a vector or a matrix is complex as a factor of a complex decomposition
+            Opd::Trans(t) | Opd::Tensor(t) | Opd::Vector(t) | Opd::Matrix(t) => self.complexes.contains(t),
             _ => false,
         }
     }

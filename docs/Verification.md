@@ -96,7 +96,7 @@ Baseline: `7883c89`, two commits after `7187983`: 74 features passed, 12 skipped
 | Round trip of `DtComplex128` and `DtComplex64` in `.npy`, by rows and by columns | `complex.rs` `files_keep_both_parts` | The same bits; a number that overflows `complex64` is refused | PASS |
 | Records, seed, results, files, values of a caller, one model into another | `MathComplex.spec.js`, `complex.rs` | By hand; the records read again | PASS |
 | An engine of real numbers refuses | `complex.rs` `an_engine_of_real_numbers_refuses`, `MathComplex.spec.js` | argmin, Clarabel, Pumpkin, diffsol: `E013` before they compute | PASS. LibTorch, ONNX, HiGHS, SCIP: refused by the same function of the server, SKIP here: no worker |
-| An operation that takes real numbers only | `test/math/errors/complex`, `complex.rs` | `M035` at the translation, `E013` from records | PASS |
+| An operation that takes real numbers only, also of a complex factor of a decomposition (`max(L)` of `L ≔ chol(H)`), while a real factor is real (`max(Λ)` of `eigh`) | `test/math/errors/complex`, `complex.rs` | `M035` at the translation, `E013` from records | PASS |
 | Protocol of the worker | `docs/Worker.md` | Real numbers only; a complex file is `BAD_INPUT` | Not extended: no engine there would compute them. The refusal of the file has no test |
 
 ## M5 · Signals
@@ -355,7 +355,7 @@ The oracle is scipy 1.18.1 and numpy 2.5.5 (`test/fixtures/expm/expm.py`): `expm
 | `A \ B` (square, vector, least squares, real A with complex B) and `A⁻¹` of complex numbers as numpy's, within 1e-13 | `matrix_exponential.rs` `complex_systems_are_those_of_numpy` | PASS |
 | `e^A`, `e^{A t} v` as on paper; `exp(A)`, a vector, a matrix that is not square and one over two sets element by element | `formulas.rs` `e_to_a_square_matrix_is_the_exponential_of_the_matrix` | PASS |
 | `e^{…}` had the shape of `e`, a number: `e^{A t} v` was a product element by element | the same test | Fixed |
-| A matrix that is not square, a singular complex system, e^A past the largest number, `A†` of complex numbers are refused | `matrix_exponential.rs` `what_they_refuse` | PASS |
+| A matrix that is not square, a singular complex system, e^A past the largest number are refused; `A†` of complex numbers was refused until 22 December 2026, and of a matrix of rank 1 it is now Aᴴ/‖A‖²_F, by hand | `matrix_exponential.rs` `what_they_refuse` | PASS |
 | Through the server, by hand: a quarter turn, e^{ⅈπ} = −1, z from A z = y, A⁻¹ | `MathComplex.spec.js` | PASS |
 
 ## Trees, forests, boosting and k-means (21 December 2026)
@@ -484,3 +484,19 @@ integrate exactly; and solutions known by hand on the meshes the engine makes.
 | `at` before `t =` was read as `a t` where a symbol `a` is declared | `fem.rs`, Stokes in time | Fixed: the three words are one |
 | In time through the server, from the text and from the database | `MathFem.spec.js` | PASS |
 | The records of a plate with a hole | `holed_plate.math` against the records written by hand | PASS |
+
+## Decompositions and functions of complex matrices (22 December 2026)
+
+The oracle is numpy and scipy of `localhost/sci-oracle` (`test/fixtures/complex/decompositions.py`, LAPACK): it gives the values
+that do not depend on a choice of phases; the factors that do are checked by what they must be.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| `chol`, L and D of `ldl`, Λ of `eigh`, Σ of `svd`, `rank`, `cond`, `A†`, `eigvals`, `eigvecs` (scaled as 8.4 says), `A \ b` of complex matrices as numpy's, within 1e-12 | `math-engines` `complex.rs` `decompositions_of_complex_matrices` | PASS |
+| \|R\| of `qr`, the pivots P and \|R\| of `qrp` as LAPACK's | the same test | PASS |
+| U Σ Vᴴ = M, L U = A, Q R = M, Qᴴ Q = I, Q R P = M, L D Lᴴ = N with D Hermitian (Bunch–Kaufman of an indefinite N), V Λ Vᴴ = H, Vᴴ V = I, L of `lu` a unit lower triangular matrix in another order with \|lᵢⱼ\| ≤ 1, within 1e-12 | the same test | PASS |
+| Σ, Λ, D of `ldl` and P are real records; the others complex | the same test | PASS |
+| A matrix that is not Hermitian (also by its diagonal) given to `chol` is `E023` | `complex.rs` `what_complex_decompositions_refuse_and_say` | PASS |
+| The condition of a complex system is estimated and said: a Hilbert matrix of order 8 times phases, κ₁ = 3.387e10 (numpy) | the same test | PASS: "3e10" |
+| `Vᴴ` as the name of the third result of `svd`, read as one name after it | `complex.rs`, `MathComplex.spec.js` | PASS |
+| Through the server, by hand: L of `chol`, the eigenvalues 3 ∓ √5, rank, condition, V Λ Vᴴ = H | `MathComplex.spec.js` | PASS |

@@ -56,7 +56,29 @@ const COMPLEX: &[&str] = &[
     "TtTensorSolve",
     "TtMatrixInverse",
     "TtMatrixExp",
+    "TtMatrixPseudoInverse",
+    "TtEigenvalues",
+    "TtEigenvectors",
+    // the decompositions, whose factors are complex but for those of `real_factor`
+    "TtSvd",
+    "TtSvdTruncated",
+    "TtLuDecomp",
+    "TtQrDecomp",
+    "TtQrPivotDecomp",
+    "TtCholeskyDecomp",
+    "TtLDLDecomp",
+    "TtLDLPivotDecomp",
+    "TtEigh",
 ];
+
+/// Whether the factor `field` of a `MatrixDecomposition` of type `ty` is real also of a complex matrix: Σ of the SVD, Λ of
+/// `eigh`, D of `ldl` and the permutation of `qrp` (Language.md 8.4, Of a complex matrix).
+pub fn real_factor(ty: &str, field: &str) -> bool {
+    matches!(
+        (ty, field),
+        ("TtSvd" | "TtSvdTruncated" | "TtEigh" | "TtLDLDecomp", "diagMatrixId") | ("TtQrPivotDecomp", "rightMatrixId")
+    )
+}
 
 /// The operations with a complex result whatever their operands.
 const ALWAYS: &[&str] = &["TtFourier", "TtInverseFourier", "TtRealFourier", "TtFilterResponse", "TtEigenvalues", "TtEigenvectors"];
@@ -79,6 +101,8 @@ const REAL: &[&str] = &[
     "TtTensorIsNan",
     "TtTensorIsInf",
     "TtInverseRealFourier",
+    "TtMatrixRank",
+    "TtMatrixCondition",
 ];
 
 /// Whether the value of operation `ty` is complex, from its operands as (role, whether it is complex); `None` when it does
@@ -124,5 +148,12 @@ mod tests {
         // `w ≔ z` is the value of z; a function at a point is not taken yet
         assert_eq!(value("TtFunctionValue", [("TotSingle", true)]), Some(true));
         assert_eq!(value("TtFunctionValue", [("TotSingle", true), ("TotVariable", false)]), None);
+        // the functions of a complex matrix: rank and condition are real, the decompositions complex (Language.md 8.4)
+        assert_eq!(value("TtMatrixRank", [("TotSingle", true)]), Some(false));
+        assert_eq!(value("TtMatrixCondition", [("TotSingle", true)]), Some(false));
+        assert_eq!(value("TtMatrixPseudoInverse", [("TotSingle", true)]), Some(true));
+        assert_eq!(value("TtEigh", [("TotSingle", true)]), Some(true));
+        assert!(super::real_factor("TtSvd", "diagMatrixId") && super::real_factor("TtQrPivotDecomp", "rightMatrixId"));
+        assert!(!super::real_factor("TtSvd", "rightMatrixId") && !super::real_factor("TtLDLPivotDecomp", "diagMatrixId"));
     }
 }

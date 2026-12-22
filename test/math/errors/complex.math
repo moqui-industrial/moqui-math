@@ -4,15 +4,16 @@ definition Complex : LinearAlgebra, Analysis
   b ≔ max(z)
   c ≔ sort(z)
   d ≔ ReLU(z)
-  G ≔ H†
-  L ≔ chol(H)
-  Λ V ≔ eigh(H)
   g ≔ atan2(z, x)
   h ≔ where(z, x, x)
   f(s) ≔ s z[1]
   k ≔ f(2)
   j ≔ ∂f/∂s
   right ≔ where(|z| > 1, z, x) + conj(z) ⊙ x
+  L ≔ chol(H)
+  e ≔ max(L)
+  Λ V ≔ eigh(H)
+  real_values ≔ max(Λ)
 
 definition Least "an objective is a real number" : Nlp, Optimisation
   let c ∈ ℂ

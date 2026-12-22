@@ -109,6 +109,7 @@ pub fn unsupported_decomposition(name: &str) -> Result<(), String> {
 pub enum NotDecomposable {
     NotFinite,
     NotSymmetric,
+    NotHermitian,
     NotPositiveDefinite,
     ZeroPivot,
     Singular,
@@ -120,6 +121,7 @@ impl NotDecomposable {
         match self {
             Self::NotFinite => crate::text!("the matrix has a value that is not finite"),
             Self::NotSymmetric => crate::text!("the matrix is not symmetric"),
+            Self::NotHermitian => crate::text!("the complex matrix is not Hermitian"),
             Self::NotPositiveDefinite => crate::text!("the matrix is not positive definite"),
             Self::ZeroPivot => crate::text!("a zero pivot: the matrix has no LDLᵀ without pivoting"),
             Self::Singular => crate::text!("the matrix is singular"),
@@ -251,8 +253,15 @@ impl Factor {
 /// The eigenvalues of `a`, by their real part and then by the imaginary one, and the eigenvectors in the columns, of
 /// norm 2 equal to 1 and with the element of largest modulus above 0.
 fn eigen(a: &Mat<f64>) -> Result<(TensorData, TensorData), NotDecomposable> {
-    let n = a.nrows();
-    let e = faer::linalg::solvers::Eigen::new_from_real(a.as_ref()).map_err(|_| NotDecomposable::NotFinite)?;
+    eigen_of(a.nrows(), faer::linalg::solvers::Eigen::new_from_real(a.as_ref()).map_err(|_| NotDecomposable::NotFinite)?)
+}
+
+/// [`eigen`] of a complex matrix.
+fn complex_eigen(a: &Mat<faer::c64>) -> Result<(TensorData, TensorData), NotDecomposable> {
+    eigen_of(a.nrows(), faer::linalg::solvers::Eigen::new(a.as_ref()).map_err(|_| NotDecomposable::NotFinite)?)
+}
+
+fn eigen_of(n: usize, e: faer::linalg::solvers::Eigen<f64>) -> Result<(TensorData, TensorData), NotDecomposable> {
     let values: Vec<_> = e.S().column_vector().iter().copied().collect();
     let mut order: Vec<usize> = (0..n).collect();
     order.sort_by(|i, j| values[*i].re.total_cmp(&values[*j].re).then(values[*i].im.total_cmp(&values[*j].im)));
@@ -364,9 +373,59 @@ macro_rules! exponential {
 exponential!(real_exponential, f64, f64::abs, |c: f64| c);
 exponential!(complex_exponential, faer::c64, |z: faer::c64| z.norm(), |c: f64| faer::c64::new(c, 0.0));
 
-/// `A \ B`, `A⁻¹` and e^A when A or B is complex (Language.md 8.4): as for real numbers, without the estimate of the
-/// condition.
-fn complex_linear_algebra(ty: &str, args: &[TensorData]) -> Result<Solved, Refusal> {
+/// The order of κ₁ = ‖A‖₁ ‖A⁻¹‖₁ of a complex A that was factored: the estimate of [`crate::sparse::inverse_norm_one`] with
+/// the phases yᵢ/|yᵢ| in place of the signs and Aᴴ in place of Aᵀ (Higham 1988, LAPACK's `zlacon`).
+fn complex_condition(lu: &faer::linalg::solvers::PartialPivLu<faer::c64>, a: &Mat<faer::c64>) -> Result<f64, NotDecomposable> {
+    let n = a.nrows();
+    let zero = faer::c64::new(0.0, 0.0);
+    let column = |v: &[faer::c64]| Mat::from_fn(n, 1, |i, _| v[i]);
+    let solve = |v: &[faer::c64]| {
+        let x = lu.solve(column(v));
+        (0..n).map(|i| x[(i, 0)]).collect::<Vec<_>>()
+    };
+    // A⁻ᴴ v = conj(A⁻ᵀ conj(v))
+    let solve_adjoint = |v: &[faer::c64]| {
+        let conj: Vec<_> = v.iter().map(|z| z.conj()).collect();
+        let x = lu.solve_transpose(column(&conj));
+        (0..n).map(|i| x[(i, 0)].conj()).collect::<Vec<_>>()
+    };
+    let size = |v: &[faer::c64]| v.iter().map(|z| z.norm()).sum::<f64>();
+    let norm = (0..n).map(|j| (0..n).map(|i| a[(i, j)].norm()).sum::<f64>()).fold(0.0, f64::max);
+    if n == 0 {
+        return Ok(0.0);
+    }
+    let mut x = vec![faer::c64::new(1.0 / n as f64, 0.0); n];
+    let mut best = 0.0;
+    for round in 0..5 {
+        let y = solve(&x);
+        let s = size(&y);
+        if !s.is_finite() {
+            return Err(NotDecomposable::Singular);
+        }
+        if round > 0 && s <= best {
+            break;
+        }
+        best = s;
+        let phases: Vec<_> = y.iter().map(|z| if *z == zero { faer::c64::new(1.0, 0.0) } else { z / z.norm() }).collect();
+        let z = solve_adjoint(&phases);
+        let at = (0..n).fold(0, |m, i| if z[i].norm() > z[m].norm() { i } else { m });
+        if z[at].norm() <= z.iter().zip(&x).map(|(a, b)| (a.conj() * b).re).sum::<f64>() {
+            break;
+        }
+        x = vec![zero; n];
+        x[at] = faer::c64::new(1.0, 0.0);
+    }
+    let last = (n - 1).max(1) as f64;
+    let alternate: Vec<_> =
+        (0..n).map(|i| faer::c64::new((if i % 2 == 0 { 1.0 } else { -1.0 }) * (1.0 + i as f64 / last), 0.0)).collect();
+    let other = 2.0 * size(&solve(&alternate)) / (3.0 * n as f64);
+    let condition = norm * best.max(other);
+    if condition.is_finite() { Ok(condition) } else { Err(NotDecomposable::Singular) }
+}
+
+/// `A \ B`, `A⁻¹`, `A†`, e^A, rank, condition and eigenvalues when A or B is complex (Language.md 8.4): as for real
+/// numbers.
+fn complex_linear_algebra(ty: &str, args: &[TensorData], parameter: Option<f64>) -> Result<Solved, Refusal> {
     let e023 = |why: NotDecomposable| (Some("E023"), why.text());
     let of = |t: &TensorData, rows: usize, cols: usize| {
         let im = t.imaginary.clone().unwrap_or_else(|| vec![0.0; t.data.len()]);
@@ -386,16 +445,48 @@ fn complex_linear_algebra(ty: &str, args: &[TensorData]) -> Result<Solved, Refus
     let a = &args[0];
     let (m, n) = (a.shape[0], a.shape[1]);
     let ma = of(a, m, n);
-    let lu_of = || {
+    let mut condition_of = None;
+    let mut lu_of = || {
         let lu = ma.partial_piv_lu();
         let u = lu.U();
-        match (0..n).any(|i| u[(i, i)] == faer::c64::new(0.0, 0.0)) {
-            true => Err(e023(NotDecomposable::Singular)),
-            false => Ok(lu),
+        if (0..n).any(|i| u[(i, i)] == faer::c64::new(0.0, 0.0)) {
+            return Err(e023(NotDecomposable::Singular));
         }
+        condition_of = Some(complex_condition(&lu, &ma).map_err(e023)?);
+        Ok(lu)
     };
+    let singular_values = || -> Result<Vec<f64>, Refusal> { ma.singular_values().map_err(|_| e023(NotDecomposable::NotFinite)) };
+    let real = |x: f64| TensorData { shape: Vec::new(), data: vec![x], imaginary: None };
     let out = match ty {
         "TtMatrixInverse" => back(&lu_of()?.solve(Mat::<faer::c64>::identity(n, n)), vec![n, n]),
+        "TtMatrixPseudoInverse" => {
+            let svd = ma.thin_svd().map_err(|_| e023(NotDecomposable::NotFinite))?;
+            let s: Vec<f64> = svd.S().column_vector().iter().map(|z| z.re).collect();
+            let tol = m.max(n) as f64 * f64::EPSILON * s.iter().fold(0.0_f64, |x, y| x.max(*y));
+            let (u, v) = (svd.U(), svd.V());
+            // A† = V Σ⁺ Uᴴ, n × m
+            let p = Mat::from_fn(n, m, |i, j| {
+                (0..s.len()).filter(|&k| s[k] > tol).fold(faer::c64::new(0.0, 0.0), |acc, k| acc + v[(i, k)] * u[(j, k)].conj() / s[k])
+            });
+            back(&p, vec![n, m])
+        }
+        "TtMatrixRank" => {
+            let s = singular_values()?;
+            let tol = parameter.unwrap_or(m.max(n) as f64 * f64::EPSILON * s.iter().fold(0.0_f64, |x, y| x.max(*y)));
+            return Ok(Solved { value: real(s.iter().filter(|x| **x > tol).count() as f64), condition: None });
+        }
+        "TtMatrixCondition" => {
+            let s = singular_values()?;
+            let (largest, least) = s.iter().fold((0.0_f64, f64::INFINITY), |(x, y), v| (x.max(*v), y.min(*v)));
+            return Ok(Solved { value: real(if least == 0.0 { f64::INFINITY } else { largest / least }), condition: None });
+        }
+        "TtEigenvalues" | "TtEigenvectors" => {
+            if m != n {
+                return Err((None, crate::text!("A must be square: it is ${rows} × ${cols}", rows = m, cols = n)));
+            }
+            let (values, vectors) = complex_eigen(&ma).map_err(e023)?;
+            if ty == "TtEigenvalues" { values } else { vectors }
+        }
         "TtMatrixExp" => back(&complex_exponential(&ma), vec![n, n]),
         "TtTensorSolve" => {
             let b = &args[1];
@@ -423,7 +514,7 @@ fn complex_linear_algebra(ty: &str, args: &[TensorData]) -> Result<Solved, Refus
             _ => e023(NotDecomposable::Singular),
         });
     }
-    Ok(Solved { value: out, condition: None })
+    Ok(Solved { value: out, condition: condition_of })
 }
 
 /// `A \ B`, `A⁻¹`, `A†` for the walk of the DAG ([`crate::eval::LinAlg`], Language.md 8.4): LU for a square A, QR
@@ -464,7 +555,7 @@ pub fn linear_algebra(ty: &str, args: &[TensorData], parameter: Option<f64>) -> 
         } else if ty == "TtMatrixInverse" {
             square()?;
         }
-        return complex_linear_algebra(ty, args);
+        return complex_linear_algebra(ty, args, parameter);
     }
     let ma = to_faer_mat(a).map_err(|_| e023(NotDecomposable::NotFinite))?;
     let mut condition_of = None;
@@ -593,6 +684,108 @@ pub fn linear_algebra(ty: &str, args: &[TensorData], parameter: Option<f64>) -> 
     Ok(Solved { value: out, condition: condition_of })
 }
 
+/// A complex matrix of faer from its parts.
+fn complex_mat(t: &TensorData) -> Mat<faer::c64> {
+    let (r, c) = (t.shape[0], t.shape[1]);
+    let im = t.imaginary.clone().unwrap_or_else(|| vec![0.0; t.data.len()]);
+    Mat::from_fn(r, c, |i, j| faer::c64::new(t.data[i * c + j], im[i * c + j]))
+}
+
+/// The parts of a complex matrix of faer.
+fn from_complex_mat(m: faer::MatRef<'_, faer::c64>) -> TensorData {
+    let (r, c) = (m.nrows(), m.ncols());
+    let at = |k: usize| m[(k / c, k % c)];
+    TensorData {
+        shape: vec![r, c],
+        data: (0..r * c).map(|k| at(k).re).collect(),
+        imaginary: Some((0..r * c).map(|k| at(k).im).collect()),
+    }
+}
+
+/// |aᵢⱼ − āⱼᵢ| ≤ 1e-12 · max |aᵢⱼ|, and so |Im aᵢᵢ| (Language.md 8.4, Of a complex matrix).
+fn hermitian(t: &TensorData) -> bool {
+    let a = complex_mat(t);
+    let n = a.nrows();
+    let scale = (0..n * n).fold(0.0_f64, |m, k| m.max(a[(k / n, k % n)].norm()));
+    (0..n).all(|i| (0..=i).all(|j| (a[(i, j)] - a[(j, i)].conj()).norm() <= 1e-12 * scale))
+}
+
+/// The factors of the decomposition `ty` of a complex `a` (Language.md 8.4, Of a complex matrix): conjugate transposes in
+/// place of the transposes, Σ, Λ, D of `ldl` and P real.
+fn complex_decompose(
+    ty: &str,
+    a: &TensorData,
+    rank: Option<usize>,
+) -> Result<Vec<(&'static str, TensorData)>, NotDecomposable> {
+    let m = complex_mat(a);
+    let (rows, cols) = (m.nrows(), m.ncols());
+    let real = |values: Vec<f64>| diagonal(&values);
+    Ok(match ty {
+        "TtSvd" | "TtSvdTruncated" => {
+            let svd = m.thin_svd().map_err(|_| NotDecomposable::NotFinite)?;
+            let s: Vec<f64> = svd.S().column_vector().iter().map(|z| z.re).collect();
+            let k = rank.unwrap_or(s.len()).min(s.len());
+            let (u, v) = (svd.U(), svd.V());
+            // A = U Σ Vᴴ: the factor on the right is Vᴴ
+            let vh = Mat::from_fn(k, cols, |i, j| v[(j, i)].conj());
+            vec![
+                ("leftMatrixId", from_complex_mat(u.subcols(0, k))),
+                ("diagMatrixId", real(s[..k].to_vec())),
+                ("rightMatrixId", from_complex_mat(vh.as_ref())),
+            ]
+        }
+        "TtLuDecomp" => {
+            let lu = m.partial_piv_lu();
+            let l = lu.P().inverse() * lu.L();
+            vec![("leftMatrixId", from_complex_mat(l.as_ref())), ("rightMatrixId", from_complex_mat(lu.U()))]
+        }
+        "TtQrDecomp" => {
+            let qr = m.qr();
+            vec![
+                ("leftMatrixId", from_complex_mat(qr.compute_thin_Q().as_ref())),
+                ("rightMatrixId", from_complex_mat(qr.thin_R())),
+            ]
+        }
+        "TtQrPivotDecomp" => {
+            let qr = m.col_piv_qr();
+            let p = qr.P() * Mat::<f64>::identity(cols, cols);
+            vec![
+                ("leftMatrixId", from_complex_mat(qr.compute_thin_Q().as_ref())),
+                ("diagMatrixId", from_complex_mat(qr.thin_R())),
+                ("rightMatrixId", from_faer_mat(&p)),
+            ]
+        }
+        "TtLDLPivotDecomp" => {
+            let f = m.lblt(faer::Side::Lower);
+            let l = f.P().inverse() * f.L();
+            let (diag, sub) = (f.B_diag().column_vector(), f.B_subdiag().column_vector());
+            // D is Hermitian: its upper side is the conjugate of the lower one
+            let d = Mat::from_fn(rows, rows, |i, j| match (i as isize) - (j as isize) {
+                0 => faer::c64::new(diag[i].re, 0.0),
+                1 => sub[j],
+                -1 => sub[i].conj(),
+                _ => faer::c64::new(0.0, 0.0),
+            });
+            vec![("leftMatrixId", from_complex_mat(l.as_ref())), ("diagMatrixId", from_complex_mat(d.as_ref()))]
+        }
+        "TtCholeskyDecomp" => {
+            let llt = m.llt(faer::Side::Lower).map_err(|_| NotDecomposable::NotPositiveDefinite)?;
+            vec![("leftMatrixId", from_complex_mat(llt.L()))]
+        }
+        "TtLDLDecomp" => {
+            let ldl = m.ldlt(faer::Side::Lower).map_err(|_| NotDecomposable::ZeroPivot)?;
+            let d: Vec<f64> = ldl.D().column_vector().iter().map(|z| z.re).collect();
+            vec![("leftMatrixId", from_complex_mat(ldl.L())), ("diagMatrixId", real(d))]
+        }
+        "TtEigh" => {
+            let e = m.self_adjoint_eigen(faer::Side::Lower).map_err(|_| NotDecomposable::NotFinite)?;
+            let w: Vec<f64> = e.S().column_vector().iter().map(|z| z.re).collect();
+            vec![("diagMatrixId", real(w)), ("leftMatrixId", from_complex_mat(e.U()))]
+        }
+        _ => return Err(NotDecomposable::NotFinite),
+    })
+}
+
 /// The factors of a decomposition of `a`, by their `MatrixDecomposition` field (Language.md 8.4); `None` for a type
 /// faer does not decompose.
 #[allow(clippy::type_complexity)]
@@ -604,10 +797,16 @@ pub fn decompose(
     if !DECOMPOSITIONS.contains(&ty) {
         return None;
     }
-    if a.data.iter().any(|x| !x.is_finite()) {
+    if a.data.iter().chain(a.imaginary.iter().flatten()).any(|x| !x.is_finite()) {
         return Some(Err(NotDecomposable::NotFinite));
     }
     let needs_symmetry = matches!(ty, "TtCholeskyDecomp" | "TtLDLDecomp" | "TtLDLPivotDecomp" | "TtEigh");
+    if a.imaginary.is_some() {
+        if needs_symmetry && !hermitian(a) {
+            return Some(Err(NotDecomposable::NotHermitian));
+        }
+        return Some(complex_decompose(ty, a, rank));
+    }
     if needs_symmetry && !symmetric(a) {
         return Some(Err(NotDecomposable::NotSymmetric));
     }
@@ -775,7 +974,7 @@ impl crate::Plan for FaerPlan {
         budget: &crate::RunBudget,
     ) -> Result<crate::Outputs, crate::MathError> {
         use crate::MathError;
-        use crate::eval::{Eval, Tens};
+        use crate::eval::Eval;
         use crate::model::{ModelView, SymbolKind};
         let mut view = ModelView::new(&self.ir, self.request.model_id.as_deref())?;
         view.set_request(&self.request);
@@ -790,6 +989,8 @@ impl crate::Plan for FaerPlan {
         ev.max_bytes = budget.max_tensor_bytes;
         ev.linalg = Some(LINEAR_ALGEBRA);
         let mut factors: HashMap<String, TensorData> = HashMap::new();
+        let types = crate::complex::Types::of(&view)?;
+        let mut walk = crate::complex::Walk::new(&mut ev, types);
         for t in view.linked_transformations() {
             let ty = view
                 .transformation(&t)
@@ -812,10 +1013,13 @@ impl crate::Plan for FaerPlan {
                     &t,
                 )
             })?;
-            let a = ev
-                .operand(&op)?
-                .to_f64()
-                .ok_or_else(|| MathError::at("an operand that is not numeric", &t))?;
+            let a = match walk.is_complex(&t) {
+                true => walk.complex_operand(&op)?,
+                false => walk
+                    .real_operand(&op)?
+                    .to_f64()
+                    .ok_or_else(|| MathError::at("an operand that is not numeric", &t))?,
+            };
             if a.shape.len() != 2 {
                 return Err(MathError::at(
                     crate::text!("${operation} of an array that is not a matrix", operation = ty.clone()),
@@ -836,13 +1040,11 @@ impl crate::Plan for FaerPlan {
             };
             for (field, value) in parts {
                 if let Some(m) = d.get(field) {
-                    ev.overrides.insert(m.clone(), Tens::from_f64(&value));
+                    walk.put(m, &value)?;
                     factors.insert(m.clone(), value);
                 }
             }
         }
-        let types = crate::complex::Types::of(&view)?;
-        let mut walk = crate::complex::Walk::new(&mut ev, types);
         let mut out = crate::Outputs::default();
         for name in outputs {
             budget.check()?;

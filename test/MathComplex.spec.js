@@ -179,3 +179,35 @@ feature("e^A, a system and an inverse of complex numbers are those written by ha
         elementwise.includes("M004") || elementwise.includes("`expm` takes a matrix")
     }
 })
+
+// The factors of a complex matrix (Language.md 8.4, Of a complex matrix), by hand: H = L Lᴴ with L = [2 0; −ⅈ 1], its
+// eigenvalues 3 ∓ √5 (trace 6, determinant 4), real as Λ's record, its rank 2 and its condition (3 + √5)/(3 − √5)
+const FACTORS = `definition CxFactors : LinearAlgebra, Analysis
+  let H = [   4     (2 ⅈ)
+           (−2 ⅈ)     2   ]
+  L ≔ chol(H)
+  Λ V ≔ eigh(H)
+  r ≔ rank(H)
+  c ≔ cond(H)
+  back ≔ V Λ Vᴴ
+
+model cx_factors ≔ CxFactors
+`
+
+feature("the factors of a complex matrix are those written by hand", {
+    when() {
+        login("john.doe")
+        load(FACTORS)
+        return run("cx_factors", { outputs: ["L", "Λ", "r", "c", "back"] }).results
+    },
+    then(out) {
+        const near = (got, want) => [got].flat(Infinity).every((v, i) => Math.abs(v - [want].flat(Infinity)[i]) < 1e-14)
+        near(out.L.real, [[2, 0], [0, 1]])
+        near(out.L.imaginary, [[0, 0], [-1, 0]])
+        near(out["Λ"], [[3 - Math.sqrt(5), 0], [0, 3 + Math.sqrt(5)]])
+        out.r == 2
+        Math.abs(out.c - (3 + Math.sqrt(5)) / (3 - Math.sqrt(5))) < 1e-13
+        near(out.back.real, [[4, 0], [0, 2]])
+        near(out.back.imaginary, [[0, 2], [-2, 0]])
+    }
+})

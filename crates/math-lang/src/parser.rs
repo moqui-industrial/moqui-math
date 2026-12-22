@@ -1293,6 +1293,8 @@ impl<'a> Parser<'a> {
         }
         if self.eat(&TokenKind::Transpose) || self.eat(&TokenKind::Prime) {
             name.push('ᵀ');
+        } else if self.eat(&TokenKind::Adjoint) {
+            name.push('ᴴ');
         }
         name
     }

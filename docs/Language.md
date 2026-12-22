@@ -848,8 +848,9 @@ attributes, and comments, do not count).
     `tan`, `sinh`, `cosh`, `tanh`; the products of matrices and vectors, `⊗`, `xW + b`; `ᵀ`, `permute`, `reshape`, `squeeze`,
     `unsqueeze`, `expand`, `repeat`, `flip`, `pad`, `cat`, `(a, b, …)`, `x[k]`, slices, `index_select`, `gather`; `sum`, `Σ`,
     `mean`, `prod`, `cumsum`, `where`; `det`, `tr`, and on `MmsmFaer` the dense system `A \ B` (square or least squares),
-    `A⁻¹` and `expm(A)`. Any other is `M035` at the translation and `E013` at the run: an order
-    (`<`, `max`, `sort`), an objective, a derivative, a decomposition, `A†`, `rank`, `cond`, a system over a set of pairs.
+    `A⁻¹`, `A†`, `expm(A)`, `eigvals`, `eigvecs`, the decompositions (8.4, Of a complex matrix) and `rank` and `cond`,
+    whose results are real. Any other is `M035` at the translation and `E013` at the run: an order
+    (`<`, `max`, `sort`), an objective, a derivative, a system over a set of pairs.
   - `xᵀ y` and `x · y` do not conjugate; the Hermitian product is `xᴴ y`, with x conjugated.
   - A function at a point, `f(2)`, whose rule is complex is not taken yet (`M035`).
   - `√` and `log` have their cut on the negative real axis, where the angle is π: `√(−1 + 0 ⅈ) = ⅈ`. Of a real operand
@@ -1175,7 +1176,8 @@ attributes, and comments, do not count).
   `∇²`, `∇` are `TtDivergence`, `TtLaplacian`, `TtGradient`.
 - Structured results: `svd_k(A)` is `TtSvdTruncated` with a `MatrixDecomposition` (`leftMatrixId`,
   `diagMatrixId`, `rightMatrixId`, `rankApproximation`; result matrices `MpSvdU`, `MpSvdSigma`, `MpSvdV`), and
-  `U Σ Vᵀ ≔ svd(A)` without a rank is `TtSvd` with k = min(m, n);
+  `U Σ Vᵀ ≔ svd(A)` without a rank is `TtSvd` with k = min(m, n); the third name may be `Vᴴ`, as for a complex A (8.4, Of
+  a complex matrix), and is then read as one name in the formulas after it, as `Vᵀ` is;
   `tucker(𝒯)` is `TtTensorDecomp` with a `TensorDecomposition` (`TdmTucker`, `coreTensorId`, `sourceTensorId`)
   and one `TensorDecompositionFactor` per mode; `diag`, `triu`, `band_{−l,u}`, `A[r₁:r₂, c₁:c₂]` are
   `TtDiagExtract`/`DiagonalExtraction`, `TtMatrixUpperTriang`/`TriangularExtraction` (`TetUpper`),
@@ -1203,6 +1205,16 @@ attributes, and comments, do not count).
   A matrix that the decomposition cannot take is `E023` at the run: `chol` of a matrix that is not positive definite, `ldl`
   with a zero pivot, `eigh`, `chol`, `ldl` or `ldlp` of a matrix that is not symmetric (|aᵢⱼ − aⱼᵢ| above
   1e-12 · ‖A‖_max), a value that is not finite.
+- **Of a complex matrix** (M5). Every decomposition above takes a complex A, with the conjugate transpose in place of the
+  transpose: `ᵀ` of the table is `ᴴ` and an orthonormal Q, U, V is unitary (Qᴴ Q = I). A of `chol`, `ldl`, `ldlp` and
+  `eigh` is then Hermitian, |aᵢⱼ − āⱼᵢ| up to 1e-12 · ‖A‖_max, its diagonal real within the same bound (`E023`
+  otherwise). The factors are complex but for these, which are real: Σ of `svd`, Λ of `eigh`, D of `ldl` and P of
+  `qrp`; the matrix on the right of `svd` is Vᴴ, so that A = U Σ Vᴴ. L of `chol` has a real diagonal above 0, so it is
+  that of numpy; the phases of the columns of Q, U, V and of the eigenvectors are those of faer (another library's
+  column may be the same times a number of modulus 1), and the rows of R and Vᴴ follow them. `rank(A)` and `cond(A)`
+  of a complex A are those of its singular values, real numbers; `A†` = V Σ⁺ Uᴴ is complex, with the same tolerance;
+  `eigvals(A)` and `eigvecs(A)` of a complex A follow the rules of a real one (8.4, Rank, condition, eigenvalues), so
+  `cond(eigvecs(A))` is taken.
 - **Linear systems and inverses** (2-ter c): `A \ B` is `TtTensorSolve` with `TotLeft` = A and `TotRight` = B: the X
   of A X = B, B a vector or a matrix with as many rows as A (`M004` otherwise). A square is solved by partial-pivoting
   LU; A with more rows than columns gives the least-squares X (Householder QR); fewer rows than columns is `M004`.
@@ -1215,18 +1227,19 @@ attributes, and comments, do not count).
   up to max(m, n) · ε · max |rⱼⱼ| in size, as numpy's `matrix_rank`) has no unique X: both `E023`, as is a value
   that is not finite in the operand or the result. A or B complex makes the system complex, with the same rules: partial
   pivoting by the modulus, Householder QR for least squares, the X that minimizes ‖A X − B‖₂ (numpy's `solve` and `lstsq`).
-  Its condition is not estimated, so an ill-conditioned complex system is not said in the messages.
+  Its condition is estimated as that of a real one, with the complex form of the estimate (Higham 1988, as LAPACK's
+  `zlacon`: the signs of the real numbers become the phases yᵢ/|yᵢ|, and Aᵀ becomes Aᴴ).
 - **Singular and ill-conditioned systems** (M7). A system that has no unique solution is an error (`E023`): its
   factors have a pivot that is 0. When the rounding leaves a tiny number in its place, the system is solved as the
   ill-conditioned ones are, whose solution the rounding can change much, and the messages of the run say so: they name the
   transformation and the condition of A, κ₁ = ‖A‖₁ ‖A⁻¹‖₁, when it is above 1e10. The relative error of the solution can be
   about κ₁ · 1e-16, so above 1e16 no digit is certain. The condition is an estimate (Hager and Higham), seldom below a third of
   the true one and never above it but for rounding. It is there for `\` with a square A, dense or sparse, and for `A⁻¹`.
-- **Rank, condition, eigenvalues** (M7), functions of a matrix of real numbers, on `MmsmFaer`:
+- **Rank, condition, eigenvalues** (M7), functions of a matrix of real or complex numbers, on `MmsmFaer`:
 
   | Written | Type | Result |
   | --- | --- | --- |
-  | `rank(A)`, `rank(A; tol = t)` | `TtMatrixRank` (`RankTolerance`) | the number of singular values above t; without it max(m, n) · ε · σ_max, as numpy's `matrix_rank` |
+  | `rank(A)`, `rank(A; tol = t)` | `TtMatrixRank` (`RankTolerance`) | the number of singular values above t; without it max(m, n) · ε · σ_max, as numpy's `matrix_rank`; of a real or a complex A |
   | `cond(A)` | `TtMatrixCondition` | σ_max / σ_min, the condition in the norm 2, computed and not estimated; infinite when σ_min is 0 |
   | `eigvals(A)` | `TtEigenvalues` | λ ∈ ℂ^n, the eigenvalues of a square A that need not be symmetric, by their real part and then by the imaginary one |
   | `eigvecs(A)` | `TtEigenvectors` | V ∈ ℂ^{n×n}: its column j is an eigenvector of λⱼ, of norm 2 equal to 1, whose element of largest modulus is real and above 0 |
@@ -1238,8 +1251,8 @@ attributes, and comments, do not count).
   square matrix. An axis over I and one over J are two axes, also when the sets have as many members. It is computed as scipy's `expm` (Higham 2005, scaling and squaring of the diagonal Padé approximants of degree 3,
   5, 7, 9 or 13, the least that the 1-norm of A allows), and of a complex A it is complex. A value that is not finite is
   `E023`; a matrix that is not square `M004`.
-  The eigenvectors of a defective matrix are not independent: A V = V diag(λ) holds, and V has no inverse. `cond(eigvecs(A))`
-  is refused, since the operand is complex.
+  The eigenvectors of a defective matrix are not independent: A V = V diag(λ) holds, and V has no inverse. A complex A is
+  taken by each of them (Of a complex matrix, above).
 
 ### 8.5 Optimization
 - The objective is `<Def>_objective`, `TtMaximize`/`TtMinimize` with the expression as `TotSingle`.

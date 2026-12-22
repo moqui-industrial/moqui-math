@@ -219,3 +219,148 @@ fn files_keep_both_parts() {
         assert_eq!(read_npy(&by_columns).unwrap(), complex(&[2, 2], &[(0.5, -2.0), (0.0, 3.5), (1.0, 0.25), (-4.0, 1.0)]));
     }
 }
+
+type C = num_complex::Complex64;
+
+/// The elements of a value read from its two parts.
+fn elements(t: &TensorData) -> Vec<C> {
+    let im = t.imaginary.clone().unwrap_or_else(|| vec![0.0; t.data.len()]);
+    t.data.iter().zip(&im).map(|(re, im)| C::new(*re, *im)).collect()
+}
+
+/// A value of the oracle: [real parts, imaginary parts].
+fn of_oracle(v: &serde_json::Value, shape: &[usize]) -> TensorData {
+    let part = |k: usize| v[k].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect::<Vec<_>>();
+    TensorData::complex(shape.to_vec(), part(0), part(1)).unwrap()
+}
+
+/// a b of matrices of `rows` × `inner` and `inner` × `cols`, either conjugated and transposed first.
+fn times(a: &[C], (rows, inner): (usize, usize), b: &[C], cols: usize) -> Vec<C> {
+    (0..rows * cols).map(|k| (0..inner).map(|l| a[k / cols * inner + l] * b[l * cols + k % cols]).sum()).collect()
+}
+
+fn adjoint(a: &[C], rows: usize, cols: usize) -> Vec<C> {
+    (0..rows * cols).map(|k| a[(k % rows) * cols + k / rows].conj()).collect()
+}
+
+fn close(got: &[C], want: &[C], tol: f64, what: &str) {
+    assert_eq!(got.len(), want.len(), "{what}");
+    for (k, (g, w)) in got.iter().zip(want).enumerate() {
+        assert!((g - w).norm() <= tol, "{what}[{k}]: {g} and {w}");
+    }
+}
+
+/// The decompositions and functions of a complex matrix against numpy and scipy (`test/fixtures/complex/decompositions.py`),
+/// and the factors whose phases are a choice by what they must be (Language.md 8.4, Of a complex matrix).
+#[test]
+fn decompositions_of_complex_matrices() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/complex/decompositions.json");
+    let o: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let src = "definition D : LinearAlgebra, Analysis
+  let A ∈ ℂ^{3×3},  H ∈ ℂ^{3×3},  N ∈ ℂ^{3×3},  S ∈ ℂ^{3×3},  M ∈ ℂ^{4×3},  b ∈ ℂ^3
+  U Σ Vᴴ ≔ svd(M)
+  L₁ U₁ ≔ lu(A)
+  Q R ≔ qr(M)
+  Q₂ R₂ P ≔ qrp(M)
+  K ≔ chol(H)
+  L₂ D₂ ≔ ldl(H)
+  L₃ D₃ ≔ ldlp(N)
+  Λ V ≔ eigh(H)
+  B ≔ U Σ Vᴴ
+  r ≔ rank(S)
+  c ≔ cond(M)
+  G ≔ S†
+  λ ≔ eigvals(A)
+  W ≔ eigvecs(A)
+  x ≔ A \\ b
+
+model m ≔ D
+";
+    let inputs = given(&[
+        ("A", of_oracle(&o["A"], &[3, 3])),
+        ("H", of_oracle(&o["H"], &[3, 3])),
+        ("N", of_oracle(&o["N"], &[3, 3])),
+        ("S", of_oracle(&o["S"], &[3, 3])),
+        ("M", of_oracle(&o["M"], &[4, 3])),
+        ("b", of_oracle(&o["b"], &[3])),
+    ]);
+    let out = run_on("MmsmFaer", src, inputs.clone()).unwrap();
+    let get = |n: &str| elements(&out.tensors[n]);
+    let given = |n: &str| elements(&inputs.tensors[n]);
+    let reals = |v: &serde_json::Value| v.as_array().unwrap().iter().map(|x| C::new(x.as_f64().unwrap(), 0.0)).collect::<Vec<_>>();
+    let oracle = |n: &str, shape: &[usize]| elements(&of_oracle(&o[n], shape));
+    let diag = |n: &str| (0..3).map(|i| get(n)[i * 3 + i]).collect::<Vec<_>>();
+    let identity: Vec<C> = (0..9).map(|k| C::new(if k % 4 == 0 { 1.0 } else { 0.0 }, 0.0)).collect();
+    const TOL: f64 = 1e-12;
+
+    // the real factors are real records
+    for real in ["Σ", "Λ", "D₂", "P"] {
+        assert!(out.tensors[real].imaginary.is_none(), "{real}");
+    }
+    // unique: the Cholesky factor, L D Lᴴ without pivoting, Λ, Σ, rank, cond, A†, the eigenvalues and eigenvectors, x
+    close(&get("K"), &oracle("chol", &[3, 3]), TOL, "chol");
+    close(&get("L₂"), &oracle("ldl_L", &[3, 3]), TOL, "ldl L");
+    close(&diag("D₂"), &reals(&o["ldl_D"]), TOL, "ldl D");
+    close(&diag("Λ"), &reals(&o["eigh"]), TOL, "eigh Λ");
+    close(&diag("Σ"), &reals(&o["sigma"]), TOL, "svd Σ");
+    assert_eq!(out.tensors["r"], real(&[], &[o["rank"].as_f64().unwrap()]));
+    close(&get("c"), &[C::new(o["cond"].as_f64().unwrap(), 0.0)], TOL, "cond");
+    close(&get("G"), &oracle("pinv", &[3, 3]), TOL, "pinv");
+    close(&get("λ"), &oracle("eigvals", &[3]), TOL, "eigvals");
+    close(&get("W"), &oracle("eigvecs", &[3, 3]), TOL, "eigvecs");
+    close(&get("x"), &oracle("solve", &[3]), TOL, "solve");
+    // up to the phases: |R| of QR, the pivots and |R| of QR with column pivoting
+    let modulus = |v: Vec<C>| v.iter().map(|z| C::new(z.norm(), 0.0)).collect::<Vec<_>>();
+    close(&modulus(get("R")), &reals(&o["qr_R_abs"]), TOL, "|R|");
+    close(&modulus(get("R₂")), &reals(&o["qrp_R_abs"]), TOL, "|R₂|");
+    close(&get("P"), &reals(&o["qrp_P"]), 0.0, "P");
+    // what the factors must be
+    let (a, h, n, m) = (given("A"), given("H"), given("N"), given("M"));
+    close(&get("B"), &m, TOL, "U Σ Vᴴ");
+    close(&times(&get("L₁"), (3, 3), &get("U₁"), 3), &a, TOL, "L U");
+    close(&times(&get("Q"), (4, 3), &get("R"), 3), &m, TOL, "Q R");
+    close(&times(&adjoint(&get("Q"), 4, 3), (3, 4), &get("Q"), 3), &identity, TOL, "Qᴴ Q");
+    close(&times(&times(&get("Q₂"), (4, 3), &get("R₂"), 3), (4, 3), &get("P"), 3), &m, TOL, "Q R P");
+    let l3 = get("L₃");
+    close(&times(&times(&l3, (3, 3), &get("D₃"), 3), (3, 3), &adjoint(&l3, 3, 3), 3), &n, TOL, "L D Lᴴ");
+    close(&get("D₃"), &adjoint(&get("D₃"), 3, 3), 0.0, "D₃ Hermitian");
+    let v = get("V");
+    close(&times(&times(&v, (3, 3), &get("Λ"), 3), (3, 3), &adjoint(&v, 3, 3), 3), &h, TOL, "V Λ Vᴴ");
+    close(&times(&adjoint(&v, 3, 3), (3, 3), &v, 3), &identity, TOL, "Vᴴ V");
+    // L of `lu`: the rows of a unit lower triangular matrix in another order, |lᵢⱼ| ≤ 1
+    let l1 = get("L₁");
+    let mut rows: Vec<usize> = (0..3).map(|i| (0..3).filter(|j| l1[i * 3 + j] != C::new(0.0, 0.0)).count()).collect();
+    rows.sort();
+    assert_eq!(rows, [1, 2, 3], "{l1:?}");
+    assert!(l1.iter().all(|z| z.norm() <= 1.0 + TOL), "{l1:?}");
+}
+
+/// A complex matrix that is not Hermitian, given to a decomposition that needs one, and the condition of a complex system.
+#[test]
+fn what_complex_decompositions_refuse_and_say() {
+    let src = "definition D : LinearAlgebra, Analysis\n  let A ∈ ℂ^{2×2}\n  K ≔ chol(A)\n\nmodel m ≔ D\n";
+    // Hermitian but for a diagonal that is not real
+    for (a, hermitian) in [
+        (complex(&[2, 2], &[(2.0, 0.0), (0.0, 1.0), (0.0, -1.0), (2.0, 0.0)]), true),
+        (complex(&[2, 2], &[(2.0, 0.0), (0.0, 1.0), (0.0, 1.0), (2.0, 0.0)]), false),
+        (complex(&[2, 2], &[(2.0, 1e-6), (0.0, 1.0), (0.0, -1.0), (2.0, 0.0)]), false),
+    ] {
+        match run_on("MmsmFaer", src, given(&[("A", a)])) {
+            Ok(out) => assert!(hermitian, "{out:?}"),
+            Err(e) => {
+                assert!(!hermitian, "{e}");
+                assert_eq!(e.code, Some("E023"), "{e}");
+                assert!(e.message.contains("the complex matrix is not Hermitian"), "{e}");
+            }
+        }
+    }
+    // κ₁ = 3.387e10 (numpy), estimated
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/complex/decompositions.json");
+    let o: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    assert!((o["ill_kappa"].as_f64().unwrap() / 3.387e10 - 1.0).abs() < 1e-3);
+    let src = "definition D : LinearAlgebra, Analysis\n  let C ∈ ℂ^{8×8},  b ∈ ℂ^8\n  x ≔ C \\ b\n\nmodel m ≔ D\n";
+    let out = run_on("MmsmFaer", src, given(&[("C", of_oracle(&o["ill"], &[8, 8])), ("b", of_oracle(&o["ill_b"], &[8]))])).unwrap();
+    let said = out.messages.iter().find(|m| m.contains("ill-conditioned")).expect("the condition is said");
+    assert!(said.contains("D_x has the condition 3e10"), "{said}");
+    close(&elements(&out.tensors["x"]), &[C::new(1.0, 0.0); 8], 1e-5, "the solution of the ill-conditioned system");
+}

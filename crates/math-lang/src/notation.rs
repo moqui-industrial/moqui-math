@@ -1963,14 +1963,14 @@ impl Unfold<'_> {
                 }
                 return;
             }
-            // `Vᵀ` is a name where the definition gives it: `U Σ Vᵀ ≔ svd(A)`
+            // `Vᵀ` and `Vᴴ` are names where the definition gives them: `U Σ Vᵀ ≔ svd(A)`
             ExprAst::Postfix {
-                op: PostfixOp::Transpose,
+                op: op @ (PostfixOp::Transpose | PostfixOp::Adjoint),
                 expr,
                 ..
             } => {
                 if let ExprAst::Ident { name, span } = &**expr
-                    && let name = format!("{name}ᵀ")
+                    && let name = format!("{name}{}", if *op == PostfixOp::Transpose { 'ᵀ' } else { 'ᴴ' })
                     && self.values.contains(&name)
                 {
                     *e = ExprAst::Ident { name, span: *span };

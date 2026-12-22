@@ -139,6 +139,8 @@ pub struct Types {
     values: HashSet<String>,
     /// Those and the ones that read them: computed in the complex algebra.
     touched: HashSet<String>,
+    /// The complex factors of the decompositions, by the id of their `Matrix`.
+    factors: HashSet<String>,
 }
 
 impl Types {
@@ -146,7 +148,12 @@ impl Types {
     pub fn of(view: &ModelView<'_>) -> Result<Self, MathError> {
         let mut types = Self::default();
         let roots: Vec<String> = view.symbols().filter_map(|s| view.transformation_of(&s.name)).collect();
-        let roots = [view.linked_transformations(), roots].concat();
+        // the decompositions first, since their factors are read as matrices and not as their results
+        let (decompositions, others): (Vec<String>, Vec<String>) = view
+            .linked_transformations()
+            .into_iter()
+            .partition(|t| view.record("moqui.math.MatrixDecomposition", t).is_some());
+        let roots = [decompositions, others, roots].concat();
         for id in view.topological(&roots)? {
             let operands: Vec<(&str, bool)> =
                 view.operands(&id).iter().map(|o| (o.role.as_str(), types.operand(view, o))).collect();
@@ -175,10 +182,22 @@ impl Types {
                 if let Some(record) = real {
                     return Err(refused(text!("the complex result has the real record ${record}", record)));
                 }
+                if let Some(d) = view.record("moqui.math.MatrixDecomposition", &id) {
+                    for field in ["leftMatrixId", "diagMatrixId", "rightMatrixId"] {
+                        if let Some(m) = d.get(field).filter(|_| !math_ir::complex::real_factor(&ty, field)) {
+                            types.factors.insert(m.clone());
+                        }
+                    }
+                }
                 types.values.insert(id);
             }
         }
         Ok(types)
+    }
+
+    /// Whether the decomposition `id` is of a complex matrix.
+    pub fn complex(&self, id: &str) -> bool {
+        self.values.contains(id)
     }
 
     /// Whether the model computes with complex numbers.
@@ -201,7 +220,7 @@ impl Types {
         };
         match view.computed_by(entity, id) {
             Some(t) => self.values.contains(&t),
-            None => view.is_complex(entity, id),
+            None => self.factors.contains(id) || view.is_complex(entity, id),
         }
     }
 }
@@ -254,7 +273,45 @@ impl<'w, 'v, 'a> Walk<'w, 'v, 'a> {
         else {
             return crate::evaluate_symbol(view, self.real, name);
         };
-        for id in view.evaluation_order(std::slice::from_ref(&t), &|id| self.complex.overrides.contains_key(id))? {
+        self.settle(&t)?;
+        if !self.types.values.contains(&t) {
+            return crate::evaluate_symbol(view, self.real, name);
+        }
+        Ok(parts(&self.complex.overrides[&t]))
+    }
+
+    /// The operand of a decomposition of a complex matrix, with its imaginary part (Language.md 8.4).
+    pub fn complex_operand(&mut self, o: &OperandRef) -> Result<TensorData, MathError> {
+        if let Operand::Transformation(t) = &o.operand {
+            self.settle(t)?;
+        }
+        Ok(parts(&self.complex.operand(o)?))
+    }
+
+    /// A factor of a decomposition in place of its matrix `id`; one with an imaginary part only for the complex numbers.
+    pub fn put(&mut self, id: &str, value: &TensorData) -> Result<(), MathError> {
+        let complex = Tens::<Complex64>::from_data(value).map_err(MathError::new)?;
+        if value.imaginary.is_none() {
+            self.real.overrides.insert(id.to_string(), Tens::from_f64(value));
+        }
+        self.complex.overrides.insert(id.to_string(), complex);
+        Ok(())
+    }
+
+    /// The operand of a decomposition of a real matrix.
+    pub fn real_operand(&mut self, o: &OperandRef) -> Result<Tens<f64>, MathError> {
+        self.real.operand(o)
+    }
+
+    /// The decomposition `id` is of a complex matrix.
+    pub fn is_complex(&self, id: &str) -> bool {
+        self.types.complex(id)
+    }
+
+    /// The value of transformation `t` and of those under it, each in its algebra.
+    fn settle(&mut self, t: &str) -> Result<(), MathError> {
+        let view = self.real.view;
+        for id in view.evaluation_order(&[t.to_string()], &|id| self.complex.overrides.contains_key(id))? {
             if self.complex.overrides.contains_key(&id) {
                 continue;
             }
@@ -269,15 +326,15 @@ impl<'w, 'v, 'a> Walk<'w, 'v, 'a> {
             }
             self.complex.overrides.insert(id, v);
         }
-        if !self.types.values.contains(&t) {
-            return crate::evaluate_symbol(view, self.real, name);
-        }
-        let v = &self.complex.overrides[&t];
-        Ok(TensorData {
-            shape: v.shape.clone(),
-            data: v.data.iter().map(|z| z.re).collect(),
-            imaginary: Some(v.data.iter().map(|z| z.im).collect()),
-        })
+        Ok(())
+    }
+}
+
+fn parts(v: &Tens<Complex64>) -> TensorData {
+    TensorData {
+        shape: v.shape.clone(),
+        data: v.data.iter().map(|z| z.re).collect(),
+        imaginary: Some(v.data.iter().map(|z| z.im).collect()),
     }
 }
 
