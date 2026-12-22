@@ -162,7 +162,9 @@ impl Lowerer<'_> {
                 right,
                 ..
             } if matches!(right.as_ref(), ExprAst::Interval { .. }) => {
-                let ExprAst::Interval { low, high, .. } = right.as_ref() else { unreachable!() };
+                let ExprAst::Interval { low, high, .. } = right.as_ref() else {
+                    unreachable!()
+                };
                 let (low, high) = (print_expr(low), print_expr(high));
                 // a rectangle along a height is a box
                 if let ExprAst::Ident { name: base, .. } = left.as_ref()
@@ -367,7 +369,9 @@ impl Lowerer<'_> {
             None => format!("{{{body}}}"),
         };
         let holes: Vec<String> = lines[1..].iter().map(shape).collect();
-        let along = height.map_or(String::new(), |(a, b)| format!(",\"height\":[{},{}]", json_str(&a), json_str(&b)));
+        let along = height.map_or(String::new(), |(a, b)| {
+            format!(",\"height\":[{},{}]", json_str(&a), json_str(&b))
+        });
         let topology = format!(
             "{{\"generator\":{},\"domain\":{},\"outline\":{},\"holes\":[{}]{along},\"size\":{}}}",
             json_str(callee),
@@ -376,7 +380,11 @@ impl Lowerer<'_> {
             holes.join(","),
             length(size)
         );
-        let cells = if callee == "tetrahedra" { "MtTetrahedral" } else { "MtTriangle" };
+        let cells = if callee == "tetrahedra" {
+            "MtTetrahedral"
+        } else {
+            "MtTriangle"
+        };
         self.mesh_records(name, cells, Some(domain), topology);
         for n in lines.iter().filter_map(|l| l.0.as_ref()) {
             let id = self.boundary_group(n);

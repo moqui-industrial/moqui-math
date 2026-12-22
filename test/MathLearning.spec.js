@@ -188,3 +188,38 @@ feature("a learned array kept in a file is read from it, and one whose file was 
         changed.includes("its values are not those that the run wrote, or not there")
     }
 })
+
+feature("the members of a set are names, whatever their characters, and the model of a run is that model alone", {
+    when() {
+        login("john.doe")
+        load({ text: "definition DoubledMembers : LinearAlgebra, Analysis\n  let P be a set\n  let x ∈ ℝ^P\n  m ≔ 2 · x\n" +
+            "definition TotalMembers : LinearAlgebra, Analysis\n  let P be a set\n  let m ∈ ℝ^P\n  s ≔ sum(m)\n" +
+            "model doubled_members ≔ DoubledMembers\nmodel total_members ≔ TotalMembers\n" })
+        const doubled = (P) => run("doubled_members", { P, x: [1, 2, 3] }, ["m"])
+        const total = (P, m) => failure(() => run("total_members", { P, m }, ["s"]))
+        const told = {}
+        // names that read as numbers stay as they are written: 01 is not 1, and 001 and 1 are two members
+        told.written = total(["1", "2", "3"], from(doubled(["01", "02", "03"]), "m"))
+        const two = run("total_members", { P: ["001", "1", "01"], m: [1, 2, 3] }, ["s"]).results.s
+        // members given as numbers are checked as those given as names
+        told.numbered = total([3, 2, 1], from(doubled([1, 2, 3]), "m"))
+        const same = run("total_members", { P: [1, 2, 3], m: from(doubled([1, 2, 3]), "m") }, ["s"]).results.s
+        // a run from the text of two models is the run of the one asked: its value is taken after the other one changed
+        const pair = (k) => "definition RunTwice : LinearAlgebra, Analysis\n  let x ∈ ℝ\n  y ≔ 2 · x\n" +
+            "definition RunOther : LinearAlgebra, Analysis\n  let x ∈ ℝ\n  y ≔ " + k + " · x\n" +
+            "model run_twice ≔ RunTwice\nmodel run_other ≔ RunOther\n"
+        const first = call(S + "run#MathModel", { text: pair(3), modelName: "run_twice", persist: true, replace: true, inputs: { x: 4 }, outputs: ["y"] })
+        load({ text: pair(5) })
+        load({ text: "definition RunPlusOne : LinearAlgebra, Analysis\n  let y ∈ ℝ\n  z ≔ y + 1\nmodel run_plus_one ≔ RunPlusOne\n" })
+        const taken = run("run_plus_one", { y: { mathModelRunId: first.mathModelRunId, symbol: "y" } }, ["z"]).results.z
+        return { told, two, same, taken }
+    },
+    then({ told, two, same, taken }) {
+        Object.entries(told).filter(([, t]) => !String(t).includes("E031")) == []
+        told.written.includes("the member 1 of P was 01 and is 1")
+        told.numbered.includes("the member 1 of P was 1 and is 3")
+        Number(two) == 6
+        Number(same) == 12
+        Number(taken) == 9
+    }
+})

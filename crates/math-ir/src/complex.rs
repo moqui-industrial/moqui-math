@@ -81,7 +81,14 @@ pub fn real_factor(ty: &str, field: &str) -> bool {
 }
 
 /// The operations with a complex result whatever their operands.
-const ALWAYS: &[&str] = &["TtFourier", "TtInverseFourier", "TtRealFourier", "TtFilterResponse", "TtEigenvalues", "TtEigenvectors"];
+const ALWAYS: &[&str] = &[
+    "TtFourier",
+    "TtInverseFourier",
+    "TtRealFourier",
+    "TtFilterResponse",
+    "TtEigenvalues",
+    "TtEigenvectors",
+];
 
 /// Whether operation `ty` gives complex numbers also from real ones: a transform.
 pub fn gives(ty: &str) -> bool {
@@ -113,7 +120,12 @@ pub fn value<'r>(ty: &str, operands: impl IntoIterator<Item = (&'r str, bool)>) 
         return Some(gives(ty));
     }
     // a position, a condition and an argument are real
-    let data = |role: &str| !matches!(role, "TotIndex" | "TotCondition" | "TotVariable" | "TotArgument" | "TotAbscissas");
+    let data = |role: &str| {
+        !matches!(
+            role,
+            "TotIndex" | "TotCondition" | "TotVariable" | "TotArgument" | "TotAbscissas"
+        )
+    };
     if operands.iter().any(|(role, complex)| *complex && !data(role))
         // the value of a function at a point
         || ty == "TtFunctionValue" && operands.iter().any(|(role, _)| !data(role))
@@ -135,10 +147,19 @@ mod tests {
     fn a_value_is_complex_when_an_operand_is_and_the_operation_takes_it() {
         assert_eq!(value("TtTensorSort", [("TotSingle", false)]), Some(false));
         assert_eq!(value("TtTensorSort", [("TotSingle", true)]), None);
-        assert_eq!(value("TtTensorMul", [("TotLeft", false), ("TotRight", true)]), Some(true));
+        assert_eq!(
+            value("TtTensorMul", [("TotLeft", false), ("TotRight", true)]),
+            Some(true)
+        );
         assert_eq!(value("TtTensorAbs", [("TotSingle", true)]), Some(false));
-        assert_eq!(value("TtTensorIndexSelect", [("TotSingle", true), ("TotIndex", false)]), Some(true));
-        assert_eq!(value("TtTensorIndexSelect", [("TotSingle", false), ("TotIndex", true)]), None);
+        assert_eq!(
+            value("TtTensorIndexSelect", [("TotSingle", true), ("TotIndex", false)]),
+            Some(true)
+        );
+        assert_eq!(
+            value("TtTensorIndexSelect", [("TotSingle", false), ("TotIndex", true)]),
+            None
+        );
         // a transform gives complex numbers from real ones; that of real numbers does not take complex ones
         assert_eq!(value("TtFourier", [("TotSingle", false)]), Some(true));
         assert_eq!(value("TtFourier", [("TotSingle", true), ("TotAbscissas", true)]), None);
@@ -147,13 +168,18 @@ mod tests {
         assert_eq!(value("TtInverseRealFourier", [("TotSingle", true)]), Some(false));
         // `w ≔ z` is the value of z; a function at a point is not taken yet
         assert_eq!(value("TtFunctionValue", [("TotSingle", true)]), Some(true));
-        assert_eq!(value("TtFunctionValue", [("TotSingle", true), ("TotVariable", false)]), None);
+        assert_eq!(
+            value("TtFunctionValue", [("TotSingle", true), ("TotVariable", false)]),
+            None
+        );
         // the functions of a complex matrix: rank and condition are real, the decompositions complex (Language.md 8.4)
         assert_eq!(value("TtMatrixRank", [("TotSingle", true)]), Some(false));
         assert_eq!(value("TtMatrixCondition", [("TotSingle", true)]), Some(false));
         assert_eq!(value("TtMatrixPseudoInverse", [("TotSingle", true)]), Some(true));
         assert_eq!(value("TtEigh", [("TotSingle", true)]), Some(true));
         assert!(super::real_factor("TtSvd", "diagMatrixId") && super::real_factor("TtQrPivotDecomp", "rightMatrixId"));
-        assert!(!super::real_factor("TtSvd", "rightMatrixId") && !super::real_factor("TtLDLPivotDecomp", "diagMatrixId"));
+        assert!(
+            !super::real_factor("TtSvd", "rightMatrixId") && !super::real_factor("TtLDLPivotDecomp", "diagMatrixId")
+        );
     }
 }

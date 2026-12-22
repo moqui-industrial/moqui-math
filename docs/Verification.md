@@ -569,3 +569,23 @@ harmonic polynomial, the logarithm between two cylinders.
 | `tetrahedra(Ω; cells = …)` and `triangles(Ω; size = …)` of a solid, a height with a unit: `M038` | `test/math/errors/domains.math` | PASS |
 | `S × [0, H]` was read as S times a matrix `[0, H]` | the same | Fixed: after `×` a bracket with a comma is an interval |
 | Through the server: u = x + 2y + 3z exact at the nodes within 1e-10, a mesh `MtTetrahedral` whose topology has the height | `MathFem.spec.js` | PASS |
+
+## An outside review checked again (22 December 2026)
+
+An outside review of revision `05dded5` named eleven defects (MM-01 … MM-11). Each was checked again on the code of
+22 December 2026; those still there were fixed, each with a test that failed before the fix. The expected values are by
+hand.
+
+| Requirement | Test | Status |
+|---|---|---|
+| MM-01. A member is its name as written: `001`, `01` and `1` are three members, and a run trained on `01, 02, 03` does not take `1, 2, 3`; a member given as a number past 2⁵³ is `E006`; a list of names given to an array is its numbers | `MathLearning.spec.js` "the members of a set are names …" | PASS |
+| MM-02. Members given as numbers are checked against those of the run as names are (`1, 2, 3` against `3, 2, 1` is `E031`); an axis whose members one side does not know is `E031`, where it was passed over | the same | PASS |
+| MM-03. The `modelHash` of a run is that of its model's closure: a run from the text of two models is taken after the other model changed | the same | PASS |
+| MM-04. An observation of weight 0 counts for nothing whatever its value and its place: mean, variance, moments, median, covariance and correlation of (10²⁰, 1, 2) with weights (0, 1, 1) in every order, also with 10²⁰⁰ and the largest number | `statistics.rs` `an_observation_of_weight_zero_counts_for_nothing` | PASS (the variance was 0) |
+| MM-05. `softmax`, `log_softmax` and `cross_entropy` of two equal scores are ½, −ln 2 and ln 2 for scores 0, 10¹², 10¹⁶, ±10³⁰⁰ | `losses.rs` `scores_and_norms_far_from_one` | PASS (at 10¹⁶ the probabilities were 1 and 1) |
+| MM-06. A `y` declared in 𝔹 takes the classes of a tree, which are 1 to K | — | Open: how the classes 0 and 1 of 𝔹 are kept is Igor's to decide |
+| MM-07. ‖(3, −4) s‖ and ‖diag(3, 4) s‖_F are 5 s for s = 10²⁰⁰ and 10⁻²⁰⁰, where the squares are beyond the numbers | `losses.rs` `scores_and_norms_far_from_one` | PASS (they were ∞ and 0) |
+| MM-08. The quantiles of (−10³⁰⁸, 10³⁰⁸) are −5·10³⁰⁷, 0 and 5·10³⁰⁷ | `statistics.rs` `a_quantile_between_the_largest_numbers` | PASS (they were ∞) |
+| MM-09. The canonical form writes numbers once only in the fields that hold numbers: `enumCode` `007` is not `7`; the table of those fields is the one of entity/MathEntities.xml | `math-ir` `a_code_is_not_a_number`, `the_numeric_fields_are_those_of_the_entities` | PASS |
+| MM-10. The status of a solver is read back from the text of `messages` | — | Open: a field of its own on `MathModelRun` is a change of the entities, Igor's to decide |
+| MM-11. A data file beyond `max-tensor-bytes` is refused by its size before it is read, and never more than the limit is read | `contents.rs` `a_file_beyond_the_limit_is_not_read` | PASS |

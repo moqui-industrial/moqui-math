@@ -3,8 +3,12 @@
 //! Can be constructed from `entity-facade-xml` (`list()` / `SeedVocabulary`) or
 //! from live Moqui entity records (`RecordInput`).
 
+// Lints of taste, left as they are: the number of arguments, the size of the errors and of the variants, written-out types.
+#![allow(clippy::type_complexity, clippy::too_many_arguments, clippy::large_enum_variant, clippy::result_large_err)]
+
 pub mod closure;
 pub mod complex;
+pub mod numeric_fields;
 
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -109,7 +113,8 @@ impl MathIr {
     /// - the fields whose default the database fills at the write ([`DB_FILLED`]: `userId`, `contentDate`,
     ///   `fromDate`, `startTime`, `eventTimestamp`, `observedDate`), left out;
     /// - a field equal to its entity's literal default ([`LITERAL_DEFAULTS`]), left out as if absent;
-    /// - numbers written once: `7`, `7.0` and `7.000` are `7`;
+    /// - numbers written once, in the fields that hold numbers ([`numeric_fields::NUMERIC_FIELDS`]): `7`, `7.0` and
+    ///   `7.000` are `7`; a name or a code (`Enumeration.enumCode` `007`) stays as it is written;
     /// - the order of records and fields, which the maps keep sorted; a record without an id of its own is keyed
     ///   again on its normalized fields.
     ///
@@ -122,10 +127,10 @@ impl MathIr {
                 let kept: BTreeMap<String, String> = attrs
                     .iter()
                     .filter(|(k, v)| !left_out(entity, k, v))
-                    // an id is a name, never a number, whatever its characters
-                    .map(|(k, v)| match k.ends_with("Id") {
-                        true => (k.clone(), v.clone()),
-                        false => (k.clone(), canonical_number(v).unwrap_or_else(|| v.clone())),
+                    // a number only in a field that holds numbers: a name or a code (`007`) stays as it is written
+                    .map(|(k, v)| match numeric_fields::NUMERIC_FIELDS.binary_search(&(entity.as_str(), k.as_str())) {
+                        Ok(_) => (k.clone(), canonical_number(v).unwrap_or_else(|| v.clone())),
+                        Err(_) => (k.clone(), v.clone()),
                     })
                     .collect();
                 let key = primary_id_for(entity, &kept);
@@ -328,6 +333,47 @@ mod tests {
         let ir2 = MathIr::from_seed_xml(&t1.xml).unwrap();
         assert_eq!(ir1.canonical_json(), ir2.canonical_json());
         assert_eq!(ir1.math_model_id.as_deref(), Some("matrix_product"));
+    }
+
+    /// [`numeric_fields::NUMERIC_FIELDS`] are the fields of entity/MathEntities.xml that hold numbers, all of them,
+    /// in the order that a binary search takes.
+    #[test]
+    fn the_numeric_fields_are_those_of_the_entities() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let xml = std::fs::read_to_string(dir.join("entity/MathEntities.xml")).unwrap();
+        let mut found = Vec::new();
+        let mut entity = String::new();
+        for part in xml.split('<') {
+            let attr = |name: &str| {
+                part.split(&format!(" {name}=\"")).nth(1).and_then(|r| r.split('"').next()).map(str::to_string)
+            };
+            if part.starts_with("entity ") || part.starts_with("extend-entity ") {
+                entity = format!("{}.{}", attr("package").unwrap(), attr("entity-name").unwrap());
+            } else if part.starts_with("field ") && attr("type").is_some_and(|t| t.starts_with("number-")) {
+                found.push((entity.clone(), attr("name").unwrap()));
+            }
+        }
+        found.sort();
+        found.dedup();
+        let table: Vec<(String, String)> =
+            numeric_fields::NUMERIC_FIELDS.iter().map(|(e, f)| (e.to_string(), f.to_string())).collect();
+        assert_eq!(table, found);
+        assert!(numeric_fields::NUMERIC_FIELDS.windows(2).all(|w| w[0] < w[1]));
+    }
+
+    /// A number is written once in a field that holds numbers, and a code that reads as a number is a code.
+    #[test]
+    fn a_code_is_not_a_number() {
+        let one = |code: &str, value: &str| {
+            let mut ir = MathIr::new();
+            let fields = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+            ir.insert_record("moqui.basic.Enumeration", "E1", fields(&[("enumId", "E1"), ("enumCode", code)]));
+            ir.insert_record("moqui.math.Parameter", "p", fields(&[("parameterId", "p"), ("numericValue", value)]));
+            ir.canonical_json()
+        };
+        assert_eq!(one("007", "7.0"), one("007", "7"));
+        assert_ne!(one("007", "7"), one("7", "7"));
+        assert_ne!(one("1.50", "7"), one("1.5", "7"));
     }
 
     /// [`DB_FILLED`] and [`LITERAL_DEFAULTS`] are the defaults of entity/MathEntities.xml, all of them (but

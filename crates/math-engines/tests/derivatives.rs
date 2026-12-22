@@ -361,12 +361,20 @@ fn a_function_is_its_rule_with_its_variables_in_order() {
 #[test]
 fn the_highest_order_is_computed_and_a_higher_one_in_the_records_refused() {
     // the 170th derivative of e^(x/2) is e^(x/2) / 2^170
-    let model = definition("  let x ∈ ℝ\n  f(x) ≔ e^(x/2)\n  g(x) ≔ d¹⁷⁰f/dx¹⁷⁰\n  r ≔ g(0)", "Direct");
+    let model = definition(
+        "  let x ∈ ℝ\n  f(x) ≔ e^(x/2)\n  g(x) ≔ d¹⁷⁰f/dx¹⁷⁰\n  r ≔ g(0)",
+        "Direct",
+    );
     let out = run_on("MmsmReference", &model, &[], &["r"]).unwrap_or_else(|e| panic!("{e}"));
     let (got, want) = (out.tensors["r"].data[0], 2f64.powi(-170));
     assert!((got / want - 1.0).abs() < 1e-12, "{got:e} vs {want:e}");
     // derivatives as small and as large as an f64 may be: the coefficients over n! do not leave its range
-    for (rate, order, n) in [("x/32", "¹⁷⁰", 170), ("x/2", "⁹⁰", 90), ("16 x", "¹⁷⁰", 170), ("32 x", "¹²⁰", 120)] {
+    for (rate, order, n) in [
+        ("x/32", "¹⁷⁰", 170),
+        ("x/2", "⁹⁰", 90),
+        ("16 x", "¹⁷⁰", 170),
+        ("32 x", "¹²⁰", 120),
+    ] {
         let base = match rate {
             "x/32" => 1.0 / 32.0,
             "x/2" => 0.5,
@@ -401,7 +409,9 @@ fn the_highest_order_is_computed_and_a_higher_one_in_the_records_refused() {
     };
     let registry = ProviderRegistry::with_builtin_pure_rust();
     let mut plan = registry.get("MmsmReference").unwrap().compile(&ir, &request).unwrap();
-    let err = plan.execute(&Inputs::default(), &RunBudget::new(60, 1 << 30)).unwrap_err();
+    let err = plan
+        .execute(&Inputs::default(), &RunBudget::new(60, 1 << 30))
+        .unwrap_err();
     assert_eq!(err.code, Some("E013"), "{err}");
     assert!(err.to_string().contains("of order 171, above 170"), "{err}");
 }

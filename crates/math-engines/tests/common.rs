@@ -20,7 +20,12 @@ pub fn ir_of(src: &str) -> MathIr {
 
 /// What the server checks before it runs a model: without it a test on an engine passes where `run#MathModel` refuses.
 pub fn structured(ir: &MathIr) -> Result<(), String> {
-    for model in ir.entities.get("moqui.math.MathModel").into_iter().flat_map(|m| m.keys()) {
+    for model in ir
+        .entities
+        .get("moqui.math.MathModel")
+        .into_iter()
+        .flat_map(|m| m.keys())
+    {
         let view = ModelView::new(ir, Some(model)).map_err(|e| format!("{model}: {e}"))?;
         structure(&view).map_err(|e| format!("{model}: {e}"))?;
     }

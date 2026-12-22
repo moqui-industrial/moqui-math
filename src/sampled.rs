@@ -111,7 +111,10 @@ fn components(
             return Err(fail(text!("a component of ${record} has no number", record = id)));
         };
         if r.get("imaginaryValue").and_then(to_f64).is_some_and(|y| y != 0.0) {
-            return Err(fail(text!("${record} is complex, and the samples of a function are real numbers", record = id)));
+            return Err(fail(text!(
+                "${record} is complex, and the samples of a function are real numbers",
+                record = id
+            )));
         }
         out.entry(id.to_string()).or_default().push((place, value));
     }
@@ -132,10 +135,9 @@ fn in_place(components: &[(Vec<i64>, f64)], dims: &[usize]) -> bool {
     let size: usize = dims.iter().product();
     let at = |place: &[i64]| place.iter().zip(dims).fold(0, |n, (i, d)| n * *d as i64 + i);
     components.len() == size
-        && components
-            .iter()
-            .enumerate()
-            .all(|(k, (place, _))| place.iter().zip(dims).all(|(i, d)| (0..*d as i64).contains(i)) && at(place) == k as i64)
+        && components.iter().enumerate().all(|(k, (place, _))| {
+            place.iter().zip(dims).all(|(i, d)| (0..*d as i64).contains(i)) && at(place) == k as i64
+        })
 }
 
 fn read(ec: &ExecutionContext, facade: &EntityFacade, conf: &MathConf, id: &str) -> Result<Curve, LibError> {
@@ -302,7 +304,10 @@ fn points(
                     .get(v)
                     .ok_or_else(|| at(text!("the Vector ${id} has no components", id = v)))?;
                 if !in_place(found, &[found.len()]) {
-                    return Err(at(text!("the components of the Vector ${id} are not at 0, 1, 2, …", id = v)));
+                    return Err(at(text!(
+                        "the components of the Vector ${id} are not at 0, 1, 2, …",
+                        id = v
+                    )));
                 }
                 Some(found.iter().map(|c| c.1).collect())
             }
@@ -334,7 +339,10 @@ fn points(
                 let of = |f: &str| record.get(f).cloned().unwrap_or(Value::Null);
                 let own = (of("domainSpaceEnumId"), of("codomainSpaceEnumId"));
                 if *spaces.get_or_insert_with(|| own.clone()) != own {
-                    return Err(at(text!("the Matrix ${id} is between other spaces than the first", id = m)));
+                    return Err(at(text!(
+                        "the Matrix ${id} is between other spaces than the first",
+                        id = m
+                    )));
                 }
                 Some((dims, found.iter().map(|c| c.1).collect::<Vec<f64>>()))
             }
@@ -352,9 +360,7 @@ fn points(
             (Some(t), Some(v), None, None) => (t, vec![v.len()], v),
             (Some(t), None, Some((dims, m)), None) => (t, dims, m),
             (Some(t), None, None, Some(p)) => (t, Vec::new(), vec![p]),
-            (None, Some(v), None, None) if v.len() > 1 => {
-                (v[0], beside(header, v.len() - 1), v[1..].to_vec())
-            }
+            (None, Some(v), None, None) if v.len() > 1 => (v[0], beside(header, v.len() - 1), v[1..].to_vec()),
             (None, Some(v), Some((dims, m)), None) if v.len() == 1 => (v[0], dims, m),
             (None, Some(v), None, Some(p)) if v.len() == 1 => (v[0], Vec::new(), vec![p]),
             (None, ..) => {
@@ -441,10 +447,7 @@ fn table(facade: &EntityFacade, conf: &MathConf, tensor: &str) -> Result<(Vec<f6
                 shape = declared
             ));
         }
-        elements
-            .into_iter()
-            .map(|e| e.1)
-            .collect()
+        elements.into_iter().map(|e| e.1).collect()
     } else {
         // read as the file of a model's tensor: under data-root, with its checksum and its element type
         let attrs = |row: &Row| -> BTreeMap<String, String> {
@@ -479,7 +482,10 @@ fn table(facade: &EntityFacade, conf: &MathConf, tensor: &str) -> Result<(Vec<f6
         let loaded = loaded.map_err(|e: MathError| e.text)?;
         let loaded = loaded.tensors.into_iter().next().map(|(_, t)| t);
         if loaded.as_ref().is_some_and(|t| t.imaginary.is_some()) {
-            return Err(text!("${record} is complex, and the samples of a function are real numbers", record = tensor));
+            return Err(text!(
+                "${record} is complex, and the samples of a function are real numbers",
+                record = tensor
+            ));
         }
         loaded.map(|t| t.data).unwrap_or_default()
     };
@@ -580,10 +586,7 @@ pub(crate) fn links(view: &ModelView<'_>) -> Vec<(String, String, Part)> {
 }
 
 /// The function that a call names, with the conf.
-fn open(
-    ec: &ExecutionContext,
-    parameters: &Parameters,
-) -> Result<(EntityFacade, MathConf, Curve), LibError> {
+fn open(ec: &ExecutionContext, parameters: &Parameters) -> Result<(EntityFacade, MathConf, Curve), LibError> {
     require_permission("MATH_MODEL_RUN")?;
     let id = parameters
         .get("approximatedFunctionId")
@@ -685,11 +688,16 @@ pub fn derive(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameter
         conf.derivation_extra_samples,
         curve.samples.x().len(),
     );
-    let made = curve
-        .samples
-        .local(order, local)
-        .map_err(|e| curve.refused(e))?;
-    made_from(ec, &facade, &conf, &curve, &made, (order, local.window, local.degree), persist)
+    let made = curve.samples.local(order, local).map_err(|e| curve.refused(e))?;
+    made_from(
+        ec,
+        &facade,
+        &conf,
+        &curve,
+        &made,
+        (order, local.window, local.degree),
+        persist,
+    )
 }
 
 /// The answer with the samples of the function computed from `curve`, which `persist` writes as a function linked to
@@ -744,11 +752,28 @@ fn made_by(
     let before = match text_of(&curve.header, "modeledTransformationId") {
         Some(t) => {
             let one = [t.to_string()];
-            let kind = rows(facade, 1, "moqui.math.Transformation", "transformationId", &one, &["transformationTypeEnumId"])?;
-            let sampled = kind.first().and_then(|k| text_of(k, "transformationTypeEnumId")).is_some_and(|k| MAKERS.contains(&k));
+            let kind = rows(
+                facade,
+                1,
+                "moqui.math.Transformation",
+                "transformationId",
+                &one,
+                &["transformationTypeEnumId"],
+            )?;
+            let sampled = kind
+                .first()
+                .and_then(|k| text_of(k, "transformationTypeEnumId"))
+                .is_some_and(|k| MAKERS.contains(&k));
             let fields = ["operandTypeEnumId", "operandVectorId"];
             let operands = match sampled {
-                true => rows(facade, 1, "moqui.math.TransformationOperand", "transformationId", &one, &fields)?,
+                true => rows(
+                    facade,
+                    1,
+                    "moqui.math.TransformationOperand",
+                    "transformationId",
+                    &one,
+                    &fields,
+                )?,
                 false => Vec::new(),
             };
             operands
@@ -766,7 +791,10 @@ fn made_by(
             let dimension = |symbol: &str| vec![("dimension", whole_number(count)), ("symbol", Value::string(symbol))];
             let x = create("moqui.math.Vector", dimension("x"), Some("vectorId"))?;
             let values = match curve.shape[..] {
-                [] => ("operandVectorId", create("moqui.math.Vector", dimension("y"), Some("vectorId"))?),
+                [] => (
+                    "operandVectorId",
+                    create("moqui.math.Vector", dimension("y"), Some("vectorId"))?,
+                ),
                 [width] => {
                     let space = curve.header.get("vectorSpaceEnumId").cloned().unwrap_or(Value::Null);
                     let record = vec![
@@ -776,7 +804,10 @@ fn made_by(
                         ("domainSpaceEnumId", space.clone()),
                         ("codomainSpaceEnumId", space),
                     ];
-                    ("operandMatrixId", create("moqui.math.Matrix", record, Some("matrixId"))?)
+                    (
+                        "operandMatrixId",
+                        create("moqui.math.Matrix", record, Some("matrixId"))?,
+                    )
                 }
                 _ => {
                     let shape: Vec<usize> = std::iter::once(count).chain(curve.shape.iter().copied()).collect();
@@ -788,14 +819,20 @@ fn made_by(
                         ("symbol", Value::string("y")),
                         ("dataTypeEnumId", Value::string("DtFloat64")),
                     ];
-                    ("operandTensorId", create("moqui.math.Tensor", record, Some("tensorId"))?)
+                    (
+                        "operandTensorId",
+                        create("moqui.math.Tensor", record, Some("tensorId"))?,
+                    )
                 }
             };
             (x, values)
         }
     };
     let (kind, settings) = if order == 0 {
-        ("TtSampledSmooth", vec![("SampledSmoothWindow", window), ("SampledSmoothDegree", degree)])
+        (
+            "TtSampledSmooth",
+            vec![("SampledSmoothWindow", window), ("SampledSmoothDegree", degree)],
+        )
     } else {
         (
             "TtSampledDerivative",
@@ -813,8 +850,15 @@ fn made_by(
     )?;
     let mut operands = vec![("TotSingle", "operandVectorId", x), ("TotRight", values.0, values.1)];
     for (def, value) in settings {
-        let record = vec![("parameterDefId", Value::string(def)), ("numericValue", whole_number(value))];
-        operands.push(("TotParameter", "operandParameterId", create("moqui.math.Parameter", record, Some("parameterId"))?));
+        let record = vec![
+            ("parameterDefId", Value::string(def)),
+            ("numericValue", whole_number(value)),
+        ];
+        operands.push((
+            "TotParameter",
+            "operandParameterId",
+            create("moqui.math.Parameter", record, Some("parameterId"))?,
+        ));
     }
     for (i, (role, field, id)) in operands.into_iter().enumerate() {
         let mut row = facade.make_value("moqui.math.TransformationOperand")?;
@@ -892,7 +936,11 @@ fn write(
             vec![("dimension", whole_number(values.len()))],
             Some("vectorId"),
         )?;
-        let value = TensorData { shape: vec![values.len()], data: values.to_vec(), imaginary: None };
+        let value = TensorData {
+            shape: vec![values.len()],
+            data: values.to_vec(),
+            imaginary: None,
+        };
         for i in 0..values.len() {
             create("moqui.math.VectorComponent", component(of, &vector, &value, i), None)?;
         }
@@ -915,7 +963,11 @@ fn write(
                 ("codomainSpaceEnumId", codomain),
             ];
             let matrix = create(of.entity, record, Some("matrixId"))?;
-            let value = TensorData { shape: curve.shape.clone(), data: y.to_vec(), imaginary: None };
+            let value = TensorData {
+                shape: curve.shape.clone(),
+                data: y.to_vec(),
+                imaginary: None,
+            };
             for k in 0..value.numel() {
                 create("moqui.math.MatrixComponent", component(of, &matrix, &value, k), None)?;
             }

@@ -200,8 +200,14 @@ fn a_square_matrix_has_its_power_its_determinant_and_its_identity() {
     near(&value(&format!("{a}r ≔ |A|")), &[-2.0]);
     near(&value(&format!("{a}r ≔ abs(A − 2I)")), &[1.0, 2.0, 3.0, 2.0]);
     near(&value(&format!("{a}r ≔ A ⊙ A")), &[1.0, 4.0, 9.0, 16.0]);
-    near(&value("let B = [1 2 3; 4 5 6]\n  r ≔ B²"), &[1.0, 4.0, 9.0, 16.0, 25.0, 36.0]);
-    near(&value("let B = [1 −2 3; 4 5 −6]\n  r ≔ |B|"), &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+    near(
+        &value("let B = [1 2 3; 4 5 6]\n  r ≔ B²"),
+        &[1.0, 4.0, 9.0, 16.0, 25.0, 36.0],
+    );
+    near(
+        &value("let B = [1 −2 3; 4 5 −6]\n  r ≔ |B|"),
+        &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+    );
 }
 
 /// `e^A` of a square matrix is the exponential of the matrix, `exp(A)` that of its elements (Language.md 2.5): a quarter turn,
@@ -213,7 +219,10 @@ fn e_to_a_square_matrix_is_the_exponential_of_the_matrix() {
     near(&value(&format!("{turn}r ≔ e^{{J t}}")), &[0.0, 1.0, -1.0, 0.0]);
     // a factor of a product: a matrix by a vector, not element by element
     near(&value(&format!("{turn}r ≔ e^{{J t}} v")), &[0.0, -1.0]);
-    near(&value(&format!("{turn}r ≔ e^{{−J t}} e^{{J t}}")), &[1.0, 0.0, 0.0, 1.0]);
+    near(
+        &value(&format!("{turn}r ≔ e^{{−J t}} e^{{J t}}")),
+        &[1.0, 0.0, 0.0, 1.0],
+    );
     near(&value("let J = [0 1; 0 0]\n  r ≔ e^J"), &[1.0, 1.0, 0.0, 1.0]);
     near(&value("let J = [0 1; 0 0]\n  r ≔ expm(J)"), &[1.0, 1.0, 0.0, 1.0]);
     near(&value("let J = [0 1; 0 0]\n  r ≔ exp(J)"), &[1.0, e, 1.0, 1.0]);
@@ -225,7 +234,9 @@ fn e_to_a_square_matrix_is_the_exponential_of_the_matrix() {
         let src = format!(
             "definition D : LinearAlgebra, Analysis\n  let I = {{a, b}},  K = {{c, d}}\n  let M ∈ ℝ^{{{axes}}}\n  r ≔ e^M\n"
         );
-        let xml = translate(&src, "t.math", &vocab, &Options::default()).unwrap_or_else(|d| panic!("{d:?}")).xml;
+        let xml = translate(&src, "t.math", &vocab, &Options::default())
+            .unwrap_or_else(|d| panic!("{d:?}"))
+            .xml;
         (xml.contains("\"TtMatrixExp\""), xml.contains("\"TtTensorExp\""))
     };
     assert_eq!(operation("I×I"), (true, false));

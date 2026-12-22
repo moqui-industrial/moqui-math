@@ -370,7 +370,7 @@ model exact ≔ Exact solved by Fem
 #[test]
 fn the_plate_of_the_guide() {
     let src = include_str!("../../../test/fixtures/fem/heated_plate.math");
-    let out = run(&src, &Inputs::default(), &[]).unwrap_or_else(|e| panic!("{e}"));
+    let out = run(src, &Inputs::default(), &[]).unwrap_or_else(|e| panic!("{e}"));
     let u = &out.tensors["u"];
     assert_eq!(u.shape, [33 * 65]);
     // the flux −Φ that leaves by the cold sides: ∫_Ω f + 2 q = 2·20/π + 10

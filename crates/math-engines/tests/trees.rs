@@ -11,7 +11,9 @@ use serde_json::Value;
 use std::path::Path;
 
 fn fixture(name: &str) -> Value {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/trees").join(name);
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test/fixtures/trees")
+        .join(name);
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
@@ -218,13 +220,22 @@ fn importances_are_those_of_scikit_learn() {
         }
     }
     // a forest draws its rows: its shares add up to one, and are the mean of those of its trees
-    let draws = Some(Draws { trees: 7, features: None, seed: 0 });
+    let draws = Some(Draws {
+        trees: 7,
+        features: None,
+        seed: 0,
+    });
     let (width, data) = grow(rows(&x), &flat(&o["y"]), "TcSquaredError", GROWTH, draws).unwrap();
     let got = importance(rows(&(data.clone(), width)), 4).unwrap();
     assert!((got.iter().sum::<f64>() - 1.0).abs() < 1e-12, "{got:?}");
     let mut mean = [0.0; 4];
     for t in 1..=7 {
-        let one: Vec<f64> = data.chunks(width).filter(|r| r[0] == t as f64).flatten().copied().collect();
+        let one: Vec<f64> = data
+            .chunks(width)
+            .filter(|r| r[0] == t as f64)
+            .flatten()
+            .copied()
+            .collect();
         let share = importance(rows(&(one, width)), 4).unwrap();
         mean.iter_mut().zip(&share).for_each(|(m, s)| *m += s / 7.0);
     }
@@ -232,7 +243,15 @@ fn importances_are_those_of_scikit_learn() {
         assert!((a - b).abs() < 1e-12, "{got:?} {mean:?}");
     }
     // a column the table reads beyond those given
-    let e = importance(rows(&(vec![1.0, 3.0, 0.5, 2.0, 3.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 2.0], 6)), 2);
+    let e = importance(
+        rows(&(
+            vec![
+                1.0, 3.0, 0.5, 2.0, 3.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 2.0,
+            ],
+            6,
+        )),
+        2,
+    );
     assert!(e.unwrap_err().to_string().contains("column 3"));
 }
 
@@ -469,10 +488,15 @@ fn what_cannot_be_learnt_is_an_error() {
 #[test]
 fn whole_numbers_are_classes() {
     let criterion = |y: &str, rest: &str| {
-        let src = format!("definition D : LinearAlgebra, Analysis\n  let X ∈ ℝ^{{6×2}}\n  let y ∈ {y}\n  T ≔ tree(X, y{rest})\nmodel d ≔ D\n");
+        let src = format!(
+            "definition D : LinearAlgebra, Analysis\n  let X ∈ ℝ^{{6×2}}\n  let y ∈ {y}\n  T ≔ tree(X, y{rest})\nmodel d ≔ D\n"
+        );
         let ir = ir_of(&src);
         let operands = &ir.entities["moqui.math.TransformationOperand"];
-        let of: Vec<String> = operands.values().filter_map(|o| o.get("operandEnumId").cloned()).collect();
+        let of: Vec<String> = operands
+            .values()
+            .filter_map(|o| o.get("operandEnumId").cloned())
+            .collect();
         assert_eq!(of.len(), 1, "{of:?}");
         of[0].clone()
     };

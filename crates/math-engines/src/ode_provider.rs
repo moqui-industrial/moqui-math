@@ -501,12 +501,13 @@ impl OdeSystem {
             })
             .collect();
         for id in view.topological(&roots)? {
-            let over_t =
-                view.transformation(&id)
-                    .is_some_and(|a| a.get("transformationTypeEnumId").map(String::as_str) == Some("TtIntegral"))
-                    && view.operands(&id).iter().any(|o| {
-                        o.role == "TotVariable" && matches!(&o.operand, Operand::Parameter(r) if *r == time)
-                    });
+            let over_t = view
+                .transformation(&id)
+                .is_some_and(|a| a.get("transformationTypeEnumId").map(String::as_str) == Some("TtIntegral"))
+                && view
+                    .operands(&id)
+                    .iter()
+                    .any(|o| o.role == "TotVariable" && matches!(&o.operand, Operand::Parameter(r) if *r == time));
             if over_t && states.iter().any(|s| view.reads(&id).contains(&s.record)) {
                 return Err(MathError::coded(
                     "E013",

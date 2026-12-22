@@ -104,10 +104,14 @@ fn numbers<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<String, f6
 fn points<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<[f64; 3]>, D::Error> {
     let raw = Vec::<Vec<serde_json::Value>>::deserialize(d)?;
     raw.into_iter()
-        .map(|p| match p.iter().map(serde_json::Value::as_f64).collect::<Option<Vec<f64>>>() {
-            Some(v) if v.len() == 3 => Ok([v[0], v[1], v[2]]),
-            _ => Err(serde::de::Error::custom(format!("a point of a curve is three numbers, not {p:?}"))),
-        })
+        .map(
+            |p| match p.iter().map(serde_json::Value::as_f64).collect::<Option<Vec<f64>>>() {
+                Some(v) if v.len() == 3 => Ok([v[0], v[1], v[2]]),
+                _ => Err(serde::de::Error::custom(format!(
+                    "a point of a curve is three numbers, not {p:?}"
+                ))),
+            },
+        )
         .collect()
 }
 

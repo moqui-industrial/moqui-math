@@ -93,7 +93,9 @@ impl Pass<'_> {
                 self.quantifier(quantifier);
                 for d in decls {
                     match d {
-                        DeclAst::Domain { names, domain, span, .. } => {
+                        DeclAst::Domain {
+                            names, domain, span, ..
+                        } => {
                             names.iter().for_each(|n| self.declare(n, *span));
                             if !domain.shape.is_empty() {
                                 self.arrays.extend(names.iter().cloned());
@@ -250,13 +252,22 @@ impl Pass<'_> {
                 span,
             } => self.nabla(expr, *span),
             // `∂f/∂x(1, 2)`: at a point, one value for each variable
-            ExprAst::Binary { op: BinOp::Mul, left, right, span } => match (&**left, &**right) {
+            ExprAst::Binary {
+                op: BinOp::Mul,
+                left,
+                right,
+                span,
+            } => match (&**left, &**right) {
                 (ExprAst::Call { callee, data_args, .. }, ExprAst::Tuple { items, .. })
                     if callee == "TtDerivative"
                         && matches!(&data_args[0].value, ExprAst::Ident { name, .. }
                             if self.functions.get(name).is_some_and(|f| f.variables.len() == items.len())) =>
                 {
-                    Some(call_of("TtFunctionValue", [vec![(**left).clone()], items.clone()].concat(), *span))
+                    Some(call_of(
+                        "TtFunctionValue",
+                        [vec![(**left).clone()], items.clone()].concat(),
+                        *span,
+                    ))
                 }
                 _ => None,
             },
@@ -425,22 +436,34 @@ impl Pass<'_> {
         args: Vec<ExprAst>,
         span: Span,
     ) -> Option<ExprAst> {
-        let form = if array { format!("{name}(f, x, v)") } else { format!("{name}(f, x)") };
+        let form = if array {
+            format!("{name}(f, x, v)")
+        } else {
+            format!("{name}(f, x)")
+        };
         let names = match &args[..] {
-            [ExprAst::Ident { name: f, .. }, ExprAst::Ident { name: x, .. }, rest @ ..]
-                if rest.len() == usize::from(array) =>
-            {
-                Some((f.clone(), x.clone()))
-            }
+            [
+                ExprAst::Ident { name: f, .. },
+                ExprAst::Ident { name: x, .. },
+                rest @ ..,
+            ] if rest.len() == usize::from(array) => Some((f.clone(), x.clone())),
             _ => None,
         };
         let Some((f, x)) = names else {
-            let msg = text!("`${operation}` is written `${form}`, with the names of a function and of its variable", operation = name, form);
+            let msg = text!(
+                "`${operation}` is written `${form}`, with the names of a function and of its variable",
+                operation = name,
+                form
+            );
             self.error(span, msg);
             return None;
         };
         let Some(function) = self.functions.get(&f).cloned() else {
-            let msg = text!("`${operation}`: `${function}` is not a declared function", operation = name, function = f);
+            let msg = text!(
+                "`${operation}`: `${function}` is not a declared function",
+                operation = name,
+                function = f
+            );
             self.error(span, msg);
             return None;
         };
@@ -490,10 +513,14 @@ impl Pass<'_> {
             }
             return Some(ExprAst::Tuple { items, span });
         };
-        let ident = |name: &String| ExprAst::Ident { name: name.clone(), span };
+        let ident = |name: &String| ExprAst::Ident {
+            name: name.clone(),
+            span,
+        };
         let gradient = self.of_array(OF_ARRAYS[0], vec![ident(&name), ident(own)], span)?;
         Some(match at {
-            Some(args) if !matches!(&args[..], [a] if matches!(&a.value, ExprAst::Ident { name, .. } if name == own)) => {
+            Some(args) if !matches!(&args[..], [a] if matches!(&a.value, ExprAst::Ident { name, .. } if name == own)) =>
+            {
                 let args = args.iter().map(|a| a.value.clone()).collect();
                 call_of("TtFunctionValue", [vec![gradient], args].concat(), span)
             }
@@ -639,10 +666,17 @@ impl Pass<'_> {
         let (x, below) = match right {
             ExprAst::Ident { name, .. } => (name.strip_prefix('d')?, 1),
             // `df/dx(2)`: at a point
-            ExprAst::Call { callee, subscript: None, data_args, role_args, span }
-                if role_args.is_empty() && !self.functions.contains_key(callee) =>
-            {
-                let below = ExprAst::Ident { name: callee.clone(), span: *span };
+            ExprAst::Call {
+                callee,
+                subscript: None,
+                data_args,
+                role_args,
+                span,
+            } if role_args.is_empty() && !self.functions.contains_key(callee) => {
+                let below = ExprAst::Ident {
+                    name: callee.clone(),
+                    span: *span,
+                };
                 let d = self.quotient(left, &below)?;
                 let point: Vec<ExprAst> = data_args.iter().map(|a| a.value.clone()).collect();
                 return Some(match &d {

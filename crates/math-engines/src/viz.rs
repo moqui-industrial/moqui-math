@@ -222,7 +222,7 @@ impl Chart {
         let nodes = mesh.data.chunks(corners).map(|c| c[0] as usize).max().unwrap_or(0);
         let instants = times.map_or(1, Vec::len);
         let count = nodes * instants;
-        if count == 0 || y.data.is_empty() || y.data.len() % count != 0 {
+        if count == 0 || y.data.is_empty() || !y.data.len().is_multiple_of(count) {
             return Err(self.uneven(y.data.len(), count));
         }
         // a field of vectors is drawn by its length

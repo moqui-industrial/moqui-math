@@ -1350,7 +1350,7 @@ fn determinant<T: Elem>(mut a: Vec<T>, n: usize) -> Result<T, Text> {
             .map(|p| sum_of((p / m..m).map(|l| upper[p / m * m + l].mul(&rest[l * m + p % m]))))
             .collect::<Result<_, _>>()?;
     }
-    product.mul(&if m % 2 == 0 { x[0].neg() } else { x[0].clone() })
+    product.mul(&if m.is_multiple_of(2) { x[0].neg() } else { x[0].clone() })
 }
 
 fn permute<T: Elem>(a: &Tens<T>, axes: &[f64]) -> Result<Tens<T>, Text> {
@@ -1749,13 +1749,13 @@ fn pick<T: Elem>(l: &[T], max: bool) -> Result<T, Text> {
     T::extremum(l, max)
 }
 
-/// xᵢ − ln Σⱼ e^{xⱼ}, shifted by the largest value for the exponentials.
+/// (xᵢ − m) − ln Σⱼ e^{xⱼ − m}, m the largest value: m is never added back, where ln 2 next to 10¹⁶ would be lost.
 pub(crate) fn log_softmax<T: Elem>(l: &[T]) -> Result<Vec<T>, Text> {
     let values = l.iter().map(point).collect::<Result<Vec<f64>, Text>>()?;
     let top = T::constant(values.iter().copied().fold(f64::NEG_INFINITY, f64::max));
-    let exps = l.iter().map(|x| x.sub(&top)?.apply(Func::Exp));
-    let lse = sum_of(exps)?.apply(Func::Log)?.add(&top)?;
-    l.iter().map(|x| x.sub(&lse)).collect()
+    let shifted = l.iter().map(|x| x.sub(&top)).collect::<Result<Vec<T>, Text>>()?;
+    let lse = sum_of(shifted.iter().map(|x| x.apply(Func::Exp)))?.apply(Func::Log)?;
+    shifted.iter().map(|x| x.sub(&lse)).collect()
 }
 
 fn transpose<T: Elem>(a: &Tens<T>) -> Result<Tens<T>, Text> {
@@ -4825,7 +4825,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                         Ok(vec![boolean(any)])
                     }),
                 };
-                e(reduce(&a, dim, keep, |l| lane(l)))
+                e(reduce(&a, dim, keep, lane))
             }
             // phase 3, 2-bis c: along one axis (Language.md 8.4)
             "TtTensorCumSum" | "TtTensorSort" | "TtTensorTopK" | "TtTensorLogSoftmax" | "TtTensorSoftmax" => {
@@ -4954,9 +4954,22 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 });
                 match kind.as_deref() {
                     None | Some("NoMatFrobenius" | "NoVecDefault" | "NoVec2") => {
-                        let s = sum_of(a.data.iter().map(Elem::squared_modulus))
-                            .and_then(|s| s.apply(Func::Sqrt))
-                            .map_err(|m| MathError::at(text!("TtNorm: ${problem}", problem = @m), id))?;
+                        // s √(Σ |xᵢ / s|²), s the largest modulus: the squares stay within the numbers
+                        let largest = a
+                            .data
+                            .iter()
+                            .map(|x| match x.complex() {
+                                Some(z) => z.re.abs().max(z.im.abs()),
+                                None => x.primal().map_or(0.0, f64::abs),
+                            })
+                            .fold(0.0_f64, f64::max);
+                        let scale = (largest.is_finite() && largest > 0.0).then(|| T::constant(largest));
+                        let s = match &scale {
+                            Some(k) => sum_of(a.data.iter().map(|x| x.div(k)?.squared_modulus()))
+                                .and_then(|s| s.apply(Func::Sqrt)?.mul(k)),
+                            None => sum_of(a.data.iter().map(Elem::squared_modulus)).and_then(|s| s.apply(Func::Sqrt)),
+                        }
+                        .map_err(|m| MathError::at(text!("TtNorm: ${problem}", problem = @m), id))?;
                         Ok(Tens::scalar(s))
                     }
                     Some("NoVec1") => e(sum_of(a.data.iter().map(|x| x.apply(Func::Abs))).map(Tens::scalar)),

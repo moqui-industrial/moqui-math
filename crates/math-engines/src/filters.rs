@@ -182,7 +182,7 @@ pub fn window_design(taps: f64, band: Band, window: &str) -> Result<Vec<f64>, Te
         Band::Pass(a, b) => (&[(a, b)], (a + b) / 2.0),
         Band::Stop(a, b) => (&[(0.0, a), (b, 0.5)], 0.0),
     };
-    if n % 2 == 0 && matches!(band, Band::High(_) | Band::Stop(..)) {
+    if n.is_multiple_of(2) && matches!(band, Band::High(_) | Band::Stop(..)) {
         return Err(text!(
             "${taps} coefficients: an even number of them gives 0 at half the rate, which a highpass or a stopped band lets through",
             taps

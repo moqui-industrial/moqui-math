@@ -226,10 +226,19 @@ pub struct Boosting {
 /// `y` less the sum so far, for classes the indicator of the class less its probability; the leaves of a tree for
 /// classes are one step of Newton on the log-loss. The rows of tree 0 are the start, the leaves hold their part already
 /// multiplied by the rate.
-pub fn boost(x: Rows<'_>, y: &[f64], loss: &str, growth: Growth, boosting: Boosting) -> Result<(usize, Vec<f64>), Text> {
+pub fn boost(
+    x: Rows<'_>,
+    y: &[f64],
+    loss: &str,
+    growth: Growth,
+    boosting: Boosting,
+) -> Result<(usize, Vec<f64>), Text> {
     learnable(x, y)?;
     if !(boosting.rate > 0.0 && boosting.rate.is_finite()) {
-        return Err(text!("the learning rate is ${rate}: it is above 0", rate = boosting.rate));
+        return Err(text!(
+            "the learning rate is ${rate}: it is above 0",
+            rate = boosting.rate
+        ));
     }
     if boosting.trees == 0 {
         return Err(text!("a boosting of no trees"));
@@ -258,7 +267,15 @@ pub fn boost(x: Rows<'_>, y: &[f64], loss: &str, growth: Growth, boosting: Boost
                    leaf: &dyn Fn(&[usize]) -> Option<f64>,
                    raw: &mut dyn FnMut(usize, f64)|
      -> Result<(), Text> {
-        let tree = table(&json(DecisionTreeRegressor::fit(&matrix, &target.to_vec(), parameters.clone()))?, &[], 0)?;
+        let tree = table(
+            &json(DecisionTreeRegressor::fit(
+                &matrix,
+                &target.to_vec(),
+                parameters.clone(),
+            ))?,
+            &[],
+            0,
+        )?;
         let mut ends = vec![Vec::new(); tree.len() / COLUMNS];
         for i in 0..n {
             ends[descend(&tree, COLUMNS, 0, x.row(i))?].push(i);
@@ -319,7 +336,11 @@ pub fn boost(x: Rows<'_>, y: &[f64], loss: &str, growth: Growth, boosting: Boost
                 let second: Vec<f64> = labels.iter().map(|c| if *c == 2 { 1.0 } else { 0.0 }).collect();
                 let mut raw = vec![start; n];
                 for _ in 0..boosting.trees {
-                    let left: Vec<f64> = second.iter().zip(&raw).map(|(v, r)| v - 1.0 / (1.0 + (-r).exp())).collect();
+                    let left: Vec<f64> = second
+                        .iter()
+                        .zip(&raw)
+                        .map(|(v, r)| v - 1.0 / (1.0 + (-r).exp()))
+                        .collect();
                     let leaf = |rows: &[usize]| newton(rows, &left, &|i| second[i], 1.0);
                     add(&mut cells, &left, 2, &leaf, &mut |i, d| raw[i] += d)?;
                 }
@@ -351,7 +372,9 @@ pub fn boost(x: Rows<'_>, y: &[f64], loss: &str, growth: Growth, boosting: Boost
                         let of_class = &left[k * n..(k + 1) * n];
                         let is = |i: usize| if labels[i] as usize == k + 1 { 1.0 } else { 0.0 };
                         let leaf = |rows: &[usize]| newton(rows, of_class, &is, factor);
-                        add(&mut cells, of_class, k + 1, &leaf, &mut |i, d| raw[i * classes + k] += d)?;
+                        add(&mut cells, of_class, k + 1, &leaf, &mut |i, d| {
+                            raw[i * classes + k] += d
+                        })?;
                     }
                 }
             }
@@ -372,7 +395,11 @@ fn newton(rows: &[usize], left: &[f64], is: &dyn Fn(usize) -> f64, factor: f64) 
         denominator += p * (1.0 - p);
     }
     numerator *= factor;
-    Some(if denominator.abs() > 1e-150 { numerator / denominator } else { 0.0 })
+    Some(if denominator.abs() > 1e-150 {
+        numerator / denominator
+    } else {
+        0.0
+    })
 }
 
 /// The share of each of `columns` columns in what the divisions of the trees of a table take from the impurity, as

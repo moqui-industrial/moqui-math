@@ -1,6 +1,9 @@
 //! Native MR-Moqui component for `moqui-math`: `.math` language services,
 //! execution orchestration, and `MathToolFactory`.
 
+// Lints of taste, left as they are: the number of arguments, the size of the errors and of the variants, written-out types.
+#![allow(clippy::type_complexity, clippy::too_many_arguments, clippy::large_enum_variant, clippy::result_large_err)]
+
 pub mod binding;
 pub mod conf;
 mod connected;

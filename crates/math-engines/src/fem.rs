@@ -2352,7 +2352,7 @@ fn mesh(view: &ModelView<'_>, id: &str, budget: &RunBudget) -> Result<(Mesh, Vec
         let layers = height.map_or(1.0, |(_, _, n)| 4.0 * n);
         limit(3.0 * outline::estimate(&outer, &holes, size) * layers)?;
         budget.check()?;
-        let most = budget.max_tensor_bytes as usize / 24 / layers as usize;
+        let most = budget.max_tensor_bytes / 24 / layers as usize;
         let made = outline::triangles(&outer, &holes, size, most.max(1)).map_err(refused)?;
         let made = match height {
             Some((a, b, n)) => Mesh::extrude(&made, a, b, n as usize),

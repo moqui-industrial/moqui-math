@@ -11,7 +11,10 @@ use crate::text;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Quantile {
     /// h = n p + α + p (1 − α − β) − 1, on a straight line between its two elements.
-    Line { alpha: f64, beta: f64 },
+    Line {
+        alpha: f64,
+        beta: f64,
+    },
     Lower,
     Higher,
     Midpoint,
@@ -40,7 +43,11 @@ impl Quantile {
         // (n − 1) p and n p are computed with a rounding: next to a whole number they are that number
         let near = |h: f64| {
             let whole = h.round();
-            let h = if (h - whole).abs() <= 4.0 * f64::EPSILON * n.max(1.0) { whole } else { h };
+            let h = if (h - whole).abs() <= 4.0 * f64::EPSILON * n.max(1.0) {
+                whole
+            } else {
+                h
+            };
             h.clamp(0.0, n - 1.0)
         };
         let h = near((n - 1.0) * p);
@@ -69,14 +76,15 @@ pub enum Statistic {
     Moment { order: u32, standardized: bool },
 }
 
-/// The observations with their weights, without those of weight 0 that have no value.
+/// The observations with their weights, without those of weight 0 (Language.md 8.4).
 struct Observed<T> {
     x: Vec<T>,
     w: Vec<T>,
 }
 
 fn value<T: Elem>(x: &T) -> Result<f64, Text> {
-    x.primal().ok_or_else(|| text!("a statistic of expressions of the unknowns"))
+    x.primal()
+        .ok_or_else(|| text!("a statistic of expressions of the unknowns"))
 }
 
 fn not_a_number<T: Elem>() -> T {
@@ -101,12 +109,17 @@ fn sum<T: Elem>(items: impl Iterator<Item = Result<T, Text>>) -> Result<T, Text>
 
 impl<T: Elem> Observed<T> {
     fn new(items: impl Iterator<Item = (T, Option<T>)>) -> Result<Self, Text> {
-        let mut out = Self { x: Vec::new(), w: Vec::new() };
+        let mut out = Self {
+            x: Vec::new(),
+            w: Vec::new(),
+        };
         for (x, w) in items {
             let w = match w {
                 Some(w) => {
-                    // 0 · NaN is not 0: the observation is left out, not multiplied
-                    if weight_of(&w)? == 0.0 && !value(&x)?.is_finite() {
+                    // 0 · NaN is not 0, nor 0 · ∞: the observation is left out, not multiplied; a weight 0 that moves
+                    // with an unknown stays, for its derivative
+                    let none = weight_of(&w)? == 0.0;
+                    if none && (w.as_constant() == Some(0.0) || !value(&x)?.is_finite()) {
                         continue;
                     }
                     w
@@ -123,10 +136,15 @@ impl<T: Elem> Observed<T> {
         sum(self.w.iter().cloned().map(Ok))
     }
 
-    /// Σ wᵢ and xᵢ − x̄. The values are taken from the first one: those of a constant are exactly 0.
+    /// Σ wᵢ and xᵢ − x̄. The values are taken from the first one that counts: those of a constant are exactly 0.
     fn centred(&self) -> Result<(T, Vec<T>), Text> {
         let total = self.total()?;
-        let Some(first) = self.x.first() else {
+        let mut counted = self
+            .x
+            .iter()
+            .zip(&self.w)
+            .filter(|(_, w)| w.primal().is_some_and(|w| w > 0.0));
+        let Some(first) = counted.next().map(|(x, _)| x).or(self.x.first()) else {
             return Ok((total, Vec::new()));
         };
         let from_first = self.x.iter().map(|x| x.sub(first)).collect::<Result<Vec<T>, Text>>()?;
@@ -140,11 +158,21 @@ impl<T: Elem> Observed<T> {
             Statistic::Mean => sum(self.x.iter().zip(&self.w).map(|(x, w)| x.mul(w)))?.div(&self.total()?),
             Statistic::Variance { correction } => {
                 let (total, d) = self.centred()?;
-                over(sum(d.iter().zip(&self.w).map(|(d, w)| d.mul(d)?.mul(w)))?, &total, correction)
+                over(
+                    sum(d.iter().zip(&self.w).map(|(d, w)| d.mul(d)?.mul(w)))?,
+                    &total,
+                    correction,
+                )
             }
             Statistic::Moment { order, standardized } => {
                 let (total, d) = self.centred()?;
-                let moment = |k: u32| over(sum(d.iter().zip(&self.w).map(|(d, w)| power(d, k)?.mul(w)))?, &total, 0.0);
+                let moment = |k: u32| {
+                    over(
+                        sum(d.iter().zip(&self.w).map(|(d, w)| power(d, k)?.mul(w)))?,
+                        &total,
+                        0.0,
+                    )
+                };
                 let m = moment(order)?;
                 if !standardized {
                     return Ok(m);
@@ -160,7 +188,10 @@ impl<T: Elem> Observed<T> {
         for (i, (x, w)) in self.x.iter().zip(&self.w).enumerate() {
             let (v, w) = (value(x)?, weight_of(w)?);
             if w.fract() != 0.0 {
-                return Err(text!("the weight ${weight} of a quantile is not a whole number", weight = w));
+                return Err(text!(
+                    "the weight ${weight} of a quantile is not a whole number",
+                    weight = w
+                ));
             }
             if w > 0.0 {
                 if v.is_nan() {
@@ -188,6 +219,10 @@ impl<T: Elem> Observed<T> {
         let (a, b) = (read(low), read(high));
         if part == 0.0 {
             return Ok(a.clone());
+        }
+        // between two elements of opposite signs b − a may be beyond the numbers, (1 − t) a + t b is not
+        if value(a)? < 0.0 && value(b)? > 0.0 {
+            return a.mul(&T::constant(1.0 - part))?.add(&b.mul(&T::constant(part))?);
         }
         a.add(&b.sub(a)?.mul(&T::constant(part))?)
     }
@@ -308,7 +343,10 @@ pub fn covariance<T: Elem>(
     let mut total = T::constant(0.0);
     let mut w = Vec::new();
     for j in 0..p {
-        let o = Observed::new(kept.iter().map(|&i| (at(i, j).clone(), weights.map(|w| w.data[i].clone()))))?;
+        let o = Observed::new(
+            kept.iter()
+                .map(|&i| (at(i, j).clone(), weights.map(|w| w.data[i].clone()))),
+        )?;
         let (sum, deviations) = o.centred()?;
         (total, w) = (sum, o.w);
         columns.push(deviations);
@@ -316,13 +354,19 @@ pub fn covariance<T: Elem>(
     let mut data = vec![T::constant(0.0); p * p];
     for j in 0..p {
         for k in 0..=j {
-            let products = columns[j].iter().zip(&columns[k]).zip(&w).map(|((a, b), w)| a.mul(b)?.mul(w));
+            let products = columns[j]
+                .iter()
+                .zip(&columns[k])
+                .zip(&w)
+                .map(|((a, b), w)| a.mul(b)?.mul(w));
             let c = over(sum(products)?, &total, correction.unwrap_or(0.0))?;
             (data[j * p + k], data[k * p + j]) = (c.clone(), c);
         }
     }
     if correction.is_none() {
-        let deviation = (0..p).map(|j| data[j * p + j].apply(Func::Sqrt)).collect::<Result<Vec<T>, Text>>()?;
+        let deviation = (0..p)
+            .map(|j| data[j * p + j].apply(Func::Sqrt))
+            .collect::<Result<Vec<T>, Text>>()?;
         for j in 0..p {
             for k in 0..p {
                 let both = deviation[j].mul(&deviation[k])?;
@@ -334,7 +378,10 @@ pub fn covariance<T: Elem>(
             }
         }
     }
-    Ok(Tens { shape: vec![p, p], data })
+    Ok(Tens {
+        shape: vec![p, p],
+        data,
+    })
 }
 
 /// The weights of the elements between each edge and the next, or with `density` their part over the width.
@@ -360,7 +407,10 @@ pub fn histogram<T: Elem>(
     let bins = e.len() - 1;
     let mut data = vec![T::constant(0.0); bins];
     for (i, x) in x.data.iter().enumerate() {
-        let (v, w) = (value(x)?, weights.map_or_else(|| T::constant(1.0), |w| w.data[i].clone()));
+        let (v, w) = (
+            value(x)?,
+            weights.map_or_else(|| T::constant(1.0), |w| w.data[i].clone()),
+        );
         if v.is_nan() {
             if weight_of(&w)? == 0.0 {
                 continue;
@@ -372,7 +422,11 @@ pub fn histogram<T: Elem>(
         }
         weight_of(&w)?;
         // the edges up to v: the last one closes the last interval
-        let k = if v == e[bins] { bins } else { e.partition_point(|edge| *edge <= v) };
+        let k = if v == e[bins] {
+            bins
+        } else {
+            e.partition_point(|edge| *edge <= v)
+        };
         if (1..=bins).contains(&k) {
             data[k - 1] = data[k - 1].add(&w)?;
         }
@@ -383,7 +437,10 @@ pub fn histogram<T: Elem>(
             *c = c.div(&total.mul(&T::constant(e[k + 1] - e[k]))?)?;
         }
     }
-    Ok(Tens { shape: vec![bins], data })
+    Ok(Tens {
+        shape: vec![bins],
+        data,
+    })
 }
 
 /// The windows of `length` elements along `axis`, one every `step`, their elements on a new last axis.

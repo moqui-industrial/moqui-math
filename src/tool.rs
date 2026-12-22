@@ -2,9 +2,9 @@
 //! `.math` as a script.
 
 use moqui_core::context::{Error, ExecutionContext, ExecutionContextFactory};
-use moqui_core::native::{NativeRegistry, Parameters, Tool, ToolFactory};
 #[cfg(feature = "script-runner")]
 use moqui_core::native::ScriptRunner;
+use moqui_core::native::{NativeRegistry, Parameters, Tool, ToolFactory};
 use moqui_lib::object::{Value, ValueMap};
 use std::sync::Arc;
 
@@ -38,8 +38,16 @@ impl ScriptRunner for MathScriptRunner {
 }
 
 /// The parameters of `run#MathModel` that `run({…})` takes.
-const RUN_PARAMETERS: [&str; 8] =
-    ["text", "location", "mathModelId", "modelName", "inputs", "outputs", "persist", "replace"];
+const RUN_PARAMETERS: [&str; 8] = [
+    "text",
+    "location",
+    "mathModelId",
+    "modelName",
+    "inputs",
+    "outputs",
+    "persist",
+    "replace",
+];
 
 #[derive(Default)]
 struct MathToolFactory;

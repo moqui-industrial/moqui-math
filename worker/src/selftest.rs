@@ -54,7 +54,10 @@ fn scip() -> Result<String, String> {
     if solved.status() == Status::Optimal && (objective - 2.0).abs() < 1e-9 {
         Ok(format!("max x + y, x + 2y ≤ 3 on integers: {objective}"))
     } else {
-        Err(format!("max x + y, x + 2y ≤ 3 on integers: {:?}, {objective}", solved.status()))
+        Err(format!(
+            "max x + y, x + 2y ≤ 3 on integers: {:?}, {objective}",
+            solved.status()
+        ))
     }
 }
 

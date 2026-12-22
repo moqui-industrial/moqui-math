@@ -198,7 +198,9 @@ impl<'a> Schedule<'a> {
             "LtsPlateau" => Ok((self.rate, None)),
             "LtsOneCycle" => {
                 // OneCycleLR with two parts and cosines: the first ends at the step pct_start · total − 1
-                let cos = |start: f64, end: f64, part: f64| end + (start - end) / 2.0 * ((std::f64::consts::PI * part).cos() + 1.0);
+                let cos = |start: f64, end: f64, part: f64| {
+                    end + (start - end) / 2.0 * ((std::f64::consts::PI * part).cos() + 1.0)
+                };
                 let max = s.learning_rate;
                 let initial = max / s.div_factor;
                 let min = initial / s.final_div_factor;

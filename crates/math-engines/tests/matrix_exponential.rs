@@ -169,12 +169,26 @@ fn what_they_refuse() {
     assert_eq!(code, Some("E023"), "{message:?}");
     // taken since 22 December 2026: A of rank 1 has A† = Aᴴ / ‖A‖²_F, ‖A‖²_F = 35, and its rank is 1; its least singular
     // value is the rounding of 0, so its condition is above 1/ε in order, as numpy's
-    let p = linear_algebra("TtMatrixPseudoInverse", &[singular.clone()], None).unwrap().value;
+    let p = linear_algebra("TtMatrixPseudoInverse", std::slice::from_ref(&singular), None)
+        .unwrap()
+        .value;
     let want = [(1.0, -1.0), (2.0, -2.0), (2.0, -1.0), (4.0, -2.0)].map(|(re, im)| (re / 35.0, im / 35.0));
     for (k, (re, im)) in want.iter().enumerate() {
         let im_got = p.imaginary.as_ref().unwrap()[k];
         assert!((p.data[k] - re).abs() < 1e-15 && (im_got - im).abs() < 1e-15, "{p:?}");
     }
-    assert_eq!(linear_algebra("TtMatrixRank", &[singular.clone()], None).unwrap().value.data, [1.0]);
-    assert!(linear_algebra("TtMatrixCondition", &[singular], None).unwrap().value.data[0] > 1e15);
+    assert_eq!(
+        linear_algebra("TtMatrixRank", std::slice::from_ref(&singular), None)
+            .unwrap()
+            .value
+            .data,
+        [1.0]
+    );
+    assert!(
+        linear_algebra("TtMatrixCondition", &[singular], None)
+            .unwrap()
+            .value
+            .data[0]
+            > 1e15
+    );
 }

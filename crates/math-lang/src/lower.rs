@@ -7347,7 +7347,7 @@ impl<'a> Lowerer<'a> {
                     let mut plain = Vec::new();
                     let mut family = Vec::new();
                     for line in loads {
-                        if let Some((s, ..)) = line.loads.iter().find(|(s, ..)| def.syms.get(s).is_some() && s.contains("⁽ˡ")) {
+                        if let Some((s, ..)) = line.loads.iter().find(|(s, ..)| def.syms.contains_key(s) && s.contains("⁽ˡ")) {
                             self.span = line.span;
                             self.error(codes::UNORDERED_FORALL, family_data(s));
                             continue;

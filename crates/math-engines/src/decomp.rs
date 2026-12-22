@@ -93,7 +93,12 @@ pub fn scaled_dot_product_attention(
         let per_mask = match mask {
             Some(m) if m.shape.len() == rank && &m.shape[..rank - 2] == lead => true,
             Some(m) if m.shape.len() <= 2 => false,
-            Some(m) => return Err(format!("SDPA: a mask of shape {:?} for Q of shape {:?}", m.shape, q.shape)),
+            Some(m) => {
+                return Err(format!(
+                    "SDPA: a mask of shape {:?} for Q of shape {:?}",
+                    m.shape, q.shape
+                ));
+            }
             None => false,
         };
         let part = |t: &TensorData, b: usize| -> Result<TensorData, String> {
@@ -108,7 +113,8 @@ pub fn scaled_dot_product_attention(
                 (Some(m), false) => Some(m.clone()),
                 (None, _) => None,
             };
-            let out = scaled_dot_product_attention(&part(q, b)?, &part(k, b)?, &part(v, b)?, m.as_ref(), scale, depth + 1)?;
+            let out =
+                scaled_dot_product_attention(&part(q, b)?, &part(k, b)?, &part(v, b)?, m.as_ref(), scale, depth + 1)?;
             last = out.shape;
             data.extend(out.data);
         }
@@ -148,7 +154,10 @@ pub fn linear(x: &TensorData, w: &TensorData, b: Option<&TensorData>) -> Result<
     if let Some(b) = b
         && b.data.len() != out_f
     {
-        return Err(format!("linear: a bias of {} elements, the weight gives {out_f}", b.data.len()));
+        return Err(format!(
+            "linear: a bias of {} elements, the weight gives {out_f}",
+            b.data.len()
+        ));
     }
     let rows = x.data.len() / in_f;
     let mut data = Vec::with_capacity(rows * out_f);
@@ -216,8 +225,14 @@ pub fn multi_head_attention(
     let mut joined = vec![0.0; b * t * d];
     for n in 0..b {
         for h in 0..heads {
-            let a =
-                scaled_dot_product_attention(&head(&q, n, h)?, &head(&k, n, h)?, &head(&v, n, h)?, mask, None, depth + 1)?;
+            let a = scaled_dot_product_attention(
+                &head(&q, n, h)?,
+                &head(&k, n, h)?,
+                &head(&v, n, h)?,
+                mask,
+                None,
+                depth + 1,
+            )?;
             for i in 0..t {
                 let row = (n * t + i) * d + h * dk;
                 joined[row..row + dk].copy_from_slice(&a.data[i * dk..(i + 1) * dk]);

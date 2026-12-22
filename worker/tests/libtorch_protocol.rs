@@ -333,10 +333,20 @@ fn tensor(v: &serde_json::Value) -> TensorData {
     }
     let (mut shape, mut data) = (Vec::new(), Vec::new());
     walk(v, 0, &mut shape, &mut data);
-    TensorData { shape, data, imaginary: None }
+    TensorData {
+        shape,
+        data,
+        imaginary: None,
+    }
 }
 
-type Answer = (BTreeMap<String, TensorData>, Option<String>, Vec<String>, BTreeMap<String, f64>, Vec<[f64; 3]>);
+type Answer = (
+    BTreeMap<String, TensorData>,
+    Option<String>,
+    Vec<String>,
+    BTreeMap<String, f64>,
+    Vec<[f64; 3]>,
+);
 
 /// Model `model` of `src` on the data of `case`, with `outputs` besides the objective; the error's code and message.
 fn trained(
@@ -350,7 +360,14 @@ fn trained(
     let names = |prefix: &str, n: usize| (1..=n).map(|k| format!("{prefix}{k}")).collect::<Vec<_>>();
     let mut sets = BTreeMap::from([("N".to_string(), names("n", 10)), ("B".to_string(), names("b", 3))]);
     let mut given = Vec::new();
-    for (symbol, key) in [("X", "X"), ("y", "y"), ("Y", "Y"), ("c", "c"), ("U₀", "U0"), ("V₀", "V0")] {
+    for (symbol, key) in [
+        ("X", "X"),
+        ("y", "y"),
+        ("Y", "Y"),
+        ("c", "c"),
+        ("U₀", "U0"),
+        ("V₀", "V0"),
+    ] {
         if let Some(v) = case.get(key) {
             given.push((symbol, tensor(v)));
         }
@@ -381,10 +398,21 @@ fn trained(
         tuples: Default::default(),
         outputs: outputs.iter().map(|o| o.to_string()).collect(),
     }) {
-        ResponseKind::Ok { outputs, outcome, messages, measures, curve } => Ok((
+        ResponseKind::Ok {
+            outputs,
+            outcome,
+            messages,
+            measures,
+            curve,
+        } => Ok((
             outputs
                 .iter()
-                .map(|o| (o.symbol.clone(), read_npy(&std::fs::read(dir.join(&o.file)).unwrap()).unwrap()))
+                .map(|o| {
+                    (
+                        o.symbol.clone(),
+                        read_npy(&std::fs::read(dir.join(&o.file)).unwrap()).unwrap(),
+                    )
+                })
                 .collect(),
             outcome,
             messages,
@@ -404,10 +432,26 @@ fn same_curve(model: &str, got: &[[f64; 3]], expected: &serde_json::Value, objec
     for (g, e) in got.iter().zip(expected) {
         let e: Vec<f64> = e.as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
         assert_eq!(g[0], e[0], "{model}: epoch");
-        assert!((g[1] - e[1]).abs() < 1e-10, "{model}: loss after epoch {}: {} and {}", e[0], g[1], e[1]);
-        assert!((g[2] - e[2]).abs() <= 1e-13 * e[2].abs(), "{model}: rate of epoch {}: {} and {}", e[0], g[2], e[2]);
+        assert!(
+            (g[1] - e[1]).abs() < 1e-10,
+            "{model}: loss after epoch {}: {} and {}",
+            e[0],
+            g[1],
+            e[1]
+        );
+        assert!(
+            (g[2] - e[2]).abs() <= 1e-13 * e[2].abs(),
+            "{model}: rate of epoch {}: {} and {}",
+            e[0],
+            g[2],
+            e[2]
+        );
     }
-    assert_eq!(got.last().unwrap()[1], objective, "{model}: the last loss is the objective");
+    assert_eq!(
+        got.last().unwrap()[1],
+        objective,
+        "{model}: the last loss is the objective"
+    );
 }
 
 /// The coefficients, the loss and the steps are PyTorch's: Sgd with momentum and weight decay on all the data, Adam on
@@ -437,7 +481,12 @@ fn the_trainings_are_those_of_pytorch() {
         for name in unknowns.iter().chain(&["objective"]) {
             let (g, e) = (&got[*name], tensor(&expected[*name]));
             assert_eq!(g.shape, e.shape, "{model}.{name}");
-            let worst = g.data.iter().zip(&e.data).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+            let worst = g
+                .data
+                .iter()
+                .zip(&e.data)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0, f64::max);
             assert!(worst < 1e-10, "{model}.{name}: largest difference {worst:e}");
         }
         // a computed symbol is that of the trained coefficients, on all the rows
@@ -445,7 +494,10 @@ fn the_trainings_are_those_of_pytorch() {
         assert_eq!(status.as_deref(), Some("Solved"));
         let count: usize = unknowns.iter().map(|u| got[*u].data.len()).sum();
         assert_eq!(measures["totalBatches"], expected["steps"].as_f64().unwrap());
-        assert_eq!((measures["paramCount"], measures["trainLossFinal"]), (count as f64, got["objective"].data[0]));
+        assert_eq!(
+            (measures["paramCount"], measures["trainLossFinal"]),
+            (count as f64, got["objective"].data[0])
+        );
         let before = format!("loss before {:.6e}", expected["before"].as_f64().unwrap());
         assert!(messages.iter().any(|m| m.starts_with(&before)), "{messages:?}");
         same_curve(model, &curve, expected, got["objective"].data[0]);
@@ -469,15 +521,27 @@ fn the_start_and_the_order_of_a_training() {
     assert!(first.2.iter().any(|m| m == "started from 0: u, v"), "{:?}", first.2);
     assert_eq!(u(&src).0["U"], first.0["U"], "the same seed");
     assert_ne!(u(&src.replace("EngineSeed = 7", "EngineSeed = 8")).0["U"], first.0["U"]);
-    assert_ne!(u(&src.replace("EngineSeed = 7", "EngineSeed = 7, LibTorchShuffle = 0")).0["U"], first.0["U"]);
-    let drawn = src
-        .replace("  let U₀ ∈ ℝ^{B×H},  V₀ ∈ ℝ^{H×C}\n", "  let V₀ ∈ ℝ^{H×C}\n  U₀ ≔ random(3; distribution = normal(0, 0.5), shape = (3, 5))\n");
+    assert_ne!(
+        u(&src.replace("EngineSeed = 7", "EngineSeed = 7, LibTorchShuffle = 0")).0["U"],
+        first.0["U"]
+    );
+    let drawn = src.replace(
+        "  let U₀ ∈ ℝ^{B×H},  V₀ ∈ ℝ^{H×C}\n",
+        "  let V₀ ∈ ℝ^{H×C}\n  U₀ ≔ random(3; distribution = normal(0, 0.5), shape = (3, 5))\n",
+    );
     let mut without = net.clone();
     without.as_object_mut().unwrap().remove("U0");
     // the sets H and C come with U0 in the helper: their members are fixed here
-    let drawn = drawn.replace("let N, B, H, C be sets", "let N, B be sets\n  let H = {h1, h2, h3, h4, h5},  C = {c1, c2, c3}");
+    let drawn = drawn.replace(
+        "let N, B, H, C be sets",
+        "let N, B be sets\n  let H = {h1, h2, h3, h4, h5},  C = {c1, c2, c3}",
+    );
     let (got, ..) = trained("drawn", &drawn, "net", &without, &["U"]).unwrap();
-    assert!(got["objective"].data[0] < 1.0 && got["U"] != first.0["U"], "{:?}", got["objective"]);
+    assert!(
+        got["objective"].data[0] < 1.0 && got["U"] != first.0["U"],
+        "{:?}",
+        got["objective"]
+    );
 }
 
 /// Dropout draws as torch draws it, only in the steps; the loss before and after and the outputs are without it.
@@ -490,8 +554,16 @@ fn dropout_is_that_of_pytorch() {
     let (got, _, messages, _, curve) = run(&src);
     for name in ["U", "u", "V", "v", "objective"] {
         let (g, e) = (&got[name], tensor(&expected[name]));
-        let worst = g.data.iter().zip(&e.data).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
-        assert!(g.shape == e.shape && worst < 1e-10, "{name}: largest difference {worst:e}");
+        let worst = g
+            .data
+            .iter()
+            .zip(&e.data)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f64::max);
+        assert!(
+            g.shape == e.shape && worst < 1e-10,
+            "{name}: largest difference {worst:e}"
+        );
     }
     let before = format!("loss before {:.6e}", expected["before"].as_f64().unwrap());
     assert!(messages.iter().any(|m| m.starts_with(&before)), "{messages:?}");
@@ -508,15 +580,27 @@ fn what_a_training_refuses() {
     let (src, case) = (training_source(), &oracle["regression"]);
     let refused = |from: &str, to: &str| {
         assert!(src.contains(from), "{from}");
-        trained("refused", &src.replacen(from, to, 1), "regression", case, &["w"]).map(|a| a.0).unwrap_err()
+        trained("refused", &src.replacen(from, to, 1), "regression", case, &["w"])
+            .map(|a| a.0)
+            .unwrap_err()
     };
     for (from, to, code, what) in [
         ("b ∈ ℝ}  mean(r", "b ∈ ℝ₊}  mean(r", "E013", "`b` has a bound"),
         ("b ∈ ℝ}  mean(r", "b ∈ ℤ}  mean(r", "E013", "`b` is a whole number"),
-        ("mean(r ⊙ r)\n", "mean(r ⊙ r)\n  s.t.  cap: b ≤ 1\n", "E013", "takes no constraint"),
+        (
+            "mean(r ⊙ r)\n",
+            "mean(r ⊙ r)\n  s.t.  cap: b ≤ 1\n",
+            "E013",
+            "takes no constraint",
+        ),
         ("b ∈ ℝ}  mean(r", "b, q ∈ ℝ}  mean(r", "E032", "does not depend on `q`"),
         ("mean(r ⊙ r)\n", "r\n", "E014", "not a scalar"),
-        ("EngineLearningRate = 0.1", "EngineLearningRate = 1e200", "E032", "the loss is not finite at step"),
+        (
+            "EngineLearningRate = 0.1",
+            "EngineLearningRate = 1e200",
+            "E032",
+            "the loss is not finite at step",
+        ),
     ] {
         let (c, message) = refused(from, to);
         assert!(c == code && message.contains(what), "{to}: {c} {message}");

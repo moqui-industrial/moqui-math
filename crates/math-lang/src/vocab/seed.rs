@@ -40,7 +40,7 @@ pub struct SeedVocabulary {
 
 impl SeedVocabulary {
     /// Apply the same effective dispatch table used by the running server.
-    pub fn configure_methods(&mut self, default: &str, table: &[(String,String)]) {
+    pub fn configure_methods(&mut self, default: &str, table: &[(String, String)]) {
         self.default_method = Some(default.to_string());
         self.method_engines = table.iter().rev().cloned().collect();
     }

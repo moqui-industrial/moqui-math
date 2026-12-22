@@ -187,13 +187,23 @@ fn studentized_range_quantile(p: f64, means: f64, df: f64) -> Result<f64, Text> 
     let below = |q: f64| st::ptukey(q, means, df, 1.0, true);
     let start = st::qtukey(p, means, df, 1.0, true);
     if !start.is_finite() {
-        return Err(text!("the studentized range has no quantile ${level} for ${means} means and ${df} degrees of freedom", level = p, means, df));
+        return Err(text!(
+            "the studentized range has no quantile ${level} for ${means} means and ${df} degrees of freedom",
+            level = p,
+            means,
+            df
+        ));
     }
     let (mut lo, mut hi) = ((start - 1.0).max(0.0), start + 1.0);
     while below(hi) < p {
         hi *= 2.0;
         if hi > 1e6 {
-            return Err(text!("the studentized range has no quantile ${level} for ${means} means and ${df} degrees of freedom", level = p, means, df));
+            return Err(text!(
+                "the studentized range has no quantile ${level} for ${means} means and ${df} degrees of freedom",
+                level = p,
+                means,
+                df
+            ));
         }
     }
     while lo > 0.0 && below(lo) > p {
@@ -235,7 +245,11 @@ fn levels(of: &[f64], values: usize, which: &str) -> Result<(Vec<usize>, usize),
     }
     let count = out.iter().max().map_or(0, |m| m + 1);
     if count < 2 {
-        return Err(text!("factor ${factor} has ${count} level: it takes two at least", factor = which, count));
+        return Err(text!(
+            "factor ${factor} has ${count} level: it takes two at least",
+            factor = which,
+            count
+        ));
     }
     Ok((out, count))
 }
@@ -300,7 +314,20 @@ pub fn two_way(y: &[f64], a: &[f64], b: &[f64], interaction: bool, kind: f64) ->
     // a level i below the last is its own column, the last is −1 in all
     let coded = |levels: &[usize], count: usize| -> Vec<Vec<f64>> {
         (0..count - 1)
-            .map(|c| levels.iter().map(|l| if *l == c { 1.0 } else if *l == count - 1 { -1.0 } else { 0.0 }).collect())
+            .map(|c| {
+                levels
+                    .iter()
+                    .map(|l| {
+                        if *l == c {
+                            1.0
+                        } else if *l == count - 1 {
+                            -1.0
+                        } else {
+                            0.0
+                        }
+                    })
+                    .collect()
+            })
             .collect()
     };
     let one = vec![vec![1.0; n]];
@@ -314,7 +341,11 @@ pub fn two_way(y: &[f64], a: &[f64], b: &[f64], interaction: bool, kind: f64) ->
         let columns: Vec<&Vec<f64>> = blocks.iter().flat_map(|b| b.iter()).collect();
         left_over(&columns, y)
     };
-    let full: Vec<&Vec<Vec<f64>>> = if interaction { vec![&one, &ca, &cb, &cab] } else { vec![&one, &ca, &cb] };
+    let full: Vec<&Vec<Vec<f64>>> = if interaction {
+        vec![&one, &ca, &cb, &cab]
+    } else {
+        vec![&one, &ca, &cb]
+    };
     let width: usize = full.iter().map(|b| b.len()).sum();
     if n <= width {
         return Err(text!(
@@ -326,13 +357,22 @@ pub fn two_way(y: &[f64], a: &[f64], b: &[f64], interaction: bool, kind: f64) ->
     let residual = fit(&full);
     let main = fit(&[&one, &ca, &cb]);
     let mut effects = match kind as u8 {
-        1 => vec![(fit(&[&one]) - fit(&[&one, &ca]), ca.len()), (fit(&[&one, &ca]) - main, cb.len())],
-        2 => vec![(fit(&[&one, &cb]) - main, ca.len()), (fit(&[&one, &ca]) - main, cb.len())],
+        1 => vec![
+            (fit(&[&one]) - fit(&[&one, &ca]), ca.len()),
+            (fit(&[&one, &ca]) - main, cb.len()),
+        ],
+        2 => vec![
+            (fit(&[&one, &cb]) - main, ca.len()),
+            (fit(&[&one, &ca]) - main, cb.len()),
+        ],
         _ if interaction => vec![
             (fit(&[&one, &cb, &cab]) - residual, ca.len()),
             (fit(&[&one, &ca, &cab]) - residual, cb.len()),
         ],
-        _ => vec![(fit(&[&one, &cb]) - main, ca.len()), (fit(&[&one, &ca]) - main, cb.len())],
+        _ => vec![
+            (fit(&[&one, &cb]) - main, ca.len()),
+            (fit(&[&one, &ca]) - main, cb.len()),
+        ],
     };
     if interaction {
         effects.push((main - residual, cab.len()));

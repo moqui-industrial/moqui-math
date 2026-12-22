@@ -47,6 +47,7 @@ fn apart(a: &[f64], b: &[f64]) -> f64 {
 }
 
 /// The response, the signal once through the filter and there and back, against those of scipy.
+#[allow(clippy::neg_cmp_op_on_partial_ord)] // a NaN is not within the tolerance
 fn compare(o: &Value, case: &Value, design: &str, tolerance: f64) -> Option<String> {
     let body = format!(
         "let x = {}\n  s ≔ {design}\n  H ≔ freqz(s, {}; rate = {})\n  y ≔ filter(s, x)\n  z ≔ filtfilt(s, x)",
@@ -165,7 +166,7 @@ fn what_is_no_filter_is_an_error() {
         ("filter([1 0 0 2 0 0], (1, 2))", "is not 1"),
     ] {
         let e = run(&format!("r ≔ {body}"), &["r"]).unwrap_err();
-        assert_eq!(e.code.as_deref(), Some("E014"), "{body}: {e}");
+        assert_eq!(e.code, Some("E014"), "{body}: {e}");
         assert!(e.to_string().contains(said), "{body}: {e}");
     }
 }

@@ -542,7 +542,12 @@ impl<'v, 'a> Problem<'v, 'a> {
         let named = self.start_symbols();
         let given = self.view.linked_numbers("MmdpInitialCondition");
         let has = |k: &usize| named.contains_key(k) || given.contains_key(k);
-        self.unknowns.iter().enumerate().filter(|(k, _)| has(k)).map(|(_, u)| u.name.clone()).collect()
+        self.unknowns
+            .iter()
+            .enumerate()
+            .filter(|(k, _)| has(k))
+            .map(|(_, u)| u.name.clone())
+            .collect()
     }
 
     /// The outputs of a solution: each unknown with its shape, and `objective`.

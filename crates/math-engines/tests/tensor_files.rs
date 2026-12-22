@@ -41,7 +41,11 @@ fn an_array_stored_by_columns_keeps_its_elements_in_their_places() {
     let stored: Vec<f64> = (0..24).map(f64::from).collect();
     let t = read_npy(&npy("<f8", "True", "(2, 3, 4)", &f8(&stored))).unwrap();
     for (i, j, k) in [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 2, 3)] {
-        assert_eq!(t.data[i * 12 + j * 4 + k], (i + 2 * j + 6 * k) as f64, "[{i}, {j}, {k}]");
+        assert_eq!(
+            t.data[i * 12 + j * 4 + k],
+            (i + 2 * j + 6 * k) as f64,
+            "[{i}, {j}, {k}]"
+        );
     }
     let row = read_npy(&npy("<f8", "True", "(3,)", &f8(&[1., 2., 3.]))).unwrap();
     assert_eq!(row.data, [1., 2., 3.]);
@@ -74,7 +78,12 @@ fn a_whole_number_that_is_not_an_f64_is_refused() {
 
 #[test]
 fn a_whole_number_written_as_int64_is_read_back() {
-    let x = [9007199254740991., 9007199254740992., 9007199254740994., -9007199254740992.];
+    let x = [
+        9007199254740991.,
+        9007199254740992.,
+        9007199254740994.,
+        -9007199254740992.,
+    ];
     let t = TensorData::new(vec![4], x.to_vec()).unwrap();
     let (bytes, _) = write_typed_npy(&t, "DtInt64").unwrap();
     assert_eq!(read_npy(&bytes).unwrap(), t);
@@ -88,7 +97,11 @@ fn a_file_that_does_not_hold_its_shape_is_refused() {
     };
     refused("truncated", "(2,)", &f8(&[1., 2.])[..15]);
     refused("bytes after the data", "(1,)", &f8(&[1., 2.])[..12]);
-    refused("a product above usize, 1 when it wraps", "(4294967297, 18446744069414584321)", &one);
+    refused(
+        "a product above usize, 1 when it wraps",
+        "(4294967297, 18446744069414584321)",
+        &one,
+    );
     refused("a size that is no number", "(1, x)", &one);
     refused("a negative size", "(1, -1)", &one);
     assert!(read_npy(&npy("<f8", "Maybe", "(1,)", &one)).is_err(), "order");
@@ -99,7 +112,10 @@ fn a_file_that_does_not_hold_its_shape_is_refused() {
     }
     for shape in ["[1,-1]", "[1,\"x\"]", "[4294967297,18446744069414584321]"] {
         assert!(read_safetensors(&safetensors("F64", shape, &one)).is_err(), "{shape}");
-        assert!(read_safetensors_tensor(&safetensors("F64", shape, &one), "t").is_err(), "{shape}");
+        assert!(
+            read_safetensors_tensor(&safetensors("F64", shape, &one), "t").is_err(),
+            "{shape}"
+        );
     }
     assert!(TensorData::new(vec![4294967297, 18446744069414584321], vec![1.]).is_err());
 }

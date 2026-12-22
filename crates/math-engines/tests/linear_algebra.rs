@@ -270,7 +270,7 @@ model g ≔ G
   where I = {a, b1}, J = {u, v, w}, E = {(a,u), (b1,v)}, K = (1, 1), b = (1, 1)
 ";
     let e = run(src, &Inputs::default()).unwrap_err();
-    assert_eq!(e.code.as_deref(), Some("E014"), "{e}");
+    assert_eq!(e.code, Some("E014"), "{e}");
     assert!(e.to_string().contains("A must be square: it is 2 × 3"), "{e}");
 }
 
@@ -361,7 +361,7 @@ fn singular_is_an_error_and_ill_conditioned_a_message() {
     let said = note(&eight).unwrap();
     assert!(said.contains("D_x has the condition 3e10"), "{said}");
     let e = solve(&real(&[2, 2], &[1.0, 2.0, 2.0, 4.0])).unwrap_err();
-    assert_eq!(e.code.as_deref(), Some("E023"), "{e}");
+    assert_eq!(e.code, Some("E023"), "{e}");
 
     // the same in a sparse system: diag(1, 1e-12), and a singular one
     let ill = run(GRID, &grid(2, &[(0, 0, 1.0), (1, 1, 1e-12)], &[1.0, 1e-12])).unwrap();
@@ -491,7 +491,7 @@ fn an_indefinite_matrix() {
         );
     }
     let e = of(&real(&[2, 2], &[0.0, 1.0, 1.0, 0.0]), "  L D ≔ ldl(A)").unwrap_err();
-    assert_eq!(e.code.as_deref(), Some("E023"), "{e}");
+    assert_eq!(e.code, Some("E023"), "{e}");
     let e = of(&real(&[2, 2], &[0.0, 1.0, 2.0, 0.0]), "  L D ≔ ldlp(A)").unwrap_err();
     assert!(e.to_string().contains("symmetric"), "{e}");
 }
@@ -570,6 +570,6 @@ fn another_engine_refuses() {
             Err(e) => e,
             Ok(mut plan) => plan.execute(&inputs, &RunBudget::new(10, 1 << 20)).unwrap_err(),
         };
-        assert_eq!(refused.code.as_deref(), Some("E013"), "{refused}");
+        assert_eq!(refused.code, Some("E013"), "{refused}");
     }
 }

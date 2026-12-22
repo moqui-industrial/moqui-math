@@ -265,7 +265,7 @@ fn what_cannot_be_tested_is_an_error() {
         ("ks_test((1, 2), (1, 1 / 0))", "not a finite number"),
     ] {
         let e = run(&format!("r ≔ {body}"), &["r"]).unwrap_err();
-        assert_eq!(e.code.as_deref(), Some("E014"), "{body}: {e}");
+        assert_eq!(e.code, Some("E014"), "{body}: {e}");
         assert!(e.to_string().contains(said), "{body}: {e}");
     }
 }
@@ -305,10 +305,20 @@ fn two_factors_are_those_of_the_oracle() {
         let got = value(&format!("r ≔ anova2({y}, {a}, {b}; type = {kind})"));
         near_table(&format!("type {kind}"), &got, &rows(&o["anova"][kind]), 1e-9);
         let got = value(&format!("r ≔ anova2({y}, {a}, {b}; type = {kind}, interaction = 0)"));
-        near_table(&format!("additive type {kind}"), &got, &rows(&o["additive"][kind]), 1e-9);
+        near_table(
+            &format!("additive type {kind}"),
+            &got,
+            &rows(&o["additive"][kind]),
+            1e-9,
+        );
     }
     let bal = &o["balanced"];
-    let got = value(&format!("r ≔ anova2({}, {}, {})", vector(&bal["y"]), vector(&bal["a"]), vector(&bal["b"])));
+    let got = value(&format!(
+        "r ≔ anova2({}, {}, {})",
+        vector(&bal["y"]),
+        vector(&bal["a"]),
+        vector(&bal["b"])
+    ));
     near_table("balanced", &got, &rows(&bal["table"]), 1e-9);
     let sums: Vec<f64> = got.chunks(5).map(|r| r[4]).collect();
     near_table("textbook", &sums, &flat(&bal["textbook"]), 1e-9);
@@ -332,7 +342,12 @@ fn two_factors_are_those_of_the_oracle() {
     let r = anofox_statistics::two_way_anova(&ys, &levels(&al), &levels(&bl)).unwrap();
     let got = value(&format!("r ≔ anova2({y}, {a}, {b}; type = 3)"));
     for (row, of) in [(0, &r.factor_a), (1, &r.factor_b), (2, &r.interaction)] {
-        near(&format!("anofox row {row}"), &[got[row * 5 + 4], got[row * 5]], &[of.ss, of.f_statistic.unwrap()], 1e-9);
+        near(
+            &format!("anofox row {row}"),
+            &[got[row * 5 + 4], got[row * 5]],
+            &[of.ss, of.f_statistic.unwrap()],
+            1e-9,
+        );
     }
 }
 
@@ -343,7 +358,11 @@ fn tukey_intervals_are_those_of_scipy() {
     let t = &o["tukey"];
     let samples: Vec<String> = t["samples"].as_array().unwrap().iter().map(vector).collect();
     for level in ["0.95", "0.9"] {
-        let out = run(&format!("L U ≔ tukey_interval({}; level = {level})", samples.join(", ")), &["L", "U"]).unwrap();
+        let out = run(
+            &format!("L U ≔ tukey_interval({}; level = {level})", samples.join(", ")),
+            &["L", "U"],
+        )
+        .unwrap();
         let want = &t["intervals"][level];
         assert_eq!(out.tensors["L"].shape, [4, 4]);
         near(&format!("lower {level}"), &out.tensors["L"].data, &flat(&want[0]), 1e-9);
@@ -359,7 +378,11 @@ fn tukey_intervals_are_those_of_scipy() {
         }
     }
     let a = value(&format!("r ≔ tukey_interval({})", samples.join(", ")));
-    let b = value(&format!("r ≔ tukey_interval(({}); groups = ({}))", column.join(", "), groups.join(", ")));
+    let b = value(&format!(
+        "r ≔ tukey_interval(({}); groups = ({}))",
+        column.join(", "),
+        groups.join(", ")
+    ));
     near("one column", &a, &b, 1e-12);
 }
 
@@ -371,8 +394,20 @@ fn what_two_factors_refuse() {
         assert!(e.to_string().contains(part), "{e}");
     };
     let y = "(1, 2, 3, 4, 5, 6, 7, 8)";
-    refused(&format!("r ≔ anova2({y}, (1, 1, 1, 1, 2, 2, 2, 2), (1, 1, 1, 1, 1, 1, 1, 2))"), "no value with the level 1 of A and the level 2 of B");
-    refused(&format!("r ≔ anova2({y}, (1, 1, 1, 1, 1, 1, 1, 1), (1, 2, 1, 2, 1, 2, 1, 2))"), "factor A has 1 level");
-    refused(&format!("r ≔ anova2({y}, (1, 1, 2, 2, 3, 3, 4, 4), (1, 2, 1, 2, 1, 2, 1, 2))"), "no degree of freedom");
-    refused(&format!("r ≔ anova2({y}, (1, 1, 1, 1.5, 2, 2, 2, 2), (1, 2, 1, 2, 1, 2, 1, 2))"), "the level 1.5 of factor A");
+    refused(
+        &format!("r ≔ anova2({y}, (1, 1, 1, 1, 2, 2, 2, 2), (1, 1, 1, 1, 1, 1, 1, 2))"),
+        "no value with the level 1 of A and the level 2 of B",
+    );
+    refused(
+        &format!("r ≔ anova2({y}, (1, 1, 1, 1, 1, 1, 1, 1), (1, 2, 1, 2, 1, 2, 1, 2))"),
+        "factor A has 1 level",
+    );
+    refused(
+        &format!("r ≔ anova2({y}, (1, 1, 2, 2, 3, 3, 4, 4), (1, 2, 1, 2, 1, 2, 1, 2))"),
+        "no degree of freedom",
+    );
+    refused(
+        &format!("r ≔ anova2({y}, (1, 1, 1, 1.5, 2, 2, 2, 2), (1, 2, 1, 2, 1, 2, 1, 2))"),
+        "the level 1.5 of factor A",
+    );
 }

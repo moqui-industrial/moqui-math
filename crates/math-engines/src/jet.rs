@@ -102,7 +102,11 @@ impl Jet {
         // δ / 2^e of size one, and 2^(e k) with the k-th coefficient: the powers of δ alone may leave the range of f64
         // where their products with the coefficients do not
         let largest = delta.c.iter().fold(0.0f64, |m, x| m.max(x.abs()));
-        let e = if largest > 0.0 && largest.is_finite() { libm::ilogb(largest) } else { 0 };
+        let e = if largest > 0.0 && largest.is_finite() {
+            libm::ilogb(largest)
+        } else {
+            0
+        };
         delta.c.iter_mut().for_each(|x| *x = libm::scalbn(*x, -e));
         let mut power = delta.clone();
         for (k, tk) in t.iter().enumerate().skip(1) {
@@ -385,7 +389,10 @@ pub(crate) fn along<T: Elem>(
     };
     let jet = |c: Vec<f64>| match c[1..].iter().all(|v| *v == 0.0) {
         true => Jet::constant(c[0]),
-        false => Jet { degrees: degrees.clone(), c },
+        false => Jet {
+            degrees: degrees.clone(),
+            c,
+        },
     };
     let lift = |x: &T| {
         let mut c = vec![0.0; size(&degrees)];
@@ -400,10 +407,14 @@ pub(crate) fn along<T: Elem>(
         }
         jet(c)
     };
-    walk.in_numbers(id, function, std::slice::from_ref(variable), lift, seed)?.each(|x| {
-        let c = (0..size(&outer)).map(|k| x.coefficient(k * n + n - 1));
-        from(&Jet { degrees: outer.clone(), c: c.collect() })
-    })
+    walk.in_numbers(id, function, std::slice::from_ref(variable), lift, seed)?
+        .each(|x| {
+            let c = (0..size(&outer)).map(|k| x.coefficient(k * n + n - 1));
+            from(&Jet {
+                degrees: outer.clone(),
+                c: c.collect(),
+            })
+        })
 }
 
 fn too_high(id: &str, order: usize) -> Text {

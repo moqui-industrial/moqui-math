@@ -37,15 +37,27 @@ fn run_model(engine: &str, src: &str, model: &str, inputs: &Inputs, outputs: &[&
         ..Default::default()
     };
     let registry = ProviderRegistry::with_builtin_pure_rust();
-    registry.get(engine).unwrap().compile(&ir, &request)?.execute(&inputs, &RunBudget::new(60, 1 << 30))
+    registry
+        .get(engine)
+        .unwrap()
+        .compile(&ir, &request)?
+        .execute(&inputs, &RunBudget::new(60, 1 << 30))
 }
 
 /// The text with `n` members in the definition, unrolled by the translator.
 fn fixed(n: usize) -> String {
     let members = (0..n).map(|k| k.to_string()).collect::<Vec<_>>().join(", ");
-    let digits = |n: usize| n.to_string().chars().map(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().nth(c as usize - 48).unwrap()).collect::<String>();
+    let digits = |n: usize| {
+        n.to_string()
+            .chars()
+            .map(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().nth(c as usize - 48).unwrap())
+            .collect::<String>()
+    };
     residual()
-        .replace("let L be an ordered set", &format!("let L = ({members}{})", if n == 1 { "," } else { "" }))
+        .replace(
+            "let L be an ordered set",
+            &format!("let L = ({members}{})", if n == 1 { "," } else { "" }),
+        )
         .replace("h⁽ᴸ⁾", &format!("h⁽{}⁾", digits(n)))
         .split("model residual_two")
         .next()
@@ -61,7 +73,11 @@ fn layers(n: usize) -> (Vec<f64>, Vec<f64>) {
 }
 
 fn array(shape: &[usize], data: &[f64]) -> TensorData {
-    TensorData { shape: shape.to_vec(), data: data.to_vec(), imaginary: None }
+    TensorData {
+        shape: shape.to_vec(),
+        data: data.to_vec(),
+        imaginary: None,
+    }
 }
 
 fn inputs_of(n: usize) -> Inputs {
@@ -102,10 +118,19 @@ fn as_the_members_in_the_definition() {
         let (w, s) = layers(n);
         let mut one_by_one = Inputs::default();
         one_by_one.tensors.insert("x".into(), array(&[2], &[1.0, -0.5]));
-        let digits = |k: usize| k.to_string().chars().map(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().nth(c as usize - 48).unwrap()).collect::<String>();
+        let digits = |k: usize| {
+            k.to_string()
+                .chars()
+                .map(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().nth(c as usize - 48).unwrap())
+                .collect::<String>()
+        };
         for k in 0..n {
-            one_by_one.tensors.insert(format!("W⁽{}⁾", digits(k)), array(&[2, 2], &w[4 * k..4 * k + 4]));
-            one_by_one.tensors.insert(format!("s⁽{}⁾", digits(k)), array(&[], &s[k..k + 1]));
+            one_by_one
+                .tensors
+                .insert(format!("W⁽{}⁾", digits(k)), array(&[2, 2], &w[4 * k..4 * k + 4]));
+            one_by_one
+                .tensors
+                .insert(format!("s⁽{}⁾", digits(k)), array(&[], &s[k..k + 1]));
         }
         for engine in ["MmsmReference", "MmsmFaer"] {
             let in_definition = run_model(engine, &fixed(n), "residual", &one_by_one, &[]).unwrap();
@@ -113,14 +138,20 @@ fn as_the_members_in_the_definition() {
             let last = at_run.tensors.remove("h⁽ᴸ⁾").expect("the last value");
             assert_eq!(last.data, at_run.tensors[&format!("h⁽{}⁾", digits(n))].data);
             let sorted = |o: &Outputs| {
-                let mut v: Vec<_> = o.tensors.iter().map(|(k, t)| (k.clone(), t.shape.clone(), t.data.clone())).collect();
+                let mut v: Vec<_> = o
+                    .tensors
+                    .iter()
+                    .map(|(k, t)| (k.clone(), t.shape.clone(), t.data.clone()))
+                    .collect();
                 v.sort_by(|a, b| a.0.cmp(&b.0));
                 v
             };
             assert_eq!(sorted(&at_run), sorted(&in_definition), "{engine} {n}");
             // the inputs of a family can come one by one too
             let mut separate = one_by_one.clone();
-            separate.sets.insert("L".into(), (0..n).map(|k| k.to_string()).collect());
+            separate
+                .sets
+                .insert("L".into(), (0..n).map(|k| k.to_string()).collect());
             let separate = run_model(engine, &residual(), "residual", &separate, &["y"]).unwrap();
             assert_eq!(separate.tensors["y"].data, in_definition.tensors["y"].data);
         }
@@ -130,7 +161,11 @@ fn as_the_members_in_the_definition() {
 #[test]
 fn the_members_of_the_model_and_numbers_as_members() {
     let mut i = inputs_of(2);
-    let expected = run_model("MmsmReference", &residual(), "residual", &i, &["y"]).unwrap().tensors["y"].data.clone();
+    let expected = run_model("MmsmReference", &residual(), "residual", &i, &["y"])
+        .unwrap()
+        .tensors["y"]
+        .data
+        .clone();
     i.sets.clear();
     let of_model = run_model("MmsmReference", &residual(), "residual_two", &i, &["y"]).unwrap();
     assert_eq!(of_model.tensors["y"].data, expected);
@@ -144,7 +179,8 @@ fn the_members_of_the_model_and_numbers_as_members() {
 fn members_and_data_that_do_not_fit() {
     let with = |members: &[&str]| {
         let mut i = inputs_of(2);
-        i.sets.insert("L".into(), members.iter().map(|m| m.to_string()).collect());
+        i.sets
+            .insert("L".into(), members.iter().map(|m| m.to_string()).collect());
         run_model("MmsmReference", &residual(), "residual", &i, &[]).unwrap_err()
     };
     assert_eq!(with(&[]).code, Some("E002"));
@@ -157,13 +193,26 @@ fn members_and_data_that_do_not_fit() {
     let e = with(&["1", "2"]);
     assert!(e.code == Some("E015") && e.message.contains("h⁽¹⁾"), "{e:?}");
     let e = with(&["0", "1", "2"]);
-    assert!(e.code == Some("E003") && e.message.contains("W⁽ˡ⁾") || e.message.contains("s⁽ˡ⁾"), "{e:?}");
+    assert!(
+        e.code == Some("E003") && e.message.contains("W⁽ˡ⁾") || e.message.contains("s⁽ˡ⁾"),
+        "{e:?}"
+    );
     let mut none = inputs_of(2);
     none.sets.clear();
-    assert_eq!(run_model("MmsmReference", &residual(), "residual", &none, &[]).unwrap_err().code, Some("E001"));
+    assert_eq!(
+        run_model("MmsmReference", &residual(), "residual", &none, &[])
+            .unwrap_err()
+            .code,
+        Some("E001")
+    );
     let mut twice = inputs_of(2);
     twice.tensors.insert("s⁽¹⁾".into(), array(&[], &[1.0]));
-    assert!(run_model("MmsmReference", &residual(), "residual", &twice, &[]).unwrap_err().message.contains("twice"));
+    assert!(
+        run_model("MmsmReference", &residual(), "residual", &twice, &[])
+            .unwrap_err()
+            .message
+            .contains("twice")
+    );
     let ir = ir_of(&residual());
     let e = unroll(&ir, Some("residual"), &mut inputs_of(17), 100).unwrap_err();
     assert_eq!(e.code, Some("E030"));
@@ -201,6 +250,13 @@ model two ≔ Two solved by Faer
     assert_eq!(out.tensors["p⁽³⁾"].data, [24.0]);
     assert_eq!(out.tensors["z"].data, [12.0]);
     for (k, name) in ["B⁽⁰⁾", "B⁽¹⁾"].iter().enumerate() {
-        assert!(out.tensors[*name].data.iter().zip(&a[4 * k..]).all(|(x, y)| (x - y).abs() < 1e-12), "{name}");
+        assert!(
+            out.tensors[*name]
+                .data
+                .iter()
+                .zip(&a[4 * k..])
+                .all(|(x, y)| (x - y).abs() < 1e-12),
+            "{name}"
+        );
     }
 }

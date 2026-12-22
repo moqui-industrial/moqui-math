@@ -54,7 +54,11 @@ pub struct MathConf {
 /// Reads a numeric setting, or an error that names it.
 fn number<T: std::str::FromStr>(value: &str, name: &str) -> Result<T, Text> {
     value.trim().parse().map_err(|_| {
-        text!("setting moqui-math@${name} not valid: `${value}` is not a positive integer", name, value)
+        text!(
+            "setting moqui-math@${name} not valid: `${value}` is not a positive integer",
+            name,
+            value
+        )
     })
 }
 
@@ -91,7 +95,8 @@ impl MathConf {
         };
         conf.inline_result_bytes = positive(&setting("inline-result-bytes"), "inline-result-bytes")?;
         conf.definition_write_seconds = positive(&setting("definition-write-seconds"), "definition-write-seconds")?;
-        conf.transformation_write_seconds = positive(&setting("transformation-write-seconds"), "transformation-write-seconds")?;
+        conf.transformation_write_seconds =
+            positive(&setting("transformation-write-seconds"), "transformation-write-seconds")?;
         conf.query_batch_size = positive(&setting("query-batch-size"), "query-batch-size")?;
         conf.max_unrolled_records = positive(&setting("max-unrolled-records"), "max-unrolled-records")?;
         conf.worker_resident_plans = positive(&setting("worker-resident-plans"), "worker-resident-plans")?;
@@ -109,7 +114,9 @@ impl MathConf {
         conf.derivation_order = positive(&setting("derivation-order"), "derivation-order")?;
         conf.derivation_extra_samples = positive(&setting("derivation-extra-samples"), "derivation-extra-samples")?;
         if conf.smoothing_degree >= conf.smoothing_window {
-            return Err(text!("setting moqui-math@smoothing-degree must be below smoothing-window"));
+            return Err(text!(
+                "setting moqui-math@smoothing-degree must be below smoothing-window"
+            ));
         }
         conf.default_interpolation = setting("default-interpolation");
         if math_engines::sampled::Interpolation::of(&conf.default_interpolation).is_none() {
@@ -135,14 +142,22 @@ impl MathConf {
         conf.worker_processes = number(&setting("worker-processes"), "worker-processes")?;
         conf.worker_max_memory_mb = number(&setting("worker-max-memory-mb"), "worker-max-memory-mb")?;
         if conf.worker_processes == 0 {
-            return Err(text!("setting moqui-math@worker-processes not valid: it must be at least 1"));
+            return Err(text!(
+                "setting moqui-math@worker-processes not valid: it must be at least 1"
+            ));
         }
         if conf.max_run_seconds == 0 {
-            return Err(text!("setting moqui-math@max-run-seconds not valid: it must be above 0"));
+            return Err(text!(
+                "setting moqui-math@max-run-seconds not valid: it must be above 0"
+            ));
         }
-        if conf.inline_result_bytes < std::mem::size_of::<f64>() || conf.worker_poll_min_ms > conf.worker_poll_ms
-            || conf.worker_retry_seconds > conf.worker_retry_max_seconds || !conf.definition_sources.starts_with("dbresource://")
-            || !conf.definition_sources.ends_with('/') || conf.max_tensor_bytes == 0 {
+        if conf.inline_result_bytes < std::mem::size_of::<f64>()
+            || conf.worker_poll_min_ms > conf.worker_poll_ms
+            || conf.worker_retry_seconds > conf.worker_retry_max_seconds
+            || !conf.definition_sources.starts_with("dbresource://")
+            || !conf.definition_sources.ends_with('/')
+            || conf.max_tensor_bytes == 0
+        {
             return Err(text!("inconsistent moqui-math limits or definition-sources"));
         }
         conf.engine_for(&conf.default_method)?;
@@ -151,14 +166,17 @@ impl MathConf {
 
     /// The `<method-engine>` table of a conf text.
     pub fn parse_table(conf_text: &str) -> Result<Self, Text> {
-        let root = MNode::parse_text_raw("conf", conf_text).map_err(|e| text!("the conf cannot be read: ${problem}", problem = e))?;
+        let root = MNode::parse_text_raw("conf", conf_text)
+            .map_err(|e| text!("the conf cannot be read: ${problem}", problem = e))?;
         let mut method_engine = Vec::new();
         if let Some(mm) = root.children_named("moqui-math").into_iter().next() {
             for me in mm.children_named("method-engine") {
                 let method = me.attribute("method").unwrap_or_default();
                 let engine = me.attribute("engine").unwrap_or_default();
                 if method.is_empty() || engine.is_empty() {
-                    return Err(text!("setting moqui-math/method-engine not valid: method and engine are needed"));
+                    return Err(text!(
+                        "setting moqui-math/method-engine not valid: method and engine are needed"
+                    ));
                 }
                 method_engine.push((method, engine));
             }
@@ -228,7 +246,10 @@ mod tests {
         let conf = MathConf::parse_table(&text).unwrap();
         assert_eq!(conf.engine_for("MmsmInteriorPoint").unwrap(), "MmsmClarabel");
         assert_eq!(conf.engine_for("MmsmOdeBdf").unwrap(), "MmsmDiffsol");
-        assert_eq!(conf.engine_for("MmsmJax").unwrap_err().to_string(), "no engine for MmsmJax");
+        assert_eq!(
+            conf.engine_for("MmsmJax").unwrap_err().to_string(),
+            "no engine for MmsmJax"
+        );
     }
 
     #[test]
@@ -242,7 +263,10 @@ mod tests {
              <method-engine method=\"MmsmJax\" engine=\"MmsmJaxEngine\"/></moqui-math></moqui-conf>",
         )
         .unwrap();
-        assert_eq!(odd.unknown_engines(&server), vec![("MmsmJax".to_string(), "MmsmJaxEngine".to_string())]);
+        assert_eq!(
+            odd.unknown_engines(&server),
+            vec![("MmsmJax".to_string(), "MmsmJaxEngine".to_string())]
+        );
     }
 
     #[test]

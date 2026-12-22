@@ -160,7 +160,10 @@ fn the_process_closes_the_files_and_the_network_to_itself() {
         .unwrap();
     let said = String::from_utf8_lossy(&out.stdout);
     assert!(said.contains("memory: ok, 4096 MB"), "{said}");
-    assert!(said.contains("files and network: ok, /etc/passwd and TCP are refused"), "{said}");
+    assert!(
+        said.contains("files and network: ok, /etc/passwd and TCP are refused"),
+        "{said}"
+    );
 }
 
 /// The run root is the directory the worker starts in: a run directory elsewhere is closed, whatever the request says.
@@ -236,7 +239,8 @@ fn an_array_larger_than_the_memory_given_is_an_error() {
             .unwrap();
         let mut stdin = child.stdin.take().unwrap();
         let mut stdout = BufReader::new(child.stdout.take().unwrap());
-        let bytes = math_engines::tensor::write_npy(&math_engines::tensor::TensorData::new(vec![1, 1], vec![1.0]).unwrap());
+        let bytes =
+            math_engines::tensor::write_npy(&math_engines::tensor::TensorData::new(vec![1, 1], vec![1.0]).unwrap());
         std::fs::write(dir.join("u.npy"), &bytes).unwrap();
         let sha256: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
         let run_dir = dir.to_string_lossy().into_owned();
@@ -262,7 +266,11 @@ fn an_array_larger_than_the_memory_given_is_an_error() {
             kind: RequestKind::Execute {
                 plan_id: "l".into(),
                 run_dir,
-                inputs: vec![InputRef { symbol: "u".into(), file: "u.npy".into(), sha256 }],
+                inputs: vec![InputRef {
+                    symbol: "u".into(),
+                    file: "u.npy".into(),
+                    sha256,
+                }],
                 sets: Default::default(),
                 tuples: Default::default(),
                 outputs: vec!["s".into()],

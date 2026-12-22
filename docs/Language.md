@@ -369,7 +369,7 @@ M003 5:8 undeclared symbol `q`
 ## 7. Construct → `MathEntities.xml` Mapping (T2.5)
 
 Every entity and field below exists in `entity/MathEntities.xml` (checked by the test
-`language_md_cites_only_existing_fields`). Section 8 says how each construct is filled in; the goldens
+`language_doc_cites_only_existing_fields`). Section 8 says how each construct is filled in; the goldens
 `test/math/*.expected.xml` are its worked examples.
 
 | `.math` Construct | Entity | Fields |
@@ -698,7 +698,8 @@ attributes, and comments, do not count).
     the observations.
   - **Missing values.** A value that is not a number is missing, and it is never passed over in silence: the result is
     not a number, and for a `histogram`, which could not place it, the run stops (`E014`). To leave it out, give it the
-    weight 0, which drops the observation whatever its value: `mean(x; weights = 𝟙(¬isnan(x)))`. `max`, `min`, `sort`,
+    weight 0, which drops the observation whatever its value and its place: `mean(x; weights = 𝟙(¬isnan(x)))`. A weight 0
+    that moves with an unknown stays, for its derivative. `max`, `min`, `sort`,
     `topk`, `argmax` and `argmin` take a value that is not a number as the largest, and `max` and `min` give it when
     there is one, as torch.
   - **Too few observations.** Where Σ wᵢ is 0, or not above the correction, there is no value: the result is not a
@@ -1525,7 +1526,10 @@ before, with or without members. The tuples are given
 - or fixed in the definition, `let E = {(P1, C1), (P1, C2)} ⊆ I × J`, when its sets have fixed members too (`M021`
   otherwise); a `where` cannot change them (`M022`).
 
-In the `inputs` names that are numbers can be given as numbers: `"V": [1, 2, 3]`, `"E": [[1, 2], [2, 3]]`.
+In the `inputs` names that are numbers can be given as numbers: `"V": [1, 2, 3]`, `"E": [[1, 2], [2, 3]]`. A
+member is the name as it is written, whatever its characters: `"001"`, `"01"` and `"1"` are three members, and a member
+given as a number is named as the number is written (`1`, `2.5`). A number past 2⁵³ is not exact, two members could
+become one, and it is `E006`. A list of names given to an array that is not a set is its numbers (`"x": ["1.5", "2"]`).
 
 A name that is not a member of its set is `M007` (`E005` at the run), a tuple given twice `M014` (`E006`), a tuple of
 another length `M032` (`E003`), a tuple set without tuples `M021` (`E002`). The order in which they are written is the
@@ -2071,7 +2075,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E003` | Data of a size other than the members of their set (also the `where`'s data when the `inputs` give other members) | `E003 c has 2 values but J has 3 members (standard, premium, deluxe)` |
 | `E004` | Data by member name whose names are not the members | `E004 c: deluxe is missing; premiun is not a member of J` |
 | `E005` | An element `x_{m}` at a member the run's set does not have | `E005 x_{premium}: premium is not a member of J (standard, deluxe)` |
-| `E006` | A member repeated in the `inputs` | `E006 J: standard repeated` |
+| `E006` | A member repeated in the `inputs`, or given as a number past 2⁵³, which is not exact | `E006 J: standard repeated` |
 | `E007` | The members given to a set with a block `∀` (8.7) that are not whole numbers that increase | `E007 L: the members of a block ∀ are whole numbers that increase, not 2, 1` |
 | `E010` | A role the operation's type needs is missing (table below), or the parameter it reads by `ParameterDef` (`PowExponent`) | `E010 Transformation MatrixAlgebra_C (TtMatrixProduct): the role TotRight… is missing` |
 | `E011` | An operand, or a link of the model's `MathModelData`, names a record that is not there | `E011 TransformationOperand MatrixAlgebra_C/1: the Matrix X does not exist` |
@@ -2094,7 +2098,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E028` | Connected models that wait for one another, with the path | `E028 cycle of models: a → b → a` |
 | `E029` | A connected model that ended without a complete answer, so that the models after it did not run | `E029 the model dispatch ended as Infeasible: the models that read it did not run` |
 | `E030` | A block `∀` (8.7) that would give more records than `max-unrolled-records` | `E030 the block ∀ ℓ ∈ L with 1000000 members gives 12000000 records, beyond max-unrolled-records (1000000)` |
-| `E031` | An input `{mathModelRunId, symbol}` (11.8) that does not fit: no such run, a run that did not end well or with a complete answer, not one of its results, a model changed after the run, another unit or type, other members of a set or another order | `E031 inputs.w ← run 100012, w: the member 1 of B was load and is speed: the members are to be the same, in the same order` |
+| `E031` | An input `{mathModelRunId, symbol}` (11.8) that does not fit: no such run, a run that did not end well or with a complete answer, not one of its results, a model changed after the run, another unit or type, other members of a set or another order, or members that the run or this model does not know | `E031 inputs.w ← run 100012, w: the member 1 of B was load and is speed: the members are to be the same, in the same order` |
 | `E032` | A training (8.14) whose loss is not finite, or does not depend on an unknown | `E032 the loss is not finite at step 12 of epoch 3: a smaller EngineLearningRate may help` |
 | `E033` | A weak form (8.15) that is not linear in its test functions, nor in its unknowns in time, has a term without a test function or an unknown without one; a mesh with a flat cell or a point that is not there; a part of the boundary with no side; a point outside the mesh | `E033 no side of the mesh is in the part Γ of the boundary: its condition holds on none` |
 | `E034` | Newton's method of a weak form that is not linear (8.15) did not reach `FemNewtonTolerance` within `FemNewtonSteps` steps, or met a value that is not finite | `E034 Newton's method did not converge in 50 steps: the last correction is 3.2e-2 of the field` |
@@ -2236,7 +2240,8 @@ services. `replace=true` without `persist=true` is an error (there is nothing to
 
 Every `MathModelRun` records in its `parameters` the `modelHash` of the records it ran (`"modelHash": "sha256:…"`, the
 digest of their canonical form, 11.5), so that a run made before a `replace`, or before a record was changed by hand,
-still says which model it ran. A run from `text` or `location` also records the hash of that text
+still says which model it ran. They are the records of that model alone, its closure (11.3), the same for a run from
+the text and from the database: another model of the same text does not change it. A run from `text` or `location` also records the hash of that text
 (`"sourceHash": "sha256:…"`).
 
 A text may define several models. `modelName` (with `text` or `location`) names the one to run, as written after
@@ -2358,7 +2363,8 @@ part of a closure, even when a field names them. Every record the translator wri
   - a field equal to its entity's literal default (`sequenceNum` 1, `axis1` 0, `axis2` 1, `axisOffset`,
     `extractionOffset`, `lowerBand`, `upperBand` 0, the indicators `N`), as if absent;
   - numbers, written once (`7`, `7.0`, `007` and `7.000` are `7`), as text, so that two different numbers never
-    read as one; the value of a field whose name ends in `Id` is a name and is never read as a number;
+    read as one, in the fields that the entities declare as numbers (`number-…`) and in no other: a name or a code
+    (`Enumeration.enumCode` `007`) stays as it is written;
   - the order of records and fields, which the IR already sorts.
 
 ### 11.6 Running a `Transformation` alone (`transformationId`)

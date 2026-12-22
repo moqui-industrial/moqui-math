@@ -418,10 +418,20 @@ fn a_field_of_the_plane_is_its_triangles() {
     assert_eq!(spec["title"]["subtitle"], "t = 2 s");
     // 2 everywhere up to rounding: the middle colour, from 1 to 3, not the rounding spread over the hue
     let all = cells(&points);
-    let (low, high) = all.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), c| (a.min(c.value), b.max(c.value)));
+    let (low, high) = all.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), c| {
+        (a.min(c.value), b.max(c.value))
+    });
     assert!(high - low <= 1e-12 * 2.0, "{low} {high}");
-    let domain: Vec<f64> = spec["encoding"]["fill"]["scale"]["domain"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
-    assert!((domain[0] - 1.0).abs() < 1e-12 && (domain[1] - 3.0).abs() < 1e-12, "{domain:?}");
+    let domain: Vec<f64> = spec["encoding"]["fill"]["scale"]["domain"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
+    assert!(
+        (domain[0] - 1.0).abs() < 1e-12 && (domain[1] - 3.0).abs() < 1e-12,
+        "{domain:?}"
+    );
     // one legend of the colours: fill and stroke alike, so that Vega-Lite merges them and keeps it
     assert!(spec["encoding"]["fill"].get("legend").is_none());
     assert_eq!(spec["encoding"]["stroke"], spec["encoding"]["fill"]);
@@ -438,7 +448,9 @@ fn layered(src: &str, engine: &str, list: &str, given: Given<'_>) -> Result<(Lay
     let seed = SeedVocabulary::load_from_component_dir(&component()).expect("seed vocabulary");
     let mut inputs = Inputs::default();
     for (n, data) in given {
-        inputs.tensors.insert(n.to_string(), TensorData::new(vec![data.len()], data.clone()).unwrap());
+        inputs
+            .tensors
+            .insert(n.to_string(), TensorData::new(vec![data.len()], data.clone()).unwrap());
     }
     let mut view = ModelView::new(&ir, None)?;
     view.bind_inputs(&inputs)?;
@@ -451,15 +463,30 @@ fn layered(src: &str, engine: &str, list: &str, given: Given<'_>) -> Result<(Lay
     };
     let budget = RunBudget::new(60, 1 << 30);
     let curves: Vec<Chart> = layers.charts.iter().filter(|c| c.is_function()).cloned().collect();
-    let mut out = CurvePlan { ir: ir.clone(), request: request(Vec::new()), charts: curves }.execute(&inputs, &budget)?;
+    let mut out = CurvePlan {
+        ir: ir.clone(),
+        request: request(Vec::new()),
+        charts: curves,
+    }
+    .execute(&inputs, &budget)?;
     if !layers.needs().is_empty() {
         let registry = ProviderRegistry::with_builtin_pure_rust();
-        let more = registry.get(engine).expect("engine").compile(&ir, &request(layers.needs()))?.execute(&inputs, &budget)?;
+        let more = registry
+            .get(engine)
+            .expect("engine")
+            .compile(&ir, &request(layers.needs()))?
+            .execute(&inputs, &budget)?;
         out.tensors.extend(more.tensors);
     }
     let series = layers.points(&out)?;
-    let unit = |id: &str| (id == "TF_s").then(|| "s".to_string()).or((id == "LEN_m").then(|| "m".to_string()));
-    let spec = layers.specification(&series, &unit, &|id| seed.parameter_def(id).and_then(|d| d.default_value.clone()));
+    let unit = |id: &str| {
+        (id == "TF_s")
+            .then(|| "s".to_string())
+            .or((id == "LEN_m").then(|| "m".to_string()))
+    };
+    let spec = layers.specification(&series, &unit, &|id| {
+        seed.parameter_def(id).and_then(|d| d.default_value.clone())
+    });
     let problems: Vec<String> = schema().iter_errors(&spec).map(|e| e.to_string()).collect();
     assert!(problems.is_empty(), "{list}: {problems:?}");
     keep(list, &spec);
@@ -488,19 +515,40 @@ fn several_symbols_are_the_series_of_one_chart() {
     assert_eq!(color["scale"]["range"][1], "#f47230");
     let values = spec["data"]["values"].as_array().unwrap();
     assert_eq!(values.len(), 402);
-    assert_eq!((values[0]["series"].as_str(), values[201]["series"].as_str()), (Some("g"), Some("f")));
+    assert_eq!(
+        (values[0]["series"].as_str(), values[201]["series"].as_str()),
+        (Some("g"), Some("f"))
+    );
     // the stored table: the number of the series, the abscissa, the value
     let t = layers_table(&series);
     assert_eq!(t.shape, vec![402, 3]);
-    assert_eq!((&t.data[300..303], &t.data[(201 + 100) * 3..][..3]), (&[1.0, 1.0, 2.0][..], &[2.0, 1.0, 1.0][..]));
+    assert_eq!(
+        (&t.data[300..303], &t.data[(201 + 100) * 3..][..3]),
+        (&[1.0, 1.0, 2.0][..], &[2.0, 1.0, 1.0][..])
+    );
 
     let src = "definition D \"Two vectors\" : LinearAlgebra, Analysis\n  let I = {a, b, c}\n  let u, v ∈ ℝ^I\n  w ≔ u + v\nmodel m ≔ D solved by Direct\n";
-    let (_, series, spec) =
-        layered(src, "MmsmReference", "u,w", &[("u", vec![1.0, 2.0, 3.0]), ("v", vec![10.0, 20.0, 30.0])]).unwrap();
-    assert_eq!(series, vec![vec![(1.0, 1.0), (2.0, 2.0), (3.0, 3.0)], vec![(1.0, 11.0), (2.0, 22.0), (3.0, 33.0)]]);
+    let (_, series, spec) = layered(
+        src,
+        "MmsmReference",
+        "u,w",
+        &[("u", vec![1.0, 2.0, 3.0]), ("v", vec![10.0, 20.0, 30.0])],
+    )
+    .unwrap();
+    assert_eq!(
+        series,
+        vec![
+            vec![(1.0, 1.0), (2.0, 2.0), (3.0, 3.0)],
+            vec![(1.0, 11.0), (2.0, 22.0), (3.0, 33.0)]
+        ]
+    );
     assert_eq!(spec["mark"]["type"], "point");
-    assert_eq!(spec["data"]["values"][4], serde_json::json!({ "series": "w", "x": "b", "y": 22.0 }));
-    assert_eq!(spec["encoding"]["x"]["sort"], Value::Null);    assert_eq!(spec["encoding"]["x"]["axis"]["labelAngle"], 0);
+    assert_eq!(
+        spec["data"]["values"][4],
+        serde_json::json!({ "series": "w", "x": "b", "y": 22.0 })
+    );
+    assert_eq!(spec["encoding"]["x"]["sort"], Value::Null);
+    assert_eq!(spec["encoding"]["x"]["axis"]["labelAngle"], 0);
 }
 
 /// What cannot share the axes of one chart says which two symbols do not agree.
@@ -508,7 +556,11 @@ fn several_symbols_are_the_series_of_one_chart() {
 fn what_cannot_share_a_chart_says_why() {
     let body = "  let x ∈ [0, 1] s,  y ∈ [0, 1],  z ∈ [0, 1] s\n  let I = {a, b},  J = {c, d}\n  let u ∈ ℝ^I,  w ∈ ℝ^J\n  f(x) ≔ x\n  g(y) ≔ y\n  h(z) ≔ z\n  F(x, z) ≔ x z";
     let src = format!("definition D \"charts\" : LinearAlgebra, Analysis\n{body}\nmodel m ≔ D solved by Direct\n");
-    let refused = |list: &str| layered(&src, "MmsmReference", list, &[]).expect_err("refused").to_string();
+    let refused = |list: &str| {
+        layered(&src, "MmsmReference", list, &[])
+            .expect_err("refused")
+            .to_string()
+    };
     assert!(refused("f, u").contains("`f` and `u` have no common abscissa"));
     assert!(refused("f, g").contains("`f` and `g` are not over one abscissa: `x` and `y` have different units"));
     assert!(refused("u, w").contains("`u` and `w` are over different sets"));
@@ -529,7 +581,9 @@ fn states_share_a_chart_when_their_values_share_a_unit() {
     assert!(series[0].iter().all(|(t, x)| (x - (1.0 - (-t).exp())).abs() < 1e-6));
     assert!(series[1].iter().all(|(t, y)| (y - (-t).exp()).abs() < 1e-6));
     assert_eq!(spec["encoding"]["y"]["title"], "x, y (m)");
-    let e = layered(src, "MmsmDiffsol", "x, v", &[]).expect_err("refused").to_string();
+    let e = layered(src, "MmsmDiffsol", "x, v", &[])
+        .expect_err("refused")
+        .to_string();
     assert!(e.contains("`x` and `v` have values of different units"), "{e}");
     assert!(e.contains("draw `chart:x` and `chart:v`"), "{e}");
 }

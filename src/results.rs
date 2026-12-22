@@ -103,7 +103,11 @@ impl Declared {
 
     /// The logical type is independent of the storage threshold.
     pub fn element_type(&self, value: &TensorData) -> &str {
-        let default = if value.imaginary.is_some() { "DtComplex128" } else { "DtFloat64" };
+        let default = if value.imaginary.is_some() {
+            "DtComplex128"
+        } else {
+            "DtFloat64"
+        };
         self.element.as_deref().unwrap_or(default)
     }
 
@@ -202,11 +206,20 @@ mod tests {
     fn a_complex_number_keeps_both_parts() {
         let t = TensorData::complex(vec![2], vec![1.0, 2.0], vec![0.0, -3.0]).unwrap();
         assert_eq!(Declared::default().element_type(&t), "DtComplex128");
-        let part = |i, n: &str| component(&TENSOR, "t", &t, i).into_iter().find(|(k, _)| *k == n).map(|(_, v)| v);
+        let part = |i, n: &str| {
+            component(&TENSOR, "t", &t, i)
+                .into_iter()
+                .find(|(k, _)| *k == n)
+                .map(|(_, v)| v)
+        };
         assert_eq!(part(1, "realValue"), Some(Value::F64(2.0)));
         assert_eq!(part(1, "imaginaryValue"), Some(Value::F64(-3.0)));
         assert_eq!(part(0, "imaginaryValue"), Some(Value::F64(0.0)));
-        assert!(component(&TENSOR, "t", &value(&[2]), 0).iter().all(|(k, _)| *k != "imaginaryValue"));
+        assert!(
+            component(&TENSOR, "t", &value(&[2]), 0)
+                .iter()
+                .all(|(k, _)| *k != "imaginaryValue")
+        );
     }
 
     #[test]

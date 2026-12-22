@@ -73,7 +73,8 @@ pub struct Law<T> {
 }
 
 fn value<T: Elem>(x: &T) -> Result<f64, Text> {
-    x.primal().ok_or_else(|| text!("a probability of expressions of the unknowns"))
+    x.primal()
+        .ok_or_else(|| text!("a probability of expressions of the unknowns"))
 }
 
 /// A number that this operation does not derive.
@@ -252,7 +253,10 @@ impl<T: Elem> Law<T> {
             Kind::Weibull => {
                 let r = x.div(b)?;
                 let power = if at == 0.0 { number(0.0) } else { r.pow(a)? };
-                a.div(b)?.apply(Func::Log)?.add(&times_log(&a.sub(&one)?, &r)?)?.sub(&power)?
+                a.div(b)?
+                    .apply(Func::Log)?
+                    .add(&times_log(&a.sub(&one)?, &r)?)?
+                    .sub(&power)?
             }
             Kind::Beta => times_log(&a.sub(&one)?, x)?
                 .add(&times_log(&b.sub(&one)?, &one.sub(x)?)?)?
@@ -261,7 +265,10 @@ impl<T: Elem> Law<T> {
                 let k = a.add(&one)?.mul(&half)?;
                 let spread = k.mul(&x.mul(x)?.div(a)?.apply(Func::Log1p)?)?;
                 // −ln(B(1/2, ν/2) √ν)
-                ln_beta(&half, &a.mul(&half)?)?.add(&a.apply(Func::Log)?.mul(&half)?)?.add(&spread)?.neg()
+                ln_beta(&half, &a.mul(&half)?)?
+                    .add(&a.apply(Func::Log)?.mul(&half)?)?
+                    .add(&spread)?
+                    .neg()
             }
             Kind::Fisher => {
                 let (p, q, r) = (a.mul(&half)?, b.mul(&half)?, a.div(b)?);
@@ -277,7 +284,9 @@ impl<T: Elem> Law<T> {
                     .add(&times_log(&number(at), b)?)?
                     .add(&times_log(&number(n - at), &one.sub(b)?)?)?
             }
-            Kind::Poisson => times_log(&number(at), a)?.sub(a)?.sub(&number(libm::lgamma(at + 1.0)))?,
+            Kind::Poisson => times_log(&number(at), a)?
+                .sub(a)?
+                .sub(&number(libm::lgamma(at + 1.0)))?,
         };
         if log { Ok(density) } else { density.apply(Func::Exp) }
     }
@@ -323,7 +332,10 @@ impl<T: Elem> Law<T> {
             return Ok(number(f64::NAN));
         }
         if !(0.0..=1.0).contains(&part) {
-            return Err(text!("the probability ${probability} is not from 0 to 1", probability = part));
+            return Err(text!(
+                "the probability ${probability} is not from 0 to 1",
+                probability = part
+            ));
         }
         let (a, b) = (&self.a, &self.b);
         // the t with P(X > x) = e^{−t}
@@ -334,8 +346,16 @@ impl<T: Elem> Law<T> {
         match self.kind {
             Kind::Normal | Kind::Lognormal => {
                 let z = normal_inverse(fixed(p)?, upper);
-                let x = if z.is_infinite() { number(z) } else { a.add(&b.mul(&number(z))?)? };
-                if self.kind == Kind::Normal { Ok(x) } else { x.apply(Func::Exp) }
+                let x = if z.is_infinite() {
+                    number(z)
+                } else {
+                    a.add(&b.mul(&number(z))?)?
+                };
+                if self.kind == Kind::Normal {
+                    Ok(x)
+                } else {
+                    x.apply(Func::Exp)
+                }
             }
             Kind::Uniform if upper => b.sub(&p.mul(&b.sub(a)?)?),
             Kind::Uniform => a.add(&p.mul(&b.sub(a)?)?),
@@ -362,7 +382,9 @@ fn tail(kind: Kind, x: f64, a: f64, b: f64, upper: bool) -> f64 {
             let r = a * x.max(0.0) / b;
             beta_tail(0.5 * a, 0.5 * b, 1.0 / (1.0 + 1.0 / r), 1.0 / (1.0 + r), upper)
         }
-        Kind::Binomial | Kind::Poisson | Kind::UniformInteger if k < if kind == Kind::UniformInteger { a } else { 0.0 } => {
+        Kind::Binomial | Kind::Poisson | Kind::UniformInteger
+            if k < if kind == Kind::UniformInteger { a } else { 0.0 } =>
+        {
             f64::from(u8::from(upper))
         }
         // X ≤ k: no success before the (n − k)-th failure
@@ -426,7 +448,11 @@ fn solve(kind: Kind, p: f64, a: f64, b: f64, upper: bool) -> f64 {
     let (mut low, mut high) = (0u64, if kind == Kind::Beta { 1.0f64 } else { f64::MAX }.to_bits());
     while high - low > 1 {
         let middle = low + (high - low) / 2;
-        if beyond(f64::from_bits(middle)) { high = middle } else { low = middle }
+        if beyond(f64::from_bits(middle)) {
+            high = middle
+        } else {
+            low = middle
+        }
     }
     let (x, y) = (f64::from_bits(low), f64::from_bits(high));
     let miss = |x: f64| (tail(kind, x, a, b, side) - p).abs();
@@ -484,7 +510,11 @@ impl Draws {
             Kind::Normal | Kind::Lognormal => {
                 let z: f64 = rand_distr::StandardNormal.sample(rng);
                 let x = a.add(&b.mul(&number(z))?)?;
-                if law.kind == Kind::Normal { x } else { x.apply(Func::Exp)? }
+                if law.kind == Kind::Normal {
+                    x
+                } else {
+                    x.apply(Func::Exp)?
+                }
             }
             Kind::Uniform => a.add(&b.sub(a)?.mul(&number(self.part()))?)?,
             Kind::UniformInteger => {
@@ -506,7 +536,9 @@ impl Draws {
                     Kind::Beta => rand_distr::Beta::new(a, b).map_err(|_| refused())?.sample(rng),
                     Kind::Student => rand_distr::StudentT::new(a).map_err(|_| refused())?.sample(rng),
                     Kind::Fisher => rand_distr::FisherF::new(a, b).map_err(|_| refused())?.sample(rng),
-                    Kind::Binomial => rand_distr::Binomial::new(a as u64, b).map_err(|_| refused())?.sample(rng) as f64,
+                    Kind::Binomial => rand_distr::Binomial::new(a as u64, b)
+                        .map_err(|_| refused())?
+                        .sample(rng) as f64,
                     _ => rand_distr::Poisson::new(a).map_err(|_| refused())?.sample(rng),
                 })
             }

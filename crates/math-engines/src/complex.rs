@@ -39,14 +39,21 @@ fn logarithm(z: Complex64) -> Complex64 {
     let (x, y) = (z.re.abs().max(z.im.abs()), z.re.abs().min(z.im.abs()));
     let r = x.hypot(y);
     // ln √(x² + y²) next to 1: from what the square is beyond 1
-    let re = if (0.5..2.0).contains(&r) { 0.5 * ((x - 1.0) * (x + 1.0) + y * y).ln_1p() } else { r.ln() };
+    let re = if (0.5..2.0).contains(&r) {
+        0.5 * ((x - 1.0) * (x + 1.0) + y * y).ln_1p()
+    } else {
+        r.ln()
+    };
     Complex64::new(re, z.arg())
 }
 
 fn hyperbolic_tangent(z: Complex64) -> Complex64 {
     if z.re.abs() > 20.0 {
         // cosh² is e^{2|x|}/4 here
-        return Complex64::new(1f64.copysign(z.re), 4.0 * z.im.sin() * z.im.cos() * (-2.0 * z.re.abs()).exp());
+        return Complex64::new(
+            1f64.copysign(z.re),
+            4.0 * z.im.sin() * z.im.cos() * (-2.0 * z.re.abs()).exp(),
+        );
     }
     // sinh x cosh x + i sin y cos y over sinh² x + cos² y
     let d = z.re.sinh().powi(2) + z.im.cos().powi(2);
@@ -127,7 +134,12 @@ impl Elem for Complex64 {
             Func::Imag => Self::constant(self.im),
             Func::Arg => Self::constant(self.arg()),
             Func::Conj => self.conj(),
-            _ => return Err(text!("the function ${name} of a complex number", name = format!("{f:?}"))),
+            _ => {
+                return Err(text!(
+                    "the function ${name} of a complex number",
+                    name = format!("{f:?}")
+                ));
+            }
         })
     }
 }
@@ -155,8 +167,11 @@ impl Types {
             .partition(|t| view.record("moqui.math.MatrixDecomposition", t).is_some());
         let roots = [decompositions, others, roots].concat();
         for id in view.topological(&roots)? {
-            let operands: Vec<(&str, bool)> =
-                view.operands(&id).iter().map(|o| (o.role.as_str(), types.operand(view, o))).collect();
+            let operands: Vec<(&str, bool)> = view
+                .operands(&id)
+                .iter()
+                .map(|o| (o.role.as_str(), types.operand(view, o)))
+                .collect();
             let attrs = view.transformation(&id);
             let field = |f: &str| attrs.and_then(|a| a.get(f)).filter(|v| !v.is_empty());
             let ty = field("transformationTypeEnumId").cloned().unwrap_or_default();
@@ -180,7 +195,10 @@ impl Types {
                 let real = field("resultParameterId")
                     .or_else(|| field("resultTensorId").filter(|t| !is_complex_type(view, t)));
                 if let Some(record) = real {
-                    return Err(refused(text!("the complex result has the real record ${record}", record)));
+                    return Err(refused(text!(
+                        "the complex result has the real record ${record}",
+                        record
+                    )));
                 }
                 if let Some(d) = view.record("moqui.math.MatrixDecomposition", &id) {
                     for field in ["leftMatrixId", "diagMatrixId", "rightMatrixId"] {
@@ -233,9 +251,16 @@ fn is_complex_type(view: &ModelView<'_>, tensor: &str) -> bool {
 
 /// A model with complex numbers on `engine`, which computes with real ones only: `E013` before it starts.
 pub fn refuse(view: &ModelView<'_>, engine: &str) -> Result<(), MathError> {
-    let given = view.symbols().find(|s| s.kind == SymbolKind::Array && view.is_complex(&s.entity, &s.record));
+    let given = view
+        .symbols()
+        .find(|s| s.kind == SymbolKind::Array && view.is_complex(&s.entity, &s.record));
     let types = Types::of(view)?;
-    let Some(record) = types.first().or(given.map(|s| &s.record)).or(view.complex_array()).cloned() else {
+    let Some(record) = types
+        .first()
+        .or(given.map(|s| &s.record))
+        .or(view.complex_array())
+        .cloned()
+    else {
         return Ok(());
     };
     Err(MathError::coded(
@@ -262,14 +287,21 @@ impl<'w, 'v, 'a> Walk<'w, 'v, 'a> {
     pub fn new(real: &'w mut Eval<'v, 'a, f64>, types: Types) -> Self {
         let mut complex: Eval<'v, 'a, Complex64> = Eval::new(real.view);
         (complex.stop, complex.linalg) = (real.stop.clone(), real.linalg);
-        complex.overrides = real.overrides.iter().map(|(k, v)| (k.clone(), lifted(v))).collect::<HashMap<_, _>>();
+        complex.overrides = real
+            .overrides
+            .iter()
+            .map(|(k, v)| (k.clone(), lifted(v)))
+            .collect::<HashMap<_, _>>();
         Self { real, complex, types }
     }
 
     /// The value of a symbol.
     pub fn symbol(&mut self, name: &str) -> Result<TensorData, MathError> {
         let view = self.real.view;
-        let Some(t) = view.symbol(name).filter(|s| s.kind == SymbolKind::Computed).and_then(|_| view.transformation_of(name))
+        let Some(t) = view
+            .symbol(name)
+            .filter(|s| s.kind == SymbolKind::Computed)
+            .and_then(|_| view.transformation_of(name))
         else {
             return crate::evaluate_symbol(view, self.real, name);
         };
@@ -339,5 +371,8 @@ fn parts(v: &Tens<Complex64>) -> TensorData {
 }
 
 fn lifted(v: &Tens<f64>) -> Tens<Complex64> {
-    Tens { shape: v.shape.clone(), data: v.data.iter().map(|x| Complex64::new(*x, 0.0)).collect() }
+    Tens {
+        shape: v.shape.clone(),
+        data: v.data.iter().map(|x| Complex64::new(*x, 0.0)).collect(),
+    }
 }

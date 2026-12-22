@@ -128,7 +128,13 @@ pub(crate) fn value(
         .into_iter()
         .flatten()
         .filter_map(|(k, v)| {
-            let names: Option<Vec<String>> = v.as_array()?.iter().map(|n| n.as_str().map(str::to_string)).collect();
+            // names as they were given, and numbers as ModelView::settle_inputs names them
+            let name = |n: &serde_json::Value| match n {
+                serde_json::Value::String(s) => Some(s.clone()),
+                serde_json::Value::Number(x) => x.as_f64().map(|x| x.to_string()),
+                _ => None,
+            };
+            let names: Option<Vec<String>> = v.as_array()?.iter().map(name).collect();
             Some((k.clone(), names?))
         })
         .collect();
@@ -163,22 +169,31 @@ type Members<'a> = (&'a ModelView<'a>, &'a HashMap<String, Vec<String>>, &'a str
 /// The first set of an axis whose members, or their order, are not the same at the run and now: a coefficient would
 /// go to another feature.
 fn other_members(then: Members<'_>, now: Members<'_>) -> Option<Text> {
-    let sets = |(view, given, symbol): Members<'_>| -> Vec<Option<(String, Vec<String>)>> {
+    // for each axis: none without a set, else the set and its members, none when they are not known
+    let sets = |(view, given, symbol): Members<'_>| -> Vec<Option<(String, Option<Vec<String>>)>> {
         let Some(s) = view.symbol(symbol).filter(|s| s.entity == "moqui.math.Tensor") else {
             return Vec::new();
         };
         let members = |set: String| {
             let name = view.set_name(&set);
-            let members = given.get(&name).cloned().or_else(|| view.set_members(&set))?;
-            Some((name, members))
+            let members = given.get(&name).cloned().or_else(|| view.set_members(&set));
+            (name, members)
         };
-        view.axis_sets(&s.record)
-            .into_iter()
-            .map(|a| a.and_then(members))
-            .collect()
+        view.axis_sets(&s.record).into_iter().map(|a| a.map(members)).collect()
     };
     sets(then).into_iter().zip(sets(now)).find_map(|(then, now)| {
-        let ((_, then), (set, now)) = (then?, now?);
+        // an axis with a set on one side only, or whose members one side does not know, is not the same axis
+        let (then, set, now) = match (then, now) {
+            (None, None) => return None,
+            (Some((_, Some(then))), Some((set, Some(now)))) => (then, set, now),
+            (then, now) => {
+                let set = then.or(now).map(|(s, _)| s).unwrap_or_default();
+                return Some(text!(
+                    "the members of ${set} are not known at the run and now: they are to be the same",
+                    set
+                ));
+            }
+        };
         let at = (0..then.len().max(now.len())).find(|i| then.get(*i) != now.get(*i))?;
         let name = |m: &[String]| m.get(at).cloned().unwrap_or_else(|| "—".into());
         Some(text!(
@@ -227,7 +242,14 @@ fn read(
     {
         let location = text_of(&file, "contentLocation").unwrap_or_default();
         let path = crate::path_guard::resolve_under_root(&conf.run_root, location)?;
-        let bytes = std::fs::read(&path).map_err(|e| LibError::new(format!("{location}: {e}")))?;
+        let bytes = crate::contents::read_at_most(&path, conf.max_tensor_bytes)
+            .map_err(|e| LibError::new(format!("{location}: {e}")))?
+            .map_err(|size| {
+                LibError::new(format!(
+                    "{location}: {size} bytes beyond max-tensor-bytes ({})",
+                    conf.max_tensor_bytes
+                ))
+            })?;
         if text_of(&file, "arrayChecksum") != Some(&format!("sha256:{}", sha256_hex(&bytes))) {
             return Ok(None);
         }

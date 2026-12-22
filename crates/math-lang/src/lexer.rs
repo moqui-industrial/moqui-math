@@ -851,7 +851,14 @@ impl<'a> Lexer<'a> {
             if matches!(c, '→' | '—') {
                 self.advance();
                 if !label.is_empty() {
-                    self.emit(if c == '→' { TokenKind::Arrow(label) } else { TokenKind::Link(label) }, sp);
+                    self.emit(
+                        if c == '→' {
+                            TokenKind::Arrow(label)
+                        } else {
+                            TokenKind::Link(label)
+                        },
+                        sp,
+                    );
                     return true;
                 }
                 break;
@@ -1021,7 +1028,11 @@ impl<'a> Lexer<'a> {
 
     /// At the `_` of `integral_0^1`: a limit and `^`. Elsewhere `integral_total` is a name.
     fn limit_follows(&self) -> bool {
-        let end = (1..).find(|n| !self.peek_n(*n).is_some_and(|c| is_ident_continue_char(c) || c.is_ascii_digit() || c == '.'));
+        let end = (1..).find(|n| {
+            !self
+                .peek_n(*n)
+                .is_some_and(|c| is_ident_continue_char(c) || c.is_ascii_digit() || c == '.')
+        });
         end.is_some_and(|n| n > 1 && self.peek_n(n) == Some('^'))
     }
 
@@ -1156,12 +1167,16 @@ fn editor_symbol(command: &str) -> Option<&'static str> {
 fn editor_symbols() -> impl Iterator<Item = (&'static str, &'static str)> {
     EDITOR_SYMBOLS.lines().filter_map(|l| {
         let (command, symbol) = l.trim().trim_end_matches(',').split_once(": ")?;
-        Some((command.trim_matches('"').strip_prefix("\\\\")?, symbol.trim_matches('"')))
+        Some((
+            command.trim_matches('"').strip_prefix("\\\\")?,
+            symbol.trim_matches('"'),
+        ))
     })
 }
 
 fn is_ident_start_char(c: char) -> bool {
-    c != 'ᴴ' && c != 'ᵀ' && superscript_letter(c).is_none() && is_xid_start(c) || matches!(c, 'ℝ' | 'ℤ' | 'ℕ' | '𝔹' | 'ℂ' | '𝒢' | '𝒯' | '𝓜' | 'ℓ' | 'ẋ' | 'ẍ' | '𝟙')
+    c != 'ᴴ' && c != 'ᵀ' && superscript_letter(c).is_none() && is_xid_start(c)
+        || matches!(c, 'ℝ' | 'ℤ' | 'ℕ' | '𝔹' | 'ℂ' | '𝒢' | '𝒯' | '𝓜' | 'ℓ' | 'ẋ' | 'ẍ' | '𝟙')
 }
 
 fn is_ident_continue_char(c: char) -> bool {
@@ -1234,7 +1249,13 @@ mod tests {
         assert_eq!(messages("x ≔ \\alpha\n"), [hint("1:5", "alpha", "α")]);
         assert_eq!(messages("x\\^2\n"), [hint("1:2", "^2", "²")]);
         // the solution of a system, also of names that are commands
-        for solve in ["x ≔ A \\ B\n", "x ≔ A \\B\n", "x ≔ A \\beta\n", "x ≔ A' \\b\n", "x ≔ A \\ in\n"] {
+        for solve in [
+            "x ≔ A \\ B\n",
+            "x ≔ A \\B\n",
+            "x ≔ A \\beta\n",
+            "x ≔ A' \\b\n",
+            "x ≔ A \\ in\n",
+        ] {
             assert!(messages(solve).is_empty(), "{solve}");
         }
     }
@@ -1242,7 +1263,12 @@ mod tests {
     #[test]
     fn integral_is_the_operator_before_its_limits_only() {
         let first = |src: &str| lex(src, "test.math").0[0].kind.clone();
-        for operator in ["integral_0^1 x dx", "integral_a^b x dx", "integral_{a + 1}^b x dx", "integral_0.5^1 x dx"] {
+        for operator in [
+            "integral_0^1 x dx",
+            "integral_a^b x dx",
+            "integral_{a + 1}^b x dx",
+            "integral_0.5^1 x dx",
+        ] {
             assert_eq!(first(operator), TokenKind::Integral, "{operator}");
         }
         assert_eq!(first("integral_total + 1"), TokenKind::Ident("integral_total".into()));

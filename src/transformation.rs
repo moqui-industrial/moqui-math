@@ -5,8 +5,8 @@ use crate::conf::MathConf;
 use crate::l10n::fail;
 use crate::results::{component, kind_of};
 use crate::services::{
-    Stopped, choose_engine, component_dir, execute_with_timeout, placed, read_inputs,
-    require_permission, tensor_value, writing,
+    Stopped, choose_engine, component_dir, execute_with_timeout, placed, read_inputs, require_permission, tensor_value,
+    writing,
 };
 use math_engines::model::ModelView;
 use math_engines::tensor::TensorData;
@@ -73,6 +73,7 @@ pub fn run_transformation(
         )));
     }
     let mut inputs = read_inputs(ec, parameters, &conf)?;
+    view.settle_inputs(&mut inputs).map_err(failed)?;
     for learned in crate::learned::named(parameters) {
         let value = crate::learned::value(ec, &conf, &view, &inputs, &learned)?;
         inputs.tensors.insert(learned.input, value);
@@ -111,16 +112,18 @@ pub fn run_transformation(
     }
     if persist {
         let _authz = ec.disable_authz();
-        facade
-            .default_transactions()?
-            .run(TransactionAttribute::UseOrBegin, Some(Duration::from_secs(conf.transformation_write_seconds)), || {
+        facade.default_transactions()?.run(
+            TransactionAttribute::UseOrBegin,
+            Some(Duration::from_secs(conf.transformation_write_seconds)),
+            || {
                 for (c, value) in &values {
                     if let Some((entity, record)) = &c.record {
                         write_result(&facade, &view, entity, record, value, conf.inline_result_bytes)?;
                     }
                 }
                 Ok::<(), LibError>(())
-            })?;
+            },
+        )?;
     }
 
     let results: ValueMap = values
@@ -146,7 +149,12 @@ fn write_result(
     let refused = |problem| {
         fail(text!("the result cannot be written in ${entity} ${id}: ${problem}", entity, id, problem = @problem))
     };
-    if value.data.iter().chain(value.imaginary.iter().flatten()).any(|x| !x.is_finite()) {
+    if value
+        .data
+        .iter()
+        .chain(value.imaginary.iter().flatten())
+        .any(|x| !x.is_finite())
+    {
         return Err(refused(text!("it has values that are not finite")));
     }
     if entity == "moqui.math.Parameter" {
@@ -157,7 +165,9 @@ fn write_result(
             )));
         };
         if value.imaginary.is_some() {
-            return Err(refused(text!("it is a complex number, and a Parameter holds a real one")));
+            return Err(refused(text!(
+                "it is a complex number, and a Parameter holds a real one"
+            )));
         }
         let mut row = facade.make_value(entity)?;
         row.set("parameterId", Value::string(id));

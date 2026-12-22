@@ -12,9 +12,7 @@ const EXPR: &str = include_str!("fixtures/transformation_alone.xml");
 
 fn alone(xml: &str, id: &str) -> Alone {
     let all = MathIr::from_seed_xml(xml).unwrap();
-    let ir = transformation_closure(id, &all)
-        .unwrap()
-        .expect("the transformation");
+    let ir = transformation_closure(id, &all).unwrap().expect("the transformation");
     Alone::new(ir, id).unwrap()
 }
 
@@ -112,9 +110,5 @@ fn a_symbol_of_two_records_cannot_be_given() {
 #[test]
 fn an_unknown_transformation_has_no_closure() {
     let all = MathIr::from_seed_xml(EXPR).unwrap();
-    assert!(
-        transformation_closure("999", &all)
-            .unwrap()
-            .is_none()
-    );
+    assert!(transformation_closure("999", &all).unwrap().is_none());
 }

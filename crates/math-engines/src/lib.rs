@@ -1,6 +1,20 @@
 //! Pure-Rust execution providers and registry (`MmsmReference`, `MmsmFaer`,
 //! `MmsmClarabel`, `MmsmArgmin`, `MmsmPumpkin`, `MmsmDiffsol`, `MmsmFem`).
 
+// `!(a > b)` refuses a NaN with the values out of range, which `a <= b` would let through; the other lints are of
+// taste, as the numbers of arguments and the size of the errors; the constants are as their sources publish them.
+#![allow(
+    clippy::neg_cmp_op_on_partial_ord,
+    clippy::type_complexity,
+    clippy::too_many_arguments,
+    clippy::large_enum_variant,
+    clippy::result_large_err,
+    clippy::needless_range_loop,
+    clippy::excessive_precision,
+    clippy::chunks_exact_to_as_chunks,
+    clippy::manual_checked_ops
+)]
+
 pub use math_text::{Text, text};
 
 #[cfg(feature = "argmin")]

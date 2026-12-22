@@ -11,10 +11,10 @@
 //! model's data files (T7.3, docs/Worker.md): a run of a plan the process holds sends only `Execute`.
 
 use crate::conf::MathConf;
-use math_text::{Text, text};
 use math_engines::tensor::{TensorData, read_npy, write_npy};
 use math_engines::{Inputs, Outputs};
 use math_ir::MathIr;
+use math_text::{Text, text};
 use math_worker_proto::{InputRef, OutputRef, PROTOCOL, Request, RequestKind, Response, ResponseKind};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -116,8 +116,13 @@ fn model_of(plan_id: &str) -> &str {
 impl Client {
     /// Starts the worker with an empty environment in `run_root` and checks its `Hello`.
     fn spawn(conf: &SupervisorConf) -> Result<Self, WorkerFailure> {
-        std::fs::create_dir_all(&conf.run_root)
-            .map_err(|e| WorkerFailure::Unavailable(text!("run-root ${path}: ${problem}", path = conf.run_root.display(), problem = e)))?;
+        std::fs::create_dir_all(&conf.run_root).map_err(|e| {
+            WorkerFailure::Unavailable(text!(
+                "run-root ${path}: ${problem}",
+                path = conf.run_root.display(),
+                problem = e
+            ))
+        })?;
         let mut child = Command::new(&conf.worker_path)
             .arg(format!("--max-memory-mb={}", conf.max_memory_mb))
             .current_dir(&conf.run_root)
@@ -126,7 +131,13 @@ impl Client {
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
-            .map_err(|e| WorkerFailure::Unavailable(text!("start of ${path}: ${problem}", path = conf.worker_path.display(), problem = e)))?;
+            .map_err(|e| {
+                WorkerFailure::Unavailable(text!(
+                    "start of ${path}: ${problem}",
+                    path = conf.worker_path.display(),
+                    problem = e
+                ))
+            })?;
         let stdin = child.stdin.take().expect("piped stdin");
         let stdout = child.stdout.take().expect("piped stdout");
         let (tx, lines) = channel();
@@ -179,10 +190,16 @@ impl Client {
             Ok(ResponseKind::Error { code, message, .. }) => {
                 refuse(client, text!("Hello refused (${code}): ${message}", code, message))
             }
-            Ok(other) => refuse(client, text!("unexpected answer to Hello: ${answer}", answer = format!("{other:?}"))),
+            Ok(other) => refuse(
+                client,
+                text!("unexpected answer to Hello: ${answer}", answer = format!("{other:?}")),
+            ),
             Err(e) => {
                 client.kill();
-                Err(WorkerFailure::Unavailable(text!("Hello without an answer: ${problem}", problem = e)))
+                Err(WorkerFailure::Unavailable(text!(
+                    "Hello without an answer: ${problem}",
+                    problem = e
+                )))
             }
         }
     }
@@ -200,8 +217,13 @@ impl Client {
             let left = deadline.saturating_duration_since(Instant::now());
             match self.lines.recv_timeout(left) {
                 Ok(line) => {
-                    let resp: Response = serde_json::from_str(&line)
-                        .map_err(|e| WorkerFailure::Crashed(text!("an answer that cannot be read `${line}`: ${problem}", line, problem = e)))?;
+                    let resp: Response = serde_json::from_str(&line).map_err(|e| {
+                        WorkerFailure::Crashed(text!(
+                            "an answer that cannot be read `${line}`: ${problem}",
+                            line,
+                            problem = e
+                        ))
+                    })?;
                     if resp.id == id || resp.id == 0 {
                         self.last_used = Instant::now();
                         return Ok(resp.kind);
@@ -231,7 +253,12 @@ impl Client {
     /// Releases a plan the process holds.
     fn release(&mut self, plan_id: &str) {
         self.resident.retain(|p| p != plan_id);
-        let _ = self.request(RequestKind::Release { plan_id: plan_id.to_string() }, self.close_timeout);
+        let _ = self.request(
+            RequestKind::Release {
+                plan_id: plan_id.to_string(),
+            },
+            self.close_timeout,
+        );
     }
 
     fn shutdown(mut self) {
@@ -252,7 +279,8 @@ fn backoff(failures: u32, base: Duration, cap: Duration) -> Duration {
     if failures == 0 {
         return Duration::ZERO;
     }
-    base.saturating_mul(1u32.checked_shl(failures - 1).unwrap_or(u32::MAX)).min(cap)
+    base.saturating_mul(1u32.checked_shl(failures - 1).unwrap_or(u32::MAX))
+        .min(cap)
 }
 
 impl Slot {
@@ -432,7 +460,11 @@ impl Supervisor {
             job.inputs
         } else {
             resolved = math_engines::model::ModelView::resolved_inputs(job.ir, job.model_id.as_deref(), job.inputs)
-                .map_err(|e| WorkerFailure::Data { code: e.code, message: e.text, record: e.record })?;
+                .map_err(|e| WorkerFailure::Data {
+                    code: e.code,
+                    message: e.text,
+                    record: e.record,
+                })?;
             &resolved
         };
         let refs = write_tensors(job.run_dir, &inputs.tensors, "in")?;
@@ -452,8 +484,12 @@ impl Supervisor {
                 let weights = write_tensors(job.run_dir, &(job.weights)()?, "w")?;
                 let contents = write_contents(job.run_dir, job.contents)?;
                 // the model's older keys, then the plan used least recently past the limit
-                let stale: Vec<String> =
-                    client.resident.iter().filter(|p| model_of(p) == model_of(&job.plan_id)).cloned().collect();
+                let stale: Vec<String> = client
+                    .resident
+                    .iter()
+                    .filter(|p| model_of(p) == model_of(&job.plan_id))
+                    .cloned()
+                    .collect();
                 for p in stale {
                     client.release(&p);
                 }
@@ -486,7 +522,13 @@ impl Supervisor {
             refused(client.request(execute, left())?)
         })();
         match result {
-            Ok(Answer { outputs, outcome, messages, measures, curve }) => {
+            Ok(Answer {
+                outputs,
+                outcome,
+                messages,
+                measures,
+                curve,
+            }) => {
                 slot.failures = 0;
                 slot.retry_at = None;
                 drop(slot);
@@ -526,7 +568,13 @@ fn refused(kind: ResponseKind) -> Result<Answer, WorkerFailure> {
             messages,
             measures,
             curve,
-        } => Ok(Answer { outputs, outcome, messages, measures, curve }),
+        } => Ok(Answer {
+            outputs,
+            outcome,
+            messages,
+            measures,
+            curve,
+        }),
         ResponseKind::Error {
             code,
             message,
@@ -536,7 +584,10 @@ fn refused(kind: ResponseKind) -> Result<Answer, WorkerFailure> {
             message,
             transformation_id,
         }),
-        other => Err(WorkerFailure::Crashed(text!("unexpected answer: ${answer}", answer = format!("{other:?}")))),
+        other => Err(WorkerFailure::Crashed(text!(
+            "unexpected answer: ${answer}",
+            answer = format!("{other:?}")
+        ))),
     }
 }
 
@@ -550,8 +601,13 @@ fn write_tensors(
     tensors: &std::collections::HashMap<String, TensorData>,
     prefix: &str,
 ) -> Result<Vec<InputRef>, WorkerFailure> {
-    std::fs::create_dir_all(run_dir)
-        .map_err(|e| WorkerFailure::Unavailable(text!("run directory ${path}: ${problem}", path = run_dir.display(), problem = e)))?;
+    std::fs::create_dir_all(run_dir).map_err(|e| {
+        WorkerFailure::Unavailable(text!(
+            "run directory ${path}: ${problem}",
+            path = run_dir.display(),
+            problem = e
+        ))
+    })?;
     let mut names: Vec<&String> = tensors.keys().collect();
     names.sort();
     let mut refs = Vec::new();
@@ -576,7 +632,11 @@ fn write_contents(run_dir: &Path, contents: &[crate::contents::Graph]) -> Result
         let file = format!("c_{n}.onnx");
         std::fs::write(run_dir.join(&file), &g.bytes)
             .map_err(|e| WorkerFailure::Unavailable(text!("content ${name}: ${problem}", name = &g.id, problem = e)))?;
-        refs.push(InputRef { symbol: g.id.clone(), file, sha256: g.sha256.clone() });
+        refs.push(InputRef {
+            symbol: g.id.clone(),
+            file,
+            sha256: g.sha256.clone(),
+        });
     }
     Ok(refs)
 }
@@ -585,13 +645,20 @@ fn write_contents(run_dir: &Path, contents: &[crate::contents::Graph]) -> Result
 fn under(run_dir: &Path, file: &str) -> Result<PathBuf, WorkerFailure> {
     let rel = Path::new(file);
     if rel.is_absolute() || rel.components().any(|c| matches!(c, Component::ParentDir)) {
-        return Err(WorkerFailure::BadOutput(text!("`${file}` is not a path inside the run directory", file)));
+        return Err(WorkerFailure::BadOutput(text!(
+            "`${file}` is not a path inside the run directory",
+            file
+        )));
     }
-    let root =
-        std::fs::canonicalize(run_dir).map_err(|e| WorkerFailure::BadOutput(text!("run directory: ${problem}", problem = e)))?;
-    let path = std::fs::canonicalize(root.join(rel)).map_err(|e| WorkerFailure::BadOutput(text!("`${file}`: ${problem}", file, problem = e)))?;
+    let root = std::fs::canonicalize(run_dir)
+        .map_err(|e| WorkerFailure::BadOutput(text!("run directory: ${problem}", problem = e)))?;
+    let path = std::fs::canonicalize(root.join(rel))
+        .map_err(|e| WorkerFailure::BadOutput(text!("`${file}`: ${problem}", file, problem = e)))?;
     if !path.starts_with(&root) {
-        return Err(WorkerFailure::BadOutput(text!("`${file}` leaves the run directory", file)));
+        return Err(WorkerFailure::BadOutput(text!(
+            "`${file}` leaves the run directory",
+            file
+        )));
     }
     Ok(path)
 }
@@ -615,8 +682,8 @@ fn read_outputs(run_dir: &Path, refs: &[OutputRef]) -> Result<Outputs, WorkerFai
                 declared = r.sha256
             )));
         }
-        let t: TensorData =
-            read_npy(&bytes).map_err(|e| WorkerFailure::BadOutput(text!("`${file}`: ${problem}", file = r.file, problem = e)))?;
+        let t: TensorData = read_npy(&bytes)
+            .map_err(|e| WorkerFailure::BadOutput(text!("`${file}`: ${problem}", file = r.file, problem = e)))?;
         if t.shape != r.shape {
             return Err(WorkerFailure::BadOutput(text!(
                 "`${symbol}` has shape ${shape}, the worker declared ${declared}",
@@ -641,7 +708,10 @@ pub fn require_worker_path(conf: &MathConf) -> Result<PathBuf, Text> {
     }
     let p = PathBuf::from(conf.worker_path.trim());
     if !p.exists() {
-        return Err(text!("worker not installed (${path} does not exist)", path = p.display()));
+        return Err(text!(
+            "worker not installed (${path} does not exist)",
+            path = p.display()
+        ));
     }
     Ok(p)
 }
@@ -713,7 +783,9 @@ mod tests {
 
     #[test]
     fn backoff_doubles_up_to_a_minute() {
-        let s: Vec<u64> = (0..9).map(|f| backoff(f, Duration::from_secs(1), Duration::from_secs(60)).as_secs()).collect();
+        let s: Vec<u64> = (0..9)
+            .map(|f| backoff(f, Duration::from_secs(1), Duration::from_secs(60)).as_secs())
+            .collect();
         assert_eq!(s, vec![0, 1, 2, 4, 8, 16, 32, 60, 60]);
     }
 }

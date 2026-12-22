@@ -202,7 +202,11 @@ pub fn from_torch(t: &Tensor) -> Result<TensorData, TchError> {
     let n = t.numel();
     let mut data = vec![0.0; n];
     t.f_copy_data(&mut data, n)?;
-    Ok(TensorData { shape, data, imaginary: None })
+    Ok(TensorData {
+        shape,
+        data,
+        imaginary: None,
+    })
 }
 
 /// The 0-based positions, as LibTorch takes them, of a tensor of indices that holds them 1-based: each a whole number
@@ -383,7 +387,10 @@ impl<'v, 'a> TorchEval<'v, 'a> {
         if let Some(v) = self.cache.get(id) {
             return Ok(v.shallow_clone());
         }
-        for t in self.view.evaluation_order(&[id.to_string()], &|t| self.cache.contains_key(t))? {
+        for t in self
+            .view
+            .evaluation_order(&[id.to_string()], &|t| self.cache.contains_key(t))?
+        {
             if !self.cache.contains_key(&t) {
                 let v = self.node(&t).map_err(|e| e.or_at(&t))?;
                 self.cache.insert(t, v);
@@ -490,7 +497,8 @@ impl<'v, 'a> TorchEval<'v, 'a> {
         }
         let mut values = HashMap::new();
         for (v, a) in variables.into_iter().zip(arguments) {
-            let (Operand::Parameter(r) | Operand::Vector(r) | Operand::Matrix(r) | Operand::Tensor(r)) = &v.operand else {
+            let (Operand::Parameter(r) | Operand::Vector(r) | Operand::Matrix(r) | Operand::Tensor(r)) = &v.operand
+            else {
                 return Err(MathError::at(
                     msg(format!("Transformation {id}: a variable is the record of a symbol")),
                     id,
@@ -501,7 +509,11 @@ impl<'v, 'a> TorchEval<'v, 'a> {
         // the rule is computed apart: what it gives depends on these values; the arguments of a function around this
         // one still hold for the symbols that are not its variables
         let cache = std::mem::take(&mut self.cache);
-        let around = self.arguments.iter().map(|(r, v)| (r.clone(), v.shallow_clone())).collect();
+        let around = self
+            .arguments
+            .iter()
+            .map(|(r, v)| (r.clone(), v.shallow_clone()))
+            .collect();
         self.arguments.extend(values);
         let value = self.operand(function);
         (self.cache, self.arguments) = (cache, around);
@@ -1592,7 +1604,9 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                     };
                     let t = match smoothing == 0.0 {
                         true => t,
-                        false => t.f_mul_scalar(1.0 - smoothing)?.f_add_scalar(smoothing / count as f64)?,
+                        false => t
+                            .f_mul_scalar(1.0 - smoothing)?
+                            .f_add_scalar(smoothing / count as f64)?,
                     };
                     let mut each = t.f_mul(&logs)?;
                     // the mean over positions counts each with the weight of its class
@@ -1861,7 +1875,14 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                         return Err(failed(format!("SDPA: a mask of shape {sm:?} for Q of shape {sq:?}")));
                     }
                 }
-                attention(&q, &k, &v, by_role.get("TotMaskTensor"), self.param(ops, "AttentionScale")?).map_err(lt)
+                attention(
+                    &q,
+                    &k,
+                    &v,
+                    by_role.get("TotMaskTensor"),
+                    self.param(ops, "AttentionScale")?,
+                )
+                .map_err(lt)
             }
             "TtMultiHeadAttention" => {
                 let biases: Vec<Tensor> = ["TotQueryBias", "TotKeyBias", "TotValueBias", "TotOutputBias"]
@@ -2071,7 +2092,9 @@ mod tests {
     }
 
     fn torch(ir: &MathIr, given: &Inputs) -> BTreeMap<String, TensorData> {
-        run(ir, None, &defaults(), &Default::default(), given, &[]).map(|r| r.tensors).unwrap_or_else(|e| panic!("LibTorch: {}", e.message))
+        run(ir, None, &defaults(), &Default::default(), given, &[])
+            .map(|r| r.tensors)
+            .unwrap_or_else(|e| panic!("LibTorch: {}", e.message))
     }
 
     fn largest_difference(got: &TensorData, expected: &TensorData) -> f64 {
@@ -2107,7 +2130,9 @@ mod tests {
         let ir32 = with_tensors(ir, "dataTypeEnumId", "DtFloat32");
         assert_eq!(run_kind(&ir32).unwrap(), Kind::Float);
         let expected = reference(&ir32, &given);
-        let got = run(&ir32, None, &defaults(), &Default::default(), &given, &[]).unwrap().tensors;
+        let got = run(&ir32, None, &defaults(), &Default::default(), &given, &[])
+            .unwrap()
+            .tensors;
         let mut rounded = false;
         for (name, e) in &expected {
             let worst = largest_difference(&got[name], e);
@@ -2192,7 +2217,8 @@ mod tests {
 model ops ≔ TensorOps solved by Direct
 ";
 
-    const LOSS_OPS: &str = "definition LossOps \"The losses, each with its reductions and targets\" : DeepLearningModel, Inference
+    const LOSS_OPS: &str =
+        "definition LossOps \"The losses, each with its reductions and targets\" : DeepLearningModel, Inference
 
   let a, b ∈ ℝ^{3×2},  z ∈ ℝ^{4×3},  q ∈ ℝ^{4×3},  k ∈ ℝ^4,  w ∈ ℝ^3
   let T ∈ ℝ^{2×3×2},  m ∈ ℝ^{2×2},  s ∈ ℝ
@@ -2493,7 +2519,8 @@ model reductions ≔ ReductionOps solved by Direct
 model heads ≔ HeadOps solved by Direct
 ";
 
-    const FUNCTION_OPS: &str = "definition FunctionOps \"Functions at a point, of functions, along a vector\" : DeepLearningModel, Inference
+    const FUNCTION_OPS: &str =
+        "definition FunctionOps \"Functions at a point, of functions, along a vector\" : DeepLearningModel, Inference
 
   let x, z ∈ ℝ,  u ∈ ℝ^{3},  v, r ∈ ℝ^{3},  M ∈ ℝ^{3×3}
 
@@ -2537,10 +2564,7 @@ model functions ≔ FunctionOps solved by Direct
         seen.extend(encodings_and_block());
         seen.extend(parity(
             FUNCTION_OPS,
-            &inputs(vec![
-                ("M", values(&[3, 3], 14, false)),
-                ("u", values(&[3], 15, false)),
-            ]),
+            &inputs(vec![("M", values(&[3, 3], 14, false)), ("u", values(&[3], 15, false))]),
         ));
         seen.extend(embedding_by_hand());
         seen.extend(parity(

@@ -39,17 +39,26 @@ fn id_field(kind: &str) -> String {
 }
 
 fn symbol_field(kind: &str) -> &'static str {
-    if kind == "Parameter" { "parameterAlias" } else { "symbol" }
+    if kind == "Parameter" {
+        "parameterAlias"
+    } else {
+        "symbol"
+    }
 }
 
 fn superscript(n: i64) -> String {
-    let digit = |c: char| c.to_digit(10).map_or(c, |d| ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'][d as usize]);
+    let digit = |c: char| {
+        c.to_digit(10)
+            .map_or(c, |d| ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'][d as usize])
+    };
     n.to_string().chars().map(digit).collect()
 }
 
 /// The symbol at member `v`: `h⁽ˡ⁺¹⁾` at 2 is `h⁽³⁾`.
 fn at(symbol: &str, v: i64) -> String {
-    symbol.replace(NEXT, &format!("⁽{}⁾", superscript(v + 1))).replace(EACH, &format!("⁽{}⁾", superscript(v)))
+    symbol
+        .replace(NEXT, &format!("⁽{}⁾", superscript(v + 1)))
+        .replace(EACH, &format!("⁽{}⁾", superscript(v)))
 }
 
 /// What is repeated over one set.
@@ -71,15 +80,26 @@ pub fn unroll(
     limit: usize,
 ) -> Result<Option<Unrolled>, MathError> {
     let repeats = |a: &Attrs| a.contains_key("indexEnumTypeId") && a.len() > 1;
-    if !ir.entities.get("moqui.math.MathModelData").is_some_and(|m| m.values().any(repeats)) {
+    if !ir
+        .entities
+        .get("moqui.math.MathModelData")
+        .is_some_and(|m| m.values().any(repeats))
+    {
         return Ok(None);
     }
     let mut view = ModelView::new(ir, model_id)?;
     let mut sets: BTreeMap<String, Repeated> = BTreeMap::new();
     for row in view.model_data() {
-        let Some(set) = row.get("indexEnumTypeId") else { continue };
+        let Some(set) = row.get("indexEnumTypeId") else {
+            continue;
+        };
         if let Some(t) = row.get("transformationId") {
-            if view.transformation(t).and_then(|a| a.get("transformationTypeEnumId")).map(String::as_str) == Some("TtForAll") {
+            if view
+                .transformation(t)
+                .and_then(|a| a.get("transformationTypeEnumId"))
+                .map(String::as_str)
+                == Some("TtForAll")
+            {
                 sets.entry(set.clone()).or_default().blocks.insert(t.clone());
             }
         } else if let Some((kind, id)) = OBJECTS.iter().find_map(|k| Some((*k, row.get(&id_field(k))?))) {
@@ -93,12 +113,21 @@ pub fn unroll(
     let is_set = |n: &String| view.symbol(n).is_some_and(|s| s.kind == SymbolKind::Set);
     let given = Inputs {
         sets: inputs.sets.clone(),
-        tensors: inputs.tensors.iter().filter(|(n, _)| is_set(n)).map(|(n, t)| (n.clone(), t.clone())).collect(),
+        tensors: inputs
+            .tensors
+            .iter()
+            .filter(|(n, _)| is_set(n))
+            .map(|(n, t)| (n.clone(), t.clone()))
+            .collect(),
         ..Default::default()
     };
     view.bind_inputs(&given)?;
 
-    let transformations = &ir.entities.get("moqui.math.Transformation").cloned().unwrap_or_default();
+    let transformations = &ir
+        .entities
+        .get("moqui.math.Transformation")
+        .cloned()
+        .unwrap_or_default();
     let mut nested: HashMap<&String, Vec<&String>> = HashMap::new();
     for (id, t) in transformations {
         if let Some(p) = t.get("parentTransformationId") {
@@ -148,11 +177,16 @@ pub fn unroll(
     }
     for (set, repeated) in &sets {
         for (kind, id) in &repeated.objects {
-            let symbol = view.record(&entity_of(kind), id).and_then(|a| a.get(symbol_field(kind))).cloned();
-            work.template.insert((*kind, id.clone()), (set.clone(), symbol.unwrap_or_default()));
+            let symbol = view
+                .record(&entity_of(kind), id)
+                .and_then(|a| a.get(symbol_field(kind)))
+                .cloned();
+            work.template
+                .insert((*kind, id.clone()), (set.clone(), symbol.unwrap_or_default()));
         }
         for t in repeated.body.iter().chain(&repeated.blocks) {
-            work.template.insert(("Transformation", t.clone()), (set.clone(), String::new()));
+            work.template
+                .insert(("Transformation", t.clone()), (set.clone(), String::new()));
         }
     }
     split_inputs(&sets, &work, &view, inputs)?;
@@ -184,7 +218,10 @@ pub fn unroll(
         work.link(row, attrs, &sets)?;
     }
     work.outside(&sets)?;
-    Ok(Some(Unrolled { ir: work.ir, origin: work.origin }))
+    Ok(Some(Unrolled {
+        ir: work.ir,
+        origin: work.origin,
+    }))
 }
 
 /// The members of `set`, whole numbers that increase.
@@ -213,9 +250,14 @@ fn split_inputs(
     inputs: &mut Inputs,
 ) -> Result<(), MathError> {
     for (set, repeated) in sets {
-        let symbols = repeated.objects.iter().filter_map(|key| Some((&key.1, &work.template.get(key)?.1)));
+        let symbols = repeated
+            .objects
+            .iter()
+            .filter_map(|key| Some((&key.1, &work.template.get(key)?.1)));
         for (id, symbol) in symbols.filter(|(_, s)| s.ends_with(EACH)) {
-            let Some(all) = inputs.tensors.remove(symbol) else { continue };
+            let Some(all) = inputs.tensors.remove(symbol) else {
+                continue;
+            };
             let count = repeated.members.len();
             if all.shape.first() != Some(&count) {
                 return Err(MathError::coded(
@@ -235,7 +277,11 @@ fn split_inputs(
                 let name = at(symbol, *v);
                 if inputs.tensors.contains_key(&name) {
                     return Err(MathError::at(
-                        text!("the inputs give ${name} twice: alone and in ${family}", name, family = symbol),
+                        text!(
+                            "the inputs give ${name} twice: alone and in ${family}",
+                            name,
+                            family = symbol
+                        ),
                         id,
                     ));
                 }
@@ -278,7 +324,9 @@ impl Work {
         if self.by_symbol.contains_key(&symbol) {
             return;
         }
-        let Some(mut attrs) = self.ir.entities.get(&entity_of(kind)).and_then(|m| m.get(id)).cloned() else { return };
+        let Some(mut attrs) = self.ir.entities.get(&entity_of(kind)).and_then(|m| m.get(id)).cloned() else {
+            return;
+        };
         let new = format!("{id}.{v}");
         attrs.insert(id_field(kind), new.clone());
         attrs.insert(symbol_field(kind).to_string(), symbol.clone());
@@ -306,7 +354,8 @@ impl Work {
         let mut out = Attrs::new();
         for (field, value) in attrs {
             let kind = target_of(field);
-            let Some((kind, (_, symbol))) = kind.and_then(|k| Some((k, self.template.get(&(k, value.clone()))?))) else {
+            let Some((kind, (_, symbol))) = kind.and_then(|k| Some((k, self.template.get(&(k, value.clone()))?)))
+            else {
                 out.insert(field.clone(), value.clone());
                 continue;
             };
@@ -318,7 +367,11 @@ impl Work {
             let Some((now, id)) = self.by_symbol.get(&symbol) else {
                 return Err(MathError::coded(
                     "E005",
-                    text!("${symbol} is not there: ${member} is not a member of its set", symbol, member = v),
+                    text!(
+                        "${symbol} is not there: ${member} is not a member of its set",
+                        symbol,
+                        member = v
+                    ),
                     value,
                 ));
             };
@@ -340,7 +393,10 @@ impl Work {
         while let Some((kind, id, root)) = owners.pop() {
             let root = root.unwrap_or_else(|| (kind, id.clone()));
             let members = &sets[&self.template[&root].0].members;
-            for (child, field) in children(kind).iter().filter(|(c, _)| *c != "Transformation" && *c != "ApproximatedFunction") {
+            for (child, field) in children(kind)
+                .iter()
+                .filter(|(c, _)| *c != "Transformation" && *c != "ApproximatedFunction")
+            {
                 let entity = entity_of(child);
                 let by_owner = index.entry((child, field)).or_insert_with(|| {
                     let mut found: HashMap<&String, Vec<(&String, &Attrs)>> = HashMap::new();
@@ -383,13 +439,20 @@ impl Work {
     /// The `MathModelData` of a block, gone, or of what it repeats, one for each new record.
     fn link(&mut self, row: &str, attrs: &Attrs, sets: &BTreeMap<String, Repeated>) -> Result<(), MathError> {
         let repeated = &sets[&attrs["indexEnumTypeId"]];
-        let object = OBJECTS.iter().find_map(|k| Some((*k, attrs.get(&id_field(k))?.clone())));
-        let block = attrs.get("transformationId").is_some_and(|t| repeated.blocks.contains(t));
+        let object = OBJECTS
+            .iter()
+            .find_map(|k| Some((*k, attrs.get(&id_field(k))?.clone())));
+        let block = attrs
+            .get("transformationId")
+            .is_some_and(|t| repeated.blocks.contains(t));
         if object.is_none() && !attrs.contains_key("transformationId") {
             return Ok(());
         }
         for v in repeated.members.iter().filter(|_| !block) {
-            if object.as_ref().is_some_and(|o| !self.made.contains_key(&(o.clone(), *v))) {
+            if object
+                .as_ref()
+                .is_some_and(|o| !self.made.contains_key(&(o.clone(), *v)))
+            {
                 continue;
             }
             let mut new = self.read_at(attrs, *v)?;
@@ -397,7 +460,11 @@ impl Work {
             new.insert("mathModelDataId".into(), format!("{row}.{v}"));
             self.insert("MathModelData", row, new);
         }
-        self.ir.entities.get_mut("moqui.math.MathModelData").expect("its rows").remove(row);
+        self.ir
+            .entities
+            .get_mut("moqui.math.MathModelData")
+            .expect("its rows")
+            .remove(row);
         Ok(())
     }
 

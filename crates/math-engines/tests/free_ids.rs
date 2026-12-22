@@ -32,11 +32,20 @@ const OWN_IDS: [(&str, &str); 14] = [
 fn renamed(ir: &MathIr) -> MathIr {
     let ids: BTreeSet<&String> = OWN_IDS
         .iter()
-        .flat_map(|(entity, field)| ir.entities.get(*entity).into_iter().flat_map(|m| m.values()).filter_map(|a| a.get(*field)))
+        .flat_map(|(entity, field)| {
+            ir.entities
+                .get(*entity)
+                .into_iter()
+                .flat_map(|m| m.values())
+                .filter_map(|a| a.get(*field))
+        })
         .collect();
     let n = ids.len();
-    let other: BTreeMap<&String, String> =
-        ids.into_iter().enumerate().map(|(i, id)| (id, format!("{:05}", (i * 7919 + 13) % 100_003 + n))).collect();
+    let other: BTreeMap<&String, String> = ids
+        .into_iter()
+        .enumerate()
+        .map(|(i, id)| (id, format!("{:05}", (i * 7919 + 13) % 100_003 + n)))
+        .collect();
     MathIr::from_records(ir.entities.iter().flat_map(|(entity, records)| {
         let other = &other;
         records.values().map(move |attrs| {
@@ -61,12 +70,18 @@ fn run(engine: &str, ir: &MathIr) -> Result<Outputs, MathError> {
         ..Default::default()
     };
     let registry = ProviderRegistry::with_builtin_pure_rust();
-    registry.get(engine).expect("engine").compile(ir, &request)?.execute(&Inputs::default(), &RunBudget::new(60, 1 << 30))
+    registry
+        .get(engine)
+        .expect("engine")
+        .compile(ir, &request)?
+        .execute(&Inputs::default(), &RunBudget::new(60, 1 << 30))
 }
 
 fn symbols(ir: &MathIr) -> Vec<(String, String, String)> {
     let view = ModelView::new(ir, None).unwrap();
-    view.symbols().map(|s| (s.name.clone(), format!("{:?}", s.kind), s.entity.clone())).collect()
+    view.symbols()
+        .map(|s| (s.name.clone(), format!("{:?}", s.kind), s.entity.clone()))
+        .collect()
 }
 
 #[test]
@@ -74,19 +89,50 @@ fn a_model_with_other_ids_has_the_same_symbols_and_results() {
     let mut ran = BTreeSet::new();
     let mut differ = Vec::new();
     for name in [
-        "ampl_diet", "ampl_multmip1", "ampl_steel", "ampl_transport", "damped_oscillator", "derivatives", "energy_dispatch",
-        "integrals", "linear_relu", "load_limit", "matrix_decompositions", "matrix_product", "nanogpt", "ortools_lp",
-        "premium_floor", "production_plan", "route_transport", "shift_assignment", "shortest_path",
+        "ampl_diet",
+        "ampl_multmip1",
+        "ampl_steel",
+        "ampl_transport",
+        "damped_oscillator",
+        "derivatives",
+        "energy_dispatch",
+        "integrals",
+        "linear_relu",
+        "load_limit",
+        "matrix_decompositions",
+        "matrix_product",
+        "nanogpt",
+        "ortools_lp",
+        "premium_floor",
+        "production_plan",
+        "route_transport",
+        "shift_assignment",
+        "shortest_path",
     ] {
         let ir = ir_of(&corpus(&format!("{name}.math")));
         let free = renamed(&ir);
         assert_eq!(symbols(&ir), symbols(&free), "{name}");
         // a set is a set, not the vector of its space in the model
-        for set in ir.entities.get("moqui.basic.EnumerationType").into_iter().flat_map(|m| m.values()) {
-            let kind = symbols(&free).into_iter().find(|s| s.0 == set["description"]).map(|s| s.1);
+        for set in ir
+            .entities
+            .get("moqui.basic.EnumerationType")
+            .into_iter()
+            .flat_map(|m| m.values())
+        {
+            let kind = symbols(&free)
+                .into_iter()
+                .find(|s| s.0 == set["description"])
+                .map(|s| s.1);
             assert_eq!(kind.as_deref(), Some("Set"), "{name} {set:?}");
         }
-        for engine in ["MmsmReference", "MmsmFaer", "MmsmClarabel", "MmsmArgmin", "MmsmPumpkin", "MmsmDiffsol"] {
+        for engine in [
+            "MmsmReference",
+            "MmsmFaer",
+            "MmsmClarabel",
+            "MmsmArgmin",
+            "MmsmPumpkin",
+            "MmsmDiffsol",
+        ] {
             match (run(engine, &ir), run(engine, &free)) {
                 (Ok(a), Ok(b)) => {
                     ran.insert(name);
@@ -101,7 +147,11 @@ fn a_model_with_other_ids_has_the_same_symbols_and_results() {
                     }
                 }
                 (Err(a), Err(b)) if a.code == b.code => {}
-                (a, b) => differ.push(format!("{name}, {engine}: {:?} / {:?}", a.map(|_| ()).map_err(|e| e.to_string()), b.map(|_| ()).map_err(|e| e.to_string()))),
+                (a, b) => differ.push(format!(
+                    "{name}, {engine}: {:?} / {:?}",
+                    a.map(|_| ()).map_err(|e| e.to_string()),
+                    b.map(|_| ()).map_err(|e| e.to_string())
+                )),
             }
         }
     }
@@ -112,7 +162,8 @@ fn a_model_with_other_ids_has_the_same_symbols_and_results() {
 
 #[test]
 fn multiple_definitions_with_arbitrary_ids_keep_their_own_symbols() {
-    let ir = renamed(&ir_of("definition First : LinearAlgebra, Analysis
+    let ir = renamed(&ir_of(
+        "definition First : LinearAlgebra, Analysis
   let k = 1
   let unused = 3
   y ≔ 2 k
@@ -121,7 +172,8 @@ definition Second : LinearAlgebra, Analysis
   let b = 4
   t ≔ 3 b
 model second ≔ Second
-"));
+",
+    ));
     let mut found = Vec::new();
     for id in ir.entities["moqui.math.MathModel"].keys() {
         let v = ModelView::new(&ir, Some(id)).unwrap();

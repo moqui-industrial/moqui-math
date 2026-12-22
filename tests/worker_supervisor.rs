@@ -118,8 +118,7 @@ fn run_with(
     let outputs = vec!["C".to_string()];
     // the seed's defaults, as run#MathModel sends them: numbers inside a tagged request, read by a build of
     // serde_json with arbitrary_precision (this package's)
-    let defaults = SeedVocabulary::load_from_component_dir(Path::new(env!("CARGO_MANIFEST_DIR")))
-        .unwrap();
+    let defaults = SeedVocabulary::load_from_component_dir(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
     let (defaults, choices) = (defaults.parameter_defaults(), defaults.parameter_choices());
     let job = Job {
         plan_id: plan_id.to_string(),
@@ -343,7 +342,10 @@ fn the_worker_in_its_container_answers_through_the_launcher() {
         Duration::from_secs(60),
     );
     // the engines of the image (docs/Worker.md)
-    assert_eq!(sup.engines().unwrap(), ["MmsmHighs", "MmsmLibTorch", "MmsmOnnx", "MmsmScip"]);
+    assert_eq!(
+        sup.engines().unwrap(),
+        ["MmsmHighs", "MmsmLibTorch", "MmsmOnnx", "MmsmScip"]
+    );
     // the run directory under the run root, which the launcher mounts
     let run_dir = std::env::temp_dir()
         .join(format!("moqui-math-sup-{}-container", std::process::id()))
@@ -364,7 +366,10 @@ fn containers() -> std::collections::BTreeSet<String> {
         .args(["ps", "-q", "--filter", "ancestor=localhost/moqui-math-worker:native"])
         .output()
         .unwrap();
-    String::from_utf8_lossy(&out.stdout).lines().map(str::to_string).collect()
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::to_string)
+        .collect()
 }
 
 /// A training past its time: the launcher is killed, and the container that computes goes with it.
@@ -385,7 +390,9 @@ fn a_run_past_its_time_leaves_no_container_that_computes() {
     let t = translate(src, "t.math", &vocab, &Options::default()).unwrap_or_else(|d| panic!("{d:?}"));
     let ir = MathIr::from_seed_xml(&t.xml).unwrap();
     let mut given = Inputs::default();
-    given.tensors.insert("y".into(), TensorData::new(vec![2], vec![1.0, 2.0]).unwrap());
+    given
+        .tensors
+        .insert("y".into(), TensorData::new(vec![2], vec![1.0, 2.0]).unwrap());
     let run_dir = std::env::temp_dir()
         .join(format!("moqui-math-sup-{}-late", std::process::id()))
         .join("run-1");

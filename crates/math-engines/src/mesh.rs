@@ -109,7 +109,11 @@ impl Mesh {
         let mut points = Vec::with_capacity(count * (layers + 1) * 3);
         for k in 0..=layers {
             // both ends exactly as given
-            let z = if k == layers { high } else { low + (high - low) * k as f64 / layers as f64 };
+            let z = if k == layers {
+                high
+            } else {
+                low + (high - low) * k as f64 / layers as f64
+            };
             for p in base.points.chunks_exact(2) {
                 points.extend([p[0], p[1], z]);
             }
@@ -127,7 +131,11 @@ impl Mesh {
                 cells.extend([a + below, b + above, c + above, a + above]);
             }
         }
-        Self { dimension: 3, points, cells }
+        Self {
+            dimension: 3,
+            points,
+            cells,
+        }
     }
 
     /// The number of cells.

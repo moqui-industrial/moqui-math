@@ -457,7 +457,9 @@ pub(crate) fn read_inputs(ec: &ExecutionContext, parameters: &Parameters, conf: 
     };
     for (name, v) in map {
         match v {
-            Value::List(items) if !items.is_empty() && items.iter().all(|i| matches!(i, Value::String(s) if s.trim().parse::<f64>().is_err())) => {
+            // names as they are written, whatever their characters: the model's view turns those of an array into its
+            // numbers (ModelView::settle_inputs)
+            Value::List(items) if !items.is_empty() && items.iter().all(|i| matches!(i, Value::String(_))) => {
                 inputs.sets.insert(
                     name.clone(),
                     items.iter().filter_map(|i| i.as_str().map(str::to_string)).collect(),
@@ -465,10 +467,8 @@ pub(crate) fn read_inputs(ec: &ExecutionContext, parameters: &Parameters, conf: 
             }
             // the tuples of a tuple set: [["P1", "C1"], ["P1", "C2"]] (Language.md 8.10)
             Value::List(items)
-                if items.iter().all(|i| matches!(i, Value::List(t) if t.iter().all(|m| matches!(m, Value::String(_)))))
-                    && items.iter().any(|i| {
-                        matches!(i, Value::List(t) if t.iter().any(|m| m.as_str().is_some_and(|s| s.trim().parse::<f64>().is_err())))
-                    }) =>
+                if !items.is_empty()
+                    && items.iter().all(|i| matches!(i, Value::List(t) if !t.is_empty() && t.iter().all(|m| matches!(m, Value::String(_))))) =>
             {
                 let names = |t: &Value| match t {
                     Value::List(t) => t.iter().filter_map(|m| m.as_str().map(str::to_string)).collect(),
@@ -511,15 +511,17 @@ pub(crate) fn read_inputs(ec: &ExecutionContext, parameters: &Parameters, conf: 
                 std::fs::create_dir_all(&conf.data_root)
                     .map_err(|e| fail(text!("data-root cannot be used: ${problem}", problem = e)))?;
                 let path = resolve_under_root(&conf.data_root, loc)?;
-                let bytes = std::fs::read(&path).map_err(|e| LibError::new(format!("inputs.{name}: {loc}: {e}")))?;
-                if bytes.len() > conf.max_tensor_bytes {
-                    return Err(fail(text!(
-                        "inputs.${name}: ${bytes} bytes beyond max-tensor-bytes (${limit})",
-                        name,
-                        bytes = bytes.len(),
-                        limit = conf.max_tensor_bytes
-                    )));
-                }
+                // the limit before the memory (contents::read_at_most)
+                let bytes = crate::contents::read_at_most(&path, conf.max_tensor_bytes)
+                    .map_err(|e| LibError::new(format!("inputs.{name}: {loc}: {e}")))?
+                    .map_err(|size| {
+                        fail(text!(
+                            "inputs.${name}: ${bytes} bytes beyond max-tensor-bytes (${limit})",
+                            name,
+                            bytes = size,
+                            limit = conf.max_tensor_bytes
+                        ))
+                    })?;
                 let t = math_engines::tensor::read_npy(&bytes).map_err(|e| LibError::new(format!("inputs.{name}: {e}")))?;
                 inputs.tensors.insert(name.clone(), t);
             }
@@ -943,6 +945,7 @@ pub(crate) fn run(
     }
     let parameters = &given;
     let mut inputs = read_inputs(ec, parameters, &conf)?;
+    view.settle_inputs(&mut inputs).map_err(failed)?;
     for learned in crate::learned::named(parameters) {
         let value = crate::learned::value(ec, &conf, &view, &inputs, &learned)?;
         inputs.tensors.insert(learned.input, value);
@@ -964,9 +967,11 @@ pub(crate) fn run(
     }
     let model_id = view.model_id.clone();
     drop(view);
+    // the model alone, as the database keeps it (Language.md 11.5): the other models of its text are not part of it
+    let own = math_ir::closure::closure(&model_id, &ir).map_err(LibError::new)?;
+    let model_hash = format!("sha256:{}", sha256_hex(own.as_ref().unwrap_or(&ir).canonical_json().as_bytes()));
     // the blocks over a set whose members come with the run (Language.md 8.7): from here on the model has their
     // iterations, whose errors have the place of the block
-    let model_hash = format!("sha256:{}", sha256_hex(ir.canonical_json().as_bytes()));
     let unrolled = math_engines::unroll::unroll(&ir, Some(&model_id), &mut inputs, conf.max_unrolled_records).map_err(failed)?;
     let (ir, smap) = match unrolled {
         Some(unrolled) => {
@@ -1283,7 +1288,7 @@ pub(crate) fn run(
             ec.factory()
                 .entity()
                 .ok_or_else(|| LibError::new("no entity facade"))
-                .and_then(|f| Ok(f.transactions_for("moqui.math.MathModelRun")?.scope(None)?)),
+                .and_then(|f| f.transactions_for("moqui.math.MathModelRun")?.scope(None)),
         ),
         false => None,
     };

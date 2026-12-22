@@ -69,7 +69,7 @@ pub fn read_npy(bytes: &[u8]) -> Result<TensorData, String> {
 
 /// Complex numbers written one after the other, each as its real and its imaginary part.
 fn pairs(shape: Vec<usize>, parts: Vec<f64>) -> Result<TensorData, String> {
-    if parts.len() % 2 != 0 {
+    if !parts.len().is_multiple_of(2) {
         return Err("a complex number without its imaginary part".into());
     }
     let (re, im) = parts.chunks_exact(2).map(|p| (p[0], p[1])).unzip();
@@ -385,7 +385,7 @@ fn decode_typed_bytes(descr: &str, raw: &[u8]) -> Result<Vec<f64>, String> {
         "f2" | "V2" | "bf16" => 2,
         _ => 1,
     };
-    if raw.len() % width != 0 {
+    if !raw.len().is_multiple_of(width) {
         return Err(format!("{} bytes of data are no whole number of `{descr}` elements", raw.len()));
     }
     match descr {

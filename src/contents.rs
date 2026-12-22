@@ -117,7 +117,12 @@ pub fn graphs(ir: &MathIr, data_root: &Path, max_bytes: usize) -> Result<Vec<Gra
                 value: format!("sha256:{sha}"),
             }),
         };
-        out.push(Graph { id: id.clone(), bytes, sha256: sha, checksum });
+        out.push(Graph {
+            id: id.clone(),
+            bytes,
+            sha256: sha,
+            checksum,
+        });
     }
     Ok(out)
 }
@@ -200,14 +205,21 @@ struct Pending<'a> {
 
 /// The symbols of model `model_id` whose values are in a data file.
 pub fn symbols<'a>(ir: &'a MathIr, model_id: &str) -> Vec<&'a str> {
-    pending(ir, model_id, &Inputs::default()).into_iter().map(|p| p.symbol.as_str()).collect()
+    pending(ir, model_id, &Inputs::default())
+        .into_iter()
+        .map(|p| p.symbol.as_str())
+        .collect()
 }
 
 /// The content records of model `model_id` in `ir` whose symbols `given` does not have.
 fn pending<'a>(ir: &'a MathIr, model_id: &str, given: &Inputs) -> Vec<Pending<'a>> {
     let records = |entity: &str| ir.entities.get(entity).into_iter().flat_map(|m| m.iter());
     // the model's objects: those that its own MathModelData name, and those of its definition that it gives no value for
-    let def = ir.entities.get("moqui.math.MathModel").and_then(|m| m.get(model_id)).and_then(|m| m.get("mathModelDefId"));
+    let def = ir
+        .entities
+        .get("moqui.math.MathModel")
+        .and_then(|m| m.get(model_id))
+        .and_then(|m| m.get("mathModelDefId"));
     let links = |owner: &str, id: &str| -> Vec<(&Kind, &'a String)> {
         records("moqui.math.MathModelData")
             .filter(|(_, a)| a.get(owner).map(String::as_str) == Some(id) && !a.contains_key("generatedByRunId"))
@@ -218,7 +230,12 @@ fn pending<'a>(ir: &'a MathIr, model_id: &str, given: &Inputs) -> Vec<Pending<'a
     let mut given_by_model: std::collections::HashSet<(&str, &str)> = std::collections::HashSet::new();
     for (k, id) in links("mathModelId", model_id) {
         objects.entry(k.object_entity).or_default().insert(id);
-        if let Some(parent) = ir.entities.get(k.object_entity).and_then(|m| m.get(id)).and_then(|o| o.get(k.parent)) {
+        if let Some(parent) = ir
+            .entities
+            .get(k.object_entity)
+            .and_then(|m| m.get(id))
+            .and_then(|o| o.get(k.parent))
+        {
             given_by_model.insert((k.object_entity, parent));
         }
     }
@@ -283,17 +300,36 @@ fn read_under(data_root: &Path, object: &str, path: &str, max_bytes: usize) -> R
         )
     };
     let file = crate::path_guard::resolve_under_root(data_root, path).map_err(|e| unreadable(e.to_string()))?;
-    let size = std::fs::metadata(&file).map(|m| m.len() as usize).unwrap_or(0);
-    if size > max_bytes {
-        return Err(MathError::new(text!(
-            "${record}: ${location}: ${bytes} bytes beyond max-tensor-bytes (${limit})",
-            record = object,
-            location = path,
-            bytes = size,
-            limit = max_bytes
-        )));
+    read_at_most(&file, max_bytes)
+        .map_err(|e| unreadable(e.to_string()))?
+        .map_err(|size| {
+            MathError::new(text!(
+                "${record}: ${location}: ${bytes} bytes beyond max-tensor-bytes (${limit})",
+                record = object,
+                location = path,
+                bytes = size,
+                limit = max_bytes
+            ))
+        })
+}
+
+/// The bytes of a file of at most `limit` bytes, or the size it has beyond: the size first, and never more than the
+/// limit read, if the file grows in between.
+pub(crate) fn read_at_most(file: &Path, limit: usize) -> std::io::Result<Result<Vec<u8>, u64>> {
+    use std::io::Read;
+    let size = std::fs::metadata(file)?.len();
+    if size > limit as u64 {
+        return Ok(Err(size));
     }
-    std::fs::read(&file).map_err(|e| unreadable(e.to_string()))
+    let mut bytes = Vec::with_capacity(size as usize);
+    std::fs::File::open(file)?
+        .take(limit as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    Ok(if bytes.len() > limit {
+        Err(bytes.len() as u64)
+    } else {
+        Ok(bytes)
+    })
 }
 
 /// What the data files add to the key of a resident plan (docs/Worker.md): for each file the run reads, its symbol,
@@ -552,7 +588,10 @@ mod tests {
             );
             let ir = MathIr::from_seed_xml(&xml).unwrap();
             let found = pending(&ir, "m", &Inputs::default());
-            found.iter().map(|p| (p.symbol.to_string(), p.object.to_string())).collect::<Vec<_>>()
+            found
+                .iter()
+                .map(|p| (p.symbol.to_string(), p.object.to_string()))
+                .collect::<Vec<_>>()
         };
         assert_eq!(of(""), [("A".to_string(), "D_A".to_string())]);
         let own = r#"<moqui.math.Matrix matrixId="m_A" rows="2" cols="2" parentMatrixId="D_A"/>
@@ -586,6 +625,17 @@ mod tests {
             "(2,)",
             &[0i64, 1].iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<_>>(),
         )
+    }
+
+    #[test]
+    fn a_file_beyond_the_limit_is_not_read() {
+        let root = root("limit", &ints());
+        let file = root.join("d/a.npy");
+        let size = std::fs::metadata(&file).unwrap().len();
+        let whole = read_at_most(&file, size as usize).unwrap().unwrap();
+        assert_eq!(whole, std::fs::read(&file).unwrap());
+        assert_eq!(read_at_most(&file, size as usize - 1).unwrap(), Err(size));
+        assert!(read_at_most(&root.join("d/none.npy"), 10).is_err());
     }
 
     #[test]
@@ -782,9 +832,20 @@ mod tests {
         let sha = sha256_hex(b"graph bytes");
         let g = graphs(&graph_ir(""), &root, 1 << 20).unwrap();
         assert_eq!(g.len(), 1, "only the ONNX content a call names");
-        assert_eq!((g[0].id.as_str(), g[0].bytes.as_slice(), g[0].sha256.as_str()), ("D_f", &b"graph bytes"[..], sha.as_str()));
+        assert_eq!(
+            (g[0].id.as_str(), g[0].bytes.as_slice(), g[0].sha256.as_str()),
+            ("D_f", &b"graph bytes"[..], sha.as_str())
+        );
         let c = g[0].checksum.as_ref().expect("a content hash to write");
-        assert_eq!((c.entity, c.key, c.field, c.value.clone()), ("moqui.math.MathModelDefContent", "mathModelDefContentId", "contentHash", format!("sha256:{sha}")));
+        assert_eq!(
+            (c.entity, c.key, c.field, c.value.clone()),
+            (
+                "moqui.math.MathModelDefContent",
+                "mathModelDefContentId",
+                "contentHash",
+                format!("sha256:{sha}")
+            )
+        );
         // with its hash: nothing to write
         let g = graphs(&graph_ir(&format!(r#"contentHash="sha256:{sha}""#)), &root, 1 << 20).unwrap();
         assert!(g[0].checksum.is_none());
@@ -793,7 +854,12 @@ mod tests {
     #[test]
     fn a_graph_that_differs_from_its_hash_or_cannot_be_read_is_e020() {
         let root = graph_root("bad");
-        let e = graphs(&graph_ir(&format!(r#"contentHash="sha256:{}""#, "0".repeat(64))), &root, 1 << 20).unwrap_err();
+        let e = graphs(
+            &graph_ir(&format!(r#"contentHash="sha256:{}""#, "0".repeat(64))),
+            &root,
+            1 << 20,
+        )
+        .unwrap_err();
         assert_eq!(e.code, Some("E020"), "{}", e.message);
         assert!(e.message.to_string().contains("contentHash"), "{}", e.message);
         std::fs::remove_file(root.join("g/m.onnx")).unwrap();

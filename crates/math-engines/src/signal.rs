@@ -125,7 +125,7 @@ pub fn inverse_real_fourier<T: Elem>(x: &Tens<T>, axis: usize, length: usize, no
     lanes((&x.shape, &parts(x)?), axis, length, |half| {
         let largest = half.iter().map(|z| z.re.hypot(z.im)).fold(0.0, f64::max);
         // the elements that are their own conjugate
-        for k in std::iter::once(0).chain((length % 2 == 0).then_some(length / 2)) {
+        for k in std::iter::once(0).chain(length.is_multiple_of(2).then_some(length / 2)) {
             if half[k].im.abs() > 1e-9 * largest {
                 return Err(text!(
                     "not the transform of a real signal: its element ${position} has the imaginary part ${part}",

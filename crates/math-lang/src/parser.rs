@@ -3007,37 +3007,6 @@ fn is_known_unit_head(s: &str) -> bool {
     )
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::lexer::lex;
-    use std::fs;
-    use std::path::PathBuf;
-
-    #[test]
-    fn parses_all_positive_corpus_files_without_errors() {
-        let math_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("test/math");
-        let mut count = 0;
-        for entry in fs::read_dir(&math_dir).unwrap().flatten() {
-            let p = entry.path();
-            if p.extension().and_then(|s| s.to_str()) == Some("math") {
-                let src = fs::read_to_string(&p).unwrap();
-                let fname = p.file_name().unwrap().to_string_lossy().to_string();
-                let (toks, ldiags) = lex(&src, &fname);
-                assert!(ldiags.is_empty(), "{fname}: lexer errors: {ldiags:?}");
-                let (ast, pdiags) = parse(&toks, &fname);
-                assert!(pdiags.is_empty(), "{fname}: parser errors: {pdiags:?}");
-                assert!(!ast.items.is_empty(), "{fname}: empty AST");
-                count += 1;
-            }
-        }
-        assert!(count >= 17, "expected >= 17 corpus files, found {count}");
-    }
-}
-
 /// The measures that end an integrand over a region (Language.md 8.15).
 const MEASURES: [&str; 8] = ["dx", "dA", "dV", "dΩ", "ds", "dS", "dΓ", "dσ"];
 
@@ -3072,5 +3041,36 @@ fn label_and_weight(written: &str) -> (String, Option<f64>) {
     match written.rsplit_once(':').map(|(label, text)| (label, number(text))) {
         Some((label, Some(weight))) if !label.is_empty() => (label.to_string(), Some(weight)),
         _ => (written.to_string(), None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lexer::lex;
+    use std::fs;
+    use std::path::PathBuf;
+
+    #[test]
+    fn parses_all_positive_corpus_files_without_errors() {
+        let math_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("test/math");
+        let mut count = 0;
+        for entry in fs::read_dir(&math_dir).unwrap().flatten() {
+            let p = entry.path();
+            if p.extension().and_then(|s| s.to_str()) == Some("math") {
+                let src = fs::read_to_string(&p).unwrap();
+                let fname = p.file_name().unwrap().to_string_lossy().to_string();
+                let (toks, ldiags) = lex(&src, &fname);
+                assert!(ldiags.is_empty(), "{fname}: lexer errors: {ldiags:?}");
+                let (ast, pdiags) = parse(&toks, &fname);
+                assert!(pdiags.is_empty(), "{fname}: parser errors: {pdiags:?}");
+                assert!(!ast.items.is_empty(), "{fname}: empty AST");
+                count += 1;
+            }
+        }
+        assert!(count >= 17, "expected >= 17 corpus files, found {count}");
     }
 }

@@ -245,3 +245,52 @@ fn what_a_loss_refuses_at_the_run() {
         "{code} {message}"
     );
 }
+
+/// Scores far from 0 and norms near the ends of the numbers (by hand): two equal scores have the probabilities 1/2
+/// and 1/2 and the cross entropy ln 2, whatever the scores; ‖(3, 4) s‖ = 5 s for s = 10²⁰⁰ and 10⁻²⁰⁰, where the
+/// squares are beyond the numbers.
+#[test]
+fn scores_and_norms_far_from_one() {
+    let src = "definition Far : LinearAlgebra, Analysis
+  let x ∈ ℝ^2
+  let y ∈ ℝ
+  let v ∈ ℝ^2
+  let A ∈ ℝ^{2×2}
+  p ≔ softmax(x)
+  l ≔ log_softmax(x)
+  c ≔ cross_entropy(x, y)
+  n ≔ ‖v‖
+  f ≔ ‖A‖_F
+model d ≔ Far
+";
+    let half = std::f64::consts::LN_2;
+    for score in [0.0, 1e12, 1e16, -1e300, 1e300] {
+        for s in [1.0, 1e200, 1e-200] {
+            let mut given = Inputs::default();
+            for (name, shape, data) in [
+                ("x", vec![2], vec![score, score]),
+                ("y", vec![], vec![1.0]),
+                ("v", vec![2], vec![3.0 * s, -4.0 * s]),
+                ("A", vec![2, 2], vec![3.0 * s, 0.0, 0.0, 4.0 * s]),
+            ] {
+                given
+                    .tensors
+                    .insert(name.to_string(), TensorData::new(shape, data).unwrap());
+            }
+            for engine in ["MmsmReference", "MmsmFaer"] {
+                let out = run_on(engine, src, &given).unwrap_or_else(|e| panic!("{engine}: {e:?}"));
+                let what = format!("{engine} {score} {s}");
+                assert_eq!(out.tensors["p"].data, [0.5, 0.5], "{what}");
+                assert_eq!(out.tensors["l"].data, [-half, -half], "{what}");
+                assert_eq!(out.tensors["c"].data, [half], "{what}");
+                for name in ["n", "f"] {
+                    let got = out.tensors[name].data[0];
+                    assert!(
+                        (got - 5.0 * s).abs() <= 4.0 * f64::EPSILON * 5.0 * s,
+                        "{what} {name}: {got}"
+                    );
+                }
+            }
+        }
+    }
+}

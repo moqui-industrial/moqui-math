@@ -122,7 +122,8 @@ pub fn load_order(ir: &MathIr) -> Vec<(&str, &Attrs)> {
             .filter_map(|(field, id)| {
                 let (found, records) = ir.entities.get_key_value(&full(loaded_before(field)?))?;
                 let (key, _) = records.get_key_value(id)?;
-                (found != entity || *field != own_field(entity.rsplit('.').next()?)).then_some((found.as_str(), key.as_str()))
+                (found != entity || *field != own_field(entity.rsplit('.').next()?))
+                    .then_some((found.as_str(), key.as_str()))
             })
             .collect()
     };
@@ -209,19 +210,13 @@ type Requests = BTreeMap<(&'static str, String, Keep), BTreeSet<String>>;
 
 /// The closure of model `model_id`, as an IR: every record keyed as [`MathIr::from_seed_xml`] keys it; `None` when
 /// there is no `MathModel` with that id. Read level by level, with one request per entity and field at each level.
-pub fn closure(
-    model_id: &str,
-    src: &dyn RecordSource,
-) -> Result<Option<MathIr>, String> {
+pub fn closure(model_id: &str, src: &dyn RecordSource) -> Result<Option<MathIr>, String> {
     reached("MathModel", model_id, src, true)
 }
 
 /// The closure of a model without what it only reads: what goes away with the model (Language.md 11.3). Samples were
 /// measured or computed elsewhere, and a coordinate system is shared: other models may read them.
-pub fn owned_closure(
-    model_id: &str,
-    src: &dyn RecordSource,
-) -> Result<Option<MathIr>, String> {
+pub fn owned_closure(model_id: &str, src: &dyn RecordSource) -> Result<Option<MathIr>, String> {
     reached("MathModel", model_id, src, false)
 }
 
@@ -237,22 +232,14 @@ pub fn definition_closure(id: &str, src: &dyn RecordSource) -> Result<Option<Mat
 
 /// What the `Transformation` `id` reads (Language.md 11.6), as [`closure`] gives a model: `parentTransformationId` is not
 /// followed upwards. `None` when there is no `Transformation` with that id.
-pub fn transformation_closure(
-    id: &str,
-    src: &dyn RecordSource,
-) -> Result<Option<MathIr>, String> {
+pub fn transformation_closure(id: &str, src: &dyn RecordSource) -> Result<Option<MathIr>, String> {
     reached("Transformation", id, src, true)
 }
 
 /// The records reached from the one of kind `root` with this id. Without `all_read`, only those it owns: not the sampled
 /// functions a `MathModelData` names, nor a coordinate system that something is expressed in. The two systems of a
 /// transformation are its own, but not their geometry.
-fn reached(
-    root: &'static str,
-    id: &str,
-    src: &dyn RecordSource,
-    all_read: bool,
-) -> Result<Option<MathIr>, String> {
+fn reached(root: &'static str, id: &str, src: &dyn RecordSource, all_read: bool) -> Result<Option<MathIr>, String> {
     let mut ir = MathIr::new();
     let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
     let first = src.find(&full(root), &own_field(root), id)?;
@@ -266,7 +253,10 @@ fn reached(
         for (short, attrs) in level {
             let entity = full(short);
             if short == "MathModelData" && attrs.contains_key("mathModelId") == attrs.contains_key("mathModelDefId") {
-                return Err(format!("MathModelData {:?}: exactly one owner required", attrs.get("mathModelDataId")));
+                return Err(format!(
+                    "MathModelData {:?}: exactly one owner required",
+                    attrs.get("mathModelDataId")
+                ));
             }
             let key = crate::primary_id_for(&entity, &attrs);
             if !seen.insert((entity.clone(), key.clone())) {
@@ -401,7 +391,12 @@ impl RecordSource for MathIr {
                 list.push(a);
             }
         }
-        Ok(values.iter().filter_map(|v| found.remove(v)).flatten().cloned().collect())
+        Ok(values
+            .iter()
+            .filter_map(|v| found.remove(v))
+            .flatten()
+            .cloned()
+            .collect())
     }
 
     fn is_seed(&self, _entity: &str, _id: &str) -> bool {

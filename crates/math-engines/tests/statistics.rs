@@ -27,8 +27,10 @@ fn run_on(engine: &str, src: &str, inputs: Inputs) -> Result<Outputs, MathError>
 fn inputs(items: &[(&str, &[usize], &[f64])]) -> Inputs {
     let mut out = Inputs::default();
     for (name, shape, data) in items {
-        out.tensors
-            .insert(name.to_string(), TensorData::new(shape.to_vec(), data.to_vec()).unwrap());
+        out.tensors.insert(
+            name.to_string(),
+            TensorData::new(shape.to_vec(), data.to_vec()).unwrap(),
+        );
     }
     out
 }
@@ -111,8 +113,14 @@ fn quantiles_by_every_convention() {
     }
     // 100 · 0.07 is 7.000000000000001: the 7th observation, not the 8th
     let hundred: Vec<f64> = (1..=100).map(f64::from).collect();
-    let x = Tens { shape: vec![100], data: hundred };
-    let what = Statistic::Quantile { p: 0.07, how: Quantile::InvertedCdf };
+    let x = Tens {
+        shape: vec![100],
+        data: hundred,
+    };
+    let what = Statistic::Quantile {
+        p: 0.07,
+        how: Quantile::InvertedCdf,
+    };
     assert_eq!(statistics::reduce(&x, None, None, false, what).unwrap().data, [7.0]);
 }
 
@@ -138,7 +146,12 @@ fn weights_moments_and_axes() {
   qc ≔ median(M; dim = 2, keepdim = 1)
 model d ≔ D
 ",
-        &[("x", &[8], X), ("w", &[8], W), ("M", &[5, 3], M), ("v", &[5], &[1.0, 2.0, 1.0, 3.0, 1.0])],
+        &[
+            ("x", &[8], X),
+            ("w", &[8], W),
+            ("M", &[5, 3], M),
+            ("v", &[5], &[1.0, 2.0, 1.0, 3.0, 1.0]),
+        ],
         &[
             ("mw", &[], &[5.363636363636363]),
             ("vw", &[], &[13.054545454545455]),
@@ -174,7 +187,11 @@ model d ≔ D
         &[("M", &[5, 3], M), ("v", &[5], &[1.0, 2.0, 1.0, 3.0, 1.0])],
         &[
             ("C", &[3, 3], &[3.7, 4.05, -3.8, 4.05, 11.2, -6.45, -3.8, -6.45, 8.2]),
-            ("C₀", &[3, 3], &[2.96, 3.24, -3.04, 3.24, 8.96, -5.16, -3.04, -5.16, 6.56]),
+            (
+                "C₀",
+                &[3, 3],
+                &[2.96, 3.24, -3.04, 3.24, 8.96, -5.16, -3.04, -5.16, 6.56],
+            ),
             (
                 "Cw",
                 &[3, 3],
@@ -272,7 +289,11 @@ model d ≔ D
             ("h", &[3], &[2.0, 2.0, 4.0]),
             ("hw", &[3], &[2.0, 5.0, 4.0]),
             ("hd", &[3], &[1.0 / 12.0, 1.0 / 3.0, 0.1]),
-            ("W", &[2, 3, 2], &[1.0, 2.0, 2.0, 1.0, 7.0, 3.0, 3.0, 6.0, 9.0, 7.0, 1.0, 0.0]),
+            (
+                "W",
+                &[2, 3, 2],
+                &[1.0, 2.0, 2.0, 1.0, 7.0, 3.0, 3.0, 6.0, 9.0, 7.0, 1.0, 0.0],
+            ),
             ("a", &[3], &[5.0, 5.0, 20.0 / 3.0]),
         ],
     );
@@ -342,9 +363,18 @@ model d ≔ D
         );
     }
     // an observation of weight 0 goes whole, the others keep their variables
-    let x = Tens { shape: vec![4, 2], data: vec![1.0, 2.0, NAN, 50.0, 3.0, 6.0, 5.0, 4.0] };
-    let w = Tens { shape: vec![4], data: vec![1.0, 0.0, 1.0, 1.0] };
-    assert_eq!(statistics::covariance(&x, Some(&w), 0, Some(1.0)).unwrap().data, [4.0, 2.0, 2.0, 4.0]);
+    let x = Tens {
+        shape: vec![4, 2],
+        data: vec![1.0, 2.0, NAN, 50.0, 3.0, 6.0, 5.0, 4.0],
+    };
+    let w = Tens {
+        shape: vec![4],
+        data: vec![1.0, 0.0, 1.0, 1.0],
+    };
+    assert_eq!(
+        statistics::covariance(&x, Some(&w), 0, Some(1.0)).unwrap().data,
+        [4.0, 2.0, 2.0, 4.0]
+    );
     let all = statistics::covariance(&x, None, 0, Some(0.0)).unwrap().data;
     assert!(all[..3].iter().all(|c| c.is_nan()) && all[3].is_finite(), "{all:?}");
 }
@@ -392,7 +422,11 @@ model d ≔ D
             ("y", &[3], &[0.0, 1.0, 9.0]),
             ("h", &[3], &[0.5, 1.5, 1.0]),
         ],
-        &[("each", &[], &[10.0 / 3.0]), ("over", &[], &[3.5]), ("wide", &[], &[3.5])],
+        &[
+            ("each", &[], &[10.0 / 3.0]),
+            ("over", &[], &[3.5]),
+            ("wide", &[], &[3.5]),
+        ],
     );
 }
 
@@ -400,16 +434,30 @@ model d ≔ D
 #[test]
 fn derivatives_of_every_statistic() {
     type Case = Box<dyn Fn(&Tens<Dual>, &Tens<Dual>) -> Tens<Dual>>;
-    let reduced = |what: Statistic| -> Case {
-        Box::new(move |x, w| statistics::reduce(x, Some(w), None, false, what).unwrap())
+    let reduced =
+        |what: Statistic| -> Case { Box::new(move |x, w| statistics::reduce(x, Some(w), None, false, what).unwrap()) };
+    let rows = |w: &Tens<Dual>| Tens {
+        shape: vec![4],
+        data: w.data[..4].to_vec(),
     };
-    let rows = |w: &Tens<Dual>| Tens { shape: vec![4], data: w.data[..4].to_vec() };
     let cases: Vec<(&str, Case)> = vec![
         ("mean", reduced(Statistic::Mean)),
         ("var", reduced(Statistic::Variance { correction: 1.0 })),
-        ("moment", reduced(Statistic::Moment { order: 4, standardized: true })),
-        ("cov", Box::new(move |x, w| statistics::covariance(x, Some(&rows(w)), 0, Some(1.0)).unwrap())),
-        ("corr", Box::new(move |x, w| statistics::covariance(x, Some(&rows(w)), 0, None).unwrap())),
+        (
+            "moment",
+            reduced(Statistic::Moment {
+                order: 4,
+                standardized: true,
+            }),
+        ),
+        (
+            "cov",
+            Box::new(move |x, w| statistics::covariance(x, Some(&rows(w)), 0, Some(1.0)).unwrap()),
+        ),
+        (
+            "corr",
+            Box::new(move |x, w| statistics::covariance(x, Some(&rows(w)), 0, None).unwrap()),
+        ),
     ];
     let x = [1.0, 2.5, 3.0, 0.5, 4.0, 2.0, 6.0, 7.0];
     let w = [1.0, 2.0, 0.5, 1.5, 1.0, 3.0, 1.0, 2.0];
@@ -421,7 +469,10 @@ fn derivatives_of_every_statistic() {
                     data: (0..8)
                         .map(|i| {
                             let hit = f64::from(u8::from(from + i == k));
-                            Dual { v: v[i] + hit * step, d: hit * d }
+                            Dual {
+                                v: v[i] + hit * step,
+                                d: hit * d,
+                            }
                         })
                         .collect(),
                 };
@@ -430,7 +481,11 @@ fn derivatives_of_every_statistic() {
             let (exact, up, down) = (at(0.0, 1.0), at(1e-5, 0.0), at(-1e-5, 0.0));
             for ((e, u), d) in exact.iter().zip(&up).zip(&down) {
                 let by_steps = (u.v - d.v) / 2e-5;
-                assert!((e.d - by_steps).abs() < 1e-8, "{name}, variable {k}: {} ≠ {by_steps}", e.d);
+                assert!(
+                    (e.d - by_steps).abs() < 1e-8,
+                    "{name}, variable {k}: {} ≠ {by_steps}",
+                    e.d
+                );
             }
         }
     }
@@ -449,6 +504,100 @@ fn argmin_through_statistics() {
             "definition Fit : Nlp, Optimisation\n\n  min_{{x ∈ ℝ}}  {objective}\n\nmodel fit ≔ Fit solved by QuasiNewton\n  starting from x = {start}\n"
         );
         let out = run_on("MmsmArgmin", &src, Inputs::default()).unwrap();
-        assert!((out.tensors["x"].data[0] - want).abs() < 1e-5, "{objective}: {:?} {:?}", out.status, out.tensors);
+        assert!(
+            (out.tensors["x"].data[0] - want).abs() < 1e-5,
+            "{objective}: {:?} {:?}",
+            out.status,
+            out.tensors
+        );
     }
+}
+
+/// An observation of weight 0 counts for nothing, whatever its value and its place (Language.md 8.4): x = (1, 2) by
+/// hand has the mean 3/2, the variance 1/4 (correction 0) and 1/2, the third central moment 0, the median 3/2.
+#[test]
+fn an_observation_of_weight_zero_counts_for_nothing() {
+    let t = |d: &[f64]| Tens {
+        shape: vec![d.len()],
+        data: d.to_vec(),
+    };
+    for far in [1e20, -1e20, 1e200, f64::MAX] {
+        for (x, w) in [
+            (vec![far, 1.0, 2.0], vec![0.0, 1.0, 1.0]),
+            (vec![1.0, far, 2.0], vec![1.0, 0.0, 1.0]),
+            (vec![1.0, 2.0, far], vec![1.0, 1.0, 0.0]),
+        ] {
+            let of = |what| {
+                statistics::reduce(&t(&x), Some(&t(&w)), None, false, what)
+                    .unwrap()
+                    .data[0]
+            };
+            let said = [
+                of(Statistic::Mean),
+                of(Statistic::Variance { correction: 0.0 }),
+                of(Statistic::Variance { correction: 1.0 }),
+                of(Statistic::Moment {
+                    order: 3,
+                    standardized: false,
+                }),
+                of(Statistic::Quantile {
+                    p: 0.5,
+                    how: Quantile::of("QmLinear").unwrap(),
+                }),
+            ];
+            assert_eq!(said, [1.5, 0.25, 0.5, 0.0, 1.5], "{x:?} {w:?}");
+        }
+        // the covariance of (1, 2) and (2, 4) is 1/2 (correction 1); the correlation 1
+        let rows = Tens {
+            shape: vec![3, 2],
+            data: vec![far, far, 1.0, 2.0, 2.0, 4.0],
+        };
+        let w = t(&[0.0, 1.0, 1.0]);
+        let c = statistics::covariance(&rows, Some(&w), 0, Some(1.0)).unwrap();
+        assert_eq!(c.data, [0.5, 1.0, 1.0, 2.0], "{far}");
+        let r = statistics::covariance(&rows, Some(&w), 0, None).unwrap();
+        assert_eq!(r.data, [1.0; 4], "{far}");
+    }
+}
+
+/// The straight line between two elements of opposite signs does not pass beyond the largest number: the median of
+/// (−M, M) is 0 and its quartiles ∓M/2, M = 10³⁰⁸ (by hand).
+#[test]
+fn a_quantile_between_the_largest_numbers() {
+    let m = 1e308;
+    let x = Tens {
+        shape: vec![2],
+        data: vec![-m, m],
+    };
+    let at = |p| {
+        statistics::reduce(
+            &x,
+            None,
+            None,
+            false,
+            Statistic::Quantile {
+                p,
+                how: Quantile::of("QmLinear").unwrap(),
+            },
+        )
+        .unwrap()
+        .data[0]
+    };
+    assert_eq!([at(0.25), at(0.5), at(0.75)], [-m / 2.0, 0.0, m / 2.0]);
+    let y = Tens {
+        shape: vec![2],
+        data: vec![f64::MAX, f64::MAX],
+    };
+    let median = statistics::reduce(
+        &y,
+        None,
+        None,
+        false,
+        Statistic::Quantile {
+            p: 0.5,
+            how: Quantile::Midpoint,
+        },
+    )
+    .unwrap();
+    assert_eq!(median.data[0], f64::MAX);
 }

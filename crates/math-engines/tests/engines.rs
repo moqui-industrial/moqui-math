@@ -1640,10 +1640,7 @@ fn diffsol_dae_refusals() {
         "{err:?}"
     );
     // y₃ named in starting from with no algebraic equation for it
-    let extra = ROBERTSON.replace("  ẏ₃ = 3·10⁷ y₂²\n", "").replace(
-        "ẏ₂ = 0.04 y₁ − 10⁴ y₂ y₃ − 3·10⁷ y₂²",
-        "ẏ₂ = 0.04 y₁ − 10⁴ y₂ y₃ − 3·10⁷ y₂²",
-    );
+    let extra = ROBERTSON.replace("  ẏ₃ = 3·10⁷ y₂²\n", "");
     let err = run_on("MmsmDiffsol", &extra, Inputs::default(), &[]).unwrap_err();
     assert!(
         err.message.contains("0 algebraic equations for 1 algebraic variables"),
@@ -1952,10 +1949,21 @@ model pca ≔ Pca
     let out = run_on("MmsmFaer", &five, Inputs::default(), &names).unwrap();
     assert_close("μ", &out.tensors["μ"].data, &[2.04, 2.24], 1e-14);
     assert_close("C", &mat(&out, "C").2, &[0.938, 0.8405, 0.8405, 0.853], 1e-14);
-    assert_close("Λ", &mat(&out, "Λ").2, &[0.05392617673789313, 0., 0., 1.7370738232621068], 1e-14);
+    assert_close(
+        "Λ",
+        &mat(&out, "Λ").2,
+        &[0.05392617673789313, 0., 0., 1.7370738232621068],
+        1e-14,
+    );
     // the direction of an eigenvector is free: the scores on the first component up to its sign
     let s = mat(&out, "s").2;
-    let want = [-0.44362444280870694, 2.1771940447906886, -0.5707123885045612, 0.1290246493796061, -1.2918818628570272];
+    let want = [
+        -0.44362444280870694,
+        2.1771940447906886,
+        -0.5707123885045612,
+        0.1290246493796061,
+        -1.2918818628570272,
+    ];
     let sign = (s[1] * want[0]).signum();
     let first: Vec<f64> = s.chunks(2).map(|r| sign * r[1]).collect();
     assert_close("s", &first, &want, 1e-13);
@@ -3970,7 +3978,9 @@ model fit ≔ Fit solved by QuasiNewton
 
 /// Phase 3, 2-bis e: unfold and fold with dilation, padding and stride, embedding_bag in its modes, cdist and pdist
 /// for several p, against an independent oracle written with numpy from torch's formulas.
+// the expected values are numpy's, digit for digit: √2 among them is a distance, not the constant
 #[test]
+#[allow(clippy::approx_constant)]
 fn reference_patches_bags_and_distances() {
     let src = "definition Patches : DeepLearningModel, Inference
 
@@ -4827,12 +4837,18 @@ fn a_formula_before_the_objective_names_its_unknowns() {
             "definition Line : Nlp, Optimisation\n\n  let x, y ∈ ℝ^3\n  p ≔ a x + b\n  r ≔ p − y\n\n  min_{{a, b ∈ ℝ}}  sum(r ⊙ r)\n\nmodel line ≔ Line solved by {method}\n  where x = (0, 1, 2)\n"
         )
     };
-    for (y, want, left) in [([1.0, 3.0, 5.0], [2.0, 1.0], [0.0; 3]), ([0.0, 3.0, 0.0], [0.0, 1.0], [1.0, -2.0, 1.0])] {
+    for (y, want, left) in [
+        ([1.0, 3.0, 5.0], [2.0, 1.0], [0.0; 3]),
+        ([0.0, 3.0, 0.0], [0.0, 1.0], [1.0, -2.0, 1.0]),
+    ] {
         for (engine, method) in [("MmsmArgmin", "QuasiNewton"), ("MmsmClarabel", "InteriorPoint")] {
             let inputs = tensor_inputs(&[("y", vec![3], y.to_vec())]);
             let out = run_on(engine, &src(method), inputs, &["a", "b", "r"]).unwrap();
             let got = [scalar(&out, "a"), scalar(&out, "b")];
-            assert!(got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-6), "{method}: {got:?}");
+            assert!(
+                got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-6),
+                "{method}: {got:?}"
+            );
             let r = &out.tensors["r"].data;
             assert!(r.iter().zip(left).all(|(g, w)| (g - w).abs() < 1e-6), "{method}: {r:?}");
         }
@@ -4851,7 +4867,10 @@ fn an_unknown_starts_from_the_value_of_a_symbol() {
     let found = |start: &str| run_on("MmsmArgmin", &src(start), Inputs::default(), &["x"]);
     for (start, want) in [("a", [1.0, -1.0, 1.0]), ("h", [-1.0, 1.0, -1.0]), ("1.4", [1.0; 3])] {
         let x = found(start).unwrap().tensors["x"].data.clone();
-        assert!(x.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-6), "from {start}: {x:?}");
+        assert!(
+            x.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-6),
+            "from {start}: {x:?}"
+        );
     }
     // another shape, and a symbol without a value
     assert_eq!(found("c").unwrap_err().code, Some("E014"));
@@ -5319,7 +5338,11 @@ model axis ≔ Axis
         ("x", vec![5], x.to_vec()),
         ("y", vec![5], y.clone()),
         ("Y", vec![5, 2], y.iter().flat_map(|v| [*v, 2.0 * v + 1.0]).collect()),
-        ("M", vec![5, 4, 4], x.iter().flat_map(|v| (0..16).map(move |k| element(*v, k))).collect()),
+        (
+            "M",
+            vec![5, 4, 4],
+            x.iter().flat_map(|v| (0..16).map(move |k| element(*v, k))).collect(),
+        ),
         ("p", vec![3], vec![0.0, 0.7, 2.0]),
         ("q", vec![2, 2], vec![0.2, 0.45, 1.5, 2.0]),
         ("b", vec![], vec![1.0]),
@@ -5330,7 +5353,11 @@ model axis ≔ Axis
         let t = &out.tensors[name];
         assert_eq!(t.shape, shape, "{name}");
         assert_eq!(t.data.len(), want.len(), "{name}");
-        assert!(t.data.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-10), "{name}: {:?} is not {want:?}", t.data);
+        assert!(
+            t.data.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-10),
+            "{name}: {:?} is not {want:?}",
+            t.data
+        );
     };
     let of = |f: &dyn Fn(f64) -> f64| x.iter().map(|v| f(*v)).collect::<Vec<f64>>();
     let first = of(&|v| 3.0 * v * v);
@@ -5352,9 +5379,14 @@ model axis ≔ Axis
     is("i₂", &[], &[trapezoids]);
     let quarter = (1.0 - 1e-4) / 4.0;
     is("i₃", &[2], &[quarter, 2.0 * quarter + 0.9]);
-    let d: Vec<f64> = x.iter().flat_map(|v| (0..16).map(move |k| ((k / 4) as f64 + 1.0) * 3.0 * v * v)).collect();
+    let d: Vec<f64> = x
+        .iter()
+        .flat_map(|v| (0..16).map(move |k| ((k / 4) as f64 + 1.0) * 3.0 * v * v))
+        .collect();
     is("D", &[5, 4, 4], &d);
-    let i: Vec<f64> = (0..16).map(|k| 4.0 * ((k / 4) as f64 + 1.0) + 2.0 * (k % 4) as f64).collect();
+    let i: Vec<f64> = (0..16)
+        .map(|k| 4.0 * ((k / 4) as f64 + 1.0) + 2.0 * (k % 4) as f64)
+        .collect();
     is("I", &[4, 4], &i);
 }
 
@@ -5377,7 +5409,12 @@ fn samples_that_do_not_fit_are_refused() {
         ("integrate(x, y)", [0.0, 1.0, 1.0], y, "must increase"),
         ("smooth(x, y)", x, y, "a window of 5 samples on 3"),
         ("differentiate(x, y; order = 3)", x, y, "degree 3 at least"),
-        ("differentiate(x, y; window = 3, degree = 3)", x, y, "window of 4 samples"),
+        (
+            "differentiate(x, y; window = 3, degree = 3)",
+            x,
+            y,
+            "window of 4 samples",
+        ),
         ("interp(x, y, 1)", x, [0.0, f64::NAN, 1.0], "not a finite number"),
     ] {
         let (code, message) = with(rule, &x, &y);
@@ -5404,7 +5441,12 @@ model fit ≔ Fit solved by QuasiNewton
     let out = run_on("MmsmArgmin", src, Inputs::default(), &[]).unwrap();
     let z = &out.tensors["z"].data;
     assert_eq!(out.status.as_deref(), Some("Solved"));
-    assert!(z.iter().zip([1.0, 2.0, -1.0, 0.5, 3.0]).all(|(g, w)| (g - w).abs() < 1e-5), "{z:?}");
+    assert!(
+        z.iter()
+            .zip([1.0, 2.0, -1.0, 0.5, 3.0])
+            .all(|(g, w)| (g - w).abs() < 1e-5),
+        "{z:?}"
+    );
     assert!((scalar(&out, "p") - 0.7).abs() < 1e-5, "{:?}", out.tensors);
     assert!((scalar(&out, "b") - 1.0).abs() < 1e-5, "{:?}", out.tensors);
     // a step out of the samples ends the run with the model's error, not with the start called a solution
@@ -5480,15 +5522,26 @@ model variance ≔ Variance solved by InteriorPoint
 /// The unit of a `let` stays when `≔` computes the symbol, as it does for an array.
 #[test]
 fn a_computed_number_keeps_its_unit() {
-    let ir = ir_of("definition Load : LinearAlgebra, Analysis\n  let m, t ∈ ℝ kg\n  t ≔ 2 · m\n  u ≔ 2 · m\n\nmodel load ≔ Load\n");
-    let unit = |id: &str| ir.entities["moqui.math.Parameter"][id].get("parameterUomId").map(String::as_str);
+    let ir = ir_of(
+        "definition Load : LinearAlgebra, Analysis\n  let m, t ∈ ℝ kg\n  t ≔ 2 · m\n  u ≔ 2 · m\n\nmodel load ≔ Load\n",
+    );
+    let unit = |id: &str| {
+        ir.entities["moqui.math.Parameter"][id]
+            .get("parameterUomId")
+            .map(String::as_str)
+    };
     assert_eq!((unit("Load_t"), unit("Load_u")), (Some("WT_kg"), None));
-    assert_eq!(ir.entities["moqui.math.ParameterDef"]["Load_t"]["uomTypeEnumId"], "UT_WEIGHT_MEASURE");
+    assert_eq!(
+        ir.entities["moqui.math.ParameterDef"]["Load_t"]["uomTypeEnumId"],
+        "UT_WEIGHT_MEASURE"
+    );
 }
 
 #[test]
 fn a_computed_number_keeps_its_type() {
-    let ir = ir_of("definition Count : LinearAlgebra, Analysis\n  let k, j ∈ ℤ\n  j ≔ k + 1\n  u ≔ k + 1\n\nmodel count ≔ Count\n");
+    let ir = ir_of(
+        "definition Count : LinearAlgebra, Analysis\n  let k, j ∈ ℤ\n  j ≔ k + 1\n  u ≔ k + 1\n\nmodel count ≔ Count\n",
+    );
     let of = |id: &str| ir.entities["moqui.math.ParameterDef"][id]["parameterTypeEnumId"].as_str();
     assert_eq!((of("Count_j"), of("Count_u")), ("PtNumberInteger", "PtNumberDecimal"));
 }

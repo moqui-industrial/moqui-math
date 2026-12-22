@@ -25,7 +25,10 @@ fn run_on(engine: &str, src: &str) -> Result<Outputs, MathError> {
 }
 
 fn model(lines: &[&str]) -> String {
-    format!("definition D : LinearAlgebra, Analysis\n  {}\nmodel d ≔ D\n", lines.join("\n  "))
+    format!(
+        "definition D : LinearAlgebra, Analysis\n  {}\nmodel d ≔ D\n",
+        lines.join("\n  ")
+    )
 }
 
 fn law(written: &str) -> Law<f64> {
@@ -47,13 +50,18 @@ fn law(written: &str) -> Law<f64> {
         other => panic!("{other}"),
     })
     .unwrap();
-    let parameters: Vec<f64> = rest.trim_end_matches(')').split(',').map(|p| p.parse().unwrap()).collect();
+    let parameters: Vec<f64> = rest
+        .trim_end_matches(')')
+        .split(',')
+        .map(|p| p.parse().unwrap())
+        .collect();
     Law::new(kind, &parameters).unwrap()
 }
 
 #[test]
 fn every_distribution_in_both_tails() {
-    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/distributions.txt")).unwrap();
+    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/distributions.txt"))
+        .unwrap();
     let near = |got: f64, want: f64, tolerance: f64| {
         got == want || want.is_nan() || (got - want).abs() <= tolerance * want.abs() || want.abs() < 1e-300
     };
@@ -86,7 +94,12 @@ fn every_distribution_in_both_tails() {
             }
         }
     }
-    assert!(lines > 250 && wrong.is_empty(), "{} of {lines}:\n{}", wrong.len(), wrong.join("\n"));
+    assert!(
+        lines > 250 && wrong.is_empty(),
+        "{} of {lines}:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
 }
 
 #[test]
@@ -110,16 +123,30 @@ fn the_figures_of_the_plan_and_the_ends() {
     let one = |n: &str| out.tensors[n].data[0];
     assert_eq!(one("half"), 0.5);
     assert!((one("z") - 1.959963984540054).abs() < 1e-15, "{}", one("z"));
-    assert!((one("far") / 7.619853024160527e-24 - 1.0).abs() < 1e-12, "{:e}", one("far"));
+    assert!(
+        (one("far") / 7.619853024160527e-24 - 1.0).abs() < 1e-12,
+        "{:e}",
+        one("far")
+    );
     assert_eq!((one("least"), one("most")), (f64::NEG_INFINITY, f64::INFINITY));
     assert_eq!((one("below"), one("above"), one("none")), (0.0, 1.0, 0.0));
     assert_eq!(out.tensors["v"].data, [0.5; 3]);
-    assert_eq!((&out.tensors["w"].shape, &out.tensors["w"].data), (&vec![2], &vec![1.0, 2.0]));
+    assert_eq!(
+        (&out.tensors["w"].shape, &out.tensors["w"].data),
+        (&vec![2], &vec![1.0, 2.0])
+    );
 }
 
 #[test]
 fn the_inverse_gives_back_its_probability() {
-    for written in ["normal(2,3)", "student(2.5)", "fisher(3,7)", "beta(0.4,0.6)", "gamma(0.2,5)", "chi_squared(900)"] {
+    for written in [
+        "normal(2,3)",
+        "student(2.5)",
+        "fisher(3,7)",
+        "beta(0.4,0.6)",
+        "gamma(0.2,5)",
+        "chi_squared(900)",
+    ] {
         let l = law(written);
         for p in [1e-50, 1e-9, 0.02, 0.4999, 0.5, 0.7] {
             for upper in [false, true] {
@@ -129,7 +156,10 @@ fn the_inverse_gives_back_its_probability() {
                     continue;
                 }
                 let back = l.cumulative(&x, upper).unwrap();
-                assert!((back / p - 1.0).abs() < 1e-11, "{written} {p:e} {upper}: {x:e} gives {back:e}");
+                assert!(
+                    (back / p - 1.0).abs() < 1e-11,
+                    "{written} {p:e} {upper}: {x:e} gives {back:e}"
+                );
             }
         }
     }
@@ -177,7 +207,10 @@ fn the_numbers_of_a_seed() {
         0.35985318314853787,
     ];
     assert_eq!(draw(42, 0, 10), want);
-    assert_eq!(draw(42, 7, 3), [0.7073348495643987, 0.17753967422936434, 0.7494896159878336]);
+    assert_eq!(
+        draw(42, 7, 3),
+        [0.7073348495643987, 0.17753967422936434, 0.7494896159878336]
+    );
     assert_eq!(draw(1 << 53, (1 << 40) + 1, 2), [0.8591951240444093, 0.866026342350035]);
 }
 
@@ -200,8 +233,14 @@ fn a_run_is_played_again_whatever_the_order() {
     assert_eq!(first.tensors["b"], alone.tensors["b"]);
     assert_eq!(first.tensors["a"].shape, [2, 3]);
     let note = first.messages.iter().find(|m| m.starts_with("random numbers")).unwrap();
-    assert!(note.contains("ChaCha20 (rand_chacha 0.9), draws of rand_distr 0.5"), "{note}");
-    assert!(note.contains("seed 7 stream 1") && note.contains("seed 7 stream 3"), "{note}");
+    assert!(
+        note.contains("ChaCha20 (rand_chacha 0.9), draws of rand_distr 0.5"),
+        "{note}"
+    );
+    assert!(
+        note.contains("seed 7 stream 1") && note.contains("seed 7 stream 3"),
+        "{note}"
+    );
 
     let twice = model(&[lines[0], "d ≔ random(7; distribution = uniform(0, 1), stream = 1)"]);
     let e = run_on("MmsmReference", &twice).unwrap_err();
@@ -225,12 +264,19 @@ fn draws_for_each_element_of_the_parameters() {
     )
     .unwrap();
     assert_eq!(out.tensors["a"].data, [1.0, 0.0, 1.0, 1.0, 0.0]);
-    let alone = run_on("MmsmFaer", &model(&["b ≔ random(7; distribution = normal(0, 1), shape = 3, stream = 1)"])).unwrap();
+    let alone = run_on(
+        "MmsmFaer",
+        &model(&["b ≔ random(7; distribution = normal(0, 1), shape = 3, stream = 1)"]),
+    )
+    .unwrap();
     assert_eq!(out.tensors["b"], alone.tensors["b"]);
     assert!(out.tensors["d"].shape.is_empty());
     let c = &out.tensors["c"];
     assert_eq!(c.shape, [2, 3]);
-    assert!(c.data[..3].iter().all(|x| x.abs() < 10.0) && c.data[3..].iter().all(|x| (x - 1000.0).abs() < 10.0), "{c:?}");
+    assert!(
+        c.data[..3].iter().all(|x| x.abs() < 10.0) && c.data[3..].iter().all(|x| (x - 1000.0).abs() < 10.0),
+        "{c:?}"
+    );
 }
 
 /// A statistical check, apart from the exact ones: 40 000 draws of each distribution, by the distance of Kolmogorov
@@ -279,14 +325,34 @@ fn argmin_through_distributions() {
         // the mean of the observations is the most likely one
         ("−sum(pdf((1, 2, 6); distribution = normal(x, 1.5), log = 1))", 1.0, 3.0),
         // the rate: 1 over the mean; e^x stays in its range at every step
-        ("−sum(pdf((1, 2, 6); distribution = exponential(e^{x}), log = 1))", 0.0, -(3f64.ln())),
-        ("−sum(pdf((1, 2, 6); distribution = poisson(e^{x}), log = 1))", 0.5, 3f64.ln()),
-        ("(cdf(x; distribution = normal(1, 2)) − 0.975)²", 3.0, 1.0 + 2.0 * 1.959963984540054),
-        ("(cdf(1; distribution = weibull(2, e^{x}), upper = 1) − 0.5)²", 0.3, -0.5 * std::f64::consts::LN_2.ln()),
+        (
+            "−sum(pdf((1, 2, 6); distribution = exponential(e^{x}), log = 1))",
+            0.0,
+            -(3f64.ln()),
+        ),
+        (
+            "−sum(pdf((1, 2, 6); distribution = poisson(e^{x}), log = 1))",
+            0.5,
+            3f64.ln(),
+        ),
+        (
+            "(cdf(x; distribution = normal(1, 2)) − 0.975)²",
+            3.0,
+            1.0 + 2.0 * 1.959963984540054,
+        ),
+        (
+            "(cdf(1; distribution = weibull(2, e^{x}), upper = 1) − 0.5)²",
+            0.3,
+            -0.5 * std::f64::consts::LN_2.ln(),
+        ),
         // the mode of a gamma: (k − 1) θ
         ("−pdf(x; distribution = gamma(3, 2), log = 1)", 2.0, 4.0),
         // the mean of draws that stay the same, moved by μ
-        ("(mean(random(5; distribution = normal(x, 1), shape = 9)) − mean(random(5; distribution = normal(0, 1), shape = 9, stream = 1)))²", 0.0, f64::NAN),
+        (
+            "(mean(random(5; distribution = normal(x, 1), shape = 9)) − mean(random(5; distribution = normal(0, 1), shape = 9, stream = 1)))²",
+            0.0,
+            f64::NAN,
+        ),
     ] {
         let src = format!(
             "definition Fit : Nlp, Optimisation\n\n  min_{{x ∈ ℝ}}  {objective}\n\nmodel fit ≔ Fit solved by QuasiNewton\n  starting from x = {start}\n"
@@ -325,7 +391,8 @@ fn tests_of_hypotheses() {
         }
         let registry = ProviderRegistry::with_builtin_pure_rust();
         let mut plan = registry.get("MmsmReference").unwrap().compile(&ir, &request).unwrap();
-        plan.execute(&inputs, &RunBudget::new(60, 1 << 30)).unwrap_or_else(|e| panic!("{name}: {e:?}"))
+        plan.execute(&inputs, &RunBudget::new(60, 1 << 30))
+            .unwrap_or_else(|e| panic!("{name}: {e:?}"))
     };
     let check = |out: &Outputs, want: &[(&str, f64)]| {
         for (n, w) in want {
@@ -335,12 +402,24 @@ fn tests_of_hypotheses() {
     };
     let x: (&str, &[usize], &[f64]) = ("x", &[8], &[5.1, 4.9, 6.2, 5.8, 6.0, 5.5, 5.3, 6.7]);
     let out = run("welch_test", &[x, ("y", &[6], &[4.1, 5.0, 4.4, 4.8, 3.9, 4.6])]);
-    check(&out, &[("t", 4.469054490247127), ("ν", 11.965258360944983), ("p", 0.0007723428727106803)]);
+    check(
+        &out,
+        &[
+            ("t", 4.469054490247127),
+            ("ν", 11.965258360944983),
+            ("p", 0.0007723428727106803),
+        ],
+    );
     let out = run("mean_interval", &[x, ("α", &[], &[0.05])]);
     check(&out, &[("low", 5.183034180847863), ("high", 6.191965819152137)]);
-    let out = run("chi_square_test", &[("O", &[2, 3], &[12.0, 30.0, 18.0, 25.0, 20.0, 15.0])]);
+    let out = run(
+        "chi_square_test",
+        &[("O", &[2, 3], &[12.0, 30.0, 18.0, 25.0, 20.0, 15.0])],
+    );
     check(&out, &[("χ", 6.84029484029484), ("p", 0.03270761282248593)]);
-    let g = [6.0, 8.0, 4.0, 5.0, 3.0, 8.0, 12.0, 9.0, 11.0, 0.0, 13.0, 9.0, 11.0, 8.0, 7.0];
+    let g = [
+        6.0, 8.0, 4.0, 5.0, 3.0, 8.0, 12.0, 9.0, 11.0, 0.0, 13.0, 9.0, 11.0, 8.0, 7.0,
+    ];
     let mut w = [1.0; 15];
     w[9] = 0.0;
     let out = run("analysis_of_variance", &[("G", &[3, 5], &g), ("W", &[3, 5], &w)]);

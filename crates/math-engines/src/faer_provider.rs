@@ -44,8 +44,9 @@ pub fn from_faer_mat(m: &Mat<f64>) -> TensorData {
     }
 }
 
+/// √(Σ xᵢ²) by hypot, whose squares stay within the numbers.
 pub fn frobenius_norm(t: &TensorData) -> f64 {
-    t.data.iter().map(|x| x * x).sum::<f64>().sqrt()
+    t.data.iter().fold(0.0, |n, x| n.hypot(*x))
 }
 
 pub fn svd(t: &TensorData, rank: Option<usize>) -> Result<SvdOutput, String> {
@@ -335,8 +336,8 @@ macro_rules! exponential {
                     }
                     let (mut odd, mut v) = (Mat::<$t>::zeros(n, n), Mat::<$t>::zeros(n, n));
                     for (k, power) in even.iter().enumerate() {
-                        odd = odd + times(power, b[2 * k + 1]);
-                        v = v + times(power, b[2 * k]);
+                        odd += times(power, b[2 * k + 1]);
+                        v += times(power, b[2 * k]);
                     }
                     (a * &odd, v, 0)
                 }

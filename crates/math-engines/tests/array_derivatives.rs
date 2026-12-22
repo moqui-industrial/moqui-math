@@ -356,7 +356,7 @@ model m ≔ D solved by InteriorPoint
     close(&out["u"].data, &[1.0, 4.0], 1e-7, "u");
     // at a point that holds the unknown it is not linear
     let e = run_on("MmsmClarabel", &src.replace("∇f(p)", "∇f(u)"), &[], &["u"], 1 << 28).unwrap_err();
-    assert_eq!(e.code.as_deref(), Some("E013"), "{e}");
+    assert_eq!(e.code, Some("E013"), "{e}");
 }
 
 #[test]
@@ -457,7 +457,7 @@ fn a_gradient_of_many_variables_is_read_backward() {
     // the tape within the memory of the run
     let (_, refused) = timed(100_000, "g", 1 << 20);
     let e = refused.unwrap_err();
-    assert_eq!(e.code.as_deref(), Some("E013"), "{e}");
+    assert_eq!(e.code, Some("E013"), "{e}");
     assert!(e.to_string().contains("max-tensor-bytes"), "{e}");
 }
 

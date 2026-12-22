@@ -3,7 +3,9 @@
 
 use crate::l10n::fail;
 use math_ir::MathIr;
-use math_ir::closure::{Attrs, RecordSource, closure, definition_closure, owned_closure, owned_definition_closure, transformation_closure};
+use math_ir::closure::{
+    Attrs, RecordSource, closure, definition_closure, owned_closure, owned_definition_closure, transformation_closure,
+};
 use math_lang::{StoredDefinition, Translation};
 use math_text::text;
 use moqui_core::entity::{Condition, EntityFacade};
@@ -78,35 +80,80 @@ impl RecordSource for DbSource<'_> {
 
 /// A stored model as the database has it (Language.md 11.5): its closure (11.2), read now; `None` when there is no
 /// `MathModel` with that id.
-pub fn read_model(facade: &EntityFacade, conf: &crate::conf::MathConf, component_dir: &Path, model_id: &str) -> Result<Option<MathIr>, LibError> {
+pub fn read_model(
+    facade: &EntityFacade,
+    conf: &crate::conf::MathConf,
+    component_dir: &Path,
+    model_id: &str,
+) -> Result<Option<MathIr>, LibError> {
     let seed = seed_keys(component_dir)?;
-    let src = DbSource { facade, seed: &seed, batch: conf.query_batch_size };
+    let src = DbSource {
+        facade,
+        seed: &seed,
+        batch: conf.query_batch_size,
+    };
     closure(model_id, &src).map_err(LibError::new)
 }
 
 /// What a stored `Transformation` reads (Language.md 11.6), read now; `None` when there is none with that id.
-pub fn read_transformation(facade: &EntityFacade, conf: &crate::conf::MathConf, component_dir: &Path, id: &str) -> Result<Option<MathIr>, LibError> {
+pub fn read_transformation(
+    facade: &EntityFacade,
+    conf: &crate::conf::MathConf,
+    component_dir: &Path,
+    id: &str,
+) -> Result<Option<MathIr>, LibError> {
     let seed = seed_keys(component_dir)?;
-    let src = DbSource { facade, seed: &seed, batch: conf.query_batch_size };
+    let src = DbSource {
+        facade,
+        seed: &seed,
+        batch: conf.query_batch_size,
+    };
     transformation_closure(id, &src).map_err(LibError::new)
 }
 
 /// Load the definition independently of any instance.
-pub fn read_definition(facade: &EntityFacade, conf: &crate::conf::MathConf, component_dir: &Path, def: &str) -> Result<StoredDefinition, LibError> {
+pub fn read_definition(
+    facade: &EntityFacade,
+    conf: &crate::conf::MathConf,
+    component_dir: &Path,
+    def: &str,
+) -> Result<StoredDefinition, LibError> {
     let seed = seed_keys(component_dir)?;
-    let src = DbSource { facade, seed: &seed, batch: conf.query_batch_size };
+    let src = DbSource {
+        facade,
+        seed: &seed,
+        batch: conf.query_batch_size,
+    };
     let Some(ir) = definition_closure(def, &src).map_err(LibError::new)? else {
-        return Err(fail(text!("definition ${definition} not found: neither in the text nor in the database", definition = def)));
+        return Err(fail(text!(
+            "definition ${definition} not found: neither in the text nor in the database",
+            definition = def
+        )));
     };
     if !ir.entities.contains_key("moqui.math.MathModelData") {
-        return Err(fail(text!("definition ${definition} has no owned data links: reload the definition or migrate its links", definition = def)));
+        return Err(fail(text!(
+            "definition ${definition} has no owned data links: reload the definition or migrate its links",
+            definition = def
+        )));
     }
-    let records = ir.entities.into_iter().flat_map(|(e, m)| m.into_values().map(move |a| (e.clone(), a))).collect();
-    Ok(StoredDefinition { def: def.to_string(), records })
+    let records = ir
+        .entities
+        .into_iter()
+        .flat_map(|(e, m)| m.into_values().map(move |a| (e.clone(), a)))
+        .collect();
+    Ok(StoredDefinition {
+        def: def.to_string(),
+        records,
+    })
 }
 
 /// The statuses in which a definition is released, and no longer replaced (Language.md 11.3).
-const RELEASED: [&str; 4] = ["MathModelApproved", "MathModelProduction", "MathModelDeprecated", "MathModelRetired"];
+const RELEASED: [&str; 4] = [
+    "MathModelApproved",
+    "MathModelProduction",
+    "MathModelDeprecated",
+    "MathModelRetired",
+];
 
 /// The order in which a closure is deleted: what points at a record goes before it.
 const DELETE_ORDER: [&str; 35] = [
@@ -307,18 +354,31 @@ pub fn write_translation<T>(
 
 /// The coordinate systems of `frames` that have what no text writes (an origin, a parent, base vectors, a metric), as
 /// (entity, key): they are not the text's to delete (Language.md 11.3).
-fn frames_with_geometry(facade: &EntityFacade, frames: Option<&BTreeMap<String, Attrs>>) -> Result<Vec<(String, String)>, LibError> {
+fn frames_with_geometry(
+    facade: &EntityFacade,
+    frames: Option<&BTreeMap<String, Attrs>>,
+) -> Result<Vec<(String, String)>, LibError> {
     let Some(frames) = frames else { return Ok(Vec::new()) };
     let ids: Vec<String> = frames.keys().cloned().collect();
     let mut kept: Vec<String> = frames
         .iter()
-        .filter(|(_, a)| ["originVectorId", "parentSystemId", "transformationToParentSystemId"].iter().any(|f| a.contains_key(*f)))
+        .filter(|(_, a)| {
+            ["originVectorId", "parentSystemId", "transformationToParentSystemId"]
+                .iter()
+                .any(|f| a.contains_key(*f))
+        })
         .map(|(id, _)| id.clone())
         .collect();
-    for entity in ["moqui.math.CoordinateSystemBaseVector", "moqui.math.CoordinateSystemMetric"] {
+    for entity in [
+        "moqui.math.CoordinateSystemBaseVector",
+        "moqui.math.CoordinateSystemMetric",
+    ] {
         kept.extend(ids_of(facade, entity, "coordinateSystemId", &ids)?);
     }
-    Ok(kept.into_iter().map(|id| ("moqui.math.CoordinateSystem".to_string(), id)).collect())
+    Ok(kept
+        .into_iter()
+        .map(|id| ("moqui.math.CoordinateSystem".to_string(), id))
+        .collect())
 }
 
 /// Deletes the closure of each model, but for its `MathModel` and `MathModelDef` records and the enumerations and
@@ -332,26 +392,45 @@ fn delete_closures(
     rewritten: &MathIr,
     stored: &MathIr,
 ) -> Result<(), LibError> {
-    let src = DbSource { facade, seed, batch: conf.query_batch_size };
+    let src = DbSource {
+        facade,
+        seed,
+        batch: conf.query_batch_size,
+    };
     // When an instance is rebound, its previous definition can still have other users.
     let mut protected = BTreeSet::new();
     let mut all = MathIr::new();
-    for (m, is_def) in defs.iter().map(|d| (d,true)).chain(models.iter().map(|m| (m,false))) {
-        let read = if is_def { owned_definition_closure(m, &src) } else { owned_closure(m, &src) };
+    for (m, is_def) in defs.iter().map(|d| (d, true)).chain(models.iter().map(|m| (m, false))) {
+        let read = if is_def {
+            owned_definition_closure(m, &src)
+        } else {
+            owned_closure(m, &src)
+        };
         let Some(c) = read.map_err(LibError::new)? else {
             return Err(fail(text!("mathModelId ${id} not found", id = m)));
         };
-        if !is_def && let Some(old) = &c.math_model_def_id && !defs.contains(old)
-            && !stored.entities.get("moqui.math.MathModelDef").is_some_and(|r| r.contains_key(old))
+        if !is_def
+            && let Some(old) = &c.math_model_def_id
+            && !defs.contains(old)
+            && !stored
+                .entities
+                .get("moqui.math.MathModelDef")
+                .is_some_and(|r| r.contains_key(old))
         {
             let Some(previous) = definition_closure(old, &src).map_err(LibError::new)? else {
-                return Err(fail(text!("definition ${definition} not found: neither in the text nor in the database", definition = old)));
+                return Err(fail(text!(
+                    "definition ${definition} not found: neither in the text nor in the database",
+                    definition = old
+                )));
             };
             if !previous.entities.contains_key("moqui.math.MathModelData") {
-                return Err(fail(text!("definition ${definition} has no owned data links: reload the definition or migrate its links", definition = old)));
+                return Err(fail(text!(
+                    "definition ${definition} has no owned data links: reload the definition or migrate its links",
+                    definition = old
+                )));
             }
             for (e, rows) in previous.entities {
-                protected.extend(rows.into_keys().map(|k| (e.clone(),k)));
+                protected.extend(rows.into_keys().map(|k| (e.clone(), k)));
             }
         }
         for (entity, recs) in c.entities {
@@ -360,7 +439,10 @@ fn delete_closures(
             }
         }
     }
-    protected.extend(frames_with_geometry(facade, all.entities.get("moqui.math.CoordinateSystem"))?);
+    protected.extend(frames_with_geometry(
+        facade,
+        all.entities.get("moqui.math.CoordinateSystem"),
+    )?);
     for entity in DELETE_ORDER.iter().chain(["moqui.math.MathModelDefContent"].iter()) {
         let Some(recs) = all.entities.get(*entity) else {
             continue;
@@ -370,7 +452,8 @@ fn delete_closures(
             f => f.to_string(),
         };
         let again = |k: &String| {
-            protected.contains(&(entity.to_string(), k.clone())) || stored.entities.get(*entity).is_some_and(|r| r.contains_key(k))
+            protected.contains(&(entity.to_string(), k.clone()))
+                || stored.entities.get(*entity).is_some_and(|r| r.contains_key(k))
                 || (entity.starts_with("moqui.basic.Enumeration") || *entity == "moqui.math.CoordinateSystem")
                     && rewritten.entities.get(*entity).is_some_and(|r| r.contains_key(k))
         };

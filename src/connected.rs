@@ -42,15 +42,26 @@ fn connections(ec: &ExecutionContext, last: &str) -> Result<Connections, LibErro
     while !next.is_empty() {
         let rows = facade
             .find("moqui.math.MathModelConnection")?
-            .condition(Condition::is_in("mathModelId", next.iter().map(Value::string).collect()))
+            .condition(Condition::is_in(
+                "mathModelId",
+                next.iter().map(Value::string).collect(),
+            ))
             .order_by("mathModelId", false)
             .order_by("inputSymbol", false)
             .use_cache(false)
             .list()?;
         next.clear();
         for row in rows.iter() {
-            let field = |n: &str| row.get(n).and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-            let c = Connection { input: field("inputSymbol"), source: field("sourceModelId"), symbol: field("sourceSymbol") };
+            let field = |n: &str| {
+                row.get(n)
+                    .and_then(|v| v.as_str().map(str::to_string))
+                    .unwrap_or_default()
+            };
+            let c = Connection {
+                input: field("inputSymbol"),
+                source: field("sourceModelId"),
+                symbol: field("sourceSymbol"),
+            };
             if !found.contains_key(&c.source) {
                 found.insert(c.source.clone(), Vec::new());
                 next.push(c.source.clone());
@@ -76,7 +87,10 @@ fn ordered(connections: &Connections, last: &str) -> Result<Vec<String>, MathErr
         if let Some(from) = path.iter().position(|(m, _)| *m == c.source) {
             let mut cycle: Vec<&str> = path[from..].iter().map(|(m, _)| *m).collect();
             cycle.push(&c.source);
-            return Err(MathError::coded_free("E028", text!("cycle of models: ${path}", path = cycle.join(" → "))));
+            return Err(MathError::coded_free(
+                "E028",
+                text!("cycle of models: ${path}", path = cycle.join(" → ")),
+            ));
         }
         if !order.contains(&c.source) {
             path.push((&c.source, 0));
@@ -110,19 +124,31 @@ impl Element {
             "DtComplex128" => return Self::of("DtFloat64").map(|e| Self { complex: true, ..e }),
             _ => return None,
         };
-        Some(Self { whole, signed, bits, complex: false })
+        Some(Self {
+            whole,
+            signed,
+            bits,
+            complex: false,
+        })
     }
 
     /// Whether every value of `self` is one of `other`.
     fn fits(self, other: Self) -> bool {
-        self.bits <= other.bits && (self.whole || !other.whole) && (!self.signed || other.signed) && (!self.complex || other.complex)
+        self.bits <= other.bits
+            && (self.whole || !other.whole)
+            && (!self.signed || other.signed)
+            && (!self.complex || other.complex)
     }
 }
 
 /// The type of a symbol, the seed's id of it.
 fn element_type(view: &ModelView<'_>, symbol: &str) -> String {
-    let Some(s) = view.symbol(symbol) else { return "DtFloat64".into() };
-    let Some(record) = view.record(&s.entity, &s.record) else { return "DtFloat64".into() };
+    let Some(s) = view.symbol(symbol) else {
+        return "DtFloat64".into();
+    };
+    let Some(record) = view.record(&s.entity, &s.record) else {
+        return "DtFloat64".into();
+    };
     if s.entity == "moqui.math.Parameter" {
         let kind = record
             .get("parameterDefId")
@@ -135,7 +161,10 @@ fn element_type(view: &ModelView<'_>, symbol: &str) -> String {
         }
         .into();
     }
-    record.get("dataTypeEnumId").cloned().unwrap_or_else(|| "DtFloat64".into())
+    record
+        .get("dataTypeEnumId")
+        .cloned()
+        .unwrap_or_else(|| "DtFloat64".into())
 }
 
 /// The unit of a symbol: of a number on its `Parameter`, of an array on the link of its definition (Language.md 8.3).
@@ -155,16 +184,23 @@ fn unit(view: &ModelView<'_>, symbol: &str) -> Option<String> {
 
 /// Whether the model computes `symbol` or finds it: a factor of a decomposition too, which is declared as an array.
 fn is_result(view: &ModelView<'_>, symbol: &str) -> bool {
-    let Some(s) = view.symbol(symbol) else { return symbol == "objective" };
+    let Some(s) = view.symbol(symbol) else {
+        return symbol == "objective";
+    };
     const FACTORS: [(&str, &[&str]); 3] = [
-        ("moqui.math.MatrixDecomposition", &["leftMatrixId", "diagMatrixId", "rightMatrixId"]),
+        (
+            "moqui.math.MatrixDecomposition",
+            &["leftMatrixId", "diagMatrixId", "rightMatrixId"],
+        ),
         ("moqui.math.TensorDecomposition", &["coreTensorId"]),
         ("moqui.math.TensorDecompositionFactor", &["factorMatrixId"]),
     ];
     let factor = || {
         FACTORS.iter().any(|(entity, fields)| {
             let records = view.ir.entities.get(*entity).into_iter().flat_map(|m| m.values());
-            records.into_iter().any(|r| fields.iter().any(|f| r.get(*f) == Some(&s.record)))
+            records
+                .into_iter()
+                .any(|r| fields.iter().any(|f| r.get(*f) == Some(&s.record)))
         })
     };
     match s.kind {
@@ -185,7 +221,13 @@ fn own_value(stored: &ModelView<'_>, input: &str) -> Option<Text> {
     let own = crate::contents::symbols(stored.ir, &stored.model_id).contains(&input)
         || crate::sampled::links(stored).iter().any(|l| l.0 == input)
         || !stored.without_value(true).iter().any(|s| s.name == input);
-    own.then(|| text!("${symbol} has a value of its own in ${model}", symbol = input, model = &stored.model_id))
+    own.then(|| {
+        text!(
+            "${symbol} has a value of its own in ${model}",
+            symbol = input,
+            model = &stored.model_id
+        )
+    })
 }
 
 /// Why a symbol of one model cannot be the input of another (Language.md 11.7, point 1), or nothing. `over_a_value`: the
@@ -198,25 +240,39 @@ pub(crate) fn misfit(
     over_a_value: bool,
 ) -> Option<Text> {
     let absent = |view: &ModelView<'_>, symbol: &str| {
-        text!("the model ${model} has no symbol ${symbol}", model = &view.model_id, symbol)
+        text!(
+            "the model ${model} has no symbol ${symbol}",
+            model = &view.model_id,
+            symbol
+        )
     };
     // the data of a family, `W⁽ˡ⁾`, is a symbol of the stored model only
     let family = reader.symbol(&c.input).is_none();
     let shapes = reader;
     let reader = if family { stored } else { reader };
-    let Some(input) = reader.symbol(&c.input) else { return Some(absent(reader, &c.input)) };
+    let Some(input) = reader.symbol(&c.input) else {
+        return Some(absent(reader, &c.input));
+    };
     if reads.symbol(&c.symbol).is_none() && c.symbol != "objective" {
         return Some(absent(reads, &c.symbol));
     }
     if !matches!(input.kind, SymbolKind::Scalar | SymbolKind::Array) || is_result(reader, &c.input) {
-        return Some(text!("${symbol} is not data of ${model}", symbol = &c.input, model = &reader.model_id));
+        return Some(text!(
+            "${symbol} is not data of ${model}",
+            symbol = &c.input,
+            model = &reader.model_id
+        ));
     }
     if let Some(problem) = own_value(stored, &c.input).filter(|_| !over_a_value) {
         return Some(problem);
     }
     // a field of a weak form is a datum or an unknown by what the run gives: here it can be read, above it can be given
     if !is_result(reads, &c.symbol) && !math_engines::weak_fields(reads).contains(&c.symbol) {
-        return Some(text!("${symbol} is not a result of ${model}", symbol = &c.symbol, model = &reads.model_id));
+        return Some(text!(
+            "${symbol} is not a result of ${model}",
+            symbol = &c.symbol,
+            model = &reads.model_id
+        ));
     }
     let units = (unit(reads, &c.symbol), unit(reader, &c.input));
     if units.0 != units.1 {
@@ -232,7 +288,11 @@ pub(crate) fn misfit(
         _ => types.0 == types.1,
     };
     if !fits {
-        return Some(text!("a ${from} does not fit in a ${to}", from = &types.0, to = &types.1));
+        return Some(text!(
+            "a ${from} does not fit in a ${to}",
+            from = &types.0,
+            to = &types.1
+        ));
     }
     // a state over the time and a list of solutions have an axis more than their record: the run has their size
     if matches!(engine, "MmsmDiffsol" | "MmsmPumpkin") {
@@ -245,9 +305,11 @@ pub(crate) fn misfit(
         None => (symbol == "objective").then(Vec::new),
     };
     match (shape(reads, &c.symbol), shape(shapes, &c.input)) {
-        (Some(from), Some(to)) if from != to => {
-            Some(text!("the shapes differ: ${from}, ${to}", from = format!("{from:?}"), to = format!("{to:?}")))
-        }
+        (Some(from), Some(to)) if from != to => Some(text!(
+            "the shapes differ: ${from}, ${to}",
+            from = format!("{from:?}"),
+            to = format!("{to:?}")
+        )),
         _ => None,
     }
 }
@@ -263,8 +325,12 @@ fn planned(
     let mut models: HashMap<String, Planned> = HashMap::new();
     for id in connections.keys() {
         let ir = stored_model(ec, id)?;
-        let method = ModelView::new(&ir, Some(id)).map_err(|e| fail(placed(&e, None)))?.method.clone();
-        let (engine, _) = choose_engine(conf, &method.unwrap_or_else(|| conf.default_method.clone()), &registry).map_err(fail)?;
+        let method = ModelView::new(&ir, Some(id))
+            .map_err(|e| fail(placed(&e, None)))?
+            .method
+            .clone();
+        let (engine, _) =
+            choose_engine(conf, &method.unwrap_or_else(|| conf.default_method.clone()), &registry).map_err(fail)?;
         models.insert(id.clone(), Planned { ir, engine });
     }
     // as the database has them, and with what the call gives them
@@ -274,7 +340,11 @@ fn planned(
     let mut unrolled: HashMap<&str, (Option<MathIr>, Inputs)> = HashMap::new();
     for (id, model) in &models {
         let mut own = read_inputs(ec, &call_of(id, inputs, &[]), conf)?;
-        let ir = unroll(&model.ir, Some(id), &mut own, conf.max_unrolled_records).map_err(|e| fail(placed(&e, None)))?;
+        ModelView::new(&model.ir, Some(id))
+            .and_then(|view| view.settle_inputs(&mut own))
+            .map_err(|e| fail(placed(&e, None)))?;
+        let ir =
+            unroll(&model.ir, Some(id), &mut own, conf.max_unrolled_records).map_err(|e| fail(placed(&e, None)))?;
         unrolled.insert(id, (ir.map(|u| u.ir), own));
     }
     for (id, model) in &models {
@@ -292,7 +362,10 @@ fn planned(
         for c in list {
             let twice = matches!(own, Some(Value::Map(m)) if m.contains_key(c.input.as_str()));
             let problem = match twice {
-                true => Some(text!("the inputs give ${symbol} too: which one it takes is not said", symbol = &c.input)),
+                true => Some(text!(
+                    "the inputs give ${symbol} too: which one it takes is not said",
+                    symbol = &c.input
+                )),
                 false => {
                     let views = (&given[id.as_str()], &given[c.source.as_str()], &stored[id.as_str()]);
                     misfit(ec, views, &models[&c.source].engine, c, false)
@@ -360,10 +433,17 @@ pub fn run_connected_math_models(
     let connections = connections(ec, &last)?;
     for (id, value) in &inputs {
         if !connections.contains_key(id.as_str()) {
-            return Err(fail(text!("inputs.${model}: the model ${last} does not need it", model = id, last = &last)));
+            return Err(fail(text!(
+                "inputs.${model}: the model ${last} does not need it",
+                model = id,
+                last = &last
+            )));
         }
         if !matches!(value, Value::Map(_)) {
-            return Err(fail(text!("inputs.${model}: the inputs are by model, then by symbol", model = id)));
+            return Err(fail(text!(
+                "inputs.${model}: the inputs are by model, then by symbol",
+                model = id
+            )));
         }
     }
     let order = ordered(&connections, &last).map_err(|e| fail(coded(&e)))?;
@@ -402,8 +482,12 @@ pub fn run_connected_math_models(
         for id in &order {
             let is_last = *id == last;
             // what the models after it read, once each
-            let wanted: BTreeSet<&str> =
-                connections.values().flatten().filter(|c| c.source == *id).map(|c| c.symbol.as_str()).collect();
+            let wanted: BTreeSet<&str> = connections
+                .values()
+                .flatten()
+                .filter(|c| c.source == *id)
+                .map(|c| c.symbol.as_str())
+                .collect();
             let asked = match is_last {
                 true => outputs.clone(),
                 false => wanted.iter().map(|s| Value::string(*s)).collect(),
@@ -412,7 +496,10 @@ pub fn run_connected_math_models(
                 .iter()
                 .map(|c| (c.input.clone(), values[&(c.source.clone(), c.symbol.clone())].clone()))
                 .collect();
-            let chained = Chained { parent_run_id: &call, connected };
+            let chained = Chained {
+                parent_run_id: &call,
+                connected,
+            };
             let ran = run(ec, &call_of(id, &inputs, &asked), None, Some(chained))?;
             if let Some(Value::String(run_id)) = ran.result.get("mathModelRunId") {
                 runs.insert(id.clone(), run_id.clone());
@@ -432,7 +519,12 @@ pub fn run_connected_math_models(
                 ))));
             }
             let wanted: HashSet<String> = wanted.into_iter().map(str::to_string).collect();
-            values.extend(ran.tensors.into_iter().filter(|(n, _)| wanted.contains(n)).map(|(n, t)| ((id.clone(), n), t)));
+            values.extend(
+                ran.tensors
+                    .into_iter()
+                    .filter(|(n, _)| wanted.contains(n))
+                    .map(|(n, t)| ((id.clone(), n), t)),
+            );
             // what no model still to run reads is let go
             let after = order.iter().skip_while(|m| *m != id).skip(1);
             let needed: HashSet<(&str, &str)> = after
@@ -458,7 +550,15 @@ pub fn run_connected_math_models(
         }
         Err(e) => {
             let message = e.to_string();
-            if let Err(e) = finish_run(ec, &call, started, "MmetDiverged", Some((&message, None)), &summary, Some(&results)) {
+            if let Err(e) = finish_run(
+                ec,
+                &call,
+                started,
+                "MmetDiverged",
+                Some((&message, None)),
+                &summary,
+                Some(&results),
+            ) {
                 tracing::warn!(run = %call, error = %e, "the run could not be closed");
             }
             Err(fail(text!("connected run ${id}: ${message}", id = &call, message)))
@@ -474,7 +574,11 @@ mod tests {
         let mut found = Connections::new();
         for (model, source) in links {
             found.entry(source.to_string()).or_default();
-            let c = Connection { input: "x".into(), source: source.to_string(), symbol: "y".into() };
+            let c = Connection {
+                input: "x".into(),
+                source: source.to_string(),
+                symbol: "y".into(),
+            };
             found.entry(model.to_string()).or_default().push(c);
         }
         found
@@ -491,30 +595,58 @@ mod tests {
     fn models_that_wait_for_one_another() {
         let of = |links: &[(&str, &str)]| ordered(&plan(links), "a").unwrap_err();
         let e = of(&[("a", "b"), ("b", "c"), ("c", "b")]);
-        assert_eq!((e.code, e.message.as_str()), (Some("E028"), "cycle of models: b → c → b"));
+        assert_eq!(
+            (e.code, e.message.as_str()),
+            (Some("E028"), "cycle of models: b → c → b")
+        );
         assert_eq!(of(&[("a", "a")]).message, "cycle of models: a → a");
     }
 
     #[test]
     fn a_type_fits_where_its_values_are_exact() {
         let fits = |a: &str, b: &str| Element::of(a).unwrap().fits(Element::of(b).unwrap());
-        for (a, b) in [("DtBool", "DtUInt8"), ("DtUInt8", "DtInt32"), ("DtInt8", "DtFloat16"), ("DtInt64", "DtFloat64"),
-            ("DtFloat32", "DtFloat64"), ("DtFloat64", "DtFloat64"), ("DtFloat64", "DtComplex128"), ("DtInt8", "DtComplex64"),
-            ("DtComplex64", "DtComplex128")]
-        {
+        for (a, b) in [
+            ("DtBool", "DtUInt8"),
+            ("DtUInt8", "DtInt32"),
+            ("DtInt8", "DtFloat16"),
+            ("DtInt64", "DtFloat64"),
+            ("DtFloat32", "DtFloat64"),
+            ("DtFloat64", "DtFloat64"),
+            ("DtFloat64", "DtComplex128"),
+            ("DtInt8", "DtComplex64"),
+            ("DtComplex64", "DtComplex128"),
+        ] {
             assert!(fits(a, b), "{a} in {b}");
         }
-        for (a, b) in [("DtFloat64", "DtInt64"), ("DtInt8", "DtUInt8"), ("DtUInt8", "DtInt8"), ("DtInt32", "DtFloat32"),
-            ("DtFloat64", "DtFloat32"), ("DtUInt8", "DtBool"), ("DtComplex128", "DtFloat64"), ("DtComplex128", "DtComplex64")]
-        {
+        for (a, b) in [
+            ("DtFloat64", "DtInt64"),
+            ("DtInt8", "DtUInt8"),
+            ("DtUInt8", "DtInt8"),
+            ("DtInt32", "DtFloat32"),
+            ("DtFloat64", "DtFloat32"),
+            ("DtUInt8", "DtBool"),
+            ("DtComplex128", "DtFloat64"),
+            ("DtComplex128", "DtComplex64"),
+        ] {
             assert!(!fits(a, b), "{a} in {b}");
         }
     }
 
     #[test]
     fn only_an_answer_goes_on() {
-        assert!(is_complete(None, false) && is_complete(Some("Solved"), true) && is_complete(Some("Satisfiable"), false));
-        for s in ["Satisfiable", "Infeasible", "IterationLimit", "TimeLimit", "Stalled", "Feasible", "AlmostSolved", "Unknown"] {
+        assert!(
+            is_complete(None, false) && is_complete(Some("Solved"), true) && is_complete(Some("Satisfiable"), false)
+        );
+        for s in [
+            "Satisfiable",
+            "Infeasible",
+            "IterationLimit",
+            "TimeLimit",
+            "Stalled",
+            "Feasible",
+            "AlmostSolved",
+            "Unknown",
+        ] {
             assert!(!is_complete(Some(s), true), "{s}");
         }
     }

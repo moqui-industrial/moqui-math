@@ -219,7 +219,11 @@ fn the_members_and_the_tuples_of_the_request_replace_those_of_the_model() {
         .into_iter()
         .enumerate()
     {
-        let bytes = write_npy(&TensorData { shape: vec![3], data, imaginary: None });
+        let bytes = write_npy(&TensorData {
+            shape: vec![3],
+            data,
+            imaginary: None,
+        });
         let file = format!("in_{n}.npy");
         std::fs::write(dir.join(&file), &bytes).unwrap();
         given.push(InputRef {

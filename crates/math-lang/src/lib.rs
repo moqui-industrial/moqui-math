@@ -1,5 +1,8 @@
 //! `math-lang`: pure-Rust `.math` parser, type-checker, and Moqui seed XML translator.
 
+// Lints of taste, left as they are: the number of arguments, the size of the errors and of the variants, written-out types.
+#![allow(clippy::type_complexity, clippy::too_many_arguments, clippy::large_enum_variant, clippy::result_large_err, clippy::manual_map)]
+
 pub mod ast;
 pub mod catalog;
 pub mod derivative;
@@ -545,7 +548,7 @@ mod tests {
         let vocab = SeedVocabulary::load_from_component_dir(&dir).unwrap();
         let src = "definition E : DeepLearningModel, Inference\n  let x ∈ ℝ^{2×6×16}\n  p ≔ PE(x, maxTimescale = 100)\n\
                    model e ≔ E solved by Direct\n";
-        let diags = translate(src, "e.math", &vocab, &Options::default()).err().expect("an error");
+        let diags = translate(src, "e.math", &vocab, &Options::default()).expect_err("an error");
         assert!(diags.iter().any(|d| d.to_string().contains("M006") && d.to_string().contains("PE(…; maxTimescale = …)")), "{diags:?}");
         let ok = src.replace("PE(x, maxTimescale = 100)", "PE(x; maxTimescale = 100)");
         let xml = translate(&ok, "e.math", &vocab, &Options::default()).unwrap_or_else(|d| panic!("{d:?}")).xml;

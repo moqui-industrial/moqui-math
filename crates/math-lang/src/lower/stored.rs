@@ -52,10 +52,18 @@ impl<'a> Reader<'a> {
             let label = get(x, "label").unwrap_or_default().to_string();
             let id = get(x, "refPkPrimaryValue").unwrap_or_default().to_string();
             out.push(match get(x, "refEntityName") {
-                Some("moqui.basic.EnumerationType") => Dim::S { label, type_id: id, size, group: None },
+                Some("moqui.basic.EnumerationType") => Dim::S {
+                    label,
+                    type_id: id,
+                    size,
+                    group: None,
+                },
                 Some("moqui.math.Tensor") => Dim::T {
                     label,
-                    arity: self.one("moqui.math.Tensor", "tensorId", &id).and_then(|t| int(t, "rank")).unwrap_or(1) as usize,
+                    arity: self
+                        .one("moqui.math.Tensor", "tensorId", &id)
+                        .and_then(|t| int(t, "rank"))
+                        .unwrap_or(1) as usize,
                     tensor_id: id,
                     size,
                 },
@@ -77,44 +85,73 @@ impl<'a> Reader<'a> {
     /// `ẋ = …`: the record whose time derivative is the left side of an equation, and the order of the derivative.
     fn derivative_of(&self, equation: &str) -> Option<(&'a str, usize)> {
         let transformation = |id: &str| self.one("moqui.math.Transformation", "transformationId", id);
-        let first = |id: &str| self.of("moqui.math.TransformationOperand", "transformationId", id, "operandIndex").into_iter().next();
+        let first = |id: &str| {
+            self.of(
+                "moqui.math.TransformationOperand",
+                "transformationId",
+                id,
+                "operandIndex",
+            )
+            .into_iter()
+            .next()
+        };
         if get(transformation(equation)?, "transformationTypeEnumId") != Some("TtEquality") {
             return None;
         }
         let (mut at, mut order) = (first(equation)?, 0);
         while let Some(t) = get(at, "operandTransformationId") {
             // an acyclic closure: more derivatives than operands would be a cycle (E012 at the run)
-            if get(transformation(t)?, "transformationTypeEnumId") != Some("TtTimeDerivative") || order > self.records.len() {
+            if get(transformation(t)?, "transformationTypeEnumId") != Some("TtTimeDerivative")
+                || order > self.records.len()
+            {
                 return None;
             }
             order += 1;
             at = first(t)?;
         }
-        let fields = ["operandParameterId", "operandVectorId", "operandMatrixId", "operandTensorId"];
+        let fields = [
+            "operandParameterId",
+            "operandVectorId",
+            "operandMatrixId",
+            "operandTensorId",
+        ];
         let id = fields.iter().find_map(|f| get(at, f))?;
         (order > 0).then_some((id, order))
     }
 }
 
 pub(super) fn read(stored: &StoredDefinition) -> (DefInfo, Vec<IrRecord>) {
-    let mut info = DefInfo { id: stored.def.clone(), ..Default::default() };
+    let mut info = DefInfo {
+        id: stored.def.clone(),
+        ..Default::default()
+    };
     let records = stored.records.clone();
     let d = Reader { records: &records };
     let links = d.of("moqui.math.MathModelData", "mathModelDefId", &stored.def, "sequenceNum");
-    let sets: Vec<&str> = links.iter().filter_map(|l| {
-        if let Some(id) = get(l, "indexEnumTypeId") {
-            return get(d.one("moqui.basic.EnumerationType", "enumTypeId", id)?, "description");
-        }
-        let t = d.one("moqui.math.Tensor", "tensorId", get(l, "tensorId")?)?;
-        if get(t, "purposeEnumId") == Some("TpTupleSet") { get(t, "symbol") } else { None }
-    }).collect();
+    let sets: Vec<&str> = links
+        .iter()
+        .filter_map(|l| {
+            if let Some(id) = get(l, "indexEnumTypeId") {
+                return get(d.one("moqui.basic.EnumerationType", "enumTypeId", id)?, "description");
+            }
+            let t = d.one("moqui.math.Tensor", "tensorId", get(l, "tensorId")?)?;
+            if get(t, "purposeEnumId") == Some("TpTupleSet") {
+                get(t, "symbol")
+            } else {
+                None
+            }
+        })
+        .collect();
     let mut syms: Vec<(String, Sym)> = Vec::new();
     for t in d.all("moqui.basic.EnumerationType") {
-        let (Some(id), Some(name)) = (get(t, "enumTypeId"), get(t, "description")) else { continue };
+        let (Some(id), Some(name)) = (get(t, "enumTypeId"), get(t, "description")) else {
+            continue;
+        };
         let of_type: Vec<&Fields> = d.of("moqui.basic.Enumeration", "enumTypeId", id, "sequenceNum");
         for m in &of_type {
             if let (Some(e), Some(code)) = (get(m, "enumId"), get(m, "enumCode").or(get(m, "description"))) {
-                info.member_ids.insert((id.to_string(), code.to_string()), e.to_string());
+                info.member_ids
+                    .insert((id.to_string(), code.to_string()), e.to_string());
             }
         }
         // a fixed member has its place; one without was only named by the definition or by a model (8.3)
@@ -123,15 +160,24 @@ pub(super) fn read(stored: &StoredDefinition) -> (DefInfo, Vec<IrRecord>) {
             .filter(|m| get(m, "sequenceNum").is_some())
             .filter_map(|m| get(m, "enumCode").or(get(m, "description")).map(str::to_string))
             .collect();
-        let kind = Kind::Set { type_id: id.to_string(), free: members.is_empty(), members, ordered: true };
+        let kind = Kind::Set {
+            type_id: id.to_string(),
+            free: members.is_empty(),
+            members,
+            ordered: true,
+        };
         syms.push((name.to_string(), Sym::new(kind, id.to_string())));
     }
     for p in d.all("moqui.math.Parameter") {
-        let (Some(id), Some(name)) = (get(p, "parameterId"), get(p, "parameterAlias")) else { continue };
+        let (Some(id), Some(name)) = (get(p, "parameterId"), get(p, "parameterAlias")) else {
+            continue;
+        };
         let mut sym = Sym::new(Kind::Scalar, id.to_string());
         let def = get(p, "parameterDefId").unwrap_or_default();
         sym.def_id = Some(def.to_string());
-        let code = d.one("moqui.math.ParameterDef", "parameterDefId", def).and_then(|x| get(x, "parameterCode"));
+        let code = d
+            .one("moqui.math.ParameterDef", "parameterDefId", def)
+            .and_then(|x| get(x, "parameterCode"));
         sym.code = Some(code.map_or_else(|| transliterate_ascii(name), str::to_string));
         sym.uom = get(p, "parameterUomId").map(str::to_string);
         sym.value = get(p, "numericValue").and_then(|v| v.parse().ok());
@@ -143,7 +189,9 @@ pub(super) fn read(stored: &StoredDefinition) -> (DefInfo, Vec<IrRecord>) {
         ("moqui.math.Tensor", "tensorId"),
     ] {
         for a in d.all(entity) {
-            let (Some(id), Some(name)) = (get(a, field), get(a, "symbol")) else { continue };
+            let (Some(id), Some(name)) = (get(a, field), get(a, "symbol")) else {
+                continue;
+            };
             let size = |f: &str| Dim::N(int(a, f).unwrap_or(0));
             let (kind, shape) = match field {
                 "vectorId" => (Kind::Vector, vec![size("dimension")]),
@@ -166,17 +214,27 @@ pub(super) fn read(stored: &StoredDefinition) -> (DefInfo, Vec<IrRecord>) {
     for a in d.all("moqui.math.Vector") {
         let corner = |a: &Fields, end: &str| get(a, "name").and_then(|n| n.strip_suffix(end)).map(str::to_string);
         if let (Some(name), Some(low)) = (corner(a, " min"), get(a, "vectorId"))
-            && let Some(high) = d.all("moqui.math.Vector").find(|b| corner(b, " max").as_ref() == Some(&name))
+            && let Some(high) = d
+                .all("moqui.math.Vector")
+                .find(|b| corner(b, " max").as_ref() == Some(&name))
             && let Some(high) = get(high, "vectorId")
         {
-            let kind = Kind::Box { low: d.components(low), high: d.components(high) };
+            let kind = Kind::Box {
+                low: d.components(low),
+                high: d.components(high),
+            };
             syms.push((name, Sym::new(kind, low.to_string())));
         }
     }
     for (entity, id, name, kind) in [
         ("moqui.math.MeshGroup", "meshGroupId", "groupName", Kind::Patch),
         ("moqui.math.Mesh", "meshId", "name", Kind::Mesh),
-        ("moqui.math.Transformation", "transformationId", "symbol", Kind::Function),
+        (
+            "moqui.math.Transformation",
+            "transformationId",
+            "symbol",
+            Kind::Function,
+        ),
     ] {
         for a in d.all(entity) {
             if let (Some(id), Some(name)) = (get(a, id), get(a, name)) {
@@ -245,19 +303,33 @@ fn tuples(d: &Reader<'_>, id: &str, syms: &[(String, Sym)]) -> Kind {
     let members: Vec<&[String]> = over
         .iter()
         .map(|s| {
-            syms.iter().find(|(n, _)| n == s).map_or(&[][..], |(_, s)| match &s.kind {
-                Kind::Set { members, .. } => members.as_slice(),
-                _ => &[],
-            })
+            syms.iter()
+                .find(|(n, _)| n == s)
+                .map_or(&[][..], |(_, s)| match &s.kind {
+                    Kind::Set { members, .. } => members.as_slice(),
+                    _ => &[],
+                })
         })
         .collect();
     let tuples: Vec<Vec<String>> = d
         .of("moqui.math.TensorElement", "tensorId", id, "realValue")
         .into_iter()
         .filter_map(|e| {
-            let at = d.of("moqui.math.TensorElementIndex", "tensorElementId", get(e, "tensorElementId")?, "axisIndex");
-            at.iter().zip(&members).map(|(x, m)| m.get(int(x, "dimensionValue")? as usize).cloned()).collect()
+            let at = d.of(
+                "moqui.math.TensorElementIndex",
+                "tensorElementId",
+                get(e, "tensorElementId")?,
+                "axisIndex",
+            );
+            at.iter()
+                .zip(&members)
+                .map(|(x, m)| m.get(int(x, "dimensionValue")? as usize).cloned())
+                .collect()
         })
         .collect();
-    Kind::Tuples { over, free: tuples.is_empty(), tuples }
+    Kind::Tuples {
+        over,
+        free: tuples.is_empty(),
+        tuples,
+    }
 }

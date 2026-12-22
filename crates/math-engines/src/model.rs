@@ -3,12 +3,27 @@
 //! (ADR 0005: a role is found by its name, never by position).
 
 use crate::tensor::TensorData;
-use crate::{Inputs, MathError, text};
+use crate::{Inputs, MathError, Text, text};
 use math_ir::MathIr;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 pub type Attrs = BTreeMap<String, String>;
+
+/// The names of members given as numbers, written as the numbers are (`2`, `2.5`): a number past 2⁵³ is not exact.
+fn member_names(row: &[f64]) -> Result<Vec<String>, Text> {
+    row.iter()
+        .map(|x| {
+            if !x.is_finite() || x.abs() >= 9_007_199_254_740_992.0 {
+                return Err(text!(
+                    "the member ${member} is a number past 2⁵³, which is not exact: give the members as names",
+                    member = x
+                ));
+            }
+            Ok(x.to_string())
+        })
+        .collect()
+}
 
 /// What a symbol of the definition is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -190,7 +205,10 @@ impl<'a> ModelView<'a> {
         }
 
         let mut complex = HashSet::new();
-        for (entity, field) in [("moqui.math.VectorComponent", "vectorId"), ("moqui.math.MatrixComponent", "matrixId")] {
+        for (entity, field) in [
+            ("moqui.math.VectorComponent", "vectorId"),
+            ("moqui.math.MatrixComponent", "matrixId"),
+        ] {
             let parts = records(ir, entity).filter(|(_, c)| num(c, "imaginaryValue").is_some_and(|v| v != 0.0));
             complex.extend(parts.filter_map(|(_, c)| c.get(field).cloned()));
         }
@@ -202,7 +220,9 @@ impl<'a> ModelView<'a> {
             || records(ir, "moqui.math.CoordinateSystem").next().is_some()
         {
             math_ir::closure::owned_closure(&model_id, ir).map_err(MathError::new)?
-        } else { None };
+        } else {
+            None
+        };
         let mut view = Self {
             scope,
             ir,
@@ -231,7 +251,9 @@ impl<'a> ModelView<'a> {
 
     /// Whether the record is of the definition or the model: reached from them by its links, whatever its id.
     fn owns(&self, entity: &str, id: &str) -> bool {
-        self.scope.as_ref().is_none_or(|s| s.entities.get(entity).is_some_and(|m| m.contains_key(id)))
+        self.scope
+            .as_ref()
+            .is_none_or(|s| s.entities.get(entity).is_some_and(|m| m.contains_key(id)))
     }
 
     fn collect_symbols(&mut self) {
@@ -250,7 +272,9 @@ impl<'a> ModelView<'a> {
         let mut arrays: HashSet<(Option<&String>, &String)> = HashSet::new();
         for (_, t) in records(self.ir, "moqui.math.Transformation") {
             numbers.extend(t.get("resultParameterId"));
-            let results = ["resultVectorId", "resultMatrixId", "resultTensorId"].iter().filter_map(|f| t.get(*f));
+            let results = ["resultVectorId", "resultMatrixId", "resultTensorId"]
+                .iter()
+                .filter_map(|f| t.get(*f));
             arrays.extend(results.map(|r| (t.get("symbol"), r)));
         }
         for (id, a) in records(self.ir, "moqui.math.Parameter") {
@@ -273,7 +297,9 @@ impl<'a> ModelView<'a> {
         for entity in ["moqui.math.Vector", "moqui.math.Matrix", "moqui.math.Tensor"] {
             for (id, a) in records(self.ir, entity) {
                 let Some(sym) = a.get("symbol") else { continue };
-                let of_model = ["parentVectorId", "parentMatrixId", "parentTensorId"].iter().any(|f| a.contains_key(*f));
+                let of_model = ["parentVectorId", "parentMatrixId", "parentTensorId"]
+                    .iter()
+                    .any(|f| a.contains_key(*f));
                 if !self.owns(entity, id) || of_model || (entity == "moqui.math.Vector" && spaces.contains(id)) {
                     continue;
                 }
@@ -296,7 +322,11 @@ impl<'a> ModelView<'a> {
             }
         }
         for (id, a) in records(self.ir, "moqui.math.Transformation") {
-            if let (Some(sym), None, true) = (a.get("symbol"), a.get("purposeEnumId"), self.owns("moqui.math.Transformation", id)) {
+            if let (Some(sym), None, true) = (
+                a.get("symbol"),
+                a.get("purposeEnumId"),
+                self.owns("moqui.math.Transformation", id),
+            ) {
                 add(&mut symbols, sym, SymbolKind::Computed, id, "moqui.math.Transformation");
             }
         }
@@ -310,8 +340,10 @@ impl<'a> ModelView<'a> {
     /// The `MathModelData` of the model, in `sequenceNum` order.
     pub fn model_data(&self) -> Vec<&'a Attrs> {
         let mut out: Vec<&Attrs> = records(self.ir, "moqui.math.MathModelData")
-            .filter(|(_, a)| !a.contains_key("generatedByRunId") &&
-                (a.get("mathModelId") == Some(&self.model_id) || a.get("mathModelDefId") == Some(&self.def_id)))
+            .filter(|(_, a)| {
+                !a.contains_key("generatedByRunId")
+                    && (a.get("mathModelId") == Some(&self.model_id) || a.get("mathModelDefId") == Some(&self.def_id))
+            })
             .map(|(_, a)| a)
             .collect();
         out.sort_by_key(|a| a.get("sequenceNum").and_then(|s| s.parse::<i64>().ok()).unwrap_or(0));
@@ -382,7 +414,13 @@ impl<'a> ModelView<'a> {
             0 => String::new(),
             n => format!(", and {n} more"),
         };
-        (!shown.is_empty()).then(|| format!("random numbers: {}; {}{more}", crate::probability::GENERATOR, shown.join(", ")))
+        (!shown.is_empty()).then(|| {
+            format!(
+                "random numbers: {}; {}{more}",
+                crate::probability::GENERATOR,
+                shown.join(", ")
+            )
+        })
     }
 
     #[cfg(not(feature = "probability"))]
@@ -401,8 +439,11 @@ impl<'a> ModelView<'a> {
     pub fn conditions_note(&self) -> Option<String> {
         const MANY: f64 = 1e10;
         let all = self.conditions.lock().unwrap_or_else(|e| e.into_inner());
-        let shown: Vec<String> =
-            all.iter().filter(|(_, k)| **k > MANY).map(|(id, k)| format!("{id} has the condition {k:.0e}")).collect();
+        let shown: Vec<String> = all
+            .iter()
+            .filter(|(_, k)| **k > MANY)
+            .map(|(id, k)| format!("{id} has the condition {k:.0e}"))
+            .collect();
         (!shown.is_empty()).then(|| {
             format!(
                 "ill-conditioned systems: {}; the relative error of a solution can be about 1e-16 times that",
@@ -488,22 +529,72 @@ impl<'a> ModelView<'a> {
 
     /// Takes the caller's inputs: each must name a declared symbol that is given, not computed or found. Sets
     /// first, so that data given by member name (`keyed`) are ordered by their members (Language.md 3.4–3.5).
-    pub fn bind_inputs(&mut self, inputs: &Inputs) -> Result<(), MathError> {
-        self.positions = Mutex::default();
-        // `V: [1, 2, 3]`, `E: [[1, 2], [2, 3]]`: members whose names are numbers, read as arrays
-        let (mut sets, mut tuples) = (inputs.sets.clone(), inputs.tuples.clone());
-        let names = |row: &[f64]| row.iter().map(|x| x.to_string()).collect::<Vec<String>>();
-        for (name, v) in &inputs.tensors {
-            match (self.symbols.get(name).map(|s| s.kind), v.shape.as_slice()) {
+    /// The inputs as the symbols they are given to declare them (Language.md 3.4): the names of a set are names,
+    /// whatever their characters (`001` is not `1`), and a list of names that read as numbers, given to an array, is
+    /// its numbers. Members given as numbers (`V: [1, 2, 3]`, `E: [[1, 2], [2, 3]]`) are names written as the numbers
+    /// are; past 2⁵³ a number is not exact, and is refused.
+    pub fn settle_inputs(&self, inputs: &mut Inputs) -> Result<(), MathError> {
+        let kind = |name: &str| self.symbols.get(name).map(|s| s.kind);
+        let numbers = |row: &[String]| {
+            row.iter()
+                .map(|m| m.trim().parse::<f64>().ok())
+                .collect::<Option<Vec<f64>>>()
+        };
+        let names: Vec<String> = inputs.sets.keys().cloned().collect();
+        for name in names {
+            if matches!(kind(&name), Some(k) if k != SymbolKind::Set)
+                && let Some(data) = numbers(&inputs.sets[&name])
+            {
+                inputs.sets.remove(&name);
+                let t = TensorData::new(vec![data.len()], data).map_err(MathError::new)?;
+                inputs.tensors.insert(name, t);
+            }
+        }
+        let names: Vec<String> = inputs.tuples.keys().cloned().collect();
+        for name in names {
+            let rows = &inputs.tuples[&name];
+            let width = rows.first().map_or(0, Vec::len);
+            if matches!(kind(&name), Some(k) if k != SymbolKind::Tuples)
+                && rows.iter().all(|r| r.len() == width)
+                && let Some(data) = rows.iter().map(|r| numbers(r)).collect::<Option<Vec<_>>>()
+            {
+                let count = rows.len();
+                inputs.tuples.remove(&name);
+                let t = TensorData::new(vec![count, width], data.concat()).map_err(MathError::new)?;
+                inputs.tensors.insert(name, t);
+            }
+        }
+        let names: Vec<String> = inputs.tensors.keys().cloned().collect();
+        for name in names {
+            let v = &inputs.tensors[&name];
+            let record = || self.symbols[&name].record.clone();
+            match (kind(&name), v.shape.as_slice()) {
                 (Some(SymbolKind::Set), [n]) if *n > 0 => {
-                    sets.insert(name.clone(), names(&v.data));
+                    let members = member_names(&v.data).map_err(|m| MathError::coded("E006", m, &record()))?;
+                    inputs.tensors.remove(&name);
+                    inputs.sets.insert(name, members);
                 }
                 (Some(SymbolKind::Tuples), [n, width]) if n * width > 0 => {
-                    tuples.insert(name.clone(), v.data.chunks(*width).map(names).collect());
+                    let rows = v
+                        .data
+                        .chunks(*width)
+                        .map(member_names)
+                        .collect::<Result<Vec<_>, Text>>();
+                    let rows = rows.map_err(|m| MathError::coded("E006", m, &record()))?;
+                    inputs.tensors.remove(&name);
+                    inputs.tuples.insert(name, rows);
                 }
                 _ => {}
             }
         }
+        Ok(())
+    }
+
+    pub fn bind_inputs(&mut self, inputs: &Inputs) -> Result<(), MathError> {
+        self.positions = Mutex::default();
+        let mut inputs = inputs.clone();
+        self.settle_inputs(&mut inputs)?;
+        let (sets, tuples) = (inputs.sets.clone(), inputs.tuples.clone());
         for (name, members) in &sets {
             let sym = self.symbols.get(name).ok_or_else(|| self.undeclared(name))?;
             if sym.kind != SymbolKind::Set {
@@ -564,7 +655,10 @@ impl<'a> ModelView<'a> {
             } else if value.imaginary.is_some() {
                 return Err(MathError::coded(
                     "E021",
-                    text!("${symbol} is given complex numbers, and it is of real ones", symbol = name),
+                    text!(
+                        "${symbol} is given complex numbers, and it is of real ones",
+                        symbol = name
+                    ),
                     record,
                 ));
             }
@@ -1060,7 +1154,9 @@ impl<'a> ModelView<'a> {
     /// The transformation that computes a symbol.
     pub fn transformation_of(&self, symbol: &str) -> Option<String> {
         records(self.ir, "moqui.math.Transformation")
-            .find(|(id, a)| a.get("symbol").map(String::as_str) == Some(symbol) && self.owns("moqui.math.Transformation", id))
+            .find(|(id, a)| {
+                a.get("symbol").map(String::as_str) == Some(symbol) && self.owns("moqui.math.Transformation", id)
+            })
             .map(|(id, _)| id.clone())
     }
 
@@ -1087,10 +1183,14 @@ impl<'a> ModelView<'a> {
             return Vec::new();
         }
         let mut d = self.dependencies(id);
-        if known.is_some() && let Some(f) = self.function_under(id) {
+        if known.is_some()
+            && let Some(f) = self.function_under(id)
+        {
             d.retain(|t| *t != f);
         }
-        if known.is_some() && let Some(norm) = self.squared_norm(id) {
+        if known.is_some()
+            && let Some(norm) = self.squared_norm(id)
+        {
             d = self.dependencies(&norm);
         }
         d.reverse();
@@ -1100,10 +1200,23 @@ impl<'a> ModelView<'a> {
     /// The Euclidean norm that `id` squares, `‖x‖²`: the sum of the squares, computed without the root, which a
     /// polynomial of the unknowns does not have, nor a derivative at 0.
     pub(crate) fn squared_norm(&self, id: &str) -> Option<String> {
-        let ty = |t: &str| self.transformation(t)?.get("transformationTypeEnumId").map(String::as_str);
-        let [base, exponent] = self.operands(id) else { return None };
-        let (Operand::Transformation(norm), Operand::Parameter(p)) = (&base.operand, &exponent.operand) else { return None };
-        let two = self.record("moqui.math.Parameter", p)?.get("numericValue")?.parse::<f64>().ok()? == 2.0;
+        let ty = |t: &str| {
+            self.transformation(t)?
+                .get("transformationTypeEnumId")
+                .map(String::as_str)
+        };
+        let [base, exponent] = self.operands(id) else {
+            return None;
+        };
+        let (Operand::Transformation(norm), Operand::Parameter(p)) = (&base.operand, &exponent.operand) else {
+            return None;
+        };
+        let two = self
+            .record("moqui.math.Parameter", p)?
+            .get("numericValue")?
+            .parse::<f64>()
+            .ok()?
+            == 2.0;
         let euclidean = self.operands(norm).iter().all(|o| match &o.operand {
             Operand::Enum(k) => matches!(k.as_str(), "NoMatFrobenius" | "NoVecDefault" | "NoVec2"),
             _ => true,
@@ -1121,7 +1234,9 @@ impl<'a> ModelView<'a> {
         if matches!(ty.as_str(), "TtDomainIntegral" | "TtMeshNodes") {
             return self.dependencies(id).into_iter().next();
         }
-        if !(matches!(ty.as_str(), "TtFunctionValue" | "TtDerivative" | "TtIntegral") || RANGES.contains(&ty.as_str()) || crate::gradient::TYPES.contains(&ty.as_str()))
+        if !(matches!(ty.as_str(), "TtFunctionValue" | "TtDerivative" | "TtIntegral")
+            || RANGES.contains(&ty.as_str())
+            || crate::gradient::TYPES.contains(&ty.as_str()))
             || ops.iter().all(|o| o.role != "TotVariable")
         {
             return None;
@@ -1196,7 +1311,9 @@ impl<'a> ModelView<'a> {
     pub fn function_rule(&self, symbol: &str) -> Option<String> {
         records(self.ir, "moqui.math.Transformation")
             .find(|(id, a)| {
-                a.get("symbol").map(String::as_str) == Some(symbol) && self.variables.contains_key(*id) && self.owns("moqui.math.Transformation", id)
+                a.get("symbol").map(String::as_str) == Some(symbol)
+                    && self.variables.contains_key(*id)
+                    && self.owns("moqui.math.Transformation", id)
             })
             .map(|(id, _)| id.clone())
     }
@@ -1404,8 +1521,10 @@ impl<'a> ModelView<'a> {
         records(self.ir, entity)
             .filter(|(_, a)| a.get(parent_field).map(String::as_str) == Some(id))
             .find(|(cid, _)| {
-                records(self.ir, "moqui.math.MathModelData")
-                    .any(|(_, d)| (d.get("mathModelId") == Some(&self.model_id) || d.get("mathModelDefId") == Some(&self.def_id)) && d.get(link_field) == Some(*cid))
+                records(self.ir, "moqui.math.MathModelData").any(|(_, d)| {
+                    (d.get("mathModelId") == Some(&self.model_id) || d.get("mathModelDefId") == Some(&self.def_id))
+                        && d.get(link_field) == Some(*cid)
+                })
             })
             .map(|(cid, _)| cid.clone())
     }
@@ -1423,9 +1542,7 @@ impl<'a> ModelView<'a> {
                 Err(_) => None,
             };
             return match shape {
-                Some(shape) if shape.iter().product::<usize>() == v.numel() => {
-                    Ok(TensorData { shape, ..v.clone() })
-                }
+                Some(shape) if shape.iter().product::<usize>() == v.numel() => Ok(TensorData { shape, ..v.clone() }),
                 Some(shape) => Err(self.size_mismatch(id, &s.name, &v.shape, &shape)),
                 None => Ok(v.clone()),
             };
@@ -1655,4 +1772,11 @@ impl<'a> ModelView<'a> {
 }
 
 /// The operations that compute their term for each value of a variable (Language.md 2.5, 8.13).
-const RANGES: [&str; 6] = ["TtRangeSum", "TtRangeProd", "TtRangeMax", "TtRangeMin", "TtIntervalMax", "TtIntervalMin"];
+const RANGES: [&str; 6] = [
+    "TtRangeSum",
+    "TtRangeProd",
+    "TtRangeMax",
+    "TtRangeMin",
+    "TtIntervalMax",
+    "TtIntervalMin",
+];
