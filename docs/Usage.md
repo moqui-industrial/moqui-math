@@ -115,6 +115,22 @@ depends on the symbol:
 Anything else is an error that says why: a scalar, an array of three axes or more, a function of three variables without a
 value, a variable whose interval is not finite (give its points in the `inputs`), a field in a solid, more than 10,000 points or cells.
 
+- **Several symbols on one chart.** `chart:x,v` (names separated by commas, spaces allowed after them) draws each symbol
+  as a series of one chart, in the order written, each with its own points: a line for a function, a state or a field over an
+  interval, points for a vector. Up to 8 series, with at most 10,000 points in all; their colours are the categorical palette in that order, never repeated
+  (`VizPaletteColorScheme`: the colours separated by commas, or the name of a Vega scheme), and a legend names them. The
+  series share both axes, so they must agree:
+  - all lines or all points: a function over its interval and a vector over the positions of its set have no common
+    abscissa;
+  - lines over the same variable, by its unit (`t` in s and `x` in m are not one axis);
+  - values of one unit, or all without one: a chart has one value axis, never two scales; `x` in m and `v` in m/s are two
+    charts, `chart:x` and `chart:v`;
+  - points over the same set, or all numbered from 1 when none has one;
+  - no heat map: a matrix, a function of two variables, a field of the plane or in time is drawn alone.
+  What does not agree is an error that names the two symbols. The value axis is titled with the names, then the unit:
+  `x, y (m)`. The title is the definition's name, as for one symbol. A recorded run stores the series as a table of three
+  columns: the number of the series in the order written, from 1, the abscissa and the value. The result is named as asked,
+  `chart:x,v`.
 - The colours of a heat map are one hue from the least value to the largest; where the values have both signs they are two hues with the
   neutral one at 0, equally far from it on both sides.
 - A cell of degree 2 is drawn as the smaller ones that its nodes make: two intervals, four triangles. A field of vectors is drawn by its length.

@@ -7,7 +7,7 @@ use crate::path_guard::resolve_under_root;
 use crate::results::Declared;
 use math_engines::model::ModelView;
 use math_engines::tensor::TensorData;
-use math_engines::viz::{self, Chart};
+use math_engines::viz::{self, Chart, Layers};
 use math_engines::{Inputs, MathError, Outputs, RunBudget};
 use math_ir::MathIr;
 use math_lang::vocab::Vocabulary;
@@ -990,9 +990,14 @@ pub(crate) fn run(
     };
     // `chart:x`: what is drawn, and what the engine computes for it (docs/Usage.md, Charts)
     let mut charts: Vec<Chart> = Vec::new();
+    // `chart:x,v`: several symbols on one chart
+    let mut layers: Vec<Layers> = Vec::new();
     for o in &outputs {
         if let Some(name) = o.strip_prefix(viz::PREFIX) {
-            charts.push(Chart::of(&view, name).map_err(failed)?);
+            match name.contains(',') {
+                true => layers.push(Layers::of(&view, name).map_err(failed)?),
+                false => charts.push(Chart::of(&view, name).map_err(failed)?),
+            }
             continue;
         }
         if view.symbol(o).is_none() && o != "objective" {
@@ -1006,12 +1011,13 @@ pub(crate) fn run(
     let declared: HashMap<String, Declared> = outputs.iter().map(|o| (o.clone(), Declared::of(&view, o))).collect();
     drop(view);
     let mut computed: Vec<String> = outputs.iter().filter(|o| !o.starts_with(viz::PREFIX)).cloned().collect();
-    for name in charts.iter().flat_map(Chart::needs) {
+    for name in charts.iter().flat_map(Chart::needs).chain(layers.iter().flat_map(Layers::needs)) {
         if !computed.contains(&name) {
             computed.push(name);
         }
     }
-    let curves: Vec<Chart> = charts.iter().filter(|c| c.is_function()).cloned().collect();
+    let curves: Vec<Chart> =
+        charts.iter().chain(layers.iter().flat_map(|l| &l.charts)).filter(|c| c.is_function()).cloned().collect();
     // a run of curves only has nothing for the method's engine, whose settings are checked all the same
     let method_engine = engine;
     let (engine, in_worker) = match computed.is_empty() {
@@ -1236,6 +1242,18 @@ pub(crate) fn run(
             });
             let name = format!("{}{}", viz::PREFIX, chart.symbol);
             out.tensors.insert(name.clone(), viz::table(&points));
+            specifications.insert(name, spec);
+        }
+        for layer in &layers {
+            if unsolved(&out) && layer.needs().iter().any(|n| !out.tensors.contains_key(n)) {
+                continue;
+            }
+            let series = layer.points(&out).map_err(|e| diverged(&e))?;
+            let spec = layer.specification(&series, &|uom| uom_abbreviation(ec, uom), &|id| {
+                vocab.parameter_def(id).and_then(|d| d.default_value.clone())
+            });
+            let name = format!("{}{}", viz::PREFIX, layer.name);
+            out.tensors.insert(name.clone(), viz::layers_table(&series));
             specifications.insert(name, spec);
         }
         Ok(out)

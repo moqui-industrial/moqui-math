@@ -4,7 +4,7 @@ mod common;
 use common::{corpus, ir_of};
 use math_engines::model::ModelView;
 use math_engines::tensor::TensorData;
-use math_engines::viz::{Cell, Chart, CurvePlan, Points, table};
+use math_engines::viz::{Cell, Chart, CurvePlan, Layers, Points, layers_table, table};
 use math_engines::{Inputs, MathError, Plan, PlanRequest, ProviderRegistry, RunBudget};
 use math_lang::vocab::Vocabulary;
 use math_lang::vocab::seed::SeedVocabulary;
@@ -393,4 +393,107 @@ fn a_field_of_the_plane_is_its_triangles() {
     );
     assert!(cells(&points).iter().all(|c| (c.value - 2.0).abs() < 1e-6));
     assert_eq!(spec["title"]["subtitle"], "t = 2 s");
+}
+
+type Series = Vec<Vec<(f64, f64)>>;
+
+/// The chart of several symbols, `chart:<list>`, with its series and its specification, as `run#MathModel` makes them.
+fn layered(src: &str, engine: &str, list: &str, given: Given<'_>) -> Result<(Layers, Series, Value), MathError> {
+    let ir = ir_of(src);
+    let seed = SeedVocabulary::load_from_component_dir(&component()).expect("seed vocabulary");
+    let mut inputs = Inputs::default();
+    for (n, data) in given {
+        inputs.tensors.insert(n.to_string(), TensorData::new(vec![data.len()], data.clone()).unwrap());
+    }
+    let mut view = ModelView::new(&ir, None)?;
+    view.bind_inputs(&inputs)?;
+    let layers = Layers::of(&view, list)?;
+    let request = |outputs: Vec<String>| PlanRequest {
+        outputs,
+        defaults: seed.parameter_defaults(),
+        choices: seed.parameter_choices(),
+        ..Default::default()
+    };
+    let budget = RunBudget::new(60, 1 << 30);
+    let curves: Vec<Chart> = layers.charts.iter().filter(|c| c.is_function()).cloned().collect();
+    let mut out = CurvePlan { ir: ir.clone(), request: request(Vec::new()), charts: curves }.execute(&inputs, &budget)?;
+    if !layers.needs().is_empty() {
+        let registry = ProviderRegistry::with_builtin_pure_rust();
+        let more = registry.get(engine).expect("engine").compile(&ir, &request(layers.needs()))?.execute(&inputs, &budget)?;
+        out.tensors.extend(more.tensors);
+    }
+    let series = layers.points(&out)?;
+    let unit = |id: &str| (id == "TF_s").then(|| "s".to_string()).or((id == "LEN_m").then(|| "m".to_string()));
+    let spec = layers.specification(&series, &unit, &|id| seed.parameter_def(id).and_then(|d| d.default_value.clone()));
+    let problems: Vec<String> = schema().iter_errors(&spec).map(|e| e.to_string()).collect();
+    assert!(problems.is_empty(), "{list}: {problems:?}");
+    Ok((layers, series, spec))
+}
+
+/// Two functions over one interval and two vectors over one set: a series each, coloured in the order written by the
+/// palette of the seed, the names on the value axis and in the legend (docs/Usage.md, Several symbols on one chart).
+#[test]
+fn several_symbols_are_the_series_of_one_chart() {
+    let src = "definition D \"Two curves\" : LinearAlgebra, Analysis\n  let x ∈ [0, 2] s\n  f(x) ≔ x²\n  g(x) ≔ 2 x\nmodel m ≔ D solved by Direct\n";
+    let (layers, series, spec) = layered(src, "MmsmReference", "g, f", &[]).unwrap();
+    assert_eq!(layers.name, "g, f");
+    assert_eq!(series.len(), 2);
+    assert_eq!(series[0].len(), 201);
+    // at x = 1, the middle point: g first, as written
+    assert_eq!((series[0][100], series[1][100]), ((1.0, 2.0), (1.0, 1.0)));
+    assert_eq!(spec["mark"]["type"], "line");
+    assert_eq!(spec["title"], "Two curves");
+    assert_eq!(spec["encoding"]["x"]["title"], "x (s)");
+    assert_eq!(spec["encoding"]["y"]["title"], "g, f");
+    let color = &spec["encoding"]["color"];
+    assert_eq!(color["field"], "series");
+    assert_eq!(color["scale"]["domain"], serde_json::json!(["g", "f"]));
+    assert_eq!(color["scale"]["range"][0], "#257de0");
+    assert_eq!(color["scale"]["range"][1], "#f47230");
+    let values = spec["data"]["values"].as_array().unwrap();
+    assert_eq!(values.len(), 402);
+    assert_eq!((values[0]["series"].as_str(), values[201]["series"].as_str()), (Some("g"), Some("f")));
+    // the stored table: the number of the series, the abscissa, the value
+    let t = layers_table(&series);
+    assert_eq!(t.shape, vec![402, 3]);
+    assert_eq!((&t.data[300..303], &t.data[(201 + 100) * 3..][..3]), (&[1.0, 1.0, 2.0][..], &[2.0, 1.0, 1.0][..]));
+
+    let src = "definition D \"Two vectors\" : LinearAlgebra, Analysis\n  let I = {a, b, c}\n  let u, v ∈ ℝ^I\n  w ≔ u + v\nmodel m ≔ D solved by Direct\n";
+    let (_, series, spec) =
+        layered(src, "MmsmReference", "u,w", &[("u", vec![1.0, 2.0, 3.0]), ("v", vec![10.0, 20.0, 30.0])]).unwrap();
+    assert_eq!(series, vec![vec![(1.0, 1.0), (2.0, 2.0), (3.0, 3.0)], vec![(1.0, 11.0), (2.0, 22.0), (3.0, 33.0)]]);
+    assert_eq!(spec["mark"]["type"], "point");
+    assert_eq!(spec["data"]["values"][4], serde_json::json!({ "series": "w", "x": "b", "y": 22.0 }));
+    assert_eq!(spec["encoding"]["x"]["sort"], Value::Null);
+}
+
+/// What cannot share the axes of one chart says which two symbols do not agree.
+#[test]
+fn what_cannot_share_a_chart_says_why() {
+    let body = "  let x ∈ [0, 1] s,  y ∈ [0, 1],  z ∈ [0, 1] s\n  let I = {a, b},  J = {c, d}\n  let u ∈ ℝ^I,  w ∈ ℝ^J\n  f(x) ≔ x\n  g(y) ≔ y\n  h(z) ≔ z\n  F(x, z) ≔ x z";
+    let src = format!("definition D \"charts\" : LinearAlgebra, Analysis\n{body}\nmodel m ≔ D solved by Direct\n");
+    let refused = |list: &str| layered(&src, "MmsmReference", list, &[]).expect_err("refused").to_string();
+    assert!(refused("f, u").contains("`f` and `u` have no common abscissa"));
+    assert!(refused("f, g").contains("`f` and `g` are not over one abscissa: `x` and `y` have different units"));
+    assert!(refused("u, w").contains("`u` and `w` are over different sets"));
+    assert!(refused("f, F").contains("`F` is drawn alone, and not with `f`"));
+    assert!(refused("f,").contains("names each of them"));
+    assert!(refused("f,h,f,h,f,h,f,h,f").contains("at most 8 symbols: `f,h,f,h,f,h,f,h,f` names 9"));
+    assert!(refused("f, q").contains("not declared"));
+    // two over one variable unit are one chart
+    assert!(layered(&src, "MmsmReference", "f, h", &[]).is_ok());
+}
+
+/// The states of a system over the samples of `t`: one chart for one unit, a refusal for two.
+#[test]
+fn states_share_a_chart_when_their_values_share_a_unit() {
+    let src = "definition D \"Fall\" : ODEs, Analysis\n  let t ∈ [0, 1] s\n  let x, y ∈ ℝ m\n  let v ∈ ℝ m/s\n  ẋ = v\n  ẏ = −y / (1 s)\n  v̇ = −v / (1 s)\nmodel m ≔ D solved by OdeRungeKutta\n  starting from x = 0 m, y = 1 m, v = 1 m/s\n";
+    let (_, series, spec) = layered(src, "MmsmDiffsol", "x, y", &[]).unwrap();
+    // x = 1 − e^{−t} and y = e^{−t}, in m
+    assert!(series[0].iter().all(|(t, x)| (x - (1.0 - (-t).exp())).abs() < 1e-6));
+    assert!(series[1].iter().all(|(t, y)| (y - (-t).exp()).abs() < 1e-6));
+    assert_eq!(spec["encoding"]["y"]["title"], "x, y (m)");
+    let e = layered(src, "MmsmDiffsol", "x, v", &[]).expect_err("refused").to_string();
+    assert!(e.contains("`x` and `v` have values of different units"), "{e}");
+    assert!(e.contains("draw `chart:x` and `chart:v`"), "{e}");
 }

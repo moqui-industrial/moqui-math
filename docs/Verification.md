@@ -500,3 +500,18 @@ that do not depend on a choice of phases; the factors that do are checked by wha
 | The condition of a complex system is estimated and said: a Hilbert matrix of order 8 times phases, κ₁ = 3.387e10 (numpy) | the same test | PASS: "3e10" |
 | `Vᴴ` as the name of the third result of `svd`, read as one name after it | `complex.rs`, `MathComplex.spec.js` | PASS |
 | Through the server, by hand: L of `chol`, the eigenvalues 3 ∓ √5, rank, condition, V Λ Vᴴ = H | `MathComplex.spec.js` | PASS |
+
+## Several symbols on one chart (22 December 2026)
+
+docs/Usage.md, Several symbols on one chart. The values are by hand; each specification is checked against the Vega-Lite
+v5.23.0 schema. The categorical palette of the seed (`VizPaletteColorScheme`) passes the checks of the `dataviz` validator on a
+white surface (lightness, chroma, separation for colour-blind readers ΔE 11.8 at worst, 20.5 for the others); four colours are
+below 3:1 against the surface, which the legend, the tooltips and the stored table make up for.
+
+| Requirement | Test | Result |
+| --- | --- | --- |
+| Two functions over one interval: a series each in the order written, the palette's first two colours, the names and the unit on the axes, the stored table of three columns | `math-engines` `charts.rs` `several_symbols_are_the_series_of_one_chart` | PASS |
+| Two vectors over one set: points named by its members, in the order of the set | the same test | PASS |
+| Two states of one unit on one chart, `x, y (m)`; of two units refused, naming the two charts to draw | `charts.rs` `states_share_a_chart_when_their_values_share_a_unit` | PASS |
+| A function with a vector, variables of two units, two sets, a heat map, an empty name, 9 symbols, an undeclared one: refused with the two symbols named | `charts.rs` `what_cannot_share_a_chart_says_why` | PASS |
+| Through the server: the specification, the stored table `[6,3]` of a recorded run, a refusal | `MathCharts.spec.js` | PASS |

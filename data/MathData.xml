@@ -966,8 +966,8 @@ along with this software (see the LICENSE.md file). If not, see
         description="Approximate target number of tick marks along numeric coordinate axes."/>
     <moqui.math.ParameterDef parameterDefId="VizPaletteColorScheme" parameterTypeEnumId="PtTextShort" groupEnumId="PgVizPalette" classEnumId="PcVizPalette"
         purposeEnumId="PpRendering" parameterCode="colorScheme" parameterName="Color Scheme"
-        defaultTextValue="category10"
-        description="Default Vega/D3 categorical color palette scheme name."/>
+        defaultTextValue="#257de0,#f47230,#00b894,#f2a600,#ee7fac,#008a17,#6a4ce2,#ec4647"
+        description="Colours of the series of a chart of several symbols, in order and separated by commas, or the name of a Vega categorical scheme."/>
     <moqui.math.ParameterDef parameterDefId="VizPaletteSequential" parameterTypeEnumId="PtTextShort" groupEnumId="PgVizPalette" classEnumId="PcVizPalette"
         purposeEnumId="PpRendering" parameterCode="sequentialScheme" parameterName="Sequential Color Scheme"
         defaultTextValue="blues"

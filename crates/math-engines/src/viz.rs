@@ -773,6 +773,190 @@ fn elements(view: &ModelView<'_>, sym: &Symbol) -> Result<(Axis, Axis, Drawn), M
     Ok((named(0), named(1), Drawn::Elements { names }))
 }
 
+/// Several symbols on one chart, `chart:x,v` (docs/Usage.md, Several symbols on one chart): one series each, on both axes
+/// of the chart, in the order written.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Layers {
+    /// The names as asked, `x,v`: the name of the result.
+    pub name: String,
+    pub charts: Vec<Chart>,
+}
+
+impl Layers {
+    /// The series of one chart: as many as the categorical palette has colours, never one twice.
+    pub const MOST: usize = 8;
+
+    /// The charts of the names of `list`, separated by commas, when they can share both axes.
+    pub fn of(view: &ModelView<'_>, list: &str) -> Result<Self, MathError> {
+        let names: Vec<&str> = list.split(',').map(str::trim).collect();
+        if names.iter().any(|n| n.is_empty()) {
+            return Err(MathError::at(
+                text!("a chart of several symbols names each of them: `${list}`", list),
+                &view.def_id,
+            ));
+        }
+        if names.len() > Self::MOST {
+            return Err(MathError::at(
+                text!(
+                    "a chart draws at most ${most} symbols: `${list}` names ${count}",
+                    most = Self::MOST,
+                    list,
+                    count = names.len()
+                ),
+                &view.def_id,
+            ));
+        }
+        let charts = names.iter().map(|n| Chart::of(view, n)).collect::<Result<Vec<_>, _>>()?;
+        let first = &charts[0];
+        for c in &charts {
+            if matches!(c.drawn, Drawn::Surface { .. } | Drawn::Field { time: Some(_) }) {
+                return Err(alone(c, &charts));
+            }
+        }
+        for c in &charts[1..] {
+            let (one, other) = (first.symbol.as_str(), c.symbol.as_str());
+            let positions = |c: &Chart| match &c.drawn {
+                Drawn::Elements { names } => Some(names[0].clone()),
+                _ => None,
+            };
+            match (positions(first), positions(c)) {
+                (Some(a), Some(b)) if a != b => {
+                    return Err(MathError::at(
+                        text!("`${one}` and `${other}` are over different sets: a chart has one abscissa", one, other),
+                        &c.record,
+                    ));
+                }
+                (Some(_), None) | (None, Some(_)) => {
+                    return Err(MathError::at(
+                        text!(
+                            "`${one}` and `${other}` have no common abscissa: a line over a variable and points over the positions of a set",
+                            one,
+                            other
+                        ),
+                        &c.record,
+                    ));
+                }
+                (None, None) if first.x.uom_id != c.x.uom_id => {
+                    return Err(MathError::at(
+                        text!(
+                            "`${one}` and `${other}` are not over one abscissa: `${first}` and `${second}` have different units",
+                            one,
+                            other,
+                            first = &first.x.name,
+                            second = &c.x.name
+                        ),
+                        &c.record,
+                    ));
+                }
+                _ => {}
+            }
+            if first.value.uom_id != c.value.uom_id {
+                return Err(MathError::at(
+                    text!(
+                        "`${one}` and `${other}` have values of different units, and a chart has one value axis: draw `chart:${one}` and `chart:${other}`",
+                        one,
+                        other
+                    ),
+                    &c.record,
+                ));
+            }
+        }
+        Ok(Self { name: list.to_string(), charts })
+    }
+
+    /// The outputs that the run's engine computes for these charts.
+    pub fn needs(&self) -> Vec<String> {
+        let mut all: Vec<String> = Vec::new();
+        for n in self.charts.iter().flat_map(Chart::needs) {
+            if !all.contains(&n) {
+                all.push(n);
+            }
+        }
+        all
+    }
+
+    /// The points of each series, from what the run computed.
+    pub fn points(&self, out: &Outputs) -> Result<Vec<Vec<(f64, f64)>>, MathError> {
+        let mut series = Vec::new();
+        for c in &self.charts {
+            match c.points(out)? {
+                Points::Line(p) => series.push(p),
+                Points::Cells { .. } => return Err(alone(c, &self.charts)),
+            }
+        }
+        let count: usize = series.iter().map(Vec::len).sum();
+        if count > MAX_POINTS {
+            return Err(too_many(&self.name, count, &self.charts[0].record));
+        }
+        Ok(series)
+    }
+
+    /// The Vega-Lite v5 specification of the series: one mark, the colour of each by its name in the order written.
+    pub fn specification(
+        &self,
+        series: &[Vec<(f64, f64)>],
+        unit: &dyn Fn(&str) -> Option<String>,
+        style: Style<'_>,
+    ) -> Value {
+        let first = &self.charts[0];
+        let names: Vec<&str> = self.charts.iter().map(|c| c.symbol.as_str()).collect();
+        // the value axis: the names, then their one unit
+        let value = Axis { name: names.join(", "), uom_id: first.value.uom_id.clone() };
+        let points = Points::Line(Vec::new());
+        // the specification of the first, with the title of all on the value axis
+        let mut all = first.clone();
+        all.value = value;
+        let mut spec = all.specification(&points, unit, style);
+        let place = |at: f64| match &first.drawn {
+            Drawn::Elements { names } => match names[0].as_ref().and_then(|n| n.get(at as usize - 1)) {
+                Some(name) => json!(name),
+                None => json!(at as usize),
+            },
+            _ => json!(at),
+        };
+        let values: Vec<Value> = names
+            .iter()
+            .zip(series)
+            .flat_map(|(name, points)| points.iter().map(move |(x, y)| (name, *x, *y)))
+            .map(|(name, x, y)| json!({ "series": name, "x": place(x), "y": y }))
+            .collect();
+        spec["data"] = json!({ "values": values });
+        let mut scale = json!({ "domain": names });
+        match style("VizPaletteColorScheme").filter(|v| !v.trim().is_empty()) {
+            Some(v) if v.contains(',') => scale["range"] = json!(v.split(',').map(str::trim).collect::<Vec<_>>()),
+            Some(v) => scale["scheme"] = json!(v.trim()),
+            None => {}
+        }
+        spec["encoding"]["color"] = json!({ "field": "series", "type": "nominal", "title": Value::Null, "sort": names, "scale": scale });
+        spec
+    }
+}
+
+/// `points` of several series as the stored result: the number of the series, from 1, the abscissa and the value.
+pub fn layers_table(series: &[Vec<(f64, f64)>]) -> TensorData {
+    let data: Vec<f64> = series
+        .iter()
+        .enumerate()
+        .flat_map(|(k, p)| p.iter().map(move |(x, y)| [(k + 1) as f64, *x, *y]))
+        .filter(|r| r.iter().all(|v| v.is_finite()))
+        .flatten()
+        .collect();
+    TensorData { shape: vec![data.len() / 3, 3], data, imaginary: None }
+}
+
+/// A heat map among several symbols.
+fn alone(c: &Chart, charts: &[Chart]) -> MathError {
+    let other = charts.iter().find(|o| o.symbol != c.symbol).map_or("", |o| o.symbol.as_str());
+    MathError::at(
+        text!(
+            "`${symbol}` is drawn alone, and not with `${other}`: a heat map has no series",
+            symbol = &c.symbol,
+            other
+        ),
+        &c.record,
+    )
+}
+
 /// Computes the functions that the charts of a run draw, each at its own points, with the reference executor.
 pub struct CurvePlan {
     pub ir: MathIr,

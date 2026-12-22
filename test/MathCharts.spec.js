@@ -126,3 +126,40 @@ feature("a symbol that has no chart is an error at its line, and an undeclared o
         ok == ""
     }
 })
+
+feature("layers: several symbols on one chart, one colour each in the order written, stored as three columns", {
+    when() {
+        login("john.doe")
+        const text = "definition Layered : LinearAlgebra, Analysis\n  let I = {a, b, c},  J = {c, d}\n  let u, v ∈ ℝ^I,  s ∈ ℝ^J\n" +
+            "  w ≔ u + v\nmodel layered ≔ Layered solved by Direct\n"
+        const inputs = { u: [1, 2, 3], v: [10, 20, 30], s: [1, 2] }
+        const r = run({ text, persist: true, replace: true, outputs: ["chart:u, w"], inputs })
+        const data = ec.entity.find("moqui.math.MathModelData").condition("generatedByRunId", r.mathModelRunId).list()
+        const tensors = data.filter(d => d.tensorId != null)
+            .map(d => ec.entity.find("moqui.math.Tensor").condition("tensorId", d.tensorId).one())
+        const curves = run({ text: "definition Curves : LinearAlgebra, Analysis\n  let x ∈ [0, 2]\n  f(x) ≔ x²\n  g(x) ≔ 2 x\n" +
+            "model curves ≔ Curves solved by Direct\n", outputs: ["chart:f,g"] })
+        let sets = ""
+        try {
+            run({ text, outputs: ["chart:u,s"], inputs })
+        } catch (e) {
+            ec.message.clearErrors()
+            sets = String(e)
+        }
+        return { names: Object.keys(r.results).join(),
+            stored: tensors.map(t => t.symbol + t.shape).join(), curves: JSON.parse(JSON.stringify(curves.results["chart:f,g"])), sets }
+    },
+    then({ names, stored, curves, sets }) {
+        names == "chart:u, w"
+        stored == "chart:u, w[6,3]"
+        curves.mark.type == "line"
+        curves.data.values.length == 402
+        curves.encoding.y.title == "f, g"
+        curves.encoding.color.scale.domain.join() == "f,g"
+        curves.encoding.color.scale.range[0] == "#257de0"
+        // x = 1, the middle point of each curve
+        curves.data.values[100].series == "f" && curves.data.values[100].y == 1
+        curves.data.values[301].series == "g" && curves.data.values[301].y == 2
+        sets.includes("`u` and `s` are over different sets")
+    }
+})
