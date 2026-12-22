@@ -2330,10 +2330,34 @@ fn mesh(view: &ModelView<'_>, id: &str, budget: &RunBudget) -> Result<(Mesh, Vec
             .flatten()
             .map(line)
             .collect::<Result<Vec<_>, _>>()?;
-        // three vertices for each triangle, of 8 bytes
-        limit(3.0 * outline::estimate(&outer, &holes, size))?;
+        // a solid along a height: ⌈(b − a)/h⌉ layers of three tetrahedra on each triangle (Language.md 8.15)
+        let height = match topology.get("height").and_then(|h| h.as_array()) {
+            Some(ends) => {
+                let ends = ends.iter().map(product).collect::<Result<Vec<f64>, _>>()?;
+                let [a, b] = ends[..] else {
+                    return Err(MathError::at("a solid along a height has two ends of it", id));
+                };
+                if !(a < b) || !(b - a).is_finite() {
+                    return Err(refused(text!(
+                        "the solid of the mesh is empty: its height goes from ${low} to ${high}",
+                        low = a,
+                        high = b
+                    )));
+                }
+                Some((a, b, ((b - a) / size).ceil().max(1.0)))
+            }
+            None => None,
+        };
+        // three vertices for each triangle, of 8 bytes; four for each of the three tetrahedra of a prism
+        let layers = height.map_or(1.0, |(_, _, n)| 4.0 * n);
+        limit(3.0 * outline::estimate(&outer, &holes, size) * layers)?;
         budget.check()?;
-        let made = outline::triangles(&outer, &holes, size, budget.max_tensor_bytes as usize / 24).map_err(refused)?;
+        let most = budget.max_tensor_bytes as usize / 24 / layers as usize;
+        let made = outline::triangles(&outer, &holes, size, most.max(1)).map_err(refused)?;
+        let made = match height {
+            Some((a, b, n)) => Mesh::extrude(&made, a, b, n as usize),
+            None => made,
+        };
         return Ok((made, [vec![outer], holes].concat()));
     }
     let dimension = match generator {

@@ -21,3 +21,18 @@ definition Lines : PDEs, Analysis
 definition Cells : PDEs, Analysis
   let Ω = polygon((0, 0), (9, 0), (0, 9))
   let 𝓣 = triangles(Ω; cells = (2, 2))
+
+definition Solids : PDEs, Analysis
+  let D = disk((1, 0.5), 0.25)
+  let P = [0, 4] × [0, 1] ∖ D
+  let Ω = P × [0, 1]
+  let 𝓣 = tetrahedra(Ω; cells = (4, 2, 2))
+
+definition Planes : PDEs, Analysis
+  let D = disk((0, 0), 1)
+  let Ω = D × [0, 1]
+  let 𝓣 = triangles(Ω; size = 0.1)
+
+definition Units : PDEs, Analysis
+  let D = disk((0, 0), 1)
+  let Ω = D × [0, 2 m]

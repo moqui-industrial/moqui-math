@@ -912,3 +912,114 @@ model hot ≔ Hot solved by Fem
     assert!(error(in_time, &Inputs::default()).starts_with("E033: the weak form is not linear in the unknowns"));
 }
 
+
+/// A plate with holes along a height (Language.md 8.15): a harmonic polynomial of degree 2 is found exactly by P₂, the
+/// sides and the faces have the measures of the plane domain times the height, and the fluxes add up.
+#[test]
+fn a_plate_with_holes_along_a_height_has_the_exact_solution_and_its_sides() {
+    let src = "definition Plate \"Plate\" : PDEs, Analysis
+  let h, L, M, R, H ∈ ℝ,  X ∈ ℝ^{4×2}
+  let D = disk((M, 0.5), R),  Q = polygon((0, 0), (L, 0), (L, 1), (1, 1), (1, L), (0, L))
+  let S = polygon(X)
+  let P = Q ∖ (D ∪ S)
+  let Ω = P × [0, H],  (x, y, z) ∈ Ω
+  let 𝓣 = tetrahedra(Ω; size = h)
+  let V = P₂(𝓣),  u ∈ V
+  let T = {(x, y, z) ∈ ∂Ω : z = H},  B = {(x, y, z) ∈ ∂Ω : z = 0}
+  g(x, y, z) ≔ x^2 + x y + 2 y + 3 z − z^2
+  ∫_Ω ∇u·∇v = 0   ∀ v ∈ V
+  u = g on ∂Ω
+  e ≔ ∫_Ω (u − g)^2
+  W ≔ ∫_Ω 1
+  a ≔ ∫_{∂Q} 1
+  b ≔ ∫_{∂S} 1
+  c ≔ ∫_{∂D} 1
+  t ≔ ∫_T 1
+  f ≔ ∫_T ∇u·n
+  d ≔ ∫_{∂Ω} ∇u·n − ∫_{∂Q} ∇u·n − ∫_{∂D} ∇u·n − ∫_{∂S} ∇u·n − ∫_T ∇u·n − ∫_B ∇u·n
+model plate ≔ Plate solved by Fem
+  where h = 0.25, L = 3, M = 2, R = 0.25, H = 1.5, X = [0.3 1.5; 0.3 2; 0.7 2; 0.7 1.5]
+";
+    let out = run(src, &Inputs::default(), &[]).unwrap_or_else(|e| panic!("{e}"));
+    assert!(out.tensors["e"].data[0].abs() < 1e-20, "{}", out.tensors["e"].data[0]);
+    // the circle is the polygon of 16 corners on it, as in the plane
+    let (sixteen, h) = (16.0, 1.5);
+    let circle_area = sixteen / 2.0 * 0.0625 * (2.0 * std::f64::consts::PI / sixteen).sin();
+    let circle_side = sixteen * 2.0 * 0.25 * (std::f64::consts::PI / sixteen).sin();
+    let plane = 5.0 - circle_area - 0.2;
+    close(&out, "W", plane * h, 1e-12);
+    close(&out, "a", 12.0 * h, 1e-12);
+    close(&out, "b", 1.8 * h, 1e-12);
+    close(&out, "c", circle_side * h, 1e-12);
+    close(&out, "t", plane, 1e-12);
+    // through the top, ∂g/∂z = 3 − 2 z at z = H, over the plane domain
+    close(&out, "f", (3.0 - 2.0 * h) * plane, 1e-10);
+    close(&out, "d", 0.0, 1e-10);
+}
+
+/// Between two cylinders, one at 1 and the other at 0, with no flux through the faces: u = ln(r/b)/ln(a/b) at every
+/// height, and the energy H 2π/ln(b/a); the error falls as h² with P₁.
+#[test]
+fn a_tube_has_the_solution_of_the_book() {
+    let at = |h: f64| {
+        let src = format!(
+            "definition Tube \"Tube\" : PDEs, Analysis
+  let A = disk((0, 0), 0.5),  B = disk((0, 0), 2)
+  let Ω = (B ∖ A) × [0, 0.5],  (x, y, z) ∈ Ω
+  let 𝓣 = tetrahedra(Ω; size = {h})
+  let V = P₁(𝓣),  u ∈ V
+  g(x, y, z) ≔ log(√(x^2 + y^2) / 2) / log(0.25)
+  ∫_Ω ∇u·∇v = 0   ∀ v ∈ V
+  u = 1 on ∂A
+  u = 0 on ∂B
+  e ≔ √(∫_Ω (u − g)^2)
+  E ≔ ∫_Ω ∇u·∇u
+model tube ≔ Tube solved by Fem
+"
+        );
+        let out = run(&src, &Inputs::default(), &[]).unwrap_or_else(|e| panic!("{e}"));
+        (out.tensors["e"].data[0], out.tensors["E"].data[0])
+    };
+    let (a, b) = (at(0.2), at(0.1));
+    let order = (a.0 / b.0).log2();
+    assert!((1.7..2.3).contains(&order), "{a:?} {b:?}, order {order}");
+    let energy = 0.5 * 2.0 * std::f64::consts::PI / 4f64.ln();
+    assert!((b.1 - energy).abs() < 5e-3 * energy, "{} {energy}", b.1);
+}
+
+#[test]
+fn a_solid_that_cannot_be_is_refused() {
+    let src = |domain: &str, mesh: &str| {
+        format!(
+            "definition Bad \"Bad\" : PDEs, Analysis
+  let H ∈ ℝ
+  let D = disk((1, 0.5), 0.25)
+  let P = [0, 4] × [0, 1] ∖ D
+  let Ω = {domain}
+  let 𝓣 = {mesh}
+  let V = P₁(𝓣),  u ∈ V
+  ∫_Ω ∇u·∇v = ∫_Ω v   ∀ v ∈ V
+  u = 0 on ∂Ω
+model bad ≔ Bad solved by Fem
+  where H = 1
+"
+        )
+    };
+    let said = |domain: &str, mesh: &str| error(&src(domain, mesh), &Inputs::default());
+    // what the translator refuses is in test/math/errors/domains.math; at the run, the values
+    assert!(said("P × [H, 0]", "tetrahedra(Ω; size = 0.2)").contains("its height goes from 1 to 0"));
+    assert!(said("P × [0, H]", "tetrahedra(Ω; size = 0.0005)").contains("max-tensor-bytes"));
+    // a rectangle along a height is a box, with its cells
+    let boxed = "definition Boxed \"Boxed\" : PDEs, Analysis
+  let R = [0, 2] × [0, 1]
+  let Ω = R × [0, 1],  (x, y, z) ∈ Ω
+  let 𝓣 = tetrahedra(Ω; cells = (2, 1, 1))
+  let V = P₁(𝓣),  u ∈ V
+  ∫_Ω ∇u·∇v = 0   ∀ v ∈ V
+  u = x + y + z on ∂Ω
+  W ≔ ∫_Ω 1
+model boxed ≔ Boxed solved by Fem
+";
+    let out = run(boxed, &Inputs::default(), &[]).unwrap_or_else(|e| panic!("{e}"));
+    close(&out, "W", 2.0, 1e-12);
+}

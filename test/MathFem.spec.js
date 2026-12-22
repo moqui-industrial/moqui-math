@@ -175,3 +175,33 @@ feature("a form that is not linear is solved by Newton's method", {
         messages.includes("Newton's method in")
     }
 })
+
+const PLATE = `definition HoledBar "A bar of a section with a hole, along a height" : PDEs, Analysis
+  let D = disk((1, 0.5), 0.25)
+  let P = [0, 2] × [0, 1] ∖ D
+  let Ω = P × [0, 1],  (x, y, z) ∈ Ω
+  let 𝓣 = tetrahedra(Ω; size = 0.25)
+  let V = P₁(𝓣),  u ∈ V
+  ∫_Ω ∇u·∇v = 0   ∀ v ∈ V
+  u = x + 2 y + 3 z on ∂Ω
+  X ≔ nodes(V)
+
+model holed_bar ≔ HoledBar solved by Fem
+`
+
+feature("a domain of the plane along a height is a solid of tetrahedra: a linear field is exact at the nodes", {
+    when() {
+        login("john.doe")
+        load(PLATE)
+        const mesh = ec.entity.find("moqui.math.Mesh").condition("meshId", "HoledBar_u1d4e3").useCache(false).one()
+        const r = run("holed_bar", {}, ["u", "X"])
+        return { u: r.results.u, x: r.results.X, mesh }
+    },
+    then({ u, x, mesh }) {
+        x[0].length == 3
+        x.some(row => row[2] == 1) && x.some(row => row[2] == 0)
+        near(u, x.map(row => row[0] + 2 * row[1] + 3 * row[2]), 1e-10)
+        mesh.meshTypeEnumId == "MtTetrahedral"
+        JSON.parse(mesh.topology).height.join() == "0,1"
+    }
+})

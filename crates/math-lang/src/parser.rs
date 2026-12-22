@@ -2078,7 +2078,11 @@ impl<'a> Parser<'a> {
             if consume {
                 self.advance();
             }
-            let rhs = self.parse_expr(r_bp);
+            // `S × [0, H]`: a domain of the plane along a height (Language.md 8.15)
+            let rhs = match op == BinOp::Cross && self.at(&TokenKind::LBracket) && self.looks_like_interval() {
+                true => self.parse_interval_expr_single(),
+                false => self.parse_expr(r_bp),
+            };
             lhs = ExprAst::Binary {
                 op,
                 left: Box::new(lhs),

@@ -6,4 +6,7 @@ M038 11:7 `E` is not a hole: a hole is a polygon, a disk or a rectangle, without
 M038 12:7 `D` is twice in the domain `[0, 4] × [0, 2] ∖ D ∖ D`
 M038 17:7 `∂Ω` has no mesh yet: the mesh goes before the parts of its boundary
 M038 19:7 `∂D` is a line of the domain: a part with a condition is of the whole boundary, `{(x, y) ∈ ∂Ω : …}`
-M038 23:7 `triangles(…)`: a mesh is `segments(Ω; cells = 8)`, `triangles(Ω; cells = (8, 4))` of a rectangle, `triangles(Ω; size = 0.1)` of any domain of the plane, `tetrahedra(Ω; cells = (8, 4, 4))` or `mesh(X, C)`, with X ∈ ℝ^{N×d} and C ∈ ℤ^{M×(d+1)}
+M038 23:7 `triangles(…)`: a mesh is `segments(Ω; cells = 8)`, `triangles(Ω; cells = (8, 4))` or `tetrahedra(Ω; cells = (8, 4, 4))` of a box, `triangles(Ω; size = 0.1)` of a domain of the plane, `tetrahedra(Ω; size = 0.1)` of `S × [0, 1]`, or `mesh(X, C)` with data
+M038 29:7 `tetrahedra(…)`: a mesh is `segments(Ω; cells = 8)`, `triangles(Ω; cells = (8, 4))` or `tetrahedra(Ω; cells = (8, 4, 4))` of a box, `triangles(Ω; size = 0.1)` of a domain of the plane, `tetrahedra(Ω; size = 0.1)` of `S × [0, 1]`, or `mesh(X, C)` with data
+M038 34:7 `triangles(…)`: a mesh is `segments(Ω; cells = 8)`, `triangles(Ω; cells = (8, 4))` or `tetrahedra(Ω; cells = (8, 4, 4))` of a box, `triangles(Ω; size = 0.1)` of a domain of the plane, `tetrahedra(Ω; size = 0.1)` of `S × [0, 1]`, or `mesh(X, C)` with data
+M038 38:7 `D × [0, 2 m]` is not a solid: write a domain of the plane along a height, `S × [0, 2]` with S a rectangle, a polygon or a disk with or without holes, and the ends numbers or scalars without a unit

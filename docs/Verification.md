@@ -553,3 +553,19 @@ cannot see, and are fixed with a test each:
 |---|---|---|
 | A title of 255 characters is stored and read back whole | `MathFromDb.spec.js` "a title of 255 characters …" | PASS |
 | A title of 258 characters is `M023` before the database, with the limit 255 | `test/math/errors/title_too_long.math` | PASS |
+
+## Solids of a domain of the plane along a height (22 December 2026)
+
+Language.md 8.15, `Ω = S × [a, b]` and `tetrahedra(Ω; size = h)`, the scope Igor chose on 22 December 2026 (an extrusion,
+not a mesher of any solid). The expected values are by hand: areas and lengths of the plane domain times the height, a
+harmonic polynomial, the logarithm between two cylinders.
+
+| Requirement | Test | Status |
+|---|---|---|
+| The prisms of an L with a hole, cut in three tetrahedra, fill the solid: volume area × height, none flat, and a boundary of the two faces and the sides only (a side cut in two ways by two prisms would leave triangles inside; with the rule removed the test fails) | `outline.rs` `a_domain_of_the_plane_along_a_height_is_filled_by_tetrahedra` | PASS |
+| A harmonic polynomial of degree 2 on a plate with a disk and a polygon as holes is found by P₂ (error² < 1e-20); volume, the sides `∂Q`, `∂S`, `∂D` and the top have the measures by hand; the flux through the top is that of ∂g/∂z; the fluxes add up | `fem.rs` `a_plate_with_holes_along_a_height_has_the_exact_solution_and_its_sides` | PASS |
+| Between two cylinders at 1 and 0, with no flux through the faces: the error of P₁ falls as h² (order in 1.7–2.3) and the energy is H 2π/ln 4 within 0.5 % | `fem.rs` `a_tube_has_the_solution_of_the_book` | PASS |
+| A height from 1 to 0, a mesh over max-tensor-bytes: refused at the run; a rectangle along a height is a box, with its cells | `fem.rs` `a_solid_that_cannot_be_is_refused` | PASS |
+| `tetrahedra(Ω; cells = …)` and `triangles(Ω; size = …)` of a solid, a height with a unit: `M038` | `test/math/errors/domains.math` | PASS |
+| `S × [0, H]` was read as S times a matrix `[0, H]` | the same | Fixed: after `×` a bracket with a comma is an interval |
+| Through the server: u = x + 2y + 3z exact at the nodes within 1e-10, a mesh `MtTetrahedral` whose topology has the height | `MathFem.spec.js` | PASS |

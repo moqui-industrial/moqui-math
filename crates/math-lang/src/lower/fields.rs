@@ -155,6 +155,40 @@ impl Lowerer<'_> {
                 self.part(name, &print_expr(&data_args[1].value), &data_args[2].value);
                 true
             }
+            // `S × [a, b]`: a domain of the plane along a height (Language.md 8.15)
+            ExprAst::Binary {
+                op: BinOp::Cross,
+                left,
+                right,
+                ..
+            } if matches!(right.as_ref(), ExprAst::Interval { .. }) => {
+                let ExprAst::Interval { low, high, .. } = right.as_ref() else { unreachable!() };
+                let (low, high) = (print_expr(low), print_expr(high));
+                // a rectangle along a height is a box
+                if let ExprAst::Ident { name: base, .. } = left.as_ref()
+                    && let Some(Kind::Box { low: l, high: h }) = self.d().syms.get(base).map(|s| s.kind.clone())
+                    && l.len() == 2
+                {
+                    self.region_box(name, [l, vec![low]].concat(), [h, vec![high]].concat());
+                    return true;
+                }
+                match self.lines_of(left) {
+                    Ok(Some(lines)) if self.is_number_or_scalar(&low) && self.is_number_or_scalar(&high) => {
+                        self.dm().mesh_dim = Some(3);
+                        let id = self.obj_id(name);
+                        self.add_sym(name, Sym::new(Kind::Solid { lines, low, high }, id));
+                    }
+                    Err(msg) => self.error(codes::WEAK_FORM, msg),
+                    _ => self.error(
+                        codes::WEAK_FORM,
+                        text!(
+                            "`${solid}` is not a solid: write a domain of the plane along a height, `S × [0, 2]` with S a rectangle, a polygon or a disk with or without holes, and the ends numbers or scalars without a unit",
+                            solid = print_expr(e)
+                        ),
+                    ),
+                }
+                true
+            }
             _ => {
                 if let Some((degree, components, _)) = forms::space_of(e) {
                     self.space(name, degree, components);
@@ -304,16 +338,24 @@ impl Lowerer<'_> {
         }
     }
 
-    /// `triangles(Ω; size = h)`: the mesh of any domain of the plane.
-    fn sized_mesh(&mut self, name: &str, domain: &str, size: &ExprAst) {
+    /// `triangles(Ω; size = h)`: the mesh of any domain of the plane; `tetrahedra(Ω; size = h)` of one along a height.
+    fn sized_mesh(&mut self, name: &str, callee: &str, domain: &str, size: &ExprAst) {
         let id = ExprAst::Ident {
             name: domain.to_string(),
             span: self.span,
         };
-        let mut lines = match self.lines_of(&id) {
-            Ok(Some(lines)) if self.is_length(size) => lines,
-            Err(msg) => return self.error(codes::WEAK_FORM, msg),
-            _ => return self.not_a_mesh("triangles"),
+        let solid = match self.d().syms.get(domain).map(|s| &s.kind) {
+            Some(Kind::Solid { lines, low, high }) => Some((lines.clone(), low.clone(), high.clone())),
+            _ => None,
+        };
+        let (mut lines, height) = match (callee, solid) {
+            ("tetrahedra", Some((lines, low, high))) if self.is_length(size) => (lines, Some((low, high))),
+            ("triangles", None) => match self.lines_of(&id) {
+                Ok(Some(lines)) if self.is_length(size) => (lines, None),
+                Err(msg) => return self.error(codes::WEAK_FORM, msg),
+                _ => return self.not_a_mesh(callee),
+            },
+            _ => return self.not_a_mesh(callee),
         };
         // `∂Ω` is the whole boundary
         lines
@@ -325,14 +367,17 @@ impl Lowerer<'_> {
             None => format!("{{{body}}}"),
         };
         let holes: Vec<String> = lines[1..].iter().map(shape).collect();
+        let along = height.map_or(String::new(), |(a, b)| format!(",\"height\":[{},{}]", json_str(&a), json_str(&b)));
         let topology = format!(
-            "{{\"generator\":\"triangles\",\"domain\":{},\"outline\":{},\"holes\":[{}],\"size\":{}}}",
+            "{{\"generator\":{},\"domain\":{},\"outline\":{},\"holes\":[{}]{along},\"size\":{}}}",
+            json_str(callee),
             json_str(domain),
             shape(&lines[0]),
             holes.join(","),
             length(size)
         );
-        self.mesh_records(name, "MtTriangle", Some(domain), topology);
+        let cells = if callee == "tetrahedra" { "MtTetrahedral" } else { "MtTriangle" };
+        self.mesh_records(name, cells, Some(domain), topology);
         for n in lines.iter().filter_map(|l| l.0.as_ref()) {
             let id = self.boundary_group(n);
             self.add_sym(&format!("∂{n}"), Sym::new(Kind::Patch, id));
@@ -384,7 +429,7 @@ impl Lowerer<'_> {
         let dimension = 1 + forms::MESHES.iter().position(|m| *m == callee).unwrap_or(0) as i64;
         let domain = data_args.first().and_then(named);
         if let (
-            "triangles",
+            "triangles" | "tetrahedra",
             Some(domain),
             [
                 CallArg {
@@ -395,7 +440,7 @@ impl Lowerer<'_> {
         ) = (callee, &domain, role_args, data_args)
             && n == "size"
         {
-            return self.sized_mesh(name, domain, value);
+            return self.sized_mesh(name, callee, domain, value);
         }
         let corners = domain
             .as_ref()
@@ -467,7 +512,7 @@ impl Lowerer<'_> {
         self.error(
             codes::WEAK_FORM,
             text!(
-                "`${mesh}(…)`: a mesh is `segments(Ω; cells = 8)`, `triangles(Ω; cells = (8, 4))` of a rectangle, `triangles(Ω; size = 0.1)` of any domain of the plane, `tetrahedra(Ω; cells = (8, 4, 4))` or `mesh(X, C)`, with X ∈ ℝ^{N×d} and C ∈ ℤ^{M×(d+1)}",
+                "`${mesh}(…)`: a mesh is `segments(Ω; cells = 8)`, `triangles(Ω; cells = (8, 4))` or `tetrahedra(Ω; cells = (8, 4, 4))` of a box, `triangles(Ω; size = 0.1)` of a domain of the plane, `tetrahedra(Ω; size = 0.1)` of `S × [0, 1]`, or `mesh(X, C)` with data",
                 mesh = callee
             ),
         );

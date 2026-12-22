@@ -101,6 +101,35 @@ impl Mesh {
         Ok(mesh)
     }
 
+    /// The solid of the triangles of `base` from height `low` to `high`, in `layers` equal layers (Language.md 8.15): the
+    /// points of the base layer after layer, and each prism cut in three tetrahedra. Each side of a prism has the diagonal
+    /// from its vertex numbered first, so that two prisms cut the side they share alike.
+    pub fn extrude(base: &Mesh, low: f64, high: f64, layers: usize) -> Self {
+        let count = base.points.len() / 2;
+        let mut points = Vec::with_capacity(count * (layers + 1) * 3);
+        for k in 0..=layers {
+            // both ends exactly as given
+            let z = if k == layers { high } else { low + (high - low) * k as f64 / layers as f64 };
+            for p in base.points.chunks_exact(2) {
+                points.extend([p[0], p[1], z]);
+            }
+        }
+        let mut cells = Vec::with_capacity(base.count() * layers * 12);
+        for t in 0..base.count() {
+            let mut v = [base.cell(t)[0], base.cell(t)[1], base.cell(t)[2]];
+            v.sort_unstable();
+            let [a, b, c] = v;
+            for k in 0..layers {
+                let (below, above) = (k * count, (k + 1) * count);
+                // the diagonals a–b′, a–c′ and b–c′: from the vertex of each side that is numbered first
+                cells.extend([a + below, b + below, c + below, c + above]);
+                cells.extend([a + below, b + below, c + above, b + above]);
+                cells.extend([a + below, b + above, c + above, a + above]);
+            }
+        }
+        Self { dimension: 3, points, cells }
+    }
+
     /// The number of cells.
     pub fn count(&self) -> usize {
         self.cells.len() / (self.dimension + 1)

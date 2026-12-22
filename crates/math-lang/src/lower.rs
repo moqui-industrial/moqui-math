@@ -260,6 +260,12 @@ enum Kind {
     Region {
         lines: Vec<(Option<String>, String)>,
     },
+    /// A domain of the plane along a height, `S × [a, b]` (Language.md 8.15): the lines of S and the ends of the height.
+    Solid {
+        lines: Vec<(Option<String>, String)>,
+        low: String,
+        high: String,
+    },
 }
 
 /// A symbol of a definition: what it is, the id of its object, its shape and, when `≔` defines it,
@@ -1919,7 +1925,7 @@ impl<'a> Lowerer<'a> {
                 self.array_decl(name, Vec::new(), Elem::Complex, Some(vec![vec![re]]), None, None, false);
                 self.imaginary_parts(&[im]);
             }
-            ExprAst::Binary { op: BinOp::Cross, .. } => {
+            ExprAst::Binary { op: BinOp::Cross, .. } if crosses_intervals(expr) => {
                 // A box `[a, b] × [c, d] × …`: the vectors of its corners.
                 let mut factors = Vec::new();
                 flatten_cross(expr, &mut factors);
@@ -10050,6 +10056,13 @@ fn flatten_add<'e>(e: &'e ExprAst, out: &mut Vec<&'e ExprAst>) {
         }
         other => out.push(other),
     }
+}
+
+/// Whether every factor of a product `×` is an interval: a box, and not a domain of the plane along a height.
+fn crosses_intervals(e: &ExprAst) -> bool {
+    let mut factors = Vec::new();
+    flatten_cross(e, &mut factors);
+    factors.iter().all(|f| matches!(f, ExprAst::Interval { .. }))
 }
 
 fn flatten_cross<'e>(e: &'e ExprAst, out: &mut Vec<&'e ExprAst>) {

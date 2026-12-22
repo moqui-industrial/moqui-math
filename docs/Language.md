@@ -1940,6 +1940,8 @@ model plate ≔ HeatedPlate solved by Fem
 | `D = disk((a, b), R)` | the disk of centre (a, b) and radius R |
 | `Ω = [0, 4] × [0, 1] ∖ D` | a rectangle, a polygon or a disk without others inside it: its holes. `∖ D ∖ E` and `∖ (D ∪ E)` are the same |
 | `𝓣 = triangles(Ω; size = h)` | triangles of any domain of the plane, none larger than an equilateral one of side h |
+| `Ω = S × [a, b]` | a solid of a domain S of the plane, rectangle, polygon or disk with or without holes, from height a to b: a plate with holes, a bar of any section |
+| `𝓣 = tetrahedra(Ω; size = h)` | of such a solid: the triangles of S with `size = h`, in ⌈(b − a)/h⌉ equal layers, each prism cut in three tetrahedra |
 | `Ω = mesh(X, C)` | a mesh given by data: `X ∈ ℝ^{N×d}` the points, `C ∈ ℤ^{M×(d+1)}` the points of each cell, counted from 1. It is a domain and its mesh at once: `V = P₁(Ω)` |
 
 - A number of cells is a number, or a product of a number and a scalar (`2 r`; not `2 m`, which is two metres, nor `2 n`, since `n` is the normal). A definition has one mesh.
@@ -1948,6 +1950,11 @@ model plate ≔ HeatedPlate solved by Fem
 - `size` is a number, a scalar or a product of the two. The triangles are a constrained Delaunay triangulation, refined where the area is too large or an angle is below 25°
   (corners of the domain that are narrower stay). The same domain and size give the same mesh. A circle is the polygon with its corners on it and sides
   not longer than h, sixteen or more: its area is short by a part in h². A hole is inside the domain and touches neither its boundary nor another hole (`E033`).
+- A solid `S × [a, b]` has the coordinates `(x, y, z) ∈ Ω`, z along the height. A prism is cut so that each of its three sides
+  has the diagonal from its vertex that comes first in the numbering of the points, the vertices of the triangles of S layer
+  after layer: two prisms then cut the side they share alike, and the tetrahedra fill the solid with no gap. With
+  `S = Q ∖ D`, `∂D` is the side of the hole along the height and `∂Q` the outer one; the bottom and the top are
+  `{(x, y, z) ∈ ∂Ω : z = a}` and `z = b`. A solid that is not a domain of the plane drawn along a height is a mesh by data.
 - `∂Ω` is the boundary: the sides of one cell only. With `Ω = Q ∖ D`, `∂D` is the part around the hole and `∂Q` the outer one. `Γ = {(x, y) ∈ ∂Ω : c}` is a part of it: the sides whose vertices and centre all satisfy `c`.
   An equality in `c` holds within `FemBoundaryTolerance` (10⁻⁸) of the size of the mesh, for points of a file.
 
@@ -2019,7 +2026,8 @@ symmetric and positive definite, as for heat and elasticity, otherwise the spars
 **Records.** No table is added.
 - `Ω`, `𝓣` and the parts of the boundary are those of 8.8. The mesh is its generator, in `topology`: its cells are made at the run. With `size` it has the lines too:
   `{"generator":"triangles","domain":"Ω","outline":{"box":[["0","4"],["0","1"]]},"holes":[{"name":"D","disk":[1,0.5,"R"]}],"size":"h"}`, or `"polygon"` with
-  the corners or the name of their matrix. `∂D` is a `MeshGroup` `<Def>_D_boundary` with that `groupName`; in the id of `u = 0 on ∂D`, `<Def>_u_u2202D`, `∂` is its code, as every
+  the corners or the name of their matrix. A solid `S × [a, b]` is `"generator":"tetrahedra"` with the lines of S and
+  `"height":["a","b"]`; its mesh is `MtTetrahedral`. `∂D` is a `MeshGroup` `<Def>_D_boundary` with that `groupName`; in the id of `u = 0 on ∂D`, `<Def>_u_u2202D`, `∂` is its code, as every
   character without letters for it.
 - `V` is a `TtFunctionSpace` (`purposeEnumId` `TpFunctionSpace`) with the parameters `FemDegree` and, with components, `FemComponents`. A field is a
   `Vector`, or a `Matrix`, whose `MathModelData` has also the `transformationId` of its space; a test function has the purpose `MmdpTestFunction`.
@@ -2031,7 +2039,8 @@ symmetric and positive definite, as for heat and elasticity, otherwise the spars
   for `∂u/∂t = w at t = 0`, whose left side is `TtTimeDerivative(TtFieldValue(u))`, as `∂u/∂t` in a form.
 - What does not fit is `M038`.
 
-**Not here yet:** equations that are not linear in time, curved cells, solids that are not a box but by data, degrees above 2.
+**Not here yet:** equations that are not linear in time, curved cells, solids that are neither a box nor a domain of the plane
+along a height but by data, degrees above 2.
 
 ## 9. Performance
 

@@ -215,13 +215,20 @@ pub fn triangles(outer: &Loop, holes: &[Loop], size: f64, most: usize) -> Result
 
 /// The sides of the mesh that are on the line `name` and not on another.
 pub fn on_loop(mesh: &Mesh, loops: &[Loop], name: &str, sides: &[Side]) -> Vec<Side> {
+    let d = mesh.dimension;
+    // of a solid along a height, the sides along it: not the bottom or the top, whose vertices are at one height
+    let upright = |s: &Side| {
+        let heights = (0..=d).filter(|i| *i != s.opposite).map(|i| mesh.point(mesh.cell(s.cell)[i])[d - 1]);
+        let (low, high) = heights.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| (a.min(z), b.max(z)));
+        d == 2 || high > low
+    };
     let nearest = |s: &Side| {
-        let centre = mesh.at(s.cell, &on_side(2, s.opposite, &[0.5; 4]));
+        let centre = mesh.at(s.cell, &on_side(d, s.opposite, &[1.0 / d as f64; 4]));
         let apart = loops.iter().map(|l| l.distance([centre[0], centre[1]]));
         let least = apart.enumerate().min_by(|a, b| a.1.total_cmp(&b.1));
         least.is_some_and(|(k, _)| loops[k].name == name)
     };
-    sides.iter().filter(|s| nearest(s)).copied().collect()
+    sides.iter().filter(|s| upright(s) && nearest(s)).copied().collect()
 }
 
 #[cfg(test)]
@@ -249,6 +256,47 @@ mod tests {
             }
         }
         least
+    }
+
+    /// The area of a side of a cell of a solid.
+    fn face(mesh: &Mesh, side: &Side) -> f64 {
+        let p: Vec<&[f64]> = (0..4).filter(|i| *i != side.opposite).map(|i| mesh.point(mesh.cell(side.cell)[i])).collect();
+        let (u, v) = ([0, 1, 2].map(|k| p[1][k] - p[0][k]), [0, 1, 2].map(|k| p[2][k] - p[0][k]));
+        let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        n.iter().map(|x| x * x).sum::<f64>().sqrt() / 2.0
+    }
+
+    #[test]
+    fn a_domain_of_the_plane_along_a_height_is_filled_by_tetrahedra() {
+        // an L with a round hole, from 0.5 to 2: its volume, and a boundary of the two faces and the sides only; a side
+        // of two prisms cut in two ways would leave the triangles of both on the boundary, inside the solid
+        let outer = Loop::polygon("Q", vec![[0.0, 0.0], [3.0, 0.0], [3.0, 1.0], [1.0, 1.0], [1.0, 3.0], [0.0, 3.0]]);
+        let holes = [Loop::disk("D", [0.5, 0.5], 0.25, 0.2)];
+        let base = triangles(&outer, &holes, 0.2, 100_000).unwrap();
+        let plane = measure(&base);
+        let around: f64 = base
+            .boundary()
+            .iter()
+            .map(|s| {
+                let p: Vec<&[f64]> = (0..3).filter(|i| *i != s.opposite).map(|i| base.point(base.cell(s.cell)[i])).collect();
+                (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1])
+            })
+            .sum();
+        let layers = 4;
+        let solid = Mesh::extrude(&base, 0.5, 2.0, layers);
+        assert_eq!(solid.count(), 3 * layers * base.count());
+        assert_eq!(solid.points.len(), 3 * (layers + 1) * base.points.len() / 2);
+        // no flat tetrahedron, and their volumes fill the solid
+        assert!((0..solid.count()).all(|c| solid.geometry(c).is_ok()));
+        assert!((measure(&solid) - 1.5 * plane).abs() < 1e-12 * plane, "{} {}", measure(&solid), 1.5 * plane);
+        let boundary = solid.boundary();
+        let total: f64 = boundary.iter().map(|s| face(&solid, s)).sum();
+        assert!((total - (2.0 * plane + 1.5 * around)).abs() < 1e-11 * total, "{total} {}", 2.0 * plane + 1.5 * around);
+        // two triangles for each side of the base in each layer, one for each triangle of each face
+        assert_eq!(boundary.len(), 2 * base.count() + 2 * layers * base.boundary().len());
+        // the ends exactly as given
+        let heights: Vec<f64> = solid.points.iter().skip(2).step_by(3).copied().collect();
+        assert!(heights.iter().all(|z| *z >= 0.5 && *z <= 2.0) && heights.contains(&2.0) && heights.contains(&0.5));
     }
 
     #[test]
