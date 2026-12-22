@@ -71,7 +71,7 @@ pub(crate) fn value(
         "endDate",
         "parameters",
         "results",
-        "messages",
+        "solverStatusEnumId",
     ];
     let Some(run) = one(RUN, "mathModelRunId", &learned.run, &fields)? else {
         return Err(refused(text!("there is no such run")));
@@ -82,9 +82,7 @@ pub(crate) fn value(
             .unwrap_or_default()
     };
     let (parameters, results) = (json("parameters"), json("results"));
-    let status = text_of(&run, "messages")
-        .and_then(|m| m.split("; solver status ").nth(1))
-        .and_then(|m| m.split(';').next());
+    let status = text_of(&run, "solverStatusEnumId").and_then(|s| s.strip_prefix("Mss"));
     if !run.contains_key("endDate") || text_of(&run, "hasError") == Some("Y") {
         return Err(refused(text!("the run did not end well")));
     }

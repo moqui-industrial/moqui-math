@@ -417,9 +417,15 @@ fn what_cannot_be_learnt_is_an_error() {
     };
     let x = "let X = [1; 2; 3]";
     refused(
-        &[x, "let y = (0, 1, 1)", "T ≔ tree(X, y; criterion = \"gini\")"],
+        &[x, "let y = (−1, 1, 1)", "T ≔ tree(X, y; criterion = \"gini\")"],
         "E014",
-        "the class 0",
+        "the class -1 is not a whole number from 1 to 3",
+    );
+    // from 0 the classes go to N − 1
+    refused(
+        &[x, "let y = (0, 1, 3)", "T ≔ tree(X, y; criterion = \"gini\")"],
+        "E014",
+        "the class 3 is not a whole number from 0 to 2",
     );
     refused(
         &[x, "let y = (1, 1.5, 1)", "T ≔ tree(X, y; criterion = \"gini\")"],
@@ -504,4 +510,79 @@ fn whole_numbers_are_classes() {
     assert_eq!(criterion("ℝ^6", ""), "TcSquaredError");
     assert_eq!(criterion("ℤ^6", "; criterion = \"squared_error\""), "TcSquaredError");
     assert_eq!(criterion("ℝ^6", "; criterion = \"entropy\""), "TcEntropy");
+}
+
+/// The classes of a `y` in 𝔹 are 0 and 1 for whoever writes and reads them (Language.md 8.4), by hand: three rows of
+/// each, far apart, so that every tree, forest and boosting puts 0.5 and 2.6 with the first and 10.5 with the second.
+#[test]
+fn the_classes_of_a_boolean_are_zero_and_one() {
+    let seed = SeedVocabulary::load_from_component_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+    let request = PlanRequest {
+        defaults: seed.parameter_defaults(),
+        choices: seed.parameter_choices(),
+        ..Default::default()
+    };
+    let src = "definition D : LinearAlgebra, Analysis
+  let b ∈ 𝔹^6
+  let X = [1 5; 2 5; 3 5; 10 5; 11 5; 12 5]
+  let Z = [0.5 5; 2.6 5; 10.5 5]
+  T ≔ tree(X, b)
+  t ≔ predict(T, Z)
+  p ≔ predict_proba(T, Z)
+  F ≔ forest(X, b; trees = 5, seed = 3)
+  f ≔ predict(F, Z)
+  G ≔ boost(X, b; trees = 3, learning_rate = 0.5)
+  g ≔ predict(G, Z)
+  q ≔ predict_proba(G, Z)
+model d ≔ D
+";
+    let mut inputs = Inputs::default();
+    inputs.tensors.insert(
+        "b".into(),
+        math_engines::tensor::TensorData::new(vec![6], vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0]).unwrap(),
+    );
+    let out = ProviderRegistry::with_builtin_pure_rust()
+        .get("MmsmReference")
+        .unwrap()
+        .compile(&ir_of(src), &request)
+        .unwrap()
+        .execute(&inputs, &RunBudget::new(60, 1 << 30))
+        .unwrap();
+    for name in ["t", "f", "g"] {
+        assert_eq!(value(&out, name), [0.0, 0.0, 1.0], "{name}");
+    }
+    // the columns of the probabilities are the classes 0 and 1, in order
+    assert_eq!(value(&out, "p"), [1.0, 0.0, 1.0, 0.0, 0.0, 1.0]);
+    let q = value(&out, "q");
+    assert!(q[0] > 0.5 && q[2] > 0.5 && q[5] > 0.5, "{q:?}");
+    // the leaves say that the classes count from 0, and a leaf's value is its class as written
+    let tree = value(&out, "T");
+    let leaves: Vec<&[f64]> = tree.chunks(COLUMNS + 2).filter(|r| r[1] == 0.0).collect();
+    assert!(
+        leaves.iter().all(|r| r[2] == -1.0 && (r[5] == 0.0 || r[5] == 1.0)),
+        "{tree:?}"
+    );
+    // the classes 1 and 2 give the same tree, one more in its values and with the threshold 0 in its leaves
+    let shifted = grow(
+        rows(&(vec![1., 5., 2., 5., 3., 5., 10., 5., 11., 5., 12., 5.], 2)),
+        &[1., 1., 1., 2., 2., 2.],
+        "TcGini",
+        FREE,
+        None,
+    )
+    .unwrap()
+    .1;
+    for (a, b) in tree.chunks(COLUMNS + 2).zip(shifted.chunks(COLUMNS + 2)) {
+        if a[1] == 0.0 {
+            assert_eq!((a[2], a[5] + 1.0, &a[6..]), (b[2] - 1.0, b[5], &b[6..]));
+        } else {
+            assert_eq!(a, b);
+        }
+    }
+    // a class of 𝔹 that is not 0 or 1 says so with the classes as written
+    let e = grow(rows(&(vec![1., 2., 3.], 1)), &[0., 1., 5.], "TcGini", FREE, None).unwrap_err();
+    assert!(
+        e.to_string().contains("the class 5 is not a whole number from 0 to 2"),
+        "{e}"
+    );
 }

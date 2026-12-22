@@ -128,6 +128,9 @@ feature("a learned value that does not fit stops the model before it computes", 
         load({ text: "model learn_short ≔ Logistic solved by QuasiNewton with ArgminMaxIters = 2\n" })
         const short = run("learn_short", { N, B, Z: from(by.scale), c: given.c, g, "λ": 0.5 }, ["w", "b"])
         told.status = failure(() => predict(Object.assign({}, by, { chance: short }), given.new))
+        // what the solver found is a field of the run; a run that only evaluates has none
+        const status = (id) => ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", id).useCache(false).one().solverStatusEnumId
+        const statuses = { short: status(short.id), learned: status(by.chance.id), evaluated: status(by.scale.id) || "none" }
 
         failure(() => run("learn_value", { N, B, Z: from(by.scale), y: given.y.slice(1), g }, ["b", "w"]))
         const failed = ec.entity.find("moqui.math.MathModelRun").condition({ mathModelId: "learn_value", hasError: "Y" }).useCache(false).list()
@@ -144,9 +147,9 @@ feature("a learned value that does not fit stops the model before it computes", 
         // the definition of the training is another one, with the same symbols
         load({ text: "definition InUnits : LinearAlgebra, Analysis\n  let x, m ∈ ℝ kg\n  let k, j ∈ ℤ\n  m ≔ 3 · x\n  r ≔ k / 2\n  j ≔ k + 1\nmodel in_units ≔ InUnits\n" })
         told.changed = failure(() => run("in_others", { m: 1, j: from(weighed) }, ["i"]))
-        return { told, refused, whole }
+        return { told, refused, whole, statuses }
     },
-    then({ told, refused, whole }) {
+    then({ told, refused, whole, statuses }) {
         Object.entries(told).filter(([, t]) => !String(t).includes("E031")) == []
         told.order.includes("the member 1 of B was load and is speed")
         told.fewer.includes("the member 4 of B was wear and is —")
@@ -161,6 +164,9 @@ feature("a learned value that does not fit stops the model before it computes", 
         // refused before a run begins
         refused == 0
         Number(whole) == 5
+        statuses.short == "MssIterationLimit"
+        statuses.learned == "MssSolved"
+        statuses.evaluated == "none"
     }
 })
 

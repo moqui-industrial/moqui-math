@@ -1073,8 +1073,9 @@ attributes, and comments, do not count).
 
   - **The table of a tree** is an array as any other: it can be an output, be stored, and be given to another model (11.8). It
     has as many rows as nodes, known at the run, and the columns: 1 the number of the tree; 2 the column of X that the node
-    reads, 0 for a leaf; 3 its threshold; 4 the row of the table to go to when the element is ≤ the threshold; 5 the
-    row when it is greater; 6 the value of a leaf, its class or its mean, and for a division what it takes from the
+    reads, 0 for a leaf; 3 its threshold, and for a leaf of classes the lowest class less 1 (0 for classes from 1, −1
+    for classes from 0); 4 the row of the table to go to when the element is ≤ the threshold; 5 the
+    row when it is greater; 6 the value of a leaf, its class as written or its mean, and for a division what it takes from the
     impurity of the node times its rows (N·i − N_≤·i_≤ − N_>·i_>, i the squares about the mean over N, the Gini index or
     the entropy); for classes, from 7 on, the part of each class in a leaf, 0 elsewhere. Trees, columns, rows and classes
     count from 1. The first row of a tree is its root.
@@ -1092,7 +1093,8 @@ attributes, and comments, do not count).
     `(K − 1)/K · Σ r / Σ p (1 − p)` over its rows (without the factor for two classes; 0 where the sum below is 0). These are
     scikit-learn's `GradientBoostingRegressor` and `GradientBoostingClassifier` with every row and every column at each
     step, and the parts p_k kept within ε of 0 and 1 as there. Without `loss`, a `y` declared in ℤ or 𝔹 holds classes
-    (`"log_loss"`), any other numbers; every class from 1 to K needs a row, and two classes at least, else `E014`.
+    (`"log_loss"`), any other numbers; every class from 1 to K (from 0 to K − 1, as for a tree) needs a row, and two
+    classes at least, else `E014`. The leaves of a boosting of classes from 0 have the threshold −1, as a tree's.
   - **The importance** of a column is the share of the column in what the divisions of a tree take from the impurity
     (column 6), all the divisions of a tree together being 1: for a forest the mean over its trees of their shares,
     as scikit-learn's `feature_importances_`; for a boosting the share of all its divisions together, as scikit-learn
@@ -1102,7 +1104,11 @@ attributes, and comments, do not count).
     `E014`; others, or another order, are not seen.
   - **Classes or numbers.** `criterion` is `"gini"` (`TcGini`) or `"entropy"` (`TcEntropy`) for classes, `"squared_error"`
     (`TcSquaredError`) for numbers. Without it, a `y` declared in ℤ or 𝔹 holds classes (`"gini"`), any other numbers; the
-    record always says which. Classes are the whole numbers 1 to K, K the largest in `y` and at most N; another value is `E014`.
+    record always says which. Classes are the whole numbers 1 to K, K the largest in `y` and at most N; or, when a row
+    has the class 0 (a `y` in 𝔹: false and true), the whole numbers 0 to K − 1. Another value is `E014`. Inside, the
+    classes from 0 are one more, so that they count from 1 as for any other; the table says so (below), and `predict`
+    gives each class as it was written: 0 or 1 for 𝔹. The columns of `predict_proba` are the classes in order, the
+    first being 0 for classes from 0.
   - `depth` is the number of questions from the root to the farthest leaf; without it a node is divided until its rows
     are alike. Without `max_features` a forest tries ⌊√P⌋ columns for classes and all for numbers, as scikit-learn.
   - A forest gives the mean of its trees; for classes the one with the largest mean probability, the first on a tie.
@@ -2211,6 +2217,27 @@ first, so that a failed attempt stays on record. Its results (their records, bel
 as failed (`MmetDiverged`) with `the results could not be stored: <reason>`. A run directory that cannot be made
 closes it the same way.
 
+The status of the solver is a field of the run, `solverStatusEnumId`, of the type `MathSolverStatus`; a run that only
+evaluates has none. The members, as the engines give them:
+
+| Status | Meaning | Complete (11.7, 11.8) |
+| --- | --- | --- |
+| `MssSolved` | solved within the tolerances of the method | yes |
+| `MssOptimal` | proved optimal (a constraint program) | yes |
+| `MssAllSolutions` | every solution of a constraint program | yes |
+| `MssStopped` | an ODE ended at its event | yes |
+| `MssSatisfiable` | a solution, not proved optimal | yes without an objective, else no |
+| `MssAlmostSolved` | solved within a looser tolerance (Clarabel) | no |
+| `MssFeasible` | a feasible point when a limit stopped the solver | no |
+| `MssSomeSolutions` | some solutions of a constraint program, not all | no |
+| `MssIterationLimit`, `MssTimeLimit` | stopped at the limit of the iterations, of the time | no |
+| `MssStalled` | the method could not go on | no |
+| `MssInfeasible`, `MssUnbounded`, `MssInfeasibleOrUnbounded`, `MssUnsatisfiable` | no solution | no |
+| `MssUnknown` | the solver could not tell | no |
+
+`messages` also says it, as text for a person; a program reads the field. A run with an objective and no status is
+not complete.
+
 A result is stored as what it is, and its `MathModelData` says which:
 
 | Result | Record | `dataTypeEnumId`, field of the `MathModelData` |
@@ -2426,8 +2453,9 @@ with the `mathModelId` of the last model runs that model and every model it need
    the call are by `mathModelId`, then by symbol as for `run#MathModel`; the `outputs` are those of the last model.
    A set is given to each model that has it. The values go from one model to the next in memory, exactly as computed, and are
    never the result of an earlier run; a caller who wants one names it (11.8).
-3. A model gives its values on only when it ends with a **complete** answer: no status (an evaluation), `Solved`,
-   `Optimal`, `AllSolutions`, `Stopped` (an ODE at its event), or `Satisfiable` for a model without an objective. An
+3. A model gives its values on only when it ends with a **complete** answer (the table of 11.1): no status for an
+   evaluation without an objective, `Solved`, `Optimal`, `AllSolutions`, `Stopped` (an ODE at its event), or
+   `Satisfiable` for a model without an objective. An
    error stops the call with that error, and any other status (`Infeasible`, `IterationLimit`, `Feasible`, …) with
    `E029`: what comes after does not run. The last model's status is the call's, whatever it is.
 

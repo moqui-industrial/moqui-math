@@ -123,8 +123,10 @@ pub fn grow(
         };
         return Ok((COLUMNS, table(&json, &[], 0)?));
     };
-    // the classes are 1 to K, and those that no row has are columns of zeros
-    let labels = classes_of(y, x.count)?;
+    // the classes are 1 to K inside, and those that no row has are columns of zeros; classes written from 0 (as 𝔹)
+    // are one more inside, and the leaves say so
+    let (y, lowest) = &counted_from(y);
+    let labels = classes_of(y, x.count, *lowest)?;
     let mut present = labels.clone();
     present.sort_unstable();
     present.dedup();
@@ -164,6 +166,7 @@ pub fn grow(
     if draws.is_none() {
         exact_parts(&mut cells, x, &labels, classes)?;
     }
+    mark_leaves(&mut cells, COLUMNS + classes, *lowest, true);
     Ok((COLUMNS + classes, cells))
 }
 
@@ -187,15 +190,48 @@ fn learnable(x: Rows<'_>, y: &[f64]) -> Result<(), Text> {
     Ok(())
 }
 
-/// The classes of the rows, whole numbers from 1 to the number of rows.
-fn classes_of(y: &[f64], rows: usize) -> Result<Vec<i64>, Text> {
+/// The classes counted from 1, and the lowest class as written: 0 when a row has the class 0 (𝔹), else 1.
+fn counted_from(y: &[f64]) -> (Vec<f64>, f64) {
+    if y.contains(&0.0) {
+        (y.iter().map(|v| v + 1.0).collect(), 0.0)
+    } else {
+        (y.to_vec(), 1.0)
+    }
+}
+
+/// Every leaf of a table of classes has as its threshold the lowest class less 1: 0 for classes from 1, −1 for classes
+/// from 0; with `value`, a leaf's value is its class as written.
+fn mark_leaves(cells: &mut [f64], width: usize, lowest: f64, value: bool) {
+    for row in cells.chunks_mut(width).filter(|r| r[COLUMN] == 0.0) {
+        row[THRESHOLD] = lowest - 1.0;
+        if value {
+            row[VALUE] += lowest - 1.0;
+        }
+    }
+}
+
+/// What a table adds to the position of a class to give the class as written: −1 when its leaves say that its classes
+/// count from 0.
+fn written(tree: Rows<'_>) -> f64 {
+    let leaf = (0..tree.count).map(|i| tree.row(i)).find(|r| r[COLUMN] == 0.0);
+    if leaf.is_some_and(|r| r[THRESHOLD] == -1.0) {
+        -1.0
+    } else {
+        0.0
+    }
+}
+
+/// The classes of the rows counted from 1 (`counted_from`), whole numbers up to the number of rows; `lowest` is the
+/// lowest class as written, for the message.
+fn classes_of(y: &[f64], rows: usize, lowest: f64) -> Result<Vec<i64>, Text> {
     y.iter()
         .map(|v| {
             if v.fract() != 0.0 || *v < 1.0 || *v > rows as f64 {
                 Err(text!(
-                    "the class ${value} is not a whole number from 1 to ${count}, the number of rows",
-                    value = v,
-                    count = rows
+                    "the class ${value} is not a whole number from ${lowest} to ${most}: there are as many classes as rows at most",
+                    value = v - 1.0 + lowest,
+                    lowest,
+                    most = rows as f64 - 1.0 + lowest
                 ))
             } else {
                 Ok(*v as i64)
@@ -312,7 +348,8 @@ pub fn boost(
             }
         }
         "BlLogLoss" => {
-            let labels = classes_of(y, n)?;
+            let (y, lowest) = &counted_from(y);
+            let labels = classes_of(y, n, *lowest)?;
             let classes = labels.iter().copied().max().unwrap_or(0) as usize;
             if classes < 2 {
                 return Err(text!("boosting tells two classes or more, and the rows have one"));
@@ -322,7 +359,7 @@ pub fn boost(
             if let Some(k) = counts.iter().position(|c| *c == 0.0) {
                 return Err(text!(
                     "the class ${class} has no rows: boosting tells only the classes that rows have",
-                    class = k + 1
+                    class = k as f64 + lowest
                 ));
             }
             // as scikit-learn, the parts of the classes kept from 0 and 1 by the precision of the numbers
@@ -380,6 +417,9 @@ pub fn boost(
             }
         }
         other => return Err(text!("${loss} is not a loss of boosting", loss = other)),
+    }
+    if loss == "BlLogLoss" && y.contains(&0.0) {
+        mark_leaves(&mut cells, width, 0.0, false);
     }
     Ok((width, cells))
 }
@@ -627,7 +667,7 @@ pub fn predict(tree: Rows<'_>, x: Rows<'_>, parts: bool) -> Result<Vec<f64>, Tex
             sum.iter_mut().zip(said).for_each(|(s, v)| *s += v);
         }
         if classes > 0 && !parts {
-            out.push(largest(&sum));
+            out.push(largest(&sum) + written(tree));
         } else {
             out.extend(sum.iter().map(|s| s / roots.len() as f64));
         }
@@ -686,7 +726,7 @@ fn predict_boosted(tree: Rows<'_>, x: Rows<'_>, parts: bool) -> Result<Vec<f64>,
             let sum: f64 = e.iter().sum();
             out.extend(e.iter().map(|v| v / sum));
         } else {
-            out.push(largest(&scores));
+            out.push(largest(&scores) + written(tree));
         }
     }
     Ok(out)

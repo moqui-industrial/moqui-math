@@ -1617,12 +1617,30 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Vector Parameter" enumId="PtVector" enumCode="VECTOR" enumTypeId="ParameterType"/>
     <moqui.basic.Enumeration description="Matrix Parameter" enumId="PtMatrix" enumCode="MATRIX" enumTypeId="ParameterType"/>
 
-    <!-- Math Model Event Type: the end states of a run (Correzioni C, T4.5-T4.6). A MathModelRun has no status field
-         (D2: the schema is not changed), so its state is the type of its last event: MmetStart while it runs, then one
-         of these, or MmetDiverged when the engine fails. -->
+    <!-- Math Model Event Type: the end states of a run (Correzioni C, T4.5-T4.6): its state is the type of its last
+         event, MmetStart while it runs, then one of these, or MmetDiverged when the engine fails. What the solver
+         found is MathModelRun.solverStatusEnumId (below). -->
     <moqui.basic.Enumeration enumId="MmetCompleted" enumTypeId="MathModelEventType" description="Completed"/>
     <moqui.basic.Enumeration enumId="MmetTimeout" enumTypeId="MathModelEventType" description="Timeout"/>
     <moqui.basic.Enumeration enumId="MmetCancelled" enumTypeId="MathModelEventType" description="Cancelled"/>
+
+    <!-- Math Solver Status: MathModelRun.solverStatusEnumId (Language.md 11.1); enumCode is the status the engines give. -->
+    <moqui.basic.Enumeration enumId="MssSolved" enumCode="Solved" enumTypeId="MathSolverStatus" sequenceNum="1" description="Solved within the tolerances of the method"/>
+    <moqui.basic.Enumeration enumId="MssOptimal" enumCode="Optimal" enumTypeId="MathSolverStatus" sequenceNum="2" description="Proved optimal"/>
+    <moqui.basic.Enumeration enumId="MssAllSolutions" enumCode="AllSolutions" enumTypeId="MathSolverStatus" sequenceNum="3" description="Every solution"/>
+    <moqui.basic.Enumeration enumId="MssStopped" enumCode="Stopped" enumTypeId="MathSolverStatus" sequenceNum="4" description="Ended at its event"/>
+    <moqui.basic.Enumeration enumId="MssSatisfiable" enumCode="Satisfiable" enumTypeId="MathSolverStatus" sequenceNum="5" description="A solution, not proved optimal"/>
+    <moqui.basic.Enumeration enumId="MssAlmostSolved" enumCode="AlmostSolved" enumTypeId="MathSolverStatus" sequenceNum="6" description="Solved within a looser tolerance"/>
+    <moqui.basic.Enumeration enumId="MssFeasible" enumCode="Feasible" enumTypeId="MathSolverStatus" sequenceNum="7" description="A feasible point when a limit stopped the solver"/>
+    <moqui.basic.Enumeration enumId="MssSomeSolutions" enumCode="SomeSolutions" enumTypeId="MathSolverStatus" sequenceNum="8" description="Some solutions, not all"/>
+    <moqui.basic.Enumeration enumId="MssIterationLimit" enumCode="IterationLimit" enumTypeId="MathSolverStatus" sequenceNum="9" description="Stopped at the limit of the iterations"/>
+    <moqui.basic.Enumeration enumId="MssTimeLimit" enumCode="TimeLimit" enumTypeId="MathSolverStatus" sequenceNum="10" description="Stopped at the limit of the time"/>
+    <moqui.basic.Enumeration enumId="MssStalled" enumCode="Stalled" enumTypeId="MathSolverStatus" sequenceNum="11" description="The method could not go on"/>
+    <moqui.basic.Enumeration enumId="MssInfeasible" enumCode="Infeasible" enumTypeId="MathSolverStatus" sequenceNum="12" description="Infeasible"/>
+    <moqui.basic.Enumeration enumId="MssUnbounded" enumCode="Unbounded" enumTypeId="MathSolverStatus" sequenceNum="13" description="Unbounded"/>
+    <moqui.basic.Enumeration enumId="MssInfeasibleOrUnbounded" enumCode="InfeasibleOrUnbounded" enumTypeId="MathSolverStatus" sequenceNum="14" description="Infeasible or unbounded"/>
+    <moqui.basic.Enumeration enumId="MssUnsatisfiable" enumCode="Unsatisfiable" enumTypeId="MathSolverStatus" sequenceNum="15" description="Unsatisfiable"/>
+    <moqui.basic.Enumeration enumId="MssUnknown" enumCode="Unknown" enumTypeId="MathSolverStatus" sequenceNum="16" description="The solver could not tell"/>
 
     <!-- Settings of the server's solvers (ADR 0007: an engine has no numeric default of its own; Correzioni D).
          The run reads them from the seed and passes them to the engine. -->

@@ -2326,9 +2326,13 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="messages" type="text-long"/>
         <field name="hasError" type="text-indicator"/>
         <field name="errors" type="text-long"/>
+        <field name="solverStatusEnumId" type="id"><description>The status of the solver (Language.md 11.1), of the type
+            MathSolverStatus; none for a run that only evaluates.</description></field>
         <field name="userId" type="id" default="ec.user.userId"/>
 
         <relationship type="one" related="moqui.math.MathModel" short-alias="model"/>
+        <relationship type="one" title="SolverStatus" related="moqui.basic.Enumeration" short-alias="solverStatus">
+            <key-map field-name="solverStatusEnumId"/></relationship>
         <!-- any ApproximatedFunction: a Trajectory (moqui-device) or the curve of a training (Language.md 8.14) -->
         <relationship type="one" related="moqui.math.ApproximatedFunction" short-alias="approxFunction"/>
         <relationship type="one" title="Parent" related="moqui.math.MathModelRun" short-alias="parent">
@@ -2354,6 +2358,7 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="eventTypeEnumId"/></relationship>
         <seed-data>
             <moqui.basic.EnumerationType enumTypeId="MathModelEventType" description="Math Model Event Type"/>
+            <moqui.basic.EnumerationType enumTypeId="MathSolverStatus" description="Math Solver Status"/>
             <moqui.basic.Enumeration enumId="MmetStart" enumTypeId="MathModelEventType" description="Start-up"/>
             <moqui.basic.Enumeration enumId="MmetCheckpoint" enumTypeId="MathModelEventType" description="Checkpoint Saved"/>
             <moqui.basic.Enumeration enumId="MmetIteration" enumTypeId="MathModelEventType" description="Iteration Progress"/>

@@ -694,6 +694,7 @@ pub(crate) fn finish_run(
     error: Option<(&str, Option<&str>)>,
     messages: &str,
     results: Option<&str>,
+    status: Option<&str>,
 ) -> Result<(), LibError> {
     let mut fields = vec![
         ("mathModelRunId", Value::string(run_id)),
@@ -707,6 +708,9 @@ pub(crate) fn finish_run(
     }
     if let Some(r) = results {
         fields.push(("results", Value::string(r)));
+    }
+    if let Some(s) = status {
+        fields.push(("solverStatusEnumId", Value::string(crate::connected::status_enum(s))));
     }
     write_value(ec, "moqui.math.MathModelRun", &fields, false)?;
     let state = match event {
@@ -1094,7 +1098,7 @@ pub(crate) fn run(
     // a recorded run ends with one closing event, whatever fails after its start (Language.md 11.1)
     let abort = |message: Text| -> LibError {
         if record_id.is_some()
-            && let Err(e) = finish_run(ec, &run_id, started, "MmetDiverged", Some((&message.to_string(), None)), &summary, None)
+            && let Err(e) = finish_run(ec, &run_id, started, "MmetDiverged", Some((&message.to_string(), None)), &summary, None, None)
         {
             tracing::warn!(run = %run_id, error = %e, "the run could not be closed");
         }
@@ -1267,7 +1271,7 @@ pub(crate) fn run(
         Ok(out) => out,
         Err((message, event, stored)) => {
             if record_id.is_some() {
-                finish_run(ec, &run_id, started, event, Some((&message.to_string(), stored.as_deref())), &summary, None)?;
+                finish_run(ec, &run_id, started, event, Some((&message.to_string(), stored.as_deref())), &summary, None, None)?;
             }
             tidy(&run_dir);
             return Err(named(&message));
@@ -1400,7 +1404,7 @@ pub(crate) fn run(
     }
     if recorded {
         let stored = serde_json::Value::Object(std::mem::take(&mut stored)).to_string();
-        finish_run(ec, &run_id, started, "MmetCompleted", None, &messages, Some(&stored))?;
+        finish_run(ec, &run_id, started, "MmetCompleted", None, &messages, Some(&stored), out.status.as_deref())?;
     }
     match tx {
         Some(Ok(tx)) => Ok(tx.commit()?),

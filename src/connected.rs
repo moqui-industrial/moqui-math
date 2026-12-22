@@ -402,9 +402,37 @@ fn call_of(model: &str, inputs: &ValueMap, outputs: &[Value]) -> Parameters {
 }
 
 /// Whether what a model ended with can be read by another: an answer, not the place where a limit stopped it.
+/// The statuses of the engines, the `enumCode` of the members of `MathSolverStatus` (Language.md 11.1).
+pub(crate) const SOLVER_STATUSES: [&str; 16] = [
+    "Solved",
+    "Optimal",
+    "AllSolutions",
+    "Stopped",
+    "Satisfiable",
+    "AlmostSolved",
+    "Feasible",
+    "SomeSolutions",
+    "IterationLimit",
+    "TimeLimit",
+    "Stalled",
+    "Infeasible",
+    "Unbounded",
+    "InfeasibleOrUnbounded",
+    "Unsatisfiable",
+    "Unknown",
+];
+
+/// The member of `MathSolverStatus` of a status; one that no member names is `MssUnknown`, and `messages` keeps its text.
+pub(crate) fn status_enum(status: &str) -> String {
+    let known = SOLVER_STATUSES.contains(&status);
+    format!("Mss{}", if known { status } else { "Unknown" })
+}
+
+/// A run's answer is complete (Language.md 11.1): a run with an objective and no status is not.
 pub(crate) fn is_complete(status: Option<&str>, has_objective: bool) -> bool {
     match status {
-        None | Some("Solved" | "Optimal" | "AllSolutions" | "Stopped") => true,
+        None => !has_objective,
+        Some("Solved" | "Optimal" | "AllSolutions" | "Stopped") => true,
         // of a model with an objective it is a solution not proved to be the best
         Some("Satisfiable") => !has_objective,
         Some(_) => false,
@@ -538,11 +566,20 @@ pub fn run_connected_math_models(
     let results = serde_json::json!(runs).to_string();
     match outcome {
         Ok((mut result, status)) => {
-            let messages = match status {
+            let messages = match &status {
                 Some(s) => format!("{summary}; solver status {s}"),
                 None => summary,
             };
-            finish_run(ec, &call, started, "MmetCompleted", None, &messages, Some(&results))?;
+            finish_run(
+                ec,
+                &call,
+                started,
+                "MmetCompleted",
+                None,
+                &messages,
+                Some(&results),
+                status.as_deref(),
+            )?;
             let runs = runs.into_iter().map(|(m, r)| (m, Value::String(r))).collect();
             result.insert("mathModelRunId".to_string(), Value::string(&call));
             result.insert("runs".to_string(), Value::Map(runs));
@@ -558,6 +595,7 @@ pub fn run_connected_math_models(
                 Some((&message, None)),
                 &summary,
                 Some(&results),
+                None,
             ) {
                 tracing::warn!(run = %call, error = %e, "the run could not be closed");
             }
@@ -649,5 +687,29 @@ mod tests {
         ] {
             assert!(!is_complete(Some(s), true), "{s}");
         }
+        // a run with an objective and no status did not say that it ended well
+        assert!(!is_complete(None, true));
+    }
+
+    /// The statuses are the members of `MathSolverStatus` in the seed, in their order, and nothing else.
+    #[test]
+    fn the_statuses_are_those_of_the_seed() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let seed = std::fs::read_to_string(dir.join("data/MathData.xml")).unwrap();
+        let codes: Vec<&str> = seed
+            .lines()
+            .filter(|l| l.contains("enumTypeId=\"MathSolverStatus\""))
+            .map(|l| l.split("enumCode=\"").nth(1).and_then(|r| r.split('"').next()).unwrap())
+            .collect();
+        assert_eq!(codes, SOLVER_STATUSES);
+        assert!(
+            seed.lines()
+                .filter(|l| l.contains("enumTypeId=\"MathSolverStatus\""))
+                .all(|l| {
+                    let code = l.split("enumCode=\"").nth(1).and_then(|r| r.split('"').next()).unwrap();
+                    l.contains(&format!("enumId=\"{}\"", status_enum(code)))
+                })
+        );
+        assert_eq!(status_enum("NotAStatus"), "MssUnknown");
     }
 }
