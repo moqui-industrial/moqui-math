@@ -433,7 +433,8 @@ pub(crate) fn train(
         operand: Operand::Transformation(obj_id.clone()),
     };
 
-    let eval_loss = |rows: Option<&[u32]>, training: bool| -> Result<Tensor, MathError> {
+    // the loss on the rows `rows` (all of them for None), with the bytes the evaluation held
+    let eval_loss_held = |rows: Option<&[u32]>, training: bool| -> Result<(Tensor, usize), MathError> {
         let mut ev = CandleEval::new(view, device, dtype, training);
         for ((_, rec), v) in var_records.iter().zip(vars.iter()) {
             // the loss of the epoch, which no step derives, keeps no graph of the derivative: only its value
@@ -451,12 +452,40 @@ pub(crate) fn train(
             ev.arguments.insert(rec.clone(), val);
         }
         let raw = ev.operand(&obj_ref)?;
-        if sign < 0.0 {
-            raw.neg().map_err(|e| ce(e, obj_id))
-        } else {
-            Ok(raw)
-        }
+        let held = ev.held_bytes();
+        let loss = if sign < 0.0 { raw.neg().map_err(|e| ce(e, obj_id))? } else { raw };
+        Ok((loss, held))
     };
+    let eval_loss = |rows: Option<&[u32]>, training: bool| eval_loss_held(rows, training).map(|(t, _)| t);
+
+    // the loss of each epoch is computed on all the examples at once (Language.md, The curve): before the first step,
+    // the memory of that pass is estimated from the same pass on one batch, scaled to all the examples, and a run
+    // whose estimate is beyond max-tensor-bytes is refused rather than stopped by the device at its first epoch
+    if let Some(e) = ex.as_ref().filter(|e| settings.batch < e.count) {
+        let rows: Vec<u32> = (0..settings.batch as u32).collect();
+        let (_, batch_bytes) = eval_loss_held(Some(&rows), false)?;
+        // the coefficients and the data without an axis of examples are the same in both passes; the rest grows with
+        // the examples
+        let bytes = |t: &Tensor| t.elem_count() * t.dtype().size_in_bytes();
+        let fixed: usize = vars.iter().map(|v| bytes(v.as_tensor())).sum::<usize>()
+            + held.iter().filter(|(rec, _)| !e.axes.contains_key(*rec)).map(|(_, t)| bytes(t)).sum::<usize>();
+        let grows = batch_bytes.saturating_sub(fixed) as f64;
+        let estimate = fixed as f64 + grows * e.count as f64 / rows.len() as f64;
+        if estimate > budget.max_tensor_bytes as f64 {
+            return Err(MathError::coded(
+                "E013",
+                text!(
+                    "the loss of an epoch on all ${count} examples would hold about ${bytes} bytes (${held} on a batch of ${batch}), over the ${limit} of max-tensor-bytes",
+                    count = e.count,
+                    bytes = estimate.ceil() as u64,
+                    held = batch_bytes,
+                    batch = rows.len(),
+                    limit = budget.max_tensor_bytes
+                ),
+                obj_id,
+            ));
+        }
+    }
 
     let step_backward = |loss: &Tensor, step_num: usize, epoch_num: usize| -> Result<Vec<Tensor>, MathError> {
         let val = loss

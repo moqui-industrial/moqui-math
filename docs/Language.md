@@ -2000,7 +2000,11 @@ model net ≔ Net solved by LibTorchTraining over N with EngineLearningRate = 0.
   the loss before and after. Judge the model on rows that did not train it (11.8).
 - **The curve.** After each epoch the loss is computed again on all the data, without dropout, as `objective` is: the loss
   of the coefficients the epoch ends with, not the mean of the losses of its batches. That pass holds all the data at
-  once, as `objective` does, and keeps no graph of the derivative. A recorded run keeps it as an
+  once, as `objective` does, and keeps no graph of the derivative. It is not split in batches: that is right only for
+  a loss that is a sum or a mean over independent examples, which the language does not yet tell apart. In a training
+  of Candle in batches its memory is estimated before the first step, from the same pass on one batch scaled to all
+  the examples (the coefficients and the data without an axis of examples counted once), and beyond `max-tensor-bytes`
+  the run is refused (`E013`). A recorded run keeps it as an
   `ApproximatedFunction` (`purposeEnumId` `AfpTrainingCurve`), linked as its outputs are: a `MathModelData` of the model with
   `generatedByRunId` the run, `dataTypeEnumId` `MmdtApproxFunc`, `purposeEnumId` `MmdpModelOutputs`, and
   `MathModelRun.approximatedFunctionId` names it. One sample
@@ -2670,3 +2674,129 @@ reading without end.
 A composition says what a definition is made of; it does not run. The models of a composite are instances of its
 components, joined by `MathModelConnection` (11.7): each occurrence is a `MathModel` of its component definition. The
 text has no form for a composition. `replace` of a definition leaves its compositions, as it leaves its connections.
+
+### 11.10 Proposal: definitions that use definitions in their formulas (not implemented)
+
+**Status: a proposal for review. Nothing of this section is implemented; the compiler does not change before it is
+approved.** It makes 11.9 executable: a definition uses other definitions in its formulas, and the whole is one
+`MathModel` and one run. `run#ConnectedMathModels` (11.7) stays as it is, for pipelines of models that run on their
+own.
+
+**1. A component.** Any definition without `min`/`max` and without `solved by` can be used as a component. Its
+interface is what it declares:
+
+| Of the component | Is |
+| --- | --- |
+| a set, an array or a scalar declared without value and not computed | an *input*: data, or a coefficient to train |
+| a symbol computed by `≔` | an *output* |
+| a constant (`let L = 4`), a declared function, its other formulas | its body, copied with it |
+
+A definition with an objective or a method is refused as a component (a new error, `M0xx`): the composite owns the
+objective, the unknowns and the method.
+
+**2. The bill.** `uses D as o₁, o₂` in a definition writes one `MathModelDefComposition` of type `MdctComponent` for
+each occurrence, with `occurrenceName` `o₁`, `o₂` and `sequenceNum` in the order written. The rules of 11.9 apply
+unchanged: no cycle, one role once, the bill of a released definition frozen. Where a component is used is then
+`get#MathModelDefComposition` with `toMathModelDefId`, before a new version of it is released.
+
+**3. The identity of shared data.** The occurrence `o` of `D` is bound by `o: x = e, W = p.W`:
+
+- An input bound to a symbol of the composite (`x = a`) or of another occurrence (`W = p.W`) **is that record**: no copy,
+  no second record. Two occurrences bound to the same weight share it; a training changes it once.
+- An input that is not bound is a symbol of the composite named `o.x`, record `<Composite>_<o>_<x>`: its own data or its
+  own coefficient, one per occurrence.
+- The outputs of `o` are symbols `o.y` of the composite, record `<Composite>_<o>_<y>`: the composite reads them in its
+  formulas, and a run can ask for them as for any output.
+- A set of the component with the same name as a set of the composite is that set, unless it is bound otherwise
+  (`o: D = H`); the shapes are checked as in any formula (`M004`).
+
+**4. The text.**
+
+```
+definition Dense "One layer" : DeepLearningModel
+  let I, O be sets
+  let x ∈ ℝ^I, W ∈ ℝ^{O×I}, c ∈ ℝ^O
+  y ≔ tanh(W x + c)
+
+definition Siamese "Two inputs through the same layer" : DeepLearningModel, Training
+  let I, O be sets
+  let a ∈ ℝ^I, b ∈ ℝ^I, t ∈ ℝ
+  uses Dense as left, right
+  left:  x = a
+  right: x = b, W = left.W, c = left.c        % the weights of left, shared
+  d ≔ ‖left.y − right.y‖²
+  min_{left.W, left.c} (d − t)²
+model s ≔ Siamese solved by CandleTraining
+```
+
+A repeated component, such as the blocks of a transformer, is unrolled over a set with members (8.7):
+
+```
+  let L = {1, 2, 3}
+  uses TransformerBlock as block_ℓ, ℓ ∈ L
+  block_1: X = X₀
+  block_ℓ: X = block_{ℓ−1}.Y, ℓ ∈ L ∖ {1}
+  logits ≔ RMSNorm(block_3.Y; g) Eᵀ
+```
+
+The number of occurrences is known when the text is translated: a set without members cannot unroll a component.
+
+**5. The seed.** The translation writes, besides the composite's own records:
+
+```xml
+<!-- the bill: one record for each occurrence -->
+<moqui.math.MathModelDefComposition mathModelDefCompositionId="Siamese_left" mathModelDefId="Siamese"
+    toMathModelDefId="Dense" compositionTypeEnumId="MdctComponent" occurrenceName="left" sequenceNum="1"/>
+<moqui.math.MathModelDefComposition mathModelDefCompositionId="Siamese_right" mathModelDefId="Siamese"
+    toMathModelDefId="Dense" compositionTypeEnumId="MdctComponent" occurrenceName="right" sequenceNum="2"/>
+<!-- the inputs of left that are not bound are symbols of Siamese; right has none, its W and c are left's -->
+<moqui.math.Matrix matrixId="Siamese_left_W" symbol="left.W" matrixTypeEnumId="MtDense" purposeEnumId="MpInput"/>
+<moqui.math.Vector vectorId="Siamese_left_c" symbol="left.c"/>
+<!-- the body of each occurrence: Dense's transformations, copied with its inputs bound -->
+<moqui.math.Transformation transformationId="Siamese_left_y_2" transformationTypeEnumId="TtMatrixProduct"/>
+<moqui.math.TransformationOperand transformationId="Siamese_left_y_2" operandIndex="0" operandTypeEnumId="TotLeftMatrix" operandMatrixId="Siamese_left_W"/>
+<moqui.math.TransformationOperand transformationId="Siamese_left_y_2" operandIndex="1" operandTypeEnumId="TotRightVector" operandVectorId="Siamese_a"/>
+<moqui.math.Transformation transformationId="Siamese_right_y_2" transformationTypeEnumId="TtMatrixProduct"/>
+<moqui.math.TransformationOperand transformationId="Siamese_right_y_2" operandIndex="0" operandTypeEnumId="TotLeftMatrix" operandMatrixId="Siamese_left_W"/>
+<moqui.math.TransformationOperand transformationId="Siamese_right_y_2" operandIndex="1" operandTypeEnumId="TotRightVector" operandVectorId="Siamese_b"/>
+<!-- … tanh and the sum for each, then d and the objective as in any definition -->
+```
+
+The composite is complete in its own records: it is loaded, run and rebuilt from the database without the text and
+without reading `Dense` again. Its `modelHash` (11.2) covers the copies, so a model whose component changed has
+another hash.
+
+**6. The formulas after the expansion.** The composite reads as if it were written without components:
+
+```
+  left.y  ≔ tanh(left.W a + left.c)
+  right.y ≔ tanh(left.W b + left.c)
+  d ≔ ‖left.y − right.y‖²
+  min_{left.W, left.c} (d − t)²
+```
+
+Each formula of the component appears once for each occurrence, with its symbols renamed by the bindings and the
+rest prefixed by the occurrence. Nothing else changes: the checks of shapes, units and roles (sections 5, 8.4) see
+these formulas.
+
+**7. The plan.** One `MathModel` of the composite, one `MathModelRun`, one plan: the transformations of all the
+occurrences and of the composite in one order of dependencies, on the one engine the model names. An output of an
+occurrence is computed once even when several formulas read it. The run's messages name the occurrences.
+
+**8. Derivatives with respect to a shared variable.** A shared weight is one unknown. Its derivative is the sum of
+its derivatives through each occurrence that uses it (the chain rule over the expanded formulas): here
+∂L/∂left.W = ∂L/∂left.y · ∂left.y/∂left.W + ∂L/∂right.y · ∂right.y/∂left.W. The engines derive the expanded
+formulas as they derive any other, so no engine changes. The checks to write first:
+
+- the derivative of the siamese loss against one computed by hand, and against finite differences;
+- shared against not shared: with `W`, `c` bound in `right`, the gradient of `left.W` equals the sum of the two
+  gradients the unshared model gives for `left.W` and `right.W` at the same values;
+- the same model on `MmsmReference`, Candle and LibTorch: the same values and gradients.
+
+**For the decision.** The proposal copies the body of the component into the composite when the text is translated
+(*expansion at translation*). The other way is to keep only the bill and the bindings in the database and expand when
+the model is loaded (*expansion at load*): one copy of each component, and a change of a component seen by every
+composite at once; but it needs records for the bindings that the model has not today (a field or an entity), and a
+released composite would run differently when a component it uses changes, unless the component is pinned. Expansion
+at translation needs no new entity or field, keeps a released composite exactly as it was approved, and leaves the
+impact of a new component version to the where-used reading of the bill.

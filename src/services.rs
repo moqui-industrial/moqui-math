@@ -944,7 +944,9 @@ pub(crate) fn run(
                 Some(Value::F64(n)) if n.is_finite() && *n >= 0.0 && n.fract() == 0.0 && *n < usize::MAX as f64 => Some(*n as usize),
                 _ => None,
             }.ok_or_else(|| fail("Invalid resource ordinal"))?;
-            let provider = math_engines::candle_provider::CandleProvider::from_descriptor(field("backend")?, ordinal, field("dtype")?).map_err(failed)?;
+            // a CUDA GPU is found by the uuid of its PhysicalDevice, the one the device driver configured
+            let uuid = desc.get("uuid").and_then(Value::as_str);
+            let provider = math_engines::candle_provider::CandleProvider::from_descriptor(field("backend")?, ordinal, uuid, field("dtype")?).map_err(failed)?;
             registry.register(std::sync::Arc::new(provider));
         }
         #[cfg(not(feature = "candle"))]

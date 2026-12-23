@@ -800,3 +800,18 @@ before it was changed. The true ones are corrected, each with a test that fails 
 | An integer input of an ONNX graph out of the range of its type, a boolean input other than 0 and 1 and a `float` input that is infinite in 32 bits are refused, never saturated | `worker` `onnx::input_tests::inputs_out_of_their_type_are_refused_not_saturated` | PASS |
 | The loss of an epoch in a training of Candle keeps no graph of the derivative | `candle.rs` (trainings, unchanged results) | PASS |
 | The checks on real GPUs that did not run are marked NOT RUN, not PASS | this file | PASS |
+
+## The claim of a device, the uuid of a GPU and the memory of the loss of an epoch (23 December 2026)
+
+Igor's answers to the third review: a fencing token on `Device` (option b), the CUDA GPU found by its uuid, the loss
+of an epoch left on all the examples with a check of its memory first.
+
+| Requirement | Test | Status |
+|---|---|---|
+| Each claim and each reconciliation takes the next `Device.claimGeneration`; after A claims, an operator reconciles and B claims, the late release, twin restore, synchronization and device write of A are refused (`DEVICE_CLAIM_STALE`), the device stays held by B and its twin unchanged; a write without a generation is refused | moqui-device `ComputePrep.spec.js` (fencing token) | PASS |
+| Requests to one device run one at a time in the driver, and each is checked against the claim right before it goes to the device | moqui-device `compute.rs` `run_with` (per-device lock) | Code contract |
+| A CUDA resource is opened at the ordinal of its uuid among the GPUs this process sees: another order of the runtime, two GPUs of the same model, a stale configured ordinal, `CUDA_VISIBLE_DEVICES` showing one GPU, a hidden GPU (refused, naming the visibility), a uuid on no GPU (refused), a partition by its `MIG-` uuid, the old `MIG-GPU-…/gi/ci` form (refused), no uuid (refused) | `candle.rs` `a_cuda_gpu_is_found_by_its_uuid_not_by_its_ordinal` (simulated machines) | PASS |
+| The listing of the GPUs by the CUDA runtime (`cuda_visible_gpus`, `cuDeviceGetUuid` of cudarc 0.19.10) | none: no CUDA toolkit or GPU here | NOT VERIFIED: never built or run |
+| The resource descriptor carries the uuid of the `PhysicalDevice` the NVIDIA driver configured | moqui-device `Compute.js`, `services.rs` | Code contract |
+| A training in batches whose loss of an epoch on all the examples would hold more than `max-tensor-bytes` (estimated from the pass on one batch: 4136 bytes for 64 rows, by hand about 4.1 KiB) is refused before its first step; within the limit it trains | `candle.rs` `a_training_whose_epoch_loss_would_not_fit_is_refused_before_it_starts` | PASS |
+

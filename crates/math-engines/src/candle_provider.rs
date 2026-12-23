@@ -83,6 +83,97 @@ impl CandleBackend {
     }
 }
 
+/// A GPU as the CUDA runtime of this process lists it: its ordinal there and its uuid. Three things are kept apart:
+/// the physical identity of a GPU (its uuid, `PhysicalDevice.uuid`, the one the device driver writes to), its
+/// visibility in this process (`CUDA_VISIBLE_DEVICES` hides and reorders GPUs), and the ordinal the runtime gives it
+/// among the visible ones, which is what Candle opens.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VisibleGpu {
+    pub ordinal: usize,
+    pub uuid: String,
+}
+
+/// The 32 hexadecimal digits of a GPU uuid as `nvidia-smi` prints it (`GPU-…`) or of a partition (`MIG-…`), lower
+/// case and without dashes: the 16 bytes `cuDeviceGetUuid` gives for the same GPU or partition.
+pub fn uuid_digits(uuid: &str) -> Result<String, MathError> {
+    let t = uuid.trim();
+    let body = t.strip_prefix("GPU-").or_else(|| t.strip_prefix("MIG-")).unwrap_or(t);
+    let digits: String = body.chars().filter(|c| *c != '-').collect::<String>().to_ascii_lowercase();
+    if digits.len() != 32 || !digits.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(MathError::coded_free(
+            "E013",
+            text!(
+                "GPU uuid ${uuid} is not a uuid of a GPU or of a partition (GPU-… or MIG-… with 32 hexadecimal digits); the form MIG-GPU-…/gi/ci of old drivers is not accepted",
+                uuid = t
+            ),
+        ));
+    }
+    Ok(digits)
+}
+
+/// The ordinal of the GPU of uuid `uuid` among those the runtime of this process lists in `visible`. A GPU hidden
+/// by `visibility` (the value of `CUDA_VISIBLE_DEVICES`, named in the message) or missing from the machine is
+/// refused: no other GPU is taken in its place.
+pub fn resolve_gpu_ordinal(uuid: &str, visible: &[VisibleGpu], visibility: Option<&str>) -> Result<usize, MathError> {
+    let want = uuid_digits(uuid)?;
+    let mut found = Vec::new();
+    for gpu in visible {
+        if uuid_digits(&gpu.uuid)? == want {
+            found.push(gpu.ordinal);
+        }
+    }
+    match found.as_slice() {
+        [ordinal] => Ok(*ordinal),
+        [] => {
+            let listed = visible.iter().map(|g| format!("{}={}", g.ordinal, g.uuid)).collect::<Vec<_>>().join(", ");
+            Err(MathError::coded_free(
+                "E013",
+                text!(
+                    "GPU ${uuid} is not among the GPUs this process sees (CUDA_VISIBLE_DEVICES=${vis}; visible: ${listed}): it is hidden or not on this machine",
+                    uuid = uuid.trim(),
+                    vis = visibility.unwrap_or("unset"),
+                    listed = if listed.is_empty() { "none".to_string() } else { listed }
+                ),
+            ))
+        }
+        _ => Err(MathError::coded_free(
+            "E013",
+            text!("GPU ${uuid} is listed more than once by the CUDA runtime", uuid = uuid.trim()),
+        )),
+    }
+}
+
+/// The GPUs the CUDA runtime of this process lists, with their uuids (`cuDeviceGetUuid`).
+///
+/// NOT VERIFIED: written against cudarc 0.19.10 and never built or run, since this machine has no CUDA toolkit or
+/// GPU (docs/Verification.md); the resolution above is tested on simulated lists.
+#[cfg(feature = "candle-cuda")]
+pub fn cuda_visible_gpus() -> Result<Vec<VisibleGpu>, MathError> {
+    use candle_core::cuda_backend::cudarc::driver::result;
+    let failed = |e: result::DriverError| {
+        MathError::coded_free("E013", text!("The CUDA runtime cannot list its GPUs: ${err}", err = e.to_string()))
+    };
+    result::init().map_err(failed)?;
+    let count = result::device::get_count().map_err(failed)?;
+    let mut out = Vec::new();
+    for ordinal in 0..count {
+        let dev = result::device::get(ordinal).map_err(failed)?;
+        let id = result::device::get_uuid(dev).map_err(failed)?;
+        let hex: String = id.bytes.iter().map(|b| format!("{:02x}", *b as u8)).collect();
+        let uuid = format!("GPU-{}-{}-{}-{}-{}", &hex[0..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..32]);
+        out.push(VisibleGpu { ordinal: ordinal as usize, uuid });
+    }
+    Ok(out)
+}
+
+#[cfg(not(feature = "candle-cuda"))]
+pub fn cuda_visible_gpus() -> Result<Vec<VisibleGpu>, MathError> {
+    Err(MathError::coded_free(
+        "E013",
+        text!("Candle CUDA backend requested but `candle-cuda` feature is not enabled"),
+    ))
+}
+
 /// Operations actually implemented in `CandleEval`'s dispatcher.
 pub const OPERATIONS: &[&str] = &[
     "TtTensorAdd",
@@ -281,10 +372,37 @@ impl CandleProvider {
         Self { backend, dtype }
     }
 
-    pub fn from_descriptor(backend: &str, ordinal: usize, dtype: &str) -> Result<Self, MathError> {
+    /// The provider of a resource descriptor. A CUDA GPU is found by its `uuid` among the GPUs this process sees,
+    /// never by the descriptor's ordinal, which may name another GPU once `CUDA_VISIBLE_DEVICES`, a second GPU or a
+    /// reboot changes the order; Metal and Vulkan devices are opened by their ordinal.
+    pub fn from_descriptor(backend: &str, ordinal: usize, uuid: Option<&str>, dtype: &str) -> Result<Self, MathError> {
+        Self::from_descriptor_with(backend, ordinal, uuid, dtype, || {
+            let visibility = std::env::var("CUDA_VISIBLE_DEVICES").ok();
+            Ok((cuda_visible_gpus()?, visibility))
+        })
+    }
+
+    /// `from_descriptor` with the GPUs of this process listed by `visible` (with the value of
+    /// `CUDA_VISIBLE_DEVICES`), so that the resolution is tested on simulated machines.
+    pub fn from_descriptor_with(
+        backend: &str,
+        ordinal: usize,
+        uuid: Option<&str>,
+        dtype: &str,
+        visible: impl FnOnce() -> Result<(Vec<VisibleGpu>, Option<String>), MathError>,
+    ) -> Result<Self, MathError> {
         let b = match backend.trim().to_ascii_lowercase().as_str() {
             "" | "cpu" => CandleBackend::Cpu,
-            "cuda" => CandleBackend::Cuda(ordinal),
+            "cuda" => {
+                let Some(uuid) = uuid.map(str::trim).filter(|u| !u.is_empty()) else {
+                    return Err(MathError::coded_free(
+                        "E013",
+                        text!("A CUDA resource needs the uuid of its GPU (PhysicalDevice.uuid): an ordinal alone may name another GPU"),
+                    ));
+                };
+                let (gpus, visibility) = visible()?;
+                CandleBackend::Cuda(resolve_gpu_ordinal(uuid, &gpus, visibility.as_deref())?)
+            }
             "metal" => CandleBackend::Metal(ordinal),
             "vulkan" => CandleBackend::Vulkan(ordinal),
             other => {
@@ -573,6 +691,11 @@ impl<'v, 'a> CandleEval<'v, 'a> {
             cache: HashMap::new(),
             fused: Vec::new(),
         }
+    }
+
+    /// The bytes of the tensors this evaluation holds: its arguments and every result it keeps until it ends.
+    pub fn held_bytes(&self) -> usize {
+        self.arguments.values().chain(self.cache.values()).map(|t| t.elem_count() * t.dtype().size_in_bytes()).sum()
     }
 
     fn producer(&self, field: &str, id: &str) -> Option<String> {

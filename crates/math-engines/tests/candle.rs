@@ -1259,7 +1259,7 @@ fn candle_provider_refuses_unavailable_gpu_and_runs_float32_closure_r2() {
     let err = CandleProvider::validate_dtype_for_device(DType::F64, CandleBackend::Vulkan(0)).unwrap_err();
     assert_eq!(err.code, Some("E013"), "{err}");
 
-    let cpu_prov = CandleProvider::from_descriptor("cpu", 0, "float32").expect("cpu f32 descriptor");
+    let cpu_prov = CandleProvider::from_descriptor("cpu", 0, None, "float32").expect("cpu f32 descriptor");
     let src = r#"
 definition MultiPrec : DeepLearningModel, Inference
   let x ∈ ℝ^{2}
@@ -1584,4 +1584,83 @@ model m_fit ≔ FitOnDevice solved by CandleTraining with EngineOptimizer = Adam
     if ran == 0 {
         eprintln!("no accelerator: the model ran on none");
     }
+}
+
+/// A CUDA resource is opened at the ordinal of its uuid among the GPUs this process sees, on simulated machines:
+/// the runtime's order differs from nvidia-smi's, GPUs are hidden, two GPUs are of the same model, a uuid is on no
+/// GPU, the configured ordinal is stale, and a partition (MIG) is named by its own uuid.
+#[test]
+fn a_cuda_gpu_is_found_by_its_uuid_not_by_its_ordinal() {
+    use math_engines::candle_provider::{VisibleGpu, resolve_gpu_ordinal, uuid_digits};
+    let a = "GPU-11111111-2222-3333-4444-555555555555";
+    let b = "GPU-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    let mig = "MIG-0f0f0f0f-1e1e-2d2d-3c3c-4b4b4b4b4b4b";
+    let gpu = |ordinal, uuid: &str| VisibleGpu { ordinal, uuid: uuid.to_string() };
+    let machine = |gpus: Vec<VisibleGpu>, vis: Option<&str>| {
+        let vis = vis.map(str::to_string);
+        move || Ok((gpus, vis))
+    };
+    let backend = |uuid: Option<&str>, ordinal, gpus: Vec<VisibleGpu>, vis: Option<&str>| {
+        CandleProvider::from_descriptor_with("cuda", ordinal, uuid, "float32", machine(gpus, vis)).map(|p| p.backend)
+    };
+    // the runtime lists B first (the fastest first, as CUDA does by default): A is its ordinal 1
+    assert_eq!(backend(Some(a), 0, vec![gpu(0, b), gpu(1, a)], None).unwrap(), CandleBackend::Cuda(1));
+    // two GPUs of the same model differ by uuid only: each resolves to its own ordinal
+    assert_eq!(backend(Some(b), 1, vec![gpu(0, b), gpu(1, a)], None).unwrap(), CandleBackend::Cuda(0));
+    // a stale configured ordinal (0 after a reboot moved the GPU) is not used
+    assert_eq!(backend(Some(a), 0, vec![gpu(0, b), gpu(1, a)], None).unwrap(), CandleBackend::Cuda(1));
+    // CUDA_VISIBLE_DEVICES=1 shows the second GPU only, as ordinal 0
+    assert_eq!(backend(Some(a), 1, vec![gpu(0, a)], Some("1")).unwrap(), CandleBackend::Cuda(0));
+    // a hidden GPU is refused, naming the visibility, and no other GPU is opened in its place
+    let hidden = backend(Some(b), 0, vec![gpu(0, a)], Some("1")).unwrap_err().to_string();
+    assert!(hidden.contains("E013") && hidden.contains("CUDA_VISIBLE_DEVICES=1") && hidden.contains("hidden"), "{hidden}");
+    // a uuid on no GPU of the machine
+    let missing = backend(Some("GPU-99999999-9999-9999-9999-999999999999"), 0, vec![gpu(0, a), gpu(1, b)], None)
+        .unwrap_err().to_string();
+    assert!(missing.contains("E013") && missing.contains("unset"), "{missing}");
+    // a partition is its own device, found by its MIG uuid
+    assert_eq!(backend(Some(mig), 0, vec![gpu(0, a), gpu(1, mig)], Some(mig)).unwrap(), CandleBackend::Cuda(1));
+    let old_mig = backend(Some("MIG-GPU-11111111-2222-3333-4444-555555555555/1/0"), 0, vec![gpu(0, a)], None)
+        .unwrap_err().to_string();
+    assert!(old_mig.contains("MIG-GPU-…/gi/ci"), "{old_mig}");
+    // no uuid: the ordinal alone is refused
+    let bare = backend(None, 0, vec![gpu(0, a)], None).unwrap_err().to_string();
+    assert!(bare.contains("needs the uuid"), "{bare}");
+    // the printed form and the 16 bytes of cuDeviceGetUuid are the same digits, whatever the case
+    assert_eq!(uuid_digits("GPU-AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE").unwrap(), uuid_digits(b).unwrap());
+    assert_eq!(resolve_gpu_ordinal(&b.to_uppercase(), &[gpu(3, b)], None).unwrap(), 3);
+    // the CPU and the other backends do not look for a GPU
+    assert_eq!(
+        CandleProvider::from_descriptor_with("cpu", 0, None, "float64", || panic!("no GPU list for the CPU")).unwrap().backend,
+        CandleBackend::Cpu
+    );
+}
+
+/// Before the first step of a training in batches, the memory of the loss of an epoch on all the examples is estimated
+/// from the same pass on one batch: beyond max-tensor-bytes the run is refused, within it the run trains.
+#[test]
+fn a_training_whose_epoch_loss_would_not_fit_is_refused_before_it_starts() {
+    let src = r#"
+definition WideReg : DeepLearningModel, Training
+  let N, B be sets
+  let X ∈ ℝ^{N×B}, y ∈ ℝ^N, w₀ ∈ ℝ^B
+  r ≔ X w + b − y
+  min_{w ∈ ℝ^B, b ∈ ℝ} mean(r ⊙ r)
+model m_wide ≔ WideReg solved by CandleTraining over N with EngineOptimizer = Sgd, EngineLearningRate = 0.01, EngineEpochs = 2, EngineBatchSize = 2, EngineShuffle = 0
+  starting from w = w₀, b = 0
+"#;
+    let (ir, plan) = compile_math(src, Some("m_wide"));
+    let n = 64;
+    let mut inputs = Inputs::default();
+    inputs.sets.insert("N".into(), (0..n).map(|i| format!("n{i}")).collect());
+    inputs.sets.insert("B".into(), vec!["b1".into(), "b2".into()]);
+    inputs.tensors.insert("X".into(), TensorData::new(vec![n, 2], (0..2 * n).map(|i| (i % 7) as f64 / 7.0).collect()).unwrap());
+    inputs.tensors.insert("y".into(), TensorData::new(vec![n], (0..n).map(|i| (i % 5) as f64).collect()).unwrap());
+    inputs.tensors.insert("w₀".into(), TensorData::new(vec![2], vec![0.0, 0.0]).unwrap());
+    let mut compiled = CandleProvider::default().compile(&ir, &plan).unwrap();
+    // the pass on all 64 rows holds X (1 KiB), y and four results of 64 numbers: some 4 KiB, beyond 2 KiB
+    let refused = compiled.execute(&inputs, &RunBudget::new(30, 2048)).unwrap_err().to_string();
+    assert!(refused.contains("E013") && refused.contains("64 examples") && refused.contains("max-tensor-bytes"), "{refused}");
+    let out = compiled.execute(&inputs, &RunBudget::new(30, 1 << 24)).unwrap();
+    assert!(out.tensors["w"].data.iter().all(|v| v.is_finite()));
 }
