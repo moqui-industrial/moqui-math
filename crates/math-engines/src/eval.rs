@@ -4892,7 +4892,9 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
             "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy" => {
                 let said = self.operand(&need(single, "TotSingle")?)?;
-                let target = self.operand(&need(right, "TotRight")?)?;
+                let target_ref = need(right, "TotRight")?;
+                let boolean = self.view.is_boolean(&target_ref.operand);
+                let target = self.operand(&target_ref)?;
                 let chosen = ops.iter().find_map(|o| match &o.operand {
                     Operand::Enum(k) => Some(k.as_str()),
                     _ => None,
@@ -4908,7 +4910,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     None => None,
                 };
                 let smoothing = loss::smoothing(self.setting(&ops, "LabelSmoothing", &ttype, id)?).map_err(shape)?;
-                loss::cross_entropy(id, &said, &target, weights.as_ref(), smoothing, reduction)
+                loss::cross_entropy(id, &said, &target, weights.as_ref(), smoothing, reduction, boolean)
             }
             // only a training drops (Language.md 8.14)
             "TtDropout" => {

@@ -666,6 +666,8 @@ attributes, and comments, do not count).
   - The classes of `cross_entropy` are the second axis of `z ∈ ℝ^{N×C}` or `ℝ^{N×C×…}`, as in torch, and the only one of a vector.
     The target has one of two forms, told apart by its shape. Without the axis of the classes (`y ∈ ℝ^N`) it holds the position of the class,
     from 1 to C as every index of the text (D12) and as `argmax(z; dim = 2)` gives it: torch counts them from 0. Then t is 1 in that class.
+    A target in 𝔹 holds one of two classes, as a `y` in 𝔹 of a tree does (8.4, trees): 0, false, is the first class and 1, true, the second;
+    every engine reads it so.
     A value that is not such a position is `E019`. With the shape of `z` it holds the probability of every class, t = y.
   - `label_smoothing = ε`, from 0 to 1, takes (1 − ε) t + ε / C in the place of t. `weights = w` has one value for each class. With positions the
     mean is then over Σ w_{y_n}, as torch; with probabilities it is over the number of examples, as torch.
@@ -2092,7 +2094,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E016` | A `mathModelId` or `transformationId` that is not in the database | `E016 mathModelId no_such_model not found` |
 | `E017` | A role repeated, or a role the operation's type does not have | `E017 Transformation MatrixAlgebra_C (TtMatrixProduct): role TotLeft repeated` |
 | `E018` | A record computed by more than one transformation (`resultParameterId`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`): which one gives its value is not said | `E018 Parameter Plan_total is computed by 2 transformations: Plan_a, Plan_b` |
-| `E019` | An id of `W[ids]` (`TtEmbedding`) that is not a whole number in `[0, rows of W)`; a target of `cross_entropy` that is not the position of a class, from 1 | `E019 Transformation NanoGpt_h_0_Op_0 (TtEmbedding): id 24 is not a row of W_te (0 to 23)` |
+| `E019` | An id of `W[ids]` (`TtEmbedding`) that is not a whole number in `[0, rows of W)`; a target of `cross_entropy` that is not the position of a class, from 1 (from 0 for a target in 𝔹) | `E019 Transformation NanoGpt_h_0_Op_0 (TtEmbedding): id 24 is not a row of W_te (0 to 23)` |
 | `E020` | A data file of `where in "dir" verified by "manifest"` that cannot be trusted: outside `data-root`, missing, not in its manifest, whose sha256 is not the manifest's or the record's `arrayChecksum`, not a `.npy` or `.safetensors` that can be read, or a `.safetensors` without the tensor named; an ONNX graph of a function (`implemented by "m.onnx" (Onnx)`) outside `data-root`, missing, whose sha256 is not its `contentHash`, or that ONNX Runtime does not load | `E020 nanogpt_W_te: models/decoders/gpt_small/wte.npy has sha256 9f2c…, its manifest models/decoders/gpt_small/config.json says b0cf…` |
 | `E021` | A data file whose element type is not of its object's kind, is narrower than its `Tensor`'s `dataTypeEnumId`, or is one the server does not read; a complex value given to a symbol of ℝ | `E021 nanogpt_ids: models/decoders/gpt_small/input_ids.npy holds float64, ids is int64` |
 | `E022` | A setting of the model (a `Parameter` with `mathModelId` of a `ParameterDef` of class `PcEngine<E>`) for another engine than the one chosen for the run | `E022 planner.ArgminMaxIters: ArgminMaxIters is a setting of MmsmArgmin, the model runs on MmsmClarabel` |

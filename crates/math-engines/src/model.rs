@@ -1766,6 +1766,22 @@ impl<'a> ModelView<'a> {
             .map(String::as_str)
     }
 
+    /// Whether the operand is in 𝔹: a `Tensor` of `DtBool`, or a boolean `Parameter` (Language.md 8.4, booleans).
+    pub fn is_boolean(&self, operand: &Operand) -> bool {
+        match operand {
+            Operand::Tensor(r) => self
+                .record("moqui.math.Tensor", r)
+                .and_then(|a| a.get("dataTypeEnumId"))
+                .is_some_and(|t| t == "DtBool"),
+            Operand::Parameter(r) => self.parameter_def(r) == Some("PdGenericBoolean"),
+            Operand::Transformation(r) => self
+                .record("moqui.math.Transformation", r)
+                .and_then(|a| a.get("resultTensorId"))
+                .is_some_and(|t| self.is_boolean(&Operand::Tensor(t.clone()))),
+            _ => false,
+        }
+    }
+
     /// The value of the model's `Vector` linked with `purpose`, in component order.
     pub fn linked_vector(&self, purpose: &str) -> Option<Vec<f64>> {
         let v = self.linked(purpose, "vectorId").into_iter().next()?;

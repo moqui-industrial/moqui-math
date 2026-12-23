@@ -962,3 +962,32 @@ model m ≔ TinyDecoder solved by Candle
     let err_tgt0 = run_dec(&mut comp_d, vec![0.0, 1.0, 2.0], vec![0.0, 1.0, 2.0]).unwrap_err();
     assert_eq!(err_tgt0.code, Some("E019"));
 }
+
+/// A target in 𝔹 holds the classes 0 and 1 in Candle as in the reference executor (Language.md 8.4, losses): the
+/// scores (0, 0), (0, ln 3), (ln 3, 0) with false, true, false give ln 2, ln 4/3, ln 4/3 (by hand); 2 is refused.
+#[test]
+fn candle_reads_a_boolean_target_as_the_reference_executor() {
+    let src = r#"
+definition D : DeepLearningModel, Inference
+  let x ∈ ℝ^{3×2}, y ∈ 𝔹^3
+  l ≔ cross_entropy(x, y; reduction = "none")
+model d ≔ D solved by Candle
+"#;
+    let (ir, plan) = compile_math(src, Some("d"));
+    let budget = RunBudget::new(30, 1 << 24);
+    let three = 3f64.ln();
+    let given = |y: Vec<f64>| {
+        let mut inp = Inputs::default();
+        inp.tensors.insert("x".into(), TensorData::new(vec![3, 2], vec![0.0, 0.0, 0.0, three, three, 0.0]).unwrap());
+        inp.tensors.insert("y".into(), TensorData::new(vec![3], y).unwrap());
+        inp
+    };
+    let mut candle = CandleProvider::with_backend(CandleBackend::Cpu, Some(DType::F64)).compile(&ir, &plan).unwrap();
+    let out = candle.execute(&given(vec![0.0, 1.0, 0.0]), &budget).unwrap();
+    let want = [std::f64::consts::LN_2, (4.0f64 / 3.0).ln(), (4.0f64 / 3.0).ln()];
+    for (g, w) in out.tensors["l"].data.iter().zip(want) {
+        assert!((g - w).abs() <= 4.0 * f64::EPSILON, "{g} ≠ {w}");
+    }
+    let e = candle.execute(&given(vec![0.0, 2.0, 0.0]), &budget).unwrap_err();
+    assert!(e.code == Some("E019") && e.message.to_string().contains("from 0 to 1"), "{e:?}");
+}

@@ -294,3 +294,34 @@ model d ≔ Far
         }
     }
 }
+
+/// A target in 𝔹 holds the classes 0 and 1, the first and the second (by hand): the scores (0, 0), (0, ln 3) and
+/// (ln 3, 0) with the targets false, true, false give ln 2, ln 4/3 and ln 4/3; 2 is no class of two.
+#[test]
+fn the_target_of_a_boolean_is_zero_and_one() {
+    let src = "definition D : LinearAlgebra, Analysis
+  let x ∈ ℝ^{3×2},  y ∈ 𝔹^3
+  l ≔ cross_entropy(x, y; reduction = \"none\")
+model d ≔ D
+";
+    let three = 3f64.ln();
+    let given = |y: Vec<f64>| {
+        let mut given = Inputs::default();
+        given.tensors.insert(
+            "x".into(),
+            TensorData::new(vec![3, 2], vec![0.0, 0.0, 0.0, three, three, 0.0]).unwrap(),
+        );
+        given.tensors.insert("y".into(), TensorData::new(vec![3], y).unwrap());
+        given
+    };
+    let out = run_on("MmsmReference", src, &given(vec![0.0, 1.0, 0.0])).unwrap();
+    let want = [std::f64::consts::LN_2, (4.0f64 / 3.0).ln(), (4.0f64 / 3.0).ln()];
+    for (g, w) in out.tensors["l"].data.iter().zip(want) {
+        assert!((g - w).abs() <= 4.0 * f64::EPSILON, "{g} ≠ {w}");
+    }
+    let e = run_on("MmsmReference", src, &given(vec![0.0, 2.0, 0.0])).unwrap_err();
+    assert!(
+        e.code == Some("E019") && e.message.to_string().contains("from 0 to 1"),
+        "{e:?}"
+    );
+}

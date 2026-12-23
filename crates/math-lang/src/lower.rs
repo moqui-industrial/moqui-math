@@ -7187,7 +7187,7 @@ impl<'a> Lowerer<'a> {
             .is_some_and(|e| e.option_value.as_deref() == Some("training"));
         for (name, value, span) in &info.settings {
             let is_training_alias = crate::vocab::canonical_training_setting(name).is_some()
-                && (method_trains || matches!(method_engine.as_deref(), Some("MmsmCandle" | "MmsmLibTorch")));
+                && (method_trains || method_engine.as_deref().is_some_and(|e| self.vocab.engine_trains(e)));
             let problem = match self.vocab.parameter_def(name) {
                 None => Some(text!("`${name}` is not an engine setting of the seed", name)),
                 Some(def) => match setting_engine(self.vocab, def) {

@@ -602,3 +602,20 @@ hand.
 | F4–F6. `CandleProvider` & `CandleTraining` parity with PyTorch oracle (`regression`, `classifier`, `cosine`, `exponential`, `plateau`, `clamped`), `net_candle` 50 epochs / 150 steps, single SGD step, minimal causal decoder (0-based embedding, 1-based positional target `E019` on `0`) | `candle.rs` `candle_training_matches_pytorch_oracle_across_optimizers_and_schedules_f5_f6`, `candle_net_fixture_single_sgd_step_and_causal_decoder_f6` | `test/fixtures/training/training.json` (`< 1e-10` loss, `< 1e-13` lr) | PASS |
 | F7–F8. Protected `resourceDescriptor` contract (`resource-assignment-service`), post-commit `SECA` synchronization, parent `Device` `for_update(true)` row lock before `DeviceReservation`, active-lease check on `DrtWrite`, `ack_without_update` fault simulation | `moqui-math/src/services.rs`, `moqui-device/src/compute.rs`, `Compute.js`, `ComputeDemo.secas.xml` | Code contract and simulated driver state | PASS |
 | F9. Physical GPU execution (CUDA / Metal / Vulkan) | `CandleBackend::to_device()` | Unavailable GPU refused with `E013` | BLOCKED (CPU-only host) |
+
+## A second outside review checked again (23 December 2026)
+
+A review of revisions `b71855f` (moqui-math) and `4acce02` (moqui-device) was checked again on the code of 23 December
+2026, after the commits `12d7d59`, `d3868b3`, `846633f` and `7c54dac`. Most of its points those commits had fixed (the
+resource reaches Candle, the restore after a failure and its check, the lock of the reservation and its concurrent test,
+the tree of rules, the manifest checked against the dispatcher and the tests, the kinds of norm, the correction of the
+variance, the training settings from the seed). What was still wrong was fixed, with a test that failed before; the
+expected values are by hand.
+
+| Requirement | Test | Status |
+|---|---|---|
+| A target of `cross_entropy` in 𝔹 holds the classes 0 and 1 in every engine, as a `y` in 𝔹 of a tree (MM-06): the reference executor refused 0, Candle took it, LibTorch refused it | `losses.rs` `the_target_of_a_boolean_is_zero_and_one`; `candle.rs` `candle_reads_a_boolean_target_as_the_reference_executor`; worker `every_operation_matches_the_reference` (`c₇`) | PASS |
+| Candle takes `GeluApproximate`, `EluAlpha`, `LeakyReluNegativeSlope`, `SortDescending` and `LayerNormEpsilon` from the seed, as the reference executor, and refuses an operation whose setting has no default; its own numbers were those of the seed, so no value changes | `candle.rs` `candle_executes_every_declared_operation_against_oracle` | PASS |
+| The training settings of an engine are told by the seed: an engine trains when one of its methods has the option value `training`, not by a list of engine ids in the compiler | `candle.rs` `f3_training_classification_and_setting_aliases_without_hardcoded_ids` | PASS |
+| Every message of Candle and of its training has its Italian row (103 were missing) | the check of `mr-l10n` | PASS |
+| The suite runs whole: the Candle fixture `test/fixtures/candle/net.math` defined `Net`, the name of the definition of MathTraining, whose four trainings were then refused (`replace not possible`); it is now `CandleNet` | `MathTraining.spec.js`, `MathCandle.spec.js` in one run | PASS |

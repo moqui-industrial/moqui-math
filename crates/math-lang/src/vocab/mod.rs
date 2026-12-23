@@ -80,6 +80,10 @@ pub trait Vocabulary {
     fn engine_of_method(&self, _method: &str) -> Option<&str> {
         None
     }
+    /// Whether `engine` runs a training method: one whose enumeration has the option value `training` (Language.md 8.14).
+    fn engine_trains(&self, _engine: &str) -> bool {
+        false
+    }
     fn transformation(&self, name: &str) -> Option<&TransformationInfo>;
     fn roles(&self, transformation_type: &str) -> Vec<Role>;
     fn parameter_defs(&self, class_enum_id: &str) -> &[ParamDef];

@@ -1,13 +1,13 @@
 % Mandatory Candle vs LibTorch parity fixture (F6)
-definition Net "Two layers and the probability of a class" : DeepLearningModel, Training
+definition CandleNet "Two layers and the probability of a class" : DeepLearningModel, Training
   let N, B, H, C be sets
   let X ∈ ℝ^{N×B},  Y ∈ ℝ^{N×C}
   let U₀ ∈ ℝ^{B×H},  V₀ ∈ ℝ^{H×C}
   score ≔ ReLU(X U + u) V + v
   min_{U ∈ ℝ^{B×H}, u ∈ ℝ^H, V ∈ ℝ^{H×C}, v ∈ ℝ^C}  −mean(sum(Y ⊙ log_softmax(score; dim = 2); dim = 2))
 
-model net_candle ≔ Net solved by CandleTraining over N with EngineLearningRate = 0.01, EngineEpochs = 50, EngineBatchSize = 4, EngineSeed = 7
+model net_candle ≔ CandleNet solved by CandleTraining over N with EngineLearningRate = 0.01, EngineEpochs = 50, EngineBatchSize = 4, EngineSeed = 7
   starting from U = U₀,  V = V₀
 
-model net_torch ≔ Net solved by LibTorchTraining over N with EngineLearningRate = 0.01, EngineEpochs = 50, EngineBatchSize = 4, EngineSeed = 7
+model net_torch ≔ CandleNet solved by LibTorchTraining over N with EngineLearningRate = 0.01, EngineEpochs = 50, EngineBatchSize = 4, EngineSeed = 7
   starting from U = U₀,  V = V₀

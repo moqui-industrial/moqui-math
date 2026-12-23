@@ -748,10 +748,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
             "TtTensorReLu" => self.operand(&need(single.clone(), "TotSingle")?)?.relu().map_err(|e| ce(e, id)),
             "TtTensorGelu" => {
                 let x = self.operand(&need(single.clone(), "TotSingle")?)?;
-                let approx = self
-                    .param_f64(&ops, "GeluApproximate")?
-                    .or_else(|| self.view.default_of("GeluApproximate"))
-                    .unwrap_or(0.0);
+                let approx = self.setting_f64(&ops, "GeluApproximate", id)?;
                 if approx == 0.0 {
                     x.gelu_erf().map_err(|e| ce(e, id))
                 } else {
@@ -765,18 +762,12 @@ impl<'v, 'a> CandleEval<'v, 'a> {
             }
             "TtTensorElu" => {
                 let x = self.operand(&need(single.clone(), "TotSingle")?)?;
-                let alpha = self
-                    .param_f64(&ops, "EluAlpha")?
-                    .or_else(|| self.view.default_of("EluAlpha"))
-                    .unwrap_or(1.0);
+                let alpha = self.setting_f64(&ops, "EluAlpha", id)?;
                 x.elu(alpha).map_err(|e| ce(e, id))
             }
             "TtTensorLeakyReLu" => {
                 let x = self.operand(&need(single.clone(), "TotSingle")?)?;
-                let slope = self
-                    .param_f64(&ops, "LeakyReluNegativeSlope")?
-                    .or_else(|| self.view.default_of("LeakyReluNegativeSlope"))
-                    .unwrap_or(0.01);
+                let slope = self.setting_f64(&ops, "LeakyReluNegativeSlope", id)?;
                 candle_nn::ops::leaky_relu(&x, slope).map_err(|e| ce(e, id))
             }
             "TtTensorSoftmax" => {
@@ -1034,10 +1025,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                     .or_else(|| self.view.default_of("AlongDim"))
                     .unwrap_or((x.rank().saturating_sub(1)) as f64);
                 let dim = self.one_based_dim(x.rank(), d_raw as i64, id)?;
-                let desc = self
-                    .param_f64(&ops, "SortDescending")?
-                    .or_else(|| self.view.default_of("SortDescending"))
-                    .unwrap_or(0.0)
+                let desc = self.setting_f64(&ops, "SortDescending", id)?
                     != 0.0;
                 let last = x.rank() - 1;
                 let sorted = if dim == last {
@@ -1119,10 +1107,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
             }
             "TtLayerNorm" => {
                 let x = self.operand(&need(single.clone(), "TotSingle")?)?;
-                let eps = self
-                    .param_f64(&ops, "LayerNormEpsilon")?
-                    .or_else(|| self.view.default_of("LayerNormEpsilon"))
-                    .unwrap_or(1e-5);
+                let eps = self.setting_f64(&ops, "LayerNormEpsilon", id)?;
                 let affine = self
                     .param_f64(&ops, "LayerNormAffine")?
                     .or_else(|| self.view.default_of("LayerNormAffine"))
@@ -1357,7 +1342,8 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                     }
                 } else {
                     let classes = crate::loss::Classes::of(pred.dims())
-                        .map_err(|m| MathError::coded("E014", m, id))?;
+                        .map_err(|m| MathError::coded("E014", m, id))?
+                        .of_boolean(self.view.is_boolean(&target_ref.operand));
                     let is_positions = classes
                         .positions(pred.dims(), target.dims())
                         .map_err(|m| MathError::coded("E014", m, id))?;
@@ -1378,35 +1364,12 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                         None => None,
                     };
                     let (t_dist, weighted_count) = if is_positions {
-                        let boolean = match &target_ref.operand {
-                            Operand::Tensor(r) | Operand::Transformation(r) => self
-                                .view
-                                .record("moqui.math.Tensor", r)
-                                .and_then(|attrs| attrs.get("dataTypeEnumId"))
-                                .is_some_and(|dt| dt == "DtBool"),
-                            Operand::Parameter(r) => self.view.parameter_def(r) == Some("PdGenericBoolean"),
-                            _ => false,
-                        };
                         let host_t = from_candle(&target, id)?;
-                        let first = if boolean { 0.0 } else { 1.0 };
                         let mut one_hot = vec![0.0_f64; classes.outer * classes.count * classes.inner];
                         let mut w_sum = 0.0_f64;
                         for o in 0..classes.outer {
                             for i in 0..classes.inner {
-                                let v = host_t.data[o * classes.inner + i];
-                                let idx = v - first;
-                                if v.fract() != 0.0
-                                    || idx < 0.0
-                                    || idx >= classes.count as f64
-                                    || (boolean && v > 1.0)
-                                {
-                                    return Err(MathError::coded(
-                                        "E019",
-                                        text!("Invalid class index ${v}", v),
-                                        id,
-                                    ));
-                                }
-                                let c = idx as usize;
+                                let c = classes.at(Some(host_t.data[o * classes.inner + i]), id)?;
                                 one_hot[(o * classes.count + c) * classes.inner + i] = 1.0;
                                 if let Some((ref w_vec, _)) = weights_host_and_b {
                                     w_sum += w_vec[c];

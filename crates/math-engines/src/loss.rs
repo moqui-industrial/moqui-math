@@ -92,6 +92,8 @@ pub struct Classes {
     pub inner: usize,
     /// The shape without the axis of the classes: that of the positions, and of the terms.
     pub rest: Vec<usize>,
+    /// The first class as a target writes it: 1, or 0 for a target in 𝔹 (false and true).
+    pub first: usize,
 }
 
 impl Classes {
@@ -113,7 +115,16 @@ impl Classes {
             count,
             inner: scores[axis + 1..].iter().product(),
             rest,
+            first: 1,
         })
+    }
+
+    /// The same classes for a target in 𝔹, whose classes are 0 and 1 (Language.md 8.4, losses).
+    pub fn of_boolean(self, boolean: bool) -> Self {
+        Self {
+            first: if boolean { 0 } else { 1 },
+            ..self
+        }
     }
 
     /// Whether the target holds positions of classes; else, with the shape of the scores, their probabilities.
@@ -143,17 +154,19 @@ impl Classes {
         ))
     }
 
-    /// The class, 0-based, that the target `value` names (1 is the first).
+    /// The class, 0-based, that the target `value` names (`first` is the first).
     pub fn at(&self, value: Option<f64>, id: &str) -> Result<usize, MathError> {
+        let (first, last) = (self.first as f64, (self.count + self.first) as f64 - 1.0);
         match value {
-            Some(k) if k.fract() == 0.0 && k >= 1.0 && k <= self.count as f64 => Ok(k as usize - 1),
+            Some(k) if k.fract() == 0.0 && k >= first && k <= last => Ok((k - first) as usize),
             other => Err(MathError::coded(
                 "E019",
                 text!(
-                    "Transformation ${id} (TtLossCrossEntropy): the target ${bad} is not the position of a class, from 1 to ${count}",
+                    "Transformation ${id} (TtLossCrossEntropy): the target ${bad} is not the position of a class, from ${first} to ${last}",
                     id,
                     bad = other.map_or_else(|| "of an unknown".to_string(), |k| k.to_string()),
-                    count = self.count
+                    first = self.first,
+                    last = last
                 ),
                 id,
             )),
@@ -185,9 +198,10 @@ pub fn cross_entropy<T: Elem>(
     weights: Option<&Tens<T>>,
     smoothing: f64,
     reduction: Reduction,
+    boolean: bool,
 ) -> Result<Tens<T>, MathError> {
     let shape = |m: Text| MathError::coded("E014", m, id);
-    let classes = Classes::of(&scores.shape).map_err(shape)?;
+    let classes = Classes::of(&scores.shape).map_err(shape)?.of_boolean(boolean);
     let positions = classes.positions(&scores.shape, &target.shape).map_err(shape)?;
     if let Some(w) = weights {
         classes.weights(&w.shape).map_err(shape)?;

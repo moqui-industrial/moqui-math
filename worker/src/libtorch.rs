@@ -1544,7 +1544,9 @@ impl<'v, 'a> TorchEval<'v, 'a> {
             }
             "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy" => {
                 let said = self.operand(&need(single, "TotSingle")?)?;
-                let target = self.operand(&need(right, "TotRight")?)?;
+                let target_ref = need(right, "TotRight")?;
+                let boolean = self.view.is_boolean(&target_ref.operand);
+                let target = self.operand(&target_ref)?;
                 let text_err = |m: Text| MathError::coded("E014", m, id);
                 let chosen = ops.iter().find_map(|o| match &o.operand {
                     Operand::Enum(k) => Some(k.as_str()),
@@ -1567,7 +1569,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                     .map_err(lt);
                 }
                 // written with log_softmax: torch's cross_entropy gives no derivative for the weights
-                let classes = Classes::of(&shape(&said)).map_err(text_err)?;
+                let classes = Classes::of(&shape(&said)).map_err(text_err)?.of_boolean(boolean);
                 let positions = classes.positions(&shape(&said), &shape(&target)).map_err(text_err)?;
                 let smoothing = loss::smoothing(self.setting(&ops, id, &op, "LabelSmoothing")?).map_err(text_err)?;
                 let (axis, count) = (classes.axis as i64, classes.count as i64);
@@ -2222,6 +2224,7 @@ model ops ≔ TensorOps solved by Direct
 
   let a, b ∈ ℝ^{3×2},  z ∈ ℝ^{4×3},  q ∈ ℝ^{4×3},  k ∈ ℝ^4,  w ∈ ℝ^3
   let T ∈ ℝ^{2×3×2},  m ∈ ℝ^{2×2},  s ∈ ℝ
+  let y ∈ 𝔹^4
 
   l₁ ≔ mse_loss(a, b)
   l₂ ≔ mse_loss(a, b; reduction = \"none\")
@@ -2238,6 +2241,7 @@ model ops ≔ TensorOps solved by Direct
   c₄ ≔ cross_entropy(T, m; weights = w)
   c₅ ≔ cross_entropy(T, m; reduction = \"none\")
   c₆ ≔ cross_entropy(w, s)
+  c₇ ≔ cross_entropy(z, y; reduction = \"none\")
   d ≔ Dropout(a; p = 0.9)
 
 model losses ≔ LossOps solved by Direct
@@ -2647,6 +2651,7 @@ model functions ≔ FunctionOps solved by Direct
                 ("T", values(&[2, 3, 2], 65, false)),
                 ("m", fixed(vec![2, 2], &[1.0, 3.0, 2.0, 2.0])),
                 ("s", fixed(vec![], &[2.0])),
+                ("y", fixed(vec![4], &[0.0, 1.0, 1.0, 0.0])),
             ]),
         ));
         seen.extend(parity(

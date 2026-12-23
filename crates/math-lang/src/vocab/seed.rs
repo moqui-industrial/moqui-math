@@ -594,6 +594,15 @@ impl Vocabulary for SeedVocabulary {
         self.method_engines.get(method).map(String::as_str)
     }
 
+    fn engine_trains(&self, engine: &str) -> bool {
+        self.method_engines.iter().any(|(method, e)| {
+            e == engine
+                && self
+                    .enum_info(method)
+                    .is_some_and(|m| m.option_value.as_deref() == Some("training"))
+        })
+    }
+
     fn transformation(&self, name: &str) -> Option<&TransformationInfo> {
         if let Some(info) = self.transformations.get(name) {
             return Some(info);
