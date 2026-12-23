@@ -1125,6 +1125,7 @@ fn bits<T: Elem>(a: &T, b: &T, l: Logic) -> Result<T, Text> {
 pub fn spatial_family(ttype: &str) -> Option<(&'static str, usize)> {
     [
         "TtConv",
+        "TtConvTranspose",
         "TtMaxPool",
         "TtAvgPool",
         "TtAdaptiveAvgPool",
@@ -2042,6 +2043,9 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtConv1d",
     "TtConv2d",
     "TtConv3d",
+    "TtConvTranspose1d",
+    "TtConvTranspose2d",
+    "TtConvTranspose3d",
     "TtMaxPool1d",
     "TtMaxPool2d",
     "TtMaxPool3d",
@@ -4303,6 +4307,87 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                                 if let Some(i) = at(b_, ci, &place) {
                                     let wi = ravel(&[vec![co], tap.clone()].concat(), &w.shape);
                                     acc = acc.add(&x.data[i].mul(&w.data[wi]).map_err(shape)?).map_err(shape)?;
+                                }
+                            }
+                            data.push(acc);
+                        }
+                        (count, outs, data)
+                    }
+                    "TtConvTranspose" => {
+                        let w = self.operand(&need(
+                            ops.iter().find(|o| o.role.starts_with("TotKernel")).cloned(),
+                            "TotKernel",
+                        )?)?;
+                        let b = match ops.iter().find(|o| o.role.starts_with("TotBias")).cloned() {
+                            Some(o) => Some(self.operand(&o)?),
+                            None => None,
+                        };
+                        let groups = self.setting(&ops, "ConvGroups", &ttype, id)?.max(1.0) as usize;
+                        if w.shape.len() != k + 2 || w.shape[0] != c || c % groups != 0 {
+                            return Err(shape(text!(
+                                "`${operation}`: kernels of shape ${kernels} for ${channels} input channels in ${groups} groups",
+                                operation = ttype,
+                                kernels = format!("{:?}", w.shape),
+                                channels = c,
+                                groups
+                            )));
+                        }
+                        let (inputs, per_group) = (c / groups, w.shape[1]);
+                        let count = per_group * groups;
+                        if let Some(b) = &b
+                            && b.shape != [count]
+                        {
+                            return Err(shape(text!(
+                                "`${operation}`: the bias has shape ${shape}, not one value per kernel (${count})",
+                                operation = ttype,
+                                shape = format!("{:?}", b.shape),
+                                count
+                            )));
+                        }
+                        let kernel = w.shape[2..].to_vec();
+                        let stride = per_axis(self, "ConvStride", Some(1))?.unwrap_or_default();
+                        let padding = per_axis(self, "ConvPadding", Some(0))?.unwrap_or_default();
+                        let extra = per_axis(self, "ConvOutputPadding", Some(0))?.unwrap_or_default();
+                        let dilation = per_axis(self, "ConvDilation", Some(1))?.unwrap_or_default();
+                        let mut outs = Vec::with_capacity(k);
+                        for j in 0..k {
+                            let o = (lengths[j] as i64 - 1) * stride[j] as i64 - 2 * padding[j] as i64
+                                + (dilation[j] * (kernel[j].max(1) - 1)) as i64
+                                + extra[j] as i64
+                                + 1;
+                            if o < 1 || (extra[j] >= stride[j] && extra[j] >= dilation[j]) {
+                                return Err(shape(text!(
+                                    "`${operation}`: axis ${axis} of length ${length} gives no output with these settings",
+                                    operation = ttype,
+                                    axis = rank - k + j + 1,
+                                    length = lengths[j]
+                                )));
+                            }
+                            outs.push(o as usize);
+                        }
+                        let out_shape = [vec![n, count], outs.clone()].concat();
+                        let taps: usize = kernel.iter().product();
+                        let mut data = Vec::with_capacity(out_shape.iter().product());
+                        for m in 0..out_shape.iter().product::<usize>() {
+                            let o = unravel(m, &out_shape);
+                            let (b_, co) = (o[0], o[1]);
+                            let (group, within) = (co / per_group, co % per_group);
+                            let mut acc = b.as_ref().map_or(T::constant(0.0), |b| b.data[co].clone());
+                            for t in 0..taps {
+                                let tap = unravel(t, &kernel);
+                                // the input element whose kernel reaches this output with this tap: o = i s − p + tap d
+                                let place: Option<Vec<i64>> = (0..k)
+                                    .map(|j| {
+                                        let reach = o[2 + j] as i64 + padding[j] as i64 - (tap[j] * dilation[j]) as i64;
+                                        (reach % stride[j] as i64 == 0).then(|| reach / stride[j] as i64)
+                                    })
+                                    .collect();
+                                let Some(place) = place else { continue };
+                                for ci in group * inputs..(group + 1) * inputs {
+                                    if let Some(i) = at(b_, ci, &place) {
+                                        let wi = ravel(&[vec![ci, within], tap.clone()].concat(), &w.shape);
+                                        acc = acc.add(&x.data[i].mul(&w.data[wi]).map_err(shape)?).map_err(shape)?;
+                                    }
                                 }
                             }
                             data.push(acc);

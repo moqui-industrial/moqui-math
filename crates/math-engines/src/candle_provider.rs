@@ -245,6 +245,9 @@ pub const OPERATIONS: &[&str] = &[
     "TtBlockMatrixExtr",
     "TtInstanceNorm",
     "TtConv3d",
+    "TtConvTranspose1d",
+    "TtConvTranspose2d",
+    "TtConvTranspose3d",
     "TtMaxPool1d",
     "TtMaxPool3d",
     "TtAvgPool1d",
@@ -853,6 +856,70 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                 for g in 0..groups {
                     let cols = table.narrow(2, g * inputs * taps, inputs * taps).map_err(|e| ce(e, id))?;
                     let wg = w.narrow(0, g * per_group, per_group).and_then(|t| t.reshape((per_group, inputs * taps))).and_then(|t| t.t()).map_err(|e| ce(e, id))?;
+                    parts.push(cols.broadcast_matmul(&wg).map_err(|e| ce(e, id))?);
+                }
+                let mut y = Tensor::cat(&parts, 2).and_then(|t| t.transpose(1, 2)).and_then(|t| t.contiguous()).map_err(|e| ce(e, id))?;
+                if let Some(b) = bias {
+                    y = y.broadcast_add(&b.reshape((1, count, 1)).map_err(|e| ce(e, id))?).map_err(|e| ce(e, id))?;
+                }
+                (count, outs, y)
+            }
+            "TtConvTranspose" => {
+                let w = self.operand(&Self::role_pred(ops, |r| r.starts_with("TotKernel")).ok_or_else(|| fail(text!("Transformation ${id}: missing TotKernel", id)))?)?;
+                let bias = Self::role_pred(ops, |r| r.starts_with("TotBias")).map(|o| self.operand(&o)).transpose()?;
+                let groups = self.setting_f64(ops, "ConvGroups", id)?.max(1.0) as usize;
+                if w.rank() != k + 2 || w.dims()[0] != c || c % groups != 0 {
+                    return Err(fail(text!("Transformation ${id}: kernels ${kernels}, groups ${groups} and ${channels} input channels do not fit", id, kernels = format!("{:?}", w.dims()), groups, channels = c)));
+                }
+                let (inputs, per_group) = (c / groups, w.dims()[1]);
+                let count = per_group * groups;
+                if bias.as_ref().is_some_and(|b| b.dims() != [count]) {
+                    return Err(fail(text!("Transformation ${id}: kernels ${kernels}, groups ${groups} and ${channels} input channels do not fit", id, kernels = format!("{:?}", w.dims()), groups, channels = c)));
+                }
+                let kernel = w.dims()[2..].to_vec();
+                let stride = per_axis(self, "ConvStride", Some(1))?.unwrap_or_default();
+                let padding = per_axis(self, "ConvPadding", Some(0))?.unwrap_or_default();
+                let extra = per_axis(self, "ConvOutputPadding", Some(0))?.unwrap_or_default();
+                let dilation = per_axis(self, "ConvDilation", Some(1))?.unwrap_or_default();
+                let mut outs = Vec::with_capacity(k);
+                for j in 0..k {
+                    let o = (lengths[j] as i64 - 1) * stride[j] as i64 - 2 * padding[j] as i64 + (dilation[j] * (kernel[j].max(1) - 1)) as i64 + extra[j] as i64 + 1;
+                    if o < 1 || (extra[j] >= stride[j] && extra[j] >= dilation[j]) {
+                        return Err(fail(text!("Transformation ${id}: the window does not fit axis ${axis}, of length ${length} with padding ${padding}", id, axis = rank - k + j + 1, length = lengths[j], padding = padding[j])));
+                    }
+                    outs.push(o as usize);
+                }
+                let (places, taps): (usize, usize) = (outs.iter().product(), kernel.iter().product());
+                // the table n × places × (channel, tap): the input element whose kernel reaches each output with
+                // each tap (o = i s − p + tap d), 0 where none does
+                let mut map = Vec::with_capacity(n * places * c * taps);
+                for b in 0..n {
+                    for pl in 0..places {
+                        let o = unravel(pl, &outs);
+                        for ch in 0..c {
+                            for t in 0..taps {
+                                let tap = unravel(t, &kernel);
+                                let place: Option<Vec<i64>> = (0..k)
+                                    .map(|j| {
+                                        let reach = o[j] as i64 + padding[j] as i64 - (tap[j] * dilation[j]) as i64;
+                                        (reach % stride[j] as i64 == 0).then(|| reach / stride[j] as i64)
+                                    })
+                                    .collect();
+                                map.push(place.and_then(|p| at(b, ch, &p)));
+                            }
+                        }
+                    }
+                }
+                let table = copied(&[&x], &map, 0.0, &[n, places, c * taps]).map_err(|e| ce(e, id))?;
+                let mut parts = Vec::with_capacity(groups);
+                for g in 0..groups {
+                    let cols = table.narrow(2, g * inputs * taps, inputs * taps).map_err(|e| ce(e, id))?;
+                    let wg = w
+                        .narrow(0, g * inputs, inputs)
+                        .and_then(|t| t.reshape((inputs, per_group, taps)))
+                        .and_then(|t| t.permute((0, 2, 1)))
+                        .and_then(|t| t.reshape((inputs * taps, per_group)))
+                        .map_err(|e| ce(e, id))?;
                     parts.push(cols.broadcast_matmul(&wg).map_err(|e| ce(e, id))?);
                 }
                 let mut y = Tensor::cat(&parts, 2).and_then(|t| t.transpose(1, 2)).and_then(|t| t.contiguous()).map_err(|e| ce(e, id))?;
@@ -2195,6 +2262,51 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                         let map: Vec<Option<usize>> = (r0..=r1).flat_map(|i| (c0..=c1).map(move |j| Some(i * c + j))).collect();
                         copied(&[&a], &map, 0.0, &[r1 - r0 + 1, c1 - c0 + 1]).map_err(|e| ce(e, id))
                     }
+                }
+            }
+            "TtConvTranspose1d" | "TtConvTranspose2d" | "TtConvTranspose3d" => {
+                // Candle's conv_transpose1d and conv_transpose2d where they fit: without derivative (Candle has none
+                // for the 1-D one), one value for all the axes, and for 2-D one group; the table otherwise
+                let k = if ty == "TtConvTranspose1d" { 1 } else if ty == "TtConvTranspose2d" { 2 } else { 3 };
+                let kernel_ref = Self::role_pred(&ops, |r| r.starts_with("TotKernel"));
+                let bias_ref = Self::role_pred(&ops, |r| r.starts_with("TotBias"));
+                let one = |this: &Self, def: &str| -> Result<Option<usize>, MathError> {
+                    let v = this.params_f64(&ops, def)?;
+                    Ok(match v.as_slice() {
+                        [] => this.view.default_of(def).map(|d| d as usize),
+                        [a] => Some(*a as usize),
+                        many if many.iter().all(|m| *m == many[0]) && many.len() == k => Some(many[0] as usize),
+                        _ => None,
+                    })
+                };
+                let settings = (one(self, "ConvStride")?, one(self, "ConvPadding")?, one(self, "ConvOutputPadding")?, one(self, "ConvDilation")?);
+                let groups = self.setting_f64(&ops, "ConvGroups", id)?.max(1.0) as usize;
+                let x_in = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let w = kernel_ref.as_ref().map(|o| self.operand(o)).transpose()?;
+                let b = bias_ref.as_ref().map(|o| self.operand(o)).transpose()?;
+                let traced = x_in.track_op() || w.as_ref().is_some_and(|w| w.track_op()) || b.as_ref().is_some_and(|b| b.track_op());
+                let fits = |w: &Tensor| {
+                    (x_in.rank() == k + 1 || x_in.rank() == k + 2)
+                        && w.rank() == k + 2
+                        && w.dims()[0] == x_in.dims()[x_in.rank() - k - 1]
+                        && (k == 1 && w.dims()[0] % groups == 0 || k == 2 && groups == 1)
+                };
+                match (k, settings, &w) {
+                    (1 | 2, (Some(s), Some(p), Some(q), Some(d)), Some(w)) if !traced && fits(w) && (q < s || q < d) => {
+                        (|| -> candle_core::Result<Tensor> {
+                            let unbatched = x_in.rank() == k + 1;
+                            let x = if unbatched { x_in.unsqueeze(0)? } else { x_in.clone() };
+                            let mut y = if k == 1 { x.conv_transpose1d(w, p, q, s, d, groups)? } else { x.conv_transpose2d(w, p, q, s, d)? };
+                            if let Some(b) = &b {
+                                let c_out = y.dims()[1];
+                                let at = if k == 1 { vec![1, c_out, 1] } else { vec![1, c_out, 1, 1] };
+                                y = y.broadcast_add(&b.reshape(at.as_slice())?)?;
+                            }
+                            if unbatched { y.squeeze(0) } else { Ok(y) }
+                        })()
+                        .map_err(|e| ce(e, id))
+                    }
+                    _ => self.spatial(id, &ty, &ops, single.clone()),
                 }
             }
             "TtConv3d" | "TtMaxPool1d" | "TtMaxPool3d" | "TtAvgPool1d" | "TtAvgPool3d" | "TtAdaptiveAvgPool1d"

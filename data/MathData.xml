@@ -328,6 +328,14 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Vision operation parameter classes -->
     <moqui.basic.Enumeration description="Convolution parameters" enumId="PcConvolution" parentEnumId="PcOperation"
         enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Transposed convolution parameters" enumId="PcConvTranspose" parentEnumId="PcConvolution"
+        enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="1D transposed convolution parameters" enumId="PcConvTranspose1d" parentEnumId="PcConvTranspose"
+        enumTypeId="ParameterClass" relatedEnumId="TtConvTranspose1d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="2D transposed convolution parameters" enumId="PcConvTranspose2d" parentEnumId="PcConvTranspose"
+        enumTypeId="ParameterClass" relatedEnumId="TtConvTranspose2d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="3D transposed convolution parameters" enumId="PcConvTranspose3d" parentEnumId="PcConvTranspose"
+        enumTypeId="ParameterClass" relatedEnumId="TtConvTranspose3d" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="1D Convolution parameters" enumId="PcConv1d" parentEnumId="PcConvolution"
         enumTypeId="ParameterClass" relatedEnumId="TtConv1d" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="2D Convolution parameters" enumId="PcConv2d" parentEnumId="PcConvolution"
@@ -830,6 +838,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="ConvGroups" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConvolution"
         purposeEnumId="PpMlHyperparameter" parameterCode="groups" parameterName="Convolution Groups" defaultValue="1" minValue="1"
         description="The channels split in groups, each with its kernels. conv2d(groups=1)."/>
+    <moqui.math.ParameterDef parameterDefId="ConvOutputPadding" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConvTranspose"
+        purposeEnumId="PpMlHyperparameter" parameterCode="output_padding" parameterName="Output padding" defaultValue="0" minValue="0"
+        description="Elements added at the end of each spatial axis of a transposed convolution, one per axis or one for all; less than its stride or its dilation. torch.nn.functional.conv_transpose2d(output_padding=0)."/>
     <moqui.math.ParameterDef parameterDefId="PoolKernelSize" parameterTypeEnumId="PtNumberInteger" classEnumId="PcPooling"
         purposeEnumId="PpMlHyperparameter" parameterCode="kernel_size" parameterName="Pooling Kernel Size" minValue="1"
         description="The window, one per spatial axis or one for all; required."/>
@@ -1512,6 +1523,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtTensorNonzero" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="The 1-based positions of the elements that are not zero, one row each"/>
     <!-- phase 3, 2-bis e: convolution and pooling (Language.md 8.4) -->
     <moqui.basic.Enumeration enumId="TtConv3d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="3D Volumetric Convolution"/>
+    <moqui.basic.Enumeration enumId="TtConvTranspose1d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="1D transposed convolution: each element spreads the kernel over the output"/>
+    <moqui.basic.Enumeration enumId="TtConvTranspose2d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="2D transposed convolution"/>
+    <moqui.basic.Enumeration enumId="TtConvTranspose3d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="3D transposed convolution"/>
     <moqui.basic.Enumeration enumId="TtMaxPool1d" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="1D Max Pooling"/>
     <moqui.basic.Enumeration enumId="TtAvgPool1d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="1D Average Pooling"/>
     <moqui.basic.Enumeration enumId="TtAdaptiveAvgPool1d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="1D Adaptive Average Pooling"/>

@@ -169,6 +169,9 @@ pub const OPERATIONS: &[&str] = &[
     "TtConv1d",
     "TtConv2d",
     "TtConv3d",
+    "TtConvTranspose1d",
+    "TtConvTranspose2d",
+    "TtConvTranspose3d",
     "TtMaxPool1d",
     "TtMaxPool2d",
     "TtMaxPool3d",
@@ -1262,6 +1265,27 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                             1 => x.f_conv1d(&w, b.as_ref(), &stride[..], &padding[..], &dilation[..], groups),
                             2 => x.f_conv2d(&w, b.as_ref(), &stride[..], &padding[..], &dilation[..], groups),
                             _ => x.f_conv3d(&w, b.as_ref(), &stride[..], &padding[..], &dilation[..], groups),
+                        }
+                        .map_err(lt)
+                    }
+                    "TtConvTranspose" => {
+                        let w = self.operand(&need(
+                            Self::role(&ops, |r| r.starts_with("TotKernel")).cloned(),
+                            "TotKernel",
+                        )?)?;
+                        let b = match Self::role(&ops, |r| r.starts_with("TotBias")).cloned() {
+                            Some(o) => Some(self.operand(&o)?),
+                            None => None,
+                        };
+                        let stride = required(per_axis(self, "ConvStride", Some(1))?, "ConvStride")?;
+                        let padding = required(per_axis(self, "ConvPadding", Some(0))?, "ConvPadding")?;
+                        let extra = required(per_axis(self, "ConvOutputPadding", Some(0))?, "ConvOutputPadding")?;
+                        let dilation = required(per_axis(self, "ConvDilation", Some(1))?, "ConvDilation")?;
+                        let groups = self.setting(&ops, id, &op, "ConvGroups")? as i64;
+                        match k {
+                            1 => x.f_conv_transpose1d(&w, b.as_ref(), &stride[..], &padding[..], &extra[..], groups, &dilation[..]),
+                            2 => x.f_conv_transpose2d(&w, b.as_ref(), &stride[..], &padding[..], &extra[..], groups, &dilation[..]),
+                            _ => x.f_conv_transpose3d(&w, b.as_ref(), &stride[..], &padding[..], &extra[..], groups, &dilation[..]),
                         }
                         .map_err(lt)
                     }
@@ -2887,6 +2911,18 @@ model named ≔ NamedOps solved by Direct
 model arrays ≔ Arrays solved by Direct
 ";
 
+    const TRANSPOSED_OPS: &str = "definition Transposed \"Transposed convolutions\" : DeepLearningModel, Inference
+
+  let x ∈ ℝ^{2×4×5},  W ∈ ℝ^{4×3×3},  b ∈ ℝ^{3},  H ∈ ℝ^{4×2×2},  q ∈ ℝ^{2×4×3×3},  G ∈ ℝ^{4×1×2×2},  r ∈ ℝ^{2×3×3×2},  L ∈ ℝ^{2×2×2×2×2}
+
+  t₁ ≔ conv_transpose1d(x; weight = W, bias = b, stride = 2, padding = 1, output_padding = 1)
+  t₂ ≔ conv_transpose1d(x; weight = H, groups = 2, stride = 3, dilation = 2)
+  t₃ ≔ conv_transpose2d(q; weight = G, groups = 4, stride = (2, 1), output_padding = (1, 0))
+  t₄ ≔ conv_transpose3d(r; weight = L, stride = (1, 2, 1), dilation = (1, 1, 2))
+
+model transposed ≔ Transposed solved by Direct
+";
+
     #[test]
     fn every_operation_matches_the_reference() {
         let mut seen = parity(
@@ -3070,6 +3106,19 @@ model arrays ≔ Arrays solved by Direct
                 ("t", fixed(vec![9], &[-800.0, -50.0, -3.0, -0.5, 0.0, 0.75, 3.0, 50.0, 800.0])),
                 ("k", fixed(vec![4], &[0.0, 1.0, 1.0, 0.0])),
                 ("c", fixed(vec![], &[0.25])),
+            ]),
+        ));
+        seen.extend(parity(
+            TRANSPOSED_OPS,
+            &inputs(vec![
+                ("x", values(&[2, 4, 5], 80, false)),
+                ("W", values(&[4, 3, 3], 81, false)),
+                ("b", values(&[3], 82, false)),
+                ("H", values(&[4, 2, 2], 83, false)),
+                ("q", values(&[2, 4, 3, 3], 84, false)),
+                ("G", values(&[4, 1, 2, 2], 85, false)),
+                ("r", values(&[2, 3, 3, 2], 86, false)),
+                ("L", values(&[2, 2, 2, 2, 2], 87, false)),
             ]),
         ));
         seen.extend(parity(

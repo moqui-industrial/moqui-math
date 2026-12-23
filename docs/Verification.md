@@ -694,3 +694,20 @@ Candle is checked against the reference executor at 1e-12, and LibTorch against 
 | LibTorch runs the four and `random` with the numbers of the reference executor | `worker` `every_operation_matches_the_reference` (arrays) | PASS |
 | The negative check of the coverage manifest finds a symbol claimed verified under an operation that no test executes; before, it changed the first entry, and passed only while that entry was blocked | `candle.rs` (tampered and moved manifests) | PASS |
 | The coverage documents say 137 functions of Candle verified, 5 still without an operator, 7 for inference only, 172 of 172 operations of LibTorch also in Candle | `ProviderCoverage.md`, `provider-coverage.json`, checked by the coverage test | PASS |
+
+## The operators of Candle without a name in the language, third part (23 December 2026)
+
+Two more functions of Candle have an operator: `conv_transpose1d` and `conv_transpose2d`, with `conv_transpose3d` beside
+them as in LibTorch ([Language.md](Language.md)). Candle's own functions run when they can: no derivative is asked for,
+the settings are the same on every axis, and `conv_transpose2d` has one group. In every other case the same table and
+product of matrices as `conv3d` runs, which keeps the derivative. The values by hand are in `named_ops.rs`; Candle is
+checked against the reference executor at 1e-12, and LibTorch against it by the worker test.
+
+| Requirement | Test | Status |
+|---|---|---|
+| The transposed convolutions give the values by hand with stride, padding, `output_padding`, dilation, bias, groups and two output channels, in 1, 2 and 3 spatial axes, with the length (L−1)s − 2p + d(K−1) + q + 1; the derivative through the kernel is the sum of the inputs it meets | `named_ops.rs` `transposed_convolutions_by_hand` | PASS |
+| A kernel of the wrong rank or for other channels, channels not divided by `groups`, `output_padding` not less than the stride or the dilation, and an output of no elements are refused (M007) | `named_ops.rs` `what_they_refuse` | PASS |
+| Candle gives the reference values both through its own functions and through the table, with groups, different settings per axis and three spatial axes | `candle.rs` block 13 | PASS |
+| The derivative through a transposed convolution reaches the training of Candle: the kernel that produced the data, [2, −1], is found again to 1e-9 | `candle.rs` (`Fitted`) | PASS |
+| LibTorch runs the three with the numbers of the reference executor | `worker` `every_operation_matches_the_reference` (transposed) | PASS |
+| The coverage documents say 139 functions of Candle verified, 3 still without an operator, 7 for inference only, 175 of 175 operations of LibTorch also in Candle | `ProviderCoverage.md`, `provider-coverage.json`, checked by the coverage test | PASS |

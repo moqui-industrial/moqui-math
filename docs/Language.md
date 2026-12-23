@@ -1034,12 +1034,13 @@ attributes, and comments, do not count).
   | Written | Record (operands, parameters) | Result |
   |---|---|---|
   | `conv1d(x; W, b, stride = s, padding = p, dilation = d, groups = g)`, `conv2d`, `conv3d` | `TtConv1d`, `TtConv2d`, `TtConv3d` (`TotKernel` W, `TotBias` b optional; `ConvStride` 1, `ConvPadding` 0, `ConvDilation` 1, `ConvGroups` 1) | the cross-correlation of `x` with the kernels `W ∈ ℝ^{C_out×C/g×K₁×…×K_k}`, plus `bᵢ` on output channel i: `N × C_out × O₁ × … × O_k` |
+  | `conv_transpose1d(x; W, b, stride = s, padding = p, output_padding = q, dilation = d, groups = g)`, `conv_transpose2d`, `conv_transpose3d` | `TtConvTranspose1d`, `TtConvTranspose2d`, `TtConvTranspose3d` (`TotKernel` W, `TotBias` b optional; `ConvStride` 1, `ConvPadding` 0, `ConvOutputPadding` 0, `ConvDilation` 1, `ConvGroups` 1) | the transpose of the convolution with the same settings, whose derivative it is: each element of `x` adds W times itself to the output, sⱼ apart along axis j, with the kernels `W ∈ ℝ^{C×C_out/g×K₁×…×K_k}`, plus `bᵢ` on output channel i: `N × C_out × O₁ × … × O_k` |
   | `max_pool1d(x; kernel_size = K, stride = s, padding = p, dilation = d, ceil_mode = 0)`, `max_pool2d`, `max_pool3d` | `TtMaxPool1d`, `TtMaxPool2d`, `TtMaxPool3d` (`PoolKernelSize`, `PoolStride` = K, `PoolPadding` 0, `PoolDilation` 1, `PoolCeilMode` 0) | the largest element of each window, channel by channel |
   | `avg_pool1d(x; kernel_size = K, stride = s, padding = p, ceil_mode = 0, count_include_pad = 1, divisor_override = n)`, `avg_pool2d`, `avg_pool3d` | `TtAvgPool1d`, `TtAvgPool2d`, `TtAvgPool3d` (`PoolKernelSize`, `PoolStride` = K, `PoolPadding` 0, `PoolCeilMode` 0, `PoolCountIncludePad` 1, `PoolDivisor`) | the mean of each window |
   | `adaptive_avg_pool1d(x; output_size = O)`, `adaptive_avg_pool2d`, `adaptive_avg_pool3d` | `TtAdaptiveAvgPool1d`, `TtAdaptiveAvgPool2d`, `TtAdaptiveAvgPool3d` (`AdaptiveOutputSize`) | the mean of window i of axis j, the elements ⌊i Lⱼ/Oⱼ⌋ to ⌈(i+1) Lⱼ/Oⱼ⌉ − 1 (0-based): `N × C × O₁ × … × O_k` |
   | `adaptive_max_pool1d(x; output_size = O)`, `adaptive_max_pool2d`, `adaptive_max_pool3d` | `TtAdaptiveMaxPool1d`, `TtAdaptiveMaxPool2d`, `TtAdaptiveMaxPool3d` (`AdaptiveOutputSize`) | the same windows, their largest element |
 
-  - `stride`, `padding`, `dilation`, `kernel_size` and `output_size` take one whole number for every spatial axis
+  - `stride`, `padding`, `output_padding`, `dilation`, `kernel_size` and `output_size` take one whole number for every spatial axis
     or a tuple of k, one per axis in order (`kernel_size = (3, 2)`), one `TotParameter` per element; known in the
     definition. Along spatial axis j, of length Lⱼ, an output length is
     Oⱼ = ⌊(Lⱼ + 2pⱼ − dⱼ (Kⱼ − 1) − 1) / sⱼ⌋ + 1, with ⌈ ⌉ in place of ⌊ ⌋ when `ceil_mode = 1` (and then one less if
@@ -1052,6 +1053,11 @@ attributes, and comments, do not count).
     half its kernel, or a window larger than the padded axis is `M007`; a missing `kernel_size`, `output_size` or
     kernel is `M024`. The kernel and the bias are given by homonymy (`W`, `b`) or by torch's names, `weight = K` and
     `bias = c` (the role `weight` is `TotKernel`, the one its kinds `TotKernelMatrix`, … share). The lengths not known when translating are checked at the run (`E014`).
+  - A transposed convolution has the output length Oⱼ = (Lⱼ − 1) sⱼ − 2pⱼ + dⱼ (Kⱼ − 1) + qⱼ + 1, as torch: the
+    `output_padding` q adds q elements at the end, and is less than the stride or the dilation of its axis; its kernel
+    has C kernels, one per input channel, and C_out / g output channels each. A q that is not less than s or d, an
+    Oⱼ below 1, a kernel whose first axis is not C or whose C is not divided by `groups` is `M007`, as for a
+    convolution.
   - The values move with their derivative; a max pool has the derivative of the element it picks at the point,
     as `max`.
   - The reference executor, argmin, diffsol, LibTorch and Candle run them; the others refuse them (`E013`).
@@ -2185,6 +2191,7 @@ operation not in the table is checked by its engine only.
 | `TtAffine` | `TotSingle`, `TotKernel…` | `TotBias…` |
 | `TtEmbedding`, `TtFilter2D` | `TotSingle`, `TotKernel…` | `TotParameter` |
 | `TtConv1d`, `TtConv2d`, `TtConv3d` | `TotSingle`, `TotKernel` | `TotBias`, `TotParameter` |
+| `TtConvTranspose1d`, `TtConvTranspose2d`, `TtConvTranspose3d` | `TotSingle`, `TotKernel` | `TotBias`, `TotParameter` |
 | `TtBatchNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotRunningMean`, `TotRunningVar`, `TotParameter` |
 | `TtGroupNorm`, `TtInstanceNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotParameter` |
 | `TtUpsample` | `TotSingle` | `TotEnumValue`, `TotParameter` |

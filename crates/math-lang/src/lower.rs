@@ -4776,6 +4776,7 @@ impl<'a> Lowerer<'a> {
     ) -> Option<Vec<Dim>> {
         let family = [
             "TtConv",
+            "TtConvTranspose",
             "TtMaxPool",
             "TtAvgPool",
             "TtAdaptiveAvgPool",
@@ -9023,6 +9024,74 @@ fn spatial_rule(
             }
             Ok(out)
         }
+        "TtConvTranspose" => {
+            let w = kernel.ok_or_else(|| needs("weight", &format!("{callee}(x; weight = K, bias = c)")))?;
+            if w.len() != k + 2 {
+                return Err(fit(text!(
+                    "`${operation}`: the kernel has ${rank} axes, not ${want} (input channels × outputs × ${k} spatial)",
+                    operation = callee,
+                    rank = w.len(),
+                    want = k + 2,
+                    k
+                )));
+            }
+            let groups = values("ConvGroups").first().copied().unwrap_or(1).max(1);
+            let (inputs, per_group, channels) = (w[0].size(), w[1].size(), shape[channel].size());
+            if inputs >= 0 && channels >= 0 && inputs != channels || channels >= 0 && channels % groups != 0 {
+                return Err(fit(text!(
+                    "`${operation}`: the kernel has ${kernels} kernels for the ${channels} input channels, divided by `groups = ${groups}`",
+                    operation = callee,
+                    kernels = w[0].label(),
+                    channels = shape[channel].label(),
+                    groups
+                )));
+            }
+            let count = if per_group >= 0 { per_group * groups } else { -1 };
+            if let Some(b) = bias
+                && (b.len() != 1 || (count >= 0 && b[0].size() >= 0 && b[0].size() != count))
+            {
+                return Err(fit(text!(
+                    "`${operation}`: the bias has shape ${shape}, not one value per kernel (${count})",
+                    operation = callee,
+                    shape = format!("({})", b.iter().map(Dim::label).collect::<Vec<_>>().join(", ")),
+                    count
+                )));
+            }
+            let sizes: Vec<i64> = w[2..].iter().map(Dim::size).collect();
+            let stride = per_axis("ConvStride", "stride", Some(1))?.unwrap_or_default();
+            let padding = per_axis("ConvPadding", "padding", Some(0))?.unwrap_or_default();
+            let extra = per_axis("ConvOutputPadding", "output_padding", Some(0))?.unwrap_or_default();
+            let dilation = per_axis("ConvDilation", "dilation", Some(1))?.unwrap_or_default();
+            out[channel] = Dim::N(count);
+            for j in 0..k {
+                if extra[j] >= stride[j] && extra[j] >= dilation[j] {
+                    return Err(fit(text!(
+                        "`${operation}`: `output_padding = ${extra}` is not less than the stride ${stride} or the dilation ${dilation} of axis ${axis}",
+                        operation = callee,
+                        extra = extra[j],
+                        stride = stride[j],
+                        dilation = dilation[j],
+                        axis = rank - k + j + 1
+                    )));
+                }
+                let (l, size) = (lengths[j], sizes[j]);
+                if l < 0 || size < 0 {
+                    out.push(Dim::N(-1));
+                    continue;
+                }
+                let o = (l - 1) * stride[j] - 2 * padding[j] + dilation[j] * (size - 1) + extra[j] + 1;
+                if o < 1 {
+                    return Err(fit(text!(
+                        "`${operation}`: the output of axis ${axis} would have ${length} elements",
+                        operation = callee,
+                        axis = rank - k + j + 1,
+                        length = o
+                    )));
+                }
+                out.push(Dim::N(o));
+            }
+            Ok(out)
+        }
         "TtMaxPool" | "TtAvgPool" => {
             let example = format!("{callee}(x; kernel_size = 2)");
             let kernel =
@@ -10148,7 +10217,7 @@ const WINDOWS: &[(&str, &str)] =
     &[("boxcar", "WkBoxcar"), ("hann", "WkHann"), ("hamming", "WkHamming"), ("blackman", "WkBlackman")];
 
 const LIST_PARAMETERS: &[&str] =
-    &["shape", "repeats", "dims", "shifts", "pad", "stride", "padding", "dilation", "kernel_size", "output_size", "size", "scale_factor"];
+    &["shape", "repeats", "dims", "shifts", "pad", "stride", "padding", "output_padding", "dilation", "kernel_size", "output_size", "size", "scale_factor"];
 
 fn axis_of(dim: f64, rank: usize) -> Option<usize> {
     let r = rank as f64;

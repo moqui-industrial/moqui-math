@@ -103,6 +103,7 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         }
         "TtTensorNonzero" => (&[SINGLE], &[]),
         "TtConv1d" | "TtConv2d" | "TtConv3d" => (&[SINGLE, KERNEL], &[BIAS, PARAMETER]),
+        "TtConvTranspose1d" | "TtConvTranspose2d" | "TtConvTranspose3d" => (&[SINGLE, KERNEL], &[BIAS, PARAMETER]),
         "TtBatchNorm" => (&[SINGLE], &[KERNEL, BIAS, RUNNING_MEAN, RUNNING_VAR, PARAMETER]),
         "TtGroupNorm" | "TtInstanceNorm" => (&[SINGLE], &[KERNEL, BIAS, PARAMETER]),
         "TtUpsample" => (&[SINGLE], &[ENUM_VALUE, PARAMETER]),

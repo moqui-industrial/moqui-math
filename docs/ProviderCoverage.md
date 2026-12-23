@@ -6,13 +6,13 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 ## Summary Metrics
 
 - **Inventoried public mathematical symbols**: `149 / 149 (100.0%)`
-- **IR-representable primitives implemented in `CandleProvider` / `CandleTraining`**: `137 / 137 (100.0%)`
-- **IR-representable primitives verified by executable CPU tests (`verified_cpu`)**: `137 / 137 (100.0%)` (`137 / 149` = `91.9%` of total inventory)
-- **Distinct `MmsmCandle` `TransformationType` operations executed and verified on CPU**: `176 / 176 (100.0%)`
-- **Blocked on missing DSL / seed `TransformationType` (`blocked_no_dsl_op`)**: `5 / 149 (3.4%)` (the operators of the language still to add)
+- **IR-representable primitives implemented in `CandleProvider` / `CandleTraining`**: `139 / 139 (100.0%)`
+- **IR-representable primitives verified by executable CPU tests (`verified_cpu`)**: `139 / 139 (100.0%)` (`139 / 149` = `93.3%` of total inventory)
+- **Distinct `MmsmCandle` `TransformationType` operations executed and verified on CPU**: `179 / 179 (100.0%)`
+- **Blocked on missing DSL / seed `TransformationType` (`blocked_no_dsl_op`)**: `3 / 149 (2.0%)` (the operators of the language still to add)
 - **Fork inference-only kernels without autograd (`excluded_inference_only`)**: `7 / 149 (4.7%)`
-- **Physical GPU verification (`cuda`, `metal`, `vulkan`)**: `0 / 137 (0.0%)` (`blocked_no_hardware` on CPU-only verification host; device selection and explicit `E013` refusal without CPU fallback are verified)
-- **LibTorch parity**: `172 / 172` of `MmsmLibTorch`'s operations are also in `MmsmCandle` (`176` operations in `MmsmCandle`, adding `TtMinimize`, `TtMaximize`, `TtMatrixIdentity`, `TtMatrixLowerTriang`), each against the reference executor in `candle_executes_every_declared_operation_against_oracle`; those Candle has no kernel for are built from its operations, copied by a map of places, or computed in a *host step* (Providers.md, `MmsmCandle`), whose derivatives `candle_host` checks against differences. Deterministic PyTorch training trajectory parity (`< 1e-10`) on `test/fixtures/training`.
+- **Physical GPU verification (`cuda`, `metal`, `vulkan`)**: `0 / 139 (0.0%)` (`blocked_no_hardware` on CPU-only verification host; device selection and explicit `E013` refusal without CPU fallback are verified)
+- **LibTorch parity**: `175 / 175` of `MmsmLibTorch`'s operations are also in `MmsmCandle` (`179` operations in `MmsmCandle`, adding `TtMinimize`, `TtMaximize`, `TtMatrixIdentity`, `TtMatrixLowerTriang`), each against the reference executor in `candle_executes_every_declared_operation_against_oracle`; those Candle has no kernel for are built from its operations, copied by a map of places, or computed in a *host step* (Providers.md, `MmsmCandle`), whose derivatives `candle_host` checks against differences. Deterministic PyTorch training trajectory parity (`< 1e-10`) on `test/fixtures/training`.
 
 ## Relevant Mathematical Primitives
 
@@ -138,9 +138,9 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 | `candle_nn::encoding::one_hot` | `0.11.1` | encoding | `one_hot(y; classes = C)` | `TtTensorOneHot` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::sampling::gumbel_softmax` | `0.11.1` | sampling | `gumbel_softmax(logits; tau)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
 | `candle_core::conv::conv1d` | `0.11.1` | conv | `conv1d(x, k; stride, pad, dilation, groups)` | `TtConv1d` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_core::conv::conv_transpose1d` | `0.11.1` | conv | `conv_transpose1d(x, k)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::conv::conv_transpose1d` | `0.11.1` | conv | `conv_transpose1d(x; W, b, stride, padding, output_padding, dilation, groups)` | `TtConvTranspose1d` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::conv::conv2d` | `0.11.1` | conv | `conv2d(x, k; stride, pad, dilation, groups)` | `TtConv2d` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_core::conv::conv_transpose2d` | `0.11.1` | conv | `conv_transpose2d(x, k)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::conv::conv_transpose2d` | `0.11.1` | conv | `conv_transpose2d(x; W, b, stride, padding, output_padding, dilation, groups)` | `TtConvTranspose2d` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::avg_pool2d` | `0.11.1` | pooling | `avg_pool2d(x; kernel, stride)` | `TtAvgPool2d` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::max_pool2d` | `0.11.1` | pooling | `max_pool2d(x; kernel, stride)` | `TtMaxPool2d` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::upsample_nearest1d` | `0.11.1` | upsample | `upsample_nearest1d(x; size)` | `TtUpsample` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |

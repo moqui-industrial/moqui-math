@@ -301,6 +301,57 @@ fn to_dtype_rounds_to_each_type() {
     }
 }
 
+/// The transposed convolutions by hand: each element of x spreads the kernel over the output, s apart; padding cuts
+/// both ends, output_padding adds at the end, dilation spaces the taps; a bias, groups, several output channels, 2-D
+/// and 3-D; the derivative with respect to x is the sum of the kernel each element spreads.
+#[test]
+fn transposed_convolutions_by_hand() {
+    let src = "definition D : LinearAlgebra, Analysis
+  let x ∈ ℝ^{1×3},  W ∈ ℝ^{1×1×2},  b ∈ ℝ^1,  G ∈ ℝ^{2×1×1},  z ∈ ℝ^{2×2},  V ∈ ℝ^{1×2×1},  q ∈ ℝ^{1×2×2},  K ∈ ℝ^{1×1×2×2},  r ∈ ℝ^{1×1×1×2},  L ∈ ℝ^{1×1×1×1×2}
+  y1 ≔ conv_transpose1d(x; weight = W, stride = 2)
+  y2 ≔ conv_transpose1d(x; weight = W)
+  y3 ≔ conv_transpose1d(x; weight = W, padding = 1)
+  y4 ≔ conv_transpose1d(x; weight = W, stride = 2, output_padding = 1)
+  y5 ≔ conv_transpose1d(x; weight = W, dilation = 2)
+  y6 ≔ conv_transpose1d(x; weight = W, bias = b, stride = 2)
+  y7 ≔ conv_transpose1d(z; weight = G, groups = 2)
+  y8 ≔ conv_transpose1d(x[:, 1:2]; weight = V)
+  y9 ≔ conv_transpose2d(q; weight = K)
+  y10 ≔ conv_transpose3d(r; weight = L)
+  f(x) ≔ sum(conv_transpose1d(x; weight = W, stride = 2))
+  g ≔ gradient(f, x)
+model d ≔ D
+";
+    let out = run_on(
+        "MmsmReference",
+        src,
+        &[
+            ("x", t(&[1, 3], &[1.0, 2.0, 3.0])),
+            ("W", t(&[1, 1, 2], &[1.0, 10.0])),
+            ("b", t(&[1], &[0.5])),
+            ("G", t(&[2, 1, 1], &[2.0, 3.0])),
+            ("z", t(&[2, 2], &[1.0, 2.0, 3.0, 4.0])),
+            ("V", t(&[1, 2, 1], &[2.0, 5.0])),
+            ("q", t(&[1, 2, 2], &[1.0, 2.0, 3.0, 4.0])),
+            ("K", t(&[1, 1, 2, 2], &[1.0, 1.0, 1.0, 1.0])),
+            ("r", t(&[1, 1, 1, 2], &[1.0, 2.0])),
+            ("L", t(&[1, 1, 1, 1, 2], &[1.0, -1.0])),
+        ],
+    )
+    .unwrap();
+    close("stride 2", &out.tensors["y1"], &[1, 6], &[1.0, 10.0, 2.0, 20.0, 3.0, 30.0]);
+    close("stride 1", &out.tensors["y2"], &[1, 4], &[1.0, 12.0, 23.0, 30.0]);
+    close("padding 1", &out.tensors["y3"], &[1, 2], &[12.0, 23.0]);
+    close("output padding 1", &out.tensors["y4"], &[1, 7], &[1.0, 10.0, 2.0, 20.0, 3.0, 30.0, 0.0]);
+    close("dilation 2", &out.tensors["y5"], &[1, 5], &[1.0, 2.0, 13.0, 20.0, 30.0]);
+    close("bias", &out.tensors["y6"], &[1, 6], &[1.5, 10.5, 2.5, 20.5, 3.5, 30.5]);
+    close("groups 2", &out.tensors["y7"], &[2, 2], &[2.0, 4.0, 9.0, 12.0]);
+    close("two output channels", &out.tensors["y8"], &[2, 2], &[2.0, 4.0, 5.0, 10.0]);
+    close("2-D", &out.tensors["y9"], &[1, 3, 3], &[1.0, 3.0, 2.0, 4.0, 10.0, 6.0, 3.0, 7.0, 4.0]);
+    close("3-D", &out.tensors["y10"], &[1, 1, 1, 3], &[1.0, 1.0, -2.0]);
+    close("derivative", &out.tensors["g"], &[1, 3], &[11.0, 11.0, 11.0]);
+}
+
 #[test]
 fn what_they_refuse() {
     let text = |body: &str| refused_in_text(&format!("definition D : LinearAlgebra, Analysis\n{body}\nmodel d ≔ D\n"));
@@ -318,6 +369,9 @@ fn what_they_refuse() {
     assert_eq!(text("  let x ∈ ℝ^3,  y ∈ ℝ^2\n  X Y Z ≔ meshgrid(x, y)"), ["M007"]);
     assert_eq!(text("  let m ∈ ℝ^{2×2}\n  X Y ≔ meshgrid(m, m)"), ["M004"]);
     assert_eq!(text("  let x ∈ ℝ^3\n  y ≔ to_dtype(x)"), ["M024"]);
+    assert_eq!(text("  let x ∈ ℝ^{1×3},  W ∈ ℝ^{1×1×2}\n  y ≔ conv_transpose1d(x; weight = W, stride = 2, output_padding = 2)"), ["M007"]);
+    assert_eq!(text("  let x ∈ ℝ^{2×3},  W ∈ ℝ^{1×1×2}\n  y ≔ conv_transpose1d(x; weight = W)"), ["M007"]);
+    assert_eq!(text("  let x ∈ ℝ^{1×3},  W ∈ ℝ^{1×1×2}\n  y ≔ conv_transpose1d(x; weight = W, padding = 3)"), ["M007"]);
     let run = |body: &str, given: &[(&str, TensorData)]| {
         let src = format!("definition D : LinearAlgebra, Analysis\n{body}\nmodel d ≔ D\n");
         let e = run_on("MmsmReference", &src, given).unwrap_err();

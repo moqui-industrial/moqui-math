@@ -3489,11 +3489,11 @@
       "symbol": "candle_core::conv::conv_transpose1d",
       "category": "conv",
       "semantics": "1D transposed convolution",
-      "math_signature": "conv_transpose1d(x, k)",
-      "enum": "N/A",
+      "math_signature": "conv_transpose1d(x; W, b, stride, padding, output_padding, dilation, groups)",
+      "enum": "TtConvTranspose1d",
       "roles_params": "x, k",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "direct",
+      "adapter": "direct",
       "shapes": "3D",
       "dtypes": "float",
       "devices": [
@@ -3503,12 +3503,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No conv_transpose1d TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -3547,11 +3547,11 @@
       "symbol": "candle_core::conv::conv_transpose2d",
       "category": "conv",
       "semantics": "2D transposed convolution",
-      "math_signature": "conv_transpose2d(x, k)",
-      "enum": "N/A",
+      "math_signature": "conv_transpose2d(x; W, b, stride, padding, output_padding, dilation, groups)",
+      "enum": "TtConvTranspose2d",
       "roles_params": "x, k",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "direct",
+      "adapter": "direct",
       "shapes": "4D",
       "dtypes": "float",
       "devices": [
@@ -3561,12 +3561,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No conv_transpose2d TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -4358,8 +4358,8 @@
       "reason": "Model-construction helpers; moqui-math builds parameters from IR and MathModelData"
     }
   ],
-  "verified_cpu_count": 137,
-  "planned_count": 12,
+  "verified_cpu_count": 139,
+  "planned_count": 10,
   "summary": {
     "inventoried_total": {
       "numerator": 149,
@@ -4367,24 +4367,24 @@
       "percent": 100.0
     },
     "ir_representable_implemented": {
-      "numerator": 137,
-      "denominator": 137,
+      "numerator": 139,
+      "denominator": 139,
       "percent": 100.0
     },
     "ir_representable_verified_cpu": {
-      "numerator": 137,
-      "denominator": 137,
+      "numerator": 139,
+      "denominator": 139,
       "percent": 100.0
     },
     "all_inventoried_verified_cpu": {
-      "numerator": 137,
+      "numerator": 139,
       "denominator": 149,
-      "percent": 91.9
+      "percent": 93.3
     },
     "blocked_no_dsl_op": {
-      "numerator": 5,
+      "numerator": 3,
       "denominator": 149,
-      "percent": 3.4
+      "percent": 2.0
     },
     "excluded_inference_only": {
       "numerator": 7,
@@ -4392,31 +4392,31 @@
       "percent": 4.7
     },
     "distinct_provider_operations_verified_cpu": {
-      "numerator": 176,
-      "denominator": 176,
+      "numerator": 179,
+      "denominator": 179,
       "percent": 100.0
     },
     "verified_cuda": {
       "numerator": 0,
-      "denominator": 137,
+      "denominator": 139,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "verified_metal": {
       "numerator": 0,
-      "denominator": 137,
+      "denominator": 139,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "verified_vulkan": {
       "numerator": 0,
-      "denominator": 137,
+      "denominator": 139,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "libtorch_parity": {
-      "numerator": 172,
-      "denominator": 172,
+      "numerator": 175,
+      "denominator": 175,
       "percent": 100.0
     }
   }

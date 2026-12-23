@@ -799,6 +799,58 @@ model m_drawn ≔ Drawn solved by CandleTraining with EngineOptimizer = Sgd, Eng
         .unwrap();
     assert!((out_d.tensors["μ"].data[0] - best).abs() < 1e-6, "μ={} ≠ {best}", out_d.tensors["μ"].data[0]);
 
+    // 13. Transposed convolutions (Language.md 8.4): Candle's own functions where they fit, the table elsewhere (2-D
+    // groups, a stride for each axis, 3-D)
+    let transposed = r#"
+definition Transposed : DeepLearningModel, Inference
+  let x ∈ ℝ^{2×4×5}, W ∈ ℝ^{4×3×3}, b ∈ ℝ^{3}, H ∈ ℝ^{4×2×2}, q ∈ ℝ^{2×4×3×3}, K ∈ ℝ^{4×2×2×3}, G ∈ ℝ^{4×1×2×2}, r ∈ ℝ^{2×3×3×2}, L ∈ ℝ^{2×2×2×2×2}, c ∈ ℝ^{2}
+  t1 ≔ conv_transpose1d(x; weight = W, bias = b, stride = 2, padding = 1, output_padding = 1)
+  t2 ≔ conv_transpose1d(x; weight = W, dilation = 2)
+  t3 ≔ conv_transpose1d(x; weight = H, groups = 2, stride = 3)
+  t4 ≔ conv_transpose2d(q; weight = K, stride = 2, padding = 1)
+  t5 ≔ conv_transpose2d(q; weight = K, stride = (2, 1), output_padding = (1, 0))
+  t6 ≔ conv_transpose2d(q; weight = G, groups = 4)
+  t7 ≔ conv_transpose3d(r; weight = L, bias = c, stride = (1, 2, 1), dilation = (1, 1, 2))
+  t8 ≔ conv_transpose1d(x[1, :, :]; weight = W)
+model m ≔ Transposed solved by Direct
+"#;
+    executed.extend(run_parity(
+        transposed,
+        &make_inputs(vec![
+            ("x", values(&[2, 4, 5], 40, false)),
+            ("W", values(&[4, 3, 3], 41, false)),
+            ("b", values(&[3], 42, false)),
+            ("H", values(&[4, 2, 2], 43, false)),
+            ("q", values(&[2, 4, 3, 3], 44, false)),
+            ("K", values(&[4, 2, 2, 3], 45, false)),
+            ("G", values(&[4, 1, 2, 2], 46, false)),
+            ("r", values(&[2, 3, 3, 2], 47, false)),
+            ("L", values(&[2, 2, 2, 2, 2], 48, false)),
+            ("c", values(&[2], 49, false)),
+        ]),
+        1e-12,
+    ));
+
+    // the derivative through the kernel of a transposed convolution, on the table: the kernel W that gives the output
+    // of a known kernel V is V
+    let fitted = r#"
+definition Fitted : DeepLearningModel, Training
+  let V ∈ ℝ^{1×1×2}
+  x ≔ unsqueeze(arange(1, 4); dim = 1)
+  v ≔ arange(2, −2; step = −3)
+  V ≔ unsqueeze(unsqueeze(v; dim = 1); dim = 1)
+  min_{W ∈ ℝ^{1×1×2}} sum((conv_transpose1d(x; weight = W, stride = 2) − conv_transpose1d(x; weight = V, stride = 2))²)
+model m_fit ≔ Fitted solved by CandleTraining with EngineOptimizer = Sgd, EngineLearningRate = 0.02, EngineEpochs = 400
+"#;
+    let (ir_f, plan_f) = compile_math(fitted, Some("m_fit"));
+    let out_f = CandleProvider::default()
+        .compile(&ir_f, &plan_f)
+        .unwrap()
+        .execute(&Inputs::default(), &RunBudget::new(30, 1 << 24))
+        .unwrap();
+    let w = &out_f.tensors["W"].data;
+    assert!((w[0] - 2.0).abs() < 1e-9 && (w[1] + 1.0).abs() < 1e-9, "W={w:?}");
+
     // Minimize and Maximize execution
     let min_max = r#"
 definition MinQuad : DeepLearningModel, Training
@@ -834,7 +886,7 @@ model m_max ≔ MaxQuad solved by CandleTraining with EngineOptimizer = Sgd, Eng
     let md_raw = std::fs::read_to_string(component_root().join("docs/ProviderCoverage.md")).unwrap();
     let verified_count = validate_coverage_manifest(&json_raw, &md_raw, &executed)
         .expect("coverage manifest must match executed operations");
-    assert_eq!(verified_count, 137);
+    assert_eq!(verified_count, 139);
 
     // Negative check (Reviewer 3.1): claiming verified_cpu for an unimplemented/unexecuted op MUST fail!
     // a symbol still without an operator, claimed verified under an operation that no test executes
