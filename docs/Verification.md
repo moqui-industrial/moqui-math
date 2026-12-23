@@ -638,3 +638,21 @@ by hand.
 | A preparation holds a device by its status: `DbsStandstill` → `DbsRun` with the rule set of the preparation → back to its status and rule set, after a success and after a failure | `ComputePrep.spec.js` (moqui-device), first, third, sixth and seventh features | PASS |
 | Of two concurrent claims of one device, one takes it and the other finds it busy (`DEVICE_BUSY`), under the lock of the `Device` row | `ComputePrep.spec.js` *Only one of two concurrent transactions claims a device* | PASS |
 | A device whose restore failed stays in `DbsErrorStop`: a claim is refused (`DEVICE_RESTORE_FAILED`), no synchronization reaches it, and only `reconcile#ComputeDevice` with a note puts it back at standstill; a device at standstill is not reconciled | `ComputePrep.spec.js` *A device whose restore failed stays in error stop* | PASS |
+
+## Candle runs every operation of LibTorch (23 December 2026)
+
+Candle ran 94 of the 158 operations of the provider list; LibTorch ran 64 that Candle did not. Each of them now runs in
+Candle: with Candle operations where Candle has them, otherwise by a *host step* with its own derivative
+([Providers.md](Providers.md), `MmsmCandle`). The oracle is the reference executor, which the worker tests check against
+PyTorch; the tolerance is 1e-12.
+
+| Requirement | Test | Status |
+|---|---|---|
+| Candle runs the 154 operations of LibTorch, and its list of operations and the arms of its dispatcher are one to one | `candle.rs` `candle_executes_every_declared_operation_against_oracle` (operations and arms); `providers_doc.rs` | PASS |
+| The elementary and binary functions, the logical and bit operations, the product, `any`, `topk` and `nonzero` give the numbers of the reference executor | `candle.rs` block 8 (40 outputs) | PASS |
+| The moves and writes (reflection and circular padding, index fill, copy and put, scatter with each reduction, select, slice and diagonal scatter, diagonal and band extraction, blocks) give the numbers of the reference executor | `candle.rs` block 9 (17 outputs) | PASS |
+| The windows (3-D convolution, max, average and adaptive pooling in 1, 2 and 3 dimensions, unfold, fold, grid sample, embedding bag, `cdist`, `pdist`) give the numbers of the reference executor | `candle.rs` block 10 (24 outputs) | PASS |
+| The derivative of each host step equals the central differences of its values | `candle_host.rs` tests of `Elementary`, `Atan2` and `Product` | PASS |
+| A bit operation on the result of a comparison is logical, in Candle as in the reference executor: the model view tells a boolean also from comparisons, logical operations, `isnan`, `isinf`, and `where` or bit operations of booleans | `candle.rs` block 8 (`bitwise_not` of `A > 0`) | PASS |
+| Instance norm, with and without γ and β, runs in Candle with the numbers of the reference executor | `candle.rs` block 10 (`r23`, `r24`) | PASS |
+| The coverage documents say 158 of 158 and 154 of 154 | `ProviderCoverage.md`, `provider-coverage.json`, checked by the coverage test | PASS |

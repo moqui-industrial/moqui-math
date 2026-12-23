@@ -525,6 +525,165 @@ model m ≔ EmbTril solved by Candle
         .unwrap_err();
     assert_eq!(err_emb.code, Some("E019"));
 
+    // 8. What LibTorch runs and Candle has no kernel for: from Candle operations, or a host step (candle_host.rs)
+    let parity_ops = r#"
+definition ParityOps : DeepLearningModel, Inference
+  let A, B, R, S, P ∈ ℝ^{2×3}, I, J ∈ ℤ^{2×3}
+  p1 ≔ tan(S)
+  p2 ≔ sinh(A)
+  p3 ≔ cosh(A)
+  p4 ≔ asin(S)
+  p5 ≔ acos(S)
+  p6 ≔ atan(A)
+  p7 ≔ asinh(A)
+  p8 ≔ acosh(P)
+  p9 ≔ atanh(S)
+  p10 ≔ expm1(S)
+  p11 ≔ log1p(B)
+  p12 ≔ log2(B)
+  p13 ≔ log10(B)
+  p14 ≔ rsqrt(B)
+  p15 ≔ trunc(R)
+  p16 ≔ hardtanh(A; lower = −1, upper = 0.5)
+  p17 ≔ atan2(A, R)
+  p18 ≔ fmod(A, B)
+  p19 ≔ remainder(A, B)
+  p20 ≔ (A > 0) ∧ (R > 0)
+  p21 ≔ (A > 0) ∨ (R > 0)
+  p22 ≔ xor(A > 0, R > 0)
+  p23 ≔ ¬(A > 0)
+  p24 ≔ 𝟙(A > 0)
+  p25 ≔ isnan(A)
+  p26 ≔ isinf(A)
+  p27 ≔ bitwise_and(I, J)
+  p28 ≔ bitwise_or(I, J)
+  p29 ≔ bitwise_xor(I, J)
+  p30 ≔ bitwise_not(I)
+  p31 ≔ prod(A)
+  p32 ≔ prod(A; dim = 2)
+  p33 ≔ prod(A; dim = 1, keepdim = 1)
+  p34 ≔ any(A > 1)
+  p35 ≔ any(A > 1; dim = 2)
+  p36 ≔ topk(R; k = 2)
+  p37 ≔ topk(R; k = 2, largest = 0, dim = 1)
+  p38 ≔ nonzero(I)
+  p39 ≔ bitwise_and(A > 0, R > 0)
+  p40 ≔ bitwise_not(A > 0)
+model m ≔ ParityOps solved by Direct
+"#;
+    let ints = |v: &[f64]| TensorData::new(vec![2, 3], v.to_vec()).unwrap();
+    executed.extend(run_parity(
+        parity_ops,
+        &make_inputs(vec![
+            ("A", values(&[2, 3], 1, false)),
+            ("B", values(&[2, 3], 2, true)),
+            // a tie (2.5 twice) and values of both signs, for trunc, the order of topk and the sign of fmod
+            ("R", ints(&[2.5, -1.75, 2.5, -0.5, 3.25, -3.75])),
+            ("S", ints(&[-0.9, -0.4, 0.0, 0.3, 0.6, 0.85])),
+            ("P", ints(&[1.5, 2.0, 3.5, 1.1, 7.0, 10.0])),
+            ("I", ints(&[0.0, 5.0, -3.0, 12.0, 0.0, 7.0])),
+            ("J", ints(&[1.0, 3.0, 6.0, -4.0, 9.0, 7.0])),
+        ]),
+        1e-12,
+    ));
+
+    // 9. Elements moved, written or added at positions: a map of copies on the host, one index_select on the device
+    let moved_ops = r#"
+definition MovedOps : DeepLearningModel, Inference
+  let A ∈ ℝ^{2×3}, M ∈ ℝ^{3×4}, S ∈ ℝ^{2×2}, C, T ∈ ℝ^{3×2}, d ∈ ℝ^{2}, e ∈ ℝ^{3}, v ∈ ℤ^{2}, I ∈ ℤ^{2×2}, r ∈ ℤ^{2}, q ∈ ℤ^{2}
+  q1 ≔ reflection_pad(A; pad = (2, 1))
+  q2 ≔ circular_pad(A; pad = (1, 3, 1, 0))
+  q3 ≔ index_fill(A; dim = 2, index = v, value = −7)
+  q4 ≔ index_copy(M; dim = 2, index = v, src = C)
+  q5 ≔ index_put(A; indices = (r, q), values = d, accumulate = 0)
+  q6 ≔ index_put(A; indices = (r, q), values = d, accumulate = 1)
+  q7 ≔ scatter_reduce(A; dim = 2, index = I, src = S, reduce = "sum", include_self = 1)
+  q8 ≔ scatter_reduce(A; dim = 2, index = I, src = S, reduce = "mean", include_self = 0)
+  q9 ≔ scatter_reduce(A; dim = 2, index = I, src = S, reduce = "amax", include_self = 1)
+  q10 ≔ scatter_reduce(A; dim = 2, index = I, src = S, reduce = "amin", include_self = 0)
+  q11 ≔ scatter_reduce(A; dim = 2, index = I, src = S, reduce = "prod", include_self = 1)
+  q12 ≔ select_scatter(M; src = e, dim = 2, index = 3)
+  q13 ≔ slice_scatter(M; src = T, dim = 2, start = 1, end = 4, step = 2)
+  q14 ≔ diagonal_scatter(M; src = e, offset = 1)
+  q15 ≔ diag(M)
+  q16 ≔ band_{−1,1}(M)
+  q17 ≔ M[1:2, 2:4]
+model m ≔ MovedOps solved by Direct
+"#;
+    executed.extend(run_parity(
+        moved_ops,
+        &make_inputs(vec![
+            ("A", values(&[2, 3], 3, false)),
+            ("M", values(&[3, 4], 4, false)),
+            ("S", TensorData::new(vec![2, 2], vec![9.5, -4.0, 0.25, 6.0]).unwrap()),
+            ("C", values(&[3, 2], 5, false)),
+            ("T", values(&[3, 2], 6, false)),
+            ("d", TensorData::new(vec![2], vec![11.0, -12.5]).unwrap()),
+            ("e", TensorData::new(vec![3], vec![1.5, 2.5, 3.5]).unwrap()),
+            // positions 1-based; a position given twice (2 in a row of I, and the pair (1, 2) of r, q twice)
+            ("v", TensorData::new(vec![2], vec![3.0, 1.0]).unwrap()),
+            ("I", TensorData::new(vec![2, 2], vec![2.0, 2.0, 3.0, 1.0]).unwrap()),
+            ("r", TensorData::new(vec![2], vec![1.0, 1.0]).unwrap()),
+            ("q", TensorData::new(vec![2], vec![2.0, 2.0]).unwrap()),
+        ]),
+        1e-12,
+    ));
+
+    // 10. Windows Candle has no kernel for: a table of copies, multiplied, averaged or its largest picked
+    let window_ops = r#"
+definition WindowOps : DeepLearningModel, Inference
+  let X ∈ ℝ^{2×3×5}, V ∈ ℝ^{1×2×3×4×4}, W₁ ∈ ℝ^{4×1×2×2×3}, b ∈ ℝ^{4}, Y ∈ ℝ^{1×2×5×6}, G ∈ ℝ^{1×2×3×2}, U ∈ ℝ^{1×8×8}
+  let W₂ ∈ ℝ^{5×3}, J ∈ ℤ^{2×3}, w ∈ ℝ^{2×3}, P ∈ ℝ^{4×3}, Q ∈ ℝ^{2×3}, N ∈ ℝ^{2×3×4}, γ, β ∈ ℝ^{3}
+  r1 ≔ conv3d(V; W₁, b, stride = (1, 2, 1), padding = 1, groups = 2)
+  r2 ≔ max_pool1d(X; kernel_size = 3, stride = 2, padding = 1, ceil_mode = 1)
+  r3 ≔ max_pool3d(V; kernel_size = 2, dilation = (1, 2, 1))
+  r4 ≔ avg_pool1d(X; kernel_size = 2, padding = 1, count_include_pad = 0)
+  r5 ≔ avg_pool3d(V; kernel_size = (2, 3, 2), stride = 1, padding = 1, divisor_override = 5)
+  r6 ≔ adaptive_avg_pool1d(X; output_size = 3)
+  r7 ≔ adaptive_avg_pool2d(Y; output_size = (3, 4))
+  r8 ≔ adaptive_avg_pool3d(V; output_size = 2)
+  r9 ≔ adaptive_max_pool1d(X; output_size = 2)
+  r10 ≔ adaptive_max_pool2d(Y; output_size = (2, 4))
+  r11 ≔ adaptive_max_pool3d(V; output_size = (1, 2, 3))
+  r12 ≔ unfold(Y; kernel_size = (2, 3), padding = 1, stride = 2)
+  r13 ≔ fold(U; output_size = (4, 5), kernel_size = 2, stride = (2, 1))
+  r14 ≔ grid_sample(Y; grid = G, mode = "bilinear", padding_mode = "border", align_corners = 1)
+  r15 ≔ grid_sample(Y; grid = G, mode = "nearest", padding_mode = "zeros")
+  r16 ≔ embedding_bag(J; W₂, mode = "mean")
+  r17 ≔ embedding_bag(J; W₂, mode = "max")
+  r18 ≔ embedding_bag(J; W₂, mode = "sum", per_sample_weights = w)
+  r19 ≔ cdist(P, Q; p = 2)
+  r20 ≔ cdist(P, Q; p = 1)
+  r21 ≔ pdist(P; p = 3)
+  r22 ≔ pdist(P; p = 0)
+  r23 ≔ InstanceNorm(N; γ, β, eps = 0.001)
+  r24 ≔ InstanceNorm(N)
+model m ≔ WindowOps solved by Direct
+"#;
+    executed.extend(run_parity(
+        window_ops,
+        &make_inputs(vec![
+            ("X", values(&[2, 3, 5], 8, false)),
+            ("V", values(&[1, 2, 3, 4, 4], 9, false)),
+            ("W₁", values(&[4, 1, 2, 2, 3], 10, false)),
+            ("b", values(&[4], 11, false)),
+            ("Y", values(&[1, 2, 5, 6], 12, false)),
+            ("G", TensorData::new(vec![1, 2, 3, 2], vec![-1.0, -1.0, 0.3, -0.2, 1.2, 0.7, -0.6, 0.9, 0.0, 0.0, 0.95, -1.4]).unwrap()),
+            ("U", values(&[1, 8, 8], 13, false)),
+            ("W₂", values(&[5, 3], 14, false)),
+            // ids from 0, as the rows of W[ids]; a row twice in a bag
+            ("J", TensorData::new(vec![2, 3], vec![4.0, 0.0, 4.0, 1.0, 2.0, 3.0]).unwrap()),
+            ("w", values(&[2, 3], 15, false)),
+            // a pair of equal rows (rows 1 and 3 of P), a distance 0
+            ("P", TensorData::new(vec![4, 3], vec![1.0, -2.0, 0.5, 3.0, 0.25, -1.0, 1.0, -2.0, 0.5, -0.75, 2.0, 4.0]).unwrap()),
+            ("Q", values(&[2, 3], 16, false)),
+            ("N", values(&[2, 3, 4], 17, false)),
+            ("γ", values(&[3], 18, true)),
+            ("β", values(&[3], 19, false)),
+        ]),
+        1e-12,
+    ));
+
     // Minimize and Maximize execution
     let min_max = r#"
 definition MinQuad : DeepLearningModel, Training

@@ -1766,7 +1766,8 @@ impl<'a> ModelView<'a> {
             .map(String::as_str)
     }
 
-    /// Whether the operand is in 𝔹: a `Tensor` of `DtBool`, or a boolean `Parameter` (Language.md 8.4, booleans).
+    /// Whether the operand is in 𝔹: a `Tensor` of `DtBool`, a boolean `Parameter`, or an operation that gives one (a
+    /// comparison, a logical operation, `where` and the operations on bits of booleans; Language.md 8.4, booleans).
     pub fn is_boolean(&self, operand: &Operand) -> bool {
         match operand {
             Operand::Tensor(r) => self
@@ -1774,10 +1775,26 @@ impl<'a> ModelView<'a> {
                 .and_then(|a| a.get("dataTypeEnumId"))
                 .is_some_and(|t| t == "DtBool"),
             Operand::Parameter(r) => self.parameter_def(r) == Some("PdGenericBoolean"),
-            Operand::Transformation(r) => self
-                .record("moqui.math.Transformation", r)
-                .and_then(|a| a.get("resultTensorId"))
-                .is_some_and(|t| self.is_boolean(&Operand::Tensor(t.clone()))),
+            Operand::Transformation(r) => {
+                let Some(attrs) = self.record("moqui.math.Transformation", r) else {
+                    return false;
+                };
+                if attrs.get("resultTensorId").is_some_and(|t| self.is_boolean(&Operand::Tensor(t.clone()))) {
+                    return true;
+                }
+                // what the operation gives, as the reference executor reads it
+                let first = |role: &str| self.operands(r).iter().find(|o| o.role == role).map(|o| o.operand.clone());
+                match attrs.get("transformationTypeEnumId").map(String::as_str).unwrap_or_default() {
+                    "TtTensorEq" | "TtTensorNe" | "TtTensorLt" | "TtTensorLe" | "TtTensorGt" | "TtTensorGe"
+                    | "TtTensorLogicalAnd" | "TtTensorLogicalOr" | "TtTensorLogicalXor" | "TtTensorLogicalNot"
+                    | "TtTensorIsNan" | "TtTensorIsInf" => true,
+                    "TtTensorWhere" | "TtTensorBitwiseAnd" | "TtTensorBitwiseOr" | "TtTensorBitwiseXor" => {
+                        first("TotLeft").is_some_and(|o| self.is_boolean(&o))
+                    }
+                    "TtTensorBitwiseNot" | "TtFunctionValue" => first("TotSingle").is_some_and(|o| self.is_boolean(&o)),
+                    _ => false,
+                }
+            }
             _ => false,
         }
     }

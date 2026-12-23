@@ -179,6 +179,70 @@ pub const OPERATIONS: &[&str] = &[
     "TtLossBceWithLogits",
     "TtLossCrossEntropy",
     "TtDropout",
+    "TtTensorTan",
+    "TtTensorSinh",
+    "TtTensorCosh",
+    "TtTensorAsin",
+    "TtTensorAcos",
+    "TtTensorAtan",
+    "TtTensorAsinh",
+    "TtTensorAcosh",
+    "TtTensorAtanh",
+    "TtTensorExpm1",
+    "TtTensorLog1p",
+    "TtTensorLog2",
+    "TtTensorLog10",
+    "TtTensorRsqrt",
+    "TtTensorTrunc",
+    "TtTensorHardTanh",
+    "TtTensorAtan2",
+    "TtTensorFmod",
+    "TtTensorRemainder",
+    "TtTensorLogicalAnd",
+    "TtTensorLogicalOr",
+    "TtTensorLogicalXor",
+    "TtTensorLogicalNot",
+    "TtTensorIndicator",
+    "TtTensorIsNan",
+    "TtTensorIsInf",
+    "TtTensorBitwiseAnd",
+    "TtTensorBitwiseOr",
+    "TtTensorBitwiseXor",
+    "TtTensorBitwiseNot",
+    "TtTensorProd",
+    "TtTensorAny",
+    "TtTensorTopK",
+    "TtTensorNonzero",
+    "TtTensorReflectionPad",
+    "TtTensorCircularPad",
+    "TtTensorIndexFill",
+    "TtTensorIndexCopy",
+    "TtTensorIndexPut",
+    "TtTensorScatterReduce",
+    "TtTensorSelectScatter",
+    "TtTensorSliceScatter",
+    "TtTensorDiagonalScatter",
+    "TtDiagExtract",
+    "TtMatrixBandExtract",
+    "TtBlockMatrixExtr",
+    "TtInstanceNorm",
+    "TtConv3d",
+    "TtMaxPool1d",
+    "TtMaxPool3d",
+    "TtAvgPool1d",
+    "TtAvgPool3d",
+    "TtAdaptiveAvgPool1d",
+    "TtAdaptiveAvgPool2d",
+    "TtAdaptiveAvgPool3d",
+    "TtAdaptiveMaxPool1d",
+    "TtAdaptiveMaxPool2d",
+    "TtAdaptiveMaxPool3d",
+    "TtUnfold",
+    "TtFold",
+    "TtGridSample",
+    "TtEmbeddingBag",
+    "TtCdist",
+    "TtPdist",
 ];
 
 #[derive(Debug, Clone, Default)]
@@ -651,6 +715,215 @@ impl<'v, 'a> CandleEval<'v, 'a> {
         Tensor::from_vec(out, host.shape.as_slice(), self.device).map_err(|e| ce(e, id))
     }
 
+    /// Two operands broadcast to their common shape, for an operation of one shape on both.
+    fn broadcast_pair(&mut self, l: &OperandRef, r: &OperandRef, id: &str) -> Result<(Tensor, Tensor), MathError> {
+        let a = self.operand(l)?;
+        let b = self.operand(r)?;
+        let shape = broadcast_shape(a.dims(), b.dims()).map_err(|m| MathError::at(m, id))?;
+        let a = a.broadcast_as(shape.as_slice()).map_err(|e| ce(e, id))?;
+        let b = b.broadcast_as(shape.as_slice()).map_err(|e| ce(e, id))?;
+        Ok((a, b))
+    }
+
+    /// An operation on bits takes whole numbers, as the reference executor (`E014` otherwise).
+    fn whole_numbers(&self, x: &Tensor, id: &str) -> Result<(), MathError> {
+        let values: Vec<f64> = x.to_dtype(DType::F64).and_then(|v| v.flatten_all()).and_then(|v| v.to_vec1()).map_err(|e| ce(e, id))?;
+        match values.into_iter().find(|v| v.fract() != 0.0 || v.abs() > 9.007_199_254_740_992e15) {
+            Some(value) => Err(MathError::coded(
+                "E014",
+                text!("Transformation ${id}: an operation on bits of ${value}, which is not an integer", id, value),
+                id,
+            )),
+            None => Ok(()),
+        }
+    }
+
+    /// The 0-based positions held 1-based in a tensor of indices, on the host.
+    fn host_positions(&self, index: &Tensor, axis_len: usize, id: &str) -> Result<Vec<usize>, MathError> {
+        let at = self.index_positions(index, axis_len, id)?;
+        let v: Vec<u32> = at.flatten_all().and_then(|t| t.to_vec1()).map_err(|e| ce(e, id))?;
+        Ok(v.into_iter().map(|p| p as usize).collect())
+    }
+
+    /// A number of an extraction record of the transformation (`DiagonalExtraction`, `BandExtraction`, …).
+    fn extraction(&self, entity: &str, field: &str, id: &str) -> Option<i64> {
+        self.view.record(entity, id).and_then(|x| x.get(field)).and_then(|v| v.parse().ok())
+    }
+
+    /// A convolution or a pooling over the last k axes that Candle has no kernel for (`conv3d`, the poolings of 1 and 3
+    /// axes, the adaptive ones), as the reference executor: the window of each result read from a table of copies
+    /// (candle_host::copied), multiplied by the kernels, averaged, or its largest element picked.
+    fn spatial(&mut self, id: &str, ty: &str, ops: &[OperandRef], single: Option<OperandRef>) -> Result<Tensor, MathError> {
+        use crate::candle_host::{copied, ravel, unravel};
+        let (family, k) = crate::eval::spatial_family(ty).unwrap_or(("", 0));
+        let fail = |what: Text| MathError::coded("E014", what, id);
+        let x = self.operand(&single.ok_or_else(|| MathError::at(text!("Transformation ${id} (${ty}): missing TotSingle", id, ty = ty.to_string()), id))?)?;
+        let rank = x.rank();
+        if rank != k + 1 && rank != k + 2 {
+            return Err(fail(text!("Transformation ${id}: `${operation}` takes ${a} or ${b} axes, not ${rank}", id, operation = ty.to_string(), a = k + 1, b = k + 2, rank)));
+        }
+        let batched = rank == k + 2;
+        let mut xs = x.dims().to_vec();
+        if !batched {
+            xs.insert(0, 1);
+        }
+        let (n, c, lengths) = (xs[0], xs[1], xs[2..].to_vec());
+        let per_axis = |this: &Self, def: &str, default: Option<usize>| -> Result<Option<Vec<usize>>, MathError> {
+            let v = this.params_f64(ops, def)?;
+            match v.len() {
+                0 => Ok(default.map(|d| vec![d; k])),
+                1 => Ok(Some(vec![v[0] as usize; k])),
+                m if m == k => Ok(Some(v.iter().map(|x| *x as usize).collect())),
+                m => Err(fail(text!("Transformation ${id}: `${parameter}` takes one value or ${k}, not ${count}", id, parameter = def.to_string(), k, count = m))),
+            }
+        };
+        let lengths_of = |kernel: &[usize], stride: &[usize], padding: &[usize], dilation: &[usize], ceil: bool| -> Result<Vec<usize>, MathError> {
+            (0..k).map(|j| crate::eval::window_length(lengths[j], kernel[j], stride[j], padding[j], dilation[j], ceil)
+                .ok_or_else(|| fail(text!("Transformation ${id}: the window does not fit axis ${axis}, of length ${length} with padding ${padding}", id, axis = rank - k + j + 1, length = lengths[j], padding = padding[j]))))
+                .collect()
+        };
+        let at = |b: usize, ch: usize, place: &[i64]| -> Option<usize> {
+            let mut i = vec![b, ch];
+            for (j, p) in place.iter().enumerate() {
+                if *p < 0 || *p as usize >= lengths[j] {
+                    return None;
+                }
+                i.push(*p as usize);
+            }
+            Some(ravel(&i, &xs))
+        };
+        let (channels, outs, flat) = match family {
+            "TtConv" => {
+                let w = self.operand(&Self::role_pred(ops, |r| r.starts_with("TotKernel")).ok_or_else(|| fail(text!("Transformation ${id}: missing TotKernel", id)))?)?;
+                let bias = Self::role_pred(ops, |r| r.starts_with("TotBias")).map(|o| self.operand(&o)).transpose()?;
+                let groups = self.setting_f64(ops, "ConvGroups", id)?.max(1.0) as usize;
+                if w.rank() != k + 2 {
+                    return Err(fail(text!("Transformation ${id}: the kernel has ${rank} axes, not ${want}", id, rank = w.rank(), want = k + 2)));
+                }
+                let (count, inputs) = (w.dims()[0], w.dims()[1]);
+                if count % groups != 0 || inputs * groups != c || bias.as_ref().is_some_and(|b| b.dims() != [count]) {
+                    return Err(fail(text!("Transformation ${id}: kernels ${kernels}, groups ${groups} and ${channels} input channels do not fit", id, kernels = format!("{:?}", w.dims()), groups, channels = c)));
+                }
+                let kernel = w.dims()[2..].to_vec();
+                let stride = per_axis(self, "ConvStride", Some(1))?.unwrap_or_default();
+                let padding = per_axis(self, "ConvPadding", Some(0))?.unwrap_or_default();
+                let dilation = per_axis(self, "ConvDilation", Some(1))?.unwrap_or_default();
+                let outs = lengths_of(&kernel, &stride, &padding, &dilation, false)?;
+                let (places, taps): (usize, usize) = (outs.iter().product(), kernel.iter().product());
+                // the table n × places × (channel, tap): the input under each tap of each window, 0 in the padding
+                let mut map = Vec::with_capacity(n * places * c * taps);
+                for b in 0..n {
+                    for pl in 0..places {
+                        let o = unravel(pl, &outs);
+                        for ch in 0..c {
+                            for t in 0..taps {
+                                let tap = unravel(t, &kernel);
+                                let place: Vec<i64> = (0..k).map(|j| (o[j] * stride[j] + tap[j] * dilation[j]) as i64 - padding[j] as i64).collect();
+                                map.push(at(b, ch, &place));
+                            }
+                        }
+                    }
+                }
+                let table = copied(&[&x], &map, 0.0, &[n, places, c * taps]).map_err(|e| ce(e, id))?;
+                let per_group = count / groups;
+                let mut parts = Vec::with_capacity(groups);
+                for g in 0..groups {
+                    let cols = table.narrow(2, g * inputs * taps, inputs * taps).map_err(|e| ce(e, id))?;
+                    let wg = w.narrow(0, g * per_group, per_group).and_then(|t| t.reshape((per_group, inputs * taps))).and_then(|t| t.t()).map_err(|e| ce(e, id))?;
+                    parts.push(cols.broadcast_matmul(&wg).map_err(|e| ce(e, id))?);
+                }
+                let mut y = Tensor::cat(&parts, 2).and_then(|t| t.transpose(1, 2)).and_then(|t| t.contiguous()).map_err(|e| ce(e, id))?;
+                if let Some(b) = bias {
+                    y = y.broadcast_add(&b.reshape((1, count, 1)).map_err(|e| ce(e, id))?).map_err(|e| ce(e, id))?;
+                }
+                (count, outs, y)
+            }
+            "TtMaxPool" | "TtAvgPool" => {
+                let kernel = per_axis(self, "PoolKernelSize", None)?.ok_or_else(|| fail(text!("Transformation ${id}: `${operation}` needs `kernel_size`", id, operation = ty.to_string())))?;
+                let stride = per_axis(self, "PoolStride", None)?.unwrap_or_else(|| kernel.clone());
+                let padding = per_axis(self, "PoolPadding", Some(0))?.unwrap_or_default();
+                let dilation = if family == "TtMaxPool" { per_axis(self, "PoolDilation", Some(1))?.unwrap_or_default() } else { vec![1; k] };
+                if (0..k).any(|j| padding[j] * 2 > kernel[j]) {
+                    return Err(fail(text!("Transformation ${id}: the padding is more than half the kernel", id)));
+                }
+                let ceil = self.setting_f64(ops, "PoolCeilMode", id)? != 0.0;
+                let outs = lengths_of(&kernel, &stride, &padding, &dilation, ceil)?;
+                let include = family == "TtAvgPool" && self.setting_f64(ops, "PoolCountIncludePad", id)? != 0.0;
+                let divisor = self.param_f64(ops, "PoolDivisor")?;
+                let places: usize = outs.iter().product();
+                let taps: usize = kernel.iter().product();
+                let mut members = Vec::with_capacity(n * c * places);
+                let mut factor = Vec::with_capacity(n * c * places);
+                for b in 0..n {
+                    for ch in 0..c {
+                        for pl in 0..places {
+                            let o = unravel(pl, &outs);
+                            let row: Vec<usize> = (0..taps).filter_map(|t| {
+                                let tap = unravel(t, &kernel);
+                                let place: Vec<i64> = (0..k).map(|j| (o[j] * stride[j] + tap[j] * dilation[j]) as i64 - padding[j] as i64).collect();
+                                at(b, ch, &place)
+                            }).collect();
+                            let padded: usize = (0..k).map(|j| {
+                                let start = (o[j] * stride[j]) as i64 - padding[j] as i64;
+                                let end = (start + kernel[j] as i64).min((lengths[j] + padding[j]) as i64);
+                                (end - start) as usize
+                            }).product();
+                            factor.push(divisor.unwrap_or(if include { padded as f64 } else { row.len() as f64 }).recip());
+                            members.push(row);
+                        }
+                    }
+                }
+                let y = self.pooled(&x, &members, &factor, family == "TtMaxPool", id)?;
+                (c, outs, y)
+            }
+            _ => {
+                let outs = per_axis(self, "AdaptiveOutputSize", None)?.ok_or_else(|| fail(text!("Transformation ${id}: `${operation}` needs `output_size`", id, operation = ty.to_string())))?;
+                let places: usize = outs.iter().product();
+                let mut members = Vec::with_capacity(n * c * places);
+                let mut factor = Vec::with_capacity(n * c * places);
+                for b in 0..n {
+                    for ch in 0..c {
+                        for pl in 0..places {
+                            let o = unravel(pl, &outs);
+                            let ranges: Vec<(usize, usize)> = (0..k).map(|j| (o[j] * lengths[j] / outs[j], ((o[j] + 1) * lengths[j]).div_ceil(outs[j]))).collect();
+                            let span: Vec<usize> = ranges.iter().map(|(a, b)| b - a).collect();
+                            let row: Vec<usize> = (0..span.iter().product::<usize>()).filter_map(|t| {
+                                let tap = unravel(t, &span);
+                                let place: Vec<i64> = (0..k).map(|j| (ranges[j].0 + tap[j]) as i64).collect();
+                                at(b, ch, &place)
+                            }).collect();
+                            factor.push((row.len() as f64).recip());
+                            members.push(row);
+                        }
+                    }
+                }
+                let y = self.pooled(&x, &members, &factor, family == "TtAdaptiveMaxPool", id)?;
+                (c, outs, y)
+            }
+        };
+        let mut out_shape = [vec![n, channels], outs].concat();
+        if !batched {
+            out_shape.remove(0);
+        }
+        flat.reshape(out_shape.as_slice()).map_err(|e| ce(e, id))
+    }
+
+    /// The windows `members` of `x`: their largest element picked at the point (`max`), or their sum times `factor`.
+    fn pooled(&self, x: &Tensor, members: &[Vec<usize>], factor: &[f64], max: bool, id: &str) -> Result<Tensor, MathError> {
+        use crate::candle_host::{copied, picked, row_sums};
+        if max {
+            let values: Vec<f64> = x.to_dtype(DType::F64).and_then(|t| t.flatten_all()).and_then(|t| t.to_vec1()).map_err(|e| ce(e, id))?;
+            if members.iter().any(Vec::is_empty) {
+                return Err(MathError::coded("E014", text!("Transformation ${id}: max or min of no value", id), id));
+            }
+            let map: Vec<Option<usize>> = members.iter().map(|row| Some(picked(&values, row, true))).collect();
+            copied(&[x], &map, 0.0, &[map.len()]).map_err(|e| ce(e, id))
+        } else {
+            let rows: Vec<Vec<Option<usize>>> = members.iter().map(|r| r.iter().map(|m| Some(*m)).collect()).collect();
+            row_sums(x, &rows, factor, None).map_err(|e| ce(e, id))
+        }
+    }
+
     fn one_based_dim(&self, rank: usize, dim_ir: i64, id: &str) -> Result<usize, MathError> {
         let d = if dim_ir < 0 {
             rank as i64 + dim_ir
@@ -1036,6 +1309,706 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                     s.transpose(dim, last).and_then(|t| t.contiguous()).map_err(|e| ce(e, id))?
                 };
                 if scalar { sorted.reshape(()).map_err(|e| ce(e, id)) } else { Ok(sorted) }
+            }
+            // the elementary functions that Candle lacks: from its operations, or a host step (candle_host.rs)
+            "TtTensorTan" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                x.sin().and_then(|s| s.div(&x.cos()?)).map_err(|e| ce(e, id))
+            }
+            "TtTensorSinh" | "TtTensorCosh" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let (p, n) = (x.exp().map_err(|e| ce(e, id))?, x.neg().and_then(|v| v.exp()).map_err(|e| ce(e, id))?);
+                if ty == "TtTensorSinh" { p.sub(&n) } else { p.add(&n) }.and_then(|v| v.affine(0.5, 0.0)).map_err(|e| ce(e, id))
+            }
+            "TtTensorAsin" | "TtTensorAcos" | "TtTensorAtan" | "TtTensorAsinh" | "TtTensorAcosh" | "TtTensorAtanh"
+            | "TtTensorExpm1" | "TtTensorLog1p" => {
+                use crate::candle_host::Elementary as F;
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let f = match ty.as_str() {
+                    "TtTensorAsin" => F::Asin,
+                    "TtTensorAcos" => F::Acos,
+                    "TtTensorAtan" => F::Atan,
+                    "TtTensorAsinh" => F::Asinh,
+                    "TtTensorAcosh" => F::Acosh,
+                    "TtTensorAtanh" => F::Atanh,
+                    "TtTensorExpm1" => F::Expm1,
+                    _ => F::Log1p,
+                };
+                crate::candle_host::on_host1(&x, f).map_err(|e| ce(e, id))
+            }
+            "TtTensorLog2" | "TtTensorLog10" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let base = if ty == "TtTensorLog2" { std::f64::consts::LN_2 } else { std::f64::consts::LN_10 };
+                x.log().and_then(|v| v.affine(base.recip(), 0.0)).map_err(|e| ce(e, id))
+            }
+            "TtTensorRsqrt" => self.operand(&need(single.clone(), "TotSingle")?)?.sqrt().and_then(|v| v.recip()).map_err(|e| ce(e, id)),
+            "TtTensorTrunc" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                x.ge(&x.zeros_like().map_err(|e| ce(e, id))?)
+                    .and_then(|up| up.where_cond(&x.floor()?, &x.ceil()?))
+                    .map_err(|e| ce(e, id))
+            }
+            "TtTensorHardTanh" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let lo = self.param_f64(&ops, "HardTanhLower")?.or_else(|| self.view.default_of("HardTanhLower")).unwrap_or(f64::NEG_INFINITY);
+                let hi = self.param_f64(&ops, "HardTanhUpper")?.or_else(|| self.view.default_of("HardTanhUpper")).unwrap_or(f64::INFINITY);
+                let lb = scalar_tensor(lo, self.device, self.dtype, id)?;
+                let hb = scalar_tensor(hi, self.device, self.dtype, id)?;
+                x.broadcast_maximum(&lb).and_then(|v| v.broadcast_minimum(&hb)).map_err(|e| ce(e, id))
+            }
+            "TtTensorAtan2" | "TtTensorFmod" | "TtTensorRemainder" => {
+                let (a, b) = self.broadcast_pair(&need(left.clone(), "TotLeft")?, &need(right.clone(), "TotRight")?, id)?;
+                if ty == "TtTensorAtan2" {
+                    crate::candle_host::on_host2(&a, &b, crate::candle_host::Atan2).map_err(|e| ce(e, id))
+                } else {
+                    // a − b q, q the whole quotient of fmod (toward 0) or of the remainder (toward −∞), exact and
+                    // without a derivative: ∂/∂a = 1, ∂/∂b = −q
+                    let floored = ty == "TtTensorRemainder";
+                    let q = crate::candle_host::host_zip(&a, &b, |a, b| {
+                        let mut r = a % b;
+                        if floored && r != 0.0 && (r < 0.0) != (b < 0.0) {
+                            r += b;
+                        }
+                        ((a - r) / b).round()
+                    })
+                    .map_err(|e| ce(e, id))?;
+                    a.sub(&b.mul(&q).map_err(|e| ce(e, id))?).map_err(|e| ce(e, id))
+                }
+            }
+            "TtTensorLogicalAnd" | "TtTensorLogicalOr" | "TtTensorLogicalXor" => {
+                let (a, b) = self.broadcast_pair(&need(left.clone(), "TotLeft")?, &need(right.clone(), "TotRight")?, id)?;
+                let truth = |t: &Tensor| t.ne(&t.zeros_like()?)?.to_dtype(self.dtype);
+                let (x, y) = (truth(&a).map_err(|e| ce(e, id))?, truth(&b).map_err(|e| ce(e, id))?);
+                match ty.as_str() {
+                    "TtTensorLogicalAnd" => x.mul(&y),
+                    "TtTensorLogicalOr" => x.maximum(&y),
+                    _ => x.ne(&y).and_then(|t| t.to_dtype(self.dtype)),
+                }
+                .map_err(|e| ce(e, id))
+            }
+            "TtTensorLogicalNot" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                x.eq(&x.zeros_like().map_err(|e| ce(e, id))?).and_then(|t| t.to_dtype(self.dtype)).map_err(|e| ce(e, id))
+            }
+            "TtTensorIndicator" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                x.ne(&x.zeros_like().map_err(|e| ce(e, id))?).and_then(|t| t.to_dtype(self.dtype)).map_err(|e| ce(e, id))
+            }
+            "TtTensorIsNan" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                x.ne(&x).and_then(|t| t.to_dtype(self.dtype)).map_err(|e| ce(e, id))
+            }
+            "TtTensorIsInf" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let inf = scalar_tensor(f64::INFINITY, self.device, self.dtype, id)?;
+                x.abs().and_then(|a| a.broadcast_eq(&inf)).and_then(|t| t.to_dtype(self.dtype)).map_err(|e| ce(e, id))
+            }
+            "TtTensorBitwiseAnd" | "TtTensorBitwiseOr" | "TtTensorBitwiseXor" => {
+                let l = need(left.clone(), "TotLeft")?;
+                let on_booleans = self.view.is_boolean(&l.operand);
+                let (a, b) = self.broadcast_pair(&l, &need(right.clone(), "TotRight")?, id)?;
+                let op = ty.clone();
+                if on_booleans {
+                    // of booleans, the logical operation
+                    crate::candle_host::host_zip(&a, &b, move |x, y| {
+                        let (x, y) = (x != 0.0, y != 0.0);
+                        f64::from(u8::from(match op.as_str() { "TtTensorBitwiseAnd" => x && y, "TtTensorBitwiseOr" => x || y, _ => x != y }))
+                    })
+                    .map_err(|e| ce(e, id))
+                } else {
+                    self.whole_numbers(&a, id)?;
+                    self.whole_numbers(&b, id)?;
+                    crate::candle_host::host_zip(&a, &b, move |x, y| {
+                        let (x, y) = (x as i64, y as i64);
+                        (match op.as_str() { "TtTensorBitwiseAnd" => x & y, "TtTensorBitwiseOr" => x | y, _ => x ^ y }) as f64
+                    })
+                    .map_err(|e| ce(e, id))
+                }
+            }
+            "TtTensorBitwiseNot" => {
+                let o = need(single.clone(), "TotSingle")?;
+                let on_booleans = self.view.is_boolean(&o.operand);
+                let x = self.operand(&o)?;
+                if on_booleans {
+                    crate::candle_host::host_map(&x, |v| f64::from(u8::from(v == 0.0))).map_err(|e| ce(e, id))
+                } else {
+                    self.whole_numbers(&x, id)?;
+                    crate::candle_host::host_map(&x, |v| !(v as i64) as f64).map_err(|e| ce(e, id))
+                }
+            }
+            "TtTensorProd" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let keep = self.param_f64(&ops, "ReductionKeepdim")?.unwrap_or(0.0) != 0.0;
+                let dim = self.param_f64(&ops, "ReductionDim")?.map(|d| self.one_based_dim(x.rank(), d as i64, id)).transpose()?;
+                let kept = crate::candle_host::on_host1(&x, crate::candle_host::Product { dim }).map_err(|e| ce(e, id))?;
+                match (dim, keep) {
+                    (_, true) => Ok(kept),
+                    (Some(d), false) => kept.squeeze(d).map_err(|e| ce(e, id)),
+                    (None, false) => kept.reshape(()).map_err(|e| ce(e, id)),
+                }
+            }
+            "TtTensorAny" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let keep = self.param_f64(&ops, "ReductionKeepdim")?.unwrap_or(0.0) != 0.0;
+                let truth = x.ne(&x.zeros_like().map_err(|e| ce(e, id))?).and_then(|t| t.to_dtype(self.dtype)).map_err(|e| ce(e, id))?;
+                match self.param_f64(&ops, "ReductionDim")? {
+                    Some(d) => {
+                        let dim = self.one_based_dim(x.rank(), d as i64, id)?;
+                        if keep { truth.max_keepdim(dim) } else { truth.max(dim) }.map_err(|e| ce(e, id))
+                    }
+                    None if keep => truth.max_all().and_then(|v| v.reshape(vec![1; x.rank()])).map_err(|e| ce(e, id)),
+                    None => truth.max_all().map_err(|e| ce(e, id)),
+                }
+            }
+            "TtTensorTopK" => {
+                let a = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let scalar = a.rank() == 0;
+                let x = if scalar { a.reshape(1).map_err(|e| ce(e, id))? } else { a };
+                let d_raw = self.param_f64(&ops, "AlongDim")?.or_else(|| self.view.default_of("AlongDim"))
+                    .unwrap_or((x.rank().saturating_sub(1)) as f64);
+                let dim = self.one_based_dim(x.rank(), d_raw as i64, id)?;
+                let size = x.dims()[dim];
+                let k = self.setting_f64(&ops, "TopK", id)?;
+                if k.fract() != 0.0 || k < 1.0 || k > size as f64 {
+                    return Err(MathError::coded("E014", text!("Transformation ${id}: k ${k} is not a number of elements from 1 to ${count}", id, k, count = size), id));
+                }
+                let largest = self.setting_f64(&ops, "TopKLargest", id)? != 0.0;
+                let last = x.rank() - 1;
+                let moved = x.transpose(dim, last).and_then(|t| t.contiguous()).map_err(|e| ce(e, id))?;
+                // the positions in order, then the values gathered by them: the derivative goes to the elements picked
+                let order = crate::candle_host::ranked_positions(&moved, k as usize, largest).map_err(|e| ce(e, id))?;
+                let picked = moved.gather(&order, last).map_err(|e| ce(e, id))?;
+                picked.transpose(dim, last).and_then(|t| t.contiguous()).map_err(|e| ce(e, id))
+            }
+            "TtTensorNonzero" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                crate::candle_host::nonzero(&x).map_err(|e| ce(e, id))
+            }
+            // what moves elements and Candle has no kernel for: a map of copies built on the host, one index_select
+            // on the device (candle_host::copied), the derivative along the copies
+            "TtTensorReflectionPad" | "TtTensorCircularPad" => {
+                use crate::candle_host::{copied, unravel};
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let widths = self.params_f64(&ops, "PadWidth")?;
+                let from = x.dims().to_vec();
+                let rank = from.len();
+                let wrong = || MathError::coded("E014", text!("Transformation ${id} (${ty}): PadWidth ${widths} does not fit an operand of shape ${shape}", id, ty, widths = format!("{widths:?}"), shape = format!("{from:?}")), id);
+                if widths.is_empty() || widths.len() % 2 == 1 || widths.len() / 2 > rank || widths.iter().any(|w| w.fract() != 0.0) {
+                    return Err(wrong());
+                }
+                let mut pads = vec![(0i64, 0i64); rank];
+                for (k, pair) in widths.chunks(2).enumerate() {
+                    pads[rank - 1 - k] = (pair[0] as i64, pair[1] as i64);
+                }
+                let reflect = ty == "TtTensorReflectionPad";
+                let mut to = Vec::with_capacity(rank);
+                for (n, (l, r)) in from.iter().map(|n| *n as i64).zip(&pads) {
+                    let fits = if reflect { *l >= 0 && *r >= 0 && *l < n && *r < n } else { *l >= 0 && *r >= 0 && *l <= n && *r <= n };
+                    if !fits {
+                        return Err(wrong());
+                    }
+                    to.push((n + l + r) as usize);
+                }
+                let count: usize = to.iter().product();
+                let map: Vec<Option<usize>> = (0..count).map(|k| {
+                    let out = unravel(k, &to);
+                    let at: Vec<usize> = out.iter().zip(&from).zip(&pads).map(|((i, n), (l, _))| {
+                        let (i, n) = (*i as i64 - l, *n as i64);
+                        (if (0..n).contains(&i) { i } else if reflect && i < 0 { -i } else if reflect { 2 * (n - 1) - i } else { i.rem_euclid(n) }) as usize
+                    }).collect();
+                    Some(crate::candle_host::ravel(&at, &from))
+                }).collect();
+                copied(&[&x], &map, 0.0, &to).map_err(|e| ce(e, id))
+            }
+            "TtTensorIndexFill" | "TtTensorIndexCopy" => {
+                use crate::candle_host::{copied, ravel, unravel};
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let dims = x.dims().to_vec();
+                let index = self.operand(&need(get_first("TotIndex"), "TotIndex")?)?;
+                let d = self.param_f64(&ops, "IndexDim")?.ok_or_else(|| MathError::coded("E014", text!("Transformation ${id}: missing ${def}", id, def = "IndexDim"), id))?;
+                let axis = self.one_based_dim(x.rank(), d as i64, id)?;
+                let pos = self.host_positions(&index, dims[axis], id)?;
+                let n: usize = dims.iter().product();
+                let mut map: Vec<Option<usize>> = (0..n).map(Some).collect();
+                if ty == "TtTensorIndexFill" {
+                    let c = self.param_f64(&ops, "IndexFillValue")?.unwrap_or(0.0);
+                    for (k, m) in map.iter_mut().enumerate() {
+                        if pos.contains(&unravel(k, &dims)[axis]) {
+                            *m = None;
+                        }
+                    }
+                    copied(&[&x], &map, c, &dims).map_err(|e| ce(e, id))
+                } else {
+                    let src = self.operand(&need(get_first("TotSource"), "TotSource")?)?;
+                    let mut want = dims.clone();
+                    want[axis] = pos.len();
+                    if index.rank() > 1 || src.dims() != want.as_slice() {
+                        return Err(MathError::coded("E014", text!("Transformation ${id} (TtTensorIndexCopy): the source of shape ${given} does not fit an operand of shape ${shape} along axis ${axis}", id, given = format!("{:?}", src.dims()), shape = format!("{dims:?}"), axis = axis + 1), id));
+                    }
+                    // the source in order, a later write over an earlier one
+                    for k in 0..src.elem_count() {
+                        let mut at = unravel(k, &want);
+                        at[axis] = pos[at[axis]];
+                        map[ravel(&at, &dims)] = Some(n + k);
+                    }
+                    copied(&[&x, &src], &map, 0.0, &dims).map_err(|e| ce(e, id))
+                }
+            }
+            "TtTensorIndexPut" => {
+                use crate::candle_host::{copied, ravel, unravel};
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let dims = x.dims().to_vec();
+                let mut indices = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotIndex") {
+                    indices.push(self.operand(o)?);
+                }
+                let v = self.operand(&need(get_first("TotSource"), "TotSource")?)?;
+                if indices.is_empty() || indices.len() > dims.len() {
+                    return Err(MathError::coded("E014", text!("Transformation ${id}: ${count} index tensors for an operand of rank ${rank}", id, count = indices.len(), rank = dims.len()), id));
+                }
+                let mut pos = Vec::new();
+                let mut b: Vec<usize> = Vec::new();
+                for (k, t) in indices.iter().enumerate() {
+                    pos.push(self.host_positions(t, dims[k], id)?);
+                    b = broadcast_shape(&b, t.dims()).map_err(|m| MathError::at(m, id))?;
+                }
+                let full = [b.clone(), dims[indices.len()..].to_vec()].concat();
+                if broadcast_shape(&full, v.dims()).map_err(|m| MathError::at(m, id))? != full {
+                    return Err(MathError::coded("E014", text!("Transformation ${id}: values of shape ${given} do not broadcast to ${shape}", id, given = format!("{:?}", v.dims()), shape = format!("{full:?}")), id));
+                }
+                let read = |at: &[usize], shape: &[usize]| -> usize {
+                    let lead = at.len() - shape.len();
+                    let i: Vec<usize> = shape.iter().enumerate().map(|(k, n)| if *n == 1 { 0 } else { at[lead + k] }).collect();
+                    ravel(&i, shape)
+                };
+                let add = self.setting_f64(&ops, "IndexPutAccumulate", id)? != 0.0;
+                let n: usize = dims.iter().product();
+                let count: usize = full.iter().product();
+                let mut targets = Vec::with_capacity(count);
+                let mut sources = Vec::with_capacity(count);
+                for k in 0..count {
+                    let at = unravel(k, &full);
+                    let (lead, rest) = at.split_at(b.len());
+                    let mut target: Vec<usize> = pos.iter().zip(&indices).map(|(p, t)| p[read(lead, t.dims())]).collect();
+                    target.extend_from_slice(rest);
+                    targets.push(ravel(&target, &dims));
+                    sources.push(read(&at, v.dims()));
+                }
+                if add {
+                    // x, and the values added at their places: a place given twice adds both
+                    let vals = copied(&[&v], &sources.iter().map(|s| Some(*s)).collect::<Vec<_>>(), 0.0, &[count]).map_err(|e| ce(e, id))?;
+                    let at = Tensor::from_vec(targets.iter().map(|t| *t as u32).collect::<Vec<_>>(), count, self.device).map_err(|e| ce(e, id))?;
+                    x.flatten_all().and_then(|f| f.index_add(&at, &vals, 0)).and_then(|t| t.reshape(dims.as_slice())).map_err(|e| ce(e, id))
+                } else {
+                    let mut map: Vec<Option<usize>> = (0..n).map(Some).collect();
+                    for (t, src) in targets.iter().zip(&sources) {
+                        map[*t] = Some(n + src);
+                    }
+                    copied(&[&x, &v], &map, 0.0, &dims).map_err(|e| ce(e, id))
+                }
+            }
+            "TtTensorScatterReduce" => {
+                use crate::candle_host::{copied, ravel, unravel};
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?.contiguous().map_err(|e| ce(e, id))?;
+                let dims = x.dims().to_vec();
+                let index = self.operand(&need(get_first("TotIndex"), "TotIndex")?)?;
+                let d = self.param_f64(&ops, "ScatterDim")?.ok_or_else(|| MathError::coded("E014", text!("Transformation ${id}: missing ${def}", id, def = "ScatterDim"), id))?;
+                let axis = self.one_based_dim(x.rank(), d as i64, id)?;
+                let pos = self.host_positions(&index, dims[axis], id)?;
+                let src = match (get_first("TotSource"), self.param_f64(&ops, "ScatterValue")?) {
+                    (Some(o), _) => self.operand(&o)?,
+                    (None, Some(c)) => Tensor::ones(index.dims(), self.dtype, self.device).and_then(|t| t.affine(c, 0.0)).map_err(|e| ce(e, id))?,
+                    (None, None) => return Err(MathError::coded("E014", text!("Transformation ${id} (${ty}): missing TotSource or ScatterValue", id, ty), id)),
+                };
+                let idims = index.dims().to_vec();
+                let fits = |t: &[usize]| t.len() == idims.len() && idims.iter().zip(t).enumerate().all(|(k, (i, n))| k == axis || i <= n);
+                if !fits(&dims) || !fits(src.dims()) || idims.get(axis).is_none() || src.dims()[axis] < idims[axis] {
+                    return Err(MathError::coded("E014", text!("Transformation ${id}: the index of shape ${given} does not fit an operand of shape ${shape} along axis ${axis}", id, given = format!("{idims:?}"), shape = format!("{dims:?}"), axis = axis + 1), id));
+                }
+                let kind = ops.iter().find_map(|o| match &o.operand { Operand::Enum(k) if o.role == "TotEnumValue" => Some(k.clone()), _ => None }).unwrap_or_default();
+                let include = self.setting_f64(&ops, "ScatterIncludeSelf", id)? != 0.0;
+                let n: usize = dims.iter().product();
+                let sdims = src.dims().to_vec();
+                // the members of each place reached, in order: (from x itself, or the element k of the source)
+                let mut groups: std::collections::BTreeMap<usize, Vec<usize>> = std::collections::BTreeMap::new();
+                for (k, p) in pos.iter().enumerate() {
+                    let mut at = unravel(k, &idims);
+                    let from = n + ravel(&at, &sdims);
+                    at[axis] = *p;
+                    let t = ravel(&at, &dims);
+                    groups.entry(t).or_insert_with(|| if include { vec![t] } else { Vec::new() }).push(from);
+                }
+                match kind.as_str() {
+                    "SrkSum" | "SrkMean" => {
+                        let mut map: Vec<Option<usize>> = (0..n).map(Some).collect();
+                        let mut factor = vec![1.0; n];
+                        let (mut targets, mut members) = (Vec::new(), Vec::new());
+                        for (t, items) in &groups {
+                            map[*t] = None;
+                            factor[*t] = if kind == "SrkMean" { (items.len() as f64).recip() } else { 1.0 };
+                            for m in items {
+                                targets.push(*t as u32);
+                                members.push(Some(*m));
+                            }
+                        }
+                        let base = copied(&[&x, &src], &map, 0.0, &[n]).map_err(|e| ce(e, id))?;
+                        let vals = copied(&[&x, &src], &members, 0.0, &[members.len()]).map_err(|e| ce(e, id))?;
+                        let at = Tensor::from_vec(targets, members.len(), self.device).map_err(|e| ce(e, id))?;
+                        let factor = Tensor::from_vec(factor, n, self.device).and_then(|f| f.to_dtype(self.dtype)).map_err(|e| ce(e, id))?;
+                        base.index_add(&at, &vals, 0).and_then(|t| t.mul(&factor)).and_then(|t| t.reshape(dims.as_slice())).map_err(|e| ce(e, id))
+                    }
+                    "SrkAmax" | "SrkAmin" => {
+                        // the member picked at the point, as the reference executor: one that is not a number, else
+                        // the largest (smallest), the first on a tie
+                        let mut host: Vec<f64> = x.to_dtype(DType::F64).and_then(|t| t.flatten_all()).and_then(|t| t.to_vec1()).map_err(|e| ce(e, id))?;
+                        host.extend(src.to_dtype(DType::F64).and_then(|t| t.flatten_all()).and_then(|t| t.to_vec1::<f64>()).map_err(|e| ce(e, id))?);
+                        let largest = kind == "SrkAmax";
+                        let mut map: Vec<Option<usize>> = (0..n).map(Some).collect();
+                        for (t, items) in &groups {
+                            let pick = items.iter().copied().find(|m| host[*m].is_nan()).unwrap_or_else(|| {
+                                let mut best = items[0];
+                                for &m in &items[1..] {
+                                    if (largest && host[m] > host[best]) || (!largest && host[m] < host[best]) {
+                                        best = m;
+                                    }
+                                }
+                                best
+                            });
+                            map[*t] = Some(pick);
+                        }
+                        copied(&[&x, &src], &map, 0.0, &dims).map_err(|e| ce(e, id))
+                    }
+                    "SrkProd" => {
+                        // each group a row of its members, filled with 1, multiplied along the row
+                        let width = groups.values().map(Vec::len).max().unwrap_or(1).max(1);
+                        let mut rows = Vec::with_capacity(groups.len() * width);
+                        for items in groups.values() {
+                            rows.extend(items.iter().map(|m| Some(*m)));
+                            rows.extend(std::iter::repeat_n(None, width - items.len()));
+                        }
+                        let mut map: Vec<Option<usize>> = (0..n).map(Some).collect();
+                        if !groups.is_empty() {
+                            let table = copied(&[&x, &src], &rows, 1.0, &[groups.len(), width]).map_err(|e| ce(e, id))?;
+                            let products = crate::candle_host::on_host1(&table, crate::candle_host::Product { dim: Some(1) }).map_err(|e| ce(e, id))?;
+                            for (g, t) in groups.keys().enumerate() {
+                                map[*t] = Some(n + g);
+                            }
+                            copied(&[&x, &products], &map, 0.0, &dims).map_err(|e| ce(e, id))
+                        } else {
+                            copied(&[&x], &map, 0.0, &dims).map_err(|e| ce(e, id))
+                        }
+                    }
+                    other => Err(MathError::coded("E014", text!("Transformation ${id}: reduce ${kind} is not known", id, kind = other.to_string()), id)),
+                }
+            }
+            "TtTensorSelectScatter" | "TtTensorSliceScatter" | "TtTensorDiagonalScatter" => {
+                use crate::candle_host::{copied, ravel, unravel};
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let s = self.operand(&need(get_first("TotSource"), "TotSource")?)?;
+                let dims = x.dims().to_vec();
+                let rank = dims.len();
+                let out_of = |what: Text| MathError::coded("E014", what, id);
+                let (want, place): (Vec<usize>, Box<dyn Fn(&[usize]) -> Vec<usize>>) = match ty.as_str() {
+                    "TtTensorSelectScatter" => {
+                        let axis = self.one_based_dim(rank, self.setting_f64(&ops, "SelectDim", id)? as i64, id)?;
+                        let p = self.setting_f64(&ops, "SelectIndex", id)? as usize;
+                        if p >= dims[axis] {
+                            return Err(out_of(text!("Transformation ${id}: position ${position} is outside axis ${axis}", id, position = p + 1, axis = axis + 1)));
+                        }
+                        let mut want = dims.clone();
+                        want.remove(axis);
+                        (want, Box::new(move |i: &[usize]| { let mut at = i.to_vec(); at.insert(axis, p); at }))
+                    }
+                    "TtTensorSliceScatter" => {
+                        let axis = self.one_based_dim(rank, self.setting_f64(&ops, "SliceDim", id)? as i64, id)?;
+                        let start = self.setting_f64(&ops, "SliceStart", id)? as usize;
+                        let end = self.param_f64(&ops, "SliceEnd")?.map_or(dims[axis], |e| e as usize);
+                        let step = self.setting_f64(&ops, "SliceStep", id)?.max(1.0) as usize;
+                        if start >= end || end > dims[axis] {
+                            return Err(out_of(text!("Transformation ${id}: the range ${start} to ${end} is outside axis ${axis}, of length ${length}", id, start = start + 1, end, axis = axis + 1, length = dims[axis])));
+                        }
+                        let mut want = dims.clone();
+                        want[axis] = (end - start).div_ceil(step);
+                        (want, Box::new(move |i: &[usize]| { let mut at = i.to_vec(); at[axis] = start + i[axis] * step; at }))
+                    }
+                    _ => {
+                        let o = self.setting_f64(&ops, "DiagonalOffset", id)? as i64;
+                        let d1 = self.one_based_dim(rank, self.setting_f64(&ops, "DiagonalDim1", id)? as i64, id)?;
+                        let d2 = self.one_based_dim(rank, self.setting_f64(&ops, "DiagonalDim2", id)? as i64, id)?;
+                        if d1 == d2 {
+                            return Err(out_of(text!("Transformation ${id}: the two axes of a diagonal are one, ${axis}", id, axis = d1 + 1)));
+                        }
+                        let (n1, n2) = (dims[d1] as i64, dims[d2] as i64);
+                        let length = if o >= 0 { n1.min(n2 - o) } else { (n1 + o).min(n2) }.max(0) as usize;
+                        let mut want: Vec<usize> = dims.iter().enumerate().filter(|(k, _)| *k != d1 && *k != d2).map(|(_, n)| *n).collect();
+                        want.push(length);
+                        (want, Box::new(move |i: &[usize]| {
+                            let (rest, k) = i.split_at(i.len() - 1);
+                            let k = k[0] as i64;
+                            let mut rest = rest.iter();
+                            (0..rank).map(|axis| match axis {
+                                _ if axis == d1 => (k + (-o).max(0)) as usize,
+                                _ if axis == d2 => (k + o.max(0)) as usize,
+                                _ => *rest.next().unwrap_or(&0),
+                            }).collect()
+                        }))
+                    }
+                };
+                if s.dims() != want.as_slice() {
+                    return Err(out_of(text!("Transformation ${id}: a source of shape ${given} where ${wanted} goes", id, given = format!("{:?}", s.dims()), wanted = format!("{want:?}"))));
+                }
+                let n: usize = dims.iter().product();
+                let mut map: Vec<Option<usize>> = (0..n).map(Some).collect();
+                for k in 0..s.elem_count() {
+                    map[ravel(&place(&unravel(k, &want)), &dims)] = Some(n + k);
+                }
+                copied(&[&x, &s], &map, 0.0, &dims).map_err(|e| ce(e, id))
+            }
+            "TtDiagExtract" | "TtMatrixBandExtract" | "TtBlockMatrixExtr" => {
+                use crate::candle_host::copied;
+                let a = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let (r, c) = a.dims2().map_err(|_| MathError::coded("E014", text!("Transformation ${id} (${ty}): a matrix is needed, shape ${shape}", id, ty, shape = format!("{:?}", a.dims())), id))?;
+                let missing = |f: &str| MathError::at(text!("${operation}: ${role} is missing", operation = ty.clone(), role = f.to_string()), id);
+                match ty.as_str() {
+                    "TtDiagExtract" => {
+                        let k = self.extraction("moqui.math.DiagonalExtraction", "axisOffset", id).unwrap_or(0);
+                        let map: Vec<Option<usize>> = (0..r).filter_map(|i| {
+                            let j = i as i64 + k;
+                            (j >= 0 && (j as usize) < c).then_some(Some(i * c + j as usize))
+                        }).collect();
+                        let len = map.len();
+                        copied(&[&a], &map, 0.0, &[len]).map_err(|e| ce(e, id))
+                    }
+                    "TtMatrixBandExtract" => {
+                        let lo = self.extraction("moqui.math.BandExtraction", "lowerBand", id).ok_or_else(|| missing("lowerBand"))?;
+                        let hi = self.extraction("moqui.math.BandExtraction", "upperBand", id).ok_or_else(|| missing("upperBand"))?;
+                        let map: Vec<Option<usize>> = (0..r * c).map(|k| {
+                            let d = (k % c) as i64 - (k / c) as i64;
+                            (-lo <= d && d <= hi).then_some(k)
+                        }).collect();
+                        copied(&[&a], &map, 0.0, &[r, c]).map_err(|e| ce(e, id))
+                    }
+                    _ => {
+                        let b = |f: &str| self.extraction("moqui.math.BlockMatrixExtraction", f, id).map(|v| v as usize).ok_or_else(|| missing(f));
+                        let (r0, r1, c0, c1) = (b("startRowBlock")?, b("endRowBlock")?, b("startColBlock")?, b("endColBlock")?);
+                        if r1 < r0 || c1 < c0 || r1 >= r || c1 >= c {
+                            return Err(MathError::coded("E014", text!("Transformation ${id}: block ${block} outside ${rows}×${columns}", id, block = format!("[{r0}..{r1}, {c0}..{c1}]"), rows = r, columns = c), id));
+                        }
+                        let map: Vec<Option<usize>> = (r0..=r1).flat_map(|i| (c0..=c1).map(move |j| Some(i * c + j))).collect();
+                        copied(&[&a], &map, 0.0, &[r1 - r0 + 1, c1 - c0 + 1]).map_err(|e| ce(e, id))
+                    }
+                }
+            }
+            "TtConv3d" | "TtMaxPool1d" | "TtMaxPool3d" | "TtAvgPool1d" | "TtAvgPool3d" | "TtAdaptiveAvgPool1d"
+            | "TtAdaptiveAvgPool2d" | "TtAdaptiveAvgPool3d" | "TtAdaptiveMaxPool1d" | "TtAdaptiveMaxPool2d"
+            | "TtAdaptiveMaxPool3d" => self.spatial(id, &ty, &ops, single.clone()),
+            "TtUnfold" | "TtFold" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let fail = |what: Text| MathError::coded("E014", what, id);
+                let two = |this: &Self, def: &str, default: Option<usize>| -> Result<Option<[usize; 2]>, MathError> {
+                    let v = this.params_f64(&ops, def)?;
+                    Ok(match v.len() {
+                        0 => default.map(|d| [d; 2]),
+                        1 => Some([v[0] as usize; 2]),
+                        _ => Some([v[0] as usize, v[1] as usize]),
+                    })
+                };
+                let kk = two(self, "FoldKernelSize", None)?.ok_or_else(|| fail(text!("Transformation ${id}: `${operation}` needs `kernel_size`", id, operation = ty.clone())))?;
+                let d = two(self, "FoldDilation", Some(1))?.unwrap_or([1, 1]);
+                let p = two(self, "FoldPadding", Some(0))?.unwrap_or([0, 0]);
+                let st = two(self, "FoldStride", Some(1))?.unwrap_or([1, 1]);
+                let unfold = ty == "TtUnfold";
+                let dims = x.dims().to_vec();
+                let (lead, spatial) = if unfold {
+                    if !(3..=4).contains(&dims.len()) {
+                        return Err(fail(text!("Transformation ${id}: `${operation}` takes 3 to 4 axes, not ${rank}", id, operation = ty.clone(), rank = dims.len())));
+                    }
+                    (dims.len() - 3, [dims[dims.len() - 2], dims[dims.len() - 1]])
+                } else {
+                    if !(2..=3).contains(&dims.len()) {
+                        return Err(fail(text!("Transformation ${id}: `${operation}` takes 2 to 3 axes, not ${rank}", id, operation = ty.clone(), rank = dims.len())));
+                    }
+                    let o = two(self, "FoldOutputSize", None)?.ok_or_else(|| fail(text!("Transformation ${id}: `${operation}` needs `output_size`", id, operation = ty.clone())))?;
+                    (dims.len() - 2, o)
+                };
+                let mut wins = [0usize; 2];
+                for j in 0..2 {
+                    wins[j] = crate::eval::window_length(spatial[j], kk[j], st[j], p[j], d[j], false)
+                        .ok_or_else(|| fail(text!("Transformation ${id}: the window does not fit axis ${axis}, of length ${length} with padding ${padding}", id, axis = j + 1, length = spatial[j], padding = p[j])))?;
+                }
+                let (patch, count) = (kk[0] * kk[1], wins[0] * wins[1]);
+                let batch = if lead == 1 { dims[0] } else { 1 };
+                let place = |l: usize, i: usize, j: usize| -> Option<(usize, usize)> {
+                    let (oh, ow) = (l / wins[1], l % wins[1]);
+                    let h = (oh * st[0] + i * d[0]) as i64 - p[0] as i64;
+                    let w = (ow * st[1] + j * d[1]) as i64 - p[1] as i64;
+                    (h >= 0 && w >= 0 && (h as usize) < spatial[0] && (w as usize) < spatial[1]).then_some((h as usize, w as usize))
+                };
+                if unfold {
+                    let c = dims[lead];
+                    let mut map = Vec::with_capacity(batch * c * patch * count);
+                    for b in 0..batch {
+                        for ch in 0..c {
+                            for t in 0..patch {
+                                for l in 0..count {
+                                    map.push(place(l, t / kk[1], t % kk[1]).map(|(h, w)| ((b * c + ch) * spatial[0] + h) * spatial[1] + w));
+                                }
+                            }
+                        }
+                    }
+                    let mut out_shape = dims[..lead].to_vec();
+                    out_shape.extend([c * patch, count]);
+                    crate::candle_host::copied(&[&x], &map, 0.0, &out_shape).map_err(|e| ce(e, id))
+                } else {
+                    let (rows, cols) = (dims[lead], dims[lead + 1]);
+                    if rows % patch != 0 || cols != count {
+                        return Err(fail(text!("Transformation ${id}: an operand of shape ${shape} is not C × ${patch} rows by ${count} windows", id, shape = format!("{dims:?}"), patch, count)));
+                    }
+                    let c = rows / patch;
+                    // each column element added at its place in the image: overlaps add
+                    let out_len = batch * c * spatial[0] * spatial[1];
+                    let (mut targets, mut sources) = (Vec::new(), Vec::new());
+                    for b in 0..batch {
+                        for ch in 0..c {
+                            for t in 0..patch {
+                                for l in 0..count {
+                                    if let Some((h, w)) = place(l, t / kk[1], t % kk[1]) {
+                                        targets.push((((b * c + ch) * spatial[0] + h) * spatial[1] + w) as u32);
+                                        sources.push(Some((b * rows + ch * patch + t) * count + l));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    let mut out_shape = dims[..lead].to_vec();
+                    out_shape.extend([c, spatial[0], spatial[1]]);
+                    let zeros = Tensor::zeros(out_len, self.dtype, self.device).map_err(|e| ce(e, id))?;
+                    if targets.is_empty() {
+                        return zeros.reshape(out_shape.as_slice()).map_err(|e| ce(e, id));
+                    }
+                    let vals = crate::candle_host::copied(&[&x], &sources, 0.0, &[sources.len()]).map_err(|e| ce(e, id))?;
+                    let at = Tensor::from_vec(targets, sources.len(), self.device).map_err(|e| ce(e, id))?;
+                    zeros.index_add(&at, &vals, 0).and_then(|t| t.reshape(out_shape.as_slice())).map_err(|e| ce(e, id))
+                }
+            }
+            "TtGridSample" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let g = self.operand(&need(get_first("TotGrid"), "TotGrid")?)?;
+                let (xd, gd) = (x.dims().to_vec(), g.dims().to_vec());
+                if xd.len() != 4 || gd.len() != 4 || gd[3] != 2 || gd[0] != xd[0] {
+                    return Err(MathError::coded("E014", text!("Transformation ${id}: the grid has shape ${shape}, not N × H × W × 2 with the batch of the operand", id, shape = format!("{gd:?}")), id));
+                }
+                let choice = |prefix: &str, default: &str| ops.iter().find_map(|o| match &o.operand {
+                    Operand::Enum(e) if o.role == "TotEnumValue" && e.starts_with(prefix) => Some(e.clone()),
+                    _ => None,
+                }).unwrap_or_else(|| default.into());
+                let (mode, padding) = (choice("Gsm", "GsmBilinear"), choice("Gpm", "GpmZeros"));
+                let align = self.setting_f64(&ops, "GridAlignCorners", id)? != 0.0;
+                let (n, c, h, w) = (xd[0], xd[1], xd[2], xd[3]);
+                let (ho, wo) = (gd[1], gd[2]);
+                // the grid is data (Language.md 8.4): the taps and their weights at the point, the values with their derivative
+                let grid: Vec<f64> = g.to_dtype(DType::F64).and_then(|t| t.flatten_all()).and_then(|t| t.to_vec1()).map_err(|e| ce(e, id))?;
+                let mut members = Vec::with_capacity(n * c * ho * wo);
+                let mut weights = Vec::with_capacity(n * c * ho * wo);
+                for b in 0..n {
+                    for ch in 0..c {
+                        for i in 0..ho {
+                            for j in 0..wo {
+                                let base = ((b * ho + i) * wo + j) * 2;
+                                let taps = crate::eval::grid_taps(grid[base], grid[base + 1], w, h, &mode, &padding, align);
+                                let (mut row, mut wt) = (Vec::new(), Vec::new());
+                                for (tx, ty_, weight) in taps {
+                                    if tx >= 0 && ty_ >= 0 && (tx as usize) < w && (ty_ as usize) < h && weight != 0.0 {
+                                        row.push(Some(((b * c + ch) * h + ty_ as usize) * w + tx as usize));
+                                        wt.push(weight);
+                                    }
+                                }
+                                members.push(row);
+                                weights.push(wt);
+                            }
+                        }
+                    }
+                }
+                let ones = vec![1.0; members.len()];
+                crate::candle_host::row_sums(&x, &members, &ones, Some(&weights))
+                    .and_then(|t| t.reshape((n, c, ho, wo)))
+                    .map_err(|e| ce(e, id))
+            }
+            "TtEmbeddingBag" => {
+                let ids = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let w = self.operand(&need(Self::role_pred(&ops, |r| r.starts_with("TotKernel")), "TotKernel")?)?;
+                let weights = get_first("TotPerSampleWeights").map(|o| self.operand(&o)).transpose()?;
+                if ids.rank() != 2 || w.rank() != 2 || weights.as_ref().is_some_and(|t| t.dims() != ids.dims()) {
+                    return Err(MathError::coded("E014", text!("Transformation ${id}: ids of shape ${ids}, weight of shape ${weight}: the ids are bags × ids, the weight rows × columns", id, ids = format!("{:?}", ids.dims()), weight = format!("{:?}", w.dims())), id));
+                }
+                let mode = ops.iter().find_map(|o| match &o.operand { Operand::Enum(e) if o.role == "TotEnumValue" => Some(e.clone()), _ => None }).unwrap_or_else(|| "EbmMean".into());
+                if weights.is_some() && mode != "EbmSum" {
+                    return Err(MathError::coded("E014", text!("Transformation ${id}: `per_sample_weights` of embedding_bag goes with `mode = \"sum\"`", id), id));
+                }
+                let (bags, per, rows, cols) = (ids.dims()[0], ids.dims()[1], w.dims()[0], w.dims()[1]);
+                let idv: Vec<f64> = ids.to_dtype(DType::F64).and_then(|t| t.flatten_all()).and_then(|t| t.to_vec1()).map_err(|e| ce(e, id))?;
+                if let Some(bad) = idv.iter().find(|r| r.fract() != 0.0 || **r < 0.0 || **r >= rows as f64) {
+                    return Err(MathError::coded("E019", text!("Transformation ${id} (${operation}): id ${bad} is not a row of the weight (0 to ${last})", id, operation = ty.clone(), bad = *bad, last = rows as i64 - 1), id));
+                }
+                let mut members = Vec::with_capacity(bags * cols);
+                for b in 0..bags {
+                    for col in 0..cols {
+                        members.push((0..per).map(|k| idv[b * per + k] as usize * cols + col).collect::<Vec<usize>>());
+                    }
+                }
+                match (mode.as_str(), weights) {
+                    ("EbmMax", _) => self.pooled(&w, &members, &[], true, id).and_then(|t| t.reshape((bags, cols)).map_err(|e| ce(e, id))),
+                    (_, Some(ws)) => {
+                        // the rows weighted, the weights with their derivative: Σ wₖ W[idₖ]
+                        let picked = crate::candle_host::copied(&[&w], &members.iter().flatten().map(|m| Some(*m)).collect::<Vec<_>>(), 0.0, &[bags, cols, per]).map_err(|e| ce(e, id))?;
+                        picked.broadcast_mul(&ws.reshape((bags, 1, per)).map_err(|e| ce(e, id))?).and_then(|t| t.sum(2)).map_err(|e| ce(e, id))
+                    }
+                    (m, None) => {
+                        let f = if m == "EbmSum" { 1.0 } else { (per as f64).recip() };
+                        self.pooled(&w, &members, &vec![f; members.len()], false, id).and_then(|t| t.reshape((bags, cols)).map_err(|e| ce(e, id)))
+                    }
+                }
+            }
+            "TtCdist" | "TtPdist" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let p = self.setting_f64(&ops, "DistanceP", id)?;
+                let fail = |what: Text| MathError::coded("E014", what, id);
+                // the pairs of rows: (a, b) of shape … × pairs × M
+                let (a, b, out_shape) = if ty == "TtPdist" {
+                    let (n, _) = x.dims2().map_err(|_| fail(text!("Transformation ${id}: `${operation}` takes an operand of 2 axes, not ${rank}", id, operation = ty.clone(), rank = x.rank())))?;
+                    let (mut is, mut js) = (Vec::new(), Vec::new());
+                    for i in 0..n {
+                        for j in i + 1..n {
+                            is.push(i as u32);
+                            js.push(j as u32);
+                        }
+                    }
+                    let count = is.len();
+                    let is = Tensor::from_vec(is, count, self.device).map_err(|e| ce(e, id))?;
+                    let js = Tensor::from_vec(js, count, self.device).map_err(|e| ce(e, id))?;
+                    (x.index_select(&is, 0).map_err(|e| ce(e, id))?, x.index_select(&js, 0).map_err(|e| ce(e, id))?, vec![count])
+                } else {
+                    let y = self.operand(&need(right.clone(), "TotRight")?)?;
+                    let (xd, yd) = (x.dims().to_vec(), y.dims().to_vec());
+                    let rank = xd.len();
+                    if rank < 2 || yd.len() != rank || xd[..rank - 2] != yd[..rank - 2] || xd[rank - 1] != yd[rank - 1] {
+                        return Err(fail(text!("Transformation ${id}: shapes ${a} and ${b} are not … × P × M and … × R × M", id, a = format!("{xd:?}"), b = format!("{yd:?}"))));
+                    }
+                    let mut out_shape = xd[..rank - 1].to_vec();
+                    out_shape.push(yd[rank - 2]);
+                    (x.unsqueeze(rank - 1).map_err(|e| ce(e, id))?, y.unsqueeze(rank - 2).map_err(|e| ce(e, id))?, out_shape)
+                };
+                let diff = a.broadcast_sub(&b).map_err(|e| ce(e, id))?;
+                let last = diff.rank() - 1;
+                let d = if p == 0.0 {
+                    // the number of components that differ: no derivative
+                    diff.ne(&diff.zeros_like().map_err(|e| ce(e, id))?).and_then(|t| t.to_dtype(self.dtype)).and_then(|t| t.sum(last)).and_then(|t| t.detach().contiguous())
+                } else {
+                    let s = diff.abs().and_then(|t| t.powf(p)).and_then(|t| t.sum(last)).map_err(|e| ce(e, id))?;
+                    if p == 1.0 { Ok(s) } else { s.powf(p.recip()) }
+                }
+                .map_err(|e| ce(e, id))?;
+                d.reshape(out_shape.as_slice()).map_err(|e| ce(e, id))
             }
             "TtTensorMaximum" => {
                 let a = self.operand(&need(left.clone(), "TotLeft")?)?;
@@ -2205,9 +3178,9 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                 }
                 cur.contiguous().map_err(|e| ce(e, id))
             }
-            "TtBatchNorm" | "TtGroupNorm" => {
+            "TtBatchNorm" | "TtGroupNorm" | "TtInstanceNorm" => {
                 let x = self.operand(&need(single.clone(), "TotSingle")?)?;
-                if x.rank() < 2 {
+                if x.rank() < if ty == "TtInstanceNorm" { 3 } else { 2 } {
                     return Err(MathError::coded(
                         "E014",
                         text!("Transformation ${id} (${ty}): expected rank >= 2", id, ty),
@@ -2262,9 +3235,16 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                             .and_then(|t| t.reshape(dims.as_slice()))
                             .map_err(|e| ce(e, id))?
                     }
+                } else if let (Some(m), Some(v)) = (channel_param("TotRunningMean", self)?, channel_param("TotRunningVar", self)?) {
+                    // given statistics, as the reference executor
+                    let eps = self.setting_f64(&ops, if ty == "TtInstanceNorm" { "InstanceNormEps" } else { "GroupNormEps" }, id)?;
+                    let std = (v + eps).and_then(|t| t.sqrt()).map_err(|e| ce(e, id))?;
+                    x.broadcast_sub(&m).and_then(|t| t.broadcast_div(&std)).map_err(|e| ce(e, id))?
                 } else {
-                    let eps = self.setting_f64(&ops, "GroupNormEps", id)?;
-                    let g = self.setting_f64(&ops, "GroupNormGroups", id)? as usize;
+                    // an instance norm is a group norm of one channel a group
+                    let instance = ty == "TtInstanceNorm";
+                    let eps = self.setting_f64(&ops, if instance { "InstanceNormEps" } else { "GroupNormEps" }, id)?;
+                    let g = if instance { c } else { self.setting_f64(&ops, "GroupNormGroups", id)? as usize };
                     if g == 0 || c % g != 0 {
                         return Err(MathError::coded(
                             "E014",

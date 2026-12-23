@@ -578,7 +578,7 @@ attributes, and comments, do not count).
   Another number of operands is `M024`. A derivative (argmin, diffsol) is the function's own; the steps of `ceil`,
   `floor`, `round`, `trunc`, `sign`, `fmod`, `remainder` and the corners of `clamp`, `hardtanh`, `maximum`,
   `minimum` have the derivative of the side the point is on (0 across a step). The reference executor, argmin,
-  diffsol and LibTorch run them; Clarabel and Pumpkin do not (`E013`).
+  diffsol, LibTorch and Candle run them; Clarabel and Pumpkin do not (`E013`).
 - **Booleans** (phase 3, 2-bis b). A comparison `=`, `≠`, `<`, `≤`, `>`, `≥` (ASCII `=`, `!=`, `<`, `<=`, `>`,
   `>=`) is a relation where it stands as a statement (a constraint, an equation, `stop when`), and a **boolean value**
   where it stands inside an expression: an argument of a function, the right side of `≔`, an operand of another
@@ -610,7 +610,7 @@ attributes, and comments, do not count).
   - A result of `≔` may be a boolean: its record is a `Tensor` of `DtBool` (a rank-0 one for a single value), and
     the run returns it as every result, in numbers: 1 for true, 0 for false. An objective, a constraint and the
     right side of an equation are numbers: a boolean enters them through `where` or `𝟙`.
-  - The reference executor, argmin, diffsol and LibTorch run them; Clarabel and Pumpkin do not (`E013`).
+  - The reference executor, argmin, diffsol, LibTorch and Candle run them; Clarabel and Pumpkin do not (`E013`).
 - **Reductions and sorting** (phase 3, 2-bis c). A function of one operand, `TotSingle`, that reduces it or works
   along one of its axes:
 
@@ -645,7 +645,7 @@ attributes, and comments, do not count).
   - A derivative (argmin, diffsol) is the function's own for sum, mean, prod, var, cumsum and log_softmax; max, min,
     sort and topk have the derivative of the elements they pick at the point; argmax and argmin are constant
     there (derivative 0); `any` has none (a boolean).
-  - The reference executor, argmin, diffsol and LibTorch run them; Clarabel takes only `sum` (a linear map);
+  - The reference executor, argmin, diffsol, LibTorch and Candle run them; Clarabel takes only `sum` (a linear map);
     Pumpkin takes `sum`, `max` and `min` (with `dim` and `keepdim` too, 2-ter f); the others refuse them (`E013`).
 - **Losses and dropout.** A loss compares what a model says with what it should say. Its two operands stand in order before
   `;`, as in torch: what the model says, `TotSingle`, and the target, `TotRight`:
@@ -676,8 +676,8 @@ attributes, and comments, do not count).
     unknowns, but not through a position, nor through the weights where a position picks them. The derivative of `l1_loss` where the two are equal is 0.
   - `Dropout` draws from `EngineSeed` at each step of a training (8.14), with the generator of LibTorch; the loss before and after and the outputs
     are those of the model without it, as after torch's `model.eval()`. p is from 0 to 1.
-  - The reference executor, argmin, diffsol and LibTorch run the losses; the others refuse them (`E013`). The reference executor and
-    LibTorch run `Dropout`; argmin and diffsol refuse it (`E013`): they have no steps to draw for, and would leave it out in silence.
+  - The reference executor, argmin, diffsol and LibTorch run the losses; the others refuse them (`E013`). The reference executor,
+    LibTorch and Candle run `Dropout`; argmin and diffsol refuse it (`E013`): they have no steps to draw for, and would leave it out in silence.
 - **Statistics** (M4). Functions of one operand, `TotSingle`, on a set of observations:
 
   | Written | Record (operands, parameters) | Result |
@@ -956,7 +956,7 @@ attributes, and comments, do not count).
     with several names; each result is the slice `x[:, …, a:b]` of its piece (§8.4).
   - The derivative (argmin, diffsol) moves with the elements: each result element is an element of `x`, or `c`
     (derivative 0).
-  - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`). A tuple
+  - The reference executor, argmin, diffsol, LibTorch and Candle run them; the others refuse them (`E013`). A tuple
     `(a, b, …)` stays the `TtTensorConcat` of scalars and vectors, without `CatDim` (§8.4).
 - **Indexing** (phase 3, 2-bis d). Functions that read or write `x` at positions held in a tensor of indices.
   A position is 1-based, as every index of the text (D12): the tensors of indices hold 1 to the length of the
@@ -989,7 +989,7 @@ attributes, and comments, do not count).
   - `nonzero` gives whole numbers; a tensor of indices is not differentiated (its derivative is 0). The values move
     with their derivative; `scatter_reduce` with `amax` or `amin` has the derivative of the element it picks at the
     point, with `mean` the one of the mean.
-  - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`).
+  - The reference executor, argmin, diffsol, LibTorch and Candle run them; the others refuse them (`E013`).
 - **Convolution and pooling** (phase 3, 2-bis e). Functions of `x` with k spatial axes after a channel axis,
   and before it, optionally, a batch axis: `x ∈ ℝ^{N×C×L₁×…×L_k}` or `ℝ^{C×L₁×…×L_k}`, k = 1, 2, 3 as the name
   says (`conv2d`: k = 2), as in torch. The operand `x` is the first, `TotSingle`; the others are given by role
@@ -1018,7 +1018,7 @@ attributes, and comments, do not count).
     `bias = c` (the role `weight` is `TotKernel`, the one its kinds `TotKernelMatrix`, … share). The lengths not known when translating are checked at the run (`E014`).
   - The values move with their derivative; a max pool has the derivative of the element it picks at the point,
     as `max`.
-  - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`).
+  - The reference executor, argmin, diffsol, LibTorch and Candle run them; the others refuse them (`E013`).
 - **Normalization, interpolation and sampling** (phase 3, 2-bis e). Functions of `x ∈ ℝ^{N×C×…}`, a batch axis,
   a channel axis and the spatial ones, as in torch. The operand `x` is the first, `TotSingle`; the others are given by
   role after `;` (`γ`, `β` by homonymy as for `LN`, or `weight =`, `bias =`), the settings by name, and a choice
@@ -1041,7 +1041,7 @@ attributes, and comments, do not count).
     for convolution.
   - The values move with their derivative, also through the mean and the variance; the weights of an
     interpolation and the grid are data (their derivative is not followed).
-  - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`).
+  - The reference executor, argmin, diffsol, LibTorch and Candle run them; the others refuse them (`E013`).
 - **Patches, bags and distances** (phase 3, 2-bis e). The operand `x` is the first, `TotSingle`, as in torch:
 
   | Written | Record (operands, parameters) | Result |
@@ -1060,7 +1060,7 @@ attributes, and comments, do not count).
   - `cdist` takes its two operands in order before `;`; the batch axes of `x` and `y` are the same and so is M.
     `p` is a number ≥ 0; p = 0 counts the coordinates that differ.
   - The values move with their derivative; the ids are data.
-  - The reference executor, argmin, diffsol and LibTorch run them; the others refuse them (`E013`).
+  - The reference executor, argmin, diffsol, LibTorch and Candle run them; the others refuse them (`E013`).
 - **Trees, forests, boosting and clusters**, learnt from the rows of a matrix `X ∈ ℝ^{N×P}`, one observation each:
 
   | Written | Record (operands, parameters) | Result |

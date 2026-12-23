@@ -4392,8 +4392,8 @@
       "percent": 4.7
     },
     "distinct_provider_operations_verified_cpu": {
-      "numerator": 94,
-      "denominator": 94,
+      "numerator": 158,
+      "denominator": 158,
       "percent": 100.0
     },
     "verified_cuda": {
@@ -4413,6 +4413,11 @@
       "denominator": 115,
       "percent": 0.0,
       "status": "blocked_no_hardware"
+    },
+    "libtorch_parity": {
+      "numerator": 154,
+      "denominator": 154,
+      "percent": 100.0
     }
   }
 }

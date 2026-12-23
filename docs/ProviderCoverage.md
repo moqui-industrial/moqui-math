@@ -8,11 +8,11 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 - **Inventoried public mathematical symbols**: `149 / 149 (100.0%)`
 - **IR-representable primitives implemented in `CandleProvider` / `CandleTraining`**: `115 / 115 (100.0%)`
 - **IR-representable primitives verified by executable CPU tests (`verified_cpu`)**: `115 / 115 (100.0%)` (`115 / 149` = `77.2%` of total inventory)
-- **Distinct `MmsmCandle` `TransformationType` operations executed and verified on CPU**: `94 / 94 (100.0%)`
+- **Distinct `MmsmCandle` `TransformationType` operations executed and verified on CPU**: `158 / 158 (100.0%)`
 - **Blocked on missing DSL / seed `TransformationType` (`blocked_no_dsl_op`)**: `27 / 149 (18.1%)` (explicitly classified; F3 forbids adding non-essential DSL operators)
 - **Fork inference-only kernels without autograd (`excluded_inference_only`)**: `7 / 149 (4.7%)`
 - **Physical GPU verification (`cuda`, `metal`, `vulkan`)**: `0 / 115 (0.0%)` (`blocked_no_hardware` on CPU-only verification host; device selection and explicit `E013` refusal without CPU fallback are verified)
-- **LibTorch parity (tracked separately)**: `91 / 151` of `MmsmLibTorch`'s operations are also in `MmsmCandle` (`94` total operations in `MmsmCandle`, adding `TtMinimize`, `TtMaximize`, `TtMatrixLowerTriang`), plus deterministic PyTorch training trajectory parity (`< 1e-10`) on `test/fixtures/training`.
+- **LibTorch parity**: `154 / 154` of `MmsmLibTorch`'s operations are also in `MmsmCandle` (`158` operations in `MmsmCandle`, adding `TtMinimize`, `TtMaximize`, `TtMatrixIdentity`, `TtMatrixLowerTriang`), each against the reference executor in `candle_executes_every_declared_operation_against_oracle`; those Candle has no kernel for are built from its operations, copied by a map of places, or computed in a *host step* (Providers.md, `MmsmCandle`), whose derivatives `candle_host` checks against differences. Deterministic PyTorch training trajectory parity (`< 1e-10`) on `test/fixtures/training`.
 
 ## Relevant Mathematical Primitives
 
