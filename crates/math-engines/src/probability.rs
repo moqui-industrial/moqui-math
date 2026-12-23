@@ -545,3 +545,84 @@ impl Draws {
         })
     }
 }
+
+/// The draws of `random` (Language.md 8.4, M4) as the reference executor makes them, for an engine that holds its
+/// arrays elsewhere (Candle, LibTorch): their shape and values, and for each parameter of the distribution the
+/// derivative of each draw with respect to its element, or why there is none.
+pub struct RandomDraws {
+    pub shape: Vec<usize>,
+    pub values: Vec<f64>,
+    pub partials: Vec<Result<Vec<f64>, Text>>,
+}
+
+/// `random(seed; distribution = kind(parameters…), shape = …, stream = …)`: `kind` its `DistributionKind`, each
+/// parameter a shape and its elements in row-major order, `shape` empty for one draw for each element of the
+/// parameters.
+pub fn random_draws(kind: &str, parameters: &[(Vec<usize>, Vec<f64>)], shape: &[usize], seed: f64, stream: f64) -> Result<RandomDraws, Text> {
+    let law = Kind::of(kind).ok_or_else(|| text!("${kind} is not a distribution", kind))?;
+    if parameters.len() != law.parameters() {
+        return Err(text!(
+            "the distribution takes ${count} parameters, not ${given}",
+            count = law.parameters(),
+            given = parameters.len()
+        ));
+    }
+    let whole = |x: f64| {
+        (x.fract() == 0.0 && (0.0..=2f64.powi(53)).contains(&x))
+            .then_some(x as u64)
+            .ok_or_else(|| text!("the seed and the stream of random numbers are whole numbers from 0 to 2^53"))
+    };
+    let (seed, stream) = (whole(seed)?, whole(stream)?);
+    let mut out = shape.to_vec();
+    let drawn = !out.is_empty();
+    for (s, _) in parameters {
+        let both = crate::tensor::broadcast_shape(&out, s).map_err(|e| text!("${problem}", problem = e))?;
+        if drawn && both != out {
+            return Err(text!(
+                "a parameter of shape ${parameter} for draws of shape ${shape}",
+                parameter = format!("{s:?}"),
+                shape = format!("{out:?}")
+            ));
+        }
+        out = both;
+    }
+    let count: usize = out.iter().product();
+    // the element of a parameter of shape `s` at the n-th place of `out`, broadcast as numpy
+    let at = |s: &[usize], n: usize| {
+        let (mut rest, mut index, mut stride) = (n, 0, 1);
+        for (axis, length) in out.iter().enumerate().rev() {
+            let i = rest % length.max(&1);
+            rest /= length.max(&1);
+            if let Some(k) = (axis + s.len()).checked_sub(out.len()) {
+                if s[k] != 1 {
+                    index += i * stride;
+                }
+                stride *= s[k];
+            }
+        }
+        index
+    };
+    let mut draws = Draws::new(seed, stream);
+    let mut values = Vec::with_capacity(count);
+    for n in 0..count {
+        let p: Vec<f64> = parameters.iter().map(|(s, d)| d[at(s, n)]).collect();
+        values.push(draws.draw(&Law::new(law, &p)?)?);
+    }
+    // the same draws again, each parameter in its turn the direction of a dual number
+    let partials = (0..parameters.len())
+        .map(|k| {
+            let mut draws = Draws::new(seed, stream);
+            (0..count)
+                .map(|n| {
+                    let p: Vec<crate::eval::Dual> = parameters
+                        .iter()
+                        .enumerate()
+                        .map(|(j, (s, d))| crate::eval::Dual { v: d[at(s, n)], d: if j == k { 1.0 } else { 0.0 } })
+                        .collect();
+                    Ok(draws.draw(&Law::new(law, &p)?)?.d)
+                })
+                .collect::<Result<Vec<f64>, Text>>()
+        })
+        .collect();
+    Ok(RandomDraws { shape: out, values, partials })
+}

@@ -245,6 +245,12 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtTensorRoll" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="One-hot parameters" enumId="PcTensorOneHot" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorOneHot" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Full parameters" enumId="PcTensorFull" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorFull" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Arange parameters" enumId="PcTensorArange" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorArange" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Meshgrid parameters" enumId="PcTensorMeshgrid" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorMeshgrid" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Squeeze parameters" enumId="PcTensorSqueeze" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorSqueeze" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Unsqueeze parameters" enumId="PcTensorUnsqueeze" parentEnumId="PcOperation"
@@ -634,6 +640,26 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="classes" parameterName="Number of classes"
         isRequired="Y" minValue="1"
         description="The length of the new last axis. torch.nn.functional.one_hot(tensor, num_classes), whose classes count from 0 where these count from 1 (Language.md 8.4)."/>
+    <moqui.math.ParameterDef parameterDefId="FullShape" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorFull"
+        purposeEnumId="PpMlHyperparameter" parameterCode="shape" parameterName="Length of an axis"
+        isRequired="Y" minValue="1"
+        description="One for each axis of the result, in order (operandIndex). torch.full(size, fill_value), torch.zeros(*size), torch.ones(*size)."/>
+    <moqui.math.ParameterDef parameterDefId="ArangeStart" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTensorArange"
+        purposeEnumId="PpMlHyperparameter" parameterCode="start" parameterName="First number"
+        isRequired="Y"
+        description="The first element. torch.arange(start, end, step); numpy.arange(start, stop, step)."/>
+    <moqui.math.ParameterDef parameterDefId="ArangeEnd" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTensorArange"
+        purposeEnumId="PpMlHyperparameter" parameterCode="end" parameterName="Bound left out"
+        isRequired="Y"
+        description="The elements are the numbers start + k step before it; it is not one of them."/>
+    <moqui.math.ParameterDef parameterDefId="ArangeStep" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcTensorArange"
+        purposeEnumId="PpMlHyperparameter" parameterCode="step" parameterName="Step"
+        defaultValue="1"
+        description="The difference of two consecutive elements, not 0; negative for a decreasing vector."/>
+    <moqui.math.ParameterDef parameterDefId="MeshgridOutput" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorMeshgrid"
+        purposeEnumId="PpMlHyperparameter" parameterCode="output" parameterName="Grid of the result"
+        isRequired="Y" minValue="0"
+        description="Which of the grids this result is, 0-based: the one that holds the vector of that place. torch.meshgrid(*tensors, indexing)."/>
     <moqui.math.ParameterDef parameterDefId="HuberDelta" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcLossHuber"
         purposeEnumId="PpMlHyperparameter" parameterCode="delta" parameterName="Threshold (δ)"
         defaultValue="1" minValue="0"
@@ -1453,6 +1479,10 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtTensorOneHot" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="One-hot: a new last axis of the classes, 1 at the class of each element"/>
     <moqui.basic.Enumeration enumId="TtTensorStack" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="Operands of one shape side by side along a new axis"/>
     <moqui.basic.Enumeration enumId="TtTensorRoll" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Elements moved along axes, those leaving one end coming in at the other"/>
+    <moqui.basic.Enumeration enumId="TtTensorFull" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="An array of a given shape, each element one number"/>
+    <moqui.basic.Enumeration enumId="TtTensorArange" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="The numbers from a start, a step apart, before a bound"/>
+    <moqui.basic.Enumeration enumId="TtTensorMeshgrid" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="One grid of vectors: each spread along its axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorToDtype" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Elements rounded to the values of an element type"/>
     <moqui.basic.Enumeration enumId="TtLossNll" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Negative log-likelihood loss of log-probabilities and the positions of the classes"/>
     <moqui.basic.Enumeration enumId="TtLossHuber" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Huber loss: the square of a small difference, the absolute value of a large one"/>
     <!-- phase 3, 2-bis d: shape (Language.md 8.4); TtTensorConcat, TtTensorSplit, TtTensorSqueeze, TtTensorUnsqueeze and
@@ -1589,6 +1619,18 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="GsmBilinear" enumCode="bilinear" enumTypeId="GridSampleMode" description="Bilinear"/>
     <moqui.basic.Enumeration enumId="GsmNearest" enumCode="nearest" enumTypeId="GridSampleMode" description="Nearest"/>
     <moqui.basic.Enumeration enumId="GsmBicubic" enumCode="bicubic" enumTypeId="GridSampleMode" description="Bicubic"/>
+    <moqui.basic.EnumerationType enumTypeId="MeshgridIndexing" description="Axes of the grids of meshgrid"/>
+    <moqui.basic.Enumeration enumId="MgiIj" enumCode="ij" enumTypeId="MeshgridIndexing" description="The k-th vector along the k-th axis, as the index of a matrix"/>
+    <moqui.basic.Enumeration enumId="MgiXy" enumCode="xy" enumTypeId="MeshgridIndexing" description="The first two axes swapped, as a picture: x along the columns"/>
+    <moqui.basic.EnumerationType enumTypeId="TensorDtype" description="Element type of an array, as torch and safetensors name it"/>
+    <moqui.basic.Enumeration enumId="TdtF64" enumCode="F64" enumTypeId="TensorDtype" description="Floating point of 64 bits"/>
+    <moqui.basic.Enumeration enumId="TdtF32" enumCode="F32" enumTypeId="TensorDtype" description="Floating point of 32 bits"/>
+    <moqui.basic.Enumeration enumId="TdtF16" enumCode="F16" enumTypeId="TensorDtype" description="Floating point of 16 bits, IEEE half"/>
+    <moqui.basic.Enumeration enumId="TdtBF16" enumCode="BF16" enumTypeId="TensorDtype" description="Floating point of 16 bits, brain float: the exponent of 32 bits"/>
+    <moqui.basic.Enumeration enumId="TdtI64" enumCode="I64" enumTypeId="TensorDtype" description="Integer of 64 bits"/>
+    <moqui.basic.Enumeration enumId="TdtI32" enumCode="I32" enumTypeId="TensorDtype" description="Integer of 32 bits"/>
+    <moqui.basic.Enumeration enumId="TdtU32" enumCode="U32" enumTypeId="TensorDtype" description="Integer of 32 bits without sign"/>
+    <moqui.basic.Enumeration enumId="TdtU8" enumCode="U8" enumTypeId="TensorDtype" description="Integer of 8 bits without sign"/>
     <moqui.basic.EnumerationType enumTypeId="GridPaddingMode" description="Values outside the operand in grid_sample"/>
     <moqui.basic.Enumeration enumId="GpmZeros" enumCode="zeros" enumTypeId="GridPaddingMode" description="Zeros"/>
     <moqui.basic.Enumeration enumId="GpmBorder" enumCode="border" enumTypeId="GridPaddingMode" description="The border value"/>

@@ -843,7 +843,8 @@ attributes, and comments, do not count).
     that of p in `icdf` of a `normal` or a `lognormal`, and those of the incomplete gamma and beta functions.
   - **Precision.** `cdf` has a relative error below 1e-9 in both tails for parameters up to 50 000, and it grows with
     them; `icdf` solves the `cdf` of the tail it is in to the last digit.
-  - The reference executor, faer, argmin and diffsol run them; the others refuse them (`E013`). They need the feature
+  - The reference executor, faer, argmin and diffsol run them; LibTorch and Candle run `random` too, with the draws of the
+    reference executor and its derivative through the parameters. The others refuse them (`E013`). They need the feature
     `probability` of the crate, on by default.
 - **Complex numbers** (M5). `ℂ` is the domain, for one number and for an array (`let z ∈ ℂ`, `let H ∈ ℂ^{N×N}`); `ⅈ` is the
   imaginary unit (ASCII `im`, unless the definition declares that name), written as a factor: `3 − 2 ⅈ`, `[1 ⅈ; −ⅈ (2 + 3ⅈ)]`,
@@ -965,6 +966,10 @@ attributes, and comments, do not count).
   | `stack(a, b, …; dim = k)` | `TtTensorStack` (`StackDim` 1), the operands `TotSingle` in order | the operands, of one shape, side by side along a new axis at position k, from 1 to the rank + 1 (−1 after the last) |
   | `roll(x; shifts = (s₁, …), dims = (k₁, …))` | `TtTensorRoll` (`RollShift` and `RollDim`, one per axis) | the elements moved sᵢ places along the axis kᵢ, those that leave one end coming in at the other; a negative shift moves them back; without `dims`, x read row by row is moved and takes its shape again |
   | `one_hot(y; classes = C)` | `TtTensorOneHot` (`OneHotClasses`, required) | the shape of y followed by an axis of C: 1 at the class of each element, 0 elsewhere. The classes are those of a target of `cross_entropy` (Losses, below): from 1 to C, and in 𝔹 0 the first and 1 the second. Another value is `E019` |
+  | `full(c; shape = (n₁, …))`, `zeros(n₁, …)`, `ones(n₁, …)` | `TtTensorFull` (`FullShape`, one per axis), c `TotSingle` | an array of the shape given, each element c, a number; `zeros` and `ones` are `full(0; …)` and `full(1; …)` |
+  | `arange(a, b; step = h)` | `TtTensorArange` (`ArangeStart`, `ArangeEnd`, `ArangeStep` 1) | the vector a, a + h, a + 2h, … of the ⌈(b − a)/h⌉ numbers before b, b left out (as torch and numpy) |
+  | `X₁ X₂ … ≔ meshgrid(x₁, x₂, …; indexing = "ij")` | one `TtTensorMeshgrid` per result (`MeshgridOutput`, `TotEnumValue` of `MeshgridIndexing`), the vectors `TotSingle` in order | the grids of n₁ × n₂ × … elements: the k-th holds xₖ along axis k, the same along the others; with `indexing = "xy"` the first two axes are swapped, as numpy's default |
+  | `to_dtype(x; dtype = "F16")` | `TtTensorToDtype` (`TotEnumValue` of `TensorDtype`) | each element rounded to a value of the type: `F64`, `F32`, `F16`, `BF16` to the nearest, ties to even (`F16` and `BF16` from the value already rounded to `F32`, as torch); `I64`, `I32`, `U32`, `U8` toward zero. The result stays an array of real numbers, holding those values |
 
   - `sizes`, `shape`, `repeats`, `dims`, `shifts` and `pad` take a tuple of whole numbers known in the definition (a
     single number is a tuple of one); each element is a `TotParameter` of its `ParameterDef`, in order. An axis,
@@ -977,6 +982,16 @@ attributes, and comments, do not count).
     (derivative 0). `one_hot` is constant (derivative 0).
   - `roll` has as many shifts as axes in `dims`, or one shift without `dims` (`M007` otherwise); the operands of `stack`
     have one shape (`M004`).
+  - The lengths of `full`, `zeros` and `ones` are whole numbers from 1, known in the definition (`M007` otherwise).
+    a, b and h of `arange` are numbers known in the definition, h not 0 and at least one number before b (`M007`
+    otherwise); the k-th element is a + (k − 1) h, as torch computes it.
+  - `meshgrid` takes vectors (`M004` otherwise), as many as the names on its left (`M007` otherwise), and appears only on
+    the right of a `≔` with several names. `"ij"` is the default, as torch's: Xₖ at (i, j, …) is the element of xₖ at
+    the k-th of those positions, as the index of a matrix reads.
+  - A value of `to_dtype` to an integer type that is not a number or is outside the type (`U8` holds 0 to 255) is
+    `E014`. The derivative goes through a floating type as through the identity, as torch's; through an integer type it
+    is 0, as that of `trunc`.
+  - The derivative of `full` goes through c; `arange` is constant; `meshgrid` moves the elements of its vectors.
   - The reference executor, argmin, diffsol, LibTorch and Candle run them; the others refuse them (`E013`). A tuple
     `(a, b, …)` stays the `TtTensorConcat` of scalars and vectors, without `CatDim` (§8.4).
 - **Indexing** (phase 3, 2-bis d). Functions that read or write `x` at positions held in a tensor of indices.
@@ -2156,6 +2171,10 @@ operation not in the table is checked by its engine only.
 | `TtTensorPRelu` | `TotSingle`, `TotKernel` | — |
 | `TtTensorLogSumExp`, `TtTensorArgSort`, `TtTensorRoll`, `TtTensorOneHot` | `TotSingle` | `TotParameter` |
 | `TtTensorStack` | `TotSingle` (one or more) | `TotParameter` |
+| `TtTensorFull` | `TotSingle` | `TotParameter` |
+| `TtTensorArange` | `TotParameter` | — |
+| `TtTensorMeshgrid` | `TotSingle` (one or more), `TotParameter` | `TotEnumValue` |
+| `TtTensorToDtype` | `TotSingle`, `TotEnumValue` | — |
 | `TtTensorClamp`, `TtTensorHardTanh`, `TtTensorElu`, `TtTensorLeakyReLu` | `TotSingle` | `TotParameter` |
 | `TtTensorAtan2`, `TtTensorFmod`, `TtTensorRemainder`, `TtTensorMaximum`, `TtTensorMinimum` | `TotLeft…`, `TotRight…` | — |
 | `TtTensorSum`, `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtPositionalEncoding`, `TtRotaryEmbedding`, `TtSvdTruncated`, `TtTensorDecomp`, `TtDivergence`, `TtLaplacian`, `TtLinearMap`, `TtOpaqueFunction`, `TtGaussianBlur`, `TtSobel` | `TotSingle` | `TotParameter` |

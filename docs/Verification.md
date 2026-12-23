@@ -676,3 +676,21 @@ executor at 1e-12, and LibTorch against the reference executor by the worker tes
 | Candle runs the thirteen with the numbers of the reference executor | `candle.rs` block 11 (25 outputs) | PASS |
 | LibTorch runs the thirteen with the numbers of the reference executor | `worker` `every_operation_matches_the_reference` (named operations) | PASS |
 | The coverage documents say 128 functions of Candle verified, 14 still without an operator, 7 for inference only, 167 of 167 operations of LibTorch also in Candle | `ProviderCoverage.md`, `provider-coverage.json`, checked by the coverage test | PASS |
+
+## The operators of Candle without a name in the language, second part (23 December 2026)
+
+Nine more functions of Candle have an operator: `zeros`, `ones` and `full` are `full`; `arange` and `arange_step` are
+`arange`; `meshgrid`; `to_dtype`; and `rand` and `randn` are the `random` the language had, which Candle and LibTorch now
+run with the draws of the reference executor ([Language.md](Language.md)). The values by hand are in `named_ops.rs`;
+Candle is checked against the reference executor at 1e-12, and LibTorch against it by the worker test.
+
+| Requirement | Test | Status |
+|---|---|---|
+| `zeros`, `ones` and `full` give arrays of the shape written, `full` with its derivative through the number; `arange` counts up, down and by 1, b left out; `meshgrid` gives the grids of `"ij"` and of `"xy"` | `named_ops.rs` `arrays_of_known_numbers_and_grids` | PASS |
+| `to_dtype` rounds to F32, F16 and BF16 to the nearest with ties to even, from the value already rounded to F32, with overflow and numbers below the smallest of F16, and toward zero to the integers; the derivative is 1 through a floating type and 0 through an integer type; a value outside U8, or not a number, is `E014` | `named_ops.rs` `to_dtype_rounds_to_each_type`, against roundings computed apart (Python's `struct`, BF16 by hand) | PASS |
+| Lengths of 0, an `arange` without numbers or of step 0 (M007), `full` of a vector and `meshgrid` of a matrix (M004), `meshgrid` with one name or with more names than vectors, `to_dtype` without `dtype` (M024, M007) are refused | `named_ops.rs` `what_they_refuse` | PASS |
+| Candle runs the four, and `random` with the draws of the reference executor, also with parameters for each element and with a stream; with three vectors `"xy"` swaps only the first two axes, as numpy and torch, where Candle's own `meshgrid` reverses them all | `candle.rs` block 12 | PASS |
+| The derivative through a parameter of a draw reaches the training of Candle: the minimum over μ of Σ (μ + zᵢ − 3)² is 3 − mean(z) to 1e-6 | `candle.rs` (`Drawn`) | PASS |
+| LibTorch runs the four and `random` with the numbers of the reference executor | `worker` `every_operation_matches_the_reference` (arrays) | PASS |
+| The negative check of the coverage manifest finds a symbol claimed verified under an operation that no test executes; before, it changed the first entry, and passed only while that entry was blocked | `candle.rs` (tampered and moved manifests) | PASS |
+| The coverage documents say 137 functions of Candle verified, 5 still without an operator, 7 for inference only, 172 of 172 operations of LibTorch also in Candle | `ProviderCoverage.md`, `provider-coverage.json`, checked by the coverage test | PASS |

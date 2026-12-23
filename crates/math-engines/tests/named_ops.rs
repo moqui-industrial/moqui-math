@@ -1,4 +1,4 @@
-//! The activations, reductions, shapes, classes and losses that Candle has and the language gained (Language.md 8.4):
+//! The activations, reductions, shapes, classes, losses, arrays and grids that Candle has and the language gained (Language.md 8.4):
 //! values and derivatives against closed forms written here, and what each refuses.
 
 mod common;
@@ -233,6 +233,74 @@ model d ≔ D
 }
 
 /// What the text refuses (M004, M007) and what the run refuses (E014, E019).
+/// `zeros`, `ones`, `full` with its derivative through the number it fills with, `arange` up and down, and the grids of
+/// `meshgrid` in both indexings, by hand.
+#[test]
+fn arrays_of_known_numbers_and_grids() {
+    let src = "definition D : LinearAlgebra, Analysis
+  let x ∈ ℝ^3,  y ∈ ℝ^2,  c ∈ ℝ
+  Z ≔ zeros(2, 3)
+  O ≔ ones(4)
+  F ≔ full(c; shape = (2, 2))
+  r ≔ arange(0, 1; step = 0.25)
+  q ≔ arange(5, 0; step = -2)
+  n ≔ arange(3, 6)
+  X Y ≔ meshgrid(x, y)
+  U V ≔ meshgrid(x, y; indexing = \"xy\")
+  f(c) ≔ sum(full(c; shape = (2, 3)))
+  g ≔ gradient(f, c)
+model d ≔ D
+";
+    let out = run_on(
+        "MmsmReference",
+        src,
+        &[("x", t(&[3], &[1.0, 2.0, 3.0])), ("y", t(&[2], &[10.0, 20.0])), ("c", t(&[], &[2.5]))],
+    )
+    .unwrap();
+    close("zeros", &out.tensors["Z"], &[2, 3], &[0.0; 6]);
+    close("ones", &out.tensors["O"], &[4], &[1.0; 4]);
+    close("full", &out.tensors["F"], &[2, 2], &[2.5; 4]);
+    close("arange up", &out.tensors["r"], &[4], &[0.0, 0.25, 0.5, 0.75]);
+    close("arange down", &out.tensors["q"], &[3], &[5.0, 3.0, 1.0]);
+    close("arange of step 1", &out.tensors["n"], &[3], &[3.0, 4.0, 5.0]);
+    close("meshgrid ij, x", &out.tensors["X"], &[3, 2], &[1.0, 1.0, 2.0, 2.0, 3.0, 3.0]);
+    close("meshgrid ij, y", &out.tensors["Y"], &[3, 2], &[10.0, 20.0, 10.0, 20.0, 10.0, 20.0]);
+    close("meshgrid xy, x", &out.tensors["U"], &[2, 3], &[1.0, 2.0, 3.0, 1.0, 2.0, 3.0]);
+    close("meshgrid xy, y", &out.tensors["V"], &[2, 3], &[10.0, 10.0, 10.0, 20.0, 20.0, 20.0]);
+    close("full′", &out.tensors["g"], &[], &[6.0]);
+}
+
+/// `to_dtype` to each type, against roundings computed apart (Python's `struct`, and the bits of BF16 rounded by hand):
+/// ties to even, overflow, numbers below the smallest of F16, toward zero for integers; the derivative 1 through a
+/// floating type and 0 through an integer type; a value outside an integer type refused.
+#[test]
+fn to_dtype_rounds_to_each_type() {
+    let x = [1.0 / 3.0, 65519.0, 65520.0, 1e-8, -2.7, 300.5, 1.00390625, 1.01171875];
+    let inf = f64::INFINITY;
+    let want: [(&str, [f64; 8]); 4] = [
+        ("F32", [0.3333333432674408, 65519.0, 65520.0, 9.99999993922529e-09, -2.700000047683716, 300.5, 1.00390625, 1.01171875]),
+        ("F16", [0.333251953125, 65504.0, inf, 0.0, -2.69921875, 300.5, 1.00390625, 1.01171875]),
+        ("BF16", [0.333984375, 65536.0, 65536.0, 1.0011717677116394e-08, -2.703125, 300.0, 1.0, 1.015625]),
+        ("I64", [0.0, 65519.0, 65520.0, 0.0, -2.0, 300.0, 1.0, 1.0]),
+    ];
+    for (dtype, values) in want {
+        let src = format!(
+            "definition D : LinearAlgebra, Analysis\n  let x ∈ ℝ^8\n  y ≔ to_dtype(x; dtype = \"{dtype}\")\n  s(x) ≔ sum(to_dtype(x; dtype = \"{dtype}\"))\n  g ≔ gradient(s, x)\nmodel d ≔ D\n"
+        );
+        let out = run_on("MmsmReference", &src, &[("x", t(&[8], &x))]).unwrap_or_else(|e| panic!("{dtype}: {e:?}"));
+        close(dtype, &out.tensors["y"], &[8], &values);
+        let slope = if dtype == "I64" { 0.0 } else { 1.0 };
+        close(&format!("{dtype}′"), &out.tensors["g"], &[8], &[slope; 8]);
+    }
+    let src = "definition D : LinearAlgebra, Analysis\n  let x ∈ ℝ^3\n  y ≔ to_dtype(x; dtype = \"U8\")\nmodel d ≔ D\n";
+    let out = run_on("MmsmReference", src, &[("x", t(&[3], &[-0.5, 255.9, 7.0]))]).unwrap();
+    close("U8", &out.tensors["y"], &[3], &[0.0, 255.0, 7.0]);
+    for bad in [256.0, -1.0, f64::NAN] {
+        let e = run_on("MmsmReference", src, &[("x", t(&[3], &[0.0, bad, 1.0]))]).unwrap_err();
+        assert!(e.code.as_deref() == Some("E014") && e.message.to_string().contains("is not a value of U8"), "{bad}: {e:?}");
+    }
+}
+
 #[test]
 fn what_they_refuse() {
     let text = |body: &str| refused_in_text(&format!("definition D : LinearAlgebra, Analysis\n{body}\nmodel d ≔ D\n"));
@@ -242,6 +310,14 @@ fn what_they_refuse() {
     assert_eq!(text("  let a ∈ ℝ^2,  b ∈ ℝ^3\n  s ≔ stack(a, b)"), ["M004"]);
     assert_eq!(text("  let y ∈ ℤ^2\n  e ≔ one_hot(y)"), ["M007"]);
     assert_eq!(text("  let z ∈ ℝ^{2×3},  y ∈ ℝ^{2×3}\n  n ≔ nll_loss(z, y)"), ["M004"]);
+    assert_eq!(text("  Z ≔ zeros(2, 0)"), ["M007"]);
+    assert_eq!(text("  a ≔ arange(1, 1)"), ["M007"]);
+    assert_eq!(text("  a ≔ arange(0, 5; step = 0)"), ["M007"]);
+    assert_eq!(text("  let x ∈ ℝ^3\n  f ≔ full(x; shape = 2)"), ["M004"]);
+    assert_eq!(text("  let x ∈ ℝ^3,  y ∈ ℝ^2\n  X ≔ meshgrid(x, y)"), ["M024"]);
+    assert_eq!(text("  let x ∈ ℝ^3,  y ∈ ℝ^2\n  X Y Z ≔ meshgrid(x, y)"), ["M007"]);
+    assert_eq!(text("  let m ∈ ℝ^{2×2}\n  X Y ≔ meshgrid(m, m)"), ["M004"]);
+    assert_eq!(text("  let x ∈ ℝ^3\n  y ≔ to_dtype(x)"), ["M024"]);
     let run = |body: &str, given: &[(&str, TensorData)]| {
         let src = format!("definition D : LinearAlgebra, Analysis\n{body}\nmodel d ≔ D\n");
         let e = run_on("MmsmReference", &src, given).unwrap_err();

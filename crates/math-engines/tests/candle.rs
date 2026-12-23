@@ -737,6 +737,68 @@ model m ≔ NamedOps solved by Direct
         1e-12,
     ));
 
+    // 12. Arrays of known numbers, grids, element types and random draws (Language.md 8.4): the draws of Candle are
+    // those of the reference executor, from the same seed and stream
+    let arrays = r#"
+definition Arrays : DeepLearningModel, Inference
+  let x ∈ ℝ^{3}, y ∈ ℝ^{2}, z ∈ ℝ^{4}, c ∈ ℝ, v ∈ ℝ^{8}, u ∈ ℝ^{6}, m ∈ ℝ^{3}, s ∈ ℝ^{3}
+  a1 ≔ zeros(2, 3)
+  a2 ≔ ones(4)
+  a3 ≔ full(c; shape = (2, 2))
+  a4 ≔ full(2c + 1; shape = (3))
+  a5 ≔ arange(0, 1; step = 0.1)
+  a6 ≔ arange(5, −2; step = −1.5)
+  a7 ≔ arange(3, 6)
+  g1 g2 ≔ meshgrid(x, y)
+  h1 h2 h3 ≔ meshgrid(x, y, z; indexing = "xy")
+  k1 k2 k3 ≔ meshgrid(x, y, z)
+  d1 ≔ to_dtype(v; dtype = "F32")
+  d2 ≔ to_dtype(v; dtype = "F16")
+  d3 ≔ to_dtype(v; dtype = "BF16")
+  d4 ≔ to_dtype(u; dtype = "I64")
+  d5 ≔ to_dtype(u; dtype = "I32")
+  d6 ≔ to_dtype(u; dtype = "U32")
+  d7 ≔ to_dtype(u; dtype = "U8")
+  d8 ≔ to_dtype(v; dtype = "F64")
+  r1 ≔ random(11; distribution = normal(0, 1), shape = (2, 3))
+  r2 ≔ random(11; distribution = uniform(0, 1), shape = 5, stream = 1)
+  r3 ≔ random(12; distribution = normal(m, s))
+  r4 ≔ random(13; distribution = uniform_integer(1, 6), shape = 7)
+  r5 ≔ random(14; distribution = exponential(2), shape = 4)
+model m ≔ Arrays solved by Direct
+"#;
+    executed.extend(run_parity(
+        arrays,
+        &make_inputs(vec![
+            ("x", values(&[3], 30, false)),
+            ("y", values(&[2], 31, false)),
+            ("z", values(&[4], 32, false)),
+            ("c", TensorData::new(vec![], vec![-0.75]).unwrap()),
+            // ties to even, overflow of F16, below its smallest number, and ordinary values
+            ("v", TensorData::new(vec![8], vec![1.0 / 3.0, 65519.0, 65520.0, 1e-8, -2.7, 300.5, 1.00390625, 1.01171875]).unwrap()),
+            ("u", TensorData::new(vec![6], vec![0.0, 2.7, 255.9, 7.5, 100.0, 0.25]).unwrap()),
+            ("m", TensorData::new(vec![3], vec![-1.0, 0.0, 10.0]).unwrap()),
+            ("s", TensorData::new(vec![3], vec![0.5, 1.0, 2.0]).unwrap()),
+        ]),
+        1e-12,
+    ));
+
+    // the derivative through the parameter of a draw: min over μ of Σ (μ + zᵢ − 3)², whose minimum is 3 − mean(z)
+    let drawn = r#"
+definition Drawn : DeepLearningModel, Training
+  min_{μ ∈ ℝ} sum((random(7; distribution = normal(μ, 1), shape = 4) − 3)²)
+model m_drawn ≔ Drawn solved by CandleTraining with EngineOptimizer = Sgd, EngineLearningRate = 0.05, EngineEpochs = 200
+"#;
+    let z = math_engines::probability::random_draws("DkNormal", &[(vec![], vec![0.0]), (vec![], vec![1.0])], &[4], 7.0, 0.0).unwrap().values;
+    let best = 3.0 - z.iter().sum::<f64>() / 4.0;
+    let (ir_d, plan_d) = compile_math(drawn, Some("m_drawn"));
+    let out_d = CandleProvider::default()
+        .compile(&ir_d, &plan_d)
+        .unwrap()
+        .execute(&Inputs::default(), &RunBudget::new(30, 1 << 24))
+        .unwrap();
+    assert!((out_d.tensors["μ"].data[0] - best).abs() < 1e-6, "μ={} ≠ {best}", out_d.tensors["μ"].data[0]);
+
     // Minimize and Maximize execution
     let min_max = r#"
 definition MinQuad : DeepLearningModel, Training
@@ -772,15 +834,28 @@ model m_max ≔ MaxQuad solved by CandleTraining with EngineOptimizer = Sgd, Eng
     let md_raw = std::fs::read_to_string(component_root().join("docs/ProviderCoverage.md")).unwrap();
     let verified_count = validate_coverage_manifest(&json_raw, &md_raw, &executed)
         .expect("coverage manifest must match executed operations");
-    assert_eq!(verified_count, 128);
+    assert_eq!(verified_count, 137);
 
     // Negative check (Reviewer 3.1): claiming verified_cpu for an unimplemented/unexecuted op MUST fail!
+    // a symbol still without an operator, claimed verified under an operation that no test executes
     let mut tampered: serde_json::Value = serde_json::from_str(&json_raw).unwrap();
-    tampered["entries"][0]["enum"] = serde_json::Value::String("TtTensorTopK".into());
-    tampered["entries"][0]["status"] = serde_json::Value::String("verified_cpu".into());
-    tampered["entries"][0]["test"] = serde_json::Value::String("fake_test".into());
+    let blocked = tampered["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|e| e["status"] == "blocked_no_dsl_op")
+        .expect("a symbol still without an operator");
+    tampered["entries"][blocked]["enum"] = serde_json::Value::String("TtNotExecuted".into());
+    tampered["entries"][blocked]["status"] = serde_json::Value::String("verified_cpu".into());
+    tampered["entries"][blocked]["test"] = serde_json::Value::String("fake_test".into());
     let tampered_err = validate_coverage_manifest(&serde_json::to_string(&tampered).unwrap(), &md_raw, &executed);
     assert!(tampered_err.is_err(), "tampered manifest claiming unexecuted op must fail");
+    // and a verified symbol moved to an operation that no test executes
+    let mut moved: serde_json::Value = serde_json::from_str(&json_raw).unwrap();
+    let verified = moved["entries"].as_array().unwrap().iter().position(|e| e["status"] == "verified_cpu").unwrap();
+    moved["entries"][verified]["enum"] = serde_json::Value::String("TtNotExecuted".into());
+    let moved_err = validate_coverage_manifest(&serde_json::to_string(&moved).unwrap(), &md_raw, &executed);
+    assert!(moved_err.is_err(), "a verified symbol under an unexecuted op must fail");
 }
 
 #[test]

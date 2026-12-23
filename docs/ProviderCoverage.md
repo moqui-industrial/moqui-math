@@ -6,26 +6,26 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 ## Summary Metrics
 
 - **Inventoried public mathematical symbols**: `149 / 149 (100.0%)`
-- **IR-representable primitives implemented in `CandleProvider` / `CandleTraining`**: `128 / 128 (100.0%)`
-- **IR-representable primitives verified by executable CPU tests (`verified_cpu`)**: `128 / 128 (100.0%)` (`128 / 149` = `85.9%` of total inventory)
-- **Distinct `MmsmCandle` `TransformationType` operations executed and verified on CPU**: `171 / 171 (100.0%)`
-- **Blocked on missing DSL / seed `TransformationType` (`blocked_no_dsl_op`)**: `14 / 149 (9.4%)` (the operators of the language still to add)
+- **IR-representable primitives implemented in `CandleProvider` / `CandleTraining`**: `137 / 137 (100.0%)`
+- **IR-representable primitives verified by executable CPU tests (`verified_cpu`)**: `137 / 137 (100.0%)` (`137 / 149` = `91.9%` of total inventory)
+- **Distinct `MmsmCandle` `TransformationType` operations executed and verified on CPU**: `176 / 176 (100.0%)`
+- **Blocked on missing DSL / seed `TransformationType` (`blocked_no_dsl_op`)**: `5 / 149 (3.4%)` (the operators of the language still to add)
 - **Fork inference-only kernels without autograd (`excluded_inference_only`)**: `7 / 149 (4.7%)`
-- **Physical GPU verification (`cuda`, `metal`, `vulkan`)**: `0 / 128 (0.0%)` (`blocked_no_hardware` on CPU-only verification host; device selection and explicit `E013` refusal without CPU fallback are verified)
-- **LibTorch parity**: `167 / 167` of `MmsmLibTorch`'s operations are also in `MmsmCandle` (`171` operations in `MmsmCandle`, adding `TtMinimize`, `TtMaximize`, `TtMatrixIdentity`, `TtMatrixLowerTriang`), each against the reference executor in `candle_executes_every_declared_operation_against_oracle`; those Candle has no kernel for are built from its operations, copied by a map of places, or computed in a *host step* (Providers.md, `MmsmCandle`), whose derivatives `candle_host` checks against differences. Deterministic PyTorch training trajectory parity (`< 1e-10`) on `test/fixtures/training`.
+- **Physical GPU verification (`cuda`, `metal`, `vulkan`)**: `0 / 137 (0.0%)` (`blocked_no_hardware` on CPU-only verification host; device selection and explicit `E013` refusal without CPU fallback are verified)
+- **LibTorch parity**: `172 / 172` of `MmsmLibTorch`'s operations are also in `MmsmCandle` (`176` operations in `MmsmCandle`, adding `TtMinimize`, `TtMaximize`, `TtMatrixIdentity`, `TtMatrixLowerTriang`), each against the reference executor in `candle_executes_every_declared_operation_against_oracle`; those Candle has no kernel for are built from its operations, copied by a map of places, or computed in a *host step* (Providers.md, `MmsmCandle`), whose derivatives `candle_host` checks against differences. Deterministic PyTorch training trajectory parity (`< 1e-10`) on `test/fixtures/training`.
 
 ## Relevant Mathematical Primitives
 
 | Symbol | Version | Category | `.math` Signature | Enum | Adapter | AD | Test | Status |
 |---|---|---|---|---|---|---|---|---|
-| `candle_core::Tensor::zeros` | `0.11.1` | creation | `zeros(shape; dtype)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
-| `candle_core::Tensor::ones` | `0.11.1` | creation | `ones(shape; dtype)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
-| `candle_core::Tensor::full` | `0.11.1` | creation | `fill(shape, value)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::zeros` | `0.11.1` | creation | `zeros(n₁, …)` | `TtTensorFull` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::ones` | `0.11.1` | creation | `ones(n₁, …)` | `TtTensorFull` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::full` | `0.11.1` | creation | `full(c; shape = (n₁, …))` | `TtTensorFull` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::eye` | `0.11.1` | creation | `eye(n)` | `TtMatrixIdentity` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_core::Tensor::arange` | `0.11.1` | creation | `arange(start, end)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
-| `candle_core::Tensor::arange_step` | `0.11.1` | creation | `arange(start, end; step)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
-| `candle_core::Tensor::rand` | `0.11.1` | creation | `rand_uniform(shape; lo, hi)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
-| `candle_core::Tensor::randn` | `0.11.1` | creation | `rand_normal(shape; mean, std)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::arange` | `0.11.1` | creation | `arange(a, b)` | `TtTensorArange` | composition | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::arange_step` | `0.11.1` | creation | `arange(a, b; step = h)` | `TtTensorArange` | composition | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::rand` | `0.11.1` | creation | `random(s; distribution = uniform(0, 1), shape)` | `TtRandom` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::randn` | `0.11.1` | creation | `random(s; distribution = normal(0, 1), shape)` | `TtRandom` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::from_vec` | `0.11.1` | creation | `literal/input tensor` | `N/A` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::reshape` | `0.11.1` | shape | `reshape(x, shape)` | `TtTensorReshape` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::transpose` | `0.11.1` | shape | `transpose(x; dim0, dim1)` | `TtTensorPermute` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
@@ -47,14 +47,14 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 | `candle_core::Tensor::roll` | `0.11.1` | shape | `roll(x; shifts, dims)` | `TtTensorRoll` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::tril2` | `0.11.1` | shape | `tril(x; k)` | `TtMatrixLowerTriang` | composition | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::triu2` | `0.11.1` | shape | `triu(x; k)` | `TtMatrixUpperTriang` | composition | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_core::Tensor::to_dtype` | `0.11.1` | dtype | `cast(x; dtype)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::to_dtype` | `0.11.1` | dtype | `to_dtype(x; dtype)` | `TtTensorToDtype` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::index_select` | `0.11.1` | indexing | `index_select(x, idx; dim)` | `TtTensorIndexSelect` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::gather` | `0.11.1` | indexing | `gather(x, idx; dim)` | `TtTensorGather` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::scatter` | `0.11.1` | indexing | `scatter(x, idx, src; dim)` | `TtTensorScatter` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::scatter_add` | `0.11.1` | indexing | `scatter_add(x, idx, src; dim)` | `TtTensorScatterAdd` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::index_add` | `0.11.1` | indexing | `index_add(x, idx, src; dim)` | `TtTensorIndexAdd` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::where_cond` | `0.11.1` | indexing | `where(cond, a, b)` | `TtTensorWhere` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_core::Tensor::meshgrid` | `0.11.1` | creation | `meshgrid(xs)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::meshgrid` | `0.11.1` | creation | `X Y ≔ meshgrid(x, y; indexing)` | `TtTensorMeshgrid` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::unfold` | `0.11.1` | shape | `windows(x; length, step, dim)` | `TtTensorWindows` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::sort::sort_last_dim` | `0.11.1` | indexing | `sort(x; asc)` | `TtTensorSort` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::sort::arg_sort_last_dim` | `0.11.1` | indexing | `argsort(x; dim, descending)` | `TtTensorArgSort` | composition | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |

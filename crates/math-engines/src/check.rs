@@ -161,6 +161,10 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         | "TtTensorArgMin" | "TtTensorAny" | "TtTensorCumSum" | "TtTensorSort" | "TtTensorTopK"
         | "TtTensorLogSoftmax" | "TtTensorLogSumExp" | "TtTensorArgSort" => (&[SINGLE], &[PARAMETER]),
         "TtTensorRoll" | "TtTensorOneHot" | "TtTensorStack" => (&[SINGLE], &[PARAMETER]),
+        "TtTensorFull" => (&[SINGLE], &[PARAMETER]),
+        "TtTensorArange" => (&[PARAMETER], &[]),
+        "TtTensorMeshgrid" => (&[SINGLE, PARAMETER], &[ENUM_VALUE]),
+        "TtTensorToDtype" => (&[SINGLE, ENUM_VALUE], &[]),
         "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" => (&[SINGLE, RIGHT], &[ENUM_VALUE]),
         "TtLossCrossEntropy" => (&[SINGLE, RIGHT], &[WEIGHTS, ENUM_VALUE, PARAMETER]),
         "TtLossNll" => (&[SINGLE, RIGHT], &[WEIGHTS, ENUM_VALUE]),
@@ -403,7 +407,7 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
                 )));
             };
             // `max(a, b, …)`: one TotSingle per argument (Language.md 8.4)
-            let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat" | "TtTensorStack"
+            let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat" | "TtTensorStack" | "TtTensorMeshgrid"
                 | "TtAnova" | "TtLevene" | "TtKruskalWallis" | "TtTukey" | "TtTukeyInterval")
                 // one index for each axis, `A[i, j]`
                 || *slot == INDEX && matches!(ty, "TtTensorIndexPut" | "TtTensorElement")

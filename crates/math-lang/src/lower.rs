@@ -2155,6 +2155,9 @@ impl<'a> Lowerer<'a> {
             DefineLhs::Multi(names) if matches!(expr, ExprAst::Call { callee, .. } if callee == "split") => {
                 self.define_split(names, expr, purpose)
             }
+            DefineLhs::Multi(names) if matches!(expr, ExprAst::Call { callee, .. } if callee == "meshgrid") => {
+                self.define_meshgrid(names, expr, purpose)
+            }
             DefineLhs::Multi(names) if self.tested(expr) => self.define_test(names, expr, purpose),
             DefineLhs::Multi(names) => self.define_decomposition(names, expr),
             DefineLhs::Tucker { core, factors } => self.define_tucker(core, factors, expr),
@@ -4243,6 +4246,10 @@ impl<'a> Lowerer<'a> {
             ty if is_array_derivative(ty) => return self.array_derivative(e, id, parent),
             "cat" => return self.cat(data_args, role_args, id, parent),
             "stack" => return self.stack(data_args, role_args, id, parent),
+            // arrays of numbers known in the definition, and the grids of vectors (Language.md 8.4, 2-bis d)
+            "zeros" | "ones" | "full" => return self.full(callee, e.span(), data_args, role_args, id, parent),
+            "arange" => return self.arange(data_args, role_args, id, parent),
+            "meshgrid" => return self.meshgrid(data_args, role_args, id, parent),
             // `split` gives several results: only `a b ≔ split(…)` (Language.md 8.4, 2-bis d)
             "split" => {
                 self.error(
@@ -4633,6 +4640,11 @@ impl<'a> Lowerer<'a> {
         );
         if ttype == "TtTensorTopK" {
             self.top_k_fits(callee, &input_shape, axis_args);
+        }
+        // `to_dtype` names its type (Language.md 8.4, 2-bis d)
+        if ttype == "TtTensorToDtype" && !args.iter().any(|(r, _)| *r == "TotEnumValue") {
+            self.error(codes::SECOND_DATA_ARGUMENT, text!("`to_dtype` needs `dtype`, as `to_dtype(x; dtype = \"F32\")`"));
+            return (Val::lit(0.0), None);
         }
         // the slopes of PReLU: one for every element, or one for each channel (Language.md 8.4)
         if ttype == "TtTensorPRelu" {
@@ -5322,6 +5334,241 @@ impl<'a> Lowerer<'a> {
         let (mut v, idx) = self.op(id, parent, "TtTensorStack", args);
         v.shape = out;
         (v, idx)
+    }
+
+    /// A number known in the definition: a literal, arithmetic of literals, or a declared scalar with a value.
+    fn known_number(&self, e: &ExprAst) -> Option<f64> {
+        match e {
+            ExprAst::Ident { name, .. } if !is_pi_constant(name) => self.d().syms.get(&self.subst(name)).and_then(|s| s.value),
+            other => const_num(other),
+        }
+    }
+
+    /// The lengths of `zeros(n₁, …)`, `ones(n₁, …)` and `full(c; shape = (n₁, …))`, and the number it fills with.
+    fn full_parts<'e>(&self, callee: &str, data_args: &'e [CallArg], role_args: &'e [CallArg]) -> Option<(Option<&'e ExprAst>, Vec<Option<i64>>)> {
+        let lengths = |items: Vec<&ExprAst>| items.into_iter().map(|e| self.int_value(e)).collect::<Vec<_>>();
+        if callee == "full" {
+            let [fill] = data_args else { return None };
+            let [shape] = role_args else { return None };
+            if fill.name.is_some() || shape.name.as_deref() != Some("shape") {
+                return None;
+            }
+            let items = match &shape.value {
+                ExprAst::Tuple { items, .. } => items.iter().collect(),
+                other => vec![other],
+            };
+            Some((Some(&fill.value), lengths(items)))
+        } else {
+            if !role_args.is_empty() || data_args.is_empty() || data_args.iter().any(|a| a.name.is_some()) {
+                return None;
+            }
+            Some((None, lengths(data_args.iter().map(|a| &a.value).collect())))
+        }
+    }
+
+    /// `full(c; shape = (n₁, …))`, `zeros(n₁, …)`, `ones(n₁, …)`: an array of one number (Language.md 8.4, 2-bis d).
+    fn full(&mut self, callee: &str, span: Span, data_args: &[CallArg], role_args: &[CallArg], id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let Some((fill, lengths)) = self.full_parts(callee, data_args, role_args) else {
+            let message = match callee {
+                "full" => text!("`full` takes one number and the shape it fills, as `full(c; shape = (2, 3))`"),
+                _ => text!("`${operation}` takes the lengths of its axes, as `${operation}(2, 3)`", operation = callee),
+            };
+            self.error(codes::SECOND_DATA_ARGUMENT, message);
+            return (Val::lit(0.0), None);
+        };
+        let Some(lengths) = lengths.into_iter().map(|n| n.filter(|n| *n >= 1)).collect::<Option<Vec<i64>>>() else {
+            self.error(
+                codes::INVALID_INDEX,
+                text!("`${operation}`: the lengths of its axes are whole numbers from 1, known in the definition", operation = callee),
+            );
+            return (Val::lit(0.0), None);
+        };
+        let number = ExprAst::Number {
+            value: if callee == "ones" { 1.0 } else { 0.0 },
+            unit: None,
+            span,
+        };
+        let fill = fill.unwrap_or(&number);
+        let shape = self.shape_of(fill);
+        if !shape.is_empty() {
+            self.error(
+                codes::SHAPE_MISMATCH,
+                text!(
+                    "`full` fills with one number: its operand has shape (${shape})",
+                    shape = shape.iter().map(Dim::label).collect::<Vec<_>>().join(", ")
+                ),
+            );
+            return (Val::lit(0.0), None);
+        }
+        let mut args: Vec<(&str, Arg<'_>)> = vec![("TotSingle", Arg::Expr(fill))];
+        args.extend(lengths.iter().map(|n| ("TotParameter", Arg::Param("FullShape".into(), *n as f64))));
+        let (mut v, idx) = self.op(id, parent, "TtTensorFull", args);
+        v.shape = lengths.into_iter().map(Dim::N).collect();
+        (v, idx)
+    }
+
+    /// a, b and h of `arange(a, b; step = h)`, numbers known in the definition, and its number of elements.
+    fn arange_parts(&self, data_args: &[CallArg], role_args: &[CallArg]) -> Result<(f64, f64, f64, i64), Text> {
+        let form = || text!("`arange` takes its first number and the bound left out, and `step = h` after `;`, as `arange(0, 10; step = 2)`");
+        let [a, b] = data_args else { return Err(form()) };
+        if a.name.is_some() || b.name.is_some() || role_args.iter().any(|r| r.name.as_deref() != Some("step")) || role_args.len() > 1 {
+            return Err(form());
+        }
+        let step = role_args.first().map(|r| self.known_number(&r.value));
+        let (Some(start), Some(end), Some(step)) = (self.known_number(&a.value), self.known_number(&b.value), step.unwrap_or(Some(1.0))) else {
+            return Err(text!("`arange`: its numbers are known in the definition"));
+        };
+        let count = ((end - start) / step).ceil();
+        if step == 0.0 || !count.is_finite() || count < 1.0 {
+            return Err(text!(
+                "`arange(${start}, ${end}; step = ${step})` has no number before its bound: the step is not 0 and goes toward the bound",
+                start,
+                end,
+                step
+            ));
+        }
+        Ok((start, end, step, count as i64))
+    }
+
+    /// `arange(a, b; step = h)`: a, a + h, … before b (Language.md 8.4, 2-bis d).
+    fn arange(&mut self, data_args: &[CallArg], role_args: &[CallArg], id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let (start, end, step, count) = match self.arange_parts(data_args, role_args) {
+            Ok(parts) => parts,
+            Err(message) => {
+                self.error(codes::INVALID_INDEX, message);
+                return (Val::lit(0.0), None);
+            }
+        };
+        let args: Vec<(&str, Arg<'_>)> = vec![
+            ("TotParameter", Arg::Param("ArangeStart".into(), start)),
+            ("TotParameter", Arg::Param("ArangeEnd".into(), end)),
+            ("TotParameter", Arg::Param("ArangeStep".into(), step)),
+        ];
+        let (mut v, idx) = self.op(id, parent, "TtTensorArange", args);
+        v.shape = vec![Dim::N(count)];
+        (v, idx)
+    }
+
+    /// The shape of the grids of `meshgrid(x₁, …; indexing = "ij")`, and the enumeration of its indexing.
+    fn grid_shape(&self, data_args: &[CallArg], role_args: &[CallArg]) -> (Vec<Dim>, &'static str) {
+        let indexing = role_args
+            .iter()
+            .find(|a| a.name.as_deref() == Some("indexing"))
+            .and_then(|a| match &a.value {
+                ExprAst::StringLit { value, .. } if value == "xy" => Some("MgiXy"),
+                _ => None,
+            })
+            .unwrap_or("MgiIj");
+        let mut out: Vec<Dim> = data_args.iter().map(|a| self.shape_of(&a.value).first().cloned().unwrap_or(Dim::N(1))).collect();
+        if indexing == "MgiXy" && out.len() >= 2 {
+            out.swap(0, 1);
+        }
+        (out, indexing)
+    }
+
+    /// One grid of `X₁ X₂ … ≔ meshgrid(x₁, x₂, …)`, the one of `MESHGRID_OUTPUT` (Language.md 8.4, 2-bis d).
+    fn meshgrid(&mut self, data_args: &[CallArg], role_args: &[CallArg], id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let output = role_args.iter().find(|a| a.name.as_deref() == Some(MESHGRID_OUTPUT)).and_then(|a| const_num(&a.value));
+        let Some(output) = output else {
+            self.error(
+                codes::SECOND_DATA_ARGUMENT,
+                text!("`meshgrid` gives one grid for each vector: write it as `X Y ≔ meshgrid(x, y)`"),
+            );
+            return (Val::lit(0.0), None);
+        };
+        for a in role_args.iter().filter(|a| !matches!(a.name.as_deref(), Some(MESHGRID_OUTPUT))) {
+            let known = a.name.as_deref() == Some("indexing") && matches!(&a.value, ExprAst::StringLit { value, .. } if value == "ij" || value == "xy");
+            if !known {
+                self.span = a.span;
+                self.error(codes::UNKNOWN_ROLE, text!("`meshgrid` takes only `indexing = \"ij\"` or `indexing = \"xy\"`"));
+                return (Val::lit(0.0), None);
+            }
+        }
+        for (k, a) in data_args.iter().enumerate() {
+            let shape = self.shape_of(&a.value);
+            if a.name.is_some() || shape.len() != 1 {
+                self.error(
+                    codes::SHAPE_MISMATCH,
+                    text!(
+                        "`meshgrid` takes vectors: operand ${operand} has shape (${shape})",
+                        operand = k + 1,
+                        shape = shape.iter().map(Dim::label).collect::<Vec<_>>().join(", ")
+                    ),
+                );
+                return (Val::lit(0.0), None);
+            }
+        }
+        let (shape, indexing) = self.grid_shape(data_args, role_args);
+        let mut args: Vec<(&str, Arg<'_>)> = data_args.iter().map(|a| ("TotSingle", Arg::Expr(&a.value))).collect();
+        args.push(("TotParameter", Arg::Param("MeshgridOutput".into(), output)));
+        args.push((
+            "TotEnumValue",
+            Arg::Fixed(Val {
+                opd: Opd::Enum(indexing.into()),
+                shape: Vec::new(),
+                axes: Vec::new(),
+            }),
+        ));
+        let (mut v, idx) = self.op(id, parent, "TtTensorMeshgrid", args);
+        v.shape = shape;
+        (v, idx)
+    }
+
+    /// `X₁ X₂ … ≔ meshgrid(x₁, x₂, …)`: each name the grid of its place (Language.md 8.4, 2-bis d).
+    fn define_meshgrid(&mut self, names: &[String], expr: &ExprAst, purpose: &str) {
+        let ExprAst::Call {
+            callee,
+            subscript,
+            data_args,
+            role_args,
+            span,
+        } = expr
+        else {
+            return;
+        };
+        if names.len() != data_args.len() {
+            self.error(
+                codes::INVALID_INDEX,
+                text!(
+                    "`meshgrid` of ${vectors} vectors has as many names on its left, not ${names}",
+                    vectors = data_args.len(),
+                    names = names.len()
+                ),
+            );
+            return;
+        }
+        // the vectors are checked once, not once for each name
+        for (k, a) in data_args.iter().enumerate() {
+            let shape = self.shape_of(&a.value);
+            if a.name.is_some() || shape.len() != 1 {
+                self.error(
+                    codes::SHAPE_MISMATCH,
+                    text!(
+                        "`meshgrid` takes vectors: operand ${operand} has shape (${shape})",
+                        operand = k + 1,
+                        shape = shape.iter().map(Dim::label).collect::<Vec<_>>().join(", ")
+                    ),
+                );
+                return;
+            }
+        }
+        for (k, name) in names.iter().enumerate() {
+            let mut roles = role_args.clone();
+            roles.push(CallArg {
+                name: Some(MESHGRID_OUTPUT.into()),
+                value: ExprAst::Number { value: k as f64, unit: None, span: *span },
+                span: *span,
+            });
+            let grid = ExprAst::Call {
+                callee: callee.clone(),
+                subscript: subscript.clone(),
+                data_args: data_args.clone(),
+                role_args: roles,
+                span: *span,
+            };
+            let name = self.subst(name);
+            self.define_single(&name, &grid, None, purpose);
+        }
     }
 
     /// `a b … ≔ split(x; sizes = (n₁, …), dim = k)`: each name the slice of its piece (Language.md 8.4, 2-bis d).
@@ -7015,6 +7262,18 @@ impl<'a> Lowerer<'a> {
                 let axis_args = (given("dim"), given("keepdim").is_some_and(|x| x != 0.0), given("k"));
                 if callee == IDENTITY {
                     return data_args.first().map_or_else(Vec::new, |a| self.shape_of(&a.value));
+                }
+                // 2-bis d: arrays of numbers known in the definition, and grids
+                match callee.as_str() {
+                    "zeros" | "ones" | "full" => {
+                        return self
+                            .full_parts(callee, data_args, role_args)
+                            .map(|(_, lengths)| lengths.into_iter().map(|n| Dim::N(n.unwrap_or(-1))).collect())
+                            .unwrap_or_default();
+                    }
+                    "arange" => return vec![Dim::N(self.arange_parts(data_args, role_args).map_or(-1, |p| p.3))],
+                    "meshgrid" => return self.grid_shape(data_args, role_args).0,
+                    _ => {}
                 }
                 if matches!(callee.as_str(), "max" | "min") && role_args.is_empty() || callee == "div" {
                     return Vec::new();
@@ -9781,6 +10040,9 @@ fn sample_rule(
 const SAMPLE_MODES: &[(&str, &str)] =
     &[("linear", "AfiLinearPath"), ("cubic_spline", "AfiInterpCubicSplinesPath"), ("catmull_rom", "AfiCatmullRomSpline")];
 
+/// The grid that a result of `meshgrid` is: a role the text cannot write, added for each name on the left.
+const MESHGRID_OUTPUT: &str = "meshgrid output";
+
 /// The names a setting takes as a string, each the enumeration it is held as (Language.md 8.4, 2-bis d and e).
 pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     (
@@ -9801,6 +10063,21 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
         ],
     ),
     ("TtGridSample", "mode", &[("bilinear", "GsmBilinear"), ("nearest", "GsmNearest"), ("bicubic", "GsmBicubic")]),
+    ("TtTensorMeshgrid", "indexing", &[("ij", "MgiIj"), ("xy", "MgiXy")]),
+    (
+        "TtTensorToDtype",
+        "dtype",
+        &[
+            ("F64", "TdtF64"),
+            ("F32", "TdtF32"),
+            ("F16", "TdtF16"),
+            ("BF16", "TdtBF16"),
+            ("I64", "TdtI64"),
+            ("I32", "TdtI32"),
+            ("U32", "TdtU32"),
+            ("U8", "TdtU8"),
+        ],
+    ),
     ("TtGridSample", "padding_mode", &[("zeros", "GpmZeros"), ("border", "GpmBorder"), ("reflection", "GpmReflection")]),
     ("TtSampledValue", "mode", SAMPLE_MODES),
     ("TtSampledIntegral", "mode", SAMPLE_MODES),

@@ -1750,6 +1750,33 @@ fn pick<T: Elem>(l: &[T], max: bool) -> Result<T, Text> {
 }
 
 /// λ and α of SELU (Klambauer et al. 2017, as torch.nn.SELU).
+/// A value of `to_dtype` (Language.md 8.4, 2-bis d): rounded in a floating type, whose derivative is that of the
+/// identity, or a whole number, whose derivative is 0.
+pub enum DtypeValue {
+    Floating(f64),
+    Whole(f64),
+}
+
+/// `x` rounded to a value of the element type `dtype` (a `TensorDtype` enumeration): `F16` and `BF16` from the value
+/// rounded to `F32`, as torch; an integer type toward zero, `None` when `x` is not a number or is outside the type.
+pub fn to_dtype(x: f64, dtype: &str) -> Option<DtypeValue> {
+    let whole = |low: f64, high: f64| {
+        let t = x.trunc();
+        (t >= low && t <= high).then_some(DtypeValue::Whole(t + 0.0))
+    };
+    match dtype {
+        "TdtF64" => Some(DtypeValue::Floating(x)),
+        "TdtF32" => Some(DtypeValue::Floating(x as f32 as f64)),
+        "TdtF16" => Some(DtypeValue::Floating(half::f16::from_f32(x as f32).to_f64())),
+        "TdtBF16" => Some(DtypeValue::Floating(half::bf16::from_f32(x as f32).to_f64())),
+        "TdtI64" => whole(-(2f64.powi(63)), 2f64.powi(63) - 1024.0),
+        "TdtI32" => whole(-(2f64.powi(31)), 2f64.powi(31) - 1.0),
+        "TdtU32" => whole(0.0, 2f64.powi(32) - 1.0),
+        "TdtU8" => whole(0.0, 255.0),
+        _ => None,
+    }
+}
+
 const SELU_SCALE: f64 = 1.0507009873554804934193349852946;
 const SELU_ALPHA: f64 = 1.6732632423543772848170429916717;
 
@@ -2116,6 +2143,10 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorOneHot",
     "TtLossNll",
     "TtLossHuber",
+    "TtTensorFull",
+    "TtTensorArange",
+    "TtTensorMeshgrid",
+    "TtTensorToDtype",
 ];
 
 /// The samples beyond the order in the window of `differentiate` (Language.md 8.4): of second order, at the ends too.
@@ -3593,6 +3624,74 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let mut to = first.shape.clone();
                 to.insert(axis, parts.len());
                 Ok(Tens { shape: to, data })
+            }
+            "TtTensorFull" => {
+                let c = self.operand(&need(single, "TotSingle")?)?;
+                let [c] = c.data.as_slice() else {
+                    return Err(shape(text!("full fills with one number, not ${count}", count = c.data.len())));
+                };
+                let to: Vec<usize> = self.params(&ops, "FullShape")?.iter().map(|n| n.max(0.0) as usize).collect();
+                let count = to.iter().product();
+                Ok(Tens { shape: to, data: vec![c.clone(); count] })
+            }
+            "TtTensorArange" => {
+                let start = self.setting(&ops, "ArangeStart", &ttype, id)?;
+                let end = self.setting(&ops, "ArangeEnd", &ttype, id)?;
+                let step = self.setting(&ops, "ArangeStep", &ttype, id)?;
+                let count = ((end - start) / step).ceil();
+                if step == 0.0 || !count.is_finite() || count < 1.0 {
+                    return Err(shape(text!("arange from ${start} to ${end} with step ${step} has no number", start, end, step)));
+                }
+                let data = (0..count as usize).map(|k| T::constant(start + k as f64 * step)).collect();
+                Ok(Tens { shape: vec![count as usize], data })
+            }
+            "TtTensorMeshgrid" => {
+                let mut vectors = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotSingle") {
+                    vectors.push(self.operand(o)?);
+                }
+                let output = self.setting(&ops, "MeshgridOutput", &ttype, id)? as usize;
+                let xy = ops.iter().any(|o| matches!(&o.operand, Operand::Enum(e) if e == "MgiXy"));
+                let Some(x) = vectors.get(output) else {
+                    return Err(shape(text!("meshgrid of ${count} vectors has no grid ${output}", count = vectors.len(), output = output + 1)));
+                };
+                if let Some(v) = vectors.iter().find(|v| v.shape.len() != 1) {
+                    return Err(shape(text!("meshgrid takes vectors, not shape ${shape}", shape = format!("{:?}", v.shape))));
+                }
+                // the axis each vector stands along: its own, the first two swapped by "xy"
+                let along = |k: usize| match (xy && vectors.len() >= 2, k) {
+                    (true, 0) => 1,
+                    (true, 1) => 0,
+                    _ => k,
+                };
+                let mut to = vec![0; vectors.len()];
+                for (k, v) in vectors.iter().enumerate() {
+                    to[along(k)] = v.data.len();
+                }
+                let axis = along(output);
+                let inner: usize = to[axis + 1..].iter().product();
+                let count: usize = to.iter().product();
+                let data = (0..count).map(|n| x.data[(n / inner.max(1)) % to[axis].max(1)].clone()).collect();
+                Ok(Tens { shape: to, data })
+            }
+            "TtTensorToDtype" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let typed = ops.iter().find(|o| matches!(&o.operand, Operand::Enum(e) if e.starts_with("Tdt"))).cloned();
+                let Operand::Enum(dtype) = need(typed, "TotEnumValue")?.operand else { unreachable!() };
+                let data = a
+                    .data
+                    .iter()
+                    .map(|v| {
+                        let p = v.primal().unwrap_or(f64::NAN);
+                        match to_dtype(p, &dtype) {
+                            Some(DtypeValue::Floating(r)) => v.add(&T::constant(r - p)),
+                            Some(DtypeValue::Whole(r)) => Ok(T::constant(r)),
+                            None => Err(text!("${value} is not a value of ${dtype}", value = p, dtype = dtype.trim_start_matches("Tdt"))),
+                        }
+                    })
+                    .collect::<Result<Vec<T>, Text>>()
+                    .map_err(|e| MathError::coded("E014", e, id))?;
+                Ok(Tens { shape: a.shape.clone(), data })
             }
             "TtTensorRoll" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;

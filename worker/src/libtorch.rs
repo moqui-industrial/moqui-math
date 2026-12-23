@@ -129,6 +129,11 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorOneHot",
     "TtLossNll",
     "TtLossHuber",
+    "TtTensorFull",
+    "TtTensorArange",
+    "TtTensorMeshgrid",
+    "TtTensorToDtype",
+    "TtRandom",
     "TtTensorLogSoftmax",
     // the losses and dropout (Language.md 8.4)
     "TtLossMse",
@@ -298,6 +303,7 @@ pub fn run(
         let value = ev.symbol(&name)?;
         out.tensors.insert(name, value);
     }
+    out.messages.extend(view.draws_note());
     Ok(out)
 }
 
@@ -733,6 +739,152 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 a.f_roll(&shifts[..], &dims[..]).map_err(lt)
             }
             // the classes from 1, in 𝔹 from 0, held from 0 as torch
+            "TtTensorFull" => {
+                let c = self.operand(&need(single, "TotSingle")?)?;
+                let to = self.params(&ops, "FullShape")?;
+                if c.numel() != 1 {
+                    return Err(MathError::coded("E014", text!("Transformation ${id}: full fills with one number, not ${count}", id, count = c.numel()), id));
+                }
+                if c.requires_grad() {
+                    c.f_reshape([0i64; 0].as_slice()).and_then(|t| t.f_expand(to.as_slice(), false)).and_then(|t| t.f_contiguous()).map_err(lt)
+                } else {
+                    let v = from_torch(&c).map_err(lt)?.data[0];
+                    Tensor::f_full(to.as_slice(), v, (self.kind, tch::Device::Cpu)).map_err(lt)
+                }
+            }
+            "TtTensorArange" => {
+                let start = self.setting(&ops, id, &op, "ArangeStart")?;
+                let end = self.setting(&ops, id, &op, "ArangeEnd")?;
+                let step = self.setting(&ops, id, &op, "ArangeStep")?;
+                let count = ((end - start) / step).ceil();
+                if step == 0.0 || !count.is_finite() || count < 1.0 {
+                    return Err(MathError::coded(
+                        "E014",
+                        text!("Transformation ${id}: arange from ${start} to ${end} with step ${step} has no number", id, start, end, step),
+                        id,
+                    ));
+                }
+                Tensor::f_arange_start_step(start, end, step, (tch::Kind::Double, tch::Device::Cpu))
+                    .and_then(|t| t.f_to_kind(self.kind))
+                    .map_err(lt)
+            }
+            "TtTensorMeshgrid" => {
+                let mut vectors = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotSingle") {
+                    vectors.push(self.operand(o)?);
+                }
+                let output = self.setting(&ops, id, &op, "MeshgridOutput")? as usize;
+                let xy = ops.iter().any(|o| matches!(&o.operand, Operand::Enum(e) if e == "MgiXy"));
+                if let Some(v) = vectors.iter().find(|v| v.dim() != 1) {
+                    return Err(MathError::coded("E014", text!("Transformation ${id}: meshgrid takes vectors, not shape ${shape}", id, shape = format!("{:?}", v.size())), id));
+                }
+                if output >= vectors.len() {
+                    return Err(MathError::coded(
+                        "E014",
+                        text!("Transformation ${id}: meshgrid of ${count} vectors has no grid ${output}", id, count = vectors.len(), output = output + 1),
+                        id,
+                    ));
+                }
+                let mut grids = Tensor::f_meshgrid_indexing(&vectors, if xy { "xy" } else { "ij" }).map_err(lt)?;
+                grids.swap_remove(output).f_contiguous().map_err(lt)
+            }
+            "TtTensorToDtype" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let dtype = ops
+                    .iter()
+                    .find_map(|o| match &o.operand {
+                        Operand::Enum(e) if o.role == "TotEnumValue" && e.starts_with("Tdt") => Some(e.clone()),
+                        _ => None,
+                    })
+                    .ok_or_else(|| MathError::coded("E010", text!("Transformation ${id}: to_dtype without its type", id), id))?;
+                // F16 and BF16 from the value already rounded to F32, as torch converts a float64
+                let floating = |k: tch::Kind| {
+                    x.f_to_kind(tch::Kind::Float)
+                        .and_then(|t| if k == tch::Kind::Float { Ok(t) } else { t.f_to_kind(k) })
+                        .and_then(|t| t.f_to_kind(self.kind))
+                        .map_err(lt)
+                };
+                let whole = |k: tch::Kind| {
+                    let host = from_torch(&x).map_err(lt)?;
+                    if let Some(bad) = host.data.iter().find(|v| math_engines::eval::to_dtype(**v, &dtype).is_none()) {
+                        return Err(MathError::coded(
+                            "E014",
+                            text!("Transformation ${id}: ${value} is not a value of ${dtype}", id, value = bad.to_string(), dtype = dtype.trim_start_matches("Tdt")),
+                            id,
+                        ));
+                    }
+                    // toward zero, a value of the type: its derivative is 0
+                    x.f_detach().and_then(|t| t.f_to_kind(k)).and_then(|t| t.f_to_kind(self.kind)).map_err(lt)
+                };
+                match dtype.as_str() {
+                    "TdtF64" => Ok(x),
+                    "TdtF32" => floating(tch::Kind::Float),
+                    "TdtF16" => floating(tch::Kind::Half),
+                    "TdtBF16" => floating(tch::Kind::BFloat16),
+                    // U32 is held as Int64: its values, checked above, are the same
+                    "TdtI64" | "TdtU32" => whole(tch::Kind::Int64),
+                    "TdtI32" => whole(tch::Kind::Int),
+                    "TdtU8" => whole(tch::Kind::Uint8),
+                    other => Err(MathError::coded("E014", text!("Transformation ${id}: ${dtype} is not an element type", id, dtype = other), id)),
+                }
+            }
+            "TtRandom" => {
+                let scalar = |t: &Tensor| -> Result<f64, MathError> {
+                    let host = from_torch(t).map_err(lt)?;
+                    Ok(match host.data.as_slice() {
+                        [v] => *v,
+                        _ => f64::NAN,
+                    })
+                };
+                let seed = scalar(&self.operand(&need(single, "TotSingle")?)?)?;
+                let stream = match ops.iter().find(|o| o.role == "TotStream") {
+                    Some(o) => scalar(&self.operand(o)?)?,
+                    None => 0.0,
+                };
+                let kind = ops
+                    .iter()
+                    .find_map(|o| match &o.operand {
+                        Operand::Enum(k) if o.role == "TotEnumValue" => Some(k.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_default();
+                let mut parameters = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotDistributionParameter") {
+                    parameters.push(self.operand(o)?);
+                }
+                let host = parameters
+                    .iter()
+                    .map(|p| from_torch(p).map(|h| (h.shape, h.data)).map_err(lt))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let shape: Vec<usize> = self.params(&ops, "RandomShape")?.iter().map(|n| (*n).max(0) as usize).collect();
+                let refused = |m: Text| MathError::coded("E014", m, id);
+                let drawn = math_engines::probability::random_draws(&kind, &host, &shape, seed, stream).map_err(refused)?;
+                if let Some(other) = self.view.draws_from(seed as u64, stream as u64, id) {
+                    return Err(refused(text!(
+                        "the seed ${seed} with the stream ${stream} is also that of ${other}: the two would draw the same numbers, give each its `stream`",
+                        seed = seed as u64,
+                        stream = stream as u64,
+                        other
+                    )));
+                }
+                let to: Vec<i64> = drawn.shape.iter().map(|n| *n as i64).collect();
+                let shaped = |data: &[f64]| Tensor::f_from_slice(data).and_then(|t| t.f_reshape(to.as_slice())).and_then(|t| t.f_to_kind(self.kind));
+                let mut out = shaped(&drawn.values).map_err(lt)?;
+                // the draws stay the same; a parameter that is computed gives them its derivative: p − p detached is 0
+                for (p, partial) in parameters.iter().zip(drawn.partials) {
+                    if !p.requires_grad() {
+                        continue;
+                    }
+                    let partial = partial.map_err(refused)?;
+                    out = p
+                        .f_expand(to.as_slice(), false)
+                        .and_then(|e| e.f_detach().and_then(|d| e.f_sub(&d)))
+                        .and_then(|delta| shaped(&partial).and_then(|slope| delta.f_mul(&slope)))
+                        .and_then(|term| out.f_add(&term))
+                        .map_err(lt)?;
+                }
+                Ok(out)
+            }
             "TtTensorOneHot" => {
                 let y_ref = need(single, "TotSingle")?;
                 let first = if self.view.is_boolean(&y_ref.operand) { 0.0 } else { 1.0 };
@@ -2710,6 +2862,31 @@ model functions ≔ FunctionOps solved by Direct
 model named ≔ NamedOps solved by Direct
 ";
 
+    const ARRAY_OPS: &str = "definition Arrays \"Arrays of known numbers, grids, element types and draws\" : DeepLearningModel, Inference
+
+  let x ∈ ℝ^{3},  y ∈ ℝ^{2},  z ∈ ℝ^{4},  c ∈ ℝ,  v ∈ ℝ^{8},  u ∈ ℝ^{6},  m ∈ ℝ^{3},  s ∈ ℝ^{3}
+
+  a₁ ≔ zeros(2, 3)
+  a₂ ≔ ones(4)
+  a₃ ≔ full(c; shape = (2, 2))
+  a₄ ≔ arange(0, 1; step = 0.1)
+  a₅ ≔ arange(5, −2; step = −1.5)
+  g₁ g₂ ≔ meshgrid(x, y)
+  h₁ h₂ h₃ ≔ meshgrid(x, y, z; indexing = \"xy\")
+  d₁ ≔ to_dtype(v; dtype = \"F32\")
+  d₂ ≔ to_dtype(v; dtype = \"F16\")
+  d₃ ≔ to_dtype(v; dtype = \"BF16\")
+  d₄ ≔ to_dtype(u; dtype = \"I64\")
+  d₅ ≔ to_dtype(u; dtype = \"I32\")
+  d₆ ≔ to_dtype(u; dtype = \"U32\")
+  d₇ ≔ to_dtype(u; dtype = \"U8\")
+  r₁ ≔ random(11; distribution = normal(0, 1), shape = (2, 3))
+  r₂ ≔ random(12; distribution = normal(m, s))
+  r₃ ≔ random(13; distribution = uniform_integer(1, 6), shape = 7, stream = 2)
+
+model arrays ≔ Arrays solved by Direct
+";
+
     #[test]
     fn every_operation_matches_the_reference() {
         let mut seen = parity(
@@ -2893,6 +3070,19 @@ model named ≔ NamedOps solved by Direct
                 ("t", fixed(vec![9], &[-800.0, -50.0, -3.0, -0.5, 0.0, 0.75, 3.0, 50.0, 800.0])),
                 ("k", fixed(vec![4], &[0.0, 1.0, 1.0, 0.0])),
                 ("c", fixed(vec![], &[0.25])),
+            ]),
+        ));
+        seen.extend(parity(
+            ARRAY_OPS,
+            &inputs(vec![
+                ("x", values(&[3], 70, false)),
+                ("y", values(&[2], 71, false)),
+                ("z", values(&[4], 72, false)),
+                ("c", fixed(vec![], &[-0.75])),
+                ("v", fixed(vec![8], &[1.0 / 3.0, 65519.0, 65520.0, 1e-8, -2.7, 300.5, 1.00390625, 1.01171875])),
+                ("u", fixed(vec![6], &[0.0, 2.7, 255.9, 7.5, 100.0, 0.25])),
+                ("m", fixed(vec![3], &[-1.0, 0.0, 10.0])),
+                ("s", fixed(vec![3], &[0.5, 1.0, 2.0])),
             ]),
         ));
         let all: BTreeSet<String> = OPERATIONS.iter().map(|s| s.to_string()).collect();

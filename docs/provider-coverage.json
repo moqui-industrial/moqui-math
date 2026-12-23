@@ -9,11 +9,11 @@
       "symbol": "candle_core::Tensor::zeros",
       "category": "creation",
       "semantics": "Zero-filled tensor of shape and dtype",
-      "math_signature": "zeros(shape; dtype)",
-      "enum": "N/A",
+      "math_signature": "zeros(n\u2081, \u2026)",
+      "enum": "TtTensorFull",
       "roles_params": "shape, dtype",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "direct",
+      "adapter": "direct",
       "shapes": "any",
       "dtypes": "f32,f64,i64,u8,bf16,f16",
       "devices": [
@@ -23,12 +23,12 @@
         "vulkan"
       ],
       "autograd": "no",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No zero-constructor TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -38,11 +38,11 @@
       "symbol": "candle_core::Tensor::ones",
       "category": "creation",
       "semantics": "One-filled tensor of shape and dtype",
-      "math_signature": "ones(shape; dtype)",
-      "enum": "N/A",
+      "math_signature": "ones(n\u2081, \u2026)",
+      "enum": "TtTensorFull",
       "roles_params": "shape, dtype",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "direct",
+      "adapter": "direct",
       "shapes": "any",
       "dtypes": "f32,f64,i64,u8,bf16,f16",
       "devices": [
@@ -52,12 +52,12 @@
         "vulkan"
       ],
       "autograd": "no",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No ones-constructor TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -67,11 +67,11 @@
       "symbol": "candle_core::Tensor::full",
       "category": "creation",
       "semantics": "Constant-filled tensor",
-      "math_signature": "fill(shape, value)",
-      "enum": "N/A",
+      "math_signature": "full(c; shape = (n\u2081, \u2026))",
+      "enum": "TtTensorFull",
       "roles_params": "shape, value",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "direct",
+      "adapter": "direct",
       "shapes": "any",
       "dtypes": "f32,f64,i64,u8",
       "devices": [
@@ -80,13 +80,13 @@
         "metal",
         "vulkan"
       ],
-      "autograd": "no",
-      "status": "blocked_no_dsl_op",
+      "autograd": "yes",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No constant-fill constructor TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -125,11 +125,11 @@
       "symbol": "candle_core::Tensor::arange",
       "category": "creation",
       "semantics": "1D range [start, end)",
-      "math_signature": "arange(start, end)",
-      "enum": "N/A",
+      "math_signature": "arange(a, b)",
+      "enum": "TtTensorArange",
       "roles_params": "start, end",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": "1D",
       "dtypes": "f32,f64,i64,u32",
       "devices": [
@@ -139,12 +139,12 @@
         "vulkan"
       ],
       "autograd": "no",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No arange constructor TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -154,11 +154,11 @@
       "symbol": "candle_core::Tensor::arange_step",
       "category": "creation",
       "semantics": "1D range [start, end) with step",
-      "math_signature": "arange(start, end; step)",
-      "enum": "N/A",
+      "math_signature": "arange(a, b; step = h)",
+      "enum": "TtTensorArange",
       "roles_params": "start, end, step",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": "1D",
       "dtypes": "f32,f64,i64",
       "devices": [
@@ -168,12 +168,12 @@
         "vulkan"
       ],
       "autograd": "no",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No stepped arange constructor TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -183,11 +183,11 @@
       "symbol": "candle_core::Tensor::rand",
       "category": "creation",
       "semantics": "Uniform random U(lo, hi)",
-      "math_signature": "rand_uniform(shape; lo, hi)",
-      "enum": "N/A",
+      "math_signature": "random(s; distribution = uniform(0, 1), shape)",
+      "enum": "TtRandom",
       "roles_params": "shape, lo, hi",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": "any",
       "dtypes": "f32,f64",
       "devices": [
@@ -196,13 +196,13 @@
         "metal",
         "vulkan"
       ],
-      "autograd": "no",
-      "status": "blocked_no_dsl_op",
+      "autograd": "yes",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "moqui-math random draws use TtRandom distribution operands rather than raw Tensor::rand",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -212,11 +212,11 @@
       "symbol": "candle_core::Tensor::randn",
       "category": "creation",
       "semantics": "Normal random N(mean, std)",
-      "math_signature": "rand_normal(shape; mean, std)",
-      "enum": "N/A",
+      "math_signature": "random(s; distribution = normal(0, 1), shape)",
+      "enum": "TtRandom",
       "roles_params": "shape, mean, std",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": "any",
       "dtypes": "f32,f64",
       "devices": [
@@ -225,13 +225,13 @@
         "metal",
         "vulkan"
       ],
-      "autograd": "no",
-      "status": "blocked_no_dsl_op",
+      "autograd": "yes",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "moqui-math random draws use TtRandom distribution operands rather than raw Tensor::randn",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -850,11 +850,11 @@
       "symbol": "candle_core::Tensor::to_dtype",
       "category": "dtype",
       "semantics": "Cast tensor to target DType",
-      "math_signature": "cast(x; dtype)",
-      "enum": "N/A",
+      "math_signature": "to_dtype(x; dtype)",
+      "enum": "TtTensorToDtype",
       "roles_params": "x, dtype",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "direct",
+      "adapter": "direct",
       "shapes": "any",
       "dtypes": "all",
       "devices": [
@@ -864,12 +864,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No explicit cast operator in moqui-math DSL/seed (dtype is governed by tensor declaration)",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -1053,11 +1053,11 @@
       "symbol": "candle_core::Tensor::meshgrid",
       "category": "creation",
       "semantics": "Coordinate grids from 1D vectors",
-      "math_signature": "meshgrid(xs)",
-      "enum": "N/A",
+      "math_signature": "X Y \u2254 meshgrid(x, y; indexing)",
+      "enum": "TtTensorMeshgrid",
       "roles_params": "xs",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": "1D->ND",
       "dtypes": "all",
       "devices": [
@@ -1066,13 +1066,13 @@
         "metal",
         "vulkan"
       ],
-      "autograd": "no",
-      "status": "blocked_no_dsl_op",
+      "autograd": "yes",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No TtTensorMeshgrid in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -4358,8 +4358,8 @@
       "reason": "Model-construction helpers; moqui-math builds parameters from IR and MathModelData"
     }
   ],
-  "verified_cpu_count": 128,
-  "planned_count": 21,
+  "verified_cpu_count": 137,
+  "planned_count": 12,
   "summary": {
     "inventoried_total": {
       "numerator": 149,
@@ -4367,24 +4367,24 @@
       "percent": 100.0
     },
     "ir_representable_implemented": {
-      "numerator": 128,
-      "denominator": 128,
+      "numerator": 137,
+      "denominator": 137,
       "percent": 100.0
     },
     "ir_representable_verified_cpu": {
-      "numerator": 128,
-      "denominator": 128,
+      "numerator": 137,
+      "denominator": 137,
       "percent": 100.0
     },
     "all_inventoried_verified_cpu": {
-      "numerator": 128,
+      "numerator": 137,
       "denominator": 149,
-      "percent": 85.9
+      "percent": 91.9
     },
     "blocked_no_dsl_op": {
-      "numerator": 14,
+      "numerator": 5,
       "denominator": 149,
-      "percent": 9.4
+      "percent": 3.4
     },
     "excluded_inference_only": {
       "numerator": 7,
@@ -4392,31 +4392,31 @@
       "percent": 4.7
     },
     "distinct_provider_operations_verified_cpu": {
-      "numerator": 171,
-      "denominator": 171,
+      "numerator": 176,
+      "denominator": 176,
       "percent": 100.0
     },
     "verified_cuda": {
       "numerator": 0,
-      "denominator": 128,
+      "denominator": 137,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "verified_metal": {
       "numerator": 0,
-      "denominator": 128,
+      "denominator": 137,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "verified_vulkan": {
       "numerator": 0,
-      "denominator": 128,
+      "denominator": 137,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "libtorch_parity": {
-      "numerator": 167,
-      "denominator": 167,
+      "numerator": 172,
+      "denominator": 172,
       "percent": 100.0
     }
   }

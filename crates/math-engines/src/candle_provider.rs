@@ -225,6 +225,11 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorOneHot",
     "TtLossNll",
     "TtLossHuber",
+    "TtTensorFull",
+    "TtTensorArange",
+    "TtTensorMeshgrid",
+    "TtTensorToDtype",
+    "TtRandom",
     "TtTensorNonzero",
     "TtTensorReflectionPad",
     "TtTensorCircularPad",
@@ -452,6 +457,7 @@ impl Plan for CandlePlan {
         }
         out.status = Some("Solved".to_string());
         out.messages.push(format!("engine=MmsmCandle backend={}", self.backend.label()));
+        out.messages.extend(view.draws_note());
         Ok(out)
     }
 }
@@ -1519,6 +1525,167 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                     candle_nn::encoding::one_hot(indices, classes as usize, 1f64, 0f64)?.to_dtype(self.dtype)
                 })()
                 .map_err(|e| ce(e, id))
+            }
+            "TtTensorFull" => {
+                let c = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let to: Vec<usize> = self.params_f64(&ops, "FullShape")?.iter().map(|n| n.max(0.0) as usize).collect();
+                if c.elem_count() != 1 {
+                    return Err(MathError::coded("E014", text!("Transformation ${id}: full fills with one number, not ${count}", id, count = c.elem_count()), id));
+                }
+                // a number known in the model is Candle's `full`; one that is computed keeps its derivative
+                (|| -> candle_core::Result<Tensor> {
+                    if c.track_op() {
+                        c.reshape(())?.broadcast_as(to.as_slice())?.contiguous()
+                    } else {
+                        let v = c.flatten_all()?.to_dtype(DType::F64)?.to_vec1::<f64>()?[0];
+                        match v {
+                            0.0 => Tensor::zeros(to.as_slice(), self.dtype, self.device),
+                            1.0 => Tensor::ones(to.as_slice(), self.dtype, self.device),
+                            _ => Tensor::full(v, to.as_slice(), self.device)?.to_dtype(self.dtype),
+                        }
+                    }
+                })()
+                .map_err(|e| ce(e, id))
+            }
+            "TtTensorArange" => {
+                let start = self.setting_f64(&ops, "ArangeStart", id)?;
+                let end = self.setting_f64(&ops, "ArangeEnd", id)?;
+                let step = self.setting_f64(&ops, "ArangeStep", id)?;
+                let count = ((end - start) / step).ceil();
+                if step == 0.0 || !count.is_finite() || count < 1.0 {
+                    return Err(MathError::coded(
+                        "E014",
+                        text!("Transformation ${id}: arange from ${start} to ${end} with step ${step} has no number", id, start, end, step),
+                        id,
+                    ));
+                }
+                // the k-th element is start + k step, as torch computes it: from the whole numbers 0, 1, …
+                (|| -> candle_core::Result<Tensor> {
+                    Tensor::arange(0i64, count as i64, self.device)?.to_dtype(DType::F64)?.affine(step, start)?.to_dtype(self.dtype)
+                })()
+                .map_err(|e| ce(e, id))
+            }
+            "TtTensorMeshgrid" => {
+                let items = ops.iter().filter(|o| o.role == "TotSingle").cloned().collect::<Vec<_>>();
+                let vectors: Vec<Tensor> = items.iter().map(|o| self.operand(o)).collect::<Result<_, _>>()?;
+                let output = self.setting_f64(&ops, "MeshgridOutput", id)? as usize;
+                let xy = ops.iter().any(|o| matches!(&o.operand, Operand::Enum(e) if e == "MgiXy"));
+                if let Some(v) = vectors.iter().find(|v| v.rank() != 1) {
+                    return Err(MathError::coded("E014", text!("Transformation ${id}: meshgrid takes vectors, not shape ${shape}", id, shape = format!("{:?}", v.dims())), id));
+                }
+                if output >= vectors.len() {
+                    return Err(MathError::coded(
+                        "E014",
+                        text!("Transformation ${id}: meshgrid of ${count} vectors has no grid ${output}", id, count = vectors.len(), output = output + 1),
+                        id,
+                    ));
+                }
+                // the grids of "ij"; "xy" swaps their first two axes, as numpy and torch (Candle's reverses them all)
+                (|| -> candle_core::Result<Tensor> {
+                    let grid = match vectors.len() {
+                        1 => vectors[0].clone(),
+                        _ => Tensor::meshgrid(&vectors, false)?.swap_remove(output),
+                    };
+                    if xy && vectors.len() >= 2 { grid.transpose(0, 1)?.contiguous() } else { Ok(grid) }
+                })()
+                .map_err(|e| ce(e, id))
+            }
+            "TtTensorToDtype" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let dtype = ops
+                    .iter()
+                    .find_map(|o| match &o.operand {
+                        Operand::Enum(e) if o.role == "TotEnumValue" && e.starts_with("Tdt") => Some(e.clone()),
+                        _ => None,
+                    })
+                    .ok_or_else(|| MathError::coded("E010", text!("Transformation ${id}: to_dtype without its type", id), id))?;
+                let floating = |t: DType| -> candle_core::Result<Tensor> {
+                    // F16 and BF16 from the value already rounded to F32, as torch
+                    let x32 = x.to_dtype(DType::F64)?.to_dtype(DType::F32)?;
+                    let typed = if t == DType::F32 { x32 } else { x32.to_dtype(t)? };
+                    typed.to_dtype(self.dtype)
+                };
+                let whole = |t: DType| -> Result<Tensor, MathError> {
+                    let host = from_candle(&x, id)?;
+                    if let Some(bad) = host.data.iter().find(|v| crate::eval::to_dtype(**v, &dtype).is_none()) {
+                        return Err(MathError::coded(
+                            "E014",
+                            text!("Transformation ${id}: ${value} is not a value of ${dtype}", id, value = bad.to_string(), dtype = dtype.trim_start_matches("Tdt")),
+                            id,
+                        ));
+                    }
+                    // toward zero, a value of the type: its derivative is 0
+                    x.detach().to_dtype(DType::F64).and_then(|v| v.to_dtype(t)).and_then(|v| v.to_dtype(self.dtype)).map_err(|e| ce(e, id))
+                };
+                match dtype.as_str() {
+                    "TdtF64" => Ok(x),
+                    "TdtF32" => floating(DType::F32).map_err(|e| ce(e, id)),
+                    "TdtF16" => floating(DType::F16).map_err(|e| ce(e, id)),
+                    "TdtBF16" => floating(DType::BF16).map_err(|e| ce(e, id)),
+                    "TdtI64" => whole(DType::I64),
+                    "TdtI32" => whole(DType::I32),
+                    "TdtU32" => whole(DType::U32),
+                    "TdtU8" => whole(DType::U8),
+                    other => Err(MathError::coded("E014", text!("Transformation ${id}: ${dtype} is not an element type", id, dtype = other), id)),
+                }
+            }
+            "TtRandom" => {
+                let scalar = |t: &Tensor| -> Result<f64, MathError> {
+                    let host = from_candle(t, id)?;
+                    Ok(match host.data.as_slice() {
+                        [v] => *v,
+                        _ => f64::NAN,
+                    })
+                };
+                let seed = scalar(&self.operand(&need(single.clone(), "TotSingle")?)?)?;
+                let stream = match ops.iter().find(|o| o.role == "TotStream") {
+                    Some(o) => scalar(&self.operand(o)?)?,
+                    None => 0.0,
+                };
+                let kind = ops
+                    .iter()
+                    .find_map(|o| match &o.operand {
+                        Operand::Enum(k) if o.role == "TotEnumValue" => Some(k.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_default();
+                let mut parameters = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotDistributionParameter") {
+                    parameters.push(self.operand(o)?);
+                }
+                let host = parameters
+                    .iter()
+                    .map(|p| from_candle(p, id).map(|h| (h.shape, h.data)))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let shape: Vec<usize> = self.params_f64(&ops, "RandomShape")?.iter().map(|n| n.max(0.0) as usize).collect();
+                let refused = |m: Text| MathError::coded("E014", m, id);
+                let drawn = crate::probability::random_draws(&kind, &host, &shape, seed, stream).map_err(refused)?;
+                if let Some(other) = self.view.draws_from(seed as u64, stream as u64, id) {
+                    return Err(refused(text!(
+                        "the seed ${seed} with the stream ${stream} is also that of ${other}: the two would draw the same numbers, give each its `stream`",
+                        seed = seed as u64,
+                        stream = stream as u64,
+                        other
+                    )));
+                }
+                let to = drawn.shape.clone();
+                let mut out = Tensor::from_vec(drawn.values, to.as_slice(), self.device)
+                    .and_then(|t| t.to_dtype(self.dtype))
+                    .map_err(|e| ce(e, id))?;
+                // the draws stay the same; a parameter that is computed gives them its derivative: p − p detached is 0
+                for (p, partial) in parameters.iter().zip(drawn.partials) {
+                    if !p.track_op() {
+                        continue;
+                    }
+                    let partial = partial.map_err(refused)?;
+                    out = (|| -> candle_core::Result<Tensor> {
+                        let spread = p.broadcast_as(to.as_slice())?;
+                        let slope = Tensor::from_vec(partial, to.as_slice(), self.device)?.to_dtype(self.dtype)?;
+                        out.add(&spread.sub(&spread.detach())?.mul(&slope)?)
+                    })()
+                    .map_err(|e| ce(e, id))?;
+                }
+                Ok(out)
             }
             "TtTensorSort" => {
                 let a = self.operand(&need(single.clone(), "TotSingle")?)?;
