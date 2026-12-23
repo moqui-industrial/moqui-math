@@ -129,33 +129,31 @@ impl Graphs {
                 )));
             }
             let dims: Vec<i64> = a.shape.iter().map(|d| *d as i64).collect();
-            let whole = |name: &str| -> Result<(), MathError> {
-                if a.data.iter().any(|v| v.fract() != 0.0) {
-                    return Err(shape_err(format!("the integer input {name} takes whole numbers")));
-                }
-                Ok(())
-            };
+            let whole = |name: &str, lo: f64, hi: f64| whole_in(name, &a.data, lo, hi).map_err(shape_err);
             let ort_err = |e: ort::Error| shape_err(e.to_string());
             let value: SessionInputValue<'static> = match ty {
                 TensorElementType::Float32 => {
+                    single_in(name, &a.data).map_err(shape_err)?;
                     Tensor::from_array((dims, a.data.iter().map(|v| *v as f32).collect::<Vec<_>>()))
                         .map_err(ort_err)?
                         .into()
                 }
                 TensorElementType::Float64 => Tensor::from_array((dims, a.data.clone())).map_err(ort_err)?.into(),
                 TensorElementType::Int64 => {
-                    whole(name)?;
+                    // 2^63 is not an i64: the largest f64 below it is the bound
+                    whole(name, I64_LOW, I64_HIGH)?;
                     Tensor::from_array((dims, a.data.iter().map(|v| *v as i64).collect::<Vec<_>>()))
                         .map_err(ort_err)?
                         .into()
                 }
                 TensorElementType::Int32 => {
-                    whole(name)?;
+                    whole(name, f64::from(i32::MIN), f64::from(i32::MAX))?;
                     Tensor::from_array((dims, a.data.iter().map(|v| *v as i32).collect::<Vec<_>>()))
                         .map_err(ort_err)?
                         .into()
                 }
                 TensorElementType::Bool => {
+                    boolean_in(name, &a.data).map_err(shape_err)?;
                     Tensor::from_array((dims, a.data.iter().map(|v| *v != 0.0).collect::<Vec<_>>()))
                         .map_err(ort_err)?
                         .into()
@@ -448,5 +446,59 @@ model two ≔ Two solved by Onnx
             "{section}"
         );
         assert_eq!(operations().len(), math_engines::eval::REFERENCE_OPERATIONS.len() + 1);
+    }
+}
+
+/// The bounds of an i64 input: 2^63 is not an i64, and the largest f64 below it is the top.
+const I64_LOW: f64 = -9_223_372_036_854_775_808.0;
+const I64_HIGH: f64 = 9_223_372_036_854_774_784.0;
+
+/// An integer input takes whole numbers its type holds, from `lo` to `hi`: a value out of range is refused, never
+/// saturated by the cast.
+fn whole_in(name: &str, data: &[f64], lo: f64, hi: f64) -> Result<(), String> {
+    if data.iter().any(|v| v.fract() != 0.0) {
+        return Err(format!("the integer input {name} takes whole numbers"));
+    }
+    match data.iter().find(|v| **v < lo || **v > hi) {
+        Some(v) => Err(format!("the integer input {name} takes values from {lo} to {hi}, not {v}")),
+        None => Ok(()),
+    }
+}
+
+/// A 32-bit float input: a finite value that becomes infinite in 32 bits is refused.
+fn single_in(name: &str, data: &[f64]) -> Result<(), String> {
+    match data.iter().find(|v| v.is_finite() && !(**v as f32).is_finite()) {
+        Some(v) => Err(format!("the input {name} in 32 bits does not hold {v}")),
+        None => Ok(()),
+    }
+}
+
+/// A boolean input takes 0 and 1.
+fn boolean_in(name: &str, data: &[f64]) -> Result<(), String> {
+    match data.iter().find(|v| **v != 0.0 && **v != 1.0) {
+        Some(v) => Err(format!("the boolean input {name} takes 0 and 1, not {v}")),
+        None => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::*;
+
+    #[test]
+    fn inputs_out_of_their_type_are_refused_not_saturated() {
+        let i32s = |v: &[f64]| whole_in("k", v, f64::from(i32::MIN), f64::from(i32::MAX));
+        assert!(i32s(&[-2_147_483_648.0, 0.0, 2_147_483_647.0]).is_ok());
+        assert!(i32s(&[2_147_483_648.0]).unwrap_err().contains("not 2147483648"));
+        assert!(i32s(&[-2_147_483_649.0]).is_err());
+        assert!(i32s(&[1.5]).unwrap_err().contains("whole numbers"));
+        assert!(i32s(&[f64::NAN]).is_err() && i32s(&[f64::INFINITY]).is_err());
+        let i64s = |v: &[f64]| whole_in("k", v, I64_LOW, I64_HIGH);
+        assert!(i64s(&[I64_LOW, I64_HIGH]).is_ok());
+        assert_eq!(I64_HIGH as i64, 9_223_372_036_854_774_784);
+        assert!(i64s(&[9_223_372_036_854_775_808.0]).is_err());
+        assert!(single_in("x", &[3.0e38, -1.0, f64::NAN]).is_ok());
+        assert!(single_in("x", &[3.5e38]).is_err());
+        assert!(boolean_in("b", &[0.0, 1.0]).is_ok() && boolean_in("b", &[2.0]).is_err());
     }
 }

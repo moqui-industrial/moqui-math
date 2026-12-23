@@ -110,6 +110,80 @@ feature("a link holds only between its dates", {
     }
 })
 
+const linkAt = (mathModelDefId, toMathModelDefId, occurrenceName, fromDate, thruDate) =>
+    call(S + "store#MathModelDefComposition", { mathModelDefId, toMathModelDefId, compositionTypeEnumId: "MdctComponent",
+        occurrenceName, fromDate, thruDate }).mathModelDefCompositionId
+const inDays = (n) => ec.l10n.addPeriod(ec.user.nowTimestamp, n, "TF_day")
+
+feature("a cycle or a role taken twice is refused over every time the links hold, the future ones too", {
+    when() {
+        fresh()
+        linkAt("CmpHead", "CmpLayer", "layer", inDays(1))
+        const futureCycle = failure(() => linkAt("CmpLayer", "CmpHead", "head", inDays(1)))
+        // two links that never hold at the same time make no cycle
+        fresh()
+        linkAt("CmpHead", "CmpLayer", "layer", null, inDays(1))
+        const apart = failure(() => linkAt("CmpLayer", "CmpHead", "head", inDays(2)))
+        fresh()
+        const tomorrow = inDays(1)
+        linkAt("CmpSiamese", "CmpEncoder", "encoder", tomorrow)
+        const futureRole = failure(() => linkAt("CmpSiamese", "CmpHead", "encoder"))
+        // until tomorrow, when the other takes the role
+        const laterRole = failure(() => linkAt("CmpSiamese", "CmpHead", "encoder", null, tomorrow))
+        const never = failure(() => linkAt("CmpSiamese", "CmpLayer", "x", inDays(2), inDays(1)))
+        return { futureCycle, apart, futureRole, laterRole, never }
+    },
+    then({ futureCycle, apart, futureRole, laterRole, never }) {
+        futureCycle.includes("E035") && futureCycle.includes("CmpLayer → CmpHead → CmpLayer")
+        apart == null
+        futureRole.includes("E035") && futureRole.includes("in the role encoder")
+        laterRole == null
+        never.includes("E035") && never.includes("holds at no time")
+    }
+})
+
+feature("the links of a released definition do not change; a link to it is written", {
+    when() {
+        siamese()
+        ec.entity.makeValue("moqui.math.MathModelDef").setAll({ mathModelDefId: "CmpEncoder",
+            releaseStatusId: "MathModelApproved" }).update()
+        const id = ec.entity.find("moqui.math.MathModelDefComposition").condition("mathModelDefId", "CmpEncoder")
+            .useCache(false).one().mathModelDefCompositionId
+        const added = failure(() => link("CmpEncoder", "CmpHead", "MdctComponent", "extra"))
+        const ended = failure(() => call(S + "store#MathModelDefComposition", { mathModelDefCompositionId: id,
+            mathModelDefId: "CmpEncoder", toMathModelDefId: "CmpLayer", compositionTypeEnumId: "MdctComponent",
+            occurrenceName: "layer", thruDate: ec.user.nowTimestamp }))
+        const moved = failure(() => call(S + "store#MathModelDefComposition", { mathModelDefCompositionId: id,
+            mathModelDefId: "CmpHead", toMathModelDefId: "CmpLayer", compositionTypeEnumId: "MdctComponent",
+            occurrenceName: "layer" }))
+        const toIt = failure(() => link("CmpHead", "CmpEncoder", "MdctComponent", "encoder"))
+        ec.entity.makeValue("moqui.math.MathModelDef").setAll({ mathModelDefId: "CmpEncoder", releaseStatusId: null }).update()
+        return { added, ended, moved, toIt }
+    },
+    then({ added, ended, moved, toIt }) {
+        added.includes("E035") && added.includes("CmpEncoder is released")
+        ended.includes("E035") && ended.includes("CmpEncoder is released")
+        moved.includes("E035") && moved.includes("CmpEncoder is released")
+        toIt == null
+    }
+})
+
+feature("a cycle written past the service is refused by the bill with its path, not read without end", {
+    when() {
+        fresh()
+        link("CmpHead", "CmpLayer", "MdctComponent", "layer")
+        ec.entity.makeValue("moqui.math.MathModelDefComposition").setAll({ mathModelDefCompositionId: "CmpBackDoor",
+            mathModelDefId: "CmpLayer", toMathModelDefId: "CmpHead", compositionTypeEnumId: "MdctComponent",
+            occurrenceName: "head" }).create()
+        const bill = failure(() => call(S + "get#MathModelDefComposition", { mathModelDefId: "CmpHead" }))
+        ec.entity.find("moqui.math.MathModelDefComposition").condition("mathModelDefCompositionId", "CmpBackDoor").deleteAll()
+        return { bill }
+    },
+    then({ bill }) {
+        bill.includes("E035") && bill.includes("CmpHead → CmpLayer → CmpHead")
+    }
+})
+
 feature("the catalog of design patterns is in the seed", {
     when() {
         const ids = []

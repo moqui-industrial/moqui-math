@@ -1489,8 +1489,9 @@ attributes, and comments, do not count).
   worker (`solved by Onnx`, `MmsmOnnx`): the rest of the model is evaluated as by the reference executor, and each
   call `f(a, …)` gives its arguments, in order, to the inputs of the ONNX graph, in the graph's order. Their number
   must be the graph's (`E013` otherwise). Each argument is converted to the element type of its input (`float`,
-  `double`, `int64`, `int32`, `bool`); an integer input takes an argument whose elements are whole numbers
-  (`E014` otherwise). Its shape must fit the input's, a dynamic axis taking any size (`E014`). The call's value is
+  `double`, `int64`, `int32`, `bool`); an integer input takes an argument whose elements are whole numbers its
+  type holds, a boolean input 0 and 1, and a `float` input values that stay finite in 32 bits (`E014` otherwise: a
+  value is never saturated or rounded to another). Its shape must fit the input's, a dynamic axis taking any size (`E014`). The call's value is
   the graph's first output, read as `float64`; it takes the shape of `C` when it has as many elements (`[1, k]`
   for `ℝ^{k}`), and keeps its own otherwise. The file is `contentLocation` under `data-root` (`E020` when it
   cannot be read there, as a data file); its sha256 is checked against the content's `contentHash`
@@ -1998,7 +1999,8 @@ model net ≔ Net solved by LibTorchTraining over N with EngineLearningRate = 0.
   always makes all its moves, and it does not say that the loss is at its minimum. The messages give epochs, steps, and
   the loss before and after. Judge the model on rows that did not train it (11.8).
 - **The curve.** After each epoch the loss is computed again on all the data, without dropout, as `objective` is: the loss
-  of the coefficients the epoch ends with, not the mean of the losses of its batches. A recorded run keeps it as an
+  of the coefficients the epoch ends with, not the mean of the losses of its batches. That pass holds all the data at
+  once, as `objective` does, and keeps no graph of the derivative. A recorded run keeps it as an
   `ApproximatedFunction` (`purposeEnumId` `AfpTrainingCurve`), linked as its outputs are: a `MathModelData` of the model with
   `generatedByRunId` the run, `dataTypeEnumId` `MmdtApproxFunc`, `purposeEnumId` `MmdpModelOutputs`, and
   `MathModelRun.approximatedFunctionId` names it. One sample
@@ -2649,13 +2651,21 @@ reads them (both `E035` when a rule fails, and nothing is written):
 1. Both definitions exist, and they are not the same one.
 2. A component is not a pattern, and a pattern is only the target of `MdctImplements`; the source of `MdctImplements`
    is not itself a pattern.
-3. A definition does not contain itself through any number of components: a cycle is `E035`, with the path.
-4. Two components of one definition do not have the same `occurrenceName` at the same time.
+3. A definition does not contain itself through any number of components at any time: a cycle is `E035`, with the
+   path. The links are checked over the times they hold, from their `fromDate` (now when it is left out) to their
+   `thruDate`: two links that make a cycle from tomorrow are refused today, and two that never hold at the same time
+   make none.
+4. Two components of one definition do not have the same `occurrenceName` at any time both hold.
+5. The links from a released definition (11.3) are not written or changed, its components as its other links: a model
+   approved with a bill keeps it. The change is a new definition with another name, linked to the released one with
+   `MdctReplacement`. A link to a released definition, from one that is not, is written as any other.
 
 `get#MathModelDefComposition` with `mathModelDefId` gives the bill: each component with its depth, its role, the path of
 roles from the top (`siamese/encoder₁`) and its type, through any number of levels, and the patterns the definition
 follows. With `toMathModelDefId` it gives where the definition is used: every definition that contains it, at any
-depth, and every definition that implements it. A link is read only while it holds (`fromDate`, `thruDate`).
+depth, and every definition that implements it. A link is read only while it holds (`fromDate`, `thruDate`). A cycle
+written in the database by other means than the service, which the reading meets, is `E035` with its path, not a
+reading without end.
 
 A composition says what a definition is made of; it does not run. The models of a composite are instances of its
 components, joined by `MathModelConnection` (11.7): each occurrence is a `MathModel` of its component definition. The

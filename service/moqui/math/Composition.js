@@ -4,6 +4,8 @@
  */
 
 const PATTERN = "MmtDesignPattern"
+// The statuses of a released definition, whose links do not change (Language.md 11.3, 11.9 rule 5)
+const RELEASED = ["MathModelApproved", "MathModelProduction", "MathModelDeprecated", "MathModelRetired"]
 const COMPONENT = "MdctComponent"
 const IMPLEMENTS = "MdctImplements"
 
@@ -28,6 +30,25 @@ function definition(id) {
     return ec.entity.find("moqui.math.MathModelDef").condition("mathModelDefId", id).useCache(false).one()
 }
 
+// The times a link holds, [from, thru) in milliseconds; an open end is infinite.
+function span(link) {
+    const from = millis(link.fromDate), thru = millis(link.thruDate)
+    return [from == null ? -Infinity : from, thru == null ? Infinity : thru]
+}
+
+// The common part of two spans, or null when they never hold at the same time.
+function meet(a, b) {
+    const lo = Math.max(a[0], b[0]), hi = Math.min(a[1], b[1])
+    return lo < hi ? [lo, hi] : null
+}
+
+// Every link from a definition (`field` mathModelDefId) or to it, whenever it holds.
+function allLinks(field, id, type) {
+    let find = ec.entity.find("moqui.math.MathModelDefComposition").condition(field, id)
+    if (type) find = find.condition("compositionTypeEnumId", type)
+    return find.orderBy("sequenceNum,mathModelDefCompositionId").useCache(false).list()
+}
+
 // The links that hold now, from a definition (`field` mathModelDefId) or to it (`field` toMathModelDefId).
 function links(field, id, now, type) {
     let find = ec.entity.find("moqui.math.MathModelDefComposition").condition(field, id)
@@ -35,20 +56,23 @@ function links(field, id, now, type) {
     return find.orderBy("sequenceNum,mathModelDefCompositionId").useCache(false).list().filter(l => holds(l, now))
 }
 
-// The path of components from `from` that comes back to `to`, or null.
-function pathBack(from, to, now) {
-    const seen = new Set()
-    function walk(id, path) {
+// The path of components from `from` that comes back to `to` at some time within `within`, or null: each link of the
+// path holds over a part of the times all the others hold, the future ones too (Language.md 11.9 rule 3). `skip` is
+// the link being rewritten, whose old times do not count.
+function pathBack(from, to, within, skip) {
+    function walk(id, path, times, onPath) {
         if (id === to) return path
-        if (seen.has(id)) return null
-        seen.add(id)
-        for (const l of links("mathModelDefId", id, now, COMPONENT)) {
-            const found = walk(l.toMathModelDefId, path.concat([l.toMathModelDefId]))
+        if (onPath.has(id)) return null
+        for (const l of allLinks("mathModelDefId", id, COMPONENT)) {
+            if (l.mathModelDefCompositionId === skip) continue
+            const common = meet(times, span(l))
+            if (!common) continue
+            const found = walk(l.toMathModelDefId, path.concat([l.toMathModelDefId]), common, new Set([...onPath, id]))
             if (found) return found
         }
         return null
     }
-    return walk(from, [from])
+    return walk(from, [from], within, new Set())
 }
 
 function store(p) {
@@ -61,6 +85,12 @@ function store(p) {
     const from = definition(p.mathModelDefId), to = definition(p.toMathModelDefId)
     for (const [id, def] of [[p.mathModelDefId, from], [p.toMathModelDefId, to]])
         if (!def) throw refuse("the definition ${definition} is not there", {definition: id})
+    const existing = p.mathModelDefCompositionId ? ec.entity.find("moqui.math.MathModelDefComposition")
+        .condition("mathModelDefCompositionId", p.mathModelDefCompositionId).useCache(false).one() : null
+    for (const owner of [from, existing ? definition(existing.mathModelDefId) : null])
+        if (owner && RELEASED.includes(owner.releaseStatusId))
+            throw refuse("the definition ${definition} is released (${status}): its links do not change; write a new definition with another name and link it with MdctReplacement",
+                {definition: owner.mathModelDefId, status: owner.releaseStatusId})
     if (p.mathModelDefId === p.toMathModelDefId)
         throw refuse("the definition ${definition} cannot be linked to itself", {definition: p.mathModelDefId})
     const pattern = d => d.modelTypeEnumId === PATTERN
@@ -71,11 +101,17 @@ function store(p) {
     if (type === IMPLEMENTS && pattern(from))
         throw refuse("the design pattern ${definition} does not implement another pattern", {definition: from.mathModelDefId})
     if (type === COMPONENT) {
-        const back = pathBack(p.toMathModelDefId, p.mathModelDefId, now)
+        // the times the new link holds: from its fromDate (now when left out, or the one it keeps) to its thruDate
+        const fromDate = p.fromDate || existing?.fromDate
+        const times = [fromDate ? millis(fromDate) : now, p.thruDate ? millis(p.thruDate) : Infinity]
+        if (!(times[0] < times[1]))
+            throw refuse("the link holds at no time: its thruDate is not after its fromDate", {})
+        const back = pathBack(p.toMathModelDefId, p.mathModelDefId, times, p.mathModelDefCompositionId)
         if (back) throw refuse("cycle of definitions: ${path}", {path: [p.mathModelDefId].concat(back).join(" → ")})
         const role = p.occurrenceName || null
-        const twice = links("mathModelDefId", p.mathModelDefId, now, COMPONENT).find(l =>
-            (l.occurrenceName || null) === role && l.mathModelDefCompositionId !== p.mathModelDefCompositionId)
+        const twice = allLinks("mathModelDefId", p.mathModelDefId, COMPONENT).find(l =>
+            (l.occurrenceName || null) === role && l.mathModelDefCompositionId !== p.mathModelDefCompositionId
+            && meet(times, span(l)))
         if (twice) throw refuse("the definition ${definition} already has a component in the role ${role}",
             {definition: p.mathModelDefId, role: role ?? "(none)"})
     }
@@ -91,20 +127,23 @@ function store(p) {
     return row.mathModelDefCompositionId
 }
 
-// The bill of a definition: each component with its depth, role, path of roles and type, through every level.
+// The bill of a definition: each component with its depth, role, path of roles and type, through every level. A cycle
+// written by other means than store is refused with its path, not walked without end.
 function bill(id, now) {
     const out = []
-    function walk(defId, depth, path) {
+    function walk(defId, depth, path, defs) {
         for (const l of links("mathModelDefId", defId, now, COMPONENT)) {
+            if (defs.includes(l.toMathModelDefId))
+                throw refuse("cycle of definitions: ${path}", {path: defs.concat([l.toMathModelDefId]).join(" → ")})
             const role = l.occurrenceName || l.toMathModelDefId
             const at = path.concat([role])
             out.push({mathModelDefCompositionId: l.mathModelDefCompositionId, mathModelDefId: l.toMathModelDefId,
                 parentMathModelDefId: defId, occurrenceName: l.occurrenceName || null, depth, path: at.join("/"),
                 compositionTypeEnumId: l.compositionTypeEnumId})
-            walk(l.toMathModelDefId, depth + 1, at)
+            walk(l.toMathModelDefId, depth + 1, at, defs.concat([l.toMathModelDefId]))
         }
     }
-    walk(id, 1, [id])
+    walk(id, 1, [id], [id])
     return out
 }
 

@@ -436,7 +436,9 @@ pub(crate) fn train(
     let eval_loss = |rows: Option<&[u32]>, training: bool| -> Result<Tensor, MathError> {
         let mut ev = CandleEval::new(view, device, dtype, training);
         for ((_, rec), v) in var_records.iter().zip(vars.iter()) {
-            ev.arguments.insert(rec.clone(), v.as_tensor().clone());
+            // the loss of the epoch, which no step derives, keeps no graph of the derivative: only its value
+            let t = if training { v.as_tensor().clone() } else { v.as_tensor().detach() };
+            ev.arguments.insert(rec.clone(), t);
         }
         for (rec, t) in &held {
             let mut val = t.clone();

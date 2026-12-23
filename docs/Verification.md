@@ -778,7 +778,25 @@ fake `nvidia-smi` that answers as the real one does, and the tests on real hardw
 | A call that does not end within `nvidia-smi-timeout-ms` is killed and refused; a missing program is refused | moqui-device `compute::tests::a_command_that_does_not_end_is_killed` | PASS |
 | Through the server, an NVIDIA request on a machine without that GPU is an error naming `nvidia-smi`, never the simulated values; a device without a `PhysicalDevice` uuid is refused | `ComputePrep.spec.js` (NVIDIA request) | PASS |
 | The simulated driver keeps its flow: preparations, restoration, the refusal of a write to a device not held | `ComputePrep.spec.js` | PASS |
-| A first NVIDIA GPU, where present, is read for real | moqui-device `compute::tests::a_real_nvidia_gpu_is_read_when_present` | PASS (no GPU on this host: not read) |
-| A model runs in F32 on each accelerator present (CUDA, Metal, Vulkan, as built), in inference and in a training, against the reference executor; the same checks run on the CPU in F32 on every machine | `candle.rs` `candle_runs_on_an_accelerator_when_present` | PASS (CPU; no accelerator on this host) |
+| A first NVIDIA GPU, where present, is read for real | moqui-device `compute::tests::a_real_nvidia_gpu_is_read_when_present` | NOT RUN (no NVIDIA GPU on this host: the test returns without reading) |
+| The checks of a model on an accelerator, in inference and in a training against the reference executor, pass on the CPU in F32 | `candle.rs` `candle_runs_on_an_accelerator_when_present` | PASS (CPU) |
+| The same model on each accelerator present (CUDA, Metal, Vulkan, as built) | `candle.rs` `candle_runs_on_an_accelerator_when_present` | NOT RUN (no accelerator, and no GPU feature built, on this host) |
 | A backend built without its feature is refused with `E013`; one built with it gives its device or `E013`, never the CPU | `candle.rs` `candle_provider_refuses_unavailable_gpu_and_runs_float32_closure_r2` | PASS |
 | The Vulkan backend builds only where `glslc` compiles its shaders; this host has none | `cargo check --features candle-vulkan` | BLOCKED (no `glslc`) |
+
+## A third outside review checked (23 December 2026)
+
+An outside review of `616f0b4` (moqui-math) and `e57997f` (moqui-device) reported faults, each checked on the code
+before it was changed. The true ones are corrected, each with a test that fails without the correction.
+
+| Requirement | Test | Status |
+|---|---|---|
+| Two links that make a cycle from tomorrow are refused today; two that never hold at the same time are written; a role is refused when another component holds it at any time the new link holds, and written when the two follow each other; a link whose `thruDate` is not after its `fromDate` is refused (Language.md 11.9 rules 3, 4) | `MathComposition.spec.js` (over every time) | PASS |
+| The links from a released definition are not added, ended or moved; a link to it from a draft is written (rule 5) | `MathComposition.spec.js` (released) | PASS |
+| A cycle written past the service is refused by the bill with its path, not read without end | `MathComposition.spec.js` (past the service) | PASS |
+| A parameter changed by two rules (220 → 180 → 160 W) goes back to 220 W and is verified against 220 W, the value before the first rule, not against 180 W | moqui-device `ComputePrep.spec.js` (two rules) | PASS |
+| A rule with `runDevice` N does not call the device; with a model to run the preparation is refused, without one the rule is listed in `skippedRules` | moqui-device `ComputePrep.spec.js` (runDevice N) | PASS |
+| `run#PreparedMathModel` runs a `MathModel` instance (`mathModelId`), as `run#MathModel` does: it takes no `mathModelDefId` | moqui-device `ComputeServices.xml` | PASS |
+| An integer input of an ONNX graph out of the range of its type, a boolean input other than 0 and 1 and a `float` input that is infinite in 32 bits are refused, never saturated | `worker` `onnx::input_tests::inputs_out_of_their_type_are_refused_not_saturated` | PASS |
+| The loss of an epoch in a training of Candle keeps no graph of the derivative | `candle.rs` (trainings, unchanged results) | PASS |
+| The checks on real GPUs that did not run are marked NOT RUN, not PASS | this file | PASS |
