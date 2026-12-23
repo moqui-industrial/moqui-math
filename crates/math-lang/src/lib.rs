@@ -5,6 +5,7 @@
 
 pub mod ast;
 pub mod catalog;
+pub mod compose;
 pub mod derivative;
 pub mod diag;
 pub mod emit;
@@ -32,6 +33,9 @@ pub struct Options {
     /// 11.4).
     #[serde(default)]
     pub stored: Vec<StoredDefinition>,
+    /// The limits of the expansion of components (Language.md 11.10).
+    #[serde(default)]
+    pub composition: compose::Limits,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -98,6 +102,7 @@ pub fn translate(
     diags.extend(n_diags);
     let (mut ast, p_diags) = parser::parse(&tokens, file);
     diags.extend(p_diags);
+    diags.extend(compose::expand(&mut ast, file, &opts.composition));
     diags.extend(notation::unfold(&mut ast, file));
     diags.extend(forms::resolve(&mut ast, file));
     diags.extend(derivative::resolve(&mut ast, file));

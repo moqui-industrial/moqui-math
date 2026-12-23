@@ -24,6 +24,17 @@ pub struct DefinitionAst {
     pub usage_context: String,
     pub body: Vec<DefBodyItem>,
     pub span: Span,
+    /// The occurrences of components the definition uses, in the order written (Language.md 11.10): its bill.
+    #[serde(default)]
+    pub composition: Vec<CompositionAst>,
+}
+
+/// One occurrence of a component (Language.md 11.10).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CompositionAst {
+    pub occurrence: String,
+    pub component: String,
+    pub span: Span,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -193,6 +204,18 @@ pub enum StmtAst {
         codomain: DomainAst,
         location: String,
         content_type: Option<String>,
+        span: Span,
+    },
+    /// `uses D as o₁, o₂`: occurrences of the definition `D` (Language.md 11.10); the expansion takes them away.
+    Uses {
+        component: String,
+        occurrences: Vec<String>,
+        span: Span,
+    },
+    /// `o: x = e, y = f`: the inputs of the occurrence `o` that are bound (Language.md 11.10).
+    Bind {
+        occurrence: String,
+        bindings: Vec<(String, ExprAst)>,
         span: Span,
     },
 }

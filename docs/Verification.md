@@ -830,3 +830,24 @@ The proof of the orchestrator (BERT and GPT-2, two layers, four shared definitio
 | `W[ids]` on Candle with `ids` of two axes has the shape of `ids` followed by the columns of `W` | the two tests above (they failed before) | PASS |
 | The reference engine on these models | — | NOT RUN: no embedding nor attention there |
 
+
+## Definitions that use definitions: the compiler (P1, 23 December 2026)
+
+Language.md 11.10 implemented: `uses D as o`, bindings `o: x = e`, names `o.y`, the expansion at translation, the
+bill, components that use components, the limits of `MoquiConf.xml`. Tests in `crates/math-lang/src/compose.rs`,
+`crates/math-engines/tests/transformers.rs` and `test/MathComposition.spec.js`.
+
+| Requirement | Test | Status |
+|---|---|---|
+| A component used twice has its unbound inputs twice (`p.W`, `q.W`); a bound input is the symbol it is bound to; the bill has one record per occurrence in the order written | `compose.rs` `a_component_used_twice_has_its_inputs_twice` | PASS |
+| Weights bound to another occurrence are one record, read by both; `right.W` in a formula is `left.W` | `compose.rs` `weights_bound_to_another_occurrence_are_one_record` | PASS |
+| An expression bound to an input is computed once as `o.x` | `compose.rs` `an_expression_bound_to_an_input_is_computed_once` | PASS |
+| A component may use components (`b1.inner.W`), each with its bill | `compose.rs` `a_component_may_use_components` | PASS |
+| `u_v.W` and `u.v_W` are two records; a Greek occurrence is spelled as any name | `compose.rs` `names_that_would_collide_without_the_dot_stay_apart` | PASS |
+| Refused with `M039`, no record written: unknown component, occurrence twice or named as a symbol, input bound twice, an output or an unknown name bound, unknown occurrence, bindings in a circle, a component with an objective, a component that uses itself, each of the three limits | `compose.rs` `the_wrong_texts_are_refused_and_write_nothing` | PASS |
+| A text without `uses` is translated as before: the 32 corpus models and the 24 fixtures give the same records as at `1a5a591`, the 85 texts of `test/math/errors` the same diagnostics (the 2 corpus texts with `s` need the units of the other components, absent from the copy at `1a5a591`) | `examples/compare_translations.rs` against the translations of `1a5a591` | PASS: 32/32, 24/24, 85/85 |
+| The compact TinyBert and TinyGpt (four blocks and `uses`) translate to the records of the proof's expanded texts, but for the dots of `o.y` and the order of the rows of `MathModelData`; 10 records of the bill each | `transformers.rs` `the_compact_models_translate_as_the_expanded_ones` | PASS: 311 and 304 records |
+| The compact models run on Candle to the fixture's values within 1e-10 | `transformers.rs` `the_compact_models_agree_with_the_fixture_on_candle` | PASS: 1.0e-15, 7.8e-16 |
+| Through the server: a composite text loaded twice, run from the database as one model and one run, its result against a computation by hand, its bill and the where-used of its component, one copy of `right.y` and none of the shared weights | `MathComposition.spec.js` "a definition that uses components is stored with its bill…" | PASS |
+| Derivatives with respect to a shared weight (Language.md 11.10 point 8) | — | NOT RUN: phase P4 of the plan |
+| Occurrences over a set (`uses D as block_ℓ, ℓ ∈ L`) | — | NOT IMPLEMENTED: refused with `M039` |

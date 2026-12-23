@@ -108,4 +108,6 @@ pub mod codes {
     pub const AMBIGUOUS_NOTATION: &str = "M036";
     /// A training, or a start, against its form (Language.md 8.14).
     pub const TRAINING: &str = "M037";
+    /// A definition used as a component against its rules (Language.md 11.10).
+    pub const COMPOSITION: &str = "M039";
 }

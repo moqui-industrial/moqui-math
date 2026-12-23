@@ -2191,8 +2191,11 @@ along with this software (see the LICENSE.md file). If not, see
     </entity>
     <entity entity-name="MathModelDefComposition" package="moqui.math" use="configuration" cache="never">
         <description>A definition made of, or standing for, another definition, as a ProductAssoc of two products: the
-            bill of a definition, and the design pattern it follows (Language.md 11.9). It does not run: the models of a
-            composite are instances of its components, joined by MathModelConnection.</description>
+            bill of a definition, and the design pattern it follows (Language.md 11.9). It does not run: a definition that
+            uses components (`uses D as o`, Language.md 11.10) holds copies of their formulas in its own records, written
+            when its text is translated, and its model is one MathModel and one run; the bill says which definitions
+            those copies come from, one record for each occurrence. Models that run on their own are joined by
+            MathModelConnection instead.</description>
         <field name="mathModelDefCompositionId" type="id" is-pk="true"/>
         <field name="mathModelDefId" type="id" not-null="true"><description>The definition made of, or standing for,
             the other one.</description></field>

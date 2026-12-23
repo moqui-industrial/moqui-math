@@ -221,19 +221,25 @@ pub fn translate_math(
 /// The options of a translation: the definitions the models of `src` name and `src` does not have, read from the
 /// records of the database (Language.md 11.4).
 fn translation_options(ec: &ExecutionContext, src: &str, file: &str) -> Result<Options, LibError> {
+    let conf = MathConf::load(ec).map_err(fail)?;
+    // the limits of the expansion of components (Language.md 11.10)
+    let composition = math_lang::compose::Limits {
+        depth: conf.composition_max_depth,
+        occurrences: conf.composition_max_occurrences,
+        statements: conf.composition_max_statements,
+    };
     let missing = math_lang::missing_definitions(src, file);
     if missing.is_empty() {
-        return Ok(Options::default());
+        return Ok(Options { composition, ..Default::default() });
     }
     let _authz = ec.disable_authz();
     let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
     let dir = component_dir(ec);
-    let conf = MathConf::load(ec).map_err(fail)?;
     let mut stored = Vec::new();
     for def in missing {
         stored.push(crate::persist::read_definition(&facade, &conf, &dir, &def)?);
     }
-    Ok(Options { stored, ..Default::default() })
+    Ok(Options { stored, composition, ..Default::default() })
 }
 
 fn translation_error(diags: &[Diagnostic]) -> LibError {

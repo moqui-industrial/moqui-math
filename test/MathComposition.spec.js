@@ -196,3 +196,55 @@ feature("the catalog of design patterns is in the seed", {
         ids.includes("PatternGreyBox") && ids.includes("PatternStateEstimator") && ids.includes("PatternModelPredictiveControl")
     }
 })
+
+// a definition that uses another in its formulas (Language.md 11.10): two occurrences of one layer, the second with
+// the weights of the first
+const PAIR = `
+definition CmpDense "One layer" : DeepLearningModel
+  let I, O be sets
+  let x ∈ ℝ^I, W ∈ ℝ^{O×I}, c ∈ ℝ^O
+  y ≔ tanh(W x + c)
+
+definition CmpPair "Two inputs through the same layer" : DeepLearningModel, Inference
+  let I, O be sets
+  let a ∈ ℝ^I, b ∈ ℝ^I
+  uses CmpDense as left, right
+  left: x = a
+  right: x = b, W = left.W, c = left.c
+  d ≔ ‖left.y − right.y‖²
+
+model cmp_pair ≔ CmpPair solved by Direct
+`
+
+feature("a definition that uses components is stored with its bill and runs from the database as one model and one run", {
+    when() {
+        login("john.doe")
+        const first = call(S + "load#Math", { text: PAIR, persist: true, replace: true })
+        call(S + "load#Math", { text: PAIR, persist: true, replace: true })
+        const W = [[0.5, -0.25], [0.125, 1.0], [-1.5, 0.75]], c = [0.1, -0.2, 0.3]
+        const a = [1.0, 2.0], b = [-0.5, 0.25]
+        const runs = () => ec.entity.find("moqui.math.MathModelRun").condition("mathModelId", "cmp_pair").useCache(false).count()
+        const before = runs()
+        const r = call(S + "run#MathModel", { mathModelId: "cmp_pair",
+            inputs: { I: ["i1", "i2"], O: ["o1", "o2", "o3"], a, b, "left.W": W, "left.c": c }, outputs: ["d", "left.y"] })
+        // by hand: y = tanh(W x + c) for each input, d the square of the distance
+        const layer = (x) => W.map((row, i) => Math.tanh(row[0] * x[0] + row[1] * x[1] + c[i]))
+        const ya = layer(a), yb = layer(b)
+        const d = ya.reduce((s, v, i) => s + (v - yb[i]) ** 2, 0)
+        const bill = ec.entity.find("moqui.math.MathModelDefComposition").condition("mathModelDefId", "CmpPair")
+            .orderBy("sequenceNum").useCache(false).list()
+        const used = call(S + "get#MathModelDefComposition", { toMathModelDefId: "CmpDense" })
+        const copies = ec.entity.find("moqui.math.Tensor").condition("tensorId", "like", "CmpPair_right.%").useCache(false).count()
+        return { first, r, d, ya, bill, used, copies, runs: runs() - before }
+    },
+    then({ r, d, ya, bill, used, copies, runs }) {
+        Math.abs(r.results.d - d) < 1e-12
+        r.results["left.y"].every((v, i) => Math.abs(v - ya[i]) < 1e-12)
+        runs == 1
+        bill.length == 2
+        bill.map((x) => x.occurrenceName + ":" + x.toMathModelDefId + ":" + x.compositionTypeEnumId).join(",") ==
+            "left:CmpDense:MdctComponent,right:CmpDense:MdctComponent"
+        JSON.stringify(used).includes("CmpPair")
+        copies == 1
+    }
+})

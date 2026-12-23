@@ -77,7 +77,9 @@ pub fn transliterate_ascii(sym: &str) -> String {
                 out.push(ch);
             }
             '0'..='9' | '_' => out.push(ch),
-            '-' | '.' | ' ' => out.push('_'),
+            // `o.y`, a symbol of an occurrence (Language.md 11.10), keeps its dot: `a_b.c` and `a.b_c` stay apart
+            '.' => out.push('.'),
+            '-' | ' ' => out.push('_'),
             _ => {
                 // Stable hex fallback for any other Unicode scalar
                 use std::fmt::Write;

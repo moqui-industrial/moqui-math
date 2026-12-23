@@ -26,6 +26,10 @@ pub struct MathConf {
     pub query_batch_size: usize,
     /// The most records the blocks `∀` of a model may give in a run (Language.md 8.7).
     pub max_unrolled_records: usize,
+    /// The limits of the expansion of components (Language.md 11.10).
+    pub composition_max_depth: usize,
+    pub composition_max_occurrences: usize,
+    pub composition_max_statements: usize,
     pub worker_resident_plans: usize,
     pub worker_hello_seconds: u64,
     pub worker_close_seconds: u64,
@@ -99,6 +103,11 @@ impl MathConf {
             positive(&setting("transformation-write-seconds"), "transformation-write-seconds")?;
         conf.query_batch_size = positive(&setting("query-batch-size"), "query-batch-size")?;
         conf.max_unrolled_records = positive(&setting("max-unrolled-records"), "max-unrolled-records")?;
+        conf.composition_max_depth = positive(&setting("composition-max-depth"), "composition-max-depth")?;
+        conf.composition_max_occurrences =
+            positive(&setting("composition-max-occurrences"), "composition-max-occurrences")?;
+        conf.composition_max_statements =
+            positive(&setting("composition-max-statements"), "composition-max-statements")?;
         conf.worker_resident_plans = positive(&setting("worker-resident-plans"), "worker-resident-plans")?;
         conf.worker_hello_seconds = positive(&setting("worker-hello-seconds"), "worker-hello-seconds")?;
         conf.worker_close_seconds = positive(&setting("worker-close-seconds"), "worker-close-seconds")?;
@@ -193,6 +202,9 @@ impl MathConf {
             transformation_write_seconds: 0,
             query_batch_size: 0,
             max_unrolled_records: 0,
+            composition_max_depth: 0,
+            composition_max_occurrences: 0,
+            composition_max_statements: 0,
             worker_resident_plans: 0,
             worker_hello_seconds: 0,
             worker_close_seconds: 0,

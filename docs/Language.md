@@ -324,6 +324,7 @@ From lowest to highest precedence:
 | `M037` | A training against its form (8.14): `over` with a method that does not train, or with a name that is not a set of the data; `starting from x = s` with `s` not a symbol of the definition that has a value, or of a state of `ẋ = …` |
 | `M038` | A weak form against its rules (8.15): a region that is not a domain or a part of its boundary, a space on something that is not a mesh, a form without `∀ v ∈ V`, an integrand that is not a number, `∇` of something that is not a field, a second mesh |
 | `M036` | A formula of a book that can be read in two ways (2.5): `1/2πσ`, `sin ω t`, `cos 2x/3`, dots without a general term; the message shows both |
+| `M039` | A definition used as a component against its rules (11.10): a component that is not in the text, has an objective, constraints, equations, functions or sums over its own index, or uses itself; an occurrence written twice or with the name of a symbol; a binding of an unknown occurrence, of a name that is not an input, or of an input twice; occurrences over a set; a limit of the expansion passed |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -374,7 +375,7 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 
 | `.math` Construct | Entity | Fields |
 | --- | --- | --- |
-| `definition D "name" : Type, Use` | `moqui.math.MathModelDef` | `mathModelDefId`, `modelName`, `modelTypeEnumId`, `usageContextEnumId` |
+| `definition D "name" : Type, Use` (`, Use` may be left out, as by a component of 11.10: then no `usageContextEnumId`) | `moqui.math.MathModelDef` | `mathModelDefId`, `modelName`, `modelTypeEnumId`, `usageContextEnumId` |
 | `f : … implemented by "m.onnx" (Onnx)` | `moqui.math.MathModelDefContent` | `mathModelDefContentId`, `mathModelDefId`, `contentTypeEnumId`, `contentLocation` |
 | `model M ≔ D solved by S` | `moqui.math.MathModel` | `mathModelId`, `mathModelDefId`, `solvingMethodEnumId` |
 | `solved by S with ClarabelMaxIter = 400` | `moqui.math.Parameter` | `parameterId`, `parameterDefId`, `mathModelId`, `numericValue` (`parameterEnumId` for a choice) |
@@ -2675,12 +2676,13 @@ A composition says what a definition is made of; it does not run. The models of 
 components, joined by `MathModelConnection` (11.7): each occurrence is a `MathModel` of its component definition. The
 text has no form for a composition. `replace` of a definition leaves its compositions, as it leaves its connections.
 
-### 11.10 Proposal: definitions that use definitions in their formulas (not implemented)
+### 11.10 Definitions that use definitions in their formulas
 
-**Status: a proposal for review. Nothing of this section is implemented; the compiler does not change before it is
-approved.** It makes 11.9 executable: a definition uses other definitions in its formulas, and the whole is one
-`MathModel` and one run. `run#ConnectedMathModels` (11.7) stays as it is, for pipelines of models that run on their
-own.
+A definition uses other definitions in its formulas, and the whole is one `MathModel` and one run: 11.9 made
+executable. The component's formulas are copied into the composite when the text is translated (*expansion at
+translation*, decided on 23 December 2026). `run#ConnectedMathModels` (11.7) stays as it is, for pipelines of models
+that run on their own. Explicit occurrences and components that use components are implemented; occurrences over a
+set (the second text of point 4) are not yet, and are refused with `M039`.
 
 **1. A component.** Any definition without `min`/`max` and without `solved by` can be used as a component. Its
 interface is what it declares:
@@ -2703,9 +2705,9 @@ unchanged: no cycle, one role once, the bill of a released definition frozen. Wh
 
 - An input bound to a symbol of the composite (`x = a`) or of another occurrence (`W = p.W`) **is that record**: no copy,
   no second record. Two occurrences bound to the same weight share it; a training changes it once.
-- An input that is not bound is a symbol of the composite named `o.x`, record `<Composite>_<o>_<x>`: its own data or its
+- An input that is not bound is a symbol of the composite named `o.x`, record `<Composite>_<o>.<x>`: its own data or its
   own coefficient, one per occurrence.
-- The outputs of `o` are symbols `o.y` of the composite, record `<Composite>_<o>_<y>`: the composite reads them in its
+- The outputs of `o` are symbols `o.y` of the composite, record `<Composite>_<o>.<y>`: the composite reads them in its
   formulas, and a run can ask for them as for any output.
 - A set of the component with the same name as a set of the composite is that set, unless it is bound otherwise
   (`o: D = H`); the shapes are checked as in any formula (`M004`).
@@ -2729,7 +2731,8 @@ definition Siamese "Two inputs through the same layer" : DeepLearningModel, Trai
 model s ≔ Siamese solved by CandleTraining
 ```
 
-A repeated component, such as the blocks of a transformer, is unrolled over a set with members (8.7):
+A repeated component, such as the blocks of a transformer, will be unrolled over a set with members (8.7). Not
+implemented yet: today each occurrence is written, as the proof of the plan does with two blocks.
 
 ```
   let L = {1, 2, 3}
@@ -2739,28 +2742,63 @@ A repeated component, such as the blocks of a transformer, is unrolled over a se
   logits ≔ RMSNorm(block_3.Y; g) Eᵀ
 ```
 
-The number of occurrences is known when the text is translated: a set without members cannot unroll a component.
+**4a. The rules of the text.**
 
-**5. The seed.** The translation writes, besides the composite's own records:
+- A definition meant only as a component may leave out its use: `definition Feed : DeepLearningModel`.
+- `uses D as o₁, o₂, …` is a statement of the body, anywhere, as often as wanted. `D` is a definition of the same
+  text; one that is not there is refused (`M039`). The occurrence names are written once in a definition and are
+  not names of its symbols.
+- `o: x = e, y = f, …` binds inputs of `o`; it may come in several statements, each input once. `x` must be an input
+  of the component (a set, an array or a scalar declared without value); an output, a constant or a name the
+  component does not declare is refused (`M039`).
+- `e` is any expression of the composite. A number or a name (`H`, `p.W`) takes the place of the input in the
+  component's formulas, so `eps = 1e-5` reaches `LN` as the number it needs. Any other expression is computed once,
+  as the composite's symbol `o.x ≔ e`, and the input reads it.
+- `o.y` reads a symbol of the occurrence: an output, an input that is not bound, or a constant. `o.x` of a bound
+  input is what it is bound to (`right.W` above is `left.W`). There is no space around the dot: `o.y` is one name.
+- A set of the component that is not bound is the composite's symbol of the same name, a set or a whole number
+  (`let T = 4`) that gives a size; when the composite has none, it is the composite's set `o.T`. An array or a scalar
+  that is not bound is the composite's input `o.x`, with its domain written over the composite's sets.
+- The formulas of `o` enter the composite where the last statement that names `o` (its `uses` or its last binding)
+  is: a formula of the composite that reads `o.y` comes after it, as any formula comes after the symbols it reads
+  (`M003`).
+- A component has only declarations (`let`), formulas (`≔`) and, itself, `uses` and bindings. A component with an
+  objective, constraints, equations, `∀`, a declared or opaque function, a formula of a function, or a sum or
+  product over its own index (`Σ`, `Π`, a name with a subscript of a component's symbol) is refused (`M039`): the
+  composite owns the objective, the unknowns and the method, and indexed components come with the occurrences over
+  a set.
+- A component that uses itself, directly or through others, is refused (`M039`). The expansion stops at the limits
+  of `MoquiConf.xml` (`moqui.math` settings `composition-max-depth`, `composition-max-occurrences`,
+  `composition-max-statements`, defaults 8, 1000 and 100000): beyond them the text is refused (`M039`), never cut.
+- Errors name the file, the statement, the occurrence and the symbol; a text refused writes no record.
+
+**5. The seed.** The translation writes, besides the composite's own records (the lines of `Siamese` above):
 
 ```xml
+<!-- Dense is used only as a component and no model runs it: its MathModelDef alone -->
+<moqui.math.MathModelDef mathModelDefId="Dense" modelName="One layer" modelTypeEnumId="MmtDlModel"/>
 <!-- the bill: one record for each occurrence -->
 <moqui.math.MathModelDefComposition mathModelDefCompositionId="Siamese_left" mathModelDefId="Siamese"
     toMathModelDefId="Dense" compositionTypeEnumId="MdctComponent" occurrenceName="left" sequenceNum="1"/>
 <moqui.math.MathModelDefComposition mathModelDefCompositionId="Siamese_right" mathModelDefId="Siamese"
     toMathModelDefId="Dense" compositionTypeEnumId="MdctComponent" occurrenceName="right" sequenceNum="2"/>
 <!-- the inputs of left that are not bound are symbols of Siamese; right has none, its W and c are left's -->
-<moqui.math.Matrix matrixId="Siamese_left_W" symbol="left.W" matrixTypeEnumId="MtDense" purposeEnumId="MpInput"/>
-<moqui.math.Vector vectorId="Siamese_left_c" symbol="left.c"/>
+<moqui.math.Tensor tensorId="Siamese_left.W" symbol="left.W" rank="2" shape="[O,I]" dataTypeEnumId="DtFloat64"/>
+<moqui.math.Tensor tensorId="Siamese_left.c" symbol="left.c" rank="1" shape="[O]" dataTypeEnumId="DtFloat64"/>
 <!-- the body of each occurrence: Dense's transformations, copied with its inputs bound -->
-<moqui.math.Transformation transformationId="Siamese_left_y_2" transformationTypeEnumId="TtMatrixProduct"/>
-<moqui.math.TransformationOperand transformationId="Siamese_left_y_2" operandIndex="0" operandTypeEnumId="TotLeftMatrix" operandMatrixId="Siamese_left_W"/>
-<moqui.math.TransformationOperand transformationId="Siamese_left_y_2" operandIndex="1" operandTypeEnumId="TotRightVector" operandVectorId="Siamese_a"/>
-<moqui.math.Transformation transformationId="Siamese_right_y_2" transformationTypeEnumId="TtMatrixProduct"/>
-<moqui.math.TransformationOperand transformationId="Siamese_right_y_2" operandIndex="0" operandTypeEnumId="TotLeftMatrix" operandMatrixId="Siamese_left_W"/>
-<moqui.math.TransformationOperand transformationId="Siamese_right_y_2" operandIndex="1" operandTypeEnumId="TotRightVector" operandVectorId="Siamese_b"/>
-<!-- … tanh and the sum for each, then d and the objective as in any definition -->
+<moqui.math.Transformation transformationId="Siamese_left.y_Op_0" parentTransformationId="Siamese_left.y" transformationTypeEnumId="TtAffine"/>
+<moqui.math.TransformationOperand transformationId="Siamese_left.y_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="Siamese_left.W"/>
+<moqui.math.TransformationOperand transformationId="Siamese_left.y_Op_0" operandIndex="1" operandTypeEnumId="TotKernelTensor" operandTensorId="Siamese_a"/>
+<moqui.math.Transformation transformationId="Siamese_right.y_Op_0" parentTransformationId="Siamese_right.y" transformationTypeEnumId="TtAffine"/>
+<moqui.math.TransformationOperand transformationId="Siamese_right.y_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="Siamese_left.W"/>
+<moqui.math.TransformationOperand transformationId="Siamese_right.y_Op_0" operandIndex="1" operandTypeEnumId="TotKernelTensor" operandTensorId="Siamese_b"/>
+<!-- … tanh and the bias for each, then d and the objective as in any definition -->
 ```
+
+A symbol of an occurrence keeps its dot in its id (`Siamese_left.W`), so `u_v.W` and `u.v_W` are two records. A
+definition the text uses as a component and runs no model of is written as its `MathModelDef` alone: its formulas may
+read inputs that only a binding makes numbers (`eps = e` in a layer norm), and they run as the copies in the
+definitions that use it. A component with a model of its own in the text is written in full, as any definition.
 
 The composite is complete in its own records: it is loaded, run and rebuilt from the database without the text and
 without reading `Dense` again. Its `modelHash` (11.2) covers the copies, so a model whose component changed has
@@ -2793,7 +2831,7 @@ formulas as they derive any other, so no engine changes. The checks to write fir
   gradients the unshared model gives for `left.W` and `right.W` at the same values;
 - the same model on `MmsmReference`, Candle and LibTorch: the same values and gradients.
 
-**For the decision.** The proposal copies the body of the component into the composite when the text is translated
+**Why expansion at translation.** It copies the body of the component into the composite when the text is translated
 (*expansion at translation*). The other way is to keep only the bill and the bindings in the database and expand when
 the model is loaded (*expansion at load*): one copy of each component, and a change of a component seen by every
 composite at once; but it needs records for the bindings that the model has not today (a field or an entity), and a

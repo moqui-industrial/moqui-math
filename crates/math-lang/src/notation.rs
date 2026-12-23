@@ -207,6 +207,52 @@ pub fn read(tokens: Vec<Token>, src: &str, file: &str, vocab: &dyn Vocabulary) -
         let lines: Vec<&[Token]> = item.split_inclusive(end_of_line).collect();
         let names = Names::of(&lines);
         for (i, line) in lines.iter().enumerate() {
+            // `uses D as o` and `o: x = e, …` (Language.md 11.10): the names bound are the component's, not this
+            // definition's (an `e` there is a name, not Euler's number); only the expressions are read
+            if i > 0 && ident(&line[0]) == Some("uses") && kind(line, 2) == Some(&T::As) {
+                out.extend_from_slice(line);
+                continue;
+            }
+            let bind_at = |k: usize| matches!((kind(line, k), kind(line, k + 1)), (Some(T::Ident(_)), Some(T::Eq)));
+            if i > 0 && matches!(line[0].kind, T::Ident(_)) && kind(line, 1) == Some(&T::Colon) && bind_at(2) {
+                out.extend_from_slice(&line[..2]);
+                let mut k = 2;
+                loop {
+                    out.extend_from_slice(&line[k..k + 2]);
+                    k += 2;
+                    let mut depth = 0i32;
+                    let mut j = k;
+                    while j < line.len() && !end_of_line(&line[j]) {
+                        match line[j].kind {
+                            T::LParen | T::LBracket | T::LBrace => depth += 1,
+                            T::RParen | T::RBracket | T::RBrace => depth -= 1,
+                            T::Comma if depth == 0 => break,
+                            _ => {}
+                        }
+                        j += 1;
+                    }
+                    let rhs = book_forms(&line[k..j], &names, file, &mut diags);
+                    let mut reader = Reader {
+                        names: &names,
+                        vocab,
+                        text: &text,
+                        file,
+                        integral: false,
+                        out: Vec::new(),
+                        diags: &mut diags,
+                    };
+                    reader.run(&rhs, Place::default());
+                    out.append(&mut reader.out);
+                    if j < line.len() && line[j].kind == T::Comma && bind_at(j + 1) {
+                        out.push(line[j].clone());
+                        k = j + 1;
+                    } else {
+                        out.extend_from_slice(&line[j..]);
+                        break;
+                    }
+                }
+                continue;
+            }
             let skipped = i == 0 || line[0].kind == T::Let || line.iter().any(|t| t.kind == T::Implemented);
             let start = match skipped {
                 true => line.len(),
@@ -1472,6 +1518,8 @@ impl Unfold<'_> {
                     .for_each(|r| expr(self, r));
             }
             StmtAst::Opaque { .. } => {}
+            // taken away by the expansion of the components (Language.md 11.10)
+            StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
         }
     }
 
@@ -1602,6 +1650,8 @@ impl Unfold<'_> {
                     .for_each(|r| self.expr(r));
             }
             StmtAst::LetBe { .. } | StmtAst::Opaque { .. } => {}
+            // taken away by the expansion of the components (Language.md 11.10)
+            StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
         }
         let mut out = std::mem::take(&mut self.before);
         out.push(instead.unwrap_or(s));

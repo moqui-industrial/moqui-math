@@ -12,7 +12,8 @@
          inline-result-bytes: maximum in-memory f64 payload stored as components, shared by both run services.
          definition-write-seconds and transformation-write-seconds: transaction limits.
          query-batch-size: maximum IDs per closure read. max-unrolled-records: the most records the blocks
-         over a set of the run may give (Language.md 8.7). default-method: fallback for models and transformations.
+         over a set of the run may give (Language.md 8.7). composition-max-depth, composition-max-occurrences and
+         composition-max-statements: the limits of the expansion of components (Language.md 11.10). default-method: fallback for models and transformations.
          definition-sources: dbresource directory for editable copies, with trailing slash.
          derivative-coefficients: the most Taylor coefficients of a value in a derivation (docs/Providers.md, Orders).
          default-interpolation, smoothing-window, smoothing-degree, derivation-order and derivation-extra-samples: how
@@ -26,7 +27,8 @@
             inline-result-bytes="65536" definition-write-seconds="600" transformation-write-seconds="60"
             derivative-coefficients="4096" default-interpolation="AfiPiecewise" smoothing-window="5"
             smoothing-degree="2" derivation-order="1" derivation-extra-samples="2"
-            query-batch-size="500" max-unrolled-records="1000000" worker-resident-plans="4" worker-hello-seconds="10"
+            query-batch-size="500" max-unrolled-records="1000000" composition-max-depth="8"
+            composition-max-occurrences="1000" composition-max-statements="100000" worker-resident-plans="4" worker-hello-seconds="10"
             worker-close-seconds="2" worker-ping-seconds="5" worker-probe-seconds="1"
             worker-retry-seconds="1" worker-retry-max-seconds="60" worker-poll-ms="1000"
             worker-poll-min-ms="10" default-method="MmsmDirect" definition-sources="dbresource://math/defs/">

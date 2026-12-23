@@ -89,8 +89,30 @@ pub fn lower_file(
         lw.defs.insert(s.def.clone(), info);
         ranges.push((s.def.clone(), from..lw.out.len()));
     }
+    // a definition the text uses as a component and runs no model of is its `MathModelDef` only: its formulas,
+    // whose inputs may be numbers a binding gives (`eps = e`), run in the copies of the definitions that use it
+    // (Language.md 11.10)
+    let modeled: HashSet<&str> = ast
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            TopItem::Model(m) => Some(m.target.as_str()),
+            _ => None,
+        })
+        .collect();
+    let components: HashSet<&str> = ast
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            TopItem::Definition(d) => Some(d.composition.iter().map(|c| c.component.as_str())),
+            _ => None,
+        })
+        .flatten()
+        .filter(|c| !modeled.contains(c))
+        .collect();
     for item in &ast.items {
         match item {
+            TopItem::Definition(d) if components.contains(d.name.as_str()) => lw.definition_header(d),
             TopItem::Definition(d) => lw.definition(d),
             TopItem::Model(m) => lw.model(m),
             TopItem::Graph(g) => lw.graph(g),
@@ -597,6 +619,47 @@ impl<'a> Lowerer<'a> {
         self.def.as_mut().expect("inside a definition")
     }
 
+    /// The `MathModelDef` of a definition used only as a component (Language.md 11.10), with its own bill.
+    fn definition_header(&mut self, def: &DefinitionAst) {
+        self.span = def.span;
+        let id = def.name.clone();
+        let mtype = self.enum_name("MathModelType", &def.model_type);
+        let usage = if def.usage_context.is_empty() {
+            None
+        } else {
+            self.enum_name("MathModelUsageContext", &def.usage_context)
+        };
+        let mut a: Attrs = vec![("mathModelDefId", id.clone())];
+        if let Some(l) = &def.label {
+            a.push(("modelName", l.clone()));
+        }
+        a.extend(mtype.map(|m| ("modelTypeEnumId", m)));
+        a.extend(usage.map(|u| ("usageContextEnumId", u)));
+        self.push("moqui.math.MathModelDef", &id, a);
+        self.bill(def);
+    }
+
+    /// The bill of `def`: one record for each occurrence of a component (Language.md 11.10).
+    fn bill(&mut self, def: &DefinitionAst) {
+        for (k, c) in def.composition.iter().enumerate() {
+            self.span = c.span;
+            let cid = format!("{}_{}", def.name, transliterate_ascii(&c.occurrence));
+            self.push(
+                "moqui.math.MathModelDefComposition",
+                &cid,
+                vec![
+                    ("mathModelDefCompositionId", cid.clone()),
+                    ("mathModelDefId", def.name.clone()),
+                    ("toMathModelDefId", c.component.clone()),
+                    ("compositionTypeEnumId", "MdctComponent".to_string()),
+                    ("occurrenceName", c.occurrence.clone()),
+                    ("sequenceNum", (k + 1).to_string()),
+                ],
+            );
+        }
+        self.span = def.span;
+    }
+
     fn definition(&mut self, def: &DefinitionAst) {
         self.span = def.span;
         PI_DECLARED.with(|d| d.set(false));
@@ -622,7 +685,12 @@ impl<'a> Lowerer<'a> {
         self.def = Some(info);
 
         let mtype = self.enum_name("MathModelType", &def.model_type);
-        let usage = self.enum_name("MathModelUsageContext", &def.usage_context);
+        // a component may have no use (Language.md 11.10)
+        let usage = if def.usage_context.is_empty() {
+            None
+        } else {
+            self.enum_name("MathModelUsageContext", &def.usage_context)
+        };
         let mut a: Attrs = vec![("mathModelDefId", id.clone())];
         if let Some(l) = &def.label {
             a.push(("modelName", l.clone()));
@@ -630,6 +698,8 @@ impl<'a> Lowerer<'a> {
         a.extend(mtype.map(|m| ("modelTypeEnumId", m)));
         a.extend(usage.map(|u| ("usageContextEnumId", u)));
         self.push("moqui.math.MathModelDef", &id, a);
+        self.bill(def);
+        self.span = def.span;
         let start = self.out.len();
 
         for item in &def.body {
@@ -909,6 +979,8 @@ impl<'a> Lowerer<'a> {
                     ),
                 );
             }
+            // taken away by the expansion of the components (Language.md 11.10)
+            StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
         }
     }
 
@@ -10887,7 +10959,9 @@ fn stmt_span(s: &StmtAst) -> Span {
         | StmtAst::Equation { span, .. }
         | StmtAst::Event { span, .. }
         | StmtAst::PatchConditions { span, .. }
-        | StmtAst::Opaque { span, .. } => *span,
+        | StmtAst::Opaque { span, .. }
+        | StmtAst::Uses { span, .. }
+        | StmtAst::Bind { span, .. } => *span,
     }
 }
 

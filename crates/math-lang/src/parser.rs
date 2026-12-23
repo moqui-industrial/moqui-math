@@ -231,15 +231,20 @@ impl<'a> Parser<'a> {
             ));
         }
         let model_type = self.expect_ident("expected modelTypeEnumId").unwrap_or_default();
-        if !self.eat(&TokenKind::Comma) {
+        // the use may be left out, as a component does (Language.md 11.10): then the definition has none
+        let usage_context = if self.eat(&TokenKind::Comma) {
+            self.expect_ident("expected usageContextEnumId").unwrap_or_default()
+        } else if matches!(self.peek().kind, TokenKind::Newline | TokenKind::Eof | TokenKind::Indent) {
+            String::new()
+        } else {
             self.diags.push(Diagnostic::new(
                 codes::SYNTAX_ERROR,
                 self.file,
                 self.peek().span,
                 "expected `,` before usageContext",
             ));
-        }
-        let usage_context = self.expect_ident("expected usageContextEnumId").unwrap_or_default();
+            self.expect_ident("expected usageContextEnumId").unwrap_or_default()
+        };
         self.sync_to_newline();
 
         let mut body = Vec::new();
@@ -271,6 +276,7 @@ impl<'a> Parser<'a> {
             usage_context,
             body,
             span: sp,
+            composition: Vec::new(),
         })
     }
 
@@ -668,6 +674,22 @@ impl<'a> Parser<'a> {
                 self.parse_constraints_body(sp)
             }
             TokenKind::Forall => self.parse_forall(),
+            // `uses D as o₁, o₂` (Language.md 11.10): `uses` and `as` are words of this statement only
+            TokenKind::Ident(s)
+                if s == "uses"
+                    && matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::Ident(_)))
+                    && matches!(self.peek_n(2).map(|t| &t.kind), Some(TokenKind::As)) =>
+            {
+                self.parse_uses()
+            }
+            // `o: x = e, …` (Language.md 11.10); an opaque function is `f : D → C`, with no `=` after the name
+            TokenKind::Ident(_)
+                if matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::Colon))
+                    && matches!(self.peek_n(2).map(|t| &t.kind), Some(TokenKind::Ident(_)))
+                    && matches!(self.peek_n(3).map(|t| &t.kind), Some(TokenKind::Eq)) =>
+            {
+                self.parse_bind()
+            }
             // `stop when a = b` (Language.md 8.5): `stop` and `when` are words of this statement only
             TokenKind::Ident(s)
                 if s == "stop" && matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::Ident(w)) if w == "when") =>
@@ -680,6 +702,66 @@ impl<'a> Parser<'a> {
             }
             _ => self.parse_define_or_equation_or_opaque(),
         }
+    }
+
+    fn parse_uses(&mut self) -> Option<StmtAst> {
+        let sp = self.advance().span; // "uses"
+        let component = self.expect_ident("expected the definition after `uses`")?;
+        self.advance(); // "as"
+        let mut occurrences = Vec::new();
+        while let TokenKind::Ident(o) = &self.peek().kind {
+            occurrences.push(o.clone());
+            self.advance();
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        if occurrences.is_empty() {
+            self.diags.push(Diagnostic::new(
+                codes::COMPOSITION,
+                self.file,
+                sp,
+                text!("`uses ${component} as` names no occurrence (Language.md 11.10)", component),
+            ));
+        }
+        if matches!(self.peek().kind, TokenKind::Elem | TokenKind::In) {
+            self.diags.push(Diagnostic::new(
+                codes::COMPOSITION,
+                self.file,
+                self.peek().span,
+                text!("occurrences over a set (`uses ${component} as o_ℓ, ℓ ∈ L`) are not implemented yet: write each occurrence (Language.md 11.10)", component),
+            ));
+            occurrences.clear();
+        }
+        self.sync_to_newline();
+        Some(StmtAst::Uses { component, occurrences, span: sp })
+    }
+
+    fn parse_bind(&mut self) -> Option<StmtAst> {
+        let sp = self.peek().span;
+        let occurrence = self.expect_ident("expected an occurrence")?;
+        self.advance(); // ":"
+        let mut bindings = Vec::new();
+        while let TokenKind::Ident(x) = &self.peek().kind {
+            let x = x.clone();
+            self.advance();
+            if !self.eat(&TokenKind::Eq) {
+                self.diags.push(Diagnostic::new(
+                    codes::COMPOSITION,
+                    self.file,
+                    self.peek().span,
+                    text!("expected `=` after `${x}` in the bindings of `${o}` (Language.md 11.10)", x, o = occurrence),
+                ));
+                break;
+            }
+            let e = self.parse_expr(0);
+            bindings.push((x, e));
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        self.sync_to_newline();
+        Some(StmtAst::Bind { occurrence, bindings, span: sp })
     }
 
     fn parse_let(&mut self) -> Option<StmtAst> {

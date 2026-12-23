@@ -21,12 +21,34 @@ fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/transformers")
 }
 
-fn compile(name: &str) -> (MathIr, PlanRequest) {
+/// The four blocks of the proof and the model that uses them, as one text (Language.md 11.10).
+const BLOCKS: [&str; 4] = ["Tokens", "Norm", "Heads", "Feed"];
+
+fn compact_source(name: &str) -> String {
+    let mut src = String::new();
+    for b in BLOCKS {
+        src.push_str(&std::fs::read_to_string(fixture().join("blocks").join(format!("{b}.math"))).unwrap());
+        src.push('\n');
+    }
+    src + &std::fs::read_to_string(fixture().join("models").join(format!("{name}.math"))).unwrap()
+}
+
+fn translation(src: &str, name: &str) -> math_lang::Translation {
     let component = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let vocab = SeedVocabulary::load_from_component_dir(&component).expect("seed vocabulary");
+    translate(src, &format!("{name}.math"), &vocab, &Default::default())
+        .unwrap_or_else(|ds| panic!("{}", ds.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("\n")))
+}
+
+fn compile(name: &str) -> (MathIr, PlanRequest) {
     let src = std::fs::read_to_string(fixture().join("expanded").join(format!("{name}.math"))).unwrap();
-    let tr = translate(&src, &format!("{name}.math"), &vocab, &Default::default())
-        .unwrap_or_else(|ds| panic!("{}", ds.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("\n")));
+    compile_text(&src, name)
+}
+
+fn compile_text(src: &str, name: &str) -> (MathIr, PlanRequest) {
+    let component = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let vocab = SeedVocabulary::load_from_component_dir(&component).expect("seed vocabulary");
+    let tr = translation(src, name);
     let ir = MathIr::from_seed_xml(&tr.xml).expect("parse MathIr");
     let plan = PlanRequest {
         defaults: vocab.parameter_defaults(),
@@ -145,5 +167,90 @@ fn the_attention_of_bert_looks_both_ways_and_that_of_gpt_only_back() {
         } else {
             assert!(prefix < 1e-12, "GPT-2: a future token moves the prefix by {prefix:e}");
         }
+    }
+}
+
+/// The records of the model `name` (its definition and its model, not the blocks'), each as its entity and its
+/// fields, with the dots of `o.y` taken away and the rows of `MathModelData` without their order: the compact text
+/// written as the expanded one is.
+fn records_of(src: &str, name: &str, strip: bool) -> Vec<String> {
+    let tr = translation(src, name);
+    let ir = MathIr::from_seed_xml(&tr.xml).expect("parse MathIr");
+    let fix = |v: &str| if strip && v.parse::<f64>().is_err() { v.replace('.', "") } else { v.to_string() };
+    let mut out = Vec::new();
+    for (entity, records) in &ir.entities {
+        if entity == "moqui.math.MathModelDefComposition" {
+            continue;
+        }
+        // the rows of `MathModelData` follow the order of the declarations, which the expanded text writes first
+        let rows = entity == "moqui.math.MathModelData";
+        for (id, fields) in records {
+            if BLOCKS.iter().any(|b| id == b || id.starts_with(&format!("{b}_"))) {
+                continue;
+            }
+            let mut line = format!("{entity} {}", if rows { "_".to_string() } else { fix(id) });
+            for (k, v) in fields {
+                if rows && (k == "mathModelDataId" || k == "sequenceNum") {
+                    continue;
+                }
+                line.push_str(&format!(" {k}={}", fix(v)));
+            }
+            out.push(line);
+        }
+    }
+    out.sort();
+    out
+}
+
+/// The compact models (four blocks and `uses`) translate to the records of the expanded texts of the proof, but for
+/// the dots of the names of the occurrences' symbols and the bill.
+#[test]
+fn the_compact_models_translate_as_the_expanded_ones() {
+    for name in ["TinyBert", "TinyGpt"] {
+        let compact = records_of(&compact_source(name), name, true);
+        let expanded = records_of(
+            &std::fs::read_to_string(fixture().join("expanded").join(format!("{name}.math"))).unwrap(),
+            name,
+            false,
+        );
+        let only_c: Vec<_> = compact.iter().filter(|r| !expanded.contains(r)).take(5).collect();
+        let only_e: Vec<_> = expanded.iter().filter(|r| !compact.contains(r)).take(5).collect();
+        assert!(only_c.is_empty() && only_e.is_empty(), "{name}: only compact {only_c:#?}\nonly expanded {only_e:#?}");
+        assert_eq!(compact.len(), expanded.len());
+        eprintln!("{name}: {} records, the same", compact.len());
+        let tr = translation(&compact_source(name), name);
+        let bill = tr.xml.matches("<moqui.math.MathModelDefComposition ").count();
+        assert_eq!(bill, 10, "{name}: one record of the bill for each occurrence");
+    }
+}
+
+/// The compact models run on Candle to the fixture's values.
+#[test]
+fn the_compact_models_agree_with_the_fixture_on_candle() {
+    for name in ["TinyBert", "TinyGpt"] {
+        let src = compact_source(name);
+        let (ir, plan) = compile_text(&src, name);
+        let tr = translation(&src, name);
+        // the fixture names `n1g` what the compact text names `n1.g`
+        let mut dotted = BTreeMap::new();
+        for part in tr.xml.split("symbol=\"").skip(1) {
+            let sym = &part[..part.find('"').unwrap()];
+            dotted.insert(sym.replace('.', ""), sym.to_string());
+        }
+        let (given, expected) = read(name);
+        let mut inputs = Inputs::default();
+        for (k, v) in given.tensors {
+            inputs.tensors.insert(dotted.get(&k).cloned().unwrap_or(k), v);
+        }
+        let got = run(&CandleProvider::default(), &ir, &plan, &inputs);
+        let mut worst = 0.0_f64;
+        for (symbol, want) in &expected {
+            let key = dotted.get(symbol).cloned().unwrap_or(symbol.clone());
+            let value = got.get(&key).unwrap_or_else(|| panic!("{name}: {key} not computed"));
+            let d = largest(value, want);
+            assert!(d <= 1e-10, "{name}: {key} differs by {d:e}");
+            worst = worst.max(d);
+        }
+        eprintln!("{name} compact on Candle: 15 values, largest difference {worst:e}");
     }
 }

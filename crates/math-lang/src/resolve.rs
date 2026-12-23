@@ -305,6 +305,8 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
             scope.symbols.insert(name.clone(), MathType::Function);
             scope.lines.insert(name.clone(), span.line);
         }
+        // taken away by the expansion of the components (Language.md 11.10)
+        StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
     }
 }
 

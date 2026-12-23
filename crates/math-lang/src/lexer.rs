@@ -1036,9 +1036,8 @@ impl<'a> Lexer<'a> {
         end.is_some_and(|n| n > 1 && self.peek_n(n) == Some('^'))
     }
 
-    fn lex_ident_or_keyword(&mut self) {
-        let sp = self.span();
-        let mut raw = String::new();
+    /// One name of letters and simple subscripts, appended to `raw`.
+    fn lex_ident_segment(&mut self, raw: &mut String) {
         while let Some(c) = self.peek() {
             if is_ident_continue_char(c) {
                 raw.push(c);
@@ -1070,6 +1069,12 @@ impl<'a> Lexer<'a> {
             }
         }
 
+    }
+
+    fn lex_ident_or_keyword(&mut self) {
+        let sp = self.span();
+        let mut raw = String::new();
+        self.lex_ident_segment(&mut raw);
         // Handle "s.t."
         if raw == "s" && self.peek() == Some('.') && self.peek_n(1) == Some('t') && self.peek_n(2) == Some('.') {
             self.advance();
@@ -1077,6 +1082,17 @@ impl<'a> Lexer<'a> {
             self.advance();
             self.emit(TokenKind::SubjectTo, sp);
             return;
+        }
+
+        // `o.y`: a symbol of an occurrence (Language.md 11.10), one name with no space around the dot
+        while self.peek() == Some('.')
+            && self.peek_n(1).is_some_and(is_ident_start_char)
+            && !raw.is_empty()
+            && raw != "s"
+        {
+            raw.push('.');
+            self.advance();
+            self.lex_ident_segment(&mut raw);
         }
 
         // Normalize Unicode subscripts/superscripts inside identifiers: e.g. x₁ -> x_1, γ₁ -> γ_1
