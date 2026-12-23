@@ -749,3 +749,16 @@ with no training and no operand that tracks a derivative, at 2e-5; LibTorch runs
 | In training the plain rule is used and the derivative reaches the weights: the weight of known outputs is found again to 1e-6 | `candle.rs` (`FittedRule`) | PASS |
 | LibTorch runs the rule with the numbers of the reference executor | `worker` `every_operation_matches_the_reference` (recurrent) | PASS |
 | The coverage documents say 143 functions of Candle verified, 6 for inference only, 179 of 179 operations of LibTorch also in Candle | `ProviderCoverage.md`, `provider-coverage.json`, checked by the coverage test | PASS |
+
+## The fused kernels of the fork (23 December 2026)
+
+The language writes compositions, never kernels ([Language.md](Language.md), Fused kernels): Candle runs four of them
+as one fused kernel of its fork in an F32 run that does not train, and the operations otherwise. The oracle is the
+reference executor: Candle in F64 at 1e-12, its fused kernels in F32 within the rounding of 32 bits.
+
+| Requirement | Test | Status |
+|---|---|---|
+| `SiLU(g) ⊙ u`, written in one expression and through a symbol of its own on the other side, runs as `silu_mul`; `softmax(topk(x; k = 3))` as `topk_softmax`; `mean(X ⊙ σ(G); dim = 2)` as `hc_mix`; `Attention` without a mask, of rank 3 and of rank 2 with a scale, as `flash_attn`; each is named in the messages of the F32 run and is within 2e-6 of the reference | `candle.rs` block 16 | PASS |
+| The smallest of `topk` and a mean along another axis are not the kernels' and run as written, within 2e-6 of the reference | `candle.rs` block 16 | PASS |
+| An F64 run uses no fused kernel and gives the reference values at 1e-12 | `candle.rs` block 16 (`run_parity`, messages) | PASS |
+| The 26 fused kernels of the fork are listed, each with its composition and its use: the operator `gated_delta_net`, four recognized, the others run as written with the reason; 146 functions of Candle verified, 3 for inference only | `ProviderCoverage.md`, `provider-coverage.json` (`fused_kernels`), checked by the coverage test | PASS |

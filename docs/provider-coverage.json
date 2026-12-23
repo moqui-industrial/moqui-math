@@ -4097,24 +4097,24 @@
     {
       "symbol": "candle_nn::attention::cpu_flash::flash_attn",
       "category": "fork_op",
-      "semantics": "CPU FlashAttention (no AD, inference only)",
-      "math_signature": "N/A (inference-only)",
-      "enum": "N/A",
+      "semantics": "FlashAttention in place of the scaled dot-product attention it computes",
+      "math_signature": "Attention(Q; K, V, scale) without a mask: the fused kernel in an F32 run without derivative, the operations otherwise",
+      "enum": "TtScaledDotProductAttention",
       "roles_params": "q, k, v, scale",
-      "ir_support": "excluded_inference",
-      "adapter": "excluded_inference",
+      "ir_support": "composition",
+      "adapter": "fused",
       "shapes": "4D",
       "dtypes": "f32,f16,bf16",
       "devices": [
         "cpu"
       ],
-      "autograd": "inference_only",
-      "status": "excluded_inference_only",
+      "autograd": "no (the operations in a training)",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "Inference-only ec.ml production kernel without autograd; training uses TtScaledDotProductAttention / TtMultiHeadAttention",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "excluded_inference_only",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -4210,12 +4210,12 @@
     {
       "symbol": "candle_nn::fused::topk_softmax",
       "category": "fork_op",
-      "semantics": "Fused Top-K + Softmax for MoE routing",
-      "math_signature": "N/A (inference-only)",
-      "enum": "N/A",
+      "semantics": "Top-k and softmax among them, in place of the two operations",
+      "math_signature": "softmax(topk(x; k)) along the rows of a matrix, largest, k <= 32: the fused kernel in an F32 run without derivative, the operations otherwise",
+      "enum": "TtTensorSoftmax+TtTensorTopK",
       "roles_params": "logits, k",
-      "ir_support": "excluded_inference",
-      "adapter": "excluded_inference",
+      "ir_support": "composition",
+      "adapter": "fused",
       "shapes": "2D",
       "dtypes": "f32",
       "devices": [
@@ -4224,13 +4224,13 @@
         "metal",
         "vulkan"
       ],
-      "autograd": "inference_only",
-      "status": "excluded_inference_only",
+      "autograd": "no (the operations in a training)",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "Inference-only MoE routing kernel without autograd",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "excluded_inference_only",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -4268,12 +4268,12 @@
     {
       "symbol": "candle_nn::hyper_connection::hc_mix",
       "category": "fork_op",
-      "semantics": "Hyper-connection mix/combine (inference only)",
-      "math_signature": "N/A (inference-only)",
-      "enum": "N/A",
+      "semantics": "Mean over the streams of X gated by \u03c3(G), in place of the three operations",
+      "math_signature": "mean(X \u2299 \u03c3(G); dim = 2) of X, G in R^{rows x streams x d}: the fused kernel in an F32 run without derivative, the operations otherwise",
+      "enum": "TtTensorMean+TtTensorMul+TtTensorSigmoid",
       "roles_params": "x, weights",
-      "ir_support": "excluded_inference",
-      "adapter": "excluded_inference",
+      "ir_support": "composition",
+      "adapter": "fused",
       "shapes": "any",
       "dtypes": "f32,f16,bf16",
       "devices": [
@@ -4282,13 +4282,13 @@
         "metal",
         "vulkan"
       ],
-      "autograd": "inference_only",
-      "status": "excluded_inference_only",
+      "autograd": "no (the operations in a training)",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "Inference-only kernel without autograd",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "excluded_inference_only",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -4358,8 +4358,8 @@
       "reason": "Model-construction helpers; moqui-math builds parameters from IR and MathModelData"
     }
   ],
-  "verified_cpu_count": 143,
-  "planned_count": 6,
+  "verified_cpu_count": 146,
+  "planned_count": 3,
   "summary": {
     "inventoried_total": {
       "numerator": 149,
@@ -4367,19 +4367,19 @@
       "percent": 100.0
     },
     "ir_representable_implemented": {
-      "numerator": 143,
-      "denominator": 143,
+      "numerator": 146,
+      "denominator": 146,
       "percent": 100.0
     },
     "ir_representable_verified_cpu": {
-      "numerator": 143,
-      "denominator": 143,
+      "numerator": 146,
+      "denominator": 146,
       "percent": 100.0
     },
     "all_inventoried_verified_cpu": {
-      "numerator": 143,
+      "numerator": 146,
       "denominator": 149,
-      "percent": 96.0
+      "percent": 98.0
     },
     "blocked_no_dsl_op": {
       "numerator": 0,
@@ -4387,9 +4387,9 @@
       "percent": 0.0
     },
     "excluded_inference_only": {
-      "numerator": 6,
+      "numerator": 3,
       "denominator": 149,
-      "percent": 4.0
+      "percent": 2.0
     },
     "distinct_provider_operations_verified_cpu": {
       "numerator": 183,
@@ -4398,19 +4398,19 @@
     },
     "verified_cuda": {
       "numerator": 0,
-      "denominator": 143,
+      "denominator": 146,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "verified_metal": {
       "numerator": 0,
-      "denominator": 143,
+      "denominator": 146,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "verified_vulkan": {
       "numerator": 0,
-      "denominator": 143,
+      "denominator": 146,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
@@ -4419,5 +4419,163 @@
       "denominator": 175,
       "percent": 100.0
     }
-  }
+  },
+  "fused_kernels": [
+    {
+      "symbol": "candle_nn::gated_delta_net::gated_delta_net",
+      "use": "operator",
+      "composition": "gated_delta_net(q; key, value, beta, alpha, dt_bias, decay, gate, weight, state, ...)",
+      "note": "the operator of the language; its fused kernel in an F32 run without derivative"
+    },
+    {
+      "symbol": "candle_nn::attention::flash_attn",
+      "use": "recognized",
+      "composition": "Attention(Q; K, V, scale) without a mask, the same heads in Q, K and V",
+      "note": "used in an F32 run without derivative"
+    },
+    {
+      "symbol": "candle_nn::fused::topk_softmax",
+      "use": "recognized",
+      "composition": "softmax(topk(x; k)) along the rows of a matrix, largest, k <= 32",
+      "note": "used in an F32 run without derivative"
+    },
+    {
+      "symbol": "candle_nn::fused::silu_mul",
+      "use": "recognized",
+      "composition": "SiLU(g) \u2299 u, g and u of one shape",
+      "note": "used in an F32 run without derivative"
+    },
+    {
+      "symbol": "candle_nn::hyper_connection::hc_mix",
+      "use": "recognized",
+      "composition": "mean(X \u2299 \u03c3(G); dim = 2), X and G of rank 3 and one shape",
+      "note": "used in an F32 run without derivative"
+    },
+    {
+      "symbol": "candle_nn::fused::silu_scaled_prefix",
+      "use": "not_used",
+      "composition": "SiLU(c \u00b7 x[:, 1:w])",
+      "note": "runs as written: a slice and a scaling the plan has in many forms; the values are the same"
+    },
+    {
+      "symbol": "candle_nn::fused::weighted_sum",
+      "use": "not_used",
+      "composition": "sum(w \u2299 y; dim = 2) with w broadcast over the last axis",
+      "note": "runs as written: the broadcast of w has many forms; the values are the same"
+    },
+    {
+      "symbol": "candle_nn::fused::add_gated",
+      "use": "not_used",
+      "composition": "b + y \u2299 \u03c3(x \u00b7 v)",
+      "note": "runs as written: the product by rows has many forms; the values are the same"
+    },
+    {
+      "symbol": "candle_nn::hyper_connection::hc_combine",
+      "use": "not_used",
+      "composition": "R + 2 \u00b7 out \u2299 \u03c3(c \u00b7 inject) broadcast over the streams",
+      "note": "runs as written: the broadcast over the streams has many forms; the values are the same"
+    },
+    {
+      "symbol": "candle_nn::hyper_connection::hc_norm",
+      "use": "not_used",
+      "composition": "the RMS norm of each stream scaled by its weights",
+      "note": "runs as written: RMSNorm and a product; the kernel's normalization axis is fixed"
+    },
+    {
+      "symbol": "candle_nn::fused::causal_conv1d",
+      "use": "not_used",
+      "composition": "a depthwise causal convolution with a carried state",
+      "note": "runs as written (conv1d with groups and padding): the kernel returns a state for the next call, which a run does not carry"
+    },
+    {
+      "symbol": "candle_nn::fused::qk_norm_rope",
+      "use": "not_used",
+      "composition": "per-head RMS norm and rotary embedding of queries and keys",
+      "note": "runs as written (RMSNorm, RoPE): a layout of one model family, queries and gates interleaved"
+    },
+    {
+      "symbol": "candle_nn::fused::qk_norm_rope_cos_sin",
+      "use": "not_used",
+      "composition": "qk_norm_rope with angles given",
+      "note": "runs as written: the layout of qk_norm_rope"
+    },
+    {
+      "symbol": "candle_nn::fused::attention_gated",
+      "use": "not_used",
+      "composition": "causal attention over a key/value cache, gated by \u03c3",
+      "note": "runs as written: it reads a cache written in place"
+    },
+    {
+      "symbol": "candle_nn::fused::attention_gated_selected",
+      "use": "not_used",
+      "composition": "attention_gated over selected blocks",
+      "note": "runs as written: the cache and a block selection of one model"
+    },
+    {
+      "symbol": "candle_nn::fused::kv_write",
+      "use": "not_used",
+      "composition": "writes keys and values in a cache",
+      "note": "not a function: it changes its operand in place"
+    },
+    {
+      "symbol": "candle_nn::fused::qsa_select",
+      "use": "not_used",
+      "composition": "the block choice of a sparse attention",
+      "note": "not used: an indexer of one model, its result positions for attention_gated_selected"
+    },
+    {
+      "symbol": "candle_nn::fused::qsa_pool",
+      "use": "not_used",
+      "composition": "pools the rows of a block, in place",
+      "note": "not a function: it writes its operand in place"
+    },
+    {
+      "symbol": "candle_nn::fused::qsa_query",
+      "use": "not_used",
+      "composition": "per-head RMS norm and rotation of the queries of the sparse attention",
+      "note": "not used: a step of one model's sparse attention"
+    },
+    {
+      "symbol": "candle_nn::fused::qsa_scores",
+      "use": "not_used",
+      "composition": "block scores of the sparse attention",
+      "note": "not used: a step of one model's sparse attention"
+    },
+    {
+      "symbol": "candle_nn::fused::top_k",
+      "use": "not_used",
+      "composition": "the k largest of each row in no order",
+      "note": "not used: its order is unspecified, while topk gives the largest first"
+    },
+    {
+      "symbol": "candle_nn::moe::moe_gemm",
+      "use": "not_used",
+      "composition": "grouped products of the experts of a mixture",
+      "note": "not used: CUDA only, which this host has no device for"
+    },
+    {
+      "symbol": "candle_nn::moe::moe_gemm_gguf",
+      "use": "not_used",
+      "composition": "moe_gemm on quantized weights",
+      "note": "not used: quantized weights are outside the language"
+    },
+    {
+      "symbol": "candle_nn::gated_delta_net::gated_delta_net_in_place",
+      "use": "not_used",
+      "composition": "gated_delta_net updating its state in place",
+      "note": "not a function: it changes its operand in place; gated_delta_net with output = \"state\" gives the state"
+    },
+    {
+      "symbol": "candle_nn::attention::flash_attn_varlen_unfused",
+      "use": "not_used",
+      "composition": "attention over sequences of different lengths packed together",
+      "note": "not used: ragged sequences are outside the language"
+    },
+    {
+      "symbol": "candle_nn::attention::flash_attn_varlen_cpu",
+      "use": "not_used",
+      "composition": "flash_attn over packed sequences of different lengths",
+      "note": "not used: ragged sequences are outside the language; flash_attn uses it for a batch"
+    }
+  ]
 }

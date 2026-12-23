@@ -1068,6 +1068,150 @@ impl<'v, 'a> CandleEval<'v, 'a> {
         self.dtype == DType::F32 && !self.training && operands.iter().all(|t| !t.track_op())
     }
 
+    /// The transformation that computes an operand and its type, when the plan computes it: a value given to the run,
+    /// or one held in the database, has none.
+    fn computed_by(&self, op: &OperandRef) -> Option<(String, String)> {
+        let tid = match &op.operand {
+            Operand::Transformation(tid) => tid.clone(),
+            Operand::Tensor(r) | Operand::Vector(r) | Operand::Matrix(r) => {
+                if self.arguments.contains_key(r.as_str()) {
+                    return None;
+                }
+                let field = match &op.operand {
+                    Operand::Tensor(_) => "resultTensorId",
+                    Operand::Vector(_) => "resultVectorId",
+                    _ => "resultMatrixId",
+                };
+                self.producer(field, r)?
+            }
+            _ => return None,
+        };
+        let ty = self.view.transformation(&tid)?.get("transformationTypeEnumId")?.clone();
+        Some((tid, ty))
+    }
+
+    /// A composition the fork of Candle runs as one fused kernel (Language.md 8.4, Fused kernels): `silu(g) ⊙ u`,
+    /// `softmax(topk(x; k))` along the rows of a matrix, the mean over the streams of `x ⊙ σ(g)` and the scaled
+    /// dot-product attention without a mask. Only where `may_fuse` holds; otherwise, and for any other shape, `None`
+    /// and the operations as written.
+    #[inline(never)]
+    fn fused_composition(&mut self, id: &str, ty: &str, ops: &[OperandRef]) -> Result<Option<Tensor>, MathError> {
+        if self.dtype != DType::F32 || self.training {
+            return Ok(None);
+        }
+        let role = |ops: &[OperandRef], r: &str| ops.iter().find(|o| o.role == r).cloned();
+        let side = |ops: &[OperandRef], r: &str| ops.iter().find(|o| o.role.contains(r)).cloned();
+        match ty {
+            "TtTensorMul" => {
+                let (Some(l), Some(r)) = (side(ops, "Left"), side(ops, "Right")) else { return Ok(None) };
+                let (silu, other) = match (self.computed_by(&l), self.computed_by(&r)) {
+                    (Some((t, k)), _) if k == "TtTensorSilu" => (t, r),
+                    (_, Some((t, k))) if k == "TtTensorSilu" => (t, l),
+                    _ => return Ok(None),
+                };
+                let inner = self.view.operands(&silu).to_vec();
+                let Some(g) = role(&inner, "TotSingle") else { return Ok(None) };
+                let (g, u) = (self.operand(&g)?, self.operand(&other)?);
+                if g.shape() != u.shape() || g.rank() == 0 || !self.may_fuse(&[&g, &u]) {
+                    return Ok(None);
+                }
+                let out = candle_nn::fused::silu_mul(&g, &u).map_err(|e| ce(e, id))?;
+                self.fused.push(format!("candle_nn::fused::silu_mul at {id}"));
+                Ok(Some(out))
+            }
+            "TtTensorSoftmax" => {
+                let Some(x) = role(ops, "TotSingle") else { return Ok(None) };
+                let Some((topk, "TtTensorTopK")) = self.computed_by(&x).as_ref().map(|(t, k)| (t.clone(), k.as_str())) else {
+                    return Ok(None);
+                };
+                let dim = self.param_f64(ops, "SoftmaxDim")?.or(self.param_f64(ops, "ReductionDim")?).or_else(|| self.view.default_of("SoftmaxDim"));
+                let inner = self.view.operands(&topk).to_vec();
+                let Some(a) = role(&inner, "TotSingle") else { return Ok(None) };
+                let a = self.operand(&a)?;
+                if a.rank() != 2 || dim.is_some_and(|d| self.one_based_dim(2, d as i64, id).ok() != Some(1)) {
+                    return Ok(None);
+                }
+                let along = self.param_f64(&inner, "AlongDim")?.or_else(|| self.view.default_of("AlongDim"));
+                if along.is_some_and(|d| self.one_based_dim(2, d as i64, &topk).ok() != Some(1)) {
+                    return Ok(None);
+                }
+                let k = self.setting_f64(&inner, "TopK", &topk)?;
+                let largest = self.setting_f64(&inner, "TopKLargest", &topk)? != 0.0;
+                let e = a.dims()[1];
+                if !largest || k.fract() != 0.0 || k < 1.0 || k > 32.0 || k > e as f64 || !self.may_fuse(&[&a]) {
+                    return Ok(None);
+                }
+                let (_, weights) = candle_nn::fused::topk_softmax(&a, k as usize).map_err(|e| ce(e, id))?;
+                self.fused.push(format!("candle_nn::fused::topk_softmax at {id}"));
+                Ok(Some(weights))
+            }
+            "TtTensorMean" => {
+                let Some(x) = role(ops, "TotSingle") else { return Ok(None) };
+                if self.param_f64(ops, "ReductionKeepdim")?.unwrap_or(0.0) != 0.0 {
+                    return Ok(None);
+                }
+                let Some(d) = self.param_f64(ops, "ReductionDim")? else { return Ok(None) };
+                let Some((mul, kind)) = self.computed_by(&x) else { return Ok(None) };
+                if kind != "TtTensorMul" {
+                    return Ok(None);
+                }
+                let inner = self.view.operands(&mul).to_vec();
+                let (Some(l), Some(r)) = (side(&inner, "Left"), side(&inner, "Right")) else { return Ok(None) };
+                let (sigmoid, other) = match (self.computed_by(&l), self.computed_by(&r)) {
+                    (_, Some((t, k))) if k == "TtTensorSigmoid" => (t, l),
+                    (Some((t, k)), _) if k == "TtTensorSigmoid" => (t, r),
+                    _ => return Ok(None),
+                };
+                let gate_ops = self.view.operands(&sigmoid).to_vec();
+                let Some(g) = role(&gate_ops, "TotSingle") else { return Ok(None) };
+                let (g, xn) = (self.operand(&g)?, self.operand(&other)?);
+                if xn.rank() != 3 || g.shape() != xn.shape() || self.one_based_dim(3, d as i64, id).ok() != Some(1) || !self.may_fuse(&[&g, &xn]) {
+                    return Ok(None);
+                }
+                let out = candle_nn::hyper_connection::hc_mix(&xn, &g).map_err(|e| ce(e, id))?;
+                self.fused.push(format!("candle_nn::hyper_connection::hc_mix at {id}"));
+                Ok(Some(out))
+            }
+            "TtScaledDotProductAttention" => {
+                if role(ops, "TotMaskTensor").is_some() {
+                    return Ok(None);
+                }
+                let (Some(q), Some(k), Some(v)) = (role(ops, "TotQueryTensor").or_else(|| role(ops, "TotSingle")), role(ops, "TotKeyTensor"), role(ops, "TotValueTensor")) else {
+                    return Ok(None);
+                };
+                let (q, k, v) = (self.operand(&q)?, self.operand(&k)?, self.operand(&v)?);
+                let rank = q.rank();
+                if !(2..=4).contains(&rank) || k.rank() != rank || v.rank() != rank || !self.may_fuse(&[&q, &k, &v]) {
+                    return Ok(None);
+                }
+                let (qd, kd, vd) = (q.dims(), k.dims(), v.dims());
+                // the same leading axes, the same width of q and k, the same rows of k and v, and v as wide as q
+                if qd[..rank - 2] != kd[..rank - 2] || kd[..rank - 2] != vd[..rank - 2] || qd[rank - 1] != kd[rank - 1]
+                    || kd[rank - 2] != vd[rank - 2] || vd[rank - 1] != qd[rank - 1] {
+                    return Ok(None);
+                }
+                let dk = qd[rank - 1];
+                let scale = self.param_f64(ops, "AttentionScale")?.unwrap_or_else(|| 1.0 / (dk as f64).sqrt());
+                // (B, H, S, D) to the (B, S, H, D) of the kernel, and its (B, H, S, D) back to the rank written
+                let four = |t: &Tensor| -> candle_core::Result<Tensor> {
+                    let t = match t.rank() {
+                        2 => t.unsqueeze(0)?.unsqueeze(0)?,
+                        3 => t.unsqueeze(0)?,
+                        _ => t.clone(),
+                    };
+                    t.transpose(1, 2)?.contiguous()
+                };
+                let (q4, k4, v4) = (four(&q).map_err(|e| ce(e, id))?, four(&k).map_err(|e| ce(e, id))?, four(&v).map_err(|e| ce(e, id))?);
+                let out = candle_nn::attention::flash_attn::<f32>(&q4, &k4, &v4, scale as f32, candle_nn::attention::AttnMask::None, None, None)
+                    .and_then(|o| o.reshape(qd))
+                    .map_err(|e| ce(e, id))?;
+                self.fused.push(format!("candle_nn::attention::flash_attn at {id}"));
+                Ok(Some(out))
+            }
+            _ => Ok(None),
+        }
+    }
+
     /// The gated delta rule of `gated_delta_net` (Language.md 8.4, 2-bis e): Candle's fused kernel where `may_fuse`,
     /// else its operations, token by token, which keep the derivative.
     #[inline(never)]
@@ -1376,6 +1520,10 @@ impl<'v, 'a> CandleEval<'v, 'a> {
         let need = |o: Option<OperandRef>, what: &str| -> Result<OperandRef, MathError> {
             o.ok_or_else(|| MathError::at(text!("Transformation ${id} (${ty}): missing ${what}", id, ty, what), id))
         };
+        if let Some(t) = self.fused_composition(id, &ty, &ops)? {
+            self.cache.insert(id.to_string(), t.clone());
+            return Ok(t);
+        }
 
         let result = match ty.as_str() {
             "TtTensorAdd" => {

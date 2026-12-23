@@ -995,6 +995,57 @@ model m_rule ≔ FittedRule solved by CandleTraining with EngineOptimizer = Adam
     let got = &out_r.tensors["w"].data;
     assert!(got.iter().zip(target).all(|(g, w)| (g - w).abs() < 1e-6), "w={got:?}");
 
+    // 16. The compositions the fork runs as one fused kernel (Language.md 8.4, Fused kernels): in an F32 run without
+    // derivative Candle names each in the messages and stays within the rounding of 32 bits of the reference; in F64
+    // and in a training they run as written; a shape the kernel does not take runs as written too
+    let fusable = r#"
+definition Fusable : DeepLearningModel, Inference
+  let g ∈ ℝ^{3×5}, u ∈ ℝ^{3×5}, x ∈ ℝ^{4×6}, X ∈ ℝ^{3×4×5}, G ∈ ℝ^{3×4×5}, Q ∈ ℝ^{2×5×4}, K ∈ ℝ^{2×6×4}, V ∈ ℝ^{2×6×4}, q ∈ ℝ^{5×4}
+  y1 ≔ SiLU(g) ⊙ u
+  h ≔ SiLU(g)
+  y2 ≔ u ⊙ h
+  t1 ≔ softmax(topk(x; k = 3))
+  m1 ≔ mean(X ⊙ sigmoid(G); dim = 2)
+  a1 ≔ Attention(Q; K, V)
+  a2 ≔ Attention(q; K = q, V = q, scale = 0.3)
+  t2 ≔ softmax(topk(x; k = 3, largest = 0))
+  m2 ≔ mean(X ⊙ sigmoid(G); dim = 3)
+model m_fusable ≔ Fusable solved by Direct
+"#;
+    let fusable_inputs = make_inputs(vec![
+        ("g", values(&[3, 5], 80, false)),
+        ("u", values(&[3, 5], 81, false)),
+        ("x", values(&[4, 6], 82, false)),
+        ("X", values(&[3, 4, 5], 83, false)),
+        ("G", values(&[3, 4, 5], 84, false)),
+        ("Q", values(&[2, 5, 4], 85, false)),
+        ("K", values(&[2, 6, 4], 86, false)),
+        ("V", values(&[2, 6, 4], 87, false)),
+        ("q", values(&[5, 4], 88, false)),
+    ]);
+    executed.extend(run_parity(fusable, &fusable_inputs, 1e-12));
+    let (ir_f, plan_f) = compile_math(fusable, None);
+    let reference = ReferenceProvider.compile(&ir_f, &plan_f).unwrap().execute(&fusable_inputs, &budget).unwrap();
+    let wide = CandleProvider::default().compile(&ir_f, &plan_f).unwrap().execute(&fusable_inputs, &budget).unwrap();
+    assert!(!wide.messages.iter().any(|m| m.starts_with("fused kernels:")), "no fused kernel in F64: {:?}", wide.messages);
+    let narrow = CandleProvider::with_backend(CandleBackend::Cpu, Some(DType::F32))
+        .compile(&ir_f, &plan_f)
+        .unwrap()
+        .execute(&fusable_inputs, &budget)
+        .unwrap();
+    let used = narrow.messages.iter().find(|m| m.starts_with("fused kernels:")).cloned().unwrap_or_default();
+    for kernel in ["silu_mul", "topk_softmax", "hc_mix", "flash_attn"] {
+        assert!(used.contains(kernel), "{kernel} fused in F32: {used}");
+    }
+    assert_eq!(used.matches("silu_mul").count(), 2, "both products of a SiLU: {used}");
+    assert_eq!(used.matches("topk_softmax").count(), 1, "the smallest are not the kernel's: {used}");
+    assert_eq!(used.matches("hc_mix").count(), 1, "a mean along another axis is not the kernel's: {used}");
+    assert_eq!(used.matches("flash_attn").count(), 2, "both attentions: {used}");
+    for name in ["y1", "y2", "t1", "m1", "a1", "a2", "t2", "m2"] {
+        let diff = largest_difference(&narrow.tensors[name], &reference.tensors[name]);
+        assert!(diff <= 2e-6, "{name} in F32: max diff {diff:e}");
+    }
+
     // Minimize and Maximize execution
     let min_max = r#"
 definition MinQuad : DeepLearningModel, Training
@@ -1030,7 +1081,7 @@ model m_max ≔ MaxQuad solved by CandleTraining with EngineOptimizer = Sgd, Eng
     let md_raw = std::fs::read_to_string(component_root().join("docs/ProviderCoverage.md")).unwrap();
     let verified_count = validate_coverage_manifest(&json_raw, &md_raw, &executed)
         .expect("coverage manifest must match executed operations");
-    assert_eq!(verified_count, 143);
+    assert_eq!(verified_count, 146);
 
     // Negative check (Reviewer 3.1): claiming verified_cpu for an unimplemented/unexecuted op MUST fail!
     // a symbol that is not verified (one for inference only), claimed verified under an operation that no test executes

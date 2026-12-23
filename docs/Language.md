@@ -1104,6 +1104,22 @@ attributes, and comments, do not count).
     `output = "cell"` is `M007`; a missing role but the state is `M024`. The values move with their derivative
     through every operand. The reference executor, argmin, diffsol, LibTorch and Candle run it; Candle uses its fused
     kernel in a run without derivative in 32 bits, and the operations above otherwise.
+- **Fused kernels** (2-bis e). The fork of Candle has kernels that compute a composition in one pass, in 32 bits and
+  without a derivative. The language writes the composition, never the kernel: nothing in a `.math` names one, and a
+  model gives the same values with any engine. Candle runs the kernel in place of the composition in a run in F32
+  that does not train, when no operand carries a derivative and the shapes are the kernel's:
+
+  | Written | Kernel | Taken when |
+  |---|---|---|
+  | `SiLU(g) ⊙ u`, either side | `silu_mul` | g and u of one shape |
+  | `softmax(topk(x; k = n))` | `topk_softmax` | x a matrix, along its rows, the largest, n ≤ 32 |
+  | `mean(X ⊙ σ(G); dim = 2)` | `hc_mix` | X and G of rank 3 and one shape |
+  | `Attention(Q; K, V)`, with or without `scale` | `flash_attn` | no `mask`; Q, K, V of rank 2 to 4 with the same leading axes, V as wide as Q |
+
+  A product, softmax, mean or attention computed in a symbol of its own is recognized as well (`h ≔ SiLU(g)`, then
+  `u ⊙ h`). The values differ from the operations by the rounding of 32 bits; the messages of the run name each kernel
+  used (`fused kernels: candle_nn::fused::silu_mul at …`). In any other run the operations run as written. The other
+  kernels of the fork, and why each is not used, are in [ProviderCoverage.md](ProviderCoverage.md).
 - **Normalization, interpolation and sampling** (phase 3, 2-bis e). Functions of `x ∈ ℝ^{N×C×…}`, a batch axis,
   a channel axis and the spatial ones, as in torch. The operand `x` is the first, `TotSingle`; the others are given by
   role after `;` (`γ`, `β` by homonymy as for `LN`, or `weight =`, `bias =`), the settings by name, and a choice
