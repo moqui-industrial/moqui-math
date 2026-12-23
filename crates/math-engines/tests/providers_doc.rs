@@ -123,6 +123,7 @@ fn every_parameter_of_an_operation_is_read_by_the_engines_that_run_it() {
         "crates/math-engines/src/pumpkin_provider.rs",
         "crates/math-engines/src/ode_provider.rs",
     ]);
+    let candle = read(&["crates/math-engines/src/candle_provider.rs"]);
     let worker = read(&["worker/src/libtorch.rs", "worker/src/onnx.rs"]);
     let mut unread = Vec::new();
     for def in tags("moqui.math.ParameterDef") {
@@ -130,7 +131,7 @@ fn every_parameter_of_an_operation_is_read_by_the_engines_that_run_it() {
             continue;
         };
         let Some(operation) = classes.get(class) else { continue };
-        for (engines, source) in [("server", &server), ("worker", &worker)] {
+        for (engines, source) in [("server", &server), ("candle", &candle), ("worker", &worker)] {
             if source.contains(&format!("\"{operation}\"")) && !source.contains(&format!("\"{id}\"")) {
                 unread.push(format!("{id} of {operation}, {engines}"));
             }

@@ -913,13 +913,43 @@ pub(crate) fn run(
         }
         (None, None) => None,
     };
-    let mut view = ModelView::new(&ir, chosen.as_deref()).map_err(failed)?;
+    let selected_id = ModelView::new(&ir, chosen.as_deref()).map_err(failed)?.model_id.clone();
+    let ir = math_ir::closure::closure(&selected_id, &ir).map_err(LibError::new)?.unwrap_or(ir);
+    let mut view = ModelView::new(&ir, Some(&selected_id)).map_err(failed)?;
     // the structure before the engine: E010–E018 (Language.md 10)
     math_engines::check::structure(&view).map_err(failed)?;
     // a model without `solved by` is evaluated directly (Language.md 8.6)
     let method = view.method.clone().unwrap_or_else(|| conf.default_method.clone());
     let registry = crate::engines::registry();
     let (engine, in_worker) = choose_engine(&conf, &method, &registry).map_err(fail)?;
+    let mut registry = registry;
+    if let Some(resource) = parameters.get("resourceDescriptor").filter(|v| !matches!(v, Value::Null)) {
+        let trusted = ec.factory().conf_setting("moqui-math", "resource-assignment-service");
+        let callers = ec.artifact_stack_frames();
+        if !callers.iter().filter(|(_, ty, _)| ty == "AT_SERVICE").nth(1)
+            .is_some_and(|(name, _, _)| !trusted.is_empty() && *name == trusted) {
+            return Err(fail("A resource assignment requires the configured preparation service"));
+        }
+        let Value::Map(desc) = resource else { return Err(fail("Invalid resource descriptor")); };
+        if in_worker || engine != "MmsmCandle" {
+            return Err(fail("The selected engine cannot accept the prepared resource"));
+        }
+        #[cfg(feature = "candle")]
+        {
+            let field = |key| desc.get(key).and_then(Value::as_str).filter(|s| !s.trim().is_empty())
+                .ok_or_else(|| fail("Missing resource descriptor field"));
+            let ordinal = match desc.get("ordinal") {
+                Some(Value::I64(n)) => usize::try_from(*n).ok(),
+                Some(Value::I32(n)) => usize::try_from(*n).ok(),
+                Some(Value::F64(n)) if n.is_finite() && *n >= 0.0 && n.fract() == 0.0 && *n < usize::MAX as f64 => Some(*n as usize),
+                _ => None,
+            }.ok_or_else(|| fail("Invalid resource ordinal"))?;
+            let provider = math_engines::candle_provider::CandleProvider::from_descriptor(field("backend")?, ordinal, field("dtype")?).map_err(failed)?;
+            registry.register(std::sync::Arc::new(provider));
+        }
+        #[cfg(not(feature = "candle"))]
+        return Err(fail("Candle is unavailable"));
+    }
     // the worker's engines compute with real numbers (docs/Worker.md); those of this process refuse by themselves
     if in_worker {
         math_engines::complex::refuse(&view, &engine).map_err(failed)?;
@@ -972,8 +1002,7 @@ pub(crate) fn run(
     let model_id = view.model_id.clone();
     drop(view);
     // the model alone, as the database keeps it (Language.md 11.5): the other models of its text are not part of it
-    let own = math_ir::closure::closure(&model_id, &ir).map_err(LibError::new)?;
-    let model_hash = format!("sha256:{}", sha256_hex(own.as_ref().unwrap_or(&ir).canonical_json().as_bytes()));
+    let model_hash = format!("sha256:{}", sha256_hex(ir.canonical_json().as_bytes()));
     // the blocks over a set whose members come with the run (Language.md 8.7): from here on the model has their
     // iterations, whose errors have the place of the block
     let unrolled = math_engines::unroll::unroll(&ir, Some(&model_id), &mut inputs, conf.max_unrolled_records).map_err(failed)?;
@@ -1225,54 +1254,8 @@ pub(crate) fn run(
             });
         }
         inputs.tensors.extend(load(&inputs).map_err(|e| diverged(&e))?);
-        let descriptor = parameters.get("resourceDescriptor").and_then(|v| match v {
-            Value::Map(m) => Some(m),
-            _ => None,
-        });
-        let plan = if let Some(desc) = descriptor {
-            let backend = desc.get("backend").and_then(Value::as_str).unwrap_or("cpu");
-            let ordinal = desc
-                .get("ordinal")
-                .and_then(|v| match v {
-                    Value::I64(n) => usize::try_from(*n).ok(),
-                    Value::I32(n) => usize::try_from(*n).ok(),
-                    Value::F64(n) if *n >= 0.0 => Some(*n as usize),
-                    _ => None,
-                })
-                .unwrap_or(0);
-            let dtype = desc.get("dtype").and_then(Value::as_str).unwrap_or("");
-            if engine == "MmsmCandle" {
-                #[cfg(feature = "candle")]
-                {
-                    let cp = math_engines::candle_provider::CandleProvider::from_descriptor(backend, ordinal, dtype)
-                        .map_err(|e| diverged(&e))?;
-                    math_engines::MathProvider::compile(&cp, &ir, &request).map_err(|e| diverged(&e))?
-                }
-                #[cfg(not(feature = "candle"))]
-                {
-                    return Err(diverged(&MathError::coded_free(
-                        "E013",
-                        text!("MmsmCandle feature is disabled in this build"),
-                    )));
-                }
-            } else {
-                if !backend.eq_ignore_ascii_case("cpu") && !backend.is_empty() {
-                    return Err(diverged(&MathError::coded_free(
-                        "E013",
-                        text!(
-                            "resourceDescriptor backend ${backend} requires MmsmCandle, not ${engine}",
-                            backend,
-                            engine
-                        ),
-                    )));
-                }
-                let provider = registry.get(&engine).expect("chosen from the registry");
-                provider.compile(&ir, &request).map_err(|e| diverged(&e))?
-            }
-        } else {
-            let provider = registry.get(&engine).expect("chosen from the registry");
-            provider.compile(&ir, &request).map_err(|e| diverged(&e))?
-        };
+        let provider = registry.get(&engine).expect("chosen from the registry");
+        let plan = provider.compile(&ir, &request).map_err(|e| diverged(&e))?;
         let budget = RunBudget::new(conf.max_run_seconds, conf.max_tensor_bytes);
         match execute_with_timeout(plan, inputs, budget, limit, &run_id) {
             Ok(out) => Ok(with_curves(out)),

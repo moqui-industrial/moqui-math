@@ -54,35 +54,39 @@ struct Settings {
 impl Settings {
     fn of(view: &ModelView<'_>) -> Result<Self, MathError> {
         let missing = |key: &str| MathError::coded_free("E013", text!("Missing training setting ${key}", key));
-        let number = |key: &str| view.default_of(key).ok_or_else(|| missing(key));
-        let choice = |key: &str| view.choice_of(key).ok_or_else(|| missing(key));
+        let number = |key: &str, alias: Option<&str>| -> Result<f64, MathError> {
+            view.default_of_alias(key, alias)?.ok_or_else(|| missing(key))
+        };
+        let choice = |key: &str, alias: Option<&str>| -> Result<String, MathError> {
+            view.choice_of_alias(key, alias)?.ok_or_else(|| missing(key))
+        };
         Ok(Self {
-            optimizer: choice("EngineOptimizer")?,
-            learning_rate: number("EngineLearningRate")?,
-            weight_decay: number("EngineWeightDecay")?,
-            momentum: number("EngineMomentum")?,
-            beta1: number("EngineBeta1")?,
-            beta2: number("EngineBeta2")?,
-            eps: number("EngineEps")?,
-            epochs: number("EngineEpochs")?.max(1.0) as usize,
-            batch: (number("EngineBatchSize")?.max(1.0)) as usize,
-            seed: number("EngineSeed")? as u64,
-            shuffle: number("EngineShuffle")? != 0.0,
-            schedule: choice("EngineLrSchedule")?,
-            step_size: (number("EngineLrStepSize")?.max(1.0)) as usize,
-            gamma: number("EngineLrGamma")?,
-            lr_min: number("EngineLrMin")?,
-            patience: number("EngineLrPatience")?.max(0.0) as usize,
-            threshold: number("EngineLrThreshold")?,
-            cooldown: number("EngineLrCooldown")?.max(0.0) as usize,
-            pct_start: number("EngineLrPctStart")?,
-            div_factor: number("EngineLrDivFactor")?,
-            final_div_factor: number("EngineLrFinalDivFactor")?,
-            cycle_momentum: number("EngineCycleMomentum")? != 0.0,
-            max_momentum: number("EngineMaxMomentum")?,
-            base_momentum: number("EngineBaseMomentum")?,
-            clip_norm: number("EngineClipNorm")?,
-            clip_value: number("EngineClipValue")?,
+            optimizer: choice("EngineOptimizer", Some("LibTorchOptimizer"))?,
+            learning_rate: number("EngineLearningRate", None)?,
+            weight_decay: number("EngineWeightDecay", None)?,
+            momentum: number("EngineMomentum", Some("LibTorchMomentum"))?,
+            beta1: number("EngineBeta1", None)?,
+            beta2: number("EngineBeta2", None)?,
+            eps: number("EngineEps", None)?,
+            epochs: number("EngineEpochs", None)?.max(1.0) as usize,
+            batch: (number("EngineBatchSize", None)?.max(1.0)) as usize,
+            seed: number("EngineSeed", None)? as u64,
+            shuffle: number("EngineShuffle", Some("LibTorchShuffle"))? != 0.0,
+            schedule: choice("EngineLrSchedule", Some("LibTorchLrSchedule"))?,
+            step_size: (number("EngineLrStepSize", Some("LibTorchLrStepSize"))?.max(1.0)) as usize,
+            gamma: number("EngineLrGamma", Some("LibTorchLrGamma"))?,
+            lr_min: number("EngineLrMin", Some("LibTorchLrMin"))?,
+            patience: number("EngineLrPatience", Some("LibTorchLrPatience"))?.max(0.0) as usize,
+            threshold: number("EngineLrThreshold", Some("LibTorchLrThreshold"))?,
+            cooldown: number("EngineLrCooldown", Some("LibTorchLrCooldown"))?.max(0.0) as usize,
+            pct_start: number("EngineLrPctStart", Some("LibTorchLrPctStart"))?,
+            div_factor: number("EngineLrDivFactor", Some("LibTorchLrDivFactor"))?,
+            final_div_factor: number("EngineLrFinalDivFactor", Some("LibTorchLrFinalDivFactor"))?,
+            cycle_momentum: number("EngineCycleMomentum", Some("LibTorchCycleMomentum"))? != 0.0,
+            max_momentum: number("EngineMaxMomentum", Some("LibTorchMaxMomentum"))?,
+            base_momentum: number("EngineBaseMomentum", Some("LibTorchBaseMomentum"))?,
+            clip_norm: number("EngineClipNorm", Some("LibTorchClipNorm"))?,
+            clip_value: number("EngineClipValue", Some("LibTorchClipValue"))?,
         })
     }
 }
@@ -125,17 +129,29 @@ impl<'a> Schedule<'a> {
             }
             "LtsPlateau" => Ok((self.rate, None)),
             "LtsOneCycle" => {
-                let up_steps = ((self.total_steps as f64) * s.pct_start).floor().max(1.0);
+                if !(s.div_factor > 0.0 && s.final_div_factor > 0.0) {
+                    return Err(MathError::coded_free(
+                        "E013",
+                        text!("OneCycle requires EngineLrDivFactor > 0 and EngineLrFinalDivFactor > 0"),
+                    ));
+                }
+                let first_end = s.pct_start * self.total_steps as f64 - 1.0;
+                let last_end = self.total_steps as f64 - 1.0;
+                if first_end <= 0.0 || first_end >= last_end {
+                    return Err(MathError::coded_free(
+                        "E013",
+                        text!("OneCycle requires 0 < pct_start * total_steps - 1 < total_steps - 1"),
+                    ));
+                }
                 let start = lr / s.div_factor;
                 let end = start / s.final_div_factor;
                 let cos = |a: f64, b: f64, p: f64| b + (a - b) * (1.0 + (std::f64::consts::PI * p).cos()) / 2.0;
-                let cur = self.step_idx as f64;
-                let (rate, mom) = if cur <= up_steps {
-                    let part = (cur - 1.0) / (up_steps - 1.0).max(1.0);
+                let k = (self.step_idx - 1) as f64;
+                let (rate, mom) = if k <= first_end {
+                    let part = k / first_end;
                     (cos(start, lr, part), cos(s.max_momentum, s.base_momentum, part))
                 } else {
-                    let down = (self.total_steps as f64 - up_steps).max(1.0);
-                    let part = ((cur - up_steps) / down).min(1.0);
+                    let part = (k - first_end) / (last_end - first_end);
                     (cos(lr, end, part), cos(s.base_momentum, s.max_momentum, part))
                 };
                 Ok((rate, s.cycle_momentum.then_some(mom)))
@@ -153,7 +169,7 @@ impl<'a> Schedule<'a> {
             return;
         }
         // R10: threshold relative to |best| so negative or maximized objectives behave consistently
-        if self.best.is_infinite() || loss < self.best - s.threshold * self.best.abs() {
+        if self.best.is_infinite() || loss < self.best - s.threshold * self.best.abs().max(1e-12) {
             self.best = loss;
             self.bad = 0;
         } else {
@@ -380,8 +396,8 @@ pub(crate) fn train(
         if problem.unknowns.iter().any(|u| u.record == sym.record) {
             continue;
         }
-        if let Some(td) = view.given(&sym.name) {
-            held.insert(sym.record.clone(), to_candle(td, device, dtype, &sym.record)?);
+        if let Ok(td) = view.array_value(&sym.entity, &sym.record) {
+            held.insert(sym.record.clone(), to_candle(&td, device, dtype, &sym.record)?);
         }
     }
 
@@ -440,6 +456,36 @@ pub(crate) fn train(
         }
     };
 
+    let step_backward = |loss: &Tensor, step_num: usize, epoch_num: usize| -> Result<Vec<Tensor>, MathError> {
+        let val = loss
+            .to_dtype(DType::F64)
+            .and_then(|t| t.to_scalar::<f64>())
+            .map_err(|e| ce(e, obj_id))?;
+        if !val.is_finite() {
+            return Err(MathError::coded(
+                "E032",
+                text!("the loss is not finite at step ${step_num} of epoch ${epoch_num}", step_num, epoch_num),
+                obj_id,
+            ));
+        }
+        let grads_store = loss.backward().map_err(|e| ce(e, obj_id))?;
+        let mut grads = Vec::with_capacity(vars.len());
+        for ((name, rec), v) in var_records.iter().zip(vars.iter()) {
+            match grads_store.get(v.as_tensor()) {
+                Some(g) => grads.push(g.clone()),
+                None if step_num == 1 => {
+                    return Err(MathError::coded(
+                        "E032",
+                        text!("the loss does not depend on `${name}` through operations that have a gradient", name),
+                        rec,
+                    ));
+                }
+                None => grads.push(Tensor::zeros(v.dims(), dtype, device).map_err(|e| ce(e, "zero_grad"))?),
+            }
+        }
+        Ok(grads)
+    };
+
     for epoch in 1..=settings.epochs {
         let mut epoch_lr = settings.learning_rate;
         match &ex {
@@ -452,36 +498,20 @@ pub(crate) fn train(
                     budget.check()?;
                     let (lr, mom_opt) = schedule.on_step(epoch)?;
                     epoch_lr = lr;
-                    let loss = eval_loss(Some(chunk), true)?;
-                    let grads_store = loss.backward().map_err(|e| ce(e, obj_id))?;
-                    let mut grads = Vec::with_capacity(vars.len());
-                    for v in &vars {
-                        let g = match grads_store.get(v.as_tensor()) {
-                            Some(g) => g.clone(),
-                            None => Tensor::zeros(v.dims(), dtype, device).map_err(|e| ce(e, "zero_grad"))?,
-                        };
-                        grads.push(g);
-                    }
-                    optim.step(&vars, &mut grads, lr, mom_opt.unwrap_or(settings.momentum), &settings)?;
                     executed_batches += 1;
+                    let loss = eval_loss(Some(chunk), true)?;
+                    let mut grads = step_backward(&loss, executed_batches, epoch)?;
+                    optim.step(&vars, &mut grads, lr, mom_opt.unwrap_or(settings.momentum), &settings)?;
                 }
             }
             None => {
                 budget.check()?;
                 let (lr, mom_opt) = schedule.on_step(epoch)?;
                 epoch_lr = lr;
-                let loss = eval_loss(None, true)?;
-                let grads_store = loss.backward().map_err(|e| ce(e, obj_id))?;
-                let mut grads = Vec::with_capacity(vars.len());
-                for v in &vars {
-                    let g = match grads_store.get(v.as_tensor()) {
-                        Some(g) => g.clone(),
-                        None => Tensor::zeros(v.dims(), dtype, device).map_err(|e| ce(e, "zero_grad"))?,
-                    };
-                    grads.push(g);
-                }
-                optim.step(&vars, &mut grads, lr, mom_opt.unwrap_or(settings.momentum), &settings)?;
                 executed_batches += 1;
+                let loss = eval_loss(None, true)?;
+                let mut grads = step_backward(&loss, executed_batches, epoch)?;
+                optim.step(&vars, &mut grads, lr, mom_opt.unwrap_or(settings.momentum), &settings)?;
             }
         }
         let full_loss_t = eval_loss(None, false)?;
@@ -489,32 +519,59 @@ pub(crate) fn train(
             .to_dtype(DType::F64)
             .and_then(|t| t.to_scalar::<f64>())
             .map_err(|e| ce(e, obj_id))?;
+        if !full_loss.is_finite() {
+            return Err(MathError::coded(
+                "E032",
+                text!("the loss is not finite at step ${executed_batches} of epoch ${epoch}", executed_batches, epoch),
+                obj_id,
+            ));
+        }
+        let obj_val = if sign < 0.0 { -full_loss } else { full_loss };
+        curve.push([epoch as f64, obj_val, epoch_lr]);
         schedule.after_epoch(full_loss);
-        curve.push([epoch as f64, full_loss, epoch_lr]);
     }
 
     let mut out = Outputs::default();
     for ((name, rec), v) in var_records.iter().zip(vars.iter()) {
         out.tensors.insert(name.clone(), from_candle(v.as_tensor(), rec)?);
     }
-    let final_loss_t = eval_loss(None, false)?;
-    let final_loss = final_loss_t
-        .to_dtype(DType::F64)
-        .and_then(|t| t.to_scalar::<f64>())
-        .map_err(|e| ce(e, obj_id))?;
+    let final_obj = match curve.last() {
+        Some(last) => last[1],
+        None => {
+            let fl = eval_loss(None, false)?
+                .to_dtype(DType::F64)
+                .and_then(|t| t.to_scalar::<f64>())
+                .map_err(|e| ce(e, obj_id))?;
+            if sign < 0.0 { -fl } else { fl }
+        }
+    };
     out.tensors.insert(
         "objective".to_string(),
-        crate::tensor::TensorData::new(vec![], vec![if sign < 0.0 { -final_loss } else { final_loss }])
+        crate::tensor::TensorData::new(vec![], vec![final_obj])
             .map_err(|m| MathError::at(m, obj_id))?,
     );
+    let mut ev_final = CandleEval::new(view, device, dtype, false);
+    for ((_, rec), v) in var_records.iter().zip(vars.iter()) {
+        ev_final.arguments.insert(rec.clone(), v.as_tensor().clone());
+    }
+    for (rec, t) in &held {
+        ev_final.arguments.insert(rec.clone(), t.clone());
+    }
+    for sym in view.symbols().filter(|s| s.kind == SymbolKind::Computed) {
+        if !out.tensors.contains_key(&sym.name)
+            && let Ok(td) = ev_final.eval_symbol(&sym.name)
+        {
+            out.tensors.insert(sym.name.clone(), td);
+        }
+    }
     let param_count: usize = vars.iter().map(|v| v.as_tensor().elem_count()).sum();
     out.status = Some("Solved".to_string());
     out.measures.insert("epochs".to_string(), settings.epochs as f64);
     out.measures.insert("batches".to_string(), executed_batches as f64);
     out.measures.insert("totalBatches".to_string(), executed_batches as f64);
     out.measures.insert("paramCount".to_string(), param_count as f64);
-    out.measures.insert("loss".to_string(), final_loss);
-    out.measures.insert("trainLossFinal".to_string(), final_loss);
+    out.measures.insert("loss".to_string(), final_obj);
+    out.measures.insert("trainLossFinal".to_string(), final_obj);
     if let Some([_, _, lr]) = curve.last() {
         out.measures.insert("learningRate".to_string(), *lr);
     }

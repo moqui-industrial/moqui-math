@@ -196,7 +196,11 @@ impl Sampled {
         for i in 0..n {
             let from = i.saturating_sub(window / 2).min(n - window);
             let weights = weights(&self.x[from..from + window], self.x[i], order, degree);
-            let at = |c: usize| -> f64 { weights.iter().zip(&self.y[from..]).map(|(w, y)| w * y[c]).sum() };
+            let at = |c: usize| -> f64 {
+                // A derivative annihilates constants. Remove the offset before applying the stencil.
+                let offset = if order > 0 { self.y[i][c] } else { 0.0 };
+                weights.iter().zip(&self.y[from..]).map(|(w, y)| w * (y[c] - offset)).sum()
+            };
             y.push((0..self.channels()).map(at).collect());
         }
         Self::new(self.x.clone(), y)
@@ -387,4 +391,16 @@ fn spline_tangents(h: &[f64], slope: &[f64]) -> Vec<f64> {
         m[i] = (r[i] - u[i] * m[i + 1]) / d[i];
     }
     m
+}
+
+#[cfg(test)]
+mod derivative_regression {
+    use super::*;
+
+    #[test]
+    fn fourth_derivative_of_a_constant_millimetre_position_is_zero() {
+        let series = Sampled::new((0..7).map(|i| f64::from(i) * 0.001).collect(), vec![vec![1000.0]; 7]).unwrap();
+        let delta = series.local(4, Local { window: 7, degree: 6 }).unwrap();
+        assert_eq!(delta.y, vec![vec![0.0]; 7]);
+    }
 }

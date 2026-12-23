@@ -110,6 +110,42 @@ pub fn resolve_enum_name(vocab: &dyn Vocabulary, enum_type_id: &str, name: &str)
     Err(Vec::new())
 }
 
+/// Shared `Engine*` training hyperparameters and their historical `LibTorch*` aliases (F3 / P1).
+pub const TRAINING_SETTING_ALIASES: &[(&str, &str)] = &[
+    ("EngineOptimizer", "LibTorchOptimizer"),
+    ("EngineMomentum", "LibTorchMomentum"),
+    ("EngineShuffle", "LibTorchShuffle"),
+    ("EngineLrSchedule", "LibTorchLrSchedule"),
+    ("EngineLrStepSize", "LibTorchLrStepSize"),
+    ("EngineLrGamma", "LibTorchLrGamma"),
+    ("EngineLrMin", "LibTorchLrMin"),
+    ("EngineLrPatience", "LibTorchLrPatience"),
+    ("EngineLrThreshold", "LibTorchLrThreshold"),
+    ("EngineLrCooldown", "LibTorchLrCooldown"),
+    ("EngineLrPctStart", "LibTorchLrPctStart"),
+    ("EngineLrDivFactor", "LibTorchLrDivFactor"),
+    ("EngineLrFinalDivFactor", "LibTorchLrFinalDivFactor"),
+    ("EngineCycleMomentum", "LibTorchCycleMomentum"),
+    ("EngineMaxMomentum", "LibTorchMaxMomentum"),
+    ("EngineBaseMomentum", "LibTorchBaseMomentum"),
+    ("EngineClipNorm", "LibTorchClipNorm"),
+    ("EngineClipValue", "LibTorchClipValue"),
+];
+
+/// If `def_id` is a historical `LibTorch*` alias of a shared `Engine*` training setting, returns the canonical `Engine*` id.
+pub fn canonical_training_setting(def_id: &str) -> Option<&'static str> {
+    TRAINING_SETTING_ALIASES
+        .iter()
+        .find_map(|(primary, alias)| (*alias == def_id).then_some(*primary))
+}
+
+/// If `def_id` is a shared `Engine*` training setting with a historical `LibTorch*` alias, returns that alias.
+pub fn training_setting_alias(def_id: &str) -> Option<&'static str> {
+    TRAINING_SETTING_ALIASES
+        .iter()
+        .find_map(|(primary, alias)| (*primary == def_id).then_some(*alias))
+}
+
 /// The engine an engine setting belongs to (Language.md 8.6): `Some(None)` for a `ParameterDef` of class `PcEngine`
 /// (any engine), `Some(Some("MmsmClarabel"))` for one of `PcEngineClarabel`, `None` when it is not an engine setting.
 pub fn setting_engine(vocab: &dyn Vocabulary, def: &ParamDef) -> Option<Option<String>> {

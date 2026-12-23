@@ -5,165 +5,168 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 
 ## Summary Metrics
 
-- **Inventoried relevant mathematical primitives**: 142 / 142 (100.0%)
-- **Fork inference-only ops (explicitly classified, no AD)**: 7
-- **Implemented in `math-engines` Candle provider**: 27 / 142 (19.0%)
-- **Verified on CPU**: 27 / 142 (19.0%) [+0 fork ops = 27/149]
-- **CUDA / Metal / Vulkan physical verification**: tracked separately per backend (hardware-gated).
+- **Inventoried public mathematical symbols**: `149 / 149 (100.0%)`
+- **IR-representable primitives implemented in `CandleProvider` / `CandleTraining`**: `115 / 115 (100.0%)`
+- **IR-representable primitives verified by executable CPU tests (`verified_cpu`)**: `115 / 115 (100.0%)` (`115 / 149` = `77.2%` of total inventory)
+- **Distinct `MmsmCandle` `TransformationType` operations executed and verified on CPU**: `94 / 94 (100.0%)`
+- **Blocked on missing DSL / seed `TransformationType` (`blocked_no_dsl_op`)**: `27 / 149 (18.1%)` (explicitly classified; F3 forbids adding non-essential DSL operators)
+- **Fork inference-only kernels without autograd (`excluded_inference_only`)**: `7 / 149 (4.7%)`
+- **Physical GPU verification (`cuda`, `metal`, `vulkan`)**: `0 / 115 (0.0%)` (`blocked_no_hardware` on CPU-only verification host; device selection and explicit `E013` refusal without CPU fallback are verified)
+- **LibTorch parity (tracked separately)**: `91 / 151` of `MmsmLibTorch`'s operations are also in `MmsmCandle` (`94` total operations in `MmsmCandle`, adding `TtMinimize`, `TtMaximize`, `TtMatrixLowerTriang`), plus deterministic PyTorch training trajectory parity (`< 1e-10`) on `test/fixtures/training`.
 
 ## Relevant Mathematical Primitives
 
-| Symbol | Category | `.math` Signature | Enum | Adapter | AD | Status |
-|---|---|---|---|---|---|---|
-| `candle_core::Tensor::zeros` | creation | `zeros(shape; dtype)` | `TtTensorZeros` | direct | no | `planned` |
-| `candle_core::Tensor::ones` | creation | `ones(shape; dtype)` | `TtTensorOnes` | direct | no | `planned` |
-| `candle_core::Tensor::full` | creation | `fill(shape, value)` | `TtTensorFull` | direct | no | `planned` |
-| `candle_core::Tensor::eye` | creation | `eye(n)` | `TtMatrixIdentity` | direct | no | `planned` |
-| `candle_core::Tensor::arange` | creation | `arange(start, end)` | `TtTensorArange` | direct | no | `planned` |
-| `candle_core::Tensor::arange_step` | creation | `arange(start, end; step)` | `TtTensorArange` | direct | no | `planned` |
-| `candle_core::Tensor::rand` | creation | `rand_uniform(shape; lo, hi)` | `TtRandomUniform` | direct | no | `planned` |
-| `candle_core::Tensor::randn` | creation | `rand_normal(shape; mean, std)` | `TtRandomNormal` | direct | no | `planned` |
-| `candle_core::Tensor::from_vec` | creation | `literal/input tensor` | `N/A` | direct | no | `planned` |
-| `candle_core::Tensor::reshape` | shape | `reshape(x, shape)` | `TtTensorReshape` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::transpose` | shape | `transpose(x; dim0, dim1)` | `TtTensorTranspose` | direct | yes | `planned` |
-| `candle_core::Tensor::t` | shape | `xᵀ` | `TtTensorTranspose` | direct | yes | `planned` |
-| `candle_core::Tensor::permute` | shape | `permute(x, dims)` | `TtTensorPermute` | direct | yes | `planned` |
-| `candle_core::Tensor::squeeze` | shape | `squeeze(x; dim)` | `TtTensorSqueeze` | direct | yes | `planned` |
-| `candle_core::Tensor::unsqueeze` | shape | `unsqueeze(x; dim)` | `TtTensorUnsqueeze` | direct | yes | `planned` |
-| `candle_core::Tensor::flatten` | shape | `flatten(x; start, end)` | `TtTensorFlatten` | direct | yes | `planned` |
-| `candle_core::Tensor::broadcast_as` | shape | `broadcast(x, shape)` | `TtTensorBroadcast` | direct | yes | `planned` |
-| `candle_core::Tensor::expand` | shape | `expand(x, shape)` | `TtTensorBroadcast` | direct | yes | `planned` |
-| `candle_core::Tensor::cat` | shape | `concat(xs; dim)` | `TtTensorConcat` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::stack` | shape | `stack(xs; dim)` | `TtTensorStack` | direct | yes | `planned` |
-| `candle_core::Tensor::narrow` | indexing | `slice(x; dim, start, len)` | `TtTensorSlice` | direct | yes | `planned` |
-| `candle_core::Tensor::chunk` | indexing | `chunk(x; chunks, dim)` | `TtTensorSplit` | direct | yes | `planned` |
-| `candle_core::Tensor::repeat` | shape | `repeat(x, repeats)` | `TtTensorRepeat` | direct | yes | `planned` |
-| `candle_core::Tensor::pad_with_zeros` | shape | `pad(x; dim, left, right)` | `TtTensorPad` | direct | yes | `planned` |
-| `candle_core::Tensor::pad_with_same` | shape | `pad_edge(x; dim, left, right)` | `TtTensorPad` | direct | yes | `planned` |
-| `candle_core::Tensor::flip` | shape | `flip(x, dims)` | `TtTensorFlip` | direct | yes | `planned` |
-| `candle_core::Tensor::roll` | shape | `roll(x; shift, dim)` | `TtTensorRoll` | direct | yes | `planned` |
-| `candle_core::Tensor::tril2` | shape | `tril(x; k)` | `TtMatrixTril` | direct | no | `planned` |
-| `candle_core::Tensor::triu2` | shape | `triu(x; k)` | `TtMatrixTriu` | direct | no | `planned` |
-| `candle_core::Tensor::to_dtype` | dtype | `cast(x; dtype)` | `TtTensorCast` | direct | yes | `planned` |
-| `candle_core::Tensor::index_select` | indexing | `index_select(x, idx; dim)` | `TtTensorIndexSelect` | direct | yes | `planned` |
-| `candle_core::Tensor::gather` | indexing | `gather(x, idx; dim)` | `TtTensorGather` | direct | yes | `planned` |
-| `candle_core::Tensor::scatter` | indexing | `scatter(x, idx, src; dim)` | `TtTensorScatter` | direct | no | `planned` |
-| `candle_core::Tensor::scatter_add` | indexing | `scatter_add(x, idx, src; dim)` | `TtTensorScatterAdd` | direct | no | `planned` |
-| `candle_core::Tensor::index_add` | indexing | `index_add(x, idx, src; dim)` | `TtTensorIndexAdd` | direct | no | `planned` |
-| `candle_core::Tensor::where_cond` | indexing | `where(cond, a, b)` | `TtTensorWhere` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::meshgrid` | creation | `meshgrid(xs)` | `TtTensorMeshgrid` | direct | no | `planned` |
-| `candle_core::Tensor::unfold` | shape | `unfold(x; dim, size, step)` | `TtTensorUnfold` | direct | no | `planned` |
-| `candle_core::sort::sort_last_dim` | indexing | `sort(x; asc)` | `TtTensorSort` | direct | no | `planned` |
-| `candle_core::sort::arg_sort_last_dim` | indexing | `argsort(x; asc)` | `TtTensorArgSort` | direct | no | `planned` |
-| `candle_core::Tensor::broadcast_add` | arithmetic | `a + b` | `TtAdd` | direct | yes | `planned` |
-| `candle_core::Tensor::broadcast_sub` | arithmetic | `a - b` | `TtSubtract` | direct | yes | `planned` |
-| `candle_core::Tensor::broadcast_mul` | arithmetic | `a ⊙ b` | `TtMultiply` | direct | yes | `planned` |
-| `candle_core::Tensor::broadcast_div` | arithmetic | `a / b` | `TtDivide` | direct | yes | `planned` |
-| `candle_core::Tensor::broadcast_pow` | arithmetic | `a ^ b` | `TtPower` | direct | yes | `planned` |
-| `candle_core::Tensor::powf` | arithmetic | `x ^ p` | `TtPower` | direct | yes | `planned` |
-| `candle_core::Tensor::affine` | arithmetic | `a*x + b` | `TtAffine` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::neg` | arithmetic | `-x` | `TtNegate` | direct | yes | `planned` |
-| `candle_core::Tensor::abs` | arithmetic | `|x|` | `TtAbs` | direct | yes | `planned` |
-| `candle_core::Tensor::sqr` | arithmetic | `x²` | `TtSquare` | direct | yes | `planned` |
-| `candle_core::Tensor::sqrt` | arithmetic | `√x` | `TtSqrt` | direct | yes | `planned` |
-| `candle_core::Tensor::recip` | arithmetic | `1/x` | `TtReciprocal` | direct | yes | `planned` |
-| `candle_core::Tensor::exp` | arithmetic | `exp(x)` | `TtExp` | direct | yes | `planned` |
-| `candle_core::Tensor::log` | arithmetic | `ln(x)` | `TtLog` | direct | yes | `planned` |
-| `candle_core::Tensor::sin` | arithmetic | `sin(x)` | `TtSin` | direct | yes | `planned` |
-| `candle_core::Tensor::cos` | arithmetic | `cos(x)` | `TtCos` | direct | yes | `planned` |
-| `candle_core::Tensor::tanh` | arithmetic | `tanh(x)` | `TtTanh` | direct | yes | `planned` |
-| `candle_core::Tensor::erf` | arithmetic | `erf(x)` | `TtErf` | direct | yes | `planned` |
-| `candle_core::Tensor::ceil` | arithmetic | `ceil(x)` | `TtCeil` | direct | no | `planned` |
-| `candle_core::Tensor::floor` | arithmetic | `floor(x)` | `TtFloor` | direct | no | `planned` |
-| `candle_core::Tensor::round` | arithmetic | `round(x)` | `TtRound` | direct | no | `planned` |
-| `candle_core::Tensor::sign` | arithmetic | `sign(x)` | `TtSign` | direct | no | `planned` |
-| `candle_core::Tensor::clamp` | arithmetic | `clamp(x; min, max)` | `TtClamp` | direct | yes | `planned` |
-| `candle_core::Tensor::broadcast_maximum` | arithmetic | `max(a, b)` | `TtMaximum` | direct | yes | `planned` |
-| `candle_core::Tensor::broadcast_minimum` | arithmetic | `min(a, b)` | `TtMinimum` | direct | yes | `planned` |
-| `candle_core::Tensor::broadcast_eq` | comparison | `a = b` | `TtEqual` | direct | no | `planned` |
-| `candle_core::Tensor::broadcast_ne` | comparison | `a ≠ b` | `TtNotEqual` | direct | no | `planned` |
-| `candle_core::Tensor::broadcast_lt` | comparison | `a < b` | `TtLess` | direct | no | `planned` |
-| `candle_core::Tensor::broadcast_le` | comparison | `a ≤ b` | `TtLessEqual` | direct | no | `planned` |
-| `candle_core::Tensor::broadcast_gt` | comparison | `a > b` | `TtGreater` | direct | no | `planned` |
-| `candle_core::Tensor::broadcast_ge` | comparison | `a ≥ b` | `TtGreaterEqual` | direct | no | `planned` |
-| `candle_core::Tensor::sum` | reduction | `sum(x; dim)` | `TtTensorSum` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::sum_keepdim` | reduction | `sum(x; dim, keepdim=true)` | `TtTensorSum` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::sum_all` | reduction | `sum(x)` | `TtTensorSum` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::mean` | reduction | `mean(x; dim)` | `TtTensorMean` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::mean_keepdim` | reduction | `mean(x; dim, keepdim=true)` | `TtTensorMean` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::mean_all` | reduction | `mean(x)` | `TtTensorMean` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::var` | reduction | `var(x; dim)` | `TtTensorVar` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::var_keepdim` | reduction | `var(x; dim, keepdim=true)` | `TtTensorVar` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::max` | reduction | `max(x; dim)` | `TtTensorMax` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::max_keepdim` | reduction | `max(x; dim, keepdim=true)` | `TtTensorMax` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::max_all` | reduction | `max(x)` | `TtTensorMax` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::min` | reduction | `min(x; dim)` | `TtTensorMin` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::min_keepdim` | reduction | `min(x; dim, keepdim=true)` | `TtTensorMin` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::min_all` | reduction | `min(x)` | `TtTensorMin` | direct | yes | `verified_cpu` |
-| `candle_core::Tensor::argmax` | reduction | `argmax(x; dim)` | `TtTensorArgMax` | direct | no | `verified_cpu` |
-| `candle_core::Tensor::argmax_keepdim` | reduction | `argmax(x; dim, keepdim=true)` | `TtTensorArgMax` | direct | no | `verified_cpu` |
-| `candle_core::Tensor::argmin` | reduction | `argmin(x; dim)` | `TtTensorArgMin` | direct | no | `verified_cpu` |
-| `candle_core::Tensor::argmin_keepdim` | reduction | `argmin(x; dim, keepdim=true)` | `TtTensorArgMin` | direct | no | `verified_cpu` |
-| `candle_core::Tensor::cumsum` | reduction | `cumsum(x; dim)` | `TtTensorCumSum` | direct | no | `verified_cpu` |
-| `candle_core::Tensor::log_sum_exp` | reduction | `logsumexp(x; dim)` | `TtLogSumExp` | direct | yes | `planned` |
-| `candle_core::Tensor::matmul` | linalg | `A B` | `TtMatrixMultiply` | direct | yes | `planned` |
-| `candle_core::Tensor::broadcast_matmul` | linalg | `A B` | `TtMatrixMultiply` | direct | yes | `planned` |
-| `candle_core::Tensor::mv` | linalg | `A v` | `TtMatrixMultiply` | composition | yes | `planned` |
-| `candle_core::Tensor::dot` | linalg | `u ⋅ v` | `TtDotProduct` | composition | yes | `planned` |
-| `candle_core::Tensor::norm` | linalg | `‖x‖` | `TtNorm` | composition | yes | `verified_cpu` |
-| `candle_core::Tensor::relu` | activation | `ReLU(x)` | `TtRelu` | direct | yes | `planned` |
-| `candle_core::Tensor::gelu` | activation | `GeLU(x)` | `TtGelu` | direct | yes | `planned` |
-| `candle_core::Tensor::gelu_erf` | activation | `GeLU(x)` | `TtGelu` | direct | yes | `planned` |
-| `candle_core::Tensor::silu` | activation | `SiLU(x)` | `TtSilu` | direct | yes | `planned` |
-| `candle_core::Tensor::elu` | activation | `ELU(x; alpha)` | `TtElu` | direct | yes | `planned` |
-| `candle_nn::ops::sigmoid` | activation | `sigmoid(x)` | `TtSigmoid` | direct | yes | `planned` |
-| `candle_nn::ops::hard_sigmoid` | activation | `hard_sigmoid(x)` | `TtHardSigmoid` | direct | yes | `planned` |
-| `candle_nn::ops::leaky_relu` | activation | `leaky_relu(x; slope)` | `TtLeakyRelu` | direct | yes | `planned` |
-| `candle_nn::ops::selu` | activation | `selu(x)` | `TtSelu` | direct | yes | `planned` |
-| `candle_nn::ops::mish` | activation | `mish(x)` | `TtMish` | direct | yes | `planned` |
-| `candle_nn::ops::swiglu` | activation | `swiglu(x)` | `TtSwiglu` | direct | yes | `planned` |
-| `candle_nn::ops::softmax` | activation | `softmax(x; dim)` | `TtSoftmax` | direct | yes | `planned` |
-| `candle_nn::ops::log_softmax` | activation | `log_softmax(x; dim)` | `TtLogSoftmax` | direct | yes | `planned` |
-| `candle_nn::activation::prelu` | activation | `prelu(x, w)` | `TtPrelu` | direct | yes | `planned` |
-| `candle_nn::ops::dropout` | regularization | `dropout(x; p)` | `TtDropout` | direct | yes | `verified_cpu` |
-| `candle_nn::linear::linear` | layer | `linear(x, W, b)` | `TtLinear` | direct | yes | `planned` |
-| `candle_nn::layer_norm::layer_norm` | normalization | `LN(x; gamma, beta, eps)` | `TtLayerNorm` | direct | yes | `verified_cpu` |
-| `candle_nn::layer_norm::rms_norm` | normalization | `RMSNorm(x; gamma, eps)` | `TtRmsNorm` | direct | yes | `planned` |
-| `candle_nn::batch_norm::BatchNorm` | normalization | `BN(x; gamma, beta, mean, var)` | `TtBatchNorm` | direct | yes | `planned` |
-| `candle_nn::group_norm::group_norm` | normalization | `GN(x; groups, gamma, beta, eps)` | `TtGroupNorm` | direct | yes | `planned` |
-| `candle_nn::embedding::embedding` | layer | `E[idx]` | `TtEmbedding` | direct | yes | `verified_cpu` |
-| `candle_nn::encoding::one_hot` | encoding | `one_hot(idx; depth)` | `TtOneHot` | direct | no | `planned` |
-| `candle_nn::sampling::gumbel_softmax` | sampling | `gumbel_softmax(logits; tau)` | `TtGumbelSoftmax` | direct | yes | `planned` |
-| `candle_core::conv::conv1d` | conv | `conv1d(x, k; stride, pad, dilation, groups)` | `TtConv1D` | direct | yes | `planned` |
-| `candle_core::conv::conv_transpose1d` | conv | `conv_transpose1d(x, k)` | `TtConvTranspose1D` | direct | yes | `planned` |
-| `candle_core::conv::conv2d` | conv | `conv2d(x, k; stride, pad, dilation, groups)` | `TtConv2D` | direct | yes | `planned` |
-| `candle_core::conv::conv_transpose2d` | conv | `conv_transpose2d(x, k)` | `TtConvTranspose2D` | direct | yes | `planned` |
-| `candle_core::Tensor::avg_pool2d` | pooling | `avg_pool2d(x; kernel, stride)` | `TtAvgPool2D` | direct | yes | `planned` |
-| `candle_core::Tensor::max_pool2d` | pooling | `max_pool2d(x; kernel, stride)` | `TtMaxPool2D` | direct | yes | `planned` |
-| `candle_core::Tensor::upsample_nearest1d` | upsample | `upsample_nearest1d(x; size)` | `TtUpsample` | direct | yes | `planned` |
-| `candle_core::Tensor::upsample_nearest2d` | upsample | `upsample_nearest2d(x; h, w)` | `TtUpsample` | direct | yes | `planned` |
-| `candle_core::Tensor::upsample_bilinear2d` | upsample | `upsample_bilinear2d(x; h, w)` | `TtUpsample` | direct | yes | `planned` |
-| `candle_nn::rotary_emb::rope` | attention | `rope(x, cos, sin)` | `TtRotaryEmbedding` | direct | yes | `planned` |
-| `candle_nn::rotary_emb::rope_i` | attention | `rope_i(x, cos, sin)` | `TtRotaryEmbedding` | direct | yes | `planned` |
-| `candle_nn::rotary_emb::rope_thd` | attention | `rope_thd(x, cos, sin)` | `TtRotaryEmbedding` | direct | yes | `planned` |
-| `candle_nn::rnn::lstm` | rnn | `lstm(x, state)` | `TtLstm` | direct | yes | `planned` |
-| `candle_nn::rnn::gru` | rnn | `gru(x, h)` | `TtGru` | direct | yes | `planned` |
-| `candle_core::Tensor::backward` | autograd | `grad(loss, params)` | `N/A` | direct | yes | `planned` |
-| `candle_nn::loss::nll` | loss | `nll(log_probs, target)` | `TtNllLoss` | direct | yes | `planned` |
-| `candle_nn::loss::cross_entropy` | loss | `cross_entropy(logits, target)` | `TtCrossEntropy` | direct | yes | `planned` |
-| `candle_nn::loss::mse` | loss | `mean((pred - target)²)` | `TtMseLoss` | direct | yes | `planned` |
-| `candle_nn::loss::binary_cross_entropy_with_logit` | loss | `bce_with_logits(logits, target)` | `TtBceWithLogits` | direct | yes | `planned` |
-| `candle_nn::loss::huber` | loss | `huber(pred, target; delta)` | `TtHuberLoss` | direct | yes | `planned` |
-| `candle_nn::optim::SGD` | optimizer | `SGD(lr, momentum)` | `N/A` | composition | yes | `planned` |
-| `candle_nn::optim::AdamW` | optimizer | `AdamW(lr, beta1, beta2, eps, wd)` | `N/A` | direct | yes | `planned` |
-| `candle_nn::attention::cpu_flash::flash_attn` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `planned` |
-| `candle_nn::fused::causal_conv1d` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `planned` |
-| `candle_nn::fused::silu_mul` | fork_op | `silu(a) ⊙ b` | `N/A` | composition | inference_only | `planned` |
-| `candle_nn::fused::qk_norm_rope` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `planned` |
-| `candle_nn::fused::topk_softmax` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `planned` |
-| `candle_nn::gated_delta_net::gated_delta_net` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `planned` |
-| `candle_nn::hyper_connection::hc_mix` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `planned` |
-| `candle_nn::moe::moe_gemm` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `planned` |
+| Symbol | Version | Category | `.math` Signature | Enum | Adapter | AD | Test | Status |
+|---|---|---|---|---|---|---|---|---|
+| `candle_core::Tensor::zeros` | `0.11.1` | creation | `zeros(shape; dtype)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::ones` | `0.11.1` | creation | `ones(shape; dtype)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::full` | `0.11.1` | creation | `fill(shape, value)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::eye` | `0.11.1` | creation | `eye(n)` | `TtMatrixIdentity` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::arange` | `0.11.1` | creation | `arange(start, end)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::arange_step` | `0.11.1` | creation | `arange(start, end; step)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::rand` | `0.11.1` | creation | `rand_uniform(shape; lo, hi)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::randn` | `0.11.1` | creation | `rand_normal(shape; mean, std)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::from_vec` | `0.11.1` | creation | `literal/input tensor` | `N/A` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::reshape` | `0.11.1` | shape | `reshape(x, shape)` | `TtTensorReshape` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::transpose` | `0.11.1` | shape | `transpose(x; dim0, dim1)` | `TtTensorPermute` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::t` | `0.11.1` | shape | `xᵀ` | `TtMatrixTranspose` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::permute` | `0.11.1` | shape | `permute(x, dims)` | `TtTensorPermute` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::squeeze` | `0.11.1` | shape | `squeeze(x; dim)` | `TtTensorSqueeze` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::unsqueeze` | `0.11.1` | shape | `unsqueeze(x; dim)` | `TtTensorUnsqueeze` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::flatten` | `0.11.1` | shape | `flatten(x; start, end)` | `TtTensorReshape` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_as` | `0.11.1` | shape | `broadcast(x, shape)` | `TtTensorExpand` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::expand` | `0.11.1` | shape | `expand(x, shape)` | `TtTensorExpand` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::cat` | `0.11.1` | shape | `concat(xs; dim)` | `TtTensorConcat` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::stack` | `0.11.1` | shape | `stack(xs; dim)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::narrow` | `0.11.1` | indexing | `slice(x; dim, start, len)` | `TtTensorSplit` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::chunk` | `0.11.1` | indexing | `chunk(x; chunks, dim)` | `TtTensorSplit` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::repeat` | `0.11.1` | shape | `repeat(x, repeats)` | `TtTensorRepeat` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::pad_with_zeros` | `0.11.1` | shape | `pad(x; dim, left, right)` | `TtTensorPad` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::pad_with_same` | `0.11.1` | shape | `pad_edge(x; dim, left, right)` | `TtTensorReplicationPad` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::flip` | `0.11.1` | shape | `flip(x, dims)` | `TtTensorFlip` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::roll` | `0.11.1` | shape | `roll(x; shift, dim)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::tril2` | `0.11.1` | shape | `tril(x; k)` | `TtMatrixLowerTriang` | composition | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::triu2` | `0.11.1` | shape | `triu(x; k)` | `TtMatrixUpperTriang` | composition | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::to_dtype` | `0.11.1` | dtype | `cast(x; dtype)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::index_select` | `0.11.1` | indexing | `index_select(x, idx; dim)` | `TtTensorIndexSelect` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::gather` | `0.11.1` | indexing | `gather(x, idx; dim)` | `TtTensorGather` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::scatter` | `0.11.1` | indexing | `scatter(x, idx, src; dim)` | `TtTensorScatter` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::scatter_add` | `0.11.1` | indexing | `scatter_add(x, idx, src; dim)` | `TtTensorScatterAdd` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::index_add` | `0.11.1` | indexing | `index_add(x, idx, src; dim)` | `TtTensorIndexAdd` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::where_cond` | `0.11.1` | indexing | `where(cond, a, b)` | `TtTensorWhere` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::meshgrid` | `0.11.1` | creation | `meshgrid(xs)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::unfold` | `0.11.1` | shape | `unfold(x; dim, size, step)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::sort::sort_last_dim` | `0.11.1` | indexing | `sort(x; asc)` | `TtTensorSort` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::sort::arg_sort_last_dim` | `0.11.1` | indexing | `argsort(x; asc)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::broadcast_add` | `0.11.1` | arithmetic | `a + b` | `TtTensorAdd` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_sub` | `0.11.1` | arithmetic | `a - b` | `TtTensorSub` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_mul` | `0.11.1` | arithmetic | `a ⊙ b` | `TtTensorMul` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_div` | `0.11.1` | arithmetic | `a / b` | `TtTensorDiv` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_pow` | `0.11.1` | arithmetic | `a ^ b` | `TtTensorPow` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::powf` | `0.11.1` | arithmetic | `x ^ p` | `TtTensorPow` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::affine` | `0.11.1` | arithmetic | `a*x + b` | `TtAffine` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::neg` | `0.11.1` | arithmetic | `-x` | `TtTensorNeg` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::abs` | `0.11.1` | arithmetic | `|x|` | `TtTensorAbs` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::sqr` | `0.11.1` | arithmetic | `x²` | `TtTensorPow` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::sqrt` | `0.11.1` | arithmetic | `√x` | `TtTensorSqrt` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::recip` | `0.11.1` | arithmetic | `1/x` | `TtTensorReciprocal` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::exp` | `0.11.1` | arithmetic | `exp(x)` | `TtTensorExp` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::log` | `0.11.1` | arithmetic | `ln(x)` | `TtTensorLog` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::sin` | `0.11.1` | arithmetic | `sin(x)` | `TtTensorSin` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::cos` | `0.11.1` | arithmetic | `cos(x)` | `TtTensorCos` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::tanh` | `0.11.1` | arithmetic | `tanh(x)` | `TtTensorTanh` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::erf` | `0.11.1` | arithmetic | `erf(x)` | `TtTensorErf` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::ceil` | `0.11.1` | arithmetic | `ceil(x)` | `TtTensorCeil` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::floor` | `0.11.1` | arithmetic | `floor(x)` | `TtTensorFloor` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::round` | `0.11.1` | arithmetic | `round(x)` | `TtTensorRound` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::sign` | `0.11.1` | arithmetic | `sign(x)` | `TtTensorSign` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::clamp` | `0.11.1` | arithmetic | `clamp(x; min, max)` | `TtTensorClamp` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_maximum` | `0.11.1` | arithmetic | `max(a, b)` | `TtTensorMaximum` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_minimum` | `0.11.1` | arithmetic | `min(a, b)` | `TtTensorMinimum` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_eq` | `0.11.1` | comparison | `a = b` | `TtTensorEq` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_ne` | `0.11.1` | comparison | `a ≠ b` | `TtTensorNe` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_lt` | `0.11.1` | comparison | `a < b` | `TtTensorLt` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_le` | `0.11.1` | comparison | `a ≤ b` | `TtTensorLe` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_gt` | `0.11.1` | comparison | `a > b` | `TtTensorGt` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_ge` | `0.11.1` | comparison | `a ≥ b` | `TtTensorGe` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::sum` | `0.11.1` | reduction | `sum(x; dim)` | `TtTensorSum` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::sum_keepdim` | `0.11.1` | reduction | `sum(x; dim, keepdim=true)` | `TtTensorSum` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::sum_all` | `0.11.1` | reduction | `sum(x)` | `TtTensorSum` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::mean` | `0.11.1` | reduction | `mean(x; dim)` | `TtTensorMean` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::mean_keepdim` | `0.11.1` | reduction | `mean(x; dim, keepdim=true)` | `TtTensorMean` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::mean_all` | `0.11.1` | reduction | `mean(x)` | `TtTensorMean` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::var` | `0.11.1` | reduction | `var(x; dim)` | `TtTensorVar` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::var_keepdim` | `0.11.1` | reduction | `var(x; dim, keepdim=true)` | `TtTensorVar` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::max` | `0.11.1` | reduction | `max(x; dim)` | `TtTensorMax` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::max_keepdim` | `0.11.1` | reduction | `max(x; dim, keepdim=true)` | `TtTensorMax` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::max_all` | `0.11.1` | reduction | `max(x)` | `TtTensorMax` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::min` | `0.11.1` | reduction | `min(x; dim)` | `TtTensorMin` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::min_keepdim` | `0.11.1` | reduction | `min(x; dim, keepdim=true)` | `TtTensorMin` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::min_all` | `0.11.1` | reduction | `min(x)` | `TtTensorMin` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::argmax` | `0.11.1` | reduction | `argmax(x; dim)` | `TtTensorArgMax` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::argmax_keepdim` | `0.11.1` | reduction | `argmax(x; dim, keepdim=true)` | `TtTensorArgMax` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::argmin` | `0.11.1` | reduction | `argmin(x; dim)` | `TtTensorArgMin` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::argmin_keepdim` | `0.11.1` | reduction | `argmin(x; dim, keepdim=true)` | `TtTensorArgMin` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::cumsum` | `0.11.1` | reduction | `cumsum(x; dim)` | `TtTensorCumSum` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::log_sum_exp` | `0.11.1` | reduction | `logsumexp(x; dim)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::matmul` | `0.11.1` | linalg | `A B` | `TtMatrixProduct` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::broadcast_matmul` | `0.11.1` | linalg | `A B` | `TtMatrixProduct` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::mv` | `0.11.1` | linalg | `A v` | `TtMatrixProduct` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::dot` | `0.11.1` | linalg | `u ⋅ v` | `TtVectorDot` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::norm` | `0.11.1` | linalg | `‖x‖` | `TtNorm` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::relu` | `0.11.1` | activation | `ReLU(x)` | `TtTensorReLu` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::gelu` | `0.11.1` | activation | `GeLU(x)` | `TtTensorGelu` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::gelu_erf` | `0.11.1` | activation | `GeLU(x)` | `TtTensorGelu` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::silu` | `0.11.1` | activation | `SiLU(x)` | `TtTensorSilu` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::elu` | `0.11.1` | activation | `ELU(x; alpha)` | `TtTensorElu` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::ops::sigmoid` | `0.11.1` | activation | `sigmoid(x)` | `TtTensorSigmoid` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::ops::hard_sigmoid` | `0.11.1` | activation | `hard_sigmoid(x)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_nn::ops::leaky_relu` | `0.11.1` | activation | `leaky_relu(x; slope)` | `TtTensorLeakyReLu` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::ops::selu` | `0.11.1` | activation | `selu(x)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_nn::ops::mish` | `0.11.1` | activation | `mish(x)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_nn::ops::swiglu` | `0.11.1` | activation | `swiglu(x)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_nn::ops::softmax` | `0.11.1` | activation | `softmax(x; dim)` | `TtTensorSoftmax` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::ops::log_softmax` | `0.11.1` | activation | `log_softmax(x; dim)` | `TtTensorLogSoftmax` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::activation::prelu` | `0.11.1` | activation | `prelu(x, w)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_nn::ops::dropout` | `0.11.1` | regularization | `dropout(x; p)` | `TtDropout` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::linear::linear` | `0.11.1` | layer | `linear(x, W, b)` | `TtAffine` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::layer_norm::layer_norm` | `0.11.1` | normalization | `LN(x; gamma, beta, eps)` | `TtLayerNorm` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::layer_norm::rms_norm` | `0.11.1` | normalization | `RMSNorm(x; gamma, eps)` | `TtRMSNorm` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::batch_norm::BatchNorm` | `0.11.1` | normalization | `BN(x; gamma, beta, mean, var)` | `TtBatchNorm` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::group_norm::group_norm` | `0.11.1` | normalization | `GN(x; groups, gamma, beta, eps)` | `TtGroupNorm` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::embedding::embedding` | `0.11.1` | layer | `E[idx]` | `TtEmbedding` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::encoding::one_hot` | `0.11.1` | encoding | `one_hot(idx; depth)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_nn::sampling::gumbel_softmax` | `0.11.1` | sampling | `gumbel_softmax(logits; tau)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::conv::conv1d` | `0.11.1` | conv | `conv1d(x, k; stride, pad, dilation, groups)` | `TtConv1d` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::conv::conv_transpose1d` | `0.11.1` | conv | `conv_transpose1d(x, k)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::conv::conv2d` | `0.11.1` | conv | `conv2d(x, k; stride, pad, dilation, groups)` | `TtConv2d` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::conv::conv_transpose2d` | `0.11.1` | conv | `conv_transpose2d(x, k)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::avg_pool2d` | `0.11.1` | pooling | `avg_pool2d(x; kernel, stride)` | `TtAvgPool2d` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::max_pool2d` | `0.11.1` | pooling | `max_pool2d(x; kernel, stride)` | `TtMaxPool2d` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::upsample_nearest1d` | `0.11.1` | upsample | `upsample_nearest1d(x; size)` | `TtUpsample` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::upsample_nearest2d` | `0.11.1` | upsample | `upsample_nearest2d(x; h, w)` | `TtUpsample` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_core::Tensor::upsample_bilinear2d` | `0.11.1` | upsample | `upsample_bilinear2d(x; h, w)` | `TtUpsample` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::rotary_emb::rope` | `0.11.1` | attention | `rope(x, cos, sin)` | `TtRotaryEmbedding` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::rotary_emb::rope_i` | `0.11.1` | attention | `rope_i(x, cos, sin)` | `TtRotaryEmbedding` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::rotary_emb::rope_thd` | `0.11.1` | attention | `rope_thd(x, cos, sin)` | `TtRotaryEmbedding` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::rnn::lstm` | `0.11.1` | rnn | `lstm(x, state)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_nn::rnn::gru` | `0.11.1` | rnn | `gru(x, h)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::backward` | `0.11.1` | autograd | `grad(loss, params)` | `N/A` | direct | yes | `candle_training_matches_pytorch_oracle_across_optimizers_and_schedules_f5_f6` | `verified_cpu` |
+| `candle_nn::loss::nll` | `0.11.1` | loss | `nll(log_probs, target)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_nn::loss::cross_entropy` | `0.11.1` | loss | `cross_entropy(logits, target)` | `TtLossCrossEntropy` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::loss::mse` | `0.11.1` | loss | `mean((pred - target)²)` | `TtLossMse` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::loss::binary_cross_entropy_with_logit` | `0.11.1` | loss | `bce_with_logits(logits, target)` | `TtLossBceWithLogits` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::loss::huber` | `0.11.1` | loss | `huber(pred, target; delta)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_nn::optim::SGD` | `0.11.1` | optimizer | `SGD(lr, momentum)` | `TtOptimizerSgd` | composition | yes | `candle_training_matches_pytorch_oracle_across_optimizers_and_schedules_f5_f6` | `verified_cpu` |
+| `candle_nn::optim::AdamW` | `0.11.1` | optimizer | `AdamW(lr, beta1, beta2, eps, wd)` | `TtOptimizerAdamW` | composition | yes | `candle_training_matches_pytorch_oracle_across_optimizers_and_schedules_f5_f6` | `verified_cpu` |
+| `candle_nn::attention::cpu_flash::flash_attn` | `0.11.1` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `none` | `excluded_inference_only` |
+| `candle_nn::fused::causal_conv1d` | `0.11.1` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `none` | `excluded_inference_only` |
+| `candle_nn::fused::silu_mul` | `0.11.1` | fork_op | `silu(a) ⊙ b` | `TtTensorSilu+TtTensorMul` | composition | inference_only | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::fused::qk_norm_rope` | `0.11.1` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `none` | `excluded_inference_only` |
+| `candle_nn::fused::topk_softmax` | `0.11.1` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `none` | `excluded_inference_only` |
+| `candle_nn::gated_delta_net::gated_delta_net` | `0.11.1` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `none` | `excluded_inference_only` |
+| `candle_nn::hyper_connection::hc_mix` | `0.11.1` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `none` | `excluded_inference_only` |
+| `candle_nn::moe::moe_gemm` | `0.11.1` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `none` | `excluded_inference_only` |
 
 ## Excluded Non-Mathematical / Infrastructure Modules
 
@@ -177,4 +180,3 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 | `candle_core::vulkan_shared / accelerate / mkl` | Platform-specific FFI / driver wrappers |
 | `candle_nn::kv_cache` | Stateful LLM KV-cache for autoregressive production inference in ec.ml |
 | `candle_nn::var_builder / var_map / init / sequential / func` | Model-construction helpers; moqui-math builds parameters from IR and MathModelData |
-- **CPU coverage**: `27/149` primitives `verified_cpu`, `122/149` `planned` (GPU backends CUDA/Metal/Vulkan `blocked` on CPU-only host).

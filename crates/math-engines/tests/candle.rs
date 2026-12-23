@@ -1,11 +1,12 @@
-//! Integration and parity tests for `CandleProvider` (`MmsmCandle` and `MmsmCandleTraining`, F2–F6).
+//! Executable coverage, reference parity, PyTorch training parity, and F0/F2/F3/F5/F6 tests for `CandleProvider`.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use candle_core::DType;
-use math_engines::candle_provider::{CandleBackend, CandleProvider};
+use math_engines::candle_provider::{CandleBackend, CandleProvider, OPERATIONS};
 use math_engines::tensor::TensorData;
-use math_engines::{Inputs, MathProvider, PlanRequest, RunBudget};
+use math_engines::{Inputs, MathProvider, PlanRequest, ReferenceProvider, RunBudget};
 use math_ir::MathIr;
 use math_lang::translate;
 use math_lang::vocab::seed::SeedVocabulary;
@@ -19,22 +20,697 @@ fn component_root() -> PathBuf {
         .to_path_buf()
 }
 
-fn compile_math(src: &str, model_id: &str) -> (MathIr, PlanRequest) {
-    let root = component_root();
-    let vocab = SeedVocabulary::load_from_component_dir(&root).expect("vocab from component root");
-    let tr = translate(src, "<candle-test>", &vocab, &Default::default()).expect("translate");
+fn vocab() -> SeedVocabulary {
+    SeedVocabulary::load_from_component_dir(&component_root()).expect("vocab from component root")
+}
+
+fn compile_math(src: &str, model_id: Option<&str>) -> (MathIr, PlanRequest) {
+    let v = vocab();
+    let tr = translate(src, "<candle-test>", &v, &Default::default())
+        .unwrap_or_else(|ds| panic!("{}", ds.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("\n")));
     let ir = MathIr::from_seed_xml(&tr.xml).expect("parse MathIr");
     let plan = PlanRequest {
-        model_id: Some(model_id.to_string()),
-        defaults: vocab.parameter_defaults(),
-        choices: vocab.parameter_choices(),
+        model_id: model_id.map(str::to_string),
+        defaults: v.parameter_defaults(),
+        choices: v.parameter_choices(),
         ..Default::default()
     };
     (ir, plan)
 }
 
+fn values(shape: &[usize], seed: usize, positive: bool) -> TensorData {
+    let n: usize = shape.iter().product();
+    let data = (0..n)
+        .map(|k| {
+            let v = (((k * 37 + seed * 11) % 17) as f64 - 8.0) / 4.0 + seed as f64 * 0.01;
+            if positive { v.abs() + 0.5 } else { v }
+        })
+        .collect();
+    TensorData::new(shape.to_vec(), data).unwrap()
+}
+
+fn make_inputs(given: Vec<(&str, TensorData)>) -> Inputs {
+    let mut i = Inputs::default();
+    for (n, t) in given {
+        i.tensors.insert(n.to_string(), t);
+    }
+    i
+}
+
+fn largest_difference(got: &TensorData, expected: &TensorData) -> f64 {
+    assert_eq!(got.shape, expected.shape, "shape mismatch: {:?} vs {:?}", got.shape, expected.shape);
+    assert_eq!(got.data.len(), expected.data.len());
+    got.data
+        .iter()
+        .zip(&expected.data)
+        .map(|(a, b)| {
+            if a == b || (a.is_nan() && b.is_nan()) {
+                0.0
+            } else if !a.is_finite() || !b.is_finite() {
+                f64::INFINITY
+            } else {
+                (a - b).abs()
+            }
+        })
+        .fold(0.0, f64::max)
+}
+
+fn run_parity(src: &str, given: &Inputs, tol: f64) -> BTreeSet<String> {
+    let (ir, plan) = compile_math(src, None);
+    let budget = RunBudget::new(60, 1 << 28);
+    let expected: BTreeMap<String, TensorData> = ReferenceProvider
+        .compile(&ir, &plan)
+        .and_then(|mut p| p.execute(given, &budget))
+        .unwrap_or_else(|e| panic!("ReferenceProvider failed: {}", e.message))
+        .tensors
+        .into_iter()
+        .collect();
+    let got: BTreeMap<String, TensorData> = CandleProvider::default()
+        .compile(&ir, &plan)
+        .and_then(|mut p| p.execute(given, &budget))
+        .unwrap_or_else(|e| panic!("CandleProvider failed: {}", e.message))
+        .tensors
+        .into_iter()
+        .collect();
+    assert_eq!(got.keys().collect::<Vec<_>>(), expected.keys().collect::<Vec<_>>(), "output symbol keys");
+    for (name, exp_t) in &expected {
+        let diff = largest_difference(&got[name], exp_t);
+        assert!(diff <= tol, "{name}: max diff {diff:e} > {tol:e}\ngot={:?}\nexp={:?}", got[name], exp_t);
+    }
+    ir.entities["moqui.math.Transformation"]
+        .values()
+        .filter_map(|a| a.get("transformationTypeEnumId").cloned())
+        .collect()
+}
+
+fn extract_dispatcher_ops() -> BTreeSet<String> {
+    let src = std::fs::read_to_string(component_root().join("crates/math-engines/src/candle_provider.rs"))
+        .expect("read candle_provider.rs");
+    let body = src
+        .split("fn transformation(&mut self, id: &str)")
+        .nth(1)
+        .expect("fn transformation in candle_provider.rs");
+    let match_body = body
+        .split("let result = match ty.as_str() {")
+        .nth(1)
+        .expect("match ty.as_str() in transformation");
+    let mut out = BTreeSet::new();
+    for line in match_body.lines() {
+        let trimmed = line.trim();
+        // Match arm headers containing "Tt..."
+        if (trimmed.starts_with("\"Tt") || trimmed.starts_with("| \"Tt"))
+            && (trimmed.contains("=>") || !trimmed.contains('('))
+        {
+            for piece in trimmed.split('"').skip(1).step_by(2) {
+                if piece.starts_with("Tt") {
+                    out.insert(piece.to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
+fn validate_coverage_manifest(
+    json_raw: &str,
+    md_raw: &str,
+    executed_ops: &BTreeSet<String>,
+) -> Result<usize, String> {
+    let val: serde_json::Value = serde_json::from_str(json_raw).map_err(|e| e.to_string())?;
+    if val["candle_rev"].as_str() != Some("f56391a037a48006af968518fca08551cbb7bbe0") {
+        return Err("wrong candle_rev".into());
+    }
+    let entries = val["entries"].as_array().ok_or("missing entries array")?;
+    if entries.is_empty() {
+        return Err("empty entries".into());
+    }
+    let declared: BTreeSet<String> = OPERATIONS.iter().map(|s| s.to_string()).collect();
+    let dispatched = extract_dispatcher_ops();
+    if declared != dispatched {
+        return Err(format!("OPERATIONS != dispatcher match arms: only_declared={:?}, only_dispatched={:?}",
+            declared.difference(&dispatched).collect::<Vec<_>>(),
+            dispatched.difference(&declared).collect::<Vec<_>>()));
+    }
+
+    let mut json_verified = 0usize;
+    for e in entries {
+        let sym = e["symbol"].as_str().ok_or("missing symbol")?;
+        if sym.is_empty() {
+            return Err("empty symbol".into());
+        }
+        let status = e["status"].as_str().ok_or("missing status")?;
+        let test_fn = e["test"].as_str().ok_or("missing test field")?;
+        let ir_sup = e["ir_support"].as_str().ok_or("missing ir_support")?;
+        let enum_str = e["enum"].as_str().ok_or("missing enum")?;
+        if status == "verified_cpu" {
+            json_verified += 1;
+            if test_fn.is_empty() || test_fn == "none" {
+                return Err(format!("verified_cpu entry {sym} has no test reference"));
+            }
+            if ir_sup == "runtime_marshalling" || ir_sup == "runtime_autograd" {
+                continue;
+            }
+            let tts: Vec<&str> = enum_str
+                .split('+')
+                .filter(|tok| tok.starts_with("Tt"))
+                .collect();
+            if tts.is_empty() {
+                return Err(format!("verified_cpu entry {sym} has no Tt enum: {enum_str}"));
+            }
+            for tt in tts {
+                if !declared.contains(tt) {
+                    return Err(format!("manifest claims verified_cpu for {tt} ({sym}), not in OPERATIONS"));
+                }
+                if !dispatched.contains(tt) {
+                    return Err(format!("manifest claims verified_cpu for {tt} ({sym}), not in dispatcher"));
+                }
+                if !executed_ops.contains(tt) {
+                    return Err(format!("manifest claims verified_cpu for {tt} ({sym}), not executed in tests"));
+                }
+            }
+        } else if status != "blocked_no_dsl_op" && status != "excluded_inference_only" {
+            return Err(format!("unexpected status {status} on {sym}"));
+        }
+    }
+
+    let md_verified = md_raw
+        .lines()
+        .filter(|l| l.starts_with("| `") && l.contains("| `verified_cpu` |"))
+        .count();
+    if json_verified != md_verified {
+        return Err(format!(
+            "provider-coverage.json ({json_verified}) and ProviderCoverage.md ({md_verified}) disagree"
+        ));
+    }
+    Ok(json_verified)
+}
+
 #[test]
-fn candle_provider_refuses_unavailable_gpu_without_cpu_fallback() {
+fn candle_executes_every_declared_operation_against_oracle() {
+    let declared: BTreeSet<String> = OPERATIONS.iter().map(|s| s.to_string()).collect();
+    let dispatched = extract_dispatcher_ops();
+    assert_eq!(declared, dispatched, "OPERATIONS and dispatcher arms must match 1-to-1");
+
+    let mut executed = BTreeSet::new();
+
+    // 1. Core tensor, arithmetic, elementwise, norm, identity, upper triang, function call
+    let tensor_ops = r#"
+definition TensorOps : DeepLearningModel, Inference
+  let A, B, R ∈ ℝ^{2×3}, u, v ∈ ℝ^{3}, M ∈ ℝ^{3×3}, W ∈ ℝ^{3×4}, c ∈ ℝ^{4}
+  f(x) ≔ x + 1
+  s1 ≔ A + B
+  s2 ≔ A − B
+  s3 ≔ A ⊙ B
+  s4 ≔ A / B
+  s5 ≔ −A
+  s6 ≔ A³
+  s7 ≔ B^{A}
+  s8 ≔ √B
+  s9 ≔ exp(A)
+  s10 ≔ log(B)
+  s11 ≔ cos(A)
+  s12 ≔ sin(A)
+  s13 ≔ tanh(A)
+  s14 ≔ |A|
+  s15 ≔ ReLU(A)
+  s16 ≔ GELU(A)
+  s17 ≔ GELU(A; approximate = 1)
+  s18 ≔ SiLU(A)
+  s19 ≔ σ(A)
+  s20 ≔ softmax(A)
+  s21 ≔ A W
+  s22 ≔ Aᵀ
+  s23 ≔ u ⊗ v
+  s24 ≔ A W + c
+  s25 ≔ ‖M‖_F
+  s26 ≔ triu(M)
+  s27 ≔ M⁰
+  s28 ≔ LN(A)
+  s29 ≔ RMSNorm(A)
+  s30 ≔ erf(A)
+  s31 ≔ ceil(R)
+  s32 ≔ floor(R)
+  s33 ≔ round(R)
+  s34 ≔ sign(R)
+  s35 ≔ reciprocal(B)
+  s36 ≔ clamp(A; lower = −1, upper = 0.5)
+  s37 ≔ ELU(A; alpha = 0.7)
+  s38 ≔ LeakyReLU(A; slope = 0.2)
+  s39 ≔ maximum(A, u)
+  s40 ≔ minimum(A, R)
+  s41 ≔ (u, 2, u)
+  s42 ≔ f(A)
+model m ≔ TensorOps solved by Direct
+"#;
+    executed.extend(run_parity(
+        tensor_ops,
+        &make_inputs(vec![
+            ("A", values(&[2, 3], 1, false)),
+            ("B", values(&[2, 3], 2, true)),
+            ("R", values(&[2, 3], 3, false)),
+            ("u", values(&[3], 4, false)),
+            ("v", values(&[3], 5, false)),
+            ("M", values(&[3, 3], 6, false)),
+            ("W", values(&[3, 4], 7, false)),
+            ("c", values(&[4], 8, false)),
+        ]),
+        1e-10,
+    ));
+
+    // 2. Comparisons, where, reductions, sorting, log_softmax
+    let bool_and_red_ops = r#"
+definition BoolRedOps : DeepLearningModel, Inference
+  let A, R ∈ ℝ^{2×3}, u ∈ ℝ^{3}, T ∈ ℝ^{2×3×4}
+  b1 ≔ A > R
+  b2 ≔ A ≥ u
+  b3 ≔ A < 0
+  b4 ≔ A ≤ R
+  b5 ≔ R = 1
+  b6 ≔ R ≠ 1
+  b7 ≔ where(A > R, A, R)
+  r1 ≔ sum(A; dim = 2)
+  r2 ≔ mean(T; dim = 1, keepdim = 1)
+  r3 ≔ var(T; dim = −1)
+  r4 ≔ var(A; correction = 0)
+  r5 ≔ max(T; dim = 2)
+  r6 ≔ max(A, 2)
+  r7 ≔ min(A; dim = 1)
+  r8 ≔ argmax(T; dim = 3)
+  r9 ≔ argmin(A)
+  r10 ≔ cumsum(T; dim = 2)
+  r11 ≔ sort(A; descending = 1)
+  r12 ≔ sort(T; dim = 1)
+  r13 ≔ log_softmax(T)
+model m ≔ BoolRedOps solved by Direct
+"#;
+    executed.extend(run_parity(
+        bool_and_red_ops,
+        &make_inputs(vec![
+            ("A", values(&[2, 3], 9, false)),
+            ("R", values(&[2, 3], 10, false)),
+            ("u", values(&[3], 11, false)),
+            ("T", values(&[2, 3, 4], 12, false)),
+        ]),
+        1e-10,
+    ));
+
+    // 3. Indexed ops, SDPA, MHA, PE, RoPE, reshape, permute, split
+    let indexed_and_heads = r#"
+definition IndexedAndHeads : DeepLearningModel, Inference
+  let I, J be sets
+  let a ∈ ℝ^{I×J}, u, v ∈ ℝ^J
+  let Q, K, V ∈ ℝ^{4×2}
+  let x ∈ ℝ^{2×3×8}, M ∈ ℝ^{3×3}, q, k ∈ ℝ^{2×3×2×2}, z ∈ ℝ^{2×3×4}
+  let Xm ∈ ℝ^{2×3×4}, W_q, W_k, W_v, W_o ∈ ℝ^{4×4}, b_q, b_k, b_v, b_o ∈ ℝ^4
+  d ≔ Σ_{j∈J} u_j v_j
+  e1 ≔ u_{second}
+  e2 ≔ u[2]
+  att1 ≔ Attention(Q; K, V)
+  att2 ≔ Attention(Q; K, V, scale = 0.3)
+  pe ≔ PE(Xm)
+  mha ≔ MHA(Xm; W_q, b_q, W_k, b_k, W_v, b_v, W_o, b_o, heads = 2)
+  q ≔ reshape(x[:, :, 1:4])
+  k ≔ reshape(x[:, :, 5:8])
+  ah ≔ Attention(RoPE(permute(q; axes = (1, 3, 2, 4))); K = RoPE(permute(k; axes = (1, 3, 2, 4))), V = permute(k; axes = (1, 3, 2, 4)), mask = M)
+  z ≔ reshape(permute(ah; axes = (1, 3, 2, 4)))
+model m ≔ IndexedAndHeads solved by Direct
+  where I = {p, q}, J = {first, second, third}
+"#;
+    executed.extend(run_parity(
+        indexed_and_heads,
+        &make_inputs(vec![
+            ("a", values(&[2, 3], 13, false)),
+            ("u", values(&[3], 14, false)),
+            ("v", values(&[3], 15, false)),
+            ("Q", values(&[4, 2], 16, false)),
+            ("K", values(&[4, 2], 17, false)),
+            ("V", values(&[4, 2], 18, false)),
+            ("x", values(&[2, 3, 8], 19, false)),
+            ("M", TensorData::new(vec![3, 3], vec![0.0, -1e9, -1e9, 0.0, 0.0, -1e9, 0.0, 0.0, 0.0]).unwrap()),
+            ("Xm", values(&[2, 3, 4], 20, false)),
+            ("W_q", values(&[4, 4], 21, false)),
+            ("W_k", values(&[4, 4], 22, false)),
+            ("W_v", values(&[4, 4], 23, false)),
+            ("W_o", values(&[4, 4], 24, false)),
+            ("b_q", values(&[4], 25, false)),
+            ("b_k", values(&[4], 26, false)),
+            ("b_v", values(&[4], 27, false)),
+            ("b_o", values(&[4], 28, false)),
+        ]),
+        1e-9,
+    ));
+
+    // 4. Shape & 1-based indexing ops
+    let shape_and_index_ops = r#"
+definition ShapeIndexOps : DeepLearningModel, Inference
+  let A ∈ ℝ^{2×3}, B ∈ ℝ^{1×3}, T ∈ ℝ^{2×3×4}, v ∈ ℝ^4
+  let S, G, H ∈ ℝ^{2×2}, J ∈ ℝ^{1×3}, p ∈ ℝ^3, q ∈ ℝ^1
+  s1 ≔ cat(A, B)
+  s2 ≔ cat(T, T; dim = −1)
+  s3 ≔ squeeze(B)
+  s4 ≔ squeeze(B; dim = 1)
+  s5 ≔ unsqueeze(T; dim = 4)
+  s6 ≔ expand(B; shape = (2, 2, −1))
+  s7 ≔ repeat(A; repeats = (2, 1, 3))
+  s8 ≔ flip(T; dims = (1, 3))
+  s9 ≔ pad(T; pad = (1, 2, 0, 1), value = 0.5)
+  s10 ≔ pad(A; pad = (−1, 1))
+  s11 ≔ replication_pad(v; pad = (3, 1))
+  g1 ≔ gather(A; dim = 2, index = G)
+  i1 ≔ index_select(A; dim = 2, index = p)
+  sc1 ≔ scatter(A; dim = 2, index = H, src = S)
+  sc2 ≔ scatter(A; dim = 2, index = H, value = 9)
+  sc3 ≔ scatter_add(A; dim = 2, index = G, src = S)
+  ia1 ≔ index_add(A; dim = 1, index = q, src = J)
+model m ≔ ShapeIndexOps solved by Direct
+"#;
+    executed.extend(run_parity(
+        shape_and_index_ops,
+        &make_inputs(vec![
+            ("A", values(&[2, 3], 29, false)),
+            ("B", values(&[1, 3], 30, false)),
+            ("T", values(&[2, 3, 4], 31, false)),
+            ("v", values(&[4], 32, false)),
+            ("S", values(&[2, 2], 33, false)),
+            ("G", TensorData::new(vec![2, 2], vec![1.0, 3.0, 2.0, 1.0]).unwrap()),
+            // Distinct columns per row so scatter order is deterministic
+            ("H", TensorData::new(vec![2, 2], vec![1.0, 3.0, 3.0, 2.0]).unwrap()),
+            ("J", values(&[1, 3], 34, false)),
+            ("p", TensorData::new(vec![3], vec![3.0, 1.0, 2.0]).unwrap()),
+            ("q", TensorData::new(vec![1], vec![2.0]).unwrap()),
+        ]),
+        1e-10,
+    ));
+
+    // 5. Vision, pooling, normalization, upsample
+    let vision_and_norm_ops = r#"
+definition VisionNormOps : DeepLearningModel, Inference
+  let x ∈ ℝ^{1×2×5×5}, W ∈ ℝ^{3×2×3×3}, b ∈ ℝ^3, v ∈ ℝ^{2×7}, K ∈ ℝ^{4×1×3}
+  let xb ∈ ℝ^{2×3×4}, γ, β, μ, ν ∈ ℝ^3, q ∈ ℝ^{1×4×2×4}, δ, ε ∈ ℝ^4
+  let I ∈ ℝ^{1×2×3×4}, l ∈ ℝ^{1×1×4}
+  y1 ≔ conv2d(x; W, b, stride = 2, padding = 1)
+  y2 ≔ conv1d(v; weight = K, padding = 2, dilation = 2, groups = 2)
+  m1 ≔ max_pool2d(x; kernel_size = 2, stride = 2)
+  m2 ≔ max_pool2d(x; kernel_size = 3, stride = 2, padding = 1)
+  a1 ≔ avg_pool2d(x; kernel_size = (3, 2), stride = 1, padding = (1, 0))
+  a2 ≔ avg_pool2d(x; kernel_size = 3, stride = 2, padding = 1, count_include_pad = 0)
+  a3 ≔ avg_pool2d(x; kernel_size = 2, divisor_override = 3)
+  bn1 ≔ BatchNorm(xb; γ, β)
+  bn2 ≔ batch_norm(xb; γ, β, mean = μ, var = ν)
+  gn1 ≔ GroupNorm(q; weight = δ, bias = ε, groups = 2)
+  u1 ≔ interpolate(I; scale_factor = 2)
+  u2 ≔ interpolate(I; size = (5, 6), mode = "bilinear")
+  u3 ≔ interpolate(I; size = (4, 7), mode = "bilinear", align_corners = 1)
+  u4 ≔ interpolate(l; size = 8)
+model m ≔ VisionNormOps solved by Direct
+"#;
+    executed.extend(run_parity(
+        vision_and_norm_ops,
+        &make_inputs(vec![
+            ("x", values(&[1, 2, 5, 5], 35, false)),
+            ("W", values(&[3, 2, 3, 3], 36, false)),
+            ("b", values(&[3], 37, false)),
+            ("v", values(&[2, 7], 38, false)),
+            ("K", values(&[4, 1, 3], 39, false)),
+            ("xb", values(&[2, 3, 4], 40, false)),
+            ("γ", values(&[3], 41, true)),
+            ("β", values(&[3], 42, false)),
+            ("μ", values(&[3], 43, false)),
+            ("ν", values(&[3], 44, true)),
+            ("q", values(&[1, 4, 2, 4], 45, false)),
+            ("δ", values(&[4], 46, true)),
+            ("ε", values(&[4], 47, false)),
+            ("I", values(&[1, 2, 3, 4], 48, false)),
+            ("l", values(&[1, 1, 4], 49, false)),
+        ]),
+        1e-9,
+    ));
+
+    // 6. Loss ops + Dropout (inference)
+    let loss_ops = r#"
+definition LossOps : DeepLearningModel, Inference
+  let a, b ∈ ℝ^{3×2}, z ∈ ℝ^{4×3}, q ∈ ℝ^{4×3}, k ∈ ℝ^4, w ∈ ℝ^3
+  let T ∈ ℝ^{2×3×2}, m ∈ ℝ^{2×2}, s ∈ ℝ
+  l1 ≔ mse_loss(a, b)
+  l2 ≔ mse_loss(a, b; reduction = "none")
+  l3 ≔ l1_loss(a, b)
+  l4 ≔ l1_loss(a, b; reduction = "sum")
+  l5 ≔ bce_with_logits(a, b)
+  l6 ≔ bce_with_logits(a, b; reduction = "none")
+  l7 ≔ cross_entropy(z, k)
+  l8 ≔ cross_entropy(z, k; weights = w, label_smoothing = 0.3)
+  l9 ≔ cross_entropy(z, k; weights = w, label_smoothing = 0.3, reduction = "none")
+  c1 ≔ cross_entropy(z, q)
+  c2 ≔ cross_entropy(z, q; weights = w, label_smoothing = 0.3)
+  c3 ≔ cross_entropy(z, q; weights = w, reduction = "sum")
+  c4 ≔ cross_entropy(T, m; weights = w)
+  c5 ≔ cross_entropy(T, m; reduction = "none")
+  c6 ≔ cross_entropy(w, s)
+  d ≔ Dropout(a; p = 0.5)
+model m ≔ LossOps solved by Direct
+"#;
+    executed.extend(run_parity(
+        loss_ops,
+        &make_inputs(vec![
+            ("a", values(&[3, 2], 50, false)),
+            ("b", values(&[3, 2], 51, true)),
+            ("z", values(&[4, 3], 52, false)),
+            ("q", TensorData::new(vec![4, 3], vec![0.7, 0.2, 0.1, 0.1, 0.8, 0.1, 0.2, 0.3, 0.5, 0.0, 1.0, 0.0]).unwrap()),
+            ("k", TensorData::new(vec![4], vec![1.0, 3.0, 2.0, 1.0]).unwrap()),
+            ("w", TensorData::new(vec![3], vec![1.5, 0.5, 2.0]).unwrap()),
+            ("T", values(&[2, 3, 2], 53, false)),
+            ("m", TensorData::new(vec![2, 2], vec![1.0, 3.0, 2.0, 2.0]).unwrap()),
+            ("s", TensorData::new(vec![], vec![2.0]).unwrap()),
+        ]),
+        1e-10,
+    ));
+
+    // 7. Beyond ReferenceProvider: TtEmbedding, TtMatrixLowerTriang, TtMinimize, TtMaximize
+    let emb_and_tril = r#"
+definition EmbTril : DeepLearningModel, Inference
+  let E ∈ ℝ^{4×2}, idx ∈ ℝ^3, M ∈ ℝ^{3×3}
+  h ≔ E[idx]
+  lo ≔ tril(M)
+model m ≔ EmbTril solved by Candle
+"#;
+    let (ir_et, plan_et) = compile_math(emb_and_tril, Some("m"));
+    let mut comp_et = CandleProvider::default().compile(&ir_et, &plan_et).unwrap();
+    let out_et = comp_et
+        .execute(
+            &make_inputs(vec![
+                ("E", TensorData::new(vec![4, 2], vec![10.0, 11.0, 20.0, 21.0, 30.0, 31.0, 40.0, 41.0]).unwrap()),
+                ("idx", TensorData::new(vec![3], vec![3.0, 0.0, 2.0]).unwrap()),
+                ("M", TensorData::new(vec![3, 3], vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]).unwrap()),
+            ]),
+            &RunBudget::new(30, 1 << 24),
+        )
+        .unwrap();
+    assert_eq!(out_et.tensors["h"].data, vec![40.0, 41.0, 10.0, 11.0, 30.0, 31.0]);
+    assert_eq!(out_et.tensors["lo"].data, vec![1.0, 0.0, 0.0, 4.0, 5.0, 0.0, 7.0, 8.0, 9.0]);
+    executed.extend(
+        ir_et.entities["moqui.math.Transformation"]
+            .values()
+            .filter_map(|a| a.get("transformationTypeEnumId").cloned()),
+    );
+    // Out-of-range embedding token ID -> E019
+    let err_emb = comp_et
+        .execute(
+            &make_inputs(vec![
+                ("E", TensorData::new(vec![4, 2], vec![0.0; 8]).unwrap()),
+                ("idx", TensorData::new(vec![3], vec![0.0, 4.0, 1.0]).unwrap()),
+                ("M", TensorData::new(vec![3, 3], vec![0.0; 9]).unwrap()),
+            ]),
+            &RunBudget::new(30, 1 << 24),
+        )
+        .unwrap_err();
+    assert_eq!(err_emb.code, Some("E019"));
+
+    // Minimize and Maximize execution
+    let min_max = r#"
+definition MinQuad : DeepLearningModel, Training
+  min_{w ∈ ℝ} (w − 2)²
+definition MaxQuad : DeepLearningModel, Training
+  max_{w ∈ ℝ} −(w − 3)²
+model m_min ≔ MinQuad solved by CandleTraining with EngineOptimizer = Sgd, EngineLearningRate = 0.2, EngineEpochs = 15
+model m_max ≔ MaxQuad solved by CandleTraining with EngineOptimizer = Sgd, EngineLearningRate = 0.2, EngineEpochs = 15
+"#;
+    for (mid, target_w) in [("m_min", 2.0_f64), ("m_max", 3.0_f64)] {
+        let (ir_mm, plan_mm) = compile_math(min_max, Some(mid));
+        let out_mm = CandleProvider::default()
+            .compile(&ir_mm, &plan_mm)
+            .unwrap()
+            .execute(&Inputs::default(), &RunBudget::new(30, 1 << 24))
+            .unwrap();
+        assert!((out_mm.tensors["w"].data[0] - target_w).abs() < 5e-3, "{mid}: w={}", out_mm.tensors["w"].data[0]);
+        executed.extend(
+            ir_mm.entities["moqui.math.Transformation"]
+                .values()
+                .filter_map(|a| a.get("transformationTypeEnumId").cloned()),
+        );
+    }
+
+    assert_eq!(
+        executed, declared,
+        "Every single declared Candle operation must be executed in tests; missing={:?}",
+        declared.difference(&executed).collect::<Vec<_>>()
+    );
+
+    // Validate coverage manifest against the actually executed operations
+    let json_raw = std::fs::read_to_string(component_root().join("docs/provider-coverage.json")).unwrap();
+    let md_raw = std::fs::read_to_string(component_root().join("docs/ProviderCoverage.md")).unwrap();
+    let verified_count = validate_coverage_manifest(&json_raw, &md_raw, &executed)
+        .expect("coverage manifest must match executed operations");
+    assert_eq!(verified_count, 115);
+
+    // Negative check (Reviewer 3.1): claiming verified_cpu for an unimplemented/unexecuted op MUST fail!
+    let mut tampered: serde_json::Value = serde_json::from_str(&json_raw).unwrap();
+    tampered["entries"][0]["enum"] = serde_json::Value::String("TtTensorTopK".into());
+    tampered["entries"][0]["status"] = serde_json::Value::String("verified_cpu".into());
+    tampered["entries"][0]["test"] = serde_json::Value::String("fake_test".into());
+    let tampered_err = validate_coverage_manifest(&serde_json::to_string(&tampered).unwrap(), &md_raw, &executed);
+    assert!(tampered_err.is_err(), "tampered manifest claiming unexecuted op must fail");
+}
+
+#[test]
+fn f3_training_classification_and_setting_aliases_without_hardcoded_ids() {
+    // 1. Add a brand-new solving method ID with optionValue="training" to catalog only (no compiler/provider code edit)
+    let root = component_root();
+    let fixture = std::env::temp_dir().join(format!("moqui-candle-vocab-{}", std::process::id()));
+    std::fs::create_dir_all(fixture.join("entity")).unwrap();
+    std::fs::create_dir_all(fixture.join("data")).unwrap();
+    for file in ["entity/MathEntities.xml", "data/MathData.xml", "MoquiConf.xml"] {
+        std::fs::copy(root.join(file), fixture.join(file)).unwrap();
+    }
+    std::fs::write(fixture.join("data/Custom.xml"), r#"<entity-facade-xml>
+        <moqui.basic.Enumeration enumId="MmsmCustomGradTraining" enumTypeId="MathModelSolvingMethod"
+            enumCode="CustomGradTraining" optionValue="training"/>
+    </entity-facade-xml>"#).unwrap();
+    let mut custom_vocab = SeedVocabulary::load_from_component_dir(&fixture).unwrap();
+    custom_vocab.configure_methods("MmsmReference", &[("MmsmCustomGradTraining".into(), "MmsmCandle".into())]);
+    std::fs::remove_dir_all(fixture).unwrap();
+
+    let src_custom = r#"
+definition TinyCustom : DeepLearningModel, Training
+  let N, B be sets
+  let X ∈ ℝ^{N×B}, y ∈ ℝ^N
+  r ≔ X w − y
+  min_{w ∈ ℝ^B} mean(r ⊙ r)
+model m_custom ≔ TinyCustom solved by CustomGradTraining over N with LibTorchOptimizer = Sgd, EngineLearningRate = 0.1, LibTorchMomentum = 0.5, EngineEpochs = 3, EngineBatchSize = 2, LibTorchShuffle = 0
+"#;
+    let tr = translate(src_custom, "<custom-method>", &custom_vocab, &Default::default())
+        .expect("custom training method with optionValue=training must lower `over N` and `LibTorch*` aliases");
+    let ir = MathIr::from_seed_xml(&tr.xml).unwrap();
+    let plan = PlanRequest {
+        model_id: Some("m_custom".into()),
+        defaults: custom_vocab.parameter_defaults(),
+        choices: custom_vocab.parameter_choices(),
+        ..Default::default()
+    };
+    let mut inputs = Inputs::default();
+    inputs.sets.insert("N".into(), vec!["n1".into(), "n2".into()]);
+    inputs.sets.insert("B".into(), vec!["b1".into()]);
+    inputs.tensors.insert("X".into(), TensorData::new(vec![2, 1], vec![1.0, 2.0]).unwrap());
+    inputs.tensors.insert("y".into(), TensorData::new(vec![2], vec![2.0, 4.0]).unwrap());
+
+    let out = CandleProvider::default()
+        .compile(&ir, &plan)
+        .expect("CandleProvider must recognize custom training method from catalog choices")
+        .execute(&inputs, &RunBudget::new(30, 1 << 24))
+        .expect("execute custom training method");
+    assert_eq!(out.status.as_deref(), Some("Solved"));
+    assert!(out.tensors["w"].data[0] > 0.5, "w progressed via SGD+momentum: {}", out.tensors["w"].data[0]);
+
+    // 2. Setting both EngineOptimizer and LibTorchOptimizer must fail with E022
+    let conflict_src = r#"
+definition TinyConflict : DeepLearningModel, Training
+  min_{w ∈ ℝ} w²
+model m_conf ≔ TinyConflict solved by CandleTraining with EngineOptimizer = Sgd, LibTorchOptimizer = AdamW
+"#;
+    let errs = translate(conflict_src, "<conflict>", &vocab(), &Default::default()).unwrap_err();
+    assert!(errs.iter().any(|d| d.code == "M029"), "expected M029 on Engine* + LibTorch* conflict: {errs:?}");
+}
+
+fn json_tensor(v: &serde_json::Value) -> TensorData {
+    fn walk(v: &serde_json::Value, depth: usize, shape: &mut Vec<usize>, data: &mut Vec<f64>) {
+        match v.as_array() {
+            Some(items) => {
+                if shape.len() == depth {
+                    shape.push(items.len());
+                }
+                items.iter().for_each(|i| walk(i, depth + 1, shape, data));
+            }
+            None => data.push(v.as_f64().unwrap()),
+        }
+    }
+    let (mut shape, mut data) = (Vec::new(), Vec::new());
+    walk(v, 0, &mut shape, &mut data);
+    TensorData::new(shape, data).unwrap()
+}
+
+#[test]
+fn candle_training_matches_pytorch_oracle_across_optimizers_and_schedules_f5_f6() {
+    let raw_oracle = std::fs::read_to_string(component_root().join("test/fixtures/training/training.json")).unwrap();
+    let oracle: serde_json::Value = serde_json::from_str(&raw_oracle).unwrap();
+    let raw_math = std::fs::read_to_string(component_root().join("test/fixtures/training/training.math")).unwrap();
+    let candle_math = raw_math.replace("solved by LibTorchTraining", "solved by CandleTraining");
+
+    for model in ["regression", "classifier", "cosine", "exponential", "plateau", "clamped"] {
+        let case = &oracle[model];
+        let expected = &case["expected"];
+        let (ir, plan) = compile_math(&candle_math, Some(model));
+        let mut inputs = Inputs::default();
+        inputs.sets.insert("N".into(), (1..=10).map(|i| format!("n{i}")).collect());
+        inputs.sets.insert("B".into(), (1..=3).map(|i| format!("b{i}")).collect());
+        for (sym, key) in [("X", "X"), ("y", "y"), ("c", "c")] {
+            if let Some(v) = case.get(key) {
+                inputs.tensors.insert(sym.into(), json_tensor(v));
+            }
+        }
+        let out = CandleProvider::default()
+            .compile(&ir, &plan)
+            .unwrap_or_else(|e| panic!("{model} compile: {}", e.message))
+            .execute(&inputs, &RunBudget::new(60, 1 << 26))
+            .unwrap_or_else(|e| panic!("{model} execute: {}", e.message));
+
+        let exp_curve = expected["curve"].as_array().unwrap();
+        assert_eq!(out.curve.len(), exp_curve.len(), "{model}: curve length");
+        for (got_pt, exp_pt) in out.curve.iter().zip(exp_curve) {
+            let e: Vec<f64> = exp_pt.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+            assert_eq!(got_pt[0], e[0], "{model}: epoch index");
+            assert!(
+                (got_pt[1] - e[1]).abs() < 1e-10,
+                "{model} epoch {}: loss {} vs PyTorch {}",
+                e[0],
+                got_pt[1],
+                e[1]
+            );
+            assert!(
+                (got_pt[2] - e[2]).abs() < 1e-13,
+                "{model} epoch {}: lr {} vs PyTorch {}",
+                e[0],
+                got_pt[2],
+                e[2]
+            );
+        }
+        let exp_w = json_tensor(&expected["w"]);
+        assert!(
+            largest_difference(&out.tensors["w"], &exp_w) < 1e-10,
+            "{model}: final w {:?} vs PyTorch {:?}",
+            out.tensors["w"].data,
+            exp_w.data
+        );
+        let exp_b = expected["b"].as_f64().unwrap();
+        assert!(
+            (out.tensors["b"].data[0] - exp_b).abs() < 1e-10,
+            "{model}: final b {} vs PyTorch {}",
+            out.tensors["b"].data[0],
+            exp_b
+        );
+    }
+}
+
+#[test]
+fn candle_provider_refuses_unavailable_gpu_and_runs_float32_closure_r2() {
     for backend in [
         CandleBackend::Cuda(0),
         CandleBackend::Metal(0),
@@ -45,320 +721,244 @@ fn candle_provider_refuses_unavailable_gpu_without_cpu_fallback() {
     }
     let err = CandleProvider::validate_dtype_for_device(DType::F64, CandleBackend::Vulkan(0)).unwrap_err();
     assert_eq!(err.code, Some("E013"), "{err}");
+
+    let cpu_prov = CandleProvider::from_descriptor("cpu", 0, "float32").expect("cpu f32 descriptor");
+    let src = r#"
+definition MultiPrec : DeepLearningModel, Inference
+  let x ∈ ℝ^{2}
+  y ≔ sin(x) + cos(x)
+model m_a ≔ MultiPrec solved by Candle
+definition OtherPrecision : DeepLearningModel, Inference
+  let t ∈ ℝ^{2×2×2}
+  z ≔ sin(t)
+model m_b ≔ OtherPrecision solved by Candle
+"#;
+    let (mut ir, mut plan_a) = compile_math(src, Some("m_a"));
+    // Tag m_b tensors with DevCuda; running m_a must succeed via owned closure without failing on m_b!
+    let view_a = math_engines::model::ModelView::new(&ir, Some("m_a")).unwrap();
+    let view_b = math_engines::model::ModelView::new(&ir, Some("m_b")).unwrap();
+    let other: Vec<_> = ir.entities["moqui.math.Tensor"].keys()
+        .filter(|id| view_b.owns_record("moqui.math.Tensor", id) && !view_a.owns_record("moqui.math.Tensor", id))
+        .cloned().collect();
+    assert!(!other.is_empty());
+    for id in other {
+        ir.entities.get_mut("moqui.math.Tensor").unwrap().get_mut(&id).unwrap()
+            .insert("deviceEnumId".into(), "DevCuda".into());
+    }
+    plan_a.model_id = Some("m_a".into());
+    let out32 = cpu_prov
+        .compile(&ir, &plan_a)
+        .unwrap()
+        .execute(&make_inputs(vec![("x", TensorData::new(vec![2], vec![0.3, 1.1]).unwrap())]), &RunBudget::new(30, 1 << 24))
+        .unwrap();
+    let out64 = CandleProvider::default()
+        .compile(&ir, &plan_a)
+        .unwrap()
+        .execute(&make_inputs(vec![("x", TensorData::new(vec![2], vec![0.3, 1.1]).unwrap())]), &RunBudget::new(30, 1 << 24))
+        .unwrap();
+    let diff = largest_difference(&out32.tensors["y"], &out64.tensors["y"]);
+    assert!(diff < 1e-6 && diff > 1e-12, "float32 execution must round to f32 precision, diff={diff:e}");
 }
 
 #[test]
-fn candle_scaled_norm_handles_extreme_scales_r1() {
-    let src = r#"
-definition ExtremeNorm "Scaled 2-norm at 1e+/-200" : DeepLearningModel, Inference
+fn candle_scaled_norm_variance_and_r10_training_edge_cases() {
+    // R1: Scaled norm at 1e+/-200, explicit NoVec2, Frobenius, Inf, and var with N - correction <= 0
+    let src_r1 = r#"
+definition ExtremeR1 : DeepLearningModel, Inference
   let I be a set
-  let v ∈ ℝ^I
-  n ≔ ‖v‖
-  a ≔ ‖v‖₁
-  b ≔ ‖v‖_∞
-model m ≔ ExtremeNorm solved by Candle
+  let v ∈ ℝ^I, M ∈ ℝ^{2×2}
+  n_def ≔ ‖v‖
+  n_l2 ≔ ‖v‖₂
+  n_l1 ≔ ‖v‖₁
+  n_inf ≔ ‖v‖_∞
+  n_frob ≔ ‖M‖_F
+  v_nan ≔ var(v; correction = 2)
+model m ≔ ExtremeR1 solved by Candle
 "#;
-    let (ir, plan) = compile_math(src, "m");
-    let provider = CandleProvider::default();
-    let mut compiled = provider.compile(&ir, &plan).expect("compile");
-    let budget = RunBudget::new(30, 1024 * 1024);
-
+    let (ir, plan) = compile_math(src_r1, Some("m"));
+    let mut compiled = CandleProvider::default().compile(&ir, &plan).unwrap();
+    let budget = RunBudget::new(30, 1 << 24);
     for scale in [1e200_f64, 1e-200_f64] {
         let mut inputs = Inputs::default();
-        inputs
-            .sets
-            .insert("I".into(), vec!["i1".into(), "i2".into()]);
-        inputs
-            .tensors
-            .insert("v".into(), TensorData::new(vec![2], vec![3.0 * scale, 4.0 * scale]).unwrap());
-        let out = compiled.execute(&inputs, &budget).expect("execute");
-        assert!((out.tensors["a"].data[0] / scale - 7.0).abs() < 1e-12);
-        assert!((out.tensors["b"].data[0] / scale - 4.0).abs() < 1e-12);
-        let n = out.tensors["n"].data[0];
+        inputs.sets.insert("I".into(), vec!["i1".into(), "i2".into()]);
+        inputs.tensors.insert("v".into(), TensorData::new(vec![2], vec![3.0 * scale, 4.0 * scale]).unwrap());
+        inputs.tensors.insert("M".into(), TensorData::new(vec![2, 2], vec![3.0 * scale, 0.0, 0.0, 4.0 * scale]).unwrap());
+        let out = compiled.execute(&inputs, &budget).unwrap();
         let expected = 5.0 * scale;
-        assert!(
-            (n - expected).abs() <= expected * 1e-12,
-            "scale {scale}: got {n}, expected {expected}"
-        );
+        assert!((out.tensors["n_def"].data[0] - expected).abs() <= expected * 1e-12);
+        assert!((out.tensors["n_l2"].data[0] - expected).abs() <= expected * 1e-12);
+        assert!((out.tensors["n_frob"].data[0] - expected).abs() <= expected * 1e-12);
+        assert!((out.tensors["n_l1"].data[0] / scale - 7.0).abs() < 1e-12);
+        assert!((out.tensors["n_inf"].data[0] / scale - 4.0).abs() < 1e-12);
+        assert!(out.tensors["v_nan"].data[0].is_nan());
     }
+
+    // R10a: Plateau on maximization must keep initial LR while objective improves and cut LR only after stalling
+    let src_plat_max = r#"
+definition MaxPlateau : DeepLearningModel, Training
+  max_{w ∈ ℝ} −(w − 4)²
+model m_pmax ≔ MaxPlateau solved by CandleTraining with EngineOptimizer = Sgd, EngineLearningRate = 0.4, EngineEpochs = 18, EngineLrSchedule = Plateau, EngineLrPatience = 2, EngineLrGamma = 0.5, EngineLrThreshold = 1e-3
+"#;
+    let (ir_pm, plan_pm) = compile_math(src_plat_max, Some("m_pmax"));
+    let out_pm = CandleProvider::default()
+        .compile(&ir_pm, &plan_pm)
+        .unwrap()
+        .execute(&Inputs::default(), &budget)
+        .unwrap();
+    // Early epochs rapidly improve objective (-16 -> ~0): LR must NOT be cut at epoch 4!
+    assert_eq!(out_pm.curve[0][2], 0.4);
+    assert_eq!(out_pm.curve[3][2], 0.4, "Plateau cut LR while maximization was actively improving: {:?}", out_pm.curve);
+    // Once near w = 4 (stalled within threshold), LR eventually drops below 0.4
+    assert!(out_pm.curve.last().unwrap()[2] < 0.4, "Plateau never reduced LR after convergence: {:?}", out_pm.curve);
+
+    // R10b: Boolean cross_entropy with mini-batch split {1, 1} containing NO class 0
+    let src_bool_batch = r#"
+definition BoolBatch : DeepLearningModel, Training
+  let N, C be sets
+  let X ∈ ℝ^{N×C}, y ∈ 𝔹^N, W₀ ∈ ℝ^{C×C}
+  logits ≔ X W
+  min_{W ∈ ℝ^{C×C}} cross_entropy(logits, y)
+model m_bb ≔ BoolBatch solved by CandleTraining over N with EngineOptimizer = Sgd, EngineLearningRate = 0.1, EngineEpochs = 2, EngineBatchSize = 2, EngineShuffle = 0
+  starting from W = W₀
+"#;
+    let (ir_bb, plan_bb) = compile_math(src_bool_batch, Some("m_bb"));
+    let mut in_bb = Inputs::default();
+    in_bb.sets.insert("N".into(), vec!["n1".into(), "n2".into(), "n3".into(), "n4".into()]);
+    in_bb.sets.insert("C".into(), vec!["c0".into(), "c1".into()]);
+    in_bb.tensors.insert("X".into(), TensorData::new(vec![4, 2], vec![1.0, 2.0, 0.5, 1.5, 2.0, -1.0, 1.0, -0.5]).unwrap());
+    // First batch of size 2 has ONLY {1, 1} (no 0 in that batch!); second batch has {0, 1}
+    in_bb.tensors.insert("y".into(), TensorData::new(vec![4], vec![1.0, 1.0, 0.0, 1.0]).unwrap());
+    in_bb.tensors.insert("W₀".into(), TensorData::new(vec![2, 2], vec![1.0, 0.0, 0.0, 1.0]).unwrap());
+    let out_bb = CandleProvider::default()
+        .compile(&ir_bb, &plan_bb)
+        .unwrap()
+        .execute(&in_bb, &budget)
+        .unwrap();
+    assert_eq!(out_bb.status.as_deref(), Some("Solved"));
+    assert!(out_bb.curve[1][1] < out_bb.curve[0][1]);
+
+    // R10c: Warm start SGD 10 + 10 == continuous 20, while Adam 10 + 10 != continuous 20 (weights-only warm start vs optimizer state)
+    let src_warm = r#"
+definition WarmQuad : DeepLearningModel, Training
+  let w₀ ∈ ℝ
+  min_{w ∈ ℝ} (w − 5)²
+model sgd_20 ≔ WarmQuad solved by CandleTraining with EngineOptimizer = Sgd, EngineLearningRate = 0.05, EngineEpochs = 20
+  starting from w = w₀
+model sgd_10 ≔ WarmQuad solved by CandleTraining with EngineOptimizer = Sgd, EngineLearningRate = 0.05, EngineEpochs = 10
+  starting from w = w₀
+model adam_20 ≔ WarmQuad solved by CandleTraining with EngineOptimizer = Adam, EngineLearningRate = 0.1, EngineEpochs = 20
+  starting from w = w₀
+model adam_10 ≔ WarmQuad solved by CandleTraining with EngineOptimizer = Adam, EngineLearningRate = 0.1, EngineEpochs = 10
+  starting from w = w₀
+"#;
+    let run_warm = |mid: &str, w0: f64| -> f64 {
+        let (ir_w, plan_w) = compile_math(src_warm, Some(mid));
+        let mut inp = Inputs::default();
+        inp.tensors.insert("w₀".into(), TensorData::new(vec![], vec![w0]).unwrap());
+        CandleProvider::default()
+            .compile(&ir_w, &plan_w)
+            .unwrap()
+            .execute(&inp, &budget)
+            .unwrap()
+            .tensors["w"]
+            .data[0]
+    };
+    let sgd20 = run_warm("sgd_20", 0.0);
+    let sgd10_a = run_warm("sgd_10", 0.0);
+    let sgd10_b = run_warm("sgd_10", sgd10_a);
+    assert!((sgd20 - sgd10_b).abs() < 1e-12, "stateless SGD 10+10 must match 20: {sgd10_b} vs {sgd20}");
+
+    let adam20 = run_warm("adam_20", 0.0);
+    let adam10_a = run_warm("adam_10", 0.0);
+    let adam10_b = run_warm("adam_10", adam10_a);
+    assert!((adam20 - adam10_b).abs() > 1e-4, "weights-only warm start resets Adam moments and must not claim exact checkpoint resume");
 }
 
 #[test]
-fn candle_net_fixture_trains_150_steps_in_50_epochs_f6() {
-    let path = component_root().join("test/fixtures/candle/net.math");
-    let src = std::fs::read_to_string(&path).expect("read net.math");
-    let (ir, plan) = compile_math(&src, "net_candle");
+fn candle_net_fixture_single_sgd_step_and_causal_decoder_f6() {
+    // 1. net_candle 4+4+2 = 3 batches/epoch * 50 epochs = 150 steps
+    let net_src = std::fs::read_to_string(component_root().join("test/fixtures/candle/net.math")).unwrap();
+    let (ir_net, plan_net) = compile_math(&net_src, Some("net_candle"));
+    let budget = RunBudget::new(30, 1 << 24);
+    let raw_oracle = std::fs::read_to_string(component_root().join("test/fixtures/training/training.json")).unwrap();
+    let oracle: serde_json::Value = serde_json::from_str(&raw_oracle).unwrap();
+    let mut in_net = Inputs::default();
+    in_net.sets.insert("N".into(), (1..=10).map(|i| format!("n{i}")).collect());
+    in_net.sets.insert("B".into(), (1..=3).map(|i| format!("b{i}")).collect());
+    in_net.sets.insert("H".into(), (1..=5).map(|i| format!("h{i}")).collect());
+    in_net.sets.insert("C".into(), (1..=3).map(|i| format!("c{i}")).collect());
+    in_net.tensors.insert("X".into(), json_tensor(&oracle["net"]["X"]));
+    in_net.tensors.insert("Y".into(), json_tensor(&oracle["net"]["Y"]));
+    in_net.tensors.insert("U₀".into(), json_tensor(&oracle["net"]["U0"]));
+    in_net.tensors.insert("V₀".into(), json_tensor(&oracle["net"]["V0"]));
+    let out_net = CandleProvider::default()
+        .compile(&ir_net, &plan_net)
+        .unwrap()
+        .execute(&in_net, &budget)
+        .unwrap();
+    assert_eq!(out_net.measures["epochs"], 50.0);
+    assert_eq!(out_net.measures["totalBatches"], 150.0);
+    assert_eq!(out_net.measures["paramCount"], 38.0);
+    assert!(out_net.curve.last().unwrap()[1] < out_net.curve.first().unwrap()[1]);
 
-    let provider = CandleProvider::default();
-    let mut compiled = provider.compile(&ir, &plan).expect("compile net_candle");
-    let budget = RunBudget::new(30, 1024 * 1024);
-
-    // N = 10, B = 3, H = 4, C = 3 => 4 + 4 + 2 = 3 batches/epoch, 50 epochs = 150 steps
-    let n_members: Vec<String> = (1..=10).map(|i| format!("n{i}")).collect();
-    let mut x_data = Vec::with_capacity(30);
-    let mut y_data = Vec::with_capacity(30);
-    for i in 0..10 {
-        let cls = i % 3;
-        x_data.extend_from_slice(&[
-            (i as f64 + 1.0) * 0.1,
-            ((i * 2) as f64 % 5.0) * 0.2 - 0.3,
-            if cls == 0 { 1.0 } else { -0.5 },
-        ]);
-        for c in 0..3 {
-            y_data.push(if c == cls { 1.0 } else { 0.0 });
-        }
-    }
-    let u0_data = vec![0.1; 12];
-    let v0_data = vec![-0.1; 12];
-
-    let mut inputs = Inputs::default();
-    inputs.sets.insert("N".into(), n_members);
-    inputs.sets.insert("B".into(), vec!["b1".into(), "b2".into(), "b3".into()]);
-    inputs.sets.insert("H".into(), vec!["h1".into(), "h2".into(), "h3".into(), "h4".into()]);
-    inputs.sets.insert("C".into(), vec!["c1".into(), "c2".into(), "c3".into()]);
-    inputs.tensors.insert("X".into(), TensorData::new(vec![10, 3], x_data).unwrap());
-    inputs.tensors.insert("Y".into(), TensorData::new(vec![10, 3], y_data).unwrap());
-    inputs.tensors.insert("U₀".into(), TensorData::new(vec![3, 4], u0_data).unwrap());
-    inputs.tensors.insert("V₀".into(), TensorData::new(vec![4, 3], v0_data).unwrap());
-
-    let out = compiled.execute(&inputs, &budget).expect("execute net_candle");
-    assert_eq!(out.status.as_deref(), Some("Solved"));
-    assert_eq!(out.measures["epochs"], 50.0);
-    assert_eq!(out.measures["batches"], 150.0);
-    assert_eq!(out.curve.len(), 50);
-    assert!(
-        out.curve.last().unwrap()[1] < out.curve.first().unwrap()[1],
-        "expected loss to decrease: first={} last={}",
-        out.curve.first().unwrap()[1],
-        out.curve.last().unwrap()[1]
-    );
-    assert_eq!(out.tensors["U"].shape, vec![3, 4]);
-    assert_eq!(out.tensors["u"].shape, vec![4]);
-    assert_eq!(out.tensors["V"].shape, vec![4, 3]);
-    assert_eq!(out.tensors["v"].shape, vec![3]);
-}
-
-#[test]
-fn candle_single_sgd_step_matches_independent_oracle_f6() {
-    let src = r#"
-definition TinyReg "One linear step" : DeepLearningModel, Training
+    // 2. Single SGD update against hand-computed analytical gradient
+    let sgd_src = r#"
+definition TinyReg : DeepLearningModel, Training
   let N, B be sets
-  let X ∈ ℝ^{N×B}, y ∈ ℝ^N
-  let w₀ ∈ ℝ^B
+  let X ∈ ℝ^{N×B}, y ∈ ℝ^N, w₀ ∈ ℝ^B
   r ≔ X w + b − y
   min_{w ∈ ℝ^B, b ∈ ℝ} mean(r ⊙ r)
-
 model m_sgd ≔ TinyReg solved by CandleTraining over N with EngineOptimizer = Sgd, EngineLearningRate = 0.1, EngineEpochs = 1, EngineBatchSize = 2, EngineShuffle = 0
   starting from w = w₀, b = 0
 "#;
-    let (ir, plan) = compile_math(src, "m_sgd");
-    let provider = CandleProvider::default();
-    let mut compiled = provider.compile(&ir, &plan).expect("compile");
-    let budget = RunBudget::new(30, 1024 * 1024);
+    let (ir_s, plan_s) = compile_math(sgd_src, Some("m_sgd"));
+    let mut in_s = Inputs::default();
+    in_s.sets.insert("N".into(), vec!["n1".into(), "n2".into()]);
+    in_s.sets.insert("B".into(), vec!["b1".into(), "b2".into()]);
+    in_s.tensors.insert("X".into(), TensorData::new(vec![2, 2], vec![1.0, 2.0, 3.0, -1.0]).unwrap());
+    in_s.tensors.insert("y".into(), TensorData::new(vec![2], vec![1.0, 2.0]).unwrap());
+    in_s.tensors.insert("w₀".into(), TensorData::new(vec![2], vec![0.5, -0.5]).unwrap());
+    let out_s = CandleProvider::default().compile(&ir_s, &plan_s).unwrap().execute(&in_s, &budget).unwrap();
+    assert!((out_s.tensors["w"].data[0] - 0.65).abs() < 1e-12);
+    assert!((out_s.tensors["w"].data[1] - (-0.20)).abs() < 1e-12);
+    assert!((out_s.tensors["b"].data[0] - 0.15).abs() < 1e-12);
 
-    // X = [[1, 2], [3, -1]], y = [1, 2], w0 = [0.5, -0.5], b0 = 0
-    // r0 = 1*0.5 + 2*(-0.5) - 1 = -1.5, r1 = 3*0.5 + (-1)*(-0.5) - 2 = 0.0
-    // L = (r0^2 + r1^2) / 2 = 2.25 / 2 = 1.125
-    // dL/dr = [r0, r1] = [-1.5, 0.0]
-    // dL/dw = X^T r / 2 = [[1,3],[2,-1]] * [-1.5, 0] / 2 = [-0.75, -1.5]
-    // dL/db = mean(r) = -0.75
-    // w_new = [0.5 - 0.1*(-0.75), -0.5 - 0.1*(-1.5)] = [0.575, -0.35]
-    // b_new = 0 - 0.1*(-0.75) = 0.075
-    let mut inputs = Inputs::default();
-    inputs.sets.insert("N".into(), vec!["n1".into(), "n2".into()]);
-    inputs.sets.insert("B".into(), vec!["b1".into(), "b2".into()]);
-    inputs.tensors.insert("X".into(), TensorData::new(vec![2, 2], vec![1.0, 2.0, 3.0, -1.0]).unwrap());
-    inputs.tensors.insert("y".into(), TensorData::new(vec![2], vec![1.0, 2.0]).unwrap());
-    inputs.tensors.insert("w₀".into(), TensorData::new(vec![2], vec![0.5, -0.5]).unwrap());
-
-    let out = compiled.execute(&inputs, &budget).expect("execute");
-    let w = &out.tensors["w"].data;
-    let b = out.tensors["b"].data[0];
-    // dL/dw = [-1.5, -3.0], dL/db = -1.5
-    // w_new = [0.65, -0.20], b_new = 0.15
-    assert!((w[0] - 0.65).abs() < 1e-12, "w[0]={}", w[0]);
-    assert!((w[1] - (-0.20)).abs() < 1e-12, "w[1]={}", w[1]);
-    assert!((b - 0.15).abs() < 1e-12, "b={b}");
-}
-
-#[test]
-fn candle_minimal_causal_decoder_preserves_prefix_logits_f6() {
-    let src = r#"
-definition TinyDecoder "Minimal causal attention + embedding" : DeepLearningModel, Inference
+    // 3. Minimal causal decoder: prefix invariance + 0-based Embedding + 1-based positional cross_entropy target
+    let dec_src = r#"
+definition TinyDecoder : DeepLearningModel, Inference
   let T, V, D be sets
-  let idx ∈ ℝ^T
+  let idx ∈ ℝ^T, tgt ∈ ℝ^T
   let E ∈ ℝ^{V×D}, Wq ∈ ℝ^{D×D}, Wk ∈ ℝ^{D×D}, Wv ∈ ℝ^{D×D}, mask ∈ ℝ^{T×T}
   h ≔ E[idx]
-  q ≔ h Wq
-  k ≔ h Wk
-  v ≔ h Wv
-  attn ≔ Attention(q; K = k, V = v, mask = mask)
+  attn ≔ Attention(h Wq; K = h Wk, V = h Wv, mask = mask)
   logits ≔ attn Eᵀ
+  loss ≔ cross_entropy(logits, tgt)
 model m ≔ TinyDecoder solved by Candle
 "#;
-    let (ir, plan) = compile_math(src, "m");
-    let provider = CandleProvider::default();
-    let mut compiled = provider.compile(&ir, &plan).expect("compile");
-    let budget = RunBudget::new(30, 1024 * 1024);
-
-    let t_set = vec!["t1".into(), "t2".into(), "t3".into()];
-    let v_set = vec!["v0".into(), "v1".into(), "v2".into(), "v3".into()];
-    let d_set = vec!["d1".into(), "d2".into()];
-    let neg_inf = -1e9_f64;
-    let mask = TensorData::new(
-        vec![3, 3],
-        vec![
-            0.0, neg_inf, neg_inf,
-            0.0, 0.0, neg_inf,
-            0.0, 0.0, 0.0,
-        ],
-    )
-    .unwrap();
-    let emb = TensorData::new(vec![4, 2], vec![0.1, 0.2, -0.3, 0.4, 0.5, -0.1, 0.2, 0.8]).unwrap();
-    let eye2 = TensorData::new(vec![2, 2], vec![1.0, 0.0, 0.0, 1.0]).unwrap();
-
-    let mut run = |tokens: Vec<f64>| {
-        let mut inputs = Inputs::default();
-        inputs.sets.insert("T".into(), t_set.clone());
-        inputs.sets.insert("V".into(), v_set.clone());
-        inputs.sets.insert("D".into(), d_set.clone());
-        inputs.tensors.insert("idx".into(), TensorData::new(vec![3], tokens).unwrap());
-        inputs.tensors.insert("E".into(), emb.clone());
-        inputs.tensors.insert("Wq".into(), eye2.clone());
-        inputs.tensors.insert("Wk".into(), eye2.clone());
-        inputs.tensors.insert("Wv".into(), eye2.clone());
-        inputs.tensors.insert("mask".into(), mask.clone());
-        compiled.execute(&inputs, &budget).expect("execute")
+    let (ir_d, plan_d) = compile_math(dec_src, Some("m"));
+    let mut comp_d = CandleProvider::default().compile(&ir_d, &plan_d).unwrap();
+    let run_dec = |comp: &mut Box<dyn math_engines::Plan>, tokens: Vec<f64>, targets: Vec<f64>| {
+        let mut inp = Inputs::default();
+        inp.sets.insert("T".into(), vec!["t1".into(), "t2".into(), "t3".into()]);
+        inp.sets.insert("V".into(), vec!["v0".into(), "v1".into(), "v2".into(), "v3".into()]);
+        inp.sets.insert("D".into(), vec!["d1".into(), "d2".into()]);
+        inp.tensors.insert("idx".into(), TensorData::new(vec![3], tokens).unwrap());
+        inp.tensors.insert("tgt".into(), TensorData::new(vec![3], targets).unwrap());
+        inp.tensors.insert("E".into(), TensorData::new(vec![4, 2], vec![0.1, 0.2, -0.3, 0.4, 0.5, -0.1, 0.2, 0.8]).unwrap());
+        let eye = TensorData::new(vec![2, 2], vec![1.0, 0.0, 0.0, 1.0]).unwrap();
+        inp.tensors.insert("Wq".into(), eye.clone());
+        inp.tensors.insert("Wk".into(), eye.clone());
+        inp.tensors.insert("Wv".into(), eye);
+        inp.tensors.insert("mask".into(), TensorData::new(vec![3, 3], vec![0.0, -1e9, -1e9, 0.0, 0.0, -1e9, 0.0, 0.0, 0.0]).unwrap());
+        comp.execute(&inp, &budget)
     };
-
-    // Changing the last token (index 2 vs index 3) must NOT alter logits at positions 0 and 1
-    let out_a = run(vec![0.0, 1.0, 2.0]);
-    let out_b = run(vec![0.0, 1.0, 3.0]);
-    let la = &out_a.tensors["logits"].data;
-    let lb = &out_b.tensors["logits"].data;
+    let out_a = run_dec(&mut comp_d, vec![0.0, 1.0, 2.0], vec![2.0, 3.0, 4.0]).unwrap();
+    let out_b = run_dec(&mut comp_d, vec![0.0, 1.0, 3.0], vec![2.0, 3.0, 4.0]).unwrap();
     for i in 0..8 {
-        assert!((la[i] - lb[i]).abs() < 1e-12, "prefix logit {i} changed: {} vs {}", la[i], lb[i]);
+        assert!((out_a.tensors["logits"].data[i] - out_b.tensors["logits"].data[i]).abs() < 1e-12);
     }
-    assert!((la[8] - lb[8]).abs() > 1e-4, "last token logit should differ");
-}
-
-#[test]
-fn f2_coverage_manifest_is_valid_and_complete() {
-    let path = component_root().join("docs/provider-coverage.json");
-    let raw = std::fs::read_to_string(&path).expect("read provider-coverage.json");
-    let val: serde_json::Value = serde_json::from_str(&raw).expect("parse json");
-    assert_eq!(
-        val["candle_rev"].as_str(),
-        Some("f56391a037a48006af968518fca08551cbb7bbe0")
-    );
-    let entries = val["entries"].as_array().expect("entries array");
-    assert!(!entries.is_empty());
-
-    let supported: std::collections::HashSet<&str> =
-        math_engines::candle_provider::OPERATIONS.iter().copied().collect();
-    let mut json_verified = 0usize;
-    for e in entries {
-        assert!(e["symbol"].as_str().is_some_and(|s| !s.is_empty()));
-        let status = e["status"].as_str().expect("status string");
-        if status == "verified_cpu" {
-            json_verified += 1;
-            let enum_str = e["enum"].as_str().expect("enum string");
-            let tts: Vec<&str> = enum_str
-                .split(|c: char| !c.is_alphanumeric() && c != '_')
-                .filter(|tok| tok.starts_with("Tt"))
-                .collect();
-            assert!(!tts.is_empty(), "verified_cpu entry missing Tt enum: {e:?}");
-            for tt in tts {
-                assert!(
-                    supported.contains(tt),
-                    "manifest claims verified_cpu for {tt}, which is NOT in CandleProvider::OPERATIONS"
-                );
-            }
-        }
-    }
-
-    let md = std::fs::read_to_string(component_root().join("docs/ProviderCoverage.md"))
-        .expect("read ProviderCoverage.md");
-    let md_verified = md
-        .lines()
-        .filter(|l| l.starts_with("| `") && l.contains("| `verified_cpu` |"))
-        .count();
-    assert_eq!(
-        json_verified, md_verified,
-        "provider-coverage.json ({json_verified}) and ProviderCoverage.md ({md_verified}) disagree"
-    );
-}
-
-#[test]
-fn candle_provider_from_descriptor_handles_cpu_and_refuses_unavailable_gpu_p0_4() {
-    let src = r#"
-definition TinyId : DeepLearningModel, Inference
-  let x ∈ ℝ^{2}
-  y ≔ x + x
-model m ≔ TinyId solved by Candle
-"#;
-    let (ir, plan) = compile_math(src, "m");
-    let cpu_prov = CandleProvider::from_descriptor("cpu", 0, "float64").expect("cpu descriptor");
-    let mut compiled = cpu_prov.compile(&ir, &plan).expect("compile cpu");
-    let mut inputs = Inputs::default();
-    inputs.tensors.insert("x".into(), TensorData::new(vec![2], vec![1.0, 2.0]).unwrap());
-    let out = compiled.execute(&inputs, &RunBudget::new(30, 1024 * 1024)).expect("execute cpu");
-    assert_eq!(out.tensors["y"].data, vec![2.0, 4.0]);
-
-    let cuda_prov = CandleProvider::from_descriptor("cuda", 0, "float32").expect("cuda descriptor parse");
-    let err = match cuda_prov.compile(&ir, &plan) {
-        Ok(_) => panic!("cuda must refuse on CPU-only host without silent fallback"),
-        Err(e) => e,
-    };
-    assert_eq!(err.code, Some("E013"));
-}
-
-#[test]
-fn candle_norm_distinguishes_l1_l2_linf_p0_6() {
-    let src = r#"
-definition Norms : DeepLearningModel, Inference
-  let x ∈ ℝ^{2}
-  n1 ≔ ‖x‖₁
-  n2 ≔ ‖x‖₂
-  ni ≔ ‖x‖_∞
-model m ≔ Norms solved by Candle
-"#;
-    let (ir, plan) = compile_math(src, "m");
-    let mut compiled = CandleProvider::default().compile(&ir, &plan).expect("compile norms");
-    let mut inputs = Inputs::default();
-    inputs.tensors.insert("x".into(), TensorData::new(vec![2], vec![3.0, 4.0]).unwrap());
-    let out = compiled.execute(&inputs, &RunBudget::new(30, 1024 * 1024)).expect("execute norms");
-    assert!((out.tensors["n1"].data[0] - 7.0).abs() < 1e-12);
-    assert!((out.tensors["n2"].data[0] - 5.0).abs() < 1e-12);
-    assert!((out.tensors["ni"].data[0] - 4.0).abs() < 1e-12);
-}
-
-#[test]
-fn candle_variance_and_boolean_classes_follow_the_declaration() {
-    let source = r#"
-definition Stats : DeepLearningModel, Inference
-  let I, J be sets
-  let x ∈ ℝ^{I×J}
-  let y ∈ 𝔹^I
-  p ≔ var(x; correction = 0)
-  s ≔ var(x; dim = 1, correction = 1)
-  z ≔ var(x; correction = 4)
-  c ≔ cross_entropy(x, y)
-model m ≔ Stats solved by Candle
-"#;
-    let (ir, plan) = compile_math(source, "m");
-    let mut compiled = CandleProvider::default().compile(&ir, &plan).unwrap();
-    let mut inputs = Inputs::default();
-    for axis in ["I", "J"] {
-        inputs.sets.insert(axis.into(), vec!["a".into(), "b".into()]);
-    }
-    inputs.tensors.insert("x".into(), TensorData::new(vec![2, 2], vec![1., 2., 3., 4.]).unwrap());
-    for (labels, extra) in [(vec![0., 1.], 0.5), (vec![1., 1.], 0.0)] {
-        inputs.tensors.insert("y".into(), TensorData::new(vec![2], labels).unwrap());
-        let out = compiled.execute(&inputs, &RunBudget::new(30, 1024 * 1024)).unwrap();
-        assert_eq!(out.tensors["p"].data, [1.25]);
-        assert_eq!(out.tensors["s"].data, [2., 2.]);
-        assert!(out.tensors["z"].data[0].is_nan());
-        assert!((out.tensors["c"].data[0] - (-1_f64).exp().ln_1p() - extra).abs() < 1e-12);
-    }
+    assert!((out_a.tensors["logits"].data[8] - out_b.tensors["logits"].data[8]).abs() > 1e-4);
+    // Target 0 on non-boolean positional target must be rejected with E019 (1-based targets 1..=4)
+    let err_tgt0 = run_dec(&mut comp_d, vec![0.0, 1.0, 2.0], vec![0.0, 1.0, 2.0]).unwrap_err();
+    assert_eq!(err_tgt0.code, Some("E019"));
 }

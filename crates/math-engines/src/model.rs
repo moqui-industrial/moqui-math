@@ -250,6 +250,10 @@ impl<'a> ModelView<'a> {
     }
 
     /// Whether the record is of the definition or the model: reached from them by its links, whatever its id.
+    pub fn owns_record(&self, entity: &str, id: &str) -> bool {
+        self.owns(entity, id)
+    }
+
     fn owns(&self, entity: &str, id: &str) -> bool {
         self.scope
             .as_ref()
@@ -452,8 +456,8 @@ impl<'a> ModelView<'a> {
         })
     }
 
-    /// The model's engine setting of a `ParameterDef` (`with`, Language.md 8.6), else the seed's default (ADR 0007).
-    pub fn default_of(&self, parameter_def: &str) -> Option<f64> {
+    /// The model's explicit numeric setting for `parameter_def` (`with`), ignoring seed defaults.
+    pub fn model_number_of(&self, parameter_def: &str) -> Option<f64> {
         records(self.ir, "moqui.math.Parameter")
             .find(|(_, p)| {
                 p.get("mathModelId") == Some(&self.model_id)
@@ -461,7 +465,33 @@ impl<'a> ModelView<'a> {
                     && !p.contains_key("parameterAlias")
             })
             .and_then(|(_, p)| num(p, "numericValue"))
+    }
+
+    /// The model's engine setting of a `ParameterDef` (`with`, Language.md 8.6), else the seed's default (ADR 0007).
+    pub fn default_of(&self, parameter_def: &str) -> Option<f64> {
+        self.model_number_of(parameter_def)
             .or_else(|| self.defaults.get(parameter_def).copied())
+    }
+
+    /// Resolves a shared `Engine*` numeric setting with an optional historical `LibTorch*` alias:
+    /// model overrides win over seed defaults; setting both primary and alias on the same model is `E022`.
+    pub fn default_of_alias(&self, primary: &str, alias: Option<&str>) -> Result<Option<f64>, MathError> {
+        let p_val = self.model_number_of(primary);
+        let a_val = alias.and_then(|a| self.model_number_of(a));
+        if let (Some(_), Some(_), Some(a)) = (p_val, a_val, alias) {
+            return Err(MathError::coded_free(
+                "E022",
+                text!(
+                    "`${name}` and its alias `${alias}` cannot both be set on the same model",
+                    name = primary,
+                    alias = a
+                ),
+            ));
+        }
+        Ok(p_val
+            .or(a_val)
+            .or_else(|| self.defaults.get(primary).copied())
+            .or_else(|| alias.and_then(|a| self.defaults.get(a).copied())))
     }
 
     /// The record of the independent variable, `let t ∈ [t₀, t₁]`, and its interval.
@@ -501,9 +531,8 @@ impl<'a> ModelView<'a> {
         }
     }
 
-    /// The model's choice for a `PtEnumeration` setting (`with ArgminLineSearch = HagerZhang`, Language.md 8.6), an
-    /// `enumId`, else the seed's `defaultEnumId`.
-    pub fn choice_of(&self, parameter_def: &str) -> Option<String> {
+    /// The model's explicit choice for `parameter_def` (`with`), ignoring seed defaults.
+    pub fn model_choice_of(&self, parameter_def: &str) -> Option<String> {
         records(self.ir, "moqui.math.Parameter")
             .find(|(_, p)| {
                 p.get("mathModelId") == Some(&self.model_id)
@@ -511,7 +540,55 @@ impl<'a> ModelView<'a> {
                     && !p.contains_key("parameterAlias")
             })
             .and_then(|(_, p)| p.get("parameterEnumId").cloned())
+    }
+
+    /// The model's choice for a `PtEnumeration` setting (`with ArgminLineSearch = HagerZhang`, Language.md 8.6), an
+    /// `enumId`, else the seed's `defaultEnumId`.
+    pub fn choice_of(&self, parameter_def: &str) -> Option<String> {
+        self.model_choice_of(parameter_def)
             .or_else(|| self.choices.get(parameter_def).cloned())
+    }
+
+    /// Resolves a shared `Engine*` choice setting with an optional historical `LibTorch*` alias:
+    /// model overrides win over seed defaults; setting both primary and alias on the same model is `E022`.
+    pub fn choice_of_alias(&self, primary: &str, alias: Option<&str>) -> Result<Option<String>, MathError> {
+        let p_val = self.model_choice_of(primary);
+        let a_val = alias.and_then(|a| self.model_choice_of(a));
+        if let (Some(_), Some(_), Some(a)) = (&p_val, &a_val, alias) {
+            return Err(MathError::coded_free(
+                "E022",
+                text!(
+                    "`${name}` and its alias `${alias}` cannot both be set on the same model",
+                    name = primary,
+                    alias = a
+                ),
+            ));
+        }
+        Ok(p_val
+            .or(a_val)
+            .or_else(|| self.choices.get(primary).cloned())
+            .or_else(|| alias.and_then(|a| self.choices.get(a).cloned())))
+    }
+
+    /// Whether the model's solving method is classified as a training method (`optionValue="training"` in the seed
+    /// catalog, or linked `MmdpTrainingData` in the IR), without comparing hardcoded provider method IDs.
+    pub fn is_training(&self) -> bool {
+        if !self.linked("MmdpTrainingData", "indexEnumTypeId").is_empty() {
+            return true;
+        }
+        let Some(m) = self.method.as_deref() else {
+            return false;
+        };
+        if self
+            .choices
+            .get(&format!("method.optionValue.{m}"))
+            .is_some_and(|v| v == "training")
+        {
+            return true;
+        }
+        self.record("moqui.basic.Enumeration", m)
+            .and_then(|r| r.get("optionValue"))
+            .is_some_and(|v| v == "training")
     }
 
     pub fn symbols(&self) -> impl Iterator<Item = &Symbol> {

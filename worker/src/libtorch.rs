@@ -269,7 +269,7 @@ pub fn run(
     } else {
         outputs.to_vec()
     };
-    if view.method.as_deref() == Some(crate::training::METHOD) {
+    if view.is_training() || view.method.as_deref() == Some(crate::training::METHOD) {
         let t = crate::training::train(ir, &view, defaults, inputs, &outputs)?;
         return Ok(Ran {
             tensors: t.tensors,

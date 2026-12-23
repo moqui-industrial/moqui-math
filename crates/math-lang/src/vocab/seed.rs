@@ -545,10 +545,17 @@ impl SeedVocabulary {
     /// The numeric defaults of the seed's `ParameterDef`s, by id (ADR 0007).
     /// The `defaultEnumId` of each `PtEnumeration` setting by id (Language.md 8.6).
     pub fn parameter_choices(&self) -> HashMap<String, String> {
-        self.param_defs_by_id
+        let mut out: HashMap<String, String> = self
+            .param_defs_by_id
             .iter()
             .filter_map(|(id, d)| Some((id.clone(), d.default_enum_id.clone()?)))
-            .collect()
+            .collect();
+        for e in self.enums_of_type("MathModelSolvingMethod") {
+            if let Some(opt) = &e.option_value {
+                out.insert(format!("method.optionValue.{}", e.enum_id), opt.clone());
+            }
+        }
+        out
     }
 
     pub fn parameter_defaults(&self) -> HashMap<String, f64> {

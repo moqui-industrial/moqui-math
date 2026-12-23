@@ -20,7 +20,7 @@
          worker-resident-plans: LRU capacity per process. Worker hello, close, ping and probe values are seconds.
          worker-retry-seconds and worker-retry-max-seconds bound exponential backoff.
          worker-poll-ms and worker-poll-min-ms bound the idle monitor interval. -->
-    <moqui-math worker-path="" run-root="runtime/math/runs" data-root="runtime/math/data"
+    <moqui-math resource-assignment-service="moqui.device.ComputeServices.run#PreparedMathModel" worker-path="" run-root="runtime/math/runs" data-root="runtime/math/data"
             max-run-seconds="600" max-tensor-bytes="1073741824" worker-idle-seconds="300"
             worker-processes="1" worker-max-memory-mb="0"
             inline-result-bytes="65536" definition-write-seconds="600" transformation-write-seconds="60"

@@ -6,7 +6,7 @@ use crate::conf::MathConf;
 use math_engines::{MathError, PlanRequest};
 use math_ir::MathIr;
 use math_lang::vocab::seed::SeedVocabulary;
-use math_lang::vocab::{Vocabulary, setting_engine};
+use math_lang::vocab::{Vocabulary, canonical_training_setting, setting_engine, training_setting_alias};
 use math_text::text;
 
 /// The request of a run: the model, the outputs asked for and the seed's `ParameterDef` defaults by id (ADR 0007),
@@ -22,8 +22,16 @@ pub fn plan_request(model_id: &str, outputs: &[String], vocab: &SeedVocabulary, 
     }
 }
 
-/// E022: a setting of the model (`with`, Language.md 8.6) of a `PcEngine<E>` class whose engine is not the run's.
+/// E022: a setting of the model (`with`, Language.md 8.6) of a `PcEngine<E>` class whose engine is not the run's,
+/// or a conflict between a shared `Engine*` setting and its historical `LibTorch*` alias.
 pub fn check_settings(ir: &MathIr, model_id: &str, engine: &str, vocab: &SeedVocabulary) -> Result<(), MathError> {
+    let method_trains = ir
+        .entities
+        .get("moqui.math.MathModel")
+        .and_then(|m| m.get(model_id))
+        .and_then(|m| m.get("solvingMethodEnumId"))
+        .and_then(|method| vocab.enum_info(method))
+        .is_some_and(|e| e.option_value.as_deref() == Some("training"));
     let mut params: Vec<_> = ir
         .entities
         .get("moqui.math.Parameter")
@@ -31,6 +39,11 @@ pub fn check_settings(ir: &MathIr, model_id: &str, engine: &str, vocab: &SeedVoc
         .flat_map(|m| m.iter())
         .collect();
     params.sort_by(|a, b| a.0.cmp(b.0));
+    let model_defs: std::collections::HashSet<&str> = params
+        .iter()
+        .filter(|(_, p)| p.get("mathModelId").map(String::as_str) == Some(model_id) && !p.contains_key("parameterAlias"))
+        .filter_map(|(_, p)| p.get("parameterDefId").map(String::as_str))
+        .collect();
     for (id, p) in params {
         if p.get("mathModelId").map(String::as_str) != Some(model_id) || p.contains_key("parameterAlias") {
             continue;
@@ -38,11 +51,27 @@ pub fn check_settings(ir: &MathIr, model_id: &str, engine: &str, vocab: &SeedVoc
         let Some(def_id) = p.get("parameterDefId") else {
             continue;
         };
+        if let Some(alias) = training_setting_alias(def_id)
+            && model_defs.contains(alias)
+        {
+            return Err(MathError::coded(
+                "E022",
+                text!(
+                    "`${name}` and its alias `${alias}` cannot both be set on the same model",
+                    name = def_id.clone(),
+                    alias
+                ),
+                id,
+            ));
+        }
         let Some(def) = vocab.parameter_def(def_id) else {
             continue;
         };
+        let is_training_alias = canonical_training_setting(def_id).is_some()
+            && (method_trains || matches!(engine, "MmsmCandle" | "MmsmLibTorch"));
         if let Some(Some(owner)) = setting_engine(vocab, def)
             && owner != engine
+            && !is_training_alias
         {
             return Err(MathError::coded(
                 "E022",

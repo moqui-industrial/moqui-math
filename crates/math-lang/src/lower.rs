@@ -7181,13 +7181,19 @@ impl<'a> Lowerer<'a> {
     fn check_settings(&mut self, info: &ModelInfo) {
         let method = info.solving.as_deref().or_else(|| self.vocab.default_method()).unwrap_or_default().to_string();
         let method_engine = self.vocab.engine_of_method(&method).map(str::to_string);
+        let method_trains = self
+            .vocab
+            .enum_info(&method)
+            .is_some_and(|e| e.option_value.as_deref() == Some("training"));
         for (name, value, span) in &info.settings {
+            let is_training_alias = crate::vocab::canonical_training_setting(name).is_some()
+                && (method_trains || matches!(method_engine.as_deref(), Some("MmsmCandle" | "MmsmLibTorch")));
             let problem = match self.vocab.parameter_def(name) {
                 None => Some(text!("`${name}` is not an engine setting of the seed", name)),
                 Some(def) => match setting_engine(self.vocab, def) {
                     None => Some(text!("`${name}` is not an engine setting: its class is not PcEngine nor under it", name)),
                     Some(engine) => self.setting_value_problem(name, def, value).or_else(|| match (engine, &method_engine) {
-                        (Some(e), Some(me)) if &e != me => Some(text!(
+                        (Some(e), Some(me)) if &e != me && !is_training_alias => Some(text!(
                             "`${name}` is a setting of ${engine}, the method ${method} runs on ${method_engine}",
                             name,
                             engine = e,
@@ -7204,16 +7210,15 @@ impl<'a> Lowerer<'a> {
         }
         // F3: detect conflicts between shared Engine* training settings and historical LibTorch* aliases
         for (name, _, span) in &info.settings {
-            if let Some(suffix) = name.strip_prefix("Engine") {
-                let alias = format!("LibTorch{suffix}");
-                if info.settings.iter().any(|(n, _, _)| n == &alias) {
-                    self.diags.push(Diagnostic::new(
-                        codes::SETTING,
-                        self.file,
-                        *span,
-                        text!("`${name}` and its alias `${alias}` cannot both be set on the same model", name, alias),
-                    ));
-                }
+            if let Some(alias) = crate::vocab::training_setting_alias(name)
+                && info.settings.iter().any(|(n, _, _)| n == alias)
+            {
+                self.diags.push(Diagnostic::new(
+                    codes::SETTING,
+                    self.file,
+                    *span,
+                    text!("`${name}` and its alias `${alias}` cannot both be set on the same model", name, alias),
+                ));
             }
         }
     }

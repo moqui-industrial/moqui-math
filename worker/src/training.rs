@@ -56,45 +56,41 @@ struct Settings {
 
 impl Settings {
     fn of(view: &ModelView<'_>) -> Result<Self, MathError> {
-        let number = |def: &str| {
-            view.default_of(def)
+        let number = |def: &str, alias: Option<&str>| -> Result<f64, MathError> {
+            view.default_of_alias(def, alias)?
+                .ok_or_else(|| MathError::new(Text::from(format!("the seed gives no default for {def}"))))
+        };
+        let choice = |def: &str, alias: Option<&str>| -> Result<String, MathError> {
+            view.choice_of_alias(def, alias)?
                 .ok_or_else(|| MathError::new(Text::from(format!("the seed gives no default for {def}"))))
         };
         Ok(Self {
-            optimizer: view.choice_of("LibTorchOptimizer").ok_or_else(|| {
-                MathError::new(Text::from(
-                    "the seed gives no default for LibTorchOptimizer".to_string(),
-                ))
-            })?,
-            learning_rate: number("EngineLearningRate")?,
-            weight_decay: number("EngineWeightDecay")?,
-            momentum: number("LibTorchMomentum")?,
-            beta1: number("EngineBeta1")?,
-            beta2: number("EngineBeta2")?,
-            eps: number("EngineEps")?,
-            epochs: number("EngineEpochs")? as usize,
-            batch: (number("EngineBatchSize")? as usize).max(1),
-            seed: number("EngineSeed")? as i64,
-            shuffle: number("LibTorchShuffle")? != 0.0,
-            schedule: view.choice_of("LibTorchLrSchedule").ok_or_else(|| {
-                MathError::new(Text::from(
-                    "the seed gives no default for LibTorchLrSchedule".to_string(),
-                ))
-            })?,
-            step_size: (number("LibTorchLrStepSize")? as usize).max(1),
-            gamma: number("LibTorchLrGamma")?,
-            lr_min: number("LibTorchLrMin")?,
-            patience: number("LibTorchLrPatience")? as usize,
-            threshold: number("LibTorchLrThreshold")?,
-            cooldown: number("LibTorchLrCooldown")? as usize,
-            pct_start: number("LibTorchLrPctStart")?,
-            div_factor: number("LibTorchLrDivFactor")?,
-            final_div_factor: number("LibTorchLrFinalDivFactor")?,
-            cycle_momentum: number("LibTorchCycleMomentum")? != 0.0,
-            max_momentum: number("LibTorchMaxMomentum")?,
-            base_momentum: number("LibTorchBaseMomentum")?,
-            clip_norm: number("LibTorchClipNorm")?,
-            clip_value: number("LibTorchClipValue")?,
+            optimizer: choice("EngineOptimizer", Some("LibTorchOptimizer"))?,
+            learning_rate: number("EngineLearningRate", None)?,
+            weight_decay: number("EngineWeightDecay", None)?,
+            momentum: number("EngineMomentum", Some("LibTorchMomentum"))?,
+            beta1: number("EngineBeta1", None)?,
+            beta2: number("EngineBeta2", None)?,
+            eps: number("EngineEps", None)?,
+            epochs: number("EngineEpochs", None)? as usize,
+            batch: (number("EngineBatchSize", None)? as usize).max(1),
+            seed: number("EngineSeed", None)? as i64,
+            shuffle: number("EngineShuffle", Some("LibTorchShuffle"))? != 0.0,
+            schedule: choice("EngineLrSchedule", Some("LibTorchLrSchedule"))?,
+            step_size: (number("EngineLrStepSize", Some("LibTorchLrStepSize"))? as usize).max(1),
+            gamma: number("EngineLrGamma", Some("LibTorchLrGamma"))?,
+            lr_min: number("EngineLrMin", Some("LibTorchLrMin"))?,
+            patience: number("EngineLrPatience", Some("LibTorchLrPatience"))? as usize,
+            threshold: number("EngineLrThreshold", Some("LibTorchLrThreshold"))?,
+            cooldown: number("EngineLrCooldown", Some("LibTorchLrCooldown"))? as usize,
+            pct_start: number("EngineLrPctStart", Some("LibTorchLrPctStart"))?,
+            div_factor: number("EngineLrDivFactor", Some("LibTorchLrDivFactor"))?,
+            final_div_factor: number("EngineLrFinalDivFactor", Some("LibTorchLrFinalDivFactor"))?,
+            cycle_momentum: number("EngineCycleMomentum", Some("LibTorchCycleMomentum"))? != 0.0,
+            max_momentum: number("EngineMaxMomentum", Some("LibTorchMaxMomentum"))?,
+            base_momentum: number("EngineBaseMomentum", Some("LibTorchBaseMomentum"))?,
+            clip_norm: number("EngineClipNorm", Some("LibTorchClipNorm"))?,
+            clip_value: number("EngineClipValue", Some("LibTorchClipValue"))?,
         })
     }
 
@@ -226,7 +222,7 @@ impl<'a> Schedule<'a> {
         if s.schedule != "LtsPlateau" {
             return;
         }
-        if loss < self.best - s.threshold * self.best.abs().max(1e-12) {
+        if self.best == f64::INFINITY || loss < self.best - s.threshold * self.best.abs() {
             self.best = loss;
             self.bad = 0;
         } else {
@@ -539,7 +535,11 @@ pub fn train(
             return Err(not_finite(&id, steps, epoch));
         }
         curve.push([epoch as f64, loss, rate]);
-        schedule.after_epoch(loss);
+        let minimized = match sense {
+            Sense::Minimize => loss,
+            Sense::Maximize => -loss,
+        };
+        schedule.after_epoch(minimized);
     }
     let after = match curve.last() {
         Some(last) => last[1],
