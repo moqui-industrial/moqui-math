@@ -32,6 +32,9 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorSilu",
     "TtTensorSigmoid",
     "TtTensorSoftmax",
+    "TtGumbelSoftmax",
+    "TtLstm",
+    "TtGru",
     "TtMatrixProduct",
     "TtVectorDot",
     "TtTensorElement",
@@ -887,6 +890,139 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                         .map_err(lt)?;
                 }
                 Ok(out)
+            }
+            // 2-bis e: the states of every step, one lstm_cell or gru_cell of LibTorch at a time (Language.md 8.4)
+            "TtLstm" | "TtGru" => {
+                let lstm = op == "TtLstm";
+                let gates = if lstm { 4 } else { 3 };
+                let find = |r: &str| {
+                    ops.iter()
+                        .find(|o| if matches!(r, "TotKernel" | "TotBias") { o.role.starts_with(r) } else { o.role == r })
+                        .cloned()
+                };
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let w = self.operand(&need(find("TotKernel"), "TotKernel")?)?;
+                let u = self.operand(&need(find("TotRecurrentKernel"), "TotRecurrentKernel")?)?;
+                let mut given = Vec::new();
+                for r in ["TotBias", "TotRecurrentBias", "TotInitialHidden", "TotInitialCell"] {
+                    given.push(match find(r) {
+                        Some(o) => Some(self.operand(&o)?),
+                        None => None,
+                    });
+                }
+                let mut given = given.into_iter();
+                let (b, bu, h0, c0) = (given.next().flatten(), given.next().flatten(), given.next().flatten(), given.next().flatten());
+                let cells = ops.iter().any(|o| matches!(&o.operand, Operand::Enum(e) if e == "RoCell"));
+                let (xs, ws, us) = (shape(&x), shape(&w), shape(&u));
+                let rank = xs.len();
+                let h = if us.len() == 2 { us[1] } else { 0 };
+                let i = xs.last().copied().unwrap_or(0);
+                let n = if rank == 3 { xs[0] } else { 1 };
+                let gh = gates * h;
+                let state_fits = |s: &Option<Tensor>| s.as_ref().is_none_or(|t| shape(t) == [h] || (rank == 3 && shape(t) == [n, h]));
+                if !(2..=3).contains(&rank)
+                    || h == 0
+                    || us != [gh, h]
+                    || ws != [gh, i]
+                    || [&b, &bu].iter().any(|v| v.as_ref().is_some_and(|t| shape(t) != [gh]))
+                    || !state_fits(&h0)
+                    || !state_fits(&c0)
+                    || (!lstm && (cells || c0.is_some()))
+                {
+                    return Err(MathError::coded(
+                        "E014",
+                        text!(
+                            "`${operation}`: x of shape ${x}, W of shape ${w}, U of shape ${u}: not x ∈ ℝ^{L×I} or ℝ^{N×L×I}, W ∈ ℝ^{${gates}H×I}, U ∈ ℝ^{${gates}H×H}, the biases of ${gates}H elements and the states of H or N × H",
+                            operation = op.as_str(),
+                            x = format!("{xs:?}"),
+                            w = format!("{ws:?}"),
+                            u = format!("{us:?}"),
+                            gates
+                        ),
+                        id,
+                    ));
+                }
+                let kind = self.kind;
+                (|| -> Result<Tensor, TchError> {
+                    let both = [n as i64, h as i64];
+                    let start = |s: &Option<Tensor>| -> Result<Tensor, TchError> {
+                        match s {
+                            Some(t) if t.dim() == 1 => t.f_unsqueeze(0)?.f_expand(both, false),
+                            Some(t) => Ok(t.shallow_clone()),
+                            None => Tensor::f_zeros(both, (kind, x.device())),
+                        }
+                    };
+                    let sequence = if rank == 2 { x.f_unsqueeze(0)? } else { x.shallow_clone() };
+                    let (mut hs, mut cs) = (start(&h0)?, start(&c0)?);
+                    let mut steps = Vec::with_capacity(xs[rank - 2]);
+                    for t in 0..xs[rank - 2] {
+                        let at = sequence.f_select(1, t as i64)?;
+                        if lstm {
+                            (hs, cs) = at.f_lstm_cell(&[&hs, &cs], &w, &u, b.as_ref(), bu.as_ref())?;
+                            steps.push(if cells { cs.shallow_clone() } else { hs.shallow_clone() });
+                        } else {
+                            hs = at.f_gru_cell(&hs, &w, &u, b.as_ref(), bu.as_ref())?;
+                            steps.push(hs.shallow_clone());
+                        }
+                    }
+                    let out = Tensor::f_stack(&steps, 1)?;
+                    if rank == 2 { out.f_squeeze_dim(0) } else { Ok(out) }
+                })()
+                .map_err(lt)
+            }
+            // M4: softmax((x + g) / τ) with the Gumbel draws g = −ln E of the reference executor (Language.md 8.4)
+            "TtGumbelSoftmax" => {
+                let scalar = |t: &Tensor| -> Result<f64, MathError> {
+                    let host = from_torch(t).map_err(lt)?;
+                    Ok(match host.data.as_slice() {
+                        [v] => *v,
+                        _ => f64::NAN,
+                    })
+                };
+                let refused = |m: Text| MathError::coded("E014", m, id);
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let seed = scalar(&self.operand(&need(ops.iter().find(|o| o.role == "TotSeed").cloned(), "TotSeed")?)?)?;
+                let stream = match ops.iter().find(|o| o.role == "TotStream") {
+                    Some(o) => scalar(&self.operand(o)?)?,
+                    None => 0.0,
+                };
+                let tau = self.setting(&ops, id, &op, "GumbelTemperature")?;
+                let hard = self.setting(&ops, id, &op, "GumbelHard")? != 0.0;
+                if tau <= 0.0 || !tau.is_finite() {
+                    return Err(refused(text!("`${operation}`: `temperature = ${value}` is not greater than 0", operation = op.as_str(), value = tau)));
+                }
+                let flat = if x.dim() == 0 { x.f_reshape([1]).map_err(lt)? } else { x.shallow_clone() };
+                let d = axis_at(self.setting(&ops, id, &op, "SoftmaxDim")?, flat.dim(), "SoftmaxDim").map_err(shape_err)?;
+                let shp = shape(&flat);
+                let drawn = math_engines::probability::random_draws("DkExponential", &[(Vec::new(), vec![1.0])], &shp, seed, stream)
+                    .map_err(refused)?;
+                if let Some(other) = self.view.draws_from(seed as u64, stream as u64, id) {
+                    return Err(refused(text!(
+                        "the seed ${seed} with the stream ${stream} is also that of ${other}: the two would draw the same numbers, give each its `stream`",
+                        seed = seed as u64,
+                        stream = stream as u64,
+                        other
+                    )));
+                }
+                let g: Vec<f64> = drawn.values.iter().map(|e| -e.ln()).collect();
+                if g.iter().any(|v| !v.is_finite()) {
+                    return Err(refused(text!("`${operation}`: a draw of the Gumbel distribution is not a number", operation = op.as_str())));
+                }
+                let to: Vec<i64> = shp.iter().map(|n| *n as i64).collect();
+                let kind = self.kind;
+                let out = (|| -> Result<Tensor, TchError> {
+                    let g = Tensor::f_from_slice(&g)?.f_reshape(to.as_slice())?.f_to_kind(kind)?;
+                    let soft = flat.f_add(&g)?.f_div_scalar(tau)?.f_softmax(d, kind)?;
+                    if !hard {
+                        return Ok(soft);
+                    }
+                    // one-hot at the largest soft value, the first on a tie, with the derivative of the soft value
+                    let top = soft.f_argmax(d, true)?;
+                    let one_hot = soft.f_zeros_like()?.f_scatter_value(d, &top, 1.0)?;
+                    soft.f_sub(&soft.f_detach()?)?.f_add(&one_hot)
+                })()
+                .map_err(lt)?;
+                if x.dim() == 0 { out.f_reshape(Vec::<i64>::new()).map_err(lt) } else { Ok(out) }
             }
             "TtTensorOneHot" => {
                 let y_ref = need(single, "TotSingle")?;
@@ -2923,6 +3059,21 @@ model arrays ≔ Arrays solved by Direct
 model transposed ≔ Transposed solved by Direct
 ";
 
+    const RECURRENT_OPS: &str = "definition Recurrent \"Recurrent layers and the Gumbel softmax\" : DeepLearningModel, Inference
+
+  let x ∈ ℝ^{4×3},  z ∈ ℝ^{2×4×3},  W ∈ ℝ^{8×3},  U ∈ ℝ^{8×2},  b ∈ ℝ^{8},  b_U ∈ ℝ^{8},  h₀ ∈ ℝ^{2},  s ∈ ℝ^{2×2}
+  let V ∈ ℝ^{6×3},  R ∈ ℝ^{6×2},  a ∈ ℝ^{6},  l ∈ ℝ^{2×5}
+
+  y₁ ≔ lstm(x; W, U, b, b_U)
+  y₂ ≔ lstm(z; W, U, b, b_U, hidden = s, cell = h₀, output = \"cell\")
+  y₃ ≔ gru(x; weight = V, recurrent = R, bias = a, recurrent_bias = a)
+  y₄ ≔ gru(z; weight = V, recurrent = R, hidden = s)
+  g₁ ≔ gumbel_softmax(l; seed = 5, temperature = 0.3)
+  g₂ ≔ gumbel_softmax(l; seed = 5, stream = 1, dim = 1, hard = 1)
+
+model recurrent ≔ Recurrent solved by Direct
+";
+
     #[test]
     fn every_operation_matches_the_reference() {
         let mut seen = parity(
@@ -3119,6 +3270,23 @@ model transposed ≔ Transposed solved by Direct
                 ("G", values(&[4, 1, 2, 2], 85, false)),
                 ("r", values(&[2, 3, 3, 2], 86, false)),
                 ("L", values(&[2, 2, 2, 2, 2], 87, false)),
+            ]),
+        ));
+        seen.extend(parity(
+            RECURRENT_OPS,
+            &inputs(vec![
+                ("x", values(&[4, 3], 90, false)),
+                ("z", values(&[2, 4, 3], 91, false)),
+                ("W", values(&[8, 3], 92, false)),
+                ("U", values(&[8, 2], 93, false)),
+                ("b", values(&[8], 94, false)),
+                ("b_U", values(&[8], 95, false)),
+                ("h₀", values(&[2], 96, false)),
+                ("s", values(&[2, 2], 97, false)),
+                ("V", values(&[6, 3], 98, false)),
+                ("R", values(&[6, 2], 99, false)),
+                ("a", values(&[6], 100, false)),
+                ("l", values(&[2, 5], 101, false)),
             ]),
         ));
         seen.extend(parity(

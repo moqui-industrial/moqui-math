@@ -1953,6 +1953,10 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtInverseProbability",
     #[cfg(feature = "probability")]
     "TtRandom",
+    #[cfg(feature = "probability")]
+    "TtGumbelSoftmax",
+    "TtLstm",
+    "TtGru",
     "TtTensorProd",
     "TtTensorVar",
     "TtTensorArgMax",
@@ -4894,6 +4898,148 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 }
             }
             // bags of rows of W, the ids from 0 as those of W[ids]
+            // 2-bis e: the states of every step of a sequence, with their derivative (Language.md 8.4)
+            "TtLstm" | "TtGru" => {
+                let lstm = ttype == "TtLstm";
+                let gates = if lstm { 4 } else { 3 };
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let w = self.operand(&need(ops.iter().find(|o| o.role.starts_with("TotKernel")).cloned(), "TotKernel")?)?;
+                let u = self.operand(&need(ops.iter().find(|o| o.role == "TotRecurrentKernel").cloned(), "TotRecurrentKernel")?)?;
+                let mut given = Vec::new();
+                for role in ["TotBias", "TotRecurrentBias", "TotInitialHidden", "TotInitialCell"] {
+                    let found = ops.iter().find(|o| if role == "TotBias" { o.role.starts_with(role) } else { o.role == role }).cloned();
+                    given.push(match found {
+                        Some(o) => Some(self.operand(&o)?),
+                        None => None,
+                    });
+                }
+                let mut given = given.into_iter();
+                let (b, bu, h0, c0) = (given.next().flatten(), given.next().flatten(), given.next().flatten(), given.next().flatten());
+                let cells = ops.iter().any(|o| matches!(&o.operand, Operand::Enum(e) if e == "RoCell"));
+                let rank = x.shape.len();
+                let h = if u.shape.len() == 2 { u.shape[1] } else { 0 };
+                let (n, l, i) = match x.shape.as_slice() {
+                    [l, i] => (1, *l, *i),
+                    [n, l, i] => (*n, *l, *i),
+                    _ => (0, 0, 0),
+                };
+                let gh = gates * h;
+                let state_fits = |s: &Option<Tens<T>>| s.as_ref().is_none_or(|t| t.data.len() == h || (rank == 3 && t.shape == [n, h]));
+                if !(2..=3).contains(&rank)
+                    || h == 0
+                    || u.shape != [gh, h]
+                    || w.shape != [gh, i]
+                    || [&b, &bu].iter().any(|v| v.as_ref().is_some_and(|t| t.shape != [gh]))
+                    || !state_fits(&h0)
+                    || !state_fits(&c0)
+                    || (!lstm && (cells || c0.is_some()))
+                {
+                    return Err(shape(text!(
+                        "`${operation}`: x of shape ${x}, W of shape ${w}, U of shape ${u}: not x ∈ ℝ^{L×I} or ℝ^{N×L×I}, W ∈ ℝ^{${gates}H×I}, U ∈ ℝ^{${gates}H×H}, the biases of ${gates}H elements and the states of H or N × H",
+                        operation = ttype,
+                        x = format!("{:?}", x.shape),
+                        w = format!("{:?}", w.shape),
+                        u = format!("{:?}", u.shape),
+                        gates
+                    )));
+                }
+                // M v + c, the rows of M times v plus the bias, zero without one
+                let affine = |m: &Tens<T>, cols: usize, v: &[T], c: Option<&Tens<T>>| -> Result<Vec<T>, Text> {
+                    (0..gh)
+                        .map(|r| {
+                            let mut acc = c.map_or_else(|| T::constant(0.0), |c| c.data[r].clone());
+                            for k in 0..cols {
+                                acc = acc.add(&m.data[r * cols + k].mul(&v[k])?)?;
+                            }
+                            Ok(acc)
+                        })
+                        .collect()
+                };
+                let start = |s: &Option<Tens<T>>, k: usize| match s {
+                    Some(t) if t.data.len() == h => t.data.clone(),
+                    Some(t) => t.data[k * h..(k + 1) * h].to_vec(),
+                    None => vec![T::constant(0.0); h],
+                };
+                let steps = || -> Result<Vec<T>, Text> {
+                    let mut data = Vec::with_capacity(n * l * h);
+                    for k in 0..n {
+                        let (mut hs, mut cs) = (start(&h0, k), start(&c0, k));
+                        for t in 0..l {
+                            let at = (k * l + t) * i;
+                            let a = affine(&w, i, &x.data[at..at + i], b.as_ref())?;
+                            let r = affine(&u, h, &hs, bu.as_ref())?;
+                            if lstm {
+                                for j in 0..h {
+                                    let gate = |g: usize| a[g * h + j].add(&r[g * h + j]);
+                                    let (input, forget) = (sigmoid(&gate(0)?)?, sigmoid(&gate(1)?)?);
+                                    let (cell, out) = (gate(2)?.apply(Func::Tanh)?, sigmoid(&gate(3)?)?);
+                                    cs[j] = forget.mul(&cs[j])?.add(&input.mul(&cell)?)?;
+                                    hs[j] = out.mul(&cs[j].apply(Func::Tanh)?)?;
+                                }
+                            } else {
+                                for j in 0..h {
+                                    let reset = sigmoid(&a[j].add(&r[j])?)?;
+                                    let update = sigmoid(&a[h + j].add(&r[h + j])?)?;
+                                    let new = a[2 * h + j].add(&reset.mul(&r[2 * h + j])?)?.apply(Func::Tanh)?;
+                                    // (1 − z) ⊙ n + z ⊙ hₜ₋₁
+                                    hs[j] = T::constant(1.0).sub(&update)?.mul(&new)?.add(&update.mul(&hs[j])?)?;
+                                }
+                            }
+                            data.extend(if cells { &cs } else { &hs }.iter().cloned());
+                        }
+                    }
+                    Ok(data)
+                };
+                let mut out = x.shape.clone();
+                out[rank - 1] = h;
+                Ok(Tens { shape: out, data: steps().map_err(shape)? })
+            }
+            // M4: softmax((x + g) / τ) with Gumbel draws g, soft or one-hot (Language.md 8.4)
+            #[cfg(feature = "probability")]
+            "TtGumbelSoftmax" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let seed = self.operand(&need(ops.iter().find(|o| o.role == "TotSeed").cloned(), "TotSeed")?)?;
+                let tau = self.setting(&ops, "GumbelTemperature", &ttype, id)?;
+                let hard = self.setting(&ops, "GumbelHard", &ttype, id)? != 0.0;
+                let d = self.setting(&ops, "SoftmaxDim", &ttype, id)?;
+                if tau <= 0.0 || !tau.is_finite() {
+                    return Err(shape(text!("`${operation}`: `temperature = ${value}` is not greater than 0", operation = ttype, value = tau)));
+                }
+                let mut draws = self.draws_of(id, &seed, &ops)?;
+                let law = crate::probability::Law::new(crate::probability::Kind::Exponential, &[T::constant(1.0)]).map_err(shape)?;
+                let flat = Tens {
+                    shape: if x.shape.is_empty() { vec![1] } else { x.shape.clone() },
+                    data: x.data.clone(),
+                };
+                let mut shifted = Vec::with_capacity(flat.data.len());
+                for v in &flat.data {
+                    // g = −ln E, E exponential of rate 1: a number, the draws have no derivative
+                    let e = point(&draws.draw(&law).map_err(shape)?).map_err(shape)?;
+                    let g = -e.ln();
+                    if !g.is_finite() {
+                        return Err(shape(text!("`${operation}`: a draw of the Gumbel distribution is not a number", operation = ttype)));
+                    }
+                    shifted.push(v.add(&T::constant(g)).and_then(|s| s.div(&T::constant(tau))).map_err(shape)?);
+                }
+                let axis = axis_at(d, flat.shape.len(), "SoftmaxDim").map_err(shape)?;
+                let size = flat.shape[axis];
+                let soft = e(lanes(&Tens { shape: flat.shape.clone(), data: shifted }, axis, size, |l| {
+                    log_softmax(&l)?.iter().map(|x| x.apply(Func::Exp)).collect()
+                }))?;
+                let out = if hard {
+                    // the one-hot value with the derivative of the soft one: 1ₖ + (y − value of y)
+                    e(lanes(&soft, axis, size, |l| {
+                        let top = ranked(&l, true)?.first().copied().unwrap_or(0);
+                        l.iter()
+                            .enumerate()
+                            .map(|(k, y)| y.sub(&T::constant(point(y)?))?.add(&T::constant(if k == top { 1.0 } else { 0.0 })))
+                            .collect()
+                    }))?
+                } else {
+                    soft
+                };
+                Ok(if x.shape.is_empty() { Tens::scalar(out.data[0].clone()) } else { out })
+            }
             "TtEmbeddingBag" => {
                 let ids = self.operand(&need(single, "TotSingle")?)?;
                 let w = self.operand(&need(
@@ -5749,9 +5895,38 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
         }
     }
 
+    /// The generator of an operation that draws: its seed, the value `seed`, and its stream, the `TotStream`
+    /// operand or 0, each a whole number from 0 to 2⁵³, not those of another operation of the run (Language.md 8.4, M4).
+    #[cfg(feature = "probability")]
+    fn draws_of(&mut self, id: &str, seed: &Tens<T>, ops: &[OperandRef]) -> Result<crate::probability::Draws, MathError> {
+        let shape = |m: Text| MathError::coded("E014", m, id);
+        let whole = |t: &Tens<T>| match t.data.as_slice() {
+            [x] => x
+                .as_constant()
+                .filter(|x| x.fract() == 0.0 && (0.0..=2f64.powi(53)).contains(x))
+                .map(|x| x as u64),
+            _ => None,
+        }
+        .ok_or_else(|| shape(text!("the seed and the stream of random numbers are whole numbers from 0 to 2^53")));
+        let seed = whole(seed)?;
+        let stream = match ops.iter().find(|o| o.role == "TotStream") {
+            Some(s) => whole(&self.operand(s)?)?,
+            None => 0,
+        };
+        if let Some(other) = self.view.draws_from(seed, stream, id) {
+            return Err(shape(text!(
+                "the seed ${seed} with the stream ${stream} is also that of ${other}: the two would draw the same numbers, give each its `stream`",
+                seed,
+                stream,
+                other
+            )));
+        }
+        Ok(crate::probability::Draws::new(seed, stream))
+    }
+
     #[cfg(feature = "probability")]
     fn probability(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
-        use crate::probability::{Draws, Kind, Law};
+        use crate::probability::{Kind, Law};
         let shape = |m: Text| MathError::coded("E014", m, id);
         let missing = |role: &str| {
             MathError::at(
@@ -5817,28 +5992,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             None => Law::new(kind, &spread_parameters.iter().map(|p| p.data[i].clone()).collect::<Vec<T>>()),
         };
         let data = if ttype == "TtRandom" {
-            let whole = |t: &Tens<T>| match t.data.as_slice() {
-                [x] => x
-                    .as_constant()
-                    .filter(|x| x.fract() == 0.0 && (0.0..=2f64.powi(53)).contains(x))
-                    .map(|x| x as u64),
-                _ => None,
-            }
-            .ok_or_else(|| shape(text!("the seed and the stream of random numbers are whole numbers from 0 to 2^53")));
-            let seed = whole(&x)?;
-            let stream = match ops.iter().find(|o| o.role == "TotStream") {
-                Some(s) => whole(&self.operand(s)?)?,
-                None => 0,
-            };
-            if let Some(other) = self.view.draws_from(seed, stream, id) {
-                return Err(shape(text!(
-                    "the seed ${seed} with the stream ${stream} is also that of ${other}: the two would draw the same numbers, give each its `stream`",
-                    seed,
-                    stream,
-                    other
-                )));
-            }
-            let mut draws = Draws::new(seed, stream);
+            let mut draws = self.draws_of(id, &x, ops)?;
             (0..count).map(|i| draws.draw(&law(i)?)).collect::<Result<Vec<T>, Text>>()
         } else {
             let upper = match ttype {

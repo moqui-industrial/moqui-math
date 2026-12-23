@@ -851,6 +851,91 @@ model m_fit ≔ Fitted solved by CandleTraining with EngineOptimizer = Sgd, Engi
     let w = &out_f.tensors["W"].data;
     assert!((w[0] - 2.0).abs() < 1e-9 && (w[1] + 1.0).abs() < 1e-9, "W={w:?}");
 
+    // 14. Recurrent layers through Candle's own LSTM and GRU, and the Gumbel softmax with the draws of the reference
+    // executor (Language.md 8.4)
+    let recurrent = r#"
+definition Recurrent : DeepLearningModel, Inference
+  let x ∈ ℝ^{4×3}, z ∈ ℝ^{2×4×3}, W ∈ ℝ^{8×3}, U ∈ ℝ^{8×2}, b ∈ ℝ^{8}, b_U ∈ ℝ^{8}, h₀ ∈ ℝ^{2}, c₀ ∈ ℝ^{2}, s ∈ ℝ^{2×2}
+  let V ∈ ℝ^{6×3}, R ∈ ℝ^{6×2}, a ∈ ℝ^{6}, a_U ∈ ℝ^{6}, l ∈ ℝ^{2×5}
+  y1 ≔ lstm(x; W, U, b, b_U)
+  y2 ≔ lstm(x; W, U, b, b_U, h₀, c₀, output = "cell")
+  y3 ≔ lstm(z; W, U, hidden = s, cell = s)
+  y4 ≔ lstm(z; W, U, b, h₀)
+  y5 ≔ gru(x; weight = V, recurrent = R, bias = a, recurrent_bias = a_U)
+  y6 ≔ gru(z; weight = V, recurrent = R, recurrent_bias = a_U, hidden = s)
+  y7 ≔ gru(x; weight = V, recurrent = R, hidden = h₀)
+  g1 ≔ gumbel_softmax(l; seed = 5)
+  g2 ≔ gumbel_softmax(l; seed = 5, stream = 1, temperature = 0.3, hard = 1)
+  g3 ≔ gumbel_softmax(l; seed = 5, stream = 2, dim = 1, temperature = 2)
+model m ≔ Recurrent solved by Direct
+"#;
+    executed.extend(run_parity(
+        recurrent,
+        &make_inputs(vec![
+            ("x", values(&[4, 3], 50, false)),
+            ("z", values(&[2, 4, 3], 51, false)),
+            ("W", values(&[8, 3], 52, false)),
+            ("U", values(&[8, 2], 53, false)),
+            ("b", values(&[8], 54, false)),
+            ("b_U", values(&[8], 55, false)),
+            ("h₀", values(&[2], 56, false)),
+            ("c₀", values(&[2], 57, false)),
+            ("s", values(&[2, 2], 58, false)),
+            ("V", values(&[6, 3], 59, false)),
+            ("R", values(&[6, 2], 60, false)),
+            ("a", values(&[6], 61, false)),
+            ("a_U", values(&[6], 62, false)),
+            ("l", values(&[2, 5], 63, false)),
+        ]),
+        1e-12,
+    ));
+
+    // the derivative through Candle's LSTM: the bias b that gives the states of a known bias is found again
+    let learned = r#"
+definition Learned : DeepLearningModel, Training
+  let x ∈ ℝ^{3×2}, W ∈ ℝ^{4×2}, U ∈ ℝ^{4×1}, B ∈ ℝ^{4}
+  min_{b ∈ ℝ^{4}} sum((lstm(x; W, U, b) − lstm(x; W, U, bias = B))²) + 0.01 sum((b − B)²)
+model m_learned ≔ Learned solved by CandleTraining with EngineOptimizer = Adam, EngineLearningRate = 0.05, EngineEpochs = 3000
+"#;
+    let (ir_l, plan_l) = compile_math(learned, Some("m_learned"));
+    let target = [0.3, -0.2, 0.1, 0.4];
+    let out_l = CandleProvider::default()
+        .compile(&ir_l, &plan_l)
+        .unwrap()
+        .execute(
+            &make_inputs(vec![
+                ("x", TensorData::new(vec![3, 2], vec![1.0, -1.0, 0.5, 2.0, -0.3, 0.8]).unwrap()),
+                ("W", TensorData::new(vec![4, 2], vec![0.1, 0.2, 0.3, -0.1, 0.5, 0.4, -0.2, 0.3]).unwrap()),
+                ("U", TensorData::new(vec![4, 1], vec![0.6, -0.4, 0.2, 0.1]).unwrap()),
+                ("B", TensorData::new(vec![4], target.to_vec()).unwrap()),
+            ]),
+            &RunBudget::new(60, 1 << 24),
+        )
+        .unwrap();
+    let b = &out_l.tensors["b"].data;
+    assert!(b.iter().zip(target).all(|(g, w)| (g - w).abs() < 1e-6), "b={b:?}");
+
+    // the derivative through the Gumbel softmax: the θ whose softmax(θ + g) is q, with the draws g of seed 3
+    let tilted = r#"
+definition Tilted : DeepLearningModel, Training
+  let q ∈ ℝ^{3}
+  min_{θ ∈ ℝ^{3}} sum((gumbel_softmax(θ; seed = 3) − q)²) + 0.001 sum(θ)²
+model m_tilted ≔ Tilted solved by CandleTraining with EngineOptimizer = Adam, EngineLearningRate = 0.05, EngineEpochs = 3000
+"#;
+    let q = [0.2, 0.5, 0.3];
+    let (ir_t, plan_t) = compile_math(tilted, Some("m_tilted"));
+    let out_t = CandleProvider::default()
+        .compile(&ir_t, &plan_t)
+        .unwrap()
+        .execute(&make_inputs(vec![("q", TensorData::new(vec![3], q.to_vec()).unwrap())]), &RunBudget::new(60, 1 << 24))
+        .unwrap();
+    let e = math_engines::probability::random_draws("DkExponential", &[(vec![], vec![1.0])], &[3], 3.0, 0.0).unwrap().values;
+    let theta = &out_t.tensors["θ"].data;
+    let shifted: Vec<f64> = theta.iter().zip(&e).map(|(t, e)| t - e.ln()).collect();
+    let total: f64 = shifted.iter().map(|v| v.exp()).sum();
+    let p: Vec<f64> = shifted.iter().map(|v| v.exp() / total).collect();
+    assert!(p.iter().zip(q).all(|(a, b)| (a - b).abs() < 1e-6), "softmax(θ + g)={p:?}");
+
     // Minimize and Maximize execution
     let min_max = r#"
 definition MinQuad : DeepLearningModel, Training
@@ -886,17 +971,17 @@ model m_max ≔ MaxQuad solved by CandleTraining with EngineOptimizer = Sgd, Eng
     let md_raw = std::fs::read_to_string(component_root().join("docs/ProviderCoverage.md")).unwrap();
     let verified_count = validate_coverage_manifest(&json_raw, &md_raw, &executed)
         .expect("coverage manifest must match executed operations");
-    assert_eq!(verified_count, 139);
+    assert_eq!(verified_count, 142);
 
     // Negative check (Reviewer 3.1): claiming verified_cpu for an unimplemented/unexecuted op MUST fail!
-    // a symbol still without an operator, claimed verified under an operation that no test executes
+    // a symbol that is not verified (one for inference only), claimed verified under an operation that no test executes
     let mut tampered: serde_json::Value = serde_json::from_str(&json_raw).unwrap();
     let blocked = tampered["entries"]
         .as_array()
         .unwrap()
         .iter()
-        .position(|e| e["status"] == "blocked_no_dsl_op")
-        .expect("a symbol still without an operator");
+        .position(|e| e["status"] != "verified_cpu")
+        .expect("a symbol that is not verified");
     tampered["entries"][blocked]["enum"] = serde_json::Value::String("TtNotExecuted".into());
     tampered["entries"][blocked]["status"] = serde_json::Value::String("verified_cpu".into());
     tampered["entries"][blocked]["test"] = serde_json::Value::String("fake_test".into());

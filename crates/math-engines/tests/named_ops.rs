@@ -352,6 +352,119 @@ model d ≔ D
     close("derivative", &out.tensors["g"], &[1, 3], &[11.0, 11.0, 11.0]);
 }
 
+/// `lstm` and `gru` against the formulas of torch evaluated apart (a plain Python script of the steps), with and without
+/// biases and starting states, the cell states, a batch, `b_U` inside the reset product of `gru`, and the derivative
+/// through x against central differences of the same script.
+#[test]
+fn recurrent_layers_by_hand() {
+    let src = "definition D : LinearAlgebra, Analysis
+  let x ∈ ℝ^{2×2},  W ∈ ℝ^{4×2},  U ∈ ℝ^{4×1},  b ∈ ℝ^4,  b_U ∈ ℝ^4,  h₀ ∈ ℝ^1,  c₀ ∈ ℝ^1
+  let V ∈ ℝ^{3×2},  R ∈ ℝ^{3×1},  a ∈ ℝ^3,  a_U ∈ ℝ^3,  z ∈ ℝ^{2×1×2},  s ∈ ℝ^{2×1}
+  y1 ≔ lstm(x; W, U, b, b_U)
+  y2 ≔ lstm(x; W, U, b, b_U, output = \"cell\")
+  y3 ≔ lstm(x; weight = W, recurrent = U, hidden = h₀, cell = c₀)
+  y4 ≔ gru(x; weight = V, recurrent = R, bias = a, recurrent_bias = a_U)
+  y5 ≔ gru(x; weight = V, recurrent = R, bias = a_U, recurrent_bias = a)
+  y6 ≔ gru(z; weight = V, recurrent = R, bias = a, recurrent_bias = a_U, hidden = s)
+  f(x) ≔ sum(lstm(x; W, U, b, b_U))
+  g ≔ gradient(f, x)
+model d ≔ D
+";
+    let out = run_on(
+        "MmsmReference",
+        src,
+        &[
+            ("x", t(&[2, 2], &[1.0, -1.0, 0.5, 2.0])),
+            ("W", t(&[4, 2], &[0.1, 0.2, 0.3, -0.1, 0.5, 0.4, -0.2, 0.3])),
+            ("U", t(&[4, 1], &[0.6, -0.4, 0.2, 0.1])),
+            ("b", t(&[4], &[0.1, 0.0, -0.2, 0.2])),
+            ("b_U", t(&[4], &[0.05, 0.1, 0.0, -0.05])),
+            ("h₀", t(&[1], &[0.5])),
+            ("c₀", t(&[1], &[-0.3])),
+            ("V", t(&[3, 2], &[0.2, -0.1, 0.4, 0.3, -0.3, 0.5])),
+            ("R", t(&[3, 1], &[0.5, -0.2, 0.7])),
+            ("a", t(&[3], &[0.1, -0.1, 0.2])),
+            ("a_U", t(&[3], &[0.0, 0.05, -0.3])),
+            ("z", t(&[2, 1, 2], &[1.0, -1.0, 0.5, 2.0])),
+            ("s", t(&[2, 1], &[0.2, -0.4])),
+        ],
+    )
+    .unwrap();
+    close("lstm", &out.tensors["y1"], &[2, 1], &[-0.02109705856346487, 0.25864991947205945]);
+    close("lstm cells", &out.tensors["y2"], &[2, 1], &[-0.05107958775809215, 0.41648154032897966]);
+    close("lstm from h₀ and c₀", &out.tensors["y3"], &[2, 1], &[-0.021946992227250245, 0.2604916277411625]);
+    close("gru", &out.tensors["y4"], &[2, 1], &[-0.31808602693582444, -0.014851073805369014]);
+    close("gru, biases swapped", &out.tensors["y5"], &[2, 1], &[-0.3671769684487758, -0.10849711559251946]);
+    close("gru batch", &out.tensors["y6"], &[2, 1, 1], &[-0.20004458634935027, -0.07880802611903695]);
+    let differences = [0.18855078314783388, 0.14235770022935634, 0.08254710034127921, 0.11983650299030034];
+    let g = &out.tensors["g"];
+    assert_eq!(g.shape, [2, 2]);
+    for (k, (got, want)) in g.data.iter().zip(differences).enumerate() {
+        assert!((got - want).abs() <= 1e-8, "derivative [{k}]: {got} ≠ {want}");
+    }
+}
+
+/// `gumbel_softmax` is softmax((x − ln E) / τ) with E the draws of `random` of the same seed and stream, run apart;
+/// `hard = 1` is one-hot at its largest element with the derivative of the soft value.
+#[test]
+fn gumbel_softmax_from_the_draws_of_random() {
+    let x = [0.5, -1.0, 2.0, 0.0, 1.0, 1.5];
+    let draws = run_on(
+        "MmsmReference",
+        "definition D : LinearAlgebra, Analysis
+  E ≔ random(7; distribution = exponential(1), shape = (2, 3), stream = 4)
+model d ≔ D
+",
+        &[],
+    )
+    .unwrap();
+    let e = &draws.tensors["E"].data;
+    let src = "definition D : LinearAlgebra, Analysis
+  let x ∈ ℝ^{2×3},  c ∈ ℝ^{2×3}
+  y ≔ gumbel_softmax(x; seed = 7, temperature = 0.5, stream = 4)
+model d ≔ D
+";
+    let out = run_on("MmsmReference", src, &[("x", t(&[2, 3], &x))]).unwrap();
+    let mut want = Vec::new();
+    for row in 0..2 {
+        let z: Vec<f64> = (0..3).map(|k| (x[row * 3 + k] - e[row * 3 + k].ln()) / 0.5).collect();
+        let m = z.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+        let total: f64 = z.iter().map(|v| (v - m).exp()).sum();
+        want.extend(z.iter().map(|v| (v - m).exp() / total));
+    }
+    let y = &out.tensors["y"];
+    assert_eq!(y.shape, [2, 3]);
+    for (k, (got, w)) in y.data.iter().zip(&want).enumerate() {
+        assert!((got - w).abs() <= 1e-14, "soft [{k}]: {got} ≠ {w}");
+    }
+    // one-hot at the largest soft value; its derivative is the one of the soft value
+    let src = "definition D : LinearAlgebra, Analysis
+  let x ∈ ℝ^{2×3},  c ∈ ℝ^{2×3}
+  y ≔ gumbel_softmax(x; seed = 7, temperature = 0.5, stream = 4, hard = 1)
+  f(x) ≔ sum(c ⊙ gumbel_softmax(x; seed = 7, temperature = 0.5, stream = 5, hard = 1))
+  gf ≔ gradient(f, x)
+model d ≔ D
+";
+    let c = [1.0, 2.0, 3.0, -1.0, 0.5, 4.0];
+    let out = run_on("MmsmReference", src, &[("x", t(&[2, 3], &x)), ("c", t(&[2, 3], &c))]).unwrap();
+    for row in 0..2 {
+        let lane = &want[row * 3..row * 3 + 3];
+        let top = (0..3).fold(0, |b, k| if lane[k] > lane[b] { k } else { b });
+        let got = &out.tensors["y"].data[row * 3..row * 3 + 3];
+        let one_hot: Vec<f64> = (0..3).map(|k| if k == top { 1.0 } else { 0.0 }).collect();
+        assert_eq!(got, one_hot.as_slice(), "hard row {row}");
+    }
+    let soft = "definition D : LinearAlgebra, Analysis
+  let x ∈ ℝ^{2×3},  c ∈ ℝ^{2×3}
+  f(x) ≔ sum(c ⊙ gumbel_softmax(x; seed = 7, temperature = 0.5, stream = 5))
+  gf ≔ gradient(f, x)
+model d ≔ D
+";
+    let through = run_on("MmsmReference", soft, &[("x", t(&[2, 3], &x)), ("c", t(&[2, 3], &c))]).unwrap();
+    close("derivative of the one-hot value", &out.tensors["gf"], &[2, 3], &through.tensors["gf"].data);
+    assert!(through.tensors["gf"].data.iter().any(|v| v.abs() > 1e-3), "a derivative that is not zero");
+}
+
 #[test]
 fn what_they_refuse() {
     let text = |body: &str| refused_in_text(&format!("definition D : LinearAlgebra, Analysis\n{body}\nmodel d ≔ D\n"));
@@ -372,6 +485,14 @@ fn what_they_refuse() {
     assert_eq!(text("  let x ∈ ℝ^{1×3},  W ∈ ℝ^{1×1×2}\n  y ≔ conv_transpose1d(x; weight = W, stride = 2, output_padding = 2)"), ["M007"]);
     assert_eq!(text("  let x ∈ ℝ^{2×3},  W ∈ ℝ^{1×1×2}\n  y ≔ conv_transpose1d(x; weight = W)"), ["M007"]);
     assert_eq!(text("  let x ∈ ℝ^{1×3},  W ∈ ℝ^{1×1×2}\n  y ≔ conv_transpose1d(x; weight = W, padding = 3)"), ["M007"]);
+    let rnn = "  let x ∈ ℝ^{2×2},  W ∈ ℝ^{4×2},  U ∈ ℝ^{4×1},  V ∈ ℝ^{3×2},  R ∈ ℝ^{3×1},  c ∈ ℝ^1,  B ∈ ℝ^{4×3}\n";
+    assert_eq!(text(&format!("{rnn}  y ≔ lstm(x; weight = B, recurrent = U)")), ["M007"]);
+    assert_eq!(text(&format!("{rnn}  y ≔ lstm(x; weight = W, recurrent = R)")), ["M007"]);
+    assert_eq!(text(&format!("{rnn}  y ≔ lstm(x; weight = W)")), ["M024"]);
+    assert_eq!(text(&format!("{rnn}  y ≔ gru(x; weight = V, recurrent = R, output = \"cell\")")), ["M007"]);
+    assert_eq!(text(&format!("{rnn}  y ≔ gru(x; weight = V, recurrent = R, cell = c)")), ["M007"]);
+    assert_eq!(text(&format!("{rnn}  y ≔ gumbel_softmax(x; seed = 1, temperature = 0)")), ["M007"]);
+    assert_eq!(text(&format!("{rnn}  y ≔ gumbel_softmax(x)")), ["M024"]);
     let run = |body: &str, given: &[(&str, TensorData)]| {
         let src = format!("definition D : LinearAlgebra, Analysis\n{body}\nmodel d ≔ D\n");
         let e = run_on("MmsmReference", &src, given).unwrap_err();

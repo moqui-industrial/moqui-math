@@ -38,6 +38,11 @@ const UPPER_LIMIT: Slot = &["TotUpperLimit"];
 const PER_SAMPLE_WEIGHTS: Slot = &["TotPerSampleWeights"];
 const KERNEL: Slot = &["TotKernel", "TotKernelTensor", "TotKernelMatrix", "TotKernelVector"];
 const BIAS: Slot = &["TotBias", "TotBiasTensor", "TotBiasMatrix", "TotBiasVector"];
+const RECURRENT_KERNEL: Slot = &["TotRecurrentKernel"];
+const RECURRENT_BIAS: Slot = &["TotRecurrentBias"];
+const INITIAL_HIDDEN: Slot = &["TotInitialHidden"];
+const INITIAL_CELL: Slot = &["TotInitialCell"];
+const SEED: Slot = &["TotSeed"];
 
 /// The relations: a constraint is one of them (`TtAnd` of two for a chain `a ≤ x ≤ b`; `TtPsdGreaterEqual` for
 /// `A ⪰ B`, which no engine takes yet).
@@ -104,6 +109,9 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtTensorNonzero" => (&[SINGLE], &[]),
         "TtConv1d" | "TtConv2d" | "TtConv3d" => (&[SINGLE, KERNEL], &[BIAS, PARAMETER]),
         "TtConvTranspose1d" | "TtConvTranspose2d" | "TtConvTranspose3d" => (&[SINGLE, KERNEL], &[BIAS, PARAMETER]),
+        "TtLstm" => (&[SINGLE, KERNEL, RECURRENT_KERNEL], &[BIAS, RECURRENT_BIAS, INITIAL_HIDDEN, INITIAL_CELL, ENUM_VALUE]),
+        "TtGru" => (&[SINGLE, KERNEL, RECURRENT_KERNEL], &[BIAS, RECURRENT_BIAS, INITIAL_HIDDEN, ENUM_VALUE]),
+        "TtGumbelSoftmax" => (&[SINGLE, SEED], &[STREAM, PARAMETER]),
         "TtBatchNorm" => (&[SINGLE], &[KERNEL, BIAS, RUNNING_MEAN, RUNNING_VAR, PARAMETER]),
         "TtGroupNorm" | "TtInstanceNorm" => (&[SINGLE], &[KERNEL, BIAS, PARAMETER]),
         "TtUpsample" => (&[SINGLE], &[ENUM_VALUE, PARAMETER]),

@@ -160,6 +160,8 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtTensorSoftmax" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Log-softmax parameters" enumId="PcTensorLogSoftmax" parentEnumId="PcSoftmax"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorLogSoftmax" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Gumbel softmax parameters" enumId="PcGumbelSoftmax" parentEnumId="PcSoftmax"
+        enumTypeId="ParameterClass" relatedEnumId="TtGumbelSoftmax" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Reduction parameters" enumId="PcReduction" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="Sum parameters" enumId="PcTensorSum" parentEnumId="PcReduction"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorSum" relatedEnumTypeId="TransformationType"/>
@@ -336,6 +338,12 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtConvTranspose2d" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="3D transposed convolution parameters" enumId="PcConvTranspose3d" parentEnumId="PcConvTranspose"
         enumTypeId="ParameterClass" relatedEnumId="TtConvTranspose3d" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Recurrent layer parameters" enumId="PcRecurrent" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="LSTM parameters" enumId="PcLstm" parentEnumId="PcRecurrent"
+        enumTypeId="ParameterClass" relatedEnumId="TtLstm" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="GRU parameters" enumId="PcGru" parentEnumId="PcRecurrent"
+        enumTypeId="ParameterClass" relatedEnumId="TtGru" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="1D Convolution parameters" enumId="PcConv1d" parentEnumId="PcConvolution"
         enumTypeId="ParameterClass" relatedEnumId="TtConv1d" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="2D Convolution parameters" enumId="PcConv2d" parentEnumId="PcConvolution"
@@ -841,6 +849,12 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="ConvOutputPadding" parameterTypeEnumId="PtNumberInteger" classEnumId="PcConvTranspose"
         purposeEnumId="PpMlHyperparameter" parameterCode="output_padding" parameterName="Output padding" defaultValue="0" minValue="0"
         description="Elements added at the end of each spatial axis of a transposed convolution, one per axis or one for all; less than its stride or its dilation. torch.nn.functional.conv_transpose2d(output_padding=0)."/>
+    <moqui.math.ParameterDef parameterDefId="GumbelTemperature" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcGumbelSoftmax"
+        purposeEnumId="PpMlHyperparameter" parameterCode="temperature" parameterName="Gumbel temperature" defaultValue="1"
+        description="The temperature τ of softmax((x + g) / τ), greater than 0: near 0 the value nears one-hot. torch.nn.functional.gumbel_softmax(tau=1)."/>
+    <moqui.math.ParameterDef parameterDefId="GumbelHard" parameterTypeEnumId="PtNumberInteger" classEnumId="PcGumbelSoftmax"
+        purposeEnumId="PpMlHyperparameter" parameterCode="hard" parameterName="Gumbel hard" defaultValue="0" minValue="0" maxValue="1"
+        description="1: the value is one-hot at the largest element, the derivative the one of the soft value. torch.nn.functional.gumbel_softmax(hard=False)."/>
     <moqui.math.ParameterDef parameterDefId="PoolKernelSize" parameterTypeEnumId="PtNumberInteger" classEnumId="PcPooling"
         purposeEnumId="PpMlHyperparameter" parameterCode="kernel_size" parameterName="Pooling Kernel Size" minValue="1"
         description="The window, one per spatial axis or one for all; required."/>
@@ -1321,6 +1335,11 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Edges of the intervals of a histogram, increasing" enumId="TotEdges" enumCode="edges" optionValue="edges" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Parameter of a distribution, in its order" enumId="TotDistributionParameter" enumCode="distributionParameter" optionValue="distributionParameter" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Stream of random numbers: one for each array drawn from a seed" enumId="TotStream" enumCode="stream" optionValue="stream" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Seed of the random numbers of an operation that draws them" enumId="TotSeed" enumCode="seed" optionValue="seed" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Recurrent weights: the matrix applied to the state of the step before" enumId="TotRecurrentKernel" enumCode="recurrent" optionValue="U" parentEnumId="TotKernel" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Recurrent bias: added with the recurrent weights" enumId="TotRecurrentBias" enumCode="recurrent_bias" optionValue="b_U" parentEnumId="TotBias" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Hidden state before the first step of a recurrent layer" enumId="TotInitialHidden" enumCode="hidden" optionValue="h" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Cell state before the first step of an LSTM" enumId="TotInitialCell" enumCode="cell" optionValue="c" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Frequency where a filter ends, two for a band" enumId="TotFrequency" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Samples of a signal in a unit of time" enumId="TotRate" enumCode="rate" optionValue="rate" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Group of each value of a sample, from 1 to the number of the groups" enumId="TotGroups" enumCode="groups" optionValue="groups" enumTypeId="TransformationOperandType"/>
@@ -1526,6 +1545,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtConvTranspose1d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="1D transposed convolution: each element spreads the kernel over the output"/>
     <moqui.basic.Enumeration enumId="TtConvTranspose2d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="2D transposed convolution"/>
     <moqui.basic.Enumeration enumId="TtConvTranspose3d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="3D transposed convolution"/>
+    <moqui.basic.Enumeration enumId="TtLstm" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Long short-term memory layer: the states of every step of a sequence"/>
+    <moqui.basic.Enumeration enumId="TtGru" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Gated recurrent unit layer: the states of every step of a sequence"/>
+    <moqui.basic.Enumeration enumId="TtGumbelSoftmax" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Softmax of the values plus Gumbel draws, soft or one-hot"/>
     <moqui.basic.Enumeration enumId="TtMaxPool1d" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="1D Max Pooling"/>
     <moqui.basic.Enumeration enumId="TtAvgPool1d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="1D Average Pooling"/>
     <moqui.basic.Enumeration enumId="TtAdaptiveAvgPool1d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="1D Adaptive Average Pooling"/>
@@ -1636,6 +1658,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.EnumerationType enumTypeId="MeshgridIndexing" description="Axes of the grids of meshgrid"/>
     <moqui.basic.Enumeration enumId="MgiIj" enumCode="ij" enumTypeId="MeshgridIndexing" description="The k-th vector along the k-th axis, as the index of a matrix"/>
     <moqui.basic.Enumeration enumId="MgiXy" enumCode="xy" enumTypeId="MeshgridIndexing" description="The first two axes swapped, as a picture: x along the columns"/>
+    <moqui.basic.EnumerationType enumTypeId="RecurrentOutput" description="The states a recurrent layer gives"/>
+    <moqui.basic.Enumeration enumId="RoHidden" enumCode="hidden" enumTypeId="RecurrentOutput" description="The hidden state of every step"/>
+    <moqui.basic.Enumeration enumId="RoCell" enumCode="cell" enumTypeId="RecurrentOutput" description="The cell state of every step (LSTM)"/>
     <moqui.basic.EnumerationType enumTypeId="TensorDtype" description="Element type of an array, as torch and safetensors name it"/>
     <moqui.basic.Enumeration enumId="TdtF64" enumCode="F64" enumTypeId="TensorDtype" description="Floating point of 64 bits"/>
     <moqui.basic.Enumeration enumId="TdtF32" enumCode="F32" enumTypeId="TensorDtype" description="Floating point of 32 bits"/>

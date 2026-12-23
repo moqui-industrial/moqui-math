@@ -106,6 +106,9 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorSilu",
     "TtTensorSigmoid",
     "TtTensorSoftmax",
+    "TtGumbelSoftmax",
+    "TtLstm",
+    "TtGru",
     "TtTensorLogSoftmax",
     "TtMatrixProduct",
     "TtVectorDot",
@@ -434,8 +437,27 @@ struct CandlePlan {
     is_training: bool,
 }
 
+/// The stack of the thread a plan of Candle runs on. `CandleEval::transformation` recurs through the operands, and a
+/// frame of its match over every operation is large in a build without optimization (about half a MiB): the 2 MiB of
+/// a thread of the server or of a test hold a few levels only. The memory is reserved, and used only as deep as the
+/// model goes.
+const CANDLE_STACK: usize = 256 << 20;
+
 impl Plan for CandlePlan {
     fn execute(&mut self, inputs: &Inputs, budget: &RunBudget) -> Result<Outputs, MathError> {
+        std::thread::scope(|scope| {
+            let run = std::thread::Builder::new()
+                .name("candle".into())
+                .stack_size(CANDLE_STACK)
+                .spawn_scoped(scope, || self.run(inputs, budget))
+                .map_err(|e| MathError::coded("E013", text!("the Candle engine has no thread: ${error}", error = e.to_string()), ""))?;
+            run.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        })
+    }
+}
+
+impl CandlePlan {
+    fn run(&mut self, inputs: &Inputs, budget: &RunBudget) -> Result<Outputs, MathError> {
         budget.check()?;
         let mut view = ModelView::new(&self.ir, self.plan.model_id.as_deref())?;
         view.set_request(&self.plan);
@@ -1028,6 +1050,164 @@ impl<'v, 'a> CandleEval<'v, 'a> {
             ));
         }
         Ok(d as usize)
+    }
+
+    // 2-bis e: Candle's own LSTM and GRU, fed with the weights of the model through a VarBuilder of tensors,
+    // which keeps them in the graph: their derivative reaches the training (Language.md 8.4)
+    /// Apart from `transformation`, which recurs through the operands: its frame stays small.
+    #[inline(never)]
+    fn recurrent(&mut self, id: &str, ty: &str, ops: &[OperandRef]) -> Result<Tensor, MathError> {
+        let single = Self::role_pred(ops, |r| r == "TotSingle");
+        let need = |o: Option<OperandRef>, what: &str| -> Result<OperandRef, MathError> {
+            o.ok_or_else(|| MathError::at(text!("Transformation ${id} (${ty}): missing ${what}", id, ty, what), id))
+        };
+        use candle_nn::rnn::{GRUState, LSTMState};
+        use candle_nn::RNN;
+        let lstm = ty == "TtLstm";
+        let gates = if lstm { 4 } else { 3 };
+        let find = |r: &str| {
+            ops.iter()
+                .find(|o| if matches!(r, "TotKernel" | "TotBias") { o.role.starts_with(r) } else { o.role == r })
+                .cloned()
+        };
+        let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+        let w = self.operand(&need(find("TotKernel"), "TotKernel")?)?;
+        let u = self.operand(&need(find("TotRecurrentKernel"), "TotRecurrentKernel")?)?;
+        let mut given = Vec::new();
+        for r in ["TotBias", "TotRecurrentBias", "TotInitialHidden", "TotInitialCell"] {
+            given.push(match find(r) {
+                Some(o) => Some(self.operand(&o)?),
+                None => None,
+            });
+        }
+        let mut given = given.into_iter();
+        let (b, bu, h0, c0) = (given.next().flatten(), given.next().flatten(), given.next().flatten(), given.next().flatten());
+        let cells = ops.iter().any(|o| matches!(&o.operand, Operand::Enum(e) if e == "RoCell"));
+        let rank = x.rank();
+        let h = if u.rank() == 2 { u.dims()[1] } else { 0 };
+        let i = x.dims().last().copied().unwrap_or(0);
+        let n = if rank == 3 { x.dims()[0] } else { 1 };
+        let gh = gates * h;
+        let state_fits = |s: &Option<Tensor>| s.as_ref().is_none_or(|t| t.dims() == [h] || (rank == 3 && t.dims() == [n, h]));
+        if !(2..=3).contains(&rank)
+            || h == 0
+            || u.dims() != [gh, h]
+            || w.dims() != [gh, i]
+            || [&b, &bu].iter().any(|v| v.as_ref().is_some_and(|t| t.dims() != [gh]))
+            || !state_fits(&h0)
+            || !state_fits(&c0)
+            || (!lstm && (cells || c0.is_some()))
+        {
+            return Err(MathError::coded(
+                "E014",
+                text!(
+                    "`${operation}`: x of shape ${x}, W of shape ${w}, U of shape ${u}: not x ∈ ℝ^{L×I} or ℝ^{N×L×I}, W ∈ ℝ^{${gates}H×I}, U ∈ ℝ^{${gates}H×H}, the biases of ${gates}H elements and the states of H or N × H",
+                    operation = ty,
+                    x = format!("{:?}", x.dims()),
+                    w = format!("{:?}", w.dims()),
+                    u = format!("{:?}", u.dims()),
+                    gates
+                ),
+                id,
+            ));
+        }
+        let (device, dtype) = (self.device, self.dtype);
+        (|| -> candle_core::Result<Tensor> {
+            let zeros = |len: usize| Tensor::zeros(len, dtype, device);
+            let start = |s: Option<Tensor>| -> candle_core::Result<Tensor> {
+                match s {
+                    Some(t) if t.rank() == 1 => t.unsqueeze(0)?.broadcast_as((n, h))?.contiguous(),
+                    Some(t) => Ok(t),
+                    None => Tensor::zeros((n, h), dtype, device),
+                }
+            };
+            let mut weights = std::collections::HashMap::new();
+            weights.insert("weight_ih_l0".to_string(), w);
+            weights.insert("weight_hh_l0".to_string(), u);
+            weights.insert("bias_ih_l0".to_string(), match b { Some(b) => b, None => zeros(gh)? });
+            weights.insert("bias_hh_l0".to_string(), match bu { Some(b) => b, None => zeros(gh)? });
+            let vb = candle_nn::VarBuilder::from_tensors(weights, dtype, device);
+            let sequence = if rank == 2 { x.unsqueeze(0)? } else { x };
+            let steps: Vec<Tensor> = if lstm {
+                let net = candle_nn::lstm(i, h, candle_nn::LSTMConfig::default(), vb)?;
+                let states = net.seq_init(&sequence, &LSTMState::new(start(h0)?, start(c0)?))?;
+                states.into_iter().map(|s| if cells { s.c } else { s.h }).collect()
+            } else {
+                let net = candle_nn::gru(i, h, candle_nn::GRUConfig::default(), vb)?;
+                let states = net.seq_init(&sequence, &GRUState { h: start(h0)? })?;
+                states.into_iter().map(|s| s.h).collect()
+            };
+            let out = Tensor::stack(&steps, 1)?;
+            if rank == 2 { out.squeeze(0) } else { Ok(out) }
+        })()
+        .map_err(|e| ce(e, id))
+    }
+
+    // M4: softmax((x + g) / τ) with the Gumbel draws g = −ln E of the reference executor, E exponential of
+    // rate 1 by the seed and the stream; Candle's own gumbel_softmax gives only the argmax, from a generator
+    // of its own (Language.md 8.4)
+    #[inline(never)]
+    fn gumbel_softmax(&mut self, id: &str, ty: &str, ops: &[OperandRef]) -> Result<Tensor, MathError> {
+        let single = Self::role_pred(ops, |r| r == "TotSingle");
+        let need = |o: Option<OperandRef>, what: &str| -> Result<OperandRef, MathError> {
+            o.ok_or_else(|| MathError::at(text!("Transformation ${id} (${ty}): missing ${what}", id, ty, what), id))
+        };
+        let refused = |m: Text| MathError::coded("E014", m, id);
+        let scalar = |t: &Tensor| -> Result<f64, MathError> {
+            let host = from_candle(t, id)?;
+            Ok(match host.data.as_slice() {
+                [v] => *v,
+                _ => f64::NAN,
+            })
+        };
+        let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+        let seed = scalar(&self.operand(&need(ops.iter().find(|o| o.role == "TotSeed").cloned(), "TotSeed")?)?)?;
+        let stream = match ops.iter().find(|o| o.role == "TotStream") {
+            Some(o) => scalar(&self.operand(o)?)?,
+            None => 0.0,
+        };
+        let tau = self.setting_f64(ops, "GumbelTemperature", id)?;
+        let hard = self.setting_f64(ops, "GumbelHard", id)? != 0.0;
+        if tau <= 0.0 || !tau.is_finite() {
+            return Err(refused(text!("`${operation}`: `temperature = ${value}` is not greater than 0", operation = ty, value = tau)));
+        }
+        let flat = if x.rank() == 0 { x.reshape(1).map_err(|e| ce(e, id))? } else { x.clone() };
+        let dim = match self.param_f64(ops, "SoftmaxDim")?.or_else(|| self.view.default_of("SoftmaxDim")) {
+            Some(d) => self.one_based_dim(flat.rank(), d as i64, id)?,
+            None => flat.rank() - 1,
+        };
+        let shape = flat.dims().to_vec();
+        let drawn = crate::probability::random_draws("DkExponential", &[(Vec::new(), vec![1.0])], &shape, seed, stream)
+            .map_err(refused)?;
+        if let Some(other) = self.view.draws_from(seed as u64, stream as u64, id) {
+            return Err(refused(text!(
+                "the seed ${seed} with the stream ${stream} is also that of ${other}: the two would draw the same numbers, give each its `stream`",
+                seed = seed as u64,
+                stream = stream as u64,
+                other
+            )));
+        }
+        let g: Vec<f64> = drawn.values.iter().map(|e| -e.ln()).collect();
+        if g.iter().any(|v| !v.is_finite()) {
+            return Err(refused(text!("`${operation}`: a draw of the Gumbel distribution is not a number", operation = ty)));
+        }
+        let (device, dtype) = (self.device, self.dtype);
+        let out = (|| -> candle_core::Result<Tensor> {
+            let g = Tensor::from_vec(g, shape.as_slice(), device)?.to_dtype(dtype)?;
+            let soft = candle_nn::ops::softmax(&flat.add(&g)?.affine(1.0 / tau, 0.0)?, dim)?;
+            if !hard {
+                return Ok(soft);
+            }
+            // one-hot at the largest soft value, the first on a tie, with the derivative of the soft value
+            let top = soft.argmax_keepdim(dim)?;
+            let positions = Tensor::arange(0u32, shape[dim] as u32, device)?;
+            let mut along = vec![1usize; shape.len()];
+            along[dim] = shape[dim];
+            let one_hot = positions.reshape(along)?.broadcast_eq(&top.to_dtype(DType::U32)?)?.to_dtype(dtype)?;
+            soft.sub(&soft.detach())?.add(&one_hot)
+        })()
+        .map_err(|e| ce(e, id))?;
+        if x.rank() == 0 { out.reshape(()).map_err(|e| ce(e, id)) } else { Ok(out) }
     }
 
     fn transformation(&mut self, id: &str) -> Result<Tensor, MathError> {
@@ -1754,6 +1934,8 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                 }
                 Ok(out)
             }
+            "TtLstm" | "TtGru" => self.recurrent(id, &ty, &ops),
+            "TtGumbelSoftmax" => self.gumbel_softmax(id, &ty, &ops),
             "TtTensorSort" => {
                 let a = self.operand(&need(single.clone(), "TotSingle")?)?;
                 let scalar = a.rank() == 0;

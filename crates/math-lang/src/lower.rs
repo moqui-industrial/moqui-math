@@ -4849,6 +4849,9 @@ impl<'a> Lowerer<'a> {
                 | "TtEmbeddingBag"
                 | "TtCdist"
                 | "TtPdist"
+                | "TtLstm"
+                | "TtGru"
+                | "TtGumbelSoftmax"
                 | "TtDecisionTree"
                 | "TtRandomForest"
                 | "TtTreePredict"
@@ -4895,7 +4898,7 @@ impl<'a> Lowerer<'a> {
             })
         };
         let choice = args.iter().find_map(|(r, a)| match a {
-            Arg::Fixed(Val { opd: Opd::Enum(e), .. }) if *r == "TotEnumValue" && e.starts_with("Um") => Some(e.clone()),
+            Arg::Fixed(Val { opd: Opd::Enum(e), .. }) if *r == "TotEnumValue" && (e.starts_with("Um") || e.starts_with("Ro")) => Some(e.clone()),
             _ => None,
         });
         let roles: Vec<(String, Option<Vec<Dim>>)> =
@@ -4915,6 +4918,11 @@ impl<'a> Lowerer<'a> {
                 "TotExpected",
                 "TotRate",
                 "TotFrequency",
+                "TotRecurrentKernel",
+                "TotRecurrentBias",
+                "TotInitialHidden",
+                "TotInitialCell",
+                "TotSeed",
             ]
             .iter()
             .map(|r| (r.to_string(), role_shape(self, r)))
@@ -7111,6 +7119,22 @@ impl<'a> Lowerer<'a> {
         names.iter().any(|n| self.d().unknowns.contains(n))
     }
 
+    /// The states of every step of `lstm` and `gru`: x with its features replaced by the H columns of U (Language.md
+    /// 8.4, 2-bis e). Apart from `shape_of`, which recurs: its frame stays small.
+    #[inline(never)]
+    fn recurrent_shape(&self, shape: &[Dim], role_args: &[CallArg]) -> Vec<Dim> {
+        let u = role_args.iter().find(|a| match (&a.name, &a.value) {
+            (Some(n), _) => n == "recurrent",
+            (None, ExprAst::Ident { name, .. }) => crate::catalog::homonymy_base(name) == "U",
+            _ => false,
+        });
+        let mut out = shape.to_vec();
+        if let (Some(last), Some(u)) = (out.last_mut(), u.map(|a| self.shape_of(&a.value))) {
+            *last = u.get(1).cloned().unwrap_or(Dim::N(-1));
+        }
+        out
+    }
+
     fn shape_of(&self, e: &ExprAst) -> Vec<Dim> {
         if let Some(product) = self.as_product(e) {
             return self.shape_of(&product);
@@ -7301,6 +7325,8 @@ impl<'a> Lowerer<'a> {
                 match callee.as_str() {
                     "gather" => return role("index").map(|e| self.shape_of(e)).unwrap_or_default(),
                     "nonzero" => return vec![Dim::N(-1), Dim::N(shape.len() as i64)],
+                    // the states of every step: x with its features replaced by the H columns of U (2-bis e)
+                    "lstm" | "gru" => return self.recurrent_shape(&shape, role_args),
                     "index_select" => {
                         let mut out = shape.clone();
                         if let Some(axis) = given("dim").and_then(|d| axis_of(d, shape.len()))
@@ -9649,6 +9675,9 @@ fn sampling_rule(
         )
     };
     let rank = shape.len();
+    if matches!(ttype, "TtLstm" | "TtGru" | "TtGumbelSoftmax") {
+        return recurrent_rule(callee, ttype, shape, role, mode, values);
+    }
     if matches!(ttype, "TtUnfold" | "TtFold" | "TtEmbeddingBag" | "TtCdist" | "TtPdist") {
         return patch_rule(callee, ttype, shape, role, values);
     }
@@ -9877,6 +9906,104 @@ fn learning_rule(
             Ok(out)
         }
     }
+}
+
+/// The result's shape of `lstm` and `gru`, the states of every step, and what `gumbel_softmax` needs, or the code and
+/// message of what does not fit (Language.md 8.4, 2-bis e; 8.4, M4).
+fn recurrent_rule(
+    callee: &str,
+    ttype: &str,
+    shape: &[Dim],
+    role: &dyn Fn(&str) -> Option<Vec<Dim>>,
+    output: Option<&str>,
+    values: &dyn Fn(&str) -> Vec<f64>,
+) -> Result<Vec<Dim>, (&'static str, Text)> {
+    let fit = |m: Text| (codes::INVALID_INDEX, m);
+    let needs = |parameter: &str, example: &str| {
+        (
+            codes::SECOND_DATA_ARGUMENT,
+            text!("`${operation}` needs `${parameter}`, as `${example}`", operation = callee, parameter, example),
+        )
+    };
+    let shown = |s: &[Dim]| format!("({})", s.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
+    let rank = shape.len();
+    if ttype == "TtGumbelSoftmax" {
+        if role("TotSeed").is_none() {
+            return Err(needs("seed", "gumbel_softmax(x; seed = s)"));
+        }
+        if let Some(t) = values("GumbelTemperature").first()
+            && *t <= 0.0
+        {
+            return Err(fit(text!("`${operation}`: `temperature = ${value}` is not greater than 0", operation = callee, value = t)));
+        }
+        return Ok(shape.to_vec());
+    }
+    let example = format!("{callee}(x; W, U)");
+    let w = role("TotKernel").ok_or_else(|| needs("weight", &example))?;
+    let u = role("TotRecurrentKernel").ok_or_else(|| needs("recurrent", &example))?;
+    if !(2..=3).contains(&rank) {
+        return Err(fit(text!(
+            "`${operation}` takes an operand of ${least} to ${most} axes, not ${rank}",
+            operation = callee,
+            least = 2,
+            most = 3,
+            rank
+        )));
+    }
+    if ttype == "TtGru" && output == Some("RoCell") {
+        return Err(fit(text!("`${operation}` has no cell state: `output = \"cell\"` is only for `lstm`", operation = callee)));
+    }
+    let gates: i64 = if ttype == "TtLstm" { 4 } else { 3 };
+    let known = |d: &Dim| (d.size() >= 0).then(|| d.size());
+    // H from U, the gates times H rows of W and U, the I columns of W
+    let hidden = u.get(1).and_then(known);
+    let input = known(&shape[rank - 1]);
+    let wrong = |name: &str, given: &[Dim], want: String| {
+        fit(text!("`${operation}`: `${name}` has shape ${given}, not ${want}", operation = callee, name, given = shown(given), want))
+    };
+    let h = hidden.map_or("H".to_string(), |h| h.to_string());
+    let rows = hidden.map_or(format!("{gates}H"), |h| (gates * h).to_string());
+    let fits = |d: Option<&Dim>, n: Option<i64>| match (d.and_then(known), n) {
+        (Some(a), Some(b)) => a == b,
+        (None, _) => d.is_some(),
+        _ => true,
+    };
+    if u.len() != 2 || !fits(u.first(), hidden.map(|h| gates * h)) {
+        return Err(wrong("U", &u, format!("({rows}, {h})")));
+    }
+    let i = input.map_or("I".to_string(), |i| i.to_string());
+    if w.len() != 2 || !fits(w.first(), hidden.map(|h| gates * h)) || !fits(w.get(1), input) {
+        return Err(wrong("W", &w, format!("({rows}, {i})")));
+    }
+    for (r, name) in [("TotBias", "b"), ("TotRecurrentBias", "b_U")] {
+        if let Some(b) = role(r)
+            && (b.len() != 1 || !fits(b.first(), hidden.map(|h| gates * h)))
+        {
+            return Err(wrong(name, &b, format!("({rows})")));
+        }
+    }
+    for (r, name) in [("TotInitialHidden", "h₀"), ("TotInitialCell", "c₀")] {
+        let Some(st) = role(r) else { continue };
+        if r == "TotInitialCell" && ttype == "TtGru" {
+            return Err(fit(text!("`${operation}` has no cell state: `output = \"cell\"` is only for `lstm`", operation = callee)));
+        }
+        let batch = (rank == 3).then(|| shape[0].clone());
+        let fine = match (st.len(), &batch) {
+            (1, _) => fits(st.first(), hidden),
+            (2, Some(n)) => fits(st.first(), known(n)) && fits(st.get(1), hidden),
+            _ => false,
+        };
+        if !fine {
+            let want = match &batch {
+                Some(n) => format!("({h}) or ({}, {h})", n.label()),
+                None => format!("({h})"),
+            };
+            return Err(wrong(name, &st, want));
+        }
+    }
+    let mut out = shape.to_vec();
+    out[rank - 1] = u.get(1).cloned().unwrap_or(Dim::N(-1));
+    Ok(out)
 }
 
 /// The result's shape of unfold, fold, embedding_bag, cdist or pdist, or the code and message of what does not fit
@@ -10178,6 +10305,8 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     ("TtLossNll", "reduction", LOSS_REDUCTIONS),
     ("TtLossHuber", "reduction", LOSS_REDUCTIONS),
     ("TtEmbeddingBag", "mode", &[("sum", "EbmSum"), ("mean", "EbmMean"), ("max", "EbmMax")]),
+    ("TtLstm", "output", &[("hidden", "RoHidden"), ("cell", "RoCell")]),
+    ("TtGru", "output", &[("hidden", "RoHidden"), ("cell", "RoCell")]),
     ("TtDecisionTree", "criterion", TREE_CRITERIA),
     ("TtRandomForest", "criterion", TREE_CRITERIA),
     ("TtGradientBoosting", "loss", &[("squared_error", "BlSquaredError"), ("log_loss", "BlLogLoss")]),

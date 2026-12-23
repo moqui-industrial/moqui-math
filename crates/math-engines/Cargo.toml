@@ -9,7 +9,7 @@ description = "Pure-Rust execution providers (Reference, faer, Clarabel, argmin,
 # of its method is the "not available" error of the run (docs/Providers.md). The Reference engine is always there.
 [features]
 default = ["faer", "clarabel", "argmin", "pumpkin", "diffsol", "probability", "signal", "graph", "learn", "fem", "hypothesis", "candle"]
-candle = ["dep:candle-core", "dep:candle-nn"]
+candle = ["dep:candle-core", "dep:candle-nn", "probability"]
 candle-cuda = ["candle", "candle-core/cuda", "candle-nn/cuda"]
 candle-cudnn = ["candle-cuda", "candle-core/cudnn", "candle-nn/cudnn"]
 candle-cutile = ["candle-cuda", "candle-core/cutile", "candle-nn/cutile"]

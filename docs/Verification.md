@@ -711,3 +711,24 @@ checked against the reference executor at 1e-12, and LibTorch against it by the 
 | The derivative through a transposed convolution reaches the training of Candle: the kernel that produced the data, [2, −1], is found again to 1e-9 | `candle.rs` (`Fitted`) | PASS |
 | LibTorch runs the three with the numbers of the reference executor | `worker` `every_operation_matches_the_reference` (transposed) | PASS |
 | The coverage documents say 139 functions of Candle verified, 3 still without an operator, 7 for inference only, 175 of 175 operations of LibTorch also in Candle | `ProviderCoverage.md`, `provider-coverage.json`, checked by the coverage test | PASS |
+
+## The operators of Candle without a name in the language, fourth part (23 December 2026)
+
+The last three functions of Candle have an operator: `lstm` and `gru` are Candle's own `LSTM` and `GRU`, fed with the
+weights of the model, and `gumbel_softmax` is softmax((x + g) / τ) with the draws of `random` ([Language.md](Language.md)).
+Candle's own `gumbel_softmax` gives only the argmax, from a generator of its own that no run can repeat: the argmax of
+`hard = 1` is that sample, with repeatable draws. The values by hand come from a plain Python script of torch's
+formulas; Candle is checked against the reference executor at 1e-12, and LibTorch, through its `lstm_cell` and
+`gru_cell`, by the worker test.
+
+| Requirement | Test | Status |
+|---|---|---|
+| `lstm` gives the hidden and, with `output = "cell"`, the cell states of the script, with and without biases and starting states; `gru` too, with `b_U` inside the reset product (the biases swapped give other values) and a batch with a state for each sequence; the derivative through x matches central differences of the script to 1e-8 | `named_ops.rs` `recurrent_layers_by_hand` | PASS |
+| `gumbel_softmax` is softmax((x − ln E) / τ) with E the draws of `random(s; distribution = exponential(1))` of the same seed and stream, run apart; `hard = 1` is one-hot at the largest element, and its derivative is the one of the soft value | `named_ops.rs` `gumbel_softmax_from_the_draws_of_random` | PASS |
+| A W or a U of another shape, a missing U (M024), `output = "cell"` or a `cell` in `gru`, `temperature = 0` (M007) and a `gumbel_softmax` without seed (M024) are refused | `named_ops.rs` `what_they_refuse` | PASS |
+| Candle gives the reference values through its LSTM and GRU, with biases, starting states for a sequence and for a batch, the cell states, and the Gumbel softmax soft and hard along either axis | `candle.rs` block 14 | PASS |
+| The derivative reaches the training of Candle through its LSTM (the bias of known states is found again to 1e-6) and through the Gumbel softmax (softmax(θ + g) = q to 1e-6) | `candle.rs` (`Learned`, `Tilted`) | PASS |
+| LibTorch runs the three with the numbers of the reference executor | `worker` `every_operation_matches_the_reference` (recurrent) | PASS |
+| A plan of Candle runs on a thread with a stack of 256 MiB: a frame of its evaluation is about half a MiB in a build without optimization, and four levels of operands overflowed the 2 MiB of a thread | `candle.rs` `f3_training_classification_and_setting_aliases_without_hardcoded_ids` | PASS |
+| The feature `candle` builds alone: it brings `probability`, whose generator `random` and `gumbel_softmax` use | `cargo check --no-default-features --features candle` | PASS |
+| The coverage documents say 142 functions of Candle verified, none without an operator, 7 for inference only, 178 of 178 operations of LibTorch also in Candle | `ProviderCoverage.md`, `provider-coverage.json`, checked by the coverage test | PASS |

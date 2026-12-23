@@ -833,6 +833,14 @@ attributes, and comments, do not count).
     on the order they run in. Two `random` of a run with one seed and one stream would be the same numbers: that is
     `E014`. Give each its `stream`, also the iterations of a block: `random(s; distribution = normal(0, 1),
     shape = (3, 3), stream = ℓ)`.
+  - **Gumbel softmax.** `gumbel_softmax(x; seed = s, temperature = τ, dim = k, hard = 0, stream = j)`, record
+    `TtGumbelSoftmax` (`TotSingle` x, `TotSeed` s, `TotStream` j; `GumbelTemperature` 1, `SoftmaxDim` −1, `GumbelHard` 0),
+    is softmax((x + g) / τ) along the axis k, the last when left out, with gᵢ = −ln Eᵢ and Eᵢ the draws of
+    `random(s; distribution = exponential(1), shape = shape of x, stream = j)`, as torch. With `hard = 1` the value is
+    1 at the largest element of each slice along k, the first on a tie, and 0 elsewhere, while the derivative stays
+    the one of the soft value (torch's "straight through"): the argmax of it is a draw from softmax(x). τ ≤ 0, or a
+    `hard` other than 0 and 1, is `M007`; a missing seed is `M024`. A derivative goes through x; the draws stay the
+    same. The reference executor, argmin, diffsol, LibTorch and Candle run it; the others refuse it (`E013`).
   - **Resampling** is an index: with `j ≔ random(s; distribution = uniform_integer(1, 8), shape = 8000)` and
     `d ≔ index_select(x; dim = 1, index = j)`, `let S ∈ ℝ^{1000×8}` and `S ≔ reshape(d)`, the
     rows of S are 1000 bootstrap samples of the 8 elements of x. The tests of Student, Fisher and χ², the analysis of variance, an interval of confidence and a bootstrap are models of
@@ -1060,6 +1068,24 @@ attributes, and comments, do not count).
     convolution.
   - The values move with their derivative; a max pool has the derivative of the element it picks at the point,
     as `max`.
+  - The reference executor, argmin, diffsol, LibTorch and Candle run them; the others refuse them (`E013`).
+- **Recurrent layers** (2-bis e). Functions of a sequence `x ∈ ℝ^{L×I}`, L steps of I features, or of a batch of
+  sequences `x ∈ ℝ^{N×L×I}`, as torch with `batch_first`. The operand `x` is the first, `TotSingle`; the weights are
+  given by role after `;`, by homonymy (`W`, `U`, `b`, `b_U`, `h₀`, `c₀`) or by name (`weight`, `recurrent`, `bias`,
+  `recurrent_bias`, `hidden`, `cell`):
+
+  | Written | Record (operands, parameters) | Result |
+  |---|---|---|
+  | `lstm(x; W, U, b, b_U, h₀, c₀, output = "hidden")` | `TtLstm` (`TotKernel` W, `TotRecurrentKernel` U, `TotBias` b, `TotRecurrentBias` b_U, `TotInitialHidden` h₀, `TotInitialCell` c₀, the last four optional; `TotEnumValue` of `RecurrentOutput`) | with `W ∈ ℝ^{4H×I}`, `U ∈ ℝ^{4H×H}`, `b, b_U ∈ ℝ^{4H}`, at step t the four blocks of H rows i, f, g, o of W xₜ + b + U hₜ₋₁ + b_U, in this order, give cₜ = σ(f) ⊙ cₜ₋₁ + σ(i) ⊙ tanh(g) and hₜ = σ(o) ⊙ tanh(cₜ); the hₜ of every step, `L × H` (`N × L × H`), or with `output = "cell"` the cₜ |
+  | `gru(x; W, U, b, b_U, h₀, output = "hidden")` | `TtGru` (the same roles but `TotInitialCell`) | with `W ∈ ℝ^{3H×I}`, `U ∈ ℝ^{3H×H}`, `b, b_U ∈ ℝ^{3H}`, the blocks r, z, n: r = σ(W_r xₜ + b_r + U_r hₜ₋₁ + b_Ur), z the same with its block, n = tanh(W_n xₜ + b_n + r ⊙ (U_n hₜ₋₁ + b_Un)), and hₜ = (1 − z) ⊙ n + z ⊙ hₜ₋₁; the hₜ of every step |
+
+  - The blocks are in torch's order, which Candle shares; σ is the logistic function. The states before the first
+    step, h₀ and c₀, are zeros when left out, vectors of H elements, or `N × H` for a batch. b and b_U are added in
+    the same place except in the n block of `gru`, where b_U is inside the product with r: there they differ.
+  - H is the number of columns of U. A W whose rows are not 4H (3H for `gru`) or whose columns are not I, a U that is
+    not 4H × H (3H × H), a bias or a state of another length, an `x` of rank other than 2 or 3, or `output = "cell"`
+    in `gru` is `M007`; a missing W or U is `M024`.
+  - The values move with their derivative, through x, the weights and the states before the first step.
   - The reference executor, argmin, diffsol, LibTorch and Candle run them; the others refuse them (`E013`).
 - **Normalization, interpolation and sampling** (phase 3, 2-bis e). Functions of `x ∈ ℝ^{N×C×…}`, a batch axis,
   a channel axis and the spatial ones, as in torch. The operand `x` is the first, `TotSingle`; the others are given by
@@ -2192,6 +2218,9 @@ operation not in the table is checked by its engine only.
 | `TtEmbedding`, `TtFilter2D` | `TotSingle`, `TotKernel…` | `TotParameter` |
 | `TtConv1d`, `TtConv2d`, `TtConv3d` | `TotSingle`, `TotKernel` | `TotBias`, `TotParameter` |
 | `TtConvTranspose1d`, `TtConvTranspose2d`, `TtConvTranspose3d` | `TotSingle`, `TotKernel` | `TotBias`, `TotParameter` |
+| `TtLstm` | `TotSingle`, `TotKernel`, `TotRecurrentKernel` | `TotBias`, `TotRecurrentBias`, `TotInitialHidden`, `TotInitialCell`, `TotEnumValue` |
+| `TtGru` | `TotSingle`, `TotKernel`, `TotRecurrentKernel` | `TotBias`, `TotRecurrentBias`, `TotInitialHidden`, `TotEnumValue` |
+| `TtGumbelSoftmax` | `TotSingle`, `TotSeed` | `TotStream`, `TotParameter` |
 | `TtBatchNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotRunningMean`, `TotRunningVar`, `TotParameter` |
 | `TtGroupNorm`, `TtInstanceNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotParameter` |
 | `TtUpsample` | `TotSingle` | `TotEnumValue`, `TotParameter` |

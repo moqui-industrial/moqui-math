@@ -3431,11 +3431,11 @@
       "symbol": "candle_nn::sampling::gumbel_softmax",
       "category": "sampling",
       "semantics": "Gumbel-Softmax differentiable sample",
-      "math_signature": "gumbel_softmax(logits; tau)",
-      "enum": "N/A",
+      "math_signature": "gumbel_softmax(x; seed, temperature, dim, hard, stream); the argmax of hard = 1 is Candle's sample, with the repeatable draws of the reference executor",
+      "enum": "TtGumbelSoftmax",
       "roles_params": "logits, tau",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": ">=1D",
       "dtypes": "float",
       "devices": [
@@ -3445,12 +3445,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No gumbel_softmax TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -3808,11 +3808,11 @@
       "symbol": "candle_nn::rnn::lstm",
       "category": "rnn",
       "semantics": "Long Short-Term Memory recurrent layer",
-      "math_signature": "lstm(x, state)",
-      "enum": "N/A",
+      "math_signature": "lstm(x; W, U, b, b_U, h\u2080, c\u2080, output)",
+      "enum": "TtLstm",
       "roles_params": "x, state",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "direct",
+      "adapter": "direct",
       "shapes": "3D",
       "dtypes": "float",
       "devices": [
@@ -3822,12 +3822,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No LSTM TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -3837,11 +3837,11 @@
       "symbol": "candle_nn::rnn::gru",
       "category": "rnn",
       "semantics": "Gated Recurrent Unit layer",
-      "math_signature": "gru(x, h)",
-      "enum": "N/A",
+      "math_signature": "gru(x; W, U, b, b_U, h\u2080, output)",
+      "enum": "TtGru",
       "roles_params": "x, h",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "direct",
+      "adapter": "direct",
       "shapes": "3D",
       "dtypes": "float",
       "devices": [
@@ -3851,12 +3851,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No GRU TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -4358,8 +4358,8 @@
       "reason": "Model-construction helpers; moqui-math builds parameters from IR and MathModelData"
     }
   ],
-  "verified_cpu_count": 139,
-  "planned_count": 10,
+  "verified_cpu_count": 142,
+  "planned_count": 7,
   "summary": {
     "inventoried_total": {
       "numerator": 149,
@@ -4367,24 +4367,24 @@
       "percent": 100.0
     },
     "ir_representable_implemented": {
-      "numerator": 139,
-      "denominator": 139,
+      "numerator": 142,
+      "denominator": 142,
       "percent": 100.0
     },
     "ir_representable_verified_cpu": {
-      "numerator": 139,
-      "denominator": 139,
+      "numerator": 142,
+      "denominator": 142,
       "percent": 100.0
     },
     "all_inventoried_verified_cpu": {
-      "numerator": 139,
+      "numerator": 142,
       "denominator": 149,
-      "percent": 93.3
+      "percent": 95.3
     },
     "blocked_no_dsl_op": {
-      "numerator": 3,
+      "numerator": 0,
       "denominator": 149,
-      "percent": 2.0
+      "percent": 0.0
     },
     "excluded_inference_only": {
       "numerator": 7,
@@ -4392,25 +4392,25 @@
       "percent": 4.7
     },
     "distinct_provider_operations_verified_cpu": {
-      "numerator": 179,
-      "denominator": 179,
+      "numerator": 182,
+      "denominator": 182,
       "percent": 100.0
     },
     "verified_cuda": {
       "numerator": 0,
-      "denominator": 139,
+      "denominator": 142,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "verified_metal": {
       "numerator": 0,
-      "denominator": 139,
+      "denominator": 142,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "verified_vulkan": {
       "numerator": 0,
-      "denominator": 139,
+      "denominator": 142,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },

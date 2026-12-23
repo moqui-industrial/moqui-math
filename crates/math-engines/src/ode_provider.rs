@@ -143,6 +143,8 @@ impl MathProvider for DiffsolProvider {
             "TtInverseProbability",
             #[cfg(feature = "probability")]
             "TtRandom",
+            #[cfg(feature = "probability")]
+            "TtGumbelSoftmax",
             "TtTensorProd",
             "TtTensorVar",
             "TtTensorArgMax",
@@ -178,6 +180,8 @@ impl MathProvider for DiffsolProvider {
             "TtConvTranspose1d",
             "TtConvTranspose2d",
             "TtConvTranspose3d",
+            "TtLstm",
+            "TtGru",
             "TtMaxPool1d",
             "TtMaxPool2d",
             "TtMaxPool3d",
