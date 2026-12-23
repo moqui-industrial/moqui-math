@@ -1,0 +1,6 @@
+definition Tokens : DeepLearningModel
+  let B, T, D, N, P be sets
+  let ids, pos ∈ ℤ^{B×T}
+  let E ∈ ℝ^{N×D}
+  let W ∈ ℝ^{P×D}
+  Y ≔ E[ids] + W[pos]

@@ -1,0 +1,12 @@
+<entity-facade-xml type="seed">
+  <moqui.math.MathModelDefComposition mathModelDefCompositionId="TinyGpt_tok" mathModelDefId="TinyGpt" toMathModelDefId="Tokens" compositionTypeEnumId="MdctComponent" occurrenceName="tok" sequenceNum="1" />
+  <moqui.math.MathModelDefComposition mathModelDefCompositionId="TinyGpt_a1" mathModelDefId="TinyGpt" toMathModelDefId="Heads" compositionTypeEnumId="MdctComponent" occurrenceName="a1" sequenceNum="2" />
+  <moqui.math.MathModelDefComposition mathModelDefCompositionId="TinyGpt_f1" mathModelDefId="TinyGpt" toMathModelDefId="Feed" compositionTypeEnumId="MdctComponent" occurrenceName="f1" sequenceNum="3" />
+  <moqui.math.MathModelDefComposition mathModelDefCompositionId="TinyGpt_n1" mathModelDefId="TinyGpt" toMathModelDefId="Norm" compositionTypeEnumId="MdctComponent" occurrenceName="n1" sequenceNum="4" />
+  <moqui.math.MathModelDefComposition mathModelDefCompositionId="TinyGpt_m1" mathModelDefId="TinyGpt" toMathModelDefId="Norm" compositionTypeEnumId="MdctComponent" occurrenceName="m1" sequenceNum="5" />
+  <moqui.math.MathModelDefComposition mathModelDefCompositionId="TinyGpt_a2" mathModelDefId="TinyGpt" toMathModelDefId="Heads" compositionTypeEnumId="MdctComponent" occurrenceName="a2" sequenceNum="6" />
+  <moqui.math.MathModelDefComposition mathModelDefCompositionId="TinyGpt_f2" mathModelDefId="TinyGpt" toMathModelDefId="Feed" compositionTypeEnumId="MdctComponent" occurrenceName="f2" sequenceNum="7" />
+  <moqui.math.MathModelDefComposition mathModelDefCompositionId="TinyGpt_n2" mathModelDefId="TinyGpt" toMathModelDefId="Norm" compositionTypeEnumId="MdctComponent" occurrenceName="n2" sequenceNum="8" />
+  <moqui.math.MathModelDefComposition mathModelDefCompositionId="TinyGpt_m2" mathModelDefId="TinyGpt" toMathModelDefId="Norm" compositionTypeEnumId="MdctComponent" occurrenceName="m2" sequenceNum="9" />
+  <moqui.math.MathModelDefComposition mathModelDefCompositionId="TinyGpt_last" mathModelDefId="TinyGpt" toMathModelDefId="Norm" compositionTypeEnumId="MdctComponent" occurrenceName="last" sequenceNum="10" />
+</entity-facade-xml>

@@ -95,3 +95,7 @@ required-features = ["candle"]
 [[test]]
 name = "charts"
 required-features = ["faer", "diffsol"]
+
+[[test]]
+name = "transformers"
+required-features = ["candle"]

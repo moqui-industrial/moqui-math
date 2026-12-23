@@ -1,0 +1,6 @@
+definition Norm : DeepLearningModel
+  let B, T, D be sets
+  let X ∈ ℝ^{B×T×D}
+  let g, b ∈ ℝ^D
+  let e ∈ ℝ
+  Y ≔ LN(X; γ = g, β = b, eps = e)

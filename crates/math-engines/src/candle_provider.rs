@@ -3263,8 +3263,12 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                         id,
                     ));
                 }
-                let idx = ids.to_dtype(DType::U32).map_err(|e| ce(e, id))?;
-                w.embedding(&idx).map_err(|e| ce(e, id))
+                // the result has the shape of ids followed by the columns of W (Language.md 8.4), whatever the rank of
+                // ids: Candle's embedding takes ids of one axis, so they are flattened and the shape put back
+                let idx = ids.flatten_all().and_then(|t| t.to_dtype(DType::U32)).map_err(|e| ce(e, id))?;
+                let mut shape = ids.dims().to_vec();
+                shape.push(w.dims().get(1).copied().unwrap_or(1));
+                w.embedding(&idx).and_then(|t| t.reshape(shape)).map_err(|e| ce(e, id))
             }
             "TtScaledDotProductAttention" => {
                 let q = if let Some(r) = get_first("TotQueryTensor") {

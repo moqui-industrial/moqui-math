@@ -1,0 +1,58 @@
+definition TinyBert : DeepLearningModel, Inference
+  let B = 1, T = 4, D = 8, H = 2, F = 16, N = 13, P = 8, S = 2
+  let ids, pos ∈ ℤ^{B×T}
+  let E ∈ ℝ^{N×D}
+  let W ∈ ℝ^{P×D}
+  let M ∈ ℝ^{T×T}
+  let seg ∈ ℤ^{B×T}
+  let J ∈ ℝ^{S×D}
+  let initg ∈ ℝ^D
+  let initb ∈ ℝ^D
+  let a1Wq ∈ ℝ^{D×D}
+  let a1Wk ∈ ℝ^{D×D}
+  let a1Wv ∈ ℝ^{D×D}
+  let a1Wo ∈ ℝ^{D×D}
+  let a1bq ∈ ℝ^D
+  let a1bk ∈ ℝ^D
+  let a1bv ∈ ℝ^D
+  let a1bo ∈ ℝ^D
+  let n1g ∈ ℝ^D
+  let n1b ∈ ℝ^D
+  let f1U ∈ ℝ^{D×F}
+  let f1c ∈ ℝ^F
+  let f1V ∈ ℝ^{F×D}
+  let f1d ∈ ℝ^D
+  let m1g ∈ ℝ^D
+  let m1b ∈ ℝ^D
+  let a2Wq ∈ ℝ^{D×D}
+  let a2Wk ∈ ℝ^{D×D}
+  let a2Wv ∈ ℝ^{D×D}
+  let a2Wo ∈ ℝ^{D×D}
+  let a2bq ∈ ℝ^D
+  let a2bk ∈ ℝ^D
+  let a2bv ∈ ℝ^D
+  let a2bo ∈ ℝ^D
+  let n2g ∈ ℝ^D
+  let n2b ∈ ℝ^D
+  let f2U ∈ ℝ^{D×F}
+  let f2c ∈ ℝ^F
+  let f2V ∈ ℝ^{F×D}
+  let f2d ∈ ℝ^D
+  let m2g ∈ ℝ^D
+  let m2b ∈ ℝ^D
+  tokY ≔ E[ids] + W[pos]
+  emb ≔ tokY + J[seg]
+  initY ≔ LN(emb; γ = initg, β = initb, eps = 1e-12)
+  a1Y ≔ MHA(initY; W_q = a1Wq, b_q = a1bq, W_k = a1Wk, b_k = a1bk, W_v = a1Wv, b_v = a1bv, W_o = a1Wo, b_o = a1bo, mask = M, heads = H)
+  r1 ≔ initY + a1Y
+  n1Y ≔ LN(r1; γ = n1g, β = n1b, eps = 1e-12)
+  f1Y ≔ GELU(n1Y f1U + f1c; approximate = 0) f1V + f1d
+  s1 ≔ n1Y + f1Y
+  m1Y ≔ LN(s1; γ = m1g, β = m1b, eps = 1e-12)
+  a2Y ≔ MHA(m1Y; W_q = a2Wq, b_q = a2bq, W_k = a2Wk, b_k = a2bk, W_v = a2Wv, b_v = a2bv, W_o = a2Wo, b_o = a2bo, mask = M, heads = H)
+  r2 ≔ m1Y + a2Y
+  n2Y ≔ LN(r2; γ = n2g, β = n2b, eps = 1e-12)
+  f2Y ≔ GELU(n2Y f2U + f2c; approximate = 0) f2V + f2d
+  s2 ≔ n2Y + f2Y
+  m2Y ≔ LN(s2; γ = m2g, β = m2b, eps = 1e-12)
+model tinybert ≔ TinyBert solved by Direct

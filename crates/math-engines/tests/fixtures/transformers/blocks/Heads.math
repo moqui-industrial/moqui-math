@@ -1,0 +1,8 @@
+definition Heads : DeepLearningModel
+  let B, T, D be sets
+  let H ∈ ℝ
+  let X ∈ ℝ^{B×T×D}
+  let M ∈ ℝ^{T×T}
+  let Wq, Wk, Wv, Wo ∈ ℝ^{D×D}
+  let bq, bk, bv, bo ∈ ℝ^D
+  Y ≔ MHA(X; W_q = Wq, b_q = bq, W_k = Wk, b_k = bk, W_v = Wv, b_v = bv, W_o = Wo, b_o = bo, mask = M, heads = H)

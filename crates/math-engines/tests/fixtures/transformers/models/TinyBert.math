@@ -1,0 +1,32 @@
+definition TinyBert : DeepLearningModel, Inference
+  let B = 1, T = 4, D = 8, H = 2, F = 16, N = 13, P = 8, S = 2
+  let ids, pos ∈ ℤ^{B×T}
+  let E ∈ ℝ^{N×D}
+  let W ∈ ℝ^{P×D}
+  let M ∈ ℝ^{T×T}
+  uses Tokens as tok
+  tok: ids = ids, pos = pos, E = E, W = W
+  let seg ∈ ℤ^{B×T}
+  let J ∈ ℝ^{S×D}
+  emb ≔ tok.Y + J[seg]
+  uses Norm as init
+  init: X = emb, e = 1e-12
+  uses Heads as a1
+  uses Feed as f1
+  uses Norm as n1, m1
+  a1: X = init.Y, M = M, H = H
+  r1 ≔ init.Y + a1.Y
+  n1: X = r1, e = 1e-12
+  f1: X = n1.Y, mode = 0
+  s1 ≔ n1.Y + f1.Y
+  m1: X = s1, e = 1e-12
+  uses Heads as a2
+  uses Feed as f2
+  uses Norm as n2, m2
+  a2: X = m1.Y, M = M, H = H
+  r2 ≔ m1.Y + a2.Y
+  n2: X = r2, e = 1e-12
+  f2: X = n2.Y, mode = 0
+  s2 ≔ n2.Y + f2.Y
+  m2: X = s2, e = 1e-12
+model tinybert ≔ TinyBert solved by Direct

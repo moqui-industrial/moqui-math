@@ -1,0 +1,6 @@
+TinyBert 22 nodes 15 checks, max absolute error 8.881784197001252e-16
+prefix delta 0.06738528178939251 last delta 1.3509109491868398
+PASS
+TinyGpt 22 nodes 15 checks, max absolute error 8.881784197001252e-16
+prefix delta 0.0 last delta 0.3633259681012106
+PASS

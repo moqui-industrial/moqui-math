@@ -1,0 +1,30 @@
+definition TinyGpt : DeepLearningModel, Inference
+  let B = 1, T = 4, D = 8, H = 2, F = 16, N = 13, P = 8, S = 2
+  let ids, pos ∈ ℤ^{B×T}
+  let E ∈ ℝ^{N×D}
+  let W ∈ ℝ^{P×D}
+  let M ∈ ℝ^{T×T}
+  uses Tokens as tok
+  tok: ids = ids, pos = pos, E = E, W = W
+  uses Heads as a1
+  uses Feed as f1
+  uses Norm as n1, m1
+  n1: X = tok.Y, e = 1e-5
+  a1: X = n1.Y, M = M, H = H
+  r1 ≔ tok.Y + a1.Y
+  m1: X = r1, e = 1e-5
+  f1: X = m1.Y, mode = 1
+  s1 ≔ r1 + f1.Y
+  uses Heads as a2
+  uses Feed as f2
+  uses Norm as n2, m2
+  n2: X = s1, e = 1e-5
+  a2: X = n2.Y, M = M, H = H
+  r2 ≔ s1 + a2.Y
+  m2: X = r2, e = 1e-5
+  f2: X = m2.Y, mode = 1
+  s2 ≔ r2 + f2.Y
+  uses Norm as last
+  last: X = s2, e = 1e-5
+  logits ≔ last.Y Eᵀ
+model tinygpt ≔ TinyGpt solved by Direct

@@ -2671,6 +2671,53 @@ mod tests {
         ir
     }
 
+    /// The two transformers of the composition proof (crates/math-engines/tests/fixtures/transformers): the expanded
+    /// texts give on LibTorch, in `float64`, the 15 values of each model that agree with Hugging Face 4.57.1.
+    #[test]
+    fn the_transformers_of_the_composition_proof_agree_with_the_fixture() {
+        fn tensor(v: &serde_json::Value) -> TensorData {
+            fn walk(v: &serde_json::Value, depth: usize, shape: &mut Vec<usize>, data: &mut Vec<f64>) {
+                match v {
+                    serde_json::Value::Array(items) => {
+                        if shape.len() == depth {
+                            shape.push(items.len());
+                        }
+                        for item in items {
+                            walk(item, depth + 1, shape, data);
+                        }
+                    }
+                    serde_json::Value::Number(n) => data.push(n.as_f64().unwrap()),
+                    other => panic!("not a number: {other}"),
+                }
+            }
+            let (mut shape, mut data) = (Vec::new(), Vec::new());
+            walk(v, 0, &mut shape, &mut data);
+            TensorData { shape, data, imaginary: None }
+        }
+        let dir = component().join("crates/math-engines/tests/fixtures/transformers");
+        for name in ["TinyBert", "TinyGpt"] {
+            let ir = ir_of(&std::fs::read_to_string(dir.join(format!("expanded/{name}.math"))).unwrap());
+            let json: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(dir.join(format!("fixtures/{name}.json"))).unwrap()).unwrap();
+            let mut given = Inputs::default();
+            for (k, v) in json["inputs"].as_object().unwrap() {
+                given.tensors.insert(k.clone(), tensor(v));
+            }
+            let got = torch(&ir, &given);
+            let mut worst = 0.0_f64;
+            for (symbol, v) in json["expected"].as_object().unwrap() {
+                let want = tensor(v);
+                let value = got.get(symbol).unwrap_or_else(|| panic!("{name}: {symbol} not computed"));
+                let squeeze = |s: &[usize]| s.iter().copied().filter(|d| *d != 1).collect::<Vec<_>>();
+                assert_eq!(squeeze(&value.shape), squeeze(&want.shape), "{name}: {symbol} shape");
+                let d = largest_difference(value, &want);
+                assert!(d <= 1e-10, "{name}: {symbol} differs by {d:e}");
+                worst = worst.max(d);
+            }
+            eprintln!("{name} on LibTorch: largest difference {worst:e}");
+        }
+    }
+
     #[test]
     fn a_model_of_float32_tensors_runs_in_float32_within_1e_5() {
         let ir = ir_of(ENCODINGS);

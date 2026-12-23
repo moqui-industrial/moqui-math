@@ -815,3 +815,18 @@ of an epoch left on all the examples with a check of its memory first.
 | The resource descriptor carries the uuid of the `PhysicalDevice` the NVIDIA driver configured | moqui-device `Compute.js`, `services.rs` | Code contract |
 | A training in batches whose loss of an epoch on all the examples would hold more than `max-tensor-bytes` (estimated from the pass on one batch: 4136 bytes for 64 rows, by hand about 4.1 KiB) is refused before its first step; within the limit it trains | `candle.rs` `a_training_whose_epoch_loss_would_not_fit_is_refused_before_it_starts` | PASS |
 
+## Transformers made of definitions: the proof fixture (P0, 23 December 2026)
+
+The proof of the orchestrator (BERT and GPT-2, two layers, four shared definitions) kept offline in
+`crates/math-engines/tests/fixtures/transformers` with its results (`HF-RESULTS.md` there).
+
+| Requirement | Test | Status |
+|---|---|---|
+| The fixture's expected values agree with Hugging Face Transformers 4.57.1 (BertModel without pooler, GPT2LMHeadModel without cache, `float64`, eager, CPU) within 1e-6 | `check_hf.py`, offline in `hf-oracle:4.57.1` | PASS: 1.6e-15, 2.8e-16 |
+| The current translator gives, for the expanded texts, the records of the proof's seed | `examples/compare_translations.rs` with a directory of sources | PASS: same, same |
+| Candle runs both models in `float64` within 1e-10 of the 15 values of each | `transformers.rs` `tiny_bert_agrees_with_the_fixture_on_candle`, `tiny_gpt_agrees_with_the_fixture_on_candle` | PASS: 1.0e-15 |
+| The attention of BERT looks both ways, that of GPT-2 only back; masking the last key hides it from BERT's prefix | `transformers.rs` `the_attention_of_bert_looks_both_ways_and_that_of_gpt_only_back` | PASS |
+| LibTorch runs both models in `float64` within 1e-10 | `worker` `the_transformers_of_the_composition_proof_agree_with_the_fixture` | PASS: 8.9e-16 |
+| `W[ids]` on Candle with `ids` of two axes has the shape of `ids` followed by the columns of `W` | the two tests above (they failed before) | PASS |
+| The reference engine on these models | — | NOT RUN: no embedding nor attention there |
+

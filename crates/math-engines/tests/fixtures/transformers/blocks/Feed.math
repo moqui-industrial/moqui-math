@@ -1,0 +1,9 @@
+definition Feed : DeepLearningModel
+  let B, T, D, F be sets
+  let X ∈ ℝ^{B×T×D}
+  let U ∈ ℝ^{D×F}
+  let c ∈ ℝ^F
+  let V ∈ ℝ^{F×D}
+  let d ∈ ℝ^D
+  let mode ∈ ℝ
+  Y ≔ GELU(X U + c; approximate = mode) V + d

@@ -1,0 +1,306 @@
+<entity-facade-xml type="seed">
+  <moqui.math.MathModel mathModelId="tinygpt" mathModelDefId="TinyGpt" solvingMethodEnumId="MmsmDirect" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_1" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="1" tensorId="TinyGpt_ids" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_10" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_a1Wv" purposeEnumId="MmdpModelInputs" sequenceNum="10" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_11" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_a1Wo" purposeEnumId="MmdpModelInputs" sequenceNum="11" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_12" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="12" vectorId="TinyGpt_a1bq" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_13" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="13" vectorId="TinyGpt_a1bk" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_14" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="14" vectorId="TinyGpt_a1bv" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_15" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="15" vectorId="TinyGpt_a1bo" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_16" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="16" vectorId="TinyGpt_m1g" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_17" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="17" vectorId="TinyGpt_m1b" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_18" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_f1U" purposeEnumId="MmdpModelInputs" sequenceNum="18" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_19" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="19" vectorId="TinyGpt_f1c" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_2" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="2" tensorId="TinyGpt_pos" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_20" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_f1V" purposeEnumId="MmdpModelInputs" sequenceNum="20" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_21" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="21" vectorId="TinyGpt_f1d" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_22" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="22" vectorId="TinyGpt_n2g" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_23" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="23" vectorId="TinyGpt_n2b" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_24" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_a2Wq" purposeEnumId="MmdpModelInputs" sequenceNum="24" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_25" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_a2Wk" purposeEnumId="MmdpModelInputs" sequenceNum="25" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_26" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_a2Wv" purposeEnumId="MmdpModelInputs" sequenceNum="26" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_27" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_a2Wo" purposeEnumId="MmdpModelInputs" sequenceNum="27" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_28" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="28" vectorId="TinyGpt_a2bq" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_29" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="29" vectorId="TinyGpt_a2bk" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_3" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_E" purposeEnumId="MmdpModelInputs" sequenceNum="3" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_30" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="30" vectorId="TinyGpt_a2bv" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_31" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="31" vectorId="TinyGpt_a2bo" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_32" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="32" vectorId="TinyGpt_m2g" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_33" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="33" vectorId="TinyGpt_m2b" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_34" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_f2U" purposeEnumId="MmdpModelInputs" sequenceNum="34" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_35" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="35" vectorId="TinyGpt_f2c" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_36" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_f2V" purposeEnumId="MmdpModelInputs" sequenceNum="36" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_37" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="37" vectorId="TinyGpt_f2d" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_38" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="38" vectorId="TinyGpt_lastg" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_39" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="39" vectorId="TinyGpt_lastb" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_4" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_W" purposeEnumId="MmdpModelInputs" sequenceNum="4" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_40" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="40" transformationId="TinyGpt_tokY" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_41" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="41" tensorId="TinyGpt_tokY" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_42" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="42" transformationId="TinyGpt_n1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_43" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="43" tensorId="TinyGpt_n1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_44" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="44" transformationId="TinyGpt_a1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_45" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="45" tensorId="TinyGpt_a1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_46" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="46" transformationId="TinyGpt_r1" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_47" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="47" tensorId="TinyGpt_r1" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_48" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="48" transformationId="TinyGpt_m1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_49" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="49" tensorId="TinyGpt_m1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_5" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_M" purposeEnumId="MmdpModelInputs" sequenceNum="5" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_50" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="50" transformationId="TinyGpt_f1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_51" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="51" tensorId="TinyGpt_f1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_52" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="52" transformationId="TinyGpt_s1" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_53" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="53" tensorId="TinyGpt_s1" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_54" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="54" transformationId="TinyGpt_n2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_55" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="55" tensorId="TinyGpt_n2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_56" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="56" transformationId="TinyGpt_a2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_57" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="57" tensorId="TinyGpt_a2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_58" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="58" transformationId="TinyGpt_r2" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_59" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="59" tensorId="TinyGpt_r2" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_6" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="6" vectorId="TinyGpt_n1g" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_60" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="60" transformationId="TinyGpt_m2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_61" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="61" tensorId="TinyGpt_m2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_62" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="62" transformationId="TinyGpt_f2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_63" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="63" tensorId="TinyGpt_f2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_64" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="64" transformationId="TinyGpt_s2" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_65" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="65" tensorId="TinyGpt_s2" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_66" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="66" transformationId="TinyGpt_lastY" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_67" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="67" tensorId="TinyGpt_lastY" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_68" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyGpt" sequenceNum="68" transformationId="TinyGpt_logits" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_69" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelOutputs" sequenceNum="69" tensorId="TinyGpt_logits" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_7" dataTypeEnumId="MmdtVector" mathModelDefId="TinyGpt" purposeEnumId="MmdpModelInputs" sequenceNum="7" vectorId="TinyGpt_n1b" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_70" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyGpt" parameterId="TinyGpt_B" sequenceNum="70" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_71" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyGpt" parameterId="TinyGpt_T" sequenceNum="71" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_72" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyGpt" parameterId="TinyGpt_D" sequenceNum="72" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_73" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyGpt" parameterId="TinyGpt_H" sequenceNum="73" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_74" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyGpt" parameterId="TinyGpt_F" sequenceNum="74" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_75" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyGpt" parameterId="TinyGpt_N" sequenceNum="75" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_76" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyGpt" parameterId="TinyGpt_P" sequenceNum="76" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_77" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyGpt" parameterId="TinyGpt_S" sequenceNum="77" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_8" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_a1Wq" purposeEnumId="MmdpModelInputs" sequenceNum="8" />
+  <moqui.math.MathModelData mathModelDataId="TinyGpt_DefData_9" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyGpt" matrixId="TinyGpt_a1Wk" purposeEnumId="MmdpModelInputs" sequenceNum="9" />
+  <moqui.math.MathModelDef mathModelDefId="TinyGpt" modelTypeEnumId="MmtDlModel" usageContextEnumId="MmucInference" />
+  <moqui.math.Matrix matrixId="TinyGpt_E" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="13" symbol="E" />
+  <moqui.math.Matrix matrixId="TinyGpt_M" codomainSpaceEnumId="EngNDEuclideanSpace" cols="4" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="4" symbol="M" />
+  <moqui.math.Matrix matrixId="TinyGpt_W" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="W" />
+  <moqui.math.Matrix matrixId="TinyGpt_a1Wk" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a1Wk" />
+  <moqui.math.Matrix matrixId="TinyGpt_a1Wo" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a1Wo" />
+  <moqui.math.Matrix matrixId="TinyGpt_a1Wq" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a1Wq" />
+  <moqui.math.Matrix matrixId="TinyGpt_a1Wv" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a1Wv" />
+  <moqui.math.Matrix matrixId="TinyGpt_a2Wk" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a2Wk" />
+  <moqui.math.Matrix matrixId="TinyGpt_a2Wo" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a2Wo" />
+  <moqui.math.Matrix matrixId="TinyGpt_a2Wq" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a2Wq" />
+  <moqui.math.Matrix matrixId="TinyGpt_a2Wv" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a2Wv" />
+  <moqui.math.Matrix matrixId="TinyGpt_f1U" codomainSpaceEnumId="EngNDEuclideanSpace" cols="16" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="f1U" />
+  <moqui.math.Matrix matrixId="TinyGpt_f1V" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="16" symbol="f1V" />
+  <moqui.math.Matrix matrixId="TinyGpt_f2U" codomainSpaceEnumId="EngNDEuclideanSpace" cols="16" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="f2U" />
+  <moqui.math.Matrix matrixId="TinyGpt_f2V" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="16" symbol="f2V" />
+  <moqui.math.Parameter parameterId="TinyGpt_B" numericValue="1" parameterAlias="B" parameterDefId="TinyGpt_B" />
+  <moqui.math.Parameter parameterId="TinyGpt_D" numericValue="8" parameterAlias="D" parameterDefId="TinyGpt_D" />
+  <moqui.math.Parameter parameterId="TinyGpt_F" numericValue="16" parameterAlias="F" parameterDefId="TinyGpt_F" />
+  <moqui.math.Parameter parameterId="TinyGpt_H" numericValue="2" parameterAlias="H" parameterDefId="TinyGpt_H" />
+  <moqui.math.Parameter parameterId="TinyGpt_N" numericValue="13" parameterAlias="N" parameterDefId="TinyGpt_N" />
+  <moqui.math.Parameter parameterId="TinyGpt_P" numericValue="8" parameterAlias="P" parameterDefId="TinyGpt_P" />
+  <moqui.math.Parameter parameterId="TinyGpt_S" numericValue="2" parameterAlias="S" parameterDefId="TinyGpt_S" />
+  <moqui.math.Parameter parameterId="TinyGpt_T" numericValue="4" parameterAlias="T" parameterDefId="TinyGpt_T" />
+  <moqui.math.Parameter parameterId="TinyGpt_a1Y_Op_10" numericValue="2" parameterDefId="NumHeads" />
+  <moqui.math.Parameter parameterId="TinyGpt_a2Y_Op_10" numericValue="2" parameterDefId="NumHeads" />
+  <moqui.math.Parameter parameterId="TinyGpt_f1Y_Op_0_Op_1" numericValue="1" parameterDefId="GeluApproximate" />
+  <moqui.math.Parameter parameterId="TinyGpt_f2Y_Op_0_Op_1" numericValue="1" parameterDefId="GeluApproximate" />
+  <moqui.math.Parameter parameterId="TinyGpt_lastY_Op_3" numericValue="0.00001" parameterDefId="LayerNormEpsilon" />
+  <moqui.math.Parameter parameterId="TinyGpt_m1Y_Op_3" numericValue="0.00001" parameterDefId="LayerNormEpsilon" />
+  <moqui.math.Parameter parameterId="TinyGpt_m2Y_Op_3" numericValue="0.00001" parameterDefId="LayerNormEpsilon" />
+  <moqui.math.Parameter parameterId="TinyGpt_n1Y_Op_3" numericValue="0.00001" parameterDefId="LayerNormEpsilon" />
+  <moqui.math.Parameter parameterId="TinyGpt_n2Y_Op_3" numericValue="0.00001" parameterDefId="LayerNormEpsilon" />
+  <moqui.math.ParameterDef parameterDefId="TinyGpt_B" parameterCode="B" parameterName="B" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyGpt_D" parameterCode="D" parameterName="D" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyGpt_F" parameterCode="F" parameterName="F" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyGpt_H" parameterCode="H" parameterName="H" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyGpt_N" parameterCode="N" parameterName="N" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyGpt_P" parameterCode="P" parameterName="P" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyGpt_S" parameterCode="S" parameterName="S" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyGpt_T" parameterCode="T" parameterName="T" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.Tensor tensorId="TinyGpt_a1Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="a1Y" />
+  <moqui.math.Tensor tensorId="TinyGpt_a2Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="a2Y" />
+  <moqui.math.Tensor tensorId="TinyGpt_f1Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="f1Y" />
+  <moqui.math.Tensor tensorId="TinyGpt_f2Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="f2Y" />
+  <moqui.math.Tensor tensorId="TinyGpt_ids" dataTypeEnumId="DtInt64" rank="2" shape="[1,4]" symbol="ids" />
+  <moqui.math.Tensor tensorId="TinyGpt_lastY" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="lastY" />
+  <moqui.math.Tensor tensorId="TinyGpt_logits" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,13]" symbol="logits" />
+  <moqui.math.Tensor tensorId="TinyGpt_m1Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="m1Y" />
+  <moqui.math.Tensor tensorId="TinyGpt_m2Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="m2Y" />
+  <moqui.math.Tensor tensorId="TinyGpt_n1Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="n1Y" />
+  <moqui.math.Tensor tensorId="TinyGpt_n2Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="n2Y" />
+  <moqui.math.Tensor tensorId="TinyGpt_pos" dataTypeEnumId="DtInt64" rank="2" shape="[1,4]" symbol="pos" />
+  <moqui.math.Tensor tensorId="TinyGpt_r1" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="r1" />
+  <moqui.math.Tensor tensorId="TinyGpt_r2" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="r2" />
+  <moqui.math.Tensor tensorId="TinyGpt_s1" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="s1" />
+  <moqui.math.Tensor tensorId="TinyGpt_s2" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="s2" />
+  <moqui.math.Tensor tensorId="TinyGpt_tokY" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="tokY" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_a1Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_a1Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_a1Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_a2Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_a2Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_a2Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_f1Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_f1Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_f1Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_f2Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_f2Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_f2Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_ids" axisIndex="0" axisSize="1" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_ids" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_lastY" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_lastY" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_lastY" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_logits" axisIndex="0" axisSize="1" axisStride="52" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_logits" axisIndex="1" axisSize="4" axisStride="13" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_logits" axisIndex="2" axisSize="13" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_m1Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_m1Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_m1Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_m2Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_m2Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_m2Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_n1Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_n1Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_n1Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_n2Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_n2Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_n2Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_pos" axisIndex="0" axisSize="1" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_pos" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_r1" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_r1" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_r1" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_r2" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_r2" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_r2" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_s1" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_s1" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_s1" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_s2" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_s2" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_s2" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_tokY" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_tokY" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyGpt_tokY" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.Transformation transformationId="TinyGpt_a1Y" resultTensorId="TinyGpt_a1Y" symbol="a1Y" transformationTypeEnumId="TtMultiHeadAttention" />
+  <moqui.math.Transformation transformationId="TinyGpt_a2Y" resultTensorId="TinyGpt_a2Y" symbol="a2Y" transformationTypeEnumId="TtMultiHeadAttention" />
+  <moqui.math.Transformation transformationId="TinyGpt_f1Y" resultTensorId="TinyGpt_f1Y" symbol="f1Y" transformationTypeEnumId="TtAffine" />
+  <moqui.math.Transformation transformationId="TinyGpt_f1Y_Op_0" parentTransformationId="TinyGpt_f1Y" transformationTypeEnumId="TtTensorGelu" />
+  <moqui.math.Transformation transformationId="TinyGpt_f1Y_Op_0_Op_0" parentTransformationId="TinyGpt_f1Y_Op_0" transformationTypeEnumId="TtAffine" />
+  <moqui.math.Transformation transformationId="TinyGpt_f2Y" resultTensorId="TinyGpt_f2Y" symbol="f2Y" transformationTypeEnumId="TtAffine" />
+  <moqui.math.Transformation transformationId="TinyGpt_f2Y_Op_0" parentTransformationId="TinyGpt_f2Y" transformationTypeEnumId="TtTensorGelu" />
+  <moqui.math.Transformation transformationId="TinyGpt_f2Y_Op_0_Op_0" parentTransformationId="TinyGpt_f2Y_Op_0" transformationTypeEnumId="TtAffine" />
+  <moqui.math.Transformation transformationId="TinyGpt_lastY" resultTensorId="TinyGpt_lastY" symbol="lastY" transformationTypeEnumId="TtLayerNorm" />
+  <moqui.math.Transformation transformationId="TinyGpt_logits" resultTensorId="TinyGpt_logits" symbol="logits" transformationTypeEnumId="TtMatrixProduct" />
+  <moqui.math.Transformation transformationId="TinyGpt_logits_Op_1" parentTransformationId="TinyGpt_logits" transformationTypeEnumId="TtMatrixTranspose" />
+  <moqui.math.Transformation transformationId="TinyGpt_m1Y" resultTensorId="TinyGpt_m1Y" symbol="m1Y" transformationTypeEnumId="TtLayerNorm" />
+  <moqui.math.Transformation transformationId="TinyGpt_m2Y" resultTensorId="TinyGpt_m2Y" symbol="m2Y" transformationTypeEnumId="TtLayerNorm" />
+  <moqui.math.Transformation transformationId="TinyGpt_n1Y" resultTensorId="TinyGpt_n1Y" symbol="n1Y" transformationTypeEnumId="TtLayerNorm" />
+  <moqui.math.Transformation transformationId="TinyGpt_n2Y" resultTensorId="TinyGpt_n2Y" symbol="n2Y" transformationTypeEnumId="TtLayerNorm" />
+  <moqui.math.Transformation transformationId="TinyGpt_r1" resultTensorId="TinyGpt_r1" symbol="r1" transformationTypeEnumId="TtTensorAdd" />
+  <moqui.math.Transformation transformationId="TinyGpt_r2" resultTensorId="TinyGpt_r2" symbol="r2" transformationTypeEnumId="TtTensorAdd" />
+  <moqui.math.Transformation transformationId="TinyGpt_s1" resultTensorId="TinyGpt_s1" symbol="s1" transformationTypeEnumId="TtTensorAdd" />
+  <moqui.math.Transformation transformationId="TinyGpt_s2" resultTensorId="TinyGpt_s2" symbol="s2" transformationTypeEnumId="TtTensorAdd" />
+  <moqui.math.Transformation transformationId="TinyGpt_tokY" resultTensorId="TinyGpt_tokY" symbol="tokY" transformationTypeEnumId="TtTensorAdd" />
+  <moqui.math.Transformation transformationId="TinyGpt_tokY_Op_0" parentTransformationId="TinyGpt_tokY" transformationTypeEnumId="TtEmbedding" />
+  <moqui.math.Transformation transformationId="TinyGpt_tokY_Op_1" parentTransformationId="TinyGpt_tokY" transformationTypeEnumId="TtEmbedding" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a1Y" operandIndex="0" operandTransformationId="TinyGpt_n1Y" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a1Y" operandIndex="1" operandMatrixId="TinyGpt_a1Wq" operandTypeEnumId="TotQueryKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a1Y" operandIndex="10" operandParameterId="TinyGpt_a1Y_Op_10" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a1Y" operandIndex="2" operandTypeEnumId="TotQueryBias" operandVectorId="TinyGpt_a1bq" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a1Y" operandIndex="3" operandMatrixId="TinyGpt_a1Wk" operandTypeEnumId="TotKeyKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a1Y" operandIndex="4" operandTypeEnumId="TotKeyBias" operandVectorId="TinyGpt_a1bk" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a1Y" operandIndex="5" operandMatrixId="TinyGpt_a1Wv" operandTypeEnumId="TotValueKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a1Y" operandIndex="6" operandTypeEnumId="TotValueBias" operandVectorId="TinyGpt_a1bv" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a1Y" operandIndex="7" operandMatrixId="TinyGpt_a1Wo" operandTypeEnumId="TotOutputKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a1Y" operandIndex="8" operandTypeEnumId="TotOutputBias" operandVectorId="TinyGpt_a1bo" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a1Y" operandIndex="9" operandMatrixId="TinyGpt_M" operandTypeEnumId="TotMaskTensor" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a2Y" operandIndex="0" operandTransformationId="TinyGpt_n2Y" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a2Y" operandIndex="1" operandMatrixId="TinyGpt_a2Wq" operandTypeEnumId="TotQueryKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a2Y" operandIndex="10" operandParameterId="TinyGpt_a2Y_Op_10" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a2Y" operandIndex="2" operandTypeEnumId="TotQueryBias" operandVectorId="TinyGpt_a2bq" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a2Y" operandIndex="3" operandMatrixId="TinyGpt_a2Wk" operandTypeEnumId="TotKeyKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a2Y" operandIndex="4" operandTypeEnumId="TotKeyBias" operandVectorId="TinyGpt_a2bk" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a2Y" operandIndex="5" operandMatrixId="TinyGpt_a2Wv" operandTypeEnumId="TotValueKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a2Y" operandIndex="6" operandTypeEnumId="TotValueBias" operandVectorId="TinyGpt_a2bv" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a2Y" operandIndex="7" operandMatrixId="TinyGpt_a2Wo" operandTypeEnumId="TotOutputKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a2Y" operandIndex="8" operandTypeEnumId="TotOutputBias" operandVectorId="TinyGpt_a2bo" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_a2Y" operandIndex="9" operandMatrixId="TinyGpt_M" operandTypeEnumId="TotMaskTensor" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f1Y_Op_0_Op_0" operandIndex="0" operandTransformationId="TinyGpt_m1Y" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f1Y_Op_0_Op_0" operandIndex="1" operandMatrixId="TinyGpt_f1U" operandTypeEnumId="TotKernelMatrix" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f1Y_Op_0_Op_0" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyGpt_f1c" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f1Y_Op_0" operandIndex="0" operandTransformationId="TinyGpt_f1Y_Op_0_Op_0" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f1Y_Op_0" operandIndex="1" operandParameterId="TinyGpt_f1Y_Op_0_Op_1" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f1Y" operandIndex="0" operandTransformationId="TinyGpt_f1Y_Op_0" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f1Y" operandIndex="1" operandMatrixId="TinyGpt_f1V" operandTypeEnumId="TotKernelMatrix" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f1Y" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyGpt_f1d" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f2Y_Op_0_Op_0" operandIndex="0" operandTransformationId="TinyGpt_m2Y" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f2Y_Op_0_Op_0" operandIndex="1" operandMatrixId="TinyGpt_f2U" operandTypeEnumId="TotKernelMatrix" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f2Y_Op_0_Op_0" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyGpt_f2c" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f2Y_Op_0" operandIndex="0" operandTransformationId="TinyGpt_f2Y_Op_0_Op_0" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f2Y_Op_0" operandIndex="1" operandParameterId="TinyGpt_f2Y_Op_0_Op_1" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f2Y" operandIndex="0" operandTransformationId="TinyGpt_f2Y_Op_0" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f2Y" operandIndex="1" operandMatrixId="TinyGpt_f2V" operandTypeEnumId="TotKernelMatrix" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_f2Y" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyGpt_f2d" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_lastY" operandIndex="0" operandTransformationId="TinyGpt_s2" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_lastY" operandIndex="1" operandTypeEnumId="TotKernelVector" operandVectorId="TinyGpt_lastg" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_lastY" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyGpt_lastb" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_lastY" operandIndex="3" operandParameterId="TinyGpt_lastY_Op_3" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_logits_Op_1" operandIndex="0" operandMatrixId="TinyGpt_E" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_logits" operandIndex="0" operandTransformationId="TinyGpt_lastY" operandTypeEnumId="TotLeft" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_logits" operandIndex="1" operandTransformationId="TinyGpt_logits_Op_1" operandTypeEnumId="TotRight" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_m1Y" operandIndex="0" operandTransformationId="TinyGpt_r1" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_m1Y" operandIndex="1" operandTypeEnumId="TotKernelVector" operandVectorId="TinyGpt_m1g" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_m1Y" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyGpt_m1b" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_m1Y" operandIndex="3" operandParameterId="TinyGpt_m1Y_Op_3" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_m2Y" operandIndex="0" operandTransformationId="TinyGpt_r2" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_m2Y" operandIndex="1" operandTypeEnumId="TotKernelVector" operandVectorId="TinyGpt_m2g" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_m2Y" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyGpt_m2b" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_m2Y" operandIndex="3" operandParameterId="TinyGpt_m2Y_Op_3" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_n1Y" operandIndex="0" operandTransformationId="TinyGpt_tokY" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_n1Y" operandIndex="1" operandTypeEnumId="TotKernelVector" operandVectorId="TinyGpt_n1g" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_n1Y" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyGpt_n1b" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_n1Y" operandIndex="3" operandParameterId="TinyGpt_n1Y_Op_3" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_n2Y" operandIndex="0" operandTransformationId="TinyGpt_s1" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_n2Y" operandIndex="1" operandTypeEnumId="TotKernelVector" operandVectorId="TinyGpt_n2g" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_n2Y" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyGpt_n2b" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_n2Y" operandIndex="3" operandParameterId="TinyGpt_n2Y_Op_3" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_r1" operandIndex="0" operandTransformationId="TinyGpt_tokY" operandTypeEnumId="TotLeft" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_r1" operandIndex="1" operandTransformationId="TinyGpt_a1Y" operandTypeEnumId="TotRight" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_r2" operandIndex="0" operandTransformationId="TinyGpt_s1" operandTypeEnumId="TotLeft" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_r2" operandIndex="1" operandTransformationId="TinyGpt_a2Y" operandTypeEnumId="TotRight" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_s1" operandIndex="0" operandTransformationId="TinyGpt_r1" operandTypeEnumId="TotLeft" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_s1" operandIndex="1" operandTransformationId="TinyGpt_f1Y" operandTypeEnumId="TotRight" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_s2" operandIndex="0" operandTransformationId="TinyGpt_r2" operandTypeEnumId="TotLeft" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_s2" operandIndex="1" operandTransformationId="TinyGpt_f2Y" operandTypeEnumId="TotRight" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_tokY_Op_0" operandIndex="0" operandMatrixId="TinyGpt_E" operandTypeEnumId="TotKernelMatrix" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_tokY_Op_0" operandIndex="1" operandTensorId="TinyGpt_ids" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_tokY_Op_1" operandIndex="0" operandMatrixId="TinyGpt_W" operandTypeEnumId="TotKernelMatrix" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_tokY_Op_1" operandIndex="1" operandTensorId="TinyGpt_pos" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_tokY" operandIndex="0" operandTransformationId="TinyGpt_tokY_Op_0" operandTypeEnumId="TotLeft" />
+  <moqui.math.TransformationOperand transformationId="TinyGpt_tokY" operandIndex="1" operandTransformationId="TinyGpt_tokY_Op_1" operandTypeEnumId="TotRight" />
+  <moqui.math.Vector vectorId="TinyGpt_a1bk" dimension="8" symbol="a1bk" />
+  <moqui.math.Vector vectorId="TinyGpt_a1bo" dimension="8" symbol="a1bo" />
+  <moqui.math.Vector vectorId="TinyGpt_a1bq" dimension="8" symbol="a1bq" />
+  <moqui.math.Vector vectorId="TinyGpt_a1bv" dimension="8" symbol="a1bv" />
+  <moqui.math.Vector vectorId="TinyGpt_a2bk" dimension="8" symbol="a2bk" />
+  <moqui.math.Vector vectorId="TinyGpt_a2bo" dimension="8" symbol="a2bo" />
+  <moqui.math.Vector vectorId="TinyGpt_a2bq" dimension="8" symbol="a2bq" />
+  <moqui.math.Vector vectorId="TinyGpt_a2bv" dimension="8" symbol="a2bv" />
+  <moqui.math.Vector vectorId="TinyGpt_f1c" dimension="16" symbol="f1c" />
+  <moqui.math.Vector vectorId="TinyGpt_f1d" dimension="8" symbol="f1d" />
+  <moqui.math.Vector vectorId="TinyGpt_f2c" dimension="16" symbol="f2c" />
+  <moqui.math.Vector vectorId="TinyGpt_f2d" dimension="8" symbol="f2d" />
+  <moqui.math.Vector vectorId="TinyGpt_lastb" dimension="8" symbol="lastb" />
+  <moqui.math.Vector vectorId="TinyGpt_lastg" dimension="8" symbol="lastg" />
+  <moqui.math.Vector vectorId="TinyGpt_m1b" dimension="8" symbol="m1b" />
+  <moqui.math.Vector vectorId="TinyGpt_m1g" dimension="8" symbol="m1g" />
+  <moqui.math.Vector vectorId="TinyGpt_m2b" dimension="8" symbol="m2b" />
+  <moqui.math.Vector vectorId="TinyGpt_m2g" dimension="8" symbol="m2g" />
+  <moqui.math.Vector vectorId="TinyGpt_n1b" dimension="8" symbol="n1b" />
+  <moqui.math.Vector vectorId="TinyGpt_n1g" dimension="8" symbol="n1g" />
+  <moqui.math.Vector vectorId="TinyGpt_n2b" dimension="8" symbol="n2b" />
+  <moqui.math.Vector vectorId="TinyGpt_n2g" dimension="8" symbol="n2g" />
+</entity-facade-xml>

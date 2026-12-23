@@ -1,0 +1,313 @@
+<entity-facade-xml type="seed">
+  <moqui.math.MathModel mathModelId="tinybert" mathModelDefId="TinyBert" solvingMethodEnumId="MmsmDirect" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_1" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="1" tensorId="TinyBert_ids" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_10" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_a1Wq" purposeEnumId="MmdpModelInputs" sequenceNum="10" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_11" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_a1Wk" purposeEnumId="MmdpModelInputs" sequenceNum="11" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_12" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_a1Wv" purposeEnumId="MmdpModelInputs" sequenceNum="12" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_13" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_a1Wo" purposeEnumId="MmdpModelInputs" sequenceNum="13" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_14" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="14" vectorId="TinyBert_a1bq" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_15" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="15" vectorId="TinyBert_a1bk" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_16" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="16" vectorId="TinyBert_a1bv" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_17" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="17" vectorId="TinyBert_a1bo" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_18" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="18" vectorId="TinyBert_n1g" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_19" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="19" vectorId="TinyBert_n1b" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_2" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="2" tensorId="TinyBert_pos" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_20" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_f1U" purposeEnumId="MmdpModelInputs" sequenceNum="20" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_21" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="21" vectorId="TinyBert_f1c" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_22" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_f1V" purposeEnumId="MmdpModelInputs" sequenceNum="22" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_23" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="23" vectorId="TinyBert_f1d" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_24" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="24" vectorId="TinyBert_m1g" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_25" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="25" vectorId="TinyBert_m1b" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_26" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_a2Wq" purposeEnumId="MmdpModelInputs" sequenceNum="26" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_27" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_a2Wk" purposeEnumId="MmdpModelInputs" sequenceNum="27" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_28" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_a2Wv" purposeEnumId="MmdpModelInputs" sequenceNum="28" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_29" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_a2Wo" purposeEnumId="MmdpModelInputs" sequenceNum="29" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_3" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_E" purposeEnumId="MmdpModelInputs" sequenceNum="3" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_30" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="30" vectorId="TinyBert_a2bq" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_31" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="31" vectorId="TinyBert_a2bk" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_32" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="32" vectorId="TinyBert_a2bv" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_33" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="33" vectorId="TinyBert_a2bo" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_34" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="34" vectorId="TinyBert_n2g" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_35" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="35" vectorId="TinyBert_n2b" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_36" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_f2U" purposeEnumId="MmdpModelInputs" sequenceNum="36" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_37" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="37" vectorId="TinyBert_f2c" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_38" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_f2V" purposeEnumId="MmdpModelInputs" sequenceNum="38" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_39" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="39" vectorId="TinyBert_f2d" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_4" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_W" purposeEnumId="MmdpModelInputs" sequenceNum="4" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_40" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="40" vectorId="TinyBert_m2g" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_41" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="41" vectorId="TinyBert_m2b" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_42" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="42" transformationId="TinyBert_tokY" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_43" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="43" tensorId="TinyBert_tokY" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_44" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="44" transformationId="TinyBert_emb" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_45" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="45" tensorId="TinyBert_emb" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_46" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="46" transformationId="TinyBert_initY" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_47" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="47" tensorId="TinyBert_initY" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_48" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="48" transformationId="TinyBert_a1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_49" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="49" tensorId="TinyBert_a1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_5" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_M" purposeEnumId="MmdpModelInputs" sequenceNum="5" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_50" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="50" transformationId="TinyBert_r1" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_51" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="51" tensorId="TinyBert_r1" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_52" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="52" transformationId="TinyBert_n1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_53" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="53" tensorId="TinyBert_n1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_54" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="54" transformationId="TinyBert_f1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_55" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="55" tensorId="TinyBert_f1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_56" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="56" transformationId="TinyBert_s1" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_57" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="57" tensorId="TinyBert_s1" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_58" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="58" transformationId="TinyBert_m1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_59" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="59" tensorId="TinyBert_m1Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_6" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="6" tensorId="TinyBert_seg" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_60" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="60" transformationId="TinyBert_a2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_61" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="61" tensorId="TinyBert_a2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_62" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="62" transformationId="TinyBert_r2" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_63" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="63" tensorId="TinyBert_r2" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_64" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="64" transformationId="TinyBert_n2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_65" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="65" tensorId="TinyBert_n2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_66" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="66" transformationId="TinyBert_f2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_67" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="67" tensorId="TinyBert_f2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_68" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="68" transformationId="TinyBert_s2" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_69" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="69" tensorId="TinyBert_s2" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_7" dataTypeEnumId="MmdtMatrix" mathModelDefId="TinyBert" matrixId="TinyBert_J" purposeEnumId="MmdpModelInputs" sequenceNum="7" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_70" dataTypeEnumId="MmdtTransformation" mathModelDefId="TinyBert" sequenceNum="70" transformationId="TinyBert_m2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_71" dataTypeEnumId="MmdtTensor" mathModelDefId="TinyBert" purposeEnumId="MmdpModelOutputs" sequenceNum="71" tensorId="TinyBert_m2Y" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_72" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyBert" parameterId="TinyBert_B" sequenceNum="72" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_73" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyBert" parameterId="TinyBert_T" sequenceNum="73" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_74" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyBert" parameterId="TinyBert_D" sequenceNum="74" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_75" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyBert" parameterId="TinyBert_H" sequenceNum="75" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_76" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyBert" parameterId="TinyBert_F" sequenceNum="76" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_77" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyBert" parameterId="TinyBert_N" sequenceNum="77" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_78" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyBert" parameterId="TinyBert_P" sequenceNum="78" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_79" dataTypeEnumId="MmdtParameter" mathModelDefId="TinyBert" parameterId="TinyBert_S" sequenceNum="79" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_8" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="8" vectorId="TinyBert_initg" />
+  <moqui.math.MathModelData mathModelDataId="TinyBert_DefData_9" dataTypeEnumId="MmdtVector" mathModelDefId="TinyBert" purposeEnumId="MmdpModelInputs" sequenceNum="9" vectorId="TinyBert_initb" />
+  <moqui.math.MathModelDef mathModelDefId="TinyBert" modelTypeEnumId="MmtDlModel" usageContextEnumId="MmucInference" />
+  <moqui.math.Matrix matrixId="TinyBert_E" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="13" symbol="E" />
+  <moqui.math.Matrix matrixId="TinyBert_J" codomainSpaceEnumId="Eng2DEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="2" symbol="J" />
+  <moqui.math.Matrix matrixId="TinyBert_M" codomainSpaceEnumId="EngNDEuclideanSpace" cols="4" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="4" symbol="M" />
+  <moqui.math.Matrix matrixId="TinyBert_W" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="W" />
+  <moqui.math.Matrix matrixId="TinyBert_a1Wk" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a1Wk" />
+  <moqui.math.Matrix matrixId="TinyBert_a1Wo" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a1Wo" />
+  <moqui.math.Matrix matrixId="TinyBert_a1Wq" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a1Wq" />
+  <moqui.math.Matrix matrixId="TinyBert_a1Wv" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a1Wv" />
+  <moqui.math.Matrix matrixId="TinyBert_a2Wk" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a2Wk" />
+  <moqui.math.Matrix matrixId="TinyBert_a2Wo" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a2Wo" />
+  <moqui.math.Matrix matrixId="TinyBert_a2Wq" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a2Wq" />
+  <moqui.math.Matrix matrixId="TinyBert_a2Wv" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="a2Wv" />
+  <moqui.math.Matrix matrixId="TinyBert_f1U" codomainSpaceEnumId="EngNDEuclideanSpace" cols="16" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="f1U" />
+  <moqui.math.Matrix matrixId="TinyBert_f1V" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="16" symbol="f1V" />
+  <moqui.math.Matrix matrixId="TinyBert_f2U" codomainSpaceEnumId="EngNDEuclideanSpace" cols="16" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="8" symbol="f2U" />
+  <moqui.math.Matrix matrixId="TinyBert_f2V" codomainSpaceEnumId="EngNDEuclideanSpace" cols="8" domainSpaceEnumId="EngNDEuclideanSpace" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" rows="16" symbol="f2V" />
+  <moqui.math.Parameter parameterId="TinyBert_B" numericValue="1" parameterAlias="B" parameterDefId="TinyBert_B" />
+  <moqui.math.Parameter parameterId="TinyBert_D" numericValue="8" parameterAlias="D" parameterDefId="TinyBert_D" />
+  <moqui.math.Parameter parameterId="TinyBert_F" numericValue="16" parameterAlias="F" parameterDefId="TinyBert_F" />
+  <moqui.math.Parameter parameterId="TinyBert_H" numericValue="2" parameterAlias="H" parameterDefId="TinyBert_H" />
+  <moqui.math.Parameter parameterId="TinyBert_N" numericValue="13" parameterAlias="N" parameterDefId="TinyBert_N" />
+  <moqui.math.Parameter parameterId="TinyBert_P" numericValue="8" parameterAlias="P" parameterDefId="TinyBert_P" />
+  <moqui.math.Parameter parameterId="TinyBert_S" numericValue="2" parameterAlias="S" parameterDefId="TinyBert_S" />
+  <moqui.math.Parameter parameterId="TinyBert_T" numericValue="4" parameterAlias="T" parameterDefId="TinyBert_T" />
+  <moqui.math.Parameter parameterId="TinyBert_a1Y_Op_10" numericValue="2" parameterDefId="NumHeads" />
+  <moqui.math.Parameter parameterId="TinyBert_a2Y_Op_10" numericValue="2" parameterDefId="NumHeads" />
+  <moqui.math.Parameter parameterId="TinyBert_f1Y_Op_0_Op_1" numericValue="0" parameterDefId="GeluApproximate" />
+  <moqui.math.Parameter parameterId="TinyBert_f2Y_Op_0_Op_1" numericValue="0" parameterDefId="GeluApproximate" />
+  <moqui.math.Parameter parameterId="TinyBert_initY_Op_3" numericValue="0.000000000001" parameterDefId="LayerNormEpsilon" />
+  <moqui.math.Parameter parameterId="TinyBert_m1Y_Op_3" numericValue="0.000000000001" parameterDefId="LayerNormEpsilon" />
+  <moqui.math.Parameter parameterId="TinyBert_m2Y_Op_3" numericValue="0.000000000001" parameterDefId="LayerNormEpsilon" />
+  <moqui.math.Parameter parameterId="TinyBert_n1Y_Op_3" numericValue="0.000000000001" parameterDefId="LayerNormEpsilon" />
+  <moqui.math.Parameter parameterId="TinyBert_n2Y_Op_3" numericValue="0.000000000001" parameterDefId="LayerNormEpsilon" />
+  <moqui.math.ParameterDef parameterDefId="TinyBert_B" parameterCode="B" parameterName="B" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyBert_D" parameterCode="D" parameterName="D" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyBert_F" parameterCode="F" parameterName="F" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyBert_H" parameterCode="H" parameterName="H" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyBert_N" parameterCode="N" parameterName="N" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyBert_P" parameterCode="P" parameterName="P" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyBert_S" parameterCode="S" parameterName="S" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.ParameterDef parameterDefId="TinyBert_T" parameterCode="T" parameterName="T" parameterTypeEnumId="PtNumberInteger" purposeEnumId="PpMathModel" />
+  <moqui.math.Tensor tensorId="TinyBert_a1Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="a1Y" />
+  <moqui.math.Tensor tensorId="TinyBert_a2Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="a2Y" />
+  <moqui.math.Tensor tensorId="TinyBert_emb" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="emb" />
+  <moqui.math.Tensor tensorId="TinyBert_f1Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="f1Y" />
+  <moqui.math.Tensor tensorId="TinyBert_f2Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="f2Y" />
+  <moqui.math.Tensor tensorId="TinyBert_ids" dataTypeEnumId="DtInt64" rank="2" shape="[1,4]" symbol="ids" />
+  <moqui.math.Tensor tensorId="TinyBert_initY" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="initY" />
+  <moqui.math.Tensor tensorId="TinyBert_m1Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="m1Y" />
+  <moqui.math.Tensor tensorId="TinyBert_m2Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="m2Y" />
+  <moqui.math.Tensor tensorId="TinyBert_n1Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="n1Y" />
+  <moqui.math.Tensor tensorId="TinyBert_n2Y" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="n2Y" />
+  <moqui.math.Tensor tensorId="TinyBert_pos" dataTypeEnumId="DtInt64" rank="2" shape="[1,4]" symbol="pos" />
+  <moqui.math.Tensor tensorId="TinyBert_r1" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="r1" />
+  <moqui.math.Tensor tensorId="TinyBert_r2" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="r2" />
+  <moqui.math.Tensor tensorId="TinyBert_s1" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="s1" />
+  <moqui.math.Tensor tensorId="TinyBert_s2" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="s2" />
+  <moqui.math.Tensor tensorId="TinyBert_seg" dataTypeEnumId="DtInt64" rank="2" shape="[1,4]" symbol="seg" />
+  <moqui.math.Tensor tensorId="TinyBert_tokY" dataTypeEnumId="DtFloat64" rank="3" shape="[1,4,8]" symbol="tokY" />
+  <moqui.math.TensorAxis tensorId="TinyBert_a1Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_a1Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_a1Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_a2Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_a2Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_a2Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_emb" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_emb" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_emb" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_f1Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_f1Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_f1Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_f2Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_f2Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_f2Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_ids" axisIndex="0" axisSize="1" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_ids" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_initY" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_initY" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_initY" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_m1Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_m1Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_m1Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_m2Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_m2Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_m2Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_n1Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_n1Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_n1Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_n2Y" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_n2Y" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_n2Y" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_pos" axisIndex="0" axisSize="1" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_pos" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_r1" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_r1" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_r1" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_r2" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_r2" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_r2" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_s1" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_s1" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_s1" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_s2" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_s2" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_s2" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_seg" axisIndex="0" axisSize="1" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_seg" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_tokY" axisIndex="0" axisSize="1" axisStride="32" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_tokY" axisIndex="1" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.TensorAxis tensorId="TinyBert_tokY" axisIndex="2" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature" />
+  <moqui.math.Transformation transformationId="TinyBert_a1Y" resultTensorId="TinyBert_a1Y" symbol="a1Y" transformationTypeEnumId="TtMultiHeadAttention" />
+  <moqui.math.Transformation transformationId="TinyBert_a2Y" resultTensorId="TinyBert_a2Y" symbol="a2Y" transformationTypeEnumId="TtMultiHeadAttention" />
+  <moqui.math.Transformation transformationId="TinyBert_emb" resultTensorId="TinyBert_emb" symbol="emb" transformationTypeEnumId="TtTensorAdd" />
+  <moqui.math.Transformation transformationId="TinyBert_emb_Op_1" parentTransformationId="TinyBert_emb" transformationTypeEnumId="TtEmbedding" />
+  <moqui.math.Transformation transformationId="TinyBert_f1Y" resultTensorId="TinyBert_f1Y" symbol="f1Y" transformationTypeEnumId="TtAffine" />
+  <moqui.math.Transformation transformationId="TinyBert_f1Y_Op_0" parentTransformationId="TinyBert_f1Y" transformationTypeEnumId="TtTensorGelu" />
+  <moqui.math.Transformation transformationId="TinyBert_f1Y_Op_0_Op_0" parentTransformationId="TinyBert_f1Y_Op_0" transformationTypeEnumId="TtAffine" />
+  <moqui.math.Transformation transformationId="TinyBert_f2Y" resultTensorId="TinyBert_f2Y" symbol="f2Y" transformationTypeEnumId="TtAffine" />
+  <moqui.math.Transformation transformationId="TinyBert_f2Y_Op_0" parentTransformationId="TinyBert_f2Y" transformationTypeEnumId="TtTensorGelu" />
+  <moqui.math.Transformation transformationId="TinyBert_f2Y_Op_0_Op_0" parentTransformationId="TinyBert_f2Y_Op_0" transformationTypeEnumId="TtAffine" />
+  <moqui.math.Transformation transformationId="TinyBert_initY" resultTensorId="TinyBert_initY" symbol="initY" transformationTypeEnumId="TtLayerNorm" />
+  <moqui.math.Transformation transformationId="TinyBert_m1Y" resultTensorId="TinyBert_m1Y" symbol="m1Y" transformationTypeEnumId="TtLayerNorm" />
+  <moqui.math.Transformation transformationId="TinyBert_m2Y" resultTensorId="TinyBert_m2Y" symbol="m2Y" transformationTypeEnumId="TtLayerNorm" />
+  <moqui.math.Transformation transformationId="TinyBert_n1Y" resultTensorId="TinyBert_n1Y" symbol="n1Y" transformationTypeEnumId="TtLayerNorm" />
+  <moqui.math.Transformation transformationId="TinyBert_n2Y" resultTensorId="TinyBert_n2Y" symbol="n2Y" transformationTypeEnumId="TtLayerNorm" />
+  <moqui.math.Transformation transformationId="TinyBert_r1" resultTensorId="TinyBert_r1" symbol="r1" transformationTypeEnumId="TtTensorAdd" />
+  <moqui.math.Transformation transformationId="TinyBert_r2" resultTensorId="TinyBert_r2" symbol="r2" transformationTypeEnumId="TtTensorAdd" />
+  <moqui.math.Transformation transformationId="TinyBert_s1" resultTensorId="TinyBert_s1" symbol="s1" transformationTypeEnumId="TtTensorAdd" />
+  <moqui.math.Transformation transformationId="TinyBert_s2" resultTensorId="TinyBert_s2" symbol="s2" transformationTypeEnumId="TtTensorAdd" />
+  <moqui.math.Transformation transformationId="TinyBert_tokY" resultTensorId="TinyBert_tokY" symbol="tokY" transformationTypeEnumId="TtTensorAdd" />
+  <moqui.math.Transformation transformationId="TinyBert_tokY_Op_0" parentTransformationId="TinyBert_tokY" transformationTypeEnumId="TtEmbedding" />
+  <moqui.math.Transformation transformationId="TinyBert_tokY_Op_1" parentTransformationId="TinyBert_tokY" transformationTypeEnumId="TtEmbedding" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a1Y" operandIndex="0" operandTransformationId="TinyBert_initY" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a1Y" operandIndex="1" operandMatrixId="TinyBert_a1Wq" operandTypeEnumId="TotQueryKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a1Y" operandIndex="10" operandParameterId="TinyBert_a1Y_Op_10" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a1Y" operandIndex="2" operandTypeEnumId="TotQueryBias" operandVectorId="TinyBert_a1bq" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a1Y" operandIndex="3" operandMatrixId="TinyBert_a1Wk" operandTypeEnumId="TotKeyKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a1Y" operandIndex="4" operandTypeEnumId="TotKeyBias" operandVectorId="TinyBert_a1bk" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a1Y" operandIndex="5" operandMatrixId="TinyBert_a1Wv" operandTypeEnumId="TotValueKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a1Y" operandIndex="6" operandTypeEnumId="TotValueBias" operandVectorId="TinyBert_a1bv" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a1Y" operandIndex="7" operandMatrixId="TinyBert_a1Wo" operandTypeEnumId="TotOutputKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a1Y" operandIndex="8" operandTypeEnumId="TotOutputBias" operandVectorId="TinyBert_a1bo" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a1Y" operandIndex="9" operandMatrixId="TinyBert_M" operandTypeEnumId="TotMaskTensor" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a2Y" operandIndex="0" operandTransformationId="TinyBert_m1Y" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a2Y" operandIndex="1" operandMatrixId="TinyBert_a2Wq" operandTypeEnumId="TotQueryKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a2Y" operandIndex="10" operandParameterId="TinyBert_a2Y_Op_10" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a2Y" operandIndex="2" operandTypeEnumId="TotQueryBias" operandVectorId="TinyBert_a2bq" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a2Y" operandIndex="3" operandMatrixId="TinyBert_a2Wk" operandTypeEnumId="TotKeyKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a2Y" operandIndex="4" operandTypeEnumId="TotKeyBias" operandVectorId="TinyBert_a2bk" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a2Y" operandIndex="5" operandMatrixId="TinyBert_a2Wv" operandTypeEnumId="TotValueKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a2Y" operandIndex="6" operandTypeEnumId="TotValueBias" operandVectorId="TinyBert_a2bv" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a2Y" operandIndex="7" operandMatrixId="TinyBert_a2Wo" operandTypeEnumId="TotOutputKernel" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a2Y" operandIndex="8" operandTypeEnumId="TotOutputBias" operandVectorId="TinyBert_a2bo" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_a2Y" operandIndex="9" operandMatrixId="TinyBert_M" operandTypeEnumId="TotMaskTensor" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_emb_Op_1" operandIndex="0" operandMatrixId="TinyBert_J" operandTypeEnumId="TotKernelMatrix" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_emb_Op_1" operandIndex="1" operandTensorId="TinyBert_seg" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_emb" operandIndex="0" operandTransformationId="TinyBert_tokY" operandTypeEnumId="TotLeft" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_emb" operandIndex="1" operandTransformationId="TinyBert_emb_Op_1" operandTypeEnumId="TotRight" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f1Y_Op_0_Op_0" operandIndex="0" operandTransformationId="TinyBert_n1Y" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f1Y_Op_0_Op_0" operandIndex="1" operandMatrixId="TinyBert_f1U" operandTypeEnumId="TotKernelMatrix" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f1Y_Op_0_Op_0" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyBert_f1c" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f1Y_Op_0" operandIndex="0" operandTransformationId="TinyBert_f1Y_Op_0_Op_0" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f1Y_Op_0" operandIndex="1" operandParameterId="TinyBert_f1Y_Op_0_Op_1" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f1Y" operandIndex="0" operandTransformationId="TinyBert_f1Y_Op_0" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f1Y" operandIndex="1" operandMatrixId="TinyBert_f1V" operandTypeEnumId="TotKernelMatrix" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f1Y" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyBert_f1d" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f2Y_Op_0_Op_0" operandIndex="0" operandTransformationId="TinyBert_n2Y" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f2Y_Op_0_Op_0" operandIndex="1" operandMatrixId="TinyBert_f2U" operandTypeEnumId="TotKernelMatrix" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f2Y_Op_0_Op_0" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyBert_f2c" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f2Y_Op_0" operandIndex="0" operandTransformationId="TinyBert_f2Y_Op_0_Op_0" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f2Y_Op_0" operandIndex="1" operandParameterId="TinyBert_f2Y_Op_0_Op_1" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f2Y" operandIndex="0" operandTransformationId="TinyBert_f2Y_Op_0" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f2Y" operandIndex="1" operandMatrixId="TinyBert_f2V" operandTypeEnumId="TotKernelMatrix" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_f2Y" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyBert_f2d" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_initY" operandIndex="0" operandTransformationId="TinyBert_emb" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_initY" operandIndex="1" operandTypeEnumId="TotKernelVector" operandVectorId="TinyBert_initg" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_initY" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyBert_initb" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_initY" operandIndex="3" operandParameterId="TinyBert_initY_Op_3" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_m1Y" operandIndex="0" operandTransformationId="TinyBert_s1" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_m1Y" operandIndex="1" operandTypeEnumId="TotKernelVector" operandVectorId="TinyBert_m1g" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_m1Y" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyBert_m1b" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_m1Y" operandIndex="3" operandParameterId="TinyBert_m1Y_Op_3" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_m2Y" operandIndex="0" operandTransformationId="TinyBert_s2" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_m2Y" operandIndex="1" operandTypeEnumId="TotKernelVector" operandVectorId="TinyBert_m2g" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_m2Y" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyBert_m2b" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_m2Y" operandIndex="3" operandParameterId="TinyBert_m2Y_Op_3" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_n1Y" operandIndex="0" operandTransformationId="TinyBert_r1" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_n1Y" operandIndex="1" operandTypeEnumId="TotKernelVector" operandVectorId="TinyBert_n1g" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_n1Y" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyBert_n1b" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_n1Y" operandIndex="3" operandParameterId="TinyBert_n1Y_Op_3" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_n2Y" operandIndex="0" operandTransformationId="TinyBert_r2" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_n2Y" operandIndex="1" operandTypeEnumId="TotKernelVector" operandVectorId="TinyBert_n2g" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_n2Y" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="TinyBert_n2b" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_n2Y" operandIndex="3" operandParameterId="TinyBert_n2Y_Op_3" operandTypeEnumId="TotParameter" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_r1" operandIndex="0" operandTransformationId="TinyBert_initY" operandTypeEnumId="TotLeft" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_r1" operandIndex="1" operandTransformationId="TinyBert_a1Y" operandTypeEnumId="TotRight" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_r2" operandIndex="0" operandTransformationId="TinyBert_m1Y" operandTypeEnumId="TotLeft" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_r2" operandIndex="1" operandTransformationId="TinyBert_a2Y" operandTypeEnumId="TotRight" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_s1" operandIndex="0" operandTransformationId="TinyBert_n1Y" operandTypeEnumId="TotLeft" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_s1" operandIndex="1" operandTransformationId="TinyBert_f1Y" operandTypeEnumId="TotRight" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_s2" operandIndex="0" operandTransformationId="TinyBert_n2Y" operandTypeEnumId="TotLeft" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_s2" operandIndex="1" operandTransformationId="TinyBert_f2Y" operandTypeEnumId="TotRight" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_tokY_Op_0" operandIndex="0" operandMatrixId="TinyBert_E" operandTypeEnumId="TotKernelMatrix" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_tokY_Op_0" operandIndex="1" operandTensorId="TinyBert_ids" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_tokY_Op_1" operandIndex="0" operandMatrixId="TinyBert_W" operandTypeEnumId="TotKernelMatrix" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_tokY_Op_1" operandIndex="1" operandTensorId="TinyBert_pos" operandTypeEnumId="TotSingle" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_tokY" operandIndex="0" operandTransformationId="TinyBert_tokY_Op_0" operandTypeEnumId="TotLeft" />
+  <moqui.math.TransformationOperand transformationId="TinyBert_tokY" operandIndex="1" operandTransformationId="TinyBert_tokY_Op_1" operandTypeEnumId="TotRight" />
+  <moqui.math.Vector vectorId="TinyBert_a1bk" dimension="8" symbol="a1bk" />
+  <moqui.math.Vector vectorId="TinyBert_a1bo" dimension="8" symbol="a1bo" />
+  <moqui.math.Vector vectorId="TinyBert_a1bq" dimension="8" symbol="a1bq" />
+  <moqui.math.Vector vectorId="TinyBert_a1bv" dimension="8" symbol="a1bv" />
+  <moqui.math.Vector vectorId="TinyBert_a2bk" dimension="8" symbol="a2bk" />
+  <moqui.math.Vector vectorId="TinyBert_a2bo" dimension="8" symbol="a2bo" />
+  <moqui.math.Vector vectorId="TinyBert_a2bq" dimension="8" symbol="a2bq" />
+  <moqui.math.Vector vectorId="TinyBert_a2bv" dimension="8" symbol="a2bv" />
+  <moqui.math.Vector vectorId="TinyBert_f1c" dimension="16" symbol="f1c" />
+  <moqui.math.Vector vectorId="TinyBert_f1d" dimension="8" symbol="f1d" />
+  <moqui.math.Vector vectorId="TinyBert_f2c" dimension="16" symbol="f2c" />
+  <moqui.math.Vector vectorId="TinyBert_f2d" dimension="8" symbol="f2d" />
+  <moqui.math.Vector vectorId="TinyBert_initb" dimension="8" symbol="initb" />
+  <moqui.math.Vector vectorId="TinyBert_initg" dimension="8" symbol="initg" />
+  <moqui.math.Vector vectorId="TinyBert_m1b" dimension="8" symbol="m1b" />
+  <moqui.math.Vector vectorId="TinyBert_m1g" dimension="8" symbol="m1g" />
+  <moqui.math.Vector vectorId="TinyBert_m2b" dimension="8" symbol="m2b" />
+  <moqui.math.Vector vectorId="TinyBert_m2g" dimension="8" symbol="m2g" />
+  <moqui.math.Vector vectorId="TinyBert_n1b" dimension="8" symbol="n1b" />
+  <moqui.math.Vector vectorId="TinyBert_n1g" dimension="8" symbol="n1g" />
+  <moqui.math.Vector vectorId="TinyBert_n2b" dimension="8" symbol="n2b" />
+  <moqui.math.Vector vectorId="TinyBert_n2g" dimension="8" symbol="n2g" />
+</entity-facade-xml>

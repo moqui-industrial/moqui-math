@@ -2,7 +2,9 @@
 //! of each model of the corpus as `<name>.xml`; this program translates `test/math/<name>.math` with the translator
 //! and compares the two in canonical form (`MathIr::canonical_json`), record by record.
 //!
-//!     cargo run --example compare_translations -- <directory of Codex's XML files>
+//!     cargo run --example compare_translations -- <directory of Codex's XML files> [<directory of the .math files>]
+//!
+//! The `.math` files are those of `test/math` unless a second directory is given.
 //!
 //! For each file it prints `same`, or the records only one side has and the fields that differ. Exit 1 when one
 //! file differs.
@@ -25,6 +27,7 @@ fn main() {
         .expect("usage: compare_translations <directory of Codex's XML files>");
     let component = Path::new(env!("CARGO_MANIFEST_DIR"));
     let vocab = SeedVocabulary::load_from_component_dir(component).expect("seed vocabulary");
+    let sources = std::env::args().nth(2).map(std::path::PathBuf::from).unwrap_or_else(|| component.join("test/math"));
     let mut files: Vec<_> = std::fs::read_dir(&dir)
         .expect("directory")
         .filter_map(|e| e.ok().map(|e| e.path()))
@@ -34,9 +37,9 @@ fn main() {
     let mut differing = 0;
     for path in files {
         let name = path.file_stem().unwrap().to_string_lossy().into_owned();
-        let source = component.join("test/math").join(format!("{name}.math"));
+        let source = sources.join(format!("{name}.math"));
         let Ok(src) = std::fs::read_to_string(&source) else {
-            println!("{name}: no test/math/{name}.math");
+            println!("{name}: no {name}.math in {}", sources.display());
             differing += 1;
             continue;
         };
