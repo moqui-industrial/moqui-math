@@ -102,7 +102,7 @@
                 error that says so, never a silent synchronous run. In production a service job calls this service
                 (Decisions.md F6).</description></parameter>
             <parameter name="resourceDescriptor" type="Map"><description>Optional compute resource descriptor
-                resolved by moqui-device (backend, deviceId, ordinal, dtype, reservationToken, reservationVersion).</description></parameter>
+                resolved by moqui-device (backend, deviceId, ordinal, dtype).</description></parameter>
         </in-parameters>
         <out-parameters>
             <parameter name="results" type="Map"><description>Each output by symbol: its values, or for a result
@@ -141,6 +141,48 @@
             <parameter name="status"><description>The solver status of the last model.</description></parameter>
             <parameter name="diagnostics" type="List"><description>Empty.</description></parameter>
         </out-parameters>
+    </service>
+
+    <service verb="store" noun="MathModelDefComposition">
+        <description>Writes a link of a definition to another (Language.md 11.9) after its rules: both there, a pattern
+            only as the target of MdctImplements, no cycle of components, one component for each role (E035).</description>
+        <in-parameters>
+            <parameter name="mathModelDefCompositionId"/>
+            <parameter name="mathModelDefId" required="true"/>
+            <parameter name="toMathModelDefId" required="true"/>
+            <parameter name="compositionTypeEnumId" required="true"/>
+            <parameter name="occurrenceName"/>
+            <parameter name="sequenceNum" type="Integer"/>
+            <parameter name="fromDate" type="Timestamp"/>
+            <parameter name="thruDate" type="Timestamp"/>
+            <parameter name="description"/>
+        </in-parameters>
+        <out-parameters><parameter name="mathModelDefCompositionId"/></out-parameters>
+        <actions><script><![CDATA[
+            const composition = ec.resource.script('component://moqui-math/service/moqui/math/Composition.js')
+            mathModelDefCompositionId = composition.store(context)
+        ]]></script></actions>
+    </service>
+
+    <service verb="get" noun="MathModelDefComposition">
+        <description>The bill of a definition (mathModelDefId): its components at every depth, with roles and paths, and
+            the patterns it implements; or where a definition is used (toMathModelDefId) (Language.md 11.9).</description>
+        <in-parameters>
+            <parameter name="mathModelDefId"/>
+            <parameter name="toMathModelDefId"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="components" type="List"/>
+            <parameter name="patterns" type="List"/>
+            <parameter name="usedBy" type="List"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            const composition = ec.resource.script('component://moqui-math/service/moqui/math/Composition.js')
+            const out = composition.get(context)
+            components = out.components
+            patterns = out.patterns
+            usedBy = out.usedBy
+        ]]></script></actions>
     </service>
 
     <service verb="run" noun="Transformation" type="rust" location="moqui_math::transformation::run_transformation" transaction="ignore">

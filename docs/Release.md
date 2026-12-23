@@ -27,6 +27,13 @@ The diff is `git diff 7187983..` on the branch `mr-moqui`.
 
 **Schema.** One new entity, `MathModelConnection`; one new field, `MathModelRun.parentRunId`. No field was removed.
 
+**Schema after the release.** No field was removed; a database takes these by loading the seed:
+
+- `MathModelDef.modelName` is `text-medium`, so a title holds up to 255 characters.
+- `MathModelRun.solverStatusEnumId`, the status the solver ended with, from the enumeration `MathSolverStatus`.
+- `MathModelDefComposition`, a definition made of definitions ([Language.md](Language.md), 11.9), with the type
+  `MathModelDefCompositionType` and the model type `MmtDesignPattern` for the definitions of the catalog of patterns.
+
 ## Upgrade
 
 Follow [DefinitionOwnership.md](DefinitionOwnership.md), *Upgrading an existing database*: back up, run

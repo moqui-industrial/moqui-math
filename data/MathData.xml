@@ -1904,4 +1904,15 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="OdeSampleCount" parameterTypeEnumId="PtNumberInteger" groupEnumId="PgEngineDefaults" classEnumId="PcEngineDiffsol"
         purposeEnumId="PpSolverControl" parameterCode="sampleCount" parameterName="ODE Sample Count" defaultTextValue="101" minValue="0"
         description="Points, start and end included, at which the solution of an ODE is returned."/>
+
+    <!-- The catalog of design patterns (Language.md 11.9): templates that definitions follow with MdctImplements -->
+    <moqui.math.MathModelDef mathModelDefId="PatternGreyBox" modelTypeEnumId="MmtDesignPattern" modelName="Grey box" description="A model of the physics and a residual learned from data, F(x) = M(x) + R̂(x): the physics gives the form, the data what it misses"/>
+    <moqui.math.MathModelDef mathModelDefId="PatternEncoderDecoder" modelTypeEnumId="MmtDesignPattern" modelName="Encoder–decoder" description="An encoder maps the input to a smaller representation and a decoder maps it back, or to another output"/>
+    <moqui.math.MathModelDef mathModelDefId="PatternResidualBlock" modelTypeEnumId="MmtDesignPattern" modelName="Residual block" description="A block whose output is its input plus a correction, y = x + f(x), repeated over layers"/>
+    <moqui.math.MathModelDef mathModelDefId="PatternEnsemble" modelTypeEnumId="MmtDesignPattern" modelName="Ensemble" description="Several models of the same problem whose outputs are combined: averaged, voted or weighted"/>
+    <moqui.math.MathModelDef mathModelDefId="PatternStateEstimator" modelTypeEnumId="MmtDesignPattern" modelName="State estimator" description="A model of the system and a correction from the measurements that estimates its state, as a Kalman filter or an observer"/>
+    <moqui.math.MathModelDef mathModelDefId="PatternModelPredictiveControl" modelTypeEnumId="MmtDesignPattern" modelName="Model predictive control" description="A model of the system and an optimization over a horizon of its inputs, repeated at each step with the new state"/>
+    <moqui.math.MathModelDef mathModelDefId="PatternSurrogate" modelTypeEnumId="MmtDesignPattern" modelName="Surrogate" description="A cheap model learned from the runs of an expensive one, used in its place within a known error"/>
+    <moqui.math.MathModelDef mathModelDefId="PatternPipeline" modelTypeEnumId="MmtDesignPattern" modelName="Pipeline" description="Models one after the other, each reading the outputs of those before it"/>
+    <moqui.math.MathModelDef mathModelDefId="PatternIdentification" modelTypeEnumId="MmtDesignPattern" modelName="Identification" description="A model whose parameters are fitted to measured data, then used to predict"/>
 </entity-facade-xml>

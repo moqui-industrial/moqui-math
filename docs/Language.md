@@ -2110,6 +2110,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E032` | A training (8.14) whose loss is not finite, or does not depend on an unknown | `E032 the loss is not finite at step 12 of epoch 3: a smaller EngineLearningRate may help` |
 | `E033` | A weak form (8.15) that is not linear in its test functions, nor in its unknowns in time, has a term without a test function or an unknown without one; a mesh with a flat cell or a point that is not there; a part of the boundary with no side; a point outside the mesh | `E033 no side of the mesh is in the part Γ of the boundary: its condition holds on none` |
 | `E034` | Newton's method of a weak form that is not linear (8.15) did not reach `FemNewtonTolerance` within `FemNewtonSteps` steps, or met a value that is not finite | `E034 Newton's method did not converge in 50 steps: the last correction is 3.2e-2 of the field` |
+| `E035` | A `MathModelDefComposition` (11.9) that breaks a rule: a definition that is not there or is the same one, a pattern used as a component or a component used as a pattern, a cycle of components, two components of one definition with the same role at the same time | `E035 cycle of definitions: Siamese → Encoder → Siamese` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed
@@ -2494,3 +2495,53 @@ The run is not changed. The new run writes in its `parameters` which run each su
 A model is measured on rows that did not train it: draw the split (8.4, training and held-out rows), give it as the
 `weights` of the training and its complement to the model that measures. `test/fixtures/learning/learning.math` does
 this for a regression, a classifier and principal components.
+
+### 11.9 Definitions made of definitions (`MathModelDefComposition`)
+
+A `MathModelDefComposition` says that a definition is made of, or stands for, another definition, as a `ProductAssoc`
+says it of two products. It is the bill of a definition: which definitions it uses, how many times, in which role.
+
+| Field | Meaning |
+| --- | --- |
+| `mathModelDefCompositionId` (the key) | the record; a seed gives it a fixed id |
+| `mathModelDefId`, `toMathModelDefId` | the definition that is made of, or stands for, the other one |
+| `compositionTypeEnumId` | what the link says (below), of the type `MathModelDefCompositionType` |
+| `occurrenceName` | the role of the component in the definition (`encoder`, `head`): one record for each time a component is used, so that the same definition can be used twice, as the two encoders of a siamese network |
+| `sequenceNum` | the order of the components, as the definition reads them |
+| `fromDate`, `thruDate` | when the link holds |
+| `description` | why |
+
+The types:
+
+| `compositionTypeEnumId` | The definition … the other one |
+| --- | --- |
+| `MdctComponent` | uses it as a part, once for each record with its `occurrenceName` |
+| `MdctImplements` | is one of the forms of a design pattern (below) |
+| `MdctVariant` | is a variant of it: the same problem, another formulation |
+| `MdctAlternative` | can stand in its place: the same inputs and outputs |
+| `MdctReplacement` | replaces it: a new version, with another name since a released definition is not changed (11.3) |
+
+**Design patterns.** A design pattern is a definition of the type `MmtDesignPattern` (`MathModelType`): a template with
+a name and a description (and, when its user wants, components that are not patterns), which no model instances and no
+engine runs. The seed has a catalog of
+them (grey box, encoder–decoder, residual block, ensemble, state estimator, model predictive control, surrogate,
+pipeline, identification); a definition says which one it follows with `MdctImplements`, and a user adds patterns as
+records.
+
+The rules, checked by `store#MathModelDefComposition`, which writes a link, and `get#MathModelDefComposition`, which
+reads them (both `E035` when a rule fails, and nothing is written):
+
+1. Both definitions exist, and they are not the same one.
+2. A component is not a pattern, and a pattern is only the target of `MdctImplements`; the source of `MdctImplements`
+   is not itself a pattern.
+3. A definition does not contain itself through any number of components: a cycle is `E035`, with the path.
+4. Two components of one definition do not have the same `occurrenceName` at the same time.
+
+`get#MathModelDefComposition` with `mathModelDefId` gives the bill: each component with its depth, its role, the path of
+roles from the top (`siamese/encoder₁`) and its type, through any number of levels, and the patterns the definition
+follows. With `toMathModelDefId` it gives where the definition is used: every definition that contains it, at any
+depth, and every definition that implements it. A link is read only while it holds (`fromDate`, `thruDate`).
+
+A composition says what a definition is made of; it does not run. The models of a composite are instances of its
+components, joined by `MathModelConnection` (11.7): each occurrence is a `MathModel` of its component definition. The
+text has no form for a composition. `replace` of a definition leaves its compositions, as it leaves its connections.

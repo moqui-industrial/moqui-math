@@ -600,7 +600,7 @@ hand.
 | F2. Executable coverage manifest (`94 / 94` distinct `MmsmCandle` ops, `115 / 115` IR-representable symbols `verified_cpu`, `27` `blocked_no_dsl_op`, `7` `excluded_inference_only`), 1-to-1 check against dispatcher `match` arms, negative tampered-manifest test | `candle.rs` `candle_executes_every_declared_operation_against_oracle`, `providers_doc.rs` | `ReferenceProvider` (`<= 1e-9`) or analytical oracle | PASS. Physical CUDA/Metal/Vulkan `0 / 115` (`BLOCKED`: CPU-only host) |
 | F3. Catalog-driven training classification (`optionValue="training"`) with no hardcoded engine IDs, shared `Engine*` / `LibTorch*` aliases, conflict `M029` / `E022` | `candle.rs` `f3_training_classification_and_setting_aliases_without_hardcoded_ids`, `math-lang` unit tests | Brand-new `MmsmCustomGradTraining` in catalog only | PASS |
 | F4–F6. `CandleProvider` & `CandleTraining` parity with PyTorch oracle (`regression`, `classifier`, `cosine`, `exponential`, `plateau`, `clamped`), `net_candle` 50 epochs / 150 steps, single SGD step, minimal causal decoder (0-based embedding, 1-based positional target `E019` on `0`) | `candle.rs` `candle_training_matches_pytorch_oracle_across_optimizers_and_schedules_f5_f6`, `candle_net_fixture_single_sgd_step_and_causal_decoder_f6` | `test/fixtures/training/training.json` (`< 1e-10` loss, `< 1e-13` lr) | PASS |
-| F7–F8. Protected `resourceDescriptor` contract (`resource-assignment-service`), post-commit `SECA` synchronization, parent `Device` `for_update(true)` row lock before `DeviceReservation`, active-lease check on `DrtWrite`, `ack_without_update` fault simulation | `moqui-math/src/services.rs`, `moqui-device/src/compute.rs`, `Compute.js`, `ComputeDemo.secas.xml` | Code contract and simulated driver state | PASS |
+| F7–F8. Protected `resourceDescriptor` contract (`resource-assignment-service`), post-commit `SECA` synchronization, the device held through `Device.statusId` (`DbsStandstill` → `DbsRun` → back, `DbsErrorStop` after a failed restore until `reconcile#ComputeDevice`) under its `for_update(true)` row lock, `DbsRun` check on `DrtWrite`, `ack_without_update` fault simulation | `moqui-math/src/services.rs`, `moqui-device/src/compute.rs`, `Compute.js`, `ComputeDemo.secas.xml` | Code contract and simulated driver state | PASS |
 | F9. Physical GPU execution (CUDA / Metal / Vulkan) | `CandleBackend::to_device()` | Unavailable GPU refused with `E013` | BLOCKED (CPU-only host) |
 
 ## A second outside review checked again (23 December 2026)
@@ -619,3 +619,22 @@ expected values are by hand.
 | The training settings of an engine are told by the seed: an engine trains when one of its methods has the option value `training`, not by a list of engine ids in the compiler | `candle.rs` `f3_training_classification_and_setting_aliases_without_hardcoded_ids` | PASS |
 | Every message of Candle and of its training has its Italian row (103 were missing) | the check of `mr-l10n` | PASS |
 | The suite runs whole: the Candle fixture `test/fixtures/candle/net.math` defined `Net`, the name of the definition of MathTraining, whose four trainings were then refused (`replace not possible`); it is now `CandleNet` | `MathTraining.spec.js`, `MathCandle.spec.js` in one run | PASS |
+
+## Definitions made of definitions, and a device held by its status (23 December 2026)
+
+A definition is made of other definitions through `MathModelDefComposition`, as a product of its parts through
+`ProductAssoc` ([Language.md](Language.md), 11.9); the catalog of patterns is a set of definitions of type
+`MmtDesignPattern`. In moqui-device the reservation of a device and the audit of a preparation were two entities that
+told again what `Device` holds: they are gone, and a preparation holds the device by its status. The expected values are
+by hand.
+
+| Requirement | Test | Status |
+|---|---|---|
+| The bill of a composed definition lists its parts in order, each occurrence apart (two encoders of one definition), with its path and depth, and goes down through the parts of the parts; a definition that implements a pattern names it | `MathComposition.spec.js` *bill* | PASS |
+| Where-used lists the definitions that hold a part, at every level | `MathComposition.spec.js` *where used* | PASS |
+| A composition is refused with E035 when it makes a cycle (the cycle named), holds the definition itself, takes a pattern as a part, implements a definition that is not a pattern, repeats a role in one definition, or names a definition that does not exist | `MathComposition.spec.js` *refused* | PASS |
+| A composition counts only between `fromDate` and `thruDate` | `MathComposition.spec.js` *dates* | PASS |
+| The seed holds the catalog of patterns, each with its title and description, translated | `MathComposition.spec.js` *catalog*; the check of `mr-l10n` | PASS |
+| A preparation holds a device by its status: `DbsStandstill` → `DbsRun` with the rule set of the preparation → back to its status and rule set, after a success and after a failure | `ComputePrep.spec.js` (moqui-device), first, third, sixth and seventh features | PASS |
+| Of two concurrent claims of one device, one takes it and the other finds it busy (`DEVICE_BUSY`), under the lock of the `Device` row | `ComputePrep.spec.js` *Only one of two concurrent transactions claims a device* | PASS |
+| A device whose restore failed stays in `DbsErrorStop`: a claim is refused (`DEVICE_RESTORE_FAILED`), no synchronization reaches it, and only `reconcile#ComputeDevice` with a note puts it back at standstill; a device at standstill is not reconciled | `ComputePrep.spec.js` *A device whose restore failed stays in error stop* | PASS |

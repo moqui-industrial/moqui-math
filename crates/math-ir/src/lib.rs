@@ -143,7 +143,7 @@ impl MathIr {
 
 /// Fields the database fills at the write (`default="ec.user.…"` in entity/MathEntities.xml), by entity; `*` for
 /// the stamps the entity facade writes on every entity.
-pub const DB_FILLED: [(&str, &str); 23] = [
+pub const DB_FILLED: [(&str, &str); 24] = [
     ("*", "lastUpdatedStamp"),
     ("*", "createdStamp"),
     ("moqui.math.ParameterDef", "userId"),
@@ -161,6 +161,7 @@ pub const DB_FILLED: [(&str, &str); 23] = [
     ("moqui.math.MathModelRun", "userId"),
     ("moqui.math.MathModelEvent", "eventTimestamp"),
     ("moqui.math.MathModelData", "fromDate"),
+    ("moqui.math.MathModelDefComposition", "fromDate"),
     ("moqui.math.GraphContent", "contentDate"),
     ("moqui.math.GraphContent", "userId"),
     ("moqui.math.MeshContent", "contentDate"),

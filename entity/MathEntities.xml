@@ -1926,6 +1926,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- Math Model Type -->
             <moqui.basic.EnumerationType description="Math Model Type" enumTypeId="MathModelType"/>
             <moqui.basic.Enumeration enumId="MmtModelDriven" enumTypeId="MathModelType" description="Model-Driven / Physics-Based / Constructed Model"/>
+            <moqui.basic.Enumeration enumId="MmtDesignPattern" enumTypeId="MathModelType" description="Design Pattern: a template that definitions follow, which no model instances (Language.md 11.9)"/>
             <moqui.basic.Enumeration enumId="MmtOptimization" parentEnumId="MmtModelDriven" enumTypeId="MathModelType" description="Optimization Problem"/>
             <moqui.basic.Enumeration enumId="MmtSymbolic" parentEnumId="MmtModelDriven" enumTypeId="MathModelType" description="Symbolic / Analytic Model"/>
             <moqui.basic.Enumeration enumId="MmtElementaryFunc" parentEnumId="MmtModelDriven" enumTypeId="MathModelType" description="Elementary Equation"/>
@@ -2188,6 +2189,39 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration description="Symbolic Derivation" enumId="MmCnpSymDer" enumCode="SymbolicDerivation" enumTypeId="MathModelDefContentPurpose"/>
         </seed-data>
     </entity>
+    <entity entity-name="MathModelDefComposition" package="moqui.math" use="configuration" cache="never">
+        <description>A definition made of, or standing for, another definition, as a ProductAssoc of two products: the
+            bill of a definition, and the design pattern it follows (Language.md 11.9). It does not run: the models of a
+            composite are instances of its components, joined by MathModelConnection.</description>
+        <field name="mathModelDefCompositionId" type="id" is-pk="true"/>
+        <field name="mathModelDefId" type="id" not-null="true"><description>The definition made of, or standing for,
+            the other one.</description></field>
+        <field name="toMathModelDefId" type="id" not-null="true"/>
+        <field name="compositionTypeEnumId" type="id" not-null="true"/>
+        <field name="occurrenceName" type="text-short"><description>The role of a component in the definition, one
+            record for each time it is used (encoder₁, encoder₂).</description></field>
+        <field name="sequenceNum" type="number-integer"/>
+        <field name="fromDate" type="date-time" not-null="true" default="ec.user.nowTimestamp"/>
+        <field name="thruDate" type="date-time"/>
+        <field name="description" type="text-medium"/>
+        <relationship type="one" related="moqui.math.MathModelDef" short-alias="definition"/>
+        <relationship type="one" title="To" related="moqui.math.MathModelDef" short-alias="toDefinition">
+            <key-map field-name="toMathModelDefId" related="mathModelDefId"/></relationship>
+        <relationship type="one" title="MathModelDefCompositionType" related="moqui.basic.Enumeration" short-alias="type">
+            <key-map field-name="compositionTypeEnumId"/></relationship>
+        <index name="MMDC_REVERSE">
+            <index-field name="toMathModelDefId"/><index-field name="compositionTypeEnumId"/>
+        </index>
+        <seed-data>
+            <moqui.basic.EnumerationType description="Math Model Definition Composition Type" enumTypeId="MathModelDefCompositionType"/>
+            <moqui.basic.Enumeration enumId="MdctComponent" enumTypeId="MathModelDefCompositionType" sequenceNum="1" description="Component: used as a part, once for each occurrence"/>
+            <moqui.basic.Enumeration enumId="MdctImplements" enumTypeId="MathModelDefCompositionType" sequenceNum="2" description="Implements: one of the forms of a design pattern"/>
+            <moqui.basic.Enumeration enumId="MdctVariant" enumTypeId="MathModelDefCompositionType" sequenceNum="3" description="Variant: the same problem, another formulation"/>
+            <moqui.basic.Enumeration enumId="MdctAlternative" enumTypeId="MathModelDefCompositionType" sequenceNum="4" description="Alternative: can stand in its place, with the same inputs and outputs"/>
+            <moqui.basic.Enumeration enumId="MdctReplacement" enumTypeId="MathModelDefCompositionType" sequenceNum="5" description="Replacement: a new version, under another name"/>
+        </seed-data>
+    </entity>
+
     <entity entity-name="MathModel" package="moqui.math" use="configuration" cache="true">
         <description>Defines an instance of a computational model, including supporting graph structure and mesh for domain discretization.</description>
         <field name="mathModelId" type="id" is-pk="true"/>
