@@ -465,6 +465,84 @@ model d ≔ D
     assert!(through.tensors["gf"].data.iter().any(|v| v.abs() > 1e-3), "a derivative that is not zero");
 }
 
+/// `gated_delta_net` against the rule evaluated apart (a plain Python script of it): two value heads reading one key
+/// head, with and without a starting state, ε, scale and the sigmoid gate, the state after the last token, and the
+/// derivative through q against central differences of the same script.
+#[test]
+fn gated_delta_rule_by_hand() {
+    let src = "definition D : LinearAlgebra, Analysis
+  let q ∈ ℝ^{3×1×2},  k ∈ ℝ^{3×1×2},  v ∈ ℝ^{3×2×2},  b ∈ ℝ^{3×2},  a ∈ ℝ^{3×2},  d ∈ ℝ^2,  A ∈ ℝ^2,  z ∈ ℝ^{3×2×2},  w ∈ ℝ^2,  S₀ ∈ ℝ^{2×2×2}
+  o1 ≔ gated_delta_net(q; key = k, value = v, beta = b, alpha = a, dt_bias = d, decay = A, gate = z, weight = w)
+  s1 ≔ gated_delta_net(q; key = k, value = v, beta = b, alpha = a, dt_bias = d, decay = A, gate = z, weight = w, output = \"state\")
+  o2 ≔ gated_delta_net(q; key = k, value = v, beta = b, alpha = a, dt_bias = d, decay = A, gate = z, weight = w, state = S₀, eps = 0.001, scale = 0.5, gate_activation = \"sigmoid\")
+  s2 ≔ gated_delta_net(q; key = k, value = v, beta = b, alpha = a, dt_bias = d, decay = A, gate = z, weight = w, state = S₀, eps = 0.001, scale = 0.5, gate_activation = \"sigmoid\", output = \"state\")
+  f(q) ≔ sum(gated_delta_net(q; key = k, value = v, beta = b, alpha = a, dt_bias = d, decay = A, gate = z, weight = w))
+  g ≔ gradient(f, q)
+model d ≔ D
+";
+    let out = run_on(
+        "MmsmReference",
+        src,
+        &[
+            ("q", t(&[3, 1, 2], &[0.5, -0.2, 0.1, 0.9, -0.7, 0.3])),
+            ("k", t(&[3, 1, 2], &[0.3, 0.4, -0.6, 0.2, 0.8, -0.1])),
+            ("v", t(&[3, 2, 2], &[1.0, -0.5, 0.2, 0.3, 0.4, 0.6, -0.9, 0.1, -0.3, 0.7, 0.5, -0.2])),
+            ("b", t(&[3, 2], &[0.2, -0.4, 1.0, 0.3, -0.5, 0.8])),
+            ("a", t(&[3, 2], &[0.1, -0.3, 0.4, 0.2, -0.2, 0.6])),
+            ("d", t(&[2], &[0.05, -0.1])),
+            ("A", t(&[2], &[-0.5, -1.2])),
+            ("z", t(&[3, 2, 2], &[0.3, -0.6, 1.1, 0.2, -0.4, 0.9, 0.5, -0.7, 0.8, 0.1, -0.2, 0.4])),
+            ("w", t(&[2], &[1.2, 0.8])),
+            ("S₀", t(&[2, 2, 2], &[0.1, -0.2, 0.3, 0.05, -0.1, 0.2, 0.0, 0.4])),
+        ],
+    )
+    .unwrap();
+    close(
+        "outputs",
+        &out.tensors["o1"],
+        &[3, 2, 2],
+        &[
+            0.26156224884872853, 0.10756275948301584, 0.7757934957414212, 0.10337206224673834, -0.2684811897458433,
+            -0.12259416346965768, -0.42947200159075505, -0.15286603129396342, 0.9147060880458657, -0.012799338666628888,
+            0.1434755160312189, 0.09314865123008897,
+        ],
+    );
+    close(
+        "state",
+        &out.tensors["s1"],
+        &[2, 2, 2],
+        &[
+            -0.16665069563459622, 0.04012323671231688, 0.294770400901125, -0.057246093652518974, 0.3890158763882533,
+            -0.13866466598753174, -0.07107749729601635, 0.03480789170559187,
+        ],
+    );
+    close(
+        "outputs from a state, sigmoid gate",
+        &out.tensors["o2"],
+        &[3, 2, 2],
+        &[
+            0.4044702252700421, -0.3335702989075653, -0.3409116763457128, 0.17057480853718368, 0.6635373278778764,
+            -0.08654940830212023, -0.50135174333287, 0.26140853965299876, 1.1007073591889125, -0.09516809139296463,
+            -0.698469638423676, 0.23347802260700642,
+        ],
+    );
+    close(
+        "state from a state",
+        &out.tensors["s2"],
+        &[2, 2, 2],
+        &[
+            -0.15697619982999786, 0.03253170654656273, 0.3431880033040563, -0.04502243539864526, 0.38803937364324526,
+            -0.13505564147523433, -0.07103150241462869, 0.053011953804639106,
+        ],
+    );
+    let differences = [0.006496251092613647, 0.016240584432836158, -0.6857669724302795, 0.07619632991229253, 0.006342504077494482, 0.014799176439872497];
+    let g = &out.tensors["g"];
+    assert_eq!(g.shape, [3, 1, 2]);
+    for (k, (got, want)) in g.data.iter().zip(differences).enumerate() {
+        assert!((got - want).abs() <= 1e-8, "derivative [{k}]: {got} ≠ {want}");
+    }
+}
+
 #[test]
 fn what_they_refuse() {
     let text = |body: &str| refused_in_text(&format!("definition D : LinearAlgebra, Analysis\n{body}\nmodel d ≔ D\n"));
@@ -493,6 +571,14 @@ fn what_they_refuse() {
     assert_eq!(text(&format!("{rnn}  y ≔ gru(x; weight = V, recurrent = R, cell = c)")), ["M007"]);
     assert_eq!(text(&format!("{rnn}  y ≔ gumbel_softmax(x; seed = 1, temperature = 0)")), ["M007"]);
     assert_eq!(text(&format!("{rnn}  y ≔ gumbel_softmax(x)")), ["M024"]);
+    let gdn = "  let q ∈ ℝ^{3×2×2},  k ∈ ℝ^{3×2×2},  v ∈ ℝ^{3×3×2},  u ∈ ℝ^{3×4×2},  b ∈ ℝ^{3×4},  a ∈ ℝ^{3×4},  d ∈ ℝ^4,  A ∈ ℝ^4,  z ∈ ℝ^{3×4×2},  w ∈ ℝ^2,  r ∈ ℝ^3\n";
+    let roles = "beta = b, alpha = a, dt_bias = d, decay = A, gate = z, weight = w";
+    assert_eq!(text(&format!("{gdn}  o ≔ gated_delta_net(q; key = k, value = u, {roles})")), Vec::<String>::new());
+    assert_eq!(text(&format!("{gdn}  o ≔ gated_delta_net(q; key = k, value = v, {roles})")), ["M007"]);
+    assert_eq!(text(&format!("{gdn}  o ≔ gated_delta_net(q; key = k, value = u, beta = b, alpha = a, dt_bias = d, decay = A, gate = z, weight = r)")), ["M007"]);
+    assert_eq!(text(&format!("{gdn}  o ≔ gated_delta_net(q; key = k, value = u, beta = b, alpha = a, dt_bias = d, decay = A, gate = z)")), ["M024"]);
+    assert_eq!(text(&format!("{gdn}  o ≔ gated_delta_net(q; key = k, value = u, {roles}, eps = 0)")), ["M007"]);
+    assert_eq!(text(&format!("{gdn}  o ≔ gated_delta_net(q; key = k, value = u, {roles}, output = \"cell\")")), ["M007"]);
     let run = |body: &str, given: &[(&str, TensorData)]| {
         let src = format!("definition D : LinearAlgebra, Analysis\n{body}\nmodel d ≔ D\n");
         let e = run_on("MmsmReference", &src, given).unwrap_err();

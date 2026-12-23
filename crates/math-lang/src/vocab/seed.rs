@@ -259,6 +259,7 @@ impl SeedVocabulary {
             ("lstm", "TtLstm"),
             ("gru", "TtGru"),
             ("gumbel_softmax", "TtGumbelSoftmax"),
+            ("gated_delta_net", "TtGatedDeltaNet"),
             ("max_pool1d", "TtMaxPool1d"),
             ("max_pool2d", "TtMaxPool2d"),
             ("max_pool3d", "TtMaxPool3d"),

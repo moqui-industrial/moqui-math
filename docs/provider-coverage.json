@@ -4239,13 +4239,13 @@
     {
       "symbol": "candle_nn::gated_delta_net::gated_delta_net",
       "category": "fork_op",
-      "semantics": "Fused Gated DeltaNet recurrence (inference only)",
-      "math_signature": "N/A (inference-only)",
-      "enum": "N/A",
-      "roles_params": "q, k, v, g, beta, state",
-      "ir_support": "excluded_inference",
-      "adapter": "excluded_inference",
-      "shapes": "4D",
+      "semantics": "Gated delta rule recurrence; the fused kernel serves F32 inference runs",
+      "math_signature": "gated_delta_net(q; key, value, beta, alpha, dt_bias, decay, gate, weight, state, eps, scale, gate_activation, output); the fused kernel in F32 inference runs, the same rule from Candle operations otherwise",
+      "enum": "TtGatedDeltaNet",
+      "roles_params": "q, key, value, beta, alpha, dt_bias, decay, gate, weight, state",
+      "ir_support": "direct",
+      "adapter": "direct",
+      "shapes": "T x H x D",
       "dtypes": "f32,f16,bf16",
       "devices": [
         "cpu",
@@ -4253,13 +4253,13 @@
         "metal",
         "vulkan"
       ],
-      "autograd": "inference_only",
-      "status": "excluded_inference_only",
+      "autograd": "yes",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "Inference-only recurrent kernel without autograd",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "excluded_inference_only",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -4358,8 +4358,8 @@
       "reason": "Model-construction helpers; moqui-math builds parameters from IR and MathModelData"
     }
   ],
-  "verified_cpu_count": 142,
-  "planned_count": 7,
+  "verified_cpu_count": 143,
+  "planned_count": 6,
   "summary": {
     "inventoried_total": {
       "numerator": 149,
@@ -4367,19 +4367,19 @@
       "percent": 100.0
     },
     "ir_representable_implemented": {
-      "numerator": 142,
-      "denominator": 142,
+      "numerator": 143,
+      "denominator": 143,
       "percent": 100.0
     },
     "ir_representable_verified_cpu": {
-      "numerator": 142,
-      "denominator": 142,
+      "numerator": 143,
+      "denominator": 143,
       "percent": 100.0
     },
     "all_inventoried_verified_cpu": {
-      "numerator": 142,
+      "numerator": 143,
       "denominator": 149,
-      "percent": 95.3
+      "percent": 96.0
     },
     "blocked_no_dsl_op": {
       "numerator": 0,
@@ -4387,30 +4387,30 @@
       "percent": 0.0
     },
     "excluded_inference_only": {
-      "numerator": 7,
+      "numerator": 6,
       "denominator": 149,
-      "percent": 4.7
+      "percent": 4.0
     },
     "distinct_provider_operations_verified_cpu": {
-      "numerator": 182,
-      "denominator": 182,
+      "numerator": 183,
+      "denominator": 183,
       "percent": 100.0
     },
     "verified_cuda": {
       "numerator": 0,
-      "denominator": 142,
+      "denominator": 143,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "verified_metal": {
       "numerator": 0,
-      "denominator": 142,
+      "denominator": 143,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "verified_vulkan": {
       "numerator": 0,
-      "denominator": 142,
+      "denominator": 143,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },

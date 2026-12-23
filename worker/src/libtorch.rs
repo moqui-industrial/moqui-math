@@ -35,6 +35,7 @@ pub const OPERATIONS: &[&str] = &[
     "TtGumbelSoftmax",
     "TtLstm",
     "TtGru",
+    "TtGatedDeltaNet",
     "TtMatrixProduct",
     "TtVectorDot",
     "TtTensorElement",
@@ -890,6 +891,103 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                         .map_err(lt)?;
                 }
                 Ok(out)
+            }
+            // 2-bis e: the gated delta rule token by token, with LibTorch's operations (Language.md 8.4)
+            "TtGatedDeltaNet" => {
+                let roles = [
+                    "TotSingle",
+                    "TotKeyTensor",
+                    "TotValueTensor",
+                    "TotDeltaBeta",
+                    "TotDeltaAlpha",
+                    "TotDeltaTimeBias",
+                    "TotDecayRate",
+                    "TotGate",
+                    "TotKernel",
+                    "TotInitialState",
+                ];
+                let mut given: Vec<Option<Tensor>> = Vec::new();
+                for r in roles {
+                    let found = ops.iter().find(|o| if r == "TotKernel" { o.role.starts_with(r) } else { o.role == r }).cloned();
+                    given.push(match found {
+                        Some(o) => Some(self.operand(&o)?),
+                        None if r == "TotInitialState" => None,
+                        None => return Err(MathError::at(msg(format!("{op}: the operand {r} is missing")), id)),
+                    });
+                }
+                let s0 = given.pop().flatten();
+                let all: Vec<Tensor> = given.into_iter().flatten().collect();
+                let [q, k, v, b, a, d, decay, z, w]: [Tensor; 9] = all.try_into().map_err(|_| MathError::at(msg(format!("{op}: an operand is missing")), id))?;
+                let silu = !ops.iter().any(|o| matches!(&o.operand, Operand::Enum(e) if e == "GdgSigmoid"));
+                let state_out = ops.iter().any(|o| matches!(&o.operand, Operand::Enum(e) if e == "RoState"));
+                let qs = shape(&q);
+                let (t, hk, width) = match qs.as_slice() {
+                    [t, h, d] => (*t, *h, *d),
+                    _ => (0, 0, 0),
+                };
+                let hv = shape(&v).get(1).copied().unwrap_or(0);
+                let fits = width > 0
+                    && hk > 0
+                    && hv % hk == 0
+                    && shape(&k) == qs
+                    && shape(&v) == [t, hv, width]
+                    && shape(&z) == [t, hv, width]
+                    && shape(&b) == [t, hv]
+                    && shape(&a) == [t, hv]
+                    && shape(&d) == [hv]
+                    && shape(&decay) == [hv]
+                    && shape(&w) == [width]
+                    && s0.as_ref().is_none_or(|s| shape(s) == [hv, width, width]);
+                if !fits {
+                    let shapes: Vec<String> = [&q, &k, &v, &b, &a, &d, &decay, &z, &w].iter().map(|x| format!("{:?}", shape(x))).collect();
+                    return Err(MathError::coded(
+                        "E014",
+                        text!(
+                            "`${operation}`: operands of shapes ${shapes} are not q, k ∈ ℝ^{T×H_k×D}, v, z ∈ ℝ^{T×H_v×D}, b, a ∈ ℝ^{T×H_v}, d, A ∈ ℝ^{H_v}, w ∈ ℝ^D and S₀ ∈ ℝ^{H_v×D×D}, H_v a multiple of H_k",
+                            operation = op.as_str(),
+                            shapes = shapes.join(", ")
+                        ),
+                        id,
+                    ));
+                }
+                let eps = self.setting(&ops, id, &op, "GatedDeltaEps")?;
+                let scale = self.param(&ops, "GatedDeltaScale")?.unwrap_or(1.0 / (width as f64).sqrt());
+                if eps <= 0.0 || scale <= 0.0 {
+                    return Err(MathError::coded("E014", text!("`${operation}`: `eps` and `scale` are greater than 0", operation = op.as_str()), id));
+                }
+                let kind = self.kind;
+                (|| -> Result<Tensor, TchError> {
+                    let heads = Tensor::f_from_slice(&(0..hv).map(|h| (h % hk) as i64).collect::<Vec<_>>())?.f_to_device(q.device())?;
+                    let unit = |x: &Tensor| -> Result<Tensor, TchError> {
+                        x.f_div(&x.f_square()?.f_sum_dim_intlist(1, true, kind)?.f_add_scalar(eps)?.f_sqrt()?)
+                    };
+                    let mut st = match &s0 {
+                        Some(s) => s.shallow_clone(),
+                        None => Tensor::f_zeros([hv as i64, width as i64, width as i64], (kind, q.device()))?,
+                    };
+                    let mut outs = Vec::with_capacity(t);
+                    for ti in 0..t as i64 {
+                        let qh = unit(&q.f_select(0, ti)?.f_index_select(0, &heads)?)?;
+                        let kk = unit(&k.f_select(0, ti)?.f_index_select(0, &heads)?)?;
+                        let beta = b.f_select(0, ti)?.f_sigmoid()?;
+                        // exp(softplus(a + d) · A), softplus as (x + |x|)/2 + ln(1 + e^{−|x|})
+                        let x = a.f_select(0, ti)?.f_add(&d)?;
+                        let m = x.f_abs()?;
+                        let softplus = x.f_add(&m)?.f_mul_scalar(0.5)?.f_add(&m.f_neg()?.f_exp()?.f_log1p()?)?;
+                        let gamma = softplus.f_mul(&decay)?.f_exp()?;
+                        st = st.f_mul(&gamma.f_reshape([hv as i64, 1, 1])?)?;
+                        let ks = st.f_mul(&kk.f_unsqueeze(2)?)?.f_sum_dim_intlist(1, false, kind)?;
+                        let delta = v.f_select(0, ti)?.f_sub(&ks)?.f_mul(&beta.f_unsqueeze(1)?)?;
+                        st = st.f_add(&kk.f_unsqueeze(2)?.f_mul(&delta.f_unsqueeze(1)?)?)?;
+                        let o = st.f_mul(&qh.f_unsqueeze(2)?)?.f_sum_dim_intlist(1, false, kind)?.f_mul_scalar(scale)?;
+                        let rms = o.f_square()?.f_mean_dim(1, true, kind)?.f_add_scalar(eps)?.f_sqrt()?;
+                        let zt = z.f_select(0, ti)?;
+                        let gate = if silu { zt.f_mul(&zt.f_sigmoid()?)? } else { zt.f_sigmoid()? };
+                        outs.push(o.f_div(&rms)?.f_mul(&w.f_unsqueeze(0)?)?.f_mul(&gate)?);
+                    }
+                    if state_out { Ok(st) } else { Tensor::f_stack(&outs, 0) }
+                })()
+                .map_err(lt)
             }
             // 2-bis e: the states of every step, one lstm_cell or gru_cell of LibTorch at a time (Language.md 8.4)
             "TtLstm" | "TtGru" => {
@@ -3063,6 +3161,7 @@ model transposed ≔ Transposed solved by Direct
 
   let x ∈ ℝ^{4×3},  z ∈ ℝ^{2×4×3},  W ∈ ℝ^{8×3},  U ∈ ℝ^{8×2},  b ∈ ℝ^{8},  b_U ∈ ℝ^{8},  h₀ ∈ ℝ^{2},  s ∈ ℝ^{2×2}
   let V ∈ ℝ^{6×3},  R ∈ ℝ^{6×2},  a ∈ ℝ^{6},  l ∈ ℝ^{2×5}
+  let q ∈ ℝ^{3×1×2},  k ∈ ℝ^{3×1×2},  u ∈ ℝ^{3×2×2},  c ∈ ℝ^{3×2},  f ∈ ℝ^{3×2},  e ∈ ℝ^{2},  A ∈ ℝ^{2},  n ∈ ℝ^{3×2×2},  m ∈ ℝ^{2},  P ∈ ℝ^{2×2×2}
 
   y₁ ≔ lstm(x; W, U, b, b_U)
   y₂ ≔ lstm(z; W, U, b, b_U, hidden = s, cell = h₀, output = \"cell\")
@@ -3070,6 +3169,8 @@ model transposed ≔ Transposed solved by Direct
   y₄ ≔ gru(z; weight = V, recurrent = R, hidden = s)
   g₁ ≔ gumbel_softmax(l; seed = 5, temperature = 0.3)
   g₂ ≔ gumbel_softmax(l; seed = 5, stream = 1, dim = 1, hard = 1)
+  o₁ ≔ gated_delta_net(q; key = k, value = u, beta = c, alpha = f, dt_bias = e, decay = A, gate = n, weight = m, state = P, output = \"state\")
+  o₂ ≔ gated_delta_net(q; key = k, value = u, beta = c, alpha = f, dt_bias = e, decay = A, gate = n, weight = m, scale = 0.3, gate_activation = \"sigmoid\")
 
 model recurrent ≔ Recurrent solved by Direct
 ";
@@ -3287,6 +3388,16 @@ model recurrent ≔ Recurrent solved by Direct
                 ("R", values(&[6, 2], 99, false)),
                 ("a", values(&[6], 100, false)),
                 ("l", values(&[2, 5], 101, false)),
+                ("q", values(&[3, 1, 2], 102, false)),
+                ("k", values(&[3, 1, 2], 103, false)),
+                ("u", values(&[3, 2, 2], 104, false)),
+                ("c", values(&[3, 2], 105, false)),
+                ("f", values(&[3, 2], 106, false)),
+                ("e", values(&[2], 107, false)),
+                ("A", fixed(vec![2], &[-0.5, -1.5])),
+                ("n", values(&[3, 2, 2], 108, false)),
+                ("m", values(&[2], 109, false)),
+                ("P", values(&[2, 2, 2], 110, false)),
             ]),
         ));
         seen.extend(parity(

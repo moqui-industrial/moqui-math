@@ -43,6 +43,14 @@ const RECURRENT_BIAS: Slot = &["TotRecurrentBias"];
 const INITIAL_HIDDEN: Slot = &["TotInitialHidden"];
 const INITIAL_CELL: Slot = &["TotInitialCell"];
 const SEED: Slot = &["TotSeed"];
+const KEY: Slot = &["TotKeyTensor"];
+const VALUE_TENSOR: Slot = &["TotValueTensor"];
+const DELTA_BETA: Slot = &["TotDeltaBeta"];
+const DELTA_ALPHA: Slot = &["TotDeltaAlpha"];
+const DELTA_TIME_BIAS: Slot = &["TotDeltaTimeBias"];
+const DECAY_RATE: Slot = &["TotDecayRate"];
+const GATE: Slot = &["TotGate"];
+const INITIAL_STATE: Slot = &["TotInitialState"];
 
 /// The relations: a constraint is one of them (`TtAnd` of two for a chain `a ≤ x ≤ b`; `TtPsdGreaterEqual` for
 /// `A ⪰ B`, which no engine takes yet).
@@ -112,6 +120,10 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtLstm" => (&[SINGLE, KERNEL, RECURRENT_KERNEL], &[BIAS, RECURRENT_BIAS, INITIAL_HIDDEN, INITIAL_CELL, ENUM_VALUE]),
         "TtGru" => (&[SINGLE, KERNEL, RECURRENT_KERNEL], &[BIAS, RECURRENT_BIAS, INITIAL_HIDDEN, ENUM_VALUE]),
         "TtGumbelSoftmax" => (&[SINGLE, SEED], &[STREAM, PARAMETER]),
+        "TtGatedDeltaNet" => (
+            &[SINGLE, KEY, VALUE_TENSOR, DELTA_BETA, DELTA_ALPHA, DELTA_TIME_BIAS, DECAY_RATE, GATE, KERNEL],
+            &[INITIAL_STATE, ENUM_VALUE, PARAMETER],
+        ),
         "TtBatchNorm" => (&[SINGLE], &[KERNEL, BIAS, RUNNING_MEAN, RUNNING_VAR, PARAMETER]),
         "TtGroupNorm" | "TtInstanceNorm" => (&[SINGLE], &[KERNEL, BIAS, PARAMETER]),
         "TtUpsample" => (&[SINGLE], &[ENUM_VALUE, PARAMETER]),
@@ -423,7 +435,7 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
                 || *slot == DISTRIBUTION_PARAMETER
                 || *slot == FREQUENCY
                 || matches!(ty, "TtDerivative" | "TtFunctionValue" | "TtFieldValue") && *slot != SINGLE
-                || *slot == ENUM_VALUE && matches!(ty, "TtGridSample" | "TtFirDesign");
+                || *slot == ENUM_VALUE && matches!(ty, "TtGridSample" | "TtFirDesign" | "TtGatedDeltaNet");
             if seen.contains(slot) && *slot != PARAMETER && !many {
                 return Err(at(text!("role ${role} repeated", role = o.role)));
             }

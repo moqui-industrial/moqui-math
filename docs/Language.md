@@ -1087,6 +1087,23 @@ attributes, and comments, do not count).
     in `gru` is `M007`; a missing W or U is `M024`.
   - The values move with their derivative, through x, the weights and the states before the first step.
   - The reference executor, argmin, diffsol, LibTorch and Candle run them; the others refuse them (`E013`).
+  - **Gated delta rule.** `gated_delta_net(q; key = k, value = v, beta = b, alpha = a, dt_bias = d, decay = A,
+    gate = z, weight = w, state = S₀, eps = ε, scale = s, gate_activation = "silu", output = "hidden")`, record
+    `TtGatedDeltaNet` (`TotSingle` q, `TotKeyTensor` k, `TotValueTensor` v, `TotDeltaBeta` b, `TotDeltaAlpha` a,
+    `TotDeltaTimeBias` d, `TotDecayRate` A, `TotGate` z, `TotKernel` w, `TotInitialState` S₀ optional;
+    `GatedDeltaEps` 1e-6, `GatedDeltaScale`; `TotEnumValue` of `GatedDeltaGate` and of `RecurrentOutput`), is the
+    linear attention of Gated DeltaNet (Qwen3-Next) over T tokens. With `q, k ∈ ℝ^{T×H_k×D}`,
+    `v, z ∈ ℝ^{T×H_v×D}`, `b, a ∈ ℝ^{T×H_v}`, `d, A ∈ ℝ^{H_v}`, `w ∈ ℝ^D` and `S₀ ∈ ℝ^{H_v×D×D}` (zeros when left
+    out), value head h reads key head h mod H_k and keeps a state S ∈ ℝ^{D×D}, which for each token in order
+    becomes, with q̂ = q / √(Σ q² + ε) and k̂ the same of k, β = σ(b) and the decay γ = exp(softplus(a + d) · A),
+    S ← γ S, then S ← S + k̂ (β (v − Sᵀ k̂))ᵀ; the token's output is o = s · Sᵀ q̂, then
+    o / √(mean(o²) + ε) ⊙ w ⊙ g(z), with g the SiLU (`gate_activation = "silu"`, the default) or σ (`"sigmoid"`).
+    The result is the outputs, `T × H_v × D`, or with `output = "state"` the state after the last token,
+    `H_v × D × D`. s is 1/√D when left out.
+  - An H_v that is not a multiple of H_k, an operand of another shape, ε or s not greater than 0, or
+    `output = "cell"` is `M007`; a missing role but the state is `M024`. The values move with their derivative
+    through every operand. The reference executor, argmin, diffsol, LibTorch and Candle run it; Candle uses its fused
+    kernel in a run without derivative in 32 bits, and the operations above otherwise.
 - **Normalization, interpolation and sampling** (phase 3, 2-bis e). Functions of `x ∈ ℝ^{N×C×…}`, a batch axis,
   a channel axis and the spatial ones, as in torch. The operand `x` is the first, `TotSingle`; the others are given by
   role after `;` (`γ`, `β` by homonymy as for `LN`, or `weight =`, `bias =`), the settings by name, and a choice
@@ -2221,6 +2238,7 @@ operation not in the table is checked by its engine only.
 | `TtLstm` | `TotSingle`, `TotKernel`, `TotRecurrentKernel` | `TotBias`, `TotRecurrentBias`, `TotInitialHidden`, `TotInitialCell`, `TotEnumValue` |
 | `TtGru` | `TotSingle`, `TotKernel`, `TotRecurrentKernel` | `TotBias`, `TotRecurrentBias`, `TotInitialHidden`, `TotEnumValue` |
 | `TtGumbelSoftmax` | `TotSingle`, `TotSeed` | `TotStream`, `TotParameter` |
+| `TtGatedDeltaNet` | `TotSingle`, `TotKeyTensor`, `TotValueTensor`, `TotDeltaBeta`, `TotDeltaAlpha`, `TotDeltaTimeBias`, `TotDecayRate`, `TotGate`, `TotKernel` | `TotInitialState`, `TotEnumValue`, `TotParameter` |
 | `TtBatchNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotRunningMean`, `TotRunningVar`, `TotParameter` |
 | `TtGroupNorm`, `TtInstanceNorm` | `TotSingle` | `TotKernel…`, `TotBias…`, `TotParameter` |
 | `TtUpsample` | `TotSingle` | `TotEnumValue`, `TotParameter` |

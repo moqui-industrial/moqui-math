@@ -6,13 +6,13 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 ## Summary Metrics
 
 - **Inventoried public mathematical symbols**: `149 / 149 (100.0%)`
-- **IR-representable primitives implemented in `CandleProvider` / `CandleTraining`**: `142 / 142 (100.0%)`
-- **IR-representable primitives verified by executable CPU tests (`verified_cpu`)**: `142 / 142 (100.0%)` (`142 / 149` = `95.3%` of total inventory)
-- **Distinct `MmsmCandle` `TransformationType` operations executed and verified on CPU**: `182 / 182 (100.0%)`
+- **IR-representable primitives implemented in `CandleProvider` / `CandleTraining`**: `143 / 143 (100.0%)`
+- **IR-representable primitives verified by executable CPU tests (`verified_cpu`)**: `143 / 143 (100.0%)` (`143 / 149` = `96.0%` of total inventory)
+- **Distinct `MmsmCandle` `TransformationType` operations executed and verified on CPU**: `183 / 183 (100.0%)`
 - **Blocked on missing DSL / seed `TransformationType` (`blocked_no_dsl_op`)**: `0 / 149 (0.0%)` (the operators of the language still to add)
-- **Fork inference-only kernels without autograd (`excluded_inference_only`)**: `7 / 149 (4.7%)`
-- **Physical GPU verification (`cuda`, `metal`, `vulkan`)**: `0 / 142 (0.0%)` (`blocked_no_hardware` on CPU-only verification host; device selection and explicit `E013` refusal without CPU fallback are verified)
-- **LibTorch parity**: `178 / 178` of `MmsmLibTorch`'s operations are also in `MmsmCandle` (`182` operations in `MmsmCandle`, adding `TtMinimize`, `TtMaximize`, `TtMatrixIdentity`, `TtMatrixLowerTriang`), each against the reference executor in `candle_executes_every_declared_operation_against_oracle`; those Candle has no kernel for are built from its operations, copied by a map of places, or computed in a *host step* (Providers.md, `MmsmCandle`), whose derivatives `candle_host` checks against differences. Deterministic PyTorch training trajectory parity (`< 1e-10`) on `test/fixtures/training`.
+- **Fork inference-only kernels without autograd (`excluded_inference_only`)**: `6 / 149 (4.0%)`
+- **Physical GPU verification (`cuda`, `metal`, `vulkan`)**: `0 / 143 (0.0%)` (`blocked_no_hardware` on CPU-only verification host; device selection and explicit `E013` refusal without CPU fallback are verified)
+- **LibTorch parity**: `179 / 179` of `MmsmLibTorch`'s operations are also in `MmsmCandle` (`183` operations in `MmsmCandle`, adding `TtMinimize`, `TtMaximize`, `TtMatrixIdentity`, `TtMatrixLowerTriang`), each against the reference executor in `candle_executes_every_declared_operation_against_oracle`; those Candle has no kernel for are built from its operations, copied by a map of places, or computed in a *host step* (Providers.md, `MmsmCandle`), whose derivatives `candle_host` checks against differences. Deterministic PyTorch training trajectory parity (`< 1e-10`) on `test/fixtures/training`.
 
 ## Relevant Mathematical Primitives
 
@@ -164,7 +164,7 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 | `candle_nn::fused::silu_mul` | `0.11.1` | fork_op | `silu(a) ⊙ b` | `TtTensorSilu+TtTensorMul` | composition | inference_only | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::fused::qk_norm_rope` | `0.11.1` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `none` | `excluded_inference_only` |
 | `candle_nn::fused::topk_softmax` | `0.11.1` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `none` | `excluded_inference_only` |
-| `candle_nn::gated_delta_net::gated_delta_net` | `0.11.1` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `none` | `excluded_inference_only` |
+| `candle_nn::gated_delta_net::gated_delta_net` | `0.11.1` | fork_op | `gated_delta_net(q; key, value, beta, alpha, dt_bias, decay, gate, weight, state, eps, scale, gate_activation, output); the fused kernel in F32 inference runs, the same rule from Candle operations otherwise` | `TtGatedDeltaNet` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::hyper_connection::hc_mix` | `0.11.1` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `none` | `excluded_inference_only` |
 | `candle_nn::moe::moe_gemm` | `0.11.1` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `none` | `excluded_inference_only` |
 

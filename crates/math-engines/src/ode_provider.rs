@@ -182,6 +182,7 @@ impl MathProvider for DiffsolProvider {
             "TtConvTranspose3d",
             "TtLstm",
             "TtGru",
+            "TtGatedDeltaNet",
             "TtMaxPool1d",
             "TtMaxPool2d",
             "TtMaxPool3d",

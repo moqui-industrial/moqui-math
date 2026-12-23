@@ -344,6 +344,8 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtLstm" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="GRU parameters" enumId="PcGru" parentEnumId="PcRecurrent"
         enumTypeId="ParameterClass" relatedEnumId="TtGru" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Gated delta rule parameters" enumId="PcGatedDeltaNet" parentEnumId="PcRecurrent"
+        enumTypeId="ParameterClass" relatedEnumId="TtGatedDeltaNet" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="1D Convolution parameters" enumId="PcConv1d" parentEnumId="PcConvolution"
         enumTypeId="ParameterClass" relatedEnumId="TtConv1d" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="2D Convolution parameters" enumId="PcConv2d" parentEnumId="PcConvolution"
@@ -855,6 +857,12 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.math.ParameterDef parameterDefId="GumbelHard" parameterTypeEnumId="PtNumberInteger" classEnumId="PcGumbelSoftmax"
         purposeEnumId="PpMlHyperparameter" parameterCode="hard" parameterName="Gumbel hard" defaultValue="0" minValue="0" maxValue="1"
         description="1: the value is one-hot at the largest element, the derivative the one of the soft value. torch.nn.functional.gumbel_softmax(hard=False)."/>
+    <moqui.math.ParameterDef parameterDefId="GatedDeltaEps" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcGatedDeltaNet"
+        purposeEnumId="PpMlHyperparameter" parameterCode="eps" parameterName="Gated delta epsilon" defaultValue="0.000001"
+        description="The ε of the L2 norms of the queries and keys and of the output's RMS norm, greater than 0. candle_nn::gated_delta_net (GatedDeltaNetConfig.eps)."/>
+    <moqui.math.ParameterDef parameterDefId="GatedDeltaScale" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcGatedDeltaNet"
+        purposeEnumId="PpMlHyperparameter" parameterCode="scale" parameterName="Gated delta scale"
+        description="The factor of the outputs Sᵀ q̂, greater than 0; 1/√D when left out. candle_nn::gated_delta_net (GatedDeltaNetConfig.scale)."/>
     <moqui.math.ParameterDef parameterDefId="PoolKernelSize" parameterTypeEnumId="PtNumberInteger" classEnumId="PcPooling"
         purposeEnumId="PpMlHyperparameter" parameterCode="kernel_size" parameterName="Pooling Kernel Size" minValue="1"
         description="The window, one per spatial axis or one for all; required."/>
@@ -1340,6 +1348,12 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Recurrent bias: added with the recurrent weights" enumId="TotRecurrentBias" enumCode="recurrent_bias" optionValue="b_U" parentEnumId="TotBias" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Hidden state before the first step of a recurrent layer" enumId="TotInitialHidden" enumCode="hidden" optionValue="h" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Cell state before the first step of an LSTM" enumId="TotInitialCell" enumCode="cell" optionValue="c" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="State before the first token of a recurrence: one matrix per head" enumId="TotInitialState" enumCode="state" optionValue="S" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Logits of the write strength β of the delta rule, one per token and value head" enumId="TotDeltaBeta" enumCode="beta" optionValue="beta" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Logits of the decay of the delta rule, one per token and value head" enumId="TotDeltaAlpha" enumCode="alpha" optionValue="alpha" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Bias of the time step of the decay, one per value head" enumId="TotDeltaTimeBias" enumCode="dt_bias" optionValue="dt_bias" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Rate of the decay, one per value head: the decay is exp(softplus(a + d) · A)" enumId="TotDecayRate" enumCode="decay" optionValue="A" enumTypeId="TransformationOperandType"/>
+    <moqui.basic.Enumeration description="Output gate: the outputs are multiplied by its activation" enumId="TotGate" enumCode="gate" optionValue="z" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Frequency where a filter ends, two for a band" enumId="TotFrequency" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Samples of a signal in a unit of time" enumId="TotRate" enumCode="rate" optionValue="rate" enumTypeId="TransformationOperandType"/>
     <moqui.basic.Enumeration description="Group of each value of a sample, from 1 to the number of the groups" enumId="TotGroups" enumCode="groups" optionValue="groups" enumTypeId="TransformationOperandType"/>
@@ -1548,6 +1562,7 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtLstm" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Long short-term memory layer: the states of every step of a sequence"/>
     <moqui.basic.Enumeration enumId="TtGru" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Gated recurrent unit layer: the states of every step of a sequence"/>
     <moqui.basic.Enumeration enumId="TtGumbelSoftmax" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Softmax of the values plus Gumbel draws, soft or one-hot"/>
+    <moqui.basic.Enumeration enumId="TtGatedDeltaNet" parentEnumId="TtNaryNonLin" enumTypeId="TransformationType" description="Gated delta rule: the linear attention of Gated DeltaNet over a run of tokens"/>
     <moqui.basic.Enumeration enumId="TtMaxPool1d" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="1D Max Pooling"/>
     <moqui.basic.Enumeration enumId="TtAvgPool1d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="1D Average Pooling"/>
     <moqui.basic.Enumeration enumId="TtAdaptiveAvgPool1d" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="1D Adaptive Average Pooling"/>
@@ -1661,6 +1676,10 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.EnumerationType enumTypeId="RecurrentOutput" description="The states a recurrent layer gives"/>
     <moqui.basic.Enumeration enumId="RoHidden" enumCode="hidden" enumTypeId="RecurrentOutput" description="The hidden state of every step"/>
     <moqui.basic.Enumeration enumId="RoCell" enumCode="cell" enumTypeId="RecurrentOutput" description="The cell state of every step (LSTM)"/>
+    <moqui.basic.Enumeration enumId="RoState" enumCode="state" enumTypeId="RecurrentOutput" description="The state after the last step (gated delta rule)"/>
+    <moqui.basic.EnumerationType enumTypeId="GatedDeltaGate" description="The activation of the output gate of the gated delta rule"/>
+    <moqui.basic.Enumeration enumId="GdgSilu" enumCode="silu" enumTypeId="GatedDeltaGate" description="z σ(z), as Qwen3-Next and Qwen3.5"/>
+    <moqui.basic.Enumeration enumId="GdgSigmoid" enumCode="sigmoid" enumTypeId="GatedDeltaGate" description="σ(z), as Qwen4"/>
     <moqui.basic.EnumerationType enumTypeId="TensorDtype" description="Element type of an array, as torch and safetensors name it"/>
     <moqui.basic.Enumeration enumId="TdtF64" enumCode="F64" enumTypeId="TensorDtype" description="Floating point of 64 bits"/>
     <moqui.basic.Enumeration enumId="TdtF32" enumCode="F32" enumTypeId="TensorDtype" description="Floating point of 32 bits"/>

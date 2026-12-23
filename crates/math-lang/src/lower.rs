@@ -4852,6 +4852,7 @@ impl<'a> Lowerer<'a> {
                 | "TtLstm"
                 | "TtGru"
                 | "TtGumbelSoftmax"
+                | "TtGatedDeltaNet"
                 | "TtDecisionTree"
                 | "TtRandomForest"
                 | "TtTreePredict"
@@ -4923,6 +4924,14 @@ impl<'a> Lowerer<'a> {
                 "TotInitialHidden",
                 "TotInitialCell",
                 "TotSeed",
+                "TotKeyTensor",
+                "TotValueTensor",
+                "TotDeltaBeta",
+                "TotDeltaAlpha",
+                "TotDeltaTimeBias",
+                "TotDecayRate",
+                "TotGate",
+                "TotInitialState",
             ]
             .iter()
             .map(|r| (r.to_string(), role_shape(self, r)))
@@ -7119,6 +7128,25 @@ impl<'a> Lowerer<'a> {
         names.iter().any(|n| self.d().unknowns.contains(n))
     }
 
+    /// The outputs of `gated_delta_net`, of the shape of its values, or with `output = "state"` the state after the last
+    /// token, `H_v × D × D` (Language.md 8.4, 2-bis e).
+    #[inline(never)]
+    fn delta_rule_shape(&self, shape: &[Dim], role_args: &[CallArg]) -> Vec<Dim> {
+        let v = role_args.iter().find(|a| match (&a.name, &a.value) {
+            (Some(n), _) => n == "value",
+            (None, ExprAst::Ident { name, .. }) => crate::catalog::homonymy_base(name) == "V",
+            _ => false,
+        });
+        let state = role_args
+            .iter()
+            .any(|a| a.name.as_deref() == Some("output") && matches!(&a.value, ExprAst::StringLit { value, .. } if value == "state"));
+        let v = v.map(|a| self.shape_of(&a.value)).unwrap_or_else(|| shape.to_vec());
+        match (state, v.as_slice()) {
+            (true, [_, heads, width]) => vec![heads.clone(), width.clone(), width.clone()],
+            _ => v,
+        }
+    }
+
     /// The states of every step of `lstm` and `gru`: x with its features replaced by the H columns of U (Language.md
     /// 8.4, 2-bis e). Apart from `shape_of`, which recurs: its frame stays small.
     #[inline(never)]
@@ -7327,6 +7355,7 @@ impl<'a> Lowerer<'a> {
                     "nonzero" => return vec![Dim::N(-1), Dim::N(shape.len() as i64)],
                     // the states of every step: x with its features replaced by the H columns of U (2-bis e)
                     "lstm" | "gru" => return self.recurrent_shape(&shape, role_args),
+                    "gated_delta_net" => return self.delta_rule_shape(&shape, role_args),
                     "index_select" => {
                         let mut out = shape.clone();
                         if let Some(axis) = given("dim").and_then(|d| axis_of(d, shape.len()))
@@ -9675,6 +9704,9 @@ fn sampling_rule(
         )
     };
     let rank = shape.len();
+    if ttype == "TtGatedDeltaNet" {
+        return delta_rule(callee, shape, role, mode, values);
+    }
     if matches!(ttype, "TtLstm" | "TtGru" | "TtGumbelSoftmax") {
         return recurrent_rule(callee, ttype, shape, role, mode, values);
     }
@@ -9906,6 +9938,102 @@ fn learning_rule(
             Ok(out)
         }
     }
+}
+
+/// The result's shape of `gated_delta_net`, or the code and message of what does not fit (Language.md 8.4, 2-bis e).
+fn delta_rule(
+    callee: &str,
+    shape: &[Dim],
+    role: &dyn Fn(&str) -> Option<Vec<Dim>>,
+    output: Option<&str>,
+    values: &dyn Fn(&str) -> Vec<f64>,
+) -> Result<Vec<Dim>, (&'static str, Text)> {
+    let fit = |m: Text| (codes::INVALID_INDEX, m);
+    let shown = |s: &[Dim]| format!("({})", s.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
+    let example = "gated_delta_net(q; key = k, value = v, beta = b, alpha = a, dt_bias = d, decay = A, gate = z, weight = w)";
+    let mut got: [Vec<Dim>; 8] = Default::default();
+    let roles = [
+        ("TotKeyTensor", "key"),
+        ("TotValueTensor", "value"),
+        ("TotDeltaBeta", "beta"),
+        ("TotDeltaAlpha", "alpha"),
+        ("TotDeltaTimeBias", "dt_bias"),
+        ("TotDecayRate", "decay"),
+        ("TotGate", "gate"),
+        ("TotKernel", "weight"),
+    ];
+    for (slot, (r, name)) in got.iter_mut().zip(roles) {
+        *slot = role(r).ok_or_else(|| {
+            (
+                codes::SECOND_DATA_ARGUMENT,
+                text!("`${operation}` needs `${parameter}`, as `${example}`", operation = callee, parameter = name, example),
+            )
+        })?;
+    }
+    let [k, v, b, a, d, decay, z, w] = got;
+    for def in ["GatedDeltaEps", "GatedDeltaScale"] {
+        if let Some(x) = values(def).first()
+            && *x <= 0.0
+        {
+            return Err(fit(text!("`${operation}`: `${name} = ${value}` is not greater than 0", operation = callee, name = if def == "GatedDeltaEps" { "eps" } else { "scale" }, value = x)));
+        }
+    }
+    if output == Some("RoCell") {
+        return Err(fit(text!("`${operation}` has no cell state: `output = \"cell\"` is only for `lstm`", operation = callee)));
+    }
+    let known = |d: &Dim| (d.size() >= 0).then(|| d.size());
+    let same = |a: &Dim, b: &Dim| match (known(a), known(b)) {
+        (Some(x), Some(y)) => x == y,
+        _ => true,
+    };
+    let wrong = |name: &str, given: &[Dim], want: String| {
+        fit(text!("`${operation}`: `${name}` has shape ${given}, not ${want}", operation = callee, name, given = shown(given), want))
+    };
+    if shape.len() != 3 {
+        return Err(wrong("q", shape, "(T, H_k, D)".into()));
+    }
+    let (t, hk, width) = (&shape[0], &shape[1], &shape[2]);
+    if k.len() != 3 || !k.iter().zip(shape).all(|(x, y)| same(x, y)) {
+        return Err(wrong("key", &k, shown(shape)));
+    }
+    if v.len() != 3 || !same(&v[0], t) || !same(&v[2], width) {
+        return Err(wrong("value", &v, "(T, H_v, D)".into()));
+    }
+    let hv = &v[1];
+    if let (Some(x), Some(y)) = (known(hv), known(hk))
+        && (y == 0 || x % y != 0)
+    {
+        return Err(fit(text!(
+            "`${operation}`: ${values} value heads are not a multiple of ${keys} key heads",
+            operation = callee,
+            values = x,
+            keys = y
+        )));
+    }
+    for (name, s) in [("gate", &z)] {
+        if s.len() != 3 || !s.iter().zip(&v).all(|(x, y)| same(x, y)) {
+            return Err(wrong(name, s, shown(&v)));
+        }
+    }
+    for (name, s) in [("beta", &b), ("alpha", &a)] {
+        if s.len() != 2 || !same(&s[0], t) || !same(&s[1], hv) {
+            return Err(wrong(name, s, format!("({}, {})", t.label(), hv.label())));
+        }
+    }
+    for (name, s) in [("dt_bias", &d), ("decay", &decay)] {
+        if s.len() != 1 || !same(&s[0], hv) {
+            return Err(wrong(name, s, format!("({})", hv.label())));
+        }
+    }
+    if w.len() != 1 || !same(&w[0], width) {
+        return Err(wrong("weight", &w, format!("({})", width.label())));
+    }
+    if let Some(s0) = role("TotInitialState")
+        && (s0.len() != 3 || !same(&s0[0], hv) || !same(&s0[1], width) || !same(&s0[2], width))
+    {
+        return Err(wrong("state", &s0, format!("({}, {}, {})", hv.label(), width.label(), width.label())));
+    }
+    Ok(if output == Some("RoState") { vec![hv.clone(), width.clone(), width.clone()] } else { v.clone() })
 }
 
 /// The result's shape of `lstm` and `gru`, the states of every step, and what `gumbel_softmax` needs, or the code and
@@ -10307,6 +10435,8 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     ("TtEmbeddingBag", "mode", &[("sum", "EbmSum"), ("mean", "EbmMean"), ("max", "EbmMax")]),
     ("TtLstm", "output", &[("hidden", "RoHidden"), ("cell", "RoCell")]),
     ("TtGru", "output", &[("hidden", "RoHidden"), ("cell", "RoCell")]),
+    ("TtGatedDeltaNet", "output", &[("hidden", "RoHidden"), ("state", "RoState"), ("cell", "RoCell")]),
+    ("TtGatedDeltaNet", "gate_activation", &[("silu", "GdgSilu"), ("sigmoid", "GdgSigmoid")]),
     ("TtDecisionTree", "criterion", TREE_CRITERIA),
     ("TtRandomForest", "criterion", TREE_CRITERIA),
     ("TtGradientBoosting", "loss", &[("squared_error", "BlSquaredError"), ("log_loss", "BlLogLoss")]),

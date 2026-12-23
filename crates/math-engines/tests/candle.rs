@@ -936,6 +936,65 @@ model m_tilted ≔ Tilted solved by CandleTraining with EngineOptimizer = Adam, 
     let p: Vec<f64> = shifted.iter().map(|v| v.exp() / total).collect();
     assert!(p.iter().zip(q).all(|(a, b)| (a - b).abs() < 1e-6), "softmax(θ + g)={p:?}");
 
+    // 15. The gated delta rule (Language.md 8.4): Candle's operations in F64 against the reference executor, its fused
+    // kernel in an F32 run without derivative, and the derivative through the operations in a training
+    let delta = r#"
+definition Delta : DeepLearningModel, Inference
+  let q ∈ ℝ^{4×2×4}, k ∈ ℝ^{4×2×4}, v ∈ ℝ^{4×4×4}, b ∈ ℝ^{4×4}, a ∈ ℝ^{4×4}, d ∈ ℝ^{4}, A ∈ ℝ^{4}, z ∈ ℝ^{4×4×4}, w ∈ ℝ^{4}, S ∈ ℝ^{4×4×4}
+  o1 ≔ gated_delta_net(q; key = k, value = v, beta = b, alpha = a, dt_bias = d, decay = A, gate = z, weight = w)
+  o2 ≔ gated_delta_net(q; key = k, value = v, beta = b, alpha = a, dt_bias = d, decay = A, gate = z, weight = w, state = S, scale = 0.3, eps = 0.0001, gate_activation = "sigmoid")
+  s1 ≔ gated_delta_net(q; key = k, value = v, beta = b, alpha = a, dt_bias = d, decay = A, gate = z, weight = w, state = S, output = "state")
+model m ≔ Delta solved by Direct
+"#;
+    let decay_rate = TensorData::new(vec![4], vec![-0.5, -1.0, -0.2, -2.0]).unwrap();
+    let delta_inputs = make_inputs(vec![
+        ("q", values(&[4, 2, 4], 70, false)),
+        ("k", values(&[4, 2, 4], 71, false)),
+        ("v", values(&[4, 4, 4], 72, false)),
+        ("b", values(&[4, 4], 73, false)),
+        ("a", values(&[4, 4], 74, false)),
+        ("d", values(&[4], 75, false)),
+        ("A", decay_rate),
+        ("z", values(&[4, 4, 4], 76, false)),
+        ("w", values(&[4], 77, false)),
+        ("S", values(&[4, 4, 4], 78, false)),
+    ]);
+    executed.extend(run_parity(delta, &delta_inputs, 1e-12));
+    let (ir_g, plan_g) = compile_math(delta, None);
+    let budget = RunBudget::new(60, 1 << 28);
+    let reference = ReferenceProvider.compile(&ir_g, &plan_g).unwrap().execute(&delta_inputs, &budget).unwrap();
+    let fused = CandleProvider::with_backend(CandleBackend::Cpu, Some(DType::F32))
+        .compile(&ir_g, &plan_g)
+        .unwrap()
+        .execute(&delta_inputs, &budget)
+        .unwrap();
+    assert!(
+        fused.messages.iter().any(|m| m.starts_with("fused kernels:") && m.contains("candle_nn::gated_delta_net")),
+        "the F32 run used the fused kernel: {:?}",
+        fused.messages
+    );
+    for name in ["o1", "o2", "s1"] {
+        let diff = largest_difference(&fused.tensors[name], &reference.tensors[name]);
+        assert!(diff <= 2e-5, "{name} fused in F32: max diff {diff:e}");
+    }
+
+    // the derivative through the operations of the rule: the norm weight that gives known outputs, which are linear in it
+    let fitted_rule = r#"
+definition FittedRule : DeepLearningModel, Training
+  let q ∈ ℝ^{4×2×4}, k ∈ ℝ^{4×2×4}, v ∈ ℝ^{4×4×4}, b ∈ ℝ^{4×4}, a ∈ ℝ^{4×4}, d ∈ ℝ^{4}, A ∈ ℝ^{4}, z ∈ ℝ^{4×4×4}, W ∈ ℝ^{4}
+  min_{w ∈ ℝ^{4}} sum((gated_delta_net(q; key = k, value = v, beta = b, alpha = a, dt_bias = d, decay = A, gate = z, weight = w) − gated_delta_net(q; key = k, value = v, beta = b, alpha = a, dt_bias = d, decay = A, gate = z, weight = W))²)
+model m_rule ≔ FittedRule solved by CandleTraining with EngineOptimizer = Adam, EngineLearningRate = 0.05, EngineEpochs = 2000
+"#;
+    let target = [0.7, -1.1, 0.4, 1.5];
+    let mut rule_inputs = delta_inputs.clone();
+    rule_inputs.tensors.remove("S");
+    rule_inputs.tensors.remove("w");
+    rule_inputs.tensors.insert("W".into(), TensorData::new(vec![4], target.to_vec()).unwrap());
+    let (ir_r, plan_r) = compile_math(fitted_rule, Some("m_rule"));
+    let out_r = CandleProvider::default().compile(&ir_r, &plan_r).unwrap().execute(&rule_inputs, &RunBudget::new(60, 1 << 24)).unwrap();
+    let got = &out_r.tensors["w"].data;
+    assert!(got.iter().zip(target).all(|(g, w)| (g - w).abs() < 1e-6), "w={got:?}");
+
     // Minimize and Maximize execution
     let min_max = r#"
 definition MinQuad : DeepLearningModel, Training
@@ -971,7 +1030,7 @@ model m_max ≔ MaxQuad solved by CandleTraining with EngineOptimizer = Sgd, Eng
     let md_raw = std::fs::read_to_string(component_root().join("docs/ProviderCoverage.md")).unwrap();
     let verified_count = validate_coverage_manifest(&json_raw, &md_raw, &executed)
         .expect("coverage manifest must match executed operations");
-    assert_eq!(verified_count, 142);
+    assert_eq!(verified_count, 143);
 
     // Negative check (Reviewer 3.1): claiming verified_cpu for an unimplemented/unexecuted op MUST fail!
     // a symbol that is not verified (one for inference only), claimed verified under an operation that no test executes

@@ -1957,6 +1957,7 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtGumbelSoftmax",
     "TtLstm",
     "TtGru",
+    "TtGatedDeltaNet",
     "TtTensorProd",
     "TtTensorVar",
     "TtTensorArgMax",
@@ -4899,6 +4900,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
             // bags of rows of W, the ids from 0 as those of W[ids]
             // 2-bis e: the states of every step of a sequence, with their derivative (Language.md 8.4)
+            "TtGatedDeltaNet" => self.delta_rule(id, &ttype, &ops),
             "TtLstm" | "TtGru" => {
                 let lstm = ttype == "TtLstm";
                 let gates = if lstm { 4 } else { 3 };
@@ -5897,6 +5899,131 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
 
     /// The generator of an operation that draws: its seed, the value `seed`, and its stream, the `TotStream`
     /// operand or 0, each a whole number from 0 to 2⁵³, not those of another operation of the run (Language.md 8.4, M4).
+    /// The gated delta rule of `gated_delta_net`, token by token, with its derivative (Language.md 8.4, 2-bis e).
+    /// Apart from the match of the operations: its frame stays small.
+    #[inline(never)]
+    fn delta_rule(&mut self, id: &str, ttype: &str, ops: &[OperandRef]) -> Result<Tens<T>, MathError> {
+        let shape = |m: Text| MathError::coded("E014", m, id);
+        let roles = [
+            "TotSingle",
+            "TotKeyTensor",
+            "TotValueTensor",
+            "TotDeltaBeta",
+            "TotDeltaAlpha",
+            "TotDeltaTimeBias",
+            "TotDecayRate",
+            "TotGate",
+            "TotKernel",
+            "TotInitialState",
+        ];
+        let mut given: Vec<Option<Tens<T>>> = Vec::new();
+        for r in roles {
+            let found = ops.iter().find(|o| if r == "TotKernel" { o.role.starts_with(r) } else { o.role == r }).cloned();
+            given.push(match found {
+                Some(o) => Some(self.operand(&o)?),
+                None if r == "TotInitialState" => None,
+                None => {
+                    return Err(MathError::at(text!("${operation}: the operand ${role} is missing", operation = ttype, role = r), id));
+                }
+            });
+        }
+        let s0 = given.pop().flatten();
+        let mut given = given.into_iter().flatten();
+        let mut next = || given.next().ok_or_else(|| MathError::at(text!("${operation}: the operand ${role} is missing", operation = ttype, role = "TotSingle"), id));
+        let (q, k, v, b, a, d, decay, z, w) = (next()?, next()?, next()?, next()?, next()?, next()?, next()?, next()?, next()?);
+        let silu = !ops.iter().any(|o| matches!(&o.operand, Operand::Enum(e) if e == "GdgSigmoid"));
+        let state_out = ops.iter().any(|o| matches!(&o.operand, Operand::Enum(e) if e == "RoState"));
+        let (t, hk, width) = match q.shape.as_slice() {
+            [t, h, d] => (*t, *h, *d),
+            _ => (0, 0, 0),
+        };
+        let hv = v.shape.get(1).copied().unwrap_or(0);
+        let fits = width > 0
+            && hk > 0
+            && hv % hk == 0
+            && k.shape == q.shape
+            && v.shape == [t, hv, width]
+            && z.shape == v.shape
+            && b.shape == [t, hv]
+            && a.shape == [t, hv]
+            && d.shape == [hv]
+            && decay.shape == [hv]
+            && w.shape == [width]
+            && s0.as_ref().is_none_or(|s| s.shape == [hv, width, width]);
+        if !fits {
+            let shapes: Vec<String> = [&q, &k, &v, &b, &a, &d, &decay, &z, &w].iter().map(|x| format!("{:?}", x.shape)).collect();
+            return Err(shape(text!(
+                "`${operation}`: operands of shapes ${shapes} are not q, k ∈ ℝ^{T×H_k×D}, v, z ∈ ℝ^{T×H_v×D}, b, a ∈ ℝ^{T×H_v}, d, A ∈ ℝ^{H_v}, w ∈ ℝ^D and S₀ ∈ ℝ^{H_v×D×D}, H_v a multiple of H_k",
+                operation = ttype,
+                shapes = shapes.join(", ")
+            )));
+        }
+        let eps = self.setting(ops, "GatedDeltaEps", ttype, id)?;
+        let scale = self.param(ops, "GatedDeltaScale")?.unwrap_or(1.0 / (width as f64).sqrt());
+        if eps <= 0.0 || scale <= 0.0 {
+            return Err(shape(text!("`${operation}`: `eps` and `scale` are greater than 0", operation = ttype)));
+        }
+        let rule = || -> Result<Tens<T>, Text> {
+            let c = T::constant;
+            // x / √(Σ x² + ε)
+            let unit = |x: &[T]| -> Result<Vec<T>, Text> {
+                let n = sum_of(x.iter().map(|e| e.mul(e)))?.add(&c(eps))?.apply(Func::Sqrt)?;
+                x.iter().map(|e| e.div(&n)).collect()
+            };
+            let mut out = vec![c(0.0); t * hv * width];
+            let mut states = Vec::with_capacity(hv * width * width);
+            for h in 0..hv {
+                let kh = h % hk;
+                let mut st: Vec<T> = match &s0 {
+                    Some(s) => s.data[h * width * width..(h + 1) * width * width].to_vec(),
+                    None => vec![c(0.0); width * width],
+                };
+                for ti in 0..t {
+                    let at = |x: &Tens<T>, heads: usize, head: usize| x.data[(ti * heads + head) * width..(ti * heads + head + 1) * width].to_vec();
+                    let (qh, kk) = (unit(&at(&q, hk, kh))?, unit(&at(&k, hk, kh))?);
+                    let vv = at(&v, hv, h);
+                    let beta = sigmoid(&b.data[ti * hv + h])?;
+                    // exp(softplus(a + d) · A)
+                    // softplus as (x + |x|)/2 + ln(1 + e^{−|x|}), which no x takes out of the numbers
+                    let x = a.data[ti * hv + h].add(&d.data[h])?;
+                    let m = x.apply(Func::Abs)?;
+                    let softplus = x.add(&m)?.mul(&c(0.5))?.add(&c(0.0).sub(&m)?.apply(Func::Exp)?.apply(Func::Log1p)?)?;
+                    let gamma = softplus.mul(&decay.data[h])?.apply(Func::Exp)?;
+                    for e in st.iter_mut() {
+                        *e = e.mul(&gamma)?;
+                    }
+                    let mut o = Vec::with_capacity(width);
+                    let mut delta = Vec::with_capacity(width);
+                    for j in 0..width {
+                        let ks = sum_of((0..width).map(|i| st[i * width + j].mul(&kk[i])))?;
+                        delta.push(vv[j].sub(&ks)?.mul(&beta)?);
+                    }
+                    for i in 0..width {
+                        for j in 0..width {
+                            st[i * width + j] = st[i * width + j].add(&kk[i].mul(&delta[j])?)?;
+                        }
+                    }
+                    for j in 0..width {
+                        o.push(sum_of((0..width).map(|i| st[i * width + j].mul(&qh[i])))?.mul(&c(scale))?);
+                    }
+                    let rms = sum_of(o.iter().map(|e| e.mul(e)))?.div(&c(width as f64))?.add(&c(eps))?.apply(Func::Sqrt)?;
+                    let gate = at(&z, hv, h);
+                    for j in 0..width {
+                        let g = if silu { gate[j].mul(&sigmoid(&gate[j])?)? } else { sigmoid(&gate[j])? };
+                        out[(ti * hv + h) * width + j] = o[j].div(&rms)?.mul(&w.data[j])?.mul(&g)?;
+                    }
+                }
+                states.extend(st);
+            }
+            Ok(if state_out {
+                Tens { shape: vec![hv, width, width], data: states }
+            } else {
+                Tens { shape: vec![t, hv, width], data: out }
+            })
+        };
+        rule().map_err(shape)
+    }
+
     #[cfg(feature = "probability")]
     fn draws_of(&mut self, id: &str, seed: &Tens<T>, ops: &[OperandRef]) -> Result<crate::probability::Draws, MathError> {
         let shape = |m: Text| MathError::coded("E014", m, id);

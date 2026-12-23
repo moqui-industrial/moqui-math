@@ -732,3 +732,20 @@ formulas; Candle is checked against the reference executor at 1e-12, and LibTorc
 | A plan of Candle runs on a thread with a stack of 256 MiB: a frame of its evaluation is about half a MiB in a build without optimization, and four levels of operands overflowed the 2 MiB of a thread | `candle.rs` `f3_training_classification_and_setting_aliases_without_hardcoded_ids` | PASS |
 | The feature `candle` builds alone: it brings `probability`, whose generator `random` and `gumbel_softmax` use | `cargo check --no-default-features --features candle` | PASS |
 | The coverage documents say 142 functions of Candle verified, none without an operator, 7 for inference only, 178 of 178 operations of LibTorch also in Candle | `ProviderCoverage.md`, `provider-coverage.json`, checked by the coverage test | PASS |
+
+## The gated delta rule (23 December 2026)
+
+`gated_delta_net` is the one fused kernel of the Candle fork whose rule the language could not write with its other
+operators: a recurrence over the tokens that keeps a D×D state for each value head ([Language.md](Language.md), Gated
+delta rule). The values by hand come from a plain Python script of the rule; Candle is checked against the reference
+executor at 1e-12 in F64, where it builds the rule from its operations, and its fused kernel, used only in an F32 run
+with no training and no operand that tracks a derivative, at 2e-5; LibTorch runs the same rule by the worker test.
+
+| Requirement | Test | Status |
+|---|---|---|
+| `gated_delta_net` gives the outputs and, with `output = "state"`, the final states of the script, with key heads shared by several value heads, a starting state, the sigmoid gate and a given scale; the derivative through q matches central differences to 1e-8 | `named_ops.rs` `gated_delta_rule_by_hand` | PASS |
+| Value heads not a multiple of the key heads, a weight of another width, `eps = 0` and `output = "cell"` (M007), and a missing weight (M024) are refused | `named_ops.rs` `what_they_refuse` | PASS |
+| Candle in F64 gives the reference values; in F32 it runs the fused kernel `candle_nn::gated_delta_net::gated_delta_net`, names it in the messages of the run, and stays within 2e-5 of the reference | `candle.rs` block 15 | PASS |
+| In training the plain rule is used and the derivative reaches the weights: the weight of known outputs is found again to 1e-6 | `candle.rs` (`FittedRule`) | PASS |
+| LibTorch runs the rule with the numbers of the reference executor | `worker` `every_operation_matches_the_reference` (recurrent) | PASS |
+| The coverage documents say 143 functions of Candle verified, 6 for inference only, 179 of 179 operations of LibTorch also in Candle | `ProviderCoverage.md`, `provider-coverage.json`, checked by the coverage test | PASS |

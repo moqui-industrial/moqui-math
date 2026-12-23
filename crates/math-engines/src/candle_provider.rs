@@ -109,6 +109,7 @@ pub const OPERATIONS: &[&str] = &[
     "TtGumbelSoftmax",
     "TtLstm",
     "TtGru",
+    "TtGatedDeltaNet",
     "TtTensorLogSoftmax",
     "TtMatrixProduct",
     "TtVectorDot",
@@ -482,6 +483,9 @@ impl CandlePlan {
         }
         out.status = Some("Solved".to_string());
         out.messages.push(format!("engine=MmsmCandle backend={}", self.backend.label()));
+        if !ev.fused.is_empty() {
+            out.messages.push(format!("fused kernels: {}", ev.fused.join(", ")));
+        }
         out.messages.extend(view.draws_note());
         Ok(out)
     }
@@ -553,6 +557,9 @@ pub(crate) struct CandleEval<'v, 'a> {
     pub training: bool,
     pub arguments: HashMap<String, Tensor>,
     cache: HashMap<String, Tensor>,
+    /// The fused kernels of Candle the run used, each with its transformation (Language.md 8.4): the run's messages say
+    /// them.
+    pub fused: Vec<String>,
 }
 
 impl<'v, 'a> CandleEval<'v, 'a> {
@@ -564,6 +571,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
             training,
             arguments: HashMap::new(),
             cache: HashMap::new(),
+            fused: Vec::new(),
         }
     }
 
@@ -1054,6 +1062,145 @@ impl<'v, 'a> CandleEval<'v, 'a> {
 
     // 2-bis e: Candle's own LSTM and GRU, fed with the weights of the model through a VarBuilder of tensors,
     // which keeps them in the graph: their derivative reaches the training (Language.md 8.4)
+    /// Whether a fused kernel of Candle, which has no derivative and computes in 32 bits, may take the place of the
+    /// operations it fuses: a run in F32 that does not train, no operand carrying a derivative (Language.md 8.4).
+    fn may_fuse(&self, operands: &[&Tensor]) -> bool {
+        self.dtype == DType::F32 && !self.training && operands.iter().all(|t| !t.track_op())
+    }
+
+    /// The gated delta rule of `gated_delta_net` (Language.md 8.4, 2-bis e): Candle's fused kernel where `may_fuse`,
+    /// else its operations, token by token, which keep the derivative.
+    #[inline(never)]
+    fn delta_rule(&mut self, id: &str, ty: &str, ops: &[OperandRef]) -> Result<Tensor, MathError> {
+        let roles = [
+            "TotSingle",
+            "TotKeyTensor",
+            "TotValueTensor",
+            "TotDeltaBeta",
+            "TotDeltaAlpha",
+            "TotDeltaTimeBias",
+            "TotDecayRate",
+            "TotGate",
+            "TotKernel",
+            "TotInitialState",
+        ];
+        let mut given: Vec<Option<Tensor>> = Vec::new();
+        for r in roles {
+            let found = ops.iter().find(|o| if r == "TotKernel" { o.role.starts_with(r) } else { o.role == r }).cloned();
+            given.push(match found {
+                Some(o) => Some(self.operand(&o)?),
+                None if r == "TotInitialState" => None,
+                None => return Err(MathError::at(text!("${operation}: the operand ${role} is missing", operation = ty, role = r), id)),
+            });
+        }
+        let s0 = given.pop().flatten();
+        let all: Vec<Tensor> = given.into_iter().flatten().collect();
+        let [q, k, v, b, a, d, decay, z, w]: [Tensor; 9] =
+            all.try_into().map_err(|_| MathError::at(text!("${operation}: the operand ${role} is missing", operation = ty, role = "TotSingle"), id))?;
+        let silu = !ops.iter().any(|o| matches!(&o.operand, Operand::Enum(e) if e == "GdgSigmoid"));
+        let state_out = ops.iter().any(|o| matches!(&o.operand, Operand::Enum(e) if e == "RoState"));
+        let (t, hk, width) = match q.dims() {
+            [t, h, d] => (*t, *h, *d),
+            _ => (0, 0, 0),
+        };
+        let hv = v.dims().get(1).copied().unwrap_or(0);
+        let fits = width > 0
+            && hk > 0
+            && hv % hk == 0
+            && k.dims() == q.dims()
+            && v.dims() == [t, hv, width]
+            && z.dims() == v.dims()
+            && b.dims() == [t, hv]
+            && a.dims() == [t, hv]
+            && d.dims() == [hv]
+            && decay.dims() == [hv]
+            && w.dims() == [width]
+            && s0.as_ref().is_none_or(|s| s.dims() == [hv, width, width]);
+        if !fits {
+            let shapes: Vec<String> = [&q, &k, &v, &b, &a, &d, &decay, &z, &w].iter().map(|x| format!("{:?}", x.dims())).collect();
+            return Err(MathError::coded(
+                "E014",
+                text!(
+                    "`${operation}`: operands of shapes ${shapes} are not q, k ∈ ℝ^{T×H_k×D}, v, z ∈ ℝ^{T×H_v×D}, b, a ∈ ℝ^{T×H_v}, d, A ∈ ℝ^{H_v}, w ∈ ℝ^D and S₀ ∈ ℝ^{H_v×D×D}, H_v a multiple of H_k",
+                    operation = ty,
+                    shapes = shapes.join(", ")
+                ),
+                id,
+            ));
+        }
+        let eps = self.setting_f64(ops, "GatedDeltaEps", id)?;
+        let scale = self.param_f64(ops, "GatedDeltaScale")?.unwrap_or(1.0 / (width as f64).sqrt());
+        if eps <= 0.0 || scale <= 0.0 {
+            return Err(MathError::coded("E014", text!("`${operation}`: `eps` and `scale` are greater than 0", operation = ty), id));
+        }
+        let (device, dtype) = (self.device, self.dtype);
+        let mut operands = vec![&q, &k, &v, &b, &a, &d, &decay, &z, &w];
+        if let Some(s) = &s0 {
+            operands.push(s);
+        }
+        // the CUDA kernel takes heads of 64 or 128
+        let fused = self.may_fuse(&operands) && (!device.is_cuda() || matches!(width, 64 | 128));
+        let result = (|| -> candle_core::Result<Tensor> {
+            let state = match &s0 {
+                Some(s) => s.clone(),
+                None => Tensor::zeros((hv, width, width), dtype, device)?,
+            };
+            if fused {
+                let qkv = Tensor::cat(&[q.reshape((t, hk * width))?, k.reshape((t, hk * width))?, v.reshape((t, hv * width))?], 1)?;
+                let ba = Tensor::cat(&[&b, &a], 1)?;
+                let cfg = candle_nn::gated_delta_net::GatedDeltaNetConfig {
+                    k_heads: hk,
+                    v_heads: hv,
+                    head_dim: width,
+                    eps: eps as f32,
+                    scale: scale as f32,
+                    gate_silu: silu,
+                };
+                let (out, after) = candle_nn::gated_delta_net::gated_delta_net(
+                    &qkv,
+                    &ba,
+                    &z.reshape((t, hv * width))?,
+                    &d,
+                    &decay,
+                    &w,
+                    &state.contiguous()?,
+                    cfg,
+                )?;
+                return if state_out { Ok(after) } else { out.reshape((t, hv, width)) };
+            }
+            // value head h reads key head h mod H_k
+            let heads = Tensor::from_vec((0..hv).map(|h| (h % hk) as u32).collect::<Vec<_>>(), hv, device)?;
+            let unit = |x: &Tensor| -> candle_core::Result<Tensor> { x.broadcast_div(&x.sqr()?.sum_keepdim(1)?.affine(1.0, eps)?.sqrt()?) };
+            let mut st = state;
+            let mut outs = Vec::with_capacity(t);
+            for ti in 0..t {
+                let qh = unit(&q.get(ti)?.index_select(&heads, 0)?)?;
+                let kk = unit(&k.get(ti)?.index_select(&heads, 0)?)?;
+                let beta = candle_nn::ops::sigmoid(&b.get(ti)?)?;
+                // exp(softplus(a + d) · A), softplus as (x + |x|)/2 + ln(1 + e^{−|x|})
+                let x = a.get(ti)?.add(&d)?;
+                let m = x.abs()?;
+                let softplus = x.add(&m)?.affine(0.5, 0.0)?.add(&m.neg()?.exp()?.affine(1.0, 1.0)?.log()?)?;
+                let gamma = (softplus * &decay)?.exp()?;
+                st = st.broadcast_mul(&gamma.reshape((hv, 1, 1))?)?;
+                let ks = st.broadcast_mul(&kk.unsqueeze(2)?)?.sum(1)?;
+                let delta = v.get(ti)?.sub(&ks)?.broadcast_mul(&beta.unsqueeze(1)?)?;
+                st = st.add(&kk.unsqueeze(2)?.broadcast_mul(&delta.unsqueeze(1)?)?)?;
+                let o = st.broadcast_mul(&qh.unsqueeze(2)?)?.sum(1)?.affine(scale, 0.0)?;
+                let rms = o.sqr()?.mean_keepdim(1)?.affine(1.0, eps)?.sqrt()?;
+                let zt = z.get(ti)?;
+                let gate = if silu { zt.mul(&candle_nn::ops::sigmoid(&zt)?)? } else { candle_nn::ops::sigmoid(&zt)? };
+                outs.push(o.broadcast_div(&rms)?.broadcast_mul(&w.unsqueeze(0)?)?.mul(&gate)?);
+            }
+            if state_out { Ok(st) } else { Tensor::stack(&outs, 0) }
+        })()
+        .map_err(|e| ce(e, id))?;
+        if fused {
+            self.fused.push(format!("candle_nn::gated_delta_net at {id}"));
+        }
+        Ok(result)
+    }
+
     /// Apart from `transformation`, which recurs through the operands: its frame stays small.
     #[inline(never)]
     fn recurrent(&mut self, id: &str, ty: &str, ops: &[OperandRef]) -> Result<Tensor, MathError> {
@@ -1935,6 +2082,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                 Ok(out)
             }
             "TtLstm" | "TtGru" => self.recurrent(id, &ty, &ops),
+            "TtGatedDeltaNet" => self.delta_rule(id, &ty, &ops),
             "TtGumbelSoftmax" => self.gumbel_softmax(id, &ty, &ops),
             "TtTensorSort" => {
                 let a = self.operand(&need(single.clone(), "TotSingle")?)?;
