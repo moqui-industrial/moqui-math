@@ -762,3 +762,23 @@ reference executor: Candle in F64 at 1e-12, its fused kernels in F32 within the 
 | The smallest of `topk` and a mean along another axis are not the kernels' and run as written, within 2e-6 of the reference | `candle.rs` block 16 | PASS |
 | An F64 run uses no fused kernel and gives the reference values at 1e-12 | `candle.rs` block 16 (`run_parity`, messages) | PASS |
 | The 26 fused kernels of the fork are listed, each with its composition and its use: the operator `gated_delta_net`, four recognized, the others run as written with the reason; 146 functions of Candle verified, 3 for inference only | `ProviderCoverage.md`, `provider-coverage.json` (`fused_kernels`), checked by the coverage test | PASS |
+
+## The accelerators: an NVIDIA driver and runs on a device when one is present (23 December 2026)
+
+A GPU is read and written by the driver its `DeviceRequest`s name in `runServiceName`: `run#ComputeRequest` simulates
+one for tests, `run#NvidiaRequest` (moqui-device) drives an NVIDIA GPU through `nvidia-smi`, NVML's own command, found
+by the `uuid` of its `PhysicalDevice`. Both share one request flow: a write goes only to a device a preparation holds,
+within the power limit bounds the accelerator itself reports. This host has no GPU: the driver is checked against a
+fake `nvidia-smi` that answers as the real one does, and the tests on real hardware run only where it is present.
+
+| Requirement | Test | Status |
+|---|---|---|
+| A reading of `nvidia-smi` gives the power limit, memory in bytes, temperature, use and the power limit bounds; a value the GPU does not report is none, and a query of it is refused with its name | moqui-device `compute::tests::nvidia_smi_readings_are_parsed_with_memory_in_bytes` | PASS |
+| Through a fake `nvidia-smi`: the discovery gives the name and ordinal, the reading its values, the bounds those reported, the write sets the limit; the refusal of a write and an unknown GPU come back with the words of `nvidia-smi` | moqui-device `compute::tests::nvidia_gpu_through_a_fake_nvidia_smi` | PASS |
+| A call that does not end within `nvidia-smi-timeout-ms` is killed and refused; a missing program is refused | moqui-device `compute::tests::a_command_that_does_not_end_is_killed` | PASS |
+| Through the server, an NVIDIA request on a machine without that GPU is an error naming `nvidia-smi`, never the simulated values; a device without a `PhysicalDevice` uuid is refused | `ComputePrep.spec.js` (NVIDIA request) | PASS |
+| The simulated driver keeps its flow: preparations, restoration, the refusal of a write to a device not held | `ComputePrep.spec.js` | PASS |
+| A first NVIDIA GPU, where present, is read for real | moqui-device `compute::tests::a_real_nvidia_gpu_is_read_when_present` | PASS (no GPU on this host: not read) |
+| A model runs in F32 on each accelerator present (CUDA, Metal, Vulkan, as built), in inference and in a training, against the reference executor; the same checks run on the CPU in F32 on every machine | `candle.rs` `candle_runs_on_an_accelerator_when_present` | PASS (CPU; no accelerator on this host) |
+| A backend built without its feature is refused with `E013`; one built with it gives its device or `E013`, never the CPU | `candle.rs` `candle_provider_refuses_unavailable_gpu_and_runs_float32_closure_r2` | PASS |
+| The Vulkan backend builds only where `glslc` compiles its shaders; this host has none | `cargo check --features candle-vulkan` | BLOCKED (no `glslc`) |

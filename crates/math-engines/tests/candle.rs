@@ -1245,13 +1245,16 @@ fn candle_training_matches_pytorch_oracle_across_optimizers_and_schedules_f5_f6(
 
 #[test]
 fn candle_provider_refuses_unavailable_gpu_and_runs_float32_closure_r2() {
-    for backend in [
-        CandleBackend::Cuda(0),
-        CandleBackend::Metal(0),
-        CandleBackend::Vulkan(0),
+    // a backend built without its feature is refused; one built with it gives its device or is refused, never the CPU
+    for (backend, built) in [
+        (CandleBackend::Cuda(0), cfg!(feature = "candle-cuda")),
+        (CandleBackend::Metal(0), cfg!(feature = "candle-metal")),
+        (CandleBackend::Vulkan(0), cfg!(feature = "candle-vulkan")),
     ] {
-        let err = backend.to_device().unwrap_err();
-        assert_eq!(err.code, Some("E013"), "{err}");
+        match backend.to_device() {
+            Ok(device) => assert!(built && !device.is_cpu(), "{} gave {device:?}", backend.label()),
+            Err(err) => assert_eq!(err.code, Some("E013"), "{err}"),
+        }
     }
     let err = CandleProvider::validate_dtype_for_device(DType::F64, CandleBackend::Vulkan(0)).unwrap_err();
     assert_eq!(err.code, Some("E013"), "{err}");
@@ -1524,4 +1527,61 @@ model d ≔ D solved by Candle
     }
     let e = candle.execute(&given(vec![0.0, 2.0, 0.0]), &budget).unwrap_err();
     assert!(e.code == Some("E019") && e.message.to_string().contains("from 0 to 1"), "{e:?}");
+}
+
+/// On a machine with an accelerator whose backend this build has (`candle-cuda`, `candle-metal`, `candle-vulkan`), a
+/// model runs on it in F32, in inference and in a training, against the reference executor; with none, the test says so
+/// and passes, as nothing can run there.
+#[test]
+fn candle_runs_on_an_accelerator_when_present() {
+    let src = r#"
+definition OnDevice : DeepLearningModel, Inference
+  let x ∈ ℝ^{4×6}, W ∈ ℝ^{6×3}, Q ∈ ℝ^{2×5×4}, K ∈ ℝ^{2×6×4}, V ∈ ℝ^{2×6×4}
+  y ≔ softmax(tanh(x W))
+  s ≔ sum(SiLU(x) ⊙ x; dim = 2)
+  a ≔ Attention(Q; K, V)
+model m_device ≔ OnDevice solved by Direct
+"#;
+    let given = make_inputs(vec![
+        ("x", values(&[4, 6], 90, false)),
+        ("W", values(&[6, 3], 91, false)),
+        ("Q", values(&[2, 5, 4], 92, false)),
+        ("K", values(&[2, 6, 4], 93, false)),
+        ("V", values(&[2, 6, 4], 94, false)),
+    ]);
+    let (ir, plan) = compile_math(src, None);
+    let budget = RunBudget::new(60, 1 << 26);
+    let reference = ReferenceProvider.compile(&ir, &plan).unwrap().execute(&given, &budget).unwrap();
+    let fitted = r#"
+definition FitOnDevice : DeepLearningModel, Training
+  let A ∈ ℝ^{3×2}, b ∈ ℝ^{3}
+  min_{w ∈ ℝ^{2}} sum((A w − b)²)
+model m_fit ≔ FitOnDevice solved by CandleTraining with EngineOptimizer = Adam, EngineLearningRate = 0.05, EngineEpochs = 3000
+"#;
+    let (ir_f, plan_f) = compile_math(fitted, Some("m_fit"));
+    // A w = b has the exact solution w = (1, -2)
+    let fit_given = make_inputs(vec![
+        ("A", TensorData::new(vec![3, 2], vec![1.0, 0.0, 0.0, 1.0, 1.0, 1.0]).unwrap()),
+        ("b", TensorData::new(vec![3], vec![1.0, -2.0, -1.0]).unwrap()),
+    ]);
+    let mut ran = 0;
+    // the CPU first, so the checks run on every machine, then each accelerator present
+    for backend in [CandleBackend::Cpu, CandleBackend::Cuda(0), CandleBackend::Metal(0), CandleBackend::Vulkan(0)] {
+        if backend.to_device().is_err() {
+            eprintln!("no {} device in this build or on this machine", backend.label());
+            continue;
+        }
+        let out = CandleProvider::with_backend(backend, Some(DType::F32)).compile(&ir, &plan).unwrap().execute(&given, &budget).unwrap();
+        for name in ["y", "s", "a"] {
+            let diff = largest_difference(&out.tensors[name], &reference.tensors[name]);
+            assert!(diff <= 1e-5, "{name} on {}: max diff {diff:e}", backend.label());
+        }
+        let fit = CandleProvider::with_backend(backend, Some(DType::F32)).compile(&ir_f, &plan_f).unwrap().execute(&fit_given, &budget).unwrap();
+        let w = &fit.tensors["w"].data;
+        assert!((w[0] - 1.0).abs() < 1e-4 && (w[1] + 2.0).abs() < 1e-4, "w on {}: {w:?}", backend.label());
+        ran += usize::from(backend != CandleBackend::Cpu);
+    }
+    if ran == 0 {
+        eprintln!("no accelerator: the model ran on none");
+    }
 }
