@@ -159,9 +159,12 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         // phase 3, 2-bis c: reductions and sorting (Language.md 8.4); max and min take several operands
         "TtTensorMax" | "TtTensorMin" | "TtTensorMean" | "TtTensorProd" | "TtTensorVar" | "TtTensorArgMax"
         | "TtTensorArgMin" | "TtTensorAny" | "TtTensorCumSum" | "TtTensorSort" | "TtTensorTopK"
-        | "TtTensorLogSoftmax" => (&[SINGLE], &[PARAMETER]),
+        | "TtTensorLogSoftmax" | "TtTensorLogSumExp" | "TtTensorArgSort" => (&[SINGLE], &[PARAMETER]),
+        "TtTensorRoll" | "TtTensorOneHot" | "TtTensorStack" => (&[SINGLE], &[PARAMETER]),
         "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" => (&[SINGLE, RIGHT], &[ENUM_VALUE]),
         "TtLossCrossEntropy" => (&[SINGLE, RIGHT], &[WEIGHTS, ENUM_VALUE, PARAMETER]),
+        "TtLossNll" => (&[SINGLE, RIGHT], &[WEIGHTS, ENUM_VALUE]),
+        "TtLossHuber" => (&[SINGLE, RIGHT], &[ENUM_VALUE, PARAMETER]),
         "TtDropout" => (&[SINGLE], &[PARAMETER]),
         // M4: statistics (Language.md 8.4)
         "TtWeightedMean" | "TtWeightedVar" => (&[SINGLE, WEIGHTS], &[PARAMETER]),
@@ -191,7 +194,9 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         "TtTensorTan" | "TtTensorSinh" | "TtTensorCosh" | "TtTensorAcos" | "TtTensorAsin" | "TtTensorAtan"
         | "TtTensorAcosh" | "TtTensorAsinh" | "TtTensorAtanh" | "TtTensorErf" | "TtTensorExpm1" | "TtTensorLog1p"
         | "TtTensorLog2" | "TtTensorLog10" | "TtTensorCeil" | "TtTensorFloor" | "TtTensorTrunc" | "TtTensorRound"
-        | "TtTensorSign" | "TtTensorReciprocal" | "TtTensorRsqrt" => (&[SINGLE], &[]),
+        | "TtTensorSign" | "TtTensorReciprocal" | "TtTensorRsqrt" | "TtTensorSelu" | "TtTensorMish"
+        | "TtTensorHardSigmoid" | "TtTensorSwiGlu" => (&[SINGLE], &[]),
+        "TtTensorPRelu" => (&[SINGLE, KERNEL], &[]),
         "TtTensorClamp" | "TtTensorHardTanh" | "TtTensorElu" | "TtTensorLeakyReLu" => (&[SINGLE], &[PARAMETER]),
         "TtTensorAtan2" | "TtTensorFmod" | "TtTensorRemainder" | "TtTensorMaximum" | "TtTensorMinimum" => {
             (&[LEFT, RIGHT], &[])
@@ -398,7 +403,7 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
                 )));
             };
             // `max(a, b, …)`: one TotSingle per argument (Language.md 8.4)
-            let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat"
+            let many = *slot == SINGLE && matches!(ty, "TtTensorMax" | "TtTensorMin" | "TtTensorConcat" | "TtTensorStack"
                 | "TtAnova" | "TtLevene" | "TtKruskalWallis" | "TtTukey" | "TtTukeyInterval")
                 // one index for each axis, `A[i, j]`
                 || *slot == INDEX && matches!(ty, "TtTensorIndexPut" | "TtTensorElement")

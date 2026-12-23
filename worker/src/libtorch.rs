@@ -6,7 +6,7 @@
 use math_engines::loss::{self, Classes, Reduction};
 use math_engines::model::{ModelView, Operand, OperandRef, SymbolKind};
 use math_engines::tensor::{TensorData, broadcast_shape};
-use math_engines::{Inputs, MathError, PlanRequest, Text};
+use math_engines::{Inputs, MathError, PlanRequest, Text, text};
 use math_ir::MathIr;
 use std::collections::{BTreeMap, HashMap};
 use tch::{Device, Kind, TchError, Tensor};
@@ -116,6 +116,19 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorCumSum",
     "TtTensorSort",
     "TtTensorTopK",
+    "TtTensorWindows",
+    "TtTensorSelu",
+    "TtTensorMish",
+    "TtTensorHardSigmoid",
+    "TtTensorPRelu",
+    "TtTensorSwiGlu",
+    "TtTensorLogSumExp",
+    "TtTensorArgSort",
+    "TtTensorStack",
+    "TtTensorRoll",
+    "TtTensorOneHot",
+    "TtLossNll",
+    "TtLossHuber",
     "TtTensorLogSoftmax",
     // the losses and dropout (Language.md 8.4)
     "TtLossMse",
@@ -663,6 +676,86 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                     .and_then(|n| n.f_mul_scalar(alpha));
                 a.f_clamp_min(0.0)
                     .and_then(|p| neg.and_then(|n| p.f_add(&n)))
+                    .map_err(lt)
+            }
+            "TtTensorSelu" => self.operand(&need(single, "TotSingle")?)?.f_selu().map_err(lt),
+            "TtTensorMish" => self.operand(&need(single, "TotSingle")?)?.f_mish().map_err(lt),
+            "TtTensorHardSigmoid" => self.operand(&need(single, "TotSingle")?)?.f_hardsigmoid().map_err(lt),
+            // torch counts a vector as one channel: its slopes, one for each element, go on a row of one
+            "TtTensorPRelu" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let w = ops
+                    .iter()
+                    .find(|o| o.role.starts_with("TotKernel"))
+                    .cloned()
+                    .ok_or_else(|| shape_err("PReLU has no weight".into()))?;
+                let w = self.operand(&w)?.f_reshape([-1i64].as_slice()).map_err(lt)?;
+                if x.dim() == 1 && w.numel() > 1 {
+                    x.f_unsqueeze(0).and_then(|r| r.f_prelu(&w)).and_then(|r| r.f_squeeze_dim(0)).map_err(lt)
+                } else {
+                    x.f_prelu(&w).map_err(lt)
+                }
+            }
+            "TtTensorSwiGlu" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let halves = x.f_chunk(2, -1).map_err(lt)?;
+                if halves.len() != 2 || x.size().last().is_none_or(|n| n % 2 == 1) {
+                    return Err(shape_err(format!("swiglu cuts the last axis of shape {:?} in two halves", shape(&x))));
+                }
+                halves[0].f_silu().and_then(|a| a.f_mul(&halves[1])).map_err(lt)
+            }
+            "TtTensorWindows" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let d = axis_at(self.setting(&ops, id, &op, "WindowsDim")?, a.dim(), "WindowsDim").map_err(shape_err)?;
+                let (length, step) = (self.setting(&ops, id, &op, "WindowsLength")?, self.setting(&ops, id, &op, "WindowsStep")?);
+                let size = a.size()[d as usize];
+                if length < 1.0 || step < 1.0 || length as i64 > size {
+                    return Err(shape_err(format!("windows of {length} elements, one every {step}, along an axis of length {size}")));
+                }
+                a.f_unfold(d, length as i64, step as i64).and_then(|t| t.f_contiguous()).map_err(lt)
+            }
+            "TtTensorStack" => {
+                let mut items = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotSingle") {
+                    items.push(self.operand(o)?);
+                }
+                let rank = items.first().map_or(0, |t| t.dim());
+                let axis = axis_at(self.setting(&ops, id, &op, "StackDim")?, rank + 1, "StackDim").map_err(shape_err)?;
+                Tensor::f_stack(&items, axis).map_err(lt)
+            }
+            "TtTensorRoll" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let shifts = self.params(&ops, "RollShift")?;
+                let mut dims = Vec::new();
+                for d in self.params(&ops, "RollDim")? {
+                    dims.push(axis_at(d as f64, a.dim(), "RollDim").map_err(shape_err)?);
+                }
+                a.f_roll(&shifts[..], &dims[..]).map_err(lt)
+            }
+            // the classes from 1, in 𝔹 from 0, held from 0 as torch
+            "TtTensorOneHot" => {
+                let y_ref = need(single, "TotSingle")?;
+                let first = if self.view.is_boolean(&y_ref.operand) { 0.0 } else { 1.0 };
+                let y = self.operand(&y_ref)?;
+                let classes = self.setting(&ops, id, &op, "OneHotClasses")?;
+                let host = from_torch(&y).map_err(lt)?;
+                if let Some(bad) = host.data.iter().find(|k| k.fract() != 0.0 || **k < first || **k >= first + classes) {
+                    return Err(MathError::coded(
+                        "E019",
+                        text!(
+                            "Transformation ${id} (TtTensorOneHot): ${bad} is not a class, from ${first} to ${last}",
+                            id,
+                            bad = bad.to_string(),
+                            first = first,
+                            last = first + classes - 1.0
+                        ),
+                        id,
+                    ));
+                }
+                y.f_sub_scalar(first)
+                    .and_then(|t| t.f_to_kind(tch::Kind::Int64))
+                    .and_then(|t| t.f_one_hot(classes as i64))
+                    .and_then(|t| t.f_to_kind(self.kind))
                     .map_err(lt)
             }
             "TtTensorLeakyReLu" => {
@@ -1457,7 +1550,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
             }
             // phase 3, 2-bis c: reductions (Language.md 8.4); without `dim` over the elements read row by row
             "TtTensorSum" | "TtTensorMean" | "TtTensorProd" | "TtTensorVar" | "TtTensorMax" | "TtTensorMin"
-            | "TtTensorArgMax" | "TtTensorArgMin" | "TtTensorAny" => {
+            | "TtTensorArgMax" | "TtTensorArgMin" | "TtTensorAny" | "TtTensorLogSumExp" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 let rank = a.dim();
                 let keep = self.param(&ops, "ReductionKeepdim")?.unwrap_or(0.0) != 0.0;
@@ -1484,6 +1577,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                             .and_then(|sq| sq.f_sum_dim_intlist([d].as_slice(), k, kind))
                             .and_then(|ss| ss.f_div_scalar(n - c))
                     }
+                    "TtTensorLogSumExp" => x.f_logsumexp([d].as_slice(), k),
                     "TtTensorMax" => x.f_amax([d].as_slice(), k),
                     "TtTensorMin" => x.f_amin([d].as_slice(), k),
                     // positions 1-based (D12)
@@ -1505,7 +1599,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                 }
             }
             // phase 3, 2-bis c: along one axis (Language.md 8.4); a single value is a lane of one
-            "TtTensorCumSum" | "TtTensorSort" | "TtTensorTopK" | "TtTensorLogSoftmax" => {
+            "TtTensorCumSum" | "TtTensorSort" | "TtTensorArgSort" | "TtTensorTopK" | "TtTensorLogSoftmax" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 let scalar = a.dim() == 0;
                 let x = if scalar {
@@ -1526,6 +1620,14 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                         let desc = self.setting(&ops, id, &op, "SortDescending")? != 0.0;
                         x.f_sort(d, desc).map_err(lt)?.0
                     }
+                    // positions 1-based (D12), equal elements in their order
+                    "TtTensorArgSort" => {
+                        let desc = self.setting(&ops, id, &op, "SortDescending")? != 0.0;
+                        x.f_argsort_stable(true, d, desc)
+                            .and_then(|i| i.f_add_scalar(1))
+                            .and_then(|i| i.f_to_kind(self.kind))
+                            .map_err(lt)?
+                    }
                     "TtTensorTopK" => {
                         let k = self.setting(&ops, id, &op, "TopK")?;
                         if k.fract() != 0.0 || k < 1.0 || k > size as f64 {
@@ -1542,7 +1644,7 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                     Ok(out)
                 }
             }
-            "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy" => {
+            "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy" | "TtLossHuber" | "TtLossNll" => {
                 let said = self.operand(&need(single, "TotSingle")?)?;
                 let target_ref = need(right, "TotRight")?;
                 let boolean = self.view.is_boolean(&target_ref.operand);
@@ -1559,9 +1661,47 @@ impl<'v, 'a> TorchEval<'v, 'a> {
                     Reduction::Sum => tch::Reduction::Sum,
                     Reduction::Each => tch::Reduction::None,
                 };
+                if op == "TtLossNll" {
+                    let classes = Classes { operation: "TtLossNll", ..Classes::of(&shape(&said)).map_err(text_err)?.of_boolean(boolean) };
+                    if shape(&target) != classes.rest {
+                        return Err(shape_err(format!(
+                            "nll_loss: a target of shape {:?} for log-probabilities of shape {:?}",
+                            shape(&target),
+                            shape(&said)
+                        )));
+                    }
+                    let weights = match ops.iter().find(|o| o.role == "TotWeights").cloned() {
+                        Some(w) => {
+                            let w = self.operand(&w)?;
+                            classes.weights(&shape(&w)).map_err(text_err)?;
+                            Some(w)
+                        }
+                        None => None,
+                    };
+                    let at = from_torch(&target).map_err(lt)?;
+                    let at = at.data.iter().map(|k| Ok(classes.at(Some(*k), id)? as i64));
+                    let at = at.collect::<Result<Vec<i64>, MathError>>()?;
+                    let at = Tensor::f_from_slice(&at).and_then(|t| t.f_reshape(target.size().as_slice())).map_err(lt)?;
+                    // a vector of log-probabilities is one example
+                    return if said.dim() == 1 {
+                        said.f_unsqueeze(0)
+                            .and_then(|s| s.f_nll_loss_nd(&at.f_reshape([1i64].as_slice())?, weights.as_ref(), by, -100))
+                            .and_then(|r| if reduction == Reduction::Each { r.f_squeeze_dim(0) } else { Ok(r) })
+                            .map_err(lt)
+                    } else {
+                        said.f_nll_loss_nd(&at, weights.as_ref(), by, -100).map_err(lt)
+                    };
+                }
                 if op != "TtLossCrossEntropy" {
                     loss::same_shape(&op, &shape(&said), &shape(&target)).map_err(text_err)?;
                     return match op.as_str() {
+                        "TtLossHuber" => {
+                            let delta = self.setting(&ops, id, &op, "HuberDelta")?;
+                            if !(delta > 0.0) {
+                                return Err(text_err(text!("`delta` of `huber_loss` is ${delta}, not more than 0", delta)));
+                            }
+                            said.f_huber_loss(&target, by, delta)
+                        }
                         "TtLossMse" => said.f_mse_loss(&target, by),
                         "TtLossL1" => said.f_l1_loss(&target, by),
                         _ => said.f_binary_cross_entropy_with_logits(&target, None::<&Tensor>, None::<&Tensor>, by),
@@ -2540,6 +2680,36 @@ model heads ≔ HeadOps solved by Direct
 model functions ≔ FunctionOps solved by Direct
 ";
 
+    const NAMED_OPS: &str = "definition NamedOps \"Activations, reductions, shapes, classes and losses of Candle\" : DeepLearningModel, Inference
+
+  let X ∈ ℝ^{2×3×4},  a, w ∈ ℝ^{3},  M ∈ ℝ^{2×6},  Z ∈ ℝ^{4×3},  y ∈ ℤ^{4},  P, Q, B ∈ ℝ^{2×3},  t ∈ ℝ^{9},  k ∈ 𝔹^{4},  c ∈ ℝ
+
+  s₁ ≔ selu(X)
+  s₂ ≔ mish(t)
+  s₃ ≔ hard_sigmoid(t)
+  s₄ ≔ prelu(X; weight = a)
+  s₅ ≔ PReLU(t; weight = c)
+  s₆ ≔ swiglu(M)
+  s₇ ≔ logsumexp(X)
+  s₈ ≔ logsumexp(X; dim = 2, keepdim = 1)
+  s₉ ≔ argsort(Z; dim = 1)
+  s₁₀ ≔ argsort(Z; descending = 1)
+  s₁₁ ≔ stack(P, Q, B; dim = 2)
+  s₁₂ ≔ roll(X; shifts = (1, −2), dims = (2, 3))
+  s₁₃ ≔ roll(X; shifts = 5)
+  s₁₄ ≔ one_hot(y; classes = 3)
+  s₁₅ ≔ one_hot(k; classes = 2)
+  s₁₆ ≔ nll_loss(log_softmax(Z; dim = 2), y; weights = w)
+  s₁₇ ≔ nll_loss(Z, y; reduction = \"none\")
+  s₁₈ ≔ huber_loss(P, Q; delta = 0.5)
+  s₁₉ ≔ huber_loss(P, Q; reduction = \"sum\")
+  s₂₀ ≔ prelu(t; weight = t)
+  s₂₁ ≔ windows(X; length = 2, step = 1, dim = 3)
+  s₂₂ ≔ windows(t; length = 4, step = 2)
+
+model named ≔ NamedOps solved by Direct
+";
+
     #[test]
     fn every_operation_matches_the_reference() {
         let mut seen = parity(
@@ -2705,6 +2875,24 @@ model functions ≔ FunctionOps solved by Direct
             &inputs(vec![
                 ("x", values(&[2, 3, 8], 14, false)),
                 ("M", values(&[3, 3], 15, false)),
+            ]),
+        ));
+        seen.extend(parity(
+            NAMED_OPS,
+            &inputs(vec![
+                ("X", values(&[2, 3, 4], 60, false)),
+                ("a", values(&[3], 61, false)),
+                ("w", values(&[3], 62, true)),
+                ("M", values(&[2, 6], 63, false)),
+                // equal values in a lane: their order is kept
+                ("Z", fixed(vec![4, 3], &[0.5, -1.0, 0.5, 2.0, 2.0, -3.0, 0.0, 1.5, -0.25, -2.0, -2.0, -2.0])),
+                ("y", fixed(vec![4], &[1.0, 3.0, 2.0, 3.0])),
+                ("P", values(&[2, 3], 64, false)),
+                ("Q", values(&[2, 3], 65, false)),
+                ("B", values(&[2, 3], 66, false)),
+                ("t", fixed(vec![9], &[-800.0, -50.0, -3.0, -0.5, 0.0, 0.75, 3.0, 50.0, 800.0])),
+                ("k", fixed(vec![4], &[0.0, 1.0, 1.0, 0.0])),
+                ("c", fixed(vec![], &[0.25])),
             ]),
         ));
         let all: BTreeSet<String> = OPERATIONS.iter().map(|s| s.to_string()).collect();

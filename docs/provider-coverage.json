@@ -560,11 +560,11 @@
       "symbol": "candle_core::Tensor::stack",
       "category": "shape",
       "semantics": "Stack tensors along new dim",
-      "math_signature": "stack(xs; dim)",
-      "enum": "N/A",
+      "math_signature": "stack(a, b, \u2026; dim = k)",
+      "enum": "TtTensorStack",
       "roles_params": "xs, dim",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "direct",
+      "adapter": "direct",
       "shapes": "any",
       "dtypes": "all",
       "devices": [
@@ -574,12 +574,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No TtTensorStack in moqui-math DSL/seed (expressed via unsqueeze + cat)",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -763,11 +763,11 @@
       "symbol": "candle_core::Tensor::roll",
       "category": "shape",
       "semantics": "Circular shift along dim",
-      "math_signature": "roll(x; shift, dim)",
-      "enum": "N/A",
+      "math_signature": "roll(x; shifts, dims)",
+      "enum": "TtTensorRoll",
       "roles_params": "x, shift, dim",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "direct",
+      "adapter": "direct",
       "shapes": "any",
       "dtypes": "all",
       "devices": [
@@ -777,12 +777,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No TtTensorRoll in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -1082,11 +1082,11 @@
       "symbol": "candle_core::Tensor::unfold",
       "category": "shape",
       "semantics": "Sliding window view along dim",
-      "math_signature": "unfold(x; dim, size, step)",
-      "enum": "N/A",
+      "math_signature": "windows(x; length, step, dim)",
+      "enum": "TtTensorWindows",
       "roles_params": "x, dim, size, step",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": ">=1D",
       "dtypes": "all",
       "devices": [
@@ -1095,13 +1095,13 @@
         "metal",
         "vulkan"
       ],
-      "autograd": "no",
-      "status": "blocked_no_dsl_op",
+      "autograd": "yes",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "Candle Tensor::unfold is 1D dimension sliding window without autograd, distinct from 2D im2col TtUnfold",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -1140,11 +1140,11 @@
       "symbol": "candle_core::sort::arg_sort_last_dim",
       "category": "indexing",
       "semantics": "Indices that sort last dimension",
-      "math_signature": "argsort(x; asc)",
-      "enum": "N/A",
+      "math_signature": "argsort(x; dim, descending)",
+      "enum": "TtTensorArgSort",
       "roles_params": "x, asc",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": ">=1D",
       "dtypes": "all",
       "devices": [
@@ -1154,12 +1154,12 @@
         "vulkan"
       ],
       "autograd": "no",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No argsort TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -2619,11 +2619,11 @@
       "symbol": "candle_core::Tensor::log_sum_exp",
       "category": "reduction",
       "semantics": "Numerically stable log(sum(exp(x)))",
-      "math_signature": "logsumexp(x; dim)",
-      "enum": "N/A",
+      "math_signature": "logsumexp(x; dim, keepdim)",
+      "enum": "TtTensorLogSumExp",
       "roles_params": "x, dim",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": ">=1D",
       "dtypes": "float",
       "devices": [
@@ -2633,12 +2633,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No standalone logsumexp TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -2968,10 +2968,10 @@
       "category": "activation",
       "semantics": "Piecewise linear sigmoid",
       "math_signature": "hard_sigmoid(x)",
-      "enum": "N/A",
+      "enum": "TtTensorHardSigmoid",
       "roles_params": "x",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "direct",
+      "adapter": "direct",
       "shapes": "any",
       "dtypes": "float",
       "devices": [
@@ -2981,12 +2981,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No hard_sigmoid TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -3026,10 +3026,10 @@
       "category": "activation",
       "semantics": "Scaled exponential linear unit",
       "math_signature": "selu(x)",
-      "enum": "N/A",
+      "enum": "TtTensorSelu",
       "roles_params": "x",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": "any",
       "dtypes": "float",
       "devices": [
@@ -3039,12 +3039,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No selu TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -3055,10 +3055,10 @@
       "category": "activation",
       "semantics": "x * tanh(softplus(x))",
       "math_signature": "mish(x)",
-      "enum": "N/A",
+      "enum": "TtTensorMish",
       "roles_params": "x",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": "any",
       "dtypes": "float",
       "devices": [
@@ -3068,12 +3068,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No mish TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -3084,10 +3084,10 @@
       "category": "activation",
       "semantics": "SwiGLU gated activation",
       "math_signature": "swiglu(x)",
-      "enum": "N/A",
+      "enum": "TtTensorSwiGlu",
       "roles_params": "x",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "direct",
+      "adapter": "direct",
       "shapes": ">=1D",
       "dtypes": "float",
       "devices": [
@@ -3097,12 +3097,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No standalone swiglu TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -3170,11 +3170,11 @@
       "symbol": "candle_nn::activation::prelu",
       "category": "activation",
       "semantics": "Parametric ReLU",
-      "math_signature": "prelu(x, w)",
-      "enum": "N/A",
+      "math_signature": "prelu(x; weight = a)",
+      "enum": "TtTensorPRelu",
       "roles_params": "x, w",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": "any",
       "dtypes": "float",
       "devices": [
@@ -3184,12 +3184,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No prelu TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -3402,11 +3402,11 @@
       "symbol": "candle_nn::encoding::one_hot",
       "category": "encoding",
       "semantics": "One-hot integer encoding",
-      "math_signature": "one_hot(idx; depth)",
-      "enum": "N/A",
+      "math_signature": "one_hot(y; classes = C)",
+      "enum": "TtTensorOneHot",
       "roles_params": "idx, depth",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "direct",
+      "adapter": "direct",
       "shapes": "any",
       "dtypes": "i64,u32",
       "devices": [
@@ -3416,12 +3416,12 @@
         "vulkan"
       ],
       "autograd": "no",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No standalone one_hot TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -3895,11 +3895,11 @@
       "symbol": "candle_nn::loss::nll",
       "category": "loss",
       "semantics": "Negative log-likelihood loss",
-      "math_signature": "nll(log_probs, target)",
-      "enum": "N/A",
+      "math_signature": "nll_loss(p, y; weights, reduction)",
+      "enum": "TtLossNll",
       "roles_params": "log_probs, target",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": "2D/1D",
       "dtypes": "float",
       "devices": [
@@ -3909,12 +3909,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "moqui-math expresses negative log-likelihood via TtLossCrossEntropy or -sum(Y * log_softmax(z))",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -4011,11 +4011,11 @@
       "symbol": "candle_nn::loss::huber",
       "category": "loss",
       "semantics": "Smooth L1 / Huber loss",
-      "math_signature": "huber(pred, target; delta)",
-      "enum": "N/A",
+      "math_signature": "huber_loss(\u0177, y; delta, reduction)",
+      "enum": "TtLossHuber",
       "roles_params": "pred, target, delta",
-      "ir_support": "no_dsl_op",
-      "adapter": "none",
+      "ir_support": "composition",
+      "adapter": "composition",
       "shapes": "any",
       "dtypes": "float",
       "devices": [
@@ -4025,12 +4025,12 @@
         "vulkan"
       ],
       "autograd": "yes",
-      "status": "blocked_no_dsl_op",
+      "status": "verified_cpu",
       "version": "0.11.1",
-      "test": "none",
-      "blocked_reason": "No Huber loss TransformationType in moqui-math DSL/seed",
+      "test": "candle_executes_every_declared_operation_against_oracle",
+      "blocked_reason": "",
       "backend_status": {
-        "cpu": "blocked_no_dsl_op",
+        "cpu": "verified",
         "cuda": "blocked_no_hardware",
         "metal": "blocked_no_hardware",
         "vulkan": "blocked_no_hardware"
@@ -4358,8 +4358,8 @@
       "reason": "Model-construction helpers; moqui-math builds parameters from IR and MathModelData"
     }
   ],
-  "verified_cpu_count": 27,
-  "planned_count": 122,
+  "verified_cpu_count": 128,
+  "planned_count": 21,
   "summary": {
     "inventoried_total": {
       "numerator": 149,
@@ -4367,24 +4367,24 @@
       "percent": 100.0
     },
     "ir_representable_implemented": {
-      "numerator": 115,
-      "denominator": 115,
+      "numerator": 128,
+      "denominator": 128,
       "percent": 100.0
     },
     "ir_representable_verified_cpu": {
-      "numerator": 115,
-      "denominator": 115,
+      "numerator": 128,
+      "denominator": 128,
       "percent": 100.0
     },
     "all_inventoried_verified_cpu": {
-      "numerator": 115,
+      "numerator": 128,
       "denominator": 149,
-      "percent": 77.2
+      "percent": 85.9
     },
     "blocked_no_dsl_op": {
-      "numerator": 27,
+      "numerator": 14,
       "denominator": 149,
-      "percent": 18.1
+      "percent": 9.4
     },
     "excluded_inference_only": {
       "numerator": 7,
@@ -4392,31 +4392,31 @@
       "percent": 4.7
     },
     "distinct_provider_operations_verified_cpu": {
-      "numerator": 158,
-      "denominator": 158,
+      "numerator": 171,
+      "denominator": 171,
       "percent": 100.0
     },
     "verified_cuda": {
       "numerator": 0,
-      "denominator": 115,
+      "denominator": 128,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "verified_metal": {
       "numerator": 0,
-      "denominator": 115,
+      "denominator": 128,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "verified_vulkan": {
       "numerator": 0,
-      "denominator": 115,
+      "denominator": 128,
       "percent": 0.0,
       "status": "blocked_no_hardware"
     },
     "libtorch_parity": {
-      "numerator": 154,
-      "denominator": 154,
+      "numerator": 167,
+      "denominator": 167,
       "percent": 100.0
     }
   }

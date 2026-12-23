@@ -94,6 +94,8 @@ pub struct Classes {
     pub rest: Vec<usize>,
     /// The first class as a target writes it: 1, or 0 for a target in 𝔹 (false and true).
     pub first: usize,
+    /// The loss, for its messages.
+    pub operation: &'static str,
 }
 
 impl Classes {
@@ -116,6 +118,7 @@ impl Classes {
             inner: scores[axis + 1..].iter().product(),
             rest,
             first: 1,
+            operation: "TtLossCrossEntropy",
         })
     }
 
@@ -162,8 +165,9 @@ impl Classes {
             other => Err(MathError::coded(
                 "E019",
                 text!(
-                    "Transformation ${id} (TtLossCrossEntropy): the target ${bad} is not the position of a class, from ${first} to ${last}",
+                    "Transformation ${id} (${operation}): the target ${bad} is not the position of a class, from ${first} to ${last}",
                     id,
+                    operation = self.operation,
                     bad = other.map_or_else(|| "of an unknown".to_string(), |k| k.to_string()),
                     first = self.first,
                     last = last
@@ -251,4 +255,67 @@ pub fn cross_entropy<T: Elem>(
         data: terms,
     };
     reduction.give(terms, &count).map_err(shape)
+}
+
+/// `huber_loss`: ½ d² where |d| ≤ δ, δ (|d| − ½ δ) elsewhere, d = ŷ − y; δ > 0.
+pub fn huber<T: Elem>(said: &Tens<T>, target: &Tens<T>, delta: f64, reduction: Reduction) -> Result<Tens<T>, Text> {
+    same_shape("TtLossHuber", &said.shape, &target.shape)?;
+    if !(delta > 0.0) {
+        return Err(text!("`delta` of `huber_loss` is ${delta}, not more than 0", delta));
+    }
+    let (half, d) = (T::constant(0.5), T::constant(delta));
+    let term = |x: &T, y: &T| -> Result<T, Text> {
+        let diff = x.sub(y)?;
+        let size = diff.apply(Func::Abs)?;
+        if point(&size)? <= delta {
+            diff.mul(&diff)?.mul(&half)
+        } else {
+            size.sub(&T::constant(0.5 * delta))?.mul(&d)
+        }
+    };
+    let terms = said.data.iter().zip(&target.data).map(|(x, y)| term(x, y)).collect::<Result<Vec<T>, Text>>()?;
+    let count = T::constant(said.data.len() as f64);
+    reduction.give(Tens { shape: said.shape.clone(), data: terms }, &count)
+}
+
+/// `nll_loss`: −w_{yₙ} p_{n, yₙ}, p log-probabilities with the classes on the second axis, y positions as a target of
+/// `cross_entropy`; the mean over Σ w_{yₙ}.
+pub fn nll<T: Elem>(
+    id: &str,
+    logs: &Tens<T>,
+    target: &Tens<T>,
+    weights: Option<&Tens<T>>,
+    reduction: Reduction,
+    boolean: bool,
+) -> Result<Tens<T>, MathError> {
+    let shape = |m: Text| MathError::coded("E014", m, id);
+    if logs.shape.is_empty() {
+        return Err(shape(text!("`nll_loss` takes the log-probability of each class: an operand without axes has none")));
+    }
+    let classes = Classes { operation: "TtLossNll", ..Classes::of(&logs.shape).map_err(shape)?.of_boolean(boolean) };
+    if target.shape != classes.rest {
+        return Err(shape(text!(
+            "`nll_loss`: a target of shape ${target} for log-probabilities of shape ${scores}: it has the shape ${rest}, the position of each class",
+            target = format!("{:?}", target.shape),
+            scores = format!("{:?}", logs.shape),
+            rest = format!("{:?}", classes.rest)
+        )));
+    }
+    if let Some(w) = weights {
+        classes.weights(&w.shape).map_err(shape)?;
+    }
+    let weight = |c: usize| weights.map_or_else(|| T::constant(1.0), |w| w.data[c].clone());
+    let mut terms = Vec::with_capacity(classes.outer * classes.inner);
+    let mut counted = Vec::new();
+    for o in 0..classes.outer {
+        for i in 0..classes.inner {
+            let k = classes.at(target.data[o * classes.inner + i].primal(), id)?;
+            let w = weight(k);
+            let place = (o * classes.count + k) * classes.inner + i;
+            terms.push(T::constant(0.0).sub(&w.mul(&logs.data[place]).map_err(shape)?).map_err(shape)?);
+            counted.push(w);
+        }
+    }
+    let count = total(&counted).map_err(shape)?;
+    reduction.give(Tens { shape: classes.rest.clone(), data: terms }, &count).map_err(shape)
 }

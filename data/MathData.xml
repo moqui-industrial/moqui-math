@@ -153,6 +153,8 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtTensorHardTanh" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Cross entropy parameters" enumId="PcLossCrossEntropy" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtLossCrossEntropy" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Huber loss parameters" enumId="PcLossHuber" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtLossHuber" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Softmax family parameters" enumId="PcSoftmax" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="Softmax parameters" enumId="PcTensorSoftmax" parentEnumId="PcSoftmax"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorSoftmax" relatedEnumTypeId="TransformationType"/>
@@ -175,6 +177,8 @@ along with this software (see the LICENSE.md file). If not, see
         enumTypeId="ParameterClass" relatedEnumId="TtTensorArgMax" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Arg-min parameters" enumId="PcTensorArgMin" parentEnumId="PcReduction"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorArgMin" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Log-sum-exp parameters" enumId="PcTensorLogSumExp" parentEnumId="PcReduction"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorLogSumExp" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Any parameters" enumId="PcTensorAny" parentEnumId="PcReduction"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorAny" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Weighted mean parameters" enumId="PcWeightedMean" parentEnumId="PcReduction"
@@ -226,12 +230,21 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Along-an-axis parameters" enumId="PcAlongAxis" parentEnumId="PcOperation" enumTypeId="ParameterClass"/>
     <moqui.basic.Enumeration description="Cumulative sum parameters" enumId="PcTensorCumSum" parentEnumId="PcAlongAxis"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorCumSum" relatedEnumTypeId="TransformationType"/>
-    <moqui.basic.Enumeration description="Sort parameters" enumId="PcTensorSort" parentEnumId="PcAlongAxis"
+    <moqui.basic.Enumeration description="Order parameters" enumId="PcSortOrder" parentEnumId="PcAlongAxis" enumTypeId="ParameterClass"/>
+    <moqui.basic.Enumeration description="Sort parameters" enumId="PcTensorSort" parentEnumId="PcSortOrder"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorSort" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Arg-sort parameters" enumId="PcTensorArgSort" parentEnumId="PcSortOrder"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorArgSort" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Top-k parameters" enumId="PcTensorTopK" parentEnumId="PcAlongAxis"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorTopK" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Concatenation parameters" enumId="PcTensorConcat" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorConcat" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Stack parameters" enumId="PcTensorStack" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorStack" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="Roll parameters" enumId="PcTensorRoll" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorRoll" relatedEnumTypeId="TransformationType"/>
+    <moqui.basic.Enumeration description="One-hot parameters" enumId="PcTensorOneHot" parentEnumId="PcOperation"
+        enumTypeId="ParameterClass" relatedEnumId="TtTensorOneHot" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Squeeze parameters" enumId="PcTensorSqueeze" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtTensorSqueeze" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="Unsqueeze parameters" enumId="PcTensorUnsqueeze" parentEnumId="PcOperation"
@@ -590,10 +603,10 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis worked along"
         defaultValue="-1"
         description="Axis the operation runs along, 0-based; negative counts from the last. torch.sort(dim=-1), torch.topk(dim=-1); torch.cumsum(dim) has no default."/>
-    <moqui.math.ParameterDef parameterDefId="SortDescending" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorSort"
+    <moqui.math.ParameterDef parameterDefId="SortDescending" parameterTypeEnumId="PtNumberInteger" classEnumId="PcSortOrder"
         purposeEnumId="PpMlHyperparameter" parameterCode="descending" parameterName="Decreasing order"
         defaultValue="0" minValue="0" maxValue="1"
-        description="1: from the largest; 0: from the smallest. torch.sort(descending=False)."/>
+        description="1: from the largest; 0: from the smallest. torch.sort(descending=False), torch.argsort(descending=False)."/>
     <moqui.math.ParameterDef parameterDefId="TopK" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorTopK"
         purposeEnumId="PpMlHyperparameter" parameterCode="k" parameterName="Number of elements"
         isRequired="Y" minValue="1"
@@ -606,6 +619,25 @@ along with this software (see the LICENSE.md file). If not, see
         purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis joined along"
         defaultValue="0"
         description="Axis the operands follow one another along, 0-based; negative counts from the last. torch.cat(tensors, dim=0); numpy.concatenate(axis=0). A tuple (a, b, …) has none: its scalars and vectors are joined into one vector."/>
+    <moqui.math.ParameterDef parameterDefId="StackDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorStack"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Position of the new axis"
+        defaultValue="0"
+        description="Position of the new axis the operands stand along in the result, 0-based; negative counts from the last of the result. torch.stack(tensors, dim=0); numpy.stack(arrays, axis=0)."/>
+    <moqui.math.ParameterDef parameterDefId="RollShift" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorRoll"
+        purposeEnumId="PpMlHyperparameter" parameterCode="shifts" parameterName="Places moved"
+        isRequired="Y"
+        description="One per rolled axis, in order (operandIndex): the places the elements move, back when negative. torch.roll(input, shifts, dims=None); numpy.roll(a, shift, axis=None)."/>
+    <moqui.math.ParameterDef parameterDefId="RollDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorRoll"
+        purposeEnumId="PpMlHyperparameter" parameterCode="dims" parameterName="Axis rolled"
+        description="One per shift, 0-based; negative counts from the last. No defaultValue: when absent the elements read row by row are rolled and take the shape again, as torch.roll(input, shifts)."/>
+    <moqui.math.ParameterDef parameterDefId="OneHotClasses" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorOneHot"
+        purposeEnumId="PpMlHyperparameter" parameterCode="classes" parameterName="Number of classes"
+        isRequired="Y" minValue="1"
+        description="The length of the new last axis. torch.nn.functional.one_hot(tensor, num_classes), whose classes count from 0 where these count from 1 (Language.md 8.4)."/>
+    <moqui.math.ParameterDef parameterDefId="HuberDelta" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcLossHuber"
+        purposeEnumId="PpMlHyperparameter" parameterCode="delta" parameterName="Threshold (δ)"
+        defaultValue="1" minValue="0"
+        description="Where the square of the difference turns into its absolute value; more than 0. torch.nn.HuberLoss(delta=1.0); Huber 1964, Robust Estimation of a Location Parameter."/>
     <moqui.math.ParameterDef parameterDefId="SqueezeDim" parameterTypeEnumId="PtNumberInteger" classEnumId="PcTensorSqueeze"
         purposeEnumId="PpMlHyperparameter" parameterCode="dim" parameterName="Axis removed"
         description="The axis removed when its length is 1, 0-based; negative counts from the last. No defaultValue: when absent every axis of length 1 is removed, as torch.squeeze(input)."/>
@@ -1411,6 +1443,18 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration enumId="TtTensorCumSum" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Running sum along one axis"/>
     <moqui.basic.Enumeration enumId="TtTensorSort" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Elements along one axis in increasing or decreasing order"/>
     <moqui.basic.Enumeration enumId="TtTensorTopK" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="The k largest or smallest elements along one axis, the first first"/>
+    <moqui.basic.Enumeration enumId="TtTensorArgSort" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Positions, 1-based, the elements of a sort come from along one axis, equal elements in their order"/>
+    <moqui.basic.Enumeration enumId="TtTensorLogSumExp" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Logarithm of the sum of the exponentials, of all or along one axis, without overflow"/>
+    <moqui.basic.Enumeration enumId="TtTensorSelu" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Scaled exponential linear unit (SELU), with the fixed constants of the method"/>
+    <moqui.basic.Enumeration enumId="TtTensorMish" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Mish: x tanh(ln(1 + exp x))"/>
+    <moqui.basic.Enumeration enumId="TtTensorHardSigmoid" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="Hard sigmoid: x/6 + 1/2 held in [0, 1]"/>
+    <moqui.basic.Enumeration enumId="TtTensorPRelu" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Parametric ReLU: x for x &gt; 0, a x otherwise, a for each channel"/>
+    <moqui.basic.Enumeration enumId="TtTensorSwiGlu" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="SwiGLU: silu of the first half of the last axis times the second half"/>
+    <moqui.basic.Enumeration enumId="TtTensorOneHot" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType" description="One-hot: a new last axis of the classes, 1 at the class of each element"/>
+    <moqui.basic.Enumeration enumId="TtTensorStack" parentEnumId="TtNaryLin" enumTypeId="TransformationType" description="Operands of one shape side by side along a new axis"/>
+    <moqui.basic.Enumeration enumId="TtTensorRoll" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Elements moved along axes, those leaving one end coming in at the other"/>
+    <moqui.basic.Enumeration enumId="TtLossNll" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Negative log-likelihood loss of log-probabilities and the positions of the classes"/>
+    <moqui.basic.Enumeration enumId="TtLossHuber" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType" description="Huber loss: the square of a small difference, the absolute value of a large one"/>
     <!-- phase 3, 2-bis d: shape (Language.md 8.4); TtTensorConcat, TtTensorSplit, TtTensorSqueeze, TtTensorUnsqueeze and
          TtTensorFlip are in the entity file -->
     <moqui.basic.Enumeration enumId="TtTensorExpand" parentEnumId="TtUnaryLin" enumTypeId="TransformationType" description="Repetition along axes of length one, and new leading axes, to a shape"/>

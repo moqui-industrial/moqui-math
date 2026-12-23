@@ -212,6 +212,19 @@ pub const OPERATIONS: &[&str] = &[
     "TtTensorProd",
     "TtTensorAny",
     "TtTensorTopK",
+    "TtTensorWindows",
+    "TtTensorSelu",
+    "TtTensorMish",
+    "TtTensorHardSigmoid",
+    "TtTensorPRelu",
+    "TtTensorSwiGlu",
+    "TtTensorLogSumExp",
+    "TtTensorArgSort",
+    "TtTensorStack",
+    "TtTensorRoll",
+    "TtTensorOneHot",
+    "TtLossNll",
+    "TtLossHuber",
     "TtTensorNonzero",
     "TtTensorReflectionPad",
     "TtTensorCircularPad",
@@ -467,6 +480,10 @@ pub(crate) fn to_candle(td: &TensorData, device: &Device, dtype: DType, record: 
         Ok(t)
     }
 }
+
+/// λ and α of SELU (Klambauer et al. 2017), as the reference executor.
+const SELU_SCALE: f64 = 1.0507009873554804934193349852946;
+const SELU_ALPHA: f64 = 1.6732632423543772848170429916717;
 
 pub(crate) fn from_candle(t: &Tensor, record: &str) -> Result<TensorData, MathError> {
     let cpu = if !matches!(t.device(), Device::Cpu) {
@@ -1288,6 +1305,220 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                 let dim = self.one_based_dim(x.rank(), d_raw as i64, id)?;
                 let out = x.cumsum(dim).map_err(|e| ce(e, id))?;
                 if scalar { out.reshape(()).map_err(|e| ce(e, id)) } else { Ok(out) }
+            }
+            // SELU with the constants of the method in f64 (candle_nn::ops::selu takes them in f32)
+            "TtTensorSelu" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                x.elu(SELU_ALPHA).and_then(|v| v.affine(SELU_SCALE, 0.0)).map_err(|e| ce(e, id))
+            }
+            "TtTensorHardSigmoid" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                candle_nn::ops::hard_sigmoid(&x).map_err(|e| ce(e, id))
+            }
+            // x tanh(ln(1 + eˣ)) from e = e^{−|x|} ≤ 1, which never leaves the range (candle_nn::ops::mish takes eˣ):
+            // tanh(ln(1 + n)) = n(n + 2) / (n(n + 2) + 2), n = e for x < 0 and 1/e for x ≥ 0
+            "TtTensorMish" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                (|| -> candle_core::Result<Tensor> {
+                    let e = x.abs()?.neg()?.exp()?;
+                    let low = {
+                        let q = e.mul(&e.affine(1.0, 2.0)?)?;
+                        q.div(&q.affine(1.0, 2.0)?)?
+                    };
+                    let high = {
+                        let top = e.affine(2.0, 1.0)?;
+                        top.div(&top.add(&e.sqr()?.affine(2.0, 0.0)?)?)?
+                    };
+                    let t = x.ge(0f64)?.where_cond(&high, &low)?;
+                    x.mul(&t)
+                })()
+                .map_err(|e| ce(e, id))
+            }
+            "TtTensorPRelu" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let a = self.operand(&need(Self::role_pred(&ops, |r| r.starts_with("TotKernel")), "TotKernel")?)?;
+                let axis = usize::from(x.rank() > 1);
+                let channels = x.dims().get(axis).copied().unwrap_or(1);
+                if a.rank() > 1 || a.elem_count() != 1 && a.elem_count() != channels {
+                    return Err(MathError::coded(
+                        "E014",
+                        text!("Transformation ${id}: the weight of PReLU has shape ${shape}: one slope, or one for each of the ${count} channels", id, shape = format!("{:?}", a.dims()), count = channels),
+                        id,
+                    ));
+                }
+                let mut along = vec![1usize; x.rank()];
+                if a.elem_count() > 1 {
+                    along[axis] = channels;
+                }
+                (|| -> candle_core::Result<Tensor> {
+                    let a = a.reshape(along.as_slice())?;
+                    let zero = x.zeros_like()?;
+                    x.maximum(&zero)?.add(&x.minimum(&zero)?.broadcast_mul(&a)?)
+                })()
+                .map_err(|e| ce(e, id))
+            }
+            "TtTensorSwiGlu" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                match x.dims().last() {
+                    Some(n) if n % 2 == 0 => candle_nn::ops::swiglu(&x).map_err(|e| ce(e, id)),
+                    _ => Err(MathError::coded(
+                        "E014",
+                        text!("Transformation ${id}: swiglu cuts the last axis of shape ${shape} in two halves", id, shape = format!("{:?}", x.dims())),
+                        id,
+                    )),
+                }
+            }
+            // m + ln Σ e^{x − m}, m the largest held as a number, 0 where it is not finite: −∞ of all −∞, +∞ of a +∞
+            "TtTensorLogSumExp" => {
+                let a = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let keep = self.param_f64(&ops, "ReductionKeepdim")?.unwrap_or(0.0) != 0.0;
+                let axis = self.param_f64(&ops, "ReductionDim")?.map(|d| self.one_based_dim(a.rank(), d as i64, id)).transpose()?;
+                (|| -> candle_core::Result<Tensor> {
+                    let (x, dim) = match axis {
+                        Some(d) => (a.clone(), d),
+                        None => (a.flatten_all()?, 0),
+                    };
+                    let m = x.max_keepdim(dim)?.detach();
+                    let m = m.abs()?.lt(f64::INFINITY)?.where_cond(&m, &m.zeros_like()?)?;
+                    let out = x.broadcast_sub(&m)?.exp()?.sum_keepdim(dim)?.log()?.add(&m)?;
+                    match (axis, keep) {
+                        (Some(_), true) => Ok(out),
+                        (Some(d), false) => out.squeeze(d),
+                        (None, true) => out.reshape(vec![1; a.rank()]),
+                        (None, false) => out.reshape(()),
+                    }
+                })()
+                .map_err(|e| ce(e, id))
+            }
+            // the positions, 1-based, of a stable order on the host (candle_host::ranked_positions): constant
+            "TtTensorArgSort" => {
+                let a = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let scalar = a.rank() == 0;
+                let x = if scalar { a.reshape(1).map_err(|e| ce(e, id))? } else { a };
+                let d_raw = self.param_f64(&ops, "AlongDim")?.or_else(|| self.view.default_of("AlongDim"))
+                    .unwrap_or((x.rank().saturating_sub(1)) as f64);
+                let dim = self.one_based_dim(x.rank(), d_raw as i64, id)?;
+                let desc = self.setting_f64(&ops, "SortDescending", id)? != 0.0;
+                let last = x.rank() - 1;
+                (|| -> candle_core::Result<Tensor> {
+                    let moved = x.transpose(dim, last)?.contiguous()?;
+                    let size = moved.dims()[last];
+                    let order = crate::candle_host::ranked_positions(&moved, size, desc)?;
+                    let out = order.to_dtype(x.dtype())?.affine(1.0, 1.0)?.transpose(dim, last)?.contiguous()?;
+                    if scalar { out.reshape(()) } else { Ok(out) }
+                })()
+                .map_err(|e| ce(e, id))
+            }
+            // the windows of n elements, one every s: one index_select of their places along the axis (the derivative
+            // follows the copies), the axis cut into (windows, n) and n moved last, as Tensor::unfold of torch
+            "TtTensorWindows" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let d = self.setting_f64(&ops, "WindowsDim", id)?;
+                let axis = self.one_based_dim(x.rank(), d as i64, id)?;
+                let (length, step) = (self.setting_f64(&ops, "WindowsLength", id)?, self.setting_f64(&ops, "WindowsStep", id)?);
+                let size = x.dims()[axis];
+                if length < 1.0 || step < 1.0 || length > size as f64 || length.fract() != 0.0 || step.fract() != 0.0 {
+                    return Err(MathError::coded(
+                        "E014",
+                        text!("Transformation ${id}: windows of ${length} elements, one every ${step}, along an axis of length ${size}", id, length, step, size),
+                        id,
+                    ));
+                }
+                let (n, s) = (length as usize, step as usize);
+                let count = (size - n) / s + 1;
+                let places: Vec<u32> = (0..count).flat_map(|c| (0..n).map(move |l| (c * s + l) as u32)).collect();
+                (|| -> candle_core::Result<Tensor> {
+                    let index = Tensor::from_vec(places, count * n, self.device)?;
+                    let picked = x.contiguous()?.index_select(&index, axis)?;
+                    let mut cut = x.dims().to_vec();
+                    cut[axis] = count;
+                    cut.insert(axis + 1, n);
+                    let shaped = picked.reshape(cut.as_slice())?;
+                    let mut order: Vec<usize> = (0..shaped.rank()).filter(|&k| k != axis + 1).collect();
+                    order.push(axis + 1);
+                    shaped.permute(order)?.contiguous()
+                })()
+                .map_err(|e| ce(e, id))
+            }
+            "TtTensorStack" => {
+                let items = ops.iter().filter(|o| o.role == "TotSingle").cloned().collect::<Vec<_>>();
+                let tensors: Vec<Tensor> = items.iter().map(|o| self.operand(o)).collect::<Result<_, _>>()?;
+                let Some(first) = tensors.first() else {
+                    return Err(MathError::coded("E014", text!("Transformation ${id} (TtTensorStack): no operands", id), id));
+                };
+                if let Some(t) = tensors.iter().find(|t| t.dims() != first.dims()) {
+                    return Err(MathError::coded(
+                        "E014",
+                        text!("Transformation ${id}: stack of shapes ${a} and ${b}: the operands have one shape", id, a = format!("{:?}", first.dims()), b = format!("{:?}", t.dims())),
+                        id,
+                    ));
+                }
+                let d = self.setting_f64(&ops, "StackDim", id)?;
+                let dim = self.one_based_dim(first.rank() + 1, d as i64, id)?;
+                Tensor::stack(&tensors, dim).map_err(|e| ce(e, id))
+            }
+            "TtTensorRoll" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let shifts = self.params_f64(&ops, "RollShift")?;
+                let dims = self.params_f64(&ops, "RollDim")?;
+                if dims.is_empty() && shifts.len() != 1 || !dims.is_empty() && dims.len() != shifts.len() {
+                    return Err(MathError::coded(
+                        "E014",
+                        text!("Transformation ${id}: roll takes one shift for each axis: ${shifts} shifts and ${dims} axes", id, shifts = shifts.len(), dims = dims.len()),
+                        id,
+                    ));
+                }
+                if dims.is_empty() {
+                    return x
+                        .flatten_all()
+                        .and_then(|f| {
+                            let n = f.elem_count().max(1) as i64;
+                            f.roll((shifts[0] as i64).rem_euclid(n) as i32, 0)
+                        })
+                        .and_then(|r| r.reshape(x.dims()))
+                        .map_err(|e| ce(e, id));
+                }
+                let mut cur = x;
+                for (d, s) in dims.iter().zip(&shifts) {
+                    let axis = self.one_based_dim(cur.rank(), *d as i64, id)?;
+                    let n = cur.dims()[axis].max(1) as i64;
+                    cur = cur.roll((*s as i64).rem_euclid(n) as i32, axis).map_err(|e| ce(e, id))?;
+                }
+                Ok(cur)
+            }
+            // a constant of the classes (candle_nn::encoding::one_hot): the positions checked on the host as the
+            // reference executor does, from 1 or, in 𝔹, from 0
+            "TtTensorOneHot" => {
+                let y_ref = need(single.clone(), "TotSingle")?;
+                let first = if self.view.is_boolean(&y_ref.operand) { 0.0 } else { 1.0 };
+                let y = self.operand(&y_ref)?;
+                let classes = self.setting_f64(&ops, "OneHotClasses", id)?;
+                if classes.fract() != 0.0 || classes < 1.0 {
+                    return Err(MathError::coded("E014", text!("Transformation ${id}: one_hot of ${classes} classes: a whole number from 1", id, classes), id));
+                }
+                let host = from_candle(&y, id)?;
+                let mut at = Vec::with_capacity(host.data.len());
+                for k in &host.data {
+                    if k.fract() != 0.0 || *k < first || *k >= first + classes {
+                        return Err(MathError::coded(
+                            "E019",
+                            text!(
+                                "Transformation ${id} (TtTensorOneHot): ${bad} is not a class, from ${first} to ${last}",
+                                id,
+                                bad = k.to_string(),
+                                first = first,
+                                last = first + classes - 1.0
+                            ),
+                            id,
+                        ));
+                    }
+                    at.push((k - first) as i64);
+                }
+                (|| -> candle_core::Result<Tensor> {
+                    let indices = Tensor::from_vec(at, y.dims(), self.device)?;
+                    candle_nn::encoding::one_hot(indices, classes as usize, 1f64, 0f64)?.to_dtype(self.dtype)
+                })()
+                .map_err(|e| ce(e, id))
             }
             "TtTensorSort" => {
                 let a = self.operand(&need(single.clone(), "TotSingle")?)?;
@@ -2271,6 +2502,89 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                 } else {
                     Ok(out)
                 }
+            }
+            "TtLossHuber" => {
+                let pred = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let target = self.operand(&need(right.clone(), "TotRight")?)?;
+                crate::loss::same_shape(&ty, pred.dims(), target.dims()).map_err(|m| MathError::coded("E014", m, id))?;
+                let delta = self.setting_f64(&ops, "HuberDelta", id)?;
+                if !(delta > 0.0) {
+                    return Err(MathError::coded("E014", text!("`delta` of `huber_loss` is ${delta}, not more than 0", delta), id));
+                }
+                let chosen = ops.iter().find_map(|o| match &o.operand {
+                    Operand::Enum(k) => Some(k.as_str()),
+                    _ => None,
+                });
+                let reduction = crate::loss::Reduction::of(chosen)
+                    .ok_or_else(|| MathError::coded("E014", text!("Transformation ${id}: invalid loss reduction", id), id))?;
+                // ½ d² inside δ, δ(|d| − ½δ) outside, as candle_nn::loss::huber, whose mean this is
+                let terms = (|| -> candle_core::Result<Tensor> {
+                    let d = pred.sub(&target)?;
+                    let size = d.abs()?;
+                    let inside = d.sqr()?.affine(0.5, 0.0)?;
+                    let outside = size.affine(delta, -0.5 * delta * delta)?;
+                    size.le(delta)?.where_cond(&inside, &outside)
+                })()
+                .map_err(|e| ce(e, id))?;
+                match reduction {
+                    crate::loss::Reduction::Each => Ok(terms),
+                    crate::loss::Reduction::Sum => terms.sum_all().map_err(|e| ce(e, id)),
+                    crate::loss::Reduction::Mean => terms.mean_all().map_err(|e| ce(e, id)),
+                }
+            }
+            // −w_{yₙ} p_{n, yₙ}: the log-probability of the class gathered (candle_nn::loss::nll for a matrix)
+            "TtLossNll" => {
+                let logs = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let target_ref = need(right.clone(), "TotRight")?;
+                let target = self.operand(&target_ref)?;
+                let chosen = ops.iter().find_map(|o| match &o.operand {
+                    Operand::Enum(k) => Some(k.as_str()),
+                    _ => None,
+                });
+                let reduction = crate::loss::Reduction::of(chosen)
+                    .ok_or_else(|| MathError::coded("E014", text!("Transformation ${id}: invalid loss reduction", id), id))?;
+                let shape = |m: Text| MathError::coded("E014", m, id);
+                let classes = crate::loss::Classes {
+                    operation: "TtLossNll",
+                    ..crate::loss::Classes::of(logs.dims()).map_err(shape)?.of_boolean(self.view.is_boolean(&target_ref.operand))
+                };
+                if target.dims() != classes.rest.as_slice() {
+                    return Err(shape(text!(
+                        "`nll_loss`: a target of shape ${target} for log-probabilities of shape ${scores}: it has the shape ${rest}, the position of each class",
+                        target = format!("{:?}", target.dims()),
+                        scores = format!("{:?}", logs.dims()),
+                        rest = format!("{:?}", classes.rest)
+                    )));
+                }
+                let weights = match get_first("TotWeights") {
+                    Some(w) => {
+                        let w = self.operand(&w)?;
+                        classes.weights(w.dims()).map_err(shape)?;
+                        Some(from_candle(&w, id)?.data)
+                    }
+                    None => None,
+                };
+                let host = from_candle(&target, id)?;
+                let mut at = Vec::with_capacity(host.data.len());
+                let mut picked_weights = Vec::with_capacity(host.data.len());
+                for k in &host.data {
+                    let c = classes.at(Some(*k), id)?;
+                    at.push(c as u32);
+                    picked_weights.push(weights.as_ref().map_or(1.0, |w| w[c]));
+                }
+                let total: f64 = picked_weights.iter().sum();
+                (|| -> candle_core::Result<Tensor> {
+                    let index = Tensor::from_vec(at, classes.rest.as_slice(), self.device)?.unsqueeze(classes.axis)?;
+                    let picked = logs.contiguous()?.gather(&index, classes.axis)?.squeeze(classes.axis)?;
+                    let w = Tensor::from_vec(picked_weights, classes.rest.as_slice(), self.device)?.to_dtype(self.dtype)?;
+                    let terms = picked.mul(&w)?.neg()?;
+                    match reduction {
+                        crate::loss::Reduction::Each => Ok(terms),
+                        crate::loss::Reduction::Sum => terms.sum_all(),
+                        crate::loss::Reduction::Mean => terms.sum_all()?.affine(1.0 / total, 0.0),
+                    }
+                })()
+                .map_err(|e| ce(e, id))
             }
             "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy" => {
                 let pred = self.operand(&need(left.clone().or_else(|| single.clone()), "TotLeft")?)?;

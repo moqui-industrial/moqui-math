@@ -4242,6 +4242,7 @@ impl<'a> Lowerer<'a> {
             "TtDerivative" => return self.derivative(data_args, id, parent),
             ty if is_array_derivative(ty) => return self.array_derivative(e, id, parent),
             "cat" => return self.cat(data_args, role_args, id, parent),
+            "stack" => return self.stack(data_args, role_args, id, parent),
             // `split` gives several results: only `a b ≔ split(…)` (Language.md 8.4, 2-bis d)
             "split" => {
                 self.error(
@@ -4632,6 +4633,37 @@ impl<'a> Lowerer<'a> {
         );
         if ttype == "TtTensorTopK" {
             self.top_k_fits(callee, &input_shape, axis_args);
+        }
+        // the slopes of PReLU: one for every element, or one for each channel (Language.md 8.4)
+        if ttype == "TtTensorPRelu" {
+            let slopes = args.iter().find_map(|(r, a)| match a {
+                Arg::Expr(e) if r.starts_with("TotKernel") => Some(*e),
+                _ => None,
+            });
+            match slopes.map(|e| self.shape_of(e)) {
+                None => {
+                    self.error(codes::SECOND_DATA_ARGUMENT, text!("`${operation}` needs `weight`, as `${operation}(x; weight = a)`", operation = callee));
+                    return (Val::lit(0.0), None);
+                }
+                Some(a) => {
+                    let n: i64 = a.iter().map(Dim::size).product();
+                    let channels = input_shape.get(usize::from(input_shape.len() > 1)).map(Dim::size);
+                    let unknown = a.iter().any(|d| d.size() < 0) || channels.is_some_and(|c| c < 0);
+                    if !unknown && a.len() > 1 || !unknown && n != 1 && Some(n) != channels {
+                        let shown = format!("({})", a.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
+                        self.error(
+                            codes::SHAPE_MISMATCH,
+                            text!(
+                                "`${operation}`: weight of shape ${shape}: one slope, or one for each channel (${channels})",
+                                operation = callee,
+                                shape = shown,
+                                channels = channels.map_or("—".to_string(), |c| c.to_string())
+                            ),
+                        );
+                        return (Val::lit(0.0), None);
+                    }
+                }
+            }
         }
         // what a filter lets through: the record always says it, and it has its number of frequencies (Language.md 8.4)
         if FILTERS[..3].contains(&ttype.as_str()) {
@@ -5231,6 +5263,63 @@ impl<'a> Lowerer<'a> {
         let mut args: Vec<(&str, Arg<'_>)> = data_args.iter().map(|a| ("TotSingle", Arg::Expr(&a.value))).collect();
         args.push(("TotParameter", Arg::Param("CatDim".into(), stored)));
         let (mut v, idx) = self.op(id, parent, "TtTensorConcat", args);
+        v.shape = out;
+        (v, idx)
+    }
+
+    /// `stack(a, b, …; dim = k)`: the operands, of one shape, along a new axis at position k (Language.md 8.4, 2-bis d).
+    fn stack(&mut self, data_args: &[CallArg], role_args: &[CallArg], id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let mut dim = 1.0;
+        for a in role_args {
+            match (a.name.as_deref(), self.int_value(&a.value)) {
+                (Some("dim"), Some(d)) => dim = d as f64,
+                _ => {
+                    self.span = a.span;
+                    self.error(codes::UNKNOWN_ROLE, text!("`stack` takes only `dim = k`, an axis known in the definition"));
+                }
+            }
+        }
+        if let Some(named) = data_args.iter().find(|a| a.name.is_some()) {
+            self.span = named.span;
+            self.error(codes::UNKNOWN_ROLE, text!("`stack` takes its operands in order, and `dim = k` after `;`"));
+            return (Val::lit(0.0), None);
+        }
+        let shapes: Vec<Vec<Dim>> = data_args.iter().map(|a| self.shape_of(&a.value)).collect();
+        let rank = shapes.first().map_or(0, Vec::len);
+        let Some(axis) = axis_of(dim, rank + 1) else {
+            self.error(
+                codes::INVALID_INDEX,
+                text!(
+                    "`dim = ${dim}` is not a position of the new axis of `stack`: it is 1 to ${count}, or −1 back from the last",
+                    dim,
+                    count = rank + 1
+                ),
+            );
+            return (Val::lit(0.0), None);
+        };
+        for (k, s) in shapes.iter().enumerate() {
+            let same = s.len() == rank
+                && s.iter().zip(&shapes[0]).all(|(x, y)| x.size() < 0 || y.size() < 0 || x.size() == y.size());
+            if !same {
+                let shown = |s: &[Dim]| format!("({})", s.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
+                self.error(
+                    codes::SHAPE_MISMATCH,
+                    text!(
+                        "`stack`: operand ${operand} has shape ${shape}, the first ${first}: the operands have one shape",
+                        operand = k + 1,
+                        shape = shown(s),
+                        first = shown(&shapes[0])
+                    ),
+                );
+                return (Val::lit(0.0), None);
+            }
+        }
+        let mut out = shapes.first().cloned().unwrap_or_default();
+        out.insert(axis, Dim::N(data_args.len() as i64));
+        let stored = if dim < 0.0 { dim } else { axis as f64 };
+        let mut args: Vec<(&str, Arg<'_>)> = data_args.iter().map(|a| ("TotSingle", Arg::Expr(&a.value))).collect();
+        args.push(("TotParameter", Arg::Param("StackDim".into(), stored)));
+        let (mut v, idx) = self.op(id, parent, "TtTensorStack", args);
         v.shape = out;
         (v, idx)
     }
@@ -8455,6 +8544,40 @@ fn shape_rule(callee: &str, ttype: &str, shape: &[Dim], values: &dyn Fn(&str) ->
                 ));
             }
         }
+        "TtTensorRoll" => {
+            let (shifts, dims) = (values("RollShift"), values("RollDim"));
+            if shifts.is_empty() {
+                needs("shifts", "roll(x; shifts = 1)")
+            } else if dims.is_empty() && shifts.len() != 1 || !dims.is_empty() && dims.len() != shifts.len() {
+                text!(
+                    "`roll` takes one shift for each axis of `dims`, or one shift without `dims`: ${shifts} shifts and ${dims} axes",
+                    shifts = shifts.len(),
+                    dims = dims.len()
+                )
+            } else {
+                return Ok(Some(shape.to_vec()));
+            }
+        }
+        "TtTensorOneHot" => match values("OneHotClasses").first() {
+            Some(&c) => {
+                let mut out = shape.to_vec();
+                out.push(Dim::N(c));
+                return Ok(Some(out));
+            }
+            None => needs("classes", "one_hot(y; classes = 3)"),
+        },
+        "TtTensorSwiGlu" => match shape.last().map(Dim::size) {
+            None => text!("`swiglu` cuts the last axis of its operand in two: an operand without axes has none"),
+            Some(n) if n >= 0 && n % 2 == 1 => text!(
+                "`swiglu` cuts the last axis of its operand in two halves: its length ${length} is odd",
+                length = n
+            ),
+            Some(n) => {
+                let mut out = shape.to_vec();
+                out[rank - 1] = Dim::N(if n < 0 { -1 } else { n / 2 });
+                return Ok(Some(out));
+            }
+        },
         "TtTensorFlip" if values("FlipDim").is_empty() => needs("dims", "flip(x; dims = 1)"),
         "TtTensorFlip" => return Ok(Some(shape.to_vec())),
         "TtTensorPad" | "TtTensorReflectionPad" | "TtTensorReplicationPad" | "TtTensorCircularPad" => {
@@ -8897,7 +9020,7 @@ fn two_operands(ttype: &str) -> bool {
     matches!(
         ttype,
         "TtCdist" | "TtConvolution" | "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy"
-            | "TtDecisionTree" | "TtRandomForest" | "TtTreePredict" | "TtTreeProbability"
+            | "TtLossNll" | "TtLossHuber" | "TtDecisionTree" | "TtRandomForest" | "TtTreePredict" | "TtTreeProbability"
             | "TtGradientBoosting" | "TtTreeImportance"
             | "TtMannWhitney" | "TtKolmogorovSmirnov" | "TtCorrelationTest"
     )
@@ -9095,7 +9218,7 @@ fn loss_rule(
     };
     let shown = |s: &[Dim]| format!("({})", s.iter().map(Dim::label).collect::<Vec<_>>().join(", "));
     let terms = match ttype {
-        "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" => {
+        "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossHuber" => {
             if let Some(y) = target.filter(|y| !fits(said, y)) {
                 return Err(text!(
                     "`${operation}`: shapes ${a} and ${b} are not the same: one target for each value",
@@ -9123,6 +9246,30 @@ fn loss_rule(
             if let Some(w) = weights.filter(|w| !fits(w, std::slice::from_ref(&classes))) {
                 return Err(text!(
                     "`cross_entropy`: weights of shape ${weights} for ${count} classes: one for each class",
+                    weights = shown(w),
+                    count = classes.label()
+                ));
+            }
+            rest
+        }
+        "TtLossNll" => {
+            if said.is_empty() {
+                return Err(text!("`nll_loss` takes the log-probability of each class: an operand without axes has none"));
+            }
+            let mut rest = said.to_vec();
+            let classes = rest.remove(usize::from(said.len() > 1));
+            if let Some(y) = target.filter(|y| !fits(&rest, y)) {
+                return Err(text!(
+                    "`nll_loss`: a target of shape ${target} for log-probabilities of shape ${scores}: it has the shape ${rest}, the position of each class",
+                    target = shown(y),
+                    scores = shown(said),
+                    rest = shown(&rest)
+                ));
+            }
+            if let Some(w) = weights.filter(|w| !fits(w, std::slice::from_ref(&classes))) {
+                return Err(text!(
+                    "`${operation}`: weights of shape ${weights} for ${count} classes: one for each class",
+                    operation = callee,
                     weights = shown(w),
                     count = classes.label()
                 ));
@@ -9682,6 +9829,8 @@ pub(crate) const STRING_CHOICES: &[(&str, &str, &[(&str, &str)])] = &[
     ("TtLossL1", "reduction", LOSS_REDUCTIONS),
     ("TtLossBceWithLogits", "reduction", LOSS_REDUCTIONS),
     ("TtLossCrossEntropy", "reduction", LOSS_REDUCTIONS),
+    ("TtLossNll", "reduction", LOSS_REDUCTIONS),
+    ("TtLossHuber", "reduction", LOSS_REDUCTIONS),
     ("TtEmbeddingBag", "mode", &[("sum", "EbmSum"), ("mean", "EbmMean"), ("max", "EbmMax")]),
     ("TtDecisionTree", "criterion", TREE_CRITERIA),
     ("TtRandomForest", "criterion", TREE_CRITERIA),
@@ -9722,7 +9871,7 @@ const WINDOWS: &[(&str, &str)] =
     &[("boxcar", "WkBoxcar"), ("hann", "WkHann"), ("hamming", "WkHamming"), ("blackman", "WkBlackman")];
 
 const LIST_PARAMETERS: &[&str] =
-    &["shape", "repeats", "dims", "pad", "stride", "padding", "dilation", "kernel_size", "output_size", "size", "scale_factor"];
+    &["shape", "repeats", "dims", "shifts", "pad", "stride", "padding", "dilation", "kernel_size", "output_size", "size", "scale_factor"];
 
 fn axis_of(dim: f64, rank: usize) -> Option<usize> {
     let r = rank as f64;
@@ -9739,7 +9888,7 @@ fn axis_of(dim: f64, rank: usize) -> Option<usize> {
 fn axis_shape(ttype: &str, shape: &[Dim], (dim, keepdim, k): (Option<f64>, bool, Option<f64>)) -> Option<Vec<Dim>> {
     match ttype {
         "TtTensorSum" | "TtTensorMean" | "TtTensorProd" | "TtTensorVar" | "TtTensorMax" | "TtTensorMin"
-        | "TtWeightedMean" | "TtWeightedVar" | "TtTensorQuantile" | "TtTensorMoment" | "TtTensorArgMax" | "TtTensorArgMin" | "TtTensorAny" => Some(match dim.map(|d| axis_of(d, shape.len())) {
+        | "TtWeightedMean" | "TtWeightedVar" | "TtTensorQuantile" | "TtTensorMoment" | "TtTensorArgMax" | "TtTensorArgMin" | "TtTensorAny" | "TtTensorLogSumExp" => Some(match dim.map(|d| axis_of(d, shape.len())) {
             None if keepdim => vec![Dim::N(1); shape.len()],
             None => Vec::new(),
             Some(None) => shape.to_vec(),
@@ -9753,7 +9902,7 @@ fn axis_shape(ttype: &str, shape: &[Dim], (dim, keepdim, k): (Option<f64>, bool,
                 out
             }
         }),
-        "TtTensorCumSum" | "TtTensorSort" | "TtTensorLogSoftmax" | "TtTensorSoftmax" => Some(shape.to_vec()),
+        "TtTensorCumSum" | "TtTensorSort" | "TtTensorArgSort" | "TtTensorLogSoftmax" | "TtTensorSoftmax" => Some(shape.to_vec()),
         "TtTensorTopK" => {
             let mut out = shape.to_vec();
             if let (Some(axis), Some(k)) = (axis_of(dim.unwrap_or(-1.0), shape.len()), k) {
@@ -9896,7 +10045,10 @@ pub(crate) fn const_num(e: &ExprAst) -> Option<f64> {
 }
 
 /// The functions that act element by element on one operand: its axes are the result's (Language.md 8.4).
-const ELEMENT_WISE: [&str; 40] = [
+const ELEMENT_WISE: [&str; 43] = [
+    "TtTensorSelu",
+    "TtTensorMish",
+    "TtTensorHardSigmoid",
     "TtTensorReal",
     "TtTensorImag",
     "TtTensorArg",

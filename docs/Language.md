@@ -569,6 +569,15 @@ attributes, and comments, do not count).
   | `hardtanh(x; lower = a, upper = b)` | `TtTensorHardTanh` (`HardTanhLower` −1, `HardTanhUpper` 1) | x held in [a, b] |
   | `ELU(x; alpha = α)` (also `elu`) | `TtTensorElu` (`EluAlpha` 1) | x for x > 0, α(eˣ − 1) otherwise |
   | `LeakyReLU(x; slope = α)` (also `leaky_relu`) | `TtTensorLeakyReLu` (`LeakyReluNegativeSlope` 0.01) | x for x > 0, αx otherwise |
+  | `SELU(x)` (also `selu`) | `TtTensorSelu` | λx for x > 0, λα(eˣ − 1) otherwise, with the constants of the method, λ = 1.0507009873554805 and α = 1.6732632423543772 |
+  | `Mish(x)` (also `mish`) | `TtTensorMish` | x tanh(ln(1 + eˣ)) |
+  | `hard_sigmoid(x)` (also `hardsigmoid`) | `TtTensorHardSigmoid` | x/6 + 1/2 held in [0, 1] |
+
+  Two more take a second operand by name. `PReLU(x; weight = a)` (also `prelu`) is `TtTensorPRelu`, with `a` as
+  `TotKernel`: x for x > 0, aₖ x otherwise, where `a` has one value for all the elements, or one for each channel, the
+  second axis of x (the only one of a vector), as torch; another length is `M004`. `swiglu(x)` is `TtTensorSwiGlu`:
+  x is cut in two halves a and b along its last axis, and the value is silu(a) ⊙ b, of half the length on that axis; a
+  last axis of odd length is `M007`.
 
   Five take two operands, written in the order of the function (the one exception to roles by name, as
   `max(a, b)`): the first is `TotLeft`, the second `TotRight`, with the shapes of `TtTensorMul`:
@@ -576,8 +585,8 @@ attributes, and comments, do not count).
   trunc(a/b), the sign of a), `remainder(a, b)` `TtTensorRemainder` (a − b floor(a/b), the sign of b),
   `maximum(a, b)` and `minimum(a, b)` `TtTensorMaximum`, `TtTensorMinimum` (the larger, the smaller element).
   Another number of operands is `M024`. A derivative (argmin, diffsol) is the function's own; the steps of `ceil`,
-  `floor`, `round`, `trunc`, `sign`, `fmod`, `remainder` and the corners of `clamp`, `hardtanh`, `maximum`,
-  `minimum` have the derivative of the side the point is on (0 across a step). The reference executor, argmin,
+  `floor`, `round`, `trunc`, `sign`, `fmod`, `remainder` and the corners of `clamp`, `hardtanh`, `hard_sigmoid`,
+  `PReLU`, `maximum`, `minimum` have the derivative of the side the point is on (0 across a step). The reference executor, argmin,
   diffsol, LibTorch and Candle run them; Clarabel and Pumpkin do not (`E013`).
 - **Booleans** (phase 3, 2-bis b). A comparison `=`, `≠`, `<`, `≤`, `>`, `≥` (ASCII `=`, `!=`, `<`, `<=`, `>`,
   `>=`) is a relation where it stands as a statement (a constraint, an equation, `stop when`), and a **boolean value**
@@ -628,22 +637,24 @@ attributes, and comments, do not count).
   | `sort(x; descending = 1)` | `TtTensorSort` (`AlongDim` −1, `SortDescending` 0) | the elements along an axis in increasing (decreasing) order |
   | `topk(x; k = n, largest = 0)` | `TtTensorTopK` (`AlongDim` −1, `TopK`, `TopKLargest` 1) | the n largest (smallest) elements along an axis, the first first |
   | `log_softmax(x)` | `TtTensorLogSoftmax` (`SoftmaxDim` −1) | xᵢ − ln Σⱼ e^{xⱼ} along an axis |
+  | `logsumexp(x)` | `TtTensorLogSumExp` | ln Σᵢ e^{xᵢ}, computed as m + ln Σᵢ e^{xᵢ − m} with m the largest element, so that no e^{xᵢ} leaves the range of the numbers; −∞ when every element is −∞ |
+  | `argsort(x; descending = 1)` | `TtTensorArgSort` (`AlongDim` −1, `SortDescending` 0) | the positions, 1-based, that `sort` takes the elements from along an axis; equal elements keep their order (a stable sort) |
 
   - The axis is the parameter `dim`, 1-based as every index of the text (D12): `dim = 1` is the first axis, a
     negative one counts from the last (`dim = −1`); 0 or an axis the operand does not have is `M007`. The record
     holds it 0-based, as torch (`dim = 2` → 1; −1 stays −1). This holds for every `dim` of a call: `softmax(x; dim = k)` too
     normalizes along the axis k (the last one when left out), as `log_softmax`.
-  - The reductions (sum, mean, prod, var, max, min, argmax, argmin, any) take `dim` (`ReductionDim`) and
+  - The reductions (sum, mean, prod, var, max, min, argmax, argmin, any, logsumexp) take `dim` (`ReductionDim`) and
     `keepdim` (`ReductionKeepdim` 0): without `dim` they reduce every element to one value, with it the axis `dim`
     goes away, or stays with length 1 when `keepdim = 1`. `argmax` and `argmin` without `dim` give the position in
     the elements read row by row (row-major). `max` and `min` with several operands remain the largest (smallest)
     of them all (above); with `dim` or `keepdim` they take one.
-  - `cumsum`, `sort`, `topk` and `log_softmax` work along the axis `dim`, the last one when it is left out; their
+  - `cumsum`, `sort`, `argsort`, `topk` and `log_softmax` work along the axis `dim`, the last one when it is left out; their
     result keeps the other axes. `topk` needs `k`, from 1 to the length of the axis (`M007` otherwise).
-  - `any` takes a boolean and gives a boolean (`M030` otherwise, 2-bis b); `argmax` and `argmin` give whole numbers,
+  - `any` takes a boolean and gives a boolean (`M030` otherwise, 2-bis b); `argmax`, `argmin` and `argsort` give whole numbers,
     the others numbers.
-  - A derivative (argmin, diffsol) is the function's own for sum, mean, prod, var, cumsum and log_softmax; max, min,
-    sort and topk have the derivative of the elements they pick at the point; argmax and argmin are constant
+  - A derivative (argmin, diffsol) is the function's own for sum, mean, prod, var, cumsum, log_softmax and logsumexp; max, min,
+    sort and topk have the derivative of the elements they pick at the point; argmax, argmin and argsort are constant
     there (derivative 0); `any` has none (a boolean).
   - The reference executor, argmin, diffsol, LibTorch and Candle run them; Clarabel takes only `sum` (a linear map);
     Pumpkin takes `sum`, `max` and `min` (with `dim` and `keepdim` too, 2-ter f); the others refuse them (`E013`).
@@ -656,11 +667,13 @@ attributes, and comments, do not count).
   | `l1_loss(ŷ, y)`, `MAE(ŷ, y)` | `TtLossL1` | \|ŷᵢ − yᵢ\| |
   | `cross_entropy(z, y; weights = w, label_smoothing = ε)` | `TtLossCrossEntropy` (`TotWeights`; `LabelSmoothing` 0) | −Σ_c w_c t_c ln softmax(z)_c, one for each example; z are the scores, not the probabilities |
   | `binary_cross_entropy_with_logits(z, y)`, `bce_with_logits(z, y)` | `TtLossBceWithLogits` | ln(1 + e^{zᵢ}) − yᵢ zᵢ: −ln of the probability σ(zᵢ) gives to yᵢ |
+  | `nll_loss(p, y; weights = w)` | `TtLossNll` (`TotWeights`) | −w_{yₙ} p_{n, yₙ}, one for each example: p are log-probabilities, as `log_softmax` gives them, with the classes on the second axis; y holds positions as a target of `cross_entropy` |
+  | `huber_loss(ŷ, y; delta = δ)` | `TtLossHuber` (`HuberDelta` 1) | ½ (ŷᵢ − yᵢ)² where \|ŷᵢ − yᵢ\| ≤ δ, δ (\|ŷᵢ − yᵢ\| − ½ δ) elsewhere |
   | `Dropout(x; p = 0.5)` | `TtDropout` (`DropoutProbability` 0.5) | in a training each element is 0 with probability p, else xᵢ / (1 − p); in every other run x itself |
 
   - `reduction` (`TotEnumValue` of `LossReduction`) says what is given of the terms: `"mean"`, also when it is left out, `"sum"`,
     or `"none"`, all of them.
-  - The two operands of `mse_loss`, `l1_loss` and `binary_cross_entropy_with_logits` have the same shape (`M004`, or `E014` where it is known
+  - The two operands of `mse_loss`, `l1_loss`, `huber_loss` and `binary_cross_entropy_with_logits` have the same shape (`M004`, or `E014` where it is known
     only at the run): torch would stretch `N × 1` against `N` to `N × N`, and the loss would be of pairs that do not exist. The target of
     the last one is a probability, 0 or 1 for a class that is known; it is not checked, as in torch.
   - The classes of `cross_entropy` are the second axis of `z ∈ ℝ^{N×C}` or `ℝ^{N×C×…}`, as in torch, and the only one of a vector.
@@ -669,6 +682,9 @@ attributes, and comments, do not count).
     A target in 𝔹 holds one of two classes, as a `y` in 𝔹 of a tree does (8.4, trees): 0, false, is the first class and 1, true, the second;
     every engine reads it so.
     A value that is not such a position is `E019`. With the shape of `z` it holds the probability of every class, t = y.
+  - `nll_loss` reads its target and its weights as `cross_entropy` does with positions, the mean over Σ w_{yₙ}; it
+    takes no probabilities and no `label_smoothing`. `cross_entropy(z, y)` is `nll_loss(log_softmax(z; dim = 2), y)`.
+    δ of `huber_loss` is > 0 (`E014`).
   - `label_smoothing = ε`, from 0 to 1, takes (1 − ε) t + ε / C in the place of t. `weights = w` has one value for each class. With positions the
     mean is then over Σ w_{y_n}, as torch; with probabilities it is over the number of examples, as torch.
   - `cross_entropy` and `binary_cross_entropy_with_logits` read scores because ln σ(z) and ln softmax(z) keep their digits where the probability is 0 or 1 to the last one.
@@ -676,7 +692,7 @@ attributes, and comments, do not count).
     unknowns, but not through a position, nor through the weights where a position picks them. The derivative of `l1_loss` where the two are equal is 0.
   - `Dropout` draws from `EngineSeed` at each step of a training (8.14), with the generator of LibTorch; the loss before and after and the outputs
     are those of the model without it, as after torch's `model.eval()`. p is from 0 to 1.
-  - The reference executor, argmin, diffsol and LibTorch run the losses; the others refuse them (`E013`). The reference executor,
+  - The reference executor, argmin, diffsol, LibTorch and Candle run the losses; the others refuse them (`E013`). The reference executor,
     LibTorch and Candle run `Dropout`; argmin and diffsol refuse it (`E013`): they have no steps to draw for, and would leave it out in silence.
 - **Statistics** (M4). Functions of one operand, `TotSingle`, on a set of observations:
 
@@ -723,8 +739,8 @@ attributes, and comments, do not count).
     abscissa is `integrate(x, y) / (x[N] − x[1])`, or `weights` with the width that each sample stands for.
   - A derivative (argmin, diffsol) goes through all of them, through the weights too; a quantile has the one of the
     elements it reads, the counts of a `histogram` and its edges none.
-  - The reference executor, faer, argmin and diffsol run them; the others refuse them (`E013`), also `mean` and `var`
-    with weights.
+  - The reference executor, faer, argmin and diffsol run them; LibTorch and Candle run `windows` too, as the
+    `unfold` method of torch tensors; the others refuse them (`E013`), also `mean` and `var` with weights.
 - **Hypothesis tests.** A test gives a vector: its statistic, its p-value p, then what else the table says, in that order. Names on the
   left of `≔` take its elements from the first on, as many as are wanted: `t p ≔ t_test(x, y)`, `F p ν₁ ν₂ ≔ anova(a, b, c)`; one name
   alone is the vector: `r ≔ t_test(x, y)` and `r[2]`. Of `anova2` and `tukey_interval` they take the parts along the first axis; `tukey` gives one array. The samples `x ∈ ℝ^N`, `y ∈ ℝ^M` stand before `;`:
@@ -946,8 +962,11 @@ attributes, and comments, do not count).
   | `reflection_pad(x; pad = (…))` | `TtTensorReflectionPad` (`PadWidth`) | the same, the new elements the mirror of those inside, the edge not repeated; each width less than the length of its axis |
   | `replication_pad(x; pad = (…))` | `TtTensorReplicationPad` (`PadWidth`) | the same, the new elements copies of the edge |
   | `circular_pad(x; pad = (…))` | `TtTensorCircularPad` (`PadWidth`) | the same, the new elements those of the other end; each width at most the length of its axis |
+  | `stack(a, b, …; dim = k)` | `TtTensorStack` (`StackDim` 1), the operands `TotSingle` in order | the operands, of one shape, side by side along a new axis at position k, from 1 to the rank + 1 (−1 after the last) |
+  | `roll(x; shifts = (s₁, …), dims = (k₁, …))` | `TtTensorRoll` (`RollShift` and `RollDim`, one per axis) | the elements moved sᵢ places along the axis kᵢ, those that leave one end coming in at the other; a negative shift moves them back; without `dims`, x read row by row is moved and takes its shape again |
+  | `one_hot(y; classes = C)` | `TtTensorOneHot` (`OneHotClasses`, required) | the shape of y followed by an axis of C: 1 at the class of each element, 0 elsewhere. The classes are those of a target of `cross_entropy` (Losses, below): from 1 to C, and in 𝔹 0 the first and 1 the second. Another value is `E019` |
 
-  - `sizes`, `shape`, `repeats`, `dims` and `pad` take a tuple of whole numbers known in the definition (a
+  - `sizes`, `shape`, `repeats`, `dims`, `shifts` and `pad` take a tuple of whole numbers known in the definition (a
     single number is a tuple of one); each element is a `TotParameter` of its `ParameterDef`, in order. An axis,
     a count or a width that does not fit (an axis the operand does not have, sizes whose sum is not the length of
     the axis, a length of `expand` that is neither the one of `x` nor −1 where it is not 1, fewer `repeats` than
@@ -955,7 +974,9 @@ attributes, and comments, do not count).
   - `split` has as many names on the left as sizes (`M007` otherwise), and appears only on the right of a `≔`
     with several names; each result is the slice `x[:, …, a:b]` of its piece (§8.4).
   - The derivative (argmin, diffsol) moves with the elements: each result element is an element of `x`, or `c`
-    (derivative 0).
+    (derivative 0). `one_hot` is constant (derivative 0).
+  - `roll` has as many shifts as axes in `dims`, or one shift without `dims` (`M007` otherwise); the operands of `stack`
+    have one shape (`M004`).
   - The reference executor, argmin, diffsol, LibTorch and Candle run them; the others refuse them (`E013`). A tuple
     `(a, b, …)` stays the `TtTensorConcat` of scalars and vectors, without `CatDim` (§8.4).
 - **Indexing** (phase 3, 2-bis d). Functions that read or write `x` at positions held in a tensor of indices.
@@ -2131,7 +2152,10 @@ operation not in the table is checked by its engine only.
 | `TtTensorNeg`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`, `TtMatrixTranspose`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, the decompositions of 8.4, `TtMatrixCondition`, `TtEigenvalues`, `TtEigenvectors`, `TtMinimize`, `TtMaximize`, `TtTimeDerivative` | `TotSingle` | — |
 | `TtTensorPow` | `TotSingle`, `TotParameter`; with a `TotLeft…`: `TotLeft…`, `TotRight…` | — |
 | `TtTensorConcat` | `TotSingle` (one or more) | — |
-| `TtTensorTan`, `TtTensorSinh`, `TtTensorCosh`, `TtTensorAcos`, `TtTensorAsin`, `TtTensorAtan`, `TtTensorAcosh`, `TtTensorAsinh`, `TtTensorAtanh`, `TtTensorErf`, `TtTensorExpm1`, `TtTensorLog1p`, `TtTensorLog2`, `TtTensorLog10`, `TtTensorCeil`, `TtTensorFloor`, `TtTensorTrunc`, `TtTensorRound`, `TtTensorSign`, `TtTensorReciprocal`, `TtTensorRsqrt` | `TotSingle` | — |
+| `TtTensorTan`, `TtTensorSinh`, `TtTensorCosh`, `TtTensorAcos`, `TtTensorAsin`, `TtTensorAtan`, `TtTensorAcosh`, `TtTensorAsinh`, `TtTensorAtanh`, `TtTensorErf`, `TtTensorExpm1`, `TtTensorLog1p`, `TtTensorLog2`, `TtTensorLog10`, `TtTensorCeil`, `TtTensorFloor`, `TtTensorTrunc`, `TtTensorRound`, `TtTensorSign`, `TtTensorReciprocal`, `TtTensorRsqrt`, `TtTensorSelu`, `TtTensorMish`, `TtTensorHardSigmoid`, `TtTensorSwiGlu` | `TotSingle` | — |
+| `TtTensorPRelu` | `TotSingle`, `TotKernel` | — |
+| `TtTensorLogSumExp`, `TtTensorArgSort`, `TtTensorRoll`, `TtTensorOneHot` | `TotSingle` | `TotParameter` |
+| `TtTensorStack` | `TotSingle` (one or more) | `TotParameter` |
 | `TtTensorClamp`, `TtTensorHardTanh`, `TtTensorElu`, `TtTensorLeakyReLu` | `TotSingle` | `TotParameter` |
 | `TtTensorAtan2`, `TtTensorFmod`, `TtTensorRemainder`, `TtTensorMaximum`, `TtTensorMinimum` | `TotLeft…`, `TotRight…` | — |
 | `TtTensorSum`, `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtPositionalEncoding`, `TtRotaryEmbedding`, `TtSvdTruncated`, `TtTensorDecomp`, `TtDivergence`, `TtLaplacian`, `TtLinearMap`, `TtOpaqueFunction`, `TtGaussianBlur`, `TtSobel` | `TotSingle` | `TotParameter` |
@@ -2160,6 +2184,8 @@ operation not in the table is checked by its engine only.
 | `TtShapiroWilk`, `TtJarqueBera`, `TtNormalTest` | `TotSingle` | — |
 | `TtLossMse`, `TtLossL1`, `TtLossBceWithLogits` | `TotSingle`, `TotRight` | `TotEnumValue` |
 | `TtLossCrossEntropy` | `TotSingle`, `TotRight` | `TotWeights`, `TotEnumValue`, `TotParameter` |
+| `TtLossNll` | `TotSingle`, `TotRight` | `TotWeights`, `TotEnumValue` |
+| `TtLossHuber` | `TotSingle`, `TotRight` | `TotEnumValue`, `TotParameter` |
 | `TtFunctionSpace` | `TotParameter` | — |
 | `TtDomainIntegral`, `TtFieldGradient`, `TtMeshNodes` | `TotSingle` | — |
 | `TtFieldValue` | `TotSingle` | `TotArgument` (one for each coordinate) |

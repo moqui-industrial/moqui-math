@@ -6,13 +6,13 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 ## Summary Metrics
 
 - **Inventoried public mathematical symbols**: `149 / 149 (100.0%)`
-- **IR-representable primitives implemented in `CandleProvider` / `CandleTraining`**: `115 / 115 (100.0%)`
-- **IR-representable primitives verified by executable CPU tests (`verified_cpu`)**: `115 / 115 (100.0%)` (`115 / 149` = `77.2%` of total inventory)
-- **Distinct `MmsmCandle` `TransformationType` operations executed and verified on CPU**: `158 / 158 (100.0%)`
-- **Blocked on missing DSL / seed `TransformationType` (`blocked_no_dsl_op`)**: `27 / 149 (18.1%)` (explicitly classified; F3 forbids adding non-essential DSL operators)
+- **IR-representable primitives implemented in `CandleProvider` / `CandleTraining`**: `128 / 128 (100.0%)`
+- **IR-representable primitives verified by executable CPU tests (`verified_cpu`)**: `128 / 128 (100.0%)` (`128 / 149` = `85.9%` of total inventory)
+- **Distinct `MmsmCandle` `TransformationType` operations executed and verified on CPU**: `171 / 171 (100.0%)`
+- **Blocked on missing DSL / seed `TransformationType` (`blocked_no_dsl_op`)**: `14 / 149 (9.4%)` (the operators of the language still to add)
 - **Fork inference-only kernels without autograd (`excluded_inference_only`)**: `7 / 149 (4.7%)`
-- **Physical GPU verification (`cuda`, `metal`, `vulkan`)**: `0 / 115 (0.0%)` (`blocked_no_hardware` on CPU-only verification host; device selection and explicit `E013` refusal without CPU fallback are verified)
-- **LibTorch parity**: `154 / 154` of `MmsmLibTorch`'s operations are also in `MmsmCandle` (`158` operations in `MmsmCandle`, adding `TtMinimize`, `TtMaximize`, `TtMatrixIdentity`, `TtMatrixLowerTriang`), each against the reference executor in `candle_executes_every_declared_operation_against_oracle`; those Candle has no kernel for are built from its operations, copied by a map of places, or computed in a *host step* (Providers.md, `MmsmCandle`), whose derivatives `candle_host` checks against differences. Deterministic PyTorch training trajectory parity (`< 1e-10`) on `test/fixtures/training`.
+- **Physical GPU verification (`cuda`, `metal`, `vulkan`)**: `0 / 128 (0.0%)` (`blocked_no_hardware` on CPU-only verification host; device selection and explicit `E013` refusal without CPU fallback are verified)
+- **LibTorch parity**: `167 / 167` of `MmsmLibTorch`'s operations are also in `MmsmCandle` (`171` operations in `MmsmCandle`, adding `TtMinimize`, `TtMaximize`, `TtMatrixIdentity`, `TtMatrixLowerTriang`), each against the reference executor in `candle_executes_every_declared_operation_against_oracle`; those Candle has no kernel for are built from its operations, copied by a map of places, or computed in a *host step* (Providers.md, `MmsmCandle`), whose derivatives `candle_host` checks against differences. Deterministic PyTorch training trajectory parity (`< 1e-10`) on `test/fixtures/training`.
 
 ## Relevant Mathematical Primitives
 
@@ -37,14 +37,14 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 | `candle_core::Tensor::broadcast_as` | `0.11.1` | shape | `broadcast(x, shape)` | `TtTensorExpand` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::expand` | `0.11.1` | shape | `expand(x, shape)` | `TtTensorExpand` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::cat` | `0.11.1` | shape | `concat(xs; dim)` | `TtTensorConcat` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_core::Tensor::stack` | `0.11.1` | shape | `stack(xs; dim)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::stack` | `0.11.1` | shape | `stack(a, b, …; dim = k)` | `TtTensorStack` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::narrow` | `0.11.1` | indexing | `slice(x; dim, start, len)` | `TtTensorSplit` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::chunk` | `0.11.1` | indexing | `chunk(x; chunks, dim)` | `TtTensorSplit` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::repeat` | `0.11.1` | shape | `repeat(x, repeats)` | `TtTensorRepeat` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::pad_with_zeros` | `0.11.1` | shape | `pad(x; dim, left, right)` | `TtTensorPad` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::pad_with_same` | `0.11.1` | shape | `pad_edge(x; dim, left, right)` | `TtTensorReplicationPad` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::flip` | `0.11.1` | shape | `flip(x, dims)` | `TtTensorFlip` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_core::Tensor::roll` | `0.11.1` | shape | `roll(x; shift, dim)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::roll` | `0.11.1` | shape | `roll(x; shifts, dims)` | `TtTensorRoll` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::tril2` | `0.11.1` | shape | `tril(x; k)` | `TtMatrixLowerTriang` | composition | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::triu2` | `0.11.1` | shape | `triu(x; k)` | `TtMatrixUpperTriang` | composition | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::to_dtype` | `0.11.1` | dtype | `cast(x; dtype)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
@@ -55,9 +55,9 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 | `candle_core::Tensor::index_add` | `0.11.1` | indexing | `index_add(x, idx, src; dim)` | `TtTensorIndexAdd` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::where_cond` | `0.11.1` | indexing | `where(cond, a, b)` | `TtTensorWhere` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::meshgrid` | `0.11.1` | creation | `meshgrid(xs)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
-| `candle_core::Tensor::unfold` | `0.11.1` | shape | `unfold(x; dim, size, step)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::unfold` | `0.11.1` | shape | `windows(x; length, step, dim)` | `TtTensorWindows` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::sort::sort_last_dim` | `0.11.1` | indexing | `sort(x; asc)` | `TtTensorSort` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_core::sort::arg_sort_last_dim` | `0.11.1` | indexing | `argsort(x; asc)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_core::sort::arg_sort_last_dim` | `0.11.1` | indexing | `argsort(x; dim, descending)` | `TtTensorArgSort` | composition | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::broadcast_add` | `0.11.1` | arithmetic | `a + b` | `TtTensorAdd` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::broadcast_sub` | `0.11.1` | arithmetic | `a - b` | `TtTensorSub` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::broadcast_mul` | `0.11.1` | arithmetic | `a ⊙ b` | `TtTensorMul` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
@@ -108,7 +108,7 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 | `candle_core::Tensor::argmin` | `0.11.1` | reduction | `argmin(x; dim)` | `TtTensorArgMin` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::argmin_keepdim` | `0.11.1` | reduction | `argmin(x; dim, keepdim=true)` | `TtTensorArgMin` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::cumsum` | `0.11.1` | reduction | `cumsum(x; dim)` | `TtTensorCumSum` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_core::Tensor::log_sum_exp` | `0.11.1` | reduction | `logsumexp(x; dim)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_core::Tensor::log_sum_exp` | `0.11.1` | reduction | `logsumexp(x; dim, keepdim)` | `TtTensorLogSumExp` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::matmul` | `0.11.1` | linalg | `A B` | `TtMatrixProduct` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::broadcast_matmul` | `0.11.1` | linalg | `A B` | `TtMatrixProduct` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::mv` | `0.11.1` | linalg | `A v` | `TtMatrixProduct` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
@@ -120,14 +120,14 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 | `candle_core::Tensor::silu` | `0.11.1` | activation | `SiLU(x)` | `TtTensorSilu` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::Tensor::elu` | `0.11.1` | activation | `ELU(x; alpha)` | `TtTensorElu` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::ops::sigmoid` | `0.11.1` | activation | `sigmoid(x)` | `TtTensorSigmoid` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_nn::ops::hard_sigmoid` | `0.11.1` | activation | `hard_sigmoid(x)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_nn::ops::hard_sigmoid` | `0.11.1` | activation | `hard_sigmoid(x)` | `TtTensorHardSigmoid` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::ops::leaky_relu` | `0.11.1` | activation | `leaky_relu(x; slope)` | `TtTensorLeakyReLu` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_nn::ops::selu` | `0.11.1` | activation | `selu(x)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
-| `candle_nn::ops::mish` | `0.11.1` | activation | `mish(x)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
-| `candle_nn::ops::swiglu` | `0.11.1` | activation | `swiglu(x)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_nn::ops::selu` | `0.11.1` | activation | `selu(x)` | `TtTensorSelu` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::ops::mish` | `0.11.1` | activation | `mish(x)` | `TtTensorMish` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
+| `candle_nn::ops::swiglu` | `0.11.1` | activation | `swiglu(x)` | `TtTensorSwiGlu` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::ops::softmax` | `0.11.1` | activation | `softmax(x; dim)` | `TtTensorSoftmax` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::ops::log_softmax` | `0.11.1` | activation | `log_softmax(x; dim)` | `TtTensorLogSoftmax` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_nn::activation::prelu` | `0.11.1` | activation | `prelu(x, w)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_nn::activation::prelu` | `0.11.1` | activation | `prelu(x; weight = a)` | `TtTensorPRelu` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::ops::dropout` | `0.11.1` | regularization | `dropout(x; p)` | `TtDropout` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::linear::linear` | `0.11.1` | layer | `linear(x, W, b)` | `TtAffine` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::layer_norm::layer_norm` | `0.11.1` | normalization | `LN(x; gamma, beta, eps)` | `TtLayerNorm` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
@@ -135,7 +135,7 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 | `candle_nn::batch_norm::BatchNorm` | `0.11.1` | normalization | `BN(x; gamma, beta, mean, var)` | `TtBatchNorm` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::group_norm::group_norm` | `0.11.1` | normalization | `GN(x; groups, gamma, beta, eps)` | `TtGroupNorm` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::embedding::embedding` | `0.11.1` | layer | `E[idx]` | `TtEmbedding` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_nn::encoding::one_hot` | `0.11.1` | encoding | `one_hot(idx; depth)` | `N/A` | none | no | `none` | `blocked_no_dsl_op` |
+| `candle_nn::encoding::one_hot` | `0.11.1` | encoding | `one_hot(y; classes = C)` | `TtTensorOneHot` | direct | no | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::sampling::gumbel_softmax` | `0.11.1` | sampling | `gumbel_softmax(logits; tau)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
 | `candle_core::conv::conv1d` | `0.11.1` | conv | `conv1d(x, k; stride, pad, dilation, groups)` | `TtConv1d` | direct | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_core::conv::conv_transpose1d` | `0.11.1` | conv | `conv_transpose1d(x, k)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
@@ -152,11 +152,11 @@ Machine-readable manifest: `docs/provider-coverage.json`.
 | `candle_nn::rnn::lstm` | `0.11.1` | rnn | `lstm(x, state)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
 | `candle_nn::rnn::gru` | `0.11.1` | rnn | `gru(x, h)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
 | `candle_core::Tensor::backward` | `0.11.1` | autograd | `grad(loss, params)` | `N/A` | direct | yes | `candle_training_matches_pytorch_oracle_across_optimizers_and_schedules_f5_f6` | `verified_cpu` |
-| `candle_nn::loss::nll` | `0.11.1` | loss | `nll(log_probs, target)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_nn::loss::nll` | `0.11.1` | loss | `nll_loss(p, y; weights, reduction)` | `TtLossNll` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::loss::cross_entropy` | `0.11.1` | loss | `cross_entropy(logits, target)` | `TtLossCrossEntropy` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::loss::mse` | `0.11.1` | loss | `mean((pred - target)²)` | `TtLossMse` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::loss::binary_cross_entropy_with_logit` | `0.11.1` | loss | `bce_with_logits(logits, target)` | `TtLossBceWithLogits` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
-| `candle_nn::loss::huber` | `0.11.1` | loss | `huber(pred, target; delta)` | `N/A` | none | yes | `none` | `blocked_no_dsl_op` |
+| `candle_nn::loss::huber` | `0.11.1` | loss | `huber_loss(ŷ, y; delta, reduction)` | `TtLossHuber` | composition | yes | `candle_executes_every_declared_operation_against_oracle` | `verified_cpu` |
 | `candle_nn::optim::SGD` | `0.11.1` | optimizer | `SGD(lr, momentum)` | `TtOptimizerSgd` | composition | yes | `candle_training_matches_pytorch_oracle_across_optimizers_and_schedules_f5_f6` | `verified_cpu` |
 | `candle_nn::optim::AdamW` | `0.11.1` | optimizer | `AdamW(lr, beta1, beta2, eps, wd)` | `TtOptimizerAdamW` | composition | yes | `candle_training_matches_pytorch_oracle_across_optimizers_and_schedules_f5_f6` | `verified_cpu` |
 | `candle_nn::attention::cpu_flash::flash_attn` | `0.11.1` | fork_op | `N/A (inference-only)` | `N/A` | excluded_inference | inference_only | `none` | `excluded_inference_only` |

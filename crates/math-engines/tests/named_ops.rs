@@ -1,0 +1,262 @@
+//! The activations, reductions, shapes, classes and losses that Candle has and the language gained (Language.md 8.4):
+//! values and derivatives against closed forms written here, and what each refuses.
+
+mod common;
+
+use common::ir_of;
+use math_engines::tensor::TensorData;
+use math_engines::{Inputs, MathError, Outputs, PlanRequest, ProviderRegistry, RunBudget};
+use math_lang::vocab::seed::SeedVocabulary;
+use math_lang::{Options, translate};
+use std::path::{Path, PathBuf};
+
+fn component() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn run_on(engine: &str, src: &str, given: &[(&str, TensorData)]) -> Result<Outputs, MathError> {
+    let seed = SeedVocabulary::load_from_component_dir(&component()).unwrap();
+    let request = PlanRequest {
+        model_id: Some("d".to_string()),
+        defaults: seed.parameter_defaults(),
+        choices: seed.parameter_choices(),
+        ..Default::default()
+    };
+    let mut inputs = Inputs::default();
+    for (name, t) in given {
+        inputs.tensors.insert(name.to_string(), t.clone());
+    }
+    ProviderRegistry::with_builtin_pure_rust()
+        .get(engine)
+        .unwrap()
+        .compile(&ir_of(src), &request)?
+        .execute(&inputs, &RunBudget::new(60, 1 << 30))
+}
+
+fn t(shape: &[usize], data: &[f64]) -> TensorData {
+    TensorData::new(shape.to_vec(), data.to_vec()).unwrap()
+}
+
+fn close(what: &str, got: &TensorData, shape: &[usize], want: &[f64]) {
+    assert_eq!(got.shape, shape, "{what}: shape");
+    for (k, (g, w)) in got.data.iter().zip(want).enumerate() {
+        let same = g == w || (g - w).abs() <= 1e-13 * w.abs().max(1.0);
+        assert!(same, "{what}[{k}]: {g} ≠ {w}");
+    }
+}
+
+/// The codes the translation gives a text.
+fn refused_in_text(src: &str) -> Vec<String> {
+    let vocab = SeedVocabulary::load_from_component_dir(&component()).unwrap();
+    match translate(src, "test.math", &vocab, &Options::default()) {
+        Ok(_) => Vec::new(),
+        Err(d) => d.iter().map(|d| d.code.to_string()).collect(),
+    }
+}
+
+const LAMBDA: f64 = 1.0507009873554804934193349852946;
+const ALPHA: f64 = 1.6732632423543772848170429916717;
+
+/// SELU, Mish and the hard sigmoid at points on both sides, at the corners and where eˣ leaves the numbers, with their
+/// derivatives; in the reference executor and in argmin's walk (the faer engine runs the reference operations).
+#[test]
+fn the_activations_and_their_derivatives() {
+    let points = [-800.0, -50.0, -3.0, -0.5, 0.0, 0.75, 2.0, 50.0, 800.0];
+    let selu = |x: f64| if x > 0.0 { LAMBDA * x } else { LAMBDA * ALPHA * x.exp_m1() };
+    let selu_d = |x: f64| if x > 0.0 { LAMBDA } else { LAMBDA * ALPHA * x.exp() };
+    // ln(1 + eˣ) and its derivative σ(x), each in the form that keeps its digits
+    let softplus = |x: f64| if x > 0.0 { x + (-x).exp().ln_1p() } else { x.exp().ln_1p() };
+    let sigma = |x: f64| if x >= 0.0 { 1.0 / (1.0 + (-x).exp()) } else { x.exp() / (1.0 + x.exp()) };
+    let mish = |x: f64| x * softplus(x).tanh();
+    let mish_d = |x: f64| {
+        let th = softplus(x).tanh();
+        th + x * (1.0 - th * th) * sigma(x)
+    };
+    let hard = |x: f64| (x / 6.0 + 0.5).clamp(0.0, 1.0);
+    let hard_d = |x: f64| if x > -3.0 && x < 3.0 { 1.0 / 6.0 } else { 0.0 };
+    for (call, f, d) in [
+        ("selu", &selu as &dyn Fn(f64) -> f64, &selu_d as &dyn Fn(f64) -> f64),
+        ("mish", &mish, &mish_d),
+        ("hard_sigmoid", &hard, &hard_d),
+    ] {
+        let src = format!(
+            "definition D : LinearAlgebra, Analysis\n  let x ∈ ℝ^9\n  y ≔ {call}(x)\n  s(x) ≔ sum({call}(x))\n  g ≔ gradient(s, x)\nmodel d ≔ D\n"
+        );
+        let out = run_on("MmsmReference", &src, &[("x", t(&[9], &points))]).unwrap_or_else(|e| panic!("{call}: {e:?}"));
+        let values: Vec<f64> = points.iter().map(|&x| f(x)).collect();
+        close(call, &out.tensors["y"], &[9], &values);
+        // at the corners of the hard sigmoid (±3) the side is a choice: those two are left out
+        let slopes: Vec<f64> = points.iter().map(|&x| d(x)).collect();
+        for (k, &x) in points.iter().enumerate() {
+            if call == "hard_sigmoid" && x.abs() == 3.0 {
+                continue;
+            }
+            let g = out.tensors["g"].data[k];
+            assert!((g - slopes[k]).abs() <= 1e-12 * slopes[k].abs().max(1.0), "{call}′({x}): {g} ≠ {}", slopes[k]);
+        }
+    }
+}
+
+/// PReLU with a slope for each channel and with one for all, and its derivative with respect to the slopes: Σ of the
+/// negative elements of each channel; SwiGLU of a row, by hand.
+#[test]
+fn prelu_and_swiglu() {
+    let src = "definition D : LinearAlgebra, Analysis
+  let x ∈ ℝ^{2×2×2},  a ∈ ℝ^2,  c ∈ ℝ,  m ∈ ℝ^{1×4}
+  p ≔ prelu(x; weight = a)
+  q ≔ PReLU(x; weight = c)
+  s(a) ≔ sum(prelu(x; weight = a))
+  g ≔ gradient(s, a)
+  w ≔ swiglu(m)
+model d ≔ D
+";
+    let x = [1.0, -2.0, -3.0, 4.0, -5.0, 6.0, 7.0, -8.0];
+    let out = run_on(
+        "MmsmReference",
+        src,
+        &[("x", t(&[2, 2, 2], &x)), ("a", t(&[2], &[0.1, 0.5])), ("c", t(&[], &[0.25])), ("m", t(&[1, 4], &[1.0, -2.0, 3.0, 0.5]))],
+    )
+    .unwrap();
+    // channel 1 is x[:, 1, :] = (1, −2) and (−5, 6); channel 2 is (−3, 4) and (7, −8)
+    close("prelu", &out.tensors["p"], &[2, 2, 2], &[1.0, -0.2, -1.5, 4.0, -0.5, 6.0, 7.0, -4.0]);
+    close("PReLU", &out.tensors["q"], &[2, 2, 2], &[1.0, -0.5, -0.75, 4.0, -1.25, 6.0, 7.0, -2.0]);
+    close("prelu′", &out.tensors["g"], &[2], &[-7.0, -11.0]);
+    let silu = |v: f64| v / (1.0 + (-v).exp());
+    close("swiglu", &out.tensors["w"], &[1, 2], &[silu(1.0) * 3.0, silu(-2.0) * 0.5]);
+}
+
+/// logsumexp of all, along an axis, of values far apart, of −∞ and of +∞, and its derivative, the softmax.
+#[test]
+fn logsumexp_keeps_its_digits() {
+    let src = "definition D : LinearAlgebra, Analysis
+  let x ∈ ℝ^{2×3},  u ∈ ℝ^3,  v ∈ ℝ^2
+  a ≔ logsumexp(x)
+  b ≔ logsumexp(x; dim = 2)
+  c ≔ logsumexp(u)
+  e ≔ logsumexp(v)
+  s(x) ≔ logsumexp(x)
+  g ≔ gradient(s, x)
+model d ≔ D
+";
+    let x = [1.0, 2.0, 3.0, 1000.0, 1000.0, -1000.0];
+    let inf = f64::INFINITY;
+    let out = run_on(
+        "MmsmReference",
+        src,
+        &[("x", t(&[2, 3], &x)), ("u", t(&[3], &[-inf, -inf, -inf])), ("v", t(&[2], &[inf, 1.0]))],
+    )
+    .unwrap();
+    let row1 = 3.0 + ((-2.0f64).exp() + (-1.0f64).exp() + 1.0).ln();
+    let row2 = 1000.0 + 2f64.ln();
+    close("logsumexp(x)", &out.tensors["a"], &[], &[row2]);
+    close("logsumexp(x; dim = 2)", &out.tensors["b"], &[2], &[row1, row2]);
+    close("logsumexp(−∞)", &out.tensors["c"], &[], &[-inf]);
+    close("logsumexp(+∞)", &out.tensors["e"], &[], &[inf]);
+    close("logsumexp′", &out.tensors["g"], &[2, 3], &[0.0, 0.0, 0.0, 0.5, 0.5, 0.0]);
+}
+
+/// argsort keeps the order of equal elements; stack, roll and one_hot by hand.
+#[test]
+fn argsort_stack_roll_and_one_hot() {
+    let src = "definition D : LinearAlgebra, Analysis
+  let z ∈ ℝ^{2×4},  p, q ∈ ℝ^{2},  r ∈ ℝ^{2×3},  y ∈ ℤ^3,  k ∈ 𝔹^3
+  i ≔ argsort(z)
+  j ≔ argsort(z; descending = 1)
+  h ≔ argsort(z; dim = 1)
+  s ≔ stack(p, q)
+  t ≔ stack(p, q; dim = 2)
+  o ≔ roll(r; shifts = 1, dims = 2)
+  n ≔ roll(r; shifts = (−1, 1), dims = (1, 2))
+  f ≔ roll(r; shifts = 2)
+  e ≔ one_hot(y; classes = 3)
+  b ≔ one_hot(k; classes = 2)
+model d ≔ D
+";
+    let out = run_on(
+        "MmsmReference",
+        src,
+        &[
+            ("z", t(&[2, 4], &[2.0, 1.0, 2.0, 0.0, -1.0, 5.0, 5.0, -1.0])),
+            ("p", t(&[2], &[1.0, 2.0])),
+            ("q", t(&[2], &[3.0, 4.0])),
+            ("r", t(&[2, 3], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0])),
+            ("y", t(&[3], &[2.0, 1.0, 3.0])),
+            ("k", t(&[3], &[1.0, 0.0, 1.0])),
+        ],
+    )
+    .unwrap();
+    close("argsort", &out.tensors["i"], &[2, 4], &[4.0, 2.0, 1.0, 3.0, 1.0, 4.0, 2.0, 3.0]);
+    close("argsort descending", &out.tensors["j"], &[2, 4], &[1.0, 3.0, 2.0, 4.0, 2.0, 3.0, 1.0, 4.0]);
+    close("argsort dim = 1", &out.tensors["h"], &[2, 4], &[2.0, 1.0, 1.0, 2.0, 1.0, 2.0, 2.0, 1.0]);
+    close("stack", &out.tensors["s"], &[2, 2], &[1.0, 2.0, 3.0, 4.0]);
+    close("stack dim = 2", &out.tensors["t"], &[2, 2], &[1.0, 3.0, 2.0, 4.0]);
+    close("roll", &out.tensors["o"], &[2, 3], &[3.0, 1.0, 2.0, 6.0, 4.0, 5.0]);
+    close("roll two axes", &out.tensors["n"], &[2, 3], &[6.0, 4.0, 5.0, 3.0, 1.0, 2.0]);
+    close("roll without dims", &out.tensors["f"], &[2, 3], &[5.0, 6.0, 1.0, 2.0, 3.0, 4.0]);
+    close("one_hot", &out.tensors["e"], &[3, 3], &[0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+    close("one_hot of 𝔹", &out.tensors["b"], &[3, 2], &[0.0, 1.0, 1.0, 0.0, 0.0, 1.0]);
+}
+
+/// nll_loss with weights, its mean over the weights picked; huber_loss inside and outside δ, with its derivative.
+#[test]
+fn nll_and_huber_losses() {
+    let src = "definition D : LinearAlgebra, Analysis
+  let z ∈ ℝ^{3×2},  y ∈ ℤ^3,  w ∈ ℝ^2,  p, q ∈ ℝ^4
+  n ≔ nll_loss(z, y; weights = w)
+  m ≔ nll_loss(z, y; reduction = \"none\")
+  c ≔ cross_entropy(z, y)
+  l ≔ nll_loss(log_softmax(z; dim = 2), y)
+  h ≔ huber_loss(p, q; delta = 1.5, reduction = \"none\")
+  s(p) ≔ huber_loss(p, q; delta = 1.5, reduction = \"sum\")
+  g ≔ gradient(s, p)
+model d ≔ D
+";
+    let out = run_on(
+        "MmsmReference",
+        src,
+        &[
+            ("z", t(&[3, 2], &[-0.5, -1.0, -2.0, -0.25, -0.75, -3.0])),
+            ("y", t(&[3], &[1.0, 2.0, 2.0])),
+            ("w", t(&[2], &[2.0, 0.5])),
+            ("p", t(&[4], &[0.0, 1.0, 4.0, -3.0])),
+            ("q", t(&[4], &[0.0, 0.0, 1.0, 0.0])),
+        ],
+    )
+    .unwrap();
+    // −(2·−0.5 + 0.5·−0.25 + 0.5·−3) / (2 + 0.5 + 0.5)
+    close("nll_loss weighted", &out.tensors["n"], &[], &[2.625 / 3.0]);
+    close("nll_loss none", &out.tensors["m"], &[3], &[0.5, 0.25, 3.0]);
+    close("cross_entropy = nll_loss of log_softmax", &out.tensors["l"], &[], &out.tensors["c"].data);
+    // d = 0, 1, 3, −3: ½d² inside 1.5, 1.5(|d| − 0.75) outside
+    close("huber_loss", &out.tensors["h"], &[4], &[0.0, 0.5, 3.375, 3.375]);
+    close("huber_loss′", &out.tensors["g"], &[4], &[0.0, 1.0, 1.5, -1.5]);
+}
+
+/// What the text refuses (M004, M007) and what the run refuses (E014, E019).
+#[test]
+fn what_they_refuse() {
+    let text = |body: &str| refused_in_text(&format!("definition D : LinearAlgebra, Analysis\n{body}\nmodel d ≔ D\n"));
+    assert_eq!(text("  let m ∈ ℝ^{2×3}\n  w ≔ swiglu(m)"), ["M007"]);
+    assert_eq!(text("  let x ∈ ℝ^{2×3},  a ∈ ℝ^2\n  p ≔ prelu(x; weight = a)"), ["M004"]);
+    assert_eq!(text("  let x ∈ ℝ^{2×3}\n  r ≔ roll(x; shifts = (1, 2), dims = 1)"), ["M007"]);
+    assert_eq!(text("  let a ∈ ℝ^2,  b ∈ ℝ^3\n  s ≔ stack(a, b)"), ["M004"]);
+    assert_eq!(text("  let y ∈ ℤ^2\n  e ≔ one_hot(y)"), ["M007"]);
+    assert_eq!(text("  let z ∈ ℝ^{2×3},  y ∈ ℝ^{2×3}\n  n ≔ nll_loss(z, y)"), ["M004"]);
+    let run = |body: &str, given: &[(&str, TensorData)]| {
+        let src = format!("definition D : LinearAlgebra, Analysis\n{body}\nmodel d ≔ D\n");
+        let e = run_on("MmsmReference", &src, given).unwrap_err();
+        (e.code.unwrap_or_default(), e.message.to_string())
+    };
+    let (code, message) = run("  let y ∈ ℤ^2\n  e ≔ one_hot(y; classes = 3)", &[("y", t(&[2], &[1.0, 4.0]))]);
+    assert!(code == "E019" && message.contains("4 is not a class, from 1 to 3"), "{code} {message}");
+    let (code, message) = run(
+        "  let z ∈ ℝ^{2×3},  y ∈ ℤ^2\n  n ≔ nll_loss(z, y)",
+        &[("z", t(&[2, 3], &[0.0; 6])), ("y", t(&[2], &[0.0, 1.0]))],
+    );
+    assert!(code == "E019" && message.contains("TtLossNll") && message.contains("from 1 to 3"), "{code} {message}");
+    let (code, message) = run(
+        "  let p, q ∈ ℝ^2\n  h ≔ huber_loss(p, q; delta = 0)",
+        &[("p", t(&[2], &[0.0, 1.0])), ("q", t(&[2], &[0.0, 0.0]))],
+    );
+    assert!(code == "E014" && message.contains("`delta` of `huber_loss` is 0"), "{code} {message}");
+}

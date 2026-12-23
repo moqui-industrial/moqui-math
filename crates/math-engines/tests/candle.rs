@@ -684,6 +684,59 @@ model m ≔ WindowOps solved by Direct
         1e-12,
     ));
 
+    // 11. Functions Candle has and the language had no operator for (Language.md 8.4): activations, reductions,
+    // shapes, classes and losses
+    let named_ops = r#"
+definition NamedOps : DeepLearningModel, Inference
+  let X ∈ ℝ^{2×3×4}, a, w ∈ ℝ^{3}, M ∈ ℝ^{2×6}, Z ∈ ℝ^{4×3}, y ∈ ℤ^{4}, P, Q, B ∈ ℝ^{2×3}, t ∈ ℝ^{9}, k ∈ 𝔹^{4}, c ∈ ℝ
+  s1 ≔ selu(X)
+  s2 ≔ mish(t)
+  s3 ≔ hard_sigmoid(t)
+  s4 ≔ prelu(X; weight = a)
+  s5 ≔ PReLU(t; weight = c)
+  s6 ≔ swiglu(M)
+  s7 ≔ logsumexp(X)
+  s8 ≔ logsumexp(X; dim = 2, keepdim = 1)
+  s9 ≔ logsumexp(t; dim = 1)
+  s10 ≔ argsort(Z; dim = 1)
+  s11 ≔ argsort(Z; descending = 1)
+  s12 ≔ stack(P, Q, B; dim = 2)
+  s13 ≔ stack(P, Q; dim = −1)
+  s14 ≔ roll(X; shifts = (1, −2), dims = (2, 3))
+  s15 ≔ roll(X; shifts = 5)
+  s16 ≔ one_hot(y; classes = 3)
+  s17 ≔ one_hot(k; classes = 2)
+  s18 ≔ nll_loss(log_softmax(Z; dim = 2), y; weights = w)
+  s19 ≔ nll_loss(Z, y; reduction = "sum")
+  s20 ≔ huber_loss(P, Q; delta = 0.5)
+  s21 ≔ huber_loss(P, Q; reduction = "none")
+  s22 ≔ selu(t)
+  s23 ≔ windows(X; length = 2, step = 1, dim = 3)
+  s24 ≔ windows(t; length = 4, step = 2)
+  s25 ≔ windows(X; length = 3, step = 2, dim = 2)
+model m ≔ NamedOps solved by Direct
+"#;
+    executed.extend(run_parity(
+        named_ops,
+        &make_inputs(vec![
+            ("X", values(&[2, 3, 4], 20, false)),
+            ("a", values(&[3], 21, false)),
+            ("w", values(&[3], 22, true)),
+            ("M", values(&[2, 6], 23, false)),
+            // equal values in a lane: their order is kept
+            ("Z", TensorData::new(vec![4, 3], vec![0.5, -1.0, 0.5, 2.0, 2.0, -3.0, 0.0, 1.5, -0.25, -2.0, -2.0, -2.0]).unwrap()),
+            ("y", TensorData::new(vec![4], vec![1.0, 3.0, 2.0, 3.0]).unwrap()),
+            ("P", values(&[2, 3], 24, false)),
+            ("Q", values(&[2, 3], 25, false)),
+            ("B", values(&[2, 3], 26, false)),
+            // the corners of hard_sigmoid, far values where eˣ leaves the numbers, and 0
+            ("t", TensorData::new(vec![9], vec![-800.0, -50.0, -3.0, -0.5, 0.0, 0.75, 3.0, 50.0, 800.0]).unwrap()),
+            ("k", TensorData::new(vec![4], vec![0.0, 1.0, 1.0, 0.0]).unwrap()),
+            ("c", TensorData::new(vec![], vec![0.25]).unwrap()),
+        ]),
+        1e-12,
+    ));
+
     // Minimize and Maximize execution
     let min_max = r#"
 definition MinQuad : DeepLearningModel, Training
@@ -719,7 +772,7 @@ model m_max ≔ MaxQuad solved by CandleTraining with EngineOptimizer = Sgd, Eng
     let md_raw = std::fs::read_to_string(component_root().join("docs/ProviderCoverage.md")).unwrap();
     let verified_count = validate_coverage_manifest(&json_raw, &md_raw, &executed)
         .expect("coverage manifest must match executed operations");
-    assert_eq!(verified_count, 115);
+    assert_eq!(verified_count, 128);
 
     // Negative check (Reviewer 3.1): claiming verified_cpu for an unimplemented/unexecuted op MUST fail!
     let mut tampered: serde_json::Value = serde_json::from_str(&json_raw).unwrap();

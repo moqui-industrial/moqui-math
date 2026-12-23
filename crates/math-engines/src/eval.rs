@@ -1749,6 +1749,39 @@ fn pick<T: Elem>(l: &[T], max: bool) -> Result<T, Text> {
     T::extremum(l, max)
 }
 
+/// λ and α of SELU (Klambauer et al. 2017, as torch.nn.SELU).
+const SELU_SCALE: f64 = 1.0507009873554804934193349852946;
+const SELU_ALPHA: f64 = 1.6732632423543772848170429916717;
+
+/// ln(1 + eˣ) as max(x, 0) + ln(1 + e^{−|x|}): no e^{x} leaves the range of the numbers.
+fn softplus<T: Elem>(x: &T) -> Result<T, Text> {
+    let zero = T::constant(0.0);
+    let tail = zero.sub(&x.apply(Func::Abs)?)?.apply(Func::Exp)?.apply(Func::Log1p)?;
+    T::extremum(&[zero, x.clone()], true)?.add(&tail)
+}
+
+/// σ(x) = (1 + tanh(x/2)) / 2, finite with its derivative for every x.
+fn sigmoid<T: Elem>(x: &T) -> Result<T, Text> {
+    let half = T::constant(0.5);
+    x.mul(&half)?.apply(Func::Tanh)?.mul(&half)?.add(&half)
+}
+
+/// m + ln Σᵢ e^{xᵢ − m}, m the largest value, held as a number: the derivative is that of the sum (Language.md 8.4).
+/// Not a number when one is; ±∞ when m is.
+fn log_sum_exp<T: Elem>(l: &[T]) -> Result<T, Text> {
+    let values = l.iter().map(point).collect::<Result<Vec<f64>, Text>>()?;
+    if let Some(i) = values.iter().position(|v| v.is_nan()) {
+        return Ok(l[i].clone());
+    }
+    let top = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    if top.is_infinite() || l.is_empty() {
+        return Ok(T::constant(top));
+    }
+    let m = T::constant(top);
+    let sum = sum_of(l.iter().map(|x| x.sub(&m)?.apply(Func::Exp)))?;
+    sum.apply(Func::Log)?.add(&m)
+}
+
 /// (xᵢ − m) − ln Σⱼ e^{xⱼ − m}, m the largest value: m is never added back, where ln 2 next to 10¹⁶ would be lost.
 pub(crate) fn log_softmax<T: Elem>(l: &[T]) -> Result<Vec<T>, Text> {
     let values = l.iter().map(point).collect::<Result<Vec<f64>, Text>>()?;
@@ -2071,6 +2104,18 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtSampledIntegral",
     "TtSampledDerivative",
     "TtSampledSmooth",
+    "TtTensorSelu",
+    "TtTensorMish",
+    "TtTensorHardSigmoid",
+    "TtTensorPRelu",
+    "TtTensorSwiGlu",
+    "TtTensorLogSumExp",
+    "TtTensorArgSort",
+    "TtTensorStack",
+    "TtTensorRoll",
+    "TtTensorOneHot",
+    "TtLossNll",
+    "TtLossHuber",
 ];
 
 /// The samples beyond the order in the window of `differentiate` (Language.md 8.4): of second order, at the ends too.
@@ -3055,6 +3100,67 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     },
                 )
             }
+            // Klambauer et al. 2017: the constants of the method, not settings
+            "TtTensorSelu" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let scale = T::constant(SELU_SCALE);
+                e(a.map(|x| x.apply(Func::Elu(SELU_ALPHA))?.mul(&scale)))
+            }
+            "TtTensorHardSigmoid" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let (sixth, half) = (T::constant(1.0 / 6.0), T::constant(0.5));
+                e(a.map(|x| x.mul(&sixth)?.add(&half)?.apply(Func::Clamp(0.0, 1.0))))
+            }
+            "TtTensorMish" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                e(a.map(|x| x.mul(&softplus(x)?.apply(Func::Tanh)?)))
+            }
+            "TtTensorPRelu" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let slopes = self.operand(&need(
+                    Self::role(&ops, |r| r.starts_with("TotKernel")).cloned(),
+                    "TotKernel",
+                )?)?;
+                let axis = usize::from(x.shape.len() > 1);
+                let channels = x.shape.get(axis).copied().unwrap_or(1);
+                let inner: usize = x.shape.iter().skip(axis + 1).product();
+                if slopes.data.len() != 1 && slopes.data.len() != channels || slopes.shape.len() > 1 {
+                    return Err(shape(text!(
+                        "the weight of PReLU has shape ${shape}: one slope, or one for each of the ${count} channels",
+                        shape = format!("{:?}", slopes.shape),
+                        count = channels
+                    )));
+                }
+                let data = x
+                    .data
+                    .iter()
+                    .enumerate()
+                    .map(|(n, v)| {
+                        let a = &slopes.data[if slopes.data.len() == 1 { 0 } else { n / inner.max(1) % channels }];
+                        if point(v)? > 0.0 { Ok(v.clone()) } else { a.mul(v) }
+                    })
+                    .collect::<Result<Vec<T>, Text>>();
+                Ok(Tens { shape: x.shape.clone(), data: e(data.map(|d| Tens { shape: vec![d.len()], data: d }))?.data })
+            }
+            "TtTensorSwiGlu" => {
+                let x = self.operand(&need(single, "TotSingle")?)?;
+                let Some(&n) = x.shape.last() else {
+                    return Err(shape(text!("swiglu cuts the last axis in two: an operand without axes has none")));
+                };
+                if n % 2 == 1 {
+                    return Err(shape(text!("swiglu cuts the last axis in two halves: its length ${length} is odd", length = n)));
+                }
+                let half = n / 2;
+                let data = x
+                    .data
+                    .chunks(n.max(1))
+                    .flat_map(|row| (0..half).map(move |j| (row[j].clone(), row[half + j].clone())))
+                    .map(|(a, b)| a.mul(&sigmoid(&a)?)?.mul(&b))
+                    .collect::<Result<Vec<T>, Text>>();
+                let mut to = x.shape.clone();
+                *to.last_mut().unwrap_or(&mut 0) = half;
+                Ok(Tens { shape: to, data: e(data.map(|d| Tens { shape: vec![d.len()], data: d }))?.data })
+            }
             "TtTensorAtan2" => binary(self, |a, b| a.binary_func(b, Binary::Atan2)),
             "TtTensorFmod" => binary(self, |a, b| a.binary_func(b, Binary::Fmod)),
             "TtTensorRemainder" => binary(self, |a, b| a.binary_func(b, Binary::Remainder)),
@@ -3457,6 +3563,104 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     |out| Some(out[lead..].iter().zip(&from).map(|(i, n)| i % n).collect()),
                     || T::constant(0.0),
                 ))
+            }
+            "TtTensorStack" => {
+                let mut parts = Vec::new();
+                for o in ops.iter().filter(|o| o.role == "TotSingle") {
+                    parts.push(self.operand(o)?);
+                }
+                let Some(first) = parts.first() else {
+                    return Err(shape(text!("stack of no operand")));
+                };
+                let rank = first.shape.len();
+                let d = self.setting(&ops, "StackDim", &ttype, id)?;
+                let axis = axis_at(d, rank + 1, "StackDim").map_err(shape)?;
+                if let Some(p) = parts.iter().find(|p| p.shape != first.shape) {
+                    return Err(shape(text!(
+                        "stack of shapes ${a} and ${b}: the operands have one shape",
+                        a = format!("{:?}", first.shape),
+                        b = format!("{:?}", p.shape)
+                    )));
+                }
+                let outer: usize = first.shape[..axis].iter().product();
+                let inner: usize = first.shape[axis..].iter().product();
+                let mut data = Vec::with_capacity(outer * inner * parts.len());
+                for o in 0..outer {
+                    for p in &parts {
+                        data.extend_from_slice(&p.data[o * inner..(o + 1) * inner]);
+                    }
+                }
+                let mut to = first.shape.clone();
+                to.insert(axis, parts.len());
+                Ok(Tens { shape: to, data })
+            }
+            "TtTensorRoll" => {
+                let a = self.operand(&need(single, "TotSingle")?)?;
+                let shifts = self.params(&ops, "RollShift")?;
+                let dims = self.params(&ops, "RollDim")?;
+                let roll = |n: usize, s: f64| if n == 0 { 0 } else { (s as i64).rem_euclid(n as i64) as usize };
+                if dims.is_empty() {
+                    let [s] = shifts.as_slice() else {
+                        return Err(shape(text!("roll without dims takes one shift, not ${count}", count = shifts.len())));
+                    };
+                    let n = a.data.len();
+                    let k = roll(n, *s);
+                    let data = (0..n).map(|i| a.data[(i + n - k) % n.max(1)].clone()).collect();
+                    return Ok(Tens { shape: a.shape.clone(), data });
+                }
+                if dims.len() != shifts.len() {
+                    return Err(shape(text!(
+                        "roll takes one shift for each axis: ${shifts} shifts and ${dims} axes",
+                        shifts = shifts.len(),
+                        dims = dims.len()
+                    )));
+                }
+                let mut by = vec![0usize; a.shape.len()];
+                for (d, s) in dims.iter().zip(&shifts) {
+                    let axis = axis_at(*d, a.shape.len(), "RollDim").map_err(shape)?;
+                    by[axis] = (by[axis] + roll(a.shape[axis], *s)) % a.shape[axis].max(1);
+                }
+                let from = a.shape.clone();
+                Ok(remap(
+                    &a,
+                    from.clone(),
+                    |out| Some(out.iter().zip(&from).zip(&by).map(|((i, n), k)| (i + n - k) % n).collect()),
+                    || T::constant(0.0),
+                ))
+            }
+            "TtTensorOneHot" => {
+                let y_ref = need(single, "TotSingle")?;
+                let first = if self.view.is_boolean(&y_ref.operand) { 0.0 } else { 1.0 };
+                let y = self.operand(&y_ref)?;
+                let classes = self.setting(&ops, "OneHotClasses", &ttype, id)?;
+                if classes.fract() != 0.0 || classes < 1.0 {
+                    return Err(shape(text!("one_hot of ${classes} classes: a whole number from 1", classes)));
+                }
+                let c = classes as usize;
+                let mut data = Vec::with_capacity(y.data.len() * c);
+                for v in &y.data {
+                    let k = v.primal();
+                    let at = match k {
+                        Some(k) if k.fract() == 0.0 && k >= first && k < first + classes => (k - first) as usize,
+                        other => {
+                            return Err(MathError::coded(
+                                "E019",
+                                text!(
+                                    "Transformation ${id} (TtTensorOneHot): ${bad} is not a class, from ${first} to ${last}",
+                                    id,
+                                    bad = other.map_or_else(|| "a value of an unknown".to_string(), |k| k.to_string()),
+                                    first = first,
+                                    last = first + classes - 1.0
+                                ),
+                                id,
+                            ));
+                        }
+                    };
+                    data.extend((0..c).map(|j| T::constant(f64::from(j == at))));
+                }
+                let mut to = y.shape.clone();
+                to.push(c);
+                Ok(Tens { shape: to, data })
             }
             "TtTensorFlip" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
@@ -4780,7 +4984,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
             }
             // phase 3, 2-bis c: reductions (Language.md 8.4)
             "TtTensorSum" | "TtTensorMean" | "TtTensorProd" | "TtTensorVar" | "TtTensorMax" | "TtTensorMin"
-            | "TtTensorArgMax" | "TtTensorArgMin" | "TtTensorAny" => {
+            | "TtTensorArgMax" | "TtTensorArgMin" | "TtTensorAny" | "TtTensorLogSumExp" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 let keep = self.param(&ops, "ReductionKeepdim")?.unwrap_or(0.0) != 0.0;
                 let dim = match self.param(&ops, "ReductionDim")? {
@@ -4806,6 +5010,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                         Ok(vec![acc])
                     }),
                     "TtTensorVar" => Box::new(move |l| Ok(vec![statistics::variance(&l, correction)?])),
+                    "TtTensorLogSumExp" => Box::new(|l| Ok(vec![log_sum_exp(&l)?])),
                     "TtTensorMax" | "TtTensorMin" => {
                         let max = ttype == "TtTensorMax";
                         Box::new(move |l| Ok(vec![pick(&l, max)?]))
@@ -4828,7 +5033,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 e(reduce(&a, dim, keep, lane))
             }
             // phase 3, 2-bis c: along one axis (Language.md 8.4)
-            "TtTensorCumSum" | "TtTensorSort" | "TtTensorTopK" | "TtTensorLogSoftmax" | "TtTensorSoftmax" => {
+            "TtTensorCumSum" | "TtTensorSort" | "TtTensorArgSort" | "TtTensorTopK" | "TtTensorLogSoftmax" | "TtTensorSoftmax" => {
                 let a = self.operand(&need(single, "TotSingle")?)?;
                 let def = if ttype == "TtTensorLogSoftmax" || ttype == "TtTensorSoftmax" {
                     "SoftmaxDim"
@@ -4858,6 +5063,13 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                         let desc = self.setting(&ops, "SortDescending", &ttype, id)? != 0.0;
                         e(lanes(&flat, axis, size, |l| {
                             Ok(ranked(&l, desc)?.into_iter().map(|i| l[i].clone()).collect())
+                        }))?
+                    }
+                    // the positions, 1-based, constant (derivative 0)
+                    "TtTensorArgSort" => {
+                        let desc = self.setting(&ops, "SortDescending", &ttype, id)? != 0.0;
+                        e(lanes(&flat, axis, size, |l| {
+                            Ok(ranked(&l, desc)?.into_iter().map(|i| T::constant(i as f64 + 1.0)).collect())
                         }))?
                     }
                     "TtTensorTopK" => {
@@ -4890,7 +5102,7 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     out
                 })
             }
-            "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy" => {
+            "TtLossMse" | "TtLossL1" | "TtLossBceWithLogits" | "TtLossCrossEntropy" | "TtLossNll" | "TtLossHuber" => {
                 let said = self.operand(&need(single, "TotSingle")?)?;
                 let target_ref = need(right, "TotRight")?;
                 let boolean = self.view.is_boolean(&target_ref.operand);
@@ -4902,13 +5114,20 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                 let reduction = Reduction::of(chosen).ok_or_else(|| {
                     shape(text!("${reduction} is not a reduction of a loss", reduction = chosen.unwrap_or_default()))
                 })?;
-                if ttype != "TtLossCrossEntropy" {
+                if ttype == "TtLossHuber" {
+                    let delta = self.setting(&ops, "HuberDelta", &ttype, id)?;
+                    return loss::huber(&said, &target, delta, reduction).map_err(shape);
+                }
+                if !matches!(ttype.as_str(), "TtLossCrossEntropy" | "TtLossNll") {
                     return loss::each(&ttype, &said, &target, reduction).map_err(shape);
                 }
                 let weights = match ops.iter().find(|o| o.role == "TotWeights").cloned() {
                     Some(w) => Some(self.operand(&w)?),
                     None => None,
                 };
+                if ttype == "TtLossNll" {
+                    return loss::nll(id, &said, &target, weights.as_ref(), reduction, boolean);
+                }
                 let smoothing = loss::smoothing(self.setting(&ops, "LabelSmoothing", &ttype, id)?).map_err(shape)?;
                 loss::cross_entropy(id, &said, &target, weights.as_ref(), smoothing, reduction, boolean)
             }

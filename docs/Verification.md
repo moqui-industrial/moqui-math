@@ -656,3 +656,23 @@ PyTorch; the tolerance is 1e-12.
 | A bit operation on the result of a comparison is logical, in Candle as in the reference executor: the model view tells a boolean also from comparisons, logical operations, `isnan`, `isinf`, and `where` or bit operations of booleans | `candle.rs` block 8 (`bitwise_not` of `A > 0`) | PASS |
 | Instance norm, with and without γ and β, runs in Candle with the numbers of the reference executor | `candle.rs` block 10 (`r23`, `r24`) | PASS |
 | The coverage documents say 158 of 158 and 154 of 154 | `ProviderCoverage.md`, `provider-coverage.json`, checked by the coverage test | PASS |
+
+## The operators of Candle without a name in the language, first part (23 December 2026)
+
+Thirteen functions of Candle had no operator in `.math`. Twelve are new operators — `selu`, `mish`, `hard_sigmoid`,
+`prelu`, `swiglu`, `logsumexp`, `argsort`, `stack`, `roll`, `one_hot`, `nll_loss`, `huber_loss` — and `unfold` of Candle is
+the `windows` operator the language had already ([Language.md](Language.md)). Each runs in the reference executor, the
+gradient engines, Candle and LibTorch. The values by hand are in `named_ops.rs`; Candle is checked against the reference
+executor at 1e-12, and LibTorch against the reference executor by the worker test.
+
+| Requirement | Test | Status |
+|---|---|---|
+| SELU, Mish and hard sigmoid give the values by hand, with their derivatives, also at ±800 and at the corners of hard sigmoid | `named_ops.rs` `the_activations_and_their_derivatives` | PASS |
+| PReLU takes one slope or one per channel, the second axis; swiglu is silu of the first half of the last axis times the second half | `named_ops.rs` `prelu_and_swiglu` | PASS |
+| `logsumexp` keeps its digits for large values, gives −∞ when every element is −∞, and its gradient is the softmax | `named_ops.rs` `logsumexp_keeps_its_digits` | PASS |
+| `argsort` gives 1-based stable positions, in both orders; `stack` adds an axis; `roll` moves cyclically, with and without `dims`; `one_hot` reads classes from 1, or 0 and 1 in 𝔹 | `named_ops.rs` `argsort_stack_roll_and_one_hot` | PASS |
+| `nll_loss` reads positions and weights as `cross_entropy`, and `cross_entropy` equals `nll_loss` of `log_softmax`; `huber_loss` is quadratic within δ and linear outside, with the gradients by hand | `named_ops.rs` `nll_and_huber_losses` | PASS |
+| An odd last axis of swiglu (M007), a PReLU weight of the wrong shape or stack operands of different shapes (M004), a target that is not a class (E019) and δ not above 0 (E014) are refused | `named_ops.rs` `what_they_refuse` | PASS |
+| Candle runs the thirteen with the numbers of the reference executor | `candle.rs` block 11 (25 outputs) | PASS |
+| LibTorch runs the thirteen with the numbers of the reference executor | `worker` `every_operation_matches_the_reference` (named operations) | PASS |
+| The coverage documents say 128 functions of Candle verified, 14 still without an operator, 7 for inference only, 167 of 167 operations of LibTorch also in Candle | `ProviderCoverage.md`, `provider-coverage.json`, checked by the coverage test | PASS |
