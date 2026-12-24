@@ -166,10 +166,11 @@
 
     <service verb="get" noun="MathModelDefComposition">
         <description>The bill of a definition (mathModelDefId): its components at every depth, with roles and paths, and
-            the patterns it implements; or where a definition is used (toMathModelDefId) (Language.md 11.9).</description>
+            the patterns it implements; or where a definition is used (toMathModelDefId) at asOf (Language.md 11.9).</description>
         <in-parameters>
             <parameter name="mathModelDefId"/>
             <parameter name="toMathModelDefId"/>
+            <parameter name="asOf" type="Timestamp"/>
         </in-parameters>
         <out-parameters>
             <parameter name="components" type="List"/>

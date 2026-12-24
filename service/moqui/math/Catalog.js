@@ -26,26 +26,26 @@ function catalogError(code, template, values) {
     return new Error(code + " " + text)
 }
 
-function confInt(name, fallback) {
-    try {
-        const raw = ec.factory.getConfValue("moqui-math@" + name)
-        if (raw != null && String(raw).trim() !== "") {
-            const n = Number(raw)
-            if (Number.isFinite(n) && n > 0) return Math.floor(n)
-        }
-    } catch (_e) {
-        // Fallback when conf attribute is absent in minimal test harness
+function confInt(name) {
+    const key = "moqui-math@" + name
+    const raw = ec.factory.getConfValue(key)
+    if (raw == null || String(raw).trim() === "") {
+        throw catalogError(E_INPUT, "Missing required configuration ${key} in MoquiConf.xml", { key })
     }
-    return fallback
+    const n = Number(raw)
+    if (!Number.isFinite(n) || n <= 0 || Math.floor(n) !== n) {
+        throw catalogError(E_INPUT, "Configuration ${key} must be a positive integer, got ${raw}", { key, raw })
+    }
+    return n
 }
 
 function limits() {
     return {
-        pageSize: confInt("catalog-page-size", 50),
-        maxPageSize: confInt("catalog-max-page-size", 200),
-        maxNodes: confInt("catalog-max-nodes", 5000),
-        maxPaths: confInt("catalog-max-paths", 500),
-        maxDepth: confInt("catalog-max-depth", 16)
+        pageSize: confInt("catalog-page-size"),
+        maxPageSize: confInt("catalog-max-page-size"),
+        maxNodes: confInt("catalog-max-nodes"),
+        maxPaths: confInt("catalog-max-paths"),
+        maxDepth: confInt("catalog-max-depth")
     }
 }
 
@@ -780,20 +780,21 @@ function getModelDefCategories(p) {
 
     if (!includeAncestors) return { categories, paths: [] }
 
-    // Fetch all needed ancestors by frontier batch
+    // Fetch all needed ancestors by frontier batch.
+    // maxDepth is the maximum number of rollup edges traversed (0 = direct membership only).
     const parentsOf = {}
     let frontier = directIds.slice()
     const seenNodes = new Set(frontier)
     let depth = 0
     while (frontier.length > 0) {
-        depth++
-        if (depth > lim.maxDepth) {
-            throw catalogError(E_LIMIT, "Ancestor traversal exceeded max depth limit (${max})", { max: lim.maxDepth })
-        }
         const edges = ec.entity.find("moqui.math.MathModelDefCategoryRollup")
             .condition("mathModelDefCategoryId", "in", frontier).useCache(false).list()
             .filter(e => activeAt(e, asOfMs))
         if (edges.length === 0) break
+        depth++
+        if (depth > lim.maxDepth) {
+            throw catalogError(E_LIMIT, "Ancestor traversal exceeded max depth limit (${max})", { max: lim.maxDepth })
+        }
         const nextIds = new Set()
         for (const e of edges) {
             if (!parentsOf[e.mathModelDefCategoryId]) parentsOf[e.mathModelDefCategoryId] = []
@@ -816,6 +817,9 @@ function getModelDefCategories(p) {
     // Enumerate all separate root-to-category paths (exposing diamond paths cleanly)
     const paths = []
     function climb(nodeId, tail, onPath) {
+        if (tail.length - 1 > lim.maxDepth) {
+            throw catalogError(E_LIMIT, "Ancestor path exceeded max depth limit (${max})", { max: lim.maxDepth })
+        }
         if (paths.length >= lim.maxPaths) {
             throw catalogError(E_LIMIT, "Ancestor path enumeration exceeded max paths limit (${max})", { max: lim.maxPaths })
         }
@@ -916,31 +920,46 @@ function findByCategory(p) {
         }
     }
 
-    let find = ec.entity.find("moqui.math.MathModelDef").useCache(false)
-    if (matchedDefIds !== null) {
-        find = find.condition("mathModelDefId", "in", Array.from(matchedDefIds))
+    const asOfTs = ec.l10n.parseTimestamp(new Date(asOfMs).toISOString().replace("T", " ").slice(0, 19), "yyyy-MM-dd HH:mm:ss")
+    const ef = ec.entity.conditionFactory
+    function buildDefFind() {
+        let f = ec.entity.find("moqui.math.MathModelDef").useCache(false)
+        if (matchedDefIds !== null) {
+            f = f.condition("mathModelDefId", "in", Array.from(matchedDefIds))
+        }
+        if (p.modelTypeEnumId && String(p.modelTypeEnumId).trim() !== "") {
+            f = f.condition("modelTypeEnumId", String(p.modelTypeEnumId).trim())
+        }
+        if (p.releaseStatusId && String(p.releaseStatusId).trim() !== "") {
+            f = f.condition("releaseStatusId", String(p.releaseStatusId).trim())
+        }
+        // Temporal validity of MathModelDef itself: [fromDate, thruDate) with null bounds meaning open
+        f = f.condition(ef.makeCondition([
+            ef.makeCondition("fromDate", "equals", null),
+            ef.makeCondition("fromDate", "less-equals", asOfTs)
+        ], "or"))
+        f = f.condition(ef.makeCondition([
+            ef.makeCondition("thruDate", "equals", null),
+            ef.makeCondition("thruDate", "greater", asOfTs)
+        ], "or"))
+        const needle = p.searchText ? String(p.searchText).trim() : ""
+        if (needle) {
+            const pattern = "%" + needle.toLowerCase() + "%"
+            f = f.condition(ef.makeCondition([
+                ef.makeCondition("mathModelDefId", "like", pattern).ignoreCase(),
+                ef.makeCondition("modelName", "like", pattern).ignoreCase()
+            ], "or"))
+        }
+        return f
     }
-    if (p.modelTypeEnumId && String(p.modelTypeEnumId).trim() !== "") {
-        find = find.condition("modelTypeEnumId", String(p.modelTypeEnumId).trim())
-    }
-    if (p.releaseStatusId && String(p.releaseStatusId).trim() !== "") {
-        find = find.condition("releaseStatusId", String(p.releaseStatusId).trim())
-    }
-    const defs = find.list()
 
-    const needle = p.searchText ? String(p.searchText).trim().toLowerCase() : ""
-    const filtered = defs.filter(d => {
-        if (!needle) return true
-        const idStr = String(d.mathModelDefId || "").toLowerCase()
-        const nameStr = String(d.modelName || "").toLowerCase()
-        return idStr.includes(needle) || nameStr.includes(needle)
-    })
-
-    // Deduplicate and sort before counting and paging
-    filtered.sort(compareDefs)
-    const totalCount = filtered.length
+    const totalCount = Number(buildDefFind().count())
     const start = pageIndex * pageSize
-    const page = filtered.slice(start, start + pageSize)
+    const page = buildDefFind()
+        .orderBy("modelName,mathModelDefId")
+        .offset(start)
+        .limit(pageSize)
+        .list()
 
     const results = page.map(d => ({
         mathModelDefId: d.mathModelDefId,

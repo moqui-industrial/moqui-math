@@ -368,3 +368,128 @@ feature("C20: server-side permissions separate curator, reader, and no-access us
         noneWriteErr && noneWriteErr.includes("E040")
     }
 })
+
+feature("C13 exact breakdown: 5 structural, 2 behavioral, 1 creational, 1 numerical", {
+    when() {
+        const countOf = (id) => call(S + "find#MathModelDefsByCategory", {
+            mathModelDefCategoryId: id, includeDescendants: true, pageSize: 50
+        }).totalCount
+        return {
+            structural: countOf("MdcStructural"),
+            behavioral: countOf("MdcBehavioral"),
+            creational: countOf("MdcCreational"),
+            numerical: countOf("MdcNumericalPatterns"),
+            rootDirect: call(S + "find#MathModelDefsByCategory", {
+                mathModelDefCategoryId: "MdcPatterns", includeDescendants: false, pageSize: 50
+            }).totalCount
+        }
+    },
+    then({ structural, behavioral, creational, numerical, rootDirect }) {
+        structural == 5
+        behavioral == 2
+        creational == 1
+        numerical == 1
+        rootDirect == 0
+    }
+})
+
+feature("C14 multi-page DB pagination and multi-axis intersection return disjoint complete pages", {
+    when() {
+        const collectAll = (pageSize) => {
+            const ids = []
+            let pageIndex = 0
+            let total = null
+            while (true) {
+                const res = call(S + "find#MathModelDefsByCategory", {
+                    mathModelDefCategoryId: "MdcPatterns", includeDescendants: true, pageIndex, pageSize
+                })
+                if (total == null) total = res.totalCount
+                for (const r of res.results) ids.push(r.mathModelDefId)
+                if (res.results.length === 0 || ids.length >= total) break
+                pageIndex++
+            }
+            return { ids, total, uniqueCount: new Set(ids).size }
+        }
+        const p1 = collectAll(1)
+        const p2 = collectAll(2)
+        const p5 = collectAll(5)
+        const crossAxis = call(S + "find#MathModelDefsByCategory", {
+            categoryIds: ["MdcDisciplines", "MdcBehavioral"], includeDescendants: true, pageSize: 50
+        })
+        return { p1, p2, p5, crossAxis }
+    },
+    then({ p1, p2, p5, crossAxis }) {
+        p1.total == 9 && p1.uniqueCount == 9 && p1.ids.length == 9
+        p2.total == 9 && p2.uniqueCount == 9 && p2.ids.join(",") == p1.ids.join(",")
+        p5.total == 9 && p5.uniqueCount == 9 && p5.ids.join(",") == p1.ids.join(",")
+        crossAxis.totalCount >= 1
+    }
+})
+
+feature("C17 MdctReplacement isolation: classifying or closing revision A leaves revision B intact", {
+    when() {
+        cleanupPrefix()
+        mkCat("RevCat", "MdctyDiscipline", "RevCat")
+        mkDef("RevA", "MmtDlModel", "Revision A")
+        mkDef("RevB", "MmtDlModel", "Revision B")
+        call(S + "store#MathModelDefComposition", {
+            mathModelDefId: P + "RevB", toMathModelDefId: P + "RevA",
+            compositionTypeEnumId: "MdctReplacement"
+        })
+        const mA = mkMember("RevCat", "RevA", inDays(-5), null)
+        const mB = mkMember("RevCat", "RevB", inDays(-5), null)
+        call(S + "close#MathModelDefCategoryMember", {
+            mathModelDefCategoryMemberId: mA, thruDate: inDays(0)
+        })
+        const catsA = call(S + "get#MathModelDefCategories", { mathModelDefId: P + "RevA" })
+        const catsB = call(S + "get#MathModelDefCategories", { mathModelDefId: P + "RevB" })
+        cleanupPrefix()
+        return { catsA, catsB }
+    },
+    then({ catsA, catsB }) {
+        catsA.categories.length == 0
+        catsB.categories.length == 1 && catsB.categories[0].mathModelDefCategoryId == P + "RevCat"
+    }
+})
+
+feature("P0 temporal coherence: asOf propagates to get#MathModelDefComposition and filters MathModelDef validity", {
+    when() {
+        cleanupPrefix()
+        mkCat("TimeCat", "MdctyDiscipline", "TimeCat")
+        mkDef("Parent", "MmtDlModel", "Parent")
+        mkDef("OldChild", "MmtDlModel", "OldChild")
+        mkDef("NewChild", "MmtDlModel", "NewChild")
+        ec.entity.makeValue("moqui.math.MathModelDef").setAll({
+            mathModelDefId: P + "FutureDef", modelName: "FutureDef",
+            modelTypeEnumId: "MmtDlModel", fromDate: inDays(10)
+        }).create()
+        mkMember("TimeCat", "FutureDef", inDays(-1), null)
+        mkMember("TimeCat", "Parent", inDays(-20), null)
+
+        call(S + "store#MathModelDefComposition", {
+            mathModelDefId: P + "Parent", toMathModelDefId: P + "OldChild",
+            compositionTypeEnumId: "MdctComponent", occurrenceName: "part",
+            fromDate: inDays(-15), thruDate: inDays(-2)
+        })
+        call(S + "store#MathModelDefComposition", {
+            mathModelDefId: P + "Parent", toMathModelDefId: P + "NewChild",
+            compositionTypeEnumId: "MdctComponent", occurrenceName: "part",
+            fromDate: inDays(-2)
+        })
+
+        const billPast = call(S + "get#MathModelDefComposition", { mathModelDefId: P + "Parent", asOf: inDays(-5) })
+        const billNow = call(S + "get#MathModelDefComposition", { mathModelDefId: P + "Parent", asOf: inDays(0) })
+        const usedPast = call(S + "get#MathModelDefComposition", { toMathModelDefId: P + "OldChild", asOf: inDays(-5) })
+        const searchNow = call(S + "find#MathModelDefsByCategory", { mathModelDefCategoryId: P + "TimeCat", asOf: inDays(0) })
+        const searchFuture = call(S + "find#MathModelDefsByCategory", { mathModelDefCategoryId: P + "TimeCat", asOf: inDays(15) })
+        cleanupPrefix()
+        return { billPast, billNow, usedPast, searchNow, searchFuture }
+    },
+    then({ billPast, billNow, usedPast, searchNow, searchFuture }) {
+        billPast.components.length == 1 && billPast.components[0].mathModelDefId == P + "OldChild"
+        billNow.components.length == 1 && billNow.components[0].mathModelDefId == P + "NewChild"
+        usedPast.usedBy.length == 1 && usedPast.usedBy[0].mathModelDefId == P + "Parent"
+        !searchNow.results.some(r => r.mathModelDefId == P + "FutureDef")
+        searchFuture.results.some(r => r.mathModelDefId == P + "FutureDef")
+    }
+})

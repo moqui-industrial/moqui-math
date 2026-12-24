@@ -5,6 +5,12 @@
 
     <parameter name="categoryTypeEnumId"/>
     <parameter name="mathModelDefCategoryId"/>
+    <parameter name="discCatId"/>
+    <parameter name="patternCatId"/>
+    <parameter name="archCatId"/>
+    <parameter name="taskCatId"/>
+    <parameter name="appCatId"/>
+    <parameter name="collCatId"/>
     <parameter name="mathModelDefId"/>
     <parameter name="includeDescendants" default-value="true"/>
     <parameter name="searchText"/>
@@ -50,6 +56,30 @@
             <econdition field-name="enumTypeId" value="MathModelType"/>
             <order-by field-name="description,enumId"/>
         </entity-find>
+        <entity-find entity-name="moqui.math.MathModelDefCategory" list="discCatList">
+            <econdition field-name="categoryTypeEnumId" value="MdctyDiscipline"/>
+            <order-by field-name="categoryName,mathModelDefCategoryId"/>
+        </entity-find>
+        <entity-find entity-name="moqui.math.MathModelDefCategory" list="patternCatList">
+            <econdition field-name="categoryTypeEnumId" value="MdctyDesignPattern"/>
+            <order-by field-name="categoryName,mathModelDefCategoryId"/>
+        </entity-find>
+        <entity-find entity-name="moqui.math.MathModelDefCategory" list="archCatList">
+            <econdition field-name="categoryTypeEnumId" value="MdctyArchitecture"/>
+            <order-by field-name="categoryName,mathModelDefCategoryId"/>
+        </entity-find>
+        <entity-find entity-name="moqui.math.MathModelDefCategory" list="taskCatList">
+            <econdition field-name="categoryTypeEnumId" value="MdctyTask"/>
+            <order-by field-name="categoryName,mathModelDefCategoryId"/>
+        </entity-find>
+        <entity-find entity-name="moqui.math.MathModelDefCategory" list="appCatList">
+            <econdition field-name="categoryTypeEnumId" value="MdctyApplication"/>
+            <order-by field-name="categoryName,mathModelDefCategoryId"/>
+        </entity-find>
+        <entity-find entity-name="moqui.math.MathModelDefCategory" list="collCatList">
+            <econdition field-name="categoryTypeEnumId" value="MdctyCollection"/>
+            <order-by field-name="categoryName,mathModelDefCategoryId"/>
+        </entity-find>
         <if condition="canView">
             <service-call name="moqui.math.MathServices.get#MathCatalogRoots"
                     in-map="{categoryTypeEnumId:categoryTypeEnumId, asOf:asOf}" out-map="rootsOut"/>
@@ -64,8 +94,13 @@
                 <set field="childList" from="childrenOut.children"/>
             </if>
 
+            <script><![CDATA[
+                selectedCategoryIds = [mathModelDefCategoryId, discCatId, patternCatId, archCatId, taskCatId, appCatId, collCatId]
+                    .filter(v => v != null && String(v).trim() !== "")
+                    .map(v => String(v).trim())
+            ]]></script>
             <service-call name="moqui.math.MathServices.find#MathModelDefsByCategory"
-                    in-map="{mathModelDefCategoryId:mathModelDefCategoryId, includeDescendants:includeDescendants,
+                    in-map="{categoryIds:selectedCategoryIds, includeDescendants:includeDescendants,
                              searchText:searchText, modelTypeEnumId:modelTypeEnumId,
                              releaseStatusId:releaseStatusId, asOf:asOf,
                              pageIndex:pageIndex, pageSize:pageSize}"
@@ -84,11 +119,11 @@
                 <set field="defPaths" from="defCatsOut.paths"/>
 
                 <service-call name="moqui.math.MathServices.get#MathModelDefComposition"
-                        in-map="{mathModelDefId:mathModelDefId}" out-map="compOut"/>
+                        in-map="{mathModelDefId:mathModelDefId, asOf:asOf}" out-map="compOut"/>
                 <set field="defComponents" from="compOut.components"/>
                 <set field="defPatterns" from="compOut.patterns"/>
                 <service-call name="moqui.math.MathServices.get#MathModelDefComposition"
-                        in-map="{toMathModelDefId:mathModelDefId}" out-map="usedOut"/>
+                        in-map="{toMathModelDefId:mathModelDefId, asOf:asOf}" out-map="usedOut"/>
                 <set field="defUsedBy" from="usedOut.usedBy"/>
 
                 <if condition="selectedDef?.modelTypeEnumId == 'MmtDesignPattern'">
@@ -122,6 +157,48 @@
                             </field>
                             <field name="mathModelDefCategoryId">
                                 <default-field title="Category ID"><text-line size="28"/></default-field>
+                            </field>
+                            <field name="discCatId">
+                                <default-field title="Discipline">
+                                    <drop-down allow-empty="true">
+                                        <list-options list="discCatList" key="${mathModelDefCategoryId}" text="${categoryName}"/>
+                                    </drop-down>
+                                </default-field>
+                            </field>
+                            <field name="patternCatId">
+                                <default-field title="Design Pattern">
+                                    <drop-down allow-empty="true">
+                                        <list-options list="patternCatList" key="${mathModelDefCategoryId}" text="${categoryName}"/>
+                                    </drop-down>
+                                </default-field>
+                            </field>
+                            <field name="archCatId">
+                                <default-field title="Architecture">
+                                    <drop-down allow-empty="true">
+                                        <list-options list="archCatList" key="${mathModelDefCategoryId}" text="${categoryName}"/>
+                                    </drop-down>
+                                </default-field>
+                            </field>
+                            <field name="taskCatId">
+                                <default-field title="Task">
+                                    <drop-down allow-empty="true">
+                                        <list-options list="taskCatList" key="${mathModelDefCategoryId}" text="${categoryName}"/>
+                                    </drop-down>
+                                </default-field>
+                            </field>
+                            <field name="appCatId">
+                                <default-field title="Application">
+                                    <drop-down allow-empty="true">
+                                        <list-options list="appCatList" key="${mathModelDefCategoryId}" text="${categoryName}"/>
+                                    </drop-down>
+                                </default-field>
+                            </field>
+                            <field name="collCatId">
+                                <default-field title="Collection">
+                                    <drop-down allow-empty="true">
+                                        <list-options list="collCatList" key="${mathModelDefCategoryId}" text="${categoryName}"/>
+                                    </drop-down>
+                                </default-field>
                             </field>
                             <field name="includeDescendants">
                                 <default-field title="Include Descendants">
@@ -271,7 +348,29 @@
                                                 <label text="Classification Paths" type="h5"/>
                                                 <section-iterate name="DefPathsList" list="defPaths" entry="p">
                                                     <widgets>
-                                                        <label text="[${p.categoryTypeEnumId}] ${p.labels.join(' / ')}" type="p"/>
+                                                        <container>
+                                                            <label text="[${p.categoryTypeEnumId}] " type="span"/>
+                                                            <section-iterate name="DefPathNodes" list="p.nodeIds" entry="nid">
+                                                                <widgets>
+                                                                    <link url="." text="${p.labels[nid_index]}" link-type="anchor">
+                                                                        <parameter name="mathModelDefCategoryId" from="nid"/>
+                                                                        <parameter name="categoryTypeEnumId" from="p.categoryTypeEnumId"/>
+                                                                        <parameter name="includeDescendants"/>
+                                                                        <parameter name="searchText"/>
+                                                                        <parameter name="asOf"/>
+                                                                        <parameter name="pageIndex" value="0"/>
+                                                                        <parameter name="pageSize"/>
+                                                                        <parameter name="discCatId"/>
+                                                                        <parameter name="patternCatId"/>
+                                                                        <parameter name="archCatId"/>
+                                                                        <parameter name="taskCatId"/>
+                                                                        <parameter name="appCatId"/>
+                                                                        <parameter name="collCatId"/>
+                                                                    </link>
+                                                                    <label text=" / " type="span" condition="nid_has_next"/>
+                                                                </widgets>
+                                                            </section-iterate>
+                                                        </container>
                                                     </widgets>
                                                 </section-iterate>
 
