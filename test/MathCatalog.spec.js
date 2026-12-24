@@ -393,7 +393,7 @@ feature("C13 exact breakdown: 5 structural, 2 behavioral, 1 creational, 1 numeri
     }
 })
 
-feature("C14 multi-page DB pagination and multi-axis intersection return disjoint complete pages", {
+feature("C14 multi-page DB pagination and exact multi-axis set assertions", {
     when() {
         const collectAll = (pageSize) => {
             const ids = []
@@ -410,19 +410,71 @@ feature("C14 multi-page DB pagination and multi-axis intersection return disjoin
             }
             return { ids, total, uniqueCount: new Set(ids).size }
         }
+        const idsOf = (categoryIds) => call(S + "find#MathModelDefsByCategory", {
+            categoryIds, includeDescendants: true, pageSize: 50
+        }).results.map(r => r.mathModelDefId).sort()
         const p1 = collectAll(1)
         const p2 = collectAll(2)
         const p5 = collectAll(5)
-        const crossAxis = call(S + "find#MathModelDefsByCategory", {
-            categoryIds: ["MdcDisciplines", "MdcBehavioral"], includeDescendants: true, pageSize: 50
-        })
-        return { p1, p2, p5, crossAxis }
+        return {
+            p1, p2, p5,
+            structural: idsOf(["MdcStructural"]),
+            behavioral: idsOf(["MdcBehavioral"]),
+            structOrBehav: idsOf(["MdcStructural", "MdcBehavioral"]),
+            behavAndEst: idsOf(["MdcBehavioral", "MdcEstimate"]),
+            structAndEst: idsOf(["MdcStructural", "MdcEstimate"]),
+            discAndBehav: idsOf(["MdcDisciplines", "MdcBehavioral"]),
+            creatAndIdent: idsOf(["MdcCreational", "MdcIdentify"])
+        }
     },
-    then({ p1, p2, p5, crossAxis }) {
+    then({ p1, p2, p5, structural, behavioral, structOrBehav, behavAndEst, structAndEst, discAndBehav, creatAndIdent }) {
         p1.total == 9 && p1.uniqueCount == 9 && p1.ids.length == 9
         p2.total == 9 && p2.uniqueCount == 9 && p2.ids.join(",") == p1.ids.join(",")
         p5.total == 9 && p5.uniqueCount == 9 && p5.ids.join(",") == p1.ids.join(",")
-        crossAxis.totalCount >= 1
+        structural.length == 5
+        behavioral.length == 2
+        structOrBehav.length == 7
+        behavAndEst.join(",") == "PatternStateEstimator"
+        structAndEst.length == 0
+        discAndBehav.length == 2
+        creatAndIdent.join(",") == "PatternIdentification"
+    }
+})
+
+feature("P0/P1 millisecond precision asOf and get#MathPatternImplementations def validity", {
+    when() {
+        cleanupPrefix()
+        mkCat("MsCat", "MdctyDiscipline", "MsCat")
+        ec.entity.makeValue("moqui.math.MathModelDef").setAll({
+            mathModelDefId: P + "MsDef", modelName: "MsDef",
+            modelTypeEnumId: "MmtDlModel",
+            fromDate: "2026-12-24T10:15:30.500Z"
+        }).create()
+        mkMember("MsCat", "MsDef", "2026-12-24T00:00:00.000Z", null)
+        call(S + "store#MathModelDefComposition", {
+            mathModelDefId: P + "MsDef", toMathModelDefId: "PatternResidualBlock",
+            compositionTypeEnumId: "MdctImplements", fromDate: "2026-12-24T00:00:00.000Z"
+        })
+        const before = call(S + "find#MathModelDefsByCategory", {
+            mathModelDefCategoryId: P + "MsCat", asOf: "2026-12-24T10:15:30.499Z"
+        })
+        const exact = call(S + "find#MathModelDefsByCategory", {
+            mathModelDefCategoryId: P + "MsCat", asOf: "2026-12-24T10:15:30.500Z"
+        })
+        const implBefore = call(S + "get#MathPatternImplementations", {
+            mathModelDefId: "PatternResidualBlock", asOf: "2026-12-24T10:15:30.499Z"
+        })
+        const implExact = call(S + "get#MathPatternImplementations", {
+            mathModelDefId: "PatternResidualBlock", asOf: "2026-12-24T10:15:30.500Z"
+        })
+        cleanupPrefix()
+        return { before, exact, implBefore, implExact }
+    },
+    then({ before, exact, implBefore, implExact }) {
+        !before.results.some(r => r.mathModelDefId == P + "MsDef")
+        exact.results.some(r => r.mathModelDefId == P + "MsDef")
+        !implBefore.implementations.some(i => i.mathModelDefId == P + "MsDef")
+        implExact.implementations.some(i => i.mathModelDefId == P + "MsDef")
     }
 })
 

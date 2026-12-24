@@ -5,12 +5,7 @@
 
     <parameter name="categoryTypeEnumId"/>
     <parameter name="mathModelDefCategoryId"/>
-    <parameter name="discCatId"/>
-    <parameter name="patternCatId"/>
-    <parameter name="archCatId"/>
-    <parameter name="taskCatId"/>
-    <parameter name="appCatId"/>
-    <parameter name="collCatId"/>
+    <parameter name="categoryIds"/>
     <parameter name="mathModelDefId"/>
     <parameter name="includeDescendants" default-value="true"/>
     <parameter name="searchText"/>
@@ -18,7 +13,7 @@
     <parameter name="releaseStatusId"/>
     <parameter name="asOf"/>
     <parameter name="pageIndex" default-value="0"/>
-    <parameter name="pageSize" default-value="50"/>
+    <parameter name="pageSize"/>
 
     <transition name="storeCategory">
         <service-call name="moqui.math.MathServices.store#MathModelDefCategory"/>
@@ -56,30 +51,45 @@
             <econdition field-name="enumTypeId" value="MathModelType"/>
             <order-by field-name="description,enumId"/>
         </entity-find>
-        <entity-find entity-name="moqui.math.MathModelDefCategory" list="discCatList">
-            <econdition field-name="categoryTypeEnumId" value="MdctyDiscipline"/>
-            <order-by field-name="categoryName,mathModelDefCategoryId"/>
+        <entity-find entity-name="moqui.math.MathModelDefCategory" list="allCategoryList">
+            <order-by field-name="categoryTypeEnumId,categoryName,mathModelDefCategoryId"/>
         </entity-find>
-        <entity-find entity-name="moqui.math.MathModelDefCategory" list="patternCatList">
-            <econdition field-name="categoryTypeEnumId" value="MdctyDesignPattern"/>
-            <order-by field-name="categoryName,mathModelDefCategoryId"/>
-        </entity-find>
-        <entity-find entity-name="moqui.math.MathModelDefCategory" list="archCatList">
-            <econdition field-name="categoryTypeEnumId" value="MdctyArchitecture"/>
-            <order-by field-name="categoryName,mathModelDefCategoryId"/>
-        </entity-find>
-        <entity-find entity-name="moqui.math.MathModelDefCategory" list="taskCatList">
-            <econdition field-name="categoryTypeEnumId" value="MdctyTask"/>
-            <order-by field-name="categoryName,mathModelDefCategoryId"/>
-        </entity-find>
-        <entity-find entity-name="moqui.math.MathModelDefCategory" list="appCatList">
-            <econdition field-name="categoryTypeEnumId" value="MdctyApplication"/>
-            <order-by field-name="categoryName,mathModelDefCategoryId"/>
-        </entity-find>
-        <entity-find entity-name="moqui.math.MathModelDefCategory" list="collCatList">
-            <econdition field-name="categoryTypeEnumId" value="MdctyCollection"/>
-            <order-by field-name="categoryName,mathModelDefCategoryId"/>
-        </entity-find>
+        <script><![CDATA[
+            selectedIdSet = new Set()
+            if (Array.isArray(categoryIds)) {
+                for (const cid of categoryIds) {
+                    if (cid != null && String(cid).trim() !== "") selectedIdSet.add(String(cid).trim())
+                }
+            } else if (typeof categoryIds === "string" && categoryIds.trim() !== "") {
+                for (const cid of categoryIds.split(",")) {
+                    if (cid.trim() !== "") selectedIdSet.add(cid.trim())
+                }
+            }
+            if (mathModelDefCategoryId != null && String(mathModelDefCategoryId).trim() !== "") {
+                selectedIdSet.add(String(mathModelDefCategoryId).trim())
+            }
+            selectedCategoryIds = Array.from(selectedIdSet)
+            categoryIdsParam = selectedCategoryIds.join(",")
+            // Dynamically group categories by MathModelDefCategoryType enumeration (zero hardcoded axes)
+            categoriesByAxis = {}
+            for (const cat of (allCategoryList || [])) {
+                const t = cat.categoryTypeEnumId
+                if (!categoriesByAxis[t]) categoriesByAxis[t] = []
+                categoriesByAxis[t].push({
+                    mathModelDefCategoryId: cat.mathModelDefCategoryId,
+                    categoryName: cat.categoryName,
+                    active: selectedIdSet.has(cat.mathModelDefCategoryId),
+                    toggleIds: (selectedIdSet.has(cat.mathModelDefCategoryId)
+                        ? selectedCategoryIds.filter(id => id !== cat.mathModelDefCategoryId)
+                        : selectedCategoryIds.concat([cat.mathModelDefCategoryId])).join(",")
+                })
+            }
+            dynamicAxes = (axisList || []).map(a => ({
+                enumId: a.enumId,
+                description: a.description || a.enumId,
+                categories: categoriesByAxis[a.enumId] || []
+            }))
+        ]]></script>
         <if condition="canView">
             <service-call name="moqui.math.MathServices.get#MathCatalogRoots"
                     in-map="{categoryTypeEnumId:categoryTypeEnumId, asOf:asOf}" out-map="rootsOut"/>
@@ -94,11 +104,6 @@
                 <set field="childList" from="childrenOut.children"/>
             </if>
 
-            <script><![CDATA[
-                selectedCategoryIds = [mathModelDefCategoryId, discCatId, patternCatId, archCatId, taskCatId, appCatId, collCatId]
-                    .filter(v => v != null && String(v).trim() !== "")
-                    .map(v => String(v).trim())
-            ]]></script>
             <service-call name="moqui.math.MathServices.find#MathModelDefsByCategory"
                     in-map="{categoryIds:selectedCategoryIds, includeDescendants:includeDescendants,
                              searchText:searchText, modelTypeEnumId:modelTypeEnumId,
@@ -107,6 +112,7 @@
                     out-map="searchOut"/>
             <set field="resultList" from="searchOut.results"/>
             <set field="totalCount" from="searchOut.totalCount"/>
+            <set field="effectivePageSize" from="searchOut.pageSize"/>
 
             <if condition="mathModelDefId">
                 <entity-find-one entity-name="moqui.math.MathModelDef" value-field="selectedDef">
@@ -158,47 +164,8 @@
                             <field name="mathModelDefCategoryId">
                                 <default-field title="Category ID"><text-line size="28"/></default-field>
                             </field>
-                            <field name="discCatId">
-                                <default-field title="Discipline">
-                                    <drop-down allow-empty="true">
-                                        <list-options list="discCatList" key="${mathModelDefCategoryId}" text="${categoryName}"/>
-                                    </drop-down>
-                                </default-field>
-                            </field>
-                            <field name="patternCatId">
-                                <default-field title="Design Pattern">
-                                    <drop-down allow-empty="true">
-                                        <list-options list="patternCatList" key="${mathModelDefCategoryId}" text="${categoryName}"/>
-                                    </drop-down>
-                                </default-field>
-                            </field>
-                            <field name="archCatId">
-                                <default-field title="Architecture">
-                                    <drop-down allow-empty="true">
-                                        <list-options list="archCatList" key="${mathModelDefCategoryId}" text="${categoryName}"/>
-                                    </drop-down>
-                                </default-field>
-                            </field>
-                            <field name="taskCatId">
-                                <default-field title="Task">
-                                    <drop-down allow-empty="true">
-                                        <list-options list="taskCatList" key="${mathModelDefCategoryId}" text="${categoryName}"/>
-                                    </drop-down>
-                                </default-field>
-                            </field>
-                            <field name="appCatId">
-                                <default-field title="Application">
-                                    <drop-down allow-empty="true">
-                                        <list-options list="appCatList" key="${mathModelDefCategoryId}" text="${categoryName}"/>
-                                    </drop-down>
-                                </default-field>
-                            </field>
-                            <field name="collCatId">
-                                <default-field title="Collection">
-                                    <drop-down allow-empty="true">
-                                        <list-options list="collCatList" key="${mathModelDefCategoryId}" text="${categoryName}"/>
-                                    </drop-down>
-                                </default-field>
+                            <field name="categoryIds">
+                                <default-field title="Category IDs (comma-separated)"><text-line size="40"/></default-field>
                             </field>
                             <field name="includeDescendants">
                                 <default-field title="Include Descendants">
@@ -234,6 +201,35 @@
                                 <default-field title="Filter"><submit/></default-field>
                             </field>
                         </form-single>
+
+                        <container-box>
+                            <box-header title="Multi-Axis Filters"/>
+                            <box-body>
+                                <section-iterate name="DynamicAxisFilters" list="dynamicAxes" entry="axis">
+                                    <widgets>
+                                        <container>
+                                            <label text="${axis.description}: " type="strong"/>
+                                            <section-iterate name="AxisCategoryLinks" list="axis.categories" entry="acat">
+                                                <widgets>
+                                                    <link url="." text="${acat.active ? '[' + acat.categoryName + ']' : acat.categoryName}" link-type="anchor">
+                                                        <parameter name="categoryIds" from="acat.toggleIds"/>
+                                                        <parameter name="categoryTypeEnumId"/>
+                                                        <parameter name="includeDescendants"/>
+                                                        <parameter name="searchText"/>
+                                                        <parameter name="modelTypeEnumId"/>
+                                                        <parameter name="releaseStatusId"/>
+                                                        <parameter name="asOf"/>
+                                                        <parameter name="pageIndex" value="0"/>
+                                                        <parameter name="pageSize"/>
+                                                    </link>
+                                                    <label text=" · " type="span" condition="acat_has_next"/>
+                                                </widgets>
+                                            </section-iterate>
+                                        </container>
+                                    </widgets>
+                                </section-iterate>
+                            </box-body>
+                        </container-box>
 
                         <container-row>
                             <row-col lg="4">
@@ -310,6 +306,7 @@
                                                     <link url="." text="${mathModelDefId}">
                                                         <parameter name="mathModelDefId" from="mathModelDefId"/>
                                                         <parameter name="mathModelDefCategoryId"/>
+                                                        <parameter name="categoryIds" from="categoryIdsParam"/>
                                                         <parameter name="categoryTypeEnumId"/>
                                                         <parameter name="includeDescendants"/>
                                                         <parameter name="searchText"/>
@@ -354,18 +351,13 @@
                                                                 <widgets>
                                                                     <link url="." text="${p.labels[nid_index]}" link-type="anchor">
                                                                         <parameter name="mathModelDefCategoryId" from="nid"/>
+                                                                        <parameter name="categoryIds" from="categoryIdsParam"/>
                                                                         <parameter name="categoryTypeEnumId" from="p.categoryTypeEnumId"/>
                                                                         <parameter name="includeDescendants"/>
                                                                         <parameter name="searchText"/>
                                                                         <parameter name="asOf"/>
                                                                         <parameter name="pageIndex" value="0"/>
                                                                         <parameter name="pageSize"/>
-                                                                        <parameter name="discCatId"/>
-                                                                        <parameter name="patternCatId"/>
-                                                                        <parameter name="archCatId"/>
-                                                                        <parameter name="taskCatId"/>
-                                                                        <parameter name="appCatId"/>
-                                                                        <parameter name="collCatId"/>
                                                                     </link>
                                                                     <label text=" / " type="span" condition="nid_has_next"/>
                                                                 </widgets>

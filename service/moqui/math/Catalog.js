@@ -100,7 +100,33 @@ function fmtSpan(sp) {
 }
 
 function resolveAsOf(val) {
-    return val != null ? millis(val) : millis(ec.user.nowTimestamp)
+    if (val != null && String(val).trim() !== "") {
+        const ms = millis(val)
+        if (!Number.isFinite(ms)) {
+            throw catalogError(E_INPUT, "Invalid asOf timestamp: ${val}", { val })
+        }
+        return ms
+    }
+    return millis(ec.user.nowTimestamp)
+}
+
+// Convert epoch ms back to a full-precision Timestamp (milliseconds preserved, no truncation to seconds).
+function asOfTimestamp(asOfMs) {
+    return new Date(asOfMs).toISOString()
+}
+
+// Apply [fromDate, thruDate) temporal validity to a MathModelDef EntityFind query.
+function applyDefValidity(find, asOfTs) {
+    const ef = ec.entity.conditionFactory
+    return find
+        .condition(ef.makeCondition([
+            ef.makeCondition("fromDate", "equals", null),
+            ef.makeCondition("fromDate", "less-equals", asOfTs)
+        ], "or"))
+        .condition(ef.makeCondition([
+            ef.makeCondition("thruDate", "equals", null),
+            ef.makeCondition("thruDate", "greater", asOfTs)
+        ], "or"))
 }
 
 function getCategory(id) {
@@ -863,11 +889,15 @@ function findByCategory(p) {
     const reqPageSize = p.pageSize != null ? Number(p.pageSize) : lim.pageSize
     const pageSize = Math.max(1, Math.min(reqPageSize, lim.maxPageSize))
 
-    // Accept either categoryIds (List) or single mathModelDefCategoryId
+    // Accept either categoryIds (List or comma-separated string) or single mathModelDefCategoryId
     const selectedIds = []
     if (Array.isArray(p.categoryIds)) {
         for (const cid of p.categoryIds) {
             if (cid && String(cid).trim() !== "") selectedIds.push(String(cid).trim())
+        }
+    } else if (typeof p.categoryIds === "string" && p.categoryIds.trim() !== "") {
+        for (const cid of p.categoryIds.split(",")) {
+            if (cid && cid.trim() !== "") selectedIds.push(cid.trim())
         }
     } else if (p.mathModelDefCategoryId && String(p.mathModelDefCategoryId).trim() !== "") {
         selectedIds.push(String(p.mathModelDefCategoryId).trim())
@@ -920,7 +950,7 @@ function findByCategory(p) {
         }
     }
 
-    const asOfTs = ec.l10n.parseTimestamp(new Date(asOfMs).toISOString().replace("T", " ").slice(0, 19), "yyyy-MM-dd HH:mm:ss")
+    const asOfTs = asOfTimestamp(asOfMs)
     const ef = ec.entity.conditionFactory
     function buildDefFind() {
         let f = ec.entity.find("moqui.math.MathModelDef").useCache(false)
@@ -933,15 +963,7 @@ function findByCategory(p) {
         if (p.releaseStatusId && String(p.releaseStatusId).trim() !== "") {
             f = f.condition("releaseStatusId", String(p.releaseStatusId).trim())
         }
-        // Temporal validity of MathModelDef itself: [fromDate, thruDate) with null bounds meaning open
-        f = f.condition(ef.makeCondition([
-            ef.makeCondition("fromDate", "equals", null),
-            ef.makeCondition("fromDate", "less-equals", asOfTs)
-        ], "or"))
-        f = f.condition(ef.makeCondition([
-            ef.makeCondition("thruDate", "equals", null),
-            ef.makeCondition("thruDate", "greater", asOfTs)
-        ], "or"))
+        f = applyDefValidity(f, asOfTs)
         const needle = p.searchText ? String(p.searchText).trim() : ""
         if (needle) {
             const pattern = "%" + needle.toLowerCase() + "%"
@@ -992,8 +1014,12 @@ function getPatternImplementations(p) {
     if (links.length === 0) return { patternId, implementations: [] }
 
     const implIds = Array.from(new Set(links.map(l => l.mathModelDefId)))
-    const defs = ec.entity.find("moqui.math.MathModelDef")
-        .condition("mathModelDefId", "in", implIds).useCache(false).list()
+    const asOfTs = asOfTimestamp(asOfMs)
+    const defs = applyDefValidity(
+        ec.entity.find("moqui.math.MathModelDef")
+            .condition("mathModelDefId", "in", implIds).useCache(false),
+        asOfTs
+    ).list()
     defs.sort(compareDefs)
     const implementations = defs.map(d => ({
         mathModelDefId: d.mathModelDefId,
