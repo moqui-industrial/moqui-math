@@ -876,5 +876,5 @@ Language.md 8.4 (a setting given by a scalar of the definition) and 11.10 (each 
 | The records of the compact models equal those of the expanded texts as multisets, each as many times; removing the dots makes no two names one | `transformers.rs` `the_compact_models_translate_as_the_expanded_ones` | PASS |
 | The bill of each compact model is the proof's `bill/*.bill.xml`, record by record and field by field; places 1 to 10; Norm 5, Heads 2, Feed 2, Tokens 1; each component a definition written in full | `transformers.rs` `the_bill_is_the_one_of_the_proof` | PASS |
 | The texts of `test` (corpus, fixtures, errors) translate as at `a47a7b6` | the dump of both on the 143 texts | PASS: 141 the same; the 2 others refused at `a47a7b6` only for the units of other components, absent from its copy |
-| A user composes only the definitions they may read | — | OPEN: moqui-math has no access rule per definition (every reader with `MATH_MODEL_RUN` reads any), decision asked |
+| A user composes only the definitions they may read | Language.md 11.4: the rule of every service, `MATH_MODEL_RUN` | DECIDED (Igor, option a): no rule for each definition |
 

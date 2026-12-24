@@ -2477,6 +2477,12 @@ part of a closure, even when a field names them. Every record the translator wri
   `model B ≔ A` uses a local definition or model first. Otherwise the server reads definition A by ID
   and follows its owned links. It can instantiate B without any earlier model or source file.
   A missing target or a legacy header lacking owned links is diagnosed before translation.
+- Who may read a definition of the database, for `model B ≔ A`, for a component (11.11) or for a run: whoever may
+  call the service. `check#Math`, `load#Math`, `run#MathModel` and the others need `MATH_MODEL_RUN` (writing also
+  `MATH_MODEL_EDIT`) and the service authorization of `moqui.math.MathServices.*`; inside the service the records
+  of the definitions are read with no further check. There is no rule of access for each definition: every user
+  who may run models reads every definition. A rule for each definition, if one is wanted, is a change of the
+  entities and holds for every service at once, not for the composition alone.
 - For existing databases see [Definition ownership and migration](DefinitionOwnership.md).
 - The bounds of the integer unknowns of such a definition (`M020`) are checked by the CP engine at the run, not here.
 - `persist=true` also keeps a copy of the text, for who wants to edit it again, under `definition-sources` (default `dbresource://math/defs/<Def>.math`)
@@ -2851,3 +2857,86 @@ composite at once; but it needs records for the bindings that the model has not 
 released composite would run differently when a component it uses changes, unless the component is pinned. Expansion
 at translation needs no new entity or field, keeps a released composite exactly as it was approved, and leaves the
 impact of a new component version to the where-used reading of the bill.
+
+### 11.11 Components from the database (proposal, not implemented)
+
+*A proposal to approve before the compiler changes, as 11.10 was. Nothing here is implemented: today a `uses D` whose
+`D` is not in the text is refused (`M039`).*
+
+**1. What is written.** The text names a component that is not in it:
+
+```
+definition TinyBert : DeepLearningModel
+  let B, T, D, F, N, P be sets
+  …
+  uses Tokens as tok
+  uses Norm as init, n1, m1, n2, m2
+  uses Heads as a1, a2
+  uses Feed as f1, f2
+  init: X = tok.Y, e = 1e-12
+  …
+```
+
+`Norm`, `Heads`, `Feed` and `Tokens` were loaded before, each alone, with `persist=true` (`Norm.math`, …). The
+compiler finds them as `model B ≔ A` finds `A` (11.4): a definition of the text first, then the `MathModelDef` of
+that id in the database, with its owned records (`definition_closure`). One the database does not have is `M039`
+before the translation, naming the component and the occurrence.
+
+**2. How: the interface from the records, the body copied as records.** A stored component is already complete
+(8.4, 11.10): its declarations, its transformations, its `MathModelData`. The compiler does not rebuild its text.
+
+- *The interface.* `lower/stored.rs` already reads a definition's symbols from its records for `model B ≔ A`:
+  the sets, the arrays and scalars with their domains and units, and which are computed. The expansion of 11.10
+  needs exactly that to check the bindings (an input, not an output; each once) and to give the composite the
+  names `o.y` with their domains: the same checks and the same messages as for a component in the text.
+- *The body.* The records of the component's formulas are copied into the composite with the renaming that 11.10
+  makes on the text: the id `Norm_…` becomes `TinyBert_n1.…`, the symbol `Y` becomes `n1.Y`, a set of the component
+  becomes the composite's set it is bound to or of the same name, an operand that names a bound input names what it
+  is bound to, a role `Parameter` whose `symbolicValue` names a bound scalar takes the number (`eps = 1e-12`) or the
+  composite's name. An unbound input becomes the composite's input `o.x`, as in the text.
+- *Components of components.* A stored component that uses components holds their copies already (11.10): they
+  are copied with it, under the occurrence's prefix. Its own bill stays its own; the composite's bill has a record
+  for each of its own occurrences, as in the text.
+- *The result.* The same records as the same text with the components written in it. That is the first test (6):
+  the two ways are two paths to one result, and the test compares them record by record.
+
+**3. What does not change.** One `MathModel`, one `MathModelRun`, one plan (11.10, 7). The copies are made at the
+translation, so a released composite keeps the body its components had when it was translated; its `modelHash`
+covers the copies. A new version of a component is a new definition (`parentModelDefId`, 11.3); the where-used of
+the bill (11.9) lists the composites to translate again.
+
+**4. Which component.** The id names it, as for `model B ≔ A`. A component whose `releaseStatusId` is
+`MathModelCancelled` or `MathModelRetired` is refused (`M039`); any other status is taken. *To decide:* whether a
+draft component (`MathModelDraft`) may be used by a composite that is approved.
+
+**5. What mr-moqui gives, and the compiler should use.**
+
+- *The closure over the entity facade* (`definition_closure` with `DbSource`, batched queries): already used for
+  `model B ≔ A`; the components are read the same way, once each however many occurrences.
+- *One transaction.* Reading the components and writing the composite in one transaction of the transaction
+  facade, so that a component replaced meanwhile is not half seen; `persist=false` writes nothing.
+- *The vocabulary from the database.* Today the server reads the enumerations, the units, the `ParameterDef`s and
+  the statuses from the XML files of the seed at each call (`SeedVocabulary::load_from_component_dir`), and only
+  those of moqui-math and of the framework: a unit or an enumeration that another component or a user adds to the
+  database is unknown to the translator (`M008`). The proposal: a vocabulary read through the entity facade, from
+  the entities that are `cache="true"` (`Enumeration`, `Uom`, `StatusItem`) and `ParameterDef`, behind the same
+  `Vocabulary` trait of `math-lang`; the files stay for the tools that run without a server (`dump`, the tests of
+  the crates). Its check: the corpus translates the same with both.
+- *Authorization:* as for every service (11.4): `MATH_MODEL_RUN`.
+- *Not used:* the copy of the text under `definition-sources` (11.4): no record points at it and nothing reads it,
+  and it may differ from the records; and a text rebuilt from the records, which would need an inverse for every
+  operation of the catalog.
+
+**6. The tests to write first.**
+
+1. The four blocks of the proof loaded alone with `persist=true`; then `TinyBert.math` and `TinyGpt.math` with only
+   their `uses` and bindings, translated with the components from the database: the same records as the compact
+   texts with the blocks in them (311 and 304), each as many times, and the same bill.
+2. The same through the server after a restart, the block files out of the way: the 15 values of each model against
+   the fixture of Hugging Face within 1e-10 on Candle; one model and one run each.
+3. Both models' bills name the same four `MathModelDef`s (`Tokens`, `Norm`, `Heads`, `Feed`), and the where-used of
+   `Norm` lists both.
+4. A component that is not in the database, cancelled or retired: `M039` naming it, nothing written.
+5. A component in the text and one of the same id in the database: the text's is used.
+6. The corpus with the vocabulary of the database and with that of the files: the same translations.
+
