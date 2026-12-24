@@ -185,6 +185,202 @@
         ]]></script></actions>
     </service>
 
+    <!-- ========== MathModelDef Catalog Services ========== -->
+    <service verb="store" noun="MathModelDefCategory">
+        <description>Create or update a MathModelDefCategory (requires MATH_CATALOG_EDIT).</description>
+        <in-parameters>
+            <parameter name="mathModelDefCategoryId"/>
+            <parameter name="pseudoId"/>
+            <parameter name="categoryTypeEnumId"/>
+            <parameter name="categoryName" required="true"/>
+            <parameter name="description"/>
+        </in-parameters>
+        <out-parameters><parameter name="mathModelDefCategoryId"/></out-parameters>
+        <actions><script><![CDATA[
+            const catalog = ec.resource.script('component://moqui-math/service/moqui/math/Catalog.js')
+            mathModelDefCategoryId = catalog.storeCategory(context).mathModelDefCategoryId
+        ]]></script></actions>
+    </service>
+
+    <service verb="store" noun="MathModelDefCategoryRollup">
+        <description>Create or update a parent-to-child category rollup with axis locking, overlap check, and temporal cycle check (E040-E042).</description>
+        <in-parameters>
+            <parameter name="mathModelDefCategoryRollupId"/>
+            <parameter name="parentCategoryId" required="true"/>
+            <parameter name="mathModelDefCategoryId" required="true"/>
+            <parameter name="fromDate" type="Timestamp"/>
+            <parameter name="thruDate" type="Timestamp"/>
+            <parameter name="sequenceNum" type="Integer"/>
+        </in-parameters>
+        <out-parameters><parameter name="mathModelDefCategoryRollupId"/></out-parameters>
+        <actions><script><![CDATA[
+            const catalog = ec.resource.script('component://moqui-math/service/moqui/math/Catalog.js')
+            mathModelDefCategoryRollupId = catalog.storeRollup(context).mathModelDefCategoryRollupId
+        ]]></script></actions>
+    </service>
+
+    <service verb="close" noun="MathModelDefCategoryRollup">
+        <description>Close an open category rollup edge by setting thruDate without deleting history.</description>
+        <in-parameters>
+            <parameter name="mathModelDefCategoryRollupId" required="true"/>
+            <parameter name="thruDate" type="Timestamp"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="mathModelDefCategoryRollupId"/>
+            <parameter name="thruDate" type="Timestamp"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            const catalog = ec.resource.script('component://moqui-math/service/moqui/math/Catalog.js')
+            const out = catalog.closeRollup(context)
+            mathModelDefCategoryRollupId = out.mathModelDefCategoryRollupId
+            thruDate = out.thruDate
+        ]]></script></actions>
+    </service>
+
+    <service verb="store" noun="MathModelDefCategoryMember">
+        <description>Classify a MathModelDef into a MathModelDefCategory with overlap validation (E040-E041).</description>
+        <in-parameters>
+            <parameter name="mathModelDefCategoryMemberId"/>
+            <parameter name="mathModelDefCategoryId" required="true"/>
+            <parameter name="mathModelDefId" required="true"/>
+            <parameter name="fromDate" type="Timestamp"/>
+            <parameter name="thruDate" type="Timestamp"/>
+            <parameter name="sequenceNum" type="Integer"/>
+            <parameter name="comments"/>
+        </in-parameters>
+        <out-parameters><parameter name="mathModelDefCategoryMemberId"/></out-parameters>
+        <actions><script><![CDATA[
+            const catalog = ec.resource.script('component://moqui-math/service/moqui/math/Catalog.js')
+            mathModelDefCategoryMemberId = catalog.storeMember(context).mathModelDefCategoryMemberId
+        ]]></script></actions>
+    </service>
+
+    <service verb="close" noun="MathModelDefCategoryMember">
+        <description>Close an open category membership by setting thruDate without deleting history.</description>
+        <in-parameters>
+            <parameter name="mathModelDefCategoryMemberId" required="true"/>
+            <parameter name="thruDate" type="Timestamp"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="mathModelDefCategoryMemberId"/>
+            <parameter name="thruDate" type="Timestamp"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            const catalog = ec.resource.script('component://moqui-math/service/moqui/math/Catalog.js')
+            const out = catalog.closeMember(context)
+            mathModelDefCategoryMemberId = out.mathModelDefCategoryMemberId
+            thruDate = out.thruDate
+        ]]></script></actions>
+    </service>
+
+    <service verb="validate" noun="MathCatalog">
+        <description>Validate all catalog categories, rollups, and memberships (FKs, axes, intervals, overlaps, temporal cycles).</description>
+        <out-parameters>
+            <parameter name="valid" type="Boolean"/>
+            <parameter name="errorCount" type="Integer"/>
+            <parameter name="errors" type="List"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            const catalog = ec.resource.script('component://moqui-math/service/moqui/math/Catalog.js')
+            const out = catalog.validateCatalog(context)
+            valid = out.valid
+            errorCount = out.errorCount
+            errors = out.errors
+        ]]></script></actions>
+    </service>
+
+    <service verb="get" noun="MathCatalogRoots">
+        <description>Return active root categories (no active parent in the same axis) at asOf.</description>
+        <in-parameters>
+            <parameter name="categoryTypeEnumId"/>
+            <parameter name="asOf" type="Timestamp"/>
+        </in-parameters>
+        <out-parameters><parameter name="roots" type="List"/></out-parameters>
+        <actions><script><![CDATA[
+            const catalog = ec.resource.script('component://moqui-math/service/moqui/math/Catalog.js')
+            roots = catalog.getRoots(context).roots
+        ]]></script></actions>
+    </service>
+
+    <service verb="get" noun="MathCategoryChildren">
+        <description>Return direct active children of parentCategoryId at asOf with hasChildren indicator.</description>
+        <in-parameters>
+            <parameter name="parentCategoryId" required="true"/>
+            <parameter name="asOf" type="Timestamp"/>
+        </in-parameters>
+        <out-parameters><parameter name="children" type="List"/></out-parameters>
+        <actions><script><![CDATA[
+            const catalog = ec.resource.script('component://moqui-math/service/moqui/math/Catalog.js')
+            children = catalog.getChildren(context).children
+        ]]></script></actions>
+    </service>
+
+    <service verb="get" noun="MathModelDefCategories">
+        <description>Return direct active category memberships and optional root-to-category paths for a MathModelDef.</description>
+        <in-parameters>
+            <parameter name="mathModelDefId" required="true"/>
+            <parameter name="asOf" type="Timestamp"/>
+            <parameter name="includeAncestors" type="Boolean" default-value="false"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="categories" type="List"/>
+            <parameter name="paths" type="List"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            const catalog = ec.resource.script('component://moqui-math/service/moqui/math/Catalog.js')
+            const out = catalog.getModelDefCategories(context)
+            categories = out.categories
+            paths = out.paths
+        ]]></script></actions>
+    </service>
+
+    <service verb="find" noun="MathModelDefsByCategory">
+        <description>Search MathModelDefs by one or more categories (union within axis, intersection across axes), text, type, status, and asOf with pagination.</description>
+        <in-parameters>
+            <parameter name="mathModelDefCategoryId"/>
+            <parameter name="categoryIds" type="List"/>
+            <parameter name="includeDescendants" type="Boolean" default-value="true"/>
+            <parameter name="searchText"/>
+            <parameter name="modelTypeEnumId"/>
+            <parameter name="releaseStatusId"/>
+            <parameter name="asOf" type="Timestamp"/>
+            <parameter name="pageIndex" type="Integer" default-value="0"/>
+            <parameter name="pageSize" type="Integer"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="results" type="List"/>
+            <parameter name="totalCount" type="Integer"/>
+            <parameter name="pageIndex" type="Integer"/>
+            <parameter name="pageSize" type="Integer"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            const catalog = ec.resource.script('component://moqui-math/service/moqui/math/Catalog.js')
+            const out = catalog.findByCategory(context)
+            results = out.results
+            totalCount = out.totalCount
+            pageIndex = out.pageIndex
+            pageSize = out.pageSize
+        ]]></script></actions>
+    </service>
+
+    <service verb="get" noun="MathPatternImplementations">
+        <description>Return direct MdctImplements definitions for a MmtDesignPattern at asOf.</description>
+        <in-parameters>
+            <parameter name="mathModelDefId" required="true"/>
+            <parameter name="asOf" type="Timestamp"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="patternId"/>
+            <parameter name="implementations" type="List"/>
+        </out-parameters>
+        <actions><script><![CDATA[
+            const catalog = ec.resource.script('component://moqui-math/service/moqui/math/Catalog.js')
+            const out = catalog.getPatternImplementations(context)
+            patternId = out.patternId
+            implementations = out.implementations
+        ]]></script></actions>
+    </service>
+
     <service verb="run" noun="Transformation" type="rust" location="moqui_math::transformation::run_transformation" transaction="ignore">
         <description>Computes one expression of the database, a Transformation with its operands, with no MathModel and no
             MathModelDef (Language.md 11.6). Refuses callers without MATH_MODEL_RUN. No MathModelRun is made; with

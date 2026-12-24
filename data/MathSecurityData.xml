@@ -3,8 +3,12 @@
     <!-- User permissions for moqui-math execution and model authoring (T1.7) -->
     <moqui.security.UserPermission userPermissionId="MATH_MODEL_RUN" description="Run Mathematical Models"/>
     <moqui.security.UserPermission userPermissionId="MATH_MODEL_EDIT" description="Load and Edit Mathematical Models"/>
+    <moqui.security.UserPermission userPermissionId="MATH_CATALOG_VIEW" description="Browse and Search Mathematical Model Catalog"/>
+    <moqui.security.UserPermission userPermissionId="MATH_CATALOG_EDIT" description="Curate Mathematical Model Catalog Categories and Associations"/>
     <moqui.security.UserGroupPermission userGroupPermissionId="MATH_UGP_ADMIN_RUN" userGroupId="ADMIN" userPermissionId="MATH_MODEL_RUN" fromDate="0"/>
     <moqui.security.UserGroupPermission userGroupPermissionId="MATH_UGP_ADMIN_EDIT" userGroupId="ADMIN" userPermissionId="MATH_MODEL_EDIT" fromDate="0"/>
+    <moqui.security.UserGroupPermission userGroupPermissionId="MATH_UGP_ADMIN_CAT_VIEW" userGroupId="ADMIN" userPermissionId="MATH_CATALOG_VIEW" fromDate="0"/>
+    <moqui.security.UserGroupPermission userGroupPermissionId="MATH_UGP_ADMIN_CAT_EDIT" userGroupId="ADMIN" userPermissionId="MATH_CATALOG_EDIT" fromDate="0"/>
 
     <!-- Service artifact group for moqui.math.MathServices.* -->
     <moqui.security.ArtifactGroup artifactGroupId="MOQUI_MATH_SERVICES" description="Moqui Math Language and Execution Services"/>
@@ -12,4 +16,11 @@
             artifactName="moqui\.math\.MathServices\..*" nameIsPattern="Y" inheritAuthz="Y"/>
     <moqui.security.ArtifactAuthz artifactAuthzId="MOQUI_MATH_SERVICES_ADMIN" userGroupId="ADMIN"
             artifactGroupId="MOQUI_MATH_SERVICES" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL"/>
+
+    <!-- Artifact group for MathCatalog screen -->
+    <moqui.security.ArtifactGroup artifactGroupId="MOQUI_MATH_CATALOG_APP" description="Moqui Math Catalog Screen"/>
+    <moqui.security.ArtifactGroupMember artifactGroupId="MOQUI_MATH_CATALOG_APP" artifactTypeEnumId="AT_XML_SCREEN"
+            artifactName="component://moqui-math/screen/MathCatalog.xml" inheritAuthz="Y"/>
+    <moqui.security.ArtifactAuthz artifactAuthzId="MOQUI_MATH_CATALOG_APP_ADMIN" userGroupId="ADMIN"
+            artifactGroupId="MOQUI_MATH_CATALOG_APP" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL"/>
 </entity-facade-xml>

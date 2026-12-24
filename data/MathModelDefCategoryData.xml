@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Load after MathData.xml and the catalog entity definitions. Stable seed IDs, append new records without renumbering. -->
+<entity-facade-xml type="seed">
+    <moqui.basic.EnumerationType enumTypeId="MathModelDefCategoryType" description="Classification axis for mathematical model definitions" />
+    <moqui.basic.Enumeration enumId="MdctyDiscipline" enumTypeId="MathModelDefCategoryType" sequenceNum="10" description="Discipline" />
+    <moqui.basic.Enumeration enumId="MdctyDesignPattern" enumTypeId="MathModelDefCategoryType" sequenceNum="20" description="Design pattern" />
+    <moqui.basic.Enumeration enumId="MdctyArchitecture" enumTypeId="MathModelDefCategoryType" sequenceNum="30" description="Architecture" />
+    <moqui.basic.Enumeration enumId="MdctyTask" enumTypeId="MathModelDefCategoryType" sequenceNum="40" description="Task" />
+    <moqui.basic.Enumeration enumId="MdctyApplication" enumTypeId="MathModelDefCategoryType" sequenceNum="50" description="Application" />
+    <moqui.basic.Enumeration enumId="MdctyCollection" enumTypeId="MathModelDefCategoryType" sequenceNum="60" description="Collection" />
+    <!-- Discipline -->
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcDisciplines" pseudoId="MdcDisciplines" categoryTypeEnumId="MdctyDiscipline" categoryName="Mathematical disciplines" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcLinearAlgebra" pseudoId="MdcLinearAlgebra" categoryTypeEnumId="MdctyDiscipline" categoryName="Linear algebra" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcNumerical" pseudoId="MdcNumerical" categoryTypeEnumId="MdctyDiscipline" categoryName="Numerical analysis" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcProbability" pseudoId="MdcProbability" categoryTypeEnumId="MdctyDiscipline" categoryName="Probability and statistics" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcDiscrete" pseudoId="MdcDiscrete" categoryTypeEnumId="MdctyDiscipline" categoryName="Discrete mathematics" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcOptimization" pseudoId="MdcOptimization" categoryTypeEnumId="MdctyDiscipline" categoryName="Optimization" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcControl" pseudoId="MdcControl" categoryTypeEnumId="MdctyDiscipline" categoryName="Control theory" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcSignal" pseudoId="MdcSignal" categoryTypeEnumId="MdctyDiscipline" categoryName="Signal processing" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcBayesian" pseudoId="MdcBayesian" categoryTypeEnumId="MdctyDiscipline" categoryName="Bayesian inference" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcEstimation" pseudoId="MdcEstimation" categoryTypeEnumId="MdctyDiscipline" categoryName="State estimation" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcOde" pseudoId="MdcOde" categoryTypeEnumId="MdctyDiscipline" categoryName="Ordinary differential equations" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcIntegration" pseudoId="MdcIntegration" categoryTypeEnumId="MdctyDiscipline" categoryName="Numerical integration" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcGraphTheory" pseudoId="MdcGraphTheory" categoryTypeEnumId="MdctyDiscipline" categoryName="Graph theory" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcCombinatorics" pseudoId="MdcCombinatorics" categoryTypeEnumId="MdctyDiscipline" categoryName="Combinatorics" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcConvex" pseudoId="MdcConvex" categoryTypeEnumId="MdctyDiscipline" categoryName="Convex optimization" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcStochastic" pseudoId="MdcStochastic" categoryTypeEnumId="MdctyDiscipline" categoryName="Stochastic optimization" />
+    <!-- DesignPattern -->
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcPatterns" pseudoId="MdcPatterns" categoryTypeEnumId="MdctyDesignPattern" categoryName="Mathematical design patterns" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcStructural" pseudoId="MdcStructural" categoryTypeEnumId="MdctyDesignPattern" categoryName="Structural" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcBehavioral" pseudoId="MdcBehavioral" categoryTypeEnumId="MdctyDesignPattern" categoryName="Behavioral" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcCreational" pseudoId="MdcCreational" categoryTypeEnumId="MdctyDesignPattern" categoryName="Creational" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcNumericalPatterns" pseudoId="MdcNumericalPatterns" categoryTypeEnumId="MdctyDesignPattern" categoryName="Numerical" />
+    <!-- Architecture -->
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcArchitectures" pseudoId="MdcArchitectures" categoryTypeEnumId="MdctyArchitecture" categoryName="Model architectures" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcNeural" pseudoId="MdcNeural" categoryTypeEnumId="MdctyArchitecture" categoryName="Neural networks" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcCnn" pseudoId="MdcCnn" categoryTypeEnumId="MdctyArchitecture" categoryName="Convolutional networks" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcRnn" pseudoId="MdcRnn" categoryTypeEnumId="MdctyArchitecture" categoryName="Recurrent networks" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcGnn" pseudoId="MdcGnn" categoryTypeEnumId="MdctyArchitecture" categoryName="Graph neural networks" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcTransformer" pseudoId="MdcTransformer" categoryTypeEnumId="MdctyArchitecture" categoryName="Transformers" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcEncoderOnly" pseudoId="MdcEncoderOnly" categoryTypeEnumId="MdctyArchitecture" categoryName="Encoder only" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcDecoderOnly" pseudoId="MdcDecoderOnly" categoryTypeEnumId="MdctyArchitecture" categoryName="Decoder only" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcEncoderDecoder" pseudoId="MdcEncoderDecoder" categoryTypeEnumId="MdctyArchitecture" categoryName="Encoder and decoder" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcStateSpace" pseudoId="MdcStateSpace" categoryTypeEnumId="MdctyArchitecture" categoryName="State-space models" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcHybrid" pseudoId="MdcHybrid" categoryTypeEnumId="MdctyArchitecture" categoryName="Hybrid physics and data models" />
+    <!-- Task -->
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcTasks" pseudoId="MdcTasks" categoryTypeEnumId="MdctyTask" categoryName="Tasks" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcIdentify" pseudoId="MdcIdentify" categoryTypeEnumId="MdctyTask" categoryName="System identification" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcEstimate" pseudoId="MdcEstimate" categoryTypeEnumId="MdctyTask" categoryName="State estimation" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcPredictControl" pseudoId="MdcPredictControl" categoryTypeEnumId="MdctyTask" categoryName="Predictive control" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcApproximate" pseudoId="MdcApproximate" categoryTypeEnumId="MdctyTask" categoryName="Function approximation" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcClassifyText" pseudoId="MdcClassifyText" categoryTypeEnumId="MdctyTask" categoryName="Text classification" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcGenerateText" pseudoId="MdcGenerateText" categoryTypeEnumId="MdctyTask" categoryName="Text generation" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcFillMask" pseudoId="MdcFillMask" categoryTypeEnumId="MdctyTask" categoryName="Masked language modeling" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcExtract" pseudoId="MdcExtract" categoryTypeEnumId="MdctyTask" categoryName="Feature extraction" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcForecast" pseudoId="MdcForecast" categoryTypeEnumId="MdctyTask" categoryName="Time series forecasting" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcInverseKin" pseudoId="MdcInverseKin" categoryTypeEnumId="MdctyTask" categoryName="Inverse kinematics" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcForwardKin" pseudoId="MdcForwardKin" categoryTypeEnumId="MdctyTask" categoryName="Forward kinematics" />
+    <!-- Application -->
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcApplications" pseudoId="MdcApplications" categoryTypeEnumId="MdctyApplication" categoryName="Application areas" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcRobotics" pseudoId="MdcRobotics" categoryTypeEnumId="MdctyApplication" categoryName="Robotics" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcProcess" pseudoId="MdcProcess" categoryTypeEnumId="MdctyApplication" categoryName="Process engineering" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcBiomechanics" pseudoId="MdcBiomechanics" categoryTypeEnumId="MdctyApplication" categoryName="Biomechanics" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcNaturalLanguage" pseudoId="MdcNaturalLanguage" categoryTypeEnumId="MdctyApplication" categoryName="Natural language processing" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcVision" pseudoId="MdcVision" categoryTypeEnumId="MdctyApplication" categoryName="Computer vision" />
+    <!-- Collection -->
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcCollections" pseudoId="MdcCollections" categoryTypeEnumId="MdctyCollection" categoryName="Curated collections" />
+    <moqui.math.MathModelDefCategory mathModelDefCategoryId="MdcStarter" pseudoId="MdcStarter" categoryTypeEnumId="MdctyCollection" categoryName="Core model design patterns" />
+    <!-- Parent to child. Reuse state estimation on two paths. -->
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr001" mathModelDefCategoryId="MdcLinearAlgebra" parentCategoryId="MdcDisciplines" fromDate="2000-01-01 00:00:00.000" sequenceNum="10" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr002" mathModelDefCategoryId="MdcNumerical" parentCategoryId="MdcDisciplines" fromDate="2000-01-01 00:00:00.000" sequenceNum="20" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr003" mathModelDefCategoryId="MdcProbability" parentCategoryId="MdcDisciplines" fromDate="2000-01-01 00:00:00.000" sequenceNum="30" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr004" mathModelDefCategoryId="MdcDiscrete" parentCategoryId="MdcDisciplines" fromDate="2000-01-01 00:00:00.000" sequenceNum="40" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr005" mathModelDefCategoryId="MdcOptimization" parentCategoryId="MdcDisciplines" fromDate="2000-01-01 00:00:00.000" sequenceNum="50" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr006" mathModelDefCategoryId="MdcControl" parentCategoryId="MdcDisciplines" fromDate="2000-01-01 00:00:00.000" sequenceNum="60" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr007" mathModelDefCategoryId="MdcSignal" parentCategoryId="MdcDisciplines" fromDate="2000-01-01 00:00:00.000" sequenceNum="70" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr008" mathModelDefCategoryId="MdcBayesian" parentCategoryId="MdcProbability" fromDate="2000-01-01 00:00:00.000" sequenceNum="80" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr009" mathModelDefCategoryId="MdcEstimation" parentCategoryId="MdcBayesian" fromDate="2000-01-01 00:00:00.000" sequenceNum="90" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr010" mathModelDefCategoryId="MdcEstimation" parentCategoryId="MdcControl" fromDate="2000-01-01 00:00:00.000" sequenceNum="100" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr011" mathModelDefCategoryId="MdcOde" parentCategoryId="MdcNumerical" fromDate="2000-01-01 00:00:00.000" sequenceNum="110" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr012" mathModelDefCategoryId="MdcIntegration" parentCategoryId="MdcNumerical" fromDate="2000-01-01 00:00:00.000" sequenceNum="120" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr013" mathModelDefCategoryId="MdcGraphTheory" parentCategoryId="MdcDiscrete" fromDate="2000-01-01 00:00:00.000" sequenceNum="130" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr014" mathModelDefCategoryId="MdcCombinatorics" parentCategoryId="MdcDiscrete" fromDate="2000-01-01 00:00:00.000" sequenceNum="140" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr015" mathModelDefCategoryId="MdcConvex" parentCategoryId="MdcOptimization" fromDate="2000-01-01 00:00:00.000" sequenceNum="150" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr016" mathModelDefCategoryId="MdcStochastic" parentCategoryId="MdcOptimization" fromDate="2000-01-01 00:00:00.000" sequenceNum="160" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr017" mathModelDefCategoryId="MdcStructural" parentCategoryId="MdcPatterns" fromDate="2000-01-01 00:00:00.000" sequenceNum="170" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr018" mathModelDefCategoryId="MdcBehavioral" parentCategoryId="MdcPatterns" fromDate="2000-01-01 00:00:00.000" sequenceNum="180" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr019" mathModelDefCategoryId="MdcCreational" parentCategoryId="MdcPatterns" fromDate="2000-01-01 00:00:00.000" sequenceNum="190" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr020" mathModelDefCategoryId="MdcNumericalPatterns" parentCategoryId="MdcPatterns" fromDate="2000-01-01 00:00:00.000" sequenceNum="200" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr021" mathModelDefCategoryId="MdcNeural" parentCategoryId="MdcArchitectures" fromDate="2000-01-01 00:00:00.000" sequenceNum="210" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr022" mathModelDefCategoryId="MdcCnn" parentCategoryId="MdcNeural" fromDate="2000-01-01 00:00:00.000" sequenceNum="220" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr023" mathModelDefCategoryId="MdcRnn" parentCategoryId="MdcNeural" fromDate="2000-01-01 00:00:00.000" sequenceNum="230" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr024" mathModelDefCategoryId="MdcGnn" parentCategoryId="MdcNeural" fromDate="2000-01-01 00:00:00.000" sequenceNum="240" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr025" mathModelDefCategoryId="MdcTransformer" parentCategoryId="MdcNeural" fromDate="2000-01-01 00:00:00.000" sequenceNum="250" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr026" mathModelDefCategoryId="MdcEncoderOnly" parentCategoryId="MdcTransformer" fromDate="2000-01-01 00:00:00.000" sequenceNum="260" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr027" mathModelDefCategoryId="MdcDecoderOnly" parentCategoryId="MdcTransformer" fromDate="2000-01-01 00:00:00.000" sequenceNum="270" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr028" mathModelDefCategoryId="MdcEncoderDecoder" parentCategoryId="MdcTransformer" fromDate="2000-01-01 00:00:00.000" sequenceNum="280" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr029" mathModelDefCategoryId="MdcStateSpace" parentCategoryId="MdcArchitectures" fromDate="2000-01-01 00:00:00.000" sequenceNum="290" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr030" mathModelDefCategoryId="MdcHybrid" parentCategoryId="MdcArchitectures" fromDate="2000-01-01 00:00:00.000" sequenceNum="300" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr031" mathModelDefCategoryId="MdcIdentify" parentCategoryId="MdcTasks" fromDate="2000-01-01 00:00:00.000" sequenceNum="310" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr032" mathModelDefCategoryId="MdcEstimate" parentCategoryId="MdcTasks" fromDate="2000-01-01 00:00:00.000" sequenceNum="320" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr033" mathModelDefCategoryId="MdcPredictControl" parentCategoryId="MdcTasks" fromDate="2000-01-01 00:00:00.000" sequenceNum="330" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr034" mathModelDefCategoryId="MdcApproximate" parentCategoryId="MdcTasks" fromDate="2000-01-01 00:00:00.000" sequenceNum="340" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr035" mathModelDefCategoryId="MdcClassifyText" parentCategoryId="MdcTasks" fromDate="2000-01-01 00:00:00.000" sequenceNum="350" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr036" mathModelDefCategoryId="MdcGenerateText" parentCategoryId="MdcTasks" fromDate="2000-01-01 00:00:00.000" sequenceNum="360" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr037" mathModelDefCategoryId="MdcFillMask" parentCategoryId="MdcTasks" fromDate="2000-01-01 00:00:00.000" sequenceNum="370" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr038" mathModelDefCategoryId="MdcExtract" parentCategoryId="MdcTasks" fromDate="2000-01-01 00:00:00.000" sequenceNum="380" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr039" mathModelDefCategoryId="MdcForecast" parentCategoryId="MdcTasks" fromDate="2000-01-01 00:00:00.000" sequenceNum="390" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr040" mathModelDefCategoryId="MdcInverseKin" parentCategoryId="MdcTasks" fromDate="2000-01-01 00:00:00.000" sequenceNum="400" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr041" mathModelDefCategoryId="MdcForwardKin" parentCategoryId="MdcTasks" fromDate="2000-01-01 00:00:00.000" sequenceNum="410" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr042" mathModelDefCategoryId="MdcRobotics" parentCategoryId="MdcApplications" fromDate="2000-01-01 00:00:00.000" sequenceNum="420" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr043" mathModelDefCategoryId="MdcProcess" parentCategoryId="MdcApplications" fromDate="2000-01-01 00:00:00.000" sequenceNum="430" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr044" mathModelDefCategoryId="MdcBiomechanics" parentCategoryId="MdcApplications" fromDate="2000-01-01 00:00:00.000" sequenceNum="440" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr045" mathModelDefCategoryId="MdcNaturalLanguage" parentCategoryId="MdcApplications" fromDate="2000-01-01 00:00:00.000" sequenceNum="450" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr046" mathModelDefCategoryId="MdcVision" parentCategoryId="MdcApplications" fromDate="2000-01-01 00:00:00.000" sequenceNum="460" />
+    <moqui.math.MathModelDefCategoryRollup mathModelDefCategoryRollupId="Mdcr047" mathModelDefCategoryId="MdcStarter" parentCategoryId="MdcCollections" fromDate="2000-01-01 00:00:00.000" sequenceNum="470" />
+    <!-- Existing MathData.xml patterns only. No executable models are created. -->
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm001" mathModelDefCategoryId="MdcStructural" mathModelDefId="PatternGreyBox" fromDate="2000-01-01 00:00:00.000" sequenceNum="10" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm002" mathModelDefCategoryId="MdcHybrid" mathModelDefId="PatternGreyBox" fromDate="2000-01-01 00:00:00.000" sequenceNum="10" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm003" mathModelDefCategoryId="MdcStarter" mathModelDefId="PatternGreyBox" fromDate="2000-01-01 00:00:00.000" sequenceNum="10" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm004" mathModelDefCategoryId="MdcStructural" mathModelDefId="PatternEncoderDecoder" fromDate="2000-01-01 00:00:00.000" sequenceNum="20" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm005" mathModelDefCategoryId="MdcEncoderDecoder" mathModelDefId="PatternEncoderDecoder" fromDate="2000-01-01 00:00:00.000" sequenceNum="20" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm006" mathModelDefCategoryId="MdcStarter" mathModelDefId="PatternEncoderDecoder" fromDate="2000-01-01 00:00:00.000" sequenceNum="20" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm007" mathModelDefCategoryId="MdcStructural" mathModelDefId="PatternResidualBlock" fromDate="2000-01-01 00:00:00.000" sequenceNum="30" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm008" mathModelDefCategoryId="MdcStarter" mathModelDefId="PatternResidualBlock" fromDate="2000-01-01 00:00:00.000" sequenceNum="30" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm009" mathModelDefCategoryId="MdcStructural" mathModelDefId="PatternEnsemble" fromDate="2000-01-01 00:00:00.000" sequenceNum="40" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm010" mathModelDefCategoryId="MdcStarter" mathModelDefId="PatternEnsemble" fromDate="2000-01-01 00:00:00.000" sequenceNum="40" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm011" mathModelDefCategoryId="MdcBehavioral" mathModelDefId="PatternStateEstimator" fromDate="2000-01-01 00:00:00.000" sequenceNum="50" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm012" mathModelDefCategoryId="MdcEstimation" mathModelDefId="PatternStateEstimator" fromDate="2000-01-01 00:00:00.000" sequenceNum="50" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm013" mathModelDefCategoryId="MdcEstimate" mathModelDefId="PatternStateEstimator" fromDate="2000-01-01 00:00:00.000" sequenceNum="50" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm014" mathModelDefCategoryId="MdcStarter" mathModelDefId="PatternStateEstimator" fromDate="2000-01-01 00:00:00.000" sequenceNum="50" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm015" mathModelDefCategoryId="MdcBehavioral" mathModelDefId="PatternModelPredictiveControl" fromDate="2000-01-01 00:00:00.000" sequenceNum="60" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm016" mathModelDefCategoryId="MdcControl" mathModelDefId="PatternModelPredictiveControl" fromDate="2000-01-01 00:00:00.000" sequenceNum="60" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm017" mathModelDefCategoryId="MdcOptimization" mathModelDefId="PatternModelPredictiveControl" fromDate="2000-01-01 00:00:00.000" sequenceNum="60" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm018" mathModelDefCategoryId="MdcPredictControl" mathModelDefId="PatternModelPredictiveControl" fromDate="2000-01-01 00:00:00.000" sequenceNum="60" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm019" mathModelDefCategoryId="MdcStarter" mathModelDefId="PatternModelPredictiveControl" fromDate="2000-01-01 00:00:00.000" sequenceNum="60" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm020" mathModelDefCategoryId="MdcNumericalPatterns" mathModelDefId="PatternSurrogate" fromDate="2000-01-01 00:00:00.000" sequenceNum="70" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm021" mathModelDefCategoryId="MdcApproximate" mathModelDefId="PatternSurrogate" fromDate="2000-01-01 00:00:00.000" sequenceNum="70" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm022" mathModelDefCategoryId="MdcStarter" mathModelDefId="PatternSurrogate" fromDate="2000-01-01 00:00:00.000" sequenceNum="70" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm023" mathModelDefCategoryId="MdcStructural" mathModelDefId="PatternPipeline" fromDate="2000-01-01 00:00:00.000" sequenceNum="80" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm024" mathModelDefCategoryId="MdcStarter" mathModelDefId="PatternPipeline" fromDate="2000-01-01 00:00:00.000" sequenceNum="80" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm025" mathModelDefCategoryId="MdcCreational" mathModelDefId="PatternIdentification" fromDate="2000-01-01 00:00:00.000" sequenceNum="90" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm026" mathModelDefCategoryId="MdcIdentify" mathModelDefId="PatternIdentification" fromDate="2000-01-01 00:00:00.000" sequenceNum="90" />
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="Mdcm027" mathModelDefCategoryId="MdcStarter" mathModelDefId="PatternIdentification" fromDate="2000-01-01 00:00:00.000" sequenceNum="90" />
+</entity-facade-xml>

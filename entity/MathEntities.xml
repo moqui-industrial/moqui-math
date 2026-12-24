@@ -1922,6 +1922,8 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="mathModelDefId"/></relationship>
         <relationship type="many" related="moqui.math.MathModel" short-alias="models">
             <key-map field-name="mathModelDefId"/></relationship>
+        <relationship type="many" related="moqui.math.MathModelDefCategoryMember" short-alias="categoryMembers">
+            <key-map field-name="mathModelDefId"/></relationship>
         <seed-data>
             <!-- Math Model Type -->
             <moqui.basic.EnumerationType description="Math Model Type" enumTypeId="MathModelType"/>
@@ -2223,6 +2225,77 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration enumId="MdctAlternative" enumTypeId="MathModelDefCompositionType" sequenceNum="4" description="Alternative: can stand in its place, with the same inputs and outputs"/>
             <moqui.basic.Enumeration enumId="MdctReplacement" enumTypeId="MathModelDefCompositionType" sequenceNum="5" description="Replacement: a new version, under another name"/>
         </seed-data>
+    </entity>
+
+    <!-- ========== MathModelDef Catalog (Categories, Rollups, Memberships) ========== -->
+    <entity entity-name="MathModelDefCategory" package="moqui.math" use="configuration" cache="never" enable-audit-log="true">
+        <description>Navigable catalog category for organizing MathModelDef records across classification axes.
+            Membership never confers execution semantics, design-pattern typing, roles, or permissions.</description>
+        <field name="mathModelDefCategoryId" type="id" is-pk="true"/>
+        <field name="pseudoId" type="text-short" default="mathModelDefCategoryId"/>
+        <field name="categoryTypeEnumId" type="id" not-null="true"/>
+        <field name="categoryName" type="text-medium" not-null="true"/>
+        <field name="description" type="text-very-long"/>
+
+        <relationship type="one" title="MathModelDefCategoryType" related="moqui.basic.Enumeration" short-alias="categoryType">
+            <key-map field-name="categoryTypeEnumId"/></relationship>
+        <relationship type="many" title="Child" related="moqui.math.MathModelDefCategoryRollup" short-alias="childRollups">
+            <key-map field-name="mathModelDefCategoryId" related="parentCategoryId"/></relationship>
+        <relationship type="many" title="Parent" related="moqui.math.MathModelDefCategoryRollup" short-alias="parentRollups">
+            <key-map field-name="mathModelDefCategoryId" related="mathModelDefCategoryId"/></relationship>
+        <relationship type="many" related="moqui.math.MathModelDefCategoryMember" short-alias="members">
+            <key-map field-name="mathModelDefCategoryId"/></relationship>
+
+        <index name="MMDCAT_TYPE_NAME">
+            <index-field name="categoryTypeEnumId"/><index-field name="categoryName"/>
+        </index>
+    </entity>
+
+    <entity entity-name="MathModelDefCategoryRollup" package="moqui.math" use="configuration" cache="never" enable-audit-log="true">
+        <description>Directed parent-to-child hierarchy edge between two MathModelDefCategory records of the same axis,
+            valid over [fromDate, thruDate). Multiple parents (DAG/diamond) are allowed; temporal cycles are refused.</description>
+        <field name="mathModelDefCategoryRollupId" type="id" is-pk="true"/>
+        <field name="mathModelDefCategoryId" type="id" not-null="true"/>
+        <field name="parentCategoryId" type="id" not-null="true"/>
+        <field name="fromDate" type="date-time" not-null="true" default="ec.user.nowTimestamp"/>
+        <field name="thruDate" type="date-time"/>
+        <field name="sequenceNum" type="number-integer"/>
+
+        <relationship type="one" title="Child" related="moqui.math.MathModelDefCategory" short-alias="child">
+            <key-map field-name="mathModelDefCategoryId"/></relationship>
+        <relationship type="one" title="Parent" related="moqui.math.MathModelDefCategory" short-alias="parent">
+            <key-map field-name="parentCategoryId" related="mathModelDefCategoryId"/></relationship>
+
+        <index name="MMDCATR_PARENT_DT">
+            <index-field name="parentCategoryId"/><index-field name="fromDate"/><index-field name="thruDate"/>
+        </index>
+        <index name="MMDCATR_EDGE_START" unique="true">
+            <index-field name="mathModelDefCategoryId"/><index-field name="parentCategoryId"/><index-field name="fromDate"/>
+        </index>
+    </entity>
+
+    <entity entity-name="MathModelDefCategoryMember" package="moqui.math" use="configuration" cache="never" enable-audit-log="true">
+        <description>Classification membership linking a MathModelDefCategory to a specific MathModelDef (never implicitly
+            inherited by revisions, instances, runs, or replacements), valid over [fromDate, thruDate).</description>
+        <field name="mathModelDefCategoryMemberId" type="id" is-pk="true"/>
+        <field name="mathModelDefCategoryId" type="id" not-null="true"/>
+        <field name="mathModelDefId" type="id" not-null="true"/>
+        <field name="fromDate" type="date-time" not-null="true" default="ec.user.nowTimestamp"/>
+        <field name="thruDate" type="date-time"/>
+        <field name="sequenceNum" type="number-integer"/>
+        <field name="comments" type="text-long"/>
+
+        <relationship type="one" related="moqui.math.MathModelDefCategory" short-alias="category">
+            <key-map field-name="mathModelDefCategoryId"/></relationship>
+        <relationship type="one" related="moqui.math.MathModelDef" short-alias="mathModelDef">
+            <key-map field-name="mathModelDefId"/></relationship>
+
+        <index name="MMDCATM_CAT_DT">
+            <index-field name="mathModelDefCategoryId"/><index-field name="fromDate"/><index-field name="thruDate"/>
+        </index>
+        <index name="MMDCATM_DEF_CAT_ST" unique="true">
+            <index-field name="mathModelDefId"/><index-field name="mathModelDefCategoryId"/><index-field name="fromDate"/>
+        </index>
     </entity>
 
     <entity entity-name="MathModel" package="moqui.math" use="configuration" cache="true">

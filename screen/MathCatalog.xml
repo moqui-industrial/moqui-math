@@ -1,0 +1,389 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="Math Catalog" menu-image="sym_o_account_tree" menu-image-type="icon">
+
+    <parameter name="categoryTypeEnumId"/>
+    <parameter name="mathModelDefCategoryId"/>
+    <parameter name="mathModelDefId"/>
+    <parameter name="includeDescendants" default-value="true"/>
+    <parameter name="searchText"/>
+    <parameter name="modelTypeEnumId"/>
+    <parameter name="releaseStatusId"/>
+    <parameter name="asOf"/>
+    <parameter name="pageIndex" default-value="0"/>
+    <parameter name="pageSize" default-value="50"/>
+
+    <transition name="storeCategory">
+        <service-call name="moqui.math.MathServices.store#MathModelDefCategory"/>
+        <default-response url="."/>
+    </transition>
+    <transition name="storeRollup">
+        <service-call name="moqui.math.MathServices.store#MathModelDefCategoryRollup"/>
+        <default-response url="."/>
+    </transition>
+    <transition name="closeRollup">
+        <service-call name="moqui.math.MathServices.close#MathModelDefCategoryRollup"/>
+        <default-response url="."/>
+    </transition>
+    <transition name="storeMember">
+        <service-call name="moqui.math.MathServices.store#MathModelDefCategoryMember"/>
+        <default-response url="."/>
+    </transition>
+    <transition name="closeMember">
+        <service-call name="moqui.math.MathServices.close#MathModelDefCategoryMember"/>
+        <default-response url="."/>
+    </transition>
+    <transition name="validateCatalog">
+        <service-call name="moqui.math.MathServices.validate#MathCatalog" out-map="validationResult"/>
+        <default-response url="."/>
+    </transition>
+
+    <actions>
+        <set field="canView" from="ec.user.hasPermission('MATH_CATALOG_VIEW')"/>
+        <set field="canEdit" from="ec.user.hasPermission('MATH_CATALOG_EDIT')"/>
+        <entity-find entity-name="moqui.basic.Enumeration" list="axisList">
+            <econdition field-name="enumTypeId" value="MathModelDefCategoryType"/>
+            <order-by field-name="sequenceNum,description,enumId"/>
+        </entity-find>
+        <entity-find entity-name="moqui.basic.Enumeration" list="modelTypeList">
+            <econdition field-name="enumTypeId" value="MathModelType"/>
+            <order-by field-name="description,enumId"/>
+        </entity-find>
+        <if condition="canView">
+            <service-call name="moqui.math.MathServices.get#MathCatalogRoots"
+                    in-map="{categoryTypeEnumId:categoryTypeEnumId, asOf:asOf}" out-map="rootsOut"/>
+            <set field="rootList" from="rootsOut.roots"/>
+
+            <if condition="mathModelDefCategoryId">
+                <entity-find-one entity-name="moqui.math.MathModelDefCategory" value-field="selectedCategory">
+                    <field-map field-name="mathModelDefCategoryId"/>
+                </entity-find-one>
+                <service-call name="moqui.math.MathServices.get#MathCategoryChildren"
+                        in-map="{parentCategoryId:mathModelDefCategoryId, asOf:asOf}" out-map="childrenOut"/>
+                <set field="childList" from="childrenOut.children"/>
+            </if>
+
+            <service-call name="moqui.math.MathServices.find#MathModelDefsByCategory"
+                    in-map="{mathModelDefCategoryId:mathModelDefCategoryId, includeDescendants:includeDescendants,
+                             searchText:searchText, modelTypeEnumId:modelTypeEnumId,
+                             releaseStatusId:releaseStatusId, asOf:asOf,
+                             pageIndex:pageIndex, pageSize:pageSize}"
+                    out-map="searchOut"/>
+            <set field="resultList" from="searchOut.results"/>
+            <set field="totalCount" from="searchOut.totalCount"/>
+
+            <if condition="mathModelDefId">
+                <entity-find-one entity-name="moqui.math.MathModelDef" value-field="selectedDef">
+                    <field-map field-name="mathModelDefId"/>
+                </entity-find-one>
+                <service-call name="moqui.math.MathServices.get#MathModelDefCategories"
+                        in-map="{mathModelDefId:mathModelDefId, asOf:asOf, includeAncestors:true}"
+                        out-map="defCatsOut"/>
+                <set field="defCategories" from="defCatsOut.categories"/>
+                <set field="defPaths" from="defCatsOut.paths"/>
+
+                <service-call name="moqui.math.MathServices.get#MathModelDefComposition"
+                        in-map="{mathModelDefId:mathModelDefId}" out-map="compOut"/>
+                <set field="defComponents" from="compOut.components"/>
+                <set field="defPatterns" from="compOut.patterns"/>
+                <service-call name="moqui.math.MathServices.get#MathModelDefComposition"
+                        in-map="{toMathModelDefId:mathModelDefId}" out-map="usedOut"/>
+                <set field="defUsedBy" from="usedOut.usedBy"/>
+
+                <if condition="selectedDef?.modelTypeEnumId == 'MmtDesignPattern'">
+                    <service-call name="moqui.math.MathServices.get#MathPatternImplementations"
+                            in-map="{mathModelDefId:mathModelDefId, asOf:asOf}" out-map="implOut"/>
+                    <set field="patternImpls" from="implOut.implementations"/>
+                </if>
+            </if>
+        </if>
+    </actions>
+
+    <widgets>
+        <container-box>
+            <box-header title="Mathematical Model Catalog"/>
+            <box-body>
+                <section name="NoAccessSection" condition="!canView">
+                    <widgets>
+                        <label text="You do not have permission (MATH_CATALOG_VIEW) to browse the mathematical model catalog." type="p" style="text-danger"/>
+                    </widgets>
+                </section>
+
+                <section name="CatalogSection" condition="canView">
+                    <widgets>
+                        <form-single name="FilterForm" transition=".">
+                            <field name="categoryTypeEnumId">
+                                <default-field title="Axis">
+                                    <drop-down allow-empty="true">
+                                        <list-options list="axisList" key="${enumId}" text="${description}"/>
+                                    </drop-down>
+                                </default-field>
+                            </field>
+                            <field name="mathModelDefCategoryId">
+                                <default-field title="Category ID"><text-line size="28"/></default-field>
+                            </field>
+                            <field name="includeDescendants">
+                                <default-field title="Include Descendants">
+                                    <drop-down>
+                                        <option key="true" text="Yes"/>
+                                        <option key="false" text="No"/>
+                                    </drop-down>
+                                </default-field>
+                            </field>
+                            <field name="searchText">
+                                <default-field title="Search"><text-line size="28"/></default-field>
+                            </field>
+                            <field name="modelTypeEnumId">
+                                <default-field title="Model Type">
+                                    <drop-down allow-empty="true">
+                                        <list-options list="modelTypeList" key="${enumId}" text="${description}"/>
+                                    </drop-down>
+                                </default-field>
+                            </field>
+                            <field name="releaseStatusId">
+                                <default-field title="Release Status"><text-line size="18"/></default-field>
+                            </field>
+                            <field name="asOf">
+                                <default-field title="As Of"><text-line size="24"/></default-field>
+                            </field>
+                            <field name="pageIndex">
+                                <default-field title="Page Index"><text-line size="5"/></default-field>
+                            </field>
+                            <field name="pageSize">
+                                <default-field title="Page Size"><text-line size="5"/></default-field>
+                            </field>
+                            <field name="submitButton">
+                                <default-field title="Filter"><submit/></default-field>
+                            </field>
+                        </form-single>
+
+                        <container-row>
+                            <row-col lg="4">
+                                <container-box>
+                                    <box-header title="Categories"/>
+                                    <box-body>
+                                        <section name="SelectedCategoryInfo" condition="selectedCategory != null">
+                                            <widgets>
+                                                <label text="Selected: ${selectedCategory.categoryName} (${selectedCategory.mathModelDefCategoryId})" type="strong"/>
+                                                <label text="${selectedCategory.description || ''}" type="p"/>
+                                                <link url="." text="Clear Category">
+                                                    <parameter name="categoryTypeEnumId"/>
+                                                    <parameter name="includeDescendants"/>
+                                                    <parameter name="searchText"/>
+                                                    <parameter name="asOf"/>
+                                                </link>
+                                            </widgets>
+                                        </section>
+
+                                        <label text="Root Categories" type="h5"/>
+                                        <form-list name="RootCategoriesList" list="rootList" skip-form="true">
+                                            <field name="categoryName">
+                                                <default-field title="Category">
+                                                    <link url="." text="${categoryName}">
+                                                        <parameter name="mathModelDefCategoryId" from="mathModelDefCategoryId"/>
+                                                        <parameter name="categoryTypeEnumId"/>
+                                                        <parameter name="includeDescendants"/>
+                                                        <parameter name="searchText"/>
+                                                        <parameter name="asOf"/>
+                                                        <parameter name="pageIndex" value="0"/>
+                                                        <parameter name="pageSize"/>
+                                                    </link>
+                                                </default-field>
+                                            </field>
+                                            <field name="categoryTypeEnumId">
+                                                <default-field title="Axis"><display/></default-field>
+                                            </field>
+                                        </form-list>
+
+                                        <section name="ChildrenSection" condition="childList">
+                                            <widgets>
+                                                <label text="Direct Children" type="h5"/>
+                                                <form-list name="ChildCategoriesList" list="childList" skip-form="true">
+                                                    <field name="categoryName">
+                                                        <default-field title="Child">
+                                                            <link url="." text="${categoryName}">
+                                                                <parameter name="mathModelDefCategoryId" from="mathModelDefCategoryId"/>
+                                                                <parameter name="categoryTypeEnumId"/>
+                                                                <parameter name="includeDescendants"/>
+                                                                <parameter name="searchText"/>
+                                                                <parameter name="asOf"/>
+                                                                <parameter name="pageIndex" value="0"/>
+                                                                <parameter name="pageSize"/>
+                                                            </link>
+                                                        </default-field>
+                                                    </field>
+                                                    <field name="hasChildren">
+                                                        <default-field title="Has Subcategories"><display/></default-field>
+                                                    </field>
+                                                </form-list>
+                                            </widgets>
+                                        </section>
+                                    </box-body>
+                                </container-box>
+                            </row-col>
+
+                            <row-col lg="8">
+                                <container-box>
+                                    <box-header title="Definitions (${totalCount || 0})"/>
+                                    <box-body>
+                                        <form-list name="DefinitionsList" list="resultList" skip-form="true">
+                                            <field name="mathModelDefId">
+                                                <default-field title="ID">
+                                                    <link url="." text="${mathModelDefId}">
+                                                        <parameter name="mathModelDefId" from="mathModelDefId"/>
+                                                        <parameter name="mathModelDefCategoryId"/>
+                                                        <parameter name="categoryTypeEnumId"/>
+                                                        <parameter name="includeDescendants"/>
+                                                        <parameter name="searchText"/>
+                                                        <parameter name="modelTypeEnumId"/>
+                                                        <parameter name="releaseStatusId"/>
+                                                        <parameter name="asOf"/>
+                                                        <parameter name="pageIndex"/>
+                                                        <parameter name="pageSize"/>
+                                                    </link>
+                                                </default-field>
+                                            </field>
+                                            <field name="modelName"><default-field title="Name"><display/></default-field></field>
+                                            <field name="modelTypeEnumId"><default-field title="Type"><display/></default-field></field>
+                                            <field name="releaseStatusId"><default-field title="Status"><display/></default-field></field>
+                                            <field name="isDesignPattern"><default-field title="Pattern"><display/></default-field></field>
+                                        </form-list>
+                                    </box-body>
+                                </container-box>
+
+                                <section name="DefinitionDetailSection" condition="selectedDef != null">
+                                    <widgets>
+                                        <container-box>
+                                            <box-header title="Detail: ${selectedDef.modelName || selectedDef.mathModelDefId}"/>
+                                            <box-body>
+                                                <label text="ID: ${selectedDef.mathModelDefId} | Type: ${selectedDef.modelTypeEnumId || '-'} | Status: ${selectedDef.releaseStatusId || '-'}" type="p"/>
+                                                <label text="${selectedDef.description || ''}" type="p"/>
+
+                                                <label text="Direct Categories" type="h5"/>
+                                                <form-list name="DefCategoriesList" list="defCategories" skip-form="true">
+                                                    <field name="categoryName"><default-field title="Category"><display/></default-field></field>
+                                                    <field name="categoryTypeEnumId"><default-field title="Axis"><display/></default-field></field>
+                                                    <field name="fromDate"><default-field title="From"><display/></default-field></field>
+                                                    <field name="thruDate"><default-field title="Thru"><display/></default-field></field>
+                                                </form-list>
+
+                                                <label text="Classification Paths" type="h5"/>
+                                                <section-iterate name="DefPathsList" list="defPaths" entry="p">
+                                                    <widgets>
+                                                        <label text="[${p.categoryTypeEnumId}] ${p.labels.join(' / ')}" type="p"/>
+                                                    </widgets>
+                                                </section-iterate>
+
+                                                <section name="PatternImplementationsSection" condition="selectedDef.modelTypeEnumId == 'MmtDesignPattern'">
+                                                    <widgets>
+                                                        <label text="Direct Implementations (MdctImplements)" type="h5"/>
+                                                        <form-list name="PatternImplList" list="patternImpls" skip-form="true">
+                                                            <field name="mathModelDefId">
+                                                                <default-field title="Implementation">
+                                                                    <link url="." text="${mathModelDefId}">
+                                                                        <parameter name="mathModelDefId" from="mathModelDefId"/>
+                                                                        <parameter name="mathModelDefCategoryId"/>
+                                                                        <parameter name="categoryTypeEnumId"/>
+                                                                        <parameter name="asOf"/>
+                                                                        <parameter name="pageIndex"/>
+                                                                        <parameter name="pageSize"/>
+                                                                    </link>
+                                                                </default-field>
+                                                            </field>
+                                                            <field name="modelName"><default-field title="Name"><display/></default-field></field>
+                                                            <field name="modelTypeEnumId"><default-field title="Type"><display/></default-field></field>
+                                                        </form-list>
+                                                    </widgets>
+                                                </section>
+
+                                                <label text="Composition Bill (Components)" type="h5"/>
+                                                <form-list name="DefComponentsList" list="defComponents" skip-form="true">
+                                                    <field name="path"><default-field title="Path"><display/></default-field></field>
+                                                    <field name="mathModelDefId">
+                                                        <default-field title="Component">
+                                                            <link url="." text="${mathModelDefId}">
+                                                                <parameter name="mathModelDefId" from="mathModelDefId"/>
+                                                                <parameter name="mathModelDefCategoryId"/>
+                                                                <parameter name="categoryTypeEnumId"/>
+                                                                <parameter name="asOf"/>
+                                                                <parameter name="pageIndex"/>
+                                                                <parameter name="pageSize"/>
+                                                            </link>
+                                                        </default-field>
+                                                    </field>
+                                                    <field name="depth"><default-field title="Depth"><display/></default-field></field>
+                                                </form-list>
+
+                                                <label text="Used By (Reverse Composition)" type="h5"/>
+                                                <form-list name="DefUsedByList" list="defUsedBy" skip-form="true">
+                                                    <field name="mathModelDefId">
+                                                        <default-field title="Parent Definition">
+                                                            <link url="." text="${mathModelDefId}">
+                                                                <parameter name="mathModelDefId" from="mathModelDefId"/>
+                                                                <parameter name="mathModelDefCategoryId"/>
+                                                                <parameter name="categoryTypeEnumId"/>
+                                                                <parameter name="asOf"/>
+                                                                <parameter name="pageIndex"/>
+                                                                <parameter name="pageSize"/>
+                                                            </link>
+                                                        </default-field>
+                                                    </field>
+                                                    <field name="compositionTypeEnumId"><default-field title="Relation"><display/></default-field></field>
+                                                    <field name="depth"><default-field title="Depth"><display/></default-field></field>
+                                                </form-list>
+                                            </box-body>
+                                        </container-box>
+                                    </widgets>
+                                </section>
+                            </row-col>
+                        </container-row>
+
+                        <section name="CuratorSection" condition="canEdit">
+                            <widgets>
+                                <container-box>
+                                    <box-header title="Catalog Curation (MATH_CATALOG_EDIT)"/>
+                                    <box-body>
+                                        <link url="validateCatalog" text="Run Catalog Validation"/>
+                                        <form-single name="StoreCategoryForm" transition="storeCategory">
+                                            <field name="mathModelDefCategoryId"><default-field title="Category ID"><text-line size="24"/></default-field></field>
+                                            <field name="categoryTypeEnumId">
+                                                <default-field title="Axis">
+                                                    <drop-down>
+                                                        <list-options list="axisList" key="${enumId}" text="${description}"/>
+                                                    </drop-down>
+                                                </default-field>
+                                            </field>
+                                            <field name="categoryName"><default-field title="Name"><text-line size="32"/></default-field></field>
+                                            <field name="description"><default-field title="Description"><text-line size="48"/></default-field></field>
+                                            <field name="submitButton"><default-field title="Save Category"><submit/></default-field></field>
+                                        </form-single>
+
+                                        <form-single name="StoreRollupForm" transition="storeRollup">
+                                            <field name="parentCategoryId"><default-field title="Parent Category ID"><text-line size="24"/></default-field></field>
+                                            <field name="mathModelDefCategoryId"><default-field title="Child Category ID"><text-line size="24"/></default-field></field>
+                                            <field name="fromDate"><default-field title="From Date"><text-line size="24"/></default-field></field>
+                                            <field name="thruDate"><default-field title="Thru Date"><text-line size="24"/></default-field></field>
+                                            <field name="sequenceNum"><default-field title="Sequence"><text-line size="6"/></default-field></field>
+                                            <field name="submitButton"><default-field title="Save Rollup"><submit/></default-field></field>
+                                        </form-single>
+
+                                        <form-single name="StoreMemberForm" transition="storeMember">
+                                            <field name="mathModelDefCategoryId"><default-field title="Category ID"><text-line size="24"/></default-field></field>
+                                            <field name="mathModelDefId"><default-field title="Model Def ID"><text-line size="24"/></default-field></field>
+                                            <field name="fromDate"><default-field title="From Date"><text-line size="24"/></default-field></field>
+                                            <field name="thruDate"><default-field title="Thru Date"><text-line size="24"/></default-field></field>
+                                            <field name="sequenceNum"><default-field title="Sequence"><text-line size="6"/></default-field></field>
+                                            <field name="comments"><default-field title="Comments"><text-line size="36"/></default-field></field>
+                                            <field name="submitButton"><default-field title="Save Membership"><submit/></default-field></field>
+                                        </form-single>
+                                    </box-body>
+                                </container-box>
+                            </widgets>
+                        </section>
+                    </widgets>
+                </section>
+            </box-body>
+        </container-box>
+    </widgets>
+</screen>

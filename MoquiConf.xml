@@ -28,7 +28,10 @@
             derivative-coefficients="4096" default-interpolation="AfiPiecewise" smoothing-window="5"
             smoothing-degree="2" derivation-order="1" derivation-extra-samples="2"
             query-batch-size="500" max-unrolled-records="1000000" composition-max-depth="8"
-            composition-max-occurrences="1000" composition-max-statements="100000" worker-resident-plans="4" worker-hello-seconds="10"
+            composition-max-occurrences="1000" composition-max-statements="100000"
+            catalog-page-size="50" catalog-max-page-size="200" catalog-max-nodes="5000"
+            catalog-max-paths="500" catalog-max-depth="16"
+            worker-resident-plans="4" worker-hello-seconds="10"
             worker-close-seconds="2" worker-ping-seconds="5" worker-probe-seconds="1"
             worker-retry-seconds="1" worker-retry-max-seconds="60" worker-poll-ms="1000"
             worker-poll-min-ms="10" default-method="MmsmDirect" definition-sources="dbresource://math/defs/">
@@ -75,4 +78,9 @@
     <tools>
         <tool-factory class="moqui_math::tool::MathToolFactory" init-priority="25"/>
     </tools>
+    <screen-facade>
+        <screen location="component://webroot/screen/webroot/apps.xml">
+            <subscreens-item name="MathCatalog" menu-title="Math Catalog" menu-index="48" location="component://moqui-math/screen/MathCatalog.xml"/>
+        </screen>
+    </screen-facade>
 </moqui-conf>
