@@ -1318,13 +1318,14 @@ fn check_oscillator_within(method: &str, tolerance: f64) {
     let out = run_on("MmsmDiffsol", &src, Inputs::default(), &[]).unwrap();
     let (t, x) = (&out.tensors["t"], &out.tensors["x"]);
     assert_eq!(t.data.len(), 101);
+    assert_eq!(x.data.len(), t.data.len());
     assert_eq!((t.data[0], t.data[100]), (0.0, 10.0));
     let worst = t
         .data
         .iter()
         .zip(&x.data)
         .map(|(t, x)| (x - oscillator_closed_form(*t)).abs())
-        .fold(0.0, f64::max);
+        .fold(0.0, |m: f64, d: f64| if m.is_nan() || d.is_nan() { f64::NAN } else { m.max(d) });
     assert!(worst < tolerance, "{method}: largest error {worst:e}");
 }
 
@@ -1535,11 +1536,12 @@ model decay ≔ Decay solved by OdeBdf
 ";
     let out = run_on("MmsmDiffsol", decay, Inputs::default(), &["x", "∂x/∂k"]).unwrap();
     let (t, s) = (&out.tensors["t"].data, &out.tensors["∂x/∂k"].data);
+    assert!(!t.is_empty() && t.len() == s.len());
     let worst = t
         .iter()
         .zip(s)
         .map(|(t, s)| (s + t * (-0.5 * t).exp()).abs())
-        .fold(0.0, f64::max);
+        .fold(0.0, |m: f64, d: f64| if m.is_nan() || d.is_nan() { f64::NAN } else { m.max(d) });
     assert!(worst < 1e-6, "∂x/∂k: largest error {worst:e}");
     let wn = |t: f64, w: f64| {
         let z = 0.12f64;
@@ -1550,12 +1552,13 @@ model decay ≔ Decay solved by OdeBdf
         let src = OSCILLATOR.replace("OdeRungeKutta", method);
         let out = run_on("MmsmDiffsol", &src, Inputs::default(), &["x", "∂x/∂ωₙ"]).unwrap();
         let (t, s) = (&out.tensors["t"].data, &out.tensors["∂x/∂ωₙ"].data);
+        assert!(!t.is_empty() && t.len() == s.len(), "{method}");
         let h = 1e-6;
         let worst = t
             .iter()
             .zip(s)
             .map(|(t, s)| (s - (wn(*t, 4.0 + h) - wn(*t, 4.0 - h)) / (2.0 * h)).abs())
-            .fold(0.0, f64::max);
+            .fold(0.0, |m: f64, d: f64| if m.is_nan() || d.is_nan() { f64::NAN } else { m.max(d) });
         assert!(worst < 1e-5, "{method}: ∂x/∂ωₙ largest error {worst:e}");
     }
     let err = run_on("MmsmDiffsol", decay, Inputs::default(), &["∂z/∂k"]).unwrap_err();

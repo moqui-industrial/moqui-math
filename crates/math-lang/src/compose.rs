@@ -70,11 +70,28 @@ pub fn expand(ast: &mut FileAst, file: &str, limits: &Limits) -> Vec<Diagnostic>
             c.defs.entry(d.name.clone()).or_insert_with(|| d.clone());
         }
     }
+    // the depth of each definition's tree of components, from its `uses` alone: a tree deeper than the limit is
+    // refused on its definition, whatever the order the definitions are expanded in
+    let mut heights = HashMap::new();
+    for name in c.defs.keys() {
+        height(name, &c.defs, &mut heights, &mut Vec::new());
+    }
     for item in &mut ast.items {
         if let TopItem::Definition(d) = item
             && has_composition(d)
         {
             let name = d.name.clone();
+            if heights.get(&name).copied().unwrap_or(0) > c.limits.depth {
+                c.error(
+                    d.span,
+                    text!(
+                        "the components of `${name}` are more than ${depth} deep (composition-max-depth, Language.md 11.10)",
+                        name = name.as_str(),
+                        depth = c.limits.depth
+                    ),
+                );
+                continue;
+            }
             c.flat(&name, &mut Vec::new(), d.span);
             if let Some(e) = c.done.get(&name) {
                 *d = e.def.clone();
@@ -82,6 +99,31 @@ pub fn expand(ast: &mut FileAst, file: &str, limits: &Limits) -> Vec<Diagnostic>
         }
     }
     c.diags
+}
+
+/// How many levels of components `name` has below it: 0 without `uses`. A component that is not a definition of the
+/// text, or one that goes round, counts 0 here; `flat` refuses it.
+fn height(name: &str, defs: &HashMap<String, DefinitionAst>, memo: &mut HashMap<String, usize>, path: &mut Vec<String>) -> usize {
+    if let Some(h) = memo.get(name) {
+        return *h;
+    }
+    let Some(def) = defs.get(name) else {
+        return 0;
+    };
+    if path.iter().any(|p| p == name) {
+        return 0;
+    }
+    path.push(name.to_string());
+    let components: Vec<String> = body_stmts(&def.body)
+        .filter_map(|s| match s {
+            StmtAst::Uses { component, .. } => Some(component.clone()),
+            _ => None,
+        })
+        .collect();
+    let h = components.iter().map(|c| 1 + height(c, defs, memo, path)).max().unwrap_or(0);
+    path.pop();
+    memo.insert(name.to_string(), h);
+    h
 }
 
 fn has_composition(d: &DefinitionAst) -> bool {
@@ -181,17 +223,6 @@ impl Composer<'_> {
             self.error(at, text!("`${name}` is not a definition of this text (Language.md 11.10)", name));
             return None;
         };
-        if stack.len() > self.limits.depth {
-            self.error(
-                at,
-                text!(
-                    "the components of `${name}` are more than ${depth} deep (composition-max-depth, Language.md 11.10)",
-                    name = stack[0],
-                    depth = self.limits.depth
-                ),
-            );
-            return None;
-        }
         stack.push(name.to_string());
         let occurrences = if has_composition(&def) { self.definition_body(&mut def, stack) } else { Some(0) };
         stack.pop();
@@ -891,11 +922,13 @@ mod tests {
         }
         assert!(!xml.contains("tensorId=\"Two_p.x\""), "a bound input is the symbol it is bound to");
         assert!(xml.contains("operandTensorId=\"Two_a\"") && xml.contains("operandTensorId=\"Two_b\""));
-        // the bill, in the order written; Dense, used only as a component, is its MathModelDef alone
+        // the bill, in the order written; Dense, used only as a component, is written in full as any definition
         assert!(xml.contains("mathModelDefCompositionId=\"Two_p\" mathModelDefId=\"Two\" toMathModelDefId=\"Dense\" compositionTypeEnumId=\"MdctComponent\" occurrenceName=\"p\" sequenceNum=\"1\""));
         assert!(xml.contains("mathModelDefCompositionId=\"Two_q\"") && xml.contains("occurrenceName=\"q\" sequenceNum=\"2\""));
         assert!(xml.contains("<moqui.math.MathModelDef mathModelDefId=\"Dense\""));
-        assert!(!xml.contains("tensorId=\"Dense_W\""));
+        // its own records, readable from the database on their own (Language.md 11.10): the copies do not read them
+        assert!(xml.contains("tensorId=\"Dense_W\"") && xml.contains("mathModelDefId=\"Dense\" sequenceNum="));
+        assert_eq!(xml.matches("operandTensorId=\"Dense_W\"").count(), 1, "only Dense's own formula reads Dense_W");
     }
 
     #[test]
@@ -958,6 +991,37 @@ mod tests {
         refused(&two("  uses Dense as p, q\n  p: x = a\n  q: x = b\n  s ≔ p.y + q.y"), &limits, "composition-max-occurrences");
         let limits = Options { composition: super::Limits { depth: 8, occurrences: 1000, statements: 5 }, ..Default::default() };
         refused(&two("  uses Dense as p, q\n  p: x = a\n  q: x = b\n  s ≔ p.y + q.y"), &limits, "composition-max-statements");
+    }
+
+    /// The depth of a tree of components is that of its `uses`, whatever the order the definitions come in: a
+    /// definition expanded first, as a component of another, does not let a deeper tree through.
+    #[test]
+    fn the_limit_of_depth_does_not_depend_on_the_order_of_the_definitions() {
+        let leaf = "definition D : DeepLearningModel\n  let I be sets\n  let x ∈ ℝ^I\n  y ≔ tanh(x)\n";
+        let level = |k: usize| {
+            let below = if k == 1 { "D".to_string() } else { format!("C{}", k - 1) };
+            format!("definition C{k} : DeepLearningModel\n  let I be sets\n  let x ∈ ℝ^I\n  uses {below} as u\n  u: x = x\n  y ≔ u.y\n")
+        };
+        let opts = Options { composition: super::Limits { depth: 2, occurrences: 1000, statements: 100_000 }, ..Default::default() };
+        let orders: [Vec<String>; 3] = [
+            vec![leaf.into(), level(1), level(2), level(3)],
+            vec![level(3), level(2), level(1), leaf.into()],
+            vec![level(1), level(2), leaf.into(), level(3)],
+        ];
+        let mut seen: Option<Vec<String>> = None;
+        for order in orders {
+            let mut errors = run(&order.join("\n"), &opts).err().expect("C3 is three levels deep");
+            errors.sort();
+            assert!(errors.iter().any(|e| e.starts_with("M039") && e.contains("`C3` are more than 2 deep")), "{errors:#?}");
+            assert!(!errors.iter().any(|e| e.contains("`C2`")), "C2 is two levels deep: {errors:#?}");
+            if let Some(first) = &seen {
+                assert_eq!(first, &errors, "the same diagnostics in any order");
+            }
+            seen = Some(errors);
+        }
+        // within the limit in any order
+        let fine = Options { composition: super::Limits { depth: 3, occurrences: 1000, statements: 100_000 }, ..Default::default() };
+        assert!(run(&[level(3), level(2), level(1), leaf.into()].join("\n"), &fine).is_ok());
     }
 
     #[test]

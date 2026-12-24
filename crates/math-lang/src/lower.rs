@@ -9,6 +9,7 @@ use crate::diag::{Diagnostic, Span, Text, codes, text};
 use crate::ids::transliterate_ascii;
 use crate::vocab::{Vocabulary, resolve_enum_name, setting_engine, unit_abbreviation};
 use sha2::{Digest, Sha256};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 mod fields;
@@ -79,6 +80,7 @@ pub fn lower_file(
         frames: Default::default(),
         bools: HashSet::new(),
         complexes: HashSet::new(),
+        shape_read: Default::default(),
     };
     // the definitions of the database first, for the models that use them, their records kept apart
     let mut ranges = Vec::new();
@@ -89,30 +91,8 @@ pub fn lower_file(
         lw.defs.insert(s.def.clone(), info);
         ranges.push((s.def.clone(), from..lw.out.len()));
     }
-    // a definition the text uses as a component and runs no model of is its `MathModelDef` only: its formulas,
-    // whose inputs may be numbers a binding gives (`eps = e`), run in the copies of the definitions that use it
-    // (Language.md 11.10)
-    let modeled: HashSet<&str> = ast
-        .items
-        .iter()
-        .filter_map(|i| match i {
-            TopItem::Model(m) => Some(m.target.as_str()),
-            _ => None,
-        })
-        .collect();
-    let components: HashSet<&str> = ast
-        .items
-        .iter()
-        .filter_map(|i| match i {
-            TopItem::Definition(d) => Some(d.composition.iter().map(|c| c.component.as_str())),
-            _ => None,
-        })
-        .flatten()
-        .filter(|c| !modeled.contains(c))
-        .collect();
     for item in &ast.items {
         match item {
-            TopItem::Definition(d) if components.contains(d.name.as_str()) => lw.definition_header(d),
             TopItem::Definition(d) => lw.definition(d),
             TopItem::Model(m) => lw.model(m),
             TopItem::Graph(g) => lw.graph(g),
@@ -469,6 +449,9 @@ enum Arg<'e> {
     Fixed(Val),
     /// An operation parameter: `ParameterDef` and value.
     Param(String, f64),
+    /// An operation parameter given by a scalar of the definition declared without value, read at the run
+    /// (Language.md 8.4): `ParameterDef`, the parameter's code, the scalar's name.
+    Symbol(String, String, String),
     /// An expression in index notation put on the axes of the operation by these steps, the first one innermost
     /// (Language.md 8.4).
     Aligned(&'e ExprAst, Vec<AlignStep>),
@@ -535,6 +518,9 @@ struct Lowerer<'a> {
     bools: HashSet<String>,
     /// The transformations and the tensors whose value is complex (Language.md 8.4).
     complexes: HashSet<String>,
+    /// The `ParameterDef`s a shape of the operation being lowered was computed from, found given by a scalar without
+    /// value (Language.md 8.4): refused once the shapes are known.
+    shape_read: std::rc::Rc<RefCell<Vec<String>>>,
 }
 
 type Attrs = Vec<(&'static str, String)>;
@@ -617,26 +603,6 @@ impl<'a> Lowerer<'a> {
 
     fn dm(&mut self) -> &mut DefInfo {
         self.def.as_mut().expect("inside a definition")
-    }
-
-    /// The `MathModelDef` of a definition used only as a component (Language.md 11.10), with its own bill.
-    fn definition_header(&mut self, def: &DefinitionAst) {
-        self.span = def.span;
-        let id = def.name.clone();
-        let mtype = self.enum_name("MathModelType", &def.model_type);
-        let usage = if def.usage_context.is_empty() {
-            None
-        } else {
-            self.enum_name("MathModelUsageContext", &def.usage_context)
-        };
-        let mut a: Attrs = vec![("mathModelDefId", id.clone())];
-        if let Some(l) = &def.label {
-            a.push(("modelName", l.clone()));
-        }
-        a.extend(mtype.map(|m| ("modelTypeEnumId", m)));
-        a.extend(usage.map(|u| ("usageContextEnumId", u)));
-        self.push("moqui.math.MathModelDef", &id, a);
-        self.bill(def);
     }
 
     /// The bill of `def`: one record for each occurrence of a component (Language.md 11.10).
@@ -2566,11 +2532,18 @@ impl<'a> Lowerer<'a> {
                         ExprAst::Ident { name, .. } => self.d().syms.get(name).and_then(|s| s.value),
                         other => const_num(other),
                     };
-                    match value {
-                        Some(v) => args.push(("TotParameter", Arg::Param(p.parameter_def_id.clone(), v))),
-                        None => {
+                    match (value, self.unvalued_scalar(&a.value)) {
+                        (Some(v), _) => args.push(("TotParameter", Arg::Param(p.parameter_def_id.clone(), v))),
+                        // a tolerance or a count of subdivisions read at the run (Language.md 8.4)
+                        (None, Some(name)) => {
+                            args.push(("TotParameter", Arg::Symbol(p.parameter_def_id.clone(), p.code.clone(), name)))
+                        }
+                        (None, None) => {
                             self.span = a.span;
-                            self.error(codes::UNKNOWN_ROLE, format!("`{}` needs a value known in the definition", p.code));
+                            self.error(
+                                codes::UNKNOWN_ROLE,
+                                text!("`${parameter}` needs a value known in the definition", parameter = p.code),
+                            );
                         }
                     }
                 }
@@ -4121,6 +4094,62 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// The `Parameter` of an operation given by a scalar of the definition (Language.md 8.4): it names the scalar,
+    /// whose value the run takes.
+    fn symbol_parameter(&mut self, id: &str, def: &str, name: &str) -> Val {
+        self.push(
+            "moqui.math.Parameter",
+            id,
+            vec![
+                ("parameterId", id.to_string()),
+                ("parameterDefId", def.to_string()),
+                ("symbolicValue", name.to_string()),
+            ],
+        );
+        Val {
+            opd: Opd::Param(id.to_string()),
+            shape: Vec::new(),
+            axes: vec!["#param".into()],
+        }
+    }
+
+    /// The name of the scalar a setting reads when it is a scalar of the definition declared without value and not
+    /// computed (`let e ∈ ℝ`, then `eps = e`; Language.md 8.4).
+    fn unvalued_scalar(&self, e: &ExprAst) -> Option<String> {
+        let ExprAst::Ident { name, .. } = e else {
+            return None;
+        };
+        self.d()
+            .syms
+            .get(name)
+            .filter(|s| matches!(s.kind, Kind::Scalar) && s.value.is_none() && !s.valued && s.trans.is_none() && s.def_id.is_some())
+            .map(|_| name.clone())
+    }
+
+    /// Refuses each setting given by a scalar without value that `read` says a shape was computed from
+    /// (Language.md 8.4): a shape is decided at the translation, never from a default in its place.
+    fn shape_settings(&mut self, args: &[(&str, Arg<'_>)], callee: &str) {
+        let read = self.shape_read.take();
+        let mut said = Vec::new();
+        for (_, a) in args {
+            if let Arg::Symbol(def, code, name) = a
+                && read.contains(def)
+                && !said.contains(def)
+            {
+                said.push(def.clone());
+                self.error(
+                    codes::UNKNOWN_ROLE,
+                    text!(
+                        "`${parameter} = ${name}` decides the shape of the result of `${operation}`: it needs a number known in the definition",
+                        parameter = code,
+                        name = name,
+                        operation = callee
+                    ),
+                );
+            }
+        }
+    }
+
     /// Juxtaposition: element-wise for index notation and scalars, matrix product otherwise.
     fn mul_type(&self, left: &ExprAst, right: &ExprAst) -> &'static str {
         let (la, ra) = (self.axes_of(left), self.axes_of(right));
@@ -4694,12 +4723,21 @@ impl<'a> Lowerer<'a> {
                         }
                         (v, _) => v,
                     };
-                    match v {
-                        Some(v) => roles.push(("TotParameter".into(), Arg::Param(p.parameter_def_id.clone(), v))),
-                        None => self.error(
-                            codes::UNKNOWN_ROLE,
-                            format!("`{}` needs a value known in the definition", p.code),
-                        ),
+                    // an axis, `keepdim` and `k` place the result at the translation; any other setting may read a
+                    // scalar of the definition that has its value at the run (Language.md 8.4)
+                    let placing = matches!(p.code.as_str(), "dim" | "dim1" | "dim2" | "keepdim" | "k");
+                    match (v, self.unvalued_scalar(&a.value)) {
+                        (Some(v), _) => roles.push(("TotParameter".into(), Arg::Param(p.parameter_def_id.clone(), v))),
+                        (None, Some(name)) if !placing => roles.push((
+                            "TotParameter".into(),
+                            Arg::Symbol(p.parameter_def_id.clone(), p.code.clone(), name),
+                        )),
+                        (None, _) => {
+                            self.error(
+                                codes::UNKNOWN_ROLE,
+                                text!("`${parameter}` needs a value known in the definition", parameter = p.code),
+                            )
+                        }
                     }
                 }
                 Err(d) => self.diags.push(d),
@@ -4796,10 +4834,16 @@ impl<'a> Lowerer<'a> {
                 }),
             ));
         }
+        self.shape_read.take();
+        let read = self.shape_read.clone();
         let values = |def: &str| -> Vec<i64> {
             args.iter()
                 .filter_map(|(r, a)| match a {
                     Arg::Param(d, v) if *r == "TotParameter" && d == def => Some(*v as i64),
+                    Arg::Symbol(d, ..) if d == def => {
+                        read.borrow_mut().push(def.to_string());
+                        None
+                    }
                     _ => None,
                 })
                 .collect()
@@ -4807,6 +4851,8 @@ impl<'a> Lowerer<'a> {
         let reshaped = match shape_rule(callee, &ttype, &input_shape, &values) {
             Ok(shape) => shape,
             Err(_) if self.diags.len() > diagnosed => None,
+            // a setting given by a scalar without value: `shape_settings` says so, not that it is missing
+            Err(_) if !self.shape_read.borrow().is_empty() => None,
             Err(message) => {
                 self.error(codes::INVALID_INDEX, message);
                 None
@@ -4827,6 +4873,7 @@ impl<'a> Lowerer<'a> {
                 None
             }
         };
+        self.shape_settings(&args, callee);
         let (mut v, idx) = self.op(id, parent, &ttype, args);
         if let Some(shape) = axis_shape(&ttype, &input_shape, axis_args).or(of_matrix).or(of_loss).or(signal).or(reshaped).or(indexed).or(spatial).or(sampled).or(statistic) {
             v.shape = shape;
@@ -4861,10 +4908,15 @@ impl<'a> Lowerer<'a> {
                 .is_some_and(|rest| matches!(rest, "1d" | "2d" | "3d"))
         })?;
         let k = ttype[family.len()..family.len() + 1].parse::<usize>().ok()?;
+        let read = self.shape_read.clone();
         let values = |def: &str| -> Vec<i64> {
             args.iter()
                 .filter_map(|(r, a)| match a {
                     Arg::Param(d, v) if *r == "TotParameter" && d == def => Some(*v as i64),
+                    Arg::Symbol(d, ..) if d == def => {
+                        read.borrow_mut().push(def.to_string());
+                        None
+                    }
                     _ => None,
                 })
                 .collect()
@@ -4891,7 +4943,7 @@ impl<'a> Lowerer<'a> {
         match rule {
             Ok(out) => Some(out),
             Err((code, message)) => {
-                if check {
+                if check && self.shape_read.borrow().is_empty() {
                     self.error(code, message);
                 }
                 None
@@ -4941,6 +4993,7 @@ impl<'a> Lowerer<'a> {
         {
             return None;
         }
+        let read = self.shape_read.clone();
         let values = |def: &str| -> Vec<f64> {
             // the order of a filter, or the number of its coefficients, where the text says it
             if def == BAND {
@@ -4960,6 +5013,10 @@ impl<'a> Lowerer<'a> {
             args.iter()
                 .filter_map(|(r, a)| match a {
                     Arg::Param(d, v) if *r == "TotParameter" && d == def => Some(*v),
+                    Arg::Symbol(d, ..) if d == def => {
+                        read.borrow_mut().push(def.to_string());
+                        None
+                    }
                     _ => None,
                 })
                 .collect()
@@ -5029,9 +5086,14 @@ impl<'a> Lowerer<'a> {
         check: bool,
     ) -> Option<Vec<Dim>> {
         let has = |role: &str| args.iter().any(|(r, _)| *r == role);
+        let read = self.shape_read.clone();
         let param = |def: &str| {
             args.iter().find_map(|(r, a)| match a {
                 Arg::Param(d, v) if *r == "TotParameter" && d == def => Some(*v),
+                Arg::Symbol(d, ..) if d == def => {
+                    read.borrow_mut().push(def.to_string());
+                    None
+                }
                 _ => None,
             })
         };
@@ -5250,9 +5312,14 @@ impl<'a> Lowerer<'a> {
         if !STATISTICS.contains(&ttype) {
             return None;
         }
+        let read = self.shape_read.clone();
         let param = |def: &str| {
             args.iter().find_map(|(r, a)| match a {
                 Arg::Param(d, v) if *r == "TotParameter" && d == def => Some(*v),
+                Arg::Symbol(d, ..) if d == def => {
+                    read.borrow_mut().push(def.to_string());
+                    None
+                }
                 _ => None,
             })
         };
@@ -6654,6 +6721,7 @@ impl<'a> Lowerer<'a> {
                 Arg::Aligned(e, steps) => self.aligned(&steps, &oid, id, &mut |s, id, parent| s.leaf(e, id, parent)),
                 Arg::Fixed(v) => v,
                 Arg::Param(def, value) => self.parameter(&oid, &def, value),
+                Arg::Symbol(def, _, name) => self.symbol_parameter(&oid, &def, &name),
             };
             vals.push((role, v));
         }

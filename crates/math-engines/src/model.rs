@@ -1754,6 +1754,18 @@ impl<'a> ModelView<'a> {
         match a.get("symbolicValue").map(String::as_str) {
             Some("+∞") => return Ok(f64::INFINITY),
             Some("−∞") => return Ok(f64::NEG_INFINITY),
+            // a setting given by a scalar of the definition, `LN(X; eps = e)` (Language.md 8.4): its value at the run
+            Some(name) if num(a, "numericValue").is_none() => {
+                let sym = self.symbol(name).filter(|s| s.entity == "moqui.math.Parameter" && s.record != id);
+                return match sym {
+                    Some(s) => self.parameter_value(&s.record.clone()),
+                    None => Err(MathError::coded(
+                        "E015",
+                        text!("`${name}` is not a scalar of the definition: Parameter ${id} takes its value", name, id),
+                        id,
+                    )),
+                };
+            }
             _ => {}
         }
         num(a, "numericValue").ok_or_else(|| MathError::coded("E015", text!("Parameter ${id} has no value", id), id))

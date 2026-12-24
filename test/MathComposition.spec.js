@@ -248,3 +248,39 @@ feature("a definition that uses components is stored with its bill and runs from
         copies == 1
     }
 })
+
+const NORM = `definition CmpNorm : DeepLearningModel
+  let B, T, D be sets
+  let X ∈ ℝ^{B×T×D}
+  let g, b ∈ ℝ^D
+  let e ∈ ℝ
+  Y ≔ LN(X; γ = g, β = b, eps = e)
+
+model cmp_norm ≔ CmpNorm
+`
+
+feature("a definition whose setting reads a scalar without value is stored in full and runs from the database with the value of the run", {
+    when() {
+        login("john.doe")
+        call(S + "load#Math", { text: NORM, persist: true, replace: true })
+        const role = ec.entity.find("moqui.math.Parameter").condition("parameterDefId", "LayerNormEpsilon")
+            .condition("parameterId", "like", "CmpNorm_%").useCache(false).list()
+        const links = ec.entity.find("moqui.math.MathModelData").condition("mathModelDefId", "CmpNorm").useCache(false).count()
+        const given = { B: ["b1"], T: ["t1"], D: ["d1", "d2", "d3"], X: [[[1, 2, 3]]], g: [1, 2, 1], b: [0, 0, 1] }
+        const ran = call(S + "run#MathModel", { mathModelId: "cmp_norm", inputs: Object.assign({ e: 0.25 }, given), outputs: ["Y"] })
+        const missing = failure(() => call(S + "run#MathModel", { mathModelId: "cmp_norm", inputs: given, outputs: ["Y"] }))
+        // by hand: mean 2, variance 2/3, Y = γ (x − 2) / √(2/3 + ε) + β
+        const s = Math.sqrt(2 / 3 + 0.25)
+        const y = JSON.stringify(ran.results.Y).replace(/[\[\]]/g, "").split(",").map(Number)
+        return { role, links, y, want: [-1 / s, 0, 1 / s + 1], missing }
+    },
+    then({ role, links, y, want, missing }) {
+        role.length == 1
+        role[0].symbolicValue == "e"
+        role[0].numericValue == null
+        links > 0
+        y.length == 3
+        y.every((v, i) => Math.abs(v - want[i]) < 1e-12)
+        String(missing).includes("E015")
+    }
+})

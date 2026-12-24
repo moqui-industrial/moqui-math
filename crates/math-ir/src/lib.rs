@@ -143,7 +143,7 @@ impl MathIr {
 
 /// Fields the database fills at the write (`default="ec.user.…"` in entity/MathEntities.xml), by entity; `*` for
 /// the stamps the entity facade writes on every entity.
-pub const DB_FILLED: [(&str, &str); 24] = [
+pub const DB_FILLED: [(&str, &str); 27] = [
     ("*", "lastUpdatedStamp"),
     ("*", "createdStamp"),
     ("moqui.math.ParameterDef", "userId"),
@@ -162,6 +162,9 @@ pub const DB_FILLED: [(&str, &str); 24] = [
     ("moqui.math.MathModelEvent", "eventTimestamp"),
     ("moqui.math.MathModelData", "fromDate"),
     ("moqui.math.MathModelDefComposition", "fromDate"),
+    ("moqui.math.MathModelDefCategory", "pseudoId"),
+    ("moqui.math.MathModelDefCategoryRollup", "fromDate"),
+    ("moqui.math.MathModelDefCategoryMember", "fromDate"),
     ("moqui.math.GraphContent", "contentDate"),
     ("moqui.math.GraphContent", "userId"),
     ("moqui.math.MeshContent", "contentDate"),
@@ -400,7 +403,16 @@ mod tests {
         }
         let mut tables = std::collections::BTreeSet::new();
         for (e, f) in DB_FILLED.iter().filter(|(e, _)| *e != "*") {
-            let d = if f.ends_with("userId") { "ec.user.userId" } else { "ec.user.nowTimestamp" };
+            // a pseudo id is the record's own id until one is given (`default="mathModelDefCategoryId"`)
+            let own_id = |e: &str| {
+                let name = e.rsplit('.').next().unwrap();
+                format!("{}{}Id", name[..1].to_lowercase(), &name[1..])
+            };
+            let d = match *f {
+                f if f.ends_with("userId") => "ec.user.userId".to_string(),
+                "pseudoId" => own_id(e),
+                _ => "ec.user.nowTimestamp".to_string(),
+            };
             tables.insert(format!("{e} {f} {d}"));
         }
         for (e, f, d) in LITERAL_DEFAULTS {

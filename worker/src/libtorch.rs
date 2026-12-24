@@ -2649,12 +2649,14 @@ mod tests {
             .unwrap_or_else(|e| panic!("LibTorch: {}", e.message))
     }
 
+    /// The largest difference, of arrays of as many numbers: two NaN at one place agree, one NaN does not.
     fn largest_difference(got: &TensorData, expected: &TensorData) -> f64 {
+        assert_eq!(got.data.len(), expected.data.len(), "as many numbers");
         got.data
             .iter()
             .zip(&expected.data)
-            .map(|(a, b)| (a - b).abs())
-            .fold(0.0, f64::max)
+            .map(|(a, b)| if a == b || (a.is_nan() && b.is_nan()) { 0.0 } else { (a - b).abs() })
+            .fold(0.0, |m: f64, d: f64| if m.is_nan() || d.is_nan() { f64::NAN } else { m.max(d) })
     }
 
     fn assert_close(name: &str, got: &TensorData, expected: &TensorData) {
@@ -2708,13 +2710,42 @@ mod tests {
             for (symbol, v) in json["expected"].as_object().unwrap() {
                 let want = tensor(v);
                 let value = got.get(symbol).unwrap_or_else(|| panic!("{name}: {symbol} not computed"));
-                let squeeze = |s: &[usize]| s.iter().copied().filter(|d| *d != 1).collect::<Vec<_>>();
-                assert_eq!(squeeze(&value.shape), squeeze(&want.shape), "{name}: {symbol} shape");
+                assert_eq!(value.shape, want.shape, "{name}: {symbol} shape");
+                assert!(value.data.iter().all(|x| x.is_finite()), "{name}: {symbol} not finite");
                 let d = largest_difference(value, &want);
                 assert!(d <= 1e-10, "{name}: {symbol} differs by {d:e}");
                 worst = worst.max(d);
             }
             eprintln!("{name} on LibTorch: largest difference {worst:e}");
+        }
+    }
+
+    /// A setting given by a scalar of the definition declared without value (`eps = e`, Language.md 8.4) takes the
+    /// value of the run, as on the other engines: the layer norm against the one computed by hand.
+    #[test]
+    fn a_setting_given_by_a_scalar_of_the_definition_takes_its_value_at_the_run() {
+        let ir = ir_of(
+            "definition Norm : DeepLearningModel\n  let B, T, D be sets\n  let X ∈ ℝ^{B×T×D}\n  let g, b ∈ ℝ^D\n  let e ∈ ℝ\n  Y ≔ LN(X; γ = g, β = b, eps = e)\nmodel run ≔ Norm\n",
+        );
+        let array = |shape: &[usize], data: &[f64]| TensorData { shape: shape.to_vec(), data: data.to_vec(), imaginary: None };
+        let mut given = Inputs::default();
+        given.sets.insert("B".into(), vec!["b1".into()]);
+        given.sets.insert("T".into(), vec!["t1".into()]);
+        given.sets.insert("D".into(), vec!["d1".into(), "d2".into(), "d3".into()]);
+        given.tensors.insert("X".into(), array(&[1, 1, 3], &[1.0, 2.0, 3.0]));
+        given.tensors.insert("g".into(), array(&[3], &[1.0, 2.0, 1.0]));
+        given.tensors.insert("b".into(), array(&[3], &[0.0, 0.0, 1.0]));
+        let err = run(&ir, None, &defaults(), &Default::default(), &given, &[]).err().expect("ran without e");
+        assert_eq!(err.code, Some("E015"), "{}", err.message);
+        given.tensors.insert("e".into(), array(&[], &[0.25]));
+        let y = &torch(&ir, &given)["Y"];
+        // mean 2, variance 2/3: Y = γ (x − 2) / √(2/3 + ε) + β
+        let s = (2.0_f64 / 3.0 + 0.25).sqrt();
+        let want = [-1.0 / s, 0.0, 1.0 / s + 1.0];
+        assert_eq!(y.shape, vec![1, 1, 3]);
+        assert_eq!(y.data.len(), 3);
+        for (g, w) in y.data.iter().zip(want) {
+            assert!(g.is_finite() && (g - w).abs() <= 1e-12, "{:?} against {want:?}", y.data);
         }
     }
 

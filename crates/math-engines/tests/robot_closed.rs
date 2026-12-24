@@ -34,7 +34,8 @@ fn run(ir: &MathIr, given: &[(&str, f64)], outputs: &[&str]) -> Vec<f64> {
 }
 
 fn far(a: &[f64], b: &[f64]) -> f64 {
-    a.iter().zip(b).map(|(x, y)| (x - y).abs()).fold(0.0, f64::max)
+    assert_eq!(a.len(), b.len());
+    a.iter().zip(b).map(|(x, y)| (x - y).abs()).fold(0.0, |m: f64, d: f64| if m.is_nan() || d.is_nan() { f64::NAN } else { m.max(d) })
 }
 
 #[test]

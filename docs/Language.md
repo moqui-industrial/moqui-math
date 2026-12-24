@@ -119,7 +119,7 @@ measured on, with their values.
 ```ebnf
 file         = { definition | model | graph | category } ;
 
-definition   = "definition" ident [ string ] ":" ident "," ident NL INDENT { section | stmt } DEDENT ;
+definition   = "definition" ident [ string ] ":" ident [ "," ident ] NL INDENT { section | stmt } DEDENT ;
 section      = heading "." NL INDENT { stmt } DEDENT ;
 heading      = word { word } ;
 
@@ -539,6 +539,15 @@ attributes, and comments, do not count).
   e^{b ln a}, the base then > 0; `heads = H` → `NumHeads` with the value of `H`; `Sobel_x` →
   `SobelDx` = 1, `SobelDy` = 0); a parameter left out keeps the `defaultValue` of its `ParameterDef` and is not
   written. An enumerated option is a `TotEnumValue` operand (`‖A‖_F` → `TtNorm` with `NoMatFrobenius`).
+  A parameter given by a scalar of the definition declared without value (`let e ∈ ℝ`, then `LN(X; eps = e)`) is
+  the same `TotParameter`, its `Parameter` holding the name of the scalar as `symbolicValue` and no `numericValue`:
+  a service reads it as a stored expression of its in-parameters. The definition is complete without the number;
+  the run takes the value the scalar has there (the caller's inputs, the where of the model, or the value a binding
+  of 11.10 gives), and a scalar still without value at the run is `E015`. A parameter that decides a shape at the
+  translation needs a number known in the definition: an axis (`dim`, `dim1`, `dim2`), `keepdim`, `k`, the tuples
+  (`shape`, `sizes`, `repeats`, `dims`, `shifts`, `pad`, `scale_factor`), a position, a length or a size of a kernel,
+  a window or a stride. Given by a scalar without value, these are `M006`, naming the parameter and the shape it
+  decides; never a default in its place.
 - Catalog (plan, Appendix B): juxtaposition or `*` of two matrices is `TtMatrixProduct`; when one side is scalar
   it is `TtTensorMul`; `⊙` is `TtTensorMul`, `/` `TtTensorDiv`, unary `−` `TtTensorNeg`, `√` `TtTensorSqrt`, `e^{…}`
   and `exp` `TtTensorExp` (when `e` is not a declared symbol; `e^A` of a square matrix is `TtMatrixExp`), `GELU(x; approximate = 1)` the tanh approximation
@@ -2775,8 +2784,9 @@ implemented yet: today each occurrence is written, as the proof of the plan does
 **5. The seed.** The translation writes, besides the composite's own records (the lines of `Siamese` above):
 
 ```xml
-<!-- Dense is used only as a component and no model runs it: its MathModelDef alone -->
+<!-- Dense, used only as a component, is written in full as any definition: its MathModelDef, symbols, formulas -->
 <moqui.math.MathModelDef mathModelDefId="Dense" modelName="One layer" modelTypeEnumId="MmtDlModel"/>
+<!-- … Dense's own Tensor, Transformation, TransformationOperand and MathModelData records -->
 <!-- the bill: one record for each occurrence -->
 <moqui.math.MathModelDefComposition mathModelDefCompositionId="Siamese_left" mathModelDefId="Siamese"
     toMathModelDefId="Dense" compositionTypeEnumId="MdctComponent" occurrenceName="left" sequenceNum="1"/>
@@ -2795,10 +2805,13 @@ implemented yet: today each occurrence is written, as the proof of the plan does
 <!-- … tanh and the bias for each, then d and the objective as in any definition -->
 ```
 
-A symbol of an occurrence keeps its dot in its id (`Siamese_left.W`), so `u_v.W` and `u.v_W` are two records. A
-definition the text uses as a component and runs no model of is written as its `MathModelDef` alone: its formulas may
-read inputs that only a binding makes numbers (`eps = e` in a layer norm), and they run as the copies in the
-definitions that use it. A component with a model of its own in the text is written in full, as any definition.
+A symbol of an occurrence keeps its dot in its id (`Siamese_left.W`), so `u_v.W` and `u.v_W` are two records. Each
+definition of the text, component or not, is written in full: its sets, arrays, scalars, transformations and
+`MathModelData`, as any definition, whether or not a model of the text runs it. A setting that reads an input of the
+component (`eps = e` in a layer norm) is the `Parameter` of 8.4 that names `e`: the component is a complete
+definition, loaded, read and rebuilt from the database on its own, and run with `e` in the inputs or the where. In
+the copies of a composite the binding has already put the number (`eps = 1e-12`), so the composite needs nothing of
+the component at the run.
 
 The composite is complete in its own records: it is loaded, run and rebuilt from the database without the text and
 without reading `Dense` again. Its `modelHash` (11.2) covers the copies, so a model whose component changed has

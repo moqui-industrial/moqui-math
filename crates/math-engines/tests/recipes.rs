@@ -55,12 +55,13 @@ fn run(src: &str, inputs: Vec<(&str, TensorData)>, outputs: &[&str]) -> HashMap<
 
 fn assert_parity(name: &str, got: &TensorData, expected: &TensorData) {
     assert_eq!(got.shape, expected.shape, "{name}");
+    assert_eq!(got.data.len(), expected.data.len(), "{name}");
     let worst = got
         .data
         .iter()
         .zip(&expected.data)
-        .map(|(a, b)| (a - b).abs())
-        .fold(0.0, f64::max);
+        .map(|(a, b)| if a == b || (a.is_nan() && b.is_nan()) { 0.0 } else { (a - b).abs() })
+        .fold(0.0, |m: f64, d: f64| if m.is_nan() || d.is_nan() { f64::NAN } else { m.max(d) });
     assert!(worst < 1e-6, "{name}: largest difference {worst:e}");
 }
 
@@ -297,7 +298,7 @@ fn the_operations_of_the_decoders_match_pytorch_with_their_declared_settings() {
             .iter()
             .zip(&golden_values.data)
             .map(|(a, b)| (a - b).abs())
-            .fold(0.0, f64::max);
+            .fold(0.0, |m: f64, d: f64| if m.is_nan() || d.is_nan() { f64::NAN } else { m.max(d) });
         assert!(worst < 1e-5, "{golden}: largest difference {worst:e}");
     }
     // the setting matters: with the default ε the result is another one

@@ -63,9 +63,10 @@ fn relative(got: &TensorData, expected: &TensorData) -> f64 {
         .zip(ei)
         .map(|(a, b)| a.hypot(*b))
         .fold(0.0, f64::max);
+    assert_eq!(got.data.len(), expected.data.len());
     let worst = (0..expected.data.len())
         .map(|k| (got.data[k] - expected.data[k]).hypot(gi[k] - ei[k]))
-        .fold(0.0, f64::max);
+        .fold(0.0, |m: f64, d: f64| if m.is_nan() || d.is_nan() { f64::NAN } else { m.max(d) });
     worst / size
 }
 

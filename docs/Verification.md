@@ -851,3 +851,30 @@ bill, components that use components, the limits of `MoquiConf.xml`. Tests in `c
 | Through the server: a composite text loaded twice, run from the database as one model and one run, its result against a computation by hand, its bill and the where-used of its component, one copy of `right.y` and none of the shared weights | `MathComposition.spec.js` "a definition that uses components is stored with its bill…" | PASS |
 | Derivatives with respect to a shared weight (Language.md 11.10 point 8) | — | NOT RUN: phase P4 of the plan |
 | Occurrences over a set (`uses D as block_ℓ, ℓ ∈ L`) | — | NOT IMPLEMENTED: refused with `M039` |
+
+
+## Parametric definitions and the fixes of the review of P1 (24 December 2026)
+
+Language.md 8.4 (a setting given by a scalar of the definition) and 11.10 (each definition written in full). Tests in
+`crates/math-engines/tests/parametric.rs`, `crates/math-engines/tests/transformers.rs`,
+`crates/math-lang/src/compose.rs`, the worker's `libtorch.rs` and `test/MathComposition.spec.js`.
+
+| Requirement | Test | Status |
+|---|---|---|
+| `LN(X; eps = e)` with `let e ∈ ℝ`: the `Parameter` of `LayerNormEpsilon` holds `symbolicValue="e"` and no number; the definition has its `MathModelData` | `parametric.rs` `the_definition_is_stored_with_the_setting_naming_its_scalar` | PASS |
+| The value of `e` comes from the caller's inputs, against the layer norm by hand, on the reference engine and Candle | `parametric.rs` `eps_comes_from_the_inputs` | PASS: within 1e-12 |
+| The value of `e` comes from the where of the model | `parametric.rs` `eps_comes_from_the_where_of_the_model` | PASS |
+| `e` without value at the run is `E015` | `parametric.rs` `eps_without_value_at_the_run_is_refused` | PASS |
+| `Heads` (`heads = H`) and `Feed` (`approximate = mode`, 0 and 1) of the proof run on their own with the setting given at the run, equal number by number to the same block with the setting a number of the definition | `parametric.rs` `the_blocks_of_the_proof_run_on_their_own_with_their_settings_given_at_the_run` | PASS: equal |
+| The same on LibTorch, and `E015` without the value | worker `a_setting_given_by_a_scalar_of_the_definition_takes_its_value_at_the_run` | PASS |
+| A setting that decides a shape given by a scalar without value is `M006` naming the setting (`one_hot(y; classes = C)`), never a default in its place; `dim`, `keepdim`, `k` and the tuples need a number as before | the dump of the probe texts; the role loop of `lower.rs` | PASS |
+| A component is written in full (its own `Dense_W`, its `MathModelData`), read only by its own formula; the copies read their own records | `compose.rs` `a_component_used_twice_has_its_inputs_twice` | PASS |
+| Through the server: `CmpNorm` loaded alone, its `eps` stored as the name `e`, run from the database with `e` in the inputs against the value by hand; without `e`, `E015` | `MathComposition.spec.js` "a definition whose setting reads a scalar without value…" | see the run of the suite |
+| The limit of depth does not depend on the order of the definitions: the same chain in three orders gives the same diagnostics; `C3`, three levels, is refused with the limit 2 and `C2` is not (the test fails on the code of `a47a7b6`) | `compose.rs` `the_limit_of_depth_does_not_depend_on_the_order_of_the_definitions` | PASS |
+| The comparison of the transformers tests: shapes axis by axis, as many numbers as the shape, every number finite; negative cases for each | `transformers.rs` `the_comparison_refuses_what_is_not_the_same_array` | PASS |
+| The same fault (`zip` that stops at the shorter list, `f64::max` that hides NaN) in the other tests that compare numbers: lengths checked, a NaN fails | `engines.rs`, `filters.rs`, `recipes.rs`, `robot.rs`, `robot_closed.rs`, `matrix_exponential.rs`, the worker's `libtorch.rs` and `onnx.rs` | see the run of the crates |
+| The records of the compact models equal those of the expanded texts as multisets, each as many times; removing the dots makes no two names one | `transformers.rs` `the_compact_models_translate_as_the_expanded_ones` | PASS |
+| The bill of each compact model is the proof's `bill/*.bill.xml`, record by record and field by field; places 1 to 10; Norm 5, Heads 2, Feed 2, Tokens 1; each component a definition written in full | `transformers.rs` `the_bill_is_the_one_of_the_proof` | PASS |
+| The texts of `test` (corpus, fixtures, errors) translate as at `a47a7b6` | the dump of both on the 143 texts | PASS: 141 the same; the 2 others refused at `a47a7b6` only for the units of other components, absent from its copy |
+| A user composes only the definitions they may read | — | OPEN: moqui-math has no access rule per definition (every reader with `MATH_MODEL_RUN` reads any), decision asked |
+

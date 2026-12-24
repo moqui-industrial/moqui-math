@@ -101,10 +101,45 @@ fn run(provider: &dyn MathProvider, ir: &MathIr, plan: &PlanRequest, inputs: &In
         .collect()
 }
 
+/// The largest difference between two arrays of one shape: the shapes are the same axis by axis (no axis of 1 is
+/// left out), each holds as many numbers as its shape says, and every number is finite. Anything else is the reason.
+fn difference(got: &TensorData, want: &TensorData) -> Result<f64, String> {
+    if got.shape != want.shape {
+        return Err(format!("shape {:?} against {:?}", got.shape, want.shape));
+    }
+    let n: usize = want.shape.iter().product();
+    if got.data.len() != n || want.data.len() != n {
+        return Err(format!("{} and {} numbers for the shape {:?}", got.data.len(), want.data.len(), want.shape));
+    }
+    if let Some(x) = got.data.iter().chain(&want.data).find(|x| !x.is_finite()) {
+        return Err(format!("a number that is not finite: {x}"));
+    }
+    Ok(got.data.iter().zip(&want.data).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max))
+}
+
 fn largest(got: &TensorData, want: &TensorData) -> f64 {
-    let squeeze = |s: &[usize]| s.iter().copied().filter(|d| *d != 1).collect::<Vec<_>>();
-    assert_eq!(squeeze(&got.shape), squeeze(&want.shape), "shape {:?} against {:?}", got.shape, want.shape);
-    got.data.iter().zip(&want.data).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max)
+    difference(got, want).unwrap_or_else(|why| panic!("{why}"))
+}
+
+#[test]
+fn the_comparison_refuses_what_is_not_the_same_array() {
+    let t = |shape: &[usize], data: Vec<f64>| TensorData { shape: shape.to_vec(), data, imaginary: None };
+    let want = t(&[1, 4, 2], (0..8).map(f64::from).collect());
+    assert_eq!(difference(&want, &want), Ok(0.0));
+    for shape in [[4, 1, 2], [4, 2, 1], [1, 2, 4]] {
+        assert!(difference(&t(&shape, want.data.clone()), &want).is_err(), "{shape:?}");
+    }
+    assert!(difference(&t(&[4, 2], want.data.clone()), &want).is_err(), "an axis of 1 left out");
+    assert!(difference(&t(&[1, 4, 2], want.data[..7].to_vec()), &want).is_err(), "a number short");
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let mut data = want.data.clone();
+        data[3] = bad;
+        assert!(difference(&t(&[1, 4, 2], data.clone()), &want).is_err(), "{bad} in the result");
+        assert!(difference(&want, &t(&[1, 4, 2], data)).is_err(), "{bad} in the expected");
+    }
+    let mut off = want.data.clone();
+    off[5] += 0.5;
+    assert_eq!(difference(&t(&[1, 4, 2], off), &want), Ok(0.5));
 }
 
 fn check(name: &str) {
@@ -147,8 +182,8 @@ fn the_attention_of_bert_looks_both_ways_and_that_of_gpt_only_back() {
         let a = run(&CandleProvider::default(), &ir, &plan, &inputs)[key].clone();
         let b = run(&CandleProvider::default(), &ir, &plan, &changed)[key].clone();
         let row = a.data.len() / 4;
-        let prefix = (0..3 * row).map(|i| (a.data[i] - b.data[i]).abs()).fold(0.0, f64::max);
-        let last = (3 * row..4 * row).map(|i| (a.data[i] - b.data[i]).abs()).fold(0.0, f64::max);
+        let prefix = (0..3 * row).map(|i| (a.data[i] - b.data[i]).abs()).fold(0.0, |m: f64, d: f64| if m.is_nan() || d.is_nan() { f64::NAN } else { m.max(d) });
+        let last = (3 * row..4 * row).map(|i| (a.data[i] - b.data[i]).abs()).fold(0.0, |m: f64, d: f64| if m.is_nan() || d.is_nan() { f64::NAN } else { m.max(d) });
         assert!(last > 1e-6, "{name}: the last token changes nothing");
         if name == "TinyBert" {
             assert!(prefix > 1e-6, "BERT: the prefix does not see the last token");
@@ -162,7 +197,7 @@ fn the_attention_of_bert_looks_both_ways_and_that_of_gpt_only_back() {
             };
             let c = run(&CandleProvider::default(), &ir, &plan, &mask(&inputs))[key].clone();
             let d = run(&CandleProvider::default(), &ir, &plan, &mask(&changed))[key].clone();
-            let masked = (0..3 * row).map(|i| (c.data[i] - d.data[i]).abs()).fold(0.0, f64::max);
+            let masked = (0..3 * row).map(|i| (c.data[i] - d.data[i]).abs()).fold(0.0, |m: f64, d: f64| if m.is_nan() || d.is_nan() { f64::NAN } else { m.max(d) });
             assert!(masked < 1e-12, "BERT with the last key masked: the prefix moves by {masked:e}");
         } else {
             assert!(prefix < 1e-12, "GPT-2: a future token moves the prefix by {prefix:e}");
@@ -177,6 +212,17 @@ fn records_of(src: &str, name: &str, strip: bool) -> Vec<String> {
     let tr = translation(src, name);
     let ir = MathIr::from_seed_xml(&tr.xml).expect("parse MathIr");
     let fix = |v: &str| if strip && v.parse::<f64>().is_err() { v.replace('.', "") } else { v.to_string() };
+    // taking the dots away must not make two names one (`u_v.W` and `u.v_W` would)
+    let mut undotted: BTreeMap<String, String> = BTreeMap::new();
+    for records in ir.entities.values() {
+        for (id, fields) in records {
+            for v in std::iter::once(id).chain(fields.values()).filter(|v| v.contains('.') && v.parse::<f64>().is_err()) {
+                if let Some(other) = undotted.insert(fix(v), v.clone()) {
+                    assert_eq!(&other, v, "{name}: `{other}` and `{v}` are one name without their dots");
+                }
+            }
+        }
+    }
     let mut out = Vec::new();
     for (entity, records) in &ir.entities {
         if entity == "moqui.math.MathModelDefComposition" {
@@ -216,11 +262,42 @@ fn the_compact_models_translate_as_the_expanded_ones() {
         let only_c: Vec<_> = compact.iter().filter(|r| !expanded.contains(r)).take(5).collect();
         let only_e: Vec<_> = expanded.iter().filter(|r| !compact.contains(r)).take(5).collect();
         assert!(only_c.is_empty() && only_e.is_empty(), "{name}: only compact {only_c:#?}\nonly expanded {only_e:#?}");
-        assert_eq!(compact.len(), expanded.len());
+        // as many of each: the same records, each as often
+        assert_eq!(compact, expanded, "{name}: the records, each as many times");
         eprintln!("{name}: {} records, the same", compact.len());
+    }
+}
+
+/// The bill of each compact model is the proof's (bill/*.bill.xml): exactly its ten occurrences, each with its
+/// name, its component and its place, no more and no other; each component is a definition of the translation,
+/// written in full (Language.md 11.10), and is used as many times as the proof says.
+#[test]
+fn the_bill_is_the_one_of_the_proof() {
+    for (name, uses) in [
+        ("TinyBert", [("Tokens", 1), ("Norm", 5), ("Heads", 2), ("Feed", 2)]),
+        ("TinyGpt", [("Tokens", 1), ("Norm", 5), ("Heads", 2), ("Feed", 2)]),
+    ] {
         let tr = translation(&compact_source(name), name);
-        let bill = tr.xml.matches("<moqui.math.MathModelDefComposition ").count();
-        assert_eq!(bill, 10, "{name}: one record of the bill for each occurrence");
+        let ir = MathIr::from_seed_xml(&tr.xml).expect("parse MathIr");
+        let proof = MathIr::from_seed_xml(&std::fs::read_to_string(fixture().join("bill").join(format!("{name}.bill.xml"))).unwrap())
+            .expect("parse the proof's bill");
+        let bill = &ir.entities["moqui.math.MathModelDefComposition"];
+        let want = &proof.entities["moqui.math.MathModelDefComposition"];
+        assert_eq!(want.len(), 10, "{name}: the proof has ten occurrences");
+        assert_eq!(bill, want, "{name}: the bill, record by record and field by field");
+        let mut seq: Vec<u32> = bill.values().map(|r| r["sequenceNum"].parse().unwrap()).collect();
+        seq.sort();
+        assert_eq!(seq, (1..=10).collect::<Vec<_>>(), "{name}: the places 1 to 10, each once");
+        for (component, n) in uses {
+            let count = bill.values().filter(|r| r["toMathModelDefId"] == component).count();
+            assert_eq!(count, n, "{name}: {component} used {n} times");
+            assert!(ir.entities["moqui.math.MathModelDef"].contains_key(component), "{name}: {component} is a definition");
+            let own = ir.entities["moqui.math.MathModelData"]
+                .values()
+                .filter(|r| r.get("mathModelDefId").map(String::as_str) == Some(component))
+                .count();
+            assert!(own > 0, "{name}: {component} is written in full, with its links");
+        }
     }
 }
 
