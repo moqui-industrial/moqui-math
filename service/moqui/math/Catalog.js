@@ -55,18 +55,7 @@ function requirePerm(perm) {
     }
 }
 
-function millis(ts) {
-    if (ts == null) return null
-    if (typeof ts === "number") return ts
-    if (typeof ts === "string") {
-        const s = ts.trim()
-        if (!s) return null
-        const iso = s.includes("T") ? s : s.replace(" ", "T")
-        const parsed = Date.parse(iso.endsWith("Z") ? iso : iso + "Z")
-        if (Number.isFinite(parsed)) return parsed
-    }
-    return Number(ec.user.timestampMillis(ts))
-}
+const { millis } = ec.resource.script("component://moqui-math/service/moqui/math/CatalogTime.js")
 
 function span(row) {
     const from = millis(row.fromDate)
@@ -697,13 +686,13 @@ function getChildren(p) {
 }
 
 // Frontier BFS to expand selected categories to all active descendants without N+1 queries.
-// Detects any DB-injected cycle (self-loop, 2-cycle, n-cycle) via Kahn's check on the
-// reachable subgraph so diamonds never false-positive and cycles always raise E042 (C11).
+// Detects any DB-injected cycle (self-loop, 2-cycle, n-cycle) AND exact DAG longest-path depth
+// via Kahn's topological sort with index-pointer queue: d(v) = max(d(v), d(u) + 1) in O(|V|+|E|).
+// Handles shortcut edges (e.g., A->B->C->D with A->C and maxDepth=2 => E043) and diamonds cleanly.
 function expandDescendants(seedIds, asOfMs, lim) {
     const visited = new Set(seedIds)
     let frontier = Array.from(new Set(seedIds))
     const subgraphEdges = []
-    let depth = 0
     while (frontier.length > 0) {
         if (visited.size > lim.maxNodes) {
             throw catalogError(E_LIMIT, "Catalog traversal exceeded max nodes limit (${max})", { max: lim.maxNodes })
@@ -712,10 +701,6 @@ function expandDescendants(seedIds, asOfMs, lim) {
             .condition("parentCategoryId", "in", frontier).useCache(false).list()
             .filter(e => activeAt(e, asOfMs))
         if (edges.length === 0) break
-        depth++
-        if (depth > lim.maxDepth) {
-            throw catalogError(E_LIMIT, "Catalog traversal exceeded max depth limit (${max})", { max: lim.maxDepth })
-        }
         const nextFrontier = []
         const seenNext = new Set()
         for (const e of edges) {
@@ -727,6 +712,9 @@ function expandDescendants(seedIds, asOfMs, lim) {
             subgraphEdges.push([parentId, childId])
             if (!visited.has(childId)) {
                 visited.add(childId)
+                if (visited.size > lim.maxNodes) {
+                    throw catalogError(E_LIMIT, "Catalog traversal exceeded max nodes limit (${max})", { max: lim.maxNodes })
+                }
                 if (!seenNext.has(childId)) {
                     seenNext.add(childId)
                     nextFrontier.push(childId)
@@ -738,9 +726,11 @@ function expandDescendants(seedIds, asOfMs, lim) {
     if (subgraphEdges.length > 0) {
         const inDegree = {}
         const adj = {}
+        const dist = {}
         for (const node of visited) {
             inDegree[node] = 0
             adj[node] = []
+            dist[node] = 0
         }
         for (const [u, v] of subgraphEdges) {
             adj[u].push(v)
@@ -750,17 +740,24 @@ function expandDescendants(seedIds, asOfMs, lim) {
         for (const node of visited) {
             if (inDegree[node] === 0) queue.push(node)
         }
-        let processed = 0
-        while (queue.length > 0) {
-            const u = queue.shift()
-            processed++
+        let head = 0
+        let maxDist = 0
+        while (head < queue.length) {
+            const u = queue[head++]
+            const du = dist[u]
             for (const v of adj[u]) {
+                const cand = du + 1
+                if (cand > dist[v]) dist[v] = cand
+                if (dist[v] > maxDist) maxDist = dist[v]
                 inDegree[v]--
                 if (inDegree[v] === 0) queue.push(v)
             }
         }
-        if (processed < visited.size) {
+        if (head < visited.size) {
             throw catalogError(E_CYCLE, "Cycle detected in catalog subgraph reachable from ${id}", { id: seedIds.join(", ") })
+        }
+        if (maxDist > lim.maxDepth) {
+            throw catalogError(E_LIMIT, "Catalog traversal exceeded max depth limit (${max})", { max: lim.maxDepth })
         }
     }
     return Array.from(visited)
@@ -1042,5 +1039,6 @@ function getPatternImplementations(p) {
     getChildren,
     getModelDefCategories,
     findByCategory,
-    getPatternImplementations
+    getPatternImplementations,
+    expandDescendants
 })

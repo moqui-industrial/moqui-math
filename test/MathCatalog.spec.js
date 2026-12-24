@@ -428,15 +428,18 @@ feature("C14 multi-page DB pagination and exact multi-axis set assertions", {
         }
     },
     then({ p1, p2, p5, structural, behavioral, structOrBehav, behavAndEst, structAndEst, discAndBehav, creatAndIdent }) {
+        const expStruct = "PatternEncoderDecoder,PatternEnsemble,PatternGreyBox,PatternPipeline,PatternResidualBlock"
+        const expBehav = "PatternModelPredictiveControl,PatternStateEstimator"
+        const expUnion = "PatternEncoderDecoder,PatternEnsemble,PatternGreyBox,PatternModelPredictiveControl,PatternPipeline,PatternResidualBlock,PatternStateEstimator"
         p1.total == 9 && p1.uniqueCount == 9 && p1.ids.length == 9
         p2.total == 9 && p2.uniqueCount == 9 && p2.ids.join(",") == p1.ids.join(",")
         p5.total == 9 && p5.uniqueCount == 9 && p5.ids.join(",") == p1.ids.join(",")
-        structural.length == 5
-        behavioral.length == 2
-        structOrBehav.length == 7
+        structural.join(",") == expStruct
+        behavioral.join(",") == expBehav
+        structOrBehav.join(",") == expUnion
         behavAndEst.join(",") == "PatternStateEstimator"
         structAndEst.length == 0
-        discAndBehav.length == 2
+        discAndBehav.join(",") == expBehav
         creatAndIdent.join(",") == "PatternIdentification"
     }
 })
@@ -475,6 +478,45 @@ feature("P0/P1 millisecond precision asOf and get#MathPatternImplementations def
         exact.results.some(r => r.mathModelDefId == P + "MsDef")
         !implBefore.implementations.some(i => i.mathModelDefId == P + "MsDef")
         implExact.implementations.some(i => i.mathModelDefId == P + "MsDef")
+    }
+})
+
+feature("P1 shared timestamp helper treats UTC Z and +/-HH:MM offsets identically", {
+    when() {
+        const { millis } = ec.resource.script("component://moqui-math/service/moqui/math/CatalogTime.js")
+        return {
+            utc: millis("2026-12-24T10:15:30.500Z"),
+            rome: millis("2026-12-24T11:15:30.500+01:00"),
+            ny: millis("2026-12-24T05:15:30.500-05:00")
+        }
+    },
+    then({ utc, rome, ny }) {
+        Number.isFinite(utc) && utc == rome && utc == ny
+    }
+})
+
+feature("P0 DAG longest-path depth rejects shortcut A->B->C->D + A->C when maxDepth=2", {
+    when() {
+        cleanupPrefix()
+        mkCat("A"); mkCat("B"); mkCat("C"); mkCat("D")
+        mkRollup("A", "B")
+        mkRollup("B", "C")
+        mkRollup("C", "D")
+        mkRollup("A", "C")
+        const { millis } = ec.resource.script("component://moqui-math/service/moqui/math/CatalogTime.js")
+        const src = ec.resource.script("component://moqui-math/service/moqui/math/Catalog.js")
+        const err = failure(() => src.expandDescendants([P + "A"], millis(ec.user.nowTimestamp), {
+            pageSize: 50, maxPageSize: 200, maxNodes: 100, maxPaths: 100, maxDepth: 2
+        }))
+        const ok = src.expandDescendants([P + "A"], millis(ec.user.nowTimestamp), {
+            pageSize: 50, maxPageSize: 200, maxNodes: 100, maxPaths: 100, maxDepth: 3
+        })
+        cleanupPrefix()
+        return { err, ok }
+    },
+    then({ err, ok }) {
+        err && err.includes("E043")
+        ok.length == 4
     }
 })
 

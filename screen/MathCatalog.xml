@@ -51,45 +51,6 @@
             <econdition field-name="enumTypeId" value="MathModelType"/>
             <order-by field-name="description,enumId"/>
         </entity-find>
-        <entity-find entity-name="moqui.math.MathModelDefCategory" list="allCategoryList">
-            <order-by field-name="categoryTypeEnumId,categoryName,mathModelDefCategoryId"/>
-        </entity-find>
-        <script><![CDATA[
-            selectedIdSet = new Set()
-            if (Array.isArray(categoryIds)) {
-                for (const cid of categoryIds) {
-                    if (cid != null && String(cid).trim() !== "") selectedIdSet.add(String(cid).trim())
-                }
-            } else if (typeof categoryIds === "string" && categoryIds.trim() !== "") {
-                for (const cid of categoryIds.split(",")) {
-                    if (cid.trim() !== "") selectedIdSet.add(cid.trim())
-                }
-            }
-            if (mathModelDefCategoryId != null && String(mathModelDefCategoryId).trim() !== "") {
-                selectedIdSet.add(String(mathModelDefCategoryId).trim())
-            }
-            selectedCategoryIds = Array.from(selectedIdSet)
-            categoryIdsParam = selectedCategoryIds.join(",")
-            // Dynamically group categories by MathModelDefCategoryType enumeration (zero hardcoded axes)
-            categoriesByAxis = {}
-            for (const cat of (allCategoryList || [])) {
-                const t = cat.categoryTypeEnumId
-                if (!categoriesByAxis[t]) categoriesByAxis[t] = []
-                categoriesByAxis[t].push({
-                    mathModelDefCategoryId: cat.mathModelDefCategoryId,
-                    categoryName: cat.categoryName,
-                    active: selectedIdSet.has(cat.mathModelDefCategoryId),
-                    toggleIds: (selectedIdSet.has(cat.mathModelDefCategoryId)
-                        ? selectedCategoryIds.filter(id => id !== cat.mathModelDefCategoryId)
-                        : selectedCategoryIds.concat([cat.mathModelDefCategoryId])).join(",")
-                })
-            }
-            dynamicAxes = (axisList || []).map(a => ({
-                enumId: a.enumId,
-                description: a.description || a.enumId,
-                categories: categoriesByAxis[a.enumId] || []
-            }))
-        ]]></script>
         <if condition="canView">
             <service-call name="moqui.math.MathServices.get#MathCatalogRoots"
                     in-map="{categoryTypeEnumId:categoryTypeEnumId, asOf:asOf}" out-map="rootsOut"/>
@@ -103,6 +64,48 @@
                         in-map="{parentCategoryId:mathModelDefCategoryId, asOf:asOf}" out-map="childrenOut"/>
                 <set field="childList" from="childrenOut.children"/>
             </if>
+
+            <script><![CDATA[
+                selectedIdSet = new Set()
+                if (Array.isArray(categoryIds)) {
+                    for (const cid of categoryIds) {
+                        if (cid != null && String(cid).trim() !== "") selectedIdSet.add(String(cid).trim())
+                    }
+                } else if (typeof categoryIds === "string" && categoryIds.trim() !== "") {
+                    for (const cid of categoryIds.split(",")) {
+                        if (cid.trim() !== "") selectedIdSet.add(cid.trim())
+                    }
+                }
+                if (mathModelDefCategoryId != null && String(mathModelDefCategoryId).trim() !== "") {
+                    selectedIdSet.add(String(mathModelDefCategoryId).trim())
+                }
+                selectedCategoryIds = Array.from(selectedIdSet)
+                categoryIdsParam = selectedCategoryIds.join(",")
+                // Load only roots (plus direct children of the selected category) for dynamic axis filters
+                // instead of fetching all categories on every render.
+                categoriesByAxis = {}
+                const visibleCats = (rootList || []).concat(childList || [])
+                const seenVisible = new Set()
+                for (const cat of visibleCats) {
+                    if (seenVisible.has(cat.mathModelDefCategoryId)) continue
+                    seenVisible.add(cat.mathModelDefCategoryId)
+                    const t = cat.categoryTypeEnumId
+                    if (!categoriesByAxis[t]) categoriesByAxis[t] = []
+                    categoriesByAxis[t].push({
+                        mathModelDefCategoryId: cat.mathModelDefCategoryId,
+                        categoryName: cat.categoryName,
+                        active: selectedIdSet.has(cat.mathModelDefCategoryId),
+                        toggleIds: (selectedIdSet.has(cat.mathModelDefCategoryId)
+                            ? selectedCategoryIds.filter(id => id !== cat.mathModelDefCategoryId)
+                            : selectedCategoryIds.concat([cat.mathModelDefCategoryId])).join(",")
+                    })
+                }
+                dynamicAxes = (axisList || []).map(a => ({
+                    enumId: a.enumId,
+                    description: a.description || a.enumId,
+                    categories: categoriesByAxis[a.enumId] || []
+                }))
+            ]]></script>
 
             <service-call name="moqui.math.MathServices.find#MathModelDefsByCategory"
                     in-map="{categoryIds:selectedCategoryIds, includeDescendants:includeDescendants,
@@ -241,10 +244,14 @@
                                                 <label text="Selected: ${selectedCategory.categoryName} (${selectedCategory.mathModelDefCategoryId})" type="strong"/>
                                                 <label text="${selectedCategory.description || ''}" type="p"/>
                                                 <link url="." text="Clear Category">
+                                                    <parameter name="categoryIds" from="categoryIdsParam"/>
                                                     <parameter name="categoryTypeEnumId"/>
                                                     <parameter name="includeDescendants"/>
                                                     <parameter name="searchText"/>
+                                                    <parameter name="modelTypeEnumId"/>
+                                                    <parameter name="releaseStatusId"/>
                                                     <parameter name="asOf"/>
+                                                    <parameter name="pageSize"/>
                                                 </link>
                                             </widgets>
                                         </section>
@@ -255,9 +262,12 @@
                                                 <default-field title="Category">
                                                     <link url="." text="${categoryName}">
                                                         <parameter name="mathModelDefCategoryId" from="mathModelDefCategoryId"/>
+                                                        <parameter name="categoryIds" from="categoryIdsParam"/>
                                                         <parameter name="categoryTypeEnumId"/>
                                                         <parameter name="includeDescendants"/>
                                                         <parameter name="searchText"/>
+                                                        <parameter name="modelTypeEnumId"/>
+                                                        <parameter name="releaseStatusId"/>
                                                         <parameter name="asOf"/>
                                                         <parameter name="pageIndex" value="0"/>
                                                         <parameter name="pageSize"/>
@@ -277,9 +287,12 @@
                                                         <default-field title="Child">
                                                             <link url="." text="${categoryName}">
                                                                 <parameter name="mathModelDefCategoryId" from="mathModelDefCategoryId"/>
+                                                                <parameter name="categoryIds" from="categoryIdsParam"/>
                                                                 <parameter name="categoryTypeEnumId"/>
                                                                 <parameter name="includeDescendants"/>
                                                                 <parameter name="searchText"/>
+                                                                <parameter name="modelTypeEnumId"/>
+                                                                <parameter name="releaseStatusId"/>
                                                                 <parameter name="asOf"/>
                                                                 <parameter name="pageIndex" value="0"/>
                                                                 <parameter name="pageSize"/>
@@ -355,6 +368,8 @@
                                                                         <parameter name="categoryTypeEnumId" from="p.categoryTypeEnumId"/>
                                                                         <parameter name="includeDescendants"/>
                                                                         <parameter name="searchText"/>
+                                                                        <parameter name="modelTypeEnumId"/>
+                                                                        <parameter name="releaseStatusId"/>
                                                                         <parameter name="asOf"/>
                                                                         <parameter name="pageIndex" value="0"/>
                                                                         <parameter name="pageSize"/>
@@ -375,7 +390,12 @@
                                                                     <link url="." text="${mathModelDefId}">
                                                                         <parameter name="mathModelDefId" from="mathModelDefId"/>
                                                                         <parameter name="mathModelDefCategoryId"/>
+                                                                        <parameter name="categoryIds" from="categoryIdsParam"/>
                                                                         <parameter name="categoryTypeEnumId"/>
+                                                                        <parameter name="includeDescendants"/>
+                                                                        <parameter name="searchText"/>
+                                                                        <parameter name="modelTypeEnumId"/>
+                                                                        <parameter name="releaseStatusId"/>
                                                                         <parameter name="asOf"/>
                                                                         <parameter name="pageIndex"/>
                                                                         <parameter name="pageSize"/>
@@ -396,7 +416,12 @@
                                                             <link url="." text="${mathModelDefId}">
                                                                 <parameter name="mathModelDefId" from="mathModelDefId"/>
                                                                 <parameter name="mathModelDefCategoryId"/>
+                                                                <parameter name="categoryIds" from="categoryIdsParam"/>
                                                                 <parameter name="categoryTypeEnumId"/>
+                                                                <parameter name="includeDescendants"/>
+                                                                <parameter name="searchText"/>
+                                                                <parameter name="modelTypeEnumId"/>
+                                                                <parameter name="releaseStatusId"/>
                                                                 <parameter name="asOf"/>
                                                                 <parameter name="pageIndex"/>
                                                                 <parameter name="pageSize"/>
@@ -413,7 +438,12 @@
                                                             <link url="." text="${mathModelDefId}">
                                                                 <parameter name="mathModelDefId" from="mathModelDefId"/>
                                                                 <parameter name="mathModelDefCategoryId"/>
+                                                                <parameter name="categoryIds" from="categoryIdsParam"/>
                                                                 <parameter name="categoryTypeEnumId"/>
+                                                                <parameter name="includeDescendants"/>
+                                                                <parameter name="searchText"/>
+                                                                <parameter name="modelTypeEnumId"/>
+                                                                <parameter name="releaseStatusId"/>
                                                                 <parameter name="asOf"/>
                                                                 <parameter name="pageIndex"/>
                                                                 <parameter name="pageSize"/>

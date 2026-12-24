@@ -62,7 +62,7 @@ None of these fields were modified or removed.
 
 ## Verification Matrix (C01–C26)
 
-Test spec: `test/MathCatalog.spec.js` (13/13 features passed on isolated `--db fresh` PostgreSQL run). Static validator: `scripts/verify_math_catalog.py` (`PASS`). XML/JS check: `moqui check runtime/components/addon/moqui-math` (`0 errors, 0 warnings`). Regression: `test/MathComposition.spec.js` (10/10 features passed). Combined run after rebuilding release `moqui` + `moqui-ml-helper`: **`23 features: 23 passed, 0 failed, 0 ignored, 0 skipped` (exit code 0, zero data-file load errors across the full framework/Mantle/BOSS/`moqui-math` stack)**.
+Test spec: `test/MathCatalog.spec.js` (15/15 features passed on isolated `--db fresh` PostgreSQL run). Static validator: `scripts/verify_math_catalog.py` (`PASS`). XML/JS check: `moqui check runtime/components/addon/moqui-math` (`0 errors, 0 warnings`). Regression: `test/MathComposition.spec.js` (10/10 features passed). Combined run: **`25 features: 25 passed, 0 failed, 0 ignored, 0 skipped` (exit code 0, zero data-file load errors)**.
 
 | Case | Status | Notes |
 |---|---|---|
@@ -79,24 +79,23 @@ Test spec: `test/MathCatalog.spec.js` (13/13 features passed on isolated `--db f
 | C11 | PASS | DB-injected cycle caught by both `validate#MathCatalog` and `expandDescendants` (`E042`). |
 | C12 | PASS | `MdcEstimation` diamond produces >= 2 paths for `PatternStateEstimator`. |
 | C13 | PASS | 9 patterns under `MdcPatterns`: 5 structural, 2 behavioral, 1 creational, 1 numerical, 0 direct on root. |
-| C14 | PASS | Multi-page DB pagination (`pageSize` 1, 2, 5, iterating all pages) produces disjoint, identical order, complete sets; exact cross-axis assertions verified (`MdcStructural`=5, `MdcBehavioral`=2, union=7, `MdcBehavioral`∩`MdcEstimate`=`PatternStateEstimator`, `MdcStructural`∩`MdcEstimate`=0, `MdcDisciplines`∩`MdcBehavioral`=2, `MdcCreational`∩`MdcIdentify`=`PatternIdentification`). |
+| C14 | PASS | Multi-page DB pagination (`pageSize` 1, 2, 5) produces disjoint, identical order, complete sets; exact sorted ID assertions verified for `MdcStructural` (5), `MdcBehavioral` (2), union (7), `MdcBehavioral`∩`MdcEstimate` (`PatternStateEstimator`), `MdcStructural`∩`MdcEstimate` (`[]`), `MdcDisciplines`∩`MdcBehavioral` (2), `MdcCreational`∩`MdcIdentify` (`PatternIdentification`). |
 | C15 | PASS | `MdctImplements` vs `MdctComponent` separation verified via `get#MathPatternImplementations` and `usedBy`. |
 | C16 | NOT RUN | Automated end-to-end run against approved definition + execution run not yet added to spec. |
 | C17 | PASS | `MdctReplacement` revision isolation: closing `RevA` membership leaves `RevB` intact. |
 | C18 | NOT RUN | Multi-transaction barrier concurrency test not executed in single-session spec runner. |
 | C19 | NOT RUN | Disjoint-edge concurrent cycle test (`A->B` + `C->D`) pending multi-session harness. |
 | C20 | PARTIAL | Curator, reader, and no-access server-side permissions verified in `MathCatalog.spec.js`; partial-visibility and UI row filtering not run. |
-| C21 | PARTIAL | Custom axis and Unicode homonym categories created without code changes in service layer; UI renders axes dynamically from `MathModelDefCategoryType` (browser proof pending C24). |
-| C22 | NOT RUN | 1,000/10,000 and 10,000/100,000 performance benchmarks (including unfiltered DB search) not run. |
-| C23 | PARTIAL | `maxDepth` boundary fixed (increment after checking `edges.length === 0`, enforced in `climb()`) and `E043` implemented; lowered-conf test not yet added. |
+| C21 | PARTIAL | Custom axis and Unicode homonym categories created without code changes in service layer; UI renders dynamic axes from roots/children inside `canView` (browser proof pending C24). |
+| C22 | NOT RUN | 1,000/10,000 and 10,000/100,000 performance benchmarks not run. |
+| C23 | PASS (DAG depth) | `expandDescendants()` computes exact longest path in Kahn's topological sort (`A->B->C->D` + shortcut `A->C` with `maxDepth=2` raises `E043`; `maxDepth=3` passes). |
 | C24 | NOT RUN | Interactive browser navigation proof on `/qapps/MathCatalog` pending live server run. |
 | C25 | NOT RUN | Mid-import rollback fault injection pending isolated DB import script. |
 | C26 | PARTIAL | `MathComposition.spec.js` 10/10 passed on clean rebuilt DB; full Rust compiler regression suite not re-run. |
 
-### Review Follow-up (After `a47a7b6`)
+### Review Follow-up (After `8e7eef4`)
 
-- **P0 clean rebuild & full DB load**: Rebuilt `target/release/moqui` and `target/release/moqui-ml-helper` with `./moq build --release --no-gpl-helper`. All 152 data-file errors from the stale pre-merge binary disappeared; clean `--db fresh` load exited `0` with `23/23` features passing.
-- **P0 millisecond timestamp precision**: Replaced `.slice(0, 19)` truncation in `Catalog.js` with `asOfTimestamp(asOfMs)` returning full ISO UTC with milliseconds (`.SSS`). Verified by regression test comparing `2026-12-24T10:15:30.499Z` vs `2026-12-24T10:15:30.500Z`.
-- **P1 implementor temporal validity**: Centralized `applyDefValidity(find, asOfTs)` in `Catalog.js` and reused it in `get#MathPatternImplementations`.
-- **P1 dynamic multi-axis UI & unhardcoded `pageSize`**: Removed `default-value="50"` from `<parameter name="pageSize"/>` and replaced the 6 hardcoded axis queries/parameters in `screen/MathCatalog.xml` with dynamic iteration over `Enumeration` (`MathModelDefCategoryType`) and `categoryIds` toggle links.
-- **P1 exact `C14` set assertions**: Updated `test/MathCatalog.spec.js` to assert exact counts and IDs for union and cross-axis intersections.
+- **P0 DAG longest-path depth (`expandDescendants`)**: Integrated longest-path distance `d(v) = max(d(v), d(u) + 1)` into Kahn's topological sort with an index-pointer queue (no `Array.shift()`). Added regression test for `A->B->C->D` + shortcut `A->C` (`maxDepth=2` => `E043`, `maxDepth=3` => 4 nodes).
+- **P1 unified timestamp parsing (`CatalogTime.js`)**: Extracted shared `millis()` helper used by both `Catalog.js` and `Composition.js`, verified against `2026-12-24T10:15:30.500Z`, `2026-12-24T11:15:30.500+01:00`, and `2026-12-24T05:15:30.500-05:00`.
+- **P1 UI access guard, lazy category loading, and filter propagation**: Moved category loading inside `<if condition="canView">`, replaced the unbounded `allCategoryList` query with roots + direct children of the selected category, and propagated `categoryIds`, `categoryTypeEnumId`, `includeDescendants`, `searchText`, `modelTypeEnumId`, `releaseStatusId`, `asOf`, and `pageSize` on all navigation links.
+- **P1 exact `C14` ID sets**: Added exact sorted ID assertions for all 5/2/7/2 sets in `test/MathCatalog.spec.js`.
