@@ -20,7 +20,7 @@ pub use math_text::{Text, text};
 #[cfg(feature = "argmin")]
 pub mod argmin_provider;
 #[cfg(feature = "candle")]
-mod candle_host;
+pub mod candle_host;
 #[cfg(feature = "candle")]
 pub mod candle_provider;
 #[cfg(feature = "candle")]

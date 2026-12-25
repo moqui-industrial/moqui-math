@@ -2749,8 +2749,8 @@ text has no form for a composition. `replace` of a definition leaves its composi
 A definition uses other definitions in its formulas, and the whole is one `MathModel` and one run: 11.9 made
 executable. The component's formulas are copied into the composite when the text is translated (*expansion at
 translation*, decided on 23 December 2026). `run#ConnectedMathModels` (11.7) stays as it is, for pipelines of models
-that run on their own. Explicit occurrences and components that use components are implemented; occurrences over a
-set (the second text of point 4) are not yet, and are refused with `M039`.
+that run on their own. Explicit occurrences, components that use components and occurrences over a set (4b) are
+implemented.
 
 **1. A component.** Any definition without `min`/`max` and without `solved by` can be used as a component. Its
 interface is what it declares:
@@ -3053,5 +3053,101 @@ two things, both configurable on the `moqui-math` element of `MoquiConf.xml`:
   not change it. The where-used of the bill (11.9) finds the composites to review when a component is deprecated or
   recalled.
 
+### 11.13 Operations as inputs of a definition (higher order)
 
+*Proposed on 25 December 2026 for the first slice of HigherOrderPlan.md (D1, H01–H02): not implemented. The texts
+below are refused today.*
 
+A component may leave an operation open, as a residual block leaves open the layer it wraps: `y = x + F(x)` for any
+`F` from `ℝ^X` to `ℝ^X`. The use says which operation `F` is. The composite is still expanded at translation (11.10):
+after the binding, `F(x)` is ordinary formulas, and the run, the derivatives and the engines see nothing new.
+
+**1. The formal.** In a component, a signature without `implemented by` declares an operation that the use gives:
+
+```
+definition Residual "x + F(x)" : DeepLearningModel
+  let X be a set
+  let x ∈ ℝ^X
+  F : ℝ^X → ℝ^X
+  y ≔ x + F(x)
+```
+
+- `F : D → C` is written as the signature of an opaque function (8.11, `opaque`), with the domains of section 3 over
+  the sets of the definition, and units where the domains have them. Without `implemented by` it is a *formal*: an
+  input of the component, as a set or an array without value is, that each use binds.
+- `F(e)` applies it. `e` has the domain `D` and the value has the domain `C` (`M004` otherwise). `F` is not a value:
+  it is read only applied.
+- A definition with a formal is a complete definition (11.10, 5): it is written, loaded and read back from the
+  database on its own. A model of it alone does not run: `F` has no realization (`E015`, as an input without value).
+
+**2. The binding.** `r: F = A` binds the formal of the occurrence `r`, with the bindings of 11.10, 3. `A` is one of:
+
+| `A` | `F(e)` becomes |
+| --- | --- |
+| an operation of the language that keeps the shape of its operand (`tanh`, `ReLU`, `σ`, `exp`, `SiLU`, …), when `D` and `C` are the same domain | that operation of `e` |
+| a function of the composite with a rule (`g(z) ≔ W z`, 8.11) with one variable of domain `D` and a value of domain `C` | `g(e)`, a `TtFunctionValue` |
+| a definition `L` of the text or of the database (11.11) | the formulas of `L`, copied with its argument bound to `e` |
+
+- The *argument* of a definition `L` is its one input whose domain is `D`, and its *value* its one output whose
+  domain is `C`, once the sets of `L` in them are matched to those of `D` and `C` in order. When `L` has none or
+  several, the use names them: `r: F = Linear(x ↦ y)`. A name alone never decides: the domains do, or the use says.
+- The other inputs of `L` are inputs of the operation, bound as those of an occurrence: `r: F.W = W` reads the
+  composite's `W`; one that is not bound is the composite's input `r.F.W`. They are one record for every application
+  of `F` in the component: `F` is one operation, and a training changes `r.F.W` once.
+- `uses Residual(Linear) as r` is short for `uses Residual as r` and `r: F = Linear`; with several formals the
+  definitions are given in the order the formals are declared.
+- A formal that a use does not bind, an `A` whose domains do not match (`D`, `C`, their units), a value of another
+  shape (three numbers where `C` has two), a definition `L` with an objective (11.10, 4a), and a binding that would
+  make a definition apply itself through its formals are refused (`M040`).
+
+**3. The text and what it becomes.**
+
+```
+definition Linear "W x" : DeepLearningModel
+  let X be a set
+  let x ∈ ℝ^X, W ∈ ℝ^{X×X}
+  y ≔ W x
+
+definition Block "a residual layer" : DeepLearningModel, Inference
+  let X be a set
+  let a ∈ ℝ^X, M ∈ ℝ^{X×X}
+  uses Residual(Linear) as r
+  r: x = a, F.W = M
+  out ≔ r.y
+model b ≔ Block solved by Candle
+```
+
+After the expansion `Block` reads as if written by hand: `r.F.y ≔ M a`, `r.y ≔ a + r.F.y`, `out ≔ r.y`. The `x` of
+`Linear` and the `x` of `Residual` never meet: each is renamed by its occurrence (`r.F`, `r`) before it is read, so a
+formal cannot capture a name of the composite. With `F` applied twice in the component, the copies are `r.F_1` and
+`r.F_2`, both reading `r.F.W`.
+
+**4. The records.**
+
+- In `Residual` alone: the formal is a `Transformation` `Residual_F` of type `TtOperatorFormal` (a new value of the
+  `TransformationType` enumeration, no new field), `name` `F`, with a `TotFormalVariable` operand that is a `Tensor`
+  of domain `D` and a `resultTensorId` that is a `Tensor` of domain `C`. `F(e)` is a `TtFunctionValue`, as the value of
+  a declared function (8.11): `TotSingle` the formal, `TotVariable` its variable, `TotArgument` `e`. The signature is
+  typed records, never a text to evaluate.
+- In the composite: the copies of `Residual` and `Linear` as in 11.10, 5, with no formal left. The bill has one
+  `MathModelDefComposition` for `r` (to `Residual`) and one for `r.F` (to `Linear`, `occurrenceName` `r.F`): which
+  operation filled which formal of which occurrence is in the bill, and the where-used of `Linear` (11.9) finds
+  `Block`.
+- No new entity and no new field. A new one would need a text whose two different meanings give the same records.
+
+**5. The checks of the first slice** (HigherOrderPlan.md D1), the numbers by hand:
+
+- `x = (1, 2)`, `W = diag(2, 3)`: `F(x) = (2, 6)` and `y = (3, 8)`; with `W` the identity, `y = (2, 4)`.
+- the same with `F = tanh`, and with `F = g`, `g(z) ≔ W z`, a function of the composite: the same values for `g`.
+- refused: a `Linear` whose value has three components where `X` has two; a formal not bound; a component whose formal
+  is bound to the composite itself; `Linear` with two inputs of domain `ℝ^X` without `(x ↦ y)`.
+- a symbol `x` inside `Linear` and one in `Block`: the values above, unchanged.
+- a weight shared by two applications: the loss `½ (2w + 3w)²` at `w = 1` has the gradient 25, the sum of the 10 and 15
+  of two separate copies; one SGD step of rate 0.01 gives `w = 0.75`.
+- the composite loaded, the text taken away, run again from the database: the same values; `Residual` and `Linear`
+  stored alone and used from the database (11.11): the same records as from the text.
+
+**Left for later slices.** Ordered families of operations (`uses Expert as f_e, e ∈ E`, applied as `f_{I_j}(x)`),
+recurrences with a state (`S_t ≔ Step(S_{t−1}, u_t)`), the choice of a layer by cases, the routing of each token to
+`k` experts, and the categorical form (`residual ≔ add ∘ (id_X × f) ∘ duplicate`): HigherOrderPlan.md D2–D4 and
+G3. Each comes with its own rule here before its code.

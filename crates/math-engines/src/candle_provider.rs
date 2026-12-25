@@ -361,15 +361,101 @@ pub const OPERATIONS: &[&str] = &[
     "TtPdist",
 ];
 
+/// The operations that read values of the device on the host while they compute (Providers.md, *Host steps*):
+/// a value computed on the host, positions or a number read to build a copy, a check of their values. On a GPU each
+/// is a copy to the host. The test over every operation records the reads and requires this list, no more, no less.
+pub const HOST_STEPS: &[&str] = &[
+    "TtAdaptiveMaxPool1d",
+    "TtAdaptiveMaxPool2d",
+    "TtAdaptiveMaxPool3d",
+    "TtEmbedding",
+    "TtEmbeddingBag",
+    "TtGridSample",
+    "TtGumbelSoftmax",
+    "TtLossCrossEntropy",
+    "TtLossNll",
+    "TtMaxPool1d",
+    "TtMaxPool3d",
+    "TtNorm",
+    "TtRandom",
+    "TtTensorAcos",
+    "TtTensorAcosh",
+    "TtTensorArgSort",
+    "TtTensorAsin",
+    "TtTensorAsinh",
+    "TtTensorAtan",
+    "TtTensorAtan2",
+    "TtTensorAtanh",
+    "TtTensorBitwiseAnd",
+    "TtTensorBitwiseNot",
+    "TtTensorBitwiseOr",
+    "TtTensorBitwiseXor",
+    "TtTensorElement",
+    "TtTensorExpm1",
+    "TtTensorFmod",
+    "TtTensorFull",
+    "TtTensorGather",
+    "TtTensorIndexAdd",
+    "TtTensorIndexCopy",
+    "TtTensorIndexFill",
+    "TtTensorIndexPut",
+    "TtTensorIndexSelect",
+    "TtTensorLog1p",
+    "TtTensorNonzero",
+    "TtTensorOneHot",
+    "TtTensorProd",
+    "TtTensorRemainder",
+    "TtTensorScatter",
+    "TtTensorScatterAdd",
+    "TtTensorScatterReduce",
+    "TtTensorToDtype",
+    "TtTensorTopK",
+];
+
+/// What a plan on an accelerator does with the operations of [`HOST_STEPS`] (`candle-host-steps` in MoquiConf.xml):
+/// `Allow` runs them, naming them in the messages of the run; `Refuse` refuses the model before computing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum HostSteps {
+    #[default]
+    Allow,
+    Refuse,
+}
+
+impl HostSteps {
+    /// The setting's value, `allow` or `refuse`.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "allow" => Some(Self::Allow),
+            "refuse" => Some(Self::Refuse),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct CandleProvider {
     pub backend: CandleBackend,
     pub dtype: Option<DType>,
+    pub host_steps: HostSteps,
+}
+
+/// The transformations of the model that read values on the host (type in [`HOST_STEPS`]), by id.
+pub fn host_transformations(ir: &MathIr, view: &ModelView<'_>) -> Vec<(String, String)> {
+    ir.entities
+        .get("moqui.math.Transformation")
+        .into_iter()
+        .flatten()
+        .filter(|(id, _)| view.owns_record("moqui.math.Transformation", id))
+        .filter_map(|(id, a)| {
+            let kind = a.get("transformationTypeEnumId")?;
+            HOST_STEPS.contains(&kind.as_str()).then(|| (id.clone(), kind.clone()))
+        })
+        .collect()
 }
 
 impl CandleProvider {
     pub fn with_backend(backend: CandleBackend, dtype: Option<DType>) -> Self {
-        Self { backend, dtype }
+        Self { backend, dtype, host_steps: HostSteps::Allow }
     }
 
     /// The provider of a resource descriptor. A CUDA GPU is found by its `uuid` among the GPUs this process sees,
@@ -428,7 +514,7 @@ impl CandleProvider {
         if let Some(d) = dt {
             Self::validate_dtype_for_device(d, b)?;
         }
-        Ok(Self { backend: b, dtype: dt })
+        Ok(Self { backend: b, dtype: dt, host_steps: HostSteps::Allow })
     }
 
     pub fn validate_dtype_for_device(dtype: DType, backend: CandleBackend) -> Result<(), MathError> {
@@ -534,6 +620,20 @@ impl MathProvider for CandleProvider {
         };
         let dtype = self.dtype.unwrap_or(default_dtype);
         Self::validate_dtype_for_device(dtype, backend)?;
+        if backend != CandleBackend::Cpu && self.host_steps == HostSteps::Refuse {
+            let found = host_transformations(ir, &view);
+            if !found.is_empty() {
+                let list = found.iter().map(|(id, kind)| format!("{id} ({kind})")).collect::<Vec<_>>().join(", ");
+                return Err(MathError::coded_free(
+                    "E013",
+                    text!(
+                        "on ${backend} the model reads values on the host in ${list}, and candle-host-steps is refuse (Providers.md, Host steps)",
+                        backend = backend.label(),
+                        list
+                    ),
+                ));
+            }
+        }
         let device = backend.to_device()?;
         let is_training = view.is_training();
         Ok(Box::new(CandlePlan {
@@ -564,14 +664,24 @@ const CANDLE_STACK: usize = 256 << 20;
 
 impl Plan for CandlePlan {
     fn execute(&mut self, inputs: &Inputs, budget: &RunBudget) -> Result<Outputs, MathError> {
-        std::thread::scope(|scope| {
+        let backend = self.backend;
+        let (result, reads) = std::thread::scope(|scope| {
             let run = std::thread::Builder::new()
                 .name("candle".into())
                 .stack_size(CANDLE_STACK)
-                .spawn_scoped(scope, || self.run(inputs, budget))
+                .spawn_scoped(scope, || {
+                    crate::candle_host::start_recording();
+                    let result = self.run(inputs, budget);
+                    (result, crate::candle_host::take_recorded())
+                })
                 .map_err(|e| MathError::coded("E013", text!("the Candle engine has no thread: ${error}", error = e.to_string()), ""))?;
-            run.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-        })
+            Ok::<_, MathError>(run.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
+        })?;
+        let note = (backend != CandleBackend::Cpu).then(|| host_steps_note(&reads)).flatten();
+        crate::candle_host::extend_recorded(reads);
+        let mut out = result?;
+        out.messages.extend(note);
+        Ok(out)
     }
 }
 
@@ -609,6 +719,25 @@ impl CandlePlan {
     }
 }
 
+/// The message of a run on an accelerator that read values on the host (Providers.md, *Host steps*): each
+/// transformation with how many reads and elements, in the order of its first read.
+fn host_steps_note(reads: &[crate::candle_host::HostRead]) -> Option<String> {
+    let mut order: Vec<(&str, &str, usize, usize)> = Vec::new();
+    for r in reads {
+        match order.iter_mut().find(|o| o.0 == r.transformation) {
+            Some(o) => {
+                o.2 += 1;
+                o.3 += r.elements;
+            }
+            None => order.push((&r.transformation, &r.kind, 1, r.elements)),
+        }
+    }
+    (!order.is_empty()).then(|| {
+        let parts: Vec<String> = order.iter().map(|(t, k, n, e)| format!("{t} {k} ×{n} ({e} elements)")).collect();
+        format!("host steps: {}", parts.join(", "))
+    })
+}
+
 pub(crate) fn ce(e: candle_core::Error, record: &str) -> MathError {
     MathError::at(Text::from(format!("Candle: {e}")), record)
 }
@@ -639,6 +768,7 @@ const SELU_SCALE: f64 = 1.0507009873554804934193349852946;
 const SELU_ALPHA: f64 = 1.6732632423543772848170429916717;
 
 pub(crate) fn from_candle(t: &Tensor, record: &str) -> Result<TensorData, MathError> {
+    crate::candle_host::noted(t);
     let cpu = if !matches!(t.device(), Device::Cpu) {
         t.to_device(&Device::Cpu).map_err(|e| ce(e, record))?
     } else {
@@ -906,7 +1036,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
 
     /// An operation on bits takes whole numbers, as the reference executor (`E014` otherwise).
     fn whole_numbers(&self, x: &Tensor, id: &str) -> Result<(), MathError> {
-        let values: Vec<f64> = x.to_dtype(DType::F64).and_then(|v| v.flatten_all()).and_then(|v| v.to_vec1()).map_err(|e| ce(e, id))?;
+        let values = crate::candle_host::read(x).map_err(|e| ce(e, id))?;
         match values.into_iter().find(|v| v.fract() != 0.0 || v.abs() > 9.007_199_254_740_992e15) {
             Some(value) => Err(MathError::coded(
                 "E014",
@@ -920,7 +1050,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
     /// The 0-based positions held 1-based in a tensor of indices, on the host.
     fn host_positions(&self, index: &Tensor, axis_len: usize, id: &str) -> Result<Vec<usize>, MathError> {
         let at = self.index_positions(index, axis_len, id)?;
-        let v: Vec<u32> = at.flatten_all().and_then(|t| t.to_vec1()).map_err(|e| ce(e, id))?;
+        let v = crate::candle_host::read_u32(&at).map_err(|e| ce(e, id))?;
         Ok(v.into_iter().map(|p| p as usize).collect())
     }
 
@@ -1155,7 +1285,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
     fn pooled(&self, x: &Tensor, members: &[Vec<usize>], factor: &[f64], max: bool, id: &str) -> Result<Tensor, MathError> {
         use crate::candle_host::{copied, picked, row_sums};
         if max {
-            let values: Vec<f64> = x.to_dtype(DType::F64).and_then(|t| t.flatten_all()).and_then(|t| t.to_vec1()).map_err(|e| ce(e, id))?;
+            let values = crate::candle_host::read(x).map_err(|e| ce(e, id))?;
             if members.iter().any(Vec::is_empty) {
                 return Err(MathError::coded("E014", text!("Transformation ${id}: max or min of no value", id), id));
             }
@@ -1634,6 +1764,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
             .ok_or_else(|| MathError::at(text!("missing transformation ${id}", id), id))?
             .clone();
         let ty = op.get("transformationTypeEnumId").map(String::as_str).unwrap_or("").to_string();
+        let _at = crate::candle_host::at(id, &ty);
         let ops = self.view.operands(id).to_vec();
 
         let left = Self::role_pred(&ops, |r| r.contains("Left"));
@@ -1840,7 +1971,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                     Some("NoMatInf") if x.rank() == 2 => abs_x.sum(1).and_then(|v| v.max_all()),
                     None | Some("NoVecDefault" | "NoVec2" | "NoMatFrobenius") => {
                         let scale = abs_x.max_all().map_err(|e| ce(e, id))?.detach();
-                        let m = scale.to_dtype(DType::F64).and_then(|v| v.to_scalar::<f64>()).map_err(|e| ce(e, id))?;
+                        let m = crate::candle_host::read(&scale).map_err(|e| ce(e, id))?[0];
                         if m == 0.0 {
                             x.sum_all().and_then(|s| s.affine(0.0, 0.0))
                         } else if !m.is_finite() {
@@ -2202,7 +2333,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                     if c.track_op() {
                         c.reshape(())?.broadcast_as(to.as_slice())?.contiguous()
                     } else {
-                        let v = c.flatten_all()?.to_dtype(DType::F64)?.to_vec1::<f64>()?[0];
+                        let v = crate::candle_host::read(&c)?[0];
                         match v {
                             0.0 => Tensor::zeros(to.as_slice(), self.dtype, self.device),
                             1.0 => Tensor::ones(to.as_slice(), self.dtype, self.device),
@@ -2726,8 +2857,8 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                     "SrkAmax" | "SrkAmin" => {
                         // the member picked at the point, as the reference executor: one that is not a number, else
                         // the largest (smallest), the first on a tie
-                        let mut host: Vec<f64> = x.to_dtype(DType::F64).and_then(|t| t.flatten_all()).and_then(|t| t.to_vec1()).map_err(|e| ce(e, id))?;
-                        host.extend(src.to_dtype(DType::F64).and_then(|t| t.flatten_all()).and_then(|t| t.to_vec1::<f64>()).map_err(|e| ce(e, id))?);
+                        let mut host = crate::candle_host::read(&x).map_err(|e| ce(e, id))?;
+                        host.extend(crate::candle_host::read(&src).map_err(|e| ce(e, id))?);
                         let largest = kind == "SrkAmax";
                         let mut map: Vec<Option<usize>> = (0..n).map(Some).collect();
                         for (t, items) in &groups {
@@ -3018,7 +3149,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                 let (n, c, h, w) = (xd[0], xd[1], xd[2], xd[3]);
                 let (ho, wo) = (gd[1], gd[2]);
                 // the grid is data (Language.md 8.4): the taps and their weights at the point, the values with their derivative
-                let grid: Vec<f64> = g.to_dtype(DType::F64).and_then(|t| t.flatten_all()).and_then(|t| t.to_vec1()).map_err(|e| ce(e, id))?;
+                let grid = crate::candle_host::read(&g).map_err(|e| ce(e, id))?;
                 let mut members = Vec::with_capacity(n * c * ho * wo);
                 let mut weights = Vec::with_capacity(n * c * ho * wo);
                 for b in 0..n {
@@ -3057,7 +3188,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                     return Err(MathError::coded("E014", text!("Transformation ${id}: `per_sample_weights` of embedding_bag goes with `mode = \"sum\"`", id), id));
                 }
                 let (bags, per, rows, cols) = (ids.dims()[0], ids.dims()[1], w.dims()[0], w.dims()[1]);
-                let idv: Vec<f64> = ids.to_dtype(DType::F64).and_then(|t| t.flatten_all()).and_then(|t| t.to_vec1()).map_err(|e| ce(e, id))?;
+                let idv = crate::candle_host::read(&ids).map_err(|e| ce(e, id))?;
                 if let Some(bad) = idv.iter().find(|r| r.fract() != 0.0 || **r < 0.0 || **r >= rows as f64) {
                     return Err(MathError::coded("E019", text!("Transformation ${id} (${operation}): id ${bad} is not a row of the weight (0 to ${last})", id, operation = ty.clone(), bad = *bad, last = rows as i64 - 1), id));
                 }

@@ -1,10 +1,10 @@
-# From a Hub model card to a reproducible mathematical model
+# Moqui Math · From formulas to reusable neural architectures
 
 **Moqui Math project guide · Design and verification scope**
 
 A scientist wants to test a different attention block, train it on selected examples, and compare the result with a published checkpoint. The scientist should be able to do that by changing a mathematical definition and selecting prepared inputs. The developer prepares the data, integrates the engines and makes the experiment repeatable. A reviewer can inspect the resulting model in Moqui after the original author has left.
 
-The long-term goal is to replace Python as the working language for these experiments and progressively express the reusable architecture and pipeline logic of Transformers and Diffusers in `.math`. The first deliverable is reproducible coverage of four named model variants. Full upstream API compatibility, all architectures and all training environments remain outside this first milestone.
+The long-term goal is to replace Python as the working language for these experiments and progressively express the reusable architecture and pipeline logic of Transformers and Diffusers in `.math`. The initial checkpoint track covers four variants. Two additional reduced architectures, DeepSeek V4 and Qwen4 MoE, test higher-order composition and state. For the new material start at section 9. Full upstream API compatibility, all architectures and all training environments remain outside this first milestone.
 
 ## 1. What works today and what this guide proposes
 
@@ -52,7 +52,7 @@ The last arrow represents a subsequent design decision. It never schedules an au
 
 ## 3. Discover four starting points
 
-Load [MathHuggingFaceExampleData.xml](../test/fixtures/huggingface/MathHuggingFaceExampleData.xml) only in an example profile after the normal model and category seeds. The sample uses existing entities and adds two purpose values under `MathModelDefContentPurpose`. Stable example IDs make repeat imports testable. Keep these records separate from production definitions and the baseline pattern counts.
+Load [MathHuggingFaceExampleData.xml](#example-seed) only in an example profile after the normal model and category seeds. The sample uses existing entities and adds two purpose values under `MathModelDefContentPurpose`. Stable example IDs make repeat imports testable. Keep these records separate from production definitions and the baseline pattern counts.
 
 | Draft reference | Upstream model | Candidate training input | First experiment |
 |---|---|---|---|
@@ -167,6 +167,189 @@ An independent upstream reference environment may generate small expected arrays
 - Can the experiment resume from the same optimizer state and reproduce the next update?
 
 Use the design composition to answer what was intended. Use the resolved execution evidence to answer what actually ran. A single mutable link cannot answer both questions.
+
+## 9. Write one calculation three ways
+
+**Proposed language extensions.** All source fragments in sections 9–13 are design examples. The formulas specify the intended behavior. The compiler team must define and test the grammar before promoting any fragment to a runnable example. The two sources in the appendix use the earlier local composition syntax.
+
+Start with a scientist who has trained an operator F and wants to wrap it in a residual connection. For an input in a vector space X, the result is x + F(x). If F maps X to a different space, the addition requires an explicit projection. Equal tensor shapes alone cannot authorize adding temperature and pressure.
+
+| Form | What the author chooses | What the compiler knows |
+|---|---|---|
+| Expanded formula | The actual operations inside F | Individual expressions and their dependencies |
+| Parametric macro | An implementation of F and its parameter bindings | A typed occurrence that can expand into a larger graph |
+| Categorical composition | A role with a source and target, then a realization | A diagram that can be checked, queried, specialized and possibly expanded |
+
+For a linear F with weight W, the three descriptions can be as short as the following fragments.
+
+```text
+y ≔ x + W x
+```
+
+```text
+definition Residual(F : X → X)
+    y ≔ x + F(x)
+
+uses Residual(Linear) as r
+r: x = x, F.W = W
+```
+
+```text
+category ResidualPattern
+    object X
+    f : X → X
+    duplicate : X → X × X
+    add : X × X → X
+    residual ≔ add ∘ (id_X × f) ∘ duplicate
+```
+
+Interpret f as the same linear map, duplicate as x ↦ (x,x) and add as vector addition. With x = (1,2) and W = diag(2,3) all three yield (3,8). A person writing the macro need never mention a category. A person examining the catalog can still ask which models fill the f role.
+
+This equivalence requires compatible operations, types, weights and state. A generic category need not support duplication, addition or multiplication by real numbers. Specify a category of appropriate spaces and maps or supply those arrows explicitly. If a realization hides a random or stateful operator, the plan must define how often it runs and whether occurrences share state.
+
+### What higher order means here
+
+A macro can take a registered operator as a formal argument. During expansion, the compiler resolves that argument and substitutes its formulas or a typed provider call. The formal role refers to a mathematical interface. The realization might be a primitive Transformation, a reusable MathModelDef or a specific MathModel with fixed weights. All three require an unambiguous binding.
+
+The distinction between two occurrences of the same template and two uses of the same trained instance matters. In a Siamese model, change the left weight and the right output should change only when the weights are intentionally tied. A third option shares weights and maintains different recurrent states for the two inputs.
+
+### What is decided when?
+
+| Decision | Earliest appropriate stage |
+|---|---|
+| Four layers and the identity of their attention implementations | Specialization of a fixed architecture |
+| Parameter shapes and shared identities | Binding and instantiation |
+| Which experts receive this token | Evaluation of the router |
+| Which state is passed to the next token | Execution of the recurrence |
+| Which backend kernel computes the update | Provider planning under the run policy |
+
+The macro can generate a plan containing a selection. The selected indices are computed later. The same applies to a categorical diagram. With a catalog of 512 experts and ten winners, the intended work per token is ten routed expert evaluations plus the shared path. Evaluating 512 experts and multiplying 502 results by zero is useful as a small reference on finite, well-defined inputs. It defeats the purpose of sparse execution.
+
+## 10. A common pattern for DeepSeek V4 and Qwen4 MoE
+
+Read the upstream [DeepSeek V4 routers and block](https://github.com/huggingface/transformers/blob/main/src/transformers/models/deepseek_v4/modeling_deepseek_v4.py#L873-L939) and [Qwen4 MoE routers and block](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen4_moe/modeling_qwen4_moe.py#L700-L739). The architecture-specific choices are small enough to isolate.
+
+Let E be a finite index set. For a single token x, a router returns an ordered list I of k distinct expert indices and a matching list w of k coefficients. Let f be the expert family, g the shared expert and a a scalar gate. Write
+
+$$
+y=a(x)g(x)+\sum_{j=1}^{k}w_j f_{I_j}(x).
+$$
+
+The j-th coefficient belongs to the j-th selected index. A plain set of experts would lose that correspondence. Inputs may also carry a token ID for table-based selection.
+
+```text
+definition RoutedBlock(Expert, Shared, Router, Gate)
+    uses Expert as fₑ, e ∈ E
+    (I,w) ≔ Router(x, tokenId)
+    y ≔ Gate(x) Shared(x) + ∑ⱼ₌₁ᵏ wⱼ f_{Iⱼ}(x)
+```
+
+The same pattern can be expressed by arrows. Let U contain x and any required token identity. Let Routing contain indices and coefficients. Let Y admit weighted sums.
+
+```text
+category RoutedPattern
+    route : U → Routing
+    payload : U → X
+    dispatch : X × Routing → Y
+    sharedPath : U → Y
+    add : Y × Y → Y
+    selected ≔ dispatch ∘ ⟨payload, route⟩
+    result ≔ add ∘ ⟨sharedPath, selected⟩
+```
+
+The pairing evaluates both branches on the same input. Bind dispatch to the declared family, preserving each member’s identity. The categorical form must make the selected family inspectable. A single opaque full-model operator would hide the very decision the diagram is meant to explain.
+
+| Choice | DeepSeek V4 | Qwen4 MoE |
+|---|---|---|
+| Scores in the reviewed default | Square root of softplus logits | Softmax in float32 |
+| Selection | Top k after adding a correction, or token-to-expert lookup | Top k probabilities |
+| Weights | Original selected scores normalized with a small denominator offset and scaled | Selected probabilities, optionally renormalized |
+| Shared contribution | Full shared branch | Shared branch multiplied by a learned sigmoid gate |
+| Token identity | Required by the table router | Unneeded by the ordinary softmax router |
+
+For example, use scores (0.6, 0.3, 0.1), expert outputs (2, 4, 8), a shared output of 6 and k = 2. Qwen with normalization and a half-open gate gives 17/3. DeepSeek with correction (0, 0, 0.4) selects experts 1 and 3. With scale 2, the output is approximately 82/7. This example starts **after** the score function to isolate the policy difference. A full test must also compare the logits and score functions.
+
+### Training through a hard choice
+
+The selected values can carry gradients. The integer indices represent discrete choices. Away from selection boundaries, check derivatives while the selected indices remain fixed. At ties, compare the documented selection policy. A central difference that changes the chosen experts cannot certify a derivative across the switch. An unselected expert may still change due to optimizer state or weight decay. Inspect the data gradient separately.
+
+## 11. DeepSeek V4 as a higher-order pattern
+
+In [HyperConnection](https://github.com/huggingface/transformers/blob/main/src/transformers/models/deepseek_v4/modeling_deepseek_v4.py#L746-L790), keep n streams of d features in a matrix X for one token. Normalize the flattened input and project it into two vectors and one square matrix. After the learned scales and offsets, the pre vector p uses sigmoid plus epsilon, the post vector q uses twice sigmoid and the mixing matrix starts with row softmax plus epsilon.
+
+Let R divide each row by its sum plus epsilon and K do the same for columns. For m ≥ 1 iterations the reviewed convention is
+
+$$
+M_0=K(A),\qquad M_{t+1}=K(R(M_t)),\quad 0\leq t<m-1.
+$$
+
+With m = 20 this means one initial column pass and nineteen pairs. For a feature operator F, including any required sublayer normalization, compute
+
+$$
+z=X^T p,\qquad Y=q F(z)^T+M_{m-1}^T X.
+$$
+
+The matrix acts with a transpose. The factors p and q have different purposes. A generic Sinkhorn implementation can differ by one pass or by the placement of epsilon. Finite iterations do not promise exactly unit row and column sums.
+
+```text
+definition HyperConnection(F, MakeGates)
+    (p,q,A) ≔ MakeGates(X)
+    M₀ ≔ ColumnNormalize(A, ε)
+    Mₜ₊₁ ≔ ColumnNormalize(RowNormalize(Mₜ, ε), ε)
+        for t ∈ {0,…,m−2}
+    z ≔ Xᵀ p
+    Y ≔ q F(z)ᵀ + M_{m−1}ᵀ X
+```
+
+Here “for” is a finite index qualifier in a proposal. A recurrence label 0 denotes the initial state. It does not change the existing one-based tensor indexing convention. Bind F to attention at one site and a routed feed-forward block at the next. With caching, thread state explicitly alongside the numerical output.
+
+For compressed attention, keep local positions separate from completed compressed groups. An incomplete future group cannot become visible because the full sequence is present in memory. In the reviewed eager implementation, a learned sink participates in softmax normalization and its probability is then discarded. Dropping the sink before softmax changes every remaining coefficient.
+
+## 12. Qwen4 as a system with finite state
+
+The [recurrent delta rule](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen4_moe/modeling_qwen4_moe.py#L380-L444) is useful well beyond language models. For one head, use column vectors q and k of length dₖ, a column v of length dᵥ and a state S of shape dₖ × dᵥ. Assume q and k have already received the appropriate normalization and q scaling.
+
+$$
+\bar S_t=e^{g_t}S_{t-1},\qquad
+\delta_t=\beta_t(v_t-\bar S_t^T k_t),
+$$
+$$
+S_t=\bar S_t+k_t\delta_t^T,\qquad y_t=S_t^Tq_t.
+$$
+
+The read uses the updated state. With scalar initial state zero, k = 1 and β = 1/2, first use q = 1, v = 4 and g = 0. The state and output both become 2. Next use q = 2, v = 5 and g = log(1/2). The state decays to 1, updates to 3 and produces 6.
+
+```text
+definition DiscreteSystem(Step, Read)
+    let T = {1,…,N}
+    S₀ ≔ initial
+    Sₜ ≔ Step(Sₜ₋₁, uₜ), t ∈ T
+    yₜ ≔ Read(Sₜ, uₜ), t ∈ T
+```
+
+A categorical version uses a transition S × U → S × Y. Compose through the state output while collecting the Y outputs in token order. A streaming provider can process the same sequence in chunks. It must preserve the state passed across the boundary, including convolution history in the full block. Keeping the last state per model globally would mix unrelated users’ sequences.
+
+### Hybrid decoder
+
+The [configuration](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen4_moe/configuration_qwen4_moe.py#L191-L209) builds a default schedule with three linear layers followed by one indexed layer. An explicit configuration takes priority. The architecture choice is static for that definition. Routing inside each layer remains dynamic.
+
+```text
+definition HybridStack
+    let L = {1,…,4}
+    Aℓ ≔ cases
+        IndexedAttention  if ℓ mod 4 = 0
+        GatedDeltaNet     otherwise
+    uses DecoderBlock(Aℓ, GatedResidual, RoutedBlock) as Bℓ, ℓ ∈ L
+    Xℓ ≔ Bℓ(Xℓ₋₁), ℓ ∈ L
+```
+
+This reduced skeleton leaves out caches and optional per-layer embeddings. In the [actual decoder](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen4_moe/modeling_qwen4_moe.py#L1511-L1592), Qwen uses a gated input mixture and learned residual injection. Copying DeepSeek’s Sinkhorn mixer here would implement a different model. Test optional n-gram features on eligible layers separately. The text-only experiment makes no claim about the vision encoder or multimodal generation.
+
+## 13. When the port is convincing
+
+A scientist should be able to change a gate, substitute a router or replace the transition equation while keeping the scientific input contract. A developer should be able to replace a slow reference operation with an optimized kernel without changing those formulas. A reviewer should be able to determine which experts and weights the experiment selected.
+
+The additional [implementation plan](HigherOrderPlan.md) specifies tests for all three authoring forms. Start with small, inspectable numbers, then compare against fixed upstream fixtures. Keep separate evidence for results, derivatives, persistence, sparse execution and checkpoint compatibility. A small successful instance is evidence for the language feature it exercises.
 
 ## Appendix · Two small mathematical sources
 
@@ -316,3 +499,42 @@ model tinygpt ≔ TinyGpt solved by Direct
 
 </details>
 
+
+## Example seed
+
+Save this optional example as `MathHuggingFaceExampleData.xml`. These four references remain separate from the two reduced architecture tests.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Optional example. Load after MathModelDefCategoryData.xml in an isolated profile.
+     Public discovery links only. No weights, executable definitions or claims of training provenance. -->
+<entity-facade-xml type="seed">
+    <moqui.basic.Enumeration enumId="MmCnpHubCard" enumTypeId="MathModelDefContentPurpose" description="External model card"/>
+    <moqui.basic.Enumeration enumId="MmCnpTrainSource" enumTypeId="MathModelDefContentPurpose" description="Candidate training dataset card"/>
+
+    <moqui.math.MathModelDef mathModelDefId="ExHfBert" modelName="BERT base uncased (reference)" modelTypeEnumId="MmtDlModel" versionNumber="1" releaseStatusId="MathModelDraft" description="Discovery only. No executable implementation or checkpoint attached."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfBertCard" mathModelDefId="ExHfBert" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpHubCard" contentLocation="https://huggingface.co/google-bert/bert-base-uncased" description="Upstream model card for BERT base uncased."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfBertTrain" mathModelDefId="ExHfBert" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpTrainSource" contentLocation="https://huggingface.co/datasets/Salesforce/wikitext" description="Candidate only. WikiText, wikitext-2-raw-v1, train. Masked language modeling. Review rights and pin files before use."/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfBertCat1" mathModelDefCategoryId="MdcTransformer" mathModelDefId="ExHfBert" fromDate="2000-01-01 00:00:00.000"/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfBertCat2" mathModelDefCategoryId="MdcNaturalLanguage" mathModelDefId="ExHfBert" fromDate="2000-01-01 00:00:00.000"/>
+
+    <moqui.math.MathModelDef mathModelDefId="ExHfGpt2" modelName="GPT-2 (reference)" modelTypeEnumId="MmtDlModel" versionNumber="1" releaseStatusId="MathModelDraft" description="Discovery only. No executable implementation or checkpoint attached."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfGpt2Card" mathModelDefId="ExHfGpt2" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpHubCard" contentLocation="https://huggingface.co/openai-community/gpt2" description="Upstream model card for GPT-2."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfGpt2Train" mathModelDefId="ExHfGpt2" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpTrainSource" contentLocation="https://huggingface.co/datasets/roneneldan/TinyStories" description="Candidate only. TinyStories, train. Next-token prediction. Review rights and pin files before use."/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfGpt2Cat1" mathModelDefCategoryId="MdcTransformer" mathModelDefId="ExHfGpt2" fromDate="2000-01-01 00:00:00.000"/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfGpt2Cat2" mathModelDefCategoryId="MdcNaturalLanguage" mathModelDefId="ExHfGpt2" fromDate="2000-01-01 00:00:00.000"/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfGpt2Cat3" mathModelDefCategoryId="MdcGenerateText" mathModelDefId="ExHfGpt2" fromDate="2000-01-01 00:00:00.000"/>
+
+    <moqui.math.MathModelDef mathModelDefId="ExHfSd15" modelName="Stable Diffusion 1.5 (reference)" modelTypeEnumId="MmtDlModel" versionNumber="1" releaseStatusId="MathModelDraft" description="Discovery only. No executable implementation or checkpoint attached."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfSd15Card" mathModelDefId="ExHfSd15" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpHubCard" contentLocation="https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5" description="Upstream model card for Stable Diffusion 1.5."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfSd15Train" mathModelDefId="ExHfSd15" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpTrainSource" contentLocation="https://huggingface.co/datasets/jxie/flickr8k" description="Candidate only. Flickr8k, train. Image and caption pairs for a denoising experiment. Review rights and pin files before use."/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfSd15Cat1" mathModelDefCategoryId="MdcNeural" mathModelDefId="ExHfSd15" fromDate="2000-01-01 00:00:00.000"/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfSd15Cat2" mathModelDefCategoryId="MdcVision" mathModelDefId="ExHfSd15" fromDate="2000-01-01 00:00:00.000"/>
+
+    <moqui.math.MathModelDef mathModelDefId="ExHfSdxl" modelName="SDXL base 1.0 (reference)" modelTypeEnumId="MmtDlModel" versionNumber="1" releaseStatusId="MathModelDraft" description="Discovery only. No executable implementation or checkpoint attached."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfSdxlCard" mathModelDefId="ExHfSdxl" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpHubCard" contentLocation="https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0" description="Upstream model card for SDXL base 1.0."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfSdxlTrain" mathModelDefId="ExHfSdxl" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpTrainSource" contentLocation="https://huggingface.co/datasets/jxie/flickr8k" description="Candidate only. Flickr8k, train. Paired images and captions with dual conditioning. Review rights and pin files before use."/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfSdxlCat1" mathModelDefCategoryId="MdcNeural" mathModelDefId="ExHfSdxl" fromDate="2000-01-01 00:00:00.000"/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfSdxlCat2" mathModelDefCategoryId="MdcVision" mathModelDefId="ExHfSdxl" fromDate="2000-01-01 00:00:00.000"/>
+</entity-facade-xml>
+```

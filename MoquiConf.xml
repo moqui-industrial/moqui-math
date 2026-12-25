@@ -16,7 +16,9 @@
          composition-max-statements: the limits of the expansion of components (Language.md 11.10).
          component-refused-statuses, component-warned-statuses, approval-statuses, component-release-statuses and
          released-statuses: StatusItem ids, comma-separated, of the life of a definition and of its components
-         (Language.md 11.3, 11.12). default-method: fallback for models and transformations.
+         (Language.md 11.3, 11.12). candle-host-steps: allow or refuse, what a Candle run on an accelerator does with
+         an operation that reads values on the host: allow runs it and names it in the messages of the run, refuse
+         refuses the model before computing (docs/Providers.md, Host steps). default-method: fallback for models and transformations.
          definition-sources: dbresource directory for editable copies, with trailing slash.
          derivative-coefficients: the most Taylor coefficients of a value in a derivation (docs/Providers.md, Orders).
          default-interpolation, smoothing-window, smoothing-degree, derivation-order and derivation-extra-samples: how
@@ -35,6 +37,7 @@
             component-refused-statuses="MathModelCancelled,MathModelRetired" component-warned-statuses="MathModelDeprecated"
             approval-statuses="MathModelApproved,MathModelProduction" component-release-statuses="MathModelApproved,MathModelProduction"
             released-statuses="MathModelApproved,MathModelProduction,MathModelDeprecated,MathModelRetired"
+            candle-host-steps="allow"
             catalog-page-size="50" catalog-max-page-size="200" catalog-max-nodes="5000"
             catalog-max-paths="500" catalog-max-depth="16"
             worker-resident-plans="4" worker-hello-seconds="10"

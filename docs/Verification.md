@@ -926,3 +926,18 @@ spec loads it with the normal loader and takes it away after, so the seed keeps 
 | A curator finds the four references by purpose (`MmCnpHubCard`, `MmCnpTrainSource`) and by category; a reference has nothing to run (`E016`) and is not approved (`E035`, Language.md 11.12: documentation does not promote a definition) | `MathHuggingFaceExamples.spec.js` "a curator finds the four references…" | PASS |
 | A documentation link is never read as a binary: the engines read only `MmCntOnnx` contents named by an opaque function | `src/contents.rs` (the selection of contents) | PASS by construction: the selection filters on `MmCntOnnx` |
 | The load sends no request: the loader reads the file only, and the URLs stay text | the loader reads `location` only | PASS by construction |
+
+## Host steps: named on an accelerator, refused by a setting (G0.3, 25 December 2026)
+
+What the plans ask (HuggingFacePlan.md G0.3, HigherOrderPlan.md H13 "unreported CPU fallback"): a strict mode that
+refuses a model whose operation would go to the CPU in a run on an accelerator, checked before computing, and every
+such step named when it is allowed. The rule is in Providers.md, *Host steps*.
+
+| Requirement | Check | Result |
+|---|---|---|
+| Every read of values in the middle of a Candle plan goes through one recorded function: no other `to_vec*` or `to_scalar` in `candle_provider.rs` than the one in `from_candle`, which records itself, nor in `candle_host.rs` outside `read` and `read_u32` | `tests/candle.rs` `every_read_on_the_host_is_recorded_g0_3` | PASS |
+| The operations that read on the host are the table `HOST_STEPS` (45), no more and no less: the test over every operation records the reads of all its runs | `candle_executes_every_declared_operation_against_oracle` | PASS; with the record of `on_host1` taken away, the test names the 9 operations never seen (asin, acos, atan, asinh, acosh, atanh, expm1, log1p, prod) |
+| With `candle-host-steps="refuse"`, a model on `cuda`, `metal` or `vulkan` with a host step is refused with `E013` before a device is opened, naming the transformation and its operation; a model without one is not refused by the check; with `allow` the check refuses nothing | `host_steps_are_named_and_refused_on_an_accelerator_g0_3` | PASS; with the check taken away, the test fails at the opening of the device instead |
+| On the CPU the same model runs and has no `host steps` message; the recorded read names the transformation, its operation and its 3 elements; a model without host steps records none | `host_steps_are_named_and_refused_on_an_accelerator_g0_3` | PASS |
+| A run on an accelerator names its host steps in its messages, one entry per transformation with its reads and elements | `host_steps_note` in `CandlePlan::execute` | NOT RUN: no accelerator on this machine; the message is built from the same record the CPU test reads |
+| `candle-host-steps` is `allow` (default, in `MoquiConf.xml`) or `refuse`; another value names the setting; the setting reaches the default Candle engine and the one a prepared resource gives | `src/conf.rs` `host_steps_are_allowed_or_refused_and_nothing_else`; `src/engines.rs` `registry_for`, `src/services.rs` | PASS; the two engines by reading the code |

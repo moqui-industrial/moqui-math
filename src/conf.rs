@@ -36,6 +36,9 @@ pub struct MathConf {
     pub approval_statuses: Vec<String>,
     pub component_release_statuses: Vec<String>,
     pub released_statuses: Vec<String>,
+    /// `candle-host-steps="refuse"`: a model on an accelerator with an operation that reads values on the host is
+    /// refused before computing (docs/Providers.md, Host steps).
+    pub candle_refuse_host_steps: bool,
     pub worker_resident_plans: usize,
     pub worker_hello_seconds: u64,
     pub worker_close_seconds: u64,
@@ -70,6 +73,15 @@ fn number<T: std::str::FromStr>(value: &str, name: &str) -> Result<T, Text> {
             value
         )
     })
+}
+
+/// `candle-host-steps`: `allow` (or empty) or `refuse` (docs/Providers.md, Host steps).
+fn refuse_host_steps(value: &str) -> Result<bool, Text> {
+    match value.trim() {
+        "" | "allow" => Ok(false),
+        "refuse" => Ok(true),
+        other => Err(text!("moqui-math@candle-host-steps is allow or refuse, not ${value}", value = other.to_string())),
+    }
 }
 
 /// A list of `StatusItem` ids, comma-separated; empty is no status.
@@ -124,6 +136,7 @@ impl MathConf {
         conf.approval_statuses = statuses(&setting("approval-statuses"));
         conf.component_release_statuses = statuses(&setting("component-release-statuses"));
         conf.released_statuses = statuses(&setting("released-statuses"));
+        conf.candle_refuse_host_steps = refuse_host_steps(&setting("candle-host-steps"))?;
         conf.worker_resident_plans = positive(&setting("worker-resident-plans"), "worker-resident-plans")?;
         conf.worker_hello_seconds = positive(&setting("worker-hello-seconds"), "worker-hello-seconds")?;
         conf.worker_close_seconds = positive(&setting("worker-close-seconds"), "worker-close-seconds")?;
@@ -226,6 +239,7 @@ impl MathConf {
             approval_statuses: Vec::new(),
             component_release_statuses: Vec::new(),
             released_statuses: Vec::new(),
+            candle_refuse_host_steps: false,
             worker_resident_plans: 0,
             worker_hello_seconds: 0,
             worker_close_seconds: 0,
@@ -300,6 +314,17 @@ mod tests {
             odd.unknown_engines(&server),
             vec![("MmsmJax".to_string(), "MmsmJaxEngine".to_string())]
         );
+    }
+
+    #[test]
+    fn host_steps_are_allowed_or_refused_and_nothing_else() {
+        assert_eq!(refuse_host_steps("allow").unwrap(), false);
+        assert_eq!(refuse_host_steps("").unwrap(), false);
+        assert_eq!(refuse_host_steps(" refuse ").unwrap(), true);
+        let err = refuse_host_steps("warn").unwrap_err().to_string();
+        assert!(err.contains("moqui-math@candle-host-steps") && err.contains("warn"), "{err}");
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/MoquiConf.xml")).unwrap();
+        assert!(text.contains("candle-host-steps=\"allow\""));
     }
 
     #[test]

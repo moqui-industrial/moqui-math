@@ -960,7 +960,7 @@ pub(crate) fn run(
     math_engines::check::structure(&view).map_err(failed)?;
     // a model without `solved by` is evaluated directly (Language.md 8.6)
     let method = view.method.clone().unwrap_or_else(|| conf.default_method.clone());
-    let registry = crate::engines::registry();
+    let registry = crate::engines::registry_for(&conf);
     let (engine, in_worker) = choose_engine(&conf, &method, &registry).map_err(fail)?;
     let mut registry = registry;
     if let Some(resource) = parameters.get("resourceDescriptor").filter(|v| !matches!(v, Value::Null)) {
@@ -986,7 +986,10 @@ pub(crate) fn run(
             }.ok_or_else(|| fail("Invalid resource ordinal"))?;
             // a CUDA GPU is found by the uuid of its PhysicalDevice, the one the device driver configured
             let uuid = desc.get("uuid").and_then(Value::as_str);
-            let provider = math_engines::candle_provider::CandleProvider::from_descriptor(field("backend")?, ordinal, uuid, field("dtype")?).map_err(failed)?;
+            let mut provider = math_engines::candle_provider::CandleProvider::from_descriptor(field("backend")?, ordinal, uuid, field("dtype")?).map_err(failed)?;
+            if conf.candle_refuse_host_steps {
+                provider.host_steps = math_engines::candle_provider::HostSteps::Refuse;
+            }
             registry.register(std::sync::Arc::new(provider));
         }
         #[cfg(not(feature = "candle"))]

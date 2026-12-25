@@ -5,7 +5,95 @@
 //! differentiable ones carry their derivative (`bwd`), built from Candle operations, so a training goes through
 //! them; the others are integer or boolean results, whose derivative is 0 as in the reference executor.
 
+use std::cell::RefCell;
+
 use candle_core::{CpuStorage, CustomOp1, CustomOp2, DType, Device, Layout, Result, Shape, Tensor};
+
+/// One read of values from the device to the host while a plan computes (Providers.md, *Host steps*): the
+/// transformation and its type, and how many elements went to the host. On a GPU each is a copy to the host and
+/// often one back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostRead {
+    pub transformation: String,
+    pub kind: String,
+    pub elements: usize,
+}
+
+thread_local! {
+    /// The transformation being computed, set by [`at`].
+    static AT: RefCell<Option<(String, String)>> = const { RefCell::new(None) };
+    /// The reads of this thread, when it records them.
+    static LOG: RefCell<Option<Vec<HostRead>>> = const { RefCell::new(None) };
+}
+
+/// The transformation computed until the guard is dropped, the one before it then back.
+pub struct At(Option<(String, String)>);
+
+impl Drop for At {
+    fn drop(&mut self) {
+        let before = self.0.take();
+        AT.with(|a| *a.borrow_mut() = before);
+    }
+}
+
+/// Names the transformation `id` of type `kind` as the one whose host reads follow.
+pub fn at(id: &str, kind: &str) -> At {
+    At(AT.with(|a| a.borrow_mut().replace((id.to_string(), kind.to_string()))))
+}
+
+/// Whether this thread records its host reads.
+pub fn recording() -> bool {
+    LOG.with(|l| l.borrow().is_some())
+}
+
+/// Starts recording the host reads of this thread, from none.
+pub fn start_recording() {
+    LOG.with(|l| *l.borrow_mut() = Some(Vec::new()));
+}
+
+/// The host reads recorded by this thread, which stops recording.
+pub fn take_recorded() -> Vec<HostRead> {
+    LOG.with(|l| l.borrow_mut().take()).unwrap_or_default()
+}
+
+/// Adds reads made on another thread (the one a plan runs on) to those of this one, when it records.
+pub fn extend_recorded(reads: Vec<HostRead>) {
+    LOG.with(|l| {
+        if let Some(v) = l.borrow_mut().as_mut() {
+            v.extend(reads);
+        }
+    });
+}
+
+/// Records a read of `elements` values by the transformation being computed. A read outside every transformation
+/// is not a host step: the results read at the end of a plan, a training's loss after each step.
+fn note(elements: usize) {
+    LOG.with(|l| {
+        if let Some(v) = l.borrow_mut().as_mut()
+            && let Some((transformation, kind)) = AT.with(|a| a.borrow().clone())
+        {
+            v.push(HostRead { transformation, kind, elements });
+        }
+    });
+}
+
+/// Records that the values of `x` are read on the host by a path that reads them itself (`from_candle`).
+pub fn noted(x: &Tensor) {
+    note(x.elem_count());
+}
+
+/// The values of `x` on the host, as `f64`, in row-major order. Every read of values in the middle of a plan goes
+/// through here or [`read_u32`], so that it is recorded.
+pub fn read(x: &Tensor) -> Result<Vec<f64>> {
+    note(x.elem_count());
+    x.to_dtype(DType::F64)?.flatten_all()?.to_vec1()
+}
+
+/// [`read`] of a tensor of positions.
+pub fn read_u32(x: &Tensor) -> Result<Vec<u32>> {
+    note(x.elem_count());
+    x.flatten_all()?.to_vec1()
+}
 
 /// The values of a storage, in the order of its layout, as `f64`.
 fn host_values(storage: &CpuStorage, layout: &Layout) -> Result<Vec<f64>> {
@@ -170,7 +258,7 @@ impl CustomOp1 for Product {
 
     fn bwd(&self, arg: &Tensor, _res: &Tensor, grad_res: &Tensor) -> Result<Option<Tensor>> {
         let dims = arg.dims().to_vec();
-        let x: Vec<f64> = arg.to_dtype(DType::F64)?.flatten_all()?.to_vec1()?;
+        let x = read(arg)?;
         let (outer, size, inner) = self.lanes(&dims);
         let mut others = vec![0.0; x.len()];
         for o in 0..outer {
@@ -188,6 +276,7 @@ impl CustomOp1 for Product {
 
 /// Runs a host step on the CPU, going back to the device of `x`.
 pub fn on_host1<C: 'static + CustomOp1 + Send + Sync>(x: &Tensor, op: C) -> Result<Tensor> {
+    note(x.elem_count());
     let device = x.device().clone();
     match device {
         Device::Cpu => x.contiguous()?.apply_op1(op),
@@ -197,6 +286,7 @@ pub fn on_host1<C: 'static + CustomOp1 + Send + Sync>(x: &Tensor, op: C) -> Resu
 
 /// [`on_host1`] of two operands of one shape.
 pub fn on_host2<C: 'static + CustomOp2 + Send + Sync>(a: &Tensor, b: &Tensor, op: C) -> Result<Tensor> {
+    note(a.elem_count() + b.elem_count());
     let device = a.device().clone();
     match device {
         Device::Cpu => a.contiguous()?.apply_op2(&b.contiguous()?, op),
@@ -209,14 +299,14 @@ pub fn on_host2<C: 'static + CustomOp2 + Send + Sync>(a: &Tensor, b: &Tensor, op
 
 /// The values of `x` mapped one by one on the host, a new tensor without a derivative (an integer or a boolean).
 pub fn host_map(x: &Tensor, f: impl Fn(f64) -> f64) -> Result<Tensor> {
-    let values: Vec<f64> = x.to_dtype(DType::F64)?.flatten_all()?.to_vec1()?;
+    let values = read(x)?;
     Tensor::from_vec(values.into_iter().map(f).collect::<Vec<_>>(), x.dims(), x.device())?.to_dtype(x.dtype())
 }
 
 /// Two tensors of one shape mapped pair by pair on the host, as [`host_map`].
 pub fn host_zip(a: &Tensor, b: &Tensor, f: impl Fn(f64, f64) -> f64) -> Result<Tensor> {
-    let x: Vec<f64> = a.to_dtype(DType::F64)?.flatten_all()?.to_vec1()?;
-    let y: Vec<f64> = b.to_dtype(DType::F64)?.flatten_all()?.to_vec1()?;
+    let x = read(a)?;
+    let y = read(b)?;
     let values: Vec<f64> = x.iter().zip(&y).map(|(x, y)| f(*x, *y)).collect();
     Tensor::from_vec(values, a.dims(), a.device())?.to_dtype(a.dtype())
 }
@@ -257,7 +347,7 @@ pub fn copied(pieces: &[&Tensor], map: &[Option<usize>], fill: f64, dims: &[usiz
 /// The 1-based positions of the elements of `x` that are not 0, one row each in row-major order: n × rank.
 pub fn nonzero(x: &Tensor) -> Result<Tensor> {
     let dims = x.dims().to_vec();
-    let values: Vec<f64> = x.to_dtype(DType::F64)?.flatten_all()?.to_vec1()?;
+    let values = read(x)?;
     let mut rows = Vec::new();
     for (n, v) in values.iter().enumerate() {
         if *v != 0.0 {
@@ -281,7 +371,7 @@ pub fn nonzero(x: &Tensor) -> Result<Tensor> {
 pub fn ranked_positions(x: &Tensor, k: usize, largest: bool) -> Result<Tensor> {
     let dims = x.dims().to_vec();
     let size = *dims.last().unwrap_or(&1);
-    let values: Vec<f64> = x.to_dtype(DType::F64)?.flatten_all()?.to_vec1()?;
+    let values = read(x)?;
     let mut out = Vec::with_capacity(values.len() / size.max(1) * k);
     for lane in values.chunks(size.max(1)) {
         let mut order: Vec<usize> = (0..lane.len()).collect();

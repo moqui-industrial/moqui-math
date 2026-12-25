@@ -62,7 +62,7 @@ pub fn run_transformation(
 
     let mut view = ModelView::new(&alone.ir, Some(id)).map_err(failed)?;
     math_engines::check::structure(&view).map_err(failed)?;
-    let registry = crate::engines::registry();
+    let registry = crate::engines::registry_for(&conf);
     let (engine, in_worker) = choose_engine(&conf, method, &registry).map_err(fail)?;
     if in_worker {
         return Err(fail(text!(

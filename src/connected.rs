@@ -321,7 +321,7 @@ fn planned(
     connections: &Connections,
     inputs: &ValueMap,
 ) -> Result<HashMap<String, Planned>, LibError> {
-    let registry = crate::engines::registry();
+    let registry = crate::engines::registry_for(conf);
     let mut models: HashMap<String, Planned> = HashMap::new();
     for id in connections.keys() {
         let ir = stored_model(ec, id)?;

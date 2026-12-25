@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use candle_core::DType;
-use math_engines::candle_provider::{CandleBackend, CandleProvider, OPERATIONS};
+use math_engines::candle_provider::{CandleBackend, CandleProvider, HOST_STEPS, HostSteps, OPERATIONS};
 use math_engines::tensor::TensorData;
 use math_engines::{Inputs, MathProvider, PlanRequest, ReferenceProvider, RunBudget};
 use math_ir::MathIr;
@@ -212,6 +212,7 @@ fn candle_executes_every_declared_operation_against_oracle() {
     assert_eq!(declared, dispatched, "OPERATIONS and dispatcher arms must match 1-to-1");
 
     let mut executed = BTreeSet::new();
+    math_engines::candle_host::start_recording();
 
     // 1. Core tensor, arithmetic, elementwise, norm, identity, upper triang, function call
     let tensor_ops = r#"
@@ -1070,6 +1071,16 @@ model m_max ≔ MaxQuad solved by CandleTraining with EngineOptimizer = Sgd, Eng
         );
     }
 
+    // the operations that read values on the host are the table that the check before a run on an accelerator
+    // reads (G0.3): none missing from it, none listed that no test sees reading
+    let host: BTreeSet<String> = math_engines::candle_host::take_recorded().into_iter().map(|r| r.kind).collect();
+    let listed: BTreeSet<String> = HOST_STEPS.iter().map(|s| s.to_string()).collect();
+    assert_eq!(
+        host, listed,
+        "HOST_STEPS must be the operations seen reading on the host; unlisted={:?}, never seen={:?}",
+        host.difference(&listed).collect::<Vec<_>>(),
+        listed.difference(&host).collect::<Vec<_>>()
+    );
     assert_eq!(
         executed, declared,
         "Every single declared Candle operation must be executed in tests; missing={:?}",
@@ -1663,4 +1674,80 @@ model m_wide ≔ WideReg solved by CandleTraining over N with EngineOptimizer = 
     assert!(refused.contains("E013") && refused.contains("64 examples") && refused.contains("max-tensor-bytes"), "{refused}");
     let out = compiled.execute(&inputs, &RunBudget::new(30, 1 << 24)).unwrap();
     assert!(out.tensors["w"].data.iter().all(|v| v.is_finite()));
+}
+
+/// Host steps (Providers.md; HigherOrderPlan.md H13, HuggingFacePlan.md G0.3): a run on an accelerator names the
+/// operations that read values on the host, and with `candle-host-steps="refuse"` a model with one is refused before
+/// any device is opened.
+#[test]
+fn host_steps_are_named_and_refused_on_an_accelerator_g0_3() {
+    let with_step = "definition HostStep : DeepLearningModel, Inference\n  let x ∈ ℝ^{3}\n  y ≔ asin(x)\n  z ≔ exp(y)\nmodel m ≔ HostStep solved by Direct\n";
+    let without = "definition NoHostStep : DeepLearningModel, Inference\n  let x ∈ ℝ^{3}\n  z ≔ exp(x)\nmodel m ≔ NoHostStep solved by Direct\n";
+    let given = make_inputs(vec![("x", TensorData { shape: vec![3], data: vec![0.1, 0.2, -0.3], imaginary: None })]);
+    let budget = RunBudget::new(30, 1 << 24);
+    let on = |backend, host_steps| CandleProvider { backend, dtype: None, host_steps };
+
+    // refused before computing, naming the transformation and its operation
+    let (ir, plan) = compile_math(with_step, None);
+    let asin = ir.entities["moqui.math.Transformation"]
+        .iter()
+        .find(|(_, a)| a.get("transformationTypeEnumId").map(String::as_str) == Some("TtTensorAsin"))
+        .map(|(id, _)| id.clone())
+        .unwrap();
+    let refused = on(CandleBackend::Cuda(0), HostSteps::Refuse).compile(&ir, &plan).err().expect("refused");
+    assert_eq!(refused.code, Some("E013"), "{}", refused.message);
+    let message = refused.message.to_string();
+    assert!(message.contains(&format!("{asin} (TtTensorAsin)")) && message.contains("candle-host-steps"), "{message}");
+    // the same on the other accelerators
+    for backend in [CandleBackend::Metal(0), CandleBackend::Vulkan(0)] {
+        let plan32 = plan.clone();
+        let e = CandleProvider { backend, dtype: Some(DType::F32), host_steps: HostSteps::Refuse }.compile(&ir, &plan32).err().unwrap();
+        assert!(e.message.to_string().contains("candle-host-steps"), "{}", e.message);
+    }
+    // allowed, the check does not refuse it (without the device the opening fails, with another message)
+    if let Err(e) = on(CandleBackend::Cuda(0), HostSteps::Allow).compile(&ir, &plan) {
+        assert!(!e.message.to_string().contains("candle-host-steps"), "{}", e.message);
+    }
+    // a model without host steps is not refused by the check
+    let (ir_n, plan_n) = compile_math(without, None);
+    if let Err(e) = on(CandleBackend::Cuda(0), HostSteps::Refuse).compile(&ir_n, &plan_n) {
+        assert!(!e.message.to_string().contains("candle-host-steps"), "{}", e.message);
+    }
+    // on the CPU there is no copy: the model runs, without a message of host steps, and the reads are recorded
+    math_engines::candle_host::start_recording();
+    let out = on(CandleBackend::Cpu, HostSteps::Refuse).compile(&ir, &plan).and_then(|mut p| p.execute(&given, &budget)).unwrap();
+    let reads = math_engines::candle_host::take_recorded();
+    assert!(!out.messages.iter().any(|m| m.starts_with("host steps")), "{:?}", out.messages);
+    assert_eq!(reads.len(), 1, "{reads:?}");
+    assert_eq!((reads[0].transformation.as_str(), reads[0].kind.as_str(), reads[0].elements), (asin.as_str(), "TtTensorAsin", 3));
+    let (ir_n2, plan_n2) = compile_math(without, None);
+    math_engines::candle_host::start_recording();
+    on(CandleBackend::Cpu, HostSteps::Allow).compile(&ir_n2, &plan_n2).and_then(|mut p| p.execute(&given, &budget)).unwrap();
+    assert!(math_engines::candle_host::take_recorded().is_empty());
+
+    assert_eq!(HostSteps::parse("allow"), Some(HostSteps::Allow));
+    assert_eq!(HostSteps::parse("refuse"), Some(HostSteps::Refuse));
+    assert_eq!(HostSteps::parse("warn"), None);
+}
+
+/// Every read of values in the middle of a plan goes through `candle_host::read`, `read_u32` or a recorded
+/// `from_candle`, so that the table of host steps cannot miss a path that reads without recording.
+#[test]
+fn every_read_on_the_host_is_recorded_g0_3() {
+    let src = |f: &str| std::fs::read_to_string(component_root().join("crates/math-engines/src").join(f)).unwrap();
+    let reads = |text: &str| -> Vec<String> {
+        text.lines()
+            .filter(|l| ["to_vec0", "to_vec1", "to_vec2", "to_vec3", "to_scalar"].iter().any(|r| l.contains(r)))
+            .map(|l| l.trim().to_string())
+            .collect()
+    };
+    let provider = src("candle_provider.rs");
+    let found = reads(&provider);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let from = provider.split("pub(crate) fn from_candle").nth(1).unwrap();
+    assert!(from.split("\n}\n").next().unwrap().contains("candle_host::noted(t)") && from.split("\n}\n").next().unwrap().contains(&found[0]));
+    let host = src("candle_host.rs");
+    let body = host.split("#[cfg(test)]").next().unwrap();
+    let found = reads(body);
+    assert_eq!(found, vec!["x.to_dtype(DType::F64)?.flatten_all()?.to_vec1()", "x.flatten_all()?.to_vec1()"], "{found:?}");
 }

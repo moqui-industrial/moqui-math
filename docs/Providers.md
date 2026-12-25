@@ -402,6 +402,35 @@ Methods `MmsmCandle` (inference) and `MmsmCandleTraining` (autograd and gradient
 
 Operations: `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtTensorNeg`, `TtFunctionValue`, `TtMinimize`, `TtMaximize`, `TtTensorPow`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`, `TtTensorReLu`, `TtTensorGelu`, `TtTensorSilu`, `TtTensorSigmoid`, `TtTensorSoftmax`, `TtTensorLogSoftmax`, `TtMatrixProduct`, `TtVectorDot`, `TtTensorElement`, `TtMatrixTranspose`, `TtTensorSum`, `TtTensorOuter`, `TtAffine`, `TtNorm`, `TtMatrixUpperTriang`, `TtLayerNorm`, `TtRMSNorm`, `TtScaledDotProductAttention`, `TtMultiHeadAttention`, `TtPositionalEncoding`, `TtRotaryEmbedding`, `TtEmbedding`, `TtTensorReshape`, `TtTensorPermute`, `TtTensorSplit`, `TtTensorConcat`, `TtTensorErf`, `TtTensorCeil`, `TtTensorFloor`, `TtTensorRound`, `TtTensorSign`, `TtTensorReciprocal`, `TtTensorClamp`, `TtTensorElu`, `TtTensorLeakyReLu`, `TtTensorMaximum`, `TtTensorMinimum`, `TtTensorEq`, `TtTensorNe`, `TtTensorLt`, `TtTensorLe`, `TtTensorGt`, `TtTensorGe`, `TtTensorWhere`, `TtTensorMean`, `TtTensorVar`, `TtTensorMax`, `TtTensorMin`, `TtTensorArgMax`, `TtTensorArgMin`, `TtTensorCumSum`, `TtTensorSort`, `TtTensorSqueeze`, `TtTensorUnsqueeze`, `TtTensorExpand`, `TtTensorRepeat`, `TtTensorFlip`, `TtTensorPad`, `TtTensorGather`, `TtTensorIndexSelect`, `TtTensorScatter`, `TtTensorScatterAdd`, `TtTensorIndexAdd`, `TtConv1d`, `TtConv2d`, `TtMaxPool2d`, `TtAvgPool2d`, `TtMatrixIdentity`, `TtMatrixLowerTriang`, `TtTensorReplicationPad`, `TtBatchNorm`, `TtGroupNorm`, `TtUpsample`, `TtLossMse`, `TtLossL1`, `TtLossBceWithLogits`, `TtLossCrossEntropy`, `TtDropout`, `TtTensorTan`, `TtTensorSinh`, `TtTensorCosh`, `TtTensorAsin`, `TtTensorAcos`, `TtTensorAtan`, `TtTensorAsinh`, `TtTensorAcosh`, `TtTensorAtanh`, `TtTensorExpm1`, `TtTensorLog1p`, `TtTensorLog2`, `TtTensorLog10`, `TtTensorRsqrt`, `TtTensorTrunc`, `TtTensorHardTanh`, `TtTensorAtan2`, `TtTensorFmod`, `TtTensorRemainder`, `TtTensorLogicalAnd`, `TtTensorLogicalOr`, `TtTensorLogicalXor`, `TtTensorLogicalNot`, `TtTensorIndicator`, `TtTensorIsNan`, `TtTensorIsInf`, `TtTensorBitwiseAnd`, `TtTensorBitwiseOr`, `TtTensorBitwiseXor`, `TtTensorBitwiseNot`, `TtTensorProd`, `TtTensorAny`, `TtTensorTopK`, `TtTensorNonzero`, `TtTensorReflectionPad`, `TtTensorCircularPad`, `TtTensorIndexFill`, `TtTensorIndexCopy`, `TtTensorIndexPut`, `TtTensorScatterReduce`, `TtTensorSelectScatter`, `TtTensorSliceScatter`, `TtTensorDiagonalScatter`, `TtDiagExtract`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, `TtInstanceNorm`, `TtConv3d`, `TtConvTranspose1d`, `TtConvTranspose2d`, `TtConvTranspose3d`, `TtLstm`, `TtGru`, `TtGumbelSoftmax`, `TtGatedDeltaNet`, `TtMaxPool1d`, `TtMaxPool3d`, `TtAvgPool1d`, `TtAvgPool3d`, `TtAdaptiveAvgPool1d`, `TtAdaptiveAvgPool2d`, `TtAdaptiveAvgPool3d`, `TtAdaptiveMaxPool1d`, `TtAdaptiveMaxPool2d`, `TtAdaptiveMaxPool3d`, `TtUnfold`, `TtFold`, `TtGridSample`, `TtEmbeddingBag`, `TtCdist`, `TtPdist`, `TtTensorSelu`, `TtTensorMish`, `TtTensorHardSigmoid`, `TtTensorPRelu`, `TtTensorSwiGlu`, `TtTensorLogSumExp`, `TtTensorArgSort`, `TtTensorStack`, `TtTensorRoll`, `TtTensorOneHot`, `TtLossNll`, `TtLossHuber`, `TtTensorFull`, `TtTensorArange`, `TtTensorMeshgrid`, `TtTensorToDtype`, `TtRandom`, `TtTensorWindows`
 
+#### Host steps
+
+A *host step* is an operation of `MmsmCandle` that reads values of the device on the host while it computes: a value
+computed there (`asin`, `acos`, `atan`, `asinh`, `acosh`, `atanh`, `expm1`, `log1p`, `atan2`, `fmod`, `remainder`,
+`prod`, the operations on bits, `nonzero`), positions or a number read to build a map of copies (the gathers,
+scatters and index operations, `embedding`, `embedding_bag`, `one_hot`, element subscripting, `grid_sample`, the
+largest of a window in the poolings of 1 and 3 axes and the adaptive ones, `topk`, `argsort`, a `full` of a known
+number), or a check of the values (the classes of `cross_entropy` and `nll`, the whole numbers of a conversion of
+type, a `norm` scaled by its largest element, `random` and `gumbel_softmax`, whose draws are made on the host). On the CPU it costs
+nothing more; on a GPU each read is a copy to the host and, when the result goes on, one back. The list is
+`HOST_STEPS` in `candle_provider.rs`, 45 operations.
+
+- **Named in every run on an accelerator.** A run on `cuda`, `metal` or `vulkan` that read values on the host ends
+  with the message `host steps: <transformation> <operation> ×<reads> (<elements> elements), …`, one entry per
+  transformation in the order of its first read. A run on the CPU has no such message.
+- **Refused when the setting says so.** `candle-host-steps` on the `moqui-math` element of `MoquiConf.xml` is `allow`
+  (the default: the run computes and names them) or `refuse`: a model on an accelerator with a transformation whose
+  operation is in `HOST_STEPS` is refused with `E013` before any device is opened, naming each one (`y_1
+  (TtTensorAsin)`). The check reads the model's transformations, the ones a run may not reach included. The setting
+  holds for the default Candle engine and for the one a prepared resource gives (`run#PreparedMathModel`).
+- **Not host steps.** The results read at the end of a run, and in a training the loss after each step, the loss of
+  each epoch and the norm of the gradients for `EngineClipNorm`: they are the run's own reading of what it computed,
+  one number or the outputs.
+- **Checked.** Every read of values in the middle of a plan goes through one function of `candle_host` (`read`,
+  `read_u32`, or `from_candle`, which records itself), and a test reads the sources to see that no other read is
+  there. The test over every operation records the reads of all its runs and requires the operations that read to be
+  `HOST_STEPS`, none missing and none listed without a read (`candle_executes_every_declared_operation_against_oracle`,
+  `host_steps_are_named_and_refused_on_an_accelerator_g0_3`, `every_read_on_the_host_is_recorded_g0_3`).
+
 ## Worker engines
 
 `get#ProviderStatus` lists each engine the worker offers with the library behind it (`HiGHS 1.16.0, highs 2.4.0`)
