@@ -4,6 +4,9 @@
 
 use crate::ast::*;
 use crate::diag::{Diagnostic, Span, codes};
+use crate::lower::StoredDefinition;
+
+mod indexed;
 use math_text::{Text, text};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -29,6 +32,23 @@ impl Default for Limits {
     }
 }
 
+/// Which statuses of a component of the database are refused and which are taken with a warning (Language.md 11.12,
+/// `MoquiConf.xml` `component-refused-statuses`, `component-warned-statuses`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ComponentPolicy {
+    pub refused: Vec<String>,
+    pub warned: Vec<String>,
+}
+
+impl Default for ComponentPolicy {
+    fn default() -> Self {
+        ComponentPolicy {
+            refused: vec!["MathModelCancelled".into(), "MathModelRetired".into()],
+            warned: vec!["MathModelDeprecated".into()],
+        }
+    }
+}
+
 /// What a name of a component becomes in the definition that uses it.
 #[derive(Clone)]
 enum Subst {
@@ -47,24 +67,52 @@ struct Composer<'a> {
     file: &'a str,
     limits: Limits,
     defs: HashMap<String, DefinitionAst>,
+    /// The components of the database (Language.md 11.11), as the declarations of their interface and one
+    /// `StmtAst::Stored` for their formulas.
+    stored: HashMap<String, Vec<StmtAst>>,
+    /// The `releaseStatusId` of each component of the database, and what its statuses decide.
+    statuses: HashMap<String, Option<String>>,
+    policy: ComponentPolicy,
+    warnings: Vec<Diagnostic>,
+    warned: std::collections::HashSet<String>,
     done: HashMap<String, Expanded>,
     diags: Vec<Diagnostic>,
 }
 
 /// Expands the components of every definition of `ast` that uses one; writes each definition's bill into its
 /// `composition`. A definition without `uses` is not changed.
-pub fn expand(ast: &mut FileAst, file: &str, limits: &Limits) -> Vec<Diagnostic> {
+/// Returns the errors, and the warnings (W039) that do not refuse the text.
+pub fn expand(
+    ast: &mut FileAst,
+    file: &str,
+    limits: &Limits,
+    stored: &[StoredDefinition],
+    policy: &ComponentPolicy,
+) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
     let uses_any = ast.items.iter().any(|i| matches!(i, TopItem::Definition(d) if has_composition(d)));
     if !uses_any {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
     let mut c = Composer {
         file,
         limits: *limits,
         defs: HashMap::new(),
+        stored: stored.iter().map(|s| (s.def.clone(), interface(s))).collect(),
+        statuses: stored.iter().map(|s| (s.def.clone(), release_status(s))).collect(),
+        policy: policy.clone(),
+        warnings: Vec::new(),
+        warned: Default::default(),
         done: HashMap::new(),
         diags: Vec::new(),
     };
+    // occurrences over a set, written out (Language.md 11.10, 4b)
+    for item in &mut ast.items {
+        if let TopItem::Definition(d) = item
+            && has_composition(d)
+        {
+            c.unroll(d);
+        }
+    }
     for item in &ast.items {
         if let TopItem::Definition(d) = item {
             c.defs.entry(d.name.clone()).or_insert_with(|| d.clone());
@@ -98,7 +146,7 @@ pub fn expand(ast: &mut FileAst, file: &str, limits: &Limits) -> Vec<Diagnostic>
             }
         }
     }
-    c.diags
+    (c.diags, c.warnings)
 }
 
 /// How many levels of components `name` has below it: 0 without `uses`. A component that is not a definition of the
@@ -189,7 +237,8 @@ fn stmt_span(s: &StmtAst) -> Span {
         | StmtAst::PatchConditions { span, .. }
         | StmtAst::Opaque { span, .. }
         | StmtAst::Uses { span, .. }
-        | StmtAst::Bind { span, .. } => *span,
+        | StmtAst::Bind { span, .. }
+        | StmtAst::Stored { span, .. } => *span,
     }
 }
 
@@ -220,7 +269,31 @@ impl Composer<'_> {
             return e.occurrences.map(|n| (stmts, n));
         }
         let Some(mut def) = self.defs.get(name).cloned() else {
-            self.error(at, text!("`${name}` is not a definition of this text (Language.md 11.10)", name));
+            // a component of the database: its formulas are copied as records by the lowering (Language.md 11.11)
+            if let Some(body) = self.stored.get(name).cloned() {
+                let status = self.statuses.get(name).cloned().flatten();
+                if let Some(s) = status.as_deref().filter(|s| self.policy.refused.iter().any(|r| r == s)) {
+                    self.error(
+                        at,
+                        text!("the component `${name}` is ${status}: a component in component-refused-statuses is not used (Language.md 11.12)", name, status = s),
+                    );
+                    return None;
+                }
+                let warned_before = !self.warned.insert(name.to_string());
+                if let Some(s) = status.as_deref().filter(|s| !warned_before && self.policy.warned.iter().any(|w| w == s)) {
+                    self.warnings.push(Diagnostic::new(
+                        codes::COMPONENT_WARNED,
+                        self.file,
+                        at,
+                        text!("the component `${name}` is ${status}: it is used, and a composite that uses it may need review (Language.md 11.12)", name, status = s),
+                    ));
+                }
+                return Some((body, 0));
+            }
+            self.error(
+                at,
+                text!("`${name}` is neither a definition of this text nor one of the database (Language.md 11.10, 11.11)", name),
+            );
             return None;
         };
         stack.push(name.to_string());
@@ -247,6 +320,7 @@ impl Composer<'_> {
                 component,
                 occurrences,
                 span,
+                ..
             } = s
             {
                 for o in occurrences {
@@ -283,6 +357,7 @@ impl Composer<'_> {
                 occurrence,
                 bindings,
                 span,
+                ..
             } = s
             {
                 let Some(occ) = occs.get_mut(occurrence) else {
@@ -501,6 +576,7 @@ impl Composer<'_> {
                 StmtAst::Event { span, .. } => self.refuse(*span, o, component, text!("an event")),
                 StmtAst::PatchConditions { span, .. } => self.refuse(*span, o, component, text!("conditions on a boundary")),
                 StmtAst::Opaque { span, .. } => self.refuse(*span, o, component, text!("an opaque function")),
+                StmtAst::Stored { outputs, .. } => computed.extend(outputs.iter().map(|(n, _)| n.clone())),
                 StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
             }
         }
@@ -657,10 +733,44 @@ impl Composer<'_> {
                         span: *span,
                     });
                 }
+                StmtAst::Stored {
+                    component: stored,
+                    occurrence,
+                    names,
+                    outputs,
+                    ..
+                } => {
+                    let names = names
+                        .iter()
+                        .map(|(n, e)| {
+                            let mut e = e.clone();
+                            walk_expr(&mut e, &mut |x| rename(x, &map));
+                            (n.clone(), e)
+                        })
+                        .collect();
+                    let outputs = outputs
+                        .iter()
+                        .map(|(n, d)| {
+                            let mut d = d.clone();
+                            rename_domain(&mut d, &map);
+                            let n = match map.get(n) {
+                                Some(Subst::Name(m)) => m.clone(),
+                                _ => q(n),
+                            };
+                            (n, d)
+                        })
+                        .collect();
+                    out.push(StmtAst::Stored {
+                        component: stored.clone(),
+                        occurrence: if occurrence.is_empty() { o.to_string() } else { q(occurrence) },
+                        names,
+                        outputs,
+                        span,
+                    });
+                }
                 _ => {}
             }
         }
-        let _ = span;
         (self.diags.len() == before).then_some(out)
     }
 
@@ -875,6 +985,11 @@ fn walk_stmt(s: &mut StmtAst, f: &mut dyn FnMut(&mut ExprAst)) {
                 .filter_map(|c| c.relation.as_mut())
                 .for_each(|r| walk_expr(r, f));
         }
+        StmtAst::Stored { names, .. } => {
+            for (_, e) in names {
+                walk_expr(e, f);
+            }
+        }
         StmtAst::LetBe { .. } | StmtAst::Opaque { .. } | StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
     }
 }
@@ -974,7 +1089,7 @@ mod tests {
     #[test]
     fn the_wrong_texts_are_refused_and_write_nothing() {
         let o = Options::default();
-        refused(&two("  uses Nothing as p\n  s ≔ p.y"), &o, "not a definition of this text");
+        refused(&two("  uses Nothing as p\n  s ≔ p.y"), &o, "neither a definition of this text nor one of the database");
         refused(&two("  uses Dense as p, p\n  p: x = a\n  s ≔ p.y"), &o, "written twice");
         refused(&two("  uses Dense as a\n  s ≔ a.y"), &o, "the name of a symbol");
         refused(&two("  uses Dense as p\n  p: x = a, x = b\n  s ≔ p.y"), &o, "bound twice");
@@ -986,7 +1101,7 @@ mod tests {
         refused(&format!("{with_min}\ndefinition Two : DeepLearningModel, Inference\n  let I, O be sets\n  let a ∈ ℝ^I\n  uses Dense as p\n  p: x = a\n  s ≔ p.y\nmodel t ≔ Two solved by Direct\n"), &o, "an objective");
         let selfish = "definition A : DeepLearningModel\n  let I be sets\n  let x ∈ ℝ^I\n  uses B as b\n  y ≔ b.y\n\ndefinition B : DeepLearningModel\n  let I be sets\n  let x ∈ ℝ^I\n  uses A as a\n  y ≔ a.y\n";
         refused(selfish, &o, "uses itself");
-        refused(&two("  let L = {1, 2}\n  uses Dense as p_ℓ, ℓ ∈ L\n  s ≔ a"), &o, "not implemented yet");
+        refused(&two("  let L = {1, 2}\n  uses Dense as p_ℓ, ℓ ∈ L\n  s ≔ a"), &o, "has no order");
         let limits = Options { composition: super::Limits { depth: 8, occurrences: 1, statements: 100_000 }, ..Default::default() };
         refused(&two("  uses Dense as p, q\n  p: x = a\n  q: x = b\n  s ≔ p.y + q.y"), &limits, "composition-max-occurrences");
         let limits = Options { composition: super::Limits { depth: 8, occurrences: 1000, statements: 5 }, ..Default::default() };
@@ -1030,4 +1145,185 @@ mod tests {
         let xml = ok(src);
         assert!(!xml.contains("MathModelDefComposition"));
     }
+}
+
+/// The interface of a component of the database (Language.md 11.11), read from its `MathModelData`: `let … be sets`
+/// for its sets, a declaration for each input and constant, and one `StmtAst::Stored` with its computed symbols.
+/// The names of the component map to themselves; the expansion renames them as it renames a text's.
+fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
+    type Fields = std::collections::BTreeMap<String, String>;
+    let span = Span::default();
+    let get = |a: &Fields, f: &str| a.get(f).filter(|v| !v.is_empty()).cloned();
+    let one = |entity: &str, field: &str, id: &str| -> Option<&Fields> {
+        st.records.iter().find(|(e, a)| e == entity && a.get(field).map(String::as_str) == Some(id)).map(|(_, a)| a)
+    };
+    let int = |a: &Fields, f: &str| get(a, f).and_then(|v| v.parse::<f64>().ok()).map(|v| v as i64);
+    let elem = |a: &Fields| match get(a, "dataTypeEnumId").as_deref() {
+        Some("DtInt64") => DomainKind::Int,
+        Some("DtBool") => DomainKind::Bool,
+        Some("DtComplex128" | "DtComplex64") => DomainKind::Complex,
+        _ => DomainKind::Real,
+    };
+    // the domain of an array record: its element and its axes by the set they run over or their size
+    let domain = |entity: &str, id: &str| -> Option<DomainAst> {
+        let short = entity.rsplit('.').next()?;
+        let key = short[..1].to_ascii_lowercase() + &short[1..] + "Id";
+        let a = one(entity, &key, id)?;
+        let shape = match short {
+            "Tensor" => {
+                let mut axes: Vec<&Fields> = st
+                    .records
+                    .iter()
+                    .filter(|(e, x)| e == "moqui.math.TensorAxis" && x.get("tensorId").map(String::as_str) == Some(id))
+                    .map(|(_, x)| x)
+                    .collect();
+                axes.sort_by_key(|x| int(x, "axisIndex").unwrap_or(0));
+                axes.iter()
+                    .map(|x| match (get(x, "refEntityName").as_deref(), get(x, "label")) {
+                        (Some("moqui.basic.EnumerationType"), Some(l)) => l,
+                        _ => int(x, "axisSize").unwrap_or(-1).to_string(),
+                    })
+                    .collect()
+            }
+            "Vector" => vec![int(a, "dimension").unwrap_or(-1).to_string()],
+            "Matrix" => vec![int(a, "rows").unwrap_or(-1).to_string(), int(a, "cols").unwrap_or(-1).to_string()],
+            _ => Vec::new(),
+        };
+        Some(DomainAst { kind: elem(a), shape, span })
+    };
+    let mut links: Vec<&Fields> = st
+        .records
+        .iter()
+        .filter(|(e, a)| e == "moqui.math.MathModelData" && a.get("mathModelDefId") == Some(&st.def))
+        .map(|(_, a)| a)
+        .collect();
+    links.sort_by_key(|a| int(a, "sequenceNum").unwrap_or(0));
+    let array = |a: &Fields| -> Option<(&'static str, String)> {
+        [("moqui.math.Tensor", "tensorId"), ("moqui.math.Matrix", "matrixId"), ("moqui.math.Vector", "vectorId")]
+            .into_iter()
+            .find_map(|(e, f)| get(a, f).map(|id| (e, id)))
+    };
+    let (mut sets, mut stmts, mut names) = (Vec::new(), Vec::new(), Vec::new());
+    let name = |n: &str, names: &mut Vec<(String, ExprAst)>| {
+        names.push((n.to_string(), ExprAst::Ident { name: n.to_string(), span }));
+    };
+    for l in &links {
+        match (get(l, "dataTypeEnumId").as_deref(), get(l, "purposeEnumId").as_deref()) {
+            (Some("MmdtIndexType"), _) => {
+                if let Some(n) = get(l, "indexEnumTypeId")
+                    .and_then(|id| one("moqui.basic.EnumerationType", "enumTypeId", &id).and_then(|t| get(t, "description")))
+                {
+                    name(&n, &mut names);
+                    sets.push(n);
+                }
+            }
+            (Some("MmdtParameter"), _) => {
+                let Some(p) = get(l, "parameterId").and_then(|id| one("moqui.math.Parameter", "parameterId", &id)) else {
+                    continue;
+                };
+                let Some(alias) = get(p, "parameterAlias") else { continue };
+                name(&alias, &mut names);
+                match get(p, "numericValue").and_then(|v| v.parse::<f64>().ok()) {
+                    Some(v) => stmts.push(StmtAst::Let {
+                        decls: vec![DeclAst::Value {
+                            name: alias,
+                            expr: ExprAst::Number { value: v, unit: None, span },
+                            span,
+                        }],
+                        quantifier: None,
+                        span,
+                    }),
+                    None => {
+                        let integer = get(p, "parameterDefId")
+                            .and_then(|d| one("moqui.math.ParameterDef", "parameterDefId", &d).and_then(|x| get(x, "parameterTypeEnumId")))
+                            .is_some_and(|t| t == "PtNumberInteger");
+                        let kind = if integer { DomainKind::Int } else { DomainKind::Real };
+                        stmts.push(StmtAst::Let {
+                            decls: vec![DeclAst::Domain {
+                                names: vec![alias],
+                                domain: DomainAst { kind, shape: Vec::new(), span },
+                                unit: get(p, "parameterUomId"),
+                                aliases: Vec::new(),
+                                span,
+                            }],
+                            quantifier: None,
+                            span,
+                        });
+                    }
+                }
+            }
+            (_, Some("MmdpModelInputs")) => {
+                let Some((entity, id)) = array(l) else { continue };
+                let (Some(sym), Some(d)) = (one(entity, &format!("{}Id", short_key(entity)), &id).and_then(|a| get(a, "symbol")), domain(entity, &id))
+                else {
+                    continue;
+                };
+                name(&sym, &mut names);
+                stmts.push(StmtAst::Let {
+                    decls: vec![DeclAst::Domain {
+                        names: vec![sym],
+                        domain: d,
+                        unit: get(l, "uomId"),
+                        aliases: Vec::new(),
+                        span,
+                    }],
+                    quantifier: None,
+                    span,
+                });
+            }
+            (Some("MmdtTransformation"), None) => {
+                let Some(t) = get(l, "transformationId").and_then(|id| one("moqui.math.Transformation", "transformationId", &id)) else {
+                    continue;
+                };
+                let Some(sym) = get(t, "symbol") else { continue };
+                let result = [("moqui.math.Tensor", "resultTensorId"), ("moqui.math.Matrix", "resultMatrixId"), ("moqui.math.Vector", "resultVectorId")]
+                    .into_iter()
+                    .find_map(|(e, f)| get(t, f).map(|id| (e, id)));
+                let d = match result {
+                    Some((e, id)) => domain(e, &id),
+                    None => Some(DomainAst { kind: DomainKind::Real, shape: Vec::new(), span }),
+                };
+                if let Some(d) = d {
+                    name(&sym, &mut names);
+                    // one statement for each computed symbol, in the component's order among its inputs: the
+                    // definition's links come in the order of the text with the component written in it
+                    stmts.push(StmtAst::Stored {
+                        component: st.def.clone(),
+                        occurrence: String::new(),
+                        names: Vec::new(),
+                        outputs: vec![(sym, d)],
+                        span,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut body = Vec::new();
+    if !sets.is_empty() {
+        body.push(StmtAst::LetBe { names: sets, kind: "sets".to_string(), span });
+    }
+    for mut s in stmts {
+        if let StmtAst::Stored { names: n, .. } = &mut s {
+            n.clone_from(&names);
+        }
+        body.push(s);
+    }
+    body
+}
+
+/// `moqui.math.Tensor` → `tensor`: the start of the record's key field.
+fn short_key(entity: &str) -> String {
+    let short = entity.rsplit('.').next().unwrap_or_default();
+    short[..1].to_ascii_lowercase() + &short[1..]
+}
+
+/// The `releaseStatusId` of a component of the database, from its `MathModelDef` record.
+fn release_status(st: &StoredDefinition) -> Option<String> {
+    st.records
+        .iter()
+        .find(|(e, a)| e == "moqui.math.MathModelDef" && a.get("mathModelDefId") == Some(&st.def))
+        .and_then(|(_, a)| a.get("releaseStatusId"))
+        .filter(|s| !s.is_empty())
+        .cloned()
 }

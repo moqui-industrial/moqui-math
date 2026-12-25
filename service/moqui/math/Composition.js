@@ -4,8 +4,9 @@
  */
 
 const PATTERN = "MmtDesignPattern"
-// The statuses of a released definition, whose links do not change (Language.md 11.3, 11.9 rule 5)
-const RELEASED = ["MathModelApproved", "MathModelProduction", "MathModelDeprecated", "MathModelRetired"]
+// The statuses of a released definition, whose links do not change: the setting released-statuses (Language.md 11.3, 11.9 rule 5, 11.12)
+const RELEASED = String(ec.factory.getConfValue("moqui-math@released-statuses") ?? "")
+    .split(",").map(s => s.trim()).filter(s => s)
 const COMPONENT = "MdctComponent"
 const IMPLEMENTS = "MdctImplements"
 

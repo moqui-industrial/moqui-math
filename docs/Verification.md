@@ -893,3 +893,36 @@ Language.md 8.4 (a setting given by a scalar of the definition) and 11.10 (each 
 | A unit of any name of the vocabulary is written in square brackets (Language.md 2.3, Igor's option a): `[in]` and `[min]` (words of the language) are the inch and the minute; `2 [m]` gives the records of `2 m`; a unit the vocabulary lacks is `M008`; a bracket holding a symbol (`2 [x]`) or an expression (`2 [a + x]`) is a parenthesis as before | `lib.rs` `a_unit_in_square_brackets_is_any_unit_of_the_vocabulary` | PASS |
 | A `Uom` of a new name written while the server runs is known in square brackets, and no longer once deleted | `MathVocabulary.spec.js` "a unit of a new name…" | PASS |
 | The texts of `test` translate as before the brackets | the dump of both on the 143 texts | PASS: 141 the same; the 2 others differ only because the copy of before has no framework units (`m`, `s`) |
+
+
+## Components from the database and the life of a composite (P2.2–P2.6, 25 December 2026)
+
+| Requirement | Check | Result |
+|---|---|---|
+| A text with `uses` only takes its components from the records of the database (Language.md 11.11): TinyBert and TinyGpt give the records of the same text with the blocks written in it, counted with their repetitions | `stored_tests.rs` `a_component_of_the_database_gives_the_records_of_the_text_with_it` | PASS |
+| The copy follows the references of the records, not the form of their ids: a component whose ids are numbers is copied the same | `stored_tests.rs` `a_component_with_numbered_ids_is_copied_through_its_references` | PASS |
+| A component neither in the text nor in the database is `M039` with its name; one of the text is taken before one of the database; a stored composite used as a component is copied with its copies; Unicode names are copied; the bindings are checked as a text's | `stored_tests.rs` (5 tests) | PASS |
+| A component in `component-refused-statuses` is `M039` with its status; one in `component-warned-statuses` is taken with one `W039` for the component; no status, Draft or Approved say nothing; the policy is the setting's | `stored_tests.rs` `a_component_in_a_refused_status_is_refused_…` | PASS |
+| On the server, TinyBert and TinyGpt with `uses` only, the blocks stored without the copies of their texts, run on Candle to the 15 values of the fixture within 1e-10, one model and one run each; each bill has 10 rows naming the four blocks; where Norm is used names both | `MathStoredComponents.spec.js` "TinyBert and TinyGpt with `uses` only…" | PASS |
+| A missing component and a cancelled one are `M039` and nothing is written; a deprecated one gives `W039` in `diagnostics` | `MathStoredComponents.spec.js` "a component missing or in a refused status…" | PASS |
+| `update#MathModelDefStatus` moves only along `MathModelStatusFlow`; entering an approval status needs every component of the bill released, listed with its path and status (`E035`), `Tested → Production` included | `MathStoredComponents.spec.js` "a composite is approved only when…" | PASS |
+| A component replaced while a text that uses it is written: the text writes the old version whole, the new whole, or fails with `E036`; what is read back is what was written | `MathStoredComponents.spec.js` "a component replaced while…" (two concurrent transactions) | PASS |
+| Occurrences over an ordered set fixed in the definition (Language.md 11.10, 4b): three blocks `uses Block as b_ℓ, ℓ ∈ L` with `b_ℓ: x = b_{ℓ−1}.y, ℓ ∈ L ∖ {1}` give the records of the three written out, a weight each and the one mask shared; `ℓ-1` in ASCII reads the same | `indexed.rs` `occurrences_over_a_set_are_the_occurrences_written_out` | PASS |
+| A set of one member (`(1,)`) gives one occurrence, an empty one (`()`) none; three occurrences pass a limit of three and are refused at two | `indexed.rs` (2 tests) | PASS |
+| An order that is not known is refused: a set without order, without members, members that do not increase; an occurrence without `_ℓ`; a binding without `, ℓ ∈ K`; a member read outside the set; a member left out that is not in it | `indexed.rs` `an_order_that_is_not_known_is_refused` | PASS |
+| The texts of `test` translate as before components from the database and occurrences over a set | the dump of both on the 143 texts | PASS: 141 the same; the 2 others differ only because the copy of before has no framework units (`m`, `s`) |
+| The records of a composite that copies components come after the records they name, as the database loads them (found by the server spec: a reference to a copy written later broke a foreign key) | `stored_tests.rs` `the_records_of_a_composite_come_after_the_records_they_name`, failing without the ordering | PASS |
+
+
+## Discovery examples of the Hugging Face plan (G2, 25 December 2026)
+
+The optional XML is `test/fixtures/huggingface/MathHuggingFaceExampleData.xml`, outside the data the server loads; a
+spec loads it with the normal loader and takes it away after, so the seed keeps its counts.
+
+| Requirement | Check | Result |
+|---|---|---|
+| No id of the file is in the database before it is loaded; it brings 23 records: 2 content purposes, 4 draft definitions, 8 documentation links (7 URLs, Flickr8k shared), 9 category memberships; a second load gives the same records; the other definitions do not change | `MathHuggingFaceExamples.spec.js` "the examples load with the normal loader…" | PASS |
+| A load with a link to a definition that is not there writes nothing | `MathHuggingFaceExamples.spec.js` "a load with a link to a definition that is not there…" | PASS |
+| A curator finds the four references by purpose (`MmCnpHubCard`, `MmCnpTrainSource`) and by category; a reference has nothing to run (`E016`) and is not approved (`E035`, Language.md 11.12: documentation does not promote a definition) | `MathHuggingFaceExamples.spec.js` "a curator finds the four references…" | PASS |
+| A documentation link is never read as a binary: the engines read only `MmCntOnnx` contents named by an opaque function | `src/contents.rs` (the selection of contents) | PASS by construction: the selection filters on `MmCntOnnx` |
+| The load sends no request: the loader reads the file only, and the URLs stay text | the loader reads `location` only | PASS by construction |

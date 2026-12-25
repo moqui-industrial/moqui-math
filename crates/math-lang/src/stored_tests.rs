@@ -1,0 +1,365 @@
+//! Components from the database (Language.md 11.11): a definition that uses components the text does not have
+//! takes them from their records, and comes out as the same text with the components written in it.
+
+use crate::vocab::seed::SeedVocabulary;
+use crate::{Options, StoredDefinition, translate};
+use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
+
+fn component_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn fixtures() -> PathBuf {
+    component_dir().join("crates/math-engines/tests/fixtures/transformers")
+}
+
+fn vocab() -> SeedVocabulary {
+    SeedVocabulary::load_from_component_dir(&component_dir()).unwrap()
+}
+
+type Rec = (String, BTreeMap<String, String>);
+
+fn records(src: &str, file: &str, opts: &Options, vocab: &SeedVocabulary) -> Vec<Rec> {
+    let t = translate(src, file, vocab, opts).unwrap_or_else(|d| panic!("{file}: {d:?}"));
+    t.records.into_iter().map(|r| (r.entity, r.attrs.into_iter().collect())).collect()
+}
+
+/// The definition `def` of a text as the server reads it from the database after `persist=true`: the closure of
+/// its `MathModelDef` over the records the text wrote.
+fn stored(src: &str, file: &str, def: &str, opts: &Options, vocab: &SeedVocabulary) -> StoredDefinition {
+    let t = translate(src, file, vocab, opts).unwrap_or_else(|d| panic!("{file}: {d:?}"));
+    let ir = math_ir::MathIr::from_seed_xml(&t.xml).unwrap();
+    let closure = math_ir::closure::definition_closure(def, &ir).unwrap().expect("the definition");
+    StoredDefinition {
+        def: def.to_string(),
+        records: closure.entities.into_iter().flat_map(|(e, m)| m.into_values().map(move |a| (e.clone(), a))).collect(),
+    }
+}
+
+/// A block translated alone, as the database holds it after `persist=true`.
+fn stored_block(name: &str, vocab: &SeedVocabulary) -> StoredDefinition {
+    let src = std::fs::read_to_string(fixtures().join(format!("blocks/{name}.math"))).unwrap();
+    stored(&src, &format!("{name}.math"), name, &Options::default(), vocab)
+}
+
+const BLOCKS: [&str; 4] = ["Tokens", "Norm", "Heads", "Feed"];
+
+/// The compact text of a model, and the same text without its blocks: only the `uses` and the bindings.
+fn texts(model: &str) -> (String, String) {
+    let uses_only = std::fs::read_to_string(fixtures().join(format!("models/{model}.math"))).unwrap();
+    let mut compact = String::new();
+    for b in BLOCKS {
+        compact += &std::fs::read_to_string(fixtures().join(format!("blocks/{b}.math"))).unwrap();
+        compact.push('\n');
+    }
+    (compact + &uses_only, uses_only)
+}
+
+fn line(r: &Rec) -> String {
+    let fields: Vec<String> = r.1.iter().map(|(k, v)| format!("{k}={v}")).collect();
+    format!("{} {}", r.0, fields.join(" "))
+}
+
+/// The records as a multiset of lines.
+fn multiset(recs: &[Rec]) -> BTreeMap<String, usize> {
+    let mut m = BTreeMap::new();
+    for r in recs {
+        *m.entry(line(r)).or_insert(0) += 1;
+    }
+    m
+}
+
+/// `a` without the records of `b`, each as many times as `b` has it.
+fn minus(a: &BTreeMap<String, usize>, b: &BTreeMap<String, usize>) -> BTreeMap<String, usize> {
+    let mut out = BTreeMap::new();
+    for (k, n) in a {
+        let left = n.saturating_sub(b.get(k).copied().unwrap_or(0));
+        if left > 0 {
+            out.insert(k.clone(), left);
+        }
+    }
+    out
+}
+
+fn differences(a: &BTreeMap<String, usize>, b: &BTreeMap<String, usize>) -> String {
+    let only_a = minus(a, b);
+    let only_b = minus(b, a);
+    let mut s = String::new();
+    for (k, n) in only_a.iter().take(400) {
+        s += &format!("\n  text only ×{n}: {k}");
+    }
+    for (k, n) in only_b.iter().take(400) {
+        s += &format!("\n  database only ×{n}: {k}");
+    }
+    s
+}
+
+/// The records a model has of its own: those of its translation without those of its blocks.
+fn own(model: &str, vocab: &SeedVocabulary) -> BTreeMap<String, usize> {
+    let (compact, _) = texts(model);
+    let all = multiset(&records(&compact, &format!("{model}.math"), &Options::default(), vocab));
+    let mut blocks = BTreeMap::new();
+    for b in BLOCKS {
+        for (k, n) in multiset(&stored_block(b, vocab).records) {
+            *blocks.entry(k).or_insert(0) += n;
+        }
+    }
+    minus(&all, &blocks)
+}
+
+#[test]
+fn a_component_of_the_database_gives_the_records_of_the_text_with_it() {
+    let vocab = vocab();
+    let stored: Vec<StoredDefinition> = BLOCKS.iter().map(|b| stored_block(b, &vocab)).collect();
+    for (model, count) in [("TinyBert", 311), ("TinyGpt", 304)] {
+        let expected = own(model, &vocab);
+        let (_, uses_only) = texts(model);
+        let opts = Options { stored: stored.clone(), ..Default::default() };
+        let got = multiset(&records(&uses_only, &format!("{model}.math"), &opts, &vocab));
+        assert_eq!(got, expected, "{model}:{}", differences(&expected, &got));
+        // the fixture's seed (the expanded text, without a bill) and the ten occurrences of the bill
+        let bill: usize = got.iter().filter(|(k, _)| k.starts_with("moqui.math.MathModelDefComposition ")).map(|(_, n)| n).sum();
+        assert_eq!((got.values().sum::<usize>() - bill, bill), (count, 10), "{model}: the records of the fixture");
+    }
+}
+
+/// The ids of a stored component renamed to sequence numbers, every reference with them: the copy follows the
+/// references, not the text of the ids.
+fn numbered(st: &StoredDefinition, start: u64) -> (StoredDefinition, HashMap<String, String>) {
+    let mut map = HashMap::new();
+    let mut next = start;
+    for (entity, a) in &st.records {
+        let short = entity.rsplit('.').next().unwrap();
+        let key = match short {
+            "Enumeration" => "enumId".to_string(),
+            "EnumerationType" => "enumTypeId".to_string(),
+            _ => short[..1].to_ascii_lowercase() + &short[1..] + "Id",
+        };
+        if let Some(id) = a.get(&key)
+            && id != &st.def
+            && !map.contains_key(id)
+        {
+            map.insert(id.clone(), next.to_string());
+            next += 1;
+        }
+    }
+    let records = st
+        .records
+        .iter()
+        .map(|(e, a)| {
+            let a = a
+                .iter()
+                .map(|(k, v)| {
+                    let refers = math_ir::closure::target_of(k).is_some() || k == "refPkPrimaryValue" || k.ends_with("Id");
+                    let v = if refers { map.get(v).cloned().unwrap_or_else(|| v.clone()) } else { v.clone() };
+                    (k.clone(), v)
+                })
+                .collect();
+            (e.clone(), a)
+        })
+        .collect();
+    (StoredDefinition { def: st.def.clone(), records }, map)
+}
+
+#[test]
+fn a_component_with_numbered_ids_is_copied_through_its_references() {
+    let vocab = vocab();
+    let named: Vec<StoredDefinition> = BLOCKS.iter().map(|b| stored_block(b, &vocab)).collect();
+    let mut numbered_blocks = Vec::new();
+    // the declared bijection: the copy of a numbered record and the copy of the named one it was
+    let mut back: Vec<(String, String)> = Vec::new();
+    for (i, st) in named.iter().enumerate() {
+        let (n, map) = numbered(st, 100_000 * (i as u64 + 1));
+        for (old, new) in map {
+            let rest = old.strip_prefix(&format!("{}_", st.def)).unwrap_or(&old).to_string();
+            back.push((format!(".{new}"), format!(".{rest}")));
+        }
+        numbered_blocks.push(n);
+    }
+    // longest first, so that `.1000012` is not read as `.100001`
+    back.sort_by_key(|(n, _)| std::cmp::Reverse(n.len()));
+    for model in ["TinyBert", "TinyGpt"] {
+        let (_, uses_only) = texts(model);
+        let file = format!("{model}.math");
+        let with_names = multiset(&records(&uses_only, &file, &Options { stored: named.clone(), ..Default::default() }, &vocab));
+        let with_numbers = records(&uses_only, &file, &Options { stored: numbered_blocks.clone(), ..Default::default() }, &vocab);
+        let mapped: Vec<Rec> = with_numbers
+            .into_iter()
+            .map(|(e, a)| {
+                let a = a
+                    .into_iter()
+                    .map(|(k, mut v)| {
+                        if let Some((n, r)) = back.iter().find(|(n, _)| v.ends_with(n.as_str()) && v[..v.len() - n.len()].contains('_')) {
+                            v = format!("{}{r}", &v[..v.len() - n.len()]);
+                        }
+                        (k, v)
+                    })
+                    .collect();
+                (e, a)
+            })
+            .collect();
+        let mapped = multiset(&mapped);
+        assert_eq!(mapped, with_names, "{model}:{}", differences(&with_names, &mapped));
+    }
+}
+
+#[test]
+fn the_text_names_the_components_it_does_not_have() {
+    let (_, uses_only) = texts("TinyBert");
+    let mut missing = crate::missing_definitions(&uses_only, "TinyBert.math");
+    missing.sort();
+    assert_eq!(missing, ["Feed", "Heads", "Norm", "Tokens"]);
+    let (compact, _) = texts("TinyBert");
+    assert!(crate::missing_definitions(&compact, "TinyBert.math").is_empty());
+}
+
+#[test]
+fn a_component_neither_in_the_text_nor_in_the_database_is_refused() {
+    let vocab = vocab();
+    let (_, uses_only) = texts("TinyBert");
+    let stored: Vec<StoredDefinition> = ["Tokens", "Heads", "Feed"].iter().map(|b| stored_block(b, &vocab)).collect();
+    let err = translate(&uses_only, "TinyBert.math", &vocab, &Options { stored, ..Default::default() }).err().expect("refused");
+    assert!(err.iter().any(|d| d.code == "M039" && d.message.contains("`Norm`")), "{err:?}");
+}
+
+#[test]
+fn a_component_of_the_text_is_taken_before_one_of_the_database() {
+    let vocab = vocab();
+    let (compact, _) = texts("TinyBert");
+    // a database whose Norm is another formula: the text's Norm is the one used
+    let other = "definition Norm : DeepLearningModel\n  let B, T, D be sets\n  let X ∈ ℝ^{B×T×D}\n  let g, b ∈ ℝ^D\n  let e ∈ ℝ\n  Y ≔ X\n";
+    let stored = vec![StoredDefinition {
+        def: "Norm".into(),
+        records: records(other, "Norm.math", &Options::default(), &vocab),
+    }];
+    let with = multiset(&records(&compact, "TinyBert.math", &Options { stored, ..Default::default() }, &vocab));
+    let without = multiset(&records(&compact, "TinyBert.math", &Options::default(), &vocab));
+    assert_eq!(with, without);
+}
+
+const NORM: &str = "definition Norm : DeepLearningModel\n  let B, T, D be sets\n  let X ∈ ℝ^{B×T×D}\n  let g, b ∈ ℝ^D\n  let e ∈ ℝ\n  Y ≔ LN(X; γ = g, β = b, eps = e)\n\n";
+const PAIR: &str = "definition Pair : DeepLearningModel\n  let B, T, D be sets\n  let X ∈ ℝ^{B×T×D}\n  uses Norm as p, q\n  p: X = X, e = 1e-5\n  q: X = p.Y, e = 1e-5\n\n";
+const TOP: &str = "definition Top : DeepLearningModel\n  let B, T, D be sets\n  let X ∈ ℝ^{B×T×D}\n  uses Pair as x\n  x: X = X\n  Z ≔ x.q.Y + X\nmodel top ≔ Top solved by Direct\n";
+
+#[test]
+fn a_component_of_the_database_that_uses_components_is_copied_with_its_copies() {
+    let vocab = vocab();
+    let pair = stored(&format!("{NORM}{PAIR}"), "Pair.math", "Pair", &Options::default(), &vocab);
+    let norm = stored(NORM, "Norm.math", "Norm", &Options::default(), &vocab);
+    // the Pair of the database holds the copies of its two Norms, not Norm's own records
+    assert!(pair.records.iter().any(|(_, a)| a.get("symbol").map(String::as_str) == Some("q.Y")));
+    assert!(!pair.records.iter().any(|(_, a)| a.get("mathModelDefId").map(String::as_str) == Some("Norm")));
+    let all = multiset(&records(&format!("{NORM}{PAIR}{TOP}"), "Top.math", &Options::default(), &vocab));
+    // Pair's own records, its bill with them, are not Top's
+    let all: BTreeMap<String, usize> = all.into_iter().filter(|(k, _)| !k.contains(" mathModelDefId=Pair ")).collect();
+    let expected = minus(&minus(&all, &multiset(&pair.records)), &multiset(&norm.records));
+    let got = multiset(&records(TOP, "Top.math", &Options { stored: vec![pair], ..Default::default() }, &vocab));
+    assert_eq!(got, expected, "{}", differences(&expected, &got));
+}
+
+#[test]
+fn a_component_with_unicode_names_is_copied() {
+    let vocab = vocab();
+    let block = "definition Norma : DeepLearningModel\n  let B, T, D be sets\n  let X ∈ ℝ^{B×T×D}\n  let γ₁, β ∈ ℝ^D\n  let ε ∈ ℝ\n  Ŷ ≔ LN(X; γ = γ₁, β = β, eps = ε)\n\n";
+    let top = "definition Top : DeepLearningModel\n  let B = 1, T = 4, D = 8\n  let X ∈ ℝ^{B×T×D}\n  uses Norma as ν\n  ν: X = X, ε = 1e-5\n  Z ≔ ν.Ŷ + X\nmodel top ≔ Top solved by Direct\n";
+    let norma = stored(block, "Norma.math", "Norma", &Options::default(), &vocab);
+    let all = multiset(&records(&format!("{block}{top}"), "Top.math", &Options::default(), &vocab));
+    let expected = minus(&all, &multiset(&norma.records));
+    let got = multiset(&records(top, "Top.math", &Options { stored: vec![norma], ..Default::default() }, &vocab));
+    assert_eq!(got, expected, "{}", differences(&expected, &got));
+}
+
+#[test]
+fn the_bindings_of_a_component_of_the_database_are_checked_as_a_text_s() {
+    let vocab = vocab();
+    let norm = stored(NORM, "Norm.math", "Norm", &Options::default(), &vocab);
+    let opts = Options { stored: vec![norm], ..Default::default() };
+    let head = "definition Top : DeepLearningModel\n  let B, T, D be sets\n  let X ∈ ℝ^{B×T×D}\n  uses Norm as n\n";
+    for (lines, message) in [
+        ("  n: Y = X\n", "is an output of `Norm`"),
+        ("  n: W = X\n", "is not a name of `Norm`"),
+        ("  n: X = X\n  n: X = X\n", "is bound twice"),
+        ("  m: X = X\n", "is not an occurrence"),
+        ("  uses Norm as n\n", "is written twice"),
+    ] {
+        let src = format!("{head}{lines}  Z ≔ n.Y\nmodel top ≔ Top solved by Direct\n");
+        let err = translate(&src, "Top.math", &vocab, &opts).err().unwrap_or_else(|| panic!("{lines} is refused"));
+        assert!(err.iter().any(|d| d.code == "M039" && d.message.contains(message)), "{lines}: {err:?}");
+    }
+}
+
+/// The four blocks as stored, the block `name` in the status `status`.
+fn blocks_with(name: &str, status: &str, vocab: &SeedVocabulary) -> Vec<StoredDefinition> {
+    BLOCKS
+        .iter()
+        .map(|b| {
+            let mut st = stored_block(b, vocab);
+            if *b == name {
+                for (e, a) in st.records.iter_mut() {
+                    if e == "moqui.math.MathModelDef" && a.get("mathModelDefId").map(String::as_str) == Some(name) {
+                        a.insert("releaseStatusId".into(), status.into());
+                    }
+                }
+            }
+            st
+        })
+        .collect()
+}
+
+#[test]
+fn a_component_in_a_refused_status_is_refused_and_one_in_a_warned_status_is_taken_with_a_warning() {
+    let vocab = vocab();
+    let (_, uses_only) = texts("TinyBert");
+    for status in ["MathModelCancelled", "MathModelRetired"] {
+        let opts = Options { stored: blocks_with("Norm", status, &vocab), ..Default::default() };
+        let err = translate(&uses_only, "TinyBert.math", &vocab, &opts).err().expect("refused");
+        assert!(err.iter().any(|d| d.code == "M039" && d.message.contains("`Norm`") && d.message.contains(status)), "{err:?}");
+    }
+    let opts = Options { stored: blocks_with("Norm", "MathModelDeprecated", &vocab), ..Default::default() };
+    let t = translate(&uses_only, "TinyBert.math", &vocab, &opts).expect("taken");
+    assert_eq!(t.warnings.len(), 1, "{:?}", t.warnings);
+    assert_eq!(t.warnings[0].code, "W039");
+    assert!(t.warnings[0].message.contains("`Norm`"));
+    // a component in no status, Draft or Approved: taken without a word
+    for status in ["", "MathModelDraft", "MathModelApproved"] {
+        let opts = Options { stored: blocks_with("Norm", status, &vocab), ..Default::default() };
+        let t = translate(&uses_only, "TinyBert.math", &vocab, &opts).expect("taken");
+        assert!(t.warnings.is_empty(), "{status}: {:?}", t.warnings);
+    }
+    // the policy is the setting's: with no refused status, Cancelled is taken
+    let policy = math_lang_policy(vec![], vec![]);
+    let opts = Options { stored: blocks_with("Norm", "MathModelCancelled", &vocab), component_policy: policy, ..Default::default() };
+    assert!(translate(&uses_only, "TinyBert.math", &vocab, &opts).is_ok());
+}
+
+fn math_lang_policy(refused: Vec<String>, warned: Vec<String>) -> crate::compose::ComponentPolicy {
+    crate::compose::ComponentPolicy { refused, warned }
+}
+
+/// Each record of a text that copies components comes after the records it names, as the database loads them.
+#[test]
+fn the_records_of_a_composite_come_after_the_records_they_name() {
+    let vocab = vocab();
+    let short = |e: &str| e.rsplit('.').next().unwrap().to_string();
+    let key = |e: &str| { let s = short(e); s[..1].to_ascii_lowercase() + &s[1..] + "Id" };
+    for model in ["TinyBert", "TinyGpt"] {
+        let (_, uses_only) = texts(model);
+        let stored: Vec<StoredDefinition> = BLOCKS.iter().map(|b| stored_block(b, &vocab)).collect();
+        let recs = records(&uses_only, &format!("{model}.math"), &Options { stored, ..Default::default() }, &vocab);
+        let written: std::collections::HashSet<(String, String)> =
+            recs.iter().filter_map(|(e, a)| a.get(&key(e)).map(|id| (short(e), id.clone()))).collect();
+        let mut seen = std::collections::HashSet::new();
+        for (e, a) in &recs {
+            let own = a.get(&key(e)).map(|id| (short(e), id.clone()));
+            for (k, v) in a {
+                let Some(kind) = math_ir::closure::target_of(k) else { continue };
+                let target = (kind.to_string(), v.clone());
+                if written.contains(&target) && Some(&target) != own.as_ref() {
+                    assert!(seen.contains(&target), "{model}: {e} names {kind} {v} before it is written");
+                }
+            }
+            seen.extend(own);
+        }
+    }
+}

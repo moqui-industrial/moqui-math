@@ -111,6 +111,16 @@ pub fn read_transformation(
     transformation_closure(id, &src).map_err(LibError::new)
 }
 
+/// Whether the database has the `MathModelDef` `def`.
+pub fn definition_exists(facade: &EntityFacade, def: &str) -> Result<bool, LibError> {
+    let found = facade
+        .find("moqui.math.MathModelDef")?
+        .condition(Condition::equals("mathModelDefId", Value::string(def)))
+        .use_cache(false)
+        .one()?;
+    Ok(found.is_some())
+}
+
 /// Load the definition independently of any instance.
 pub fn read_definition(
     facade: &EntityFacade,
@@ -147,13 +157,85 @@ pub fn read_definition(
     })
 }
 
-/// The statuses in which a definition is released, and no longer replaced (Language.md 11.3).
-const RELEASED: [&str; 4] = [
-    "MathModelApproved",
-    "MathModelProduction",
-    "MathModelDeprecated",
-    "MathModelRetired",
-];
+/// The digest of a definition read from the database: sha256 of its records, each a line of its entity and its
+/// fields in order, the lines in order (Language.md 11.11, one coherent revision).
+pub fn digest(st: &StoredDefinition) -> String {
+    use sha2::{Digest, Sha256};
+    let mut lines: Vec<String> = st
+        .records
+        .iter()
+        .map(|(e, a)| {
+            let mut f: Vec<(&String, &String)> = a.iter().collect();
+            f.sort();
+            let mut l = e.clone();
+            for (k, v) in f {
+                l.push('\u{1f}');
+                l.push_str(k);
+                l.push('=');
+                l.push_str(v);
+            }
+            l
+        })
+        .collect();
+    lines.sort();
+    let mut h = Sha256::new();
+    for l in &lines {
+        h.update(l.as_bytes());
+        h.update(b"\n");
+    }
+    h.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The definitions of the database a translation used, each with the digest of what it read.
+pub fn used_definitions(stored: &[StoredDefinition]) -> Vec<(String, String)> {
+    stored.iter().map(|s| (s.def.clone(), digest(s))).collect()
+}
+
+/// In the current transaction: lock the `MathModelDef` rows of the definitions `used` in the order of their ids, read
+/// them again and compare each with the digest the translation read; a difference is E036 (Language.md 11.11).
+pub fn verify_used(
+    facade: &EntityFacade,
+    conf: &crate::conf::MathConf,
+    component_dir: &Path,
+    used: &[(String, String)],
+) -> Result<(), LibError> {
+    let mut sorted: Vec<&(String, String)> = used.iter().collect();
+    sorted.sort();
+    for (def, _) in &sorted {
+        facade
+            .find("moqui.math.MathModelDef")?
+            .condition(Condition::equals("mathModelDefId", Value::string(def)))
+            .for_update(true)
+            .use_cache(false)
+            .one()?;
+    }
+    for (def, read) in sorted {
+        let now = read_definition(facade, conf, component_dir, def).ok().map(|s| digest(&s));
+        if now.as_deref() != Some(read.as_str()) {
+            return Err(fail(text!(
+                "E036 the definition ${definition} changed while the text that uses it was translated: translate it again (Language.md 11.11)",
+                definition = def
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The same check in a short transaction of its own, before the numerical work of a run that writes nothing.
+pub fn verify_used_alone(
+    facade: &EntityFacade,
+    conf: &crate::conf::MathConf,
+    component_dir: &Path,
+    used: &[(String, String)],
+) -> Result<(), LibError> {
+    if used.is_empty() {
+        return Ok(());
+    }
+    let tx = facade.default_transactions()?;
+    tx.run(TransactionAttribute::ForceNew, Some(Duration::from_secs(conf.definition_write_seconds)), || {
+        verify_used(facade, conf, component_dir, used)
+    })
+}
 
 /// The order in which a closure is deleted: what points at a record goes before it.
 const DELETE_ORDER: [&str; 35] = [
@@ -276,12 +358,28 @@ pub fn write_translation<T>(
     tr: &Translation,
     label: &str,
     replace: bool,
+    used: &[(String, String)],
     then: impl FnOnce() -> Result<T, LibError>,
 ) -> Result<T, LibError> {
     let seed = seed_keys(component_dir)?;
     let (defs, models) = (&tr.defs, &tr.models);
     let tx = facade.default_transactions()?;
     tx.run(TransactionAttribute::UseOrBegin, Some(Duration::from_secs(conf.definition_write_seconds)), || {
+        // a replace holds its own rows first, so a text that uses them waits for it (Language.md 11.11)
+        if replace {
+            let mut own: Vec<&String> = defs.iter().collect();
+            own.sort();
+            for def in own {
+                facade
+                    .find("moqui.math.MathModelDef")?
+                    .condition(Condition::equals("mathModelDefId", Value::string(def)))
+                    .for_update(true)
+                    .use_cache(false)
+                    .one()?;
+            }
+        }
+        let own: Vec<(String, String)> = used.iter().filter(|(d, _)| !defs.contains(d)).cloned().collect();
+        verify_used(facade, conf, component_dir, &own)?;
         let found_defs = ids_of(facade, "moqui.math.MathModelDef", "mathModelDefId", defs)?;
         let found_models = ids_of(facade, "moqui.math.MathModel", "mathModelId", models)?;
         if !replace && !(found_defs.is_empty() && found_models.is_empty()) {
@@ -296,7 +394,7 @@ pub fn write_translation<T>(
             let released: Vec<String> = facade
                 .find("moqui.math.MathModelDef")?
                 .condition(Condition::is_in("mathModelDefId", found_defs.iter().map(Value::string).collect()))
-                .condition(Condition::is_in("releaseStatusId", RELEASED.iter().map(|s| Value::string(*s)).collect()))
+                .condition(Condition::is_in("releaseStatusId", conf.released_statuses.iter().map(Value::string).collect()))
                 .use_cache(false)
                 .list()?
                 .iter()

@@ -30,6 +30,12 @@ pub struct MathConf {
     pub composition_max_depth: usize,
     pub composition_max_occurrences: usize,
     pub composition_max_statements: usize,
+    /// The statuses of the life of a definition and of its components (Language.md 11.3, 11.12).
+    pub component_refused_statuses: Vec<String>,
+    pub component_warned_statuses: Vec<String>,
+    pub approval_statuses: Vec<String>,
+    pub component_release_statuses: Vec<String>,
+    pub released_statuses: Vec<String>,
     pub worker_resident_plans: usize,
     pub worker_hello_seconds: u64,
     pub worker_close_seconds: u64,
@@ -64,6 +70,11 @@ fn number<T: std::str::FromStr>(value: &str, name: &str) -> Result<T, Text> {
             value
         )
     })
+}
+
+/// A list of `StatusItem` ids, comma-separated; empty is no status.
+fn statuses(value: &str) -> Vec<String> {
+    value.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()
 }
 
 fn positive<T: std::str::FromStr + Default + PartialEq>(value: &str, name: &str) -> Result<T, Text> {
@@ -108,6 +119,11 @@ impl MathConf {
             positive(&setting("composition-max-occurrences"), "composition-max-occurrences")?;
         conf.composition_max_statements =
             positive(&setting("composition-max-statements"), "composition-max-statements")?;
+        conf.component_refused_statuses = statuses(&setting("component-refused-statuses"));
+        conf.component_warned_statuses = statuses(&setting("component-warned-statuses"));
+        conf.approval_statuses = statuses(&setting("approval-statuses"));
+        conf.component_release_statuses = statuses(&setting("component-release-statuses"));
+        conf.released_statuses = statuses(&setting("released-statuses"));
         conf.worker_resident_plans = positive(&setting("worker-resident-plans"), "worker-resident-plans")?;
         conf.worker_hello_seconds = positive(&setting("worker-hello-seconds"), "worker-hello-seconds")?;
         conf.worker_close_seconds = positive(&setting("worker-close-seconds"), "worker-close-seconds")?;
@@ -205,6 +221,11 @@ impl MathConf {
             composition_max_depth: 0,
             composition_max_occurrences: 0,
             composition_max_statements: 0,
+            component_refused_statuses: Vec::new(),
+            component_warned_statuses: Vec::new(),
+            approval_statuses: Vec::new(),
+            component_release_statuses: Vec::new(),
+            released_statuses: Vec::new(),
             worker_resident_plans: 0,
             worker_hello_seconds: 0,
             worker_close_seconds: 0,

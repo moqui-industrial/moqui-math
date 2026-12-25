@@ -306,6 +306,14 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
             scope.lines.insert(name.clone(), span.line);
         }
         // taken away by the expansion of the components (Language.md 11.10)
+        StmtAst::Stored { outputs, span, .. } => {
+            // the computed symbols of a component of the database (Language.md 11.11)
+            for (n, domain) in outputs {
+                let ty = domain_to_type(domain, None, scope);
+                scope.lines.insert(n.clone(), span.line);
+                scope.symbols.insert(n.clone(), ty);
+            }
+        }
         StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
     }
 }

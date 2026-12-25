@@ -210,12 +210,31 @@ pub enum StmtAst {
     Uses {
         component: String,
         occurrences: Vec<String>,
+        /// `, ℓ ∈ L`: the index and the ordered set of occurrences over a set (Language.md 11.10, 4b).
+        #[serde(default)]
+        over: Option<(String, String)>,
         span: Span,
     },
     /// `o: x = e, y = f`: the inputs of the occurrence `o` that are bound (Language.md 11.10).
     Bind {
         occurrence: String,
         bindings: Vec<(String, ExprAst)>,
+        /// `, ℓ ∈ K`: the members whose occurrences the bindings are of (Language.md 11.10, 4b).
+        #[serde(default)]
+        over: Option<(String, ExprAst)>,
+        span: Span,
+    },
+    /// An occurrence of a component of the database (Language.md 11.11): the expansion writes it in place of the
+    /// component's formulas, and the lowering copies the component's records for it.
+    Stored {
+        component: String,
+        /// The occurrence as the definition names it (`a1`, `p.a1` inside another component); empty in the
+        /// component's own body, before the expansion.
+        occurrence: String,
+        /// What each name of the component stands for in the definition: a name or a number.
+        names: Vec<(String, ExprAst)>,
+        /// The computed symbols as the definition names them, with their domains.
+        outputs: Vec<(String, DomainAst)>,
         span: Span,
     },
 }

@@ -724,17 +724,26 @@ impl<'a> Parser<'a> {
                 text!("`uses ${component} as` names no occurrence (Language.md 11.10)", component),
             ));
         }
-        if matches!(self.peek().kind, TokenKind::Elem | TokenKind::In) {
-            self.diags.push(Diagnostic::new(
-                codes::COMPOSITION,
-                self.file,
-                self.peek().span,
-                text!("occurrences over a set (`uses ${component} as o_ℓ, ℓ ∈ L`) are not implemented yet: write each occurrence (Language.md 11.10)", component),
-            ));
-            occurrences.clear();
+        // `uses D as o_ℓ, ℓ ∈ L` (Language.md 11.10, 4b): the last name is the index
+        let mut over = None;
+        if matches!(self.peek().kind, TokenKind::Elem | TokenKind::In) && occurrences.len() > 1 {
+            let index = occurrences.pop().expect("an index");
+            self.advance();
+            match self.peek().kind.clone() {
+                TokenKind::Ident(set) => {
+                    self.advance();
+                    over = Some((index, set));
+                }
+                _ => self.diags.push(Diagnostic::new(
+                    codes::COMPOSITION,
+                    self.file,
+                    self.peek().span,
+                    text!("expected the ordered set after `${index} ∈` (Language.md 11.10)", index),
+                )),
+            }
         }
         self.sync_to_newline();
-        Some(StmtAst::Uses { component, occurrences, span: sp })
+        Some(StmtAst::Uses { component, occurrences, over, span: sp })
     }
 
     fn parse_bind(&mut self) -> Option<StmtAst> {
@@ -742,9 +751,16 @@ impl<'a> Parser<'a> {
         let occurrence = self.expect_ident("expected an occurrence")?;
         self.advance(); // ":"
         let mut bindings = Vec::new();
+        let mut over = None;
         while let TokenKind::Ident(x) = &self.peek().kind {
             let x = x.clone();
             self.advance();
+            // `, ℓ ∈ K` ends the bindings of occurrences over a set (Language.md 11.10, 4b)
+            if !bindings.is_empty() && matches!(self.peek().kind, TokenKind::Elem | TokenKind::In) {
+                self.advance();
+                over = Some((x, self.parse_expr(0)));
+                break;
+            }
             if !self.eat(&TokenKind::Eq) {
                 self.diags.push(Diagnostic::new(
                     codes::COMPOSITION,
@@ -761,7 +777,7 @@ impl<'a> Parser<'a> {
             }
         }
         self.sync_to_newline();
-        Some(StmtAst::Bind { occurrence, bindings, span: sp })
+        Some(StmtAst::Bind { occurrence, bindings, over, span: sp })
     }
 
     fn parse_let(&mut self) -> Option<StmtAst> {
@@ -2850,6 +2866,12 @@ impl<'a> Parser<'a> {
                     role_args,
                     span: sp,
                 }
+            }
+            // `()`: an ordered set without members (Language.md 11.10, 4b)
+            TokenKind::LParen if matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::RParen)) => {
+                self.advance();
+                self.advance();
+                ExprAst::Tuple { items: Vec::new(), span: sp }
             }
             TokenKind::LParen => {
                 self.advance();

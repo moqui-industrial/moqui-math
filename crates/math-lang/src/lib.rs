@@ -36,6 +36,9 @@ pub struct Options {
     /// The limits of the expansion of components (Language.md 11.10).
     #[serde(default)]
     pub composition: compose::Limits,
+    /// Which statuses of a component of the database are refused or warned of (Language.md 11.12).
+    #[serde(default)]
+    pub component_policy: compose::ComponentPolicy,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -56,9 +59,13 @@ pub struct Translation {
     pub records: Vec<emit::Record>,
     #[serde(skip)]
     pub stored_records: Vec<Vec<emit::Record>>,
+    /// What the translation warns of without refusing the text (Language.md 11.12).
+    #[serde(skip)]
+    pub warnings: Vec<Diagnostic>,
 }
 
-/// The definitions the models of `src` name and `src` does not have (Language.md 11.4); empty if it does not parse.
+/// The definitions the models of `src` name and `src` does not have (Language.md 11.4), and the components its
+/// definitions use and it does not have (11.11); empty if it does not parse.
 pub fn missing_definitions(src: &str, file: &str) -> Vec<String> {
     let (tokens, _) = lexer::lex(src, file);
     let (ast, _) = parser::parse(&tokens, file);
@@ -80,8 +87,41 @@ pub fn missing_definitions(src: &str, file: &str) -> Vec<String> {
         {
             out.push(m.target.clone());
         }
+        // a component a definition uses and the text does not have (Language.md 11.11)
+        if let ast::TopItem::Definition(d) = i {
+            for b in &d.body {
+                let stmts: Vec<&ast::StmtAst> = match b {
+                    ast::DefBodyItem::Section { stmts, .. } => stmts.iter().collect(),
+                    ast::DefBodyItem::Stmt(s) => vec![s],
+                };
+                for s in stmts {
+                    if let ast::StmtAst::Uses { component, .. } = s
+                        && !have.contains(&component)
+                        && !out.contains(component)
+                    {
+                        out.push(component.clone());
+                    }
+                }
+            }
+        }
     }
     out
+}
+
+/// The components the definitions of `src` use and `src` does not have (Language.md 11.11): those of
+/// [`missing_definitions`] that no model of the text stands on.
+pub fn missing_components(src: &str, file: &str) -> Vec<String> {
+    let (tokens, _) = lexer::lex(src, file);
+    let (ast, _) = parser::parse(&tokens, file);
+    let targets: Vec<&String> = ast
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            ast::TopItem::Model(m) => Some(&m.target),
+            _ => None,
+        })
+        .collect();
+    missing_definitions(src, file).into_iter().filter(|d| !targets.contains(&d)).collect()
 }
 
 /// Lexes, parses, and type-checks a `.math` source string.
@@ -102,7 +142,11 @@ pub fn translate(
     diags.extend(n_diags);
     let (mut ast, p_diags) = parser::parse(&tokens, file);
     diags.extend(p_diags);
-    diags.extend(compose::expand(&mut ast, file, &opts.composition));
+    // the definitions the text names and does not have, from the database: models' (11.4) and components' (11.11)
+    let missing = missing_definitions(src, file);
+    let stored: Vec<StoredDefinition> = opts.stored.iter().filter(|s| missing.contains(&s.def)).cloned().collect();
+    let (c_diags, warnings) = compose::expand(&mut ast, file, &opts.composition, &stored, &opts.component_policy);
+    diags.extend(c_diags);
     diags.extend(notation::unfold(&mut ast, file));
     diags.extend(forms::resolve(&mut ast, file));
     diags.extend(derivative::resolve(&mut ast, file));
@@ -110,8 +154,6 @@ pub fn translate(
     if !diags.is_empty() {
         return Err(diags);
     }
-    let missing = missing_definitions(src, file);
-    let stored: Vec<StoredDefinition> = opts.stored.iter().filter(|s| missing.contains(&s.def)).cloned().collect();
     let mut ir = lower::lower_file(&ast, file, vocab, &stored)?;
     let (mut stored_xml, mut stored_map, mut stored_records) = (Vec::new(), SourceMap::default(), Vec::new());
     for (_, records) in std::mem::take(&mut ir.stored) {
@@ -137,8 +179,12 @@ pub fn translate(
         stored_map,
         records,
         stored_records,
+        warnings,
     })
 }
+
+#[cfg(test)]
+mod stored_tests;
 
 #[cfg(test)]
 mod tests {

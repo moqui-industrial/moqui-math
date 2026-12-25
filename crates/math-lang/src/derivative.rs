@@ -167,7 +167,7 @@ impl Pass<'_> {
                 self.functions.insert(name.clone(), f);
             }
             // taken away by the expansion of the components (Language.md 11.10)
-            StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
+            StmtAst::Uses { .. } | StmtAst::Bind { .. } | StmtAst::Stored { .. } => {}
         }
     }
 

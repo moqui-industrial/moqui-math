@@ -15,6 +15,7 @@ use std::collections::{HashMap, HashSet};
 mod fields;
 mod stored;
 pub use stored::StoredDefinition;
+mod copy;
 
 /// Single point of 1-based -> 0-based index conversion (D12).
 pub mod index_base {
@@ -81,6 +82,9 @@ pub fn lower_file(
         bools: HashSet::new(),
         complexes: HashSet::new(),
         shape_read: Default::default(),
+        components: stored.iter().map(|s| (s.def.clone(), s.clone())).collect(),
+        copies: HashMap::new(),
+        pending: Vec::new(),
     };
     // the definitions of the database first, for the models that use them, their records kept apart
     let mut ranges = Vec::new();
@@ -521,6 +525,13 @@ struct Lowerer<'a> {
     /// The `ParameterDef`s a shape of the operation being lowered was computed from, found given by a scalar without
     /// value (Language.md 8.4): refused once the shapes are known.
     shape_read: std::rc::Rc<RefCell<Vec<String>>>,
+    /// The definitions of the database the text uses as components (Language.md 11.11).
+    components: HashMap<String, StoredDefinition>,
+    /// The occurrences of components of the database already copied in the definition being lowered, with their
+    /// computed symbols.
+    copies: HashMap<String, Vec<(String, String, String, bool)>>,
+    /// The occurrences whose records are still to copy, at the end of the definition: component, occurrence, names.
+    pending: Vec<(String, String, Vec<(String, ExprAst)>)>,
 }
 
 type Attrs = Vec<(&'static str, String)>;
@@ -646,9 +657,13 @@ impl<'a> Lowerer<'a> {
             if let StmtAst::Define { lhs: DefineLhs::Multi(ns), .. } = s {
                 info.computed.extend(ns.iter().cloned());
             }
+            if let StmtAst::Stored { outputs, .. } = s {
+                info.computed.extend(outputs.iter().map(|(n, _)| n.clone()));
+            }
         }
         info.model_type = Some(def.model_type.clone());
         self.def = Some(info);
+        self.copies.clear();
 
         let mtype = self.enum_name("MathModelType", &def.model_type);
         // a component may have no use (Language.md 11.10)
@@ -684,6 +699,11 @@ impl<'a> Lowerer<'a> {
                     self.stmt(s, "PpMathModel", false);
                 }
             }
+        }
+        let copied = !self.pending.is_empty();
+        self.copy_pending();
+        if copied {
+            self.order_by_references(start);
         }
         let info = self.def.take().expect("definition");
         // Preserve the signature even for unused parameters and empty index sets.
@@ -946,6 +966,16 @@ impl<'a> Lowerer<'a> {
                 );
             }
             // taken away by the expansion of the components (Language.md 11.10)
+            StmtAst::Stored {
+                component,
+                occurrence,
+                names,
+                outputs,
+                span,
+            } => {
+                self.span = *span;
+                self.copy_component(component, occurrence, names, outputs);
+            }
             StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
         }
     }
@@ -11029,7 +11059,8 @@ fn stmt_span(s: &StmtAst) -> Span {
         | StmtAst::PatchConditions { span, .. }
         | StmtAst::Opaque { span, .. }
         | StmtAst::Uses { span, .. }
-        | StmtAst::Bind { span, .. } => *span,
+        | StmtAst::Bind { span, .. }
+        | StmtAst::Stored { span, .. } => *span,
     }
 }
 

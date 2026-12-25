@@ -1552,7 +1552,7 @@ impl Unfold<'_> {
             }
             StmtAst::Opaque { .. } => {}
             // taken away by the expansion of the components (Language.md 11.10)
-            StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
+            StmtAst::Uses { .. } | StmtAst::Bind { .. } | StmtAst::Stored { .. } => {}
         }
     }
 
@@ -1684,7 +1684,7 @@ impl Unfold<'_> {
             }
             StmtAst::LetBe { .. } | StmtAst::Opaque { .. } => {}
             // taken away by the expansion of the components (Language.md 11.10)
-            StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
+            StmtAst::Uses { .. } | StmtAst::Bind { .. } | StmtAst::Stored { .. } => {}
         }
         let mut out = std::mem::take(&mut self.before);
         out.push(instead.unwrap_or(s));

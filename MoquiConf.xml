@@ -13,7 +13,10 @@
          definition-write-seconds and transformation-write-seconds: transaction limits.
          query-batch-size: maximum IDs per closure read. max-unrolled-records: the most records the blocks
          over a set of the run may give (Language.md 8.7). composition-max-depth, composition-max-occurrences and
-         composition-max-statements: the limits of the expansion of components (Language.md 11.10). default-method: fallback for models and transformations.
+         composition-max-statements: the limits of the expansion of components (Language.md 11.10).
+         component-refused-statuses, component-warned-statuses, approval-statuses, component-release-statuses and
+         released-statuses: StatusItem ids, comma-separated, of the life of a definition and of its components
+         (Language.md 11.3, 11.12). default-method: fallback for models and transformations.
          definition-sources: dbresource directory for editable copies, with trailing slash.
          derivative-coefficients: the most Taylor coefficients of a value in a derivation (docs/Providers.md, Orders).
          default-interpolation, smoothing-window, smoothing-degree, derivation-order and derivation-extra-samples: how
@@ -29,6 +32,9 @@
             smoothing-degree="2" derivation-order="1" derivation-extra-samples="2"
             query-batch-size="500" max-unrolled-records="1000000" composition-max-depth="8"
             composition-max-occurrences="1000" composition-max-statements="100000"
+            component-refused-statuses="MathModelCancelled,MathModelRetired" component-warned-statuses="MathModelDeprecated"
+            approval-statuses="MathModelApproved,MathModelProduction" component-release-statuses="MathModelApproved,MathModelProduction"
+            released-statuses="MathModelApproved,MathModelProduction,MathModelDeprecated,MathModelRetired"
             catalog-page-size="50" catalog-max-page-size="200" catalog-max-nodes="5000"
             catalog-max-paths="500" catalog-max-depth="16"
             worker-resident-plans="4" worker-hello-seconds="10"

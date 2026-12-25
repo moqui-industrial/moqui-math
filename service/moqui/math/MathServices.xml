@@ -173,6 +173,21 @@
         ]]></script></actions>
     </service>
 
+    <service verb="update" noun="MathModelDefStatus">
+        <description>Moves a definition to another status of MathModelStatusFlow (Language.md 11.12): the change needs a
+            transition of the flow; entering a status of approval-statuses needs every component of the bill, at every
+            depth, in component-release-statuses (E035). Needs MATH_MODEL_EDIT.</description>
+        <in-parameters>
+            <parameter name="mathModelDefId" required="true"/>
+            <parameter name="releaseStatusId" required="true"/>
+        </in-parameters>
+        <out-parameters><parameter name="oldStatusId"/></out-parameters>
+        <actions><script><![CDATA[
+            const lifecycle = ec.resource.script('component://moqui-math/service/moqui/math/Lifecycle.js')
+            oldStatusId = lifecycle.update(context)
+        ]]></script></actions>
+    </service>
+
     <service verb="get" noun="MathModelDefComposition">
         <description>The bill of a definition (mathModelDefId): its components at every depth, with roles and paths, and
             the patterns it implements; or where a definition is used (toMathModelDefId) at asOf (Language.md 11.9).</description>

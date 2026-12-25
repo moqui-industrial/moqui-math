@@ -1084,6 +1084,37 @@ impl<'a> Lexer<'a> {
             return;
         }
 
+        // `o_{ℓ−1}.y`: the occurrence of another member of a set (Language.md 11.10, 4b), one name when a dot follows
+        if self.peek() == Some('_') && self.peek_n(1) == Some('{') && !matches!(raw.as_str(), "Σ" | "Π" | "sum" | "prod" | "max" | "min") {
+            let mut k = 2;
+            let mut inner = String::new();
+            let mut fits = true;
+            while let Some(c) = self.peek_n(k) {
+                if c == '}' {
+                    break;
+                }
+                if !(is_ident_continue_char(c) || c.is_ascii_digit() || matches!(c, '+' | '−' | '-')) || k > 40 {
+                    fits = false;
+                    break;
+                }
+                inner.push(c);
+                k += 1;
+            }
+            if fits
+                && self.peek_n(k) == Some('}')
+                && self.peek_n(k + 1) == Some('.')
+                && self.peek_n(k + 2).is_some_and(is_ident_start_char)
+                && inner.chars().any(|c| !c.is_ascii_digit() && !matches!(c, '+' | '−' | '-'))
+            {
+                for _ in 0..=k {
+                    if let Some(c) = self.peek() {
+                        raw.push(c);
+                    }
+                    self.advance();
+                }
+            }
+        }
+
         // `o.y`: a symbol of an occurrence (Language.md 11.10), one name with no space around the dot
         while self.peek() == Some('.')
             && self.peek_n(1).is_some_and(is_ident_start_char)

@@ -110,4 +110,6 @@ pub mod codes {
     pub const TRAINING: &str = "M037";
     /// A definition used as a component against its rules (Language.md 11.10).
     pub const COMPOSITION: &str = "M039";
+    /// A warning: a component of the database in a status of `component-warned-statuses` (Language.md 11.12).
+    pub const COMPONENT_WARNED: &str = "W039";
 }

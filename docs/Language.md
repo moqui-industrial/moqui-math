@@ -334,7 +334,8 @@ From lowest to highest precedence:
 | `M037` | A training against its form (8.14): `over` with a method that does not train, or with a name that is not a set of the data; `starting from x = s` with `s` not a symbol of the definition that has a value, or of a state of `ẋ = …` |
 | `M038` | A weak form against its rules (8.15): a region that is not a domain or a part of its boundary, a space on something that is not a mesh, a form without `∀ v ∈ V`, an integrand that is not a number, `∇` of something that is not a field, a second mesh |
 | `M036` | A formula of a book that can be read in two ways (2.5): `1/2πσ`, `sin ω t`, `cos 2x/3`, dots without a general term; the message shows both |
-| `M039` | A definition used as a component against its rules (11.10): a component that is not in the text, has an objective, constraints, equations, functions or sums over its own index, or uses itself; an occurrence written twice or with the name of a symbol; a binding of an unknown occurrence, of a name that is not an input, or of an input twice; occurrences over a set; a limit of the expansion passed |
+| `W039` | A warning, not an error: a component of the database in a status of `component-warned-statuses` (11.12), taken; given in the result's `diagnostics` |
+| `M039` | A definition used as a component against its rules (11.10): a component that is neither in the text nor in the database (11.11), has an objective, constraints, equations, functions or sums over its own index, or uses itself; an occurrence written twice or with the name of a symbol; a binding of an unknown occurrence, of a name that is not an input, or of an input twice; occurrences over a set without order or without members, or a member out of the set (11.10, 4b); a limit of the expansion passed |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -2268,6 +2269,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E033` | A weak form (8.15) that is not linear in its test functions, nor in its unknowns in time, has a term without a test function or an unknown without one; a mesh with a flat cell or a point that is not there; a part of the boundary with no side; a point outside the mesh | `E033 no side of the mesh is in the part Γ of the boundary: its condition holds on none` |
 | `E034` | Newton's method of a weak form that is not linear (8.15) did not reach `FemNewtonTolerance` within `FemNewtonSteps` steps, or met a value that is not finite | `E034 Newton's method did not converge in 50 steps: the last correction is 3.2e-2 of the field` |
 | `E035` | A `MathModelDefComposition` (11.9) that breaks a rule: a definition that is not there or is the same one, a pattern used as a component or a component used as a pattern, a cycle of components, two components of one definition with the same role at the same time | `E035 cycle of definitions: Siamese → Encoder → Siamese` |
+| `E036` | A component of the database (11.11) replaced or deleted between the translation and the write of the composite that uses it | `E036 the component Norm changed while the text was translated: translate it again` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed
@@ -2797,22 +2799,39 @@ definition Siamese "Two inputs through the same layer" : DeepLearningModel, Trai
 model s ≔ Siamese solved by CandleTraining
 ```
 
-A repeated component, such as the blocks of a transformer, will be unrolled over a set with members (8.7). Not
-implemented yet: today each occurrence is written, as the proof of the plan does with two blocks.
+A repeated component, such as the blocks of a transformer, is written once over an ordered set whose members the
+definition fixes:
 
 ```
-  let L = {1, 2, 3}
+  let L = (1, 2, 3)
   uses TransformerBlock as block_ℓ, ℓ ∈ L
   block_1: X = X₀
   block_ℓ: X = block_{ℓ−1}.Y, ℓ ∈ L ∖ {1}
+  block_ℓ: W = block_1.W, ℓ ∈ L ∖ {1}      % one weight for all the blocks, when wanted
   logits ≔ RMSNorm(block_3.Y; g) Eᵀ
 ```
+
+**4b. Occurrences over a set.**
+
+- `uses D as o_ℓ, ℓ ∈ L` writes one occurrence for each member `m` of `L`, in the order of `L`, named `o_m`
+  (`block_1`, `block_2`, `block_3`); each is an occurrence as if written, with its own inputs (`block_2.W`).
+- `L` is an ordered set fixed in the definition, `let L = (1, 2, 3)`: whole numbers that increase (8.7). A set
+  without order (`{1, 2, 3}`), one without members (`let L be an ordered set`), a member that is not a whole number
+  or that does not increase are refused (`M039`): the order of the occurrences would not be known. `let L = (1,)` has
+  one member, `let L = ()` none, which writes no occurrence.
+- The occurrence name ends with `_` and the index (`o_ℓ`); the occurrences count in `composition-max-occurrences`.
+- `o_ℓ: x = e, …, ℓ ∈ K` binds the inputs of the occurrence of each member `m` of `K`: `K` is `L`, or `L ∖ {a, b}`
+  with members of `L`. In `e`, a name with `_ℓ` before its dot reads the occurrence of `m` (`block_ℓ.Y`), and one
+  with `_{ℓ−k}` or `_{ℓ+k}` the occurrence of the member `m − k` or `m + k` (`block_{ℓ−1}.Y`): a member that is
+  not in `L` is refused (`M039`). A binding of `o_ℓ` without `, ℓ ∈ K` is refused (`M039`): it would not say which
+  members.
+- An occurrence of a member is named as written: `block_1: X = X₀`, `block_3.Y`.
 
 **4a. The rules of the text.**
 
 - A definition meant only as a component may leave out its use: `definition Feed : DeepLearningModel`.
 - `uses D as o₁, o₂, …` is a statement of the body, anywhere, as often as wanted. `D` is a definition of the same
-  text; one that is not there is refused (`M039`). The occurrence names are written once in a definition and are
+  text, or one of the database (11.11); one that is in neither is refused (`M039`). The occurrence names are written once in a definition and are
   not names of its symbols.
 - `o: x = e, y = f, …` binds inputs of `o`; it may come in several statements, each input once. `x` must be an input
   of the component (a set, an array or a scalar declared without value); an output, a constant or a name the
@@ -2909,10 +2928,10 @@ released composite would run differently when a component it uses changes, unles
 at translation needs no new entity or field, keeps a released composite exactly as it was approved, and leaves the
 impact of a new component version to the where-used reading of the bill.
 
-### 11.11 Components from the database (proposal, not implemented)
+### 11.11 Components from the database
 
-*A proposal to approve before the compiler changes, as 11.10 was. Nothing here is implemented: today a `uses D` whose
-`D` is not in the text is refused (`M039`).*
+*Approved by the orchestrator on 24 December 2026; implemented for points 1–2 and 6.1–6.5 (P2.2, P2.3). Points 4
+and 5 are completed in 11.12.*
 
 **1. What is written.** The text names a component that is not in it:
 
@@ -2929,50 +2948,65 @@ definition TinyBert : DeepLearningModel
 ```
 
 `Norm`, `Heads`, `Feed` and `Tokens` were loaded before, each alone, with `persist=true` (`Norm.math`, …). The
-compiler finds them as `model B ≔ A` finds `A` (11.4): a definition of the text first, then the `MathModelDef` of
-that id in the database, with its owned records (`definition_closure`). One the database does not have is `M039`
-before the translation, naming the component and the occurrence.
+compiler finds a component as `model B ≔ A` finds `A` (11.4): a definition of the text first, then the
+`MathModelDef` of that id in the database, with its owned records (`definition_closure`), read once however many
+occurrences name it. One the database does not have is `M039`, naming the component and the occurrence; nothing is
+written.
 
 **2. How: the interface from the records, the body copied as records.** A stored component is already complete
 (8.4, 11.10): its declarations, its transformations, its `MathModelData`. The compiler does not rebuild its text.
 
-- *The interface.* `lower/stored.rs` already reads a definition's symbols from its records for `model B ≔ A`:
-  the sets, the arrays and scalars with their domains and units, and which are computed. The expansion of 11.10
-  needs exactly that to check the bindings (an input, not an output; each once) and to give the composite the
-  names `o.y` with their domains: the same checks and the same messages as for a component in the text.
-- *The body.* The records of the component's formulas are copied into the composite with the renaming that 11.10
-  makes on the text: the id `Norm_…` becomes `TinyBert_n1.…`, the symbol `Y` becomes `n1.Y`, a set of the component
-  becomes the composite's set it is bound to or of the same name, an operand that names a bound input names what it
-  is bound to, a role `Parameter` whose `symbolicValue` names a bound scalar takes the number (`eps = 1e-12`) or the
-  composite's name. An unbound input becomes the composite's input `o.x`, as in the text.
-- *Components of components.* A stored component that uses components holds their copies already (11.10): they
-  are copied with it, under the occurrence's prefix. Its own bill stays its own; the composite's bill has a record
-  for each of its own occurrences, as in the text.
-- *The result.* The same records as the same text with the components written in it. That is the first test (6):
-  the two ways are two paths to one result, and the test compares them record by record.
+- *The interface* comes from the component's `MathModelData`: its sets (`MmdtIndexType`, the name is the
+  `EnumerationType` description), its inputs (`MmdpModelInputs`, and the `MmdtParameter` scalars without a value),
+  its constants (scalars with a value), and its computed symbols (`MmdtTransformation`, the name is the
+  transformation's `symbol`, the domain that of its result). The bindings are checked against it with the checks and
+  the messages of 11.10: an input, not an output; each once. An unbound input becomes the composite's input `o.x`, a
+  set the composite's set of the same name or `o.S`, as in the text.
+- *The body* is the records of the computed symbols, each copied once per occurrence: the transformations, their
+  operands, their results with their axes, and the records only they point at. The inputs, the constants and the
+  sets are not copied: what points at them points at what the occurrence binds them to.
+- *The ids.* Each copied record takes a new id, `<composite>_<o>.<rest>`, where `<rest>` is the old id without the
+  component's prefix when it has one, the whole old id otherwise. The text of an id is not read for anything else:
+  the copy keeps an explicit map from each old id to its new one (or to the composite's record it stands for), and
+  rewrites every field of every copied record that points at a record (`TransformationOperand.operandTensorId`,
+  `Transformation.resultTensorId`, `TensorAxis.refPkPrimaryValue`, …: the reference fields of the closure, 11.4)
+  through that map. A component whose ids are sequence numbers (`100001`) is copied as one whose ids name it.
+- *The symbols.* A copied record's `symbol` becomes `o.symbol`; a `symbolicValue` that names an input bound to a
+  number takes the number (`eps = e` with `e = 1e-12`), one bound to a name takes the name; a `TensorAxis.label`
+  becomes the name of the composite's set.
+- *Components of components.* A stored component that uses components holds their copies already (11.10): they are
+  copied with it, under the occurrence's prefix. Its bill stays its own; the composite's bill has a record for each
+  of its own occurrences, as in the text.
+- *The result* is the computation of the same text with the components written in it: the same records up to their
+  ids, which the tests compare by a declared bijection (6.1).
 
 **3. What does not change.** One `MathModel`, one `MathModelRun`, one plan (11.10, 7). The copies are made at the
 translation, so a released composite keeps the body its components had when it was translated; its `modelHash`
 covers the copies. A new version of a component is a new definition (`parentModelDefId`, 11.3); the where-used of
 the bill (11.9) lists the composites to translate again.
 
-**4. Which component.** The id names it, as for `model B ≔ A`. A component whose `releaseStatusId` is
-`MathModelCancelled` or `MathModelRetired` is refused (`M039`); any other status is taken. *To decide:* whether a
-draft component (`MathModelDraft`) may be used by a composite that is approved.
+**4. Which component.** The id names it, as for `model B ≔ A`. Its `releaseStatusId` decides whether it is taken
+(11.12): with the defaults a cancelled or retired component is refused (`M039`), a deprecated one is taken with a
+warning, any other status is taken.
 
-**5. What mr-moqui gives, and the compiler should use.**
+**5. One coherent revision.** The components are read before the translation and the composite written after it.
+A component replaced in between must not leave the composite with half of each version:
 
-- *The closure over the entity facade* (`definition_closure` with `DbSource`, batched queries): already used for
-  `model B ≔ A`; the components are read the same way, once each however many occurrences.
-- *One transaction.* Reading the components and writing the composite in one transaction of the transaction
-  facade, so that a component replaced meanwhile is not half seen; `persist=false` writes nothing.
-- *The vocabulary from the database:* done, 8.0.
-- *Authorization:* as for every service (11.4), the table of 11.4.
-- *Not used:* the copy of the text under `definition-sources` (11.4): no record points at it and nothing reads it,
-  and it may differ from the records; and a text rebuilt from the records, which would need an inverse for every
-  operation of the catalog.
+- Each component read is kept with the digest of its records (sha256 of the records in a canonical order).
+- With `persist=true`, the transaction that writes the composite first locks the `MathModelDef` row of each
+  component, in the order of their ids (`for update`), reads its records again and compares the digest. A difference,
+  or a component gone, is `E036` ("the component … changed while the text was translated: translate it again"), and
+  nothing is written. A replace of a definition locks its own `MathModelDef` row first, so the two wait for each
+  other: the composite holds the old version whole, or the new one whole, or the call fails, never a mix.
+- Without `persist`, the same check runs in a short transaction of its own, before any numerical work; its locks are
+  released before the run starts.
+- The authorization of the reads is the service's (11.4).
 
-**6. The tests to write first.**
+**Not used**, and why: the copy of the text under `definition-sources` (11.4), which no record points at, nothing
+reads and may differ from the records; and a text rebuilt from the records, which would need an inverse for every
+operation of the catalog.
+
+**6. The tests.**
 
 1. The four blocks of the proof loaded alone with `persist=true`; then `TinyBert.math` and `TinyGpt.math` with only
    their `uses` and bindings, translated with the components from the database: the same records as the compact
@@ -2984,4 +3018,40 @@ draft component (`MathModelDraft`) may be used by a composite that is approved.
 4. A component that is not in the database, cancelled or retired: `M039` naming it, nothing written.
 5. A component in the text and one of the same id in the database: the text's is used.
 6. The corpus with the vocabulary of the database and with that of the files: the same translations.
+7. A component whose ids are sequence numbers: the same composite as with named ids, through the declared
+   bijection; a component of the database that uses components; Unicode names; the bindings refused as in the text.
+8. Two transactions at once, one replacing `Norm` and one writing a composite that uses it: the composite holds one
+   version of `Norm` whole, or the call fails with `E036`; a failure in the middle of the write leaves nothing, seen
+   from another connection.
+
+### 11.12 The life of a composite
+
+A composite is a definition (11.3) and moves through the statuses of `MathModelStatusFlow`. Its components decide
+two things, both configurable on the `moqui-math` element of `MoquiConf.xml`:
+
+| Setting | Default | What it decides |
+|---|---|---|
+| `component-refused-statuses` | `MathModelCancelled,MathModelRetired` | A component in one of these is refused at the translation (`M039`). |
+| `component-warned-statuses` | `MathModelDeprecated` | A component in one of these is taken, with a warning in the result's `diagnostics`. |
+| `approval-statuses` | `MathModelApproved,MathModelProduction` | Entering one of these needs every component in `component-release-statuses`. |
+| `component-release-statuses` | `MathModelApproved,MathModelProduction` | The statuses a component of an approved composite may have. |
+| `released-statuses` | `MathModelApproved,MathModelProduction,MathModelDeprecated,MathModelRetired` | A released definition is not replaced and its bill does not change (11.3, 11.9). |
+
+- A status changes with `update#MathModelDefStatus` (`mathModelDefId`, `releaseStatusId`; `MATH_MODEL_EDIT`): the
+  change needs a `StatusFlowTransition` of `MathModelStatusFlow` from the old status to the new one (a definition
+  without a status may take any status of the flow). Writing `releaseStatusId` by other means is not checked.
+- Entering a status of `approval-statuses` (`Tested → Approved`, `Approved → Production`, and `Tested → Production`
+  directly) walks the bill (11.9) at every depth: every `MdctComponent` link that has not ended, those that start
+  later included, must name a definition in `component-release-statuses`. A component without a status does not
+  qualify. A refusal is `E035` and lists each component with its path and its status.
+- A definition with nothing to compute, without `MathModelData` of its own (a reference that holds only links to
+  documentation, `MmCntDocs`), does not enter a status of `approval-statuses` (`E035`): documentation does not promote
+  a definition by itself.
+- An experimental composite (a status outside `approval-statuses`, or none) may use components in any status but
+  those refused.
+- An approved composite keeps the copies made when it was translated (11.11.3): a later status of a component does
+  not change it. The where-used of the bill (11.9) finds the composites to review when a component is deprecated or
+  recalled.
+
+
 

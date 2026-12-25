@@ -190,9 +190,12 @@ pub fn check_math(
     let (src, file) = read_source(ec, parameters, false)?;
     let vocab = vocabulary(ec, &MathConf::load(ec).map_err(fail)?)?;
     let opts = translation_options(ec, &src, &file)?;
-    let diags = translate(&src, &file, &vocab, &opts).err().unwrap_or_default();
+    let (valid, diags) = match translate(&src, &file, &vocab, &opts) {
+        Ok(tr) => (true, tr.warnings),
+        Err(d) => (false, d),
+    };
     let mut out = Parameters::new();
-    out.insert("valid".to_string(), Value::Bool(diags.is_empty()));
+    out.insert("valid".to_string(), Value::Bool(valid));
     out.insert("diagnostics".to_string(), diags_to_value(&diags));
     Ok(out)
 }
@@ -225,15 +228,16 @@ pub fn translate_math(
                 "models".to_string(),
                 Value::List(tr.models.into_iter().map(Value::String).collect()),
             );
-            out.insert("diagnostics".to_string(), Value::List(Vec::new()));
+            out.insert("diagnostics".to_string(), diags_to_value(&tr.warnings));
             Ok(out)
         }
         Err(diags) => Err(translation_error(&diags)),
     }
 }
 
-/// The options of a translation: the definitions the models of `src` name and `src` does not have, read from the
-/// records of the database (Language.md 11.4).
+/// The options of a translation: the definitions the models of `src` name and `src` does not have, and the
+/// components its definitions use and it does not have, read from the records of the database (Language.md 11.4,
+/// 11.11).
 fn translation_options(ec: &ExecutionContext, src: &str, file: &str) -> Result<Options, LibError> {
     let conf = MathConf::load(ec).map_err(fail)?;
     // the limits of the expansion of components (Language.md 11.10)
@@ -242,18 +246,29 @@ fn translation_options(ec: &ExecutionContext, src: &str, file: &str) -> Result<O
         occurrences: conf.composition_max_occurrences,
         statements: conf.composition_max_statements,
     };
+    // what a status of a component of the database decides (Language.md 11.12)
+    let policy = math_lang::compose::ComponentPolicy {
+        refused: conf.component_refused_statuses.clone(),
+        warned: conf.component_warned_statuses.clone(),
+    };
     let missing = math_lang::missing_definitions(src, file);
     if missing.is_empty() {
-        return Ok(Options { composition, ..Default::default() });
+        return Ok(Options { composition, component_policy: policy, ..Default::default() });
     }
     let _authz = ec.disable_authz();
     let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
     let dir = component_dir(ec);
+    // a component the database does not have is left to the translation, which names it with its occurrence (M039)
+    let components = math_lang::missing_components(src, file);
     let mut stored = Vec::new();
     for def in missing {
-        stored.push(crate::persist::read_definition(&facade, &conf, &dir, &def)?);
+        match crate::persist::read_definition(&facade, &conf, &dir, &def) {
+            Ok(s) => stored.push(s),
+            Err(_) if components.contains(&def) && !crate::persist::definition_exists(&facade, &def)? => {}
+            Err(e) => return Err(e),
+        }
     }
-    Ok(Options { stored, composition, ..Default::default() })
+    Ok(Options { stored, composition, component_policy: policy, ..Default::default() })
 }
 
 fn translation_error(diags: &[Diagnostic]) -> LibError {
@@ -313,7 +328,8 @@ pub fn load_math(
         let _authz = ec.disable_authz();
         let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
         let dir = component_dir(ec);
-        crate::persist::write_translation(&facade, &MathConf::load(ec).map_err(fail)?, &dir, &src, &tr, &file, replace, || Ok(()))?;
+        let used = crate::persist::used_definitions(&opts.stored);
+        crate::persist::write_translation(&facade, &MathConf::load(ec).map_err(fail)?, &dir, &src, &tr, &file, replace, &used, || Ok(()))?;
     }
     let mut out = Parameters::new();
     out.insert(
@@ -324,7 +340,7 @@ pub fn load_math(
         "mathModelIds".to_string(),
         Value::List(tr.models.into_iter().map(Value::String).collect()),
     );
-    out.insert("diagnostics".to_string(), Value::List(Vec::new()));
+    out.insert("diagnostics".to_string(), diags_to_value(&tr.warnings));
     out.insert("canonical".to_string(), Value::String(canonical));
     Ok(out)
 }
@@ -895,6 +911,8 @@ pub(crate) fn run(
     }
     let conf = MathConf::load(ec).map_err(fail)?;
     let vocab = vocabulary(ec, &conf)?;
+    let mut used: Vec<(String, String)> = Vec::new();
+    let mut warnings: Vec<Diagnostic> = Vec::new();
     let (ir, text, smap) = match &stored_id {
         Some(id) => {
             if ["text", "location"].iter().any(|n| matches!(parameters.get(*n), Some(Value::String(s)) if !s.is_empty())) {
@@ -906,6 +924,8 @@ pub(crate) fn run(
             let (src, file) = read_source(ec, parameters, true)?;
             let opts = translation_options(ec, &src, &file)?;
             let tr = translate(&src, &file, &vocab, &opts).map_err(|d| translation_error(&d))?;
+            used = crate::persist::used_definitions(&opts.stored);
+            warnings = tr.warnings.clone();
             // the model with its definition, also when the definition comes from the database (Language.md 11.4)
             let ir = translation_ir(&tr)?;
             let mut smap = tr.source_map.entries.clone();
@@ -1123,13 +1143,21 @@ pub(crate) fn run(
             let _authz = ec.disable_authz();
             let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
             let dir = component_dir(ec);
-            Some(crate::persist::write_translation(&facade, &conf, &dir, src, tr, file, replace, start_run)?)
+            Some(crate::persist::write_translation(&facade, &conf, &dir, src, tr, file, replace, &used, start_run)?)
         }
         (None, _) => {
             let _authz = ec.disable_authz();
             Some(start_run()?)
         }
-        (Some(_), false) => None,
+        (Some(_), false) => {
+            // nothing is written: the components it read are checked in a short transaction of their own (11.11)
+            if !used.is_empty() {
+                let _authz = ec.disable_authz();
+                let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
+                crate::persist::verify_used_alone(&facade, &conf, &component_dir(ec), &used)?;
+            }
+            None
+        }
     };
     let recorded = record_id.is_some();
     let started = Instant::now();
@@ -1480,7 +1508,7 @@ pub(crate) fn run(
     }
     result.insert("engine".to_string(), Value::string(&engine));
     result.insert("status".to_string(), out.status.map_or(Value::Null, Value::String));
-    result.insert("diagnostics".to_string(), Value::List(Vec::new()));
+    result.insert("diagnostics".to_string(), diags_to_value(&warnings));
     Ok(Ran { result, written: outputs, tensors: out.tensors })
 }
 

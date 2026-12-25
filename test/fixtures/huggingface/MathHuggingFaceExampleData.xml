@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Optional example. Load after MathModelDefCategoryData.xml in an isolated profile.
+     Public discovery links only. No weights, executable definitions or claims of training provenance. -->
+<entity-facade-xml type="seed">
+    <moqui.basic.Enumeration enumId="MmCnpHubCard" enumTypeId="MathModelDefContentPurpose" description="External model card"/>
+    <moqui.basic.Enumeration enumId="MmCnpTrainSource" enumTypeId="MathModelDefContentPurpose" description="Candidate training dataset card"/>
+
+    <moqui.math.MathModelDef mathModelDefId="ExHfBert" modelName="BERT base uncased (reference)" modelTypeEnumId="MmtDlModel" versionNumber="1" releaseStatusId="MathModelDraft" description="Discovery only. No executable implementation or checkpoint attached."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfBertCard" mathModelDefId="ExHfBert" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpHubCard" contentLocation="https://huggingface.co/google-bert/bert-base-uncased" description="Upstream model card for BERT base uncased."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfBertTrain" mathModelDefId="ExHfBert" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpTrainSource" contentLocation="https://huggingface.co/datasets/Salesforce/wikitext" description="Candidate only. WikiText, wikitext-2-raw-v1, train. Masked language modeling. Review rights and pin files before use."/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfBertCat1" mathModelDefCategoryId="MdcTransformer" mathModelDefId="ExHfBert" fromDate="2000-01-01 00:00:00.000"/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfBertCat2" mathModelDefCategoryId="MdcNaturalLanguage" mathModelDefId="ExHfBert" fromDate="2000-01-01 00:00:00.000"/>
+
+    <moqui.math.MathModelDef mathModelDefId="ExHfGpt2" modelName="GPT-2 (reference)" modelTypeEnumId="MmtDlModel" versionNumber="1" releaseStatusId="MathModelDraft" description="Discovery only. No executable implementation or checkpoint attached."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfGpt2Card" mathModelDefId="ExHfGpt2" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpHubCard" contentLocation="https://huggingface.co/openai-community/gpt2" description="Upstream model card for GPT-2."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfGpt2Train" mathModelDefId="ExHfGpt2" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpTrainSource" contentLocation="https://huggingface.co/datasets/roneneldan/TinyStories" description="Candidate only. TinyStories, train. Next-token prediction. Review rights and pin files before use."/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfGpt2Cat1" mathModelDefCategoryId="MdcTransformer" mathModelDefId="ExHfGpt2" fromDate="2000-01-01 00:00:00.000"/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfGpt2Cat2" mathModelDefCategoryId="MdcNaturalLanguage" mathModelDefId="ExHfGpt2" fromDate="2000-01-01 00:00:00.000"/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfGpt2Cat3" mathModelDefCategoryId="MdcGenerateText" mathModelDefId="ExHfGpt2" fromDate="2000-01-01 00:00:00.000"/>
+
+    <moqui.math.MathModelDef mathModelDefId="ExHfSd15" modelName="Stable Diffusion 1.5 (reference)" modelTypeEnumId="MmtDlModel" versionNumber="1" releaseStatusId="MathModelDraft" description="Discovery only. No executable implementation or checkpoint attached."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfSd15Card" mathModelDefId="ExHfSd15" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpHubCard" contentLocation="https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5" description="Upstream model card for Stable Diffusion 1.5."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfSd15Train" mathModelDefId="ExHfSd15" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpTrainSource" contentLocation="https://huggingface.co/datasets/jxie/flickr8k" description="Candidate only. Flickr8k, train. Image and caption pairs for a denoising experiment. Review rights and pin files before use."/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfSd15Cat1" mathModelDefCategoryId="MdcNeural" mathModelDefId="ExHfSd15" fromDate="2000-01-01 00:00:00.000"/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfSd15Cat2" mathModelDefCategoryId="MdcVision" mathModelDefId="ExHfSd15" fromDate="2000-01-01 00:00:00.000"/>
+
+    <moqui.math.MathModelDef mathModelDefId="ExHfSdxl" modelName="SDXL base 1.0 (reference)" modelTypeEnumId="MmtDlModel" versionNumber="1" releaseStatusId="MathModelDraft" description="Discovery only. No executable implementation or checkpoint attached."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfSdxlCard" mathModelDefId="ExHfSdxl" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpHubCard" contentLocation="https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0" description="Upstream model card for SDXL base 1.0."/>
+    <moqui.math.MathModelDefContent mathModelDefContentId="ExHfSdxlTrain" mathModelDefId="ExHfSdxl" contentTypeEnumId="MmCntDocs" purposeEnumId="MmCnpTrainSource" contentLocation="https://huggingface.co/datasets/jxie/flickr8k" description="Candidate only. Flickr8k, train. Paired images and captions with dual conditioning. Review rights and pin files before use."/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfSdxlCat1" mathModelDefCategoryId="MdcNeural" mathModelDefId="ExHfSdxl" fromDate="2000-01-01 00:00:00.000"/>
+    <moqui.math.MathModelDefCategoryMember mathModelDefCategoryMemberId="ExHfSdxlCat2" mathModelDefCategoryId="MdcVision" mathModelDefId="ExHfSdxl" fromDate="2000-01-01 00:00:00.000"/>
+</entity-facade-xml>
