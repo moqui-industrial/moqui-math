@@ -895,6 +895,11 @@ impl Reader<'_> {
             }
             T::LBracket => {
                 let end = closed(line, i);
+                // `2 [h]`, `3 [km/h]`: a unit after a number, its names no symbols (Language.md 2.3)
+                if i > 0 && matches!(line[i - 1].kind, T::Number(..)) && self.unit_in_brackets(&line[i + 1..end]) {
+                    self.out.extend_from_slice(&line[i..end]);
+                    return end;
+                }
                 let literal =
                     i == 0 || self.spaced(t) || !matches!(line[i - 1].kind, T::Ident(_) | T::RParen | T::RBracket);
                 if literal && end > i + 1 && line[end - 1].kind == T::RBracket {
@@ -941,6 +946,34 @@ impl Reader<'_> {
 
     /// `[…]` that is not an index: a matrix, whose elements a space separates, or the parentheses of a book around one
     /// formula, `1/2 [(a − b)² + c]`. A sign with a space on both sides is of a difference.
+    /// Whether `inside` (a bracket's tokens and its `]`) is a unit: names, none a symbol of the definition, joined by
+    /// `/` or `·`, each with a power (Language.md 2.3).
+    fn unit_in_brackets(&self, inside: &[Token]) -> bool {
+        let Some((last, words)) = inside.split_last() else { return false };
+        if last.kind != T::RBracket || words.is_empty() {
+            return false;
+        }
+        let mut k = 0;
+        loop {
+            match words.get(k).map(|t| &t.kind) {
+                Some(T::Ident(n)) if !self.names.has(n) => {}
+                Some(T::In | T::Min) => {}
+                _ => return false,
+            }
+            k += 1;
+            if matches!(words.get(k).map(|t| &t.kind), Some(T::Caret))
+                && matches!(words.get(k + 1).map(|t| &t.kind), Some(T::Number(..)))
+            {
+                k += 2;
+            }
+            match words.get(k).map(|t| &t.kind) {
+                None => return true,
+                Some(T::Slash | T::Dot) => k += 1,
+                _ => return false,
+            }
+        }
+    }
+
     fn bracket(&mut self, line: &[Token], i: usize, end: usize, place: Place) {
         let inside = &line[i + 1..end - 1];
         let binary = |k: &T| {

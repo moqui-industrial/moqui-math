@@ -36,6 +36,15 @@ No imperative loops (`for`, `while`), imperative conditionals (`if ... { ... }`)
   A unit name that is also a symbol of the definition makes the literal ambiguous: with `let A ∈ ℝ^{2×2}`,
   `b ≔ 2 A` could be 2 amperes or twice A, so it is M031. Write `2 · A` (or `2*A`) for the product, or rename
   the symbol.
+- Written bare, a unit is made of the names the parser knows as units: `m`, `cm`, `mm`, `km`, `m²`, `m³`, `s`, `ms`,
+  `rad`, `deg`, `kg`, `g`, `N`, `Pa`, `J`, `W`, `Hz`, `K`, `V`, `A`, `mol`, `USD`, `EUR`. Any other unit of the
+  vocabulary (8.0) is written in square brackets, as many books write a unit beside a number: `2 [h]`,
+  `let v ∈ ℝ₊ [km/h]`, `where L = 3 [fur]`. Inside the brackets every name is a unit, `in` (the inch) and `min` (the
+  minute) too, joined by `/` or `·`, each with a power (`[m²/s]`, `[m^2/s]`); the whole is looked up by abbreviation
+  among the `Uom`s, `M008` when none has it. The bare form may be bracketed too (`2 [m]` is `2 m`). Square
+  brackets are also the parentheses of a printed formula (`2 [a + b]`, 2.5): after a number they are a unit only
+  when they hold unit names and none of them is a symbol of the definition. With `h` declared, `2 [h]` stays the
+  product 2·h, as before; to write hours there, rename the symbol.
 - Strings: double-quoted `"..."` with standard escapes (`\"`, `\\`, `\n`).
 
 ### 2.4 ASCII Aliases
@@ -185,7 +194,8 @@ domain       = ( "ℝ" | "ℝ₊" | "ℤ" | "ℤ₊" | "ℕ" | "𝔹" | "ℂ" ) 
              | interval { "×" interval } | set_expr ;
 interval     = ( "[" | "(" ) expr "," expr ( "]" | ")" ) ;
 dim          = number | ident ;
-unit         = ident { ( "·" | "/" ) ident } [ superscript ] ;
+unit         = unit_words | "[" unit_words "]" ;
+unit_words   = ident [ superscript | "^" integer ] { ( "·" | "/" ) ident [ superscript | "^" integer ] } ;  (* bare: the names of 2.3 only *)
 
 relation     = expr rel_op expr { rel_op expr } ;
 rel_op       = "=" | "≤" | "≥" | "<" | ">" | "≠" | "⪰" | "⪯" | "∈" | "∉" ;
@@ -420,14 +430,14 @@ solving methods of `MoquiConf.xml` (8.6).
 - *On the server* the rows come from the database, through the entity cache, at each translation and each run. A row
   that another component or a user writes (a unit, an enumeration, a `ParameterDef`) is known at the next call, without
   a restart; a row changed is read changed; a row deleted is no longer known, and a text that names it is refused as it
-  would be if it had never existed (`M008` for a unit, for instance). A unit is written with the names the parser
-  knows as units (`m`, `s`, `kg`, `N`, `Pa`, `mol`, …, 2.3): a `Uom` whose abbreviation is made of them (`V/mol`) is known
-  as soon as it is in the database; one made of other names cannot be written yet.
+  would be if it had never existed (`M008` for a unit, for instance).
 - *Which rows:* every `ParameterDef` and every `Uom`; the `Enumeration`s of the types the moqui-math seed holds, of
   `UomType` and of the types of the `defaultEnumId`s of the `ParameterDef`s (so a setting that another component adds
   with choices of a new type is known with its choices); the `EnumGroupMember`s of the groups among those
   enumerations. The other
   enumerations of the database (the ERP's) are not read.
+- *Units.* A `Uom` of any abbreviation is written in square brackets (2.3), so a unit written in the database is
+  usable at once whatever its name.
 - *Order.* The order of the enumerations of a type (the choices a message lists, 8.6) and, between two units of the
   same abbreviation, the one meant are those of the seed files for the rows they hold; the rows the files do not hold
   come after, by `sequenceNum` and then by key. With the seed loaded and nothing added, the vocabulary of the database

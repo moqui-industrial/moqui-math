@@ -11,7 +11,7 @@ spec({
         ec.entity.find("moqui.math.ParameterDef").condition("parameterDefId", "VocArgminKind").deleteAll()
         ec.entity.find("moqui.basic.Enumeration").condition("enumTypeId", "VocKind").deleteAll()
         ec.entity.find("moqui.basic.EnumerationType").condition("enumTypeId", "VocKind").deleteAll()
-        ec.entity.find("moqui.basic.Uom").condition("uomId", "LEN_vocfur").deleteAll()
+        ec.entity.find("moqui.basic.Uom").condition("uomId", "in", ["LEN_vocfur", "LEN_vocfur2"]).deleteAll()
         for (const id of ["VOC_RUN_ONLY", "VOC_EDIT_ONLY"]) {
             ec.entity.find("moqui.security.UserGroupMember").condition("userId", id).deleteAll()
             ec.entity.find("moqui.security.UserGroupPermission").condition("userGroupId", id).deleteAll()
@@ -52,6 +52,29 @@ feature("a unit written while the server runs is known at the next translation, 
         renamed.some((d) => d.startsWith("M008"))
         renamedNew.length == 0
         deleted.some((d) => d.startsWith("M008"))
+    }
+})
+
+const BRACKETED = `definition VocBracket : CFD, Analysis
+  let L ∈ ℝ₊ [vfur]
+  y ≔ 2 [vfur] + L
+`
+
+feature("a unit of a new name, written while the server runs, is written in square brackets", {
+    when() {
+        login("john.doe")
+        const before = codes(BRACKETED)
+        ec.entity.makeValue("moqui.basic.Uom").setAll({ uomId: "LEN_vocfur2", abbreviation: "vfur",
+            description: "Test unit of a new name", uomTypeEnumId: "UT_LENGTH_MEASURE" }).create()
+        const xml = call(S + "translate#Math", { text: BRACKETED }).xmlText
+        ec.entity.find("moqui.basic.Uom").condition("uomId", "LEN_vocfur2").deleteAll()
+        const after = codes(BRACKETED)
+        return { before, xml, after }
+    },
+    then({ before, xml, after }) {
+        before.some((d) => d.startsWith("M008") && d.includes("vfur"))
+        xml.includes('parameterUomId="LEN_vocfur2"')
+        after.some((d) => d.startsWith("M008"))
     }
 })
 

@@ -170,6 +170,31 @@ mod tests {
         }
     }
 
+    /// A unit in square brackets (Language.md 2.3): any `Uom` of the vocabulary, `in` and `min` too; the same records
+    /// as the bare form; a bracket that holds a symbol or an expression is a parenthesis as before.
+    #[test]
+    fn a_unit_in_square_brackets_is_any_unit_of_the_vocabulary() {
+        let vocab = SeedVocabulary::load_from_component_dir(&component_dir()).unwrap();
+        let tr = |body: &str| translate(&format!("definition U : CFD, Analysis\n{body}\n"), "u.math", &vocab, &Options::default());
+        let xml = |body: &str| tr(body).unwrap_or_else(|d| panic!("{body}: {d:?}")).xml;
+        // the inch and the minute: names the bare form does not know, `in` and `min` words of the language
+        let both = xml("  let x ∈ ℝ₊ [in]\n  let t ∈ ℝ₊ [min]\n  y ≔ 3 [in] + x");
+        assert!(both.contains(r#"parameterUomId="LEN_in""#) && both.contains(r#"parameterUomId="TF_min""#), "{both}");
+        // bracketed or bare: the same records
+        assert_eq!(
+            xml("  let h ∈ ℝ₊ [m]\n  let v ∈ ℝ₊ [m/s]\n  y ≔ 2 [m] + h"),
+            xml("  let h ∈ ℝ₊ m\n  let v ∈ ℝ₊ m/s\n  y ≔ 2 m + h")
+        );
+        // a unit the vocabulary does not have
+        let missing = tr("  let x ∈ ℝ₊ [km/h]\n  y ≔ x").unwrap_err();
+        assert!(missing.iter().any(|d| d.code == "M008" && d.message.contains("km/h")), "{missing:?}");
+        // a symbol in the brackets: the parenthesis of a printed formula, 2·x, as before
+        let product = xml("  let x ∈ ℝ₊ m\n  y ≔ 2 [x] + x");
+        assert_eq!(product, xml("  let x ∈ ℝ₊ m\n  y ≔ 2 · x + x"));
+        // an expression in the brackets: a parenthesis
+        assert_eq!(xml("  let x, a ∈ ℝ₊\n  y ≔ 2 [a + x]"), xml("  let x, a ∈ ℝ₊\n  y ≔ 2 (a + x)"));
+    }
+
     #[test]
     fn negative_corpus_matches_expected_diagnostics() {
         let dir = component_dir();

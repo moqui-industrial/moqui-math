@@ -1798,6 +1798,24 @@ impl<'a> Parser<'a> {
     /// A unit after a number or a domain: `m`, `rad/s`, `m²/s`, `kg/m³`, written back as `m^2/s`, `kg/m^3`.
     /// Only known unit heads start one, so `3x` stays the product `3 x`.
     fn try_parse_unit(&mut self) -> Option<String> {
+        // `[h]`, `[km/h]`: any unit of the vocabulary; the brackets are only how it is written (Language.md 2.3)
+        if self.at(&TokenKind::LBracket) && self.bracketed_unit_len().is_some() {
+            let mut unit = String::new();
+            self.advance();
+            while self.pos < self.tokens.len() && !self.at(&TokenKind::RBracket) {
+                let tok = self.advance().kind.clone();
+                match tok {
+                    TokenKind::Slash => unit.push('/'),
+                    TokenKind::Dot => unit.push('·'),
+                    other => {
+                        unit.push_str(&unit_word(&other).unwrap_or_default());
+                        self.parse_unit_power(&mut unit);
+                    }
+                }
+            }
+            self.advance();
+            return Some(unit);
+        }
         let TokenKind::Ident(u) = &self.peek().kind else {
             return None;
         };
@@ -1823,6 +1841,28 @@ impl<'a> Parser<'a> {
             self.parse_unit_power(&mut unit);
         }
         Some(unit)
+    }
+
+    /// When the tokens ahead are `[` unit words `]` (Language.md 2.3), how many they are, the brackets with them.
+    fn bracketed_unit_len(&self) -> Option<usize> {
+        let word = |i: usize| self.peek_n(i).and_then(|t| unit_word(&t.kind));
+        let power = |i: usize| {
+            matches!(self.peek_n(i).map(|t| &t.kind), Some(TokenKind::Caret))
+                && matches!(self.peek_n(i + 1).map(|t| &t.kind), Some(TokenKind::Number(..)))
+        };
+        let mut i = 1;
+        loop {
+            word(i)?;
+            i += 1;
+            if power(i) {
+                i += 2;
+            }
+            match self.peek_n(i).map(|t| &t.kind) {
+                Some(TokenKind::Slash | TokenKind::Dot) => i += 1,
+                Some(TokenKind::RBracket) => return Some(i + 1),
+                _ => return None,
+            }
+        }
     }
 
     fn parse_unit_power(&mut self, unit: &mut String) {
@@ -3058,6 +3098,16 @@ fn apply_unit(expr: &mut ExprAst, unit: &str) {
             apply_unit(right, unit);
         }
         _ => {}
+    }
+}
+
+/// A word of a unit in square brackets: a name, or a keyword that is also a unit (`in` the inch, `min` the minute).
+fn unit_word(kind: &TokenKind) -> Option<String> {
+    match kind {
+        TokenKind::Ident(s) => Some(s.clone()),
+        TokenKind::In => Some("in".to_string()),
+        TokenKind::Min => Some("min".to_string()),
+        _ => None,
     }
 }
 
