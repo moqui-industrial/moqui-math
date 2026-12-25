@@ -878,3 +878,16 @@ Language.md 8.4 (a setting given by a scalar of the definition) and 11.10 (each 
 | The texts of `test` (corpus, fixtures, errors) translate as at `a47a7b6` | the dump of both on the 143 texts | PASS: 141 the same; the 2 others refused at `a47a7b6` only for the units of other components, absent from its copy |
 | A user composes only the definitions they may read | Language.md 11.4: the rule of every service, `MATH_MODEL_RUN` | DECIDED (Igor, option a): no rule for each definition |
 
+
+## The vocabulary from the database and the permissions of the services (P2.0, P2.1, 25 December 2026)
+
+| Requirement | Check | Result |
+|---|---|---|
+| On the server the vocabulary comes from the database through the entity cache: a `Uom` written while the server runs is known at the next translation (its `parameterUomId` in the records), renamed is known by the new name only, deleted is no longer known | `MathVocabulary.spec.js` "a unit written while the server runs…" | PASS |
+| A `ParameterDef` with choices of a new enumeration type, written while the server runs, is known with its choices, in the order of their `sequenceNum`; a choice deleted is no longer offered | `MathVocabulary.spec.js` "an engine setting with choices of a new enumeration type…" | PASS |
+| With the seed loaded, every row of the seed files is in the database with the same values, and the database rows the files hold make a vocabulary that answers as that of the files (`SeedVocabulary::canonical`) | `MathVocabulary.spec.js` "with the seed loaded…" through `compare#MathVocabulary` | PASS |
+| The offline vocabulary is the same as before: the files read through `seed_rows` and `from_rows` in the order of before | the crates' tests and goldens with the files | PASS |
+| A run records the digest of the defaults it was given (`defaultsHash`): another default gives another digest, the default put back gives the first digest again | `MathVocabulary.spec.js` "a run records the digest of the defaults…" | PASS |
+| Each service asks for its permission (Language.md 11.4, the table): a user with `MATH_MODEL_RUN` only checks, runs and compares, and is refused `translate#Math` and `load#Math` with `persist`; a user with `MATH_MODEL_EDIT` only translates and is refused the others | `MathVocabulary.spec.js` "each service asks for its permission…" | PASS |
+| The seed holds each vocabulary row once: the 57 enumerations of `MathEntities.xml` that `data/MathData.xml` held again (40 the same, 17 without the `enumCode` and `optionValue` of the operand roles) are removed; the later row was the one loaded before too, so nothing loaded changes | `compare#MathVocabulary`, which reports a row held twice with other values | PASS |
+| A unit is written with the names the parser knows (2.3): a `Uom` made of them is known at once; one made of other names cannot be written yet | Language.md 8.0 | OPEN: to decide how a unit of other names is written |

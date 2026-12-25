@@ -47,41 +47,81 @@ impl SeedVocabulary {
 
     /// Loads all XML entity seed-data and `data/*.xml` from a `moqui-math` component directory.
     pub fn load_from_component_dir(component_dir: &Path) -> Result<Self, String> {
-        let mut vocab = Self::default();
-        vocab.register_builtin_aliases();
-
-        let entity_file = component_dir.join("entity/MathEntities.xml");
-        if entity_file.exists() {
-            vocab.ingest_xml_file(&entity_file)?;
-        }
-        // Framework seed: the UomType enumerations and the units (Language.md 8.3).
-        let framework = component_dir.join("../../base/framework");
-        for rel in ["entity/BasicEntities.xml", "data/UnitData.xml"] {
-            let path = framework.join(rel);
-            if path.exists() {
-                vocab.ingest_xml_file(&path)?;
-            }
-        }
-        // The component's `<method-engine>` table, for the settings of `with` (Language.md 8.6)
+        let rows = seed_rows(component_dir)?;
+        let mut vocab = Self::from_rows(rows.iter().map(|(e, a)| (e.as_str(), a)));
         let conf = component_dir.join("MoquiConf.xml");
         if conf.exists() {
-            vocab.ingest_xml_file(&conf)?;
+            for (name, attrs) in xml_rows(&conf)? {
+                match name.as_str() {
+                    "moqui-math" => vocab.default_method = attrs.get("default-method").cloned(),
+                    "method-engine" => {
+                        if let (Some(m), Some(e)) = (attrs.get("method"), attrs.get("engine")) {
+                            vocab.method_engines.insert(m.clone(), e.clone());
+                        }
+                    }
+                    _ => {}
+                }
+            }
         }
-        let data_dir = component_dir.join("data");
-        if data_dir.is_dir() {
-            let mut entries: Vec<_> = fs::read_dir(&data_dir)
-                .map_err(|e| format!("read {}: {e}", data_dir.display()))?
-                .filter_map(|r| r.ok())
-                .map(|e| e.path())
-                .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("xml"))
-                .collect();
-            entries.sort();
-            for path in entries {
-                vocab.ingest_xml_file(&path)?;
+        Ok(vocab)
+    }
+
+    /// The vocabulary of records given as (entity name, fields), in this order: `moqui.basic.Enumeration`,
+    /// `moqui.basic.EnumGroupMember`, `moqui.math.ParameterDef` and `moqui.basic.Uom` rows are read, the others are
+    /// skipped (Language.md 8.0). The order decides the order of the enumerations of a type and, between two units of
+    /// the same abbreviation, which one is meant. The seed files give their rows through [`seed_rows`]; the server gives
+    /// the rows of the database.
+    pub fn from_rows<'a>(rows: impl IntoIterator<Item = (&'a str, &'a HashMap<String, String>)>) -> Self {
+        let mut vocab = Self::default();
+        vocab.register_builtin_aliases();
+        for (entity, attrs) in rows {
+            match entity {
+                "moqui.basic.Enumeration" => vocab.ingest_enum(attrs),
+                "moqui.basic.EnumGroupMember" => vocab.ingest_enum_group_member(attrs),
+                "moqui.math.ParameterDef" => vocab.ingest_param_def(attrs),
+                "moqui.basic.Uom" => vocab.ingest_uom(attrs),
+                _ => {}
             }
         }
         vocab.inherit_class_parameters();
-        Ok(vocab)
+        vocab
+    }
+
+    /// Everything the vocabulary holds, as a text that does not depend on the order of its maps but keeps the order of
+    /// the enumerations of each type: two vocabularies with the same text answer every question the same.
+    pub fn canonical(&self) -> String {
+        fn sorted<K: Ord + std::fmt::Debug, V: std::fmt::Debug>(m: impl IntoIterator<Item = (K, V)>) -> String {
+            let mut v: Vec<(K, V)> = m.into_iter().collect();
+            v.sort_by(|a, b| a.0.cmp(&b.0));
+            format!("{v:?}")
+        }
+        // a number however it is spelt: the database gives `1.0E-8` for the `1e-8` of a file
+        let def = |d: &ParamDef| {
+            let mut d = d.clone();
+            if let Some(v) = d.default_value.as_deref().and_then(|v| v.trim().parse::<f64>().ok()) {
+                d.default_value = Some(format!("{v:e}"));
+            }
+            format!("{d:?}")
+        };
+        let mut by_class: Vec<(&String, Vec<String>)> =
+            self.param_defs_by_class.iter().map(|(c, defs)| (c, defs.iter().map(def).collect())).collect();
+        by_class.sort();
+        [
+            sorted(self.enum_order.iter()),
+            sorted(self.enum_infos.iter()),
+            sorted(self.transformations.iter()),
+            sorted(self.aliases.iter()),
+            sorted(self.operand_roles.iter()),
+            sorted(self.role_symbol_overrides.iter()),
+            sorted(self.class_for_transformation.iter()),
+            sorted(self.class_parents.iter()),
+            format!("{by_class:?}"),
+            sorted(self.uoms.iter()),
+            sorted(self.param_defs_by_id.iter().map(|(k, d)| (k, def(d)))),
+            format!("{:?}", self.default_method),
+            sorted(self.method_engines.iter()),
+        ]
+        .join("\n")
     }
 
     fn register_builtin_aliases(&mut self) {
@@ -375,47 +415,6 @@ impl SeedVocabulary {
         }
     }
 
-    fn ingest_xml_file(&mut self, path: &Path) -> Result<(), String> {
-        let text = fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
-        let mut reader = Reader::from_str(&text);
-        reader.config_mut().trim_text(true);
-        let mut buf = Vec::new();
-        loop {
-            match reader.read_event_into(&mut buf) {
-                Ok(Event::Empty(e)) | Ok(Event::Start(e)) => {
-                    let name = e.name().as_ref().to_string();
-                    let mut attrs: HashMap<String, String> = HashMap::new();
-                    for attr in e.attributes().flatten() {
-                        let k = attr.key.as_ref().to_string();
-                        let v = attr
-                            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
-                            .map(|s| s.into_owned())
-                            .unwrap_or_default();
-                        attrs.insert(k, v);
-                    }
-                    match name.as_str() {
-                        "moqui.basic.Enumeration" => self.ingest_enum(&attrs),
-                        "moqui.basic.EnumGroupMember" => self.ingest_enum_group_member(&attrs),
-                        "moqui.math.ParameterDef" => self.ingest_param_def(&attrs),
-                        "moqui.basic.Uom" => self.ingest_uom(&attrs),
-                        "moqui-math" => self.default_method = attrs.get("default-method").cloned(),
-                        "method-engine" => {
-                            if let (Some(m), Some(e)) = (attrs.get("method"), attrs.get("engine")) {
-                                self.method_engines.insert(m.clone(), e.clone());
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                Ok(Event::Eof) => break,
-                Err(e) => return Err(format!("XML parse error in {}: {e}", path.display())),
-                _ => {}
-            }
-            buf.clear();
-        }
-        Ok(())
-    }
-
     fn ingest_enum(&mut self, attrs: &HashMap<String, String>) {
         let Some(enum_id) = attrs.get("enumId").cloned() else {
             return;
@@ -543,6 +542,67 @@ impl SeedVocabulary {
         self.param_defs_by_id.insert(def.parameter_def_id.clone(), def.clone());
         self.param_defs_by_class.entry(class_id).or_default().push(def);
     }
+}
+
+/// The vocabulary rows of the seed of a `moqui-math` component directory, in the order the vocabulary reads them: the
+/// seed-data of `entity/MathEntities.xml`, the framework's `entity/BasicEntities.xml` and `data/UnitData.xml` (the
+/// UomType enumerations and the units, Language.md 8.3), then `data/*.xml` by file name. Only the four entities of
+/// [`SeedVocabulary::from_rows`] are kept.
+pub fn seed_rows(component_dir: &Path) -> Result<Vec<(String, HashMap<String, String>)>, String> {
+    let mut files = vec![component_dir.join("entity/MathEntities.xml")];
+    let framework = component_dir.join("../../base/framework");
+    files.extend(["entity/BasicEntities.xml", "data/UnitData.xml"].map(|rel| framework.join(rel)));
+    let data_dir = component_dir.join("data");
+    if data_dir.is_dir() {
+        let mut entries: Vec<_> = fs::read_dir(&data_dir)
+            .map_err(|e| format!("read {}: {e}", data_dir.display()))?
+            .filter_map(|r| r.ok())
+            .map(|e| e.path())
+            .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("xml"))
+            .collect();
+        entries.sort();
+        files.extend(entries);
+    }
+    let mut rows = Vec::new();
+    for path in files.iter().filter(|p| p.exists()) {
+        rows.extend(xml_rows(path)?.into_iter().filter(|(name, _)| VOCABULARY_ENTITIES.contains(&name.as_str())));
+    }
+    Ok(rows)
+}
+
+/// The entities the vocabulary is made of.
+pub const VOCABULARY_ENTITIES: [&str; 4] =
+    ["moqui.basic.Enumeration", "moqui.basic.EnumGroupMember", "moqui.math.ParameterDef", "moqui.basic.Uom"];
+
+/// Every element of an XML file with its attributes, in document order.
+fn xml_rows(path: &Path) -> Result<Vec<(String, HashMap<String, String>)>, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    let mut reader = Reader::from_str(&text);
+    reader.config_mut().trim_text(true);
+    let mut buf = Vec::new();
+    let mut rows = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Empty(e)) | Ok(Event::Start(e)) => {
+                let name = e.name().as_ref().to_string();
+                let mut attrs: HashMap<String, String> = HashMap::new();
+                for attr in e.attributes().flatten() {
+                    let k = attr.key.as_ref().to_string();
+                    let v = attr
+                        .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                        .map(|s| s.into_owned())
+                        .unwrap_or_default();
+                    attrs.insert(k, v);
+                }
+                rows.push((name, attrs));
+            }
+            Ok(Event::Eof) => break,
+            Err(e) => return Err(format!("XML parse error in {}: {e}", path.display())),
+            _ => {}
+        }
+        buf.clear();
+    }
+    Ok(rows)
 }
 
 impl SeedVocabulary {

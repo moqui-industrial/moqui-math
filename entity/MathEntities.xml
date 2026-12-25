@@ -1425,12 +1425,7 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="operandParameterId" related="parameterId"/></relationship>
         <seed-data>
             <moqui.basic.EnumerationType description="Transformation Operand Type" enumTypeId="TransformationOperandType"/>
-            <moqui.basic.Enumeration description="Left / First Operand" enumId="TotLeft" enumTypeId="TransformationOperandType"/>
-            <moqui.basic.Enumeration description="Right / Second Operand" enumId="TotRight" enumTypeId="TransformationOperandType"/>
-            <moqui.basic.Enumeration description="Convolution / Correlation Kernel / Filter / Bias" enumId="TotKernel" enumTypeId="TransformationOperandType"/>
-            <moqui.basic.Enumeration description="Bias / Translation Vector (affine map)" enumId="TotBias" enumTypeId="TransformationOperandType"/>
             <!-- Single operand unary ops like transpose Aᵀ, invert A⁻¹, reshape Tensor → Vector, FFT (x) → X, etc. -->
-            <moqui.basic.Enumeration description="Single operand" enumId="TotSingle" enumTypeId="TransformationOperandType"/>
             <moqui.basic.Enumeration description="Nth Operand" enumId="TotNth" enumTypeId="TransformationOperandType"/>
             <moqui.basic.Enumeration description="Enumeration / Enumeration Group Operand" enumId="TotEnum" enumTypeId="TransformationOperandType"/>
             <!-- Generic -->
@@ -1441,20 +1436,8 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration enumId="TotTransformation" enumTypeId="TransformationOperandType" description="Nested Transformation Operand"/>
             <moqui.basic.Enumeration enumId="TotParameter" enumTypeId="TransformationOperandType" description="Scalar, Symbolic or Typed Parameter Operand"/>
             <!-- Matrix -->
-            <moqui.basic.Enumeration enumId="TotLeftMatrix" parentEnumId="TotLeft" enumTypeId="TransformationOperandType" description="Left / first operand - Matrix"/>
-            <moqui.basic.Enumeration enumId="TotRightMatrix" parentEnumId="TotRight" enumTypeId="TransformationOperandType" description="Right / second operand - Matrix"/>
-            <moqui.basic.Enumeration enumId="TotKernelMatrix" parentEnumId="TotKernel" enumTypeId="TransformationOperandType" description="Kernel / filter - Matrix"/>
-            <moqui.basic.Enumeration enumId="TotBiasMatrix" parentEnumId="TotBias" enumTypeId="TransformationOperandType" description="Bias term - Matrix"/>
             <!-- Vectors -->
-            <moqui.basic.Enumeration enumId="TotLeftVector" parentEnumId="TotLeft" enumTypeId="TransformationOperandType" description="Left / first operand - Vector"/>
-            <moqui.basic.Enumeration enumId="TotRightVector" parentEnumId="TotRight" enumTypeId="TransformationOperandType" description="Right / second operand - Vector"/>
-            <moqui.basic.Enumeration enumId="TotKernelVector" parentEnumId="TotKernel" enumTypeId="TransformationOperandType" description="Kernel / filter - Vector"/>
-            <moqui.basic.Enumeration enumId="TotBiasVector" parentEnumId="TotBias" enumTypeId="TransformationOperandType" description="Bias term - Vector"/>
             <!-- Tensors -->
-            <moqui.basic.Enumeration enumId="TotLeftTensor" parentEnumId="TotLeft" enumTypeId="TransformationOperandType" description="Left / first operand – Tensor"/>
-            <moqui.basic.Enumeration enumId="TotRightTensor" parentEnumId="TotRight" enumTypeId="TransformationOperandType" description="Right / second operand – Tensor"/>
-            <moqui.basic.Enumeration enumId="TotKernelTensor" parentEnumId="TotKernel" enumTypeId="TransformationOperandType" description="Kernel / filter – Tensor"/>
-            <moqui.basic.Enumeration enumId="TotBiasTensor" parentEnumId="TotBias" enumTypeId="TransformationOperandType" description="Bias term - Tensor"/>
             <!-- Enum / configurations -->
             <moqui.basic.Enumeration enumId="TotEnumValue" parentEnumId="TotEnum" enumTypeId="TransformationOperandType" description="Enumeration value operand (configuration, mode, etc.)"/>
         </seed-data>
@@ -2663,27 +2646,6 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="categoryId"/></relationship>
         <seed-data>
             <moqui.basic.EnumerationType description="Category Type" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Small / finite category" enumId="CtSmall" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Monoidal category" enumId="CtMonoidal" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Topos" enumId="CtTopos" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Large category" enumId="CtLarge" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Cartesian-closed category" enumId="CtCCC" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Syntactic category of a type theory" enumId="CtSyntactic" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Locally Cartesian-closed category for dependent types" enumId="CtLCCC" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Abelian category" enumId="CtAbelian" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Enriched (V-) category" enumId="CtEnriched" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Groupoid" enumId="CtGroupoid" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Poset viewed as category" enumId="CtPoset" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Discrete category" enumId="CtDiscrete" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Pre-additive category" enumId="CtPreAdditive" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Category of small sets: objects = sets, morphisms = functions" enumId="CtSet" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Finite sets" enumId="CtFinSet" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Category of Groups and Group Homomorphisms" enumId="CtGrp" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Abelian Groups and Homomorphisms" enumId="CtAb" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Real Vector Spaces (finite dimension) with Linear Maps" enumId="CtVectR" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Complex Vector Spaces (finite dimension) with Linear Maps" enumId="CtVectC" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Topological Spaces with Continuous Maps" enumId="CtTop" enumTypeId="CategoryType"/>
-            <moqui.basic.Enumeration description="Big Category of Small Categories + Functors" enumId="CtCat" enumTypeId="CategoryType"/>
         </seed-data>
         <!-- A category as seed data (Tools > Data > Export, master default; ec.entity.makeDataWriter().master('default')):
              its parameters, its objects, its morphisms with their compositions and parameter bindings. The records the
@@ -2746,20 +2708,6 @@ along with this software (see the LICENSE.md file). If not, see
         <seed-data>
             <!-- Enumeration for algebraic structures that are one-object categories. -->
             <moqui.basic.EnumerationType enumTypeId="CategoryObjectType" description="Category Object Type"/>
-            <moqui.basic.Enumeration description="Generic object" enumId="CotGeneric" enumTypeId="CategoryObjectType"/>
-            <moqui.basic.Enumeration description="Type" enumId="CotType" enumTypeId="CategoryObjectType"/>
-            <moqui.basic.Enumeration description="Typing Context" enumId="CotContext" enumTypeId="CategoryObjectType"/>
-            <moqui.basic.Enumeration description="Proposition as Type" enumId="CotProposition" parentEnumId="CotType" enumTypeId="CategoryObjectType"/>
-            <moqui.basic.Enumeration description="Universe of Types" enumId="CotUniverse" parentEnumId="CotType" enumTypeId="CategoryObjectType"/>
-            <moqui.basic.Enumeration description="Algebraic Structure (one-object category)" enumId="CotAlgebraicStruct" enumTypeId="CategoryObjectType"/>
-            <moqui.basic.Enumeration description="Monoid" enumId="CotMonoid" parentEnumId="CotAlgebraicStruct" enumTypeId="CategoryObjectType"/>
-            <moqui.basic.Enumeration description="Group" enumId="CotGroup" parentEnumId="CotAlgebraicStruct" enumTypeId="CategoryObjectType"/>
-            <moqui.basic.Enumeration description="Abelian group" enumId="CotAbGroup" parentEnumId="CotGroup" enumTypeId="CategoryObjectType"/>
-            <moqui.basic.Enumeration description="Ring" enumId="CotRing" parentEnumId="CotAlgebraicStruct" enumTypeId="CategoryObjectType"/>
-            <moqui.basic.Enumeration description="Field" enumId="CotField" parentEnumId="CotAlgebraicStruct" enumTypeId="CategoryObjectType"/>
-            <moqui.basic.Enumeration description="Module" enumId="CotModule" parentEnumId="CotAlgebraicStruct" enumTypeId="CategoryObjectType"/>
-            <moqui.basic.Enumeration enumId="CotSpecification" parentEnumId="CotProposition" enumTypeId="CategoryObjectType" description="Specification or Observable Predicate"/>
-            <moqui.basic.Enumeration enumId="CotOperationalState" parentEnumId="CotSpecification" enumTypeId="CategoryObjectType" description="Operational State Specification"/>
         </seed-data>
     </entity>
     <entity entity-name="Morphism" package="moqui.math.ct" cache="true">
@@ -2804,11 +2752,6 @@ along with this software (see the LICENSE.md file). If not, see
             <index-field name="sourceObjectId"/><index-field name="targetObjectId"/></index>
         <seed-data>
             <moqui.basic.EnumerationType description="Morphism Type" enumTypeId="MorphismType"/>
-            <moqui.basic.Enumeration description="General Morphism" enumId="MtGeneral" enumTypeId="MorphismType"/>
-            <moqui.basic.Enumeration description="Isomorphism" enumId="MtIso" enumTypeId="MorphismType"/>
-            <moqui.basic.Enumeration description="Endomorphism" enumId="MtEndo" enumTypeId="MorphismType"/>
-            <moqui.basic.Enumeration description="Epimorphism" enumId="MtEpi" enumTypeId="MorphismType"/>
-            <moqui.basic.Enumeration description="Monomorphism" enumId="MtMono" enumTypeId="MorphismType"/>
             <moqui.basic.Enumeration description="Identity morphism; may have a composite implementation" enumId="MtId" enumTypeId="MorphismType"/>
             <moqui.basic.Enumeration description="Zero morphism" enumId="MphZero" enumTypeId="MorphismType"/>
             <moqui.basic.Enumeration description="Typed Term from a Context to a Type" enumId="MtTerm" enumTypeId="MorphismType"/>

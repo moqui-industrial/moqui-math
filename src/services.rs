@@ -25,6 +25,7 @@ use std::time::{Duration, Instant};
 
 pub(crate) fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
     registry.service_function(moqui_core::service_location!(check_math), check_math)?;
+    registry.service_function(moqui_core::service_location!(compare_vocabulary), compare_vocabulary)?;
     registry.service_function(moqui_core::service_location!(translate_math), translate_math)?;
     registry.service_function(moqui_core::service_location!(load_math), load_math)?;
     registry.service_function(moqui_core::service_location!(run_math_model), run_math_model)?;
@@ -161,10 +162,23 @@ fn diags_to_value(diags: &[Diagnostic]) -> Value {
     Value::List(items)
 }
 
+/// The vocabulary of the database (Language.md 8.0).
 fn vocabulary(ec: &ExecutionContext, conf: &MathConf) -> Result<SeedVocabulary, LibError> {
-    let mut vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec)).map_err(LibError::new)?;
-    vocab.configure_methods(&conf.default_method, &conf.method_engine);
-    Ok(vocab)
+    crate::vocab_cache::database_vocabulary(ec, conf)
+}
+
+/// What differs between the vocabulary of the database and that of the seed files (Language.md 8.0).
+pub fn compare_vocabulary(
+    ec: &ExecutionContext,
+    _service: &ServiceInfo<'_>,
+    _parameters: &Parameters,
+) -> Result<Parameters, LibError> {
+    require_permission("MATH_MODEL_RUN")?;
+    let differences = crate::vocab_cache::differences_with_files(ec, &MathConf::load(ec).map_err(fail)?)?;
+    let mut out = Parameters::new();
+    out.insert("same".to_string(), Value::Bool(differences.is_empty()));
+    out.insert("differences".to_string(), Value::List(differences.into_iter().map(Value::String).collect()));
+    Ok(out)
 }
 
 pub fn check_math(
@@ -1089,6 +1103,8 @@ pub(crate) fn run(
         "modelName": model_name,
         // the records it ran, also after a replace (Language.md 11.1)
         "modelHash": model_hash,
+        // the defaults of the vocabulary it was given (Language.md 8.0)
+        "defaultsHash": crate::binding::defaults_hash(&vocab),
     });
     let start_run = || {
         let mut fields = vec![

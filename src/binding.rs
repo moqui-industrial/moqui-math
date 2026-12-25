@@ -22,6 +22,16 @@ pub fn plan_request(model_id: &str, outputs: &[String], vocab: &SeedVocabulary, 
     }
 }
 
+/// The digest of the defaults a run is given (Language.md 8.0): the numeric defaults and the choices of the
+/// vocabulary, by id, in order.
+pub fn defaults_hash(vocab: &SeedVocabulary) -> String {
+    let defaults: std::collections::BTreeMap<String, String> =
+        vocab.parameter_defaults().into_iter().map(|(k, v)| (k, format!("{v:e}"))).collect();
+    let choices: std::collections::BTreeMap<String, String> = vocab.parameter_choices().into_iter().collect();
+    let text = serde_json::json!({ "defaults": defaults, "choices": choices }).to_string();
+    math_lang::lower::source_hash(&text)
+}
+
 /// E022: a setting of the model (`with`, Language.md 8.6) of a `PcEngine<E>` class whose engine is not the run's,
 /// or a conflict between a shared `Engine*` setting and its historical `LibTorch*` alias.
 pub fn check_settings(ir: &MathIr, model_id: &str, engine: &str, vocab: &SeedVocabulary) -> Result<(), MathError> {

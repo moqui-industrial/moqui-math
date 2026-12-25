@@ -411,6 +411,36 @@ These rules are what the translator does and what a golden is checked against. A
 from the translator's output. The test compares the set of records in canonical form (order of records and of
 attributes, and comments, do not count).
 
+### 8.0 The vocabulary
+
+The translator and the engines know the enumerations, the units and the `ParameterDef`s through the *vocabulary*: the
+`moqui.basic.Enumeration`, `moqui.basic.EnumGroupMember`, `moqui.math.ParameterDef` and `moqui.basic.Uom` rows, and the
+solving methods of `MoquiConf.xml` (8.6).
+
+- *On the server* the rows come from the database, through the entity cache, at each translation and each run. A row
+  that another component or a user writes (a unit, an enumeration, a `ParameterDef`) is known at the next call, without
+  a restart; a row changed is read changed; a row deleted is no longer known, and a text that names it is refused as it
+  would be if it had never existed (`M008` for a unit, for instance). A unit is written with the names the parser
+  knows as units (`m`, `s`, `kg`, `N`, `Pa`, `mol`, …, 2.3): a `Uom` whose abbreviation is made of them (`V/mol`) is known
+  as soon as it is in the database; one made of other names cannot be written yet.
+- *Which rows:* every `ParameterDef` and every `Uom`; the `Enumeration`s of the types the moqui-math seed holds, of
+  `UomType` and of the types of the `defaultEnumId`s of the `ParameterDef`s (so a setting that another component adds
+  with choices of a new type is known with its choices); the `EnumGroupMember`s of the groups among those
+  enumerations. The other
+  enumerations of the database (the ERP's) are not read.
+- *Order.* The order of the enumerations of a type (the choices a message lists, 8.6) and, between two units of the
+  same abbreviation, the one meant are those of the seed files for the rows they hold; the rows the files do not hold
+  come after, by `sequenceNum` and then by key. With the seed loaded and nothing added, the vocabulary of the database
+  is the vocabulary of the files, and a text translates the same with both.
+- *Without a server* (the `dump` tool, the tests of the crates) the rows come from the seed files: `entity/MathEntities.xml`,
+  the framework's `entity/BasicEntities.xml` and `data/UnitData.xml`, then `data/*.xml` by file name.
+- *What a later change of the vocabulary changes.* What the translator resolves through the vocabulary (an
+  enumeration named by its code, a unit, a setting written with `with`) is written in the records, and a later change
+  of the vocabulary does not change it: a model in the database runs as it was written. The default of a
+  `ParameterDef` that a model does not set is read at the run from the vocabulary of that moment (ADR 0007); the run
+  records in its `parameters` the digest of the defaults it was given (the key "defaultsHash"), so that two runs given other
+  defaults can be told apart. To keep a value whatever the vocabulary becomes, write it with `with`.
+
 ### 8.1 Identifiers (ADR 0008)
 - A definition, a model, a graph and a category keep their name as id. An object declared in a definition is
   `<Def>_<symbol>`, with the symbol written in ASCII (`ζ` → `zeta`, `ω_d` → `omega_d`, `c₀` → `c0`, `Aᵤ` → `A_u`, `gₓ` → `g_x`,
@@ -2483,6 +2513,17 @@ part of a closure, even when a field names them. Every record the translator wri
   of the definitions are read with no further check. There is no rule of access for each definition: every user
   who may run models reads every definition. A rule for each definition, if one is wanted, is a change of the
   entities and holds for every service at once, not for the composition alone.
+- The permissions of the services, checked one by one (`MathVocabulary.spec.js`):
+
+  | Service | Needs |
+  |---|---|
+  | `check#Math`, `read#MathModel`, `compare#MathVocabulary`, `get#ProviderStatus` | `MATH_MODEL_RUN` |
+  | `run#MathModel`, `run#Transformation`, the services of graphs and approximated functions | `MATH_MODEL_RUN`; with `persist=true` (records of the model or of the results) also `MATH_MODEL_EDIT` |
+  | `run#ConnectedMathModels` | `MATH_MODEL_RUN`: it writes no model records |
+  | `load#Math` | `MATH_MODEL_RUN`; with `persist=true` also `MATH_MODEL_EDIT` |
+  | `translate#Math` | `MATH_MODEL_EDIT`: it writes nothing, but its result is the seed to load, the work of who edits models |
+
+  `MATH_CATALOG_VIEW` and `MATH_CATALOG_EDIT` are the permissions of the catalog's screen and services.
 - For existing databases see [Definition ownership and migration](DefinitionOwnership.md).
 - The bounds of the integer unknowns of such a definition (`M020`) are checked by the CP engine at the run, not here.
 - `persist=true` also keeps a copy of the text, for who wants to edit it again, under `definition-sources` (default `dbresource://math/defs/<Def>.math`)
@@ -2915,14 +2956,8 @@ draft component (`MathModelDraft`) may be used by a composite that is approved.
   `model B ≔ A`; the components are read the same way, once each however many occurrences.
 - *One transaction.* Reading the components and writing the composite in one transaction of the transaction
   facade, so that a component replaced meanwhile is not half seen; `persist=false` writes nothing.
-- *The vocabulary from the database.* Today the server reads the enumerations, the units, the `ParameterDef`s and
-  the statuses from the XML files of the seed at each call (`SeedVocabulary::load_from_component_dir`), and only
-  those of moqui-math and of the framework: a unit or an enumeration that another component or a user adds to the
-  database is unknown to the translator (`M008`). The proposal: a vocabulary read through the entity facade, from
-  the entities that are `cache="true"` (`Enumeration`, `Uom`, `StatusItem`) and `ParameterDef`, behind the same
-  `Vocabulary` trait of `math-lang`; the files stay for the tools that run without a server (`dump`, the tests of
-  the crates). Its check: the corpus translates the same with both.
-- *Authorization:* as for every service (11.4): `MATH_MODEL_RUN`.
+- *The vocabulary from the database:* done, 8.0.
+- *Authorization:* as for every service (11.4), the table of 11.4.
 - *Not used:* the copy of the text under `definition-sources` (11.4): no record points at it and nothing reads it,
   and it may differ from the records; and a text rebuilt from the records, which would need an inverse for every
   operation of the catalog.

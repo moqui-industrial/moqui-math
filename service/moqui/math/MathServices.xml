@@ -23,6 +23,15 @@
         </out-parameters>
     </service>
 
+    <service verb="compare" noun="MathVocabulary" type="rust" location="moqui_math::services::compare_vocabulary">
+        <description>What differs between the vocabulary of the database and that of the seed files of moqui-math
+            (Language.md 8.0): a row of the files missing in the database or with another value, and whether the
+            database rows the files hold make the same vocabulary.</description>
+        <out-parameters>
+            <parameter name="same" type="Boolean"/>
+            <parameter name="differences" type="List"/>
+        </out-parameters>
+    </service>
     <service verb="translate" noun="Math" type="rust" location="moqui_math::services::translate_math">
         <description>Translates a .math source string or location into deterministic entity-facade-xml.</description>
         <implements service="moqui.math.MathServices.define#MathSourceParameters"/>

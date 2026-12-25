@@ -12,7 +12,6 @@ use math_engines::model::ModelView;
 use math_engines::tensor::TensorData;
 use math_engines::transformation::Alone;
 use math_engines::{MathError, RunBudget};
-use math_lang::vocab::seed::SeedVocabulary;
 use math_text::text;
 use moqui_core::context::ExecutionContext;
 use moqui_core::entity::{Condition, EntityFacade};
@@ -40,7 +39,7 @@ pub fn run_transformation(
     // the records have no .math place: an error names its record (Language.md 11.5)
     let failed = |e: MathError| fail(placed(&e, None));
 
-    let vocab = SeedVocabulary::load_from_component_dir(&component_dir(ec)).map_err(LibError::new)?;
+    let vocab = crate::vocab_cache::database_vocabulary(ec, &conf)?;
     let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
     let stored = {
         let _authz = ec.disable_authz();
