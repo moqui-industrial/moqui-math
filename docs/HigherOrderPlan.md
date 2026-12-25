@@ -3,6 +3,8 @@
 **Implementation brief for the Moqui Math agent**  
 Branch `mr-moqui` · Read with [the expanded project guide](HuggingFace.md) and the existing [plan](HuggingFacePlan.md).
 
+> **Revised 25 December 2026 by [CandleReusePlan.md](CandleReusePlan.md).** Where the two disagree, CandleReusePlan wins. G3bis and H01–H14 stay. Three forms are required for each representative pattern (residual, routing, recurrence, mixer, masked pooling, guidance) and for the small conformance cases, not three complete sources for every architecture. Section E's families are now gated by the release matrix of CandleReusePlan §5, and the native model library is inventoried in [CandleModels.md](CandleModels.md) before anything is ported.
+
 ## Decision and handoff
 
 The user wants a scientist to write a new model almost as on paper. Deliver three ways to express a calculation, with one shared meaning. A user may write ordinary formulas, parameterize a definition by another operation, or bind typed categorical roles to catalog entries. Allow mixtures in the same model. Keep the existing simple syntax usable without knowledge of category theory.
@@ -14,7 +16,7 @@ Insert G3bis after the original G3 contract work, before broad architecture port
 | Compiler | Grammar proposal, parser and typed resolution, diagnostics, canonical entity emission and readback |
 | Runtime | Reference execution, sparse selection, bounded state transitions, derivatives and backend capability checks |
 | Data model | Evidence that the existing entities suffice or one minimal migration with an explicit counterexample |
-| Examples | Three sources per test family, generated seed, input manifests, independent expected results and comparison tests |
+| Examples | Three forms per representative pattern, generated seed, input manifests, independent expected results and comparison tests |
 | Documentation | Accepted grammar, catalog instructions, verified commands, capability matrix and remaining gaps |
 
 **First mergeable slice.** Implement Residual(Linear) all the way through persistence before generalizing the syntax. Then route three constant experts, then carry one scalar state over two steps. These cases isolate substitution, data-dependent selection and recurrence. Do not begin by implementing a full DeepSeek provider.
@@ -112,7 +114,7 @@ Repeat with two uses of a shared scalar w. Let the loss be half the square of 2w
 
 ```text
 definition RoutedBlock(Expert, Shared, Router, Gate)
-    uses Expert as fₑ, e ∈ E
+    uses Expert as f_e, e ∈ E          % E an ordered set fixed in the definition (§11.10)
     (I,w) ≔ Router(x, tokenId)
     y ≔ Gate(x) Shared(x) + ∑ⱼ₌₁ᵏ wⱼ f_{Iⱼ}(x)
 ```
@@ -180,11 +182,11 @@ uses DecoderBlock(Aℓ, GatedResidual, RoutedBlock) as Bℓ, ℓ ∈ L
 Xℓ ≔ Bℓ(Xℓ₋₁), ℓ ∈ L
 ```
 
-For L = {1,2,3,4}, prove three linear sites followed by one indexed site. Override the schedule explicitly and verify that the resolved graph changes. Compare layer roles, state keys and weight multiplicity. Avoid hard-coding the four-layer test schedule as a compiler rule.
+For the ordered list L = (1, 2, 3, 4) of Language §11.10, prove three linear sites followed by one indexed site. Override the schedule explicitly and verify that the resolved graph changes. Compare layer roles, state keys and weight multiplicity. Avoid hard-coding the four-layer test schedule as a compiler rule.
 
 ## E. G4 architecture conformance
 
-Each family gets three independently readable sources. Use a proposed directory such as `test/math/conformance/<family>/` only if it matches the checkout’s discovery rules. Keep proposed fragments outside executable discovery until accepted. Include expanded.math, macro.math, categorical.math, their generated XML records, one input manifest, an upstream config, a mapping from stable mathematical roles to upstream weight keys and expected arrays. Avoid copying large checkpoints into Git. Avoid naming a call to an opaque whole-model provider an expanded source.
+Revised by CandleReusePlan §5: the three forms are required for the representative patterns listed there; for a family, prove the selected reusable subpatterns and keep the earlier reference coverage, with no mandatory third complete source where it adds no distinct coverage. Where a family gets sources, use a proposed directory such as `test/math/conformance/<family>/` only if it matches the checkout’s discovery rules. Keep proposed fragments outside executable discovery until accepted. Include expanded.math, macro.math, categorical.math, their generated XML records, one input manifest, an upstream config, a mapping from stable mathematical roles to upstream weight keys and expected arrays. Avoid copying large checkpoints into Git. Avoid naming a call to an opaque whole-model provider an expanded source.
 
 | Family | Minimal experiment | Evidence to compare |
 |---|---|---|
@@ -193,7 +195,7 @@ Each family gets three independently readable sources. Use a proposed directory 
 | TinyDeepSeekV4 | Reduced streams, both routers, sliding and compressed sites | Routing pairs, pre/post gates, mixing matrices, compressed selection, sink probabilities, final logits and cache |
 | TinyQwen4MoE | Text stack of four heterogeneous layers | Recurrent state, indexed selection, gates, shared and routed contributions, residuals and logits |
 | TinyStableDiffusion | Fixed noise, conditioning and two scheduler steps | Predictions, guidance, history, latents and decoded array |
-| TinySDXL | Two conditioning paths, pooled and time features | Both encoding paths, conditioning assembly, scheduler states and decoder output |
+| TinySDXL | Two conditioning paths, pooled and time features | Audit first: the pinned Candle U-Net takes neither pooled features nor time IDs ([CandleModels.md](CandleModels.md)) |
 
 ### DeepSeek fixture construction
 
@@ -230,7 +232,7 @@ At every slice run **red → minimal implementation → green → deliberate mut
 | Optimized backend differs | Reproduce using transparent primitive path, report the first divergent tensor |
 | Infrastructure unavailable | Mark BLOCKED or NOT RUN, preserve evidence and continue independent tests |
 
-Submit a capability table with one row per family, authoring form, provider, precision and device. Columns must include parse, binding, persistence, no-source reload, inference, gradient, update, resume, sparse execution, upstream parity, real checkpoint and native offline execution. Distinguish PASS, FAIL, PARTIAL, BLOCKED and NOT RUN. The two new tiny families qualify language mechanisms. Full model weights, generation performance and multimodal coverage require their own evidence.
+Submit a capability table with one row per representative pattern or family boundary, authoring form, provider, precision and device. Columns must include parse, binding, persistence, no-source reload, inference, gradient, update, resume, sparse execution, upstream parity, real checkpoint and native offline execution. Distinguish PASS, FAIL, PARTIAL, BLOCKED and NOT RUN. The two new tiny families qualify language mechanisms. Full model weights, generation performance and multimodal coverage require their own evidence.
 
 The final demonstration is a live change by the scientist. Swap the router without editing Rust, switch a residual wrapper to a compatible provider, change a recurrence and rerun. Show the resulting design and resolved run records. Reject an incompatible substitution. The agent must identify every example that still needs a developer to implement an architecture-specific primitive.
 

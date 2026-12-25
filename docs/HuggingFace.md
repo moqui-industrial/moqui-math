@@ -14,7 +14,8 @@ Read this alongside [Language.md](https://github.com/moqui-industrial/moqui-math
 |---|---|
 | Local definitions, `uses`, named occurrences and binding | Existing language. The appendix contains two complete small source texts with external numeric inputs. |
 | Model definitions, instances, content, classification, transformations and categorical records | Existing vocabulary. A record by itself offers no guarantee that a provider can execute it. |
-| Resolving a missing component from persisted records | The reviewed Language §11.11 labels this a proposal. Verify the checkout before implementing it. |
+| Resolving a missing component from persisted records | Implemented (Language §11.11, commit 90a727c): a `uses` of a definition not in the text is read from the database, with lifecycle and digest checks. |
+| Native Candle models (`candle-transformers`) | Inventoried, not yet linked ([CandleModels.md](CandleModels.md)). A native encoder or U-Net is a realization of a block; it is not formula coverage, and the scientist edits only what stays in `.math` ([CandleReusePlan.md](CandleReusePlan.md)). |
 | End-to-end typed mathematical composition over registered models | Target design. Equations in this guide specify semantics. They are not parser examples. |
 | Full checkpoint import, integrated training and diffusion parity | Acceptance targets. Require separate evidence for each variant, provider and precision. |
 | Companion XML | Optional example metadata for discovery. No network access or weights are necessary to load it. |
@@ -239,7 +240,7 @@ The j-th coefficient belongs to the j-th selected index. A plain set of experts 
 
 ```text
 definition RoutedBlock(Expert, Shared, Router, Gate)
-    uses Expert as fₑ, e ∈ E
+    uses Expert as f_e, e ∈ E          % E an ordered set fixed in the definition (§11.10)
     (I,w) ≔ Router(x, tokenId)
     y ≔ Gate(x) Shared(x) + ∑ⱼ₌₁ᵏ wⱼ f_{Iⱼ}(x)
 ```
@@ -335,13 +336,16 @@ The [configuration](https://github.com/huggingface/transformers/blob/main/src/tr
 
 ```text
 definition HybridStack
-    let L = {1,…,4}
+    let L = (1, 2, 3, 4)
     Aℓ ≔ cases
         IndexedAttention  if ℓ mod 4 = 0
         GatedDeltaNet     otherwise
-    uses DecoderBlock(Aℓ, GatedResidual, RoutedBlock) as Bℓ, ℓ ∈ L
-    Xℓ ≔ Bℓ(Xℓ₋₁), ℓ ∈ L
+    uses DecoderBlock(Aℓ, GatedResidual, RoutedBlock) as B_ℓ, ℓ ∈ L
+    B_1: X = X₀
+    B_ℓ: X = B_{ℓ−1}.Y, ℓ ∈ L ∖ {1}
 ```
+
+*Illustrative.* The ordered list `(1, 2, 3, 4)` and the chained bindings are the indexed occurrences of Language §11.10, which are implemented. Choosing the attention per layer (`Aℓ ≔ cases`) and passing operations as arguments (`DecoderBlock(…)`) are §11.13, still a proposal.
 
 This reduced skeleton leaves out caches and optional per-layer embeddings. In the [actual decoder](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen4_moe/modeling_qwen4_moe.py#L1511-L1592), Qwen uses a gated input mixture and learned residual injection. Copying DeepSeek’s Sinkhorn mixer here would implement a different model. Test optional n-gram features on eligible layers separately. The text-only experiment makes no claim about the vision encoder or multimodal generation.
 

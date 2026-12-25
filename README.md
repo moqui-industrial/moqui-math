@@ -566,6 +566,7 @@ ordinary moqui-device use need neither ONNX Runtime nor Mantle. See
 - [Algorithms on graphs](docs/Graphs.md)
 - [Calculus on sampled functions](docs/SampledFunctions.md)
 - [Verification: each requirement, its test and its result](docs/Verification.md)
+- Plans for neural architectures: [Hugging Face guide](docs/HuggingFace.md), [plan](docs/HuggingFacePlan.md), [higher-order composition](docs/HigherOrderPlan.md), [reuse of Candle's models](docs/CandleReusePlan.md) and [its inventory](docs/CandleModels.md)
 
 The test fixtures taken from groovy-math (`src/test/resources/models/`) are listed with their byte sizes and SHA-256
 checksums in [test/fixtures/MANIFEST.json](test/fixtures/MANIFEST.json).

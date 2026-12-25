@@ -2,6 +2,8 @@
 
 **Target branch** `mr-moqui` in [moqui-industrial/moqui-math](https://github.com/moqui-industrial/moqui-math/tree/mr-moqui). This plan consolidates persistence, catalog, categorical composition and the selected Hugging Face ports. Read [the project guide](HuggingFace.md) and [the optional XML](../test/fixtures/huggingface/MathHuggingFaceExampleData.xml) together. The plan describes work to verify or implement. No milestone is certified by this document.
 
+> **G4 superseded 25 December 2026 by [CandleReusePlan.md](CandleReusePlan.md) G4.0–G4.6.** The pinned Candle already implements several of these architectures ([CandleModels.md](CandleModels.md)), so G4 now starts from an inventory, reuses a native boundary where the experiment does not change it, and writes formulas where the scientist changes the mathematics. Two scales of evidence are kept apart: a *pattern* (a block the scientist can inspect and replace, proven in three forms on reduced fixtures) and a *product* (a named architecture with its real checkpoint, proven against the upstream reference). G0–G3 and G5–G7 stay as written.
+
 ## Acceptance contract
 
 A scientist receives prepared numeric data, composes a model in two ways and changes one mathematical component without touching a tokenizer or a device driver. A second user can reconstruct the exact run from the database and retained artifacts. Both users can run the supported experiment without Python, Transformers, Diffusers or Accelerate installed.
@@ -69,7 +71,7 @@ Recheck previously green cases against the actual checkout. Preserve the seed-on
 
 ## G4 · Prove the architecture with prepared numeric fixtures
 
-Start with local arrays. Keep tokenizers and live downloads off the critical path. For each family deliver macro and categorical sources, canonical emitted seed, reusable definitions, weight map, fixture arrays, numerical oracle and a small negative suite. Generate executable seed from the compiler. Maintain the discovery XML separately.
+*Superseded by CandleReusePlan G4.0–G4.6; kept for its pass conditions, which still apply to the references they name.* Start with local arrays. Keep tokenizers and live downloads off the critical path. For each family deliver macro and categorical sources, canonical emitted seed, reusable definitions, weight map, fixture arrays, numerical oracle and a small negative suite. Generate executable seed from the compiler. Maintain the discovery XML separately.
 
 | Order | Work | Pass condition |
 |---|---|---|

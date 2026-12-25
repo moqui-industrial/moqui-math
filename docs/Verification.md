@@ -941,3 +941,20 @@ such step named when it is allowed. The rule is in Providers.md, *Host steps*.
 | On the CPU the same model runs and has no `host steps` message; the recorded read names the transformation, its operation and its 3 elements; a model without host steps records none | `host_steps_are_named_and_refused_on_an_accelerator_g0_3` | PASS |
 | A run on an accelerator names its host steps in its messages, one entry per transformation with its reads and elements | `host_steps_note` in `CandlePlan::execute` | NOT RUN: no accelerator on this machine; the message is built from the same record the CPU test reads |
 | `candle-host-steps` is `allow` (default, in `MoquiConf.xml`) or `refuse`; another value names the setting; the setting reaches the default Candle engine and the one a prepared resource gives | `src/conf.rs` `host_steps_are_allowed_or_refused_and_nothing_else`; `src/engines.rs` `registry_for`, `src/services.rs` | PASS; the two engines by reading the code |
+
+## Baseline and inventory of Candle's model library (CandleReusePlan R0, G4.0, 25 December 2026)
+
+What the corrective plan asks first (CandleReusePlan.md §2 and R0): the state of the checkout, the dependency graph,
+an inventory of the pinned `candle-transformers`, a role for every piece of existing work and the plan documents
+brought in line. The findings and decisions are in CandleModels.md.
+
+| Requirement | Check | Result |
+|---|---|---|
+| The checkout: branch `mr-moqui`, clean, at `37d7a0d`, framework `codex-workbench` at `67717dc6c` | `git status --short --branch`, `git rev-parse HEAD` | PASS |
+| The baseline suites at that checkout | the full run of the G0.3 section above, on the same two commits | PASS: crates 528/0 (5 ignored), worker 49/0, server built, moqui-math suite 204 passed and 1 skipped (fake worker), compliance 14/14 |
+| One `candle-core` in math-engines' graph; `candle-transformers` not in it | `cargo tree -i candle-core`, `git grep candle-transformers` | PASS; the duplicates `cargo tree -d` lists (approx, darling, equator, getrandom, hashbrown…) are outside Candle |
+| The framework's pin compared with moqui-math's | `git log f56391a..726e79f`, `git diff --quiet f56391a 726e79f -- candle-transformers` | PASS: 13 kernel commits, `candle-transformers` identical; moqui-math stays at `f56391a` in this plan |
+| Every public model module listed once, from the source of the pinned revision | `python3 -I scripts/candle_inventory.py …/candle-transformers/src` | PASS: 124 modules, all *discovered*; built, run and qualified are NOT RUN until R2 |
+| The candidates read in their source: BERT's public boundary and its dropout, the Stable Diffusion constructors and scheduler trait, SDXL's conditioning, GPT-2, DeepSeek V4, Qwen4, FLUX | reading `bert.rs`, `stable_diffusion/`, `mod.rs` | PASS: decisions in CandleModels.md; SDXL's U-Net takes no pooled features or time IDs; no GPT-2, DeepSeek V4 or Qwen4 module |
+| A role for every piece of existing work, nothing deleted | the disposition table in CandleModels.md | PASS |
+| HuggingFacePlan's G4 superseded, HigherOrderPlan's three complete sources per architecture replaced by three forms per pattern, HuggingFace.md's status of stored components and its indexed notation (§11.10) corrected | the documents | PASS |
