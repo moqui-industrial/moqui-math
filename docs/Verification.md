@@ -958,3 +958,23 @@ brought in line. The findings and decisions are in CandleModels.md.
 | The candidates read in their source: BERT's public boundary and its dropout, the Stable Diffusion constructors and scheduler trait, SDXL's conditioning, GPT-2, DeepSeek V4, Qwen4, FLUX | reading `bert.rs`, `stable_diffusion/`, `mod.rs` | PASS: decisions in CandleModels.md; SDXL's U-Net takes no pooled features or time IDs; no GPT-2, DeepSeek V4 or Qwen4 module |
 | A role for every piece of existing work, nothing deleted | the disposition table in CandleModels.md | PASS |
 | HuggingFacePlan's G4 superseded, HigherOrderPlan's three complete sources per architecture replaced by three forms per pattern, HuggingFace.md's status of stored components and its indexed notation (§11.10) corrected | the documents | PASS |
+
+## Operations as inputs of a definition, first slice (Language.md 11.13; CompositionPlan P1, HigherOrderPlan D1, 25 December 2026)
+
+What the plans ask first (CompositionPlan.md A1, MC04–MC08; HigherOrderPlan.md D1): `F : ℝ^X → ℝ^X` left open by a
+component, bound by each use to a definition, an operation of the language or a function of the composite, with the
+values worked by hand, the refusals, one weight for every application and a lone definition that does not run. The
+rule is Language.md 11.13. The register of the plan is `composition-verification.csv`.
+
+| Requirement | Check | Result |
+|---|---|---|
+| `uses Residual(Linear) as r`, `r: x = a, F.W = M`, a = (1, 2), M = diag(2, 3): `r.F.y` = (2, 6), `out` = (3, 8); M the identity: (2, 4); on the reference provider and on Candle (MC04, MC05) | `tests/formals.rs` `a_definition_bound_to_the_formal_gives_the_values_by_hand` | PASS |
+| The shorthand, the long binding `F = Linear` and the ports `F = Linear(x ↦ y)` give the same records | `the_long_binding_is_the_shorthand` | PASS |
+| `F` bound to `tanh` gives a + tanh(a); bound to a function of the composite `g(z) ≔ M z` gives (3, 8) | `an_operation_of_the_language_and_a_function_of_the_composite_bind_the_formal` | PASS |
+| `x` the input of Linear, of Residual and of the composite: no capture, (3, 8) (MC07) | `a_name_of_the_operation_never_meets_one_of_the_composite` | PASS |
+| `F` applied twice: copies `r.F_1`, `r.F_2`, one parameter `r.F.w` read by both (MC08) | `an_operation_applied_twice_reads_one_weight` | PASS; with the sharing taken away, this test and the next fail |
+| L = ½ (2w + 3w)², one SGD step of 0.01 from w = 1 on Candle training: w = 0.75, that is one update with the gradient 25 = 10 + 15 (MC08) | `a_shared_weight_has_one_gradient_and_one_update` | PASS; separate states with shared weights are not in this slice |
+| A model of `Residual` alone is refused before computing with `E015` naming `F` | `a_definition_with_a_formal_alone_does_not_run` (the structure check, every engine) | PASS |
+| `M040`: a formal not bound, bound twice, more operations than formals, a binding that is not an operation, a definition that would apply itself, `F.W` on `tanh`, two inputs in the domain without ports, a named port that does not exist, ports on an operation of the language, a language operation between two domains, a declared value with three components where the formal has two (MC06, MC07) | `compose::tests::a_formal_is_bound_once_to_an_operation_of_its_domains` | PASS; units on a signature are not read yet (MC06 PARTIAL) |
+| The bill has `r` → Residual and `r.F` → Linear; Residual alone has its `TtOperatorFormal` | `compose::tests::the_operation_of_a_formal_is_in_the_bill` | PASS |
+| A component with a formal stored in the database and used from there (11.11) | — | NOT RUN: the next slice |

@@ -678,7 +678,7 @@ impl<'a> Parser<'a> {
             TokenKind::Ident(s)
                 if s == "uses"
                     && matches!(self.peek_n(1).map(|t| &t.kind), Some(TokenKind::Ident(_)))
-                    && matches!(self.peek_n(2).map(|t| &t.kind), Some(TokenKind::As)) =>
+                    && (matches!(self.peek_n(2).map(|t| &t.kind), Some(TokenKind::As)) || self.uses_with_operations()) =>
             {
                 self.parse_uses()
             }
@@ -704,9 +704,43 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// `uses D(A, B) as`: the tokens after `uses D` are `(`, names and commas, `)` and `as` (Language.md 11.13).
+    fn uses_with_operations(&self) -> bool {
+        if !matches!(self.peek_n(2).map(|t| &t.kind), Some(TokenKind::LParen)) {
+            return false;
+        }
+        let mut k = 3;
+        loop {
+            match self.peek_n(k).map(|t| &t.kind) {
+                Some(TokenKind::Ident(_)) | Some(TokenKind::Comma) => k += 1,
+                Some(TokenKind::RParen) => return matches!(self.peek_n(k + 1).map(|t| &t.kind), Some(TokenKind::As)),
+                _ => return false,
+            }
+        }
+    }
+
     fn parse_uses(&mut self) -> Option<StmtAst> {
         let sp = self.advance().span; // "uses"
         let component = self.expect_ident("expected the definition after `uses`")?;
+        // `uses D(A, B) as o`: the operations of the formals of `D`, in their order (Language.md 11.13)
+        let mut operations = Vec::new();
+        if self.eat(&TokenKind::LParen) {
+            while let TokenKind::Ident(a) = &self.peek().kind {
+                operations.push(a.clone());
+                self.advance();
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+            }
+            if !self.eat(&TokenKind::RParen) {
+                self.diags.push(Diagnostic::new(
+                    codes::FORMAL,
+                    self.file,
+                    self.peek().span,
+                    text!("expected `)` after the operations of `uses ${component}(…)` (Language.md 11.13)", component),
+                ));
+            }
+        }
         self.advance(); // "as"
         let mut occurrences = Vec::new();
         while let TokenKind::Ident(o) = &self.peek().kind {
@@ -743,7 +777,33 @@ impl<'a> Parser<'a> {
             }
         }
         self.sync_to_newline();
-        Some(StmtAst::Uses { component, occurrences, over, span: sp })
+        Some(StmtAst::Uses { component, occurrences, over, operations, span: sp })
+    }
+
+    /// `L(x ↦ y)`, an operation bound to a formal with its argument and value named (Language.md 11.13): a call of `L`
+    /// with the argument `x` named and the value `y` as its value.
+    fn operation_with_ports(&mut self) -> Option<ExprAst> {
+        let is = |p: &Self, n: usize, k: &TokenKind| p.peek_n(n).is_some_and(|t| &t.kind == k);
+        let ident = |p: &Self, n: usize| p.peek_n(n).and_then(|t| match &t.kind {
+            TokenKind::Ident(s) => Some(s.clone()),
+            _ => None,
+        });
+        let TokenKind::Ident(callee) = self.peek().kind.clone() else { return None };
+        if !(is(self, 1, &TokenKind::LParen) && is(self, 3, &TokenKind::MapsTo) && is(self, 5, &TokenKind::RParen)) {
+            return None;
+        }
+        let (argument, value) = (ident(self, 2)?, ident(self, 4)?);
+        let span = self.peek().span;
+        for _ in 0..6 {
+            self.advance();
+        }
+        Some(ExprAst::Call {
+            callee,
+            subscript: None,
+            data_args: vec![CallArg { name: Some(argument), value: ExprAst::Ident { name: value, span }, span }],
+            role_args: Vec::new(),
+            span,
+        })
     }
 
     fn parse_bind(&mut self) -> Option<StmtAst> {
@@ -770,7 +830,7 @@ impl<'a> Parser<'a> {
                 ));
                 break;
             }
-            let e = self.parse_expr(0);
+            let e = self.operation_with_ports().unwrap_or_else(|| self.parse_expr(0));
             bindings.push((x, e));
             if !self.eat(&TokenKind::Comma) {
                 break;
@@ -1097,6 +1157,8 @@ impl<'a> Parser<'a> {
             let domain = self.parse_domain();
             self.eat(&TokenKind::RightArrow);
             let codomain = self.parse_domain();
+            // without `implemented by` it is a formal, which each use binds (Language.md 11.13)
+            let formal = !matches!(self.peek().kind, TokenKind::Implemented);
             self.eat(&TokenKind::Implemented);
             self.eat(&TokenKind::By);
             let location = match &self.peek().kind {
@@ -1121,6 +1183,7 @@ impl<'a> Parser<'a> {
                 codomain,
                 location,
                 content_type,
+                formal,
                 span: sp,
             });
         }

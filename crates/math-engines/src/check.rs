@@ -5,6 +5,24 @@ use crate::model::ModelView;
 use crate::{MathError, Text, text};
 use std::collections::BTreeMap;
 
+/// A definition whose operation is left open (Language.md 11.13) does not run: only a use that binds it does.
+fn formals(view: &ModelView<'_>) -> Result<(), MathError> {
+    for (id, a) in records(view, "moqui.math.Transformation").filter(|(id, _)| view.owns_record("moqui.math.Transformation", id)) {
+        if a.get("transformationTypeEnumId").map(String::as_str) == Some("TtOperatorFormal") {
+            let name = a.get("symbol").cloned().unwrap_or_else(|| id.clone());
+            return Err(MathError::coded(
+                "E015",
+                text!(
+                    "the operation `${name}` has no realization: a definition with a formal runs only through a use that binds it (Language.md 11.13)",
+                    name
+                ),
+                id,
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// The roles of one operand of an operation: any one of them.
 type Slot = &'static [&'static str];
 
@@ -460,6 +478,7 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
 /// The structure of the records `view` runs (Language.md 10): `E011`, `E018`, `E017`, `E010` and `E012`, before
 /// the engine.
 pub fn structure(view: &ModelView<'_>) -> Result<(), MathError> {
+    formals(view)?;
     dangling(view)?;
     computed_once(view)?;
     roles_of(view)?;

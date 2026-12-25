@@ -4,6 +4,8 @@
 Target repository [moqui-industrial/moqui-math](https://github.com/moqui-industrial/moqui-math/tree/mr-moqui) · branch `mr-moqui`  
 Reviewed baseline [37d7a0d](https://github.com/moqui-industrial/moqui-math/commit/37d7a0d822cf5656903bf0f9f8a23964861ab390) · Candle fork [f56391a](https://github.com/moqui/candle/tree/f56391a037a48006af968518fca08551cbb7bbe0)
 
+> **Priorities revised 25 December 2026 by [CompositionPlan.md](CompositionPlan.md):** the language, the catalog of patterns, the resolution of `CategoryObject` and the composition of models run by different engines come first; the Candle work (R2–R6) goes on as an independent provider workstream with the same contracts.
+
 The inventory and the decisions G4.0 asks for are in [CandleModels.md](CandleModels.md).
 
 ## 1. Read this before the next change

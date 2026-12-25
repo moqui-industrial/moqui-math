@@ -112,4 +112,6 @@ pub mod codes {
     pub const COMPOSITION: &str = "M039";
     /// A warning: a component of the database in a status of `component-warned-statuses` (Language.md 11.12).
     pub const COMPONENT_WARNED: &str = "W039";
+    /// An operation left open by a definition (a formal) against its rules (Language.md 11.13).
+    pub const FORMAL: &str = "M040";
 }

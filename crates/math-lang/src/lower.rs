@@ -935,9 +935,21 @@ impl<'a> Lowerer<'a> {
                 name,
                 domain,
                 codomain,
+                formal: true,
+                span,
+                ..
+            } => {
+                self.span = *span;
+                self.formal(name, domain, codomain, *span, purpose);
+            }
+            StmtAst::Opaque {
+                name,
+                domain,
+                codomain,
                 location,
                 content_type,
                 span,
+                ..
             } => {
                 self.span = *span;
                 let id = self.obj_id(name);
@@ -978,6 +990,44 @@ impl<'a> Lowerer<'a> {
             }
             StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
         }
+    }
+
+    /// `F : D → C` without `implemented by` (Language.md 11.13): a `TtOperatorFormal` of the variable `F.x` in `D`, whose
+    /// result `F.y` is in `C`; `F(e)` is then the value of a function, as for a function with a rule (8.11).
+    fn formal(&mut self, name: &str, domain: &DomainAst, codomain: &DomainAst, span: Span, purpose: &str) {
+        let (x, y) = (format!("{name}.x"), format!("{name}.y"));
+        for (n, d) in [(&x, domain), (&y, codomain)] {
+            let decl = StmtAst::Let {
+                decls: vec![DeclAst::Domain {
+                    names: vec![n.clone()],
+                    domain: d.clone(),
+                    unit: None,
+                    aliases: Vec::new(),
+                    span,
+                }],
+                quantifier: None,
+                span,
+            };
+            self.stmt(&decl, purpose, false);
+        }
+        let (Some(xv), Some(yv)) = (self.ident(&x), self.ident(&y)) else { return };
+        let id = self.obj_id(name);
+        let mark = self.out.len();
+        let shape = yv.shape.clone();
+        let (_, idx) = self.finish_op(mark, &id, None, "TtOperatorFormal", vec![("TotFormalVariable", xv)], shape.clone());
+        let result = match &yv.opd {
+            Opd::Tensor(t) => ("resultTensorId", t.clone()),
+            Opd::Matrix(t) => ("resultMatrixId", t.clone()),
+            Opd::Vector(t) => ("resultVectorId", t.clone()),
+            Opd::Param(t) => ("resultParameterId", t.clone()),
+            _ => ("", String::new()),
+        };
+        self.top_attrs(idx, name, None, result);
+        let mut sym = Sym::new(Kind::Function, id.clone());
+        sym.trans = Some(id.clone());
+        (sym.shape, sym.variables, sym.of_scalars) = (shape, vec![x], false);
+        self.add_sym(name, sym);
+        self.dm().links.push(Link::trans(&id, None));
     }
 
     fn add_sym(&mut self, name: &str, sym: Sym) {

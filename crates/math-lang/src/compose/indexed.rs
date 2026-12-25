@@ -121,7 +121,7 @@ impl Composer<'_> {
         }
         let mut each = |s: &StmtAst| -> Vec<StmtAst> {
             match s {
-                StmtAst::Uses { component, occurrences, over: Some((i, set)), span } => {
+                StmtAst::Uses { component, occurrences, over: Some((i, set)), operations, span } => {
                     let members = match sets.get(set).cloned().unwrap_or_else(|| Err(text!("`${set}` is not a set of the definition", set))) {
                         Ok(m) => m,
                         Err(why) => {
@@ -137,7 +137,7 @@ impl Composer<'_> {
                         };
                         out.extend(members.iter().map(|m| format!("{p}_{m}")));
                     }
-                    vec![StmtAst::Uses { component: component.clone(), occurrences: out, over: None, span: *span }]
+                    vec![StmtAst::Uses { component: component.clone(), occurrences: out, over: None, operations: operations.clone(), span: *span }]
                 }
                 StmtAst::Bind { occurrence, bindings, over: Some((i, k)), span } => {
                     let (set, members) = match members_over(k, &sets) {

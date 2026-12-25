@@ -336,6 +336,7 @@ From lowest to highest precedence:
 | `M036` | A formula of a book that can be read in two ways (2.5): `1/2πσ`, `sin ω t`, `cos 2x/3`, dots without a general term; the message shows both |
 | `W039` | A warning, not an error: a component of the database in a status of `component-warned-statuses` (11.12), taken; given in the result's `diagnostics` |
 | `M039` | A definition used as a component against its rules (11.10): a component that is neither in the text nor in the database (11.11), has an objective, constraints, equations, functions or sums over its own index, or uses itself; an occurrence written twice or with the name of a symbol; a binding of an unknown occurrence, of a name that is not an input, or of an input twice; occurrences over a set without order or without members, or a member out of the set (11.10, 4b); a limit of the expansion passed |
+| `M040` | An operation left open by a definition (a formal, 11.13) against its rules: a formal that a use does not bind, or binds twice (`uses D(A)` and `o: F = A`); more operations in `uses D(A, B)` than formals; a binding that is not an operation, or that would make a definition apply itself; an operation of the language for a formal from one domain to another; `F.W` when `F` is bound to an operation without inputs; a definition with no input, or several, in the domain of the formal, or several outputs that could be the value, without `L(x ↦ y)`; a named argument that is not an input or a value that is not an output; a declared value not in the codomain |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -2248,7 +2249,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E012` | A cycle in the DAG, with its path | `E012 cycle: LpModel_c0_Op_0 → LpModel_c0 → LpModel_c0_Op_0` |
 | `E013` | An operation the chosen engine does not run, or not where it stands (an objective that is not `TtMinimize` or `TtMaximize`, a constraint that is not a relation), or of a degree it does not solve (a non-linear constraint for Clarabel, a polynomial of degree above 2) | `E013 engine MmsmClarabel does not run TtSobel (Transformation Vision_edges, docs/Providers.md)` |
 | `E014` | Shapes that do not fit the operation, a `ReductionDim` that is not an axis of its operand (also a fraction), or an objective that is not a scalar | `E014 Transformation MatrixAlgebra_C (TtMatrixProduct): shapes [2, 3] and [2, 2] do not fit the matrix product` |
-| `E015` | A parameter, vector, matrix or tensor with no value that is not an unknown: not in the `inputs`, the model or the definition | `E015 Parameter LpModel_c0_Op_1 has no value` |
+| `E015` | A parameter, vector, matrix or tensor with no value that is not an unknown: not in the `inputs`, the model or the definition; an operation left open (a formal, 11.13) in the model that runs | `E015 Parameter LpModel_c0_Op_1 has no value` |
 | `E016` | A `mathModelId` or `transformationId` that is not in the database | `E016 mathModelId no_such_model not found` |
 | `E017` | A role repeated, or a role the operation's type does not have | `E017 Transformation MatrixAlgebra_C (TtMatrixProduct): role TotLeft repeated` |
 | `E018` | A record computed by more than one transformation (`resultParameterId`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`): which one gives its value is not said | `E018 Parameter Plan_total is computed by 2 transformations: Plan_a, Plan_b` |
@@ -3055,8 +3056,9 @@ two things, both configurable on the `moqui-math` element of `MoquiConf.xml`:
 
 ### 11.13 Operations as inputs of a definition (higher order)
 
-*Proposed on 25 December 2026 for the first slice of HigherOrderPlan.md (D1, H01–H02): not implemented. The texts
-below are refused today.*
+*Decided on 25 December 2026; implemented for the definitions of one text (the first slice of HigherOrderPlan.md D1,
+H01–H02, and of CompositionPlan.md P1). A component with a formal that is stored in the database and used from there
+(11.11) is not yet: its use is the next slice.*
 
 A component may leave an operation open, as a residual block leaves open the layer it wraps: `y = x + F(x)` for any
 `F` from `ℝ^X` to `ℝ^X`. The use says which operation `F` is. The composite is still expanded at translation (11.10):
@@ -3078,7 +3080,8 @@ definition Residual "x + F(x)" : DeepLearningModel
 - `F(e)` applies it. `e` has the domain `D` and the value has the domain `C` (`M004` otherwise). `F` is not a value:
   it is read only applied.
 - A definition with a formal is a complete definition (11.10, 5): it is written, loaded and read back from the
-  database on its own. A model of it alone does not run: `F` has no realization (`E015`, as an input without value).
+  database on its own. A model of it alone does not run: `F` has no realization, and the check before computing
+  refuses it with `E015`, as an input without value, naming `F`.
 
 **2. The binding.** `r: F = A` binds the formal of the occurrence `r`, with the bindings of 11.10, 3. `A` is one of:
 
@@ -3088,9 +3091,13 @@ definition Residual "x + F(x)" : DeepLearningModel
 | a function of the composite with a rule (`g(z) ≔ W z`, 8.11) with one variable of domain `D` and a value of domain `C` | `g(e)`, a `TtFunctionValue` |
 | a definition `L` of the text or of the database (11.11) | the formulas of `L`, copied with its argument bound to `e` |
 
-- The *argument* of a definition `L` is its one input whose domain is `D`, and its *value* its one output whose
-  domain is `C`, once the sets of `L` in them are matched to those of `D` and `C` in order. When `L` has none or
-  several, the use names them: `r: F = Linear(x ↦ y)`. A name alone never decides: the domains do, or the use says.
+- The *argument* of a definition `L` is its one input whose domain is `D`, once the sets of `L` in it are matched
+  to those of `D` in order: the same kind of number, the same number of axes, and a set of `L` on an axis only where
+  it is one of the sets `L` takes (`let X be a set`), never one it fixes (`let Z = {p, q, s}`). Its *value* is its one
+  output that no other formula of `L` reads. When `L` declares its value (`let y ∈ ℝ^Z` and `y ≔ …`), that domain is
+  matched to `C` with the same sets; when it does not, the shape of the value is checked where `F(e)` is read, as
+  any shape (`M004`). When `L` has no input in `D`, or several, or several outputs that could be the value, the use
+  names them: `r: F = Linear(x ↦ y)`. A name alone never decides: the domains do, or the use says.
 - The other inputs of `L` are inputs of the operation, bound as those of an occurrence: `r: F.W = W` reads the
   composite's `W`; one that is not bound is the composite's input `r.F.W`. They are one record for every application
   of `F` in the component: `F` is one operation, and a training changes `r.F.W` once.
@@ -3125,8 +3132,8 @@ formal cannot capture a name of the composite. With `F` applied twice in the com
 **4. The records.**
 
 - In `Residual` alone: the formal is a `Transformation` `Residual_F` of type `TtOperatorFormal` (a new value of the
-  `TransformationType` enumeration, no new field), `name` `F`, with a `TotFormalVariable` operand that is a `Tensor`
-  of domain `D` and a `resultTensorId` that is a `Tensor` of domain `C`. `F(e)` is a `TtFunctionValue`, as the value of
+  `TransformationType` enumeration, no new field), `symbol` `F`, with a `TotFormalVariable` operand that is the
+  `Tensor` `F.x` of domain `D` and a `resultTensorId` that is the `Tensor` `F.y` of domain `C`. `F(e)` is a `TtFunctionValue`, as the value of
   a declared function (8.11): `TotSingle` the formal, `TotVariable` its variable, `TotArgument` `e`. The signature is
   typed records, never a text to evaluate.
 - In the composite: the copies of `Residual` and `Linear` as in 11.10, 5, with no formal left. The bill has one

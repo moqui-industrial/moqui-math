@@ -204,6 +204,9 @@ pub enum StmtAst {
         codomain: DomainAst,
         location: String,
         content_type: Option<String>,
+        /// Written without `implemented by`: an operation that each use of the definition binds (Language.md 11.13).
+        #[serde(default)]
+        formal: bool,
         span: Span,
     },
     /// `uses D as o₁, o₂`: occurrences of the definition `D` (Language.md 11.10); the expansion takes them away.
@@ -213,6 +216,9 @@ pub enum StmtAst {
         /// `, ℓ ∈ L`: the index and the ordered set of occurrences over a set (Language.md 11.10, 4b).
         #[serde(default)]
         over: Option<(String, String)>,
+        /// `uses D(A, B) as o`: the operations bound to the formals of `D`, in their order (Language.md 11.13).
+        #[serde(default)]
+        operations: Vec<String>,
         span: Span,
     },
     /// `o: x = e, y = f`: the inputs of the occurrence `o` that are bound (Language.md 11.10).

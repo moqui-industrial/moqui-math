@@ -245,6 +245,8 @@ fn stmt_span(s: &StmtAst) -> Span {
 /// One occurrence as the definition writes it.
 struct Occ {
     component: String,
+    /// `uses D(A, B) as o`: the operations of the formals of `D`, in their order (Language.md 11.13).
+    operations: Vec<String>,
     span: Span,
     bindings: Vec<(String, ExprAst, Span)>,
     /// The index, among the definition's statements, of the last one that names it.
@@ -319,6 +321,7 @@ impl Composer<'_> {
             if let StmtAst::Uses {
                 component,
                 occurrences,
+                operations,
                 span,
                 ..
             } = s
@@ -344,6 +347,7 @@ impl Composer<'_> {
                         o.clone(),
                         Occ {
                             component: component.clone(),
+                            operations: operations.clone(),
                             span: *span,
                             bindings: Vec::new(),
                             at: i,
@@ -439,13 +443,32 @@ impl Composer<'_> {
         let mut total = order.len();
         let mut inserts: BTreeMap<usize, Vec<StmtAst>> = BTreeMap::new();
         let mut declared_sets: BTreeSet<String> = names.clone();
+        let functions: BTreeSet<String> = refs
+            .iter()
+            .filter_map(|s| match s {
+                StmtAst::Define { lhs: DefineLhs::Function { name, .. }, .. } => Some(name.clone()),
+                _ => None,
+            })
+            .collect();
+        let mut bill_extra: Vec<CompositionAst> = Vec::new();
         for o in &order {
             let occ = &occs[o];
             let (component, span, at) = (occ.component.clone(), occ.span, occ.at);
-            let bindings = occ.bindings.clone();
+            let mut bindings = occ.bindings.clone();
+            let operations = occ.operations.clone();
             let Some((body, inner)) = self.flat(&component, stack, span) else {
                 continue;
             };
+            let ops = self.operations(o, &component, span, &body, &mut bindings, &operations, &functions, &def.name, stack);
+            for (f, op) in &ops {
+                if let Operation::Definition { name, .. } = op {
+                    bill_extra.push(CompositionAst {
+                        occurrence: format!("{o}.{f}"),
+                        component: name.clone(),
+                        span,
+                    });
+                }
+            }
             total += inner;
             if total > self.limits.occurrences {
                 self.error(
@@ -458,7 +481,7 @@ impl Composer<'_> {
                 );
                 break;
             }
-            if let Some(out) = self.occurrence(o, &component, span, &body, &bindings, &resolved, &mut declared_sets) {
+            if let Some(out) = self.occurrence(o, &component, span, &body, &bindings, &resolved, &mut declared_sets, &ops) {
                 inserts.entry(at).or_default().extend(out);
             }
         }
@@ -519,6 +542,7 @@ impl Composer<'_> {
                 component: occs[o].component.clone(),
                 span: occs[o].span,
             })
+            .chain(bill_extra)
             .collect();
         (self.diags.len() == errors_before).then_some(total)
     }
@@ -534,8 +558,16 @@ impl Composer<'_> {
         bindings: &[(String, ExprAst, Span)],
         resolved: &HashMap<String, Subst>,
         declared: &mut BTreeSet<String>,
+        ops: &HashMap<String, Operation>,
     ) -> Option<Vec<StmtAst>> {
         let before = self.diags.len();
+        let formals: Vec<String> = body
+            .iter()
+            .filter_map(|s| match s {
+                StmtAst::Opaque { name, formal: true, .. } => Some(name.clone()),
+                _ => None,
+            })
+            .collect();
         // what the component has: inputs (sets and the rest), constants, computed symbols
         let mut sets: Vec<String> = Vec::new();
         let mut inputs: Vec<String> = Vec::new();
@@ -575,6 +607,7 @@ impl Composer<'_> {
                 StmtAst::Equation { span, .. } => self.refuse(*span, o, component, text!("equations")),
                 StmtAst::Event { span, .. } => self.refuse(*span, o, component, text!("an event")),
                 StmtAst::PatchConditions { span, .. } => self.refuse(*span, o, component, text!("conditions on a boundary")),
+                StmtAst::Opaque { formal: true, .. } => {}
                 StmtAst::Opaque { span, .. } => self.refuse(*span, o, component, text!("an opaque function")),
                 StmtAst::Stored { outputs, .. } => computed.extend(outputs.iter().map(|(n, _)| n.clone())),
                 StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
@@ -588,7 +621,23 @@ impl Composer<'_> {
         let mut out: Vec<StmtAst> = Vec::new();
         let q = |x: &str| format!("{o}.{x}");
         let through = |name: &str| -> Subst { resolved.get(name).cloned().unwrap_or_else(|| Subst::Name(name.to_string())) };
+        // `o: F.W = M`: an input of the operation bound to the formal `F` (Language.md 11.13)
+        let mut inner: HashMap<String, Vec<(String, ExprAst, Span)>> = HashMap::new();
         for (x, e, bspan) in bindings {
+            if formals.contains(x) {
+                continue;
+            }
+            if let Some((f, w)) = x.split_once('.').filter(|(f, _)| formals.iter().any(|g| g == f)) {
+                match ops.get(f) {
+                    Some(Operation::Definition { .. }) => inner.entry(f.to_string()).or_default().push((w.to_string(), e.clone(), *bspan)),
+                    Some(Operation::Named(n)) => self.formal_error(
+                        *bspan,
+                        text!("`${o}: ${x}`: `${f}` is bound to `${n}`, which has no input `${w}` (Language.md 11.13)", o, x, f, n, w),
+                    ),
+                    None => {}
+                }
+                continue;
+            }
             let is_input = inputs.contains(x) || sets.contains(x);
             if !is_input {
                 let message = if computed.contains(x) {
@@ -644,6 +693,20 @@ impl Composer<'_> {
             })
             .collect();
 
+        // how many times each formal is applied: once, its copy is `o.F`; more, `o.F_1`, `o.F_2` (Language.md 11.13)
+        let mut counts: HashMap<String, usize> = HashMap::new();
+        for s in body {
+            if let StmtAst::Define { expr, .. } = s {
+                visit(expr, &mut |e| {
+                    if let ExprAst::Call { callee, .. } = e
+                        && formals.contains(callee)
+                    {
+                        *counts.entry(callee.clone()).or_default() += 1;
+                    }
+                });
+            }
+        }
+        let mut applied: HashMap<String, usize> = HashMap::new();
         for s in body {
             match s {
                 StmtAst::LetBe { names, kind, span } => {
@@ -720,6 +783,13 @@ impl Composer<'_> {
                         self.refuse(*span, o, component, text!("a variable `${v}` that a binding also names", v));
                         continue;
                     }
+                    if !formals.is_empty() {
+                        let ctx = Applications { o, map: &map, resolved, ops, inner: &inner, counts: &counts, span: *span };
+                        let mut done = std::mem::take(&mut applied);
+                        let pre = self.apply_formals(&mut expr, &ctx, &mut done, declared);
+                        applied = done;
+                        out.extend(pre);
+                    }
                     walk_expr(&mut expr, &mut |e| rename(e, &map));
                     let lhs = match lhs {
                         DefineLhs::Single(n) => DefineLhs::Single(q(n)),
@@ -774,6 +844,164 @@ impl Composer<'_> {
         (self.diags.len() == before).then_some(out)
     }
 
+    fn formal_error(&mut self, span: Span, message: Text) {
+        self.diags.push(Diagnostic::new(codes::FORMAL, self.file, span, message));
+    }
+
+    /// What each formal of the occurrence `o` of `component` is bound to (Language.md 11.13): the shorthand
+    /// `uses D(A) as o` is added to `bindings` as `o: F = A`; a formal not bound, or bound to what is not an operation,
+    /// is refused.
+    #[allow(clippy::too_many_arguments)]
+    fn operations(
+        &mut self,
+        o: &str,
+        component: &str,
+        span: Span,
+        body: &[StmtAst],
+        bindings: &mut Vec<(String, ExprAst, Span)>,
+        shorthand: &[String],
+        functions: &BTreeSet<String>,
+        composite: &str,
+        stack: &mut Vec<String>,
+    ) -> HashMap<String, Operation> {
+        let formals: Vec<(String, DomainAst, DomainAst)> = body
+            .iter()
+            .filter_map(|s| match s {
+                StmtAst::Opaque { name, domain, codomain, formal: true, .. } => Some((name.clone(), domain.clone(), codomain.clone())),
+                _ => None,
+            })
+            .collect();
+        if shorthand.len() > formals.len() {
+            self.formal_error(
+                span,
+                text!(
+                    "`uses ${component}(…) as ${o}` gives ${n} operations, and `${component}` has ${m} formals (Language.md 11.13)",
+                    component,
+                    o,
+                    n = shorthand.len(),
+                    m = formals.len()
+                ),
+            );
+        }
+        for ((f, _, _), a) in formals.iter().zip(shorthand) {
+            if bindings.iter().any(|(x, _, _)| x == f) {
+                self.formal_error(span, text!("`${o}: ${f}` is bound twice: in `uses ${component}(…)` and in a binding (Language.md 11.13)", o, f, component));
+            } else {
+                bindings.push((f.clone(), ExprAst::Ident { name: a.clone(), span }, span));
+            }
+        }
+        let mut ops = HashMap::new();
+        for (f, domain, codomain) in &formals {
+            let Some((_, e, at)) = bindings.iter().find(|(x, _, _)| x == f).cloned() else {
+                self.formal_error(span, text!("the formal `${f}` of `${component}`, used as `${o}`, is not bound: `${o}: ${f} = …` (Language.md 11.13)", f, component, o));
+                continue;
+            };
+            let (name, ports) = match &e {
+                ExprAst::Ident { name, .. } => (name.clone(), None),
+                ExprAst::Call { callee, data_args, .. } if data_args.len() == 1 => match (&data_args[0].name, &data_args[0].value) {
+                    (Some(a), ExprAst::Ident { name: v, .. }) => (callee.clone(), Some((a.clone(), v.clone()))),
+                    _ => (String::new(), None),
+                },
+                _ => (String::new(), None),
+            };
+            if name.is_empty() {
+                self.formal_error(at, text!("`${o}: ${f}` is bound to an operation: a name, or a definition with its argument and value, `L(x ↦ y)` (Language.md 11.13)", o, f));
+                continue;
+            }
+            if name == composite || name == component || stack.iter().any(|s| s == &name) {
+                self.formal_error(at, text!("`${o}: ${f} = ${name}` would make `${name}` apply itself through its formals (Language.md 11.13)", o, f, name));
+                continue;
+            }
+            if self.defs.contains_key(&name) || self.stored.contains_key(&name) {
+                let Some((lbody, _)) = self.flat(&name, stack, at) else { continue };
+                match ports_of(&lbody, domain, codomain, ports.as_ref()) {
+                    Ok((argument, value, sets)) => {
+                        ops.insert(f.clone(), Operation::Definition { name, body: lbody, argument, value, sets });
+                    }
+                    Err(why) => self.formal_error(at, text!("`${o}: ${f} = ${name}`: ${why} (Language.md 11.13)", o, f, name, why = @why)),
+                }
+            } else if ports.is_some() {
+                self.formal_error(at, text!("`${o}: ${f} = ${name}(…)`: `${name}` is not a definition, and only a definition has an argument and a value to name (Language.md 11.13)", o, f, name));
+            } else if functions.contains(&name) {
+                ops.insert(f.clone(), Operation::Named(name));
+            } else if domain.kind == codomain.kind && domain.shape == codomain.shape {
+                ops.insert(f.clone(), Operation::Named(name));
+            } else {
+                self.formal_error(
+                    at,
+                    text!("`${o}: ${f} = ${name}`: an operation of the language binds a formal only from a domain to the same domain, and `${f}` goes from one to another (Language.md 11.13)", o, f, name),
+                );
+            }
+        }
+        ops
+    }
+
+    /// Puts in the place of each `F(e)` of `expr` what the formal `F` is bound to: `A(e)` for an operation or a function,
+    /// the name of the value of a copy of the definition otherwise; returns the statements of the copies.
+    fn apply_formals(&mut self, expr: &mut ExprAst, ctx: &Applications, applied: &mut HashMap<String, usize>, declared: &mut BTreeSet<String>) -> Vec<StmtAst> {
+        let mut pre = Vec::new();
+        // children first: in `F(F(x))` the inner application is a name when the outer one is copied
+        walk_expr(expr, &mut |e| {
+            let ExprAst::Call { callee: f, data_args, role_args, span, .. } = &*e else { return };
+            let Some(op) = ctx.ops.get(f) else { return };
+            let (f, span) = (f.clone(), *span);
+            match op {
+                Operation::Named(n) => {
+                    if let ExprAst::Call { callee, .. } = e {
+                        *callee = n.clone();
+                    }
+                }
+                Operation::Definition { name, body, argument, value, sets } => {
+                    if data_args.len() != 1 || !role_args.is_empty() {
+                        self.formal_error(span, text!("`${f}` is applied to one argument, as `${f}(x)` (Language.md 11.13)", f));
+                        return;
+                    }
+                    let k = {
+                        let k = applied.entry(f.clone()).or_default();
+                        *k += 1;
+                        *k
+                    };
+                    let several = ctx.counts.get(&f).copied().unwrap_or(1) > 1;
+                    let sub = if several { format!("{}.{f}_{k}", ctx.o) } else { format!("{}.{f}", ctx.o) };
+                    let shared = format!("{}.{f}", ctx.o);
+                    let set_name = |s: &str| match ctx.map.get(s) {
+                        Some(Subst::Name(n)) => n.clone(),
+                        _ => s.to_string(),
+                    };
+                    let set_binds: Vec<(String, ExprAst, Span)> =
+                        sets.iter().map(|(l, s)| (l.clone(), ExprAst::Ident { name: set_name(s), span }, span)).collect();
+                    let mut binds = set_binds.clone();
+                    let mut arg = data_args[0].value.clone();
+                    walk_expr(&mut arg, &mut |x| rename(x, ctx.map));
+                    binds.push((argument.clone(), arg, span));
+                    let given: Vec<(String, ExprAst, Span)> = ctx.inner.get(&f).cloned().unwrap_or_default();
+                    binds.extend(given.iter().cloned());
+                    if several {
+                        // the other inputs of the operation are one record for every application: `o.F.W`
+                        let others: Vec<String> = inputs_of(body)
+                            .into_iter()
+                            .filter(|n| n != argument && !sets.iter().any(|(l, _)| l == n) && !given.iter().any(|(w, _, _)| w == n))
+                            .collect();
+                        if k == 1 && !others.is_empty() {
+                            let decls = declarations_of(body, &others);
+                            if let Some(d) = self.occurrence(&shared, name, span, &decls, &set_binds, ctx.resolved, declared, &HashMap::new()) {
+                                pre.extend(d);
+                            }
+                        }
+                        for w in &others {
+                            binds.push((w.clone(), ExprAst::Ident { name: format!("{shared}.{w}"), span }, span));
+                        }
+                    }
+                    if let Some(stmts) = self.occurrence(&sub, name, span, body, &binds, ctx.resolved, declared, &HashMap::new()) {
+                        pre.extend(stmts);
+                    }
+                    *e = ExprAst::Ident { name: format!("{sub}.{value}"), span };
+                }
+            }
+        });
+        pre
+    }
+
     fn refuse(&mut self, span: Span, o: &str, component: &str, what: impl Into<Text>) {
         let what: Text = what.into();
         self.error(
@@ -781,6 +1009,203 @@ impl Composer<'_> {
             text!("`${component}`, used as `${o}`, has ${what}: a component has only declarations and formulas (Language.md 11.10)", component, o, what = @what),
         );
     }
+}
+
+/// What a formal of an occurrence is bound to (Language.md 11.13).
+#[derive(Clone)]
+enum Operation {
+    /// An operation of the language or a function of the composite: `F(e)` is `A(e)`.
+    Named(String),
+    /// A definition: its formulas are copied at each application, its argument bound to `e`, and `F(e)` is its value.
+    Definition {
+        name: String,
+        body: Vec<StmtAst>,
+        argument: String,
+        value: String,
+        /// Each set of the definition in the domains of the formal, and the set of the component it is.
+        sets: Vec<(String, String)>,
+    },
+}
+
+/// What the copies of the applications of the formals of one occurrence need.
+struct Applications<'a> {
+    o: &'a str,
+    map: &'a HashMap<String, Subst>,
+    resolved: &'a HashMap<String, Subst>,
+    ops: &'a HashMap<String, Operation>,
+    inner: &'a HashMap<String, Vec<(String, ExprAst, Span)>>,
+    counts: &'a HashMap<String, usize>,
+    #[allow(dead_code)]
+    span: Span,
+}
+
+/// The inputs of a definition's expanded statements: declared and not computed, sets left out.
+fn inputs_of(body: &[StmtAst]) -> Vec<String> {
+    let computed = computed_of(body);
+    let mut out = Vec::new();
+    for s in body {
+        if let StmtAst::Let { decls, .. } = s {
+            for d in decls {
+                if let DeclAst::Domain { names, .. } = d {
+                    out.extend(names.iter().filter(|n| !computed.contains(*n)).cloned());
+                }
+            }
+        }
+    }
+    out
+}
+
+fn computed_of(body: &[StmtAst]) -> Vec<String> {
+    let mut out = Vec::new();
+    for s in body {
+        match s {
+            StmtAst::Define { lhs, .. } => out.extend(lhs_names(lhs)),
+            StmtAst::Stored { outputs, .. } => out.extend(outputs.iter().map(|(n, _)| n.clone())),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The sets of `body` and the declarations of `names` alone: what declares the inputs an operation shares.
+fn declarations_of(body: &[StmtAst], names: &[String]) -> Vec<StmtAst> {
+    let mut out: Vec<StmtAst> = body.iter().filter(|s| matches!(s, StmtAst::LetBe { .. })).cloned().collect();
+    for s in body {
+        if let StmtAst::Let { decls, span, .. } = s {
+            let keep: Vec<DeclAst> = decls
+                .iter()
+                .filter_map(|d| match d {
+                    DeclAst::Domain { names: ns, domain, unit, span: dspan, .. } => {
+                        let ns: Vec<String> = ns.iter().filter(|n| names.contains(n)).cloned().collect();
+                        (!ns.is_empty()).then(|| DeclAst::Domain {
+                            names: ns,
+                            domain: domain.clone(),
+                            unit: unit.clone(),
+                            aliases: Vec::new(),
+                            span: *dspan,
+                        })
+                    }
+                    _ => None,
+                })
+                .collect();
+            if !keep.is_empty() {
+                out.push(StmtAst::Let { decls: keep, quantifier: None, span: *span });
+            }
+        }
+    }
+    out
+}
+
+/// The sets of `l` matched in order to those of `f`, when `l` is `f` with its own sets: `None` when the two are not
+/// of one kind and rank, or when a set of `l` that is not one of its inputs would have to be another.
+fn match_domain(l: &DomainAst, f: &DomainAst, sets: &[String]) -> Option<Vec<(String, String)>> {
+    if l.kind != f.kind || l.shape.len() != f.shape.len() {
+        return None;
+    }
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    for (a, b) in l.shape.iter().zip(&f.shape) {
+        if sets.contains(a) {
+            match pairs.iter().find(|(x, _)| x == a) {
+                Some((_, y)) if y != b => return None,
+                Some(_) => {}
+                None => pairs.push((a.clone(), b.clone())),
+            }
+        } else if !(a == b && a.parse::<f64>().is_ok()) {
+            return None;
+        }
+    }
+    Some(pairs)
+}
+
+/// The argument and the value of the definition `body` as the operation of a formal from `domain` to `codomain`,
+/// with its sets matched (Language.md 11.13): the domains decide, or the use names them (`L(x ↦ y)`).
+fn ports_of(body: &[StmtAst], domain: &DomainAst, codomain: &DomainAst, ports: Option<&(String, String)>) -> Result<(String, String, Vec<(String, String)>), Text> {
+    let sets: Vec<String> = body
+        .iter()
+        .flat_map(|s| match s {
+            StmtAst::LetBe { names, .. } => names.clone(),
+            _ => Vec::new(),
+        })
+        .collect();
+    let computed = computed_of(body);
+    let mut declared: Vec<(String, DomainAst)> = Vec::new();
+    for s in body {
+        if let StmtAst::Let { decls, .. } = s {
+            for d in decls {
+                if let DeclAst::Domain { names, domain, .. } = d {
+                    declared.extend(names.iter().map(|n| (n.clone(), domain.clone())));
+                }
+            }
+        }
+    }
+    let inputs: Vec<&(String, DomainAst)> = declared.iter().filter(|(n, _)| !computed.contains(n)).collect();
+    let (argument, mut pairs) = match ports {
+        Some((a, _)) => {
+            let Some((_, d)) = inputs.iter().find(|(n, _)| n == a) else {
+                return Err(text!("`${a}` is not one of its inputs", a));
+            };
+            let Some(p) = match_domain(d, domain, &sets) else {
+                return Err(text!("its input `${a}` is not in the domain of the formal", a));
+            };
+            (a.clone(), p)
+        }
+        None => {
+            let fit: Vec<(String, Vec<(String, String)>)> =
+                inputs.iter().filter_map(|(n, d)| match_domain(d, domain, &sets).map(|p| (n.clone(), p))).collect();
+            match fit.len() {
+                1 => fit.into_iter().next().expect("one input"),
+                0 => return Err(text!("none of its inputs is in the domain of the formal")),
+                _ => {
+                    let names = fit.iter().map(|(n, _)| format!("`{n}`")).collect::<Vec<_>>().join(", ");
+                    return Err(text!("its inputs ${names} are all in the domain of the formal: name the argument and the value, as `L(x ↦ y)`", names));
+                }
+            }
+        }
+    };
+    let value = match ports {
+        Some((_, v)) => {
+            if !computed.contains(v) {
+                return Err(text!("`${v}` is not one of its outputs", v));
+            }
+            v.clone()
+        }
+        None => {
+            // the one output that no other formula of the definition reads
+            let mut read: BTreeSet<String> = BTreeSet::new();
+            for s in body {
+                if let StmtAst::Define { expr, .. } = s {
+                    visit(expr, &mut |e| {
+                        if let ExprAst::Ident { name, .. } = e {
+                            read.insert(name.clone());
+                        }
+                    });
+                }
+            }
+            let last: Vec<&String> = computed.iter().filter(|c| !read.contains(*c)).collect();
+            match last.len() {
+                1 => last[0].clone(),
+                0 => return Err(text!("it has no output")),
+                _ => {
+                    let names = last.iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ");
+                    return Err(text!("its outputs ${names} could each be the value: name the argument and the value, as `L(x ↦ y)`", names));
+                }
+            }
+        }
+    };
+    // a value whose domain is declared is matched to the codomain with the same sets
+    if let Some((_, d)) = declared.iter().find(|(n, _)| n == &value) {
+        let Some(p) = match_domain(d, codomain, &sets) else {
+            return Err(text!("its value `${value}` is not in the codomain of the formal", value));
+        };
+        for (a, b) in p {
+            match pairs.iter().find(|(x, _)| x == &a) {
+                Some((_, y)) if y != &b => return Err(text!("its value `${value}` is not in the codomain of the formal", value)),
+                Some(_) => {}
+                None => pairs.push((a, b)),
+            }
+        }
+    }
+    Ok((argument, value, pairs))
 }
 
 /// True when `e` has a sum or a product over an index, or a name with a subscript.
@@ -1106,6 +1531,53 @@ mod tests {
         refused(&two("  uses Dense as p, q\n  p: x = a\n  q: x = b\n  s ≔ p.y + q.y"), &limits, "composition-max-occurrences");
         let limits = Options { composition: super::Limits { depth: 8, occurrences: 1000, statements: 5 }, ..Default::default() };
         refused(&two("  uses Dense as p, q\n  p: x = a\n  q: x = b\n  s ≔ p.y + q.y"), &limits, "composition-max-statements");
+    }
+
+    const RESIDUAL: &str = "definition Residual : DeepLearningModel\n  let X be a set\n  let x ∈ ℝ^X\n  F : ℝ^X → ℝ^X\n  y ≔ x + F(x)\n\ndefinition Linear : DeepLearningModel\n  let X be a set\n  let x ∈ ℝ^X, W ∈ ℝ^{X×X}\n  y ≔ W x\n";
+
+    fn block(extra: &str, body: &str) -> String {
+        format!("{RESIDUAL}{extra}\ndefinition Block : DeepLearningModel, Inference\n  let X be a set\n  let a ∈ ℝ^X, M ∈ ℝ^{{X×X}}\n{body}\n  out ≔ r.y\nmodel b ≔ Block solved by Direct\n")
+    }
+
+    fn formal_refused(src: &str, words: &str) {
+        let errors = run(src, &Options::default()).err().unwrap_or_else(|| panic!("translated:\n{src}"));
+        assert!(errors.iter().any(|e| e.contains(words)), "no error with `{words}` in {errors:#?}");
+    }
+
+    /// Operations as inputs of a definition (Language.md 11.13): what a use of a formal may not do.
+    #[test]
+    fn a_formal_is_bound_once_to_an_operation_of_its_domains() {
+        formal_refused(&block("", "  uses Residual as r\n  r: x = a"), "M040 the formal `F` of `Residual`, used as `r`, is not bound");
+        formal_refused(&block("", "  uses Residual(Linear, Linear) as r\n  r: x = a"), "gives 2 operations");
+        formal_refused(&block("", "  uses Residual(Linear) as r\n  r: x = a, F = Linear"), "bound twice");
+        formal_refused(&block("", "  uses Residual(Block) as r\n  r: x = a"), "would make `Block` apply itself");
+        formal_refused(&block("", "  uses Residual(Residual) as r\n  r: x = a"), "would make `Residual` apply itself");
+        formal_refused(&block("", "  uses Residual(tanh) as r\n  r: x = a, F.W = M"), "`F` is bound to `tanh`, which has no input `W`");
+        formal_refused(&block("", "  uses Residual as r\n  r: x = a, F = a + M"), "is bound to an operation");
+        let two_inputs = "\ndefinition Plus : DeepLearningModel\n  let X be a set\n  let x, u ∈ ℝ^X, W ∈ ℝ^{X×X}\n  y ≔ W x + u\n";
+        formal_refused(&block(two_inputs, "  uses Residual(Plus) as r\n  r: x = a"), "name the argument and the value");
+        assert!(run(&block(two_inputs, "  uses Residual as r\n  r: x = a, F = Plus(x ↦ y)"), &Options::default()).is_ok());
+        formal_refused(&block(two_inputs, "  uses Residual as r\n  r: x = a, F = Plus(z ↦ y)"), "`z` is not one of its inputs");
+        formal_refused(&block(two_inputs, "  uses Residual as r\n  r: x = a, F = Plus(x ↦ W)"), "`W` is not one of its outputs");
+        formal_refused(&block("", "  uses Residual as r\n  r: x = a, F = tanh(x ↦ y)"), "only a definition has an argument and a value");
+        let other = "\ndefinition Map : DeepLearningModel\n  let X, Y be sets\n  let x ∈ ℝ^X\n  F : ℝ^X → ℝ^Y\n  y ≔ F(x)\n";
+        formal_refused(
+            &format!("{RESIDUAL}{other}\ndefinition Use : DeepLearningModel, Inference\n  let X, Y be sets\n  let a ∈ ℝ^X\n  uses Map(tanh) as m\n  m: x = a\n  out ≔ m.y\nmodel u ≔ Use solved by Direct\n"),
+            "binds a formal only from a domain to the same domain",
+        );
+        // a value with three components where the formal gives two: the set `Z` of the operation is not an input
+        let three = "\ndefinition Three : DeepLearningModel\n  let X be a set\n  let Z = {p, q, s}\n  let x ∈ ℝ^X, W ∈ ℝ^{Z×X}\n  let y ∈ ℝ^Z\n  y ≔ W x\n";
+        formal_refused(&block(three, "  uses Residual(Three) as r\n  r: x = a"), "is not in the codomain of the formal");
+    }
+
+    /// The bill of a use with a formal: one row for the occurrence and one for the operation that fills the formal.
+    #[test]
+    fn the_operation_of_a_formal_is_in_the_bill() {
+        let xml = ok(&block("", "  uses Residual(Linear) as r\n  r: x = a, F.W = M"));
+        assert!(xml.contains("occurrenceName=\"r\"") && xml.contains("toMathModelDefId=\"Residual\""), "{xml}");
+        assert!(xml.contains("mathModelDefCompositionId=\"Block_r.F\"") && xml.contains("occurrenceName=\"r.F\"") && xml.contains("toMathModelDefId=\"Linear\""), "{xml}");
+        assert!(xml.contains("transformationTypeEnumId=\"TtOperatorFormal\""), "the formal of Residual alone:\n{xml}");
+        assert!(!xml.contains("Block_r.F_"), "one application, one copy `r.F`:\n{xml}");
     }
 
     /// The depth of a tree of components is that of its `uses`, whatever the order the definitions come in: a
