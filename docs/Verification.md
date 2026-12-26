@@ -1009,6 +1009,31 @@ is converted; a mismatch is `M040` before any record is written.
 | A component of the database keeps the unit of its output on the output link, as the text does (a defect found here: the copy dropped it) | `stored_tests::a_component_of_the_database_keeps_the_unit_of_its_output` | PASS |
 | Mutation: the unit comparison always true | the first test | FAIL as expected, then restored |
 
+## The record of a CategoryObject (docs/CategoryObjects.md; CompositionPlan B2–B3, MC20–MC26, 26 December 2026)
+
+The entities a CategoryObject may refer to, the permission of their reading and the fields a projection reads come from
+the MoquiConf.xml of the component that owns each entity (`moqui-math/object-source`), no more from a list in the code.
+
+| Requirement | Check | Result |
+|---|---|---|
+| The sources are those the confs of moqui-math, mantle-compliance and moqui-device admit, each with its permission and projections; `UserAccount` is not one | `CategoryObjectQuery.spec.js` "the admitted sources come from the confs…" | PASS |
+| A source without a name, given twice, or a projection without a name or fields, or given twice, refuses the conf | `objects::tests` (two tests) | PASS |
+| `007` reads the Enumeration `007`, not `7`; the key `0` is a key; the record holds only its key; an object of another category is refused (MC20) | "a single key keeps its leading zeros…" | PASS |
+| Two keys read the exact article; the body and the title are separate projections; the bare answer holds no text; the keys reversed are not found; one key of two is refused before the read (MC21) | "two keys read the exact article…" | PASS |
+| A key of four fields (`LocalizedEntityField`) written as the framework writes it, with `:`, `,`, a quote and Unicode in a value, reads back the record; the text is `pkValue:'CoRes:1,ü'x é',locale:'it'` (MC22) | "a key of four fields…" | PASS |
+| A field given twice, unknown, missing, added, a value holding the next separator, an unquoted end, a second value for a key of one field, a rest for a key of two: refused, never "not found"; a bad object of `find#CategoryObjects` says why and does not hide the others (MC23) | "a key given twice, unknown…" | PASS |
+| An object with no entity is a role: `abstract`, no record; asking it for a value is refused (MC24) | "a role has no record…" | PASS |
+| An entity or a projection not admitted is refused, and the message holds nothing of the record (MC25) | "an entity or a projection not admitted…" | PASS |
+| The permission is asked at each call: the reader's membership ended, the next call is refused; a second user without it is refused before and after (MC26) | "the permission of a source is asked at each call…" | PASS |
+| The synchronization of compliance still resolves its articles through the registry | mantle-compliance `ApplicabilityMatrixF4.spec.js` | PASS |
+| A ProductCategory resolves to the one record: its key and its name, never the products in it (MC30) | "a ProductCategory is the one record…" | PASS |
+| Mutation: the permission of the source not asked | MC26 | FAIL as expected, then restored |
+| The same article and hooks synchronized into A then B, and into D then C: each category has its own objects, arrows, vertices and edges, every link inside it; the ids of A and B differ. On the code before, B received no object (MC27) | mantle-compliance `CategoryObjectScope.spec.js` "the same article and hooks synchronized into A then B…" | PASS (FAIL before the change) |
+| Two categories synchronized at the same time, and one category twice at the same time: no duplicate, no crossing link, the counts of a single run. The second synchronization of one category waits on the category row (MC28) | "two synchronizations at the same time…" | PASS |
+| A second and a third synchronization create nothing and keep every id and count; the ids are digests of the category and of what each record stands for, so a restart gives the same ids (MC29) | "a second synchronization keeps every id and count…" | PASS |
+| An id found holding another thing (another category, record, vertex or arrow) is a conflict, reported and not rewritten | `CategoryObjectSync.js` `conflict` | by reading; no test writes a conflicting record |
+| Mutation: the category left out of the ids | the three features | FAIL as expected, then restored |
+
 ## The catalog in use: scope, time, approval and typed diagrams (CompositionPlan A2, MC15–MC19, 26 December 2026)
 
 | Requirement | Check | Result |

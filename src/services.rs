@@ -32,6 +32,7 @@ pub(crate) fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
     registry.service_function(moqui_core::service_location!(read_math_model), read_math_model)?;
     registry.service_function(crate::connected::LOCATION, crate::connected::run_connected_math_models)?;
     registry.service_function(crate::transformation::LOCATION, crate::transformation::run_transformation)?;
+    registry.service_function(crate::objects::SOURCES, crate::objects::get_category_object_sources)?;
     registry.service_function(crate::sampled::EVALUATE, crate::sampled::evaluate)?;
     registry.service_function(crate::sampled::INTEGRATE, crate::sampled::integrate)?;
     registry.service_function(crate::sampled::STATISTICS, crate::sampled::statistics)?;

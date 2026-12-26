@@ -3,7 +3,7 @@
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
 
     <service verb="find" noun="CategoryObjects">
-        <description>Bulk-read CategoryObject records by category and optional entity/key filters, returning parsed PK tuples and provenance.</description>
+        <description>Bulk-read CategoryObject records by category and optional entity/key filters, returning parsed PK tuples and provenance; an object whose key cannot be read, or whose entity is not admitted, has no pkMap and says why in problem.</description>
         <in-parameters>
             <parameter name="categoryId" required="true"/>
             <parameter name="objectTypeEnumId"/>
@@ -22,23 +22,44 @@
         ]]></script></actions>
     </service>
 
+    <service verb="get" noun="CategoryObjectSources" type="rust" location="moqui_math::objects::get_category_object_sources">
+        <description>The entities a CategoryObject may refer to, as the components admit them in their MoquiConf.xml
+            (moqui-math/object-source): for each, the permission its reading needs and its projections, each a name and
+            the fields it reads (docs/CategoryObjects.md).</description>
+        <out-parameters>
+            <parameter name="sources" type="List"/>
+        </out-parameters>
+    </service>
+
     <service verb="resolve" noun="CategoryObject">
-        <description>Resolve a CategoryObject's target entity record using metadata PK order and strict entity allowlist, respecting caller authorization.</description>
+        <description>Resolve the record a CategoryObject refers to under the caller's own rights (docs/CategoryObjects.md):
+            the object of the category given, an admitted entity, the permission of its source held now, the key checked
+            against the key order of the entity before the read. The record gives only its key; projection names the
+            fields read of it, as its source admits them, in value. An object with no entity is a role: abstract is true,
+            and asking for a projection of it is refused.</description>
         <in-parameters>
             <parameter name="categoryObjectId" required="true"/>
+            <parameter name="categoryId"/>
+            <parameter name="projection"/>
         </in-parameters>
         <out-parameters>
             <parameter name="categoryObject" type="Map"/>
+            <parameter name="abstract" type="Boolean"/>
             <parameter name="pkMap" type="Map"/>
             <parameter name="record" type="Map"/>
+            <parameter name="value" type="Map"/>
+            <parameter name="source" type="Map"/>
             <parameter name="provenance" type="List"/>
         </out-parameters>
         <actions><script><![CDATA[
             const q = ec.resource.script('component://moqui-math/service/moqui/math/CategoryObjectQuery.js')
-            const res = q.resolveObject(ec, categoryObjectId)
+            const res = q.resolveObject(ec, categoryObjectId, {categoryId, projection})
             categoryObject = res.categoryObject
+            abstract = res.abstract
             pkMap = res.pkMap
             record = res.record
+            value = res.value
+            source = res.source
             provenance = res.provenance
         ]]></script></actions>
     </service>

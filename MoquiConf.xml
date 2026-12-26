@@ -44,6 +44,26 @@
             worker-close-seconds="2" worker-ping-seconds="5" worker-probe-seconds="1"
             worker-retry-seconds="1" worker-retry-max-seconds="60" worker-poll-ms="1000"
             worker-poll-min-ms="10" default-method="MmsmDirect" definition-sources="dbresource://math/defs/">
+        <!-- The records a CategoryObject may refer to (docs/CategoryObjects.md): each component admits the entities
+             it owns, under moqui-math in its own MoquiConf.xml, with the permission their reading needs and the fields a
+             projection reads. An entity no component admits is never read through a CategoryObject. -->
+        <object-source name="moqui.basic.Enumeration" permission="MATH_MODEL_RUN">
+            <projection name="description" fields="description"/>
+            <projection name="code" fields="enumCode"/>
+        </object-source>
+        <object-source name="moqui.basic.LocalizedEntityField" permission="MATH_MODEL_RUN">
+            <projection name="localized" fields="localized"/>
+        </object-source>
+        <object-source name="moqui.basic.StatusFlow" permission="MATH_MODEL_RUN">
+            <projection name="description" fields="description"/>
+        </object-source>
+        <object-source name="moqui.math.GraphVertex" permission="MATH_MODEL_RUN">
+            <projection name="label" fields="label"/>
+        </object-source>
+        <object-source name="moqui.math.ct.CategoryObject" permission="MATH_MODEL_RUN">
+            <projection name="name" fields="objectName"/>
+        </object-source>
+        <object-source name="moqui.math.MathModel" permission="MATH_MODEL_RUN"/>
         <!-- Default method-to-engine dispatch table (Appendix B) -->
         <method-engine method="MmsmDirect" engine="MmsmFaer"/>
         <method-engine method="MmsmSimplex" engine="MmsmHighs"/>
