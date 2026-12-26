@@ -2209,7 +2209,10 @@ linear: once in each term, as a factor, never inside a function, a power or a de
 
 **What is given.** `u = g on Γ`, with `g` a number, a function of the coordinates or a vector, sets the values of u at the nodes of Γ; `u₁ = 0 on Γ` one
 component. Where two parts meet, the condition written last holds. What is not given is natural: the flux that the
-form leaves on the boundary is zero. A field given in the `inputs`, by its values at the nodes (the `u` of another run, 11.8), is a datum and not an unknown.
+form leaves on the boundary is zero. A datum on a side is that flux as the form reads it: integrating ∫ k ∇u·∇v by parts
+leaves ∫_Γ k ∇u·n v, so `∫_{Γ_1} g v` on the right gives k ∇u·n = g there, with `n` outward. The heat that leaves is
+its opposite, q = −k ∇u·n: on [0, 1] with u(0) = 0 and g = 1, u = x and q = −1; written g = −1, the same text gives
+u = −x and q = +1 (checked in `crates/math-engines/tests/fem_notation.rs`). A field given in the `inputs`, by its values at the nodes (the `u` of another run, 11.8), is a datum and not an unknown.
 
 **After it.** A definition reads the solution as any array: `u` alone is the vector of its values at the nodes (a matrix, a row for each node, when it has components), `max(u)` its largest.
 - `u(a, b)` is its value at a point (with one argument and a field in it, `p (∇·v)`, it is a product); with vectors a and b of the same length, at each point. A point outside the mesh is `E033`.

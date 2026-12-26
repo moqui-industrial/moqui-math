@@ -1082,7 +1082,22 @@ description of `orientation` now says this.
 | A group keeps its members and the incidences between them: one row (1, −1); persist writes a Matrix of 2 × 3, symbol δ_2 | `MathMesh.spec.js` | PASS |
 | A graph read as a mesh of dimension 1 (MeshKCellVertex, MeshKCellEdge, N at the start, Y at the end) has as ∂₁ the incidence of `get#GraphMatrix`, element by element after matching the cells (24 elements, 0 different, with two parallel roads); the shortest path s → b → a → t balances −1 at s, +1 at t, 0 at a and b, cost 8 | `MathMesh.spec.js` | PASS |
 | Mutation: N read as +1 | `cells.rs` | FAIL as expected (4 of 5 tests), then restored |
-| Not covered: units in the balance (the offline seed has no watt; the formula checks shapes only); a sparse `Matrix` record (`MtSparse` has no reader); the FEM checks of 6.2 and the gated 6.3 | | OPEN |
+| Not covered: units in the balance (the offline seed has no watt; the formula checks shapes only); a sparse `Matrix` record (`MtSparse` has no reader); the gated 6.3 | | OPEN |
+
+## The weak form against the analytical solution (Language.md 8.15; NotationPlan N4 6.2, 26 December 2026)
+
+−u″ = 2 on [0, 1] with u(0) = u(1) = 0 has u = x (1 − x), the oracle; each value is by hand. The field is read on 401
+points that hold the middles of the intervals.
+
+| Requirement | Check | Result |
+|---|---|---|
+| P1 on two intervals: the node at 1/2 is 1/4 exactly; at 1/4 the element gives 1/8 where the solution is 3/16; the largest error 1/16, everywhere but at the nodes (a midpoint alone does not qualify); on four intervals 1/64 | `crates/math-engines/tests/fem_notation.rs` "linear elements have the error of the book…" | PASS (to 10⁻¹⁴) |
+| P2 on 1, 2 and 4 intervals holds x (1 − x): largest error below 10⁻¹³ (rules exact to degree 2p + `FemExtraDegree`) | "quadratic elements find the solution…" | PASS |
+| u = x, k = 1, no source, u(0) = 0, the datum on the right as the form reads it, k ∇u·n = 1: u(0) = 0 at the essential end, u(1) = 1, the heat that leaves q = −∫ k ∇u·n = −1; the datum written −1 gives u = −x and q = +1 | "the heat that leaves is minus one…" | PASS |
+| Mutation: the source 2.2 in place of 2 | same | FAIL as expected (2 of 3), then restored |
+| What the stored records of HeatedPlate keep: the space `TtFunctionSpace` with its degree as the `Parameter` of `FemDegree`; the trial field `u` (`Vector`, `MmdpModelOutputs` on the space) and the test field `v` (`MmdpTestFunction` on the space); the regions as `MeshGroup` (`MgpBoundaryCondition`) and `MmdpRegion`; the normal `TtBoundaryNormal`; the condition `MmdpBcDirichlet` with its `meshGroupId`; derivatives of order one only (`TtFieldGradient`). The quadrature is a setting, not a record of the model: the run records it in `defaultsHash` | `cargo run --example dump` on the text of 8.15 | Checked |
+
+## A map chosen by its parameters
 
 ## A map chosen by its parameters (Language.md 11.18; NotationPlan N2, 26 December 2026)
 
