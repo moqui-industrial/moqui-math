@@ -363,3 +363,98 @@ fn the_records_of_a_composite_come_after_the_records_they_name() {
         }
     }
 }
+
+const RESIDUAL: &str = "definition Residual \"x + F(x)\" : DeepLearningModel
+  let X be a set
+  let x ∈ ℝ^X
+  F : ℝ^X → ℝ^X
+  y ≔ x + F(x)
+";
+
+const TWICE: &str = "definition Twice \"F applied to its input and to a formula\" : DeepLearningModel
+  let X be a set
+  let x ∈ ℝ^X
+  F : ℝ^X → ℝ^X
+  u ≔ F(x)
+  y ≔ u + F(u)
+";
+
+const LINEAR: &str = "definition Linear \"W x\" : DeepLearningModel
+  let X be a set
+  let x ∈ ℝ^X, W ∈ ℝ^{X×X}
+  y ≔ W x
+";
+
+/// The records of `uses_only` with `components` from the database, and those of the same text with them written in it
+/// less the records the components have alone.
+fn formal_records(components: &[(&str, &str)], uses_only: &str) -> (BTreeMap<String, usize>, BTreeMap<String, usize>) {
+    let vocab = vocab();
+    let mut compact = String::new();
+    let mut alone = BTreeMap::new();
+    let mut stored_defs = Vec::new();
+    for (name, src) in components {
+        compact += src;
+        compact.push('\n');
+        let st = stored(src, &format!("{name}.math"), name, &Options::default(), &vocab);
+        for (k, n) in multiset(&st.records) {
+            *alone.entry(k).or_insert(0) += n;
+        }
+        stored_defs.push(st);
+    }
+    compact += uses_only;
+    let expected = minus(&multiset(&records(&compact, "Block.math", &Options::default(), &vocab)), &alone);
+    let opts = Options { stored: stored_defs, ..Default::default() };
+    (expected, multiset(&records(uses_only, "Block.math", &opts, &vocab)))
+}
+
+#[test]
+fn a_formal_of_a_component_of_the_database_gives_the_records_of_the_text() {
+    let block = "definition Block : DeepLearningModel\n  let X be a set\n  let a ∈ ℝ^X, M ∈ ℝ^{X×X}\n  uses Residual(Linear) as r\n  r: x = a, F.W = M\n  out ≔ r.y\n";
+    let (expected, got) = formal_records(&[("Residual", RESIDUAL), ("Linear", LINEAR)], block);
+    assert_eq!(got, expected, "{}", differences(&expected, &got));
+    assert!(got.keys().any(|k| k.contains("occurrenceName=r.F ") && k.contains("toMathModelDefId=Linear")), "the bill has r.F");
+    assert!(!got.keys().any(|k| k.contains("TtOperatorFormal") || k.contains("TotVariable") || k.contains("TotArgument")), "no formal left");
+}
+
+#[test]
+fn a_formal_applied_twice_from_the_database_shares_its_weight() {
+    let block = "definition Block : DeepLearningModel\n  let X be a set\n  let a ∈ ℝ^X\n  uses Twice(Linear) as r\n  r: x = a\n  out ≔ r.y\n";
+    let (expected, got) = formal_records(&[("Twice", TWICE), ("Linear", LINEAR)], block);
+    assert_eq!(got, expected, "{}", differences(&expected, &got));
+    let w: usize = got.iter().filter(|(k, _)| k.contains("symbol=r.F.W ")).map(|(_, n)| n).sum();
+    assert_eq!(w, 1, "one record for r.F.W");
+    let reads: usize = got.iter().filter(|(k, _)| k.contains("operandTensorId=Block_r.F.W ")).map(|(_, n)| n).sum();
+    assert_eq!(reads, 2, "read by both applications");
+}
+
+#[test]
+fn a_formal_applied_to_an_expression_in_the_database_is_refused() {
+    let vocab = vocab();
+    let src = "definition Scaled : DeepLearningModel\n  let X be a set\n  let x ∈ ℝ^X\n  F : ℝ^X → ℝ^X\n  y ≔ F(2 x)\n";
+    let st = stored(src, "Scaled.math", "Scaled", &Options::default(), &vocab);
+    let lin = stored(LINEAR, "Linear.math", "Linear", &Options::default(), &vocab);
+    let block = "definition Block : DeepLearningModel\n  let X be a set\n  let a ∈ ℝ^X\n  uses Scaled(Linear) as r\n  r: x = a\n  out ≔ r.y\n";
+    let opts = Options { stored: vec![st, lin], ..Default::default() };
+    let err = translate(block, "Block.math", &vocab, &opts).expect_err("refused");
+    assert!(err.iter().any(|d| d.code == "M040" && d.message.contains("expression")), "{err:?}");
+}
+
+#[test]
+fn a_formal_applied_to_numbers_from_the_database_gives_the_records_of_the_text() {
+    let twice = "definition Twice \"F(2) + F(3)\" : DeepLearningModel\n  F : ℝ → ℝ\n  y ≔ F(2) + F(3)\n";
+    let scale = "definition Scale \"w s\" : DeepLearningModel\n  let s, w ∈ ℝ\n  v ≔ w s\n";
+    let both = "definition Both : DeepLearningModel\n  uses Twice as r\n  r: F = Scale(s ↦ v)\n  out ≔ r.y\n";
+    let (expected, got) = formal_records(&[("Twice", twice), ("Scale", scale)], both);
+    assert_eq!(got, expected, "{}", differences(&expected, &got));
+}
+
+#[test]
+fn the_operations_of_the_uses_are_definitions_the_text_may_not_have() {
+    let short = "definition B : DeepLearningModel\n  let X be a set\n  let a ∈ ℝ^X\n  uses Residual(Linear) as r\n  r: x = a\n";
+    let long = "definition B : DeepLearningModel\n  let X be a set\n  let a ∈ ℝ^X\n  uses Residual as r\n  r: x = a, F = Linear(x ↦ y)\n";
+    for src in [short, long] {
+        let mut missing = crate::missing_definitions(src, "B.math");
+        missing.sort();
+        assert_eq!(missing, ["Linear", "Residual"], "{src}");
+    }
+}

@@ -977,4 +977,34 @@ rule is Language.md 11.13. The register of the plan is `composition-verification
 | A model of `Residual` alone is refused before computing with `E015` naming `F` | `a_definition_with_a_formal_alone_does_not_run` (the structure check, every engine) | PASS |
 | `M040`: a formal not bound, bound twice, more operations than formals, a binding that is not an operation, a definition that would apply itself, `F.W` on `tanh`, two inputs in the domain without ports, a named port that does not exist, ports on an operation of the language, a language operation between two domains, a declared value with three components where the formal has two (MC06, MC07) | `compose::tests::a_formal_is_bound_once_to_an_operation_of_its_domains` | PASS; units on a signature are not read yet (MC06 PARTIAL) |
 | The bill has `r` → Residual and `r.F` → Linear; Residual alone has its `TtOperatorFormal` | `compose::tests::the_operation_of_a_formal_is_in_the_bill` | PASS |
-| A component with a formal stored in the database and used from there (11.11) | — | NOT RUN: the next slice |
+| A component with a formal stored in the database and used from there (11.11) | next section | PASS (26 December 2026) |
+
+## Operations as inputs of a definition, from the database (Language.md 11.13 and 11.11; CompositionPlan P1, 26 December 2026)
+
+A component with a formal written once, stored on its own (`persist=true`), and used by a text that has only the
+`uses`: the rule is the bullet "A component of the database (11.11) with a formal…" of Language.md 11.13, 2. The
+closure of each component is read as the server reads it after `persist=true` (`math_ir::closure`).
+
+| Requirement | Check | Result |
+|---|---|---|
+| `Residual` and `Linear` from the database: the records of the text with both written in it, with the bill row `r.F` → Linear and no `TtOperatorFormal` or application left | `stored_tests::a_formal_of_a_component_of_the_database_gives_the_records_of_the_text` | PASS |
+| `u ≔ F(x)`, `y ≔ u + F(u)` from the database: the records of the text, `r.F_1` and `r.F_2`, one record `r.F.W` read by both (MC08) | `stored_tests::a_formal_applied_twice_from_the_database_shares_its_weight` | PASS |
+| `F(2) + F(3)` with `Scale` from the database, scalars: the records of the text | `stored_tests::a_formal_applied_to_numbers_from_the_database_gives_the_records_of_the_text` | PASS; it showed that a scalar computed by a stored component was read back as an input, fixed in the interface and the copy |
+| `F(2 x)` in a component of the database: `M040`, the argument has no name to bind | `stored_tests::a_formal_applied_to_an_expression_in_the_database_is_refused` | PASS |
+| `uses Residual(Linear)` and `r: F = Linear(x ↦ y)` name `Linear` among the definitions to read from the database | `stored_tests::the_operations_of_the_uses_are_definitions_the_text_may_not_have` | PASS |
+| From the database: (2, 6) and (3, 8), (2, 4) with the identity, a + tanh(a) with `F = tanh`, 7.5 for `F(2) + F(3)` with w = 1.5; reference provider and Candle (MC04, MC05, MC08) | `tests/formals.rs` `a_component_with_a_formal_from_the_database_gives_the_values_by_hand` | PASS |
+| Mutation: the applications not rewritten in the copy | the three record tests above | FAIL as expected, then restored |
+
+## Arrows composed in a definition, the categorical form (Language.md 11.14; CompositionPlan A1, MC04, 26 December 2026)
+
+The third authoring form of the residual: `R ≔ add ∘ (id × F) ∘ duplicate`, `y ≔ R(x)`. Each application of an arrow
+is rewritten into its formula before the expansion (`compose/arrows.rs`), so the diagram has the records of the
+formula and every rule of 11.10–11.13 holds for it.
+
+| Requirement | Check | Result |
+|---|---|---|
+| `Residual` written with arrows, in `Block` with `Linear`: the seed of `y ≔ x + F(x)`, byte for byte; the same through an arrow `S ≔ id × F`; `tanh ∘ add ∘ duplicate` is `tanh(x + x)`, `mul ∘ (exp × id) ∘ duplicate` is `exp(x) ⊙ x` | `compose::arrows::tests::a_composition_of_arrows_gives_the_records_of_its_formula` | PASS |
+| The diagram on the reference provider and on Candle: (2, 6) and (3, 8), (2, 4) with the identity (MC04) | `tests/formals.rs` `the_categorical_form_gives_the_values_by_hand` | PASS |
+| `c ≔ a × b` of two vectors stays the cross product | `a_product_of_two_values_is_the_cross_product` | PASS |
+| `M041`: a pair given to `tanh`, a value given to `add` or to `id × F`, a composition that gives a pair, a value used as an arrow, `R` read without being applied, `R(2 x)`, `R ≔ R ∘ id` | `an_arrow_against_its_rules_is_refused` | PASS |
+| Mutation: `∘` applied left first | the two tests above | FAIL as expected, then restored |

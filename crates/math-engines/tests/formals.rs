@@ -35,7 +35,11 @@ fn engines() -> Vec<&'static str> {
 }
 
 fn run(src: &str, engine: &str, model: &str, outputs: &[&str], inputs: &Inputs) -> Result<Outputs, MathError> {
-    let ir = unchecked(src);
+    run_ir(&unchecked(src), engine, model, outputs, inputs)
+}
+
+fn run_ir(ir: &math_ir::MathIr, engine: &str, model: &str, outputs: &[&str], inputs: &Inputs) -> Result<Outputs, MathError> {
+    let ir = ir.clone();
     let view = math_engines::model::ModelView::new(&ir, Some(model))?;
     math_engines::check::structure(&view)?;
     let seed = SeedVocabulary::load_from_component_dir(&component()).unwrap();
@@ -226,5 +230,79 @@ fn a_definition_with_a_formal_alone_does_not_run() {
     for engine in engines() {
         let err = run(&src, engine, "r", &["y"], &i).err().unwrap_or_else(|| panic!("{engine}: ran"));
         assert!(err.to_string().contains("E015") && err.to_string().contains("`F`"), "{engine}: {err}");
+    }
+}
+
+/// `src` translated with `components` read from the database (Language.md 11.11): each translated alone, and taken
+/// back as the closure of its `MathModelDef`, as the server reads it after `persist=true`.
+fn from_database(components: &[(&str, &str)], src: &str) -> math_ir::MathIr {
+    let vocab = SeedVocabulary::load_from_component_dir(&component()).unwrap();
+    let stored = components
+        .iter()
+        .map(|(name, text)| {
+            let t = math_lang::translate(text, &format!("{name}.math"), &vocab, &math_lang::Options::default()).unwrap();
+            let ir = math_ir::MathIr::from_seed_xml(&t.xml).unwrap();
+            let closure = math_ir::closure::definition_closure(name, &ir).unwrap().expect("the definition");
+            math_lang::StoredDefinition {
+                def: name.to_string(),
+                records: closure.entities.into_iter().flat_map(|(e, m)| m.into_values().map(move |a| (e.clone(), a))).collect(),
+            }
+        })
+        .collect();
+    let opts = math_lang::Options { stored, ..Default::default() };
+    let t = math_lang::translate(src, "test.math", &vocab, &opts)
+        .unwrap_or_else(|d| panic!("{}", d.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("\n")));
+    math_ir::MathIr::from_seed_xml(&t.xml).expect("seed xml")
+}
+
+const LINEAR: &str = "definition Linear \"W x\" : DeepLearningModel
+  let X be a set
+  let x ∈ ℝ^X, W ∈ ℝ^{X×X}
+  y ≔ W x
+";
+
+#[test]
+fn a_component_with_a_formal_from_the_database_gives_the_values_by_hand() {
+    let residual = RESIDUAL.split("definition Linear").next().unwrap();
+    let block = "definition Block : DeepLearningModel, Inference
+  let X be a set
+  let a ∈ ℝ^X, M ∈ ℝ^{X×X}
+  uses Residual(Linear) as r
+  r: x = a, F.W = M
+  out ≔ r.y
+model b ≔ Block
+";
+    let ir = from_database(&[("Residual", residual), ("Linear", LINEAR)], block);
+    let tanh = from_database(&[("Residual", residual)], &block.replace("Residual(Linear)", "Residual(tanh)").replace(", F.W = M", ""));
+    let twice = TWICE.split("definition Scale").next().unwrap();
+    let scale = &TWICE[TWICE.find("definition Scale").unwrap()..];
+    let both = from_database(&[("Twice", twice), ("Scale", scale)], "definition Both : DeepLearningModel, Inference\n  uses Twice as r\n  r: F = Scale(s ↦ v)\n  out ≔ r.y\nmodel m ≔ Both\n");
+    let mut w = Inputs::default();
+    w.tensors.insert("r.F.w".into(), array(&[], &[1.5]));
+    for engine in engines() {
+        let out = run_ir(&ir, engine, "b", &["out", "r.F.y"], &inputs("a", "M", DIAG)).unwrap();
+        assert_values(engine, &out.tensors["r.F.y"], &[2.0, 6.0]);
+        assert_values(engine, &out.tensors["out"], &[3.0, 8.0]);
+        let out = run_ir(&ir, engine, "b", &["out"], &inputs("a", "M", IDENTITY)).unwrap();
+        assert_values(engine, &out.tensors["out"], &[2.0, 4.0]);
+        let out = run_ir(&tanh, engine, "b", &["out"], &inputs("a", "M", DIAG)).unwrap();
+        assert_values(engine, &out.tensors["out"], &[1.0 + 1f64.tanh(), 2.0 + 2f64.tanh()]);
+        let out = run_ir(&both, engine, "m", &["out"], &w).unwrap();
+        assert_values(engine, &out.tensors["out"], &[7.5]);
+    }
+}
+
+#[test]
+fn the_categorical_form_gives_the_values_by_hand() {
+    // R ≔ add ∘ (id × F) ∘ duplicate is x + F(x) (Language.md 11.14): the third form of MC04
+    let diagram = block("uses Residual(Linear) as r\n  r: x = a, F.W = M", "")
+        .replace("  y ≔ x + F(x)\n", "  R ≔ add ∘ (id × F) ∘ duplicate\n  y ≔ R(x)\n");
+    assert!(diagram.contains("duplicate"), "{diagram}");
+    for engine in engines() {
+        let out = run(&diagram, engine, "b", &["out", "r.F.y"], &inputs("a", "M", DIAG)).unwrap();
+        assert_values(engine, &out.tensors["r.F.y"], &[2.0, 6.0]);
+        assert_values(engine, &out.tensors["out"], &[3.0, 8.0]);
+        let out = run(&diagram, engine, "b", &["out"], &inputs("a", "M", IDENTITY)).unwrap();
+        assert_values(engine, &out.tensors["out"], &[2.0, 4.0]);
     }
 }

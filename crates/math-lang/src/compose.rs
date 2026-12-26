@@ -6,6 +6,7 @@ use crate::ast::*;
 use crate::diag::{Diagnostic, Span, codes};
 use crate::lower::StoredDefinition;
 
+pub(crate) mod arrows;
 mod indexed;
 use math_text::{Text, text};
 use serde::{Deserialize, Serialize};
@@ -696,6 +697,11 @@ impl Composer<'_> {
         // how many times each formal is applied: once, its copy is `o.F`; more, `o.F_1`, `o.F_2` (Language.md 11.13)
         let mut counts: HashMap<String, usize> = HashMap::new();
         for s in body {
+            if let StmtAst::Stored { applications, .. } = s {
+                for (_, f, _) in applications.iter().filter(|(_, f, _)| formals.contains(f)) {
+                    *counts.entry(f.clone()).or_default() += 1;
+                }
+            }
             if let StmtAst::Define { expr, .. } = s {
                 visit(expr, &mut |e| {
                     if let ExprAst::Call { callee, .. } = e
@@ -808,6 +814,7 @@ impl Composer<'_> {
                     occurrence,
                     names,
                     outputs,
+                    applications,
                     ..
                 } => {
                     let names = names
@@ -830,11 +837,80 @@ impl Composer<'_> {
                             (n, d)
                         })
                         .collect();
+                    // each application of a formal of a component of the database: copied as the text copies
+                    // `F(a)`, and the application reads the value of the copy (Language.md 11.13)
+                    let (mut values, mut pre) = (Vec::new(), Vec::new());
+                    for (tid, f, argument) in applications {
+                        if f.is_empty() {
+                            // the application of a component inside this one, bound by its own use already: its
+                            // value is named as this occurrence names it
+                            let v = match map.get(argument) {
+                                Some(Subst::Name(m)) => m.clone(),
+                                _ => q(argument),
+                            };
+                            values.push((tid.clone(), String::new(), v));
+                            continue;
+                        }
+                        if !formals.contains(f) {
+                            continue;
+                        }
+                        if argument.is_empty() {
+                            self.formal_error(
+                                span,
+                                text!(
+                                    "`${o}`: `${f}` of `${component}`, a component of the database, is applied to an expression, which has no name to bind; write the expression as a formula of `${component}` and apply `${f}` to it (Language.md 11.13)",
+                                    o,
+                                    f = f.as_str(),
+                                    component
+                                ),
+                            );
+                            continue;
+                        }
+                        let arg = match argument.strip_prefix('=').and_then(|v| v.parse::<f64>().ok()) {
+                            Some(value) => ExprAst::Number { value, unit: None, span },
+                            None => ExprAst::Ident { name: argument.clone(), span },
+                        };
+                        let mut e = ExprAst::Call {
+                            callee: f.clone(),
+                            subscript: None,
+                            data_args: vec![CallArg { name: None, value: arg, span }],
+                            role_args: Vec::new(),
+                            span,
+                        };
+                        let ctx = Applications { o, map: &map, resolved, ops, inner: &inner, counts: &counts, span };
+                        let mut done = std::mem::take(&mut applied);
+                        pre.extend(self.apply_formals(&mut e, &ctx, &mut done, declared));
+                        applied = done;
+                        let value = match e {
+                            ExprAst::Ident { name, .. } => name,
+                            mut named => {
+                                // an operation of the language or a function: the formula `o.F.y ≔ A(a)`
+                                let k = {
+                                    let k = applied.entry(f.clone()).or_default();
+                                    *k += 1;
+                                    *k
+                                };
+                                let sub = if counts.get(f).copied().unwrap_or(1) > 1 { format!("{o}.{f}_{k}") } else { format!("{o}.{f}") };
+                                walk_expr(&mut named, &mut |x| rename(x, &map));
+                                let value = format!("{sub}.y");
+                                pre.push(StmtAst::Define {
+                                    lhs: DefineLhs::Single(value.clone()),
+                                    expr: named,
+                                    label: None,
+                                    span,
+                                });
+                                value
+                            }
+                        };
+                        values.push((tid.clone(), String::new(), value));
+                    }
+                    out.extend(pre);
                     out.push(StmtAst::Stored {
                         component: stored.clone(),
                         occurrence: if occurrence.is_empty() { o.to_string() } else { q(occurrence) },
                         names,
                         outputs,
+                        applications: values,
                         span,
                     });
                 }
@@ -1675,6 +1751,57 @@ fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
             .into_iter()
             .find_map(|(e, f)| get(a, f).map(|id| (e, id)))
     };
+    let operands_of = |tid: &str| -> Vec<&Fields> {
+        st.records
+            .iter()
+            .filter(|(e, a)| e == "moqui.math.TransformationOperand" && a.get("transformationId").map(String::as_str) == Some(tid))
+            .map(|(_, a)| a)
+            .collect()
+    };
+    let operand_of = |a: &Fields| -> Option<(&'static str, String)> {
+        [
+            ("moqui.math.Tensor", "operandTensorId"),
+            ("moqui.math.Matrix", "operandMatrixId"),
+            ("moqui.math.Vector", "operandVectorId"),
+            ("moqui.math.Parameter", "operandParameterId"),
+            ("moqui.math.Transformation", "operandTransformationId"),
+        ]
+        .into_iter()
+        .find_map(|(e, f)| get(a, f).map(|id| (e, id)))
+    };
+    let result_of = |t: &Fields| -> Option<(&'static str, String)> {
+        [
+            ("moqui.math.Tensor", "resultTensorId"),
+            ("moqui.math.Matrix", "resultMatrixId"),
+            ("moqui.math.Vector", "resultVectorId"),
+            ("moqui.math.Parameter", "resultParameterId"),
+        ]
+        .into_iter()
+        .find_map(|(e, f)| get(t, f).map(|id| (e, id)))
+    };
+    let of_type = |kind: &str| -> Vec<&Fields> {
+        st.records
+            .iter()
+            .filter(|(e, a)| e == "moqui.math.Transformation" && a.get("transformationTypeEnumId").map(String::as_str) == Some(kind))
+            .map(|(_, a)| a)
+            .collect()
+    };
+    // the formals (Language.md 11.13): each `TtOperatorFormal` with its variable `F.x` and its value `F.y`
+    let formals: Vec<(String, String, Option<(&str, String)>, Option<(&str, String)>)> = of_type("TtOperatorFormal")
+        .into_iter()
+        .filter_map(|t| {
+            let id = get(t, "transformationId")?;
+            let variable = operands_of(&id)
+                .into_iter()
+                .find(|o| get(o, "operandTypeEnumId").as_deref() == Some("TotFormalVariable"))
+                .and_then(operand_of);
+            Some((id, get(t, "symbol")?, variable, result_of(t)))
+        })
+        .collect();
+    let formal_records: std::collections::HashSet<String> =
+        formals.iter().flat_map(|(_, _, v, r)| [v, r].into_iter().flatten().map(|(_, id)| id.clone())).collect();
+    // the name of each input and of each computed symbol by the ids of its records: an application's argument
+    let mut named: HashMap<String, String> = HashMap::new();
     let (mut sets, mut stmts, mut names) = (Vec::new(), Vec::new(), Vec::new());
     let name = |n: &str, names: &mut Vec<(String, ExprAst)>| {
         names.push((n.to_string(), ExprAst::Ident { name: n.to_string(), span }));
@@ -1694,6 +1821,16 @@ fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
                     continue;
                 };
                 let Some(alias) = get(p, "parameterAlias") else { continue };
+                // the variable of a formal, or the value of a formula of the component: not an input
+                let computed = |id: &String| {
+                    st.records.iter().any(|(e, a)| e == "moqui.math.Transformation" && a.get("resultParameterId") == Some(id))
+                };
+                if get(l, "parameterId").is_some_and(|id| formal_records.contains(&id) || computed(&id)) {
+                    continue;
+                }
+                if let Some(id) = get(l, "parameterId") {
+                    named.insert(id, alias.clone());
+                }
                 name(&alias, &mut names);
                 match get(p, "numericValue").and_then(|v| v.parse::<f64>().ok()) {
                     Some(v) => stmts.push(StmtAst::Let {
@@ -1726,10 +1863,14 @@ fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
             }
             (_, Some("MmdpModelInputs")) => {
                 let Some((entity, id)) = array(l) else { continue };
+                if formal_records.contains(&id) {
+                    continue;
+                }
                 let (Some(sym), Some(d)) = (one(entity, &format!("{}Id", short_key(entity)), &id).and_then(|a| get(a, "symbol")), domain(entity, &id))
                 else {
                     continue;
                 };
+                named.insert(id, sym.clone());
                 name(&sym, &mut names);
                 stmts.push(StmtAst::Let {
                     decls: vec![DeclAst::Domain {
@@ -1748,6 +1889,28 @@ fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
                     continue;
                 };
                 let Some(sym) = get(t, "symbol") else { continue };
+                if let Some((_, _, variable, value)) = formals.iter().find(|(id, ..)| Some(id) == get(l, "transformationId").as_ref()) {
+                    // a formal: an operation each use binds, of the domains of its variable and its value
+                    let of = |r: &Option<(&str, String)>| r.as_ref().and_then(|(e, id)| domain(e, id));
+                    if let (Some(d), Some(c)) = (of(variable), of(value)) {
+                        stmts.push(StmtAst::Opaque {
+                            name: sym,
+                            domain: d,
+                            codomain: c,
+                            location: String::new(),
+                            content_type: None,
+                            formal: true,
+                            span,
+                        });
+                    }
+                    continue;
+                }
+                if let Some(id) = get(l, "transformationId") {
+                    named.insert(id, sym.clone());
+                }
+                if let Some((_, r)) = result_of(t) {
+                    named.insert(r, sym.clone());
+                }
                 let result = [("moqui.math.Tensor", "resultTensorId"), ("moqui.math.Matrix", "resultMatrixId"), ("moqui.math.Vector", "resultVectorId")]
                     .into_iter()
                     .find_map(|(e, f)| get(t, f).map(|id| (e, id)));
@@ -1764,11 +1927,47 @@ fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
                         occurrence: String::new(),
                         names: Vec::new(),
                         outputs: vec![(sym, d)],
+                        applications: Vec::new(),
                         span,
                     });
                 }
             }
             _ => {}
+        }
+    }
+    // each application of a formal goes with the formula it is in, whose copy comes after it, as in the text
+    let root = |tid: &str| -> (i64, String) {
+        let mut t = tid.to_string();
+        while let Some(p) = one("moqui.math.Transformation", "transformationId", &t).and_then(|a| get(a, "parentTransformationId")) {
+            t = p;
+        }
+        let seq = links.iter().find(|l| get(l, "transformationId").as_deref() == Some(t.as_str())).and_then(|l| int(l, "sequenceNum"));
+        let sym = one("moqui.math.Transformation", "transformationId", &t).and_then(|a| get(a, "symbol")).unwrap_or_default();
+        (seq.unwrap_or(i64::MAX), sym)
+    };
+    let mut applications: Vec<((i64, String), Vec<String>, String, String, String)> = Vec::new();
+    for t in of_type("TtFunctionValue") {
+        let Some(tid) = get(t, "transformationId") else { continue };
+        let ops = operands_of(&tid);
+        let role = |r: &str| ops.iter().find(|o| get(o, "operandTypeEnumId").as_deref() == Some(r)).and_then(|o| operand_of(o));
+        let Some((_, f)) = role("TotSingle") else { continue };
+        let Some((_, sym, ..)) = formals.iter().find(|(id, ..)| *id == f) else { continue };
+        // the argument by its name, or a number as `=2`
+        let argument = role("TotArgument")
+            .and_then(|(e, id)| {
+                named.get(&id).cloned().or_else(|| {
+                    let p = (e == "moqui.math.Parameter").then(|| one(e, "parameterId", &id)).flatten()?;
+                    get(p, "parameterAlias").is_none().then(|| get(p, "numericValue")).flatten().map(|v| format!("={v}"))
+                })
+            })
+            .unwrap_or_default();
+        applications.push((root(&tid), natural(&tid), tid, sym.clone(), argument));
+    }
+    applications.sort();
+    for ((_, formula), _, tid, f, argument) in applications {
+        let at = stmts.iter().position(|s| matches!(s, StmtAst::Stored { outputs, .. } if outputs.iter().any(|(n, _)| *n == formula)));
+        if let Some(StmtAst::Stored { applications, .. }) = at.map(|i| &mut stmts[i]) {
+            applications.push((tid, f, argument));
         }
     }
     let mut body = Vec::new();
@@ -1782,6 +1981,20 @@ fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
         body.push(s);
     }
     body
+}
+
+/// An id as text and numbers, so that `y_Op_2` comes before `y_Op_10`.
+fn natural(id: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut cur = String::new();
+    for c in id.chars() {
+        if !cur.is_empty() && cur.chars().last().is_some_and(|l| l.is_ascii_digit()) != c.is_ascii_digit() {
+            parts.push(std::mem::take(&mut cur));
+        }
+        cur.push(c);
+    }
+    parts.push(cur);
+    parts.into_iter().map(|p| if p.chars().all(|c| c.is_ascii_digit()) { format!("{p:0>20}") } else { p }).collect()
 }
 
 /// `moqui.math.Tensor` → `tensor`: the start of the record's key field.

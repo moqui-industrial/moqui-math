@@ -531,7 +531,7 @@ struct Lowerer<'a> {
     /// computed symbols.
     copies: HashMap<String, Vec<(String, String, String, bool)>>,
     /// The occurrences whose records are still to copy, at the end of the definition: component, occurrence, names.
-    pending: Vec<(String, String, Vec<(String, ExprAst)>)>,
+    pending: Vec<(String, String, Vec<(String, ExprAst)>, Vec<(String, String)>)>,
 }
 
 type Attrs = Vec<(&'static str, String)>;
@@ -983,10 +983,11 @@ impl<'a> Lowerer<'a> {
                 occurrence,
                 names,
                 outputs,
+                applications,
                 span,
             } => {
                 self.span = *span;
-                self.copy_component(component, occurrence, names, outputs);
+                self.copy_component(component, occurrence, names, outputs, applications);
             }
             StmtAst::Uses { .. } | StmtAst::Bind { .. } => {}
         }

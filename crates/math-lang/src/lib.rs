@@ -64,8 +64,9 @@ pub struct Translation {
     pub warnings: Vec<Diagnostic>,
 }
 
-/// The definitions the models of `src` name and `src` does not have (Language.md 11.4), and the components its
-/// definitions use and it does not have (11.11); empty if it does not parse.
+/// The definitions the models of `src` name and `src` does not have (Language.md 11.4), the components its
+/// definitions use and it does not have (11.11), and the operations their uses bind to formals that may be
+/// definitions of the database (11.13); empty if it does not parse.
 pub fn missing_definitions(src: &str, file: &str) -> Vec<String> {
     let (tokens, _) = lexer::lex(src, file);
     let (ast, _) = parser::parse(&tokens, file);
@@ -89,20 +90,72 @@ pub fn missing_definitions(src: &str, file: &str) -> Vec<String> {
         }
         // a component a definition uses and the text does not have (Language.md 11.11)
         if let ast::TopItem::Definition(d) = i {
-            for b in &d.body {
-                let stmts: Vec<&ast::StmtAst> = match b {
-                    ast::DefBodyItem::Section { stmts, .. } => stmts.iter().collect(),
+            let stmts: Vec<&ast::StmtAst> = d
+                .body
+                .iter()
+                .flat_map(|b| match b {
+                    ast::DefBodyItem::Section { stmts, .. } => stmts.iter().collect::<Vec<_>>(),
                     ast::DefBodyItem::Stmt(s) => vec![s],
+                })
+                .collect();
+            {
+                let add = |name: &String, out: &mut Vec<String>| {
+                    if !have.contains(&name) && !out.contains(name) {
+                        out.push(name.clone());
+                    }
                 };
-                for s in stmts {
-                    if let ast::StmtAst::Uses { component, .. } = s
-                        && !have.contains(&component)
-                        && !out.contains(component)
-                    {
-                        out.push(component.clone());
+                for s in &stmts {
+                    if let ast::StmtAst::Uses { component, operations, .. } = s {
+                        add(component, &mut out);
+                        // `uses Residual(Linear) as r`: an operation that may be a definition (Language.md 11.13)
+                        for op in operations {
+                            add(op, &mut out);
+                        }
+                    }
+                }
+                // `r: F = Linear`, `r: F = Linear(x ↦ y)`: a value that names no symbol of the definition
+                let declared = declared_names(&stmts);
+                for s in &stmts {
+                    if let ast::StmtAst::Bind { bindings, .. } = s {
+                        for (_, e) in bindings {
+                            match e {
+                                ast::ExprAst::Ident { name, .. } if !declared.contains(name) && !name.contains('.') => add(name, &mut out),
+                                ast::ExprAst::Call { callee, data_args, .. }
+                                    if data_args.len() == 1 && data_args[0].name.is_some() && !declared.contains(callee) =>
+                                {
+                                    add(callee, &mut out)
+                                }
+                                _ => {}
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+    out
+}
+
+/// The names a definition's statements declare or compute.
+fn declared_names(stmts: &[&ast::StmtAst]) -> Vec<String> {
+    let mut out = Vec::new();
+    for s in stmts {
+        match s {
+            ast::StmtAst::Let { decls, .. } => {
+                for d in decls {
+                    match d {
+                        ast::DeclAst::Domain { names, aliases, .. } => out.extend(names.iter().chain(aliases).cloned()),
+                        ast::DeclAst::Value { name, .. } => out.push(name.clone()),
+                        ast::DeclAst::Tuples { .. } => {}
+                    }
+                }
+            }
+            ast::StmtAst::LetBe { names, .. } => out.extend(names.iter().cloned()),
+            ast::StmtAst::Define { lhs: ast::DefineLhs::Single(n), .. } => out.push(n.clone()),
+            ast::StmtAst::Define { lhs: ast::DefineLhs::Multi(ns), .. } => out.extend(ns.iter().cloned()),
+            ast::StmtAst::Define { lhs: ast::DefineLhs::Function { name, .. }, .. } => out.push(name.clone()),
+            ast::StmtAst::Opaque { name, .. } => out.push(name.clone()),
+            _ => {}
         }
     }
     out
@@ -145,6 +198,8 @@ pub fn translate(
     // the definitions the text names and does not have, from the database: models' (11.4) and components' (11.11)
     let missing = missing_definitions(src, file);
     let stored: Vec<StoredDefinition> = opts.stored.iter().filter(|s| missing.contains(&s.def)).cloned().collect();
+    // the arrows composed in a definition become formulas before anything reads them (Language.md 11.14)
+    diags.extend(compose::arrows::unfold(&mut ast, file));
     let (c_diags, warnings) = compose::expand(&mut ast, file, &opts.composition, &stored, &opts.component_policy);
     diags.extend(c_diags);
     diags.extend(notation::unfold(&mut ast, file));

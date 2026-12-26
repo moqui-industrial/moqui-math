@@ -337,6 +337,7 @@ From lowest to highest precedence:
 | `W039` | A warning, not an error: a component of the database in a status of `component-warned-statuses` (11.12), taken; given in the result's `diagnostics` |
 | `M039` | A definition used as a component against its rules (11.10): a component that is neither in the text nor in the database (11.11), has an objective, constraints, equations, functions or sums over its own index, or uses itself; an occurrence written twice or with the name of a symbol; a binding of an unknown occurrence, of a name that is not an input, or of an input twice; occurrences over a set without order or without members, or a member out of the set (11.10, 4b); a limit of the expansion passed |
 | `M040` | An operation left open by a definition (a formal, 11.13) against its rules: a formal that a use does not bind, or binds twice (`uses D(A)` and `o: F = A`); more operations in `uses D(A, B)` than formals; a binding that is not an operation, or that would make a definition apply itself; an operation of the language for a formal from one domain to another; `F.W` when `F` is bound to an operation without inputs; a definition with no input, or several, in the domain of the formal, or several outputs that could be the value, without `L(x ↦ y)`; a named argument that is not an input or a value that is not an output; a declared value not in the codomain |
+| `M041` | Arrows composed in a definition (11.14) against their rules: an arrow applied to a pair where it takes a value, or to a value where it takes a pair; a composition whose result is a pair; a name that is not an arrow; an arrow read without being applied, applied to more than one argument or to an expression; an arrow defined through itself |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -3057,8 +3058,8 @@ two things, both configurable on the `moqui-math` element of `MoquiConf.xml`:
 ### 11.13 Operations as inputs of a definition (higher order)
 
 *Decided on 25 December 2026; implemented for the definitions of one text (the first slice of HigherOrderPlan.md D1,
-H01–H02, and of CompositionPlan.md P1). A component with a formal that is stored in the database and used from there
-(11.11) is not yet: its use is the next slice.*
+H01–H02, and of CompositionPlan.md P1), and for a component with a formal stored in the database and used from there
+(11.11) since 26 December 2026.*
 
 A component may leave an operation open, as a residual block leaves open the layer it wraps: `y = x + F(x)` for any
 `F` from `ℝ^X` to `ℝ^X`. The use says which operation `F` is. The composite is still expanded at translation (11.10):
@@ -3101,6 +3102,17 @@ definition Residual "x + F(x)" : DeepLearningModel
 - The other inputs of `L` are inputs of the operation, bound as those of an occurrence: `r: F.W = W` reads the
   composite's `W`; one that is not bound is the composite's input `r.F.W`. They are one record for every application
   of `F` in the component: `F` is one operation, and a training changes `r.F.W` once.
+- A component of the database (11.11) with a formal is read from its records, never from a text: its
+  `TtOperatorFormal` is the formal `F`, with `D` and `C` the domains of `F.x` and `F.y`, and each `TtFunctionValue`
+  whose `TotSingle` is that formal is an application of `F`. An application whose argument is an input of the
+  component, one of its formulas (`u ≔ 2 x` and `y ≔ F(u)`), or a number (`F(2) + F(3)`), is copied as the text
+  copies it: with `A` a
+  definition, its formulas with the argument bound to what the component's name stands for, and the application reads
+  the value of the copy (`r.F.y`, or `r.F_1.y` and `r.F_2.y` with several); the records are those of the text. With
+  `A` an operation of the language or a function of the composite, the application is the formula `r.F.y ≔ A(a)` of
+  the definition (`r.F_1.y`, … with several): the same values as the text, with one formula more. An application
+  whose argument is an expression (`F(2 x)`) has no name to bind: in a component of the database it is refused
+  (`M040`), and the component is written with the expression as a formula of its own.
 - `uses Residual(Linear) as r` is short for `uses Residual as r` and `r: F = Linear`; with several formals the
   definitions are given in the order the formals are declared.
 - A formal that a use does not bind, an `A` whose domains do not match (`D`, `C`, their units), a value of another
@@ -3152,9 +3164,64 @@ formal cannot capture a name of the composite. With `F` applied twice in the com
 - a weight shared by two applications: the loss `½ (2w + 3w)²` at `w = 1` has the gradient 25, the sum of the 10 and 15
   of two separate copies; one SGD step of rate 0.01 gives `w = 0.75`.
 - the composite loaded, the text taken away, run again from the database: the same values; `Residual` and `Linear`
-  stored alone and used from the database (11.11): the same records as from the text.
+  stored alone and used from the database (11.11): the same records as from the text, also with `F` applied twice
+  (`r.F_1`, `r.F_2` reading one `r.F.W`) and applied to a formula of the component; `F = tanh` from the database: the
+  values of the text; `F(2 x)` in a component of the database: `M040`.
 
 **Left for later slices.** Ordered families of operations (`uses Expert as f_e, e ∈ E`, applied as `f_{I_j}(x)`),
 recurrences with a state (`S_t ≔ Step(S_{t−1}, u_t)`), the choice of a layer by cases, the routing of each token to
-`k` experts, and the categorical form (`residual ≔ add ∘ (id_X × f) ∘ duplicate`): HigherOrderPlan.md D2–D4 and
-G3. Each comes with its own rule here before its code.
+`k` experts: HigherOrderPlan.md D2–D4 and G3. Each comes with its own rule here before its code. The categorical form
+is 11.14.
+
+### 11.14 Arrows composed in a definition (the categorical form)
+
+*Decided on 26 December 2026 (CompositionPlan.md A1, the third authoring form of MC04).*
+
+The same operation can be written with its argument (`y ≔ x + F(x)`) or as a composition of arrows, without it, as a
+diagram is drawn: `R ≔ add ∘ (id × F) ∘ duplicate`, then `y ≔ R(x)`. The second form is notation: each application
+of an arrow is rewritten into the formula with its argument before the expansion of 11.10, and gives the records of
+that formula. A diagram has no records of its own, and nothing of it needs a new entity or field.
+
+**1. The arrows.**
+
+| Arrow | Takes | Gives |
+| --- | --- | --- |
+| `id` | a value `v` | `v` |
+| `duplicate` | a value `v` | the pair `(v, v)` |
+| `add`, `sub`, `mul` | a pair `(p, q)` | `p + q`, `p − q`, `p ⊙ q` |
+| `A × B` | a pair `(p, q)` | the pair `(A(p), B(q))` |
+| `A ∘ B` | what `B` takes | `A` of what `B` gives: `B` is applied first |
+| an operation of the language of one operand (`tanh`, `ReLU`, `exp`, `σ`, …), a formal (11.13), a function of the definition with a rule (8.11), or another arrow of the definition | a value `v` | its value at `v` |
+
+- `R ≔ A ∘ B ∘ …`, a formula whose right side is a composition, defines the arrow `R` of the definition; so does
+  `R ≔ A × B` when neither side is a value of the definition (with two values, `a × b` is the cross product). `R` is not a
+  value: it is read only applied, `R(e)`, with one argument; `e` is a name or a number, as the argument of a formal
+  in a component of the database (11.13), so that `duplicate` never computes an expression twice.
+- The names `id`, `duplicate`, `add`, `sub` and `mul` are the arrows of this table inside a composition; a name the
+  definition declares as a value is not an arrow there. `×` between arrows is the product of the table, never the cross
+  product of two vectors.
+- The domains are those of the formula it becomes: `add` of two values of different shapes is the `M004` of the
+  expression `p + q`.
+
+**2. The text and what it becomes.**
+
+```
+definition Residual "x + F(x)" : DeepLearningModel
+  let X be a set
+  let x ∈ ℝ^X
+  F : ℝ^X → ℝ^X
+  R ≔ add ∘ (id × F) ∘ duplicate
+  y ≔ R(x)
+```
+
+`R(x)`: `duplicate` gives `(x, x)`, `id × F` gives `(x, F(x))`, `add` gives `x + F(x)`. `Residual` is then the
+`Residual` of 11.13, record for record, and every use of 11.10, 11.11 and 11.13 holds for it.
+
+**3. Refused** (`M041`): an arrow applied to a pair where it takes a value (`tanh` after `duplicate`), or to a value
+where it takes a pair (`add` alone); a composition whose result is a pair; an arrow that is not one of the table or
+is a value of the definition; `R` read without being applied, or applied to two arguments or to an expression; an
+arrow defined through itself.
+
+**4. The checks.** `Residual` above and the one of 11.13 give the same records, alone and in `Block`, and the values
+of 11.13, 5: (2, 6), (3, 8), (2, 4) with the identity; `R ≔ tanh ∘ add ∘ duplicate` gives `tanh(x + x)`; each refusal
+of 3.

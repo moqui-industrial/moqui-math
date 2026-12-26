@@ -241,6 +241,11 @@ pub enum StmtAst {
         names: Vec<(String, ExprAst)>,
         /// The computed symbols as the definition names them, with their domains.
         outputs: Vec<(String, DomainAst)>,
+        /// The applications `F(a)` of a formal in this statement's formula (Language.md 11.13): the
+        /// `TtFunctionValue` of each, its formal, and its argument as the component names it (empty when it is an
+        /// expression); after the expansion, the name of the value that the application reads instead.
+        #[serde(default)]
+        applications: Vec<(String, String, String)>,
         span: Span,
     },
 }

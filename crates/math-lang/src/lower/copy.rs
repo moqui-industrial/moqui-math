@@ -58,6 +58,7 @@ impl Lowerer<'_> {
         occurrence: &str,
         names: &[(String, ExprAst)],
         outputs: &[(String, DomainAst)],
+        applications: &[(String, String, String)],
     ) {
         let Some(stored) = self.components.get(component).cloned() else {
             self.error(
@@ -72,10 +73,14 @@ impl Lowerer<'_> {
         if !self.copies.contains_key(occurrence) {
             let outputs_of = computed_of(&def, component, occurrence, &stored.records);
             self.copies.insert(occurrence.to_string(), outputs_of);
-            self.pending.push((component.to_string(), occurrence.to_string(), names.to_vec()));
+            self.pending.push((component.to_string(), occurrence.to_string(), names.to_vec(), Vec::new()));
+        }
+        // the applications of a formal: what each reads instead, gathered over the occurrence's statements
+        if let Some(p) = self.pending.iter_mut().rev().find(|p| p.1 == occurrence) {
+            p.3.extend(applications.iter().map(|(t, _, v)| (t.clone(), v.clone())));
         }
         let outputs_of = self.copies.get(occurrence).cloned().unwrap_or_default();
-        self.output_symbols(names, outputs, &outputs_of);
+        self.output_symbols(names, outputs, &outputs_of, &stored.records);
     }
 
     /// The records of the occurrences of the definition being lowered, copied at its end.
@@ -126,9 +131,9 @@ impl Lowerer<'_> {
 
     pub(super) fn copy_pending(&mut self) {
         let def = self.d().id.clone();
-        for (component, occurrence, names) in std::mem::take(&mut self.pending) {
+        for (component, occurrence, names, applications) in std::mem::take(&mut self.pending) {
             if let Some(stored) = self.components.get(&component).cloned() {
-                self.copy_records(&def, &component, &occurrence, &names, stored.records);
+                self.copy_records(&def, &component, &occurrence, &names, &applications, stored.records);
             }
         }
     }
@@ -141,6 +146,7 @@ impl Lowerer<'_> {
         component: &str,
         occurrence: &str,
         names: &[(String, ExprAst)],
+        applications: &[(String, String)],
         records: Vec<(String, Fields)>,
     ) {
         let bound = |n: &str| names.iter().find(|(x, _)| x == n).map(|(_, e)| e);
@@ -169,6 +175,14 @@ impl Lowerer<'_> {
                         .and_then(|t| get(t, "description"))
                         .map(|n| ("moqui.basic.EnumerationType", id, n))
                 }),
+                // the value of a formula of the component is copied with it, never bound
+                (Some("MmdtParameter"), _)
+                    if get(l, "parameterId").is_some_and(|id| {
+                        records.iter().any(|(e, a)| e == "moqui.math.Transformation" && get(a, "resultParameterId") == Some(id))
+                    }) =>
+                {
+                    None
+                }
                 (Some("MmdtParameter"), _) => get(l, "parameterId").and_then(|id| {
                     of("moqui.math.Parameter", "parameterId", id).and_then(|p| get(p, "parameterAlias")).map(|n| ("moqui.math.Parameter", id, n))
                 }),
@@ -178,6 +192,10 @@ impl Lowerer<'_> {
                     {
                         if let Some(r) = get(t, "resultTensorId") {
                             kept_out.insert(("moqui.math.Tensor".into(), r.to_string()));
+                            map.insert(r.to_string(), fresh(r));
+                        }
+                        if let Some(r) = get(t, "resultParameterId") {
+                            kept_out.insert(("moqui.math.Parameter".into(), r.to_string()));
                             map.insert(r.to_string(), fresh(r));
                         }
                         map.insert(id.to_string(), fresh(id));
@@ -219,6 +237,78 @@ impl Lowerer<'_> {
                 _ => {}
             }
         }
+        // the formals (Language.md 11.13): not copied, with their variables and values; each application reads
+        // the value that the expansion made for it
+        for (entity, a) in &records {
+            if entity == "moqui.math.Transformation"
+                && get(a, "transformationTypeEnumId") == Some("TtOperatorFormal")
+                && let Some(id) = get(a, "transformationId")
+            {
+                kept_out.insert((entity.clone(), id.to_string()));
+                for (f, e) in [
+                    ("resultTensorId", "moqui.math.Tensor"),
+                    ("resultMatrixId", "moqui.math.Matrix"),
+                    ("resultVectorId", "moqui.math.Vector"),
+                    ("resultParameterId", "moqui.math.Parameter"),
+                ] {
+                    if let Some(r) = get(a, f) {
+                        kept_out.insert((e.to_string(), r.to_string()));
+                    }
+                }
+                for (oe, o) in &records {
+                    if oe == "moqui.math.TransformationOperand"
+                        && get(o, "transformationId") == Some(id)
+                        && get(o, "operandTypeEnumId") == Some("TotFormalVariable")
+                    {
+                        for (f, e) in [
+                            ("operandTensorId", "moqui.math.Tensor"),
+                            ("operandMatrixId", "moqui.math.Matrix"),
+                            ("operandVectorId", "moqui.math.Vector"),
+                            ("operandParameterId", "moqui.math.Parameter"),
+                        ] {
+                            if let Some(r) = get(o, f) {
+                                kept_out.insert((e.to_string(), r.to_string()));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // an application that is a formula of its own (`u ≔ F(x)`) stays, reading the value alone as `u ≔ v` does
+        // (`TotSingle`); one inside a formula is replaced by the value
+        let mut alone: HashMap<String, Opd> = HashMap::new();
+        for (tid, value) in applications {
+            match self.d().syms.get(value.as_str()).cloned() {
+                Some(sym) => {
+                    let opd = self.sym_val(&sym, Vec::new()).opd;
+                    let own = of("moqui.math.Transformation", "transformationId", tid).is_some_and(|t| get(t, "parentTransformationId").is_none());
+                    if own {
+                        alone.insert(tid.clone(), opd);
+                        continue;
+                    }
+                    let key = ("moqui.math.Transformation".to_string(), tid.clone());
+                    iface.insert(key.clone(), opd);
+                    kept_out.insert(key);
+                }
+                None => self.error(
+                    codes::FORMAL,
+                    text!("`${o}`: `${v}`, the value of an application of a formal, is not a symbol here (Language.md 11.13)", o = occurrence, v = value.as_str()),
+                ),
+            }
+        }
+        // a number only a removed application read (`F(2)`): not copied
+        let removed: Vec<String> =
+            kept_out.iter().filter(|(e, _)| e == "moqui.math.Transformation").map(|(_, t)| t.clone()).collect();
+        for (e, o) in &records {
+            if e == "moqui.math.TransformationOperand"
+                && get(o, "transformationId").is_some_and(|t| removed.iter().any(|r| r == t))
+                && let Some(p) = get(o, "operandParameterId")
+                && of("moqui.math.Parameter", "parameterId", p).is_some_and(|a| get(a, "parameterAlias").is_none())
+            {
+                kept_out.insert(("moqui.math.Parameter".to_string(), p.to_string()));
+            }
+        }
+        let dropped = |t: &str| kept_out.contains(&("moqui.math.Transformation".to_string(), t.to_string()));
         // the definitions of scalars the copy does not have
         let skipped_defs: HashSet<String> = records
             .iter()
@@ -240,6 +330,9 @@ impl Lowerer<'_> {
         let mut copied: Vec<(String, Fields)> = Vec::new();
         for (entity, a) in &records {
             if OWN.contains(&entity.as_str()) || is_child_of_kept(entity, a) {
+                continue;
+            }
+            if entity == "moqui.math.TransformationOperand" && get(a, "transformationId").is_some_and(dropped) {
                 continue;
             }
             if entity == "moqui.math.ParameterDef" && get(a, "parameterDefId").is_some_and(|d| skipped_defs.contains(d)) {
@@ -269,6 +362,17 @@ impl Lowerer<'_> {
             ("operandTensorId", "moqui.math.Tensor"),
         ];
         for (entity, mut a) in copied {
+            if entity == "moqui.math.TransformationOperand"
+                && let Some(t) = get(&a, "transformationId")
+                && let Some(opd) = alone.get(t).cloned()
+            {
+                if get(&a, "operandTypeEnumId") == Some("TotSingle") {
+                    let tid = map.get(t).cloned().unwrap_or_default();
+                    let role = self.typed_role("TotSingle", &opd);
+                    self.operand_record(&tid, 0, &role, &opd);
+                }
+                continue;
+            }
             let own = key_field(&entity, &a).and_then(|k| get(&a, &k).map(str::to_string));
             if entity == "moqui.math.TransformationOperand"
                 && let Some((field, opd)) = OPERANDS
@@ -345,15 +449,43 @@ impl Lowerer<'_> {
     }
 
     /// The computed symbols `outputs`: their results made again in the definition's shapes, and their links.
-    fn output_symbols(&mut self, names: &[(String, ExprAst)], outputs: &[(String, DomainAst)], outputs_of: &[(String, String, String, bool)]) {
+    fn output_symbols(
+        &mut self,
+        names: &[(String, ExprAst)],
+        outputs: &[(String, DomainAst)],
+        outputs_of: &[(String, String, String, bool)],
+        records: &[(String, Fields)],
+    ) {
         for (name, domain) in outputs {
             let original = names
                 .iter()
                 .find(|(_, e)| matches!(e, ExprAst::Ident { name: n, .. } if n == name))
                 .map(|(x, _)| x.clone());
-            let Some((_, trans, result, tensor)) = original.and_then(|x| outputs_of.iter().find(|(s, ..)| *s == x).cloned()) else {
+            let Some((original, trans, result, tensor)) = original.and_then(|x| outputs_of.iter().find(|(s, ..)| *s == x).cloned()) else {
                 continue;
             };
+            // a scalar: its parameter made again in its place, as the text makes the value of a formula
+            let of = |entity: &str, field: &str, id: &str| records.iter().find(|(e, a)| e == entity && get(a, field) == Some(id)).map(|(_, a)| a);
+            let scalar = records
+                .iter()
+                .find(|(e, a)| e == "moqui.math.Transformation" && get(a, "symbol") == Some(original.as_str()))
+                .and_then(|(_, t)| get(t, "resultParameterId"))
+                .and_then(|p| of("moqui.math.Parameter", "parameterId", p));
+            if let Some(p) = scalar {
+                let def = get(p, "parameterDefId").and_then(|d| of("moqui.math.ParameterDef", "parameterDefId", d));
+                let field = |f: &str| def.and_then(|d| get(d, f)).map(str::to_string);
+                let ptype = field("parameterTypeEnumId").unwrap_or_else(|| "PtNumberDecimal".into());
+                let purpose = field("purposeEnumId").unwrap_or_else(|| "PpMathModel".into());
+                let u = get(p, "parameterUomId").map(str::to_string).zip(field("uomTypeEnumId"));
+                let code = self.local_id(name);
+                self.scalar_records(name, &result, &code, &ptype, &purpose, None, None, u, None);
+                let mut sym = self.d().syms.get(name.as_str()).cloned().expect("scalar");
+                sym.trans = Some(trans.clone());
+                self.add_sym(name, sym);
+                let at = self.d().links.len();
+                self.dm().links.insert(at, Link::trans(&trans, None));
+                continue;
+            }
             let shape = self.dims(&domain.shape);
             let elem = elem_of(&domain.kind);
             let mut sym;
@@ -410,7 +542,7 @@ fn computed_of(def: &str, component: &str, occurrence: &str, records: &[(String,
             && let Some(t) = of("moqui.math.Transformation", "transformationId", id)
             && let Some(sym) = get(t, "symbol")
         {
-            let result = ["resultTensorId", "resultMatrixId", "resultVectorId"].into_iter().find_map(|f| get(t, f));
+            let result = ["resultTensorId", "resultMatrixId", "resultVectorId", "resultParameterId"].into_iter().find_map(|f| get(t, f));
             out.push((
                 sym.to_string(),
                 fresh(def, component, occurrence, id),

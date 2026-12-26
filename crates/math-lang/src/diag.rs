@@ -114,4 +114,6 @@ pub mod codes {
     pub const COMPONENT_WARNED: &str = "W039";
     /// An operation left open by a definition (a formal) against its rules (Language.md 11.13).
     pub const FORMAL: &str = "M040";
+    /// Arrows composed in a definition against their rules (Language.md 11.14).
+    pub const ARROW: &str = "M041";
 }
