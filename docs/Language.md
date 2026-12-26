@@ -1455,10 +1455,15 @@ solving methods of `MoquiConf.xml` (8.6).
   Solving models one after the other is written as connected models (8.6), on purpose.
 - **Every unknown is read.** An unknown of the subscript that neither the objective, nor a constraint, nor a formula
   of the definition reads, nor a bound shared with another unknown, is `M045`: any point of its domain would be an
-  answer, and the one the engine returns means nothing.
+  answer, and the one the engine returns means nothing. A name is read as the translator reads it: `x_i` is an
+  element of `x` (index notation), but a name the definition declares is that symbol, so `x_ref` declared does not
+  read `x`. A statement this check does not read (a formal `g : ℝ → ℝ`, patch conditions) leaves the unknowns
+  unjudged, and the bounds below are still checked.
 - **Bounds that leave nothing.** Bounds of one unknown known in the text, those of its domain (`[0, 1]`, `ℝ₊`, `𝔹`)
-  and its explicit ones (`2 ≤ x ≤ 3`), whose lower bound is above the upper one are `M045` with both. Bounds that
-  depend on data are the engine's: the status `Infeasible`, without values (11.1).
+  and its explicit ones (`2 ≤ x ≤ 3`), that leave no value are `M045` with the bounds written: a lower bound above
+  the upper one; equal bounds of which one is strict (`1 < x ≤ 1`); for an unknown in ℤ, ℕ or 𝔹, no integer
+  between them (`1.2 ≤ x ≤ 1.8`, `1 < x < 2`). At the same number a strict bound is the tighter. Bounds that depend
+  on data are the engine's: the status `Infeasible`, without values (11.1).
 - A constraint is `<Def>_<label>` (`<Def>_constraint_<n>` without label), `purposeEnumId="TpConstraint"`,
   `symbol` = the label.
 - A formula before the objective may name its unknowns, as on paper: `r ≔ X w + b − y`, then `min_{w ∈ ℝ^B, b ∈ ℝ} mean(r ⊙ r)`.
@@ -2254,6 +2259,47 @@ symmetric and positive definite, as for heat and elasticity, otherwise the spars
 **Not here yet:** equations that are not linear in time, curved cells, solids that are neither a box nor a domain of the plane
 along a height but by data, degrees above 2.
 
+### 8.16 The oriented incidence of a mesh
+
+*Decided on 26 December 2026 (NotationPlan N4, 6.1).* A mesh stored as records, `MeshKCell` and `MeshKCellIncidence`,
+is an oriented cell complex: its cells of each dimension k and, for each k-cell, the (k−1)-cells of its boundary with a
+sign. The matrices of that complex are given by the service `get#MeshMatrix` (docs/Meshes.md), and a definition reads
+them as data: nothing here is new syntax, and no operator is of one discipline.
+
+- **The sign.** `orientation` `Y` is +1: the lower cell agrees with the orientation that the higher cell induces on it;
+  `N` is −1. For a segment from `u` to `v`, `N` at `u` and `Y` at `v`, ∂[u, v] = v − u; for a volume cell, `Y` at a face
+  whose normal points out of it, the outward normal of finite volumes. An empty orientation is unknown, and refused
+  where the oriented matrix is asked for, naming the pair of cells.
+- **The matrices.** The boundary ∂_k has a row for each (k−1)-cell and a column for each k-cell, in the order of the
+  ids; the coboundary δ_{k−1} = ∂_kᵀ is its transpose. An incidence whose lower cell is of another dimension than k − 1,
+  or is not a cell of the mesh, is refused with the pair. A group of the mesh (`meshGroupId`) keeps its members and the
+  incidences between two of them.
+- **The identities they keep.** ∂_{k−1} ∂_k = 0, the boundary of a boundary is zero, and so δ_k δ_{k−1} = 0: the
+  discrete forms of rot grad = 0 and div rot = 0. A complex where one incidence alone is reversed breaks them; a cell
+  reversed in all its incidences keeps them.
+- **The topology only.** The matrices hold before any physical problem: a face on the boundary needs no boundary
+  condition to be a column of ∂. Whether every boundary face has its condition is checked by the formulation that needs
+  it (8.15), not here.
+- **A graph is a mesh of dimension 1.** For a directed edge from `u` to `v` the incidence of `get#GraphMatrix` is −1 at
+  `u` and +1 at `v`: the boundary ∂_1 of the 1-cells, once the cells are matched to the vertices and edges
+  (`MeshKCellVertex`, `MeshKCellEdge`) and their orders.
+- **Size.** The matrix is kept as its elements, a few for each cell: `format=elements` gives them as `[row, column,
+  value]` for any size, and the dense rows are made only when they fit in `max-tensor-bytes`, checked before.
+
+A balance over finite volumes is then a formula over the matrix. With the coboundary B of two cells and three faces
+(left boundary, internal, right boundary), rows (−1, 1, 0) and (0, −1, 1):
+
+```
+definition Balance "storage + outward flux − source, by cell" : LinearAlgebra
+  let C, F be sets
+  let B ∈ ℝ^{C×F}, q ∈ ℝ^F, m ∈ ℝ^C, s ∈ ℝ^C
+  r ≔ m + B q − s
+```
+
+q = (2, 2, 2) gives B q = (0, 0); 2.25 on the internal face gives (0.25, −0.25), whose sum is still 0, so only the
+balance of each cell sees it. Reversing the internal face's column and its flux together gives the same residuals;
+reversing only the column gives (−4, 4).
+
 ## 9. Performance
 
 - **T3.8 (`bench_10k_lines_under_one_second`, release)**: A generated 10,000-line `.math` file (`definition BigModel` with 9,998 assignments) translates in **0.06s** (< 1.0s budget).
@@ -2820,6 +2866,10 @@ unchanged: no cycle, one role once, the bill of a released definition frozen. Wh
   own coefficient, one per occurrence.
 - The outputs of `o` are symbols `o.y` of the composite, record `<Composite>_<o>.<y>`: the composite reads them in its
   formulas, and a run can ask for them as for any output.
+- An input bound to an expression (`a: c = 4, z = x`) is that expression where the component reads the input; read as a
+  factor before parentheses (`c (1 − z)`, §5) it is that product, `4 · (1 − x)`. An input may be bound to an unknown
+  of the composite's objective (`z = x`): the component's formulas are then formulas of the one problem, and the whole
+  is one solve (8.5).
 - A set of the component with the same name as a set of the composite is that set, unless it is bound otherwise
   (`o: D = H`); the shapes are checked as in any formula (`M004`).
 
@@ -3158,8 +3208,11 @@ definition Residual "x + F(x)" : DeepLearningModel
   the value of the copy (`r.F.y`, or `r.F_1.y` and `r.F_2.y` with several); the records are those of the text. With
   `A` an operation of the language or a function of the composite, the application is the formula `r.F.y ≔ A(a)` of
   the definition (`r.F_1.y`, … with several): the same values as the text, with one formula more. An application
-  whose argument is an expression (`F(2 x)`) has no name to bind: in a component of the database it is refused
-  (`M040`), and the component is written with the expression as a formula of its own.
+  whose argument is the application of another formal (`F(G(z))`, as `R ≔ F ∘ G` and `R(z)` give, 11.14) is
+  copied after the inner one: `G(z)` first, its value `r.G.y`, then `F` applied to that value, `r.F.y`, the
+  application of a function the text would write in one formula written as two. An application whose argument is
+  another expression (`F(2 x)`) has no name to bind: in a component of the database it is refused (`M040`), and the
+  component is written with the expression as a formula of its own.
 - `uses Residual(Linear) as r` is short for `uses Residual as r` and `r: F = Linear`; with several formals the
   definitions are given in the order the formals are declared.
 - A formal that a use does not bind, an `A` whose domains do not match (`D`, `C`, their units), a value of another

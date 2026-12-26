@@ -1,0 +1,4 @@
+definition NoInteger : MixedIntegerLinearProgram, Optimisation
+  min_{x ∈ ℤ, 1.2 ≤ x ≤ 1.8}  4 (1 − x)
+
+model none ≔ NoInteger solved by BranchAndBound

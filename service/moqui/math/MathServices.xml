@@ -652,6 +652,39 @@
         </out-parameters>
     </service>
 
+    <service verb="get" noun="MeshMatrix" type="rust" location="moqui_math::mesh::matrix">
+        <description>The oriented incidence of a mesh between its k-cells and its (k−1)-cells, from its MeshKCell and
+            MeshKCellIncidence records (Language.md 8.16, docs/Meshes.md): orientation Y is +1, N is −1, and an incidence
+            without either is refused, as one whose lower cell is of another dimension or of no cell of the mesh. The
+            topology only: no boundary condition is needed. Refuses callers without MATH_MODEL_RUN.</description>
+        <in-parameters>
+            <parameter name="meshId" required="true"/>
+            <parameter name="higherDimension" type="Integer" required="true"><description>k, at least 1: the dimension of
+                the higher cells.</description></parameter>
+            <parameter name="matrix" default-value="boundary"><description>boundary, ∂_k with a row for each (k−1)-cell
+                and a column for each k-cell, or coboundary, its transpose.</description></parameter>
+            <parameter name="meshGroupId"><description>Only the cells that are members of this group of the mesh, and the
+                incidences between two of them.</description></parameter>
+            <parameter name="format" default-value="dense"><description>dense, the rows in values, refused over
+                max-tensor-bytes before it is made; or elements, the elements that are not 0 as [row, column, value] from
+                0, whatever the size of the matrix.</description></parameter>
+            <parameter name="persist" type="Boolean" default-value="false"><description>Write the dense matrix as a new
+                Matrix. Needs MATH_MODEL_EDIT.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="rowCells" type="List"><description>The meshKCellId of each row, in the order of the
+                ids.</description></parameter>
+            <parameter name="columnCells" type="List"><description>The meshKCellId of each column, in the order of the
+                ids.</description></parameter>
+            <parameter name="elementCount" type="Integer"><description>The number of elements that are not
+                0.</description></parameter>
+            <parameter name="values" type="List"><description>The rows, with format dense.</description></parameter>
+            <parameter name="elements" type="List"><description>[row, column, value] of each element that is not 0, with
+                format elements.</description></parameter>
+            <parameter name="matrixId"><description>The Matrix written, with persist=true.</description></parameter>
+        </out-parameters>
+    </service>
+
     <service verb="read" noun="MathModel" type="rust" location="moqui_math::services::read_math_model">
         <description>A stored model as the database has it: the records of its closure (Language.md 11.2) as
             entity-facade-xml, and their canonical form (Language.md 11.5). E016 when there is no such model.</description>

@@ -3908,7 +3908,13 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="higherCellId" type="id" is-pk="true"/>
         <field name="lowerCellId" type="id" is-pk="true"/>
         <field name="sequenceNum" type="number-integer"/>
-        <field name="orientation" type="text-indicator"/>
+        <field name="orientation" type="text-indicator">
+            <description>The sign of the lower cell in the boundary of the higher one, in any dimension: Y (+1) when the
+                lower cell's orientation agrees with the one the higher cell induces on it, N (−1) when it disagrees.
+                For a segment and its two vertices, N at the start and Y at the end (∂[u, v] = v − u); for a volume cell
+                and a face, Y when the face's normal points out of the cell, as finite volumes read it. Empty is an
+                unknown orientation: a computation that needs the oriented incidence refuses it (get#MeshMatrix,
+                Language.md 8.16).</description></field>
 
         <relationship type="one" title="HigherCell" related="moqui.math.MeshKCell" short-alias="higherCell">
             <key-map field-name="higherCellId" related="meshKCellId"/></relationship>

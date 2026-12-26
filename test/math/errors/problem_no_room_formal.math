@@ -1,0 +1,5 @@
+definition NoRoomFormal : NonlinearProgram, Optimisation
+  g : ℝ → ℝ
+  min_{x ∈ [0, 1], 2 ≤ x ≤ 3}  g(x)
+
+model none ≔ NoRoomFormal solved by NelderMead

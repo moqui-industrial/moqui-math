@@ -849,7 +849,22 @@ impl Composer<'_> {
                     // each application of a formal of a component of the database: copied as the text copies
                     // `F(a)`, and the application reads the value of the copy (Language.md 11.13)
                     let (mut values, mut pre) = (Vec::new(), Vec::new());
-                    for (tid, f, argument) in applications {
+                    // an application whose argument is another application comes after it (`F(G(z))`: `G` first)
+                    let mut pending: Vec<&(String, String, String)> = applications.iter().collect();
+                    let mut ordered = Vec::new();
+                    while !pending.is_empty() {
+                        let ready = |a: &&(String, String, String)| {
+                            a.2.strip_prefix('@').is_none_or(|inner| !pending.iter().any(|p| p.0 == inner))
+                        };
+                        let (now, later): (Vec<_>, Vec<_>) = pending.iter().copied().partition(|a| ready(a));
+                        if now.is_empty() {
+                            ordered.extend(later);
+                            break;
+                        }
+                        ordered.extend(now);
+                        pending = later;
+                    }
+                    for (tid, f, argument) in ordered {
                         if f.is_empty() {
                             // the application of a component inside this one, bound by its own use already: its
                             // value is named as this occurrence names it
@@ -875,9 +890,28 @@ impl Composer<'_> {
                             );
                             continue;
                         }
-                        let arg = match argument.strip_prefix('=').and_then(|v| v.parse::<f64>().ok()) {
-                            Some(value) => ExprAst::Number { value, unit: None, span },
-                            None => ExprAst::Ident { name: argument.clone(), span },
+                        let arg = if let Some(inner) = argument.strip_prefix('@') {
+                            // the value the inner application was given: already a name of the definition
+                            match values.iter().find(|(t, ..): &&(String, String, String)| t == inner) {
+                                Some((_, _, v)) => ExprAst::Ident { name: v.clone(), span },
+                                None => {
+                                    self.formal_error(
+                                        span,
+                                        text!(
+                                            "`${o}`: `${f}` of `${component}`, a component of the database, is applied to an expression, which has no name to bind; write the expression as a formula of `${component}` and apply `${f}` to it (Language.md 11.13)",
+                                            o,
+                                            f = f.as_str(),
+                                            component
+                                        ),
+                                    );
+                                    continue;
+                                }
+                            }
+                        } else {
+                            match argument.strip_prefix('=').and_then(|v| v.parse::<f64>().ok()) {
+                                Some(value) => ExprAst::Number { value, unit: None, span },
+                                None => ExprAst::Ident { name: argument.clone(), span },
+                            }
                         };
                         let mut e = ExprAst::Call {
                             callee: f.clone(),
@@ -1410,11 +1444,28 @@ fn rename(e: &mut ExprAst, map: &HashMap<String, Subst>) {
             }
             None => {}
         },
-        ExprAst::Call { callee, .. } => {
-            if let Some(Subst::Name(n)) = map.get(callee.as_str()) {
-                *callee = n.clone();
+        ExprAst::Call {
+            callee,
+            subscript,
+            data_args,
+            role_args,
+            span,
+        } => match map.get(callee.as_str()) {
+            Some(Subst::Name(n)) => *callee = n.clone(),
+            // `c (1 − z)` with the input `c` bound to an expression: the product the lowering reads for a declared
+            // value (Language.md §5), written out, since the bound expression has no name to be read by
+            Some(Subst::Expr(x)) if subscript.is_none() && role_args.is_empty() && data_args.len() == 1 && data_args[0].name.is_none() => {
+                let mut x = x.clone();
+                set_span(&mut x, *span);
+                *e = ExprAst::Binary {
+                    op: BinOp::Mul,
+                    left: Box::new(x),
+                    right: Box::new(data_args[0].value.clone()),
+                    span: *span,
+                };
             }
-        }
+            _ => {}
+        },
         _ => {}
     }
 }
@@ -2048,10 +2099,21 @@ fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
         let role = |r: &str| ops.iter().find(|o| get(o, "operandTypeEnumId").as_deref() == Some(r)).and_then(|o| operand_of(o));
         let Some((_, f)) = role("TotSingle") else { continue };
         let Some((_, sym, ..)) = formals.iter().find(|(id, ..)| *id == f) else { continue };
-        // the argument by its name, or a number as `=2`
+        // the argument by its name, a number as `=2`, or the application of a formal as `@` and its id (`F(G(z))`,
+        // Language.md 11.13)
+        let applies_formal = |id: &str| {
+            one("moqui.math.Transformation", "transformationId", id).and_then(|a| get(a, "transformationTypeEnumId")).as_deref() == Some("TtFunctionValue")
+                && operands_of(id).iter().any(|o| {
+                    get(o, "operandTypeEnumId").as_deref() == Some("TotSingle")
+                        && operand_of(o).is_some_and(|(_, f)| formals.iter().any(|(fid, ..)| *fid == f))
+                })
+        };
         let argument = role("TotArgument")
             .and_then(|(e, id)| {
                 named.get(&id).cloned().or_else(|| {
+                    if e == "moqui.math.Transformation" && applies_formal(&id) {
+                        return Some(format!("@{id}"));
+                    }
                     let p = (e == "moqui.math.Parameter").then(|| one(e, "parameterId", &id)).flatten()?;
                     get(p, "parameterAlias").is_none().then(|| get(p, "numericValue")).flatten().map(|v| format!("={v}"))
                 })

@@ -1,0 +1,4 @@
+definition Strict : LinearProgram, Optimisation
+  min_{x ∈ ℝ, 1 < x ≤ 1}  4 (1 − x)
+
+model none ≔ Strict solved by InteriorPoint

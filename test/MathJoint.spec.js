@@ -3,7 +3,9 @@
  * the two orders that share one unit of a resource cost 4 solved together, and the same plan comes back when the
  * model is stored and run again from its mathModelId, with the same hash of its records; a problem against its form (a second objective, an unknown
  * nothing reads, bounds that leave no value) is M045 in English and Italian. With a worker offering MmsmHighs, the
- * integer unknown in [0, 1.5] gives 1 where the real one gives 1.5. The engines are checked value by value in
+ * integer unknown in [0, 1.5] gives 1 where the real one gives 1.5. The same 4 comes when the cost of an order is a
+ * component stored on its own and read back from the database (Language.md 11.10, 11.11), as a formula or as two arrows
+ * left open (11.13, 11.14): one model, one run, one solve. The engines are checked value by value in
  * crates/math-engines/tests/joint.rs.
  */
 const S = 'moqui.math.MathServices.'
@@ -54,6 +56,79 @@ function close(a, b) {
 function diagnostics(text) {
     return (call(S + 'check#Math', { text }).diagnostics || [])
 }
+
+const FALLBACK = `definition JointFallback "what an order costs without the resource" : LinearProgram
+  let c, z ∈ ℝ
+  f ≔ c (1 − z)
+`
+
+const SHORTFALL = `definition JointShortfall "an order's cost by what it misses" : LinearProgram
+  let z ∈ ℝ
+  F : ℝ → ℝ
+  G : ℝ → ℝ
+  R ≔ F ∘ G
+  f ≔ R(z)
+`
+
+const BY_FALLBACK = `definition JointByFallback "two orders, one scarce resource" : LinearProgram, Optimisation
+  uses JointFallback as a, b
+  a: c = 4, z = x
+  b: c = 10, z = y
+  min_{x ∈ [0, 1], y ∈ [0, 1]}  a.f + b.f
+  s.t.
+    Shared:  x + y ≤ 1
+
+model joint_by_fallback ≔ JointByFallback solved by InteriorPoint
+`
+
+const BY_ARROWS = `definition JointByArrows "two orders, one scarce resource" : LinearProgram, Optimisation
+  miss(t) ≔ 1 − t
+  cost4(q) ≔ 4 q
+  cost10(q) ≔ 10 q
+  uses JointShortfall as a, b
+  a: F = cost4, G = miss, z = x
+  b: F = cost10, G = miss, z = y
+  min_{x ∈ [0, 1], y ∈ [0, 1]}  a.f + b.f
+  s.t.
+    Shared:  x + y ≤ 1
+
+model joint_by_arrows ≔ JointByArrows solved by InteriorPoint
+`
+
+/** Stores the component alone, then runs the composite whose text does not hold it: the component comes from the database. */
+function fromStored(component, composite, def, model) {
+    call(S + "load#Math", { text: component, persist: true, replace: true })
+    const runs = () => ec.entity.find("moqui.math.MathModelRun").condition("mathModelId", model).useCache(false).count()
+    const before = runs()
+    const r = call(S + "run#MathModel", { text: composite, persist: true, replace: true })
+    const bill = ec.entity.find("moqui.math.MathModelDefComposition").condition("mathModelDefId", def).useCache(false).list()
+    return { r, newRuns: runs() - before, bill: bill.map(b => b.compositionTypeEnumId + ":" + b.toMathModelDefId + ":" + b.occurrenceName).sort() }
+}
+
+feature("the joint problem from a component stored in the database is one problem, one run, cost 4", {
+    when() {
+        login("john.doe")
+        const byFormula = fromStored(FALLBACK, BY_FALLBACK, "JointByFallback", "joint_by_fallback")
+        const byArrows = fromStored(SHORTFALL, BY_ARROWS, "JointByArrows", "joint_by_arrows")
+        const componentModels = ec.entity.find("moqui.math.MathModel").condition("mathModelDefId", "in", ["JointFallback", "JointShortfall"])
+            .useCache(false).count()
+        return { byFormula, byArrows, componentModels }
+    },
+    then({ byFormula, byArrows, componentModels }) {
+        byFormula.r.status == "Solved"
+        close(byFormula.r.results.objective, 4)
+        close(byFormula.r.results.x, 0) && close(byFormula.r.results.y, 1)
+        byFormula.newRuns == 1
+        JSON.stringify(byFormula.bill) == JSON.stringify(["MdctComponent:JointFallback:a", "MdctComponent:JointFallback:b"])
+        byArrows.r.status == "Solved"
+        close(byArrows.r.results.objective, 4)
+        close(byArrows.r.results.x, 0) && close(byArrows.r.results.y, 1)
+        byArrows.newRuns == 1
+        JSON.stringify(byArrows.bill) == JSON.stringify(["MdctComponent:JointShortfall:a", "MdctComponent:JointShortfall:b"])
+        // the components are definitions only: nothing of them ran on its own
+        componentModels == 0
+    }
+})
 
 feature("two orders joined in one problem cost 4, also when run again from the stored model", {
     when() {

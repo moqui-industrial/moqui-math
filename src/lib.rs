@@ -11,6 +11,7 @@ pub mod contents;
 pub mod engines;
 #[cfg(feature = "graph")]
 mod graph;
+mod mesh;
 pub mod l10n;
 mod objects;
 mod learned;

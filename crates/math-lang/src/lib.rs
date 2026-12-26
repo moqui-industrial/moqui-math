@@ -310,6 +310,33 @@ mod tests {
         assert_eq!(xml("  let x, a ∈ ℝ₊\n  y ≔ 2 [a + x]"), xml("  let x, a ∈ ℝ₊\n  y ≔ 2 (a + x)"));
     }
 
+    /// Bounds that leave values are not M045 (Language.md 8.5): equal non-strict bounds, an integer inside, an
+    /// unknown read through its index notation beside a declared name with its prefix.
+    #[test]
+    fn bounds_that_leave_values_are_accepted() {
+        let vocab = SeedVocabulary::load_from_component_dir(&component_dir()).unwrap();
+        for (head, objective) in [
+            ("", "min_{x ∈ ℝ, 1 ≤ x ≤ 1}  4 (1 − x)"),
+            ("", "min_{x ∈ ℤ, 1.2 ≤ x ≤ 2}  4 (1 − x)"),
+            ("", "min_{x ∈ ℤ, 1 ≤ x < 2}  4 (1 − x)"),
+            ("", "min_{x ∈ ℝ, 1 < x < 1.000001}  4 (1 − x)"),
+            ("  let I be a set\n  let x_ref ∈ ℝ\n", "min_{x ∈ ℝ₊^I}  Σ_{i∈I} x_i + x_ref"),
+        ] {
+            let src = format!("definition Fine : LinearProgram, Optimisation\n{head}  {objective}\n");
+            let diags = check(&src, "fine.math", &vocab);
+            assert!(diags.iter().all(|d| d.code != "M045"), "{objective}: {diags:?}");
+        }
+        for (objective, told) in [
+            ("min_{x ∈ ℤ, 1 < x < 2}  4 (1 − x)", "no integer between 1 and 2"),
+            ("min_{x ∈ ℝ, 1 ≤ x < 1}  4 (1 − x)", "keep only 1"),
+            ("min_{x ∈ 𝔹, 0.2 ≤ x ≤ 0.8}  4 (1 − x)", "no integer"),
+        ] {
+            let src = format!("definition Empty : LinearProgram, Optimisation\n  {objective}\n");
+            let diags = check(&src, "empty.math", &vocab);
+            assert!(diags.iter().any(|d| d.code == "M045" && d.to_string().contains(told)), "{objective}: {diags:?}");
+        }
+    }
+
     #[test]
     fn negative_corpus_matches_expected_diagnostics() {
         let dir = component_dir();

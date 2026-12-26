@@ -195,3 +195,113 @@ fn the_shortest_path_balances_every_place_by_an_incidence_built_apart() {
         near(net, balance, place);
     }
 }
+
+/// A reusable cost written once as a component and used twice by the joint problem (Language.md 11.10): the same
+/// one problem, the same 4.
+const FALLBACK: &str = "definition Fallback \"what an order costs without the resource\" : LinearProgram\n  \
+                        let c, z ∈ ℝ\n  f ≔ c (1 − z)\n\n";
+
+#[test]
+fn the_joint_problem_from_a_reusable_component_is_the_same_problem() {
+    let src = format!(
+        "{FALLBACK}definition Joint \"two orders, one scarce resource\" : LinearProgram, Optimisation\n  \
+         uses Fallback as a, b\n  a: c = 4, z = x\n  b: c = 10, z = y\n  \
+         min_{{x ∈ [0, 1], y ∈ [0, 1]}}  a.f + b.f\n  s.t.\n    Shared:  x + y ≤ 1\n\n\
+         model joint ≔ Joint solved by InteriorPoint\n"
+    );
+    let out = solved(&src);
+    near(one(&out, "objective"), 4.0, "joint by component");
+    near(one(&out, "x"), 0.0, "x");
+    near(one(&out, "y"), 1.0, "y");
+}
+
+
+/// The cost written as a composition of two arrows the component leaves open (Language.md 11.13, 11.14): what an
+/// order misses, then its cost per unit. Each use binds its own, and the whole is still the one problem.
+#[test]
+fn the_joint_problem_from_composed_arrows_is_the_same_problem() {
+    let src = "definition Shortfall \"an order's cost by what it misses\" : LinearProgram\n  \
+               let z ∈ ℝ\n  F : ℝ → ℝ\n  G : ℝ → ℝ\n  R ≔ F ∘ G\n  f ≔ R(z)\n\n\
+               definition Joint \"two orders, one scarce resource\" : LinearProgram, Optimisation\n  \
+               miss(t) ≔ 1 − t\n  cost4(q) ≔ 4 q\n  cost10(q) ≔ 10 q\n  uses Shortfall as a, b\n  \
+               a: F = cost4, G = miss, z = x\n  b: F = cost10, G = miss, z = y\n  min_{x ∈ [0, 1], y ∈ [0, 1]}  a.f + b.f\n  s.t.\n    Shared:  x + y ≤ 1\n\n\
+               model joint ≔ Joint solved by InteriorPoint\n";
+    let out = solved(src);
+    near(one(&out, "objective"), 4.0, "joint by arrows");
+    near(one(&out, "x"), 0.0, "x");
+    near(one(&out, "y"), 1.0, "y");
+    // the costs bound the other way round: the resource goes to x, which now costs 10
+    let out = solved(&src.replace("a: F = cost4", "a: F = cost10").replace("b: F = cost10", "b: F = cost4"));
+    near(one(&out, "objective"), 4.0, "swapped bindings");
+    near(one(&out, "x"), 1.0, "x swapped");
+    near(one(&out, "y"), 0.0, "y swapped");
+}
+
+/// The records of each component as the database holds them (its closure), and the composite translated against them.
+fn from_database(components: &[(&str, &str)], src: &str) -> Result<math_ir::MathIr, String> {
+    let vocab = seed();
+    let stored = components
+        .iter()
+        .map(|(name, text)| {
+            let t = math_lang::translate(text, &format!("{name}.math"), &vocab, &math_lang::Options::default()).unwrap();
+            let ir = math_ir::MathIr::from_seed_xml(&t.xml).unwrap();
+            let closure = math_ir::closure::definition_closure(name, &ir).unwrap().expect("the definition");
+            math_lang::StoredDefinition {
+                def: name.to_string(),
+                records: closure.entities.into_iter().flat_map(|(e, m)| m.into_values().map(move |a| (e.clone(), a))).collect(),
+            }
+        })
+        .collect();
+    let opts = math_lang::Options { stored, ..Default::default() };
+    let t = math_lang::translate(src, "joint.math", &vocab, &opts).map_err(|d| d.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("\n"))?;
+    Ok(math_ir::MathIr::from_seed_xml(&t.xml).expect("seed xml"))
+}
+
+fn solved_ir(ir: &math_ir::MathIr) -> Outputs {
+    let req = PlanRequest { defaults: seed().parameter_defaults(), choices: seed().parameter_choices(), ..Default::default() };
+    let reg = ProviderRegistry::with_builtin_pure_rust();
+    let out = reg.get("MmsmClarabel").unwrap().compile(ir, &req).unwrap().execute(&Inputs::default(), &RunBudget::new(60, 1 << 30)).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Solved"));
+    out
+}
+
+#[test]
+fn the_joint_problem_from_components_of_the_database_is_the_same_problem() {
+    let composite = |cost: &str| {
+        format!(
+            "definition JointDb : LinearProgram, Optimisation\n  {cost}\n  min_{{x ∈ [0, 1], y ∈ [0, 1]}}  a.f + b.f\n  \
+             s.t.\n    Shared:  x + y ≤ 1\n\nmodel joint ≔ JointDb solved by InteriorPoint\n"
+        )
+    };
+    let fallback = FALLBACK.trim_end();
+    let ir = from_database(&[("Fallback", fallback)], &composite("uses Fallback as a, b\n  a: c = 4, z = x\n  b: c = 10, z = y")).unwrap();
+    let out = solved_ir(&ir);
+    near(one(&out, "objective"), 4.0, "joint by a stored formula");
+    near(one(&out, "y"), 1.0, "y");
+
+    let shortfall = "definition Shortfall \"an order's cost by what it misses\" : LinearProgram\n  \
+                     let z ∈ ℝ\n  F : ℝ → ℝ\n  G : ℝ → ℝ\n  R ≔ F ∘ G\n  f ≔ R(z)";
+    let arrows = from_database(
+        &[("Shortfall", shortfall)],
+        &composite("miss(t) ≔ 1 − t\n  cost4(q) ≔ 4 q\n  cost10(q) ≔ 10 q\n  uses Shortfall as a, b\n  \
+                    a: F = cost4, G = miss, z = x\n  b: F = cost10, G = miss, z = y"),
+    );
+    let out = solved_ir(&arrows.unwrap());
+    near(one(&out, "objective"), 4.0, "joint by stored arrows");
+    near(one(&out, "y"), 1.0, "y");
+    let swapped = from_database(
+        &[("Shortfall", shortfall)],
+        &composite("miss(t) ≔ 1 − t\n  cost4(q) ≔ 4 q\n  cost10(q) ≔ 10 q\n  uses Shortfall as a, b\n  \
+                    a: F = cost10, G = miss, z = x\n  b: F = cost4, G = miss, z = y"),
+    )
+    .unwrap();
+    let out = solved_ir(&swapped);
+    near(one(&out, "objective"), 4.0, "stored arrows, swapped");
+    near(one(&out, "x"), 1.0, "x swapped");
+
+    // an application to another expression still has no name to bind (Language.md 11.13)
+    let doubled = shortfall.replace("  R ≔ F ∘ G\n  f ≔ R(z)", "  f ≔ F(2 z)");
+    let refused = from_database(&[("Shortfall", &doubled)], &composite("cost4(q) ≔ 4 q\n  uses Shortfall as a, b\n  a: F = cost4, G = cost4, z = x\n  b: F = cost4, G = cost4, z = y"))
+        .unwrap_err();
+    assert!(refused.contains("M040") && refused.contains("applied to an expression"), "{refused}");
+}

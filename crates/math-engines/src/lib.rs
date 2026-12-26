@@ -25,6 +25,7 @@ pub mod candle_host;
 pub mod candle_provider;
 #[cfg(feature = "candle")]
 pub mod candle_training;
+pub mod cells;
 pub mod check;
 pub mod complex;
 #[cfg(feature = "clarabel")]

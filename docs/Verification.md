@@ -1053,6 +1053,37 @@ constraint the cost is 4; solved one after the other it is 10 (NotationNotes.md)
 | A training is a `min` too: its unknown `q` read by nothing is `M045` before any engine (before, LibTorch refused it with `E032`); read by a formula the loss does not use (`z ≔ 2 q`), the translation lets it through and LibTorch still refuses it with `E032` | `worker/tests/libtorch_protocol.rs` "what a training refuses" | PASS |
 | Mutations: each of the three checks of `M045` switched off; the shared constraint loosened to x + y ≤ 2 | the corpus files; `joint.rs` | FAIL as expected, then restored |
 
+Strengthened after the orchestrator's review of 3bcef58 (static findings A, B, C, each first reproduced, then fixed):
+
+| Requirement | Check | Result |
+|---|---|---|
+| Bounds that leave no value by strictness or integrality are `M045`: `1 < x ≤ 1` keeps only 1, which a strict bound excludes; `x ∈ ℤ, 1.2 ≤ x ≤ 1.8` and `1 < x < 2` hold no integer; 𝔹 with 0.2 ≤ x ≤ 0.8 neither. Bounds that leave values are not: `1 ≤ x ≤ 1`, ℤ with `1.2 ≤ x ≤ 2` and `1 ≤ x < 2`, ℝ with `1 < x < 1.000001` | `test/math/errors/problem_strict.math`, `problem_no_integer.math`; `crates/math-lang/src/lib.rs` "bounds that leave values are accepted" | PASS (both files passed silently at 3bcef58) |
+| A declared name with the unknown's prefix is its own symbol: `let x_ref ∈ ℝ` read by the objective does not read the unknown `x`, which is `M045`; `x_i` under `Σ` still reads `x` | `problem_other_name.math`; same unit test | PASS (silent at 3bcef58) |
+| A statement the check does not read (a formal `g : ℝ → ℝ`) no longer ends the check: the empty bounds of the same definition are still `M045` | `problem_no_room_formal.math` | PASS (silent at 3bcef58) |
+| The joint problem from a reusable component (`uses Fallback as a, b`, `a: c = 4, z = x`) gives 4 at (0, 1); the component's `c (1 − z)` with `c` bound to 4 is the product `4 · (1 − x)` (before, the expansion left `c (…)` as an unknown operation, `M016`) | `joint.rs` "the joint problem from a reusable component…" | PASS |
+| The cost as arrows left open, `R ≔ F ∘ G` with `G = miss`, `F = cost4` or `cost10` per use: 4 at (0, 1); the costs bound the other way round: 4 at (1, 0) | `joint.rs` "the joint problem from composed arrows…" | PASS |
+| Both components from their records in the database (their closures): the formula, 4; the arrows, `F(G(z))` stored, read after the inner application (`a.G.y`, then `a.F.y`): 4, and 4 at x = 1 swapped (before, `M040`); `F(2 z)` from the database still `M040` | `joint.rs` "…from components of the database…" | PASS |
+| Through the services: each component stored alone with `load#Math`, the composite run from a text that does not hold it: Solved, 4 at (0, 1), one new `MathModelRun` for the composite, the bill `MdctComponent` a and b, no `MathModel` of either component | `test/MathJoint.spec.js` "the joint problem from a component stored in the database…" | PASS |
+
+## The oriented incidence of a mesh (Language.md 8.16; NotationPlan N4 6.1, 26 December 2026)
+
+`get#MeshMatrix` gives ∂_k and its transpose δ_{k−1} from `MeshKCell` and `MeshKCellIncidence`: `orientation` Y is
++1, agreement with the orientation the higher cell induces, N is −1, in any dimension. No entity or field is new; the
+description of `orientation` now says this.
+
+| Requirement | Check | Result |
+|---|---|---|
+| ∂₁∂₂ = 0 on a triangle, its ∂₁ by hand; ∂₁∂₂ = 0 and ∂₂∂₃ = 0 on a tetrahedron with two namings of its vertices, so another order of the ids; δ₁δ₀ = 0 and δ₂δ₁ = 0; the element of one pair found by its ids | `crates/math-engines/src/cells.rs` tests | PASS |
+| A cell reversed in all its incidences keeps ∂∂ = 0; one incidence reversed alone breaks it | same | PASS |
+| Refused with the pair: an empty or other orientation, a lower cell of dimension other than k − 1, a lower cell of another mesh, k = 0; an incidence of another dimension is not read | same; `test/MathMesh.spec.js` (also a group of another mesh, a word not in the list, persist with format elements) | PASS |
+| Two cells and three faces, ids shuffled (R before L, faces d, k, y): δ rows (−1, 1, 0) and (1, 0, −1) by hand in the order of the ids, ∂ its transpose, 4 elements as [row, column, value] | `cells.rs`; `MathMesh.spec.js` | PASS |
+| Balance r = m + B q − s (Language.md 8.16): q = (2, 2, 2) gives (0, 0); 2.25 on the internal face (0.25, −0.25), sum 0; the column and its flux reversed together the same; the column alone (−4, 4); density 2 by area 3 is 6, and the rate 6 given balances; first cell storage 0.5 and source 0.75 with the flux 2.25: 0 | `crates/math-engines/tests/mesh_balance.rs` (reference engine) | PASS |
+| The matrix read back through the service feeds the definition with its rowCells and columnCells as the sets: R −0.25, L 0.25 | `MathMesh.spec.js` | PASS |
+| A group keeps its members and the incidences between them: one row (1, −1); persist writes a Matrix of 2 × 3, symbol δ_2 | `MathMesh.spec.js` | PASS |
+| A graph read as a mesh of dimension 1 (MeshKCellVertex, MeshKCellEdge, N at the start, Y at the end) has as ∂₁ the incidence of `get#GraphMatrix`, element by element after matching the cells (24 elements, 0 different, with two parallel roads); the shortest path s → b → a → t balances −1 at s, +1 at t, 0 at a and b, cost 8 | `MathMesh.spec.js` | PASS |
+| Mutation: N read as +1 | `cells.rs` | FAIL as expected (4 of 5 tests), then restored |
+| Not covered: units in the balance (the offline seed has no watt; the formula checks shapes only); a sparse `Matrix` record (`MtSparse` has no reader); the FEM checks of 6.2 and the gated 6.3 | | OPEN |
+
 ## A map chosen by its parameters (Language.md 11.18; NotationPlan N2, 26 December 2026)
 
 `Linear(A, c)(z) ≔ A z + c` is read as the function of all its variables, parameters first, as `f_k(x)` is `f(k, x)`

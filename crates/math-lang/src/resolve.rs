@@ -131,14 +131,59 @@ fn reads(e: &ExprAst) -> Vec<String> {
     out
 }
 
-/// Whether a name read is the unknown `u`: itself, or an element of it in index notation (`x_i`, `x_{ij}`).
-fn reads_unknown(read: &str, u: &str) -> bool {
-    read == u || read.strip_prefix(u).is_some_and(|rest| rest.starts_with('_'))
+/// Whether a name read is the unknown `u`: itself, or an element of it in index notation (`x_i`, `x_{ij}`). A name
+/// the definition declares is that symbol, as the translator reads it: `x_ref` declared is not an element of `x`.
+fn reads_unknown(read: &str, u: &str, declared: &std::collections::HashSet<&str>) -> bool {
+    read == u || !declared.contains(read) && read.strip_prefix(u).is_some_and(|rest| rest.starts_with('_'))
+}
+
+/// The names a definition declares: its sets, symbols, formulas, formals and unknowns.
+fn declared_names<'a>(stmts: &[&'a StmtAst]) -> std::collections::HashSet<&'a str> {
+    let mut out = std::collections::HashSet::new();
+    for s in stmts {
+        match s {
+            StmtAst::Let { decls, .. } => decls.iter().for_each(|d| match d {
+                DeclAst::Domain { names, .. } | DeclAst::Tuples { names, .. } => out.extend(names.iter().map(String::as_str)),
+                DeclAst::Value { name, .. } => {
+                    out.insert(name.as_str());
+                }
+            }),
+            StmtAst::LetBe { names, .. } => out.extend(names.iter().map(String::as_str)),
+            StmtAst::Define { lhs, .. } => match lhs {
+                DefineLhs::Single(n) | DefineLhs::Function { name: n, .. } => {
+                    out.insert(n.as_str());
+                }
+                DefineLhs::Multi(ns) => out.extend(ns.iter().map(String::as_str)),
+                DefineLhs::Tucker { core, factors } => {
+                    out.insert(core.as_str());
+                    out.extend(factors.iter().map(String::as_str));
+                }
+            },
+            StmtAst::Objective { unknowns, .. } => out.extend(unknowns.iter().flat_map(|u| u.names.iter().map(String::as_str))),
+            StmtAst::Opaque { name, .. } => {
+                out.insert(name.as_str());
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The values a scalar unknown can take by the bounds the text gives as numbers, empty or not (Language.md 8.5).
+struct KnownBounds {
+    lo: f64,
+    hi: f64,
+    lo_strict: bool,
+    hi_strict: bool,
+    integer: bool,
+    written: Vec<String>,
 }
 
 /// The bounds of an unknown that the text gives as numbers: its domain's, then each `a ≤ x`, `x ≤ b`, `x ≥ a`.
-fn known_bounds(name: &str, u: &UnknownAst) -> (f64, f64, Vec<String>) {
+fn known_bounds(name: &str, u: &UnknownAst) -> KnownBounds {
     let (mut lo, mut hi, mut written) = (f64::NEG_INFINITY, f64::INFINITY, Vec::new());
+    let (mut lo_strict, mut hi_strict) = (false, false);
+    let integer = matches!(u.domain.kind, DomainKind::Int | DomainKind::Nat | DomainKind::Bool);
     match &u.domain.kind {
         DomainKind::RealPos | DomainKind::Nat => lo = 0.0,
         DomainKind::Bool => (lo, hi) = (0.0, 1.0),
@@ -176,6 +221,7 @@ fn known_bounds(name: &str, u: &UnknownAst) -> (f64, f64, Vec<String>) {
         for (op, l, r) in rels {
             let is = |e: &ExprAst| matches!(e, ExprAst::Ident { name: n, .. } if n == name);
             let upper = matches!(op, BinOp::Le | BinOp::Lt);
+            let strict = matches!(op, BinOp::Lt | BinOp::Gt);
             let (bound, below) = match (is(l), is(r)) {
                 (true, false) => (crate::lower::const_num(r), upper),
                 (false, true) => (crate::lower::const_num(l), !upper),
@@ -183,21 +229,29 @@ fn known_bounds(name: &str, u: &UnknownAst) -> (f64, f64, Vec<String>) {
             };
             if let Some(v) = bound {
                 written.push(print_expr(b));
+                // the tighter bound wins; at the same number a strict bound is the tighter
                 if below {
+                    if v < hi || v == hi && strict {
+                        hi_strict = strict;
+                    }
                     hi = hi.min(v);
                 } else {
+                    if v > lo || v == lo && strict {
+                        lo_strict = strict;
+                    }
                     lo = lo.max(v);
                 }
             }
         }
     }
     written.dedup();
-    (lo, hi, written)
+    KnownBounds { lo, hi, lo_strict, hi_strict, integer, written }
 }
 
 /// One problem, one objective; every unknown read; bounds that leave something (Language.md 8.5, M045).
 fn problem_form(body: &[DefBodyItem], file: &str, diags: &mut Vec<Diagnostic>) {
     let stmts = statements(body);
+    let declared = declared_names(&stmts);
     let objectives: Vec<&StmtAst> = stmts.iter().copied().filter(|s| matches!(s, StmtAst::Objective { .. })).collect();
     if let [first, rest @ ..] = objectives.as_slice() {
         let StmtAst::Objective { span: at, .. } = first else { return };
@@ -218,8 +272,10 @@ fn problem_form(body: &[DefBodyItem], file: &str, diags: &mut Vec<Diagnostic>) {
     for objective in &objectives {
         let StmtAst::Objective { unknowns, expr, .. } = objective else { continue };
         let names: Vec<&String> = unknowns.iter().flat_map(|u| &u.names).collect();
-        // what the problem reads: the objective, the constraints, the formulas, the bounds of two unknowns
+        // what the problem reads: the objective, the constraints, the formulas, the bounds of two unknowns; a statement
+        // this check does not read leaves the unknowns unjudged, and the bounds still checked
         let mut read = reads(expr);
+        let mut all_read = true;
         for s in &stmts {
             match s {
                 StmtAst::Define { expr, .. } => read.extend(reads(expr)),
@@ -231,21 +287,20 @@ fn problem_form(body: &[DefBodyItem], file: &str, diags: &mut Vec<Diagnostic>) {
                     }
                 }),
                 StmtAst::Objective { .. } | StmtAst::LetBe { .. } | StmtAst::Forall { .. } => {}
-                // a statement this check does not read: no unknown is called unread
-                _ => return,
+                _ => all_read = false,
             }
         }
         for u in unknowns {
             for b in &u.bounds {
                 let r = reads(b);
-                if names.iter().filter(|n| r.iter().any(|x| reads_unknown(x, n))).count() > 1 {
+                if names.iter().filter(|n| r.iter().any(|x| reads_unknown(x, n, &declared))).count() > 1 {
                     read.extend(r);
                 }
             }
         }
         for u in unknowns {
             for n in &u.names {
-                if !read.iter().any(|r| reads_unknown(r, n)) {
+                if all_read && !read.iter().any(|r| reads_unknown(r, n, &declared)) {
                     diags.push(Diagnostic::new(
                         codes::PROBLEM_FORM,
                         file,
@@ -257,20 +312,37 @@ fn problem_form(body: &[DefBodyItem], file: &str, diags: &mut Vec<Diagnostic>) {
                     ));
                 }
                 if u.domain.shape.is_empty() {
-                    let (lo, hi, written) = known_bounds(n, u);
-                    if lo > hi {
-                        diags.push(Diagnostic::new(
-                            codes::PROBLEM_FORM,
-                            file,
-                            u.span,
-                            text!(
-                                "the bounds of `${name}` leave no value: ${bounds} give a lower bound ${lower} above the upper bound ${upper}",
-                                name = n.as_str(),
-                                bounds = written.join(", "),
-                                lower = crate::lower::fmt_num(lo),
-                                upper = crate::lower::fmt_num(hi)
-                            ),
-                        ));
+                    let k = known_bounds(n, u);
+                    let bounds = k.written.join(", ");
+                    let (first, last) = (if k.lo_strict { k.lo.floor() + 1.0 } else { k.lo.ceil() }, if k.hi_strict { k.hi.ceil() - 1.0 } else { k.hi.floor() });
+                    let empty = if k.lo > k.hi {
+                        Some(text!(
+                            "the bounds of `${name}` leave no value: ${bounds} give a lower bound ${lower} above the upper bound ${upper}",
+                            name = n.as_str(),
+                            bounds = bounds.as_str(),
+                            lower = crate::lower::fmt_num(k.lo),
+                            upper = crate::lower::fmt_num(k.hi)
+                        ))
+                    } else if k.lo == k.hi && (k.lo_strict || k.hi_strict) {
+                        Some(text!(
+                            "the bounds of `${name}` leave no value: ${bounds} keep only ${value}, which a strict bound excludes",
+                            name = n.as_str(),
+                            bounds = bounds.as_str(),
+                            value = crate::lower::fmt_num(k.lo)
+                        ))
+                    } else if k.integer && first > last {
+                        Some(text!(
+                            "the bounds of `${name}` leave no value: ${bounds} hold no integer between ${lower} and ${upper}",
+                            name = n.as_str(),
+                            bounds = bounds.as_str(),
+                            lower = crate::lower::fmt_num(k.lo),
+                            upper = crate::lower::fmt_num(k.hi)
+                        ))
+                    } else {
+                        None
+                    };
+                    if let Some(message) = empty {
+                        diags.push(Diagnostic::new(codes::PROBLEM_FORM, file, u.span, message));
                     }
                 }
             }

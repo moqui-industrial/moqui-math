@@ -101,6 +101,9 @@ in B. So every row of L adds up to 0, and L is symmetric when no edge has a dire
 values: it is the matrix of the graph, wherever else it is used. The matrix does not follow later changes of the graph.
 The matrix is dense and cannot be larger than the setting `max-tensor-bytes`.
 
+The incidence B is the boundary ∂₁ of the graph read as a mesh of dimension 1, with the same sign: `get#MeshMatrix`
+(docs/Meshes.md) gives it from `MeshKCellIncidence` records, also as its elements alone for a large mesh.
+
 ## The engine
 
 `crates/math-engines/src/graph.rs`, with petgraph (feature `graph`, on by default) for shortest paths, strong

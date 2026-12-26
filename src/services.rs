@@ -38,6 +38,7 @@ pub(crate) fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
     registry.service_function(crate::sampled::STATISTICS, crate::sampled::statistics)?;
     registry.service_function(crate::sampled::SMOOTH, crate::sampled::smooth)?;
     registry.service_function(crate::sampled::DERIVE, crate::sampled::derive)?;
+    registry.service_function(crate::mesh::MATRIX, crate::mesh::matrix)?;
     #[cfg(feature = "graph")]
     {
         registry.service_function(crate::graph::STRUCTURE, crate::graph::structure)?;

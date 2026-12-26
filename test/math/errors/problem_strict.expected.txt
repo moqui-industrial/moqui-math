@@ -1,0 +1,1 @@
+M045 2:8 the bounds of `x` leave no value: 1 < x ≤ 1 keep only 1, which a strict bound excludes

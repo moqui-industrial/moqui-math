@@ -1,0 +1,5 @@
+definition OtherName : LinearProgram, Optimisation
+  let x_ref ∈ ℝ
+  min_{x ∈ [0, 1]}  4 (1 − x_ref)
+
+model none ≔ OtherName solved by InteriorPoint
