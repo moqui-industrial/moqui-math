@@ -5,6 +5,8 @@ Primary component [moqui-industrial/moqui-math](https://github.com/moqui-industr
 
 The register of its 63 checks, with their results, is [composition-verification.csv](composition-verification.csv).
 
+**Priorities since 26 December 2026.** The [notation plan](NotationPlan.md), read after its [user guide](NotationFirst.md), sets the order of the work: its phases N0–N4 come first, and the checks of this plan stay as regression surfaces or are mapped to its register [notation-verification.csv](notation-verification.csv). Tokenizers (P4 here) move to its phase N6.
+
 ## 1. Assignment and decision
 
 Give a scientist three ways to describe the same mathematical intent. They can write equations, specialize a parametric definition, or compose typed arrows from a catalog. They can mix these forms. The compiler must preserve that intent when a particular numerical backend is unavailable. The execution planner must explain which realization it selected or exactly why it cannot execute a valid model.
