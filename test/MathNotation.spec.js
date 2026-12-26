@@ -64,7 +64,7 @@ feature("an error in a copied formula is at the component's line with its occurr
         it.nested[0].code == "M004"
         it.nested[0].message.includes("un membro di `J` non è un membro di `I`")
         JSON.stringify(it.nested[0].notes) == JSON.stringify(["nell'occorrenza b1 di NotNet"])
-        en.twice.map(d => d.code + " " + d.line).join() == "M044 4"
+        en.twice.map(d => d.code + " " + d.line).join() == "M014 4"
         en.twice[0].message.includes("already has its value from line 3")
         it.twice[0].message.includes("ha già il suo valore dalla riga 3")
         en.equation.map(d => d.code).join() == "M003"

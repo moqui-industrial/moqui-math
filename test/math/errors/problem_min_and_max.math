@@ -1,0 +1,5 @@
+definition MinAndMax : LinearProgram, Optimisation
+  min_{x ∈ [0, 1]}  4 (1 − x)
+  max_{y ∈ [0, 1]}  y
+
+model both ≔ MinAndMax solved by InteriorPoint

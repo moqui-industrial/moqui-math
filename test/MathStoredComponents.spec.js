@@ -167,9 +167,17 @@ feature("a component replaced while a text that uses it is written: the old vers
         login("john.doe")
         reset()
         const canonical = () => call(S + "load#Math", { text: model("TinyBert") }).canonical
+        // what read#MathModel gives back after each version alone: the closure of tinybert, without the records of the
+        // components the text read (compositions are not in a closure, Language.md 11.2)
+        const storedAfter = () => {
+            call(S + "load#Math", { text: model("TinyBert"), persist: true, replace: true })
+            return call(S + "read#MathModel", { mathModelId: "tinybert" }).canonical
+        }
         const old = canonical()
+        const oldStored = storedAfter()
         call(S + "load#Math", { text: NORM_OTHER, persist: true, replace: true })
         const other = canonical()
+        const otherStored = storedAfter()
         call(S + "load#Math", { text: text("blocks/Norm.math"), persist: true, replace: true })
         const outcomes = parallel(2, (n, a) => {
             login("john.doe")
@@ -186,12 +194,14 @@ feature("a component replaced while a text that uses it is written: the old vers
             }
         }, { norm: NORM_OTHER, bert: model("TinyBert") }, { transaction: false })
         const stored = outcomes[1].canonical ? call(S + "read#MathModel", { mathModelId: "tinybert" }).canonical : null
-        return { old, other, outcomes, stored }
+        return { old, other, oldStored, otherStored, outcomes, stored }
     },
-    then({ old, other, outcomes, stored }) {
+    then({ old, other, oldStored, otherStored, outcomes, stored }) {
         old != other
+        oldStored != otherStored
         outcomes[0].error == null
         outcomes[1].error == null ? (outcomes[1].canonical == old || outcomes[1].canonical == other) : String(outcomes[1].error).includes("E036")
-        outcomes[1].error == null ? stored == outcomes[1].canonical : true
+        // what was stored is the closure of the same version the write answered with, whole
+        outcomes[1].error == null ? stored == (outcomes[1].canonical == old ? oldStored : otherStored) : true
     }
 })

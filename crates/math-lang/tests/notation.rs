@@ -83,10 +83,10 @@ fn what_the_text_leaves_open_is_an_error() {
 #[test]
 fn a_name_is_defined_once() {
     // Language.md 5: the second definition would replace the first without a word
-    assert_eq!(codes("  let x ∈ ℝ\n  y ≔ x + 1\n  y ≔ x + 2"), ["M044 4:3"]);
-    assert_eq!(codes("  let x ∈ ℝ\n  let y = 3\n  y ≔ x + 2"), ["M044 4:3"]);
-    assert_eq!(codes("  f(x) ≔ x²\n  f(x) ≔ x³\n  y ≔ f(2)"), ["M044 3:3"]);
-    assert_eq!(codes("  let x ∈ ℝ\n  f ≔ x\n  f(x) ≔ x³"), ["M044 4:3"]);
+    assert_eq!(codes("  let x ∈ ℝ\n  y ≔ x + 1\n  y ≔ x + 2"), ["M014 4:3"]);
+    assert_eq!(codes("  let x ∈ ℝ\n  let y = 3\n  y ≔ x + 2"), ["M014 4:3"]);
+    assert_eq!(codes("  f(x) ≔ x²\n  f(x) ≔ x³\n  y ≔ f(2)"), ["M014 3:3"]);
+    assert_eq!(codes("  let x ∈ ℝ\n  f ≔ x\n  f(x) ≔ x³"), ["M014 4:3"]);
     // a let without value and one ≔ is one definition (8.3)
     assert!(codes("  let x ∈ ℝ^2\n  let v ∈ ℝ^2\n  v ≔ 2 x").is_empty());
     // a sum inside another with the same index: each its own (8.13)

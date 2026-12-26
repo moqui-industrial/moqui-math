@@ -906,7 +906,7 @@ Language.md 8.4 (a setting given by a scalar of the definition) and 11.10 (each 
 | On the server, TinyBert and TinyGpt with `uses` only, the blocks stored without the copies of their texts, run on Candle to the 15 values of the fixture within 1e-10, one model and one run each; each bill has 10 rows naming the four blocks; where Norm is used names both | `MathStoredComponents.spec.js` "TinyBert and TinyGpt with `uses` only…" | PASS |
 | A missing component and a cancelled one are `M039` and nothing is written; a deprecated one gives `W039` in `diagnostics` | `MathStoredComponents.spec.js` "a component missing or in a refused status…" | PASS |
 | `update#MathModelDefStatus` moves only along `MathModelStatusFlow`; entering an approval status needs every component of the bill released, listed with its path and status (`E035`), `Tested → Production` included | `MathStoredComponents.spec.js` "a composite is approved only when…" | PASS |
-| A component replaced while a text that uses it is written: the text writes the old version whole, the new whole, or fails with `E036`; what is read back is what was written | `MathStoredComponents.spec.js` "a component replaced while…" (two concurrent transactions) | PASS |
+| A component replaced while a text that uses it is written: the text writes the old version whole, the new whole, or fails with `E036`; what is read back is the closure of the version the write answered with, as read back after that version alone. Before 26 December 2026 the read was compared with the canonical form `load#Math` returns, which also holds the records of the components the text read: that comparison could only pass when the write ended in `E036`, and failed when the write went through (1 run in 4 alone, 1 of the full run) | `MathStoredComponents.spec.js` "a component replaced while…" (two concurrent transactions) | PASS |
 | Occurrences over an ordered set fixed in the definition (Language.md 11.10, 4b): three blocks `uses Block as b_ℓ, ℓ ∈ L` with `b_ℓ: x = b_{ℓ−1}.y, ℓ ∈ L ∖ {1}` give the records of the three written out, a weight each and the one mask shared; `ℓ-1` in ASCII reads the same | `indexed.rs` `occurrences_over_a_set_are_the_occurrences_written_out` | PASS |
 | A set of one member (`(1,)`) gives one occurrence, an empty one (`()`) none; three occurrences pass a limit of three and are refused at two | `indexed.rs` (2 tests) | PASS |
 | An order that is not known is refused: a set without order, without members, members that do not increase; an occurrence without `_ℓ`; a binding without `, ℓ ∈ K`; a member read outside the set; a member left out that is not in it | `indexed.rs` `an_order_that_is_not_known_is_refused` | PASS |
@@ -1034,6 +1034,25 @@ the MoquiConf.xml of the component that owns each entity (`moqui-math/object-sou
 | An id found holding another thing (another category, record, vertex or arrow) is a conflict, reported and not rewritten | `CategoryObjectSync.js` `conflict` | by reading; no test writes a conflicting record |
 | Mutation: the category left out of the ids | the three features | FAIL as expected, then restored |
 
+## Models joined in one problem before it is solved (Language.md 8.5; NotationPlan N3, 26 December 2026)
+
+Two orders share one unit of a resource: without it they cost 4 and 10. Joined in one objective with the shared
+constraint the cost is 4; solved one after the other it is 10 (NotationNotes.md). A problem against its form is
+`M045`; before, a second objective replaced the first without a word and an unknown nothing read got any value.
+
+| Requirement | Check | Result |
+|---|---|---|
+| route_transport.math gives 390 with x = (20, 10, 15, 25) on its routes and a slack of 10 on Supply at P2; the routes listed backwards with their costs give 390 with each value on its route | `crates/math-engines/tests/joint.rs` "route transport gives 390…" | PASS |
+| The limit P2→C2 at 14 is the status Infeasible without values | "a limit that leaves no answer…" | PASS |
+| Joined: 4 at x = 0, y = 1, the fragments in either order; one after the other: A alone takes x = 1, B gets y ≤ 0, 10; solved apart without the shared constraint both take the resource | "two models joined before solving cost 4…" | PASS |
+| Nothing given to either order is 14; equal costs 4 and 4 give 4 with the resource used up, x + y = 1 | "the joint objective reads its fragments…" | PASS |
+| The real unknown in [0, 1.5] gives 1.5; Pumpkin refuses the bound 1.5 by name instead of rounding it; on HiGHS the integer unknown gives 1 | `joint.rs` "real and integer unknowns…"; `test/MathJoint.spec.js` (skips without a worker offering MmsmHighs) | PASS |
+| shortest_path.math gives 8 by s → b → a → t, and every place balances against an incidence matrix written in the test, +1 where a road leaves and −1 where it arrives | "the shortest path balances every place…" | PASS |
+| The joined problem stored and run again from its mathModelId gives 4, and both runs record the same hash of the records they ran | `MathJoint.spec.js` | PASS |
+| `M045`, in English and Italian: a second `min` or `max` (also min with max) with the line of the first; an unknown no objective, constraint, formula or shared bound reads; bounds known in the text with the lower above the upper | `test/math/errors/problem_*.math`; `MathJoint.spec.js` | PASS |
+| A training is a `min` too: its unknown `q` read by nothing is `M045` before any engine (before, LibTorch refused it with `E032`); read by a formula the loss does not use (`z ≔ 2 q`), the translation lets it through and LibTorch still refuses it with `E032` | `worker/tests/libtorch_protocol.rs` "what a training refuses" | PASS |
+| Mutations: each of the three checks of `M045` switched off; the shared constraint loosened to x + y ≤ 2 | the corpus files; `joint.rs` | FAIL as expected, then restored |
+
 ## A map chosen by its parameters (Language.md 11.18; NotationPlan N2, 26 December 2026)
 
 `Linear(A, c)(z) ≔ A z + c` is read as the function of all its variables, parameters first, as `f_k(x)` is `f(k, x)`
@@ -1057,7 +1076,7 @@ records mean the same model. Three cases the compiler accepted without a word ar
 | `4ac`, `e^x`, `x + i` (e and i not declared), `a - b`, `x₁`, `x²` give the records of `4 · (a · c)`, `exp(x)`, `x + ⅈ`, `a − b`, `x_1`, `x^2` | `notation.rs` "short forms are their explicit forms" | PASS |
 | A declared name is itself: `e`, `i`, `ab`, `x_1` declared are not the constant, the product or the element; `u × v` of two vectors is `TtVectorCross` | "a declared name is always itself" | PASS |
 | What the text leaves open is an error: `2 m` with `m` declared is `M031` at the literal (line 3, column 11, no longer the start of the line); `1/2πσ` is `M036` | "what the text leaves open is an error"; `test/math/errors/unit_symbol.expected.txt` | PASS |
-| A name defined twice (two `≔`, `let y = 3` and `y ≔`, `f ≔ x` and `f(x) ≔`) is `M044` at the second, with the line of the first; before, both records were written with one id and the second replaced the first at the load. A `let` without value and one `≔`, and a sum inside another with the same index, stay accepted | "a name is defined once" | PASS |
+| A name defined twice (two `≔`, `let y = 3` and `y ≔`, `f ≔ x` and `f(x) ≔`) is `M014` at the second, with the line of the first; before, both records were written with one id and the second replaced the first at the load. A `let` without value and one `≔`, and a sum inside another with the same index, stay accepted | "a name is defined once" | PASS |
 | `=` on a line of its own is a relation (`TtEquality`), never a value; `y = x + 1` with y declared nowhere is one `M003` that gives both readings | "an equation gives no value" | PASS |
 | Two arrays element by element over two different sets (`a ∈ ℝ^J`, `b ∈ ℝ^I`) are `M004`; over one set, or with lengths given by numbers, they translate. A scalar bound where a vector was meant (`W s + c`, a matrix over O×I plus a vector over O) is found; before, all three translated | `notation.rs` "arrays over two sets are not paired by position" | PASS |
 | Through components: Block adds its input to Dense's output over `O = I`; Net binding a vector over `J` with `I = I` is `M004` naming `J`, with `I = J` it translates | "a set mismatch through a component is found" | PASS |

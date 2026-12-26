@@ -23,11 +23,11 @@ pub struct Scope {
     pub defined: HashMap<String, Span>,
 }
 
-/// A name given its value at `span`: a second time is M044, with the place of the first.
+/// A name given its value at `span`: a second time is M014, with the place of the first.
 fn define_once(name: &str, span: Span, scope: &mut Scope, file: &str, diags: &mut Vec<Diagnostic>) {
     if let Some(first) = scope.defined.get(name) {
         diags.push(Diagnostic::new(
-            codes::DEFINED_TWICE,
+            codes::DUPLICATE_SYMBOL,
             file,
             span,
             text!(
@@ -92,6 +92,7 @@ pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diag
                         }
                     }
                 }
+                problem_form(&def.body, file, &mut diags);
                 defs.insert(def.name.clone(), scope);
             }
             TopItem::Model(m) => {
@@ -103,6 +104,178 @@ pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diag
         }
     }
     diags
+}
+
+/// The statements of a body, those of its sections and of its `∀` blocks.
+fn statements(body: &[DefBodyItem]) -> Vec<&StmtAst> {
+    fn walk<'a>(s: &'a StmtAst, out: &mut Vec<&'a StmtAst>) {
+        out.push(s);
+        if let StmtAst::Forall { body, .. } = s {
+            body.iter().for_each(|b| walk(b, out));
+        }
+    }
+    let mut out = Vec::new();
+    for item in body {
+        match item {
+            DefBodyItem::Section { stmts, .. } => stmts.iter().for_each(|s| walk(s, &mut out)),
+            DefBodyItem::Stmt(s) => walk(s, &mut out),
+        }
+    }
+    out
+}
+
+/// The names an expression reads.
+fn reads(e: &ExprAst) -> Vec<String> {
+    let mut out = Vec::new();
+    crate::lower::idents_of(e, &mut out);
+    out
+}
+
+/// Whether a name read is the unknown `u`: itself, or an element of it in index notation (`x_i`, `x_{ij}`).
+fn reads_unknown(read: &str, u: &str) -> bool {
+    read == u || read.strip_prefix(u).is_some_and(|rest| rest.starts_with('_'))
+}
+
+/// The bounds of an unknown that the text gives as numbers: its domain's, then each `a ≤ x`, `x ≤ b`, `x ≥ a`.
+fn known_bounds(name: &str, u: &UnknownAst) -> (f64, f64, Vec<String>) {
+    let (mut lo, mut hi, mut written) = (f64::NEG_INFINITY, f64::INFINITY, Vec::new());
+    match &u.domain.kind {
+        DomainKind::RealPos | DomainKind::Nat => lo = 0.0,
+        DomainKind::Bool => (lo, hi) = (0.0, 1.0),
+        DomainKind::Interval(a, b) => {
+            if let Some(a) = crate::lower::const_num(a) {
+                lo = a;
+            }
+            if let Some(b) = crate::lower::const_num(b) {
+                hi = b;
+            }
+        }
+        _ => {}
+    }
+    if lo.is_finite() || hi.is_finite() {
+        written.push(crate::lower::print_domain(&u.domain));
+    }
+    fn relations<'a>(e: &'a ExprAst, out: &mut Vec<(BinOp, &'a ExprAst, &'a ExprAst)>) {
+        if let ExprAst::Binary { op, left, right, .. } = e
+            && matches!(op, BinOp::Le | BinOp::Ge | BinOp::Lt | BinOp::Gt)
+        {
+            // a chain `a ≤ x ≤ b`: its two relations
+            if let ExprAst::Binary { op: lop, right: mid, .. } = left.as_ref()
+                && matches!(lop, BinOp::Le | BinOp::Ge | BinOp::Lt | BinOp::Gt)
+            {
+                relations(left, out);
+                out.push((*op, mid, right));
+            } else {
+                out.push((*op, left, right));
+            }
+        }
+    }
+    for b in &u.bounds {
+        let mut rels = Vec::new();
+        relations(b, &mut rels);
+        for (op, l, r) in rels {
+            let is = |e: &ExprAst| matches!(e, ExprAst::Ident { name: n, .. } if n == name);
+            let upper = matches!(op, BinOp::Le | BinOp::Lt);
+            let (bound, below) = match (is(l), is(r)) {
+                (true, false) => (crate::lower::const_num(r), upper),
+                (false, true) => (crate::lower::const_num(l), !upper),
+                _ => (None, false),
+            };
+            if let Some(v) = bound {
+                written.push(print_expr(b));
+                if below {
+                    hi = hi.min(v);
+                } else {
+                    lo = lo.max(v);
+                }
+            }
+        }
+    }
+    written.dedup();
+    (lo, hi, written)
+}
+
+/// One problem, one objective; every unknown read; bounds that leave something (Language.md 8.5, M045).
+fn problem_form(body: &[DefBodyItem], file: &str, diags: &mut Vec<Diagnostic>) {
+    let stmts = statements(body);
+    let objectives: Vec<&StmtAst> = stmts.iter().copied().filter(|s| matches!(s, StmtAst::Objective { .. })).collect();
+    if let [first, rest @ ..] = objectives.as_slice() {
+        let StmtAst::Objective { span: at, .. } = first else { return };
+        for second in rest {
+            if let StmtAst::Objective { span, .. } = second {
+                diags.push(Diagnostic::new(
+                    codes::PROBLEM_FORM,
+                    file,
+                    *span,
+                    text!(
+                        "a second objective: the definition has its `min` or `max` at line ${line}; add the costs in the one objective, with their weights, or write two definitions and connect their models",
+                        line = at.line,
+                    ),
+                ));
+            }
+        }
+    }
+    for objective in &objectives {
+        let StmtAst::Objective { unknowns, expr, .. } = objective else { continue };
+        let names: Vec<&String> = unknowns.iter().flat_map(|u| &u.names).collect();
+        // what the problem reads: the objective, the constraints, the formulas, the bounds of two unknowns
+        let mut read = reads(expr);
+        for s in &stmts {
+            match s {
+                StmtAst::Define { expr, .. } => read.extend(reads(expr)),
+                StmtAst::Constraints { items, .. } => items.iter().for_each(|c| read.extend(reads(&c.relation))),
+                StmtAst::Equation { relations, .. } => relations.iter().for_each(|r| read.extend(reads(r))),
+                StmtAst::Let { decls, .. } => decls.iter().for_each(|d| {
+                    if let DeclAst::Value { expr, .. } = d {
+                        read.extend(reads(expr));
+                    }
+                }),
+                StmtAst::Objective { .. } | StmtAst::LetBe { .. } | StmtAst::Forall { .. } => {}
+                // a statement this check does not read: no unknown is called unread
+                _ => return,
+            }
+        }
+        for u in unknowns {
+            for b in &u.bounds {
+                let r = reads(b);
+                if names.iter().filter(|n| r.iter().any(|x| reads_unknown(x, n))).count() > 1 {
+                    read.extend(r);
+                }
+            }
+        }
+        for u in unknowns {
+            for n in &u.names {
+                if !read.iter().any(|r| reads_unknown(r, n)) {
+                    diags.push(Diagnostic::new(
+                        codes::PROBLEM_FORM,
+                        file,
+                        u.span,
+                        text!(
+                            "the unknown `${name}` is read by no objective, constraint or formula: any value of its domain would be an answer; remove it or use it",
+                            name = n.as_str()
+                        ),
+                    ));
+                }
+                if u.domain.shape.is_empty() {
+                    let (lo, hi, written) = known_bounds(n, u);
+                    if lo > hi {
+                        diags.push(Diagnostic::new(
+                            codes::PROBLEM_FORM,
+                            file,
+                            u.span,
+                            text!(
+                                "the bounds of `${name}` leave no value: ${bounds} give a lower bound ${lower} above the upper bound ${upper}",
+                                name = n.as_str(),
+                                bounds = written.join(", "),
+                                lower = crate::lower::fmt_num(lo),
+                                upper = crate::lower::fmt_num(hi)
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn declare_unknowns(unknowns: &[UnknownAst], scope: &mut Scope) {

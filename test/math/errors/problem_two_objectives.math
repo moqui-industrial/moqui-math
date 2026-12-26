@@ -1,0 +1,5 @@
+definition TwoObjectives "two orders solved apart" : LinearProgram, Optimisation
+  min_{x ∈ [0, 1]}  4 (1 − x)
+  min_{y ∈ [0, 1]}  10 (1 − y)
+
+model two ≔ TwoObjectives solved by InteriorPoint

@@ -1,0 +1,1 @@
+M045 3:3 a second objective: the definition has its `min` or `max` at line 2; add the costs in the one objective, with their weights, or write two definitions and connect their models

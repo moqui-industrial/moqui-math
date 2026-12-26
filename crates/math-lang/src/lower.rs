@@ -11541,7 +11541,7 @@ fn json_value(e: &ExprAst) -> String {
     }
 }
 
-fn print_domain(d: &DomainAst) -> String {
+pub(crate) fn print_domain(d: &DomainAst) -> String {
     let base = match &d.kind {
         DomainKind::Real => "ℝ".to_string(),
         DomainKind::RealPos => "ℝ₊".to_string(),

@@ -1,0 +1,4 @@
+definition Dangling : LinearProgram, Optimisation
+  min_{x ∈ [0, 1], y ∈ [0, 1]}  4 (1 − x)
+
+model dangling ≔ Dangling solved by InteriorPoint

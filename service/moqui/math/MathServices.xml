@@ -661,8 +661,9 @@
         <out-parameters>
             <parameter name="xmlText"><description>The records of the model's closure as
                 entity-facade-xml.</description></parameter>
-            <parameter name="canonical"><description>Their canonical form, the same as load#Math gives for the text
-                that wrote them.</description></parameter>
+            <parameter name="canonical"><description>Their canonical form, the same as load#Math gives for a text that
+                holds only this model and its definition. The records of the other definitions a text read or held, its
+                components among them, are not in the closure (Language.md 11.2).</description></parameter>
         </out-parameters>
     </service>
 

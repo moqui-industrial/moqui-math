@@ -1,0 +1,197 @@
+//! Notation plan N3: models composed into one problem before it is solved (Language.md 8.5).
+//! Goldens by hand: the two orders of NotationNotes.md (joint 4, one after the other 10) and
+//! route_transport.math (390, worked in its header).
+mod common;
+use common::{corpus, ir_of};
+use math_engines::{Inputs, MathError, Outputs, PlanRequest, ProviderRegistry, RunBudget};
+use math_lang::vocab::seed::SeedVocabulary;
+use std::path::Path;
+
+const TOL: f64 = 1e-7;
+
+fn seed() -> SeedVocabulary {
+    SeedVocabulary::load_from_component_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap()
+}
+
+fn run_on(engine: &str, src: &str) -> Result<Outputs, MathError> {
+    let ir = ir_of(src);
+    let req = PlanRequest {
+        defaults: seed().parameter_defaults(),
+        choices: seed().parameter_choices(),
+        ..Default::default()
+    };
+    let reg = ProviderRegistry::with_builtin_pure_rust();
+    reg.get(engine)
+        .unwrap()
+        .compile(&ir, &req)?
+        .execute(&Inputs::default(), &RunBudget::new(60, 1 << 30))
+}
+
+fn values(out: &Outputs, name: &str) -> Vec<f64> {
+    out.tensors
+        .get(name)
+        .unwrap_or_else(|| panic!("no output `{name}`"))
+        .data
+        .clone()
+}
+
+fn one(out: &Outputs, name: &str) -> f64 {
+    let v = values(out, name);
+    assert_eq!(v.len(), 1, "`{name}` is one value");
+    v[0]
+}
+
+fn near(got: f64, want: f64, what: &str) {
+    assert!(
+        (got - want).abs() <= TOL * want.abs().max(1.0),
+        "{what}: {got}, want {want}"
+    );
+}
+
+fn solved(src: &str) -> Outputs {
+    let out = run_on("MmsmClarabel", src).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Solved"));
+    out
+}
+
+/// Two orders that fall back on a cost when they do not get the scarce resource.
+fn joint(objective: &str) -> String {
+    format!(
+        "definition Joint \"two orders, one scarce resource\" : LinearProgram, Optimisation\n  \
+         fallback(c, z) ≔ c (1 − z)\n  min_{{x ∈ [0, 1], y ∈ [0, 1]}}  {objective}\n  s.t.\n    \
+         Shared:  x + y ≤ 1\n\nmodel joint ≔ Joint solved by InteriorPoint\n"
+    )
+}
+
+#[test]
+fn route_transport_gives_390_by_the_route_and_in_any_order() {
+    let src = corpus("route_transport.math");
+    let out = solved(&src);
+    near(one(&out, "objective"), 390.0, "objective");
+    let x = values(&out, "x");
+    for (got, want) in x.iter().zip([20.0, 10.0, 15.0, 25.0]) {
+        near(*got, want, "x");
+    }
+    // P1 gives all its 30, P2 40 of its 50: a slack of 10 on Supply at P2
+    near(50.0 - (x[2] + x[3]), 10.0, "slack of P2");
+    near(30.0 - (x[0] + x[1]), 0.0, "slack of P1");
+
+    // the routes listed backwards with their costs: each value stays with its route
+    let perm = src
+        .replace(
+            "let R = {(P1,C1), (P1,C2), (P2,C2), (P2,C3)}",
+            "let R = {(P2,C3), (P2,C2), (P1,C2), (P1,C1)}",
+        )
+        .replace("cost = (4, 6, 5, 3)", "cost = (3, 5, 6, 4)");
+    assert_ne!(perm, src);
+    let out = solved(&perm);
+    near(one(&out, "objective"), 390.0, "objective permuted");
+    for (got, want) in values(&out, "x").iter().zip([25.0, 15.0, 10.0, 20.0]) {
+        near(*got, want, "x permuted");
+    }
+}
+
+#[test]
+fn a_limit_that_leaves_no_answer_gives_the_status_and_no_values() {
+    // P2 to C2 limited to 14: C2 needs 25, P1 gives it at most 10 after C1
+    let src = corpus("route_transport.math").replace("0 15 25 ]", "0 14 25 ]");
+    let out = run_on("MmsmClarabel", &src).unwrap();
+    assert_eq!(out.status.as_deref(), Some("Infeasible"));
+    assert!(
+        out.tensors.is_empty(),
+        "no values for a problem without answer: {:?}",
+        out.tensors.keys()
+    );
+}
+
+#[test]
+fn two_models_joined_before_solving_cost_4_where_one_after_the_other_costs_10() {
+    let out = solved(&joint("fallback(4, x) + fallback(10, y)"));
+    near(one(&out, "objective"), 4.0, "joint");
+    near(one(&out, "x"), 0.0, "x");
+    near(one(&out, "y"), 1.0, "y");
+
+    // the fragments in the other order: the same problem
+    let out = solved(&joint("fallback(10, y) + fallback(4, x)"));
+    near(one(&out, "objective"), 4.0, "swapped");
+    near(one(&out, "y"), 1.0, "y swapped");
+
+    // one after the other: A alone takes the resource, B gets what is left
+    let a = solved(
+        "definition A : LinearProgram, Optimisation\n  min_{x ∈ [0, 1]}  4 (1 − x)\n\nmodel a ≔ A solved by InteriorPoint\n",
+    );
+    let xa = one(&a, "x");
+    near(xa, 1.0, "A alone");
+    let b = solved(&format!(
+        "definition B : LinearProgram, Optimisation\n  let used ∈ ℝ\n  min_{{y ∈ [0, 1]}}  10 (1 − y)\n  s.t.\n    \
+         Left:  used + y ≤ 1\n\nmodel b ≔ B solved by InteriorPoint\n  where used = {}\n",
+        xa.round()
+    ));
+    near(one(&a, "objective") + one(&b, "objective"), 10.0, "one after the other");
+
+    // each alone, without the shared constraint: both take the resource, 2 units of 1
+    let alone = |c: f64, z: &str| {
+        let s = solved(&format!(
+            "definition O : LinearProgram, Optimisation\n  min_{{{z} ∈ [0, 1]}}  {c} (1 − {z})\n\nmodel o ≔ O solved by InteriorPoint\n"
+        ));
+        one(&s, z)
+    };
+    assert!(
+        alone(4.0, "x") + alone(10.0, "y") > 1.0 + 0.5,
+        "independent answers break the shared resource"
+    );
+}
+
+#[test]
+fn the_joint_objective_reads_its_fragments_and_ties_are_kept() {
+    // nothing given to either order: 4 + 10
+    let src = joint("fallback(4, x) + fallback(10, y)").replace("x ∈ [0, 1], y ∈ [0, 1]", "x ∈ [0, 0], y ∈ [0, 0]");
+    near(one(&solved(&src), "objective"), 14.0, "no resource");
+
+    // equal costs: any split of the resource is an answer, the cost is 4 and the resource is used up
+    let out = solved(&joint("fallback(4, x) + fallback(4, y)"));
+    near(one(&out, "objective"), 4.0, "tie");
+    near(one(&out, "x") + one(&out, "y"), 1.0, "tie uses the resource");
+}
+
+#[test]
+fn real_and_integer_unknowns_are_not_the_same_problem() {
+    let real = solved(
+        "definition Real : LinearProgram, Optimisation\n  max_{x ∈ ℝ, 0 ≤ x ≤ 1.5}  x\n\nmodel real ≔ Real solved by InteriorPoint\n",
+    );
+    near(one(&real, "objective"), 1.5, "real");
+    // Pumpkin takes integer coefficients and says so, instead of rounding 1.5
+    let e = run_on(
+        "MmsmPumpkin",
+        "definition Int : LinearProgram, Optimisation\n  max_{x ∈ ℤ, 0 ≤ x ≤ 1.5}  x\n\nmodel int ≔ Int solved by ConstraintProgramming\n",
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(e.contains("1.5") && e.contains("integer"), "{e}");
+}
+
+#[test]
+fn the_shortest_path_balances_every_place_by_an_incidence_built_apart() {
+    // the restricted sums of the model against an incidence matrix written here, column per road:
+    // +1 where the road leaves, −1 where it arrives (Ahuja, Magnanti, Orlin 1.2)
+    let src = corpus("shortest_path.math").replace("solved by Simplex", "solved by InteriorPoint");
+    let out = solved(&src);
+    near(one(&out, "objective"), 8.0, "s → b → a → t is 1 + 2 + 5");
+    let places = ["s", "a", "b", "t"];
+    let roads = [("s", "a"), ("s", "b"), ("b", "a"), ("a", "t"), ("b", "t")];
+    let x = values(&out, "x");
+    assert_eq!(x.len(), roads.len());
+    for (got, want) in x.iter().zip([0.0, 1.0, 1.0, 1.0, 0.0]) {
+        near(*got, want, "roads taken");
+    }
+    for (place, balance) in places.iter().zip([1.0, 0.0, 0.0, -1.0]) {
+        let net: f64 = roads
+            .iter()
+            .zip(&x)
+            .map(|((from, to), flow)| {
+                (if from == place { 1.0 } else { 0.0 } - if to == place { 1.0 } else { 0.0 }) * flow
+            })
+            .sum();
+        near(net, balance, place);
+    }
+}

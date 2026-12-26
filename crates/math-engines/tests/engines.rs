@@ -5140,9 +5140,17 @@ fn pumpkin_shift_assignment_is_21() {
 
 /// The least value of `objective` under `constraint`, over x ∈ ℝ₊^E, y ∈ ℝ₊^{E×V}.
 fn on_roads(objective: &str, constraint: &str, inputs: Inputs) -> Result<f64, MathError> {
+    // Each unknown is declared only where the case reads it: an unknown nothing reads is M045 (Language.md 8.5).
+    let reads = |name: &str| objective.contains(name) || constraint.contains(name);
+    let unknowns = [("x_", "x ∈ ℝ₊^E"), ("y_", "y ∈ ℝ₊^{E×V}")]
+        .iter()
+        .filter(|(name, _)| reads(name))
+        .map(|(_, declared)| *declared)
+        .collect::<Vec<_>>()
+        .join(", ");
     let src = format!(
         "definition Roads \"Roads\" : LinearProgram, Optimisation\n\n  let V be a set\n  let E, F ⊆ V × V\n  \
-         let v ∈ ℝ^E,  h ∈ ℝ^F,  u ∈ ℝ^V,  w ∈ ℝ^{{V×V}}\n\n  min_{{x ∈ ℝ₊^E, y ∈ ℝ₊^{{E×V}}}}  {objective}\n  s.t.\n    \
+         let v ∈ ℝ^E,  h ∈ ℝ^F,  u ∈ ℝ^V,  w ∈ ℝ^{{V×V}}\n\n  min_{{{unknowns}}}  {objective}\n  s.t.\n    \
          C:  {constraint}\n\nmodel roads ≔ Roads solved by InteriorPoint\n  where V = {{p, q, r}},\n        \
          E = {{(p,q), (q,r), (p,r), (r,p)}},\n        F = {{(q,p), (r,q), (r,r)}},\n        v = (1, 2, 3, 4),  \
          h = (1, 2, 3),  u = (10, 20, 30),\n        w = [ 1 2 3\n              4 5 6\n              7 8 9 ]\n"

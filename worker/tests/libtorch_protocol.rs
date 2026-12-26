@@ -593,7 +593,8 @@ fn what_a_training_refuses() {
             "E013",
             "takes no constraint",
         ),
-        ("b ∈ ℝ}  mean(r", "b, q ∈ ℝ}  mean(r", "E032", "does not depend on `q`"),
+        // `q` read by a formula the loss does not use: the translation lets it through (Language.md 8.5), the engine does not
+        ("  r ≔ X w + b − y\n  min_{w ∈ ℝ^B, b ∈ ℝ}", "  r ≔ X w + b − y\n  z ≔ 2 q\n  min_{w ∈ ℝ^B, b, q ∈ ℝ}", "E032", "does not depend on `q`"),
         ("mean(r ⊙ r)\n", "r\n", "E014", "not a scalar"),
         (
             "EngineLearningRate = 0.1",
@@ -605,4 +606,8 @@ fn what_a_training_refuses() {
         let (c, message) = refused(from, to);
         assert!(c == code && message.contains(what), "{to}: {c} {message}");
     }
+    // `q` read by nothing is refused before any engine (Language.md 8.5)
+    let unread = src.replacen("b ∈ ℝ}  mean(r", "b, q ∈ ℝ}  mean(r", 1);
+    let d = translate(&unread, "test.math", &vocab(), &Options::default()).map(|_| ()).unwrap_err();
+    assert!(d.iter().any(|d| d.code == "M045" && d.message.contains("`q`")), "{d:?}");
 }

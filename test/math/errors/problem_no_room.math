@@ -1,0 +1,4 @@
+definition NoRoom : LinearProgram, Optimisation
+  min_{x ∈ [0, 1], 2 ≤ x ≤ 3}  4 (1 − x)
+
+model none ≔ NoRoom solved by InteriorPoint

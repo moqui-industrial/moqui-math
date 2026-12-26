@@ -253,7 +253,7 @@ From lowest to highest precedence:
   declares `π`, `pi` or `im` uses its own symbol instead.
 - **One definition for a name**: in a definition a name is given its value once, by `let y = …`, by `y ≔ …` or by a
   function `f(x) ≔ …`. A second one (`y ≔ x + 1`, then `y ≔ x + 2`; `let y = 3`, then `y ≔ …`; `f ≔ x`, then
-  `f(x) ≔ x³`) is `M044`, with the line of the first: on paper the second line would be read as a new fact about
+  `f(x) ≔ x³`) is `M014`, with the line of the first: on paper the second line would be read as a new fact about
   the same y, here it would silently replace the first. A `let` without value followed by one `≔` is one definition
   (8.3). An index of a sum is not a definition: a sum inside another may have the same `k` (8.13).
 - **`≔` and `=`**: `≔` gives a name its value. `=` is read by where it stands: in `let L = …` a value or a set, in
@@ -326,7 +326,7 @@ From lowest to highest precedence:
 | `M011` | `Σ` or `Π` without `_{j∈J}` where no symbol of that name is declared: neither a sum nor a symbol |
 | `M012` | `max` / `min` without the subscript that declares the unknowns (`max 3x + 4y`); the undeclared unknowns are not reported again as `M003` |
 | `M013` | Imperative / procedural construct (`for`, `while`, statement `if`) forbidden |
-| `M014` | Duplicate symbol definition; a member repeated in `where J = {a, a}` |
+| `M014` | Duplicate symbol definition: a name given its value twice in one definition (5), two `≔` or a `let … =` and a `≔`, with the line of the first; a member repeated in `where J = {a, a}` |
 | `M015` | Deterministic 40-char ID collision |
 | `M016` | Unknown catalog operation or enum ID |
 | `M017` | Free index: an index of index notation bound neither by an enclosing `Σ`/`Π` nor by the line's `∀` (once per index and line); or the index of a `Σ` that its expression does not use |
@@ -357,7 +357,7 @@ From lowest to highest precedence:
 | `M041` | Arrows composed in a definition (11.14) against their rules: an arrow applied to a pair where it takes a value, or to a value where it takes a pair; a composition whose result is a pair; a name that is not an arrow; an arrow read without being applied, applied to more than one argument or to an expression; an arrow defined through itself |
 | `M042` | A design pattern in a `uses` (11.16) that no implementation fits, or that more than one fits: the names of the implementations, so that the text names the one wanted |
 | `M043` | A record of Moqui as an input (11.17) against its rules: a role (`let c be an object`) outside a projection, a projection of a symbol that is not a role or with other than one argument, a text projection inside an expression, or a text symbol used in one |
-| `M044` | A name given its value twice in one definition (5): two `≔`, or a `let … =` and a `≔`, for the same name; the line of the first |
+| `M045` | An optimisation problem against its form (8.5): a second `min` or `max` in a definition, an unknown that nothing reads, bounds known in the text whose lower is above the upper |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -1446,6 +1446,19 @@ solving methods of `MoquiConf.xml` (8.6).
 
 ### 8.5 Optimization
 - The objective is `<Def>_objective`, `TtMaximize`/`TtMinimize` with the expression as `TotSingle`.
+- **One problem, one objective** (NotationPlan N3). A definition has at most one `min` or `max`: a second one (two
+  costs on two lines, a `min` and a `max`) is `M045` at the second, because it would replace the first without a
+  word. Several costs are added in the one objective, with the weights the author means when they are not of one
+  kind (`min 4 (1 − x) + 10 (1 − y)`): there is no default blend. A cost written as a function (`fallback(c, z) ≔
+  c (1 − z)`, then `min fallback(4, x) + fallback(10, y)`) is an expression of the one problem and solves nothing by
+  itself: composing the fragments before solving gives 4 where solving A, then B, gives 10 (NotationFirst.md §4.2).
+  Solving models one after the other is written as connected models (8.6), on purpose.
+- **Every unknown is read.** An unknown of the subscript that neither the objective, nor a constraint, nor a formula
+  of the definition reads, nor a bound shared with another unknown, is `M045`: any point of its domain would be an
+  answer, and the one the engine returns means nothing.
+- **Bounds that leave nothing.** Bounds of one unknown known in the text, those of its domain (`[0, 1]`, `ℝ₊`, `𝔹`)
+  and its explicit ones (`2 ≤ x ≤ 3`), whose lower bound is above the upper one are `M045` with both. Bounds that
+  depend on data are the engine's: the status `Infeasible`, without values (11.1).
 - A constraint is `<Def>_<label>` (`<Def>_constraint_<n>` without label), `purposeEnumId="TpConstraint"`,
   `symbol` = the label.
 - A formula before the objective may name its unknowns, as on paper: `r ≔ X w + b − y`, then `min_{w ∈ ℝ^B, b ∈ ℝ} mean(r ⊙ r)`.
