@@ -438,15 +438,60 @@ pub fn read_math_model(
     Ok(out)
 }
 
-pub(crate) fn to_f64(v: &Value) -> Option<f64> {
+/// A number of the caller as the engines hold it, a binary64 float (Language.md 2.3): `None` when `v` is not a number,
+/// an error naming `name` when it is a whole number that binary64 cannot hold exactly, as 2⁵³ + 1, which would
+/// silently become a neighbour. A float, or a string with an exponent, is binary64 by choice and taken as it is.
+pub(crate) fn to_f64(v: &Value, name: &str) -> Option<Result<f64, Text>> {
     match v {
-        Value::I32(i) => Some(f64::from(*i)),
-        Value::I64(i) => Some(*i as f64),
-        Value::F64(f) => Some(*f),
-        Value::Decimal(d) => d.to_string().parse().ok(),
-        Value::String(s) => s.trim().parse().ok(),
+        Value::I32(i) => Some(Ok(f64::from(*i))),
+        Value::I64(i) => Some(whole(i128::from(*i), &i.to_string(), name)),
+        Value::F64(f) => Some(Ok(*f)),
+        Value::Decimal(d) => digits(&d.to_string(), name),
+        Value::String(s) => digits(s.trim(), name),
         _ => None,
     }
+}
+
+/// A number of a stored record: an inexact whole number (Language.md 2.3) is no number, so that the reader refuses
+/// the record as one without it rather than compute with a neighbour.
+pub(crate) fn stored_f64(v: &Value) -> Option<f64> {
+    to_f64(v, "").and_then(Result::ok)
+}
+
+/// A number written in digits: its exact value when it is whole, its nearest binary64 value when it has a fraction or
+/// an exponent.
+fn digits(s: &str, name: &str) -> Option<Result<f64, Text>> {
+    let x: f64 = s.parse().ok()?;
+    let unsigned = s.strip_prefix(['-', '+']).unwrap_or(s);
+    let (int, frac) = unsigned.split_once('.').unwrap_or((unsigned, ""));
+    let written_whole = !int.is_empty() && int.bytes().all(|b| b.is_ascii_digit()) && frac.bytes().all(|b| b == b'0');
+    if !written_whole {
+        return Some(Ok(x));
+    }
+    match int.parse::<i128>() {
+        Ok(n) => Some(whole(if s.starts_with('-') { -n } else { n }, s, name)),
+        // more digits than an i128: binary64 holds such a number only by chance, and it is refused as one it cannot
+        Err(_) => Some(Err(inexact(name, s, x))),
+    }
+}
+
+/// A whole number, kept when binary64 holds it exactly.
+fn whole(n: i128, written: &str, name: &str) -> Result<f64, Text> {
+    let x = n as f64;
+    if x as i128 == n {
+        Ok(x)
+    } else {
+        Err(inexact(name, written, x))
+    }
+}
+
+fn inexact(name: &str, written: &str, nearest: f64) -> Text {
+    text!(
+        "${name}: the whole number ${written} has no exact binary64 value, the numbers of the engines, and would become ${nearest}: give it as a float, or with an exponent, to accept the nearest value (Language.md 2.3)",
+        name,
+        written,
+        nearest = format!("{nearest:e}")
+    )
 }
 
 /// A map by member name, nested one level per axis: each number with the members that lead to it.
@@ -460,8 +505,9 @@ fn keyed(v: &Value, path: &mut Vec<String>, out: &mut Vec<(Vec<String>, f64)>, n
             }
             Ok(())
         }
-        _ => match to_f64(v) {
-            Some(x) if !path.is_empty() => {
+        _ => match to_f64(v, &format!("inputs.{name}")) {
+            Some(Err(e)) => Err(e),
+            Some(Ok(x)) if !path.is_empty() => {
                 out.push((path.clone(), x));
                 Ok(())
             }
@@ -476,7 +522,8 @@ fn keyed(v: &Value, path: &mut Vec<String>, out: &mut Vec<(Vec<String>, f64)>, n
 
 /// A number, a list or a list of lists: its shape and its elements, row-major.
 fn numeric(v: &Value, name: &str) -> Result<TensorData, Text> {
-    if let Some(x) = to_f64(v) {
+    if let Some(x) = to_f64(v, &format!("inputs.{name}")) {
+        let x = x?;
         return Ok(TensorData { shape: Vec::new(), data: vec![x], imaginary: None });
     }
     let Value::List(items) = v else {
@@ -1609,6 +1656,50 @@ pub fn get_provider_status(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Language.md 2.3: a whole number of the caller is exact or refused, however it comes; a float or an exponent
+    /// is binary64 by choice. 2⁵³ + 1 and 2⁵³ must not become one number.
+    #[test]
+    fn a_whole_number_is_exact_or_refused() {
+        let decimal = |s: &str| Value::Decimal(s.parse::<moqui_lib::format::Decimal>().unwrap());
+        let kept = [
+            (Value::I64(9_007_199_254_740_992), 9_007_199_254_740_992.0),
+            (Value::I64(-9_007_199_254_740_991), -9_007_199_254_740_991.0),
+            (Value::I64(1 << 60), (1u64 << 60) as f64),
+            (Value::I64(i64::MIN), i64::MIN as f64),
+            (Value::I32(i32::MAX), f64::from(i32::MAX)),
+            (Value::I32(0), 0.0),
+            (decimal("0.10"), 0.1),
+            (decimal("9007199254740992.000000"), 9_007_199_254_740_992.0),
+            (Value::string("-17"), -17.0),
+            (Value::string("00017"), 17.0),
+            (Value::string("9.007199254740993e15"), 9_007_199_254_740_992.0),
+            (Value::F64(9_007_199_254_740_993_f64), 9_007_199_254_740_992.0),
+            (Value::string("100000000000000000000"), 1e20),
+        ];
+        for (v, want) in kept {
+            assert_eq!(to_f64(&v, "x").unwrap().unwrap().to_bits(), want.to_bits(), "{v:?}");
+        }
+        let refused = [
+            Value::I64(9_007_199_254_740_993),
+            Value::I64(-9_007_199_254_740_993),
+            Value::I64(i64::MAX),
+            decimal("9007199254740993"),
+            decimal("9007199254740993.000000"),
+            Value::string("9007199254740993"),
+            Value::string("-9007199254740993.0"),
+            Value::string("123456789012345678901234567890123456789012"),
+        ];
+        for v in refused {
+            let e = to_f64(&v, "inputs.n").unwrap().unwrap_err().to_string();
+            assert!(e.starts_with("inputs.n: the whole number") && e.contains("Language.md 2.3"), "{v:?}: {e}");
+        }
+        assert!(to_f64(&Value::string("east"), "x").is_none());
+        assert!(stored_f64(&Value::I64(9_007_199_254_740_993)).is_none(), "a stored inexact number is no number");
+        // the run input: a scalar and a list refuse it by name, before the engines
+        let e = numeric(&Value::List(vec![Value::I64(1), Value::I64(9_007_199_254_740_993)]), "n").unwrap_err().to_string();
+        assert!(e.starts_with("inputs.n: the whole number 9007199254740993"), "{e}");
+    }
 
     /// A plan that works until it is told to stop.
     struct Busy;

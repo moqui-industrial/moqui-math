@@ -5,7 +5,7 @@ use crate::conf::MathConf;
 use crate::l10n::fail;
 use crate::results::{Declared, component, kind_of};
 use crate::sampled::{Row, rows, text_of, whole};
-use crate::services::{require_permission, tensor_value, to_f64, writing};
+use crate::services::{require_permission, stored_f64, tensor_value, to_f64, writing};
 use math_engines::graph::{Edge, MatrixKind, Network, Reached, Search};
 use math_engines::tensor::TensorData;
 use math_text::{Text, text};
@@ -266,7 +266,9 @@ fn open(ec: &ExecutionContext, parameters: &Parameters) -> Result<(EntityFacade,
             "edges" => 1.0,
             field => e
                 .get(field)
-                .and_then(to_f64)
+                .and_then(|v| to_f64(v, field))
+                .transpose()
+                .map_err(|t| refused(id, t))?
                 .ok_or_else(|| refused(id, text!("the edge ${id} has no ${field}", id = &edge_id, field)))?,
         };
         let directed = direction(e, by_type).map_err(|t| refused(id, t))?;
@@ -405,7 +407,7 @@ fn positions(
         let (Some(id), Some(i), Some(x)) = (
             text_of(&c, "vectorId"),
             whole(&c, "dimensionIndex"),
-            c.get("realValue").and_then(to_f64),
+            c.get("realValue").and_then(stored_f64),
         ) else {
             continue;
         };

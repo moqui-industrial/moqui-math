@@ -1,7 +1,10 @@
-# What the rows and columns of a stored matrix are (proposal, not applied)
+# What the rows and columns of a stored matrix are (proposal, frozen)
 
-Status: **proposal**, waiting for a decision on the schema (NotationPlan review of c8ff369, P1.1). Nothing here is in
-the entities yet.
+Status: **frozen** on 26 December 2026 by [SemanticFoundations.md](SemanticFoundations.md) §4. None of the fields,
+the entity or the enumerations below is in the schema, and none will be added before an executable example shows a
+fact that the existing records (ordered sets through `EnumGroupMember`, `MathModelData`, `TensorAxis`,
+`CoordinateSystemTransformation`, the run history) cannot keep. That evidence work is [AuditPlan.md](AuditPlan.md) R2,
+with its checks R016–R029 in [release-checks.csv](release-checks.csv). The text is kept as the record of the proposal.
 
 A matrix is a linear map written in two ordered bases: ∂_k : C_k(K) → C_{k−1}(K) is a `Matrix` only once the k-cells
 (its columns) and the (k−1)-cells (its rows) are put in an order. The same holds far from meshes: the state matrix A

@@ -285,9 +285,11 @@ pub(crate) fn read_projections(
             }
         } else {
             let number = match &value {
-                Value::I32(_) | Value::I64(_) | Value::F64(_) | Value::Decimal(_) => crate::services::to_f64(&value),
+                Value::I32(_) | Value::I64(_) | Value::F64(_) | Value::Decimal(_) => crate::services::to_f64(&value, &def.code),
                 _ => None,
             }
+            .transpose()
+            .map_err(|e| refused(&place, &alias, &object, e))?
             .filter(|v| v.is_finite());
             let Some(number) = number else {
                 return Err(refused(&place, &alias, &object, text!("the projection ${projection} does not give a finite number", projection = &def.code)));

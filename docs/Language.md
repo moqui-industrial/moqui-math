@@ -46,6 +46,17 @@ No imperative loops (`for`, `while`), imperative conditionals (`if ... { ... }`)
   when they hold unit names and none of them is a symbol of the definition. With `h` declared, `2 [h]` stays the
   product 2·h, as before; to write hours there, rename the symbol.
 - Strings: double-quoted `"..."` with standard escapes (`\"`, `\\`, `\n`).
+- What a number is to the engines: a binary64 float (`f64`), in the compiler, the engines and the worker alike
+  (SemanticFoundations.md §2). A fraction written in decimal (`0.1`) is its nearest binary64 value, as in every
+  numerical library. A whole number is exact or refused: up to 2⁵³ every whole number has its binary64 value, past it
+  only some do, and the others would silently become a neighbour (9007199254740993 becomes 9007199254740992), which for
+  a count, an index, a member or an integer unknown is another value. So a whole number written in digits, with or
+  without a decimal point (`9007199254740993`, `9007199254740993.0`), that binary64 cannot hold is `M001` in a
+  `.math` text, and the run refuses it, naming the input, in the `inputs` (whether it comes as a 64-bit integer, a
+  decimal or a string of digits), in the numbers of a sampled function's service, and as the projection of an
+  entity field (11.9). Written with an exponent
+  (`9.007199254740993e15`) or given as a float, it is a binary64 value by choice and is taken as its nearest one.
+  Whole numbers that binary64 holds exactly are kept, however large (`100000000000000000000` is 10²⁰).
 
 ### 2.4 ASCII Aliases
 Canonical formatting uses Unicode; the lexer always accepts these ASCII equivalents:

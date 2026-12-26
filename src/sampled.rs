@@ -4,7 +4,7 @@
 use crate::conf::MathConf;
 use crate::l10n::fail;
 use crate::results::{component, kind_of};
-use crate::services::{require_permission, tensor_value, to_f64, writing};
+use crate::services::{require_permission, stored_f64, tensor_value, to_f64, writing};
 use math_engines::model::ModelView;
 use math_engines::sampled::{Interpolation, Local, Sampled};
 use math_engines::tensor::TensorData;
@@ -62,7 +62,11 @@ fn beside(header: &Row, width: usize) -> Vec<usize> {
 }
 
 pub(crate) fn whole(row: &Row, field: &str) -> Option<i64> {
-    row.get(field).and_then(to_f64).map(|v| v as i64)
+    match row.get(field)? {
+        Value::I32(i) => Some(i64::from(*i)),
+        Value::I64(i) => Some(*i),
+        v => stored_f64(v).filter(|v| v.fract() == 0.0).map(|v| v as i64),
+    }
 }
 
 /// The rows of `entity` whose `field` is one of `ids`, with the fields asked.
@@ -122,10 +126,10 @@ fn components(
     for r in rows(facade, batch, entity, key, ids, &fields)? {
         let Some(id) = text_of(&r, key) else { continue };
         let place: Option<Vec<i64>> = index.iter().map(|f| whole(&r, f)).collect();
-        let (Some(place), Some(value)) = (place, r.get("realValue").and_then(to_f64)) else {
+        let (Some(place), Some(value)) = (place, r.get("realValue").and_then(stored_f64)) else {
             return Err(fail(text!("a component of ${record} has no number", record = id)));
         };
-        if r.get("imaginaryValue").and_then(to_f64).is_some_and(|y| y != 0.0) {
+        if r.get("imaginaryValue").and_then(stored_f64).is_some_and(|y| y != 0.0) {
             return Err(fail(text!(
                 "${record} is complex, and the samples of a function are real numbers",
                 record = id
@@ -248,7 +252,7 @@ fn points(
     )?
     .iter()
     .filter_map(|p| {
-        let time = p.get("pointTimeOffsetMillis").and_then(to_f64)?;
+        let time = p.get("pointTimeOffsetMillis").and_then(stored_f64)?;
         Some((text_of(p, "approximatedFunctionSampleId")?.to_string(), time / 1000.0))
     })
     .collect();
@@ -296,7 +300,7 @@ fn points(
     .filter_map(|p| {
         Some((
             text_of(p, "parameterId")?.to_string(),
-            p.get("numericValue").and_then(to_f64)?,
+            p.get("numericValue").and_then(stored_f64)?,
         ))
     })
     .collect();
@@ -536,7 +540,7 @@ fn interpolation(parameters: &Parameters, curve: &Curve, conf: &MathConf) -> Res
 fn count(parameters: &Parameters, name: &str, least: usize) -> Result<Option<usize>, LibError> {
     match parameters.get(name) {
         None | Some(Value::Null) => Ok(None),
-        Some(v) => match to_f64(v) {
+        Some(v) => match to_f64(v, name).transpose().map_err(fail)? {
             Some(x) if x.fract() == 0.0 && x >= least as f64 && x < 1e9 => Ok(Some(x as usize)),
             _ => Err(fail(text!(
                 "${name} must be a whole number, ${least} at least",
@@ -550,7 +554,9 @@ fn count(parameters: &Parameters, name: &str, least: usize) -> Result<Option<usi
 fn number(parameters: &Parameters, name: &str) -> Result<Option<f64>, LibError> {
     match parameters.get(name) {
         None | Some(Value::Null) => Ok(None),
-        Some(v) => to_f64(v)
+        Some(v) => to_f64(v, name)
+            .transpose()
+            .map_err(fail)?
             .filter(|x| x.is_finite())
             .map(Some)
             .ok_or_else(|| fail(text!("${name} must be a number", name))),
@@ -630,7 +636,7 @@ pub fn evaluate(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Paramet
     let Some(Value::List(points)) = parameters.get("points") else {
         return Err(LibError::new("points is required"));
     };
-    let points: Option<Vec<f64>> = points.iter().map(to_f64).collect();
+    let points: Option<Vec<f64>> = points.iter().map(|p| to_f64(p, "points")).collect::<Option<Result<_, _>>>().transpose().map_err(fail)?;
     let points = points.ok_or_else(|| fail(text!("points must be numbers")))?;
     let order = count(parameters, "derivativeOrder", 0)?.unwrap_or(0);
     let how = interpolation(parameters, &curve, &conf)?;

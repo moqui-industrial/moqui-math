@@ -967,6 +967,23 @@ impl<'a> Lexer<'a> {
         }
 
         match raw.parse::<f64>() {
+            // a whole number in digits is exact or refused (Language.md 2.3): past 2⁵³ binary64 holds only some, and
+            // the others would become a neighbour
+            Ok(v) if !raw.contains(['e', 'E'])
+                && raw.split_once('.').is_none_or(|(_, f)| f.bytes().all(|b| b == b'0'))
+                && raw.split('.').next().and_then(|i| i.parse::<i128>().ok()).is_none_or(|n| v as i128 != n) =>
+            {
+                self.diags.push(Diagnostic::new(
+                    codes::LEX_ERROR,
+                    self.file,
+                    sp,
+                    format!(
+                        "the whole number `{raw}` has no exact binary64 value, the numbers of the engines, and would become {v:e}: write it with an exponent, as {v:e}, to accept the nearest value (Language.md 2.3)"
+                    ),
+                ));
+                // the token stays, so that the rest of the text is read and checked
+                self.emit(TokenKind::Number(v, raw), sp);
+            }
             Ok(v) => self.emit(TokenKind::Number(v, raw), sp),
             Err(_) => self.diags.push(Diagnostic::new(
                 codes::LEX_ERROR,
@@ -1281,6 +1298,21 @@ mod tests {
             let (_, diags) = lex(&format!("{text}\n"), "test.math");
             assert!(diags.is_empty(), "\\{command}: {text}: {diags:?}");
         }
+    }
+
+    /// Language.md 2.3: a whole number in digits is exact or M001; an exponent accepts the nearest binary64 value.
+    #[test]
+    fn a_whole_number_binary64_cannot_hold_is_refused() {
+        let refused = |src: &str| lex(&format!("{src}\n"), "t.math").1.iter().any(|d| d.code == "M001");
+        for exact in ["9007199254740992", "9007199254740991", "100000000000000000000", "0.1", "2.50", "9.007199254740993e15", "0"] {
+            assert!(!refused(exact), "{exact} is kept");
+        }
+        for inexact in ["9007199254740993", "9007199254740993.0", "18446744073709551615", "1234567890123456789012345678901234567890123"] {
+            assert!(refused(inexact), "{inexact} is refused");
+        }
+        let (tokens, diags) = lex("9007199254740993\n", "t.math");
+        assert!(diags[0].to_string().contains("would become 9.007199254740992e15"), "{diags:?}");
+        assert!(tokens.iter().any(|t| matches!(t.kind, TokenKind::Number(..))), "the token stays");
     }
 
     #[test]

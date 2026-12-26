@@ -5,7 +5,7 @@ use crate::conf::MathConf;
 use crate::connected::{Connection, is_complete, misfit};
 use crate::l10n::fail;
 use crate::sampled::{Row, rows, text_of, whole};
-use crate::services::{coded, sha256_hex, stored_model, to_f64};
+use crate::services::{coded, sha256_hex, stored_f64, stored_model};
 use math_engines::model::ModelView;
 use math_engines::tensor::TensorData;
 use math_engines::{Inputs, MathError};
@@ -212,7 +212,7 @@ fn read(
     all: &dyn Fn(&str, &str, &str, &[&str]) -> Result<Vec<Row>, LibError>,
     result: &serde_json::Map<String, serde_json::Value>,
 ) -> Result<Option<TensorData>, LibError> {
-    let number = |row: &Row, field: &str| row.get(field).and_then(to_f64);
+    let number = |row: &Row, field: &str| row.get(field).and_then(stored_f64);
     let shape: Vec<usize> = result
         .get("shape")
         .and_then(|s| s.as_array())

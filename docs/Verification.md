@@ -1134,6 +1134,17 @@ x = 3/2 − e^{−2t}/2. Every value by hand; no connector word and no new recor
 | An input bound to an expression and read twice is one formula: 9 for x + 1 at 2, with one sum record; a random draw read twice is one draw (N11) | `tests/bound_expressions.rs` | PASS |
 | A connector word, equations not linear in the unknowns, a consistent start computed for the states | not in this slice (8.17, Not here) | NOT RUN |
 
+## Whole numbers exact or refused (Language.md 2.3; AuditPlan.md R1, 26 December 2026)
+
+The work log is [Audit.md](Audit.md), Delivery A; the statuses are rows R001–R013 of `release-checks.csv`.
+
+| Requirement | Check | Result |
+|---|---|---|
+| 2⁵³ + 1 is not silently 2⁵³: refused by name as `I64`, decimal, decimal with scale, digit string; 2⁵³, 2⁶⁰, `i64::MIN`, 10²⁰ kept bit for bit; a float or an exponent taken as given | `src/services.rs` `a_whole_number_is_exact_or_refused` | PASS |
+| The same in a `.math` text: `M001`, the token kept | `crates/math-lang/src/lexer.rs` `a_whole_number_binary64_cannot_hold_is_refused` | PASS |
+| Mutation: the old cast of `I64` | the same test | FAIL as expected, then restored |
+| −1 mod 3 = 2, fmod(−1, 3) = −1, 7 mod −3 = −2, A B, A ⊙ A, 2 · A + 1 equal on the reference engine and Candle | `crates/math-engines/tests/numbers.rs` | PASS |
+
 ## `find … such that`, a point where the relations hold (Language.md 8.5; NotationPlan N5.1, 26 December 2026)
 
 Values by hand: x + y = 3, x − y = 1 gives (2, 1); 2x + 3y = 12 with x ≥ 1 in 0..5 gives (3, 2), the only one;

@@ -6,7 +6,7 @@ use crate::conf::MathConf;
 use crate::l10n::fail;
 use crate::results::{Declared, component, kind_of};
 use crate::sampled::{Row, record_count, rows, text_of};
-use crate::services::{require_permission, tensor_value, to_f64, writing};
+use crate::services::{require_permission, stored_f64, tensor_value, to_f64, writing};
 use math_engines::cells::{Cell, CellMatrix, Incidence, Operator, incidence_matrix};
 use math_engines::tensor::TensorData;
 use math_text::{Text, text};
@@ -44,7 +44,9 @@ pub fn matrix(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameter
     let id = string(parameters, "meshId").ok_or_else(|| LibError::new("meshId is required"))?;
     let k = parameters
         .get("higherDimension")
-        .and_then(to_f64)
+        .and_then(|v| to_f64(v, "higherDimension"))
+        .transpose()
+        .map_err(|t| refused(id, t))?
         .filter(|k| k.fract() == 0.0)
         .ok_or_else(|| refused(id, text!("higherDimension is required, a whole number")))? as i64;
     let operator = match string(parameters, "matrix").unwrap_or("boundary") {
@@ -146,7 +148,7 @@ pub fn matrix(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameter
         .iter()
         .filter_map(|c| {
             let cell_id = text_of(c, "meshKCellId")?;
-            let dimension = c.get("dimension").and_then(to_f64)? as i64;
+            let dimension = c.get("dimension").and_then(stored_f64)? as i64;
             within(cell_id).then(|| Cell {
                 id: cell_id.to_string(),
                 dimension,
