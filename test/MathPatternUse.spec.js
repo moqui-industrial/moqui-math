@@ -134,3 +134,70 @@ feature("a pattern is never a component: the bill refuses it, and a text written
         toPattern == 0
     }
 })
+
+feature("a link that ends at a millisecond holds one millisecond before and not at it, for where-used and for implementations", {
+    when() {
+        login("john.doe")
+        fresh()
+        const end = Math.floor(Date.now() / 1000) * 1000 + 3600500
+        const tanh = links("mathModelDefId", "PatResTanh").list()[0]
+        tanh.set("thruDate", end); tanh.update()
+        const at = (asOf) => ({
+            impls: call(S + "get#MathPatternImplementations", { mathModelDefId: PATTERN, asOf }).implementations.map(i => i.mathModelDefId),
+            users: call(S + "get#MathModelDefComposition", { toMathModelDefId: PATTERN, asOf }).usedBy.map(u => u.mathModelDefId),
+        })
+        return { before: at(end - 1), atEnd: at(end) }
+    },
+    then({ before, atEnd }) {
+        before.impls.includes("PatResTanh")
+        before.users.includes("PatResTanh")
+        !atEnd.impls.includes("PatResTanh")
+        !atEnd.users.includes("PatResTanh")
+        atEnd.impls.includes("PatResLinear")
+    }
+})
+
+// the composite approved with its implementation, then the implementation relabeled in the catalog and replaced by a
+// new definition: the approved composite reads and runs as before, and its bill and its components do not change
+feature("an approved composite stays reproducible after its component is relabeled and replaced", {
+    when() {
+        login("john.doe")
+        fresh()
+        links("mathModelDefId", "PatResLinear2").deleteAll()
+        call(S + "load#Math", { text: block("uses PatTestResidual(PatLinear)", "x = a, F.W = M"), persist: true, replace: true })
+        const approve = (id) => {
+            for (const s of ["MathModelTested", "MathModelApproved"])
+                call(S + "update#MathModelDefStatus", { mathModelDefId: id, releaseStatusId: s })
+        }
+        for (const id of ["PatResLinear", "PatLinear", "PatBlock"]) approve(id)
+        const before = call(S + "read#MathModel", { mathModelId: "patblock" }).canonical
+        // relabeled: a category of the catalog
+        const member = call(S + "store#MathModelDefCategoryMember", { mathModelDefCategoryId: "MdcStructural",
+            mathModelDefId: "PatResLinear" }).mathModelDefCategoryMemberId
+        // replaced: a new definition that replaces the approved one
+        call(S + "load#Math", { text: TEXTS.PatResLinear.replace(/PatResLinear/g, "PatResLinear2").replace("x + F(x)", "F(x) + x"),
+            persist: true, replace: true })
+        call(S + "store#MathModelDefComposition", { mathModelDefId: "PatResLinear2", toMathModelDefId: "PatResLinear",
+            compositionTypeEnumId: "MdctReplacement" })
+        const after = call(S + "read#MathModel", { mathModelId: "patblock" }).canonical
+        const run = call(S + "run#MathModel", { mathModelId: "patblock", inputs: { a: [1, 2], M: [[2, 0], [0, 3]] }, outputs: ["out"] })
+        const rebill = failure(() => call(S + "store#MathModelDefComposition", { mathModelDefId: "PatBlock",
+            toMathModelDefId: "PatResLinear2", compositionTypeEnumId: "MdctComponent", occurrenceName: "r2" }))
+        const rewrite = failure(() => call(S + "load#Math", { text: TEXTS.PatResLinear.replace("x + F(x)", "F(x) + x"),
+            persist: true, replace: true }))
+        // undo for the other features
+        ec.entity.find("moqui.math.MathModelDefCategoryMember").condition("mathModelDefCategoryMemberId", member).deleteAll()
+        for (const id of ["PatResLinear", "PatLinear", "PatBlock", "PatResLinear2"]) {
+            const d = ec.entity.find("moqui.math.MathModelDef").condition("mathModelDefId", id).useCache(false).one()
+            if (d) { d.set("releaseStatusId", null); d.update() }
+        }
+        links("mathModelDefId", "PatResLinear2").deleteAll()
+        return { same: before == after, out: run.results.out, rebill, rewrite }
+    },
+    then({ same, out, rebill, rewrite }) {
+        same == true
+        JSON.stringify(out) == "[3,8]"
+        String(rebill).includes("released")
+        String(rewrite).includes("released")
+    }
+})

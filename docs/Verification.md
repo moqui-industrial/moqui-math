@@ -1009,6 +1009,17 @@ is converted; a mismatch is `M040` before any record is written.
 | A component of the database keeps the unit of its output on the output link, as the text does (a defect found here: the copy dropped it) | `stored_tests::a_component_of_the_database_keeps_the_unit_of_its_output` | PASS |
 | Mutation: the unit comparison always true | the first test | FAIL as expected, then restored |
 
+## The catalog in use: scope, time, approval and typed diagrams (CompositionPlan A2, MC15–MC19, 26 December 2026)
+
+| Requirement | Check | Result |
+|---|---|---|
+| Browsing the catalog alone (`MATH_CATALOG_VIEW`) gives the roots and the implementations of a pattern, and neither runs, checks, reads nor writes a model: `MATH_MODEL_RUN` and `MATH_MODEL_EDIT` refused, no record written (MC15) | `MathCatalogScope.spec.js` "browsing the catalog alone…" | PASS |
+| A link that ends at the millisecond `end` holds at `end − 1` and not at `end`, for where-used and for the implementations of a pattern; a link starting tomorrow is not taken by a use (MC16) | `MathPatternUse.spec.js` "a link that ends at a millisecond…", "two implementations that fit, or none…" | PASS |
+| An operation of the harness (`MtGeneral`) bound both to a service and to a transformation is ambiguous: refused with "does not hold a condition", not as a service missing from the catalogue (MC17) | mantle-compliance `ComplianceServices.spec.js` "a category that invents a service is refused" | PASS |
+| `G ∘ F` with `F : ℝ² → ℝ³` and `G : ℝ³ → ℝ²` gives (1, 2, 3) then (4, 5) on the reference provider and Candle; `F ∘ G` is refused before anything runs; products and fan-out as in MC04 (MC18) | `tests/formals.rs` `a_diagram_respects_the_source_and_target_of_its_arrows` | PASS |
+| Mutation: the order of `∘` reversed in `compose/arrows.rs` | the test above | FAIL as expected, then restored |
+| An approved composite keeps its canonical record after its component is relabeled (category member) and replaced (`MdctReplacement` to a new revision); it still runs to (3, 8); its bill and its released component cannot be rewritten (MC19) | `MathPatternUse.spec.js` "an approved composite stays reproducible…" | PASS |
+
 ## A design pattern in a use (Language.md 11.16; CompositionPlan A2, MC13–MC14, 26 December 2026)
 
 | Requirement | Check | Result |

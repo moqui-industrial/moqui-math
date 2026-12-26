@@ -306,3 +306,47 @@ fn the_categorical_form_gives_the_values_by_hand() {
         assert_values(engine, &out.tensors["out"], &[2.0, 4.0]);
     }
 }
+
+/// MC18: a diagram respects the source and the target of its arrows, in the order of application. `G ∘ F` with
+/// F : ℝ² → ℝ³ (Wide) and G : ℝ³ → ℝ² (Narrow): a = (1, 2), A = [[1, 0], [0, 1], [1, 1]] gives F(a) = (1, 2, 3), and
+/// B = [[1, 0, 1], [0, 1, 1]] gives G(F(a)) = (4, 5). `F ∘ G` applies G to a vector of two components where it
+/// takes three, and is refused before anything runs.
+const CHAIN: &str = "definition Chain \"G after F\" : DeepLearningModel
+  let x ∈ ℝ^2
+  F : ℝ^2 → ℝ^3
+  G : ℝ^3 → ℝ^2
+  R ≔ G ∘ F
+  y ≔ R(x)
+
+definition Wide \"W x\" : DeepLearningModel
+  let x ∈ ℝ^2, W ∈ ℝ^{3×2}
+  y ≔ W x
+
+definition Narrow \"V x\" : DeepLearningModel
+  let x ∈ ℝ^3, V ∈ ℝ^{2×3}
+  y ≔ V x
+
+definition Use : DeepLearningModel
+  let a ∈ ℝ^2, A ∈ ℝ^{3×2}, B ∈ ℝ^{2×3}
+  uses Chain(Wide, Narrow) as c
+  c: x = a, F.W = A, G.V = B
+  out ≔ c.y
+
+model use ≔ Use solved by Direct
+";
+
+#[test]
+fn a_diagram_respects_the_source_and_target_of_its_arrows() {
+    let mut i = Inputs::default();
+    i.tensors.insert("a".into(), array(&[2], &[1.0, 2.0]));
+    i.tensors.insert("A".into(), array(&[3, 2], &[1.0, 0.0, 0.0, 1.0, 1.0, 1.0]));
+    i.tensors.insert("B".into(), array(&[2, 3], &[1.0, 0.0, 1.0, 0.0, 1.0, 1.0]));
+    for e in engines() {
+        let out = run(CHAIN, e, "use", &["out"], &i).unwrap_or_else(|err| panic!("{e}: {err:?}"));
+        assert_values(e, &out.tensors["out"], &[4.0, 5.0]);
+    }
+    let vocab = SeedVocabulary::load_from_component_dir(&component()).unwrap();
+    let reversed = CHAIN.replace("R ≔ G ∘ F", "R ≔ F ∘ G");
+    let refused = math_lang::translate(&reversed, "test.math", &vocab, &math_lang::Options::default()).err().expect("refused");
+    assert!(refused.iter().any(|d| d.code.starts_with('M')), "{refused:?}");
+}
