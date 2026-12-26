@@ -1509,6 +1509,14 @@ pub(crate) fn run(
     if recorded && !out.curve.is_empty() {
         store_curve(ec, &run_id, &model_id, &out.curve)?;
     }
+    // the settings the engine read and what it derived from them, beside the digest (Language.md 8.0)
+    if recorded && (!out.settings.is_empty() || !out.derived.is_empty()) {
+        let mut with_settings = run_parameters.clone();
+        with_settings["effectiveSettings"] = serde_json::json!(out.settings);
+        with_settings["derivedSettings"] = serde_json::json!(out.derived);
+        let fields = [("mathModelRunId", Value::string(&run_id)), ("parameters", Value::string(with_settings.to_string()))];
+        write_value(ec, "moqui.math.MathModelRun", &fields, false)?;
+    }
     if recorded {
         let stored = serde_json::Value::Object(std::mem::take(&mut stored)).to_string();
         finish_run(ec, &run_id, started, "MmetCompleted", None, &messages, Some(&stored), out.status.as_deref())?;

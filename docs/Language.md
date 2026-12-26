@@ -480,6 +480,13 @@ solving methods of `MoquiConf.xml` (8.6).
   `ParameterDef` that a model does not set is read at the run from the vocabulary of that moment (ADR 0007); the run
   records in its `parameters` the digest of the defaults it was given (the key "defaultsHash"), so that two runs given other
   defaults can be told apart. To keep a value whatever the vocabulary becomes, write it with `with`.
+- *The settings a run used.* A digest tells that two runs had other defaults, not which. An engine that reports the
+  settings it read adds them to the `parameters` of a run that completes: "effectiveSettings", each `ParameterDef` it
+  read with the value it used, from the model (`with`) or from the vocabulary; and "derivedSettings", the values it
+  computed from them that change the numbers, under names of their own. So a run can be read years later, after the
+  defaults changed, and replayed by writing those values with `with`. The finite elements report `FemExtraDegree`,
+  `FemBoundaryTolerance` and, when they read them, `FemNewtonTolerance`, `FemNewtonSteps`, `FemTimeTolerance` and
+  `FemSampleCount`, and derive `quadratureDegree`, 2p + `FemExtraDegree` (8.15); the other engines do not report yet.
 
 ### 8.1 Identifiers (ADR 0008)
 - A definition, a model, a graph and a category keep their name as id. An object declared in a definition is

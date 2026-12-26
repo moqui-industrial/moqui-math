@@ -156,12 +156,7 @@ fn the_classifier_runs_through_the_protocol() {
     let y = read_npy(&bytes).unwrap();
     let expected = read_npy(&std::fs::read(component().join("test/fixtures/onnx/y_ort.npy")).unwrap()).unwrap();
     assert_eq!(y.shape, vec![4]);
-    let gap = y
-        .data
-        .iter()
-        .zip(&expected.data)
-        .map(|(a, b)| (a - b).abs())
-        .fold(0.0, f64::max);
+    let gap = math_engines::compare::largest_tensor_difference(&y, &expected).unwrap_or_else(|e| panic!("{e}"));
     assert!(gap < 1e-6, "{:?}", y.data);
 }
 

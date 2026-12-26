@@ -97,6 +97,7 @@ fn the_exponential_keeps_its_identities() {
     };
     let r = linear_algebra("TtMatrixExp", &[j], None).unwrap().value;
     let by_hand = [theta.cos(), -theta.sin(), theta.sin(), theta.cos()];
+    assert_eq!(r.data.len(), 4);
     assert!(
         r.data.iter().zip(by_hand).all(|(a, b)| (a - b).abs() < 1e-15),
         "{:?}",

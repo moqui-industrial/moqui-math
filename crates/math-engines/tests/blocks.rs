@@ -250,6 +250,7 @@ model two ≔ Two solved by Faer
     assert_eq!(out.tensors["p⁽³⁾"].data, [24.0]);
     assert_eq!(out.tensors["z"].data, [12.0]);
     for (k, name) in ["B⁽⁰⁾", "B⁽¹⁾"].iter().enumerate() {
+        assert_eq!(out.tensors[*name].data.len(), 4, "{name}");
         assert!(
             out.tensors[*name]
                 .data

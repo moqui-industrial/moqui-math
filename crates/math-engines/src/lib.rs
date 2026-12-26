@@ -27,6 +27,7 @@ pub mod candle_provider;
 pub mod candle_training;
 pub mod cells;
 pub mod check;
+pub mod compare;
 pub mod complex;
 #[cfg(feature = "clarabel")]
 pub mod clarabel_provider;
@@ -116,6 +117,10 @@ pub struct Outputs {
     pub measures: HashMap<String, f64>,
     /// The curve of a training (Language.md 8.14): the epoch, the loss after it and the learning rate of its steps.
     pub curve: Vec<[f64; 3]>,
+    /// The settings the engine read, each `ParameterDef` with the value it used (Language.md 8.0, the settings a run used).
+    pub settings: std::collections::BTreeMap<String, f64>,
+    /// The values it computed from them that change the numbers, as the quadrature degree of the finite elements.
+    pub derived: std::collections::BTreeMap<String, f64>,
 }
 
 #[derive(Debug, Clone)]

@@ -102,7 +102,9 @@ function fromStored(component, composite, def, model) {
     const before = runs()
     const r = call(S + "run#MathModel", { text: composite, persist: true, replace: true })
     const bill = ec.entity.find("moqui.math.MathModelDefComposition").condition("mathModelDefId", def).useCache(false).list()
-    return { r, newRuns: runs() - before, bill: bill.map(b => b.compositionTypeEnumId + ":" + b.toMathModelDefId + ":" + b.occurrenceName).sort() }
+    const messages = ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", r.mathModelRunId).useCache(false).one().messages
+    return { r, newRuns: runs() - before, messages,
+        bill: bill.map(b => b.compositionTypeEnumId + ":" + b.toMathModelDefId + ":" + b.occurrenceName).sort() }
 }
 
 feature("the joint problem from a component stored in the database is one problem, one run, cost 4", {
@@ -119,11 +121,14 @@ feature("the joint problem from a component stored in the database is one proble
         close(byFormula.r.results.objective, 4)
         close(byFormula.r.results.x, 0) && close(byFormula.r.results.y, 1)
         byFormula.newRuns == 1
+        // one call of the solver on one space of two unknowns, not one per component
+        (byFormula.messages.match(/Clarabel: 1 solve, 2 unknowns,/g) || []).length == 1
         JSON.stringify(byFormula.bill) == JSON.stringify(["MdctComponent:JointFallback:a", "MdctComponent:JointFallback:b"])
         byArrows.r.status == "Solved"
         close(byArrows.r.results.objective, 4)
         close(byArrows.r.results.x, 0) && close(byArrows.r.results.y, 1)
         byArrows.newRuns == 1
+        (byArrows.messages.match(/Clarabel: 1 solve, 2 unknowns,/g) || []).length == 1
         JSON.stringify(byArrows.bill) == JSON.stringify(["MdctComponent:JointShortfall:a", "MdctComponent:JointShortfall:b"])
         // the components are definitions only: nothing of them ran on its own
         componentModels == 0

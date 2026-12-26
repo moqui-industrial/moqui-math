@@ -281,6 +281,7 @@ fn the_centres_are_those_of_scikit_learn() {
     let small = (x.0.iter().map(|v| v * 1e-9).collect::<Vec<_>>(), 2);
     let first = (start.0.iter().map(|v| v * 1e-9).collect::<Vec<_>>(), 2);
     let scaled = centres(rows(&small), 3, Some(rows(&first)), 1, 0).unwrap();
+    assert!(!got.is_empty() && scaled.len() == got.len(), "{scaled:?}");
     assert!(
         scaled.iter().zip(&got).all(|(a, b)| (a * 1e9 - b).abs() < 1e-9),
         "{scaled:?}"

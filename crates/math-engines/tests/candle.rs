@@ -914,7 +914,7 @@ model m_learned ≔ Learned solved by CandleTraining with EngineOptimizer = Adam
         )
         .unwrap();
     let b = &out_l.tensors["b"].data;
-    assert!(b.iter().zip(target).all(|(g, w)| (g - w).abs() < 1e-6), "b={b:?}");
+    math_engines::compare::assert_within(b, &target, 1e-6, "b");
 
     // the derivative through the Gumbel softmax: the θ whose softmax(θ + g) is q, with the draws g of seed 3
     let tilted = r#"
@@ -935,7 +935,7 @@ model m_tilted ≔ Tilted solved by CandleTraining with EngineOptimizer = Adam, 
     let shifted: Vec<f64> = theta.iter().zip(&e).map(|(t, e)| t - e.ln()).collect();
     let total: f64 = shifted.iter().map(|v| v.exp()).sum();
     let p: Vec<f64> = shifted.iter().map(|v| v.exp() / total).collect();
-    assert!(p.iter().zip(q).all(|(a, b)| (a - b).abs() < 1e-6), "softmax(θ + g)={p:?}");
+    math_engines::compare::assert_within(&p, &q, 1e-6, "softmax(θ + g)");
 
     // 15. The gated delta rule (Language.md 8.4): Candle's operations in F64 against the reference executor, its fused
     // kernel in an F32 run without derivative, and the derivative through the operations in a training
@@ -994,7 +994,7 @@ model m_rule ≔ FittedRule solved by CandleTraining with EngineOptimizer = Adam
     let (ir_r, plan_r) = compile_math(fitted_rule, Some("m_rule"));
     let out_r = CandleProvider::default().compile(&ir_r, &plan_r).unwrap().execute(&rule_inputs, &RunBudget::new(60, 1 << 24)).unwrap();
     let got = &out_r.tensors["w"].data;
-    assert!(got.iter().zip(target).all(|(g, w)| (g - w).abs() < 1e-6), "w={got:?}");
+    math_engines::compare::assert_within(got, &target, 1e-6, "w");
 
     // 16. The compositions the fork runs as one fused kernel (Language.md 8.4, Fused kernels): in an F32 run without
     // derivative Candle names each in the messages and stays within the rounding of 32 bits of the reference; in F64

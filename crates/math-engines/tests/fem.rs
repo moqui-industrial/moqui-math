@@ -738,6 +738,7 @@ model follow ≔ Follow solved by Fem
         assert!((c - 0.5 * t.sin()).abs() < 5e-5, "{t}: {c}");
     }
     assert_eq!(out.tensors["A"].shape, [0usize; 0]);
+    assert_eq!(out.tensors["s"].data.len(), t.len());
     assert!(out.tensors["s"].data.iter().zip(t).all(|(s, t)| *s == 2.0 * t));
 }
 

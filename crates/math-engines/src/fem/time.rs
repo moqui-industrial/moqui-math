@@ -105,11 +105,7 @@ impl Fem<'_, '_> {
         found: usize,
         size: usize,
     ) -> Result<String, MathError> {
-        let default = |d: &str| {
-            self.view
-                .default_of(d)
-                .ok_or_else(|| MathError::new(text!("the seed gives no default for ${parameter}", parameter = d)))
-        };
+        let default = |d: &str| self.setting(d);
         let (tolerance, samples) = (default("FemTimeTolerance")?, default("FemSampleCount")?);
         if !(tolerance > 0.0) || !(samples >= 2.0) || samples.fract() != 0.0 {
             return Err(MathError::at(

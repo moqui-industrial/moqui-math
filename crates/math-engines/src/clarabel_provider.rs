@@ -256,8 +256,11 @@ impl Plan for ClarabelPlan {
         }
         let x = solver.solution.x.clone();
         let mut out = problem.outputs_with(&x, status, &self.request.outputs)?;
-        out.messages
-            .push(format!("Clarabel: {} iterations", solver.solution.iterations));
+        // one solve of the whole problem: what a composition of components gives is one call, never one per piece
+        out.messages.push(format!(
+            "Clarabel: 1 solve, {} unknowns, {} iterations",
+            n, solver.solution.iterations
+        ));
         Ok(out)
     }
 }

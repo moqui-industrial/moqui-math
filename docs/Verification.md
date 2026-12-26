@@ -1097,7 +1097,20 @@ points that hold the middles of the intervals.
 | Mutation: the source 2.2 in place of 2 | same | FAIL as expected (2 of 3), then restored |
 | What the stored records of HeatedPlate keep: the space `TtFunctionSpace` with its degree as the `Parameter` of `FemDegree`; the trial field `u` (`Vector`, `MmdpModelOutputs` on the space) and the test field `v` (`MmdpTestFunction` on the space); the regions as `MeshGroup` (`MgpBoundaryCondition`) and `MmdpRegion`; the normal `TtBoundaryNormal`; the condition `MmdpBcDirichlet` with its `meshGroupId`; derivatives of order one only (`TtFieldGradient`). The quadrature is a setting, not a record of the model: the run records it in `defaultsHash` | `cargo run --example dump` on the text of 8.15 | Checked |
 
-## A map chosen by its parameters
+## Numerical comparisons, the settings of a run, one solve (NotationPlan review of b21c3c0, 26 December 2026)
+
+A comparison of results is valid only on the whole result: `zip` stops at the shorter list and `f64::max` skips NaN, so
+a fold of the differences gives 0 for an empty, a truncated or a NaN result. The settings a run read are kept by value,
+not only by the fingerprint of the defaults (Language.md 8.0).
+
+| Requirement | Check | Result |
+|---|---|---|
+| One helper for the comparisons of the tests: the lengths (and shapes) must agree, the result must not be empty, every value finite; the naive fold gives 0 on an empty, a NaN and a truncated result where the helper refuses each, an oversized and an infinite one too | `crates/math-engines/src/compare.rs` (3 tests) | PASS |
+| The FEM error of the notation tests, the ONNX and LibTorch protocol tests, Candle, FEM, matrix exponential, trees, engines and blocks compare through the helper or check the length first | `fem_notation`, `fem`, `candle`, `engines`, `blocks`, `trees`, `matrix_exponential`; `worker` `cargo check --tests` | PASS |
+| The FEM engine reports each setting it read and the degree of its integrals: `FemExtraDegree` 2, `FemBoundaryTolerance`, `quadratureDegree` 4 for P1 | `fem_notation` "the engine reports the settings it read…" | PASS |
+| A run keeps `effectiveSettings` and `derivedSettings` in `MathModelRun.parameters` beside `defaultsHash`: run with the seed (2, degree 4), the default changed to 6 (6, degree 8), the first run read back still 2 and 4, its value differs from the second; replayed with `solved by Fem with FemExtraDegree = 2` it gives the first value | `test/MathRunSettings.spec.js` | PASS |
+| One call of the solver for a joint problem: Clarabel reports `1 solve, 2 unknowns` for the two models, in each joint test and for the stored components through the service | `tests/joint.rs` (`one_solve`), `test/MathJoint.spec.js` | PASS |
+| The settings of the other providers (Candle, LibTorch, ODE, optimization) | reported by FEM only; the others keep `defaultsHash` | NOT RUN |
 
 ## A map chosen by its parameters (Language.md 11.18; NotationPlan N2, 26 December 2026)
 

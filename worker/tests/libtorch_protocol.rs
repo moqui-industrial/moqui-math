@@ -199,12 +199,7 @@ fn linear_relu_runs_through_the_protocol_as_the_reference() {
         let got = read_npy(&bytes).unwrap();
         let e = &expected[&o.symbol];
         assert_eq!((&got.shape, &o.shape), (&e.shape, &e.shape), "{}", o.symbol);
-        let worst = got
-            .data
-            .iter()
-            .zip(&e.data)
-            .map(|(a, b)| (a - b).abs())
-            .fold(0.0, f64::max);
+        let worst = math_engines::compare::largest_tensor_difference(&got, e).unwrap_or_else(|x| panic!("{x}"));
         assert!(worst < 1e-6, "{}: largest difference {worst:e}", o.symbol);
     }
 }
@@ -481,12 +476,7 @@ fn the_trainings_are_those_of_pytorch() {
         for name in unknowns.iter().chain(&["objective"]) {
             let (g, e) = (&got[*name], tensor(&expected[*name]));
             assert_eq!(g.shape, e.shape, "{model}.{name}");
-            let worst = g
-                .data
-                .iter()
-                .zip(&e.data)
-                .map(|(a, b)| (a - b).abs())
-                .fold(0.0, f64::max);
+            let worst = math_engines::compare::largest_tensor_difference(g, &e).unwrap_or_else(|x| panic!("{x}"));
             assert!(worst < 1e-10, "{model}.{name}: largest difference {worst:e}");
         }
         // a computed symbol is that of the trained coefficients, on all the rows
@@ -554,12 +544,7 @@ fn dropout_is_that_of_pytorch() {
     let (got, _, messages, _, curve) = run(&src);
     for name in ["U", "u", "V", "v", "objective"] {
         let (g, e) = (&got[name], tensor(&expected[name]));
-        let worst = g
-            .data
-            .iter()
-            .zip(&e.data)
-            .map(|(a, b)| (a - b).abs())
-            .fold(0.0, f64::max);
+        let worst = math_engines::compare::largest_tensor_difference(g, &e).unwrap_or_else(|x| panic!("{x}"));
         assert!(
             g.shape == e.shape && worst < 1e-10,
             "{name}: largest difference {worst:e}"

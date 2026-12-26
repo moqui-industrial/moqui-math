@@ -54,6 +54,13 @@ fn solved(src: &str) -> Outputs {
     out
 }
 
+/// One call of the solver on the whole problem, of `unknowns` unknowns: the pieces of a composition are not solved apart.
+fn one_solve(out: &Outputs, unknowns: usize) {
+    let calls: Vec<&String> = out.messages.iter().filter(|m| m.starts_with("Clarabel:")).collect();
+    assert_eq!(calls.len(), 1, "{:?}", out.messages);
+    assert!(calls[0].starts_with(&format!("Clarabel: 1 solve, {unknowns} unknowns,")), "{:?}", out.messages);
+}
+
 /// Two orders that fall back on a cost when they do not get the scarce resource.
 fn joint(objective: &str) -> String {
     format!(
@@ -108,6 +115,7 @@ fn a_limit_that_leaves_no_answer_gives_the_status_and_no_values() {
 fn two_models_joined_before_solving_cost_4_where_one_after_the_other_costs_10() {
     let out = solved(&joint("fallback(4, x) + fallback(10, y)"));
     near(one(&out, "objective"), 4.0, "joint");
+    one_solve(&out, 2);
     near(one(&out, "x"), 0.0, "x");
     near(one(&out, "y"), 1.0, "y");
 
@@ -211,6 +219,7 @@ fn the_joint_problem_from_a_reusable_component_is_the_same_problem() {
     );
     let out = solved(&src);
     near(one(&out, "objective"), 4.0, "joint by component");
+    one_solve(&out, 2);
     near(one(&out, "x"), 0.0, "x");
     near(one(&out, "y"), 1.0, "y");
 }
@@ -228,6 +237,7 @@ fn the_joint_problem_from_composed_arrows_is_the_same_problem() {
                model joint ≔ Joint solved by InteriorPoint\n";
     let out = solved(src);
     near(one(&out, "objective"), 4.0, "joint by arrows");
+    one_solve(&out, 2);
     near(one(&out, "x"), 0.0, "x");
     near(one(&out, "y"), 1.0, "y");
     // the costs bound the other way round: the resource goes to x, which now costs 10
@@ -277,6 +287,7 @@ fn the_joint_problem_from_components_of_the_database_is_the_same_problem() {
     let ir = from_database(&[("Fallback", fallback)], &composite("uses Fallback as a, b\n  a: c = 4, z = x\n  b: c = 10, z = y")).unwrap();
     let out = solved_ir(&ir);
     near(one(&out, "objective"), 4.0, "joint by a stored formula");
+    one_solve(&out, 2);
     near(one(&out, "y"), 1.0, "y");
 
     let shortfall = "definition Shortfall \"an order's cost by what it misses\" : LinearProgram\n  \
@@ -288,6 +299,7 @@ fn the_joint_problem_from_components_of_the_database_is_the_same_problem() {
     );
     let out = solved_ir(&arrows.unwrap());
     near(one(&out, "objective"), 4.0, "joint by stored arrows");
+    one_solve(&out, 2);
     near(one(&out, "y"), 1.0, "y");
     let swapped = from_database(
         &[("Shortfall", shortfall)],

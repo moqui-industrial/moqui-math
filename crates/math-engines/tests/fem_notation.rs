@@ -86,12 +86,10 @@ fn exact(x: f64) -> f64 {
     x * (1.0 - x)
 }
 
+/// The largest error on the grid: a result of another length, empty, or with a number that is not finite is not one.
 fn largest_error(values: &[f64]) -> f64 {
-    grid()
-        .iter()
-        .zip(values)
-        .map(|(x, u)| (u - exact(*x)).abs())
-        .fold(0.0, f64::max)
+    let want: Vec<f64> = grid().into_iter().map(exact).collect();
+    math_engines::compare::largest_difference(values, &want).unwrap_or_else(|e| panic!("{e}"))
 }
 
 #[test]
@@ -150,4 +148,20 @@ fn the_heat_that_leaves_is_minus_one_and_the_reversed_sign_is_seen() {
     let reversed = flux("(−1)");
     assert!((one(&reversed, "b") + 1.0).abs() < 1e-12, "{}", one(&reversed, "b"));
     assert!((one(&reversed, "q") - 1.0).abs() < 1e-12, "{}", one(&reversed, "q"));
+}
+
+/// The settings the engine read and the degree of its integrals, as the run records them (Language.md 8.0).
+#[test]
+fn the_engine_reports_the_settings_it_read_and_the_degree_of_its_integrals() {
+    let out = flux("1");
+    assert_eq!(out.settings.get("FemExtraDegree"), Some(&2.0));
+    assert_eq!(out.settings.get("FemBoundaryTolerance"), Some(&1e-8));
+    // P1: exact to degree 2·1 + 2
+    assert_eq!(out.derived.get("quadratureDegree"), Some(&4.0));
+    // a linear form needs no Newton, a field without time no time settings: not read, not reported
+    assert!(
+        !out.settings.contains_key("FemNewtonTolerance") && !out.settings.contains_key("FemTimeTolerance"),
+        "{:?}",
+        out.settings
+    );
 }

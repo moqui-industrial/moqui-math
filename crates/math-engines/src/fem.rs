@@ -486,6 +486,8 @@ impl Plan for FemPlan {
         let mut fem = Fem::new(&view, budget)?;
         let mut out = Outputs::default();
         out.messages.push(fem.solve()?);
+        out.settings = fem.settings.borrow().clone();
+        out.derived.insert("quadratureDegree".into(), fem.degree as f64);
         let (meshes, outputs): (Vec<String>, Vec<String>) =
             outputs.into_iter().partition(|o| o.starts_with(crate::MESH));
         for name in meshes {
@@ -624,6 +626,8 @@ struct Fem<'v, 'a> {
     newton: std::cell::RefCell<Option<Newton>>,
     /// Whether a form was found not linear in its unknowns.
     nonlinear: std::cell::Cell<bool>,
+    /// The settings read, with the values used (Language.md 8.0): what the run records as effectiveSettings.
+    settings: std::cell::RefCell<BTreeMap<String, f64>>,
 }
 
 /// A step of Newton's method (Language.md 8.15, Equations that are not linear).
@@ -666,11 +670,25 @@ struct Rule {
 type Table = Vec<(f64, [f64; 4])>;
 
 impl<'v, 'a> Fem<'v, 'a> {
+    /// A setting of the seed or of the model, recorded with the value used (Language.md 8.0).
+    fn setting(&self, name: &str) -> Result<f64, MathError> {
+        let v = self
+            .view
+            .default_of(name)
+            .ok_or_else(|| MathError::new(text!("the seed gives no default for ${parameter}", parameter = name)))?;
+        self.settings.borrow_mut().insert(name.to_string(), v);
+        Ok(v)
+    }
+
     fn new(view: &'v ModelView<'a>, budget: &'v RunBudget) -> Result<Self, MathError> {
         let links = Links::of(view);
+        let settings = std::cell::RefCell::new(BTreeMap::new());
         let default = |d: &str| {
-            view.default_of(d)
-                .ok_or_else(|| MathError::new(text!("the seed gives no default for ${parameter}", parameter = d)))
+            let v = view
+                .default_of(d)
+                .ok_or_else(|| MathError::new(text!("the seed gives no default for ${parameter}", parameter = d)))?;
+            settings.borrow_mut().insert(d.to_string(), v);
+            Ok::<f64, MathError>(v)
         };
         let extra = default("FemExtraDegree")?;
         if extra.fract() != 0.0 || !(0.0..=20.0).contains(&extra) {
@@ -739,6 +757,7 @@ impl<'v, 'a> Fem<'v, 'a> {
             samples: Vec::new(),
             degree: 2 * highest + extra as usize,
             tolerance: default("FemBoundaryTolerance")? * mesh.size(),
+            settings,
             newton: std::cell::RefCell::new(None),
             nonlinear: std::cell::Cell::new(false),
             links,
@@ -1324,11 +1343,7 @@ impl<'v, 'a> Fem<'v, 'a> {
     /// elsewhere (Language.md 8.15, Equations that are not linear); what was done, in words.
     fn newton(&mut self, mut unknowns: Vec<Unknown>, first: usize, found: usize, fixed: Vec<Option<f64>>) -> Result<String, MathError> {
         let d = self.mesh.dimension;
-        let default = |p: &str| {
-            self.view
-                .default_of(p)
-                .ok_or_else(|| MathError::new(text!("the seed gives no default for ${parameter}", parameter = p)))
-        };
+        let default = |p: &str| self.setting(p);
         let (tolerance, most) = (default("FemNewtonTolerance")?, default("FemNewtonSteps")?);
         if !(tolerance > 0.0) || !(most >= 1.0) || most.fract() != 0.0 {
             return Err(MathError::at(

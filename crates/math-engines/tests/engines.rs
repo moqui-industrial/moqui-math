@@ -1160,6 +1160,7 @@ model fns ≔ Fns
     ];
     for (name, want) in expected {
         let got = &out.tensors[name].data;
+        assert_eq!(got.len(), want.len(), "{name}");
         assert!(
             got.iter().zip(&want).all(|(g, w)| (g - w).abs() < 1e-15),
             "{name}: {got:?}, expected {want:?}"
@@ -4870,6 +4871,7 @@ fn an_unknown_starts_from_the_value_of_a_symbol() {
     let found = |start: &str| run_on("MmsmArgmin", &src(start), Inputs::default(), &["x"]);
     for (start, want) in [("a", [1.0, -1.0, 1.0]), ("h", [-1.0, 1.0, -1.0]), ("1.4", [1.0; 3])] {
         let x = found(start).unwrap().tensors["x"].data.clone();
+        assert_eq!(x.len(), 3, "from {start}");
         assert!(
             x.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-6),
             "from {start}: {x:?}"
@@ -5036,6 +5038,7 @@ fn reference_softmax_along_its_axis() {
     let want_p = [a, a, 1.0 - a, 1.0 - a];
     let want_q = [b, 1.0 - b, b, 1.0 - b];
     for (got, want) in [(&out.tensors["p"].data, want_p), (&out.tensors["q"].data, want_q)] {
+        assert_eq!(got.len(), 4);
         assert!(
             got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-12),
             "{got:?} ≠ {want:?}"
