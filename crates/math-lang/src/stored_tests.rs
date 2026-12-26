@@ -505,3 +505,27 @@ fn a_component_of_the_database_keeps_the_unit_of_its_output() {
     let (expected, got) = formal_records(&[("Linear", lin)], block);
     assert_eq!(got, expected, "{}", differences(&expected, &got));
 }
+
+/// MC09: three blocks over the ordered set `L = (1, 2, 3)`, the block read from the database: the records of the text,
+/// the bill included, with the occurrences `b_1`, `b_2`, `b_3` in the order of `L` (`sequenceNum`), the same
+/// at each reading.
+#[test]
+fn an_ordered_family_of_a_component_of_the_database_keeps_its_roles_and_order() {
+    let block = "definition Block : DeepLearningModel\n  let D be a set\n  let x ∈ ℝ^D, W ∈ ℝ^{D×D}\n  y ≔ tanh(W x) + x\n";
+    let stack = |bindings: &str| {
+        format!("definition Stack : DeepLearningModel\n  let D be a set\n  let x₀ ∈ ℝ^D\n  let L = (1, 2, 3)\n  uses Block as b_ℓ, ℓ ∈ L\n{bindings}  out ≔ b_3.y\n")
+    };
+    let first = stack("  b_1: x = x₀\n  b_ℓ: x = b_{ℓ−1}.y, ℓ ∈ L ∖ {1}\n");
+    let (expected, got) = formal_records(&[("Block", block)], &first);
+    assert_eq!(got, expected, "{}", differences(&expected, &got));
+    let bill: Vec<&String> = got.keys().filter(|k| k.starts_with("moqui.math.MathModelDefComposition ")).collect();
+    assert_eq!(bill.len(), 3, "{bill:#?}");
+    for (n, o) in ["b_1", "b_2", "b_3"].iter().enumerate() {
+        let row = bill.iter().find(|k| k.contains(&format!("occurrenceName={o} "))).unwrap_or_else(|| panic!("no {o} in {bill:#?}"));
+        assert!(row.contains(&format!("sequenceNum={} ", n + 1)) || row.ends_with(&format!("sequenceNum={}", n + 1)), "{row}");
+    }
+    // read again: the same records, the same roles
+    let (_, again) = formal_records(&[("Block", block)], &first);
+    assert_eq!(again, got, "{}", differences(&got, &again));
+}
+

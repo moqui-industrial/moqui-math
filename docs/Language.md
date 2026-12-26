@@ -3177,9 +3177,9 @@ value in seconds, `tanh` from metres to newtons, and a function whose variable h
   values of the text; `F(2 x)` in a component of the database: `M040`.
 
 **Left for later slices.** Ordered families of operations (`uses Expert as f_e, e ∈ E`, applied as `f_{I_j}(x)`),
-recurrences with a state (`S_t ≔ Step(S_{t−1}, u_t)`), the choice of a layer by cases, the routing of each token to
-`k` experts: HigherOrderPlan.md D2–D4 and G3. Each comes with its own rule here before its code. The categorical form
-is 11.14.
+the choice of a layer by cases: HigherOrderPlan.md D2–D4 and G3. Each comes with its own rule here before its code.
+The routing of each token to `k` experts and recurrences with a state are written with the operations of the
+language (11.15). The categorical form is 11.14.
 
 ### 11.14 Arrows composed in a definition (the categorical form)
 
@@ -3233,3 +3233,63 @@ arrow defined through itself.
 **4. The checks.** `Residual` above and the one of 11.13 give the same records, alone and in `Block`, and the values
 of 11.13, 5: (2, 6), (3, 8), (2, 4) with the identity; `R ≔ tanh ∘ add ∘ duplicate` gives `tanh(x + x)`; each refusal
 of 3.
+
+### 11.15 Routing and recurrence with the operations of the language
+
+*Checked on 26 December 2026 (CompositionPlan.md A3, MC08–MC12).* Two patterns of the newer architectures need no
+operator of their own: they are written with the operations that already exist, so a scientist changes the policy
+in the text and no Rust changes. Nothing here needs a new entity, field or `Transformation` type.
+
+**1. Routing to experts.** The router chooses, for each token, `k` of the experts and their weights; the choice is
+data, so the same records choose other experts for another token. After the scores `s` and the outputs `Y` of the
+experts:
+
+```
+R ≔ argsort(s; descending = 1)          % the experts, the best first; a tie keeps the first (a stable order)
+I ≔ R[1:2]                              % k = 2
+w ≔ gather(s; dim = 1, index = I)       % their scores, in the order of I
+p ≔ w / sum(w)                          % Qwen: normalized; DeepSeek: 2 w / sum(w), and argsort(s + b) for the choice only
+y ≔ sum(p ⊙ gather(Y; dim = 1, index = I)) + σ(0) h
+```
+
+Indices are 1-based, as everywhere in the text (2-bis c): an index read from a table (`let I ∈ ℤ^2`) is the
+position of the expert, not a token id. This form computes every expert, as the dense reference does; a sparse plan
+that skips the experts not chosen is a task of the provider and does not change the text.
+
+**2. Recurrence with a state.** A state carried from step to step is a block `∀ ℓ ∈ L:` with `S⁽ˡ⁺¹⁾` (8.7): the
+gated delta rule of HigherOrderPlan.md D3 is
+
+```
+let L = (0, 1)
+let q⁽ˡ⁾, v⁽ˡ⁾, g⁽ˡ⁾ ∈ ℝ ∀ ℓ ∈ L
+S⁽⁰⁾ ≔ 0
+∀ ℓ ∈ L:
+  D⁽ˡ⁾ ≔ exp(g⁽ˡ⁾) S⁽ˡ⁾
+  S⁽ˡ⁺¹⁾ ≔ D⁽ˡ⁾ + k β (v⁽ˡ⁾ − k D⁽ˡ⁾)
+  y⁽ˡ⁾ ≔ q⁽ˡ⁾ S⁽ˡ⁺¹⁾
+```
+
+**3. A state per use, a weight shared.** A component used with `uses` has no block `∀` and no family (`M039`, 11.10):
+a recurrence over a component is written as an ordered family of occurrences of its step (11.10, 4b), each chain
+with its own state and every step bound to one weight:
+
+```
+uses Step as a_ℓ, ℓ ∈ L
+a_1: S = s₀, β = w
+a_ℓ: S = a_{ℓ−1}.y, β = w, ℓ ∈ L ∖ {1}
+```
+
+A block `∀` inside a component (its names qualified with their superscripts, `a.S⁽ˡ⁺¹⁾`) is left for a later slice.
+
+**4. Checks** (worked by hand, HigherOrderPlan.md D2 and D3), on the reference provider and on Candle:
+
+- scores (0.6, 0.3, 0.1), experts (2, 4, 8), shared output 6: Qwen chooses (1, 2) with (2/3, 1/3) and gives 17/3;
+  DeepSeek, with the correction (0, 0, 0.4) for the choice only and scale 2, chooses (1, 3) with 12/7 and 2/7 and gives
+  82/7; the table (2, 3) gives 1.5, 0.5 and 16.
+- the same records for the scores (0.05, 0.25, 0.70) choose (3, 2) with 14/19 and 5/19, 189/19; equal scores choose
+  the first.
+- S⁽⁰⁾ = 0, k = 1, β = ½, (q, v, g) = (1, 4, 0) then (2, 5, log ½): the state 2 then 3, the outputs 2 and 6; the
+  control that forgets the state at step two gives 5.
+- two chains of a step sharing w = ½: (4, 5) gives 2 then 3.5, (2, 2) gives 1 then 1.5, and one record for the weight.
+- three blocks over `L = (1, 2, 3)` from the database: the records of the text, the occurrences `b_1`, `b_2`, `b_3`
+  in the order of `L`.

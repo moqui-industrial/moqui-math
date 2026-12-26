@@ -1008,6 +1008,22 @@ is converted; a mismatch is `M040` before any record is written.
 | A component of the database keeps the unit of its output on the output link, as the text does (a defect found here: the copy dropped it) | `stored_tests::a_component_of_the_database_keeps_the_unit_of_its_output` | PASS |
 | Mutation: the unit comparison always true | the first test | FAIL as expected, then restored |
 
+## Routing and recurrence with the operations of the language (Language.md 11.15; CompositionPlan A3, MC08–MC12, 26 December 2026)
+
+The fixtures of HigherOrderPlan.md D2 and D3, worked by hand, written with `argsort`, slices, `gather`, sums and blocks
+`∀`: no operator of their own. Reference provider and Candle.
+
+| Requirement | Check | Result |
+|---|---|---|
+| Qwen (1, 2), (2/3, 1/3), 17/3; DeepSeek (1, 3), 12/7 and 2/7, 82/7; table (2, 3), 1.5 and 0.5, 16 (MC11) | `tests/patterns.rs` `the_policies_of_a_router_give_the_values_by_hand` | PASS |
+| The same records choose (3, 2) with 14/19 and 5/19, 189/19, for the scores (0.05, 0.25, 0.70); a tie chooses the first (MC10) | `the_same_router_chooses_other_experts_for_another_token` | PASS |
+| The state 2 then 3, the outputs 2 and 6; the state forgotten at step two gives 5 (MC12) | `a_state_carried_over_two_steps_gives_the_values_by_hand` | PASS |
+| Two chains of a step, one weight: 2 → 3.5 and 1 → 1.5, one record for the weight (MC08, the state) | `two_uses_share_a_weight_and_keep_their_own_state` | PASS |
+| Three blocks over `L = (1, 2, 3)` from the database: the records of the text, `b_1`, `b_2`, `b_3` in the order of `L`, the same at each reading (MC09) | `stored_tests::an_ordered_family_of_a_component_of_the_database_keeps_its_roles_and_order` | PASS |
+| Mutation: `argsort` gives its positions reversed | the two router tests | FAIL as expected, then restored |
+| A block `∀` inside a component used with `uses` | refused with `M039` (11.10); left for a later slice | NOT RUN |
+| The sparse plan that skips the experts not chosen | a task of the provider; the text computes every expert | NOT RUN |
+
 ## Arrows composed in a definition, the categorical form (Language.md 11.14; CompositionPlan A1, MC04, 26 December 2026)
 
 The third authoring form of the residual: `R ≔ add ∘ (id × F) ∘ duplicate`, `y ≔ R(x)`. Each application of an arrow
