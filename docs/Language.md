@@ -3076,8 +3076,14 @@ definition Residual "x + F(x)" : DeepLearningModel
 ```
 
 - `F : D → C` is written as the signature of an opaque function (8.11, `opaque`), with the domains of section 3 over
-  the sets of the definition, and units where the domains have them. Without `implemented by` it is a *formal*: an
-  input of the component, as a set or an array without value is, that each use binds.
+  the sets of the definition, and units where the domains have them: `F : ℝ^X [m] → ℝ^X [N]`, a unit after a
+  domain as after the domain of a `let` (2.3). Without `implemented by` it is a *formal*: an input of the component,
+  as a set or an array without value is, that each use binds.
+- The units of a formal are those of its variable `F.x` and its value `F.y`. Bound to a definition `L`, the unit of
+  its argument is the unit of `D` and, when `L` declares its value, the unit of the value is the unit of `C`: a unit
+  on one side and another unit, or none, on the other is refused (`M040`), never converted. An operation of the
+  language binds a formal only when `D` and `C` have the same unit, or none; a function of the composite, when its
+  variable has the unit of `D`.
 - `F(e)` applies it. `e` has the domain `D` and the value has the domain `C` (`M004` otherwise). `F` is not a value:
   it is read only applied.
 - A definition with a formal is a complete definition (11.10, 5): it is written, loaded and read back from the
@@ -3154,7 +3160,9 @@ formal cannot capture a name of the composite. With `F` applied twice in the com
   `Block`.
 - No new entity and no new field. A new one would need a text whose two different meanings give the same records.
 
-**5. The checks of the first slice** (HigherOrderPlan.md D1), the numbers by hand:
+**5. The checks of the first slice** (HigherOrderPlan.md D1), the numbers by hand (with units: `F : ℝ^X [m] → ℝ^X [m]`
+bound to a `Linear` whose `x` is in metres and whose declared value is in metres translates; its `x` in seconds, its
+value in seconds, `tanh` from metres to newtons, and a function whose variable has no unit are `M040`):
 
 - `x = (1, 2)`, `W = diag(2, 3)`: `F(x) = (2, 6)` and `y = (3, 8)`; with `W` the identity, `y = (2, 4)`.
 - the same with `F = tanh`, and with `F = g`, `g(z) ≔ W z`, a function of the composite: the same values for `g`.

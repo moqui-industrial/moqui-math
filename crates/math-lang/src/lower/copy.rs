@@ -495,12 +495,24 @@ impl Lowerer<'_> {
                 self.tensor_record(&result, Some(name), &shape, elem, None);
                 sym = Sym::new(Kind::Tensor, result.clone());
                 sym.elem = elem;
+                // the unit of the component's output, on its link
+                let uom = records
+                    .iter()
+                    .find(|(e, a)| e == "moqui.math.Transformation" && get(a, "symbol") == Some(original.as_str()))
+                    .and_then(|(_, t)| get(t, "resultTensorId"))
+                    .and_then(|r| {
+                        records.iter().find(|(e, l)| {
+                            e == "moqui.math.MathModelData" && get(l, "tensorId") == Some(r) && get(l, "purposeEnumId") == Some("MmdpModelOutputs")
+                        })
+                    })
+                    .and_then(|(_, l)| get(l, "uomId"))
+                    .map(str::to_string);
                 self.dm().links.push(Link {
                     data_type: Some("MmdtTensor".into()),
                     purpose: Some("MmdpModelOutputs".into()),
                     field: "tensorId",
                     id: Some(result.clone()),
-                    uom: None,
+                    uom,
                     mesh_group: None,
                     space: None,
                 });

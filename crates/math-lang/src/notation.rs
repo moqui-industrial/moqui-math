@@ -253,7 +253,11 @@ pub fn read(tokens: Vec<Token>, src: &str, file: &str, vocab: &dyn Vocabulary) -
                 }
                 continue;
             }
-            let skipped = i == 0 || line[0].kind == T::Let || line.iter().any(|t| t.kind == T::Implemented);
+            // a signature, `F : ℝ^X [m] → ℝ^X [m]` with or without `implemented by`: domains and units, no formula
+            let signature = matches!((&line[0].kind, kind(line, 1)), (T::Ident(_), Some(T::Colon)))
+                && line.iter().any(|t| t.kind == T::RightArrow)
+                && !line.iter().any(|t| t.kind == T::DefAssign);
+            let skipped = i == 0 || line[0].kind == T::Let || signature || line.iter().any(|t| t.kind == T::Implemented);
             let start = match skipped {
                 true => line.len(),
                 // the label of a constraint

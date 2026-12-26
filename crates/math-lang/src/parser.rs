@@ -1155,8 +1155,10 @@ impl<'a> Parser<'a> {
             let name = self.expect_ident("expected function name")?;
             self.eat(&TokenKind::Colon);
             let domain = self.parse_domain();
+            let domain_unit = self.try_parse_unit();
             self.eat(&TokenKind::RightArrow);
             let codomain = self.parse_domain();
+            let codomain_unit = self.try_parse_unit();
             // without `implemented by` it is a formal, which each use binds (Language.md 11.13)
             let formal = !matches!(self.peek().kind, TokenKind::Implemented);
             self.eat(&TokenKind::Implemented);
@@ -1184,6 +1186,7 @@ impl<'a> Parser<'a> {
                 location,
                 content_type,
                 formal,
+                units: (domain_unit, codomain_unit),
                 span: sp,
             });
         }

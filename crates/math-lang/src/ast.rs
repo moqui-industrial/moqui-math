@@ -207,6 +207,9 @@ pub enum StmtAst {
         /// Written without `implemented by`: an operation that each use of the definition binds (Language.md 11.13).
         #[serde(default)]
         formal: bool,
+        /// The units written after the domain and after the codomain (`F : ℝ^X [m] → ℝ^X [N]`).
+        #[serde(default)]
+        units: (Option<String>, Option<String>),
         span: Span,
     },
     /// `uses D as o₁, o₂`: occurrences of the definition `D` (Language.md 11.10); the expansion takes them away.

@@ -458,3 +458,50 @@ fn the_operations_of_the_uses_are_definitions_the_text_may_not_have() {
         assert_eq!(missing, ["Linear", "Residual"], "{src}");
     }
 }
+
+/// `Residual` with `F : ℝ^X [m] → ℝ^X [m]`, used in `Block` with the operation `op` and the text `more`.
+fn with_units(op: &str, more: &str) -> String {
+    format!(
+        "definition Residual : DeepLearningModel\n  let X be a set\n  let x ∈ ℝ^X [m]\n  F : ℝ^X [m] → ℝ^X [m]\n  y ≔ x + F(x)\n\n{more}\ndefinition Block : DeepLearningModel\n  let X be a set\n  let a ∈ ℝ^X [m]\n{op}  out ≔ r.y\n"
+    )
+}
+
+#[test]
+fn the_units_of_a_formal_are_those_of_its_operation() {
+    let vocab = vocab();
+    let linear = |x: &str, y: &str| format!("definition Linear : DeepLearningModel\n  let X be a set\n  let x ∈ ℝ^X [{x}], W ∈ ℝ^{{X×X}}\n  let y ∈ ℝ^X [{y}]\n  y ≔ W x\n");
+    let ok = with_units("  uses Residual(Linear) as r\n  r: x = a\n", &linear("m", "m"));
+    translate(&ok, "B.math", &vocab, &Options::default()).unwrap_or_else(|d| panic!("{d:?}"));
+    for (src, says) in [
+        (with_units("  uses Residual(Linear) as r\n  r: x = a\n", &linear("s", "m")), "its argument `x` is in s"),
+        (with_units("  uses Residual(Linear) as r\n  r: x = a\n", &linear("m", "s")), "its value `y` is in s"),
+        (with_units("  uses Residual(tanh) as r\n  r: x = a\n", "").replace("F : ℝ^X [m] → ℝ^X [m]", "F : ℝ^X [m] → ℝ^X [N]"), "keeps the unit"),
+        (with_units("  let z ∈ ℝ^X\n  g(z) ≔ 2 z\n  uses Residual(g) as r\n  r: x = a\n", ""), "the variable of `g` is in no unit"),
+    ] {
+        let err = translate(&src, "B.math", &vocab, &Options::default()).expect_err("refused");
+        assert!(err.iter().any(|d| d.code == "M040" && d.message.contains(says)), "{says}: {err:?}");
+    }
+    // from the database: the units of the formal are read back from its links
+    let residual = with_units("", "").split("\ndefinition Block").next().unwrap().to_string();
+    let stored_residual = stored(&residual, "Residual.math", "Residual", &Options::default(), &vocab);
+    let stored_linear = stored(&linear("s", "m"), "Linear.math", "Linear", &Options::default(), &vocab);
+    let block = "definition Block : DeepLearningModel\n  let X be a set\n  let a ∈ ℝ^X [m]\n  uses Residual(Linear) as r\n  r: x = a\n  out ≔ r.y\n";
+    let opts = Options { stored: vec![stored_residual.clone(), stored_linear], ..Default::default() };
+    let err = translate(block, "B.math", &vocab, &opts).expect_err("refused from the database");
+    assert!(err.iter().any(|d| d.code == "M040" && d.message.contains("its argument `x` is in")), "{err:?}");
+    let good = stored(&linear("m", "m"), "Linear.math", "Linear", &Options::default(), &vocab);
+    let opts = Options { stored: vec![stored_residual, good], ..Default::default() };
+    translate(block, "B.math", &vocab, &opts).unwrap_or_else(|d| panic!("{d:?}"));
+    // and the records of the text, units included
+    let lm = linear("m", "m");
+    let (expected, got) = formal_records(&[("Residual", residual.as_str()), ("Linear", lm.as_str())], block);
+    assert_eq!(got, expected, "{}", differences(&expected, &got));
+}
+
+#[test]
+fn a_component_of_the_database_keeps_the_unit_of_its_output() {
+    let lin = "definition Linear : DeepLearningModel\n  let X be a set\n  let x ∈ ℝ^X [m], W ∈ ℝ^{X×X}\n  let y ∈ ℝ^X [m]\n  y ≔ W x\n";
+    let block = "definition Block : DeepLearningModel\n  let X be a set\n  let a ∈ ℝ^X [m]\n  uses Linear as l\n  l: x = a\n  out ≔ l.y\n";
+    let (expected, got) = formal_records(&[("Linear", lin)], block);
+    assert_eq!(got, expected, "{}", differences(&expected, &got));
+}

@@ -200,7 +200,8 @@ pub fn translate(
     let stored: Vec<StoredDefinition> = opts.stored.iter().filter(|s| missing.contains(&s.def)).cloned().collect();
     // the arrows composed in a definition become formulas before anything reads them (Language.md 11.14)
     diags.extend(compose::arrows::unfold(&mut ast, file));
-    let (c_diags, warnings) = compose::expand(&mut ast, file, &opts.composition, &stored, &opts.component_policy);
+    let unit_id = |u: &str| vocab.uom_by_abbreviation(&vocab::unit_abbreviation(u)).map_or_else(|| u.to_string(), |x| x.uom_id.clone());
+    let (c_diags, warnings) = compose::expand(&mut ast, file, &opts.composition, &stored, &opts.component_policy, &unit_id);
     diags.extend(c_diags);
     diags.extend(notation::unfold(&mut ast, file));
     diags.extend(forms::resolve(&mut ast, file));

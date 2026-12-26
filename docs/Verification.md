@@ -995,6 +995,19 @@ closure of each component is read as the server reads it after `persist=true` (`
 | From the database: (2, 6) and (3, 8), (2, 4) with the identity, a + tanh(a) with `F = tanh`, 7.5 for `F(2) + F(3)` with w = 1.5; reference provider and Candle (MC04, MC05, MC08) | `tests/formals.rs` `a_component_with_a_formal_from_the_database_gives_the_values_by_hand` | PASS |
 | Mutation: the applications not rewritten in the copy | the three record tests above | FAIL as expected, then restored |
 
+## Units on the signature of a formal (Language.md 11.13; CompositionPlan P1, MC06, 26 December 2026)
+
+`F : ℝ^X [m] → ℝ^X [N]`: the argument must have the unit of the domain, a declared value the unit of the codomain;
+a language operation keeps the unit on both sides; a function's variable must have the unit of the domain. Nothing
+is converted; a mismatch is `M040` before any record is written.
+
+| Requirement | Check | Result |
+|---|---|---|
+| Text: the right units translate; an argument in `s`, a value in `m` where `N` is given, a function whose variable is in `s`, `tanh` on a signature from `m` to `N` are each refused with `M040` | `stored_tests::the_units_of_a_formal_are_those_of_its_operation` | PASS |
+| Database: the component read back keeps the units of `F.x` and `F.y` from its links; a wrong unit is refused; the right one gives the records of the text | same test | PASS |
+| A component of the database keeps the unit of its output on the output link, as the text does (a defect found here: the copy dropped it) | `stored_tests::a_component_of_the_database_keeps_the_unit_of_its_output` | PASS |
+| Mutation: the unit comparison always true | the first test | FAIL as expected, then restored |
+
 ## Arrows composed in a definition, the categorical form (Language.md 11.14; CompositionPlan A1, MC04, 26 December 2026)
 
 The third authoring form of the residual: `R ≔ add ∘ (id × F) ∘ duplicate`, `y ≔ R(x)`. Each application of an arrow

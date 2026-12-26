@@ -66,6 +66,8 @@ struct Expanded {
 
 struct Composer<'a> {
     file: &'a str,
+    /// The `uomId` of a unit as a text writes it (`m`) or as the database holds it (`LEN_m`): units are compared by it.
+    unit_id: &'a dyn Fn(&str) -> String,
     limits: Limits,
     defs: HashMap<String, DefinitionAst>,
     /// The components of the database (Language.md 11.11), as the declarations of their interface and one
@@ -89,6 +91,7 @@ pub fn expand(
     limits: &Limits,
     stored: &[StoredDefinition],
     policy: &ComponentPolicy,
+    unit_id: &dyn Fn(&str) -> String,
 ) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
     let uses_any = ast.items.iter().any(|i| matches!(i, TopItem::Definition(d) if has_composition(d)));
     if !uses_any {
@@ -101,6 +104,7 @@ pub fn expand(
         stored: stored.iter().map(|s| (s.def.clone(), interface(s))).collect(),
         statuses: stored.iter().map(|s| (s.def.clone(), release_status(s))).collect(),
         policy: policy.clone(),
+        unit_id,
         warnings: Vec::new(),
         warned: Default::default(),
         done: HashMap::new(),
@@ -444,10 +448,14 @@ impl Composer<'_> {
         let mut total = order.len();
         let mut inserts: BTreeMap<usize, Vec<StmtAst>> = BTreeMap::new();
         let mut declared_sets: BTreeSet<String> = names.clone();
-        let functions: BTreeSet<String> = refs
+        // each function of the composite with a rule, and the unit of its variable (Language.md 11.13)
+        let functions: BTreeMap<String, Option<String>> = refs
             .iter()
             .filter_map(|s| match s {
-                StmtAst::Define { lhs: DefineLhs::Function { name, .. }, .. } => Some(name.clone()),
+                StmtAst::Define { lhs: DefineLhs::Function { name, args }, .. } => {
+                    let owned: Vec<StmtAst> = refs.iter().map(|s| (*s).clone()).collect();
+                    Some((name.clone(), args.first().and_then(|a| unit_of(&owned, a).flatten())))
+                }
                 _ => None,
             })
             .collect();
@@ -936,17 +944,22 @@ impl Composer<'_> {
         body: &[StmtAst],
         bindings: &mut Vec<(String, ExprAst, Span)>,
         shorthand: &[String],
-        functions: &BTreeSet<String>,
+        functions: &BTreeMap<String, Option<String>>,
         composite: &str,
         stack: &mut Vec<String>,
     ) -> HashMap<String, Operation> {
-        let formals: Vec<(String, DomainAst, DomainAst)> = body
+        let formals: Vec<(String, DomainAst, DomainAst, (Option<String>, Option<String>))> = body
             .iter()
             .filter_map(|s| match s {
-                StmtAst::Opaque { name, domain, codomain, formal: true, .. } => Some((name.clone(), domain.clone(), codomain.clone())),
+                StmtAst::Opaque { name, domain, codomain, formal: true, units, .. } => {
+                    Some((name.clone(), domain.clone(), codomain.clone(), units.clone()))
+                }
                 _ => None,
             })
             .collect();
+        let shown = |u: &Option<String>| u.clone().unwrap_or_else(|| "no unit".to_string());
+        let unit_id = self.unit_id;
+        let same = |a: &Option<String>, b: &Option<String>| a.as_deref().map(unit_id) == b.as_deref().map(unit_id);
         if shorthand.len() > formals.len() {
             self.formal_error(
                 span,
@@ -959,7 +972,7 @@ impl Composer<'_> {
                 ),
             );
         }
-        for ((f, _, _), a) in formals.iter().zip(shorthand) {
+        for ((f, ..), a) in formals.iter().zip(shorthand) {
             if bindings.iter().any(|(x, _, _)| x == f) {
                 self.formal_error(span, text!("`${o}: ${f}` is bound twice: in `uses ${component}(…)` and in a binding (Language.md 11.13)", o, f, component));
             } else {
@@ -967,7 +980,7 @@ impl Composer<'_> {
             }
         }
         let mut ops = HashMap::new();
-        for (f, domain, codomain) in &formals {
+        for (f, domain, codomain, units) in &formals {
             let Some((_, e, at)) = bindings.iter().find(|(x, _, _)| x == f).cloned() else {
                 self.formal_error(span, text!("the formal `${f}` of `${component}`, used as `${o}`, is not bound: `${o}: ${f} = …` (Language.md 11.13)", f, component, o));
                 continue;
@@ -992,15 +1005,77 @@ impl Composer<'_> {
                 let Some((lbody, _)) = self.flat(&name, stack, at) else { continue };
                 match ports_of(&lbody, domain, codomain, ports.as_ref()) {
                     Ok((argument, value, sets)) => {
+                        // the units of the argument and of a declared value are those of the formal, never converted
+                        let given = unit_of(&lbody, &argument).flatten();
+                        if !same(&given, &units.0) {
+                            self.formal_error(
+                                at,
+                                text!(
+                                    "`${o}: ${f} = ${name}`: its argument `${a}` is in ${u}, and `${f}` takes ${w} (Language.md 11.13)",
+                                    o,
+                                    f,
+                                    name,
+                                    a = argument.as_str(),
+                                    u = shown(&given),
+                                    w = shown(&units.0)
+                                ),
+                            );
+                            continue;
+                        }
+                        if let Some(declared) = unit_of(&lbody, &value)
+                            && !same(&declared, &units.1)
+                        {
+                            self.formal_error(
+                                at,
+                                text!(
+                                    "`${o}: ${f} = ${name}`: its value `${v}` is in ${u}, and `${f}` gives ${w} (Language.md 11.13)",
+                                    o,
+                                    f,
+                                    name,
+                                    v = value.as_str(),
+                                    u = shown(&declared),
+                                    w = shown(&units.1)
+                                ),
+                            );
+                            continue;
+                        }
                         ops.insert(f.clone(), Operation::Definition { name, body: lbody, argument, value, sets });
                     }
                     Err(why) => self.formal_error(at, text!("`${o}: ${f} = ${name}`: ${why} (Language.md 11.13)", o, f, name, why = @why)),
                 }
             } else if ports.is_some() {
                 self.formal_error(at, text!("`${o}: ${f} = ${name}(…)`: `${name}` is not a definition, and only a definition has an argument and a value to name (Language.md 11.13)", o, f, name));
-            } else if functions.contains(&name) {
+            } else if let Some(u) = functions.get(&name) {
+                if !same(u, &units.0) {
+                    self.formal_error(
+                        at,
+                        text!(
+                            "`${o}: ${f} = ${name}`: the variable of `${name}` is in ${u}, and `${f}` takes ${w} (Language.md 11.13)",
+                            o,
+                            f,
+                            name,
+                            u = shown(u),
+                            w = shown(&units.0)
+                        ),
+                    );
+                    continue;
+                }
                 ops.insert(f.clone(), Operation::Named(name));
             } else if domain.kind == codomain.kind && domain.shape == codomain.shape {
+                if !same(&units.0, &units.1) {
+                    self.formal_error(
+                        at,
+                        text!(
+                            "`${o}: ${f} = ${name}`: an operation of the language keeps the unit, and `${f}` goes from ${u} to ${w} (Language.md 11.13)",
+                            o,
+                            f,
+                            name,
+                            u = shown(&units.0),
+                            w = shown(&units.1)
+                        ),
+                    );
+                    continue;
+                }
                 ops.insert(f.clone(), Operation::Named(name));
             } else {
                 self.formal_error(
@@ -1113,6 +1188,17 @@ struct Applications<'a> {
     counts: &'a HashMap<String, usize>,
     #[allow(dead_code)]
     span: Span,
+}
+
+/// The unit a statement of `body` declares for `name`: `Some(unit)` when a `let` declares it, `None` when none does.
+fn unit_of(body: &[StmtAst], name: &str) -> Option<Option<String>> {
+    body.iter().find_map(|s| match s {
+        StmtAst::Let { decls, .. } => decls.iter().find_map(|d| match d {
+            DeclAst::Domain { names, unit, .. } if names.iter().any(|n| n == name) => Some(unit.clone()),
+            _ => None,
+        }),
+        _ => None,
+    })
 }
 
 /// The inputs of a definition's expanded statements: declared and not computed, sets left out.
@@ -1892,6 +1978,14 @@ fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
                 if let Some((_, _, variable, value)) = formals.iter().find(|(id, ..)| Some(id) == get(l, "transformationId").as_ref()) {
                     // a formal: an operation each use binds, of the domains of its variable and its value
                     let of = |r: &Option<(&str, String)>| r.as_ref().and_then(|(e, id)| domain(e, id));
+                    // the units of its variable and its value, on their links
+                    let unit = |r: &Option<(&str, String)>| {
+                        let id = r.as_ref()?.1.clone();
+                        links
+                            .iter()
+                            .find(|l| ["tensorId", "matrixId", "vectorId", "parameterId"].iter().any(|f| get(l, f).as_deref() == Some(id.as_str())))
+                            .and_then(|l| get(l, "uomId"))
+                    };
                     if let (Some(d), Some(c)) = (of(variable), of(value)) {
                         stmts.push(StmtAst::Opaque {
                             name: sym,
@@ -1900,6 +1994,7 @@ fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
                             location: String::new(),
                             content_type: None,
                             formal: true,
+                            units: (unit(variable), unit(value)),
                             span,
                         });
                     }

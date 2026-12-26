@@ -936,11 +936,12 @@ impl<'a> Lowerer<'a> {
                 domain,
                 codomain,
                 formal: true,
+                units,
                 span,
                 ..
             } => {
                 self.span = *span;
-                self.formal(name, domain, codomain, *span, purpose);
+                self.formal(name, domain, codomain, units, *span, purpose);
             }
             StmtAst::Opaque {
                 name,
@@ -995,14 +996,14 @@ impl<'a> Lowerer<'a> {
 
     /// `F : D → C` without `implemented by` (Language.md 11.13): a `TtOperatorFormal` of the variable `F.x` in `D`, whose
     /// result `F.y` is in `C`; `F(e)` is then the value of a function, as for a function with a rule (8.11).
-    fn formal(&mut self, name: &str, domain: &DomainAst, codomain: &DomainAst, span: Span, purpose: &str) {
+    fn formal(&mut self, name: &str, domain: &DomainAst, codomain: &DomainAst, units: &(Option<String>, Option<String>), span: Span, purpose: &str) {
         let (x, y) = (format!("{name}.x"), format!("{name}.y"));
-        for (n, d) in [(&x, domain), (&y, codomain)] {
+        for (n, d, u) in [(&x, domain, &units.0), (&y, codomain, &units.1)] {
             let decl = StmtAst::Let {
                 decls: vec![DeclAst::Domain {
                     names: vec![n.clone()],
                     domain: d.clone(),
-                    unit: None,
+                    unit: u.clone(),
                     aliases: Vec::new(),
                     span,
                 }],
