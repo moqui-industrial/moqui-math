@@ -1,0 +1,392 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="FiniteMagma" modelName="the laws of a finite operation, checked on its table" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucAnalysis"/>
+    <moqui.basic.EnumerationType enumTypeId="FiniteMagma_G" description="G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_M" symbol="M" rank="2" shape="[G,G]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_M" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_M" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_p" symbol="p" rank="1" shape="[G]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_p" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_e" symbol="e" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_e" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_v" symbol="v" rank="2" shape="[G,1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_v" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_v" axisIndex="1" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_w" symbol="w" rank="2" shape="[1,G]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_w" axisIndex="0" axisSize="1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_w" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_Z" symbol="Z" rank="3" shape="[1,G,G]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_Z" axisIndex="0" axisSize="1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_Z" axisIndex="1" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_Z" axisIndex="2" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_Z" symbol="Z" transformationTypeEnumId="TtTensorMul" resultTensorId="FiniteMagma_Z"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_Z_Op_1" parentTransformationId="FiniteMagma_Z" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_Z_Op_1_Op_0" parentTransformationId="FiniteMagma_Z_Op_1" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_Z_Op_1_Op_0_Op_1" parameterDefId="UnsqueezeDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_Z_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_Z_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_Z_Op_1_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_Z_Op_1_Op_1" parentTransformationId="FiniteMagma_Z_Op_1" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_Z_Op_1_Op_1_Op_1" parameterDefId="UnsqueezeDim" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_Z_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_Z_Op_1_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_Z_Op_1_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_Z_Op_1" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_Z_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_Z_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_Z_Op_1_Op_1"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_Z_Op_0" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_Z" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="FiniteMagma_Z_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_Z" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_Z_Op_1"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_X" symbol="X" rank="3" shape="[G,1,G]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_X" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_X" axisIndex="1" axisSize="1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_X" axisIndex="2" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_X" symbol="X" transformationTypeEnumId="TtTensorAdd" resultTensorId="FiniteMagma_X"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_X_Op_0" parentTransformationId="FiniteMagma_X" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_X_Op_0_Op_1" parameterDefId="UnsqueezeDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_X_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_X_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_X_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_X" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_X_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_X" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_Z"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_L" symbol="L" rank="3" shape="[G,G,1]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_L" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_L" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_L" axisIndex="2" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_L" symbol="L" transformationTypeEnumId="TtTensorGather" resultTensorId="FiniteMagma_L"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_L_Op_1" parameterDefId="GatherDim" numericValue="0"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_L_Op_2" parentTransformationId="FiniteMagma_L" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_L_Op_2_Op_0" parentTransformationId="FiniteMagma_L_Op_2" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_L_Op_2_Op_0_Op_1" parameterDefId="UnsqueezeDim" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_L_Op_2_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_L_Op_2_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_L_Op_2_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_L_Op_2" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_L_Op_2_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_L_Op_2" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_Z"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_L" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_X"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_L" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_L_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_L" operandIndex="2" operandTypeEnumId="TotIndex" operandTransformationId="FiniteMagma_L_Op_2"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_R" symbol="R" rank="3" shape="[1,G,G]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_R" axisIndex="0" axisSize="1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_R" axisIndex="1" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_R" axisIndex="2" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_R" symbol="R" transformationTypeEnumId="TtTensorGather" resultTensorId="FiniteMagma_R"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_R_Op_1" parameterDefId="GatherDim" numericValue="2"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_R_Op_2" parentTransformationId="FiniteMagma_R" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_R_Op_2_Op_0" parentTransformationId="FiniteMagma_R_Op_2" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_R_Op_2_Op_0_Op_1" parameterDefId="UnsqueezeDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_R_Op_2_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_R_Op_2_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_R_Op_2_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_R_Op_2" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_R_Op_2_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_R_Op_2" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_Z"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_R" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_X"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_R" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_R_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_R" operandIndex="2" operandTypeEnumId="TotIndex" operandTransformationId="FiniteMagma_R_Op_2"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_closed" symbol="closed" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_closed" symbol="closed" transformationTypeEnumId="TtTensorLogicalNot" resultTensorId="FiniteMagma_closed"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_closed_Op_0" parentTransformationId="FiniteMagma_closed" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_closed_Op_0_Op_0" parentTransformationId="FiniteMagma_closed_Op_0" transformationTypeEnumId="TtTensorLogicalOr"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_closed_Op_0_Op_0_Op_0" parentTransformationId="FiniteMagma_closed_Op_0_Op_0" transformationTypeEnumId="TtTensorLogicalOr"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_closed_Op_0_Op_0_Op_0_Op_0" parentTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorLt"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_closed_Op_0_Op_0_Op_0198c9b0" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="FiniteMagma_closed_Op_0_Op_0_Op_0198c9b0"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_closed_Op_0_Op_0_Op_0_Op_1" parentTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorGt"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_closed_Op_0_Op_0_Op_4c88d5c2" parentTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_0_Op_1" transformationTypeEnumId="TtTensorSum"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_closed_Op_0_Op_0_Op_bab83f52" parentTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_4c88d5c2" transformationTypeEnumId="TtTensorIndicator"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_closed_Op_0_Op_0_Op_f5cac6b6" parentTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_bab83f52" transformationTypeEnumId="TtTensorGt"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0_Op_f5cac6b6" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="FiniteMagma_p"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_closed_Op_0_Op_0_Op_0c0d6737" parameterDefId="PdGenericDecimal" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0_Op_f5cac6b6" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="FiniteMagma_closed_Op_0_Op_0_Op_0c0d6737"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0_Op_bab83f52" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_f5cac6b6"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0_Op_4c88d5c2" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_bab83f52"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_4c88d5c2"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_closed_Op_0_Op_0_Op_1" parentTransformationId="FiniteMagma_closed_Op_0_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_closed_Op_0_Op_0_Op_1_Op_1" parentTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_1" transformationTypeEnumId="TtTensorTrunc"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0_Op_1_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_closed_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_closed" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_closed_Op_0"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_commutative" symbol="commutative" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_commutative" symbol="commutative" transformationTypeEnumId="TtTensorLogicalNot" resultTensorId="FiniteMagma_commutative"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_commutative_Op_0" parentTransformationId="FiniteMagma_commutative" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_commutative_Op_0_Op_0" parentTransformationId="FiniteMagma_commutative_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_commutative_Op_0_Op_0_Op_1" parentTransformationId="FiniteMagma_commutative_Op_0_Op_0" transformationTypeEnumId="TtMatrixTranspose"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_commutative_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_commutative_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_commutative_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_commutative_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_commutative_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_commutative_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_commutative" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_commutative_Op_0"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_associative" symbol="associative" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_associative" symbol="associative" transformationTypeEnumId="TtTensorLogicalNot" resultTensorId="FiniteMagma_associative"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_associative_Op_0" parentTransformationId="FiniteMagma_associative" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_associative_Op_0_Op_0" parentTransformationId="FiniteMagma_associative_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_associative_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_L"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_associative_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_R"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_associative_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_associative_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_associative" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_associative_Op_0"/>
+    <moqui.math.Matrix matrixId="FiniteMagma_counterexamples" symbol="counterexamples" rows="-1" cols="3" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput" domainSpaceEnumId="Eng3DEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_counterexamples" symbol="counterexamples" transformationTypeEnumId="TtTensorNonzero" resultMatrixId="FiniteMagma_counterexamples"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_counterexamples_Op_0" parentTransformationId="FiniteMagma_counterexamples" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_counterexamples_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_L"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_counterexamples_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_R"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_counterexamples" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_counterexamples_Op_0"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_r" symbol="r" rank="1" shape="[G]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_r" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_r" symbol="r" transformationTypeEnumId="TtTensorReshape" resultTensorId="FiniteMagma_r"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_r_Op_0" parentTransformationId="FiniteMagma_r" transformationTypeEnumId="TtTensorIndexSelect"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_r_Op_0_Op_1" parameterDefId="IndexDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_r_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_r_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_r_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_r_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTensorId="FiniteMagma_e"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_r" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_r_Op_0"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_c" symbol="c" rank="1" shape="[G]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="FiniteMagma_c" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_c" symbol="c" transformationTypeEnumId="TtTensorReshape" resultTensorId="FiniteMagma_c"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_c_Op_0" parentTransformationId="FiniteMagma_c" transformationTypeEnumId="TtTensorIndexSelect"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_c_Op_0_Op_1" parameterDefId="IndexDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_c_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_c_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_c_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_c_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTensorId="FiniteMagma_e"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_c" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_c_Op_0"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_identity" symbol="identity" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_identity" symbol="identity" transformationTypeEnumId="TtTensorLogicalAnd" resultTensorId="FiniteMagma_identity"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_identity_Op_0" parentTransformationId="FiniteMagma_identity" transformationTypeEnumId="TtTensorLogicalNot"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_identity_Op_0_Op_0" parentTransformationId="FiniteMagma_identity_Op_0" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_identity_Op_0_Op_0_Op_0" parentTransformationId="FiniteMagma_identity_Op_0_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_identity_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_r"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_identity_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="FiniteMagma_p"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_identity_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_identity_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_identity_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_identity_Op_0_Op_0"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_identity_Op_1" parentTransformationId="FiniteMagma_identity" transformationTypeEnumId="TtTensorLogicalNot"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_identity_Op_1_Op_0" parentTransformationId="FiniteMagma_identity_Op_1" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_identity_Op_1_Op_0_Op_0" parentTransformationId="FiniteMagma_identity_Op_1_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_identity_Op_1_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_c"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_identity_Op_1_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="FiniteMagma_p"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_identity_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_identity_Op_1_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_identity_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_identity_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_identity" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_identity_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_identity" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_identity_Op_1"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_inverses" symbol="inverses" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_inverses" symbol="inverses" transformationTypeEnumId="TtTensorLogicalAnd" resultTensorId="FiniteMagma_inverses"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_inverses_Op_0" parentTransformationId="FiniteMagma_inverses" transformationTypeEnumId="TtTensorLogicalNot"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_inverses_Op_0_Op_0" parentTransformationId="FiniteMagma_inverses_Op_0" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_inverses_Op_0_Op_0_Op_0" parentTransformationId="FiniteMagma_inverses_Op_0_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_inverses_Op_0_Op_0_Op_0_Op_0" parentTransformationId="FiniteMagma_inverses_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorGather"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_inverses_Op_0_Op_0__f6b2779d" parameterDefId="GatherDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_inverses_Op_0_Op_0__f6b2779d"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_0_Op_0_Op_0_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTensorId="FiniteMagma_v"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_inverses_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="FiniteMagma_e"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_inverses_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_inverses_Op_0_Op_0"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_inverses_Op_1" parentTransformationId="FiniteMagma_inverses" transformationTypeEnumId="TtTensorLogicalNot"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_inverses_Op_1_Op_0" parentTransformationId="FiniteMagma_inverses_Op_1" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_inverses_Op_1_Op_0_Op_0" parentTransformationId="FiniteMagma_inverses_Op_1_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_inverses_Op_1_Op_0_Op_0_Op_0" parentTransformationId="FiniteMagma_inverses_Op_1_Op_0_Op_0" transformationTypeEnumId="TtTensorGather"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_inverses_Op_1_Op_0__4880efea" parameterDefId="GatherDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_1_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_1_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_inverses_Op_1_Op_0__4880efea"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_1_Op_0_Op_0_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTensorId="FiniteMagma_w"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_1_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_inverses_Op_1_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_1_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="FiniteMagma_e"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_inverses_Op_1_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_inverses_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_inverses_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_inverses" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_inverses_Op_1"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_some_identity" symbol="some_identity" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_some_identity" symbol="some_identity" transformationTypeEnumId="TtTensorAny" resultTensorId="FiniteMagma_some_identity"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_some_identity_Op_0" parentTransformationId="FiniteMagma_some_identity" transformationTypeEnumId="TtTensorLogicalAnd"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_some_identity_Op_0_Op_0" parentTransformationId="FiniteMagma_some_identity_Op_0" transformationTypeEnumId="TtTensorLogicalNot"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_some_identity_Op_0_Op_0_Op_0" parentTransformationId="FiniteMagma_some_identity_Op_0_Op_0" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_some_identity_Op_0__fd8b6485" parentTransformationId="FiniteMagma_some_identity_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity_Op_0__fd8b6485" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity_Op_0__fd8b6485" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="FiniteMagma_p"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_some_identity_Op_0__3a1d4bfb" parameterDefId="ReductionDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_some_identity_Op_0__fd8b6485"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_some_identity_Op_0__3a1d4bfb"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_some_identity_Op_0_Op_0_Op_0"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_some_identity_Op_0_Op_1" parentTransformationId="FiniteMagma_some_identity_Op_0" transformationTypeEnumId="TtTensorLogicalNot"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_some_identity_Op_0_Op_1_Op_0" parentTransformationId="FiniteMagma_some_identity_Op_0_Op_1" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_some_identity_Op_0__eebfa573" parentTransformationId="FiniteMagma_some_identity_Op_0_Op_1_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.Transformation transformationId="FiniteMagma_some_identity_Op_0__cf135730" parentTransformationId="FiniteMagma_some_identity_Op_0__eebfa573" transformationTypeEnumId="TtMatrixTranspose"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity_Op_0__cf135730" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="FiniteMagma_M"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity_Op_0__eebfa573" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_some_identity_Op_0__cf135730"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity_Op_0__eebfa573" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="FiniteMagma_p"/>
+    <moqui.math.Parameter parameterId="FiniteMagma_some_identity_Op_0__5978d877" parameterDefId="ReductionDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity_Op_0_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_some_identity_Op_0__eebfa573"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity_Op_0_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_some_identity_Op_0__5978d877"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_some_identity_Op_0_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_some_identity_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_some_identity_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="FiniteMagma_some_identity" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_some_identity_Op_0"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_1" mathModelDefId="FiniteMagma" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="FiniteMagma_M"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_2" mathModelDefId="FiniteMagma" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="FiniteMagma_p"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_3" mathModelDefId="FiniteMagma" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="FiniteMagma_e"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_4" mathModelDefId="FiniteMagma" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="FiniteMagma_v"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_5" mathModelDefId="FiniteMagma" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="FiniteMagma_w"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_6" mathModelDefId="FiniteMagma" sequenceNum="6" dataTypeEnumId="MmdtTransformation" transformationId="FiniteMagma_Z"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_7" mathModelDefId="FiniteMagma" sequenceNum="7" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="FiniteMagma_Z"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_8" mathModelDefId="FiniteMagma" sequenceNum="8" dataTypeEnumId="MmdtTransformation" transformationId="FiniteMagma_X"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_9" mathModelDefId="FiniteMagma" sequenceNum="9" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="FiniteMagma_X"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_10" mathModelDefId="FiniteMagma" sequenceNum="10" dataTypeEnumId="MmdtTransformation" transformationId="FiniteMagma_L"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_11" mathModelDefId="FiniteMagma" sequenceNum="11" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="FiniteMagma_L"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_12" mathModelDefId="FiniteMagma" sequenceNum="12" dataTypeEnumId="MmdtTransformation" transformationId="FiniteMagma_R"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_13" mathModelDefId="FiniteMagma" sequenceNum="13" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="FiniteMagma_R"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_14" mathModelDefId="FiniteMagma" sequenceNum="14" dataTypeEnumId="MmdtTransformation" transformationId="FiniteMagma_closed"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_15" mathModelDefId="FiniteMagma" sequenceNum="15" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="FiniteMagma_closed"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_16" mathModelDefId="FiniteMagma" sequenceNum="16" dataTypeEnumId="MmdtTransformation" transformationId="FiniteMagma_commutative"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_17" mathModelDefId="FiniteMagma" sequenceNum="17" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="FiniteMagma_commutative"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_18" mathModelDefId="FiniteMagma" sequenceNum="18" dataTypeEnumId="MmdtTransformation" transformationId="FiniteMagma_associative"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_19" mathModelDefId="FiniteMagma" sequenceNum="19" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="FiniteMagma_associative"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_20" mathModelDefId="FiniteMagma" sequenceNum="20" dataTypeEnumId="MmdtTransformation" transformationId="FiniteMagma_counterexamples"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_21" mathModelDefId="FiniteMagma" sequenceNum="21" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="FiniteMagma_counterexamples"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_22" mathModelDefId="FiniteMagma" sequenceNum="22" dataTypeEnumId="MmdtTransformation" transformationId="FiniteMagma_r"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_23" mathModelDefId="FiniteMagma" sequenceNum="23" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="FiniteMagma_r"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_24" mathModelDefId="FiniteMagma" sequenceNum="24" dataTypeEnumId="MmdtTransformation" transformationId="FiniteMagma_c"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_25" mathModelDefId="FiniteMagma" sequenceNum="25" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="FiniteMagma_c"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_26" mathModelDefId="FiniteMagma" sequenceNum="26" dataTypeEnumId="MmdtTransformation" transformationId="FiniteMagma_identity"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_27" mathModelDefId="FiniteMagma" sequenceNum="27" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="FiniteMagma_identity"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_28" mathModelDefId="FiniteMagma" sequenceNum="28" dataTypeEnumId="MmdtTransformation" transformationId="FiniteMagma_inverses"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_29" mathModelDefId="FiniteMagma" sequenceNum="29" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="FiniteMagma_inverses"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_30" mathModelDefId="FiniteMagma" sequenceNum="30" dataTypeEnumId="MmdtTransformation" transformationId="FiniteMagma_some_identity"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_31" mathModelDefId="FiniteMagma" sequenceNum="31" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="FiniteMagma_some_identity"/>
+    <moqui.math.MathModelData mathModelDataId="FiniteMagma_DefData_32" mathModelDefId="FiniteMagma" sequenceNum="32" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.MathModel mathModelId="z3" mathModelDefId="FiniteMagma" solvingMethodEnumId="MmsmDirect"/>
+    <moqui.basic.Enumeration enumId="FiniteMagma_G_z0" enumTypeId="FiniteMagma_G" enumCode="z0" description="z0"/>
+    <moqui.basic.Enumeration enumId="FiniteMagma_G_z1" enumTypeId="FiniteMagma_G" enumCode="z1" description="z1"/>
+    <moqui.basic.Enumeration enumId="FiniteMagma_G_z2" enumTypeId="FiniteMagma_G" enumCode="z2" description="z2"/>
+    <moqui.basic.Enumeration enumId="z3_G" enumTypeId="EnumGroup" relatedEnumTypeId="FiniteMagma_G" description="G of z3"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="z3_G" enumId="FiniteMagma_G_z0" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="z3_G" enumId="FiniteMagma_G_z1" sequenceNum="2"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="z3_G" enumId="FiniteMagma_G_z2" sequenceNum="3"/>
+    <moqui.math.Vector vectorId="z3_G" symbol="G" dimension="3" vectorSpaceEnumId="z3_G"/>
+    <moqui.math.Tensor tensorId="z3_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="z3_M" axisIndex="0" axisSize="3" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_G" label="G"/>
+    <moqui.math.TensorAxis tensorId="z3_M" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_G" label="G"/>
+    <moqui.math.TensorElement tensorElementId="z3_M_0" tensorId="z3_M" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="z3_M_1" tensorId="z3_M" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="z3_M_2" tensorId="z3_M" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="z3_M_3" tensorId="z3_M" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,0]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="z3_M_4" tensorId="z3_M" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[1,1]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="z3_M_5" tensorId="z3_M" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[1,2]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="z3_M_6" tensorId="z3_M" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[2,0]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="z3_M_7" tensorId="z3_M" elementTypeEnumId="TctDense" linearIndex="7" indicesJson="[2,1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="z3_M_8" tensorId="z3_M" elementTypeEnumId="TctDense" linearIndex="8" indicesJson="[2,2]" realValue="2"/>
+    <moqui.math.Tensor tensorId="z3_p" parentTensorId="FiniteMagma_p" rank="1" shape="[3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="z3_p" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_G" label="G"/>
+    <moqui.math.TensorElement tensorElementId="z3_p_0" tensorId="z3_p" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="z3_p_1" tensorId="z3_p" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="z3_p_2" tensorId="z3_p" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="3"/>
+    <moqui.math.Tensor tensorId="z3_e" parentTensorId="FiniteMagma_e" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="z3_e" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="z3_e_0" tensorId="z3_e" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
+    <moqui.math.Tensor tensorId="z3_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="z3_v" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_G" label="G"/>
+    <moqui.math.TensorAxis tensorId="z3_v" axisIndex="1" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="z3_v_0" tensorId="z3_v" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="z3_v_1" tensorId="z3_v" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1,0]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="z3_v_2" tensorId="z3_v" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2,0]" realValue="2"/>
+    <moqui.math.Tensor tensorId="z3_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="z3_w" axisIndex="0" axisSize="1" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="z3_w" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_G" label="G"/>
+    <moqui.math.TensorElement tensorElementId="z3_w_0" tensorId="z3_w" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="z3_w_1" tensorId="z3_w" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="z3_w_2" tensorId="z3_w" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="2"/>
+    <moqui.math.MathModelData mathModelDataId="z3_Data_1" mathModelId="z3" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="z3_G"/>
+    <moqui.math.MathModelData mathModelDataId="z3_Data_2" mathModelId="z3" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="z3_M"/>
+    <moqui.math.MathModelData mathModelDataId="z3_Data_3" mathModelId="z3" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="z3_p"/>
+    <moqui.math.MathModelData mathModelDataId="z3_Data_4" mathModelId="z3" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="z3_e"/>
+    <moqui.math.MathModelData mathModelDataId="z3_Data_5" mathModelId="z3" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="z3_v"/>
+    <moqui.math.MathModelData mathModelDataId="z3_Data_6" mathModelId="z3" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="z3_w"/>
+    <moqui.math.MathModel mathModelId="z3_broken" mathModelDefId="FiniteMagma" solvingMethodEnumId="MmsmDirect"/>
+    <moqui.basic.Enumeration enumId="z3_broken_G" enumTypeId="EnumGroup" relatedEnumTypeId="FiniteMagma_G" description="G of z3_broken"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="z3_broken_G" enumId="FiniteMagma_G_z0" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="z3_broken_G" enumId="FiniteMagma_G_z1" sequenceNum="2"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="z3_broken_G" enumId="FiniteMagma_G_z2" sequenceNum="3"/>
+    <moqui.math.Vector vectorId="z3_broken_G" symbol="G" dimension="3" vectorSpaceEnumId="z3_broken_G"/>
+    <moqui.math.Tensor tensorId="z3_broken_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="z3_broken_M" axisIndex="0" axisSize="3" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_broken_G" label="G"/>
+    <moqui.math.TensorAxis tensorId="z3_broken_M" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_broken_G" label="G"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_M_0" tensorId="z3_broken_M" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_M_1" tensorId="z3_broken_M" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_M_2" tensorId="z3_broken_M" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_M_3" tensorId="z3_broken_M" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,0]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_M_4" tensorId="z3_broken_M" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[1,1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_M_5" tensorId="z3_broken_M" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[1,2]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_M_6" tensorId="z3_broken_M" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[2,0]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_M_7" tensorId="z3_broken_M" elementTypeEnumId="TctDense" linearIndex="7" indicesJson="[2,1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_M_8" tensorId="z3_broken_M" elementTypeEnumId="TctDense" linearIndex="8" indicesJson="[2,2]" realValue="2"/>
+    <moqui.math.Tensor tensorId="z3_broken_p" parentTensorId="FiniteMagma_p" rank="1" shape="[3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="z3_broken_p" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_broken_G" label="G"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_p_0" tensorId="z3_broken_p" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_p_1" tensorId="z3_broken_p" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_p_2" tensorId="z3_broken_p" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="3"/>
+    <moqui.math.Tensor tensorId="z3_broken_e" parentTensorId="FiniteMagma_e" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="z3_broken_e" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_e_0" tensorId="z3_broken_e" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
+    <moqui.math.Tensor tensorId="z3_broken_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="z3_broken_v" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_broken_G" label="G"/>
+    <moqui.math.TensorAxis tensorId="z3_broken_v" axisIndex="1" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_v_0" tensorId="z3_broken_v" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_v_1" tensorId="z3_broken_v" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1,0]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_v_2" tensorId="z3_broken_v" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2,0]" realValue="2"/>
+    <moqui.math.Tensor tensorId="z3_broken_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="z3_broken_w" axisIndex="0" axisSize="1" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="z3_broken_w" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_broken_G" label="G"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_w_0" tensorId="z3_broken_w" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_w_1" tensorId="z3_broken_w" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="z3_broken_w_2" tensorId="z3_broken_w" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="2"/>
+    <moqui.math.MathModelData mathModelDataId="z3_broken_Data_1" mathModelId="z3_broken" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="z3_broken_G"/>
+    <moqui.math.MathModelData mathModelDataId="z3_broken_Data_2" mathModelId="z3_broken" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="z3_broken_M"/>
+    <moqui.math.MathModelData mathModelDataId="z3_broken_Data_3" mathModelId="z3_broken" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="z3_broken_p"/>
+    <moqui.math.MathModelData mathModelDataId="z3_broken_Data_4" mathModelId="z3_broken" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="z3_broken_e"/>
+    <moqui.math.MathModelData mathModelDataId="z3_broken_Data_5" mathModelId="z3_broken" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="z3_broken_v"/>
+    <moqui.math.MathModelData mathModelDataId="z3_broken_Data_6" mathModelId="z3_broken" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="z3_broken_w"/>
+    <moqui.math.MathModel mathModelId="left_projection" mathModelDefId="FiniteMagma" solvingMethodEnumId="MmsmDirect"/>
+    <moqui.basic.Enumeration enumId="left_projection_G" enumTypeId="EnumGroup" relatedEnumTypeId="FiniteMagma_G" description="G of left_projection"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="left_projection_G" enumId="FiniteMagma_G_z0" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="left_projection_G" enumId="FiniteMagma_G_z1" sequenceNum="2"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="left_projection_G" enumId="FiniteMagma_G_z2" sequenceNum="3"/>
+    <moqui.math.Vector vectorId="left_projection_G" symbol="G" dimension="3" vectorSpaceEnumId="left_projection_G"/>
+    <moqui.math.Tensor tensorId="left_projection_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="left_projection_M" axisIndex="0" axisSize="3" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="left_projection_G" label="G"/>
+    <moqui.math.TensorAxis tensorId="left_projection_M" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="left_projection_G" label="G"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_M_0" tensorId="left_projection_M" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_M_1" tensorId="left_projection_M" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_M_2" tensorId="left_projection_M" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_M_3" tensorId="left_projection_M" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,0]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_M_4" tensorId="left_projection_M" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[1,1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_M_5" tensorId="left_projection_M" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[1,2]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_M_6" tensorId="left_projection_M" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[2,0]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_M_7" tensorId="left_projection_M" elementTypeEnumId="TctDense" linearIndex="7" indicesJson="[2,1]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_M_8" tensorId="left_projection_M" elementTypeEnumId="TctDense" linearIndex="8" indicesJson="[2,2]" realValue="3"/>
+    <moqui.math.Tensor tensorId="left_projection_p" parentTensorId="FiniteMagma_p" rank="1" shape="[3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="left_projection_p" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="left_projection_G" label="G"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_p_0" tensorId="left_projection_p" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_p_1" tensorId="left_projection_p" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_p_2" tensorId="left_projection_p" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="3"/>
+    <moqui.math.Tensor tensorId="left_projection_e" parentTensorId="FiniteMagma_e" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="left_projection_e" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_e_0" tensorId="left_projection_e" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
+    <moqui.math.Tensor tensorId="left_projection_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="left_projection_v" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="left_projection_G" label="G"/>
+    <moqui.math.TensorAxis tensorId="left_projection_v" axisIndex="1" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_v_0" tensorId="left_projection_v" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_v_1" tensorId="left_projection_v" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1,0]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_v_2" tensorId="left_projection_v" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2,0]" realValue="2"/>
+    <moqui.math.Tensor tensorId="left_projection_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="left_projection_w" axisIndex="0" axisSize="1" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="left_projection_w" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="left_projection_G" label="G"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_w_0" tensorId="left_projection_w" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_w_1" tensorId="left_projection_w" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="left_projection_w_2" tensorId="left_projection_w" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="2"/>
+    <moqui.math.MathModelData mathModelDataId="left_projection_Data_1" mathModelId="left_projection" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="left_projection_G"/>
+    <moqui.math.MathModelData mathModelDataId="left_projection_Data_2" mathModelId="left_projection" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="left_projection_M"/>
+    <moqui.math.MathModelData mathModelDataId="left_projection_Data_3" mathModelId="left_projection" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="left_projection_p"/>
+    <moqui.math.MathModelData mathModelDataId="left_projection_Data_4" mathModelId="left_projection" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="left_projection_e"/>
+    <moqui.math.MathModelData mathModelDataId="left_projection_Data_5" mathModelId="left_projection" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="left_projection_v"/>
+    <moqui.math.MathModelData mathModelDataId="left_projection_Data_6" mathModelId="left_projection" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="left_projection_w"/>
+</entity-facade-xml>

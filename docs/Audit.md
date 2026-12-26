@@ -97,3 +97,65 @@ reference engine and Candle on −1 mod 3 = 2, fmod(−1, 3) = −1, 7 mod −3 
   8.10); `text-indicator` Y/N against booleans and solver 0/1 not probed yet.
 - R011: units in the offline vocabulary (the watt is missing there) — known gap, not probed again.
 - R013: `compare#MathVocabulary` with a new test unit not rerun at this revision.
+
+## Delivery C · R3, finite laws with the existing operators (27 December 2026)
+
+Done before R2, because its route (a law as a boolean mask) is what AuditPlan.md Appendix A, experiment 4, asks to
+settle first. No new grammar, no new record, no new operator.
+
+### How a law is written
+
+The carrier is an ordered set of names; the operation is the table of positions M[a, b] (the position of a ⊕ b). A
+law is a boolean mask over all the tuples it quantifies, reduced to one value by `¬any(m ≠ …)`, and its
+counterexamples are `nonzero` of the mask, as 1-based positions. A lookup at computed positions is `gather` of the
+table broadcast to three axes (`unsqueeze` plus a zero tensor of the right shape, so that the carrier needs no
+written size), or `index_select` in the flattened table at (i − 1)·columns + j where the sizes are fixed. Both
+definitions are in `test/math/finite_magma.math` and `test/math/binary_plane.math`, with their seed XML as goldens
+(`*.expected.xml`, checked by the math-lang corpus).
+
+- `FiniteMagma` (a set without members, any size): closure, commutativity on all pairs, associativity on all triples
+  with the counterexamples, the designated identity on both sides, the designated inverses on both sides, and whether
+  any element is a two-sided identity.
+- `BinaryPlane` (F₂ and F₂², fixed sets): the distribution of the action over vector addition (32 cases) and over
+  scalar addition (16, with counterexamples), compatibility (16), the scalar identity (4), closure (8), the
+  distribution in F₂ (8), 0 ≠ 1, and that c₁ e₁ + c₂ e₂ gives the four points once each. The additive laws of F₂ and
+  of F₂², and the multiplicative ones of F₂, are `FiniteMagma` bound to three different carriers.
+
+### Results (each also by an independent enumeration in Python, outside the repository)
+
+| Table | Result |
+|---|---|
+| addition mod 3 | every law holds; no counterexample |
+| z1 ⊕ z1 = z0 | closed and commutative; associativity fails at 4 of 27 triples, (z1,z1,z2), (z1,z2,z2), (z2,z1,z1), (z2,z2,z1); at the first, left z2 and right z1 |
+| a ⊕ b = a | associative, closed; not commutative; no two-sided identity |
+| z1 ⊕ z2 = a fourth element | refused at the lookup with `E014` on the reference engine and Candle, before any law is computed |
+| F₂² with the true action | every law holds |
+| F₂² with 0·v = v | the distribution over scalar addition fails at 12 of 16 cases, first (k0, k0, v01); the coordinates fail too (c·e = e for both scalars, so the four combinations are one point); the other laws hold |
+
+The same results on `MmsmReference` and `MmsmCandle` (`crates/math-engines/tests/finite_laws.rs`, 7 tests), and,
+stored and run from the `mathModelId` alone, on `MmsmFaer`, the engine the server picked
+(`test/MathFiniteLaws.spec.js`): the broken table is a model of its own and the approved one is not written by its
+run. A finite check says what it checked: these three tables and this plane, every tuple, exactly (whole numbers,
+compared with `≠`). It proves nothing for another carrier.
+
+### Defects found on the way, fixed
+
+- **Candle gave `E019` for a position outside its axis** (`index_select`, `gather` and the other index operations,
+  and `x[i]`), where Language.md 8.4, the reference engine and LibTorch give `E014`. Now `E014`.
+- **Two definitions, or two models, of one name in a text were accepted.** Their records share their keys, and the
+  second silently overwrote the first when loaded (`model m … where a = 1` then `model m … where a = 2` kept 2).
+  Now `M014` with the line of the first (Language.md 6, `test/math/errors/duplicate_*.math`).
+- **`TtTensorReshape` and `TtTensorSolve` were missing from the structure check** (`check.rs`): a record without
+  its operand ended in an error without a code, found by the property test `tests/structure.rs` as soon as the new
+  corpus files gave it a reshape to break. Both are in the table now (reshape: its operand; solve: A and B, the tuple
+  set optional); every other operation of the corpus was already there.
+
+### Open in R3
+
+- R030: the boolean result of a relation against the residual of an equation (11.6) not set side by side yet.
+- R031: an empty carrier (the universal true, the existential false) not run.
+- R032: the counterexample comes from the mask (`nonzero`); a search with `find` on a CP engine not tried.
+- R034: the refusal names the position (4) and the transformation, not the pair (z1, z2).
+- R040: classification in the catalog and `get#MathPatternImplementations` not run with these definitions.
+- R041: the tuple budget: the masks are |G|³, allocated in full; no check before the allocation beyond the engine's
+  `max-tensor-bytes`.

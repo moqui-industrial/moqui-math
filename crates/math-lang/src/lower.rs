@@ -96,7 +96,27 @@ pub fn lower_file(
         lw.defs.insert(s.def.clone(), info);
         ranges.push((s.def.clone(), from..lw.out.len()));
     }
+    // a definition or a model given twice would write records of the same keys, the second over the first (M014)
+    let mut first: HashMap<(bool, &str), u32> = HashMap::new();
     for item in &ast.items {
+        let named = match item {
+            TopItem::Definition(d) => Some((true, d.name.as_str(), d.span)),
+            TopItem::Model(m) => Some((false, m.name.as_str(), m.span)),
+            _ => None,
+        };
+        if let Some((definition, name, span)) = named {
+            if let Some(line) = first.get(&(definition, name)) {
+                lw.span = span;
+                let message = if definition {
+                    text!("the definition `${name}` is written twice: the first is at line ${line}; give this one another name", name, line = *line)
+                } else {
+                    text!("the model `${name}` is written twice: the first is at line ${line}; give this one another name", name, line = *line)
+                };
+                lw.error(codes::DUPLICATE_SYMBOL, message);
+                continue;
+            }
+            first.insert((definition, name), span.line);
+        }
         match item {
             TopItem::Definition(d) => lw.definition(d),
             TopItem::Model(m) => lw.model(m),

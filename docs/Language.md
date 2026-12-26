@@ -338,7 +338,7 @@ From lowest to highest precedence:
 | `M011` | `Σ` or `Π` without `_{j∈J}` where no symbol of that name is declared: neither a sum nor a symbol |
 | `M012` | `max` / `min` without the subscript that declares the unknowns (`max 3x + 4y`); the undeclared unknowns are not reported again as `M003` |
 | `M013` | Imperative / procedural construct (`for`, `while`, statement `if`) forbidden |
-| `M014` | Duplicate symbol definition: a name given its value twice in one definition (5), two `≔` or a `let … =` and a `≔`, with the line of the first; a member repeated in `where J = {a, a}` |
+| `M014` | Duplicate symbol definition: a name given its value twice in one definition (5), two `≔` or a `let … =` and a `≔`, with the line of the first; a member repeated in `where J = {a, a}`; two definitions, or two models, of one name in a text, with the line of the first (their records would share their keys, and the second would silently overwrite the first when loaded) |
 | `M015` | Deterministic 40-char ID collision |
 | `M016` | Unknown catalog operation or enum ID |
 | `M017` | Free index: an index of index notation bound neither by an enclosing `Σ`/`Π` nor by the line's `∀` (once per index and line); or the index of a `Σ` that its expression does not use |

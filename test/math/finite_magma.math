@@ -1,0 +1,36 @@
+% Audit plan R3 (SemanticFoundations.md §5, example A): the laws of a finite operation on its table, with the
+% operators that exist. M[a, b] is the position of a ⊕ b in G; a law is a boolean mask reduced by ¬any(¬m).
+definition FiniteMagma "the laws of a finite operation, checked on its table" : LinearAlgebra, Analysis
+  let G be an ordered set
+  let M ∈ ℤ^{G×G}
+  let p ∈ ℤ^{G}
+  let e ∈ ℤ^{1}
+  let v ∈ ℤ^{G×1}
+  let w ∈ ℤ^{1×G}
+  let Z, X, L, R ∈ ℤ^{G×G×G}
+  let r, c ∈ ℤ^{G}
+  Z ≔ 0 · (unsqueeze(M; dim = 1) + unsqueeze(M; dim = 3))
+  X ≔ unsqueeze(M; dim = 2) + Z
+  L ≔ gather(X; dim = 1, index = unsqueeze(M; dim = 3) + Z)
+  R ≔ gather(X; dim = 3, index = unsqueeze(M; dim = 1) + Z)
+  closed ≔ ¬any((M < 1) ∨ (M > sum(𝟙(p > 0))) ∨ (M ≠ trunc(M)))
+  commutative ≔ ¬any(M ≠ Mᵀ)
+  associative ≔ ¬any(L ≠ R)
+  counterexamples ≔ nonzero(L ≠ R)
+  r ≔ reshape(index_select(M; dim = 1, index = e))
+  c ≔ reshape(index_select(M; dim = 2, index = e))
+  identity ≔ ¬any(r ≠ p) ∧ ¬any(c ≠ p)
+  inverses ≔ ¬any(gather(M; dim = 2, index = v) ≠ e) ∧ ¬any(gather(M; dim = 1, index = w) ≠ e)
+  some_identity ≔ any(¬any(M ≠ p; dim = 2) ∧ ¬any(Mᵀ ≠ p; dim = 2))
+
+% addition modulo 3: an abelian group, z0 the identity, inverses (z0, z2, z1)
+model z3 ≔ FiniteMagma solved by Direct
+  where G = (z0, z1, z2), M = [1 2 3; 2 3 1; 3 1 2], p = (1, 2, 3), e = [1], v = [1; 3; 2], w = [1 3 2]
+
+% the same table with z1 ⊕ z1 = z0, a model of its own: the approved one is not touched
+model z3_broken ≔ FiniteMagma solved by Direct
+  where G = (z0, z1, z2), M = [1 2 3; 2 1 1; 3 1 2], p = (1, 2, 3), e = [1], v = [1; 3; 2], w = [1 3 2]
+
+% the left projection a ⊕ b = a
+model left_projection ≔ FiniteMagma solved by Direct
+  where G = (z0, z1, z2), M = [1 1 1; 2 2 2; 3 3 3], p = (1, 2, 3), e = [1], v = [1; 3; 2], w = [1 3 2]

@@ -1013,8 +1013,9 @@ impl<'v, 'a> CandleEval<'v, 'a> {
         for &v in &host.data {
             let p = v - 1.0;
             if v.fract() != 0.0 || p < 0.0 || p >= axis_len as f64 {
+                // a position outside its axis is E014, as on the reference engine and LibTorch (Language.md 8.4)
                 return Err(MathError::coded(
-                    "E019",
+                    "E014",
                     text!("Transformation ${id}: index ${v} out of range 1..=${axis_len}", id, v, axis_len),
                     id,
                 ));
@@ -3812,7 +3813,7 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                         let i = idx_val as i64 - 1;
                         if idx_val.fract() != 0.0 || i < 0 || i >= len as i64 {
                             return Err(MathError::coded(
-                                "E019",
+                                "E014",
                                 text!("Transformation ${id}: index ${idx_val} out of range 1..=${len} on axis ${axis_i}", id, idx_val, len, axis_i),
                                 id,
                             ));

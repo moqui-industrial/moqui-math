@@ -1,0 +1,8 @@
+definition D "d" : LinearAlgebra, Analysis
+  let a ∈ ℝ
+  b ≔ 2 · a
+
+model m ≔ D solved by Direct
+  where a = 1
+model m ≔ D solved by Direct
+  where a = 2

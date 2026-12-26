@@ -1,0 +1,70 @@
+% Audit plan R3 (SemanticFoundations.md §5, example B): the plane F₂² over F₂, its tables as positions.
+definition BinaryPlane "a vector space of four points over two scalars" : LinearAlgebra, Analysis
+  let K = (k0, k1)
+  let V = (v00, v01, v10, v11)
+  let Ka, Km ∈ ℤ^{K×K}
+  let A ∈ ℤ^{V×V}
+  let S ∈ ℤ^{K×V}
+  let pK ∈ ℤ^{K}
+  let pV ∈ ℤ^{V}
+  let zero, one, e1, e2 ∈ ℤ^{1}
+  let a ∈ ℤ^{16}
+  let s8 ∈ ℤ^{8}
+  let km, ka ∈ ℤ^{4}
+  let i32, j32 ∈ ℤ^{32}
+  let i16b, i16c, i16d, i16e ∈ ℤ^{16}
+  let i4 ∈ ℤ^{4}
+  let i8a, i8b ∈ ℤ^{8}
+  let D1l, D1r ∈ ℤ^{2×4×4}
+  let D2l, D2r, C3l, C3r ∈ ℤ^{2×2×4}
+  let F1l, F1r ∈ ℤ^{2×2×2}
+  let u, w ∈ ℤ^{K}
+  let ident ∈ ℤ^{V}
+  let span ∈ ℤ^{4}
+  a ≔ reshape(A)
+  s8 ≔ reshape(S)
+  km ≔ reshape(Km)
+  ka ≔ reshape(Ka)
+  % s·(u + v) = s·u + s·v, 2·4·4 cases
+  i32 ≔ reshape((unsqueeze(unsqueeze(pK; dim = 2); dim = 3) − 1) · 4 + unsqueeze(A; dim = 1))
+  D1l ≔ reshape(index_select(s8; dim = 1, index = i32))
+  j32 ≔ reshape((unsqueeze(S; dim = 3) − 1) · 4 + unsqueeze(S; dim = 2))
+  D1r ≔ reshape(index_select(a; dim = 1, index = j32))
+  vector_distributive ≔ ¬any(D1l ≠ D1r)
+  % (s + t)·v = s·v + t·v, 2·2·4 cases
+  i16b ≔ reshape((unsqueeze(Ka; dim = 3) − 1) · 4 + unsqueeze(unsqueeze(pV; dim = 1); dim = 1))
+  D2l ≔ reshape(index_select(s8; dim = 1, index = i16b))
+  i16c ≔ reshape((unsqueeze(S; dim = 2) − 1) · 4 + unsqueeze(S; dim = 1))
+  D2r ≔ reshape(index_select(a; dim = 1, index = i16c))
+  scalar_distributive ≔ ¬any(D2l ≠ D2r)
+  scalar_counterexamples ≔ nonzero(D2l ≠ D2r)
+  % (s t)·v = s·(t·v)
+  i16d ≔ reshape((unsqueeze(Km; dim = 3) − 1) · 4 + unsqueeze(unsqueeze(pV; dim = 1); dim = 1))
+  C3l ≔ reshape(index_select(s8; dim = 1, index = i16d))
+  i16e ≔ reshape((unsqueeze(unsqueeze(pK; dim = 2); dim = 3) − 1) · 4 + unsqueeze(S; dim = 1))
+  C3r ≔ reshape(index_select(s8; dim = 1, index = i16e))
+  compatible ≔ ¬any(C3l ≠ C3r)
+  % 1·v = v
+  ident ≔ reshape(index_select(S; dim = 1, index = one))
+  scalar_identity ≔ ¬any(ident ≠ pV)
+  closed ≔ ¬any((S < 1) ∨ (S > 4))
+  % the field: a·(b + c) = a·b + a·c in F₂, 0 ≠ 1, the inverse of 1
+  i8a ≔ reshape((unsqueeze(unsqueeze(pK; dim = 2); dim = 3) − 1) · 2 + unsqueeze(Ka; dim = 1))
+  F1l ≔ reshape(index_select(km; dim = 1, index = i8a))
+  i8b ≔ reshape((unsqueeze(Km; dim = 3) − 1) · 2 + unsqueeze(Km; dim = 2))
+  F1r ≔ reshape(index_select(ka; dim = 1, index = i8b))
+  field_distributive ≔ ¬any(F1l ≠ F1r)
+  zero_is_not_one ≔ any(one ≠ zero)
+  % c₁ e₁ + c₂ e₂ for (c₁, c₂) ∈ K²: four different points
+  u ≔ reshape(index_select(S; dim = 2, index = e1))
+  w ≔ reshape(index_select(S; dim = 2, index = e2))
+  i4 ≔ reshape((unsqueeze(u; dim = 2) − 1) · 4 + unsqueeze(w; dim = 1))
+  span ≔ index_select(a; dim = 1, index = i4)
+  unique_coordinates ≔ ¬any(sort(span) ≠ pV)
+
+model plane ≔ BinaryPlane solved by Direct
+  where Ka = [1 2; 2 1], Km = [1 1; 1 2], A = [1 2 3 4; 2 1 4 3; 3 4 1 2; 4 3 2 1], S = [1 1 1 1; 1 2 3 4], pK = (1, 2), pV = (1, 2, 3, 4), zero = [1], one = [2], e1 = [3], e2 = [2]
+
+% 0·v = v
+model plane_defective ≔ BinaryPlane solved by Direct
+  where Ka = [1 2; 2 1], Km = [1 1; 1 2], A = [1 2 3 4; 2 1 4 3; 3 4 1 2; 4 3 2 1], S = [1 2 3 4; 1 2 3 4], pK = (1, 2), pV = (1, 2, 3, 4), zero = [1], one = [2], e1 = [3], e2 = [2]

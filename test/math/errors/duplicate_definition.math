@@ -1,0 +1,7 @@
+definition D "d" : LinearAlgebra, Analysis
+  let a ∈ ℝ
+  b ≔ 2 · a
+
+definition D "e" : LinearAlgebra, Analysis
+  let a ∈ ℝ
+  b ≔ 3 · a

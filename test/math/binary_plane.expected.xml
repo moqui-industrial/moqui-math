@@ -1,0 +1,723 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="BinaryPlane" modelName="a vector space of four points over two scalars" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucAnalysis"/>
+    <moqui.basic.EnumerationType enumTypeId="BinaryPlane_K" description="K"/>
+    <moqui.basic.Enumeration enumId="BinaryPlane_K_k0" enumTypeId="BinaryPlane_K" enumCode="k0" description="k0" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="BinaryPlane_K_k1" enumTypeId="BinaryPlane_K" enumCode="k1" description="k1" sequenceNum="2"/>
+    <moqui.basic.EnumerationType enumTypeId="BinaryPlane_V" description="V"/>
+    <moqui.basic.Enumeration enumId="BinaryPlane_V_v00" enumTypeId="BinaryPlane_V" enumCode="v00" description="v00" sequenceNum="1"/>
+    <moqui.basic.Enumeration enumId="BinaryPlane_V_v01" enumTypeId="BinaryPlane_V" enumCode="v01" description="v01" sequenceNum="2"/>
+    <moqui.basic.Enumeration enumId="BinaryPlane_V_v10" enumTypeId="BinaryPlane_V" enumCode="v10" description="v10" sequenceNum="3"/>
+    <moqui.basic.Enumeration enumId="BinaryPlane_V_v11" enumTypeId="BinaryPlane_V" enumCode="v11" description="v11" sequenceNum="4"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_Ka" symbol="Ka" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_Ka" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_Ka" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_Km" symbol="Km" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_Km" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_Km" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_A" symbol="A" rank="2" shape="[4,4]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_A" axisIndex="0" axisSize="4" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_A" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_V" label="V"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_S" symbol="S" rank="2" shape="[2,4]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_S" axisIndex="0" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_S" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_V" label="V"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_pK" symbol="pK" rank="1" shape="[2]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_pK" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_pV" symbol="pV" rank="1" shape="[4]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_pV" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_V" label="V"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_zero" symbol="zero" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_zero" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_one" symbol="one" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_one" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_e1" symbol="e1" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_e1" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_e2" symbol="e2" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_e2" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Vector vectorId="BinaryPlane_a" symbol="a" dimension="16"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_a" symbol="a" transformationTypeEnumId="TtTensorReshape" resultVectorId="BinaryPlane_a"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_a" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_A"/>
+    <moqui.math.Vector vectorId="BinaryPlane_s8" symbol="s8" dimension="8"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_s8" symbol="s8" transformationTypeEnumId="TtTensorReshape" resultVectorId="BinaryPlane_s8"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_s8" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_S"/>
+    <moqui.math.Vector vectorId="BinaryPlane_km" symbol="km" dimension="4"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_km" symbol="km" transformationTypeEnumId="TtTensorReshape" resultVectorId="BinaryPlane_km"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_km" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_Km"/>
+    <moqui.math.Vector vectorId="BinaryPlane_ka" symbol="ka" dimension="4"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_ka" symbol="ka" transformationTypeEnumId="TtTensorReshape" resultVectorId="BinaryPlane_ka"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_ka" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_Ka"/>
+    <moqui.math.Vector vectorId="BinaryPlane_i32" symbol="i32" dimension="32"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i32" symbol="i32" transformationTypeEnumId="TtTensorReshape" resultVectorId="BinaryPlane_i32"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i32_Op_0" parentTransformationId="BinaryPlane_i32" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i32_Op_0_Op_0" parentTransformationId="BinaryPlane_i32_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i32_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i32_Op_0_Op_0" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i32_Op_0_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i32_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i32_Op_0_Op_0_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i32_Op_0_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i32_Op_0_Op_0_Op_0__56706ebd" parameterDefId="UnsqueezeDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i32_Op_0_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_pK"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i32_Op_0_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i32_Op_0_Op_0_Op_0__56706ebd"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i32_Op_0_Op_0_Op_0_Op_0_Op_1" parameterDefId="UnsqueezeDim" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i32_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_i32_Op_0_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i32_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i32_Op_0_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i32_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i32_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i32_Op_0_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i32_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i32_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i32_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i32_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i32_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="4"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i32_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i32_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i32_Op_0_Op_1" parentTransformationId="BinaryPlane_i32_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i32_Op_0_Op_1_Op_1" parameterDefId="UnsqueezeDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i32_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_A"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i32_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i32_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i32_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i32_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i32_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_i32_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i32" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_i32_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_D1l" symbol="D1l" rank="3" shape="[2,4,4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_D1l" axisIndex="0" axisSize="2" axisStride="16" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_D1l" axisIndex="1" axisSize="4" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_D1l" axisIndex="2" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_D1l" symbol="D1l" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_D1l"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_D1l_Op_0" parentTransformationId="BinaryPlane_D1l" transformationTypeEnumId="TtTensorIndexSelect"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_D1l_Op_0_Op_1" parameterDefId="IndexDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D1l_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_s8"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D1l_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_D1l_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D1l_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTransformationId="BinaryPlane_i32"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D1l" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_D1l_Op_0"/>
+    <moqui.math.Vector vectorId="BinaryPlane_j32" symbol="j32" dimension="32"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_j32" symbol="j32" transformationTypeEnumId="TtTensorReshape" resultVectorId="BinaryPlane_j32"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_j32_Op_0" parentTransformationId="BinaryPlane_j32" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_j32_Op_0_Op_0" parentTransformationId="BinaryPlane_j32_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_j32_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_j32_Op_0_Op_0" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_j32_Op_0_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_j32_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_j32_Op_0_Op_0_Op_0_Op_0_Op_1" parameterDefId="UnsqueezeDim" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_j32_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_S"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_j32_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_j32_Op_0_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_j32_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_j32_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_j32_Op_0_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_j32_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_j32_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_j32_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_j32_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_j32_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="4"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_j32_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_j32_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_j32_Op_0_Op_1" parentTransformationId="BinaryPlane_j32_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_j32_Op_0_Op_1_Op_1" parameterDefId="UnsqueezeDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_j32_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_S"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_j32_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_j32_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_j32_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_j32_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_j32_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_j32_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_j32" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_j32_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_D1r" symbol="D1r" rank="3" shape="[2,4,4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_D1r" axisIndex="0" axisSize="2" axisStride="16" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_D1r" axisIndex="1" axisSize="4" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_D1r" axisIndex="2" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_D1r" symbol="D1r" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_D1r"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_D1r_Op_0" parentTransformationId="BinaryPlane_D1r" transformationTypeEnumId="TtTensorIndexSelect"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_D1r_Op_0_Op_1" parameterDefId="IndexDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D1r_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_a"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D1r_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_D1r_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D1r_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTransformationId="BinaryPlane_j32"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D1r" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_D1r_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_vector_distributive" symbol="vector_distributive" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_vector_distributive" symbol="vector_distributive" transformationTypeEnumId="TtTensorLogicalNot" resultTensorId="BinaryPlane_vector_distributive"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_vector_distributive_Op_0" parentTransformationId="BinaryPlane_vector_distributive" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_vector_distributive_3d44294f" parentTransformationId="BinaryPlane_vector_distributive_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_vector_distributive_3d44294f" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_D1l"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_vector_distributive_3d44294f" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_D1r"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_vector_distributive_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_vector_distributive_3d44294f"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_vector_distributive" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_vector_distributive_Op_0"/>
+    <moqui.math.Vector vectorId="BinaryPlane_i16b" symbol="i16b" dimension="16"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16b" symbol="i16b" transformationTypeEnumId="TtTensorReshape" resultVectorId="BinaryPlane_i16b"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16b_Op_0" parentTransformationId="BinaryPlane_i16b" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16b_Op_0_Op_0" parentTransformationId="BinaryPlane_i16b_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16b_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i16b_Op_0_Op_0" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16b_Op_0_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i16b_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16b_Op_0_Op_0_Op_0_e57abffb" parameterDefId="UnsqueezeDim" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16b_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_Ka"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16b_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i16b_Op_0_Op_0_Op_0_e57abffb"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16b_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i16b_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16b_Op_0_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16b_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i16b_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16b_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i16b_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16b_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="4"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16b_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i16b_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16b_Op_0_Op_1" parentTransformationId="BinaryPlane_i16b_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16b_Op_0_Op_1_Op_0" parentTransformationId="BinaryPlane_i16b_Op_0_Op_1" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16b_Op_0_Op_1_Op_0_Op_1" parameterDefId="UnsqueezeDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16b_Op_0_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_pV"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16b_Op_0_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i16b_Op_0_Op_1_Op_0_Op_1"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16b_Op_0_Op_1_Op_1" parameterDefId="UnsqueezeDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16b_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_i16b_Op_0_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16b_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i16b_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16b_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i16b_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16b_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_i16b_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16b" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_i16b_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_D2l" symbol="D2l" rank="3" shape="[2,2,4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_D2l" axisIndex="0" axisSize="2" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_D2l" axisIndex="1" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_D2l" axisIndex="2" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_D2l" symbol="D2l" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_D2l"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_D2l_Op_0" parentTransformationId="BinaryPlane_D2l" transformationTypeEnumId="TtTensorIndexSelect"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_D2l_Op_0_Op_1" parameterDefId="IndexDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D2l_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_s8"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D2l_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_D2l_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D2l_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTransformationId="BinaryPlane_i16b"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D2l" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_D2l_Op_0"/>
+    <moqui.math.Vector vectorId="BinaryPlane_i16c" symbol="i16c" dimension="16"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16c" symbol="i16c" transformationTypeEnumId="TtTensorReshape" resultVectorId="BinaryPlane_i16c"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16c_Op_0" parentTransformationId="BinaryPlane_i16c" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16c_Op_0_Op_0" parentTransformationId="BinaryPlane_i16c_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16c_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i16c_Op_0_Op_0" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16c_Op_0_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i16c_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16c_Op_0_Op_0_Op_0_114be7ff" parameterDefId="UnsqueezeDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16c_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_S"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16c_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i16c_Op_0_Op_0_Op_0_114be7ff"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16c_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i16c_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16c_Op_0_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16c_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i16c_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16c_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i16c_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16c_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="4"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16c_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i16c_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16c_Op_0_Op_1" parentTransformationId="BinaryPlane_i16c_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16c_Op_0_Op_1_Op_1" parameterDefId="UnsqueezeDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16c_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_S"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16c_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i16c_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16c_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i16c_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16c_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_i16c_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16c" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_i16c_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_D2r" symbol="D2r" rank="3" shape="[2,2,4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_D2r" axisIndex="0" axisSize="2" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_D2r" axisIndex="1" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_D2r" axisIndex="2" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_D2r" symbol="D2r" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_D2r"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_D2r_Op_0" parentTransformationId="BinaryPlane_D2r" transformationTypeEnumId="TtTensorIndexSelect"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_D2r_Op_0_Op_1" parameterDefId="IndexDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D2r_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_a"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D2r_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_D2r_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D2r_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTransformationId="BinaryPlane_i16c"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_D2r" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_D2r_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_scalar_distributive" symbol="scalar_distributive" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_scalar_distributive" symbol="scalar_distributive" transformationTypeEnumId="TtTensorLogicalNot" resultTensorId="BinaryPlane_scalar_distributive"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_scalar_distributive_Op_0" parentTransformationId="BinaryPlane_scalar_distributive" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_scalar_distributive_b91ceb8e" parentTransformationId="BinaryPlane_scalar_distributive_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_distributive_b91ceb8e" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_D2l"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_distributive_b91ceb8e" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_D2r"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_distributive_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_scalar_distributive_b91ceb8e"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_distributive" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_scalar_distributive_Op_0"/>
+    <moqui.math.Matrix matrixId="BinaryPlane_scalar_counterexamples" symbol="scalar_counterexamples" rows="-1" cols="3" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput" domainSpaceEnumId="Eng3DEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_scalar_counterexamples" symbol="scalar_counterexamples" transformationTypeEnumId="TtTensorNonzero" resultMatrixId="BinaryPlane_scalar_counterexamples"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_scalar_counterexamples_Op_0" parentTransformationId="BinaryPlane_scalar_counterexamples" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_counterexamples_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_D2l"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_counterexamples_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_D2r"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_counterexamples" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_scalar_counterexamples_Op_0"/>
+    <moqui.math.Vector vectorId="BinaryPlane_i16d" symbol="i16d" dimension="16"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16d" symbol="i16d" transformationTypeEnumId="TtTensorReshape" resultVectorId="BinaryPlane_i16d"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16d_Op_0" parentTransformationId="BinaryPlane_i16d" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16d_Op_0_Op_0" parentTransformationId="BinaryPlane_i16d_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16d_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i16d_Op_0_Op_0" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16d_Op_0_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i16d_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16d_Op_0_Op_0_Op_0_57258031" parameterDefId="UnsqueezeDim" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16d_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_Km"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16d_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i16d_Op_0_Op_0_Op_0_57258031"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16d_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i16d_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16d_Op_0_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16d_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i16d_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16d_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i16d_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16d_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="4"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16d_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i16d_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16d_Op_0_Op_1" parentTransformationId="BinaryPlane_i16d_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16d_Op_0_Op_1_Op_0" parentTransformationId="BinaryPlane_i16d_Op_0_Op_1" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16d_Op_0_Op_1_Op_0_Op_1" parameterDefId="UnsqueezeDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16d_Op_0_Op_1_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_pV"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16d_Op_0_Op_1_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i16d_Op_0_Op_1_Op_0_Op_1"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16d_Op_0_Op_1_Op_1" parameterDefId="UnsqueezeDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16d_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_i16d_Op_0_Op_1_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16d_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i16d_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16d_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i16d_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16d_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_i16d_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16d" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_i16d_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_C3l" symbol="C3l" rank="3" shape="[2,2,4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_C3l" axisIndex="0" axisSize="2" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_C3l" axisIndex="1" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_C3l" axisIndex="2" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_C3l" symbol="C3l" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_C3l"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_C3l_Op_0" parentTransformationId="BinaryPlane_C3l" transformationTypeEnumId="TtTensorIndexSelect"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_C3l_Op_0_Op_1" parameterDefId="IndexDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_C3l_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_s8"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_C3l_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_C3l_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_C3l_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTransformationId="BinaryPlane_i16d"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_C3l" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_C3l_Op_0"/>
+    <moqui.math.Vector vectorId="BinaryPlane_i16e" symbol="i16e" dimension="16"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16e" symbol="i16e" transformationTypeEnumId="TtTensorReshape" resultVectorId="BinaryPlane_i16e"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16e_Op_0" parentTransformationId="BinaryPlane_i16e" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16e_Op_0_Op_0" parentTransformationId="BinaryPlane_i16e_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i16e_Op_0_Op_0" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0_28a04700" parentTransformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16e_Op_0_Op_0_Op_0_bcb08d5c" parameterDefId="UnsqueezeDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0_28a04700" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_pK"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0_28a04700" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i16e_Op_0_Op_0_Op_0_bcb08d5c"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16e_Op_0_Op_0_Op_0_eb638d8b" parameterDefId="UnsqueezeDim" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0_28a04700"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i16e_Op_0_Op_0_Op_0_eb638d8b"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16e_Op_0_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i16e_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16e_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i16e_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16e_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="4"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16e_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i16e_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i16e_Op_0_Op_1" parentTransformationId="BinaryPlane_i16e_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i16e_Op_0_Op_1_Op_1" parameterDefId="UnsqueezeDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16e_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_S"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16e_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i16e_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16e_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i16e_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16e_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_i16e_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i16e" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_i16e_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_C3r" symbol="C3r" rank="3" shape="[2,2,4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_C3r" axisIndex="0" axisSize="2" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_C3r" axisIndex="1" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_C3r" axisIndex="2" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_C3r" symbol="C3r" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_C3r"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_C3r_Op_0" parentTransformationId="BinaryPlane_C3r" transformationTypeEnumId="TtTensorIndexSelect"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_C3r_Op_0_Op_1" parameterDefId="IndexDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_C3r_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_s8"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_C3r_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_C3r_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_C3r_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTransformationId="BinaryPlane_i16e"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_C3r" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_C3r_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_compatible" symbol="compatible" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_compatible" symbol="compatible" transformationTypeEnumId="TtTensorLogicalNot" resultTensorId="BinaryPlane_compatible"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_compatible_Op_0" parentTransformationId="BinaryPlane_compatible" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_compatible_Op_0_Op_0" parentTransformationId="BinaryPlane_compatible_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_compatible_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_C3l"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_compatible_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_C3r"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_compatible_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_compatible_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_compatible" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_compatible_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_ident" symbol="ident" rank="1" shape="[4]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_ident" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_V" label="V"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_ident" symbol="ident" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_ident"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_ident_Op_0" parentTransformationId="BinaryPlane_ident" transformationTypeEnumId="TtTensorIndexSelect"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_ident_Op_0_Op_1" parameterDefId="IndexDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_ident_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_S"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_ident_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_ident_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_ident_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTensorId="BinaryPlane_one"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_ident" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_ident_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_scalar_identity" symbol="scalar_identity" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_scalar_identity" symbol="scalar_identity" transformationTypeEnumId="TtTensorLogicalNot" resultTensorId="BinaryPlane_scalar_identity"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_scalar_identity_Op_0" parentTransformationId="BinaryPlane_scalar_identity" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_scalar_identity_Op_0_Op_0" parentTransformationId="BinaryPlane_scalar_identity_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_identity_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_ident"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_identity_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="BinaryPlane_pV"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_identity_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_scalar_identity_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_identity" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_scalar_identity_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_closed" symbol="closed" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_closed" symbol="closed" transformationTypeEnumId="TtTensorLogicalNot" resultTensorId="BinaryPlane_closed"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_closed_Op_0" parentTransformationId="BinaryPlane_closed" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_closed_Op_0_Op_0" parentTransformationId="BinaryPlane_closed_Op_0" transformationTypeEnumId="TtTensorLogicalOr"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_closed_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_closed_Op_0_Op_0" transformationTypeEnumId="TtTensorLt"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_closed_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="BinaryPlane_S"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_closed_Op_0_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_closed_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_closed_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_closed_Op_0_Op_0_Op_1" parentTransformationId="BinaryPlane_closed_Op_0_Op_0" transformationTypeEnumId="TtTensorGt"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_closed_Op_0_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="BinaryPlane_S"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_closed_Op_0_Op_0_Op_1_Op_1" parameterDefId="PdGenericDecimal" numericValue="4"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_closed_Op_0_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_closed_Op_0_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_closed_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_closed_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_closed_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_closed_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_closed_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_closed_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_closed" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_closed_Op_0"/>
+    <moqui.math.Vector vectorId="BinaryPlane_i8a" symbol="i8a" dimension="8"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i8a" symbol="i8a" transformationTypeEnumId="TtTensorReshape" resultVectorId="BinaryPlane_i8a"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i8a_Op_0" parentTransformationId="BinaryPlane_i8a" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i8a_Op_0_Op_0" parentTransformationId="BinaryPlane_i8a_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i8a_Op_0_Op_0" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i8a_Op_0_Op_0_Op_0__94931010" parameterDefId="UnsqueezeDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_pK"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i8a_Op_0_Op_0_Op_0__94931010"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i8a_Op_0_Op_0_Op_0_Op_0_Op_1" parameterDefId="UnsqueezeDim" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i8a_Op_0_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i8a_Op_0_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i8a_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8a_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i8a_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i8a_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8a_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i8a_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i8a_Op_0_Op_1" parentTransformationId="BinaryPlane_i8a_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i8a_Op_0_Op_1_Op_1" parameterDefId="UnsqueezeDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8a_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_Ka"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8a_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i8a_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8a_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i8a_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8a_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_i8a_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8a" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_i8a_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_F1l" symbol="F1l" rank="3" shape="[2,2,2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_F1l" axisIndex="0" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_F1l" axisIndex="1" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_F1l" axisIndex="2" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_F1l" symbol="F1l" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_F1l"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_F1l_Op_0" parentTransformationId="BinaryPlane_F1l" transformationTypeEnumId="TtTensorIndexSelect"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_F1l_Op_0_Op_1" parameterDefId="IndexDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_F1l_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_km"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_F1l_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_F1l_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_F1l_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTransformationId="BinaryPlane_i8a"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_F1l" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_F1l_Op_0"/>
+    <moqui.math.Vector vectorId="BinaryPlane_i8b" symbol="i8b" dimension="8"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i8b" symbol="i8b" transformationTypeEnumId="TtTensorReshape" resultVectorId="BinaryPlane_i8b"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i8b_Op_0" parentTransformationId="BinaryPlane_i8b" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i8b_Op_0_Op_0" parentTransformationId="BinaryPlane_i8b_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i8b_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i8b_Op_0_Op_0" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i8b_Op_0_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i8b_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i8b_Op_0_Op_0_Op_0_Op_0_Op_1" parameterDefId="UnsqueezeDim" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8b_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_Km"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8b_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i8b_Op_0_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8b_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i8b_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i8b_Op_0_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8b_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i8b_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8b_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i8b_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i8b_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="2"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8b_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i8b_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i8b_Op_0_Op_1" parentTransformationId="BinaryPlane_i8b_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i8b_Op_0_Op_1_Op_1" parameterDefId="UnsqueezeDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8b_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_Km"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8b_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i8b_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8b_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i8b_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8b_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_i8b_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i8b" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_i8b_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_F1r" symbol="F1r" rank="3" shape="[2,2,2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_F1r" axisIndex="0" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_F1r" axisIndex="1" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_F1r" axisIndex="2" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_F1r" symbol="F1r" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_F1r"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_F1r_Op_0" parentTransformationId="BinaryPlane_F1r" transformationTypeEnumId="TtTensorIndexSelect"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_F1r_Op_0_Op_1" parameterDefId="IndexDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_F1r_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_ka"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_F1r_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_F1r_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_F1r_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTransformationId="BinaryPlane_i8b"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_F1r" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_F1r_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_field_distributive" symbol="field_distributive" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_field_distributive" symbol="field_distributive" transformationTypeEnumId="TtTensorLogicalNot" resultTensorId="BinaryPlane_field_distributive"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_field_distributive_Op_0" parentTransformationId="BinaryPlane_field_distributive" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_field_distributive_Op_0_Op_0" parentTransformationId="BinaryPlane_field_distributive_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_field_distributive_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_F1l"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_field_distributive_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_F1r"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_field_distributive_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_field_distributive_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_field_distributive" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_field_distributive_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_zero_is_not_one" symbol="zero_is_not_one" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_zero_is_not_one" symbol="zero_is_not_one" transformationTypeEnumId="TtTensorAny" resultTensorId="BinaryPlane_zero_is_not_one"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_zero_is_not_one_Op_0" parentTransformationId="BinaryPlane_zero_is_not_one" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_zero_is_not_one_Op_0" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="BinaryPlane_one"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_zero_is_not_one_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="BinaryPlane_zero"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_zero_is_not_one" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_zero_is_not_one_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_u" symbol="u" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_u" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_u" symbol="u" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_u"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_u_Op_0" parentTransformationId="BinaryPlane_u" transformationTypeEnumId="TtTensorIndexSelect"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_u_Op_0_Op_1" parameterDefId="IndexDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_u_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_S"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_u_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_u_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_u_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTensorId="BinaryPlane_e1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_u" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_u_Op_0"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_w" symbol="w" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_w" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_w" symbol="w" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_w"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_w_Op_0" parentTransformationId="BinaryPlane_w" transformationTypeEnumId="TtTensorIndexSelect"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_w_Op_0_Op_1" parameterDefId="IndexDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_w_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="BinaryPlane_S"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_w_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_w_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_w_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTensorId="BinaryPlane_e2"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_w" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_w_Op_0"/>
+    <moqui.math.Vector vectorId="BinaryPlane_i4" symbol="i4" dimension="4"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i4" symbol="i4" transformationTypeEnumId="TtTensorReshape" resultVectorId="BinaryPlane_i4"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i4_Op_0" parentTransformationId="BinaryPlane_i4" transformationTypeEnumId="TtTensorAdd"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i4_Op_0_Op_0" parentTransformationId="BinaryPlane_i4_Op_0" transformationTypeEnumId="TtTensorMul"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i4_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i4_Op_0_Op_0" transformationTypeEnumId="TtTensorSub"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i4_Op_0_Op_0_Op_0_Op_0" parentTransformationId="BinaryPlane_i4_Op_0_Op_0_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i4_Op_0_Op_0_Op_0_Op_0_Op_1" parameterDefId="UnsqueezeDim" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i4_Op_0_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_u"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i4_Op_0_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i4_Op_0_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i4_Op_0_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i4_Op_0_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i4_Op_0_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i4_Op_0_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i4_Op_0_Op_0_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i4_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i4_Op_0_Op_0_Op_0"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i4_Op_0_Op_0_Op_1" parameterDefId="PdGenericDecimal" numericValue="4"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i4_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandParameterId="BinaryPlane_i4_Op_0_Op_0_Op_1"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_i4_Op_0_Op_1" parentTransformationId="BinaryPlane_i4_Op_0" transformationTypeEnumId="TtTensorUnsqueeze"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_i4_Op_0_Op_1_Op_1" parameterDefId="UnsqueezeDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i4_Op_0_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_w"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i4_Op_0_Op_1" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_i4_Op_0_Op_1_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i4_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_i4_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i4_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_i4_Op_0_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_i4" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_i4_Op_0"/>
+    <moqui.math.Vector vectorId="BinaryPlane_span" symbol="span" dimension="4"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_span" symbol="span" transformationTypeEnumId="TtTensorIndexSelect" resultVectorId="BinaryPlane_span"/>
+    <moqui.math.Parameter parameterId="BinaryPlane_span_Op_1" parameterDefId="IndexDim" numericValue="0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_span" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_a"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_span" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="BinaryPlane_span_Op_1"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_span" operandIndex="2" operandTypeEnumId="TotIndex" operandTransformationId="BinaryPlane_i4"/>
+    <moqui.math.Tensor tensorId="BinaryPlane_unique_coordinates" symbol="unique_coordinates" rank="0" shape="[]" dataTypeEnumId="DtBool"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_unique_coordinates" symbol="unique_coordinates" transformationTypeEnumId="TtTensorLogicalNot" resultTensorId="BinaryPlane_unique_coordinates"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_unique_coordinates_Op_0" parentTransformationId="BinaryPlane_unique_coordinates" transformationTypeEnumId="TtTensorAny"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_unique_coordinates_Op_0_Op_0" parentTransformationId="BinaryPlane_unique_coordinates_Op_0" transformationTypeEnumId="TtTensorNe"/>
+    <moqui.math.Transformation transformationId="BinaryPlane_unique_coordinates__17b27c63" parentTransformationId="BinaryPlane_unique_coordinates_Op_0_Op_0" transformationTypeEnumId="TtTensorSort"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_unique_coordinates__17b27c63" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_span"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_unique_coordinates_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_unique_coordinates__17b27c63"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_unique_coordinates_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="BinaryPlane_pV"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_unique_coordinates_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_unique_coordinates_Op_0_Op_0"/>
+    <moqui.math.TransformationOperand transformationId="BinaryPlane_unique_coordinates" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_unique_coordinates_Op_0"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_1" mathModelDefId="BinaryPlane" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="BinaryPlane_Ka"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_2" mathModelDefId="BinaryPlane" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="BinaryPlane_Km"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_3" mathModelDefId="BinaryPlane" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="BinaryPlane_A"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_4" mathModelDefId="BinaryPlane" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="BinaryPlane_S"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_5" mathModelDefId="BinaryPlane" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="BinaryPlane_pK"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_6" mathModelDefId="BinaryPlane" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="BinaryPlane_pV"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_7" mathModelDefId="BinaryPlane" sequenceNum="7" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="BinaryPlane_zero"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_8" mathModelDefId="BinaryPlane" sequenceNum="8" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="BinaryPlane_one"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_9" mathModelDefId="BinaryPlane" sequenceNum="9" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="BinaryPlane_e1"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_10" mathModelDefId="BinaryPlane" sequenceNum="10" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="BinaryPlane_e2"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_11" mathModelDefId="BinaryPlane" sequenceNum="11" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_a"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_12" mathModelDefId="BinaryPlane" sequenceNum="12" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_a"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_13" mathModelDefId="BinaryPlane" sequenceNum="13" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_s8"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_14" mathModelDefId="BinaryPlane" sequenceNum="14" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_s8"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_15" mathModelDefId="BinaryPlane" sequenceNum="15" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_km"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_16" mathModelDefId="BinaryPlane" sequenceNum="16" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_km"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_17" mathModelDefId="BinaryPlane" sequenceNum="17" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_ka"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_18" mathModelDefId="BinaryPlane" sequenceNum="18" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_ka"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_19" mathModelDefId="BinaryPlane" sequenceNum="19" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_i32"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_20" mathModelDefId="BinaryPlane" sequenceNum="20" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_i32"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_21" mathModelDefId="BinaryPlane" sequenceNum="21" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_D1l"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_22" mathModelDefId="BinaryPlane" sequenceNum="22" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_D1l"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_23" mathModelDefId="BinaryPlane" sequenceNum="23" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_j32"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_24" mathModelDefId="BinaryPlane" sequenceNum="24" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_j32"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_25" mathModelDefId="BinaryPlane" sequenceNum="25" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_D1r"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_26" mathModelDefId="BinaryPlane" sequenceNum="26" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_D1r"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_27" mathModelDefId="BinaryPlane" sequenceNum="27" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_vector_distributive"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_28" mathModelDefId="BinaryPlane" sequenceNum="28" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_vector_distributive"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_29" mathModelDefId="BinaryPlane" sequenceNum="29" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_i16b"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_30" mathModelDefId="BinaryPlane" sequenceNum="30" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_i16b"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_31" mathModelDefId="BinaryPlane" sequenceNum="31" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_D2l"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_32" mathModelDefId="BinaryPlane" sequenceNum="32" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_D2l"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_33" mathModelDefId="BinaryPlane" sequenceNum="33" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_i16c"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_34" mathModelDefId="BinaryPlane" sequenceNum="34" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_i16c"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_35" mathModelDefId="BinaryPlane" sequenceNum="35" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_D2r"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_36" mathModelDefId="BinaryPlane" sequenceNum="36" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_D2r"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_37" mathModelDefId="BinaryPlane" sequenceNum="37" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_scalar_distributive"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_38" mathModelDefId="BinaryPlane" sequenceNum="38" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_scalar_distributive"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_39" mathModelDefId="BinaryPlane" sequenceNum="39" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_scalar_counterexamples"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_40" mathModelDefId="BinaryPlane" sequenceNum="40" dataTypeEnumId="MmdtMatrix" purposeEnumId="MmdpModelOutputs" matrixId="BinaryPlane_scalar_counterexamples"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_41" mathModelDefId="BinaryPlane" sequenceNum="41" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_i16d"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_42" mathModelDefId="BinaryPlane" sequenceNum="42" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_i16d"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_43" mathModelDefId="BinaryPlane" sequenceNum="43" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_C3l"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_44" mathModelDefId="BinaryPlane" sequenceNum="44" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_C3l"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_45" mathModelDefId="BinaryPlane" sequenceNum="45" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_i16e"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_46" mathModelDefId="BinaryPlane" sequenceNum="46" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_i16e"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_47" mathModelDefId="BinaryPlane" sequenceNum="47" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_C3r"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_48" mathModelDefId="BinaryPlane" sequenceNum="48" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_C3r"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_49" mathModelDefId="BinaryPlane" sequenceNum="49" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_compatible"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_50" mathModelDefId="BinaryPlane" sequenceNum="50" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_compatible"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_51" mathModelDefId="BinaryPlane" sequenceNum="51" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_ident"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_52" mathModelDefId="BinaryPlane" sequenceNum="52" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_ident"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_53" mathModelDefId="BinaryPlane" sequenceNum="53" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_scalar_identity"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_54" mathModelDefId="BinaryPlane" sequenceNum="54" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_scalar_identity"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_55" mathModelDefId="BinaryPlane" sequenceNum="55" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_closed"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_56" mathModelDefId="BinaryPlane" sequenceNum="56" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_closed"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_57" mathModelDefId="BinaryPlane" sequenceNum="57" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_i8a"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_58" mathModelDefId="BinaryPlane" sequenceNum="58" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_i8a"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_59" mathModelDefId="BinaryPlane" sequenceNum="59" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_F1l"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_60" mathModelDefId="BinaryPlane" sequenceNum="60" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_F1l"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_61" mathModelDefId="BinaryPlane" sequenceNum="61" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_i8b"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_62" mathModelDefId="BinaryPlane" sequenceNum="62" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_i8b"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_63" mathModelDefId="BinaryPlane" sequenceNum="63" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_F1r"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_64" mathModelDefId="BinaryPlane" sequenceNum="64" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_F1r"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_65" mathModelDefId="BinaryPlane" sequenceNum="65" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_field_distributive"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_66" mathModelDefId="BinaryPlane" sequenceNum="66" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_field_distributive"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_67" mathModelDefId="BinaryPlane" sequenceNum="67" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_zero_is_not_one"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_68" mathModelDefId="BinaryPlane" sequenceNum="68" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_zero_is_not_one"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_69" mathModelDefId="BinaryPlane" sequenceNum="69" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_u"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_70" mathModelDefId="BinaryPlane" sequenceNum="70" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_u"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_71" mathModelDefId="BinaryPlane" sequenceNum="71" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_w"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_72" mathModelDefId="BinaryPlane" sequenceNum="72" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_w"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_73" mathModelDefId="BinaryPlane" sequenceNum="73" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_i4"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_74" mathModelDefId="BinaryPlane" sequenceNum="74" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_i4"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_75" mathModelDefId="BinaryPlane" sequenceNum="75" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_span"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_76" mathModelDefId="BinaryPlane" sequenceNum="76" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpModelOutputs" vectorId="BinaryPlane_span"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_77" mathModelDefId="BinaryPlane" sequenceNum="77" dataTypeEnumId="MmdtTransformation" transformationId="BinaryPlane_unique_coordinates"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_78" mathModelDefId="BinaryPlane" sequenceNum="78" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelOutputs" tensorId="BinaryPlane_unique_coordinates"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_79" mathModelDefId="BinaryPlane" sequenceNum="79" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="BinaryPlane_K"/>
+    <moqui.math.MathModelData mathModelDataId="BinaryPlane_DefData_80" mathModelDefId="BinaryPlane" sequenceNum="80" dataTypeEnumId="MmdtIndexType" indexEnumTypeId="BinaryPlane_V"/>
+    <moqui.math.MathModel mathModelId="plane" mathModelDefId="BinaryPlane" solvingMethodEnumId="MmsmDirect"/>
+    <moqui.basic.Enumeration enumId="plane_K" enumTypeId="EnumGroup" relatedEnumTypeId="BinaryPlane_K" description="K of plane"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plane_K" enumId="BinaryPlane_K_k0" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plane_K" enumId="BinaryPlane_K_k1" sequenceNum="2"/>
+    <moqui.math.Vector vectorId="plane_K" symbol="K" dimension="2" vectorSpaceEnumId="plane_K"/>
+    <moqui.basic.Enumeration enumId="plane_V" enumTypeId="EnumGroup" relatedEnumTypeId="BinaryPlane_V" description="V of plane"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plane_V" enumId="BinaryPlane_V_v00" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plane_V" enumId="BinaryPlane_V_v01" sequenceNum="2"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plane_V" enumId="BinaryPlane_V_v10" sequenceNum="3"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plane_V" enumId="BinaryPlane_V_v11" sequenceNum="4"/>
+    <moqui.math.Vector vectorId="plane_V" symbol="V" dimension="4" vectorSpaceEnumId="plane_V"/>
+    <moqui.math.Tensor tensorId="plane_Ka" parentTensorId="BinaryPlane_Ka" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_Ka" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_Ka" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_K" label="K"/>
+    <moqui.math.TensorElement tensorElementId="plane_Ka_0" tensorId="plane_Ka" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_Ka_1" tensorId="plane_Ka" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_Ka_2" tensorId="plane_Ka" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_Ka_3" tensorId="plane_Ka" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,1]" realValue="1"/>
+    <moqui.math.Tensor tensorId="plane_Km" parentTensorId="BinaryPlane_Km" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_Km" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_Km" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_K" label="K"/>
+    <moqui.math.TensorElement tensorElementId="plane_Km_0" tensorId="plane_Km" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_Km_1" tensorId="plane_Km" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_Km_2" tensorId="plane_Km" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_Km_3" tensorId="plane_Km" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,1]" realValue="2"/>
+    <moqui.math.Tensor tensorId="plane_A" parentTensorId="BinaryPlane_A" rank="2" shape="[4,4]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_A" axisIndex="0" axisSize="4" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="plane_A" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_V" label="V"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_0" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_1" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_2" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_3" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[0,3]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_4" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[1,0]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_5" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[1,1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_6" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[1,2]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_7" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="7" indicesJson="[1,3]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_8" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="8" indicesJson="[2,0]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_9" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="9" indicesJson="[2,1]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_10" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="10" indicesJson="[2,2]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_11" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="11" indicesJson="[2,3]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_12" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="12" indicesJson="[3,0]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_13" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="13" indicesJson="[3,1]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_14" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="14" indicesJson="[3,2]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_A_15" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="15" indicesJson="[3,3]" realValue="1"/>
+    <moqui.math.Tensor tensorId="plane_S" parentTensorId="BinaryPlane_S" rank="2" shape="[2,4]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_S" axisIndex="0" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_S" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_V" label="V"/>
+    <moqui.math.TensorElement tensorElementId="plane_S_0" tensorId="plane_S" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_S_1" tensorId="plane_S" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_S_2" tensorId="plane_S" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_S_3" tensorId="plane_S" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[0,3]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_S_4" tensorId="plane_S" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[1,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_S_5" tensorId="plane_S" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[1,1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_S_6" tensorId="plane_S" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[1,2]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="plane_S_7" tensorId="plane_S" elementTypeEnumId="TctDense" linearIndex="7" indicesJson="[1,3]" realValue="4"/>
+    <moqui.math.Tensor tensorId="plane_pK" parentTensorId="BinaryPlane_pK" rank="1" shape="[2]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_pK" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_K" label="K"/>
+    <moqui.math.TensorElement tensorElementId="plane_pK_0" tensorId="plane_pK" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_pK_1" tensorId="plane_pK" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
+    <moqui.math.Tensor tensorId="plane_pV" parentTensorId="BinaryPlane_pV" rank="1" shape="[4]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_pV" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_V" label="V"/>
+    <moqui.math.TensorElement tensorElementId="plane_pV_0" tensorId="plane_pV" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_pV_1" tensorId="plane_pV" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_pV_2" tensorId="plane_pV" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="plane_pV_3" tensorId="plane_pV" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="4"/>
+    <moqui.math.Tensor tensorId="plane_zero" parentTensorId="BinaryPlane_zero" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_zero" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="plane_zero_0" tensorId="plane_zero" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
+    <moqui.math.Tensor tensorId="plane_one" parentTensorId="BinaryPlane_one" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_one" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="plane_one_0" tensorId="plane_one" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="2"/>
+    <moqui.math.Tensor tensorId="plane_e1" parentTensorId="BinaryPlane_e1" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_e1" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="plane_e1_0" tensorId="plane_e1" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="3"/>
+    <moqui.math.Tensor tensorId="plane_e2" parentTensorId="BinaryPlane_e2" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_e2" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="plane_e2_0" tensorId="plane_e2" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="2"/>
+    <moqui.math.MathModelData mathModelDataId="plane_Data_1" mathModelId="plane" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="plane_K"/>
+    <moqui.math.MathModelData mathModelDataId="plane_Data_2" mathModelId="plane" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="plane_V"/>
+    <moqui.math.MathModelData mathModelDataId="plane_Data_3" mathModelId="plane" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_Ka"/>
+    <moqui.math.MathModelData mathModelDataId="plane_Data_4" mathModelId="plane" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_Km"/>
+    <moqui.math.MathModelData mathModelDataId="plane_Data_5" mathModelId="plane" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_A"/>
+    <moqui.math.MathModelData mathModelDataId="plane_Data_6" mathModelId="plane" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_S"/>
+    <moqui.math.MathModelData mathModelDataId="plane_Data_7" mathModelId="plane" sequenceNum="7" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_pK"/>
+    <moqui.math.MathModelData mathModelDataId="plane_Data_8" mathModelId="plane" sequenceNum="8" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_pV"/>
+    <moqui.math.MathModelData mathModelDataId="plane_Data_9" mathModelId="plane" sequenceNum="9" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_zero"/>
+    <moqui.math.MathModelData mathModelDataId="plane_Data_10" mathModelId="plane" sequenceNum="10" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_one"/>
+    <moqui.math.MathModelData mathModelDataId="plane_Data_11" mathModelId="plane" sequenceNum="11" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_e1"/>
+    <moqui.math.MathModelData mathModelDataId="plane_Data_12" mathModelId="plane" sequenceNum="12" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_e2"/>
+    <moqui.math.MathModel mathModelId="plane_defective" mathModelDefId="BinaryPlane" solvingMethodEnumId="MmsmDirect"/>
+    <moqui.basic.Enumeration enumId="plane_defective_K" enumTypeId="EnumGroup" relatedEnumTypeId="BinaryPlane_K" description="K of plane_defective"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plane_defective_K" enumId="BinaryPlane_K_k0" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plane_defective_K" enumId="BinaryPlane_K_k1" sequenceNum="2"/>
+    <moqui.math.Vector vectorId="plane_defective_K" symbol="K" dimension="2" vectorSpaceEnumId="plane_defective_K"/>
+    <moqui.basic.Enumeration enumId="plane_defective_V" enumTypeId="EnumGroup" relatedEnumTypeId="BinaryPlane_V" description="V of plane_defective"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plane_defective_V" enumId="BinaryPlane_V_v00" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plane_defective_V" enumId="BinaryPlane_V_v01" sequenceNum="2"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plane_defective_V" enumId="BinaryPlane_V_v10" sequenceNum="3"/>
+    <moqui.basic.EnumGroupMember enumGroupEnumId="plane_defective_V" enumId="BinaryPlane_V_v11" sequenceNum="4"/>
+    <moqui.math.Vector vectorId="plane_defective_V" symbol="V" dimension="4" vectorSpaceEnumId="plane_defective_V"/>
+    <moqui.math.Tensor tensorId="plane_defective_Ka" parentTensorId="BinaryPlane_Ka" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_Ka" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_Ka" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_K" label="K"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_Ka_0" tensorId="plane_defective_Ka" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_Ka_1" tensorId="plane_defective_Ka" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_Ka_2" tensorId="plane_defective_Ka" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_Ka_3" tensorId="plane_defective_Ka" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,1]" realValue="1"/>
+    <moqui.math.Tensor tensorId="plane_defective_Km" parentTensorId="BinaryPlane_Km" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_Km" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_Km" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_K" label="K"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_Km_0" tensorId="plane_defective_Km" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_Km_1" tensorId="plane_defective_Km" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_Km_2" tensorId="plane_defective_Km" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_Km_3" tensorId="plane_defective_Km" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,1]" realValue="2"/>
+    <moqui.math.Tensor tensorId="plane_defective_A" parentTensorId="BinaryPlane_A" rank="2" shape="[4,4]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_A" axisIndex="0" axisSize="4" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_A" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_V" label="V"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_0" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_1" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_2" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_3" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[0,3]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_4" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[1,0]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_5" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[1,1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_6" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[1,2]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_7" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="7" indicesJson="[1,3]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_8" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="8" indicesJson="[2,0]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_9" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="9" indicesJson="[2,1]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_10" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="10" indicesJson="[2,2]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_11" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="11" indicesJson="[2,3]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_12" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="12" indicesJson="[3,0]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_13" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="13" indicesJson="[3,1]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_14" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="14" indicesJson="[3,2]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_A_15" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="15" indicesJson="[3,3]" realValue="1"/>
+    <moqui.math.Tensor tensorId="plane_defective_S" parentTensorId="BinaryPlane_S" rank="2" shape="[2,4]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_S" axisIndex="0" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_S" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_V" label="V"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_S_0" tensorId="plane_defective_S" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_S_1" tensorId="plane_defective_S" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_S_2" tensorId="plane_defective_S" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_S_3" tensorId="plane_defective_S" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[0,3]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_S_4" tensorId="plane_defective_S" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[1,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_S_5" tensorId="plane_defective_S" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[1,1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_S_6" tensorId="plane_defective_S" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[1,2]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_S_7" tensorId="plane_defective_S" elementTypeEnumId="TctDense" linearIndex="7" indicesJson="[1,3]" realValue="4"/>
+    <moqui.math.Tensor tensorId="plane_defective_pK" parentTensorId="BinaryPlane_pK" rank="1" shape="[2]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_pK" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_K" label="K"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_pK_0" tensorId="plane_defective_pK" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_pK_1" tensorId="plane_defective_pK" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
+    <moqui.math.Tensor tensorId="plane_defective_pV" parentTensorId="BinaryPlane_pV" rank="1" shape="[4]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_pV" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_V" label="V"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_pV_0" tensorId="plane_defective_pV" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_pV_1" tensorId="plane_defective_pV" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_pV_2" tensorId="plane_defective_pV" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_pV_3" tensorId="plane_defective_pV" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="4"/>
+    <moqui.math.Tensor tensorId="plane_defective_zero" parentTensorId="BinaryPlane_zero" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_zero" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_zero_0" tensorId="plane_defective_zero" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
+    <moqui.math.Tensor tensorId="plane_defective_one" parentTensorId="BinaryPlane_one" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_one" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_one_0" tensorId="plane_defective_one" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="2"/>
+    <moqui.math.Tensor tensorId="plane_defective_e1" parentTensorId="BinaryPlane_e1" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_e1" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_e1_0" tensorId="plane_defective_e1" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="3"/>
+    <moqui.math.Tensor tensorId="plane_defective_e2" parentTensorId="BinaryPlane_e2" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_e2" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
+    <moqui.math.TensorElement tensorElementId="plane_defective_e2_0" tensorId="plane_defective_e2" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="2"/>
+    <moqui.math.MathModelData mathModelDataId="plane_defective_Data_1" mathModelId="plane_defective" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="plane_defective_K"/>
+    <moqui.math.MathModelData mathModelDataId="plane_defective_Data_2" mathModelId="plane_defective" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="plane_defective_V"/>
+    <moqui.math.MathModelData mathModelDataId="plane_defective_Data_3" mathModelId="plane_defective" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_defective_Ka"/>
+    <moqui.math.MathModelData mathModelDataId="plane_defective_Data_4" mathModelId="plane_defective" sequenceNum="4" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_defective_Km"/>
+    <moqui.math.MathModelData mathModelDataId="plane_defective_Data_5" mathModelId="plane_defective" sequenceNum="5" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_defective_A"/>
+    <moqui.math.MathModelData mathModelDataId="plane_defective_Data_6" mathModelId="plane_defective" sequenceNum="6" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_defective_S"/>
+    <moqui.math.MathModelData mathModelDataId="plane_defective_Data_7" mathModelId="plane_defective" sequenceNum="7" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_defective_pK"/>
+    <moqui.math.MathModelData mathModelDataId="plane_defective_Data_8" mathModelId="plane_defective" sequenceNum="8" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_defective_pV"/>
+    <moqui.math.MathModelData mathModelDataId="plane_defective_Data_9" mathModelId="plane_defective" sequenceNum="9" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_defective_zero"/>
+    <moqui.math.MathModelData mathModelDataId="plane_defective_Data_10" mathModelId="plane_defective" sequenceNum="10" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_defective_one"/>
+    <moqui.math.MathModelData mathModelDataId="plane_defective_Data_11" mathModelId="plane_defective" sequenceNum="11" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_defective_e1"/>
+    <moqui.math.MathModelData mathModelDataId="plane_defective_Data_12" mathModelId="plane_defective" sequenceNum="12" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="plane_defective_e2"/>
+</entity-facade-xml>

@@ -1134,6 +1134,22 @@ x = 3/2 − e^{−2t}/2. Every value by hand; no connector word and no new recor
 | An input bound to an expression and read twice is one formula: 9 for x + 1 at 2, with one sum record; a random draw read twice is one draw (N11) | `tests/bound_expressions.rs` | PASS |
 | A connector word, equations not linear in the unknowns, a consistent start computed for the states | not in this slice (8.17, Not here) | NOT RUN |
 
+## Finite laws with the existing operators (AuditPlan.md R3, 27 December 2026)
+
+The work log is [Audit.md](Audit.md), Delivery C; the statuses are rows R030–R041 of `release-checks.csv`. Values by
+hand and by an independent enumeration of every pair and triple.
+
+| Requirement | Check | Result |
+|---|---|---|
+| Addition mod 3: closed, commutative, associative, identity z0, inverses (z0, z2, z1), no counterexample | `crates/math-engines/tests/finite_laws.rs`, reference and Candle | PASS |
+| z1 ⊕ z1 = z0: associativity fails at (z1,z1,z2), (z1,z2,z2), (z2,z1,z1), (z2,z2,z1); closure and commutativity hold | the same | PASS |
+| Left projection: associative, not commutative, no two-sided identity | the same | PASS |
+| A table result outside the carrier: `E014` before any law, on both engines | the same (Candle gave `E019` before the fix) | PASS |
+| F₂²: field, additive group, action laws, unique coordinates; with 0·v = v the scalar distribution fails at 12 of 16 cases, first (k0, k0, v01), and the coordinates fail | the same | PASS |
+| One law definition on four carriers (Z3, F₂ addition and multiplication, F₂² addition) | the same | PASS |
+| Stored, then each model run from its `mathModelId` without the text; the approved table not written by the broken one | `test/MathFiniteLaws.spec.js` | PASS |
+| Two definitions or two models of one name: `M014` with the line of the first | `test/math/errors/duplicate_definition.math`, `duplicate_model.math` | PASS |
+
 ## Whole numbers exact or refused (Language.md 2.3; AuditPlan.md R1, 26 December 2026)
 
 The work log is [Audit.md](Audit.md), Delivery A; the statuses are rows R001–R013 of `release-checks.csv`.

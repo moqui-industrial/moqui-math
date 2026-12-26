@@ -135,6 +135,9 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
             (&[SINGLE, SOURCE], &[PARAMETER])
         }
         "TtTensorNonzero" => (&[SINGLE], &[]),
+        // the shape of a reshape is its result's (Language.md 8.4); A \ B, with the tuple set of a sparse K (8.10)
+        "TtTensorReshape" => (&[SINGLE], &[]),
+        "TtTensorSolve" => (&[LEFT, RIGHT], &[INDEX]),
         "TtConv1d" | "TtConv2d" | "TtConv3d" => (&[SINGLE, KERNEL], &[BIAS, PARAMETER]),
         "TtConvTranspose1d" | "TtConvTranspose2d" | "TtConvTranspose3d" => (&[SINGLE, KERNEL], &[BIAS, PARAMETER]),
         "TtLstm" => (&[SINGLE, KERNEL, RECURRENT_KERNEL], &[BIAS, RECURRENT_BIAS, INITIAL_HIDDEN, INITIAL_CELL, ENUM_VALUE]),
