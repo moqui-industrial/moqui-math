@@ -218,6 +218,9 @@ pub fn translate(
     diags.extend(derivative::resolve(&mut ast, file));
     diags.extend(resolve::check_file(&ast, file, vocab));
     if !diags.is_empty() {
+        // one diagnostic of a code at one place: a second there is a consequence of the first (Language.md 6.2)
+        let mut seen = std::collections::HashSet::new();
+        diags.retain(|d| seen.insert((d.code, d.line, d.col)));
         return Err(diags);
     }
     let mut ir = lower::lower_file(&ast, file, vocab, &stored)?;

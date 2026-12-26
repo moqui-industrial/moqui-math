@@ -1034,6 +1034,38 @@ the MoquiConf.xml of the component that owns each entity (`moqui-math/object-sou
 | An id found holding another thing (another category, record, vertex or arrow) is a conflict, reported and not rewritten | `CategoryObjectSync.js` `conflict` | by reading; no test writes a conflicting record |
 | Mutation: the category left out of the ids | the three features | FAIL as expected, then restored |
 
+## A map chosen by its parameters (Language.md 11.18; NotationPlan N2, 26 December 2026)
+
+`Linear(A, c)(z) ≔ A z + c` is read as the function of all its variables, parameters first, as `f_k(x)` is `f(k, x)`
+(2.5); `L ≔ Linear(W, b)` as the function `L(z) ≔ Linear(W, b, z)`. No new record kind.
+
+| Requirement | Check | Result |
+|---|---|---|
+| The curried definition and application give the records of the flat function; the specialization those of `L(z) ≔ Linear(W, b, z)` | `crates/math-lang/tests/notation.rs` "a map chosen by its parameters is one function" | PASS |
+| Refused with one `M033` each and the form to write: the parameters with another count, the map with its parameters neither applied nor named; `g(x)(x)` after a function of one group keeps its reading as a product (2.5) | same | PASS |
+| By hand, W = diag(2, 3), b = (1, −1), x = (1, 2): the curried, flat and named forms give (3, 5); `x + L(x)` gives (4, 7); the residual block with its formal bound to `L` gives (4, 7), bound to `g(z) ≔ W z` the bias-free (3, 8); on the reference engine and Candle | `crates/math-engines/tests/specialization.rs` | PASS |
+| One diagnostic of a code at one place (6.2): the wrong count is no longer also reported as a function given the wrong number of arguments | `notation.rs` same test | PASS |
+| Mutation: the specialization line left unrewritten | both tests | FAIL as expected, then restored |
+
+## The meaning of a symbol before a shorter notation (Language.md 2.5, 5; NotationPlan N1, 26 December 2026)
+
+The forms a book prints are checked against their explicit spelling (`crates/math-lang/tests/notation.rs`): the same
+records mean the same model. Three cases the compiler accepted without a word are now errors.
+
+| Requirement | Check | Result |
+|---|---|---|
+| `4ac`, `e^x`, `x + i` (e and i not declared), `a - b`, `x₁`, `x²` give the records of `4 · (a · c)`, `exp(x)`, `x + ⅈ`, `a − b`, `x_1`, `x^2` | `notation.rs` "short forms are their explicit forms" | PASS |
+| A declared name is itself: `e`, `i`, `ab`, `x_1` declared are not the constant, the product or the element; `u × v` of two vectors is `TtVectorCross` | "a declared name is always itself" | PASS |
+| What the text leaves open is an error: `2 m` with `m` declared is `M031` at the literal (line 3, column 11, no longer the start of the line); `1/2πσ` is `M036` | "what the text leaves open is an error"; `test/math/errors/unit_symbol.expected.txt` | PASS |
+| A name defined twice (two `≔`, `let y = 3` and `y ≔`, `f ≔ x` and `f(x) ≔`) is `M044` at the second, with the line of the first; before, both records were written with one id and the second replaced the first at the load. A `let` without value and one `≔`, and a sum inside another with the same index, stay accepted | "a name is defined once" | PASS |
+| `=` on a line of its own is a relation (`TtEquality`), never a value; `y = x + 1` with y declared nowhere is one `M003` that gives both readings | "an equation gives no value" | PASS |
+| Two arrays element by element over two different sets (`a ∈ ℝ^J`, `b ∈ ℝ^I`) are `M004`; over one set, or with lengths given by numbers, they translate. A scalar bound where a vector was meant (`W s + c`, a matrix over O×I plus a vector over O) is found; before, all three translated | `notation.rs` "arrays over two sets are not paired by position" | PASS |
+| Through components: Block adds its input to Dense's output over `O = I`; Net binding a vector over `J` with `I = I` is `M004` naming `J`, with `I = J` it translates | "a set mismatch through a component is found" | PASS |
+| The error through components is at Block's line (11:3), where the formula is written, with the note `in the occurrence b1 of Net`; `check#Math` gives the message and the note in English and in Italian, and a name defined twice and an equation without its let in both languages (N1.7) | `notation.rs` same test; `MathNotation.spec.js` | PASS |
+| `E[ids] + W[pos]` (two embeddings) is over B×T×D: the shape of `E[ids]` is now that of its record, the axes of `ids` then those of `E` after the first; all 151 `.math` files of the component translate as before | same; a scan of every `.math` under `examples`, `test` and `crates/math-engines/tests` | PASS |
+| The corpus keeps its records and diagnostics: every `test/math/*.expected.xml` and every negative file unchanged but the column of `unit_symbol` | `cargo test` of math-lang (65 passed) and math-engines (432 passed) | PASS |
+| Mutation: without the check of a second definition, and with the hint on `≠` instead of `=`; then without the check of the sets | the two features each time | FAIL as expected, then restored |
+
 ## A record of Moqui as an input (Language.md 11.17; CompositionPlan B5, MC31; NotationFirst.md §9, 26 December 2026)
 
 A role (`let c be an object`), its CategoryObject given by the model (`Parameter.categoryObjectId`) and a projection

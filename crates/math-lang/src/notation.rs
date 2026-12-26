@@ -203,7 +203,7 @@ pub fn read(tokens: Vec<Token>, src: &str, file: &str, vocab: &dyn Vocabulary) -
             continue;
         }
         let end_of_line = |t: &Token| matches!(t.kind, T::Newline | T::Indent | T::Dedent | T::Eof);
-        let item = spelled(item, file, &mut diags);
+        let item = curried(spelled(item, file, &mut diags), file, &mut diags);
         let lines: Vec<&[Token]> = item.split_inclusive(end_of_line).collect();
         let names = Names::of(&lines);
         for (i, line) in lines.iter().enumerate() {
@@ -383,6 +383,122 @@ fn spelled(item: &[Token], file: &str, diags: &mut Vec<Diagnostic>) -> Vec<Token
             }
             i += 2;
             continue;
+        }
+        out.push(t.clone());
+        i += 1;
+    }
+    out
+}
+
+/// The parentheses opening at `open`: the index of the one that closes them and how many items they hold.
+fn group(t: &[Token], open: usize) -> Option<(usize, usize)> {
+    let (mut depth, mut commas, mut empty) = (0usize, 0usize, true);
+    for (i, tok) in t.iter().enumerate().skip(open) {
+        match tok.kind {
+            T::LParen | T::LBracket | T::LBrace => depth += 1,
+            T::RParen | T::RBracket | T::RBrace => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some((i, if empty { 0 } else { commas + 1 }));
+                }
+            }
+            T::Comma if depth == 1 => commas += 1,
+            T::Newline | T::Eof => return None,
+            _ => {}
+        }
+        if i > open && depth >= 1 && !matches!(tok.kind, T::RParen) {
+            empty = false;
+        }
+    }
+    None
+}
+
+/// `Linear(A, c)(z) ≔ e`, its applications `Linear(W, b)(x)` and its specializations `L ≔ Linear(W, b)` (Language.md
+/// 11.18): one function of all its variables, parameters first, as `f_k(x)` is `f(k, x)`.
+fn curried(item: Vec<Token>, file: &str, diags: &mut Vec<Diagnostic>) -> Vec<Token> {
+    let end_of_line = |k: Option<&T>| matches!(k, None | Some(T::Newline | T::Indent | T::Dedent | T::Eof));
+    // the declarations: a name at the start of a line, two groups, `≔`
+    let mut maps: HashMap<String, (usize, Vec<Token>)> = HashMap::new();
+    for i in 0..item.len() {
+        let starts = i == 0 || end_of_line(kind(&item, i - 1));
+        if let (true, Some(name), Some(T::LParen)) = (starts, ident(&item[i]), kind(&item, i + 1))
+            && let Some((c1, k)) = group(&item, i + 1)
+            && kind(&item, c1 + 1) == Some(&T::LParen)
+            && let Some((c2, _)) = group(&item, c1 + 1)
+            && kind(&item, c2 + 1) == Some(&T::DefAssign)
+        {
+            maps.insert(name.to_string(), (k, item[c1 + 2..c2].to_vec()));
+        }
+    }
+    if maps.is_empty() {
+        return item;
+    }
+    let refuse = |diags: &mut Vec<Diagnostic>, at: Span, message: Text| {
+        diags.push(Diagnostic::new(codes::FUNCTION, file, at, message));
+    };
+    let mut out = Vec::with_capacity(item.len());
+    let mut i = 0;
+    while i < item.len() {
+        let t = &item[i];
+        // `L ≔ Linear(W, b)`: the function `L(z) ≔ Linear(W, b, z)`
+        if (i == 0 || end_of_line(kind(&item, i - 1)))
+            && let (Some(_), Some(T::DefAssign)) = (ident(t), kind(&item, i + 1))
+            && let Some(name) = item.get(i + 2).and_then(ident)
+            && let Some((k, args)) = maps.get(name)
+            && kind(&item, i + 3) == Some(&T::LParen)
+            && let Some((c, n)) = group(&item, i + 3)
+            && n == *k
+            && end_of_line(kind(&item, c + 1))
+        {
+            out.push(t.clone());
+            out.push(Token { kind: T::LParen, span: t.span });
+            out.extend(args.iter().cloned());
+            out.push(Token { kind: T::RParen, span: t.span });
+            out.push(item[i + 1].clone());
+            out.extend_from_slice(&item[i + 2..c]);
+            out.push(Token { kind: T::Comma, span: item[c].span });
+            out.extend(args.iter().cloned());
+            out.push(item[c].clone());
+            i = c + 1;
+            continue;
+        }
+        if let (Some(name), Some(T::LParen)) = (ident(t), kind(&item, i + 1))
+            && let Some((k, args)) = maps.get(name)
+            && let Some((c1, n1)) = group(&item, i + 1)
+        {
+            let arity = args.iter().filter(|a| a.kind == T::Comma).count() + 1;
+            if kind(&item, c1 + 1) == Some(&T::LParen)
+                && let Some((c2, _)) = group(&item, c1 + 1)
+            {
+                // `Linear(W, b)(x)`: `Linear(W, b, x)`
+                if n1 != *k {
+                    refuse(
+                        diags,
+                        t.span,
+                        text!(
+                            "`${name}` is chosen by ${count} parameters, then applied: `${name}(…)(…)` with ${count} items in the first parentheses (Language.md 11.18)",
+                            name,
+                            count = *k
+                        ),
+                    );
+                }
+                out.extend_from_slice(&item[i..c1]);
+                out.push(Token { kind: T::Comma, span: item[c1 + 1].span });
+                out.extend_from_slice(&item[c1 + 2..=c2]);
+                i = c2 + 1;
+                continue;
+            }
+            if n1 != k + arity {
+                // the parameters alone, neither applied nor named
+                refuse(
+                    diags,
+                    t.span,
+                    text!(
+                        "`${name}(…)` with its parameters alone is a map: apply it, `${name}(…)(x)`, or name it on a line of its own, `L ≔ ${name}(…)` (Language.md 11.18)",
+                        name
+                    ),
+                );
+            }
         }
         out.push(t.clone());
         i += 1;

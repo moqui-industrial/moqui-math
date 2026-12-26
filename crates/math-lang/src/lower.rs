@@ -768,7 +768,24 @@ impl<'a> Lowerer<'a> {
         "PpMathModel".to_string()
     }
 
+    /// A statement; an error in a formula copied from a component says which occurrence it was copied for (Language.md
+    /// 6.2): the computed name is `b1.inner.y` there.
     fn stmt(&mut self, s: &StmtAst, purpose: &str, unknowns: bool) {
+        let before = self.diags.len();
+        self.stmt_of(s, purpose, unknowns);
+        let occurrence = match s {
+            StmtAst::Define { lhs: DefineLhs::Single(n) | DefineLhs::Function { name: n, .. }, .. } => n.rsplit_once('.').map(|(o, _)| o.to_string()),
+            _ => None,
+        };
+        if let Some(occurrence) = occurrence {
+            let composite = self.d().id.clone();
+            for d in &mut self.diags[before..] {
+                d.notes.push(text!("in the occurrence ${occurrence} of ${composite}", occurrence = occurrence.as_str(), composite = composite.as_str()));
+            }
+        }
+    }
+
+    fn stmt_of(&mut self, s: &StmtAst, purpose: &str, unknowns: bool) {
         match s {
             StmtAst::Let {
                 decls,
@@ -1974,13 +1991,15 @@ impl<'a> Lowerer<'a> {
 
     /// `2 A` reads as 2 amperes; when a name of the unit is also a symbol of the definition the literal could be the
     /// product as well, so it is refused (§2.3).
-    fn unit_is_symbol(&mut self, value: f64, unit: &str) -> bool {
+    fn unit_is_symbol(&mut self, value: f64, unit: &str, at: Span) -> bool {
         let clash = unit
             .split(['·', '/'])
             .map(|p| p.split('^').next().unwrap_or(p).trim_end_matches(['²', '³']))
             .find(|n| self.d().syms.contains_key(*n))
             .map(str::to_string);
         if let Some(name) = &clash {
+            // at the literal, not at the start of its line (NotationPlan N1.7)
+            let line = std::mem::replace(&mut self.span, at);
             self.error(
                 codes::UNIT_IS_SYMBOL,
                 text!(
@@ -1990,13 +2009,14 @@ impl<'a> Lowerer<'a> {
                     name
                 ),
             );
+            self.span = line;
         }
         clash.is_some()
     }
 
     fn value_decl(&mut self, name: &str, expr: &ExprAst, purpose: &str) {
         match expr {
-            ExprAst::Number { value, unit, .. } if unit.as_deref().is_some_and(|u| self.unit_is_symbol(*value, u)) => {}
+            ExprAst::Number { value, unit, span } if unit.as_deref().is_some_and(|u| self.unit_is_symbol(*value, u, *span)) => {}
             ExprAst::Number { value, unit, .. } => {
                 let ptype = if value.fract() == 0.0 {
                     "PtNumberInteger"
@@ -3577,9 +3597,9 @@ impl<'a> Lowerer<'a> {
             return (self.complex_literal(id, const_complex(e).expect("a number")), None);
         }
         match e {
-            ExprAst::Number { value, unit, .. } => {
+            ExprAst::Number { value, unit, span } => {
                 if let Some(u) = unit {
-                    self.unit_is_symbol(*value, u);
+                    self.unit_is_symbol(*value, u, *span);
                 }
                 (Val::lit(*value), None)
             }
@@ -6950,6 +6970,30 @@ impl<'a> Lowerer<'a> {
         vals
     }
 
+    /// Two arrays element by element whose axes, matched from the last, are over two different sets: an element of
+    /// one set is not an element of the other, so the pairing by position is refused (Language.md 5, NotationPlan N1.6).
+    fn same_sets(&mut self, l: &[Dim], r: &[Dim]) {
+        // not a second error where the line has one already (an index against its axis, M019)
+        if self.diags.iter().any(|d| d.line == self.span.line && d.file == self.file) {
+            return;
+        }
+        for (a, b) in l.iter().rev().zip(r.iter().rev()) {
+            if let (Dim::S { label: x, .. }, Dim::S { label: y, .. }) = (a, b)
+                && x != y
+            {
+                self.error(
+                    codes::SHAPE_MISMATCH,
+                    text!(
+                        "an array over `${left}` and one over `${right}` element by element: a member of `${left}` is not a member of `${right}`; declare both over the same set, or bind one set to the other",
+                        left = x,
+                        right = y
+                    ),
+                );
+                return;
+            }
+        }
+    }
+
     fn finish_op(
         &mut self,
         mark: usize,
@@ -6960,6 +7004,11 @@ impl<'a> Lowerer<'a> {
         shape: Vec<Dim>,
     ) -> (Val, Option<usize>) {
         let errors = self.diags.len();
+        if matches!(ttype, "TtTensorAdd" | "TtTensorSub" | "TtTensorMul" | "TtTensorDiv")
+            && let [(_, l), (_, r)] = vals.as_slice()
+        {
+            self.same_sets(&l.shape, &r.shape);
+        }
         if self.boolean_types(ttype, &vals) {
             self.bools.insert(id.to_string());
         }
@@ -7186,6 +7235,8 @@ impl<'a> Lowerer<'a> {
                 vals.iter().fold(Vec::new(), |acc, (_, v)| broadcast(&acc, &v.shape))
             }
             "TtFilter2D" => vals[1].1.shape.clone(),
+            // `E[ids]`: a row of the table for each index, the axes of the indices then the rest of the table's
+            "TtEmbedding" => [vals[1].1.shape.clone(), vals[0].1.shape.iter().skip(1).cloned().collect()].concat(),
             "TtTensorOuter" => [vals[0].1.shape.clone(), vals[1].1.shape.clone()].concat(),
             "TtVectorDot" | "TtNorm" | "TtTensorSum" | "TtTensorElement" | "TtTensorMax" | "TtTensorMin" | "TtMatrixDeterminant"
             | "TtMatrixTrace" => Vec::new(),

@@ -251,6 +251,22 @@ From lowest to highest precedence:
   The constants of the language are the imaginary unit `ⅈ` (ASCII `im`, 8.4) and `π` (ASCII `pi`), the number 3.14159…, written as a number wherever a
   number goes, a bound of a domain included (`θ ∈ [0, 2π]` has the upper bound 6.28318…); a definition that
   declares `π`, `pi` or `im` uses its own symbol instead.
+- **One definition for a name**: in a definition a name is given its value once, by `let y = …`, by `y ≔ …` or by a
+  function `f(x) ≔ …`. A second one (`y ≔ x + 1`, then `y ≔ x + 2`; `let y = 3`, then `y ≔ …`; `f ≔ x`, then
+  `f(x) ≔ x³`) is `M044`, with the line of the first: on paper the second line would be read as a new fact about
+  the same y, here it would silently replace the first. A `let` without value followed by one `≔` is one definition
+  (8.3). An index of a sum is not a definition: a sum inside another may have the same `k` (8.13).
+- **`≔` and `=`**: `≔` gives a name its value. `=` is read by where it stands: in `let L = …` a value or a set, in
+  `where` and `with` a binding or a setting of the model, in `Σ_{k=1}` the start of an index, and on a line of its
+  own, after `s.t.` or in a weak form a relation between values (`TtEquality`, 8.8): it gives no value and runs no
+  solver by itself. An equation whose left side is a name that nothing declares (`y = x + 1`) is `M003` with both
+  readings: `y ≔ x + 1` to define y, or a `let` for y to keep the equation.
+- **Arrays over sets, element by element**: `a + b`, `a − b`, `a ⊙ b` and `a / b` of two arrays pair their elements by
+  position, the axes matched from the last. Two matched axes over two different sets (`a ∈ ℝ^J`, `b ∈ ℝ^I`) are
+  `M004`, even when the sets have as many members: a member of J is not a member of I, and the pairing by position
+  would depend on the order the members were loaded in. Declare both over the same set, or bind one set to the other
+  (`o: I = J` in a use, 11.10); an index does not pair them either (`M019`). Axes whose length is a number or a scalar
+  keep the pairing by position. `E[ids]` (a row of the table for each index) has the axes of `ids`, then those of `E` after the first.
 - **Type-directed parsing**:
   - `A B` is multiplication if `A` and `B` are values.
   - `x(t)` is function application if `x` is a declared function, otherwise multiplication.
@@ -341,6 +357,7 @@ From lowest to highest precedence:
 | `M041` | Arrows composed in a definition (11.14) against their rules: an arrow applied to a pair where it takes a value, or to a value where it takes a pair; a composition whose result is a pair; a name that is not an arrow; an arrow read without being applied, applied to more than one argument or to an expression; an arrow defined through itself |
 | `M042` | A design pattern in a `uses` (11.16) that no implementation fits, or that more than one fits: the names of the implementations, so that the text names the one wanted |
 | `M043` | A record of Moqui as an input (11.17) against its rules: a role (`let c be an object`) outside a projection, a projection of a symbol that is not a role or with other than one argument, a text projection inside an expression, or a text symbol used in one |
+| `M044` | A name given its value twice in one definition (5): two `≔`, or a `let … =` and a `≔`, for the same name; the line of the first |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -377,6 +394,13 @@ M003 5:8 undeclared symbol `q`
 
 - A factor that is not a declared name is given with its shape alone: `A Bᵀ` (2×2).
 - The product of the elements is proposed only when it exists: the two shapes are the same.
+- An error in a formula copied from a component (11.10) is at the line of the component, where the formula is
+  written, and has the note `in the occurrence b1.inner of Net`: the uses, from the outer, that led there. The same
+  line may translate on its own and fail in one occurrence only, with the inputs that occurrence binds
+  (NotationPlan N1.7).
+- One place has at most one diagnostic of a code: a second of the same code at the same line and column is a
+  consequence of the first (a map given the wrong number of parameters is then also a function given the wrong
+  number of arguments, 11.18) and is not given.
 - A note is a template of its own, translated as a message (6.1). `check#Math` and the other services give the notes of
   a diagnostic in its `notes`, a list of texts, empty for most; where a service fails with the diagnostics in its
   error message, the notes follow theirs in parentheses.
@@ -3428,3 +3452,35 @@ factor 3 and offset 5), a `CategoryObject` of each and one of the first in a sec
 
 The permission is that of the source, checked by `resolve#CategoryObject` with the user of the run
 (docs/CategoryObjects.md §3, `test/CategoryObjectQuery.spec.js`).
+
+### 11.18 A map chosen by its parameters (`Linear(W, b)(x)`)
+
+*Decided on 26 December 2026 (NotationPlan N2, NotationFirst.md §4); one text.*
+
+A book writes `f_θ(x)` or `Linear(W, b)(x) = W x + b`: the first parentheses choose the map, the second apply it.
+The language reads that form as one function of all its variables, parameters first, as it reads `f_k(x)` (2.5):
+
+```
+definition Lin : LinearAlgebra
+  let W, A ∈ ℝ^{2×2},  b, c, x, z ∈ ℝ^2
+  Linear(A, c)(z) ≔ A z + c
+  L ≔ Linear(W, b)
+  y ≔ L(x)
+  r ≔ x + L(x)
+```
+
+1. **The definition.** `Linear(A, c)(z) ≔ e` is the function `Linear(A, c, z) ≔ e` (8.11): the same records, a
+   `TtFunctionValue` named `Linear` with its rule. Its variables take their domains from the `let`s, as those of
+   any function. The two groups are what the declaration says: `(A, c)` the parameters, `(z)` the argument.
+2. **The application.** `Linear(W, b)(x)` is `Linear(W, b, x)`. The flat spelling is allowed and gives the same
+   records. The first parentheses hold as many items as the parameters, the second as many as the arguments.
+3. **The specialization.** `L ≔ Linear(W, b)`, the parameters alone, names the map they choose: it is the function
+   `L(z) ≔ Linear(W, b, z)`, with the argument names of `Linear`. `L(x)` applies it, and `L` binds a formal of a
+   use as any function of the composite with a rule (`r: F = L`, 11.13). `L` is not a value: it is read applied.
+4. **What is refused** (`M033`, with the form to write): the parameters with another count (`Linear(W)(x)`), the map
+   with its parameters left neither applied nor named (`y ≔ Linear(W, b) + x`). Two parentheses after a name that
+   the definition does not declare that way are never an application of a map: `g(x)(y)` with `g(z) ≔ …` keeps its
+   reading of 2.5, the product `g(x) · (y)`.
+
+Expressions are the same after the rewriting: the run, the derivatives and the engines see the function of 8.11.
+With W = diag(2, 3), b = (1, −1) and x = (1, 2), `y` is (3, 5) and `r` is (4, 7) (NotationPlan N2, checks).

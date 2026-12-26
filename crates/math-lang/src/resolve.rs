@@ -2,7 +2,7 @@
 
 use crate::ast::*;
 use crate::catalog::resolve_named_or_homonymous;
-use crate::diag::{Diagnostic, Text, codes, text};
+use crate::diag::{Diagnostic, Span, Text, codes, text};
 use crate::lower::print_expr;
 use crate::types::{Dim, MathType, check_matmul, units_compatible};
 use crate::vocab::Vocabulary;
@@ -19,6 +19,26 @@ pub struct Scope {
     pub unknowns_missing: bool,
     /// The line each name is declared at, for the notes of a juxtaposition (Language.md 6.2).
     pub lines: HashMap<String, u32>,
+    /// Where each name was given its value (Language.md 5: one definition for a name).
+    pub defined: HashMap<String, Span>,
+}
+
+/// A name given its value at `span`: a second time is M044, with the place of the first.
+fn define_once(name: &str, span: Span, scope: &mut Scope, file: &str, diags: &mut Vec<Diagnostic>) {
+    if let Some(first) = scope.defined.get(name) {
+        diags.push(Diagnostic::new(
+            codes::DEFINED_TWICE,
+            file,
+            span,
+            text!(
+                "`${name}` already has its value from line ${line}: a name is defined once in a definition; give the second one another name",
+                name,
+                line = first.line
+            ),
+        ));
+    } else {
+        scope.defined.insert(name.to_string(), span);
+    }
 }
 
 pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diagnostic> {
@@ -127,6 +147,9 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                     }
                     DeclAst::Value { name, expr, span } => {
                         scope.lines.insert(name.clone(), span.line);
+                        if !name.starts_with('∂') {
+                            define_once(name, *span, scope, file, diags);
+                        }
                         if name.starts_with('∂') {
                             collect_patch_idents(expr, scope);
                             scope.symbols.insert(name.clone(), MathType::Unknown);
@@ -213,6 +236,7 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
         StmtAst::Define { lhs, expr, span, .. } => {
             match lhs {
                 DefineLhs::Function { name, args } => {
+                    define_once(name, *span, scope, file, diags);
                     scope.lines.insert(name.clone(), span.line);
                     for a in args {
                         scope
@@ -223,6 +247,7 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                     scope.symbols.insert(name.clone(), MathType::Function);
                 }
                 DefineLhs::Single(s) => {
+                    define_once(s, *span, scope, file, diags);
                     let ty = infer_expr(expr, scope, file, vocab, diags);
                     scope.symbols.insert(s.clone(), ty.clone());
                     scope.lines.insert(s.clone(), span.line);
@@ -238,6 +263,7 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                 }
                 DefineLhs::Multi(names) => {
                     for n in names {
+                        define_once(n, *span, scope, file, diags);
                         scope.symbols.insert(n.clone(), MathType::Unknown);
                     }
                 }
@@ -294,6 +320,23 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                 scope.symbols.insert(q.var.clone(), MathType::Unknown);
             }
             for r in relations {
+                // `y = x + 1` with y declared nowhere: a definition written with `=`, or an equation missing its let
+                if let ExprAst::Binary { op: BinOp::Eq, left, .. } = r
+                    && let ExprAst::Ident { name, span } = left.as_ref()
+                    && !scope.symbols.contains_key(name)
+                    && !scope.unknowns_missing
+                {
+                    diags.push(Diagnostic::new(
+                        codes::UNDECLARED_SYMBOL,
+                        file,
+                        *span,
+                        text!(
+                            "undeclared symbol `${name}`: `=` states an equation between declared values; write `${name} ≔ …` to define it, or declare it with `let` to keep the equation",
+                            name
+                        ),
+                    ));
+                    scope.symbols.insert(name.clone(), MathType::Unknown);
+                }
                 infer_expr(r, scope, file, vocab, diags);
             }
         }
@@ -722,6 +765,7 @@ fn infer_expr(
                 sets: scope.sets.clone(),
                 unknowns_missing: scope.unknowns_missing,
                 lines: scope.lines.clone(),
+                defined: HashMap::new(),
             };
             for v in std::iter::once(var).chain(tuple).filter(|v| !v.is_empty()) {
                 inner.symbols.insert(v.clone(), MathType::Scalar { unit: None });
