@@ -31,6 +31,7 @@ ${mesh("MsNone")}${cell("MsNone", "c", 3)}${cell("MsNone", "f", 2)}${inc("MsNone
 ${mesh("MsSkip")}${cell("MsSkip", "c", 3)}${cell("MsSkip", "e", 1)}${inc("MsSkip", "c", "e", "Y")}
 ${mesh("MsAbroad")}${cell("MsAbroad", "c", 3)}<moqui.math.MeshKCellIncidence higherCellId="MsAbroad_c" lowerCellId="MsTwo_y" orientation="Y"/>
 <moqui.math.MeshGroup meshGroupId="MsAbroad_all" meshId="MsAbroad"/>
+${mesh("MsWide")}${cell("MsWide", "c", 3)}${["y", "d", "k"].map(f => `<moqui.math.MeshKCellIncidence higherCellId="MsWide_c" lowerCellId="MsTwo_${f}" orientation="Y"/>`).join("")}
 </entity-facade-xml>`
 
 // the places and roads of test/math/shortest_path.math, with a second road from b to t
@@ -106,6 +107,30 @@ feature("an incidence that is not an oriented one is refused with its pair of ce
         group.includes("MsAbroad_all") && group.includes("MsAbroad")
         word.includes("boundary, coboundary")
         persistElements.includes("format dense")
+    }
+})
+
+feature("the size is checked from the counts of the records, before they are read", {
+    when() {
+        const limit = (bytes, f) => withConf("moqui-math@max-tensor-bytes", String(bytes), f)
+        return {
+            // 5 cells of 24 bytes each: 120 over 100, refused before a cell is read
+            cells: limit(100, () => refusal(() => on("MsTwo", { higherDimension: 3 }))),
+            // 1 cell (24) fits in 50, its 3 incidences (72) do not: refused before they are read, where reading them
+            // would refuse them as cells of another mesh
+            incidences: limit(50, () => refusal(() => on("MsWide", { higherDimension: 3 }))),
+            read: limit(50, () => refusal(() => on("MsWide", { higherDimension: 3, format: "elements" }))),
+            wide: refusal(() => on("MsWide", { higherDimension: 3 })),
+            fits: limit(1000, () => on("MsTwo", { higherDimension: 3, matrix: "coboundary", format: "elements" }))
+        }
+    },
+    then({ cells, incidences, read, wide, fits }) {
+        cells.includes("its 5 cells take at least 120 bytes, over the 100 of max-tensor-bytes")
+        incidences.includes("its 3 elements take 72 bytes, over the 50 of max-tensor-bytes")
+        !incidences.includes("not a cell of this mesh")
+        read.includes("72 bytes")
+        wide.includes("not a cell of this mesh")
+        fits.elementCount == 4
     }
 })
 

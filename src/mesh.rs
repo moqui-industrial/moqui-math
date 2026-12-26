@@ -5,7 +5,7 @@
 use crate::conf::MathConf;
 use crate::l10n::fail;
 use crate::results::{Declared, component, kind_of};
-use crate::sampled::{Row, rows, text_of};
+use crate::sampled::{Row, record_count, rows, text_of};
 use crate::services::{require_permission, tensor_value, to_f64, writing};
 use math_engines::cells::{Cell, CellMatrix, Incidence, Operator, incidence_matrix};
 use math_engines::tensor::TensorData;
@@ -24,6 +24,11 @@ pub(crate) const MATRIX: &str = moqui_core::service_location!(matrix);
 
 /// The incidences are read by their higher cells, so many at a time.
 const BATCH: usize = 500;
+
+/// The bytes one element (row, column, value) takes, and the least a cell or an incidence read takes: the counts are
+/// checked with it against `max-tensor-bytes` before the records are read, so nothing proportional to the mesh is
+/// built over the limit.
+const ELEMENT_BYTES: usize = 24;
 
 fn refused(id: &str, problem: Text) -> LibError {
     fail(text!("Mesh ${id}: ${problem}", id, problem = @problem))
@@ -74,6 +79,18 @@ pub fn matrix(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameter
     let one = [id.to_string()];
     if rows(&facade, 1, "moqui.math.Mesh", "meshId", &one, &["meshId"])?.is_empty() {
         return Err(fail(text!("meshId ${id} not found", id)));
+    }
+    let cell_count = record_count(&facade, 1, "moqui.math.MeshKCell", "meshId", &one)?;
+    if cell_count.saturating_mul(ELEMENT_BYTES) > conf.max_tensor_bytes {
+        return Err(refused(
+            id,
+            text!(
+                "its ${count} cells take at least ${bytes} bytes, over the ${limit} of max-tensor-bytes",
+                count = cell_count,
+                bytes = cell_count.saturating_mul(ELEMENT_BYTES),
+                limit = conf.max_tensor_bytes
+            ),
+        ));
     }
     let all = rows(
         &facade,
@@ -141,6 +158,20 @@ pub fn matrix(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameter
         .filter(|c| c.dimension == k)
         .map(|c| c.id.clone())
         .collect();
+    // each incidence gives at most one element: counted before any is read
+    let incidence_count = record_count(&facade, BATCH, "moqui.math.MeshKCellIncidence", "higherCellId", &higher)?;
+    let element_bytes = incidence_count.saturating_mul(ELEMENT_BYTES);
+    if element_bytes > conf.max_tensor_bytes {
+        return Err(refused(
+            id,
+            text!(
+                "its ${count} elements take ${bytes} bytes, over the ${limit} of max-tensor-bytes",
+                count = incidence_count,
+                bytes = element_bytes,
+                limit = conf.max_tensor_bytes
+            ),
+        ));
+    }
     let found: Vec<Row> = rows(
         &facade,
         BATCH,
@@ -162,19 +193,8 @@ pub fn matrix(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameter
         })
         .collect();
     drop(authz);
+    drop(found);
     let m = incidence_matrix(&cells, &incidences, k, operator).map_err(|t| refused(id, t))?;
-    let element_bytes = m.elements.len().saturating_mul(24);
-    if element_bytes > conf.max_tensor_bytes {
-        return Err(refused(
-            id,
-            text!(
-                "its ${count} elements take ${bytes} bytes, over the ${limit} of max-tensor-bytes",
-                count = m.elements.len(),
-                bytes = element_bytes,
-                limit = conf.max_tensor_bytes
-            ),
-        ));
-    }
     let mut out = Parameters::new();
     out.insert(
         "rowCells".into(),

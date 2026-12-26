@@ -93,6 +93,21 @@ pub(crate) fn rows(
     Ok(out)
 }
 
+/// How many records of `entity` have `field` among `ids`, counted in the database: what a caller checks against a
+/// memory limit before it reads them with [`rows`].
+pub(crate) fn record_count(facade: &EntityFacade, batch: usize, entity: &str, field: &str, ids: &[String]) -> Result<usize, LibError> {
+    let mut total = 0usize;
+    for chunk in ids.chunks(batch) {
+        let n = facade
+            .find(entity)?
+            .condition(Condition::is_in(field, chunk.iter().map(Value::string).collect()))
+            .use_cache(false)
+            .count()?;
+        total = total.saturating_add(n.max(0) as usize);
+    }
+    Ok(total)
+}
+
 /// The components of each array of `ids`, by its id, in the order of `index`.
 fn components(
     facade: &EntityFacade,

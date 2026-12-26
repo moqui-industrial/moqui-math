@@ -1111,6 +1111,8 @@ not only by the fingerprint of the defaults (Language.md 8.0).
 | A run keeps `effectiveSettings` and `derivedSettings` in `MathModelRun.parameters` beside `defaultsHash`: run with the seed (2, degree 4), the default changed to 6 (6, degree 8), the first run read back still 2 and 4, its value differs from the second; replayed with `solved by Fem with FemExtraDegree = 2` it gives the first value | `test/MathRunSettings.spec.js` | PASS |
 | One call of the solver for a joint problem: Clarabel reports `1 solve, 2 unknowns` for the two models, in each joint test and for the stored components through the service | `tests/joint.rs` (`one_solve`), `test/MathJoint.spec.js` | PASS |
 | The settings of the other providers (Candle, LibTorch, ODE, optimization) | reported by FEM only; the others keep `defaultsHash` | NOT RUN |
+| `get#MeshMatrix` checks `max-tensor-bytes` on the counts of the records before reading them: 5 cells (120 bytes) over 100 refused; 1 cell and 3 incidences (72 bytes) over 50 refused by the count, where reading them would refuse them as cells of another mesh; 1000 gives the 4 elements | `test/MathMesh.spec.js` "the size is checked from the counts…" | PASS |
+| The path to sparse `Matrix` records: what the engines and records have, what each writer and reader lacks, four steps | `docs/Meshes.md` "Towards sparse Matrix records" | documented; steps NOT RUN |
 
 ## A map chosen by its parameters (Language.md 11.18; NotationPlan N2, 26 December 2026)
 

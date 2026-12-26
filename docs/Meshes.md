@@ -45,13 +45,43 @@ two of them; a group of another mesh is refused.
 
 A k-cell has a few cells in its boundary, so the matrix has a few elements per cell: a mesh of a million cells and three
 million faces has some six million, where its dense form would be 24 TB. `format=elements` gives them as
-`[row, column, value]` from 0, in the order of the rows and then of the columns, refused only when the elements
-themselves pass `max-tensor-bytes`. `format=dense`, the default, gives the rows in `values`, and is refused before the
-matrix is made when rows × columns × 8 bytes pass `max-tensor-bytes`.
+`[row, column, value]` from 0, in the order of the rows and then of the columns. `format=dense`, the default, gives
+the rows in `values`, and is refused before the matrix is made when rows × columns × 8 bytes pass `max-tensor-bytes`.
+
+The limit is checked on the counts of the records, in the database, before any is read: the cells of the mesh at 24
+bytes each, then the incidences of its k-cells at 24 bytes each (one element at most per incidence). So nothing that
+grows with the mesh is built over the limit; what a record read takes beyond those 24 bytes grows with the same count.
 
 `persist=true` writes the dense matrix as a new `Matrix` (`MATH_MODEL_EDIT`), symbol `∂_k` or `δ_{k−1}`; the mesh has no
-field that names it, so each call writes a new one. A sparse `Matrix` (`MtSparse`, only the elements that are not 0) is
-in the data model but read by no engine yet, so it is not written.
+field that names it, so each call writes a new one.
+
+## Towards sparse `Matrix` records
+
+What is there:
+
+- **Engines.** `math_engines::sparse::Sparse` holds a matrix by columns (CSC) and never allocates rows × columns; FEM
+  assembles into it and faer factors it (`solve_sparse`, `Factor`), and `K \ b` over a set of pairs (Language.md 8.10)
+  builds one. `cells::CellMatrix` holds the elements (COO) in the order of the rows.
+- **Records.** A `MatrixComponent` already carries `rowIndex` and `colIndex`, so a record per element that is not 0 is a
+  sparse matrix as it stands; `MtSparse` is in the `MatrixType` enumeration beside `MtDense`.
+- **What is missing.** Every writer of a `Matrix` writes all rows × columns components and `MtDense`
+  (`results.rs`, `sampled.rs`, `lower.rs`), and every reader requires all of them: the binding of a model
+  (`math-engines/src/model.rs`, `E015` "has no value" when a component is missing) and a sampled function
+  (`sampled.rs`, "has N components, not rows × cols").
+
+The way, one step each, each with its own checks:
+
+1. **Read.** A `Matrix` with `MtSparse` gives its absent components as 0, in both readers; the count is checked against
+   `max-tensor-bytes` as rows × cols × 8 when the engine takes the dense form. Refused: an index outside
+   `rows` × `cols`, the same place twice.
+2. **Hand over as sparse.** Where the engine takes a sparse matrix (faer's sparse solvers, FEM, Clarabel's columns),
+   the binding gives it `Sparse` built from the records, never the dense form; its memory is checked on the number of
+   components, counted before they are read, as here.
+3. **Write.** `get#MeshMatrix` with `persist=true` and `format=elements` writes `MtSparse` with only the incidences;
+   the results of a run written as `MtSparse` when the engine returns a sparse matrix.
+4. **Models.** A `.math` input over a set of pairs bound to an `MtSparse` record, with the values by hand of 8.10.
+
+Until step 1, `persist=true` keeps refusing `format=elements`, so no record is written that no reader takes.
 
 ## Permissions
 
