@@ -21,6 +21,9 @@ pub struct Scope {
     pub lines: HashMap<String, u32>,
     /// Where each name was given its value (Language.md 5: one definition for a name).
     pub defined: HashMap<String, Span>,
+    /// The line of every formula (`≔`) of the definition, known before the walk: a name read before its formula is
+    /// a loop of formulas or an order to change (Language.md 8.17).
+    pub formulas: HashMap<String, u32>,
 }
 
 /// A name given its value at `span`: a second time is M014, with the place of the first.
@@ -78,6 +81,21 @@ pub fn check_file(ast: &FileAst, file: &str, vocab: &dyn Vocabulary) -> Vec<Diag
                     ));
                 }
                 let mut scope = Scope::default();
+                for st in def.body.iter().flat_map(|b| match b {
+                    DefBodyItem::Section { stmts, .. } => stmts.iter().collect::<Vec<_>>(),
+                    DefBodyItem::Stmt(st) => vec![st],
+                }) {
+                    if let StmtAst::Define { lhs, span, .. } = st {
+                        let names: Vec<&String> = match lhs {
+                            DefineLhs::Single(n) | DefineLhs::Function { name: n, .. } => vec![n],
+                            DefineLhs::Multi(ns) => ns.iter().collect(),
+                            DefineLhs::Tucker { .. } => Vec::new(),
+                        };
+                        for n in names {
+                            scope.formulas.entry(n.clone()).or_insert(span.line);
+                        }
+                    }
+                }
                 for body_item in &def.body {
                     match body_item {
                         DefBodyItem::Section { stmts, .. } => {
@@ -819,12 +837,21 @@ fn infer_expr(
                 return MathType::Unknown;
             }
             if !scope.unknowns_missing {
-                diags.push(Diagnostic::new(
-                    codes::UNDECLARED_SYMBOL,
-                    file,
-                    *span,
-                    format!("undeclared symbol `{name}`"),
-                ));
+                let mut d = Diagnostic::new(codes::UNDECLARED_SYMBOL, file, *span, format!("undeclared symbol `{name}`"));
+                // read before its formula: formulas define in order, and laws that read each other are equations
+                if let Some(line) = scope.formulas.get(name).filter(|l| **l > span.line) {
+                    d.notes = vec![
+                        text!(
+                            "`${name}` is given by its formula at line ${line}, after this one: a formula defines its name from names already there",
+                            name,
+                            line = *line
+                        ),
+                        text!(
+                            "laws that read each other are equations of unknowns, solved together: declare the names as unknowns and write the laws with `=` (Language.md 8.17)"
+                        ),
+                    ];
+                }
+                diags.push(d);
             }
             MathType::Unknown
         }
@@ -1011,6 +1038,7 @@ fn infer_expr(
                 unknowns_missing: scope.unknowns_missing,
                 lines: scope.lines.clone(),
                 defined: HashMap::new(),
+                formulas: scope.formulas.clone(),
             };
             for v in std::iter::once(var).chain(tuple).filter(|v| !v.is_empty()) {
                 inner.symbols.insert(v.clone(), MathType::Scalar { unit: None });

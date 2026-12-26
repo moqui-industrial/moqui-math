@@ -486,7 +486,7 @@ solving methods of `MoquiConf.xml` (8.6).
   computed from them that change the numbers, under names of their own. So a run can be read years later, after the
   defaults changed, and replayed by writing those values with `with`. The finite elements report `FemExtraDegree`,
   `FemBoundaryTolerance` and, when they read them, `FemNewtonTolerance`, `FemNewtonSteps`, `FemTimeTolerance` and
-  `FemSampleCount`, and derive `quadratureDegree`, 2p + `FemExtraDegree` (8.15); the other engines do not report yet.
+  `FemSampleCount`, and derive "quadratureDegree", 2p + `FemExtraDegree` (8.15); the other engines do not report yet.
 
 ### 8.1 Identifiers (ADR 0008)
 - A definition, a model, a graph and a category keep their name as id. An object declared in a definition is
@@ -1622,6 +1622,10 @@ solving methods of `MoquiConf.xml` (8.6).
   scalar is `M003`. At the run there must be as many algebraic equations as algebraic variables, and the method must
   be implicit (`OdeBdf`, `OdeSdirk`): the system is `M ẏ = f(y, t)` with the mass M = diag(1, …, 1, 0, …, 0), one 0 per
   algebraic variable; `OdeRungeKutta` refuses it.
+  **The start** (NotationPlan N5). The values of `starting from` of the states are the start. Those of the algebraic
+  variables are guesses: the integrator starts them where the algebraic equations hold with the states, and when
+  that is not the guess the run says so, one message per variable, with the guess and the value it started from.
+  `ẋ = −x + z`, `0 = x + z − 3`, `starting from x = 1, z = 3` starts z from 2, and says it. A state is never moved.
 - **Events** (phase 3, 2-ter g). In a definition of equations `ẋ = …`, the statement `stop when a = b` (`stop`
   and `when` are words of the statement only) is an event: a `TtEquality` `<Def>_event_<n>` with the purpose
   `TpPredicate`, linked as `MmdpEvent`. The integration stops the first time `a − b` crosses 0; the samples are those of
@@ -2310,6 +2314,41 @@ q = (2, 2, 2) gives B q = (0, 0); 2.25 on the internal face gives (0.25, −0.25
 balance of each cell sees it. Reversing the internal face's column and its flux together gives the same residuals;
 reversing only the column gives (−4, 4).
 
+### 8.17 Subsystems joined by physical laws (NotationPlan N5)
+
+Two bodies that exchange heat through a junction are not a function and its caller: neither computes the other. Each
+gives a law, and the junction gives what they share. The model is the equations of all of them, solved together:
+the same one problem of 8.5, with no word of its own.
+
+- **What a connection is.** The ends joined at a junction have one **potential**, the same name (the temperature `T`
+  of the junction, read by every law that touches it), and their **flows** add up to 0, one balance per junction:
+  `Q₁ + Q₂ + Q₃ = 0`. A flow is signed: here, what enters the junction is positive. A junction of three ends has
+  that one balance, not one per pair: `Q₁ + Q₂ = 0` with `Q₂ + Q₃ = 0` says that each pair is balanced on its own,
+  which is another physics and here has no solution.
+- **Writing it.** The laws and the balance are equations of the unknowns, in `s.t.`; the objective is 0, since
+  nothing is chosen among the solutions: `min_{T ∈ ℝ, Q₁ ∈ ℝ, Q₂ ∈ ℝ}  0` then `Q₁ = G₁ (T₁ − T)`,
+  `Q₂ = G₂ (T₂ − T)`, `Q₁ + Q₂ = 0`. With T₁ = 100, T₂ = 40, G₁ = 2, G₂ = 1 the junction is at T = 80, Q₁ = 40,
+  Q₂ = −40, in one solve.
+- **Reusable laws.** A law written once is a component (11.10) that gives its flow as a formula:
+  `definition Conductor` with `let G, Ta, Tb ∈ ℝ` and `Q ≔ G (Ta − Tb)`. Each use binds its ends; binding the same
+  name `T` to the end of two uses is the equal potential, and the balance is written by the model that joins them:
+  `uses Conductor as c1, c2`, `c1: G = 2, Ta = 100, Tb = T`, `c2: G = 1, Ta = 40, Tb = T`, `Balance: c1.Q + c2.Q = 0`.
+  A component gives formulas, not equations (11.10), so the balance stays where the junction is drawn.
+- **Orientation.** A law written the other way round, `c1: Ta = T, Tb = 100`, gives the flow that leaves the
+  junction; the balance then takes it with a minus, `−c1.Q + c2.Q = 0`, and the solution is the same. The order of
+  the uses and of the equations changes nothing, and a balance written twice is the same balance.
+- **Loops.** The laws and the balance read each other, `T` through the `Q`s and the `Q`s through `T`: an algebraic
+  loop, legitimate because the equations are solved together. Formulas (`≔`) are not equations: each defines its
+  name from names already there, so a loop of formulas (`Q ≔ G (100 − T)`, `T ≔ Q / G`) is `M003` at the first name
+  read before its formula, with the reading to write it as equations. A component that uses itself, directly or
+  through others, is `M039` with the chain (11.10).
+- **What the solve says.** Laws that do not fix the unknowns, or contradict each other, are the engine's: with
+  G₂ = −2 the two laws give 2 (100 − T) − 2 (40 − T) = 120 for the balance whatever T is, and the status is
+  `Infeasible`. A system with as many equations as unknowns can still have no solution, or many.
+- **Not here.** A connector word that writes the potential and the balance from a declared interface: the
+  equations above are what it would expand to, and it waits for examples that need it. Equations that are not
+  linear in the unknowns: the same text, on an engine for them. Laws in time: 8.6 (`ẋ = …` with algebraic equations).
+
 ## 9. Performance
 
 - **T3.8 (`bench_10k_lines_under_one_second`, release)**: A generated 10,000-line `.math` file (`definition BigModel` with 9,998 assignments) translates in **0.06s** (< 1.0s budget).
@@ -2693,8 +2732,11 @@ needs no `MathModel` and no `MathModelDef`, and it makes none.
 
 - It reads the records reached from the `Transformation` by rules 3–5 of 11.2, at every call. `parentTransformationId` is
   not followed upwards: a part of an expression runs without the rest. A `transformationId` not in the database is `E016`.
-- The expression is the record's operation on its operands, whatever its `purposeEnumId`: of a constraint or an
-  equation it gives the value of the expression, and solves nothing.
+- The expression is the record's operation on its operands, whatever its `purposeEnumId`. An equation `a = b` (a
+  `TtEquality`, of an equation or a constraint) gives its **residual** `a − b`, 0 where it holds, and solves nothing.
+  The time derivative of a state, `ẋ` in an equation of 8.6, is then a value like the others, given in `inputs` as
+  `dot(x)` (the form `ẋ` is read as, 2.1): `ẋ = −x + z` at x = 1, z = 2, `dot(x)` = 1 gives 0, and with z = 3 gives
+  −1. Another relation (`≤`, `<`) is not run alone (`E013`).
 - The values are those of the records it reads. The values of a model (its `where`, its sets) belong to that model and are
   not read: what has none is given in `inputs`, by symbol, as for a model (3.4, 3.5), or is `E015`. A symbol given or
   computed here that several of those records have is an error, since no definition keeps them apart.
@@ -2876,8 +2918,10 @@ unchanged: no cycle, one role once, the bill of a released definition frozen. Wh
   own coefficient, one per occurrence.
 - The outputs of `o` are symbols `o.y` of the composite, record `<Composite>_<o>.<y>`: the composite reads them in its
   formulas, and a run can ask for them as for any output.
-- An input bound to an expression (`a: c = 4, z = x`) is that expression where the component reads the input; read as a
-  factor before parentheses (`c (1 − z)`, §5) it is that product, `4 · (1 − x)`. An input may be bound to an unknown
+- An input bound to an expression (`a: c = 4, z = x + 1`) is one formula of the composite, `a.z ≔ x + 1`, which the
+  component reads wherever it reads the input: computed once, however many times it is read, so a random draw bound
+  to an input read twice is one draw (NotationPlan N11). Read as a factor before parentheses (`c (1 − z)`, §5) it is
+  that product, `4 · (1 − x)`. An input may be bound to an unknown
   of the composite's objective (`z = x`): the component's formulas are then formulas of the one problem, and the whole
   is one solve (8.5).
 - A set of the component with the same name as a set of the composite is that set, unless it is bound otherwise

@@ -7,6 +7,8 @@ use math_ir::MathIr;
 use std::collections::{BTreeMap, BTreeSet};
 
 const TRANSFORMATION: &str = "moqui.math.Transformation";
+const OPERAND: &str = "moqui.math.TransformationOperand";
+const PARAMETER: &str = "moqui.math.Parameter";
 
 /// The fields that name the record a transformation computes.
 const RESULT_FIELDS: [(&str, &str); 4] = [
@@ -59,6 +61,41 @@ pub struct Alone {
     pub computed: Vec<Computed>,
 }
 
+/// Run alone, the time derivative of a state has no integration to come from: `ẋ` is a value given as `dot(x)`
+/// (Language.md 11.6). Each operand that reads `TtTimeDerivative` of a parameter reads instead a parameter of that
+/// name, in this copy of the records only.
+fn derivatives_as_values(ir: &mut MathIr) {
+    let derivatives: Vec<(String, String)> = ir
+        .entities
+        .get(TRANSFORMATION)
+        .into_iter()
+        .flat_map(|m| m.iter())
+        .filter(|(_, t)| t.get("transformationTypeEnumId").map(String::as_str) == Some("TtTimeDerivative"))
+        .filter_map(|(id, _)| {
+            let operand = ir.entities.get(OPERAND)?.values().find(|o| o.get("transformationId") == Some(id))?;
+            Some((id.clone(), operand.get("operandParameterId")?.clone()))
+        })
+        .collect();
+    for (derivative, state) in derivatives {
+        let Some(mut parameter) = ir.entities.get(PARAMETER).and_then(|m| m.get(&state)).cloned() else {
+            continue;
+        };
+        let alias = parameter.get("parameterAlias").cloned().unwrap_or_else(|| state.clone());
+        let id = format!("{state}_dot");
+        parameter.insert("parameterId".into(), id.clone());
+        parameter.insert("parameterAlias".into(), format!("dot({alias})"));
+        ir.insert_record(PARAMETER, &id, parameter);
+        if let Some(operands) = ir.entities.get_mut(OPERAND) {
+            for o in operands.values_mut() {
+                if o.get("operandTransformationId") == Some(&derivative) {
+                    o.remove("operandTransformationId");
+                    o.insert("operandParameterId".into(), id.clone());
+                }
+            }
+        }
+    }
+}
+
 impl Alone {
     /// `ir` holds what the transformation `id` reads (`math_ir::closure::transformation_closure`).
     pub fn new(mut ir: MathIr, id: &str) -> Result<Self, MathError> {
@@ -70,6 +107,11 @@ impl Alone {
             .ok_or_else(|| MathError::at(text!("${id} not found", id), id))?;
         // an objective, a constraint or an equation is here the expression it is written with
         root.remove("purposeEnumId");
+        // an equation gives its residual, left − right: 0 where it holds (Language.md 11.6)
+        if root.get("transformationTypeEnumId").map(String::as_str) == Some("TtEquality") {
+            root.insert("transformationTypeEnumId".into(), "TtTensorSub".into());
+        }
+        derivatives_as_values(&mut ir);
         let factors: Vec<String> = ir
             .entities
             .get("moqui.math.MatrixDecomposition")

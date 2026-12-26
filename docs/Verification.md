@@ -1110,9 +1110,29 @@ not only by the fingerprint of the defaults (Language.md 8.0).
 | The FEM engine reports each setting it read and the degree of its integrals: `FemExtraDegree` 2, `FemBoundaryTolerance`, `quadratureDegree` 4 for P1 | `fem_notation` "the engine reports the settings it read…" | PASS |
 | A run keeps `effectiveSettings` and `derivedSettings` in `MathModelRun.parameters` beside `defaultsHash`: run with the seed (2, degree 4), the default changed to 6 (6, degree 8), the first run read back still 2 and 4, its value differs from the second; replayed with `solved by Fem with FemExtraDegree = 2` it gives the first value | `test/MathRunSettings.spec.js` | PASS |
 | One call of the solver for a joint problem: Clarabel reports `1 solve, 2 unknowns` for the two models, in each joint test and for the stored components through the service | `tests/joint.rs` (`one_solve`), `test/MathJoint.spec.js` | PASS |
+| The ONNX classifier's output (the declared shape [4]) against the reference of ONNX Runtime ([1, 4]): the shape asserted, then the four values compared with their count | `worker/tests/onnx_protocol.rs`, `podman/test-worker.sh` (49 passed) | PASS |
 | The settings of the other providers (Candle, LibTorch, ODE, optimization) | reported by FEM only; the others keep `defaultsHash` | NOT RUN |
 | `get#MeshMatrix` checks `max-tensor-bytes` on the counts of the records before reading them: 5 cells (120 bytes) over 100 refused; 1 cell and 3 incidences (72 bytes) over 50 refused by the count, where reading them would refuse them as cells of another mesh; 1000 gives the 4 elements | `test/MathMesh.spec.js` "the size is checked from the counts…" | PASS |
 | The path to sparse `Matrix` records: what the engines and records have, what each writer and reader lacks, four steps | `docs/Meshes.md` "Towards sparse Matrix records" | documented; steps NOT RUN |
+
+## Subsystems joined by physical laws, the start of a DAE, residuals (Language.md 8.17, 8.6, 11.6; NotationPlan N5, 26 December 2026)
+
+Two conductors at 100 and 40 degrees, 2 and 1 W/K: 2 (100 − T) + (40 − T) = 0, T = 80, flows +40 and −40. A third at
+10 degrees and 1 W/K: T = 62.5, flows 75, −22.5, −52.5. `ẋ = −x + z`, `0 = x + z − 3`, x(0) = 1: z = 3 − x,
+x = 3/2 − e^{−2t}/2. Every value by hand; no connector word and no new record kind.
+
+| Requirement | Check | Result |
+|---|---|---|
+| The laws and the balance as equations of one problem: T = 80, Q₁ = 40, Q₂ = −40, one solve of 3 unknowns; the equations reordered and the balance written twice give the same (N31) | `crates/math-engines/tests/physical.rs` "the explicit laws and balance…" | PASS |
+| Three ends, one balance: 62.5, 75, −22.5, −52.5; a balance per pair asks T = 80 and T = 25, no values (Clarabel ends at its iteration limit rather than proving it infeasible) (N31) | "three ends have one balance…" | PASS |
+| The law written once (`Conductor`, `Q ≔ G (Ta − Tb)`), used twice, the same `T` at an end of each: 80; reversed with its sign 80, without it 160; the uses in the other order 80 (N31) | "reusable laws joined by the balance…" | PASS |
+| G₂ = −2: the balance is 120 whatever T is, `Infeasible` | "laws that fix no temperature…" | PASS |
+| The algebraic loop solved jointly; a loop of formulas is `M003` at the name read before its formula, with the note to write equations; a component that uses itself through another is `M039` `A1 → B1 → A1` (N32) | "a loop of formulas and a component that uses itself…" | PASS |
+| The guess z = 3 of an algebraic variable starts from 2, and the run says so in one message; z = 2 says nothing; x(0) is never moved; x(1) and z(1) by hand, with BDF | "an algebraic guess that the equations move is said" | PASS |
+| An equation run alone gives `left − right`: at x = 1, z = 2, `dot(x)` = 1 both are 0; z = 3 gives −1 and −1; without `dot(x)` refused (N33) | "an equation run alone gives its residual" | PASS |
+| Mutation: the residual taken as `left + right` | the residual test | FAIL as expected, then restored |
+| An input bound to an expression and read twice is one formula: 9 for x + 1 at 2, with one sum record; a random draw read twice is one draw (N11) | `tests/bound_expressions.rs` | PASS |
+| A connector word, equations not linear in the unknowns, a consistent start computed for the states | not in this slice (8.17, Not here) | NOT RUN |
 
 ## A map chosen by its parameters (Language.md 11.18; NotationPlan N2, 26 December 2026)
 

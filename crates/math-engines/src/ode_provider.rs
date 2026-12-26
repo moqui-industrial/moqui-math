@@ -1154,6 +1154,18 @@ impl Plan for DiffsolPlan {
             "diffsol: {note}, rtol {rtol:e}, atol {atol:e}, {count} samples on [{t0}, {t1}]"
         ));
         out.messages.extend(view.draws_note());
+        // the algebraic variables start where their equations hold: a guess that is not there is said (Language.md 8.6)
+        if let Some(first) = ys.first() {
+            for (i, s) in system.states.iter().enumerate().skip(differential) {
+                let (guess, start) = (y0[i], first[i]);
+                if (guess - start).abs() > atol + rtol * guess.abs().max(start.abs()) {
+                    out.messages.push(format!(
+                        "diffsol: the algebraic variable `{}` started from {start}, not from its guess {guess}, where the algebraic equations do not hold",
+                        s.name()
+                    ));
+                }
+            }
+        }
         for (name, si, j) in &wanted {
             out.tensors.insert(
                 name.clone(),
