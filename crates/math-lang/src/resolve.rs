@@ -280,7 +280,7 @@ fn problem_form(body: &[DefBodyItem], file: &str, diags: &mut Vec<Diagnostic>) {
                     file,
                     *span,
                     text!(
-                        "a second objective: the definition has its `min` or `max` at line ${line}; add the costs in the one objective, with their weights, or write two definitions and connect their models",
+                        "a second objective: the definition has its `find`, `min` or `max` at line ${line}; add the costs in the one objective, with their weights, or write two definitions and connect their models",
                         line = at.line,
                     ),
                 ));

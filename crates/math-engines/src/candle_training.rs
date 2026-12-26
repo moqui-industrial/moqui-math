@@ -388,6 +388,13 @@ pub(crate) fn train(
     let sign = match obj_sense {
         Sense::Minimize => 1.0,
         Sense::Maximize => -1.0,
+        Sense::Find => {
+            return Err(MathError::coded(
+                "E013",
+                text!("a training minimizes a loss, and `find` has none (Language.md 8.5)"),
+                obj_id,
+            ));
+        }
     };
 
     let ex = examples(view)?;

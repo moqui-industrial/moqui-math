@@ -802,8 +802,15 @@ impl Plan for ArgminPlan {
                 &u.record,
             ));
         }
-        let sign = match problem.objective.as_ref().map(|(s, _)| *s) {
-            Some(Sense::Maximize) => -1.0,
+        let sign = match problem.objective.as_ref() {
+            Some((Sense::Maximize, _)) => -1.0,
+            Some((Sense::Find, id)) => {
+                return Err(MathError::coded(
+                    "E013",
+                    text!("argmin minimizes a function, and `find` has none: solve it with a method for relations, as InteriorPoint or ConstraintProgramming (Language.md 8.5)"),
+                    id,
+                ));
+            }
             _ => 1.0,
         };
         let seed = view.default_of("EngineSeed").unwrap_or_default() as u64;

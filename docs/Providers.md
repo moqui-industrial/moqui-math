@@ -278,7 +278,7 @@ semidefinite cone needs its `sdp` feature, which links a native BLAS and LAPACK 
 an infeasible or unbounded model is a status without values, not an error. Tests: `clarabel_*` (the cones against
 numpy's least squares, e, ln 5 and the weighted geometric mean), `a_constraint_in_no_conic_form_is_e024_…`.
 
-Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtAnd`, `TtTensorAdd`,
+Operations: `TtMinimize`, `TtMaximize`, `TtFind`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtAnd`, `TtTensorAdd`,
 `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtMatrixTranspose`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtGradient`, `TtJacobian`, `TtHessian`, `TtJvp`, `TtVjp`, `TtIntegral`, `TtRangeSum`, `TtRangeProd`, `TtMatrixDeterminant`, `TtMatrixTrace`, `TtMatrixIdentity`, `TtVectorCross`, `TtFactorial`, `TtTensorUnsqueeze`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`, `TtTensorSum`, `TtVectorDot`,
 `TtTensorElement`, `TtMatrixProduct`, `TtNorm`, `TtTensorExp`, `TtTensorLog`, `TtTensorAbs`, `TtTensorConcat`
 
@@ -355,7 +355,7 @@ over the permutations, three tasks one after another, products and absolute valu
 against the brute force, clauses on relations and on 𝔹 against the brute force, tables and their negation),
 `cumulative_*`.
 
-Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtNotEqual`, `TtLessEqual`, `TtLessThan`,
+Operations: `TtMinimize`, `TtMaximize`, `TtFind`, `TtEquality`, `TtNotEqual`, `TtLessEqual`, `TtLessThan`,
 `TtGreaterEqual`, `TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtMatrixTranspose`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtGradient`, `TtJacobian`, `TtHessian`, `TtJvp`, `TtVjp`, `TtIntegral`, `TtRangeSum`, `TtRangeProd`, `TtMatrixDeterminant`, `TtMatrixTrace`, `TtMatrixIdentity`, `TtVectorCross`, `TtFactorial`, `TtTensorUnsqueeze`, `TtTensorNeg`,
 `TtTensorDiv`, `TtTensorPow`, `TtTensorAbs`, `TtTensorConcat`, `TtTensorMax`, `TtTensorMin`, `TtTensorSum`, `TtVectorDot`,
 `TtTensorElement`, `TtMatrixProduct`, `TtOr`, `TtNot`, `TtMembership`, `TtCumulative`, `TtAllDifferent`,
@@ -526,7 +526,7 @@ product of unknowns in a constraint (`E013`); through the
 protocol (`worker/tests/highs_protocol.rs`); `test/MathHighs.spec.js` runs the corpus models written `solved by
 Simplex` or `BranchAndBound` through `run#MathModel`.
 
-Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtLessThan`,
+Operations: `TtMinimize`, `TtMaximize`, `TtFind`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtLessThan`,
 `TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtIntegral`, `TtTensorUnsqueeze`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSum`, `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtMatrixTranspose`, `TtTensorConcat`
 
@@ -548,7 +548,7 @@ objective), `min x² + y²` with `x + y ≥ 3` on integers (5, where the relaxat
 (ln 5) and `min e^x − 2x` (ln 2) against their closed forms, infeasible and unbounded models; through the protocol
 (`worker/tests/scip_protocol.rs`); `test/MathScip.spec.js` through `run#MathModel`.
 
-Operations: `TtMinimize`, `TtMaximize`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtLessThan`,
+Operations: `TtMinimize`, `TtMaximize`, `TtFind`, `TtEquality`, `TtLessEqual`, `TtGreaterEqual`, `TtLessThan`,
 `TtGreaterThan`, `TtAnd`, `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorPermute`, `TtTupleSelect`, `TtTupleSum`, `TtFunctionValue`, `TtDerivative`, `TtIntegral`, `TtTensorUnsqueeze`, `TtTensorDiv`, `TtTensorNeg`, `TtTensorPow`,
 `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorSin`, `TtTensorCos`, `TtTensorAbs`, `TtTensorSum`,
 `TtVectorDot`, `TtTensorElement`, `TtMatrixProduct`, `TtMatrixTranspose`, `TtTensorConcat`, `TtNorm`

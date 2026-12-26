@@ -39,6 +39,7 @@ impl MathProvider for PumpkinProvider {
         &[
             "TtMinimize",
             "TtMaximize",
+            "TtFind",
             "TtEquality",
             "TtNotEqual",
             "TtLessEqual",

@@ -161,7 +161,8 @@ define       = lhs "≔" expr [ string ] NL ;
 lhs          = target [ "(" ident_list ")" ]
              | target target { target }
              | "(" target ";" target { "," target } ")" ;
-objective    = ( "max_" | "min_" ) "{" unknown { "," unknown } "}" expr NL ;
+objective    = ( "max_" | "min_" ) "{" unknown { "," unknown } "}" expr NL
+             | "find" unknown { "," unknown } ( NL | "such" "that" NL INDENT { [ ident ":" ] relation [ quantifier ] NL } DEDENT ) ;
 unknown      = ident_list "∈" domain { "," relation } ;
 constraints  = ( "s.t." | "subject" "to" ) NL INDENT { [ ident ":" ] relation [ quantifier ] NL } DEDENT ;
 forall       = "∀" ident "∈" ident ":" NL INDENT { stmt } DEDENT ;
@@ -1452,7 +1453,8 @@ solving methods of `MoquiConf.xml` (8.6).
   taken by each of them (Of a complex matrix, above).
 
 ### 8.5 Optimization
-- The objective is `<Def>_objective`, `TtMaximize`/`TtMinimize` with the expression as `TotSingle`.
+- The objective is `<Def>_objective`, `TtMaximize`/`TtMinimize` with the expression as `TotSingle`, or `TtFind` with no
+  operand (below).
 - **One problem, one objective** (NotationPlan N3). A definition has at most one `min` or `max`: a second one (two
   costs on two lines, a `min` and a `max`) is `M045` at the second, because it would replace the first without a
   word. Several costs are added in the one objective, with the weights the author means when they are not of one
@@ -1460,6 +1462,20 @@ solving methods of `MoquiConf.xml` (8.6).
   c (1 − z)`, then `min fallback(4, x) + fallback(10, y)`) is an expression of the one problem and solves nothing by
   itself: composing the fragments before solving gives 4 where solving A, then B, gives 10 (NotationFirst.md §4.2).
   Solving models one after the other is written as connected models (8.6), on purpose.
+- **Finding a solution** (NotationPlan N5.1). `find T, Q₁, Q₂ ∈ ℝ such that`, then the relations indented one per
+  line, asks for a point where they hold, with nothing to minimize; `find T, Q₁, Q₂ ∈ ℝ` followed by `s.t.` is the
+  same. The unknowns are written as in the subscript of `min` (domains, bounds `0 ≤ x ≤ 1`, names declared before);
+  `find`, `such` and `that` are words of this statement only, and `find` alone stays a name. The record is
+  `<Def>_objective` of type `TtFind`, with no operand: the intention is what the database keeps and what a reload gives
+  back, and each engine solves it as it can (Clarabel, HiGHS and SCIP with a constant 0 to minimize, Pumpkin as a
+  satisfaction problem, status `Satisfiable`). The answer is one point: `find` promises neither that it is the only one
+  nor which one (x² = 4 may give 2 or −2), and the run has no `objective` output. A definition has one `find`, `min`
+  or `max` (`M045` at the second). `min_{…} 0` keeps its meaning: an objective of 0, written as such.
+- **What an engine answers, apart.** No solution proved: `Infeasible` (`Unsatisfiable` for a constraint program). A limit
+  reached: `IterationLimit`, `TimeLimit`, which prove nothing about a solution. The method could not go on (a numerical
+  failure, no progress): `Stalled`. An operation the engine does not run: `E013`, before it solves. Each is a status
+  of the run without values, never a value; Clarabel reports them so (`MaxIterations`, `MaxTime`, `NumericalError`,
+  `InsufficientProgress`).
 - **Every unknown is read.** An unknown of the subscript that neither the objective, nor a constraint, nor a formula
   of the definition reads, nor a bound shared with another unknown, is `M045`: any point of its domain would be an
   answer, and the one the engine returns means nothing. A name is read as the translator reads it: `x_i` is an
@@ -2325,10 +2341,10 @@ the same one problem of 8.5, with no word of its own.
   `Q₁ + Q₂ + Q₃ = 0`. A flow is signed: here, what enters the junction is positive. A junction of three ends has
   that one balance, not one per pair: `Q₁ + Q₂ = 0` with `Q₂ + Q₃ = 0` says that each pair is balanced on its own,
   which is another physics and here has no solution.
-- **Writing it.** The laws and the balance are equations of the unknowns, in `s.t.`; the objective is 0, since
-  nothing is chosen among the solutions: `min_{T ∈ ℝ, Q₁ ∈ ℝ, Q₂ ∈ ℝ}  0` then `Q₁ = G₁ (T₁ − T)`,
-  `Q₂ = G₂ (T₂ − T)`, `Q₁ + Q₂ = 0`. With T₁ = 100, T₂ = 40, G₁ = 2, G₂ = 1 the junction is at T = 80, Q₁ = 40,
-  Q₂ = −40, in one solve.
+- **Writing it.** The laws and the balance are equations of the unknowns, and nothing is chosen among the solutions:
+  `find T, Q₁, Q₂ ∈ ℝ such that` then `Q₁ = G₁ (T₁ − T)`, `Q₂ = G₂ (T₂ − T)`, `Q₁ + Q₂ = 0` (8.5). With T₁ = 100,
+  T₂ = 40, G₁ = 2, G₂ = 1 the junction is at T = 80, Q₁ = 40, Q₂ = −40, in one solve. `min_{T, Q₁, Q₂ ∈ ℝ} 0` with the
+  same relations in `s.t.` gives the same point.
 - **Reusable laws.** A law written once is a component (11.10) that gives its flow as a formula:
   `definition Conductor` with `let G, Ta, Tb ∈ ℝ` and `Q ≔ G (Ta − Tb)`. Each use binds its ends; binding the same
   name `T` to the end of two uses is the equal potential, and the balance is written by the model that joins them:
@@ -2344,7 +2360,7 @@ the same one problem of 8.5, with no word of its own.
   through others, is `M039` with the chain (11.10).
 - **What the solve says.** Laws that do not fix the unknowns, or contradict each other, are the engine's: with
   G₂ = −2 the two laws give 2 (100 − T) − 2 (40 − T) = 120 for the balance whatever T is, and the status is
-  `Infeasible`. A system with as many equations as unknowns can still have no solution, or many.
+  `Infeasible`. A system with as many equations as unknowns can still have no solution, or many: `find` gives one.
 - **Not here.** A connector word that writes the potential and the balance from a declared interface: the
   equations above are what it would expand to, and it waits for examples that need it. Equations that are not
   linear in the unknowns: the same text, on an engine for them. Laws in time: 8.6 (`ẋ = …` with algebraic equations).
@@ -2426,6 +2442,7 @@ operation not in the table is checked by its engine only.
 | --- | --- | --- |
 | `TtTensorAdd`, `TtTensorSub`, `TtTensorMul`, `TtTensorDiv`, `TtMatrixProduct`, `TtVectorDot`, `TtTensorOuter`, `TtLessEqual`, `TtLessThan`, `TtGreaterEqual`, `TtGreaterThan`, `TtEquality`, `TtNotEqual`, `TtAnd` | `TotLeft…`, `TotRight…` | `TotParameter` for `TtEquality` (`u₁ = 0 on Γ`, 8.15) |
 | `TtTensorNeg`, `TtTensorSqrt`, `TtTensorExp`, `TtTensorLog`, `TtTensorCos`, `TtTensorSin`, `TtTensorTanh`, `TtTensorAbs`, `TtMatrixTranspose`, `TtDiagExtract`, `TtMatrixUpperTriang`, `TtMatrixBandExtract`, `TtBlockMatrixExtr`, the decompositions of 8.4, `TtMatrixCondition`, `TtEigenvalues`, `TtEigenvectors`, `TtMinimize`, `TtMaximize`, `TtTimeDerivative` | `TotSingle` | — |
+| `TtFind` | — | — |
 | `TtTensorPow` | `TotSingle`, `TotParameter`; with a `TotLeft…`: `TotLeft…`, `TotRight…` | — |
 | `TtTensorConcat` | `TotSingle` (one or more) | — |
 | `TtTensorTan`, `TtTensorSinh`, `TtTensorCosh`, `TtTensorAcos`, `TtTensorAsin`, `TtTensorAtan`, `TtTensorAcosh`, `TtTensorAsinh`, `TtTensorAtanh`, `TtTensorErf`, `TtTensorExpm1`, `TtTensorLog1p`, `TtTensorLog2`, `TtTensorLog10`, `TtTensorCeil`, `TtTensorFloor`, `TtTensorTrunc`, `TtTensorRound`, `TtTensorSign`, `TtTensorReciprocal`, `TtTensorRsqrt`, `TtTensorSelu`, `TtTensorMish`, `TtTensorHardSigmoid`, `TtTensorSwiGlu` | `TotSingle` | — |

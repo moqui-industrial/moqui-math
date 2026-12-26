@@ -13,6 +13,8 @@ use std::collections::{BTreeMap, HashMap};
 pub enum Sense {
     Minimize,
     Maximize,
+    /// `find` (Language.md 8.5): a point where the relations hold; nothing to minimize, the objective is 0.
+    Find,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -147,11 +149,12 @@ impl<'v, 'a> Problem<'v, 'a> {
                 let sense = match ty.as_deref() {
                     Some("TtMinimize") => Sense::Minimize,
                     Some("TtMaximize") => Sense::Maximize,
+                    Some("TtFind") => Sense::Find,
                     other => {
                         return Err(MathError::coded(
                             "E013",
                             text!(
-                                "objective Transformation ${id} of type ${operation}: the engine wants TtMinimize or TtMaximize",
+                                "objective Transformation ${id} of type ${operation}: the engine wants TtMinimize, TtMaximize or TtFind",
                                 id = t,
                                 operation = other.unwrap_or("none")
                             ),
@@ -197,10 +200,13 @@ impl<'v, 'a> Problem<'v, 'a> {
 
     /// The objective's expression (its `TotSingle`) at `x`, as a scalar.
     pub fn objective_at<T: Elem>(&self, ev: &mut Eval<'_, '_, T>) -> Result<T, MathError> {
-        let (_, t) = self
+        let (sense, t) = self
             .objective
             .as_ref()
             .ok_or_else(|| MathError::at("the model has no objective", &self.view.def_id))?;
+        if *sense == Sense::Find {
+            return Ok(T::constant(0.0));
+        }
         let op = self
             .view
             .operands(t)
@@ -567,7 +573,8 @@ impl<'v, 'a> Problem<'v, 'a> {
                 },
             );
         }
-        if self.objective.is_some() {
+        // `find` has no objective to give (Language.md 8.5)
+        if self.objective.as_ref().is_some_and(|(s, _)| *s != Sense::Find) {
             let mut ev = self.eval_at::<f64>(x);
             let f = self.objective_at(&mut ev)?;
             out.tensors.insert(

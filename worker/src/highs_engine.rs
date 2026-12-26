@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, HashMap};
 pub const OPERATIONS: &[&str] = &[
     "TtMinimize",
     "TtMaximize",
+    "TtFind",
     "TtEquality",
     "TtLessEqual",
     "TtGreaterEqual",
@@ -166,7 +167,8 @@ pub fn run(
         }
     }
     let mut model = pb.optimise(match sense {
-        Sense::Minimize => highs::Sense::Minimise,
+        // `find`: the objective is 0 (Language.md 8.5)
+        Sense::Minimize | Sense::Find => highs::Sense::Minimise,
         Sense::Maximize => highs::Sense::Maximise,
     });
     model.make_quiet();

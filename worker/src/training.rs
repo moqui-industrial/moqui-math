@@ -392,6 +392,13 @@ pub fn train(
         .objective
         .clone()
         .ok_or_else(|| MathError::at(Text::from("the model has no objective".to_string()), &view.def_id))?;
+    if sense == Sense::Find {
+        return Err(MathError::coded(
+            "E013",
+            math_engines::text!("a training minimizes a loss, and `find` has none (Language.md 8.5)"),
+            &id,
+        ));
+    }
     let expression = view
         .operands(&id)
         .iter()
@@ -495,7 +502,7 @@ pub fn train(
                 return Err(not_finite(&id, steps, epoch));
             }
             let loss = match sense {
-                Sense::Minimize => loss,
+                Sense::Minimize | Sense::Find => loss,
                 Sense::Maximize => loss.f_neg().map_err(|e| torch_error(&e, &id))?,
             };
             let no_effect = |name: &str, record: &str| {
@@ -536,7 +543,7 @@ pub fn train(
         }
         curve.push([epoch as f64, loss, rate]);
         let minimized = match sense {
-            Sense::Minimize => loss,
+            Sense::Minimize | Sense::Find => loss,
             Sense::Maximize => -loss,
         };
         schedule.after_epoch(minimized);

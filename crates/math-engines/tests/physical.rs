@@ -18,7 +18,8 @@ fn seed() -> SeedVocabulary {
     SeedVocabulary::load_from_component_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap()
 }
 
-fn run_on(engine: &str, src: &str) -> Outputs {
+/// The engine's answer, or its structured error.
+fn answer(engine: &str, src: &str) -> Result<Outputs, MathError> {
     let ir = ir_of(src);
     let req = PlanRequest {
         defaults: seed().parameter_defaults(),
@@ -30,7 +31,10 @@ fn run_on(engine: &str, src: &str) -> Outputs {
         .unwrap()
         .compile(&ir, &req)
         .and_then(|mut p| p.execute(&Inputs::default(), &RunBudget::new(60, 1 << 30)))
-        .unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn run_on(engine: &str, src: &str) -> Outputs {
+    answer(engine, src).unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn one(out: &Outputs, name: &str) -> f64 {
@@ -62,8 +66,7 @@ fn diagnostics(src: &str) -> String {
 
 const JUNCTION: &str = "definition Junction \"two bodies and a junction\" : LinearProgram, Optimisation
   let T₁, T₂, G₁, G₂ ∈ ℝ
-  min_{T ∈ ℝ, Q₁ ∈ ℝ, Q₂ ∈ ℝ}  0
-  s.t.
+  find T, Q₁, Q₂ ∈ ℝ such that
     Q₁ = G₁ (T₁ − T)
     Q₂ = G₂ (T₂ − T)
     Q₁ + Q₂ = 0
@@ -86,13 +89,18 @@ fn the_explicit_laws_and_balance_give_the_junction_by_hand() {
     let out = solved(&reordered, 3);
     near(one(&out, "T"), 80.0, "T, reordered and twice");
     near(one(&out, "Q₂"), -40.0, "Q₂, reordered and twice");
+    // `find` has no objective to report; `min 0` with the same relations keeps its objective of 0 and the same point
+    assert!(!solved(JUNCTION, 3).tensors.contains_key("objective"));
+    let min0 = JUNCTION.replace("  find T, Q₁, Q₂ ∈ ℝ such that\n", "  min_{T ∈ ℝ, Q₁ ∈ ℝ, Q₂ ∈ ℝ}  0\n  s.t.\n");
+    let out = solved(&min0, 3);
+    near(one(&out, "T"), 80.0, "T by min 0");
+    near(one(&out, "objective"), 0.0, "objective of min 0");
 }
 
 #[test]
 fn three_ends_have_one_balance_not_one_per_pair() {
     let three = "definition Three \"three bodies and a junction\" : LinearProgram, Optimisation
-  min_{T ∈ ℝ, Q₁ ∈ ℝ, Q₂ ∈ ℝ, Q₃ ∈ ℝ}  0
-  s.t.
+  find T, Q₁, Q₂, Q₃ ∈ ℝ such that
     Q₁ = 2 (100 − T)
     Q₂ = 1 (40 − T)
     Q₃ = 1 (10 − T)
@@ -107,14 +115,11 @@ model three ≔ Three solved by InteriorPoint
     near(one(&out, "Q₃"), -52.5, "Q₃");
     // a balance per pair asks T = 80 for the first pair and T = 25 for the second: no solution
     let pairs = three.replace("    Q₁ + Q₂ + Q₃ = 0\n", "    Q₁ + Q₂ = 0\n    Q₂ + Q₃ = 0\n");
-    // Clarabel reaches its iteration limit on it rather than proving it infeasible: no values either way
-    match std::panic::catch_unwind(|| run_on("MmsmClarabel", &pairs)) {
-        Ok(out) => assert_eq!(out.status.as_deref(), Some("Infeasible"), "{:?}", out.messages),
-        Err(e) => {
-            let m = e.downcast_ref::<String>().cloned().unwrap_or_default();
-            assert!(m.contains("did not solve the problem: MaxIterations"), "{m}");
-        }
-    }
+    // Clarabel reaches its iteration limit on it rather than proving it infeasible: a status, no values, and no
+    // claim that there is no solution (Language.md 8.5)
+    let out = answer("MmsmClarabel", &pairs).expect("a status, not an error");
+    assert_eq!(out.status.as_deref(), Some("IterationLimit"), "{:?}", out.messages);
+    assert!(out.tensors.is_empty(), "{:?}", out.tensors.keys());
 }
 
 /// The law written once, used twice; the same name `T` at an end of each use is the equal potential.
@@ -128,8 +133,7 @@ definition Joined \"two conductors at one junction\" : LinearProgram, Optimisati
   uses Conductor as c1, c2
   c1: {c1}
   c2: G = 1, Ta = 40, Tb = T
-  min_{{T ∈ ℝ}}  0
-  s.t.
+  find T ∈ ℝ such that
     Balance:  {balance}
 
 model joined ≔ Joined solved by InteriorPoint

@@ -113,6 +113,8 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         | "TtMinimize"
         | "TtMaximize"
         | "TtTimeDerivative" => (&[SINGLE], &[]),
+        // `find` has no expression (Language.md 8.5)
+        "TtFind" => (&[], &[]),
         // a block over a set of the run has its body as child transformations (Language.md 8.7)
         "TtForAll" => (&[], &[]),
         "TtTensorPow" => (&[SINGLE, PARAMETER], &[]),

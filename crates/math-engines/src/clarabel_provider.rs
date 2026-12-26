@@ -28,6 +28,7 @@ impl MathProvider for ClarabelProvider {
         &[
             "TtMinimize",
             "TtMaximize",
+            "TtFind",
             "TtEquality",
             "TtLessEqual",
             "TtGreaterEqual",
@@ -241,6 +242,10 @@ impl Plan for ClarabelPlan {
             SolverStatus::AlmostSolved => "AlmostSolved",
             SolverStatus::PrimalInfeasible | SolverStatus::AlmostPrimalInfeasible => "Infeasible",
             SolverStatus::DualInfeasible | SolverStatus::AlmostDualInfeasible => "Unbounded",
+            // a limit or a failure proves nothing about a solution: a status of the run, no values (Language.md 8.5)
+            SolverStatus::MaxIterations => "IterationLimit",
+            SolverStatus::MaxTime => "TimeLimit",
+            SolverStatus::NumericalError | SolverStatus::InsufficientProgress => "Stalled",
             other => {
                 return Err(MathError::new(text!(
                     "Clarabel did not solve the problem: ${status}",

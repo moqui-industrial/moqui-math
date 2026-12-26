@@ -892,12 +892,13 @@ impl<'a> Lowerer<'a> {
             }
             StmtAst::Objective {
                 maximize,
+                find,
                 unknowns: unk,
                 expr,
                 span,
             } => {
                 self.span = *span;
-                self.objective(*maximize, unk, expr);
+                self.objective(*maximize, *find, unk, expr);
             }
             StmtAst::Constraints { items, span } => {
                 self.span = *span;
@@ -3304,7 +3305,7 @@ impl<'a> Lowerer<'a> {
         self.dm().unknowns = declared;
     }
 
-    fn objective(&mut self, maximize: bool, unknowns: &[UnknownAst], expr: &ExprAst) {
+    fn objective(&mut self, maximize: bool, find: bool, unknowns: &[UnknownAst], expr: &ExprAst) {
         let def = self.d().id.clone();
         let mut names = Vec::new();
         let mut bounds: Vec<(Result<f64, String>, Result<f64, String>)> = Vec::new();
@@ -3417,16 +3418,19 @@ impl<'a> Lowerer<'a> {
                 ("transformationId", oid.clone()),
                 (
                     "transformationTypeEnumId",
-                    if maximize { "TtMaximize" } else { "TtMinimize" }.into(),
+                    if find { "TtFind" } else if maximize { "TtMaximize" } else { "TtMinimize" }.into(),
                 ),
             ],
         );
-        self.check_indices(expr, None, &text!("in the objective"));
-        let v = self.leaf(expr, &format!("{oid}_Op_0"), &oid);
-        if self.is_complex(&v) {
-            self.refuse_complex(if maximize { "max" } else { "min" });
+        // `find` has no expression: the relations are the problem (Language.md 8.5)
+        if !find {
+            self.check_indices(expr, None, &text!("in the objective"));
+            let v = self.leaf(expr, &format!("{oid}_Op_0"), &oid);
+            if self.is_complex(&v) {
+                self.refuse_complex(if maximize { "max" } else { "min" });
+            }
+            self.place(&oid, 0, "TotSingle", &v);
         }
-        self.place(&oid, 0, "TotSingle", &v);
         links.push(Link::purposed(
             "MmdtTransformation",
             "MmdpObjective",

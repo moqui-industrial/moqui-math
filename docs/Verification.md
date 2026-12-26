@@ -1134,6 +1134,24 @@ x = 3/2 − e^{−2t}/2. Every value by hand; no connector word and no new recor
 | An input bound to an expression and read twice is one formula: 9 for x + 1 at 2, with one sum record; a random draw read twice is one draw (N11) | `tests/bound_expressions.rs` | PASS |
 | A connector word, equations not linear in the unknowns, a consistent start computed for the states | not in this slice (8.17, Not here) | NOT RUN |
 
+## `find … such that`, a point where the relations hold (Language.md 8.5; NotationPlan N5.1, 26 December 2026)
+
+Values by hand: x + y = 3, x − y = 1 gives (2, 1); 2x + 3y = 12 with x ≥ 1 in 0..5 gives (3, 2), the only one;
+a + b ≥ 1, b ≤ c, c = 0 in 𝔹 gives (1, 0, 0); x x = 4 in −5..5 gives 2 or −2; the junction of 8.17, 80 and ±40.
+
+| Requirement | Check | Result |
+|---|---|---|
+| The record is `<Def>_objective` `TtFind` with no operand; `find … such that` and `find …` + `s.t.` give the same records; `find` stays a name elsewhere | `crates/math-engines/tests/find.rs` "the record keeps find…" | PASS |
+| A linear system (2, 1), one Clarabel solve on 2 unknowns, no `objective` output; one equation for two unknowns gives a point where it holds; two that contradict `Infeasible`, no values | "a linear system and an underdetermined one" | PASS |
+| Integers (3, 2) and booleans (1, 0, 0) on Pumpkin, status `Satisfiable`; 2x + 2y = 7 `Unsatisfiable` | "integers and booleans…" | PASS |
+| x x = 4 in integers gives 2 or −2; x² = 4 over the reals on Clarabel is `E013` before it solves | "an equation with two solutions…" | PASS |
+| `find` with a `min` is `M045` (the message names `find`); argmin refuses `find` with `E013`, as a training does | "find is one problem…" | PASS |
+| The junctions of 8.17 written with `find`: two and three ends, reusable laws, reversal, order; `min_{…} 0` keeps its objective 0 and the same point | `tests/physical.rs` | PASS |
+| Clarabel's iteration limit is the status `IterationLimit` without values, not an error: a balance per pair of three ends | `tests/physical.rs` (structured, no `catch_unwind`) | PASS |
+| Stored and run again from its `mathModelId` without the text: `TtFind`, 0 operands, 80 and ±40, no `objective`, the same hash of the records | `test/MathFind.spec.js` | PASS |
+| Mutation: `find` lowered as `TtMinimize` | `tests/find.rs` | FAIL as expected (5 of 5), then restored |
+| `NumericalError` and `InsufficientProgress` as `Stalled`; `find` on HiGHS and SCIP | mapped in the code; no case found that triggers the first; the worker engines in the full run | NOT RUN |
+
 ## A map chosen by its parameters (Language.md 11.18; NotationPlan N2, 26 December 2026)
 
 `Linear(A, c)(z) ≔ A z + c` is read as the function of all its variables, parameters first, as `f_k(x)` is `f(k, x)`

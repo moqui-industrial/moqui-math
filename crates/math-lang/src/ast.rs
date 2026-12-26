@@ -169,6 +169,10 @@ pub enum StmtAst {
     },
     Objective {
         maximize: bool,
+        /// `find x ∈ X such that …` (Language.md 8.5): a point where the relations hold, nothing to minimize; the
+        /// expression is then the number 0 and is not lowered.
+        #[serde(default)]
+        find: bool,
         unknowns: Vec<UnknownAst>,
         expr: ExprAst,
         span: Span,

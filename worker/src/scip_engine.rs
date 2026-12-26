@@ -18,6 +18,7 @@ use std::collections::{BTreeMap, HashMap};
 pub const OPERATIONS: &[&str] = &[
     "TtMinimize",
     "TtMaximize",
+    "TtFind",
     "TtEquality",
     "TtLessEqual",
     "TtGreaterEqual",
@@ -308,7 +309,8 @@ pub fn run(
 
     let mut model = Model::default().hide_output();
     model = match sense {
-        Sense::Minimize => model.minimize(),
+        // `find`: the objective is 0 (Language.md 8.5)
+        Sense::Minimize | Sense::Find => model.minimize(),
         Sense::Maximize => model.maximize(),
     };
     let linear = f.linear();
@@ -324,7 +326,7 @@ pub fn run(
         let t = add_var(&mut model, "objective", 1.0, -INFINITY, INFINITY, Domain::Continuous);
         let e = Expr::sum([f.to_expr(&vars), Expr::product([Expr::constant(-1.0), Expr::var(&t)])]);
         model.add(match sense {
-            Sense::Minimize => cons().name(&objective_id).expression(e).le(0.0),
+            Sense::Minimize | Sense::Find => cons().name(&objective_id).expression(e).le(0.0),
             Sense::Maximize => cons().name(&objective_id).expression(e).ge(0.0),
         });
     }

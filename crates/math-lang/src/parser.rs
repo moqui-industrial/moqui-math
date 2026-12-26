@@ -16,6 +16,7 @@ pub fn parse(tokens: &[Token], file: &str) -> (FileAst, Vec<Diagnostic>) {
         bars: 0,
         norms: 0,
         excluded: None,
+        pending: Vec::new(),
     };
     let ast = p.parse_file();
     (ast, p.diags)
@@ -37,6 +38,9 @@ struct Parser<'a> {
     /// The bars `|` and `‖` open around this place, inside the innermost brackets: one after a factor then closes.
     bars: usize,
     norms: usize,
+    /// Statements a statement read before its own: the relations of `find … such that` (Language.md 8.5), placed
+    /// right after it.
+    pending: Vec<StmtAst>,
 }
 
 impl<'a> Parser<'a> {
@@ -261,6 +265,7 @@ impl<'a> Parser<'a> {
                     }
                 } else if let Some(st) = self.parse_stmt() {
                     body.push(DefBodyItem::Stmt(st));
+                    body.extend(self.pending.drain(..).map(DefBodyItem::Stmt));
                 }
                 if self.pos == before {
                     self.advance();
@@ -317,6 +322,7 @@ impl<'a> Parser<'a> {
                 let before = self.pos;
                 if let Some(st) = self.parse_stmt() {
                     stmts.push(st);
+                    stmts.extend(self.pending.drain(..));
                 }
                 if self.pos == before {
                     self.advance();
@@ -667,6 +673,8 @@ impl<'a> Parser<'a> {
         match &self.peek().kind {
             TokenKind::Let => self.parse_let(),
             TokenKind::Max | TokenKind::Min => self.parse_objective(),
+            // `find x ∈ X such that …` (Language.md 8.5): `find` is a word of this statement only
+            TokenKind::Ident(s) if s == "find" && self.find_starts() => self.parse_find(),
             TokenKind::SubjectTo => self.parse_constraints(),
             TokenKind::Ident(s) if s == "subject" => {
                 self.advance();
@@ -1030,8 +1038,84 @@ impl<'a> Parser<'a> {
         self.sync_to_newline();
         Some(StmtAst::Objective {
             maximize,
+            find: false,
             unknowns,
             expr,
+            span: sp,
+        })
+    }
+
+    /// `find` then names and `∈`, or names declared before and the end of the line or `such that`.
+    fn find_starts(&self) -> bool {
+        if self.looks_like_unknown_start(1) {
+            return true;
+        }
+        let mut k = 1;
+        loop {
+            match self.peek_n(k).map(|t| &t.kind) {
+                Some(TokenKind::Ident(_)) => k += 1,
+                _ => return false,
+            }
+            match self.peek_n(k).map(|t| &t.kind) {
+                Some(TokenKind::Comma) => k += 1,
+                Some(TokenKind::Newline | TokenKind::Eof) => return true,
+                Some(TokenKind::Ident(w)) => return w == "such",
+                _ => return false,
+            }
+        }
+    }
+
+    fn at_word(&self, offset: usize, word: &str) -> bool {
+        matches!(self.peek_n(offset).map(|t| &t.kind), Some(TokenKind::Ident(w)) if w == word)
+    }
+
+    /// `find x, y ∈ ℝ, 0 ≤ x such that` + the relations indented, or `find …` and `s.t.` after it (Language.md 8.5).
+    fn parse_find(&mut self) -> Option<StmtAst> {
+        let sp = self.advance().span;
+        let mut unknowns = Vec::new();
+        loop {
+            let usp = self.peek().span;
+            let mut names = Vec::new();
+            while !self.at_word(0, "such") && let Some(n) = self.expect_ident("expected the name of an unknown") {
+                names.push(n);
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+            }
+            // names declared before, as `min_{β₀, β₁}` takes them
+            if !names.is_empty() && (matches!(self.peek().kind, TokenKind::Newline | TokenKind::Eof) || self.at_word(0, "such")) {
+                let before = ExprAst::Ident { name: String::new(), span: usp };
+                let domain = DomainAst { kind: DomainKind::SetExpr(Box::new(before)), shape: Vec::new(), span: usp };
+                unknowns.push(UnknownAst { names, domain, bounds: Vec::new(), span: usp });
+                break;
+            }
+            self.eat(&TokenKind::Elem);
+            self.eat(&TokenKind::In);
+            let domain = self.parse_domain();
+            let mut bounds = Vec::new();
+            while self.at(&TokenKind::Comma) && !self.looks_like_unknown_start(1) {
+                self.advance();
+                bounds.push(self.parse_expr(0));
+            }
+            unknowns.push(UnknownAst { names, domain, bounds, span: usp });
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        if self.at_word(0, "such") && self.at_word(1, "that") {
+            self.advance();
+            self.advance();
+            if let Some(c) = self.parse_constraints_body(sp) {
+                self.pending.push(c);
+            }
+        } else {
+            self.sync_to_newline();
+        }
+        Some(StmtAst::Objective {
+            maximize: false,
+            find: true,
+            unknowns,
+            expr: ExprAst::Number { value: 0.0, unit: None, span: sp },
             span: sp,
         })
     }
@@ -1123,6 +1207,7 @@ impl<'a> Parser<'a> {
                 let before = self.pos;
                 if let Some(st) = self.parse_stmt() {
                     body.push(st);
+                    body.extend(self.pending.drain(..));
                 }
                 if self.pos == before {
                     self.advance();
@@ -2344,6 +2429,8 @@ impl<'a> Parser<'a> {
             TokenKind::Ident(_) if self.measure == Some(self.pos) => return None,
             // Juxtaposition multiplication: `3x`, `A B`, `ωₙ √(1 − ζ²)`, `e^{...} cos(...)`
             TokenKind::Ident(s) if self.integrands > 0 && self.is_differential(s) => return None,
+            // `such that` ends the unknowns of `find` (Language.md 8.5)
+            TokenKind::Ident(s) if s == "such" && self.at_word(1, "that") => return None,
             TokenKind::Ident(_)
             | TokenKind::LParen
             | TokenKind::Sqrt
