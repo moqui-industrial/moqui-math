@@ -145,3 +145,252 @@ mod tests {
         }
     }
 }
+
+/// What the projections of a run read (Language.md 11.17): the model the engine runs, with each numeric projection
+/// in the place of its value, the texts by symbol, and for the run's `parameters` one entry per projection.
+pub(crate) struct Projected {
+    pub ir: math_ir::MathIr,
+    pub texts: Vec<(String, String)>,
+    pub objects: Vec<serde_json::Value>,
+}
+
+const TRANSFORMATION: &str = "moqui.math.Transformation";
+const OPERAND: &str = "moqui.math.TransformationOperand";
+const PARAMETER: &str = "moqui.math.Parameter";
+const DATA: &str = "moqui.math.MathModelData";
+
+/// Reads the projections of the model `model_id` of `ir` through `resolve#CategoryObject`, with the user of the run
+/// (Language.md 11.17). A projection that cannot be read is `E037`, which never names the value. The roles, their
+/// objects and the projections' own records are taken out of the model the engine runs.
+pub(crate) fn read_projections(
+    ir: &math_ir::MathIr,
+    model_id: &str,
+    vocab: &dyn math_lang::vocab::Vocabulary,
+    given: &[String],
+) -> Result<Projected, LibError> {
+    let mut ir = ir.clone();
+    let get = |ir: &math_ir::MathIr, entity: &str, id: &str| ir.entities.get(entity).and_then(|m| m.get(id)).cloned();
+    let projections: Vec<String> = ir
+        .entities
+        .get(TRANSFORMATION)
+        .map(|m| {
+            m.iter()
+                .filter(|(_, a)| a.get("transformationTypeEnumId").map(String::as_str) == Some("TtObjectProjection"))
+                .map(|(id, _)| id.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    let roles: Vec<String> = ir
+        .entities
+        .get(PARAMETER)
+        .map(|m| {
+            m.iter()
+                .filter(|(_, a)| a.contains_key("parameterAlias") && !a.contains_key("mathModelId"))
+                .filter(|(_, a)| {
+                    let def = a.get("parameterDefId").cloned().unwrap_or_default();
+                    ir.entities
+                        .get("moqui.math.ParameterDef")
+                        .and_then(|d| d.get(&def))
+                        .and_then(|d| d.get("parameterTypeEnumId"))
+                        .map(String::as_str)
+                        == Some("PtCategoryObject")
+                })
+                .map(|(id, _)| id.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    if projections.is_empty() && roles.is_empty() {
+        return Ok(Projected { ir, texts: Vec::new(), objects: Vec::new() });
+    }
+    // the runs do not give objects yet
+    for role in &roles {
+        let alias = get(&ir, PARAMETER, role).and_then(|a| a.get("parameterAlias").cloned()).unwrap_or_default();
+        if given.contains(&alias) {
+            return Err(refused(&alias, &alias, "?", text!("an input of the run cannot give the object of a role: the model gives it")));
+        }
+    }
+    let mut texts = Vec::new();
+    let mut objects = Vec::new();
+    let mut dropped: Vec<(&'static str, String)> = Vec::new();
+    for t in &projections {
+        let operand = |i: usize| get(&ir, OPERAND, &format!("{t}|{i}")).and_then(|o| o.get("operandParameterId").cloned());
+        let (Some(role_id), Some(named_id)) = (operand(0), operand(1)) else {
+            return Err(refused(t, "?", "?", text!("the projection has not the role and the projection as its operands")));
+        };
+        let role = get(&ir, PARAMETER, &role_id).unwrap_or_default();
+        let alias = role.get("parameterAlias").cloned().unwrap_or_else(|| role_id.clone());
+        let role_def = role.get("parameterDefId").cloned().unwrap_or_default();
+        let projection_def = get(&ir, PARAMETER, &named_id).and_then(|p| p.get("parameterDefId").cloned()).unwrap_or_default();
+        let symbol = get(&ir, TRANSFORMATION, t).and_then(|a| a.get("symbol").cloned());
+        let place = symbol.clone().unwrap_or_else(|| t.clone());
+        let Some(def) = vocab.parameter_def(&projection_def).filter(|d| d.class_enum_id.as_deref() == Some("PcObjectProjection")) else {
+            return Err(refused(&place, &alias, "?", text!("${def} is not a projection (class PcObjectProjection)", def = &projection_def)));
+        };
+        let object = ir
+            .entities
+            .get(PARAMETER)
+            .and_then(|m| {
+                m.values().find(|a| {
+                    a.get("mathModelId").map(String::as_str) == Some(model_id)
+                        && a.get("parameterDefId") == Some(&role_def)
+                })
+            })
+            .and_then(|a| a.get("categoryObjectId").cloned());
+        let Some(object) = object else {
+            return Err(refused(&place, &alias, "?", text!("model ${model} gives no object to the role", model = model_id)));
+        };
+        let read = resolve(&object, &def.code).map_err(|problem| {
+            refused(&place, &alias, &object, text!("it cannot be read through ${projection}: ${problem}", projection = &projection_def, problem = problem))
+        })?;
+        let value = match read.get("value") {
+            Some(Value::Map(m)) if m.len() == 1 => m.values().next().cloned().unwrap_or(Value::Null),
+            _ => {
+                return Err(refused(&place, &alias, &object, text!("the projection ${projection} gives other than one field", projection = &def.code)));
+            }
+        };
+        let text = projection_text(&def.param_type_enum_id, vocab);
+        let shown = match &value {
+            Value::Null => String::new(),
+            v => moqui_lib::object::to_plain_string(v),
+        };
+        let mut entry = serde_json::json!({
+            "role": alias,
+            "categoryObjectId": object,
+            "projection": projection_def,
+            "sha256": crate::services::sha256_hex(shown.as_bytes()),
+        });
+        if let Some(Value::Map(co)) = read.get("categoryObject") {
+            for (field, key) in [("categoryId", "categoryId"), ("objectEntityName", "entity")] {
+                if let Some(v) = co.get(field).and_then(Value::as_str) {
+                    entry[key] = serde_json::Value::String(v.to_string());
+                }
+            }
+        }
+        objects.push(entry);
+        if text {
+            let Some(symbol) = symbol else {
+                return Err(refused(&place, &alias, &object, text!("a text projection is the whole right side of a symbol")));
+            };
+            if value.is_null() {
+                return Err(refused(&place, &alias, &object, text!("the record has no ${projection}", projection = &def.code)));
+            }
+            texts.push((symbol.clone(), shown));
+            // the symbol and its records go to the results without the engine
+            dropped.push((TRANSFORMATION, t.clone()));
+            for i in 0..2 {
+                dropped.push((OPERAND, format!("{t}|{i}")));
+            }
+            if let Some(result) = get(&ir, TRANSFORMATION, t).and_then(|a| a.get("resultParameterId").cloned()) {
+                dropped.push((PARAMETER, result));
+            }
+        } else {
+            let number = match &value {
+                Value::I32(_) | Value::I64(_) | Value::F64(_) | Value::Decimal(_) => crate::services::to_f64(&value),
+                _ => None,
+            }
+            .filter(|v| v.is_finite());
+            let Some(number) = number else {
+                return Err(refused(&place, &alias, &object, text!("the projection ${projection} does not give a finite number", projection = &def.code)));
+            };
+            // a constant in the place of the projection, as `k ≔ 3` (TtFunctionValue of a Parameter)
+            let value_id = format!("{t}_Value");
+            ir.entities.entry(PARAMETER.to_string()).or_default().insert(
+                value_id.clone(),
+                [
+                    ("parameterId", value_id.clone()),
+                    ("parameterDefId", "PdGenericDecimal".to_string()),
+                    ("numericValue", number.to_string()),
+                ]
+                .into_iter()
+                .map(|(k, v)| (k.to_string(), v))
+                .collect(),
+            );
+            if let Some(a) = ir.entities.get_mut(TRANSFORMATION).and_then(|m| m.get_mut(t)) {
+                a.insert("transformationTypeEnumId".into(), "TtFunctionValue".into());
+            }
+            if let Some(o) = ir.entities.get_mut(OPERAND).and_then(|m| m.get_mut(&format!("{t}|0"))) {
+                o.insert("operandParameterId".into(), value_id);
+            }
+            dropped.push((OPERAND, format!("{t}|1")));
+        }
+        dropped.push((PARAMETER, named_id));
+    }
+    // the roles and their objects are no symbols of the engine
+    for role in &roles {
+        dropped.push((PARAMETER, role.clone()));
+        let def = get(&ir, PARAMETER, role).and_then(|a| a.get("parameterDefId").cloned()).unwrap_or_default();
+        let objects_of: Vec<String> = ir
+            .entities
+            .get(PARAMETER)
+            .map(|m| m.iter().filter(|(_, a)| a.contains_key("mathModelId") && a.get("parameterDefId") == Some(&def)).map(|(id, _)| id.clone()).collect())
+            .unwrap_or_default();
+        dropped.extend(objects_of.into_iter().map(|id| (PARAMETER, id)));
+    }
+    let gone: std::collections::HashSet<(String, String)> =
+        dropped.iter().map(|(e, id)| (e.to_string(), id.clone())).collect();
+    for (entity, id) in &dropped {
+        if let Some(m) = ir.entities.get_mut(*entity) {
+            m.remove(id);
+        }
+    }
+    // and no MathModelData links what was taken out
+    if let Some(data) = ir.entities.get_mut(DATA) {
+        data.retain(|_, a| {
+            !a.get("parameterId").is_some_and(|p| gone.contains(&(PARAMETER.to_string(), p.clone())))
+                && !a.get("transformationId").is_some_and(|p| gone.contains(&(TRANSFORMATION.to_string(), p.clone())))
+        });
+    }
+    Ok(Projected { ir, texts, objects })
+}
+
+/// Whether a projection's `ParameterType` is a text: `PtText` or under it.
+fn projection_text(ty: &str, vocab: &dyn math_lang::vocab::Vocabulary) -> bool {
+    let mut at = Some(ty.to_string());
+    for _ in 0..8 {
+        let Some(t) = at else { break };
+        if t == "PtText" {
+            return true;
+        }
+        match vocab.enum_info(&t) {
+            Some(info) => at = info.parent_enum_id.clone(),
+            None => return t.starts_with("PtText"),
+        }
+    }
+    false
+}
+
+/// `E037` for the projection at `place` of the role `role`, played by `object`.
+fn refused(place: &str, role: &str, object: &str, problem: Text) -> LibError {
+    let text = text!(
+        "${place} (role ${role}, CategoryObject ${object}): ${problem}",
+        place = place,
+        role = role,
+        object = object,
+        problem = @problem
+    );
+    crate::l10n::fail(crate::services::coded(&math_engines::MathError::coded_free("E037", text)))
+}
+
+/// `resolve#CategoryObject` with the user of the run; its refusal as a text, out of the message facade.
+fn resolve(object: &str, projection: &str) -> Result<ValueMap, Text> {
+    let parameters = std::collections::BTreeMap::from([
+        ("categoryObjectId".to_string(), Value::string(object)),
+        ("projection".to_string(), Value::string(projection)),
+    ]);
+    let clean = ExecutionContext::with_current(|ec| ec.message().errors().is_empty()).unwrap_or(false);
+    let out = moqui_core::service::call::sync_checked(
+        "moqui.math.CategoryServices.resolve#CategoryObject",
+        &parameters,
+        &moqui_core::service::call::CallOptions::default(),
+    );
+    match out {
+        Ok(out) => Ok(out.into_iter().collect()),
+        Err(e) => {
+            // the refusal is told once, by E037
+            if clean {
+                ExecutionContext::with_current(|ec| ec.message().clear_errors());
+            }
+            Err(Text::from(e.to_string()))
+        }
+    }
+}

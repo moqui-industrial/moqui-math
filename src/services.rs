@@ -962,6 +962,15 @@ pub(crate) fn run(
     };
     let selected_id = ModelView::new(&ir, chosen.as_deref()).map_err(failed)?.model_id.clone();
     let ir = math_ir::closure::closure(&selected_id, &ir).map_err(LibError::new)?.unwrap_or(ir);
+    // the records of Moqui the model reads (Language.md 11.17): read now, with the user of the run; the hash is that
+    // of the model's records, not of the values read
+    let stored_ir = ir.clone();
+    let given_names: Vec<String> = match parameters.get("inputs") {
+        Some(Value::Map(m)) => m.keys().map(|k| k.to_string()).collect(),
+        _ => Vec::new(),
+    };
+    let projected = crate::objects::read_projections(&ir, &selected_id, &vocab, &given_names)?;
+    let (ir, object_texts, objects_read) = (projected.ir, projected.texts, projected.objects);
     let mut view = ModelView::new(&ir, Some(&selected_id)).map_err(failed)?;
     // the structure before the engine: E010–E018 (Language.md 10)
     math_engines::check::structure(&view).map_err(failed)?;
@@ -1054,7 +1063,8 @@ pub(crate) fn run(
     let model_id = view.model_id.clone();
     drop(view);
     // the model alone, as the database keeps it (Language.md 11.5): the other models of its text are not part of it
-    let model_hash = format!("sha256:{}", sha256_hex(ir.canonical_json().as_bytes()));
+    let model_hash = format!("sha256:{}", sha256_hex(stored_ir.canonical_json().as_bytes()));
+    drop(stored_ir);
     // the blocks over a set whose members come with the run (Language.md 8.7): from here on the model has their
     // iterations, whose errors have the place of the block
     let unrolled = math_engines::unroll::unroll(&ir, Some(&model_id), &mut inputs, conf.max_unrolled_records).map_err(failed)?;
@@ -1136,6 +1146,11 @@ pub(crate) fn run(
         // the defaults of the vocabulary it was given (Language.md 8.0)
         "defaultsHash": crate::binding::defaults_hash(&vocab),
     });
+    let mut run_parameters = run_parameters;
+    if !objects_read.is_empty() {
+        run_parameters["objects"] = serde_json::Value::Array(objects_read);
+    }
+    let run_parameters = run_parameters;
     let start_run = || {
         let mut fields = vec![
             ("mathModelId", Value::string(&model_id)),
@@ -1512,6 +1527,11 @@ pub(crate) fn run(
 
     tidy(&run_dir);
     let mut result = Parameters::new();
+    // the texts read from records (Language.md 11.17): in the results of the call, the run keeps their SHA-256
+    let mut results = results;
+    for (symbol, text) in object_texts {
+        results.insert(symbol, Value::string(text));
+    }
     result.insert("results".to_string(), Value::Map(results));
     if let Some(id) = &record_id {
         result.insert("mathModelRunId".to_string(), Value::string(id));

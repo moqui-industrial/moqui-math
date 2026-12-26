@@ -1034,6 +1034,25 @@ the MoquiConf.xml of the component that owns each entity (`moqui-math/object-sou
 | An id found holding another thing (another category, record, vertex or arrow) is a conflict, reported and not rewritten | `CategoryObjectSync.js` `conflict` | by reading; no test writes a conflicting record |
 | Mutation: the category left out of the ids | the three features | FAIL as expected, then restored |
 
+## A record of Moqui as an input (Language.md 11.17; CompositionPlan B5, MC31; NotationFirst.md §9, 26 December 2026)
+
+A role (`let c be an object`), its CategoryObject given by the model (`Parameter.categoryObjectId`) and a projection
+(`Factor(c)`, a `ParameterDef` of class `PcObjectProjection`), read at each run through `resolve#CategoryObject` with
+the user of the run. No entity and no field was added.
+
+| Requirement | Check | Result |
+|---|---|---|
+| The role, the object of the model and the projection are records of their own: a `TtObjectProjection` whose operands are the role's `Parameter` and a `Parameter` of the projection's `ParameterDef`; a text projection makes its symbol a `PtTextLong` | `crates/math-lang/tests/objects.rs` (records one by one) | PASS |
+| A role in an expression, a text projection inside one, a text symbol used in one, a projection of a number or of two arguments, a number for a role: `M043`; a name declared in the definition stays the definition's | same, second test | PASS |
+| `Factor(c) x + Offset(c)` with x = 2 gives 5 and 11 for the two conversions (2·2 + 1, 3·2 + 5 by hand), from the text and from `mathModelId` alone; the closure read back holds the object and the two projections | `MathObjectInput.spec.js` "a projection of the record of a role…" | PASS |
+| Order: `Factor(a) − Factor(b)` gives −1, and 1 with the objects swapped, from the database | "two objects in the two places of a subtraction…" | PASS |
+| Projection: the title and the body of one article are two projections (`Title`, `Body`); the texts are in the results of the call, not in the run's `results` nor `parameters` | "the title and the body of one article…" | PASS |
+| Temporal identity: the factor changed from 2 to 4 between two runs gives 9 and another SHA-256 for `Factor`, the same for `Offset` | "a record changed between two runs…" | PASS |
+| Scope: the same conversion as an object of a second category gives 5 and that category's id; reuse: `g(v) ≔ w v` applied to two projections with w = 10 gives 50 | "one record in two categories…" | PASS |
+| An object not in the database, a projection not admitted, an object with no record, an input for a role: `E037`, no number, no text of the record | "an object that cannot be read is E037…" | PASS |
+| Two articles with the same sequence number in two agreements are two records (N7.2) | `CategoryObjectQuery.spec.js` "two articles with the same sequence number…" | PASS |
+| Mutation: each projection reads the object of any role of the model, not of its own | order and shared-weights features | FAIL as expected, then restored |
+
 ## The catalog in use: scope, time, approval and typed diagrams (CompositionPlan A2, MC15–MC19, 26 December 2026)
 
 | Requirement | Check | Result |

@@ -129,6 +129,18 @@ along with this software (see the LICENSE.md file). If not, see
          default and the mathematical reference. Boolean settings are 0/1 integers because
          defaultValue is number-decimal. -->
     <moqui.basic.Enumeration description="Operation-scoped parameter" enumId="PcOperation" enumTypeId="ParameterClass"/>
+    <!-- Projections of the record of a CategoryObject (Language.md 11.17): Body(c) names the ParameterDef Body;
+         parameterCode is the projection a moqui-math/object-source admits; the type says number or text.
+         Components add their own as data. -->
+    <moqui.basic.Enumeration description="Projection of the record of a CategoryObject" enumId="PcObjectProjection" enumTypeId="ParameterClass"/>
+    <moqui.math.ParameterDef parameterDefId="Title" parameterTypeEnumId="PtTextLong" classEnumId="PcObjectProjection"
+        parameterCode="title" parameterName="Title" description="The title of a record, as its source projects it"/>
+    <moqui.math.ParameterDef parameterDefId="Body" parameterTypeEnumId="PtTextLong" classEnumId="PcObjectProjection"
+        parameterCode="body" parameterName="Body" description="The body text of a record, as its source projects it"/>
+    <moqui.math.ParameterDef parameterDefId="Factor" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcObjectProjection"
+        parameterCode="factor" parameterName="Factor" description="The factor of a record, such as the conversionFactor of a UomConversion"/>
+    <moqui.math.ParameterDef parameterDefId="Offset" parameterTypeEnumId="PtNumberDecimal" classEnumId="PcObjectProjection"
+        parameterCode="offset" parameterName="Offset" description="The offset of a record, such as the conversionOffset of a UomConversion"/>
     <moqui.basic.Enumeration description="Layer normalization parameters" enumId="PcLayerNorm" parentEnumId="PcOperation"
         enumTypeId="ParameterClass" relatedEnumId="TtLayerNorm" relatedEnumTypeId="TransformationType"/>
     <moqui.basic.Enumeration description="RMS normalization parameters" enumId="PcRmsNorm" parentEnumId="PcOperation"
@@ -1322,6 +1334,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- phase 4, 2: f(a, b), the value of a function at a point; df/dx, ∂²g/∂x∂y, its derivatives (Language.md 8.11) -->
     <moqui.basic.Enumeration enumId="TtFunctionValue" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Value of a function with the arguments in the place of its variables"/>
+    <moqui.basic.Enumeration enumId="TtObjectProjection" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Value read from the record of a CategoryObject through a projection (Language.md 11.17)"/>
     <moqui.basic.Enumeration enumId="TtDerivative" parentEnumId="TtMeta" enumTypeId="TransformationType" description="Derivative of a function with respect to its variables, one operand for each order"/>
     <moqui.basic.Enumeration description="Argument: the value a variable takes" enumId="TotArgument" enumCode="argument" optionValue="argument" enumTypeId="TransformationOperandType"/>
     <!-- f(x, y) ≔ e: the signature of the function whose rule is the transformation, in order (Language.md 8.4) -->
@@ -1763,6 +1776,7 @@ along with this software (see the LICENSE.md file). If not, see
          declares scalar, text and temporal kinds; these two were referenced but never declared. -->
     <moqui.basic.Enumeration description="Vector Parameter" enumId="PtVector" enumCode="VECTOR" enumTypeId="ParameterType"/>
     <moqui.basic.Enumeration description="Matrix Parameter" enumId="PtMatrix" enumCode="MATRIX" enumTypeId="ParameterType"/>
+    <moqui.basic.Enumeration description="CategoryObject role (Language.md 11.17)" enumId="PtCategoryObject" enumCode="CATEGORY_OBJECT" enumTypeId="ParameterType"/>
 
     <!-- Math Model Event Type: the end states of a run (Correzioni C, T4.5-T4.6): its state is the type of its last
          event, MmetStart while it runs, then one of these, or MmetDiverged when the engine fails. What the solver

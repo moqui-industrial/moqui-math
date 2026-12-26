@@ -854,8 +854,13 @@ impl<'a> Parser<'a> {
         }
         if !names.is_empty() && self.eat(&TokenKind::Be) {
             let mut words = Vec::new();
-            while let TokenKind::Ident(w) = &self.peek().kind {
-                words.push(w.clone());
+            loop {
+                match &self.peek().kind {
+                    TokenKind::Ident(w) => words.push(w.clone()),
+                    // `let a, b be objects` (Language.md 11.17): the keyword of a category's objects
+                    TokenKind::Objects => words.push("objects".to_string()),
+                    _ => break,
+                }
                 self.advance();
             }
             self.sync_to_newline();

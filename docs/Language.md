@@ -340,6 +340,7 @@ From lowest to highest precedence:
 | `M040` | An operation left open by a definition (a formal, 11.13) against its rules: a formal that a use does not bind, or binds twice (`uses D(A)` and `o: F = A`); more operations in `uses D(A, B)` than formals; a binding that is not an operation, or that would make a definition apply itself; an operation of the language for a formal from one domain to another; `F.W` when `F` is bound to an operation without inputs; a definition with no input, or several, in the domain of the formal, or several outputs that could be the value, without `L(x ↦ y)`; a named argument that is not an input or a value that is not an output; a declared value not in the codomain |
 | `M041` | Arrows composed in a definition (11.14) against their rules: an arrow applied to a pair where it takes a value, or to a value where it takes a pair; a composition whose result is a pair; a name that is not an arrow; an arrow read without being applied, applied to more than one argument or to an expression; an arrow defined through itself |
 | `M042` | A design pattern in a `uses` (11.16) that no implementation fits, or that more than one fits: the names of the implementations, so that the text names the one wanted |
+| `M043` | A record of Moqui as an input (11.17) against its rules: a role (`let c be an object`) outside a projection, a projection of a symbol that is not a role or with other than one argument, a text projection inside an expression, or a text symbol used in one |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -2274,6 +2275,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E034` | Newton's method of a weak form that is not linear (8.15) did not reach `FemNewtonTolerance` within `FemNewtonSteps` steps, or met a value that is not finite | `E034 Newton's method did not converge in 50 steps: the last correction is 3.2e-2 of the field` |
 | `E035` | A `MathModelDefComposition` (11.9) that breaks a rule: a definition that is not there or is the same one, a pattern used as a component or a component used as a pattern, a cycle of components, two components of one definition with the same role at the same time | `E035 cycle of definitions: Siamese → Encoder → Siamese` |
 | `E036` | A component of the database (11.11) replaced or deleted between the translation and the write of the composite that uses it | `E036 the component Norm changed while the text was translated: translate it again` |
+| `E037` | The object of a role (11.17) that cannot be read: no object given, an input for a role, no such `CategoryObject`, a source that does not admit its entity or the projection, a user without the source's permission, no record, a projection of other than one field, or not a finite number for a numeric projection; the value is never named | `E037 Converted.c: the CategoryObject CoInchToCm cannot be read through Factor: the user has no permission MATH_MODEL_RUN` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed
@@ -3340,3 +3342,89 @@ and gives the records of `uses ResidualLinear(Linear) as r`; `uses PatternResidu
 takes `ResidualGated`; with `r: x = a` alone `ResidualTanh` and `ResidualGated` both fit and it is `M042` naming both;
 an implementation whose status is refused (11.12) is never taken; a pattern with no implementation is `M042`; the
 bill names the implementation, never the pattern.
+
+### 11.17 A record of Moqui as an input (`let c be an object`, `Body(c)`)
+
+*Decided on 26 December 2026 (CompositionPlan.md B5, MC31; NotationFirst.md §9).* A model can read a value of a
+record that another component owns: the title or the body of an article, the factor of a unit conversion. The text
+names a *role*, the model says which object plays it, and a *projection* says what is read from its record:
+
+```
+definition Converted "A length through a conversion of the database" : LinearAlgebra
+  let c be an object
+  let x ∈ ℝ
+  y ≔ Factor(c) x + Offset(c)
+
+model inches ≔ Converted
+  where c = "CoInchToCm", x = 2
+```
+
+Three facts stay apart, as in NotationFirst.md §9: the object (a `moqui.math.ct.CategoryObject`, which identifies
+the record), the projection (what is read from it) and the value actually read at a run.
+
+**1. The role.** `let c be an object` (`let a, b be objects`) declares a role: a `ParameterDef` `<Def>_c` of type
+`PtCategoryObject` and a `Parameter` `<Def>_c` with `parameterAlias` `c` and no value. A role is no number: it is
+written only as the argument of a projection; anywhere else it is `M043`.
+
+**2. The object.** A model gives it in its where, by the id of the `CategoryObject`: `where c = "CoInchToCm"` is
+a `Parameter` `<model>.c` of the role's `ParameterDef`, with `mathModelId` and `categoryObjectId`. The translation
+does not read the object: whether it is there, and what it may read, is decided at each run (point 4). A model that
+gives no object to a role it uses is `E037` at the run. A run's `inputs` do not give objects yet: an input for a role
+is `E037`.
+
+**3. The projection.** `Body(c)` names a `ParameterDef` of class `PcObjectProjection` by its `parameterDefId`
+(`Body`); its `parameterCode` (`body`) is the name of a projection that the source of the object admits
+(`moqui-math/object-source`, docs/CategoryObjects.md §1). The seed of moqui-math has `Title`, `Body`, `Factor` and
+`Offset`; a component adds its own as data, known at the next translation (the vocabulary, section 5). Its record is
+a `Transformation` of type `TtObjectProjection` with two operands: `TotSingle`, the role's `Parameter`, and
+`TotParameter`, a `Parameter` of the projection's `ParameterDef` with no value. The type of the `ParameterDef` says
+what is read:
+
+- a number (`PtNumber` and the types under it): a scalar, used as any other;
+- a text (`PtText` and the types under it): only the whole right side of a named symbol, `t ≔ Body(c)`, whose
+  `ParameterDef` is then `PtTextLong`; the text is a result of the run. No operation of the language takes text yet
+  (the tokenizers of NotationPlan.md N6): `t` in an expression, or a text projection inside one, is `M043`.
+
+A projection of a symbol that is not a role, or with other than one argument, is `M043`.
+
+**4. The run.** Before the engine, the server reads each projection through `resolve#CategoryObject`
+(docs/CategoryObjects.md §3) with the user of the run: the object must be there, its source must admit its entity
+and the projection, the user must have the source's permission, the record must be there and the projection must
+give one field. A numeric projection must give a finite number. Anything else is `E037`, naming the symbol, the
+role and the object, and never the value; nothing is computed. The engine then sees the number in the place of the
+projection, as a constant (`TtFunctionValue` of a `Parameter` with `numericValue`); a text goes to the `results` of
+the call without the engine, and is not written in the run's `results`: the text of a record stays where its
+component keeps it, under its rules. The run's `parameters` keep, for each projection, `"objects"`: the role, the
+`categoryObjectId`, its `categoryId` and entity, the projection and a SHA-256 of the value read, so that two runs of
+the same record before and after a change of it tell which value each one read. The `modelHash` is that of the
+model's records, not of the values read: a changed record is a new value, not a new model.
+
+**5. What stays apart in the database** (CompositionPlan.md B5). Read back from the records alone, without the text:
+
+| Pair | Where they differ |
+|---|---|
+| The title and the body of one article | the `ParameterDef` of the projection's second operand |
+| Two objects in the two places of `Factor(a) − Factor(b)` | the order of the operands of the subtraction |
+| Two models of one definition, other objects or other weights | the `Parameter`s of each model |
+| One record read before and after a change | the SHA-256 in the `parameters` of each run |
+| One record in two categories | two `CategoryObject`s, two ids in the models; `resolve#CategoryObject` checks the category |
+| One function applied to two projections, its weights shared | the operands of the two applications, one weight |
+
+**6. Checks.** `test/MathObjectInput.spec.js`, with two `UomConversion`s of the test (factor 2 and offset 1;
+factor 3 and offset 5), a `CategoryObject` of each and one of the first in a second category:
+
+- `Converted` with `x = 2` gives 5 for the first and 11 for the second, from the text and from `mathModelId` alone;
+  the closure read back has the object, the two projections and their `ParameterDef`s;
+- `d ≔ Factor(a) − Factor(b)` gives −1, and 1 with the objects swapped;
+- `Title(article)` and `Body(article)` of one `AgreementItem` (admitted by mantle-compliance) give its title and its
+  body in the results, and neither text is in the run's record;
+- a change of the factor between two runs gives 9 in the place of 5, another SHA-256 for `Factor` and the same for
+  `Offset`; the object of the second category gives 5 and its own `categoryId`; `g(v) ≔ w v` applied to
+  `Factor(a)` and `Factor(b)` with `w = 10` gives 50;
+- an object not in the database, a projection its source does not admit (`Factor` of an article), an object with no
+  record and an input for a role are `E037`, with no number and without the text of the record;
+- a role in an expression, a text in an expression and a projection of a number are `M043`
+  (`crates/math-lang/tests/objects.rs` checks the records one by one).
+
+The permission is that of the source, checked by `resolve#CategoryObject` with the user of the run
+(docs/CategoryObjects.md §3, `test/CategoryObjectQuery.spec.js`).

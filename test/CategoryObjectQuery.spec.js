@@ -120,6 +120,26 @@ feature('two keys read the exact article, and a reversed or incomplete key is re
     }
 })
 
+feature('two articles with the same sequence number in two agreements are two records (MC21, NotationPlan N7.2)', {
+    when() {
+        put('mantle.party.agreement.Agreement', {agreementId: 'MATH_AGR_SPEC2', description: 'Second spec agreement'})
+        put('mantle.party.agreement.AgreementItem', {agreementId: 'MATH_AGR_SPEC2', agreementItemSeqId: '01',
+            itemTitle: 'Article 1 of the second agreement', itemText: 'Another body'})
+        object('CoRes_Art2', {objectEntityName: 'mantle.party.agreement.AgreementItem',
+            objectPkPrimaryValue: 'MATH_AGR_SPEC2', objectPkSecondaryValue: '01'})
+        return as(READER, () => ({
+            first: resolve('CoRes_Art', {projection: 'title'}),
+            second: resolve('CoRes_Art2', {projection: 'title'})
+        }))
+    },
+    then({first, second}) {
+        first.record.agreementId === 'MATH_AGR_SPEC' && second.record.agreementId === 'MATH_AGR_SPEC2'
+        first.record.agreementItemSeqId === '01' && second.record.agreementItemSeqId === '01'
+        first.value.itemTitle === 'Article 1'
+        second.value.itemTitle === 'Article 1 of the second agreement'
+    }
+})
+
 feature('a key of four fields reads back punctuation, quotes and Unicode written as the framework writes them (MC22)', {
     when() {
         const q = ec.resource.script('component://moqui-math/service/moqui/math/CategoryObjectQuery.js')

@@ -5,7 +5,8 @@ A `moqui.math.ct.CategoryObject` is an object of a category. It is either a **ro
 missing record never turns a broken reference into a role (CompositionPlan.md B1).
 
 This page is the contract of reading the record. It is what `resolve#CategoryObject` and `find#CategoryObjects`
-(service/moqui/math/CategoryServices.xml, CategoryObjectQuery.js) do.
+(service/moqui/math/CategoryServices.xml, CategoryObjectQuery.js) do. A model reads a projection of the record of a role
+through the same service, at each run and with the user of the run (`Body(c)`, Language.md 11.17).
 
 ## 1. Who admits an entity
 
@@ -35,7 +36,7 @@ The framework merges the confs of the components by the `name` of each `object-s
 
 | Component | Admits |
 |---|---|
-| moqui-math | `moqui.basic.Enumeration`, `moqui.basic.LocalizedEntityField`, `moqui.basic.StatusFlow`, `moqui.math.GraphVertex`, `moqui.math.ct.CategoryObject`, `moqui.math.MathModel` |
+| moqui-math | `moqui.basic.Enumeration`, `moqui.basic.LocalizedEntityField`, `moqui.basic.StatusFlow`, `moqui.math.GraphVertex`, `moqui.math.ct.CategoryObject`, `moqui.math.MathModel`, `moqui.basic.UomConversion` (factor, offset) |
 | mantle-compliance | `Agreement`, `AgreementItem` (title, body), `Product`, `ProductCategory`, `ProductFeature`, `ProductFeatureGroup` |
 | moqui-device | `moqui.device.Device` |
 

@@ -64,6 +64,11 @@
             <projection name="name" fields="objectName"/>
         </object-source>
         <object-source name="moqui.math.MathModel" permission="MATH_MODEL_RUN"/>
+        <!-- the factor and the offset of a conversion, read by Factor(c) and Offset(c) (Language.md 11.17) -->
+        <object-source name="moqui.basic.UomConversion" permission="MATH_MODEL_RUN">
+            <projection name="factor" fields="conversionFactor"/>
+            <projection name="offset" fields="conversionOffset"/>
+        </object-source>
         <!-- Default method-to-engine dispatch table (Appendix B) -->
         <method-engine method="MmsmDirect" engine="MmsmFaer"/>
         <method-engine method="MmsmSimplex" engine="MmsmHighs"/>

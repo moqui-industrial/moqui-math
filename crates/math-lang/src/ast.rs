@@ -131,6 +131,8 @@ pub enum BeKind {
     Coordinates,
     /// `be sets`, `be a set`, `be an ordered set`, `be ordered sets`: members given by the model or the run.
     Set { ordered: bool },
+    /// `be an object`, `be objects`: roles that a `CategoryObject` of each model plays (Language.md 11.17).
+    Object,
 }
 
 impl BeKind {
@@ -141,6 +143,7 @@ impl BeKind {
             ["coordinate", "system" | "systems"] => Some(Self::Coordinates),
             ["set" | "sets"] => Some(Self::Set { ordered: false }),
             ["ordered", "set" | "sets"] => Some(Self::Set { ordered: true }),
+            ["object" | "objects"] => Some(Self::Object),
             _ => None,
         }
     }

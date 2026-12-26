@@ -193,12 +193,18 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                     );
                 }
             }
+            // the record is read at the run (Language.md 11.17)
+            Some(BeKind::Object) => {
+                for n in names {
+                    scope.symbols.insert(n.clone(), MathType::Unknown);
+                }
+            }
             None => diags.push(Diagnostic::new(
                 codes::SYNTAX_ERROR,
                 file,
                 *span,
                 text!(
-                    "`let ${names} be ${kind}`: after `be` come `sets`, `an ordered set` or `coordinate systems`",
+                    "`let ${names} be ${kind}`: after `be` come `sets`, `an ordered set`, `an object` or `coordinate systems`",
                     names = names.join(", "),
                     kind
                 ),

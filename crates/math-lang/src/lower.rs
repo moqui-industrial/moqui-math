@@ -78,6 +78,7 @@ pub fn lower_file(
         repeated: HashMap::new(),
         reshape: None,
         value_ctx: 0,
+        text_root: None,
         frames: Default::default(),
         bools: HashSet::new(),
         complexes: HashSet::new(),
@@ -256,6 +257,8 @@ enum Kind {
         codomain: Vec<Dim>,
     },
     Function,
+    /// `let c be an object` (Language.md 11.17): a role that a `CategoryObject` of each model plays.
+    Object,
     Patch,
     Mesh,
     Box {
@@ -343,6 +346,8 @@ struct Link {
 #[derive(Debug, Clone, Default)]
 struct DefInfo {
     id: String,
+    /// The symbols whose value is a text read from a record, `t ≔ Body(c)` (Language.md 11.17).
+    texts: HashSet<String>,
     /// The names that a `≔` of the definition computes: declared before, they are no input.
     computed: HashSet<String>,
     syms: HashMap<String, Sym>,
@@ -401,6 +406,8 @@ enum Value {
     Set(Vec<String>),
     /// The tuples of a tuple set (`where E = {(a, b), …}`), in order.
     Tuples(Vec<Vec<String>>),
+    /// The `CategoryObject` of a role, `where c = "CoInchToCm"` (Language.md 11.17).
+    Object(String),
 }
 
 #[derive(Debug, Clone, Default)]
@@ -453,6 +460,8 @@ enum Arg<'e> {
     Fixed(Val),
     /// An operation parameter: `ParameterDef` and value.
     Param(String, f64),
+    /// An operation parameter that names its `ParameterDef` and has no value: the projection of 11.17.
+    Named(String),
     /// An operation parameter given by a scalar of the definition declared without value, read at the run
     /// (Language.md 8.4): `ParameterDef`, the parameter's code, the scalar's name.
     Symbol(String, String, String),
@@ -515,6 +524,8 @@ struct Lowerer<'a> {
     reshape: Option<(usize, Vec<Dim>)>,
     /// Above 0 inside an expression that is a value: a comparison there is a boolean, not a relation (2-bis b).
     value_ctx: u32,
+    /// The transformation that may be a text projection: the whole right side of `t ≔ Body(c)` (Language.md 11.17).
+    text_root: Option<String>,
     /// The tuple axes bound around the expression being lowered (Language.md 8.10), and whether a `∀` binds them: its
     /// relation is one per tuple.
     frames: std::cell::RefCell<Vec<(String, bool)>>,
@@ -815,6 +826,16 @@ impl<'a> Lowerer<'a> {
                             ),
                         );
                     }
+                } else if BeKind::of(kind) == Some(BeKind::Object) {
+                    // the object of each model is a CategoryObject, read at the run (Language.md 11.17)
+                    for n in names {
+                        let id = self.obj_id(n);
+                        let code = self.local_id(n);
+                        self.scalar_records(n, &id, &code, "PtCategoryObject", "PpMathModel", None, None, None, None);
+                        if let Some(sym) = self.dm().syms.get_mut(n) {
+                            sym.kind = Kind::Object;
+                        }
+                    }
                 } else if BeKind::of(kind) == Some(BeKind::Coordinates) {
                     for n in names {
                         let id = self.obj_id(n);
@@ -834,7 +855,23 @@ impl<'a> Lowerer<'a> {
             }
             StmtAst::Define { lhs, expr, label, span } => {
                 self.span = *span;
+                // `t ≔ Body(c)`: a text read from a record, a result of the run (Language.md 11.17)
+                let text = match (lhs, expr) {
+                    (DefineLhs::Single(name), ExprAst::Call { callee, .. }) if self.text_projection(callee) => {
+                        Some(name.clone())
+                    }
+                    _ => None,
+                };
+                self.text_root = text.as_ref().map(|n| self.obj_id(n));
                 self.define(lhs, expr, label.as_deref(), purpose);
+                self.text_root = None;
+                if let Some(name) = text {
+                    let id = self.obj_id(&name);
+                    if let Some(i) = self.out.iter().position(|r| r.entity == "moqui.math.ParameterDef" && r.id == id) {
+                        self.set_attr(i, "parameterTypeEnumId", "PtTextLong".into());
+                    }
+                    self.dm().texts.insert(name);
+                }
             }
             StmtAst::Objective {
                 maximize,
@@ -3454,6 +3491,21 @@ impl<'a> Lowerer<'a> {
     fn ident(&mut self, raw: &str) -> Option<Val> {
         let name = self.subst(raw);
         if let Some(s) = self.d().syms.get(&name).cloned() {
+            // a role and a text are read only as a whole (Language.md 11.17)
+            if s.kind == Kind::Object {
+                self.error(
+                    codes::OBJECT_INPUT,
+                    text!("`${role}` is a role: it is read only through a projection, as `Body(${role})`", role = name),
+                );
+                return Some(Val::lit(0.0));
+            }
+            if self.d().texts.contains(&name) {
+                self.error(
+                    codes::OBJECT_INPUT,
+                    text!("`${name}` is a text read from a record: no operation of the language takes text yet", name),
+                );
+                return Some(Val::lit(0.0));
+            }
             return Some(self.sym_val(&s, Vec::new()));
         }
         // index notation: <base>_<indices>
@@ -4391,6 +4443,82 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// The `ParameterDef` of class `PcObjectProjection` named `name` (Language.md 11.17).
+    fn projection_def(&self, name: &str) -> Option<crate::vocab::ParamDef> {
+        if self.d().syms.contains_key(name) {
+            return None;
+        }
+        self.vocab
+            .parameter_def(name)
+            .filter(|d| d.class_enum_id.as_deref() == Some("PcObjectProjection"))
+            .cloned()
+    }
+
+    /// Whether `name` is a projection that reads a text.
+    fn text_projection(&self, name: &str) -> bool {
+        self.projection_def(name).is_some_and(|d| self.type_under(&d.param_type_enum_id, "PtText"))
+    }
+
+    /// Whether the `ParameterType` `ty` is `root` or under it, by the parents of the vocabulary; by its name when the
+    /// vocabulary does not have it.
+    fn type_under(&self, ty: &str, root: &str) -> bool {
+        let mut at = Some(ty.to_string());
+        for _ in 0..8 {
+            let Some(t) = at else { break };
+            if t == root {
+                return true;
+            }
+            match self.vocab.enum_info(&t) {
+                Some(info) => at = info.parent_enum_id.clone(),
+                None => return t.starts_with(root),
+            }
+        }
+        false
+    }
+
+    /// `Body(c)`: a `TtObjectProjection` of the role's `Parameter` and a `Parameter` of the projection's
+    /// `ParameterDef`, without value (Language.md 11.17).
+    fn projection(&mut self, e: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
+        let ExprAst::Call { callee, data_args, role_args, .. } = e else { unreachable!() };
+        let def = self.projection_def(callee).expect("a projection");
+        let role = match (data_args.as_slice(), role_args.is_empty()) {
+            ([a], true) => match &a.value {
+                ExprAst::Ident { name, .. } => self.d().syms.get(name).filter(|s| s.kind == Kind::Object).cloned(),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(role) = role else {
+            self.error(
+                codes::OBJECT_INPUT,
+                text!(
+                    "`${call}`: a projection takes one role, declared by `let c be an object`",
+                    call = print_expr(e)
+                ),
+            );
+            return (Val::lit(0.0), None);
+        };
+        if self.type_under(&def.param_type_enum_id, "PtText")
+            && !(parent.is_none() && self.text_root.as_deref() == Some(id))
+        {
+            self.error(
+                codes::OBJECT_INPUT,
+                text!(
+                    "`${call}` reads a text: it is only the whole right side of a symbol, `t ≔ ${call}`, since no operation of the language takes text yet",
+                    call = print_expr(e)
+                ),
+            );
+            return (Val::lit(0.0), None);
+        }
+        let role_val = Val { opd: Opd::Param(role.id.clone()), shape: Vec::new(), axes: vec!["#param".into()] };
+        self.op(
+            id,
+            parent,
+            "TtObjectProjection",
+            vec![("TotSingle", Arg::Fixed(role_val)), ("TotParameter", Arg::Named(def.parameter_def_id.clone()))],
+        )
+    }
+
     fn call(&mut self, e: &ExprAst, id: &str, parent: Option<&str>) -> (Val, Option<usize>) {
         let ExprAst::Call {
             callee,
@@ -4468,6 +4596,10 @@ impl<'a> Lowerer<'a> {
                 self.set_attr(i, "mathModelDefContentId", content_id);
             }
             return (Val { shape: codomain, ..v }, idx);
+        }
+        // `Body(c)`: a projection of the record of a role (Language.md 11.17)
+        if self.projection_def(callee).is_some() {
+            return self.projection(e, id, parent);
         }
         // `max(x; dim = k)`: one operand and the parameters of a reduction, as `amax` (Language.md 8.4, 2-bis c)
         let lookup = match callee.as_str() {
@@ -6803,6 +6935,14 @@ impl<'a> Lowerer<'a> {
                 Arg::Aligned(e, steps) => self.aligned(&steps, &oid, id, &mut |s, id, parent| s.leaf(e, id, parent)),
                 Arg::Fixed(v) => v,
                 Arg::Param(def, value) => self.parameter(&oid, &def, value),
+                Arg::Named(def) => {
+                    self.push(
+                        "moqui.math.Parameter",
+                        &oid,
+                        vec![("parameterId", oid.clone()), ("parameterDefId", def)],
+                    );
+                    Val { opd: Opd::Param(oid.clone()), shape: Vec::new(), axes: vec!["#param".into()] }
+                }
                 Arg::Symbol(def, _, name) => self.symbol_parameter(&oid, &def, &name),
             };
             vals.push((role, v));
@@ -8115,6 +8255,14 @@ impl<'a> Lowerer<'a> {
             return;
         };
         match (&sym.kind, &b.value) {
+            // the object of a role: the id of a CategoryObject, read at the run (Language.md 11.17)
+            (Kind::Object, ExprAst::StringLit { value, .. }) => {
+                set_value(values, target.clone(), Value::Object(value.clone()));
+            }
+            (Kind::Object, _) => self.error(
+                codes::OBJECT_INPUT,
+                text!("`${role}` is a role: give the id of its CategoryObject, `${role} = \"…\"`", role = target),
+            ),
             (Kind::Set { free: false, .. } | Kind::Tuples { free: false, .. }, _) => self.error(
                 codes::FIXED_SET_REDEFINED,
                 text!("`${set}` has fixed members in the definition: the where does not change them", set = target),
@@ -8406,6 +8554,21 @@ impl<'a> Lowerer<'a> {
             let Some(sym) = def.syms.get(sym_name) else { continue };
             match (value, &sym.kind) {
                 (Value::Set(_) | Value::Tuples(_), _) => {}
+                (Value::Object(object), Kind::Object) => {
+                    let code = sym.code.clone().unwrap_or_default();
+                    let pid = format!("{name}.{code}");
+                    self.push(
+                        "moqui.math.Parameter",
+                        &pid,
+                        vec![
+                            ("parameterId", pid.clone()),
+                            ("parameterDefId", sym.def_id.clone().unwrap_or_default()),
+                            ("parameterAlias", sym_name.clone()),
+                            ("mathModelId", name.into()),
+                            ("categoryObjectId", object.clone()),
+                        ],
+                    );
+                }
                 (Value::Num(v), Kind::Scalar) => {
                     let code = sym.code.clone().unwrap_or_default();
                     let pid = format!("{name}.{code}");

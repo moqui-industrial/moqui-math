@@ -120,4 +120,6 @@ pub mod codes {
     pub const PATTERN: &str = "M042";
     /// A note: the implementation a design pattern in a use was realized by (Language.md 11.16).
     pub const PATTERN_CHOSEN: &str = "W042";
+    /// A record of Moqui as an input against its rules (Language.md 11.17).
+    pub const OBJECT_INPUT: &str = "M043";
 }
