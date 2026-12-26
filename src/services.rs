@@ -260,15 +260,21 @@ fn translation_options(ec: &ExecutionContext, src: &str, file: &str) -> Result<O
     let dir = component_dir(ec);
     // a component the database does not have is left to the translation, which names it with its occurrence (M039)
     let components = math_lang::missing_components(src, file);
-    let mut stored = Vec::new();
+    let (mut stored, mut patterns) = (Vec::new(), Vec::new());
     for def in missing {
+        // a design pattern: the definitions that implement it now, for the translation to choose from (Language.md 11.16)
+        if let Some(ids) = crate::persist::pattern_implementations(&facade, &def)? {
+            let found = ids.iter().filter_map(|id| crate::persist::read_definition(&facade, &conf, &dir, id).ok()).collect();
+            patterns.push((def, found));
+            continue;
+        }
         match crate::persist::read_definition(&facade, &conf, &dir, &def) {
             Ok(s) => stored.push(s),
             Err(_) if components.contains(&def) && !crate::persist::definition_exists(&facade, &def)? => {}
             Err(e) => return Err(e),
         }
     }
-    Ok(Options { stored, composition, component_policy: policy, ..Default::default() })
+    Ok(Options { stored, composition, component_policy: policy, patterns, ..Default::default() })
 }
 
 fn translation_error(diags: &[Diagnostic]) -> LibError {

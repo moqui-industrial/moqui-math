@@ -335,9 +335,11 @@ From lowest to highest precedence:
 | `M038` | A weak form against its rules (8.15): a region that is not a domain or a part of its boundary, a space on something that is not a mesh, a form without `∀ v ∈ V`, an integrand that is not a number, `∇` of something that is not a field, a second mesh |
 | `M036` | A formula of a book that can be read in two ways (2.5): `1/2πσ`, `sin ω t`, `cos 2x/3`, dots without a general term; the message shows both |
 | `W039` | A warning, not an error: a component of the database in a status of `component-warned-statuses` (11.12), taken; given in the result's `diagnostics` |
+| `W042` | A note, not an error: the implementation a design pattern in a `uses` (11.16) was realized by; given in the result's `diagnostics` |
 | `M039` | A definition used as a component against its rules (11.10): a component that is neither in the text nor in the database (11.11), has an objective, constraints, equations, functions or sums over its own index, or uses itself; an occurrence written twice or with the name of a symbol; a binding of an unknown occurrence, of a name that is not an input, or of an input twice; occurrences over a set without order or without members, or a member out of the set (11.10, 4b); a limit of the expansion passed |
 | `M040` | An operation left open by a definition (a formal, 11.13) against its rules: a formal that a use does not bind, or binds twice (`uses D(A)` and `o: F = A`); more operations in `uses D(A, B)` than formals; a binding that is not an operation, or that would make a definition apply itself; an operation of the language for a formal from one domain to another; `F.W` when `F` is bound to an operation without inputs; a definition with no input, or several, in the domain of the formal, or several outputs that could be the value, without `L(x ↦ y)`; a named argument that is not an input or a value that is not an output; a declared value not in the codomain |
 | `M041` | Arrows composed in a definition (11.14) against their rules: an arrow applied to a pair where it takes a value, or to a value where it takes a pair; a composition whose result is a pair; a name that is not an arrow; an arrow read without being applied, applied to more than one argument or to an expression; an arrow defined through itself |
+| `M042` | A design pattern in a `uses` (11.16) that no implementation fits, or that more than one fits: the names of the implementations, so that the text names the one wanted |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -3293,3 +3295,48 @@ A block `∀` inside a component (its names qualified with their superscripts, `
 - two chains of a step sharing w = ½: (4, 5) gives 2 then 3.5, (2, 2) gives 1 then 1.5, and one record for the weight.
 - three blocks over `L = (1, 2, 3)` from the database: the records of the text, the occurrences `b_1`, `b_2`, `b_3`
   in the order of `L`.
+
+### 11.16 A design pattern in a use
+
+*Decided on 26 December 2026 (CompositionPlan.md A2, MC13–MC14).* A design pattern of the catalog (a `MathModelDef`
+of type `MmtDesignPattern`, such as `PatternResidualBlock`) names a structure, not a computation: it has no records
+of its own. Its implementations say that they follow it with a `MathModelDefComposition` of type `MdctImplements`
+(11.9). A use may name the pattern, and the translation chooses the implementation:
+
+```
+uses PatternResidualBlock(Linear) as r
+r: x = a, F.W = M
+```
+
+**1. The choice.** For a pattern of the database named in a `uses`, the server reads the definitions that implement
+it at the time of the translation (an `MdctImplements` row whose `fromDate` is not after now and whose `thruDate`, if
+any, is after now). The translation keeps those that fit the use, its contract:
+
+- the use gives one operation for each formal of the implementation (11.13), and none when it has none;
+- every name the use binds (`x`, and `F` of `F.W`) is an input or a formal of the implementation;
+- the status of the implementation is one a component may have (11.12, `component-refused-statuses`).
+
+One left is used in the place of the pattern, as if the text named it: its records are copied (11.11), the bill has
+the row `MdctComponent` from the composite to the implementation, role the occurrence, never to the pattern, and the
+translation says which one it took (the note `W042`). None left, or more than one, is `M042`, with the names: the
+text then names the implementation itself, `uses ResidualLinear as r`. The first row found is never taken.
+
+**2. A pattern is not a component.** A pattern written alone in the text, or read alone from the database, is not
+expanded: `uses` of a pattern without implementations is `M042`; `store#MathModelDefComposition` refuses a row
+`MdctComponent` to a pattern (11.9).
+
+**3. What a run keeps.** The model's records hold the implementation, so the run is that of the implementation the
+translation took: a later implementation of the same pattern changes nothing in a model already written. A new
+translation of the same text may take another one, and says so in its note.
+
+**4. Where it is used.** `get#MathModelDefComposition` with `toMathModelDefId` gives where a definition is used;
+`get#MathPatternImplementations` gives the implementations of a pattern; with the implementation chosen above, the
+composite is among the `usedBy` of the implementation, and the implementation among those of the pattern.
+
+**5. Checks.** Three implementations of `PatternResidualBlock` in the database: `ResidualLinear` (the input `x`,
+a formal `F`), `ResidualTanh` (`x`; `y ≔ x + tanh(x)`) and `ResidualGated` (`x`, `g`).
+`uses PatternResidualBlock(Linear) as r` with `r: x = a, F.W = M` takes `ResidualLinear`, the only one with a formal,
+and gives the records of `uses ResidualLinear(Linear) as r`; `uses PatternResidualBlock as r` with `r: x = a, g = c`
+takes `ResidualGated`; with `r: x = a` alone `ResidualTanh` and `ResidualGated` both fit and it is `M042` naming both;
+an implementation whose status is refused (11.12) is never taken; a pattern with no implementation is `M042`; the
+bill names the implementation, never the pattern.

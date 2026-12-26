@@ -8,6 +8,7 @@ use crate::lower::StoredDefinition;
 
 pub(crate) mod arrows;
 mod indexed;
+pub(crate) mod patterns;
 use math_text::{Text, text};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};

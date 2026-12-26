@@ -39,6 +39,10 @@ pub struct Options {
     /// Which statuses of a component of the database are refused or warned of (Language.md 11.12).
     #[serde(default)]
     pub component_policy: compose::ComponentPolicy,
+    /// The design patterns of the database the text names in a `uses`, each with the definitions that implement it
+    /// now (Language.md 11.16).
+    #[serde(default)]
+    pub patterns: Vec<(String, Vec<StoredDefinition>)>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -197,12 +201,18 @@ pub fn translate(
     diags.extend(p_diags);
     // the definitions the text names and does not have, from the database: models' (11.4) and components' (11.11)
     let missing = missing_definitions(src, file);
-    let stored: Vec<StoredDefinition> = opts.stored.iter().filter(|s| missing.contains(&s.def)).cloned().collect();
+    let mut stored: Vec<StoredDefinition> = opts.stored.iter().filter(|s| missing.contains(&s.def)).cloned().collect();
+    // a design pattern in a use: the implementation that fits it takes its place (Language.md 11.16)
+    let (p_diags, mut p_notes, chosen) = compose::patterns::choose(&mut ast, file, &opts.patterns, &opts.component_policy);
+    diags.extend(p_diags);
+    stored.extend(chosen.into_iter().filter(|c| !stored.iter().any(|s| s.def == c.def)).collect::<Vec<_>>());
     // the arrows composed in a definition become formulas before anything reads them (Language.md 11.14)
     diags.extend(compose::arrows::unfold(&mut ast, file));
     let unit_id = |u: &str| vocab.uom_by_abbreviation(&vocab::unit_abbreviation(u)).map_or_else(|| u.to_string(), |x| x.uom_id.clone());
-    let (c_diags, warnings) = compose::expand(&mut ast, file, &opts.composition, &stored, &opts.component_policy, &unit_id);
+    let (c_diags, mut warnings) = compose::expand(&mut ast, file, &opts.composition, &stored, &opts.component_policy, &unit_id);
     diags.extend(c_diags);
+    p_notes.append(&mut warnings);
+    let warnings = p_notes;
     diags.extend(notation::unfold(&mut ast, file));
     diags.extend(forms::resolve(&mut ast, file));
     diags.extend(derivative::resolve(&mut ast, file));

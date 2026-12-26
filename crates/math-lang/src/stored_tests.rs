@@ -529,3 +529,56 @@ fn an_ordered_family_of_a_component_of_the_database_keeps_its_roles_and_order() 
     assert_eq!(again, got, "{}", differences(&got, &again));
 }
 
+
+/// Language.md 11.16: three implementations of `PatternResidualBlock` in the database; the use of the pattern takes
+/// the one that fits, and gives the records of the use that names it.
+#[test]
+fn a_design_pattern_in_a_use_takes_the_implementation_that_fits() {
+    let vocab = vocab();
+    let defs = [
+        ("ResidualLinear", "definition ResidualLinear : DeepLearningModel\n  let X be a set\n  let x ∈ ℝ^X\n  F : ℝ^X → ℝ^X\n  y ≔ x + F(x)\n"),
+        ("ResidualTanh", "definition ResidualTanh : DeepLearningModel\n  let X be a set\n  let x ∈ ℝ^X\n  y ≔ x + tanh(x)\n"),
+        ("ResidualGated", "definition ResidualGated : DeepLearningModel\n  let X be a set\n  let x, g ∈ ℝ^X\n  y ≔ x + g ⊙ tanh(x)\n"),
+        ("Linear", "definition Linear : DeepLearningModel\n  let X be a set\n  let x ∈ ℝ^X, W ∈ ℝ^{X×X}\n  y ≔ W x\n"),
+    ];
+    let st: Vec<StoredDefinition> = defs.iter().map(|(n, s)| stored(s, &format!("{n}.math"), n, &Options::default(), &vocab)).collect();
+    let implementations: Vec<StoredDefinition> = st[..3].to_vec();
+    let linear = st[3].clone();
+    let block = |uses: &str, binds: &str| {
+        format!("definition Block : DeepLearningModel\n  let X be a set\n  let a, c ∈ ℝ^X, M ∈ ℝ^{{X×X}}\n  {uses} as r\n  r: {binds}\n  out ≔ r.y\n")
+    };
+    let with = |implementations: Vec<StoredDefinition>| Options {
+        stored: vec![linear.clone()].into_iter().chain(st[..3].iter().cloned()).collect(),
+        patterns: vec![("PatternResidualBlock".to_string(), implementations)],
+        ..Default::default()
+    };
+    let opts = with(implementations.clone());
+    let run = |src: &str, opts: &Options| translate(src, "Block.math", &vocab, opts);
+    // a formal: only ResidualLinear has one
+    let by_pattern = run(&block("uses PatternResidualBlock(Linear)", "x = a, F.W = M"), &opts).unwrap_or_else(|d| panic!("{d:?}"));
+    let named = run(&block("uses ResidualLinear(Linear)", "x = a, F.W = M"), &opts).unwrap();
+    assert_eq!(by_pattern.xml, named.xml);
+    assert!(by_pattern.warnings.iter().any(|w| w.code == "W042" && w.message.contains("ResidualLinear")), "{:?}", by_pattern.warnings);
+    assert!(by_pattern.xml.contains("toMathModelDefId=\"ResidualLinear\"") && !by_pattern.xml.contains("toMathModelDefId=\"PatternResidualBlock\""));
+    // the name g: only ResidualGated has it
+    let gated = run(&block("uses PatternResidualBlock", "x = a, g = c"), &opts).unwrap_or_else(|d| panic!("{d:?}"));
+    assert_eq!(gated.xml, run(&block("uses ResidualGated", "x = a, g = c"), &opts).unwrap().xml);
+    // x alone: ResidualTanh and ResidualGated both fit
+    let both = run(&block("uses PatternResidualBlock", "x = a"), &opts).err().expect("refused");
+    assert!(both.iter().any(|d| d.code == "M042" && d.message.contains("ResidualGated, ResidualTanh")), "{both:?}");
+    // ResidualGated retired: ResidualTanh alone fits
+    let mut retired = implementations.clone();
+    for (e, a) in retired[2].records.iter_mut() {
+        if e == "moqui.math.MathModelDef" {
+            a.insert("releaseStatusId".into(), "MathModelRetired".into());
+        }
+    }
+    let tanh = run(&block("uses PatternResidualBlock", "x = a"), &with(retired)).unwrap_or_else(|d| panic!("{d:?}"));
+    assert!(tanh.warnings.iter().any(|w| w.code == "W042" && w.message.contains("ResidualTanh")), "{:?}", tanh.warnings);
+    // no implementation
+    let none = run(&block("uses PatternResidualBlock", "x = a"), &with(Vec::new())).err().expect("refused");
+    assert!(none.iter().any(|d| d.code == "M042" && d.message.contains("no implementation")), "{none:?}");
+    // two formals asked: none fits
+    let two = run(&block("uses PatternResidualBlock(Linear, Linear)", "x = a"), &opts).err().expect("refused");
+    assert!(two.iter().any(|d| d.code == "M042" && d.message.contains("fits this use")), "{two:?}");
+}

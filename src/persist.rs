@@ -121,6 +121,39 @@ pub fn definition_exists(facade: &EntityFacade, def: &str) -> Result<bool, LibEr
     Ok(found.is_some())
 }
 
+/// The definitions that implement the design pattern `def` now (an `MdctImplements` row to it whose `fromDate` is
+/// not after now and whose `thruDate`, if any, is after now), when `def` is a pattern; `None` when it is not one
+/// (Language.md 11.16).
+pub fn pattern_implementations(facade: &EntityFacade, def: &str) -> Result<Option<Vec<String>>, LibError> {
+    let found = facade
+        .find("moqui.math.MathModelDef")?
+        .condition(Condition::equals("mathModelDefId", Value::string(def)))
+        .use_cache(false)
+        .one()?;
+    if found.as_ref().and_then(|d| d.get("modelTypeEnumId")).and_then(Value::as_str) != Some("MmtDesignPattern") {
+        return Ok(None);
+    }
+    let now = Value::Timestamp(jiff::Timestamp::now());
+    let holds = |row: &moqui_core::entity::EntityValue, field: &str, want: &[std::cmp::Ordering]| {
+        row.get(field)
+            .filter(|v| !matches!(v, Value::Null))
+            .is_none_or(|v| moqui_lib::object::compare_obj(v, &now).is_ok_and(|o| want.contains(&o)))
+    };
+    let mut ids: Vec<String> = facade
+        .find("moqui.math.MathModelDefComposition")?
+        .condition(Condition::equals("toMathModelDefId", Value::string(def)))
+        .condition(Condition::equals("compositionTypeEnumId", Value::string("MdctImplements")))
+        .use_cache(false)
+        .list()?
+        .iter()
+        .filter(|r| holds(r, "fromDate", &[std::cmp::Ordering::Less, std::cmp::Ordering::Equal]) && holds(r, "thruDate", &[std::cmp::Ordering::Greater]))
+        .filter_map(|r| r.get("mathModelDefId").and_then(Value::as_str).map(str::to_string))
+        .collect();
+    ids.sort();
+    ids.dedup();
+    Ok(Some(ids))
+}
+
 /// Load the definition independently of any instance.
 pub fn read_definition(
     facade: &EntityFacade,

@@ -1009,6 +1009,17 @@ is converted; a mismatch is `M040` before any record is written.
 | A component of the database keeps the unit of its output on the output link, as the text does (a defect found here: the copy dropped it) | `stored_tests::a_component_of_the_database_keeps_the_unit_of_its_output` | PASS |
 | Mutation: the unit comparison always true | the first test | FAIL as expected, then restored |
 
+## A design pattern in a use (Language.md 11.16; CompositionPlan A2, MC13–MC14, 26 December 2026)
+
+| Requirement | Check | Result |
+|---|---|---|
+| The use of `PatternResidualBlock` takes the implementation that fits: one operation, so `ResidualLinear`; the name `g`, so `ResidualGated`; the records are those of the use that names it, the note `W042` names it | `stored_tests::a_design_pattern_in_a_use_takes_the_implementation_that_fits` | PASS |
+| Two that fit (`x` alone: `ResidualGated, ResidualTanh`), two operations asked, no implementation: `M042` with the names; a retired one is not taken | same test | PASS |
+| On the server: the implementations of a pattern of the database read when the text names it; the run of the use gives (3, 8); the bill names `PatResLinear`, never the pattern; `get#MathModelDefComposition` gives `PatBlock` among the users of the implementation and `get#MathPatternImplementations` the three implementations (MC14) | `MathPatternUse.spec.js` "the use of a pattern takes the implementation that fits it…" | PASS |
+| On the server: two that fit, two operations, none: `M042`; a retired one and one whose `MdctImplements` starts tomorrow are not taken | `MathPatternUse.spec.js` "two implementations that fit, or none…" | PASS |
+| A pattern is never a component: `store#MathModelDefComposition` refuses `MdctComponent` to it (E035), and a text written with it has no row to the pattern (MC13) | `MathPatternUse.spec.js` "a pattern is never a component…" | PASS |
+| Mutation: the number of operations left out of the contract | the first test | FAIL as expected, then restored |
+
 ## Routing and recurrence with the operations of the language (Language.md 11.15; CompositionPlan A3, MC08–MC12, 26 December 2026)
 
 The fixtures of HigherOrderPlan.md D2 and D3, worked by hand, written with `argsort`, slices, `gather`, sums and blocks

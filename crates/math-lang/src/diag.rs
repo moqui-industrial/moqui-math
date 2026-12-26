@@ -116,4 +116,8 @@ pub mod codes {
     pub const FORMAL: &str = "M040";
     /// Arrows composed in a definition against their rules (Language.md 11.14).
     pub const ARROW: &str = "M041";
+    /// A design pattern in a use that no implementation fits, or more than one (Language.md 11.16).
+    pub const PATTERN: &str = "M042";
+    /// A note: the implementation a design pattern in a use was realized by (Language.md 11.16).
+    pub const PATTERN_CHOSEN: &str = "W042";
 }
