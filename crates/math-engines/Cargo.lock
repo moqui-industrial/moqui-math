@@ -390,7 +390,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 [[package]]
 name = "candle-core"
 version = "0.11.1"
-source = "git+https://github.com/moqui/candle?rev=f56391a037a48006af968518fca08551cbb7bbe0#f56391a037a48006af968518fca08551cbb7bbe0"
+source = "git+https://github.com/moqui/candle?rev=07871cb2bf99bc6d5dc79c8dfc10708e378de479#07871cb2bf99bc6d5dc79c8dfc10708e378de479"
 dependencies = [
  "accelerate-src",
  "ash",
@@ -426,7 +426,7 @@ dependencies = [
 [[package]]
 name = "candle-kernels"
 version = "0.11.1"
-source = "git+https://github.com/moqui/candle?rev=f56391a037a48006af968518fca08551cbb7bbe0#f56391a037a48006af968518fca08551cbb7bbe0"
+source = "git+https://github.com/moqui/candle?rev=07871cb2bf99bc6d5dc79c8dfc10708e378de479#07871cb2bf99bc6d5dc79c8dfc10708e378de479"
 dependencies = [
  "cudaforge",
 ]
@@ -434,7 +434,7 @@ dependencies = [
 [[package]]
 name = "candle-metal-kernels"
 version = "0.11.1"
-source = "git+https://github.com/moqui/candle?rev=f56391a037a48006af968518fca08551cbb7bbe0#f56391a037a48006af968518fca08551cbb7bbe0"
+source = "git+https://github.com/moqui/candle?rev=07871cb2bf99bc6d5dc79c8dfc10708e378de479#07871cb2bf99bc6d5dc79c8dfc10708e378de479"
 dependencies = [
  "block2",
  "half",
@@ -449,7 +449,7 @@ dependencies = [
 [[package]]
 name = "candle-nn"
 version = "0.11.1"
-source = "git+https://github.com/moqui/candle?rev=f56391a037a48006af968518fca08551cbb7bbe0#f56391a037a48006af968518fca08551cbb7bbe0"
+source = "git+https://github.com/moqui/candle?rev=07871cb2bf99bc6d5dc79c8dfc10708e378de479#07871cb2bf99bc6d5dc79c8dfc10708e378de479"
 dependencies = [
  "accelerate-src",
  "candle-core",
@@ -469,7 +469,7 @@ dependencies = [
 [[package]]
 name = "candle-vulkan-kernels"
 version = "0.11.1"
-source = "git+https://github.com/moqui/candle?rev=f56391a037a48006af968518fca08551cbb7bbe0#f56391a037a48006af968518fca08551cbb7bbe0"
+source = "git+https://github.com/moqui/candle?rev=07871cb2bf99bc6d5dc79c8dfc10708e378de479#07871cb2bf99bc6d5dc79c8dfc10708e378de479"
 
 [[package]]
 name = "castaway"

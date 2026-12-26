@@ -1,6 +1,6 @@
 # Candle Provider Coverage
 
-Pinned fork: `https://github.com/moqui/candle` (`0.11.1`, rev `f56391a037a48006af968518fca08551cbb7bbe0`).
+Pinned fork: `https://github.com/moqui/candle` (`0.11.1`, rev `07871cb2bf99bc6d5dc79c8dfc10708e378de479`).
 Machine-readable manifest: `docs/provider-coverage.json`.
 
 ## Summary Metrics
@@ -185,6 +185,7 @@ of the operations. Checked by `candle.rs` blocks 15 and 16; listed in `provider-
 | `candle_nn::fused::topk_softmax` | recognized | `softmax(topk(x; k)) along the rows of a matrix, largest, k <= 32` | used in an F32 run without derivative |
 | `candle_nn::fused::silu_mul` | recognized | `SiLU(g) ⊙ u, g and u of one shape` | used in an F32 run without derivative |
 | `candle_nn::hyper_connection::hc_mix` | recognized | `mean(X ⊙ σ(G); dim = 2), X and G of rank 3 and one shape` | used in an F32 run without derivative |
+| `candle_nn::fused::group_norm` | recognized | `GroupNorm(x; groups, γ, β, eps)` with γ and β of the channels, no running statistics | used in an F32 run without derivative; CUDA's kernel, `None` on another device, where the formula runs as written; not run on a GPU here (since `07871cb`) |
 | `candle_nn::fused::silu_scaled_prefix` | as written | `SiLU(c · x[:, 1:w])` | runs as written: a slice and a scaling the plan has in many forms; the values are the same |
 | `candle_nn::fused::weighted_sum` | as written | `sum(w ⊙ y; dim = 2) with w broadcast over the last axis` | runs as written: the broadcast of w has many forms; the values are the same |
 | `candle_nn::fused::add_gated` | as written | `b + y ⊙ σ(x · v)` | runs as written: the product by rows has many forms; the values are the same |
@@ -195,6 +196,7 @@ of the operations. Checked by `candle.rs` blocks 15 and 16; listed in `provider-
 | `candle_nn::fused::qk_norm_rope_cos_sin` | as written | `qk_norm_rope with angles given` | runs as written: the layout of qk_norm_rope |
 | `candle_nn::fused::attention_gated` | as written | `causal attention over a key/value cache, gated by σ` | runs as written: it reads a cache written in place |
 | `candle_nn::fused::attention_gated_selected` | as written | `attention_gated over selected blocks` | runs as written: the cache and a block selection of one model |
+| `candle_nn::fused::sdpa_half` | as written | `softmax(q kᵀ · scale) v` with f16 products on CUDA's tensor cores | not used: its f16 products change the values and it does not check the range of f16, so an F32 run keeps `flash_attn`; inference only (since `07871cb`) |
 | `candle_nn::fused::kv_write` | as written | `writes keys and values in a cache` | not a function: it changes its operand in place |
 | `candle_nn::fused::qsa_select` | as written | `the block choice of a sparse attention` | not used: an indexer of one model, its result positions for attention_gated_selected |
 | `candle_nn::fused::qsa_pool` | as written | `pools the rows of a block, in place` | not a function: it writes its operand in place |

@@ -4539,6 +4539,25 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                 };
                 let gamma = channel_param("TotKernel", self)?;
                 let beta = channel_param("TotBias", self)?;
+                // the fork's fused group norm (CUDA, F32, no derivative): `None` elsewhere, and the formula below
+                if ty == "TtGroupNorm"
+                    && Self::role_pred(&ops, |r| r.starts_with("TotRunning")).is_none()
+                    && let (Some(g), Some(b)) = (&gamma, &beta)
+                    && self.may_fuse(&[&x, g, b])
+                {
+                    let groups = self.setting_f64(&ops, "GroupNormGroups", id)?;
+                    let eps = self.setting_f64(&ops, "GroupNormEps", id)?;
+                    let (w, bias) = (g.flatten_all().map_err(|e| ce(e, id))?, b.flatten_all().map_err(|e| ce(e, id))?);
+                    if groups >= 1.0
+                        && groups.fract() == 0.0
+                        && c % groups as usize == 0
+                        && let Some(out) = candle_nn::fused::group_norm(&x, groups as usize, &w, &bias, eps).map_err(|e| ce(e, id))?
+                    {
+                        self.fused.push(format!("candle_nn::fused::group_norm at {id}"));
+                        self.cache.insert(id.to_string(), out.clone());
+                        return Ok(out);
+                    }
+                }
                 let mut normed = if ty == "TtBatchNorm" {
                     let eps = self.setting_f64(&ops, "BatchNormEps", id)?;
                     let r_mean = channel_param("TotRunningMean", self)?;

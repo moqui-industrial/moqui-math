@@ -8,8 +8,8 @@ at `67717dc6c`.
 
 | What | Revision | Note |
 |---|---|---|
-| moqui-math's `candle-core`, `candle-nn` | [moqui/candle `f56391a`](https://github.com/moqui/candle/tree/f56391a037a48006af968518fca08551cbb7bbe0) | One copy of `candle-core` in math-engines' graph (`cargo tree -i candle-core`). |
-| The framework's `[patch.crates-io]` | `726e79f`, 13 commits after `f56391a` | CUDA, Vulkan and GGUF kernels only. `candle-transformers` is byte-identical at the two revisions (`git diff --quiet f56391a 726e79f -- candle-transformers`). moqui-math builds in its own workspace and lockfile, so the two pins never meet in one graph; aligning moqui-math to `726e79f` is a separate change, not part of this plan. |
+| moqui-math's `candle-core`, `candle-nn` | [moqui/candle `07871cb`](https://github.com/moqui/candle/tree/07871cb2bf99bc6d5dc79c8dfc10708e378de479) | The framework's revision since 26 December 2026 (it was `f56391a`): one Candle in the build. One copy of `candle-core` in math-engines' graph (`cargo tree -i candle-core`). |
+| The framework's `[patch.crates-io]` | `07871cb`, 15 commits after `f56391a` | CUDA, Vulkan, GGUF and CPU kernels, and two fused functions of CUDA (`group_norm`, `sdpa_half`, ProviderCoverage.md). `candle-transformers` is byte-identical at the two revisions (`git diff --quiet f56391a 07871cb -- candle-transformers`), so the table below holds. |
 | `candle-transformers` | not linked anywhere yet | The framework's Cargo.toml says so on purpose for `ec.ml` ("its models are references for model scripts, not code we call"). Linking it from moqui-math behind an opt-in feature (G4.1) leaves that decision alone. |
 
 ## How the table was made

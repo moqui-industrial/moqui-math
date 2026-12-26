@@ -137,7 +137,7 @@ fn validate_coverage_manifest(
     executed_ops: &BTreeSet<String>,
 ) -> Result<usize, String> {
     let val: serde_json::Value = serde_json::from_str(json_raw).map_err(|e| e.to_string())?;
-    if val["candle_rev"].as_str() != Some("f56391a037a48006af968518fca08551cbb7bbe0") {
+    if val["candle_rev"].as_str() != Some("07871cb2bf99bc6d5dc79c8dfc10708e378de479") {
         return Err("wrong candle_rev".into());
     }
     let entries = val["entries"].as_array().ok_or("missing entries array")?;
@@ -1002,6 +1002,7 @@ model m_rule ≔ FittedRule solved by CandleTraining with EngineOptimizer = Adam
     let fusable = r#"
 definition Fusable : DeepLearningModel, Inference
   let g ∈ ℝ^{3×5}, u ∈ ℝ^{3×5}, x ∈ ℝ^{4×6}, X ∈ ℝ^{3×4×5}, G ∈ ℝ^{3×4×5}, Q ∈ ℝ^{2×5×4}, K ∈ ℝ^{2×6×4}, V ∈ ℝ^{2×6×4}, q ∈ ℝ^{5×4}
+  let z ∈ ℝ^{2×4×3}, γ ∈ ℝ^4, β ∈ ℝ^4
   y1 ≔ SiLU(g) ⊙ u
   h ≔ SiLU(g)
   y2 ≔ u ⊙ h
@@ -1011,6 +1012,7 @@ definition Fusable : DeepLearningModel, Inference
   a2 ≔ Attention(q; K = q, V = q, scale = 0.3)
   t2 ≔ softmax(topk(x; k = 3, largest = 0))
   m2 ≔ mean(X ⊙ sigmoid(G); dim = 3)
+  n1 ≔ GroupNorm(z; γ, β, groups = 2)
 model m_fusable ≔ Fusable solved by Direct
 "#;
     let fusable_inputs = make_inputs(vec![
@@ -1023,6 +1025,9 @@ model m_fusable ≔ Fusable solved by Direct
         ("K", values(&[2, 6, 4], 86, false)),
         ("V", values(&[2, 6, 4], 87, false)),
         ("q", values(&[5, 4], 88, false)),
+        ("z", values(&[2, 4, 3], 89, false)),
+        ("γ", values(&[4], 90, false)),
+        ("β", values(&[4], 91, false)),
     ]);
     executed.extend(run_parity(fusable, &fusable_inputs, 1e-12));
     let (ir_f, plan_f) = compile_math(fusable, None);
@@ -1042,7 +1047,9 @@ model m_fusable ≔ Fusable solved by Direct
     assert_eq!(used.matches("topk_softmax").count(), 1, "the smallest are not the kernel's: {used}");
     assert_eq!(used.matches("hc_mix").count(), 1, "a mean along another axis is not the kernel's: {used}");
     assert_eq!(used.matches("flash_attn").count(), 2, "both attentions: {used}");
-    for name in ["y1", "y2", "t1", "m1", "a1", "a2", "t2", "m2"] {
+    // the fused group norm is CUDA's: on the CPU it gives None and the formula runs
+    assert!(!used.contains("group_norm") || cfg!(feature = "candle-cuda"), "group_norm on the CPU: {used}");
+    for name in ["y1", "y2", "t1", "m1", "a1", "a2", "t2", "m2", "n1"] {
         let diff = largest_difference(&narrow.tensors[name], &reference.tensors[name]);
         assert!(diff <= 2e-6, "{name} in F32: max diff {diff:e}");
     }

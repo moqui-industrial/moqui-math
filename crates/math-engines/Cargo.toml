@@ -39,8 +39,8 @@ hypothesis = ["dep:anofox-statistics", "dep:statrs"]
 anofox-statistics = { version = "0.10", optional = true }
 argmin = { version = "0.10", optional = true }
 argmin-math = { version = "0.4", features = ["vec"], optional = true }
-candle-core = { git = "https://github.com/moqui/candle", rev = "f56391a037a48006af968518fca08551cbb7bbe0", default-features = false, optional = true }
-candle-nn = { git = "https://github.com/moqui/candle", rev = "f56391a037a48006af968518fca08551cbb7bbe0", default-features = false, optional = true }
+candle-core = { git = "https://github.com/moqui/candle", rev = "07871cb2bf99bc6d5dc79c8dfc10708e378de479", default-features = false, optional = true }
+candle-nn = { git = "https://github.com/moqui/candle", rev = "07871cb2bf99bc6d5dc79c8dfc10708e378de479", default-features = false, optional = true }
 clarabel = { version = "0.11", features = ["serde"], optional = true }
 diffsol = { version = "0.20", default-features = false, features = ["nalgebra"], optional = true }
 faer = { version = "0.24", default-features = false, features = ["std", "linalg", "sparse-linalg"], optional = true }

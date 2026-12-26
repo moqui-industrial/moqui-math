@@ -1,6 +1,6 @@
 {
   "candle_repo": "https://github.com/moqui/candle",
-  "candle_rev": "f56391a037a48006af968518fca08551cbb7bbe0",
+  "candle_rev": "07871cb2bf99bc6d5dc79c8dfc10708e378de479",
   "candle_version": "0.11.1",
   "included_count": 149,
   "excluded_groups": 8,
@@ -4576,6 +4576,18 @@
       "use": "not_used",
       "composition": "flash_attn over packed sequences of different lengths",
       "note": "not used: ragged sequences are outside the language; flash_attn uses it for a batch"
+    },
+    {
+      "symbol": "candle_nn::fused::group_norm",
+      "use": "recognized",
+      "composition": "GroupNorm(x; groups, \u03b3, \u03b2, eps) with \u03b3 and \u03b2 of the channels, no running statistics",
+      "note": "used in an F32 run without derivative; the kernel is CUDA's and gives None on another device, where the formula runs as written; not run on a GPU here"
+    },
+    {
+      "symbol": "candle_nn::fused::sdpa_half",
+      "use": "not_used",
+      "composition": "softmax(q k\u1d40 \u00b7 scale) v with f16 products on CUDA's tensor cores",
+      "note": "runs as written: its f16 products change the values and it does not check the range of f16, so an F32 run keeps flash_attn; for inference only"
     }
   ]
 }
