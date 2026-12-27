@@ -1327,3 +1327,10 @@ seed XML, with ids that sort against the order of the members.
 | An array without a system is positional (CS02); one system read alike by two arrays (CS05) | `an_array_without_a_system_is_positional`, `one_system_is_read_alike_by_two_arrays` | PASS |
 | `E045`: a frame without space, an axis missing, past the rank or negative, of no kind, with a field of another kind, a group of another set or not an `EnumGroup`, a set naming nothing, a tuple set that is the array, an indexing system with a space; `E011` for a record not there (CS01, CS03) | `a_system_that_breaks_a_rule_is_refused` | PASS |
 | Mutation: members not sorted by `sequenceNum` | the tests above | 3 FAIL as expected, then restored |
+| The review of 9009df8: a member without a place, two at one place, one name under two ids are `E006` (P0.1) | `a_group_whose_order_is_not_one_order_is_refused` | PASS |
+| A `Vector`, a `Matrix` and a `Tensor` with one id read their own systems (P0.2) | `an_array_is_named_by_its_entity_and_its_id` | PASS |
+| A rank missing, not a whole number, negative, past 64, not that of the shape or of the `TensorAxis` is `E045` (P0.3) | `a_rank_that_is_not_read_is_refused` | PASS |
+| G in the order (v3, v1, v2), (e2, e1): B = [[1,0],[0,−1],[−1,1]], B·(5,2) = (5,−2,−3), columns sum to 0; an axis over its vertices has no stored order, `E045` (CS06, CS07) | `the_incidence_of_a_graph_in_a_given_order_is_the_one_by_hand` | PASS |
+| Records of a role or entity the server does not read, or with no role, are `E045` (CS09) | `records_of_a_collection_the_server_does_not_read_are_refused` | PASS |
+| A trajectory in a frame cannot name both its time set and its frame (CS11, the counterexample) | `a_trajectory_in_a_frame_has_no_place_for_both_its_time_and_its_frame` | PASS (the limit holds) |
+| Mutations: the old defaults of place and rank, the collection check removed | the tests above | FAIL as expected, then restored |

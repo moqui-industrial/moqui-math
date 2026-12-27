@@ -616,14 +616,20 @@ solving methods of `MoquiConf.xml` (8.6).
   - `CsatParameter`: a size given by a scalar without value, `parameterId`;
   - `CsatRecords`: records of Moqui, `refEntityName` and the primary key split as `CategoryObject` splits it
     (`refPkPrimaryValue`, `refPkSecondaryValue`, `refPkRestCombinedValue`), `purposeEnumId` the role (which records
-    of it: the vertices or the edges of a graph). The language does not write this kind yet, and a run refuses it
-    while no stored order of those records exists (`E045`).
+    of it), one of the collections the server reads by its own code: `moqui.math.Graph` with `CsapGraphVertices` or
+    `CsapGraphEdges`; any other entity or role is `E045`. The language does not write this kind yet, and the order of
+    the records is refused (`E045`) while no stored order of them exists: a graph changes, and its order today is not
+    the order a stored array was computed in.
   An array with no `coordinateSystemId` has positional axes only and needs no system. The same numbers read over I × K
   and over K × I are two arrays with two systems: the system is never chosen by the model that uses the array. A
   system is not changed once an array names it. A system that breaks a rule is `E045`, checked by the reader of the
   run, so it holds with the entity rules off: a geometric system without its space, an axis missing, twice or past
   the rank, an axis whose fields are not of its kind or not of exactly one kind, a group that is not an `EnumGroup` or
-  is of another type, a tuple set that is the array itself.
+  is of another type, a tuple set that is the array itself; and the array: a `Tensor` whose `rank` is missing, not a
+  whole number from 0 to 64, or not the number of sizes of its `shape` or of its `TensorAxis` rows. The array is named
+  by its entity and its id (a `Vector`, a `Matrix` and a `Tensor` may share an id). The members of a set axis are in
+  the order of their `sequenceNum`, with the rules of 8.6 (`E006`: a member without a place, two at one place, one
+  name under two ids).
 - `f : D → C implemented by "file" (Type)` is a `MathModelDefContent` `<Def>_f` of that type, with
   `contentLocation` the file and `description` the signature.
 
@@ -2487,7 +2493,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E038` | A `MathModelData` link without exactly one owner (8.6): both a definition and a model, neither, or a run's result owned by a definition | `E038 MathModelData bad_1: it has both mathModelDefId NamedAxes and mathModelId first_order: a link has exactly one owner` |
 | `E039` | A frozen order of members (11.1) changed: an update or a delete of a `MathSet_` group or of one of its members, or a run that finds its order with other members | `E039 MathSet_5c1e0d2a9b7f4e3a8c61: it is the order of members that results were stored with, and is never changed` |
 | `E044` | `get#GraphMatrix` with `persist=true` on a graph that names a `Matrix` that is not this matrix: another symbol, values not as components, not square for an adjacency, degree or Laplacian (docs/Graphs.md) | `E044 Graph G: its adjacencyMatrixId names the Matrix G, which is not its adjacency: it has no symbol A` |
-| `E045` | An indexing system (8.3) that breaks a rule: a system that is not `CstIndexed` without `vectorSpaceEnumId`, an axis missing, repeated past the rank of its array, with fields not of its kind or of more than one kind, a group that is not an `EnumGroup` of the axis's type, a tuple set that is the array itself, records with no stored order | `E045 CoordinateSystem first_order_A_Axes: axis 1 is missing; the array A has rank 2` |
+| `E045` | An indexing system (8.3) that breaks a rule: a system that is not `CstIndexed` without `vectorSpaceEnumId`, an axis missing, repeated past the rank of its array, with fields not of its kind or of more than one kind, a group that is not an `EnumGroup` of the axis's type, a tuple set that is the array itself, records of a collection the server does not read or with no stored order; a `Tensor` rank missing, not a whole number to 64, or not that of its shape or of its `TensorAxis` | `E045 CoordinateSystem first_order_A_Axes: axis 1 is missing; the array A has rank 2` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed

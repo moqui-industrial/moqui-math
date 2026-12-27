@@ -4,6 +4,43 @@ The evidence record of [AuditPlan.md](AuditPlan.md), read after [SemanticFoundat
 delivery says what was checked, on which revision, what changed and what is still open. The fresh statuses are in
 [release-checks.csv](release-checks.csv), column `ReleaseStatus`; the historical columns are left as they came.
 
+## CoordinateSystemAxis plan · the review of 9009df8, CS06–CS09 and CS11 (27 December 2026)
+
+The orchestrator's review of stage 1, with a check that fails before each correction (the old reader gave an order to
+the cases below; each correction is also undone once to see its test fail, then restored).
+
+- **Lockfile.** The dependency change of stage 1 came from the verification script, which deleted `Cargo.lock` before
+  each build; the published lock is restored, the script builds with `--locked`, the worker already did, and the
+  framework's lock is unchanged. The re-resolution had brought `flate2` 1.2.0 with `sirocco` and `adler32furious`
+  (official optional dependencies, per the orchestrator); no dependency changes in this migration.
+- **P0.1 order of a group.** `members` read a missing or unreadable `sequenceNum` as 0 and broke ties by name: now a
+  member without a place, two at one place, one name under two ids are `E006`, with the words of 8.6.
+- **P0.2 array by id.** The reader took the first of `Vector`, `Matrix`, `Tensor` with the id: now the array is named
+  by entity and id; three arrays `A` read their own systems.
+- **P0.3 rank.** A missing or unreadable `rank` was 0: now a rank missing, not a whole number to 64, or not that of
+  the shape or of the `TensorAxis` rows is `E045`, before anything is sized by it.
+- **CS06** (PASS on the numbers): G with vertices (v3, v1, v2), edges (e2, e1) gives B = [[1,0],[0,−1],[−1,1]],
+  B·(5, 2) = (5, −2, −3), columns summing to 0; its axes are records of `moqui.math.Graph`, roles
+  `CsapGraphVertices` and `CsapGraphEdges`.
+- **CS09** (PASS in the reader): records of an entity or role the server does not read, or with no role, are `E045`
+  when the system is read. Permissions do not arise yet: no record of a collection is read.
+- **CS07** (BLOCKED): no existing record keeps an ordered list of arbitrary record keys. A frozen group needs an
+  `Enumeration` per record (excluded), a tuple set holds positions as numbers (keys as floats, excluded), a graph is
+  mutable and unversioned, `CategoryObject` has no order, and member tables are excluded by the plan. So the order of
+  records is refused (`E045`) rather than taken from the graph as it is today. The smallest change that would lift it
+  is an ordered snapshot of keys (a member table, or a versioned graph); not proposed further without a decision.
+- **CS08** (NOT RUN): keys of more than two fields are kept as written (`refPkRestCombinedValue`, the framework's
+  form); parsing them belongs to the read of a collection, which CS07 blocks. The codec exists in
+  `service/moqui/math/CategoryObjectQuery.js` (`restPkOf`, `parseRestPk`) and is to be reused.
+- **CS11** (BLOCKED, counterexample `a_trajectory_in_a_frame_has_no_place_for_both_its_time_and_its_frame`): a
+  trajectory P ∈ ℝ^{T×3} in a rotated Cartesian frame has one `coordinateSystemId`. Naming the frame leaves T with no
+  set; naming an indexing system leaves the frame unreachable. Lifting the exclusion between `CstIndexed` and
+  `vectorSpaceEnumId` would not help: it gives the space, not the frame (two frames of one space are different
+  frames: origin, base, metric, transformation to World). The smallest delta: a sixth axis kind `CsatFrame` with a
+  field `frameSystemId` on `CoordinateSystemAxis` (a system that is not `CstIndexed`, with its space), whose length is
+  the dimension of that space; P would name an indexing system with axis 0 `CsatSet` T and axis 1 `CsatFrame` Robot.
+  No new entity. Not applied: it is a schema change for review.
+
 ## CoordinateSystemAxis plan · stage 1: the additive schema and the reader, proved on records (27 December 2026)
 
 Plan: [CoordinateSystemAxisPlan.md](CoordinateSystemAxisPlan.md), register

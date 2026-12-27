@@ -48,23 +48,55 @@ fn missing(entity: &str, id: &str, by: &str) -> MathError {
     )
 }
 
-/// The entity and the rank of an array record.
-fn array<'a>(ir: &'a MathIr, id: &str) -> Option<(&'static str, &'a Attrs, usize)> {
-    ARRAYS.iter().find_map(|e| {
-        let a = record(ir, e, id)?;
-        let rank = match *e {
-            "moqui.math.Vector" => 1,
-            "moqui.math.Matrix" => 2,
-            _ => a.get("rank").and_then(|r| r.parse().ok()).unwrap_or(0),
-        };
-        Some((*e, a, rank))
-    })
+/// The most axes an array may have: a rank past it is no rank, refused before anything is sized by it.
+const MAX_RANK: usize = 64;
+
+fn bad_rank(entity: &str, id: &str, problem: math_text::Text) -> MathError {
+    MathError::coded("E045", text!("${entity} ${id}: ${problem}", entity = entity, id = id, problem = problem), id)
 }
 
-/// The axes of the array `id`, by its indexing system; `None` when it names no system, or a frame of a space (whose
-/// axes are its base vectors, not sets). An error when the system breaks a rule of 8.3.
-pub fn axes(ir: &MathIr, id: &str) -> Result<Option<Vec<Domain>>, MathError> {
-    let Some((_, a, rank)) = array(ir, id) else {
+/// The rank of an array record: 1 for a vector, 2 for a matrix, a tensor's `rank` read and checked against its shape
+/// and its `TensorAxis` rows, never a default.
+fn rank(ir: &MathIr, entity: &str, id: &str, a: &Attrs) -> Result<usize, MathError> {
+    match entity {
+        "moqui.math.Vector" => return Ok(1),
+        "moqui.math.Matrix" => return Ok(2),
+        _ => {}
+    }
+    let written = a.get("rank").map(String::as_str).unwrap_or_default();
+    let r = written
+        .parse::<usize>()
+        .ok()
+        .filter(|r| *r <= MAX_RANK)
+        .ok_or_else(|| bad_rank(entity, id, text!("it has no rank: `${rank}`", rank = written)))?;
+    if let Some(shape) = field(a, "shape") {
+        let inner = shape.trim().trim_start_matches('[').trim_end_matches(']').trim();
+        let sizes = if inner.is_empty() { 0 } else { inner.split(',').count() };
+        if sizes != r {
+            return Err(bad_rank(entity, id, text!("its rank is ${rank} but its shape has ${sizes} sizes", rank = r, sizes = sizes)));
+        }
+    }
+    let structural = ir
+        .entities
+        .get("moqui.math.TensorAxis")
+        .into_iter()
+        .flat_map(|m| m.values())
+        .filter(|x| x.get("tensorId").map(String::as_str) == Some(id))
+        .count();
+    if structural != 0 && structural != r {
+        return Err(bad_rank(entity, id, text!("its rank is ${rank} but it has ${count} TensorAxis", rank = r, count = structural)));
+    }
+    Ok(r)
+}
+
+/// The axes of the array `id` of `entity` (`moqui.math.Vector`, `Matrix` or `Tensor`: the three may share an id), by
+/// its indexing system; `None` when it names no system, or a frame of a space (whose axes are its base vectors, not
+/// sets). An error when the array or its system breaks a rule of 8.3.
+pub fn axes(ir: &MathIr, entity: &str, id: &str) -> Result<Option<Vec<Domain>>, MathError> {
+    if !ARRAYS.contains(&entity) {
+        return Ok(None);
+    }
+    let Some(a) = record(ir, entity, id) else {
         return Ok(None);
     };
     let Some(system) = field(a, "coordinateSystemId") else {
@@ -75,7 +107,8 @@ pub fn axes(ir: &MathIr, id: &str) -> Result<Option<Vec<Domain>>, MathError> {
         check_frame(system, cs)?;
         return Ok(None);
     }
-    system_axes(ir, system, Some((id, rank))).map(Some)
+    let r = rank(ir, entity, id, a)?;
+    system_axes(ir, system, Some((id, r))).map(Some)
 }
 
 /// A system that is not an indexing system is a frame of a space, and names it.
@@ -132,6 +165,10 @@ pub fn system_axes(ir: &MathIr, system: &str, array: Option<(&str, usize)>) -> R
     }
     Ok(out)
 }
+
+/// The collections of records an axis may stand on: the entity and the role that says which of its records, read by
+/// code of the server and never by a query of the records (CoordinateSystemAxisPlan.md §4).
+const COLLECTIONS: [(&str, &str); 2] = [("moqui.math.Graph", "CsapGraphVertices"), ("moqui.math.Graph", "CsapGraphEdges")];
 
 /// The fields each kind takes.
 const KINDS: [(&str, &[&str]); 5] = [
@@ -201,6 +238,18 @@ fn domain(ir: &MathIr, system: &str, index: i64, a: &Attrs) -> Result<Domain, Ma
             let (Some(entity), Some(first)) = (field(a, "refEntityName"), field(a, "refPkPrimaryValue")) else {
                 return Err(bad(system, text!("axis ${axis} is of records and names no entity or key", axis = index)));
             };
+            let role = field(a, "purposeEnumId");
+            if !COLLECTIONS.iter().any(|(e, r)| e == entity && Some(*r) == role.map(String::as_str)) {
+                return Err(bad(
+                    system,
+                    text!(
+                        "axis ${axis}: the records of ${entity} as ${role} are no collection the server reads",
+                        axis = index,
+                        entity = entity.as_str(),
+                        role = role.map(String::as_str).unwrap_or("-")
+                    ),
+                ));
+            }
             Domain::Records {
                 entity: entity.clone(),
                 pk: [Some(first.clone()), field(a, "refPkSecondaryValue").cloned(), field(a, "refPkRestCombinedValue").cloned()],
@@ -210,24 +259,55 @@ fn domain(ir: &MathIr, system: &str, index: i64, a: &Attrs) -> Result<Domain, Ma
     })
 }
 
-/// The members of a set axis in their order (`enumCode` of each member of the group), `None` while not known.
-pub fn members(ir: &MathIr, domain: &Domain) -> Option<Vec<String>> {
+/// The members of a set axis in their order (`enumCode` of each member of the group), `None` while not known; for an
+/// axis over records, `E045` while no order of them is stored (CS07). The
+/// order is the members' `sequenceNum`: a member without one or with one that is not a whole number, two at one
+/// place, or one name under two ids is `E006` (8.6), never a place made up by a default or by the names.
+pub fn members(ir: &MathIr, domain: &Domain) -> Result<Option<Vec<String>>, MathError> {
+    if let Domain::Records { entity, pk, role } = domain {
+        let key = pk.iter().flatten().cloned().collect::<Vec<_>>().join(", ");
+        return Err(MathError::coded(
+            "E045",
+            text!(
+                "the order of the ${role} of ${entity} ${key} is not stored: an axis over them cannot be run",
+                role = role.as_deref().unwrap_or("-"),
+                entity = entity.as_str(),
+                key = key.as_str()
+            ),
+            pk[0].as_deref().unwrap_or_default(),
+        ));
+    }
     let Domain::Set { group: Some(g), .. } = domain else {
-        return None;
+        return Ok(None);
     };
-    let mut m: Vec<(i64, String)> = ir
-        .entities
-        .get("moqui.basic.EnumGroupMember")?
-        .values()
-        .filter(|a| a.get("enumGroupEnumId") == Some(g))
-        .map(|a| {
-            let e = a.get("enumId").cloned().unwrap_or_default();
-            let code = record(ir, "moqui.basic.Enumeration", &e).and_then(|x| field(x, "enumCode")).cloned().unwrap_or(e);
-            (a.get("sequenceNum").and_then(|s| s.parse().ok()).unwrap_or(0), code)
-        })
-        .collect();
+    let order = |problem: math_text::Text| MathError::coded("E006", text!("${set}: ${problem}", set = g.as_str(), problem = problem), g);
+    let mut m: Vec<(i64, String, String)> = Vec::new();
+    for a in ir.entities.get("moqui.basic.EnumGroupMember").into_iter().flat_map(|x| x.values()) {
+        if a.get("enumGroupEnumId") != Some(g) {
+            continue;
+        }
+        let e = a.get("enumId").cloned().unwrap_or_default();
+        let code = record(ir, "moqui.basic.Enumeration", &e).and_then(|x| field(x, "enumCode")).cloned().unwrap_or_else(|| e.clone());
+        let place = a
+            .get("sequenceNum")
+            .and_then(|s| s.parse::<i64>().ok())
+            .ok_or_else(|| order(text!("${member} has no place in the stored order", member = code.as_str())))?;
+        m.push((place, code, e));
+    }
     m.sort();
-    Some(m.into_iter().map(|(_, c)| c).collect())
+    for w in m.windows(2) {
+        if w[0].0 == w[1].0 {
+            return Err(order(text!("${a} and ${b} are both at place ${n}", a = w[0].1.as_str(), b = w[1].1.as_str(), n = w[0].0)));
+        }
+    }
+    let mut by_code: Vec<&(i64, String, String)> = m.iter().collect();
+    by_code.sort_by(|x, y| (&x.1, &x.2).cmp(&(&y.1, &y.2)));
+    for w in by_code.windows(2) {
+        if w[0].1 == w[1].1 {
+            return Err(order(text!("${member} repeated, as ${a} and ${b}", member = w[0].1.as_str(), a = w[0].2.as_str(), b = w[1].2.as_str())));
+        }
+    }
+    Ok(Some(m.into_iter().map(|(_, c, _)| c).collect()))
 }
 
 #[cfg(test)]
