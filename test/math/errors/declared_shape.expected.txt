@@ -1,0 +1,1 @@
+M004 6:3 `Y` is declared in ℝ^{G×G}, and its right side is in ℝ^{G×G×G}

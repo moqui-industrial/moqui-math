@@ -477,12 +477,7 @@ fn digits(s: &str, name: &str) -> Option<Result<f64, Text>> {
 
 /// A whole number, kept when binary64 holds it exactly.
 fn whole(n: i128, written: &str, name: &str) -> Result<f64, Text> {
-    let x = n as f64;
-    if x as i128 == n {
-        Ok(x)
-    } else {
-        Err(inexact(name, written, x))
-    }
+    math_lang::exact_whole(n).ok_or_else(|| inexact(name, written, n as f64))
 }
 
 fn inexact(name: &str, written: &str, nearest: f64) -> Text {
@@ -1689,6 +1684,8 @@ mod tests {
             Value::string("9007199254740993"),
             Value::string("-9007199254740993.0"),
             Value::string("123456789012345678901234567890123456789012"),
+            // i128::MAX becomes 2¹²⁷, and the cast back saturates to i128::MAX: still inexact
+            Value::string("170141183460469231731687303715884105727"),
         ];
         for v in refused {
             let e = to_f64(&v, "inputs.n").unwrap().unwrap_err().to_string();

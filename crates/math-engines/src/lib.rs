@@ -400,6 +400,7 @@ impl Plan for EvalPlan {
         let mut view = model::ModelView::new(&self.ir, self.request.model_id.as_deref())?;
         view.set_request(&self.request);
         view.bind_inputs(inputs)?;
+        view.check_sizes(budget.max_tensor_bytes, &self.request.outputs)?;
         let outputs = if self.request.outputs.is_empty() {
             default_outputs(&view)
         } else {

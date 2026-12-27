@@ -1,0 +1,6 @@
+% A shape declared by `let` is the result's: another one is M004 (Language.md 3, free indices)
+definition DeclaredShape : DeepLearningModel
+  let G be an ordered set
+  let M ∈ ℝ^{G×G}
+  let Y ∈ ℝ^{G×G}
+  Y ≔ unsqueeze(M; dim = 3) + unsqueeze(M; dim = 1)

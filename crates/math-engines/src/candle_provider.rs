@@ -693,6 +693,7 @@ impl CandlePlan {
         let mut settled = inputs.clone();
         view.settle_inputs(&mut settled)?;
         view.bind_inputs(&settled)?;
+        view.check_sizes(budget.max_tensor_bytes, &self.plan.outputs)?;
 
         if self.is_training {
             return candle_training::train(&view, &settled, &self.device, self.dtype, self.backend, budget);

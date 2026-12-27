@@ -68,6 +68,15 @@ pub struct Translation {
     pub warnings: Vec<Diagnostic>,
 }
 
+/// The binary64 value of the whole number `n` when it holds `n` exactly, `None` otherwise (Language.md 2.3). The test
+/// compares in the float range too: a cast back to `i128` saturates, so `i128::MAX`, which becomes 2¹²⁷, would compare
+/// equal to itself without it.
+pub fn exact_whole(n: i128) -> Option<f64> {
+    let x = n as f64;
+    // 2¹²⁷ is past `i128::MAX`: no `i128` is it
+    (x < 170_141_183_460_469_231_731_687_303_715_884_105_728.0 && x as i128 == n).then_some(x)
+}
+
 /// The definitions the models of `src` name and `src` does not have (Language.md 11.4), the components its
 /// definitions use and it does not have (11.11), and the operations their uses bind to formals that may be
 /// definitions of the database (11.13); empty if it does not parse.
@@ -257,6 +266,16 @@ mod stored_tests;
 
 #[cfg(test)]
 mod tests {
+    /// The saturating cast back to i128 makes i128::MAX look exact; it is not (Language.md 2.3).
+    #[test]
+    fn a_whole_number_is_exact_only_when_binary64_holds_it() {
+        assert_eq!(super::exact_whole(i128::MAX), None);
+        assert_eq!(super::exact_whole(i128::MIN), Some(-(2f64.powi(127))));
+        assert_eq!(super::exact_whole((1 << 53) + 1), None);
+        assert_eq!(super::exact_whole(1 << 53), Some(9_007_199_254_740_992.0));
+        assert_eq!(super::exact_whole(-7), Some(-7.0));
+    }
+
     use super::*;
     use crate::vocab::seed::SeedVocabulary;
     use std::fs;

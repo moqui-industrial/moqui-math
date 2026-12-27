@@ -57,6 +57,11 @@ No imperative loops (`for`, `while`), imperative conditionals (`if ... { ... }`)
   entity field (11.9). Written with an exponent
   (`9.007199254740993e15`) or given as a float, it is a binary64 value by choice and is taken as its nearest one.
   Whole numbers that binary64 holds exactly are kept, however large (`100000000000000000000` is 10²⁰).
+  A whole number of more digits than a 128-bit integer holds is refused even when binary64 happens to hold it, and the
+  test is not fooled by the saturating cast back (`170141183460469231731687303715884105727`, the largest 128-bit
+  integer, would become 2¹²⁷ and is refused). The guarantee is on the numbers given: the arithmetic is binary64, so a
+  result can still round, as `n + 1` with `n = 9007199254740992`, whose exact value 2⁵³ + 1 binary64 does not hold, is
+  9007199254740992 (an exact count past 2⁵³ is outside what the engines compute).
 
 ### 2.4 ASCII Aliases
 Canonical formatting uses Unicode; the lexer always accepts these ASCII equivalents:
@@ -295,6 +300,11 @@ From lowest to highest precedence:
   set, in the order in which they are met: `F ≔ Σ_{k∈K} P_{wk} G_{kb}` is in `ℝ^{W×B}`. `F_{wb} ≔ …` is the same and
   says the order; indices that are not those of the right side, or in another order, are `M017`, and an `F` declared
   with another shape is `M004`.
+  The same holds for any `s ≔ e` whose `s` a `let` declared as a vector, matrix or tensor: the shape of `e` is the
+  declared one, `M004` otherwise (`let Y ∈ ℝ^{G×G}` with `Y ≔ unsqueeze(M; dim = 3) + unsqueeze(M; dim = 1)`, of
+  shape G×G×G, is refused; the declaration is never silently replaced by the shape of the expression). A side
+  whose size the compiler does not know, as the factors of a decomposition (`P ≔ V Λ Vᵀ` after `Λ V ≔ eigh(C)`),
+  contradicts nothing: its shape is the declared one.
 - **Sets without members (F2)**: `let J, I be sets` (order not significant) and `let L be an ordered set` declare
   sets whose members are data of each model (`where J = {a, b}`) or of each run (`inputs`); `let K = {a, b}` keeps
   its members fixed. A set without members is used as any set: dimensions (`ℝ^J`, `ℝ^{I×J}`), `Σ_{j∈J}`,
@@ -2410,7 +2420,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E010` | A role the operation's type needs is missing (table below), or the parameter it reads by `ParameterDef` (`PowExponent`) | `E010 Transformation MatrixAlgebra_C (TtMatrixProduct): the role TotRight… is missing` |
 | `E011` | An operand, or a link of the model's `MathModelData`, names a record that is not there | `E011 TransformationOperand MatrixAlgebra_C/1: the Matrix X does not exist` |
 | `E012` | A cycle in the DAG, with its path | `E012 cycle: LpModel_c0_Op_0 → LpModel_c0 → LpModel_c0_Op_0` |
-| `E013` | An operation the chosen engine does not run, or not where it stands (an objective that is not `TtMinimize` or `TtMaximize`, a constraint that is not a relation), or of a degree it does not solve (a non-linear constraint for Clarabel, a polynomial of degree above 2) | `E013 engine MmsmClarabel does not run TtSobel (Transformation Vision_edges, docs/Providers.md)` |
+| `E013` | An operation the chosen engine does not run, or not where it stands (an objective that is not `TtMinimize` or `TtMaximize`, a constraint that is not a relation), or of a degree it does not solve (a non-linear constraint for Clarabel, a polynomial of degree above 2); an array of the model, given or computed, that would hold more than `max-tensor-bytes`, checked from the shapes after the inputs are bound and before anything is computed, by the reference executor, Faer and Candle (the other engines do not check it yet) | `E013 engine MmsmClarabel does not run TtSobel (Transformation Vision_edges, docs/Providers.md)` |
 | `E014` | Shapes that do not fit the operation, a `ReductionDim` that is not an axis of its operand (also a fraction), or an objective that is not a scalar | `E014 Transformation MatrixAlgebra_C (TtMatrixProduct): shapes [2, 3] and [2, 2] do not fit the matrix product` |
 | `E015` | A parameter, vector, matrix or tensor with no value that is not an unknown: not in the `inputs`, the model or the definition; an operation left open (a formal, 11.13) in the model that runs | `E015 Parameter LpModel_c0_Op_1 has no value` |
 | `E016` | A `mathModelId` or `transformationId` that is not in the database | `E016 mathModelId no_such_model not found` |

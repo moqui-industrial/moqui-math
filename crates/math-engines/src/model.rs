@@ -667,6 +667,62 @@ impl<'a> ModelView<'a> {
         Ok(())
     }
 
+    /// Every array of the model, its sets bound, within `max_bytes` of f64 numbers before anything is computed
+    /// (AuditPlan.md R041, Language.md 9): a table of n³ numbers is refused by its size, not by the memory it would
+    /// exhaust. Only what the run computes counts: the given arrays and the results under `outputs` (all the model's
+    /// outputs when empty), so a large result nobody asked for does not stop a small one. An array whose shape is not
+    /// known yet is left to the engine.
+    pub fn check_sizes(&self, max_bytes: usize, outputs: &[String]) -> Result<(), MathError> {
+        let outputs = if outputs.is_empty() { crate::default_outputs(self) } else { outputs.to_vec() };
+        let roots: Vec<String> = outputs
+            .iter()
+            .filter_map(|o| self.symbols.get(o))
+            .filter(|s| s.kind == SymbolKind::Computed)
+            .map(|s| s.record.clone())
+            .collect();
+        // a cycle or a missing record is the engine's to report, with its own code
+        let Ok(needed) = self.topological(&roots) else { return Ok(()) };
+        let needed: HashSet<String> = needed.into_iter().collect();
+        for sym in self.symbols.values() {
+            // a given array is its own record; a computed one has its shape on the record of its result
+            let (entity, record) = match sym.kind {
+                SymbolKind::Array => (sym.entity.clone(), sym.record.clone()),
+                SymbolKind::Computed if needed.contains(&sym.record) => {
+                    let Some(t) = self.record("moqui.math.Transformation", &sym.record) else { continue };
+                    let Some((entity, id)) = [
+                        ("moqui.math.Tensor", "resultTensorId"),
+                        ("moqui.math.Matrix", "resultMatrixId"),
+                        ("moqui.math.Vector", "resultVectorId"),
+                    ]
+                    .iter()
+                    .find_map(|(entity, field)| t.get(*field).map(|id| (entity.to_string(), id.clone()))) else {
+                        continue;
+                    };
+                    (entity, id)
+                }
+                _ => continue,
+            };
+            let Ok(shape) = self.shape(&entity, &record) else {
+                continue;
+            };
+            let bytes = shape.iter().try_fold(8usize, |n, d| n.checked_mul(*d));
+            if bytes.is_none_or(|b| b > max_bytes) {
+                return Err(MathError::coded(
+                    "E013",
+                    text!(
+                        "${name} of shape ${shape} would hold ${bytes} bytes, beyond max-tensor-bytes ${limit}: nothing was computed",
+                        name = &sym.name,
+                        shape = format!("{shape:?}"),
+                        bytes = bytes.map_or_else(|| "more than 2⁶⁴".to_string(), |b| b.to_string()),
+                        limit = max_bytes
+                    ),
+                    &sym.record,
+                ));
+            }
+        }
+        Ok(())
+    }
+
     pub fn bind_inputs(&mut self, inputs: &Inputs) -> Result<(), MathError> {
         self.positions = Mutex::default();
         let mut inputs = inputs.clone();

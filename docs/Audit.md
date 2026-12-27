@@ -128,7 +128,7 @@ definitions are in `test/math/finite_magma.math` and `test/math/binary_plane.mat
 | addition mod 3 | every law holds; no counterexample |
 | z1 ⊕ z1 = z0 | closed and commutative; associativity fails at 4 of 27 triples, (z1,z1,z2), (z1,z2,z2), (z2,z1,z1), (z2,z2,z1); at the first, left z2 and right z1 |
 | a ⊕ b = a | associative, closed; not commutative; no two-sided identity |
-| z1 ⊕ z2 = a fourth element | refused at the lookup with `E014` on the reference engine and Candle, before any law is computed |
+| z1 ⊕ z2 = a fourth element | refused at the lookup with `E014` on the reference engine and Candle, before any law is computed (since the review of 1ba687f: not closed, the laws false and the pair named; see below) |
 | F₂² with the true action | every law holds |
 | F₂² with 0·v = v | the distribution over scalar addition fails at 12 of 16 cases, first (k0, k0, v01); the coordinates fail too (c·e = e for both scalars, so the four combinations are one point); the other laws hold |
 
@@ -152,10 +152,85 @@ compared with `≠`). It proves nothing for another carrier.
 
 ### Open in R3
 
-- R030: the boolean result of a relation against the residual of an equation (11.6) not set side by side yet.
+Superseded by the review of 1ba687f below: R030, R034 and R041 are closed there.
+
+## Review of 1ba687f · the regression checks the orchestrator asked for (27 December 2026)
+
+No new grammar, entity, field or enumeration. MatrixBases.md stays frozen.
+
+### 1. Exact whole numbers and the saturating cast (R006)
+
+`i128::MAX` (170141183460469231731687303715884105727) becomes 2¹²⁷ in binary64, and the cast back to `i128`
+saturates to `i128::MAX`, so `x as i128 == n` called it exact. The compiler and the run now share one test,
+`math_lang::exact_whole`, which also requires the float to be below 2¹²⁷; both refuse `i128::MAX` (lexer test, run
+test, and a unit test of the helper with `i128::MIN`, 2⁵³ and 2⁵³ + 1). Language.md 2.3 now says the guarantee is on
+the numbers given: the arithmetic is binary64, and `n + 1` at n = 2⁵³ is still 2⁵³.
+
+### 2–3. Positions derived from the set; Z3 permuted (R033)
+
+`FiniteMagma` no longer takes the positions `p` as an input: `p ≔ cumsum(𝟙(¬any(M ≠ M; dim = 2)))`, one per member
+of G, 1 to |G|. So `p = (1, 1, 1)` cannot be given, and the constant operation (all entries 1) on three distinct
+members is associative and commutative and **not a group** (no inverses: only one result). Z3 with its carrier
+permuted, G = (z2, z0, z1), table [3 1 2; 1 2 3; 2 3 1], identity [2], inverses (3, 2, 1), is a group; its broken
+table [3 1 2; 1 2 3; 2 3 2] fails associativity at the same four triples **by member name** as the unpermuted one,
+(z1,z1,z2), (z1,z2,z2), (z2,z1,z1), (z2,z2,z1), which are the positions (3,3,1), (3,1,1), (1,3,3), (1,1,3)
+(independent enumeration). Checked on the reference engine and Candle, and stored and rerun from the `mathModelId`
+in `test/MathFiniteLaws.spec.js`.
+
+### 4. Three outcomes kept apart (R034)
+
+| Table | Outcome |
+|---|---|
+| an entry that is not a whole number (1.5) | not a table of positions: `E014` at the lookup, no law computed |
+| a whole entry outside 1..\|G\| (4) | not closed: `closed` false, every law that needs closure false, and `open_pairs` names the pair, (2, 3) = (z1, z2); the lookups read a clamped table, so nothing is read outside it |
+| a closed table | each law true or false, the counterexamples by position |
+
+### 5. The size of an array checked before it is made (R041)
+
+The shapes the compiler wrote for broadcasts were wrong: `unsqueeze(M; dim = 2) + Z` was recorded as G×1×G instead of
+G×G×G (an axis of 1 kept the 1 instead of taking the other side's). Fixed in the compiler's `broadcast`; only the
+finite_magma golden changed in the corpus. A declared shape that the right side contradicts was silently replaced
+(`let Y ∈ ℝ^{G×G}` with a G×G×G right side); it is now `M004` (Language.md 3, `test/math/errors/declared_shape.math`).
+With the shapes right, the reference executor, Faer and Candle check every array of the model, given or computed,
+from its shape after the inputs are bound and before computing: one beyond `max-tensor-bytes` is `E013`, naming
+it, its shape and its bytes, and nothing is computed. A 100-member carrier with a 1 MiB budget is refused at
+[100, 100, 100] = 8000000 bytes; with 1 GiB it runs and is a group. Interruption and progressive evaluation are
+not there: an engine computes an array whole.
+
+### R030 · a predicate and a residual
+
+`holds ≔ x = y` is a `Tensor` of `DtBool`; `gap ≔ x − y` and `count ≔ 𝟙(x ≠ y)` are numbers; at (2, 2) and (2, 3)
+both engines give the values by hand; `x + (x ≠ y)` is `M030`. The residual of an equation statement is the N5
+test in `tests/physical.rs`.
+
+### 7. Structure and behaviour
+
+Nothing of this touched the CRUD of the structural entities: the carrier is an `Enumeration` set, the table a
+`Tensor`, and every law lives in the definition and runs in a model.
+
+### 8. From the notation of a book to these tensor expressions (no syntax added now)
+
+A law over a finite carrier, as a mathematician writes it, maps one to one onto what `finite_magma.math` spells out,
+so a later compiler step could generate it:
+
+| Written | Generated |
+|---|---|
+| each bound variable, `∀ a, b, c ∈ G` | one axis over G, in the order of the quantifiers (a → 1, b → 2, c → 3) |
+| `M[a, b]` with a, b bound | M on the axes of a and b, `unsqueeze` on the others |
+| `M[t, c]` with t an array over (a, b) | `gather` of M, broadcast to the three axes, at the positions t along the first index |
+| `=`, `≠` between two such arrays | the element-wise boolean mask |
+| `∀` over all variables | `¬any(¬mask)` |
+| `∃ e ∈ G : ∀ a ∈ G : P` | `any` over the axis of e of `¬any(¬P; dim = a)` |
+| the counterexamples | `nonzero(¬mask)`, positions in quantifier order, names through the set |
+| the cost | the mask holds \|G\|^k for k bound variables, the size the check before computing reads |
+
+So `associative ≔ ∀ a, b, c ∈ G : M[M[a, b], c] = M[a, M[b, c]]` would become the five lines of
+`finite_magma.math` (Z, X, L, R, `¬any(L ≠ R)`). The data model needs nothing more for it; the step is grammar, and
+waits for the decision on the notation.
+
+### Still open
+
 - R031: an empty carrier (the universal true, the existential false) not run.
-- R032: the counterexample comes from the mask (`nonzero`); a search with `find` on a CP engine not tried.
-- R034: the refusal names the position (4) and the transformation, not the pair (z1, z2).
-- R040: classification in the catalog and `get#MathPatternImplementations` not run with these definitions.
-- R041: the tuple budget: the masks are |G|³, allocated in full; no check before the allocation beyond the engine's
-  `max-tensor-bytes`.
+- R032: a counterexample search with `find` on a CP engine not tried.
+- R040: classification in the catalog not run with these definitions.
+- R041 in the other engines (argmin, diffsol, Clarabel, Pumpkin, LibTorch): no check before computing yet.

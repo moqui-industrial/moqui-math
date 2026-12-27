@@ -971,7 +971,7 @@ impl<'a> Lexer<'a> {
             // the others would become a neighbour
             Ok(v) if !raw.contains(['e', 'E'])
                 && raw.split_once('.').is_none_or(|(_, f)| f.bytes().all(|b| b == b'0'))
-                && raw.split('.').next().and_then(|i| i.parse::<i128>().ok()).is_none_or(|n| v as i128 != n) =>
+                && raw.split('.').next().and_then(|i| i.parse::<i128>().ok()).is_none_or(|n| crate::exact_whole(n).is_none()) =>
             {
                 self.diags.push(Diagnostic::new(
                     codes::LEX_ERROR,
@@ -1307,7 +1307,7 @@ mod tests {
         for exact in ["9007199254740992", "9007199254740991", "100000000000000000000", "0.1", "2.50", "9.007199254740993e15", "0"] {
             assert!(!refused(exact), "{exact} is kept");
         }
-        for inexact in ["9007199254740993", "9007199254740993.0", "18446744073709551615", "1234567890123456789012345678901234567890123"] {
+        for inexact in ["9007199254740993", "9007199254740993.0", "18446744073709551615", "1234567890123456789012345678901234567890123", "170141183460469231731687303715884105727"] {
             assert!(refused(inexact), "{inexact} is refused");
         }
         let (tokens, diags) = lex("9007199254740993\n", "t.math");

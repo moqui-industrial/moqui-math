@@ -1149,6 +1149,13 @@ hand and by an independent enumeration of every pair and triple.
 | One law definition on four carriers (Z3, F₂ addition and multiplication, F₂² addition) | the same | PASS |
 | Stored, then each model run from its `mathModelId` without the text; the approved table not written by the broken one | `test/MathFiniteLaws.spec.js` | PASS |
 | Two definitions or two models of one name: `M014` with the line of the first | `test/math/errors/duplicate_definition.math`, `duplicate_model.math` | PASS |
+| The positions derived from the set: a constant operation on three members (all entries 1) is associative and commutative and not a group | `finite_laws.rs` `a_constant_operation_is_no_group`, the spec | PASS |
+| Z3 with its carrier permuted (z2, z0, z1) and table, identity and inverses remapped is a group; its broken table fails at the same four triples by member name, positions (1,1,3), (1,3,3), (3,1,1), (3,3,1); stored and rerun | `finite_laws.rs`, `test/MathFiniteLaws.spec.js` | PASS |
+| An entry 4: not closed, every law needing closure false, `open_pairs` (2, 3); an entry 1.5: `E014`, no law computed | `finite_laws.rs` "a table not closed is false…" | PASS |
+| A 100-member carrier: with 1 MiB `E013` naming [100, 100, 100] and 8000000 bytes, nothing computed; with 1 GiB a group | `finite_laws.rs` "a cubic table beyond the budget…" | PASS |
+| A relation after `≔` is `DtBool`, a difference and `𝟙` are numbers; values by hand at (2, 2) and (2, 3) on both engines; `x + (x ≠ y)` is `M030` | `finite_laws.rs` `a_predicate_and_a_residual_stay_two_types` | PASS |
+| A declared shape contradicted by its right side is `M004` | `test/math/errors/declared_shape.math` | PASS |
+| `i128::MAX`, whose binary64 value 2¹²⁷ saturates back, refused by the compiler and the run alike | `exact_whole` unit test, the lexer and run tests | PASS |
 
 ## Whole numbers exact or refused (Language.md 2.3; AuditPlan.md R1, 26 December 2026)
 

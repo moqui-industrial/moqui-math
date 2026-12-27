@@ -2821,6 +2821,22 @@ impl<'a> Lowerer<'a> {
                 axes => self.shape_of_elements(expr, &axes),
             },
         };
+        // a shape declared by a `let` is the result's: another one is refused, never silently replaced
+        if let Some(s) = self.d().syms.get(name)
+            && s.trans.is_none()
+            && matches!(s.kind, Kind::Vector | Kind::Matrix | Kind::Tensor)
+            && !shape.is_empty()
+            // a size the compiler does not know (−1, as the factors of a decomposition) contradicts nothing
+            && !shape.iter().any(|d| matches!(d, Dim::N(n) if *n < 0))
+            && s.shape != shape
+        {
+            let wanted = shape_text(&s.shape);
+            self.error(
+                codes::SHAPE_MISMATCH,
+                text!("`${name}` is declared in ${wanted}, and its right side is in ${given}", name, wanted, given = shape_text(&shape)),
+            );
+            return;
+        }
         let mut sym;
         let result: (&'static str, String);
         let mut out_link = None;
@@ -11268,8 +11284,19 @@ fn alignment(own: &[String], target: &[String], full: bool) -> Vec<AlignStep> {
     steps
 }
 
+/// The shape of an element-wise operation (Language.md 5): the axes aligned from the last, an axis of length 1 takes
+/// the length of the other, the longer shape gives the leading axes. G×1×G with G×G×G is G×G×G.
 fn broadcast(l: &[Dim], r: &[Dim]) -> Vec<Dim> {
-    if l.len() >= r.len() { l.to_vec() } else { r.to_vec() }
+    let n = l.len().max(r.len());
+    let at = |s: &[Dim], k: usize| (k + s.len()).checked_sub(n).map(|i| s[i].clone());
+    (0..n)
+        .map(|k| match (at(l, k), at(r, k)) {
+            (Some(Dim::N(1)), Some(y)) => y,
+            (Some(x), _) => x,
+            (None, Some(y)) => y,
+            (None, None) => Dim::N(1),
+        })
+        .collect()
 }
 
 fn matmul_shape(l: &[Dim], r: &[Dim]) -> Vec<Dim> {
