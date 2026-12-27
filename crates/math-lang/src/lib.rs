@@ -265,6 +265,9 @@ pub fn translate(
 mod stored_tests;
 
 #[cfg(test)]
+mod axis_tests;
+
+#[cfg(test)]
 mod tests {
     /// The saturating cast back to i128 makes i128::MAX look exact; it is not (Language.md 2.3).
     #[test]

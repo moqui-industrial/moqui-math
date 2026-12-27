@@ -42,6 +42,7 @@ pub mod fem;
 pub mod gradient;
 #[cfg(feature = "graph")]
 pub mod graph;
+pub mod indexing;
 pub mod jet;
 pub mod loss;
 pub mod mesh;

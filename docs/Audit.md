@@ -4,6 +4,115 @@ The evidence record of [AuditPlan.md](AuditPlan.md), read after [SemanticFoundat
 delivery says what was checked, on which revision, what changed and what is still open. The fresh statuses are in
 [release-checks.csv](release-checks.csv), column `ReleaseStatus`; the historical columns are left as they came.
 
+## CoordinateSystemAxis plan · stage 1: the additive schema and the reader, proved on records (27 December 2026)
+
+Plan: [CoordinateSystemAxisPlan.md](CoordinateSystemAxisPlan.md), register
+[coordinate-axis-checks.csv](coordinate-axis-checks.csv); it supersedes the storage choices of
+[TensorAxisPlan.md](TensorAxisPlan.md) and keeps its checks. `MathModelDataAxis` (the bridge proposed above) is
+dropped: the order of an array's axes belongs to the array's coordinates, reachable without any model.
+
+**What changed.** Language.md 8.3 (*Indexing systems*) and the error `E045`; the schema, additive only:
+`CoordinateSystem.vectorSpaceEnumId` is optional, required by the reader for every system but `CstIndexed` (new seed);
+the new `CoordinateSystemAxis` (one per axis: kind `CsatPositional`, `CsatSet`, `CsatTuples`, `CsatParameter`,
+`CsatRecords`, with that kind's fields only; records split their key as `CategoryObject` does; roles
+`CsapGraphVertices`, `CsapGraphEdges`); the reader `crates/math-engines/src/indexing.rs`. Nothing writes the new
+records yet and no run reads them: the lowering, the result writer, the closure and `TensorAxis` are as at `9990dd3`.
+
+**Proof on records** (`crates/math-engines/src/indexing/tests.rs`, read back from seed XML, no text, no label, ids
+that sort against the order of the members):
+- AX08: the same numbers [[1,2],[3,4]] over I × K and over K × I, two arrays and two systems: (a,c) (a,d) (b,c) (b,d)
+  and (c,a) (c,b) (d,a) (d,b), the oracle of the plan;
+- AX09: I × I gives one domain twice; I × 3 × K keeps the positional axis 1;
+- AX10, AX13: other ids and another record order, the same places; type and group under unrelated keys;
+- AX07, AX14, AX15: a set of a definition (type only, members unknown), a size by a scalar, a tuple set;
+- CS01–CS03: a frame without space, an axis missing, past the rank, negative, of no kind, with a field of another
+  kind, a group of another set or not an `EnumGroup`, a set naming nothing, a tuple set that is the array: `E045`;
+  a record not there: `E011`; an array without a system is positional;
+- CS05: one system named by two arrays reads alike.
+
+Mutation: with the members not sorted by `sequenceNum`, 3 of the 7 tests fail; restored, all pass.
+
+**Not done yet** (next stages): the lowering, the closure, stored components and the result writer still write and
+read the old `TensorAxis` references; CS04 (reinterpretation against transposition) needs the writers; CS06–CS09
+(axes over records, the graph incidence and its historical order) are not started; the spaces of `Matrix` and
+`Transformation` (section 5) are not touched; the six fields are still on `TensorAxis`.
+
+## TensorAxis plan · A0–A3, the field ledger and the blocking case (27 December 2026)
+
+Plan: [TensorAxisPlan.md](TensorAxisPlan.md), register [axis-checks.csv](axis-checks.csv). Baseline `9990dd3` on
+`mr-moqui`, framework `9e8453fd8`, clean tree. Nothing of the schema, the writers or the readers is changed yet: the
+plan's gate A3 stops on the case below, which needs a schema decision.
+
+### Field ledger (A1)
+
+| Use | Where | Fields | Kind |
+|---|---|---|---|
+| Lowering writes the domain of each axis | `crates/math-lang/src/lower.rs` `axis_records` | `refEntityName`, `refPkPrimaryValue` | write: `Dim::S` unbound → `EnumerationType`, bound → the model's group `Enumeration`, `Dim::T` → tuple `Tensor`, `Dim::P` → `Parameter` |
+| A run's result axes | `src/services.rs` `write_axes` | same | write: the frozen order `Enumeration` |
+| Set of each axis | `crates/math-engines/src/model.rs` `axis_sets` | `refPkPrimaryValue` | read: named inputs and outputs, connections (`E027`), result axes |
+| Order of a stored tuple set | `model.rs` (stored components) | `refPkPrimaryValue` | read |
+| Size of an axis from its set or tuples | `model.rs` shape evaluation | `refPkPrimaryValue` | read |
+| Closure of a definition | `crates/math-ir/src/closure.rs` rule 5 | `refEntityName`, `refPkPrimaryValue` | read: keeps the referenced type, group, parameter or tuple tensor in the closure |
+| Stored component back to a declaration | `crates/math-lang/src/lower/stored.rs` `shape` | `refEntityName`, `refPkPrimaryValue`, `label` | read; the set symbol comes from `label` |
+| Component expansion | `crates/math-lang/src/compose.rs` | `refEntityName`, `label` | read; the set name comes from `label` |
+| Copy of a component | `crates/math-lang/src/lower/copy.rs` | `refPkPrimaryValue` | id remap |
+| Numeric typing | `crates/math-ir/src/numeric_fields.rs` | `domainMin`, `domainMax` | type table only |
+| Tests | `crates/math-engines/tests/free_ids.rs`, `crates/math-lang/src/stored_tests.rs`, `tests/direct_ir.rs`, `test/MathResultAxes.spec.js` | `refPkPrimaryValue` | test |
+| Goldens | 14 `test/math/*.expected.xml` | `refEntityName`, `refPkPrimaryValue` | canonical output |
+| Schema | `entity/MathEntities.xml` `TensorAxis` | all six, `uom` relationship, 2 indexes | definition |
+
+`uomId`, `domainMin`, `domainMax` and `refPkSecondaryValue` have no writer and no reader: they can go at the cutover with
+no replacement. Two readers already take a set's *symbol* from `label` (stored components, expansion): the plan forbids
+that, and the replacement must fix it too.
+
+### The blocking case (A2/A3, AX04, AX08)
+
+`crates/math-lang/src/axis_tests.rs` translates the same model twice, `let A ∈ ℝ^{I×K}` and `let A ∈ ℝ^{K×I}`, with
+`I = (a, b)`, `K = (c, d)`, `A = [1 2; 3 4]`. Projected onto what remains a key (no retiring field, no axis label, no
+shape naming sets), **the records of the two texts are identical**, model records included; with today's fields they
+differ only by `refPkPrimaryValue` (`Swap_I, Swap_K` against `Swap_K, Swap_I`). Yet `A[0, 1]` is `(a, d)` in one and
+`(c, b)` in the other. So no existing record keeps which set is on which axis.
+
+Why the existing links cannot take it over:
+- a `MathModelData` row with a target *and* `indexEnumTypeId` already means "repeated over that set"
+  (`crates/math-engines/src/unroll.rs`, the `∀` blocks of Language.md 11.10): reusing it for an axis hijacks
+  repetition;
+- the row has one `tensorId`, so an axis over a tuple set (another `Tensor`) cannot be said on the row of the tensor;
+- `sequenceNum` orders the links of an owner; it cannot also be an axis ordinal, and a positional axis between two
+  set axes (`W[I,3,J]`) would leave no trace;
+- the decision variables of an optimization (`x` of `ampl_transport` and 9 more in the goldens) have no link of their
+  own at all: they are reached through operands.
+
+### Proposal for review (not applied)
+
+The smallest typed association at model-data level, one record per non-positional axis of one data use:
+
+```xml
+<entity entity-name="MathModelDataAxis" package="moqui.math" use="nontransactional" cache="never">
+    <field name="mathModelDataId" type="id" is-pk="true"/>
+    <field name="axisIndex" type="number-integer" is-pk="true"/>
+    <field name="indexEnumTypeId" type="id"/>  <!-- an ordered set: its EnumerationType -->
+    <field name="tupleTensorId" type="id"/>    <!-- a tuple set: its Tensor -->
+    <field name="parameterId" type="id"/>      <!-- a size given by a scalar -->
+    <relationship type="one" related="moqui.math.MathModelData"/>
+    <relationship type="one" related="moqui.basic.EnumerationType"><key-map field-name="indexEnumTypeId" related="enumTypeId"/></relationship>
+    <relationship type="one" title="Tuple" related="moqui.math.Tensor"><key-map field-name="tupleTensorId" related="tensorId"/></relationship>
+    <relationship type="one" related="moqui.math.Parameter"/>
+</entity>
+```
+
+- **Exactly one** of the three fields; an axis with no row is positional, so `W[I,3,J]` keeps its gap.
+- **Owner**: the `MathModelData` row, which already has exactly one owner (`E038`); the axis rows are written and
+  deleted with it. The same payload used by two models has two links, hence two interpretations (I×K and K×I).
+- **Bound group**: derived, not stored: the owner model's group (`MmdpIndexSet`) whose `relatedEnumTypeId` is the
+  type (one per model and type); for a stored result, `indexEnumTypeId` is the frozen order's own type, whose single
+  group relates to it. No id parsing.
+- **Cost**: one link per decision-variable tensor that has set axes (today they have none); the closure follows the
+  three fields instead of `refPkPrimaryValue`; `stored.rs` and `compose.rs` take the set from the type, not the label.
+- **Alternatives**: (a) keep one typed field on `TensorAxis` (refused by the plan: seven fields only);
+  (b) one `MathModelData` row per axis with a new data type, which overloads `sequenceNum` and still cannot name a
+  tuple tensor on the row of the tensor it describes.
+
 ## Delivery A · R0 and R1 (26 December 2026, night)
 
 ### R0 · Pins

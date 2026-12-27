@@ -2,7 +2,7 @@
 //! values once (`7.0` → `7`), and leaves every other field as it is written. The test
 //! `the_numeric_fields_are_those_of_the_entities` reads them again from the XML.
 
-pub const NUMERIC_FIELDS: [(&str, &str); 309] = [
+pub const NUMERIC_FIELDS: [(&str, &str); 310] = [
     ("moqui.math.ApproximatedFunction", "derivativeOrder"),
     ("moqui.math.ApproximatedFunction", "maxRelativeError"),
     ("moqui.math.ApproximatedFunction", "parametrizationDegree"),
@@ -13,6 +13,7 @@ pub const NUMERIC_FIELDS: [(&str, &str); 309] = [
     ("moqui.math.BlockMatrixExtraction", "endRowBlock"),
     ("moqui.math.BlockMatrixExtraction", "startColBlock"),
     ("moqui.math.BlockMatrixExtraction", "startRowBlock"),
+    ("moqui.math.CoordinateSystemAxis", "axisIndex"),
     ("moqui.math.CoordinateSystemBaseVector", "baseIndex"),
     ("moqui.math.DiagonalExtraction", "axis1"),
     ("moqui.math.DiagonalExtraction", "axis2"),

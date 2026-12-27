@@ -1,0 +1,68 @@
+ID,Stage,Audit,Probe,Expected,Status,SHA,Command,Observed,Evidence
+AX01,A0,Baseline,"Record SHA, changes, features and binaries",Reproducible isolated baseline and untouched shared data,PASS,9990dd3,,clean tree on mr-moqui; framework 9e8453fd8,docs/Audit.md
+AX02,A0,R014–R021,Run original tests and archive outputs,"Raw counts distinguish pass, skip and failure",NOT RUN,,,,
+AX03,A0,R055,Classify all field uses and consumers,"Field ledger includes dynamic aliases, seeds and generated paths",PASS,9990dd3,,"ledger: 2 writers, 7 readers, 4 tests, 14 goldens; 4 fields unused",docs/Audit.md
+AX04,A1,R042,Remove references from old IR in isolation,Evidence of failure or silent semantic downgrade in prior path,PASS,9990dd3,cargo test --release --lib axis_tests (crates/math-lang),without the references I×K and K×I leave identical records,crates/math-lang/src/axis_tests.rs
+AX05,A2,R020,Assert six keys absent while preserving semantics,Test fails on old writer and passes after cutover,NOT RUN,,,,
+AX06,A2,R019,Remove a required domain binding,Explicit error without positional fallback,NOT RUN,,,,
+AX07,A3,R014–R020,Trace every Dim variant through a cold DB read,"Typed resolution N, S unbound and bound, T and P",PARTIAL,,cargo test --release --lib indexing (crates/math-engines),"S unbound, S bound, T, P read by kind from seed XML; no cold DB read until the writers",crates/math-engines/src/indexing/tests.rs
+AX08,A3,R020,"Same numeric payload with distinct systems IK and KI, separate value IDs allowed",All four positions recover the correct ordered key pairs after reload,PARTIAL,,cargo test --release --lib indexing (crates/math-engines),"four places of IK and KI as the oracle, from records read back; DB reload comes with the writers",crates/math-engines/src/indexing/tests.rs
+AX09,A3,R020,Repeat I×I and mix I×3×J,Repeated domain and positional gap preserved,PASS,,cargo test --release --lib indexing (crates/math-engines),I×I one domain twice; I×3×K positional axis 1 kept,crates/math-engines/src/indexing/tests.rs
+AX10,A3,R020,Remove label and randomize nonsemantic record order,Domain identity unchanged,PASS,,cargo test --release --lib indexing (crates/math-engines),"other ids, another record order, no label: same places",crates/math-engines/src/indexing/tests.rs
+AX11,A3,R020,Use two nested occurrences and shared parameters,Each occurrence resolves its own declaration,NOT RUN,,,,
+AX12,A3,R021,Inspect ownership of definitions and run results,"No double owner, no result owned by definition",NOT RUN,,,,
+AX13,A3,R020,Use ordered group and EnumerationType with different keys,No untyped foreign key or implicit name join,PASS,,cargo test --release --lib indexing (crates/math-engines),"type and group under unrelated keys, no name join",crates/math-engines/src/indexing/tests.rs
+AX14,A3,R020,Parameter controls shape and prior strides,Original symbolic and bound dimensions reproduced,PARTIAL,,cargo test --release --lib indexing (crates/math-engines),the parameter of a size is read; shape and strides from it come with the writers,crates/math-engines/src/indexing/tests.rs
+AX15,A3,R020,Index by ordered tuples on sparse tensor,Tuple membership and component order preserved,PARTIAL,,cargo test --release --lib indexing (crates/math-engines),the tuple set of an axis is read; tuple order through a run comes with the writers,crates/math-engines/src/indexing/tests.rs
+AX16,A4,R019,Connection with different named members or order,E027 before numeric execution,NOT RUN,,,,
+AX17,A4,R019,Connect numeric axes and unresolved dynamic axes,No false claim of verified names,NOT RUN,,,,
+AX18,A4,R020,Contradict new binding with legacy binding during import,"Abort with owner, symbol and axis",NOT RUN,,,,
+AX19,A4,R020,"Transpose, reduce, contract and reshape",Derived bindings match operator semantics,NOT RUN,,,,
+AX20,A4,R042,Read stored reusable component without source text,Same result and domain signature,NOT RUN,,,,
+AX21,A5,R020,Swap ordered inputs consistently in named_axes,"P equals [[12,7],[45,16]] and named T element equals 121",NOT RUN,,,,
+AX22,A5,R020,Permute only A values,"Hand oracle detects [31,4] first row",NOT RUN,,,,
+AX23,A5,R020,Rewrite model after a stored run,Old order and bytes remain readable,NOT RUN,,,,
+AX24,A5,R020,Feed incompatible historical input,E031 retained for incompatible reuse,NOT RUN,,,,
+AX25,A5,R020,Reuse identical frozen groups from concurrent runs,"One complete interpretation, no mixed membership",NOT RUN,,,,
+AX26,A5,R020,"Append, change or remove frozen member",Reject invalid group before accepting numerical result,NOT RUN,,,,
+AX27,A5,R021,Fail after partial result write,No orphan bindings or partial run output,NOT RUN,,,,
+AX28,A5,R042,Translate and run with persist=false,"No new persistent model, link, group or binding",NOT RUN,,,,
+AX29,A5,R020,Array unit and legacy axis-specific unit differ,No implicit collapse or lost unit,NOT RUN,,,,
+AX30,A6,R055,"Nonempty domain bounds, secondary PK and unknown legacy target",Preserve original data and block lossy migration,NOT RUN,,,,
+AX31,A6,R055,Apply conversion twice and restart,No duplicate links or changes in semantic signature,NOT RUN,,,,
+AX32,A6,R055,Inspect active TensorAxis metadata,Exactly seven fields and original constraints,NOT RUN,,,,
+AX33,A6,R055,"Check retired indexes, Uom relation, retained purpose index and seeds",Only retired dependencies removed,NOT RUN,,,,
+AX34,A6,R026,Check geometry and explicit Matrix space transfer,"Vector and Tensor references preserved, Matrix spaces moved only to proven maps",NOT RUN,,,,
+AX35,A6,R055,Compare XML outside TensorAxis,"Only documented coordinate and space changes, no new fact bridge",NOT RUN,,,,
+AX36,A6,R055,Read with legacy columns unavailable,Normal runtime does not consult old keys,NOT RUN,,,,
+AX37,A6,R055,Fresh installation and isolated upgraded schema,"DDL verified separately, no hidden old reader",NOT RUN,,,,
+AX38,A6,R055,Rehearse rollback and restore old data,"Original records, values, relations and historical paths recover",NOT RUN,,,,
+AX39,A7,R014–R021,"Reference, Candle, Faer and cold run by ID",Actual provider and independently checked results,NOT RUN,,,,
+AX40,A7,R014–R015,"Duplicate labels, tied or missing positions",E006 retained for invalid ordered membership,NOT RUN,,,,
+AX41,A7,R021,ECA disabled then load malformed ownership,Reader rejects invalid ownership,NOT RUN,,,,
+AX42,A7,R042,Full Math regression and documentation check,"No unexplained failures, all skipped listed",NOT RUN,,,,
+AX43,A8,R022–R024,Shuffle mesh and graph inputs and reverse one boundary,Correct signed results and boundary of boundary zero,NOT RUN,,,,
+AX44,A8,R025,Try overwrite of unrelated A and rectangular truth table,Both protected and prior content unchanged,NOT RUN,,,,
+AX45,A8,R026–R027,Rotate geometric frames and transfer between meshes,Explicit semantics preserved,NOT RUN,,,,
+AX46,A8,R028–R029,Sparse and dense memory pressure,Preflight and bounded execution or documented unsupported case,NOT RUN,,,,
+AX47,A8,R030–R041,Run algebraic law tests after migration,Same semantic witnesses under permutation,NOT RUN,,,,
+AX48,A8,R042–R052,Resume execution audit,Each check independently evidenced,NOT RUN,,,,
+AX49,A8,R053–R055,Refresh original register and compare scope,No implicit release approval or Compliance work,NOT RUN,,,,
+CS01,A3,CoordinateSystemAxis,Indexed system without vector space and ordinary frame without space,"First valid, second rejected in service and reader",PARTIAL,,cargo test --release --lib indexing (crates/math-engines),"reader: indexed system without space valid, frame without space E045; no service check yet",crates/math-engines/src/indexing/tests.rs
+CS02,A3,CoordinateSystemAxis,"Numeric, mixed and repeated axis positions including missing all records","Complete indexed system required, numeric-only value needs no artificial frame",PASS,,cargo test --release --lib indexing (crates/math-engines),missing axis E045; array with no system positional,crates/math-engines/src/indexing/tests.rs
+CS03,A3,CoordinateSystemAxis,"Mode XOR, foreign keys, group and type mismatch, negative or duplicate index",Invalid records rejected even with ECA disabled,PASS,,cargo test --release --lib indexing (crates/math-engines),"kind XOR, group type, non-EnumGroup, negative and past-rank index: E045; missing record E011; read from records, no entity rule involved",crates/math-engines/src/indexing/tests.rs
+CS04,A3,CoordinateSystemAxis,Same 2×2 values reinterpreted versus transposed,"Reinterpretation preserves bytes, transpose yields [[1,3],[2,4]]",NOT RUN,,,,
+CS05,A3,CoordinateSystemAxis,Share one immutable system between two models and replace one,"Other model still reads original axes, no deletion or mutation",PARTIAL,,cargo test --release --lib indexing (crates/math-engines),one system read alike by two arrays; replacing one model not testable before the writers,crates/math-engines/src/indexing/tests.rs
+CS06,A3,CoordinateSystemAxis,"G with (v3,v1,v2), (e2,e1) and flux (5,2)","B=[[1,0],[0,-1],[-1,1]], BF=(5,-2,-3), both columns sum to zero",NOT RUN,,,,
+CS07,A3,CoordinateSystemAxis,Mutate G after saving and restart,"Original PK order recovered or immutable source protected, otherwise BLOCKED",NOT RUN,,,,
+CS08,A3,CoordinateSystemAxis,"Resolve single, double and composite PK with escaped components","Full typed identity restored using framework codec, no collision",NOT RUN,,,,
+CS09,A3,CoordinateSystemAxis,"Unknown collection role, denied and partially visible collection","Explicit rejection before numerical execution, no partial set or data leak",NOT RUN,,,,
+CS10,A4,CoordinateSystemAxis,"Vector, Matrix, Tensor with coordinateSystemId plus standalone numeric containers","Single lookup contract, no implicit conversion or Euclidean space by size",NOT RUN,,,,
+CS11,A4,CoordinateSystemAxis,Time series of points in existing rotated frame,"Original frame, metric, origin and time domain coexist without changing other users",NOT RUN,,,,
+CS12,A5,CoordinateSystemAxis,"Symbolic n resized after run, tuple source overwritten",Historical length and ordered tuples recoverable independently,NOT RUN,,,,
+CS13,A5,CoordinateSystemAxis,Probe 100000 vertex identities without dense matrix materialization,"Bounded reads and memory or explicit limit, no per-record Enumeration generation",NOT RUN,,,,
+CS14,A6,CoordinateSystemAxis,"3×2 map, coordinate change, norm and standalone matrix","Domain and codomain transferred only to verified maps, frames preserved",NOT RUN,,,,
+CS15,A6,CoordinateSystemAxis,Explicit spaces with no destination or contradictory usage,"Dry-run lists IDs, original metadata retained, affected removal blocked",NOT RUN,,,,
+CS16,A6,CoordinateSystemAxis,Compare new DB and upgraded DB with old NOT NULL constraints,"Physical and logical schemas aligned, conditional validation confirmed",NOT RUN,,,,
+CS17,A6,CoordinateSystemAxis,External writer still sets Matrix domain fields,"Contract test detects it, no destructive removal or edits to compliance",NOT RUN,,,,
+CS18,A7,CoordinateSystemAxis,"Run published corpus, check fixture changes and compare historical fingerprints","No unexplained behavioral change, serialized version differences documented",NOT RUN,,,,

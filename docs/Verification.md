@@ -1310,3 +1310,20 @@ formula and every rule of 11.10–11.13 holds for it.
 | `c ≔ a × b` of two vectors stays the cross product | `a_product_of_two_values_is_the_cross_product` | PASS |
 | `M041`: a pair given to `tanh`, a value given to `add` or to `id × F`, a composition that gives a pair, a value used as an arrow, `R` read without being applied, `R(2 x)`, `R ≔ R ∘ id` | `an_arrow_against_its_rules_is_refused` | PASS |
 | Mutation: `∘` applied left first | the two tests above | FAIL as expected, then restored |
+
+## Indexing systems, the reader on records (Language.md 8.3; CoordinateSystemAxisPlan.md A3, 27 December 2026)
+
+The order of an array's axes is the array's `coordinateSystemId`, a `CstIndexed` system with one `CoordinateSystemAxis`
+per axis (`crates/math-engines/src/indexing.rs`). Nothing writes it yet: the checks read hand-written records back from
+seed XML, with ids that sort against the order of the members.
+
+| Requirement | Check | Result |
+|---|---|---|
+| Without the `TensorAxis` references, I × K and K × I leave the same records (the case that blocked the old plan) | `crates/math-lang/src/axis_tests.rs` `without_the_axis_references_i_by_k_and_k_by_i_leave_the_same_records` | PASS |
+| [[1,2],[3,4]] over I × K and K × I: (a,c) (a,d) (b,c) (b,d) and (c,a) (c,b) (d,a) (d,b) (AX08) | `the_same_numbers_over_i_by_k_and_k_by_i_name_their_places` | PASS |
+| Other ids, another record order, no label (AX10, AX13) | `the_ids_and_the_order_of_the_records_do_not_change_the_places` | PASS |
+| I × I, and I × 3 × K with its positional axis (AX09) | `a_repeated_set_and_a_positional_axis_between_two_sets_keep_their_places` | PASS |
+| A set of a definition, a size by a scalar, a tuple set (AX07, AX14, AX15) | `every_kind_of_axis_is_read_as_its_kind` | PASS |
+| An array without a system is positional (CS02); one system read alike by two arrays (CS05) | `an_array_without_a_system_is_positional`, `one_system_is_read_alike_by_two_arrays` | PASS |
+| `E045`: a frame without space, an axis missing, past the rank or negative, of no kind, with a field of another kind, a group of another set or not an `EnumGroup`, a set naming nothing, a tuple set that is the array, an indexing system with a space; `E011` for a record not there (CS01, CS03) | `a_system_that_breaks_a_rule_is_refused` | PASS |
+| Mutation: members not sorted by `sequenceNum` | the tests above | 3 FAIL as expected, then restored |

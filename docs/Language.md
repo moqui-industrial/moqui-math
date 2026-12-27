@@ -600,6 +600,30 @@ solving methods of `MoquiConf.xml` (8.6).
   (`T_{a→b} ≔ A`: `Eng2DEuclideanSpace` for 2, `Eng3DEuclideanSpace` for 3, `EngNDEuclideanSpace` else). A coordinate
   system is a frame of a Euclidean space, so here the size does say the space, and the matrix `A` gets the spaces of
   its columns and rows the same way, as its `domainSpaceEnumId` and `codomainSpaceEnumId`.
+- **Indexing systems** (CoordinateSystemAxisPlan.md). Which set, tuple set or scalar stands on each axis of an
+  array is a property of the array's coordinates, not of a model's use of it and not of its layout: it is an
+  **indexing system**, a `CoordinateSystem` with `coordinateSystemTypeEnumId="CstIndexed"` that the array names by its
+  `coordinateSystemId`, and one `CoordinateSystemAxis` per axis of the array, `axisIndex` 0 … rank − 1 with no gap.
+  An indexing system has no `vectorSpaceEnumId` (it is a product of finite orders, not a frame of a space: two axes of
+  3 and 2 members index 6 positions, they are not two base vectors); every other system still needs one. The
+  `TensorAxis` rows keep size, stride, layout and purpose, and never a domain. Each `CoordinateSystemAxis` is of one
+  kind, `axisTypeEnumId`, and holds that kind's fields only:
+  - `CsatPositional`: an axis of numbers 0 … n − 1, with no reference; its length is the array's;
+  - `CsatSet`: an ordered set: `indexEnumTypeId` its `EnumerationType` (in a definition, the members not known), and
+    in a model's array or a stored result also `indexEnumGroupId`, the group of members in their order (the model's
+    group, or the frozen order of 11.1), whose `relatedEnumTypeId` is that type;
+  - `CsatTuples`: a tuple set (8.10), `tupleTensorId` its `Tensor`, never the array itself;
+  - `CsatParameter`: a size given by a scalar without value, `parameterId`;
+  - `CsatRecords`: records of Moqui, `refEntityName` and the primary key split as `CategoryObject` splits it
+    (`refPkPrimaryValue`, `refPkSecondaryValue`, `refPkRestCombinedValue`), `purposeEnumId` the role (which records
+    of it: the vertices or the edges of a graph). The language does not write this kind yet, and a run refuses it
+    while no stored order of those records exists (`E045`).
+  An array with no `coordinateSystemId` has positional axes only and needs no system. The same numbers read over I × K
+  and over K × I are two arrays with two systems: the system is never chosen by the model that uses the array. A
+  system is not changed once an array names it. A system that breaks a rule is `E045`, checked by the reader of the
+  run, so it holds with the entity rules off: a geometric system without its space, an axis missing, twice or past
+  the rank, an axis whose fields are not of its kind or not of exactly one kind, a group that is not an `EnumGroup` or
+  is of another type, a tuple set that is the array itself.
 - `f : D → C implemented by "file" (Type)` is a `MathModelDefContent` `<Def>_f` of that type, with
   `contentLocation` the file and `description` the signature.
 
@@ -2463,6 +2487,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E038` | A `MathModelData` link without exactly one owner (8.6): both a definition and a model, neither, or a run's result owned by a definition | `E038 MathModelData bad_1: it has both mathModelDefId NamedAxes and mathModelId first_order: a link has exactly one owner` |
 | `E039` | A frozen order of members (11.1) changed: an update or a delete of a `MathSet_` group or of one of its members, or a run that finds its order with other members | `E039 MathSet_5c1e0d2a9b7f4e3a8c61: it is the order of members that results were stored with, and is never changed` |
 | `E044` | `get#GraphMatrix` with `persist=true` on a graph that names a `Matrix` that is not this matrix: another symbol, values not as components, not square for an adjacency, degree or Laplacian (docs/Graphs.md) | `E044 Graph G: its adjacencyMatrixId names the Matrix G, which is not its adjacency: it has no symbol A` |
+| `E045` | An indexing system (8.3) that breaks a rule: a system that is not `CstIndexed` without `vectorSpaceEnumId`, an axis missing, repeated past the rank of its array, with fields not of its kind or of more than one kind, a group that is not an `EnumGroup` of the axis's type, a tuple set that is the array itself, records with no stored order | `E045 CoordinateSystem first_order_A_Axes: axis 1 is missing; the array A has rank 2` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed

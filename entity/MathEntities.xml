@@ -1045,7 +1045,10 @@ along with this software (see the LICENSE.md file). If not, see
                 Versioning and Variants: if you have multiple coordinate systems that evolve from a common ancestor,
                 the parent-child relationship makes it easier to understand and navigate the hierarchy.</description></field>
         <field name="transformationToParentSystemId" type="id"/>
-        <field name="vectorSpaceEnumId" type="id" not-null="true"/><!-- Reference to enumeration with enumTypeId="EnumGroup" -->
+        <field name="vectorSpaceEnumId" type="id">
+            <description>The space this system is a frame of (an Enumeration of type EnumGroup). Required for every
+                system but an indexing system (CstIndexed), which is a product of finite orders and no frame of a
+                space (Language.md 8.3); the reader of a run checks it (E045).</description></field>
         <field name="coordinateSystemTypeEnumId" type="id"/>
         <field name="purposeEnumId" type="id"/>
         <field name="name" type="text-short" not-null="true"/>
@@ -1065,6 +1068,8 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="originVectorId" related="vectorId"/></relationship>
         <relationship type="many" related="moqui.math.CoordinateSystemBaseVector" short-alias="baseVectors">
             <key-map field-name="coordinateSystemId"/></relationship>
+        <relationship type="many" related="moqui.math.CoordinateSystemAxis" short-alias="axes">
+            <key-map field-name="coordinateSystemId"/></relationship>
         <relationship type="one-nofk" related="moqui.math.CoordinateSystemMetric" short-alias="metric">
             <key-map field-name="coordinateSystemId"/></relationship>
         <relationship type="one" title="VectorSpace" related="moqui.basic.Enumeration" short-alias="vectorSpace">
@@ -1083,6 +1088,9 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration description="Spherical Coordinate System" enumId="CstSpherical" enumCode="Spherical" enumTypeId="CoordinateSystemType"/>
             <moqui.basic.Enumeration description="Homogeneous Coordinate System" enumId="CstHomogeneous" enumCode="Homogeneous" enumTypeId="CoordinateSystemType"/>
             <moqui.basic.Enumeration description="Curvilinear Coordinate System" enumId="CstCurvilinear" enumCode="Curvilinear" enumTypeId="CoordinateSystemType"/>
+            <!-- The ordered axes of an array: which set, tuple set, scalar or records stands on each axis, with no
+                 geometry (Language.md 8.3); its axes are CoordinateSystemAxis records. -->
+            <moqui.basic.Enumeration description="Indexing System" enumId="CstIndexed" enumCode="Indexed" enumTypeId="CoordinateSystemType"/>
             <!-- Coordinate systems for CNC machine and robotic stations -->
             <!-- Coordinate System Purpose -->
             <moqui.basic.EnumerationType description="Coordinate System Purpose" enumTypeId="CoordinateSystemPurpose"/>
@@ -1107,6 +1115,56 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- Stationary coordinate system referenced to earth, which is independent of the robot motion (ISO 9787:2013).
                  For non-robotic devices, stationary coordinate system referenced to earth, which is independent of the motion of a piece of equipment. -->
             <moqui.basic.Enumeration description="World Coordinate System" enumId="CspWorld" sequenceNum="9" enumCode="WORLD" enumTypeId="CoordinateSystemPurpose"/>
+        </seed-data>
+    </entity>
+    <entity entity-name="CoordinateSystemAxis" package="moqui.math" use="configuration" cache="true">
+        <description>One axis of an indexing system (CstIndexed): what stands on the axis axisIndex of every array that
+            names the system, of one kind and with that kind's fields only (Language.md 8.3). One record per axis of
+            the system, never one per element; never changed once an array names the system.</description>
+        <field name="coordinateSystemId" type="id" is-pk="true"/>
+        <field name="axisIndex" type="number-integer" is-pk="true">
+            <description>0 to the rank of the arrays minus 1, with no gap.</description></field>
+        <field name="axisTypeEnumId" type="id" not-null="true">
+            <description>The kind: CsatPositional, CsatSet, CsatTuples, CsatParameter or CsatRecords.</description></field>
+        <field name="purposeEnumId" type="id">
+            <description>For records, which of them stand on the axis (the vertices or the edges of a graph).</description></field>
+        <field name="indexEnumTypeId" type="id">
+            <description>CsatSet: the set's EnumerationType.</description></field>
+        <field name="indexEnumGroupId" type="id">
+            <description>CsatSet: the group of members in their order (an Enumeration of type EnumGroup whose
+                relatedEnumTypeId is indexEnumTypeId): a model's group or a frozen order.</description></field>
+        <field name="tupleTensorId" type="id">
+            <description>CsatTuples: the Tensor of the tuple set.</description></field>
+        <field name="parameterId" type="id">
+            <description>CsatParameter: the scalar that gives the size.</description></field>
+        <field name="refEntityName" type="text-medium">
+            <description>CsatRecords: the entity of the records, its primary key split as CategoryObject splits it.</description></field>
+        <field name="refPkPrimaryValue" type="text-medium"/>
+        <field name="refPkSecondaryValue" type="text-medium"/>
+        <field name="refPkRestCombinedValue" type="text-medium"/>
+
+        <relationship type="one" related="moqui.math.CoordinateSystem" short-alias="coordSystem"/>
+        <relationship type="one" title="CoordinateSystemAxisType" related="moqui.basic.Enumeration" short-alias="type">
+            <key-map field-name="axisTypeEnumId"/></relationship>
+        <relationship type="one" title="CoordinateSystemAxisPurpose" related="moqui.basic.Enumeration" short-alias="purpose">
+            <key-map field-name="purposeEnumId"/></relationship>
+        <relationship type="one" related="moqui.basic.EnumerationType" short-alias="indexType">
+            <key-map field-name="indexEnumTypeId" related="enumTypeId"/></relationship>
+        <relationship type="one" title="IndexGroup" related="moqui.basic.Enumeration" short-alias="indexGroup">
+            <key-map field-name="indexEnumGroupId" related="enumId"/></relationship>
+        <relationship type="one" title="Tuples" related="moqui.math.Tensor" short-alias="tuples">
+            <key-map field-name="tupleTensorId" related="tensorId"/></relationship>
+        <relationship type="one" related="moqui.math.Parameter" short-alias="parameter"/>
+        <seed-data>
+            <moqui.basic.EnumerationType enumTypeId="CoordinateSystemAxisType" description="Coordinate System Axis Type"/>
+            <moqui.basic.Enumeration enumId="CsatPositional" enumTypeId="CoordinateSystemAxisType" sequenceNum="1" description="Positions 0 to n - 1"/>
+            <moqui.basic.Enumeration enumId="CsatSet" enumTypeId="CoordinateSystemAxisType" sequenceNum="2" description="Members of an ordered set"/>
+            <moqui.basic.Enumeration enumId="CsatTuples" enumTypeId="CoordinateSystemAxisType" sequenceNum="3" description="Tuples of a tuple set"/>
+            <moqui.basic.Enumeration enumId="CsatParameter" enumTypeId="CoordinateSystemAxisType" sequenceNum="4" description="Size given by a scalar"/>
+            <moqui.basic.Enumeration enumId="CsatRecords" enumTypeId="CoordinateSystemAxisType" sequenceNum="5" description="Records of an entity"/>
+            <moqui.basic.EnumerationType enumTypeId="CoordinateSystemAxisPurpose" description="Coordinate System Axis Purpose"/>
+            <moqui.basic.Enumeration enumId="CsapGraphVertices" enumTypeId="CoordinateSystemAxisPurpose" description="Vertices of a graph"/>
+            <moqui.basic.Enumeration enumId="CsapGraphEdges" enumTypeId="CoordinateSystemAxisPurpose" description="Edges of a graph"/>
         </seed-data>
     </entity>
     <entity entity-name="CoordinateSystemBaseVector" package="moqui.math" use="configuration" cache="true">
