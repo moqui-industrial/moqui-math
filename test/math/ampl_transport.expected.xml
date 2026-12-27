@@ -39,7 +39,7 @@
     <moqui.math.TensorAxis tensorId="AmplTransport_x" axisIndex="1" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_DEST" label="DEST"/>
     <moqui.math.Vector vectorId="AmplTransport_DecisionVars" name="Decision Variables" dimension="1"/>
     <moqui.math.VectorComponent vectorComponentId="AmplTransport_DecisionVars_0" vectorId="AmplTransport_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
-    <moqui.math.Matrix matrixId="AmplTransport_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="AmplTransport_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular"/>
     <moqui.math.MatrixComponent matrixComponentId="AmplTransport_VarBounds_0_0" matrixId="AmplTransport_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
     <moqui.math.MatrixComponent matrixComponentId="AmplTransport_VarBounds_1_0" matrixId="AmplTransport_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
     <!-- Σ_{i∈ORIG} Σ_{j∈DEST} cost_{ij} x_{ij}: inner sum over DEST (axis 1), outer over ORIG (axis 0) -->

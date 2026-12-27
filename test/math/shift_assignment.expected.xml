@@ -15,7 +15,7 @@
     <moqui.math.TensorAxis tensorId="ShiftAssignment_x" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="ShiftAssignment_A" label="A"/>
     <moqui.math.Vector vectorId="ShiftAssignment_DecisionVars" name="Decision Variables" dimension="1"/>
     <moqui.math.VectorComponent vectorComponentId="ShiftAssignment_DecisionVars_0" vectorId="ShiftAssignment_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
-    <moqui.math.Matrix matrixId="ShiftAssignment_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="ShiftAssignment_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular"/>
     <moqui.math.MatrixComponent matrixComponentId="ShiftAssignment_VarBounds_0_0" matrixId="ShiftAssignment_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
     <moqui.math.MatrixComponent matrixComponentId="ShiftAssignment_VarBounds_1_0" matrixId="ShiftAssignment_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctCanonical" realValue="1"/>
     <moqui.math.Vector vectorId="ShiftAssignment_VariableDomain" name="Variable Domain" dimension="1"/>

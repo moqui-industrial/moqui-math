@@ -235,6 +235,118 @@ waits for the decision on the notation.
 - R040: classification in the catalog not run with these definitions.
 - R041 in the other engines (argmin, diffsol, Clarabel, Pumpkin, LibTorch): no check before computing yet.
 
+## Delivery B, part 2 · results that keep their meaning, spaces, connections, graph matrices (R2, 27 December 2026)
+
+The orchestrator's review of 38b5c00 approved writing the axes of stored results with existing records (R020), asked to
+stop inferring Euclidean spaces from a matrix's size (making the two space fields of `Matrix` optional if needed), to
+say which axes a connection checked by name, to protect the matrices `get#GraphMatrix` writes, to complete the
+ordered-set checks and R021, and to find out whether axes over Moqui records (vertices, edges, cells, `CategoryObject`)
+need one `Enumeration` per record. `MatrixBases.md` stays frozen.
+
+### The axes of a stored result (R020)
+
+A result declared as a `Tensor` over sets now has one `TensorAxis` per axis. An axis over a set points at a **frozen
+order** (Language.md 11.1): an `EnumGroup` `MathSet_<20 hex digits>`, the digits those of the SHA-256 of the JSON array of
+the set's type and the member codes in order, with members of its own under an `EnumerationType` of the same id, and an
+`EnumGroupMember` per member with `sequenceNum` from 1. Equal orders share one group, so a thousand runs of one order
+write one group and one copy of its members.
+
+The first version pointed at the definition's members. The full verification showed what that costs: 9 specs failed,
+because a `replace` that drops members could not delete them any more (a past result pointed at them), and a run
+whose call gave new members wrote them into the definition's type, which changed the `modelHash` and made every later
+reading of a learned array `E031`. A frozen order with its own members points at nothing of the definition, and adds
+nothing to it.
+
+- `named_axes.math`, first_order run, then written again (`replace`) with J = (flow, pressure, temperature) and the
+  data in that order, then run again: the first run still names (pressure, temperature, flow) on its J axis, the second
+  (flow, pressure, temperature), I and K share their groups, and by member the two runs agree on all 12 elements of T
+  (121 at west, flow, high) and the 4 of P (12, 7, 45, 16). A third run of the second order reuses its group.
+- A frozen order is never changed: an update or a delete of a `MathSet_` group or of one of its members is `E039`
+  (`entity/FrozenOrder.eecas.xml`, a condition on the id keeps the script off every other `Enumeration` a load
+  updates). A member added to one is not refused when written; the next run that needs that order finds other members
+  and fails with `E039`, and none of its results is stored (the results transaction).
+- **Not `parentTensorId`.** The review asked to link the result to its declaration by `Tensor.parentTensorId`. That
+  field is a foreign key, and `replace` (11.3) deletes and writes again the records of the definition: a result
+  pointing at one would make every later replace of the text fail. The result names its declaration by its `symbol`
+  and the model of its `MathModelData`; the frozen order keeps the meaning, outside the closure of the model.
+
+### No space from the size
+
+A `Matrix` had `domainSpaceEnumId`/`codomainSpaceEnumId` `Eng2DEuclideanSpace`, `Eng3DEuclideanSpace` or
+`EngNDEuclideanSpace` from its number of columns and rows, in the translation (declared matrices, a model's copies, the
+bounds of a box) and in the results. Both fields were `not-null`. Now:
+
+- the two fields are optional (`entity/MathEntities.xml`); a table created before keeps its `NOT NULL` column, which
+  the additive table check does not drop (an existing database, by the decision of 22 December, does not matter; the
+  test database is new for each suite);
+- the translation writes them only for the matrix of a change of coordinates (`T_{a→b} ≔ A`), whose coordinate systems
+  are frames of a Euclidean space; a model's copy of a matrix takes its definition's spaces, never its size;
+- a stored result `Matrix`, a graph's matrix and a mesh's matrix have none;
+- 24 goldens lost the two attributes (by hand, a removal; the corpus test compares the rest), and
+  `matrix_decompositions.expected.xml` keeps them on `A`, the matrix of its change of coordinates;
+- `ApproximatedFunction.vectorSpaceEnumId` of a training curve is still `EngNDEuclideanSpace` and required: the curve
+  is (epoch, loss, learning rate), not a Euclidean space. Left as it is, a finding for later.
+
+The seed groups `Eng2DEuclideanSpace`, `Eng3DEuclideanSpace` and `EngSpaceTime` now give their members places (x, y,
+z, t): their memberships had no `sequenceNum` (R014). No code reads these orders.
+
+### Connections: named or positional (11.7)
+
+`run#ConnectedMathModels` answers, and records in the call's `parameters`, `connections`, each with `axes`, one word per
+axis: `named` when the members of its set were compared by name on both sides, `positional` when only its place was. A
+positional axis is never presented as a checked meaning. `first_order.P` into `ReadsNamed.P` is `named, named`; a
+3 × 2 matrix of numbered rows into another is `positional, positional`.
+
+### get#GraphMatrix does not overwrite what is not the graph's
+
+The graph's field may name a matrix that another component wrote for itself (mantle-compliance writes its
+applicability matrix HOOK × region under `adjacencyMatrixId`; its agent moves it). `get#GraphMatrix` with
+`persist=true` now takes the record only when it is this matrix (its symbol, dense, values as components, square for
+A, D and L); another one is `E044`, nothing written. A record a `MathModelData` links is history: it stays as it was, a
+new `Matrix` is written and named in the graph, and the answer gives `previousMatrixId`. Checked with a 4 × 2 matrix
+of no symbol whose values are a `componentArray`, and with the graph's own matrix linked by a model.
+
+### Stored orders that do not say one order (R015, §3.2 item 2)
+
+`ModelView::stored_members` ordered a model's group by (`sequenceNum`, code): two members at one place were ordered by
+their code, one without a place counted as 0, and one name under two ids gave a set with a repeated member. The
+structure check before every run now refuses all three (`E006`), also for the members a definition fixes. Checked on
+the records (`tests/named_axes.rs`) and on the server (`MathResultAxes.spec.js`). A seed group changed by hand gets
+its seed order back at the next load of the seed: the seed is what a load writes.
+
+### R021 under transactions and with the rules off
+
+In one transaction a link of one owner and a refused one leave nothing: `use="nontransactional"` on `MathModelData`
+names a use, and its rows go with the transaction. With the entity rules turned off (`disableEntityEca`) a link of two
+owners is written: code that turns them off is not stopped where it writes. The model is then refused when it is read
+(`exactly one owner required`, `crates/math-ir/src/closure.rs`), so the run never uses it.
+
+### Axes over records of Moqui (R022–R029, investigation)
+
+Can an axis be over graph vertices, graph edges, mesh cells or `CategoryObject`s without one `Enumeration` per record?
+
+- `TensorAxis` names one record per axis (`refEntityName`, `refPkPrimaryValue`, `refPkSecondaryValue`): the set, not
+  its members. The members, and their order, must be somewhere else.
+- **Mesh cells:** `MeshGroupMember` has `sequenceNum`, so a `MeshGroup` is an ordered list of cells without
+  duplicates: an axis could point at it (`refEntityName="moqui.math.MeshGroup"`). It is not frozen (members can be
+  edited), so a stored matrix would need a group of its own, written once.
+- **Graph vertices and edges:** no ordered list exists. The order today is that of the ids (docs/Graphs.md), which
+  `get#GraphMatrix` answers as `rowVertices` and `columnVertices`/`columnEdges`; a vertex added later shifts it, and
+  nothing keeps the order a stored matrix had.
+- **`CategoryObject`:** it identifies any record (entity and key), and a `Category` groups them, but it has no
+  `sequenceNum`: a category is a set without order. `GraphVertexCategoryObject` links vertices and objects one to one,
+  without order either.
+- So for HOOK × CategoryObject, or a graph of 100 000 vertices, the existing records give either one `Enumeration` per
+  record (the duplication the review wants to avoid) or the order of the ids (not frozen). This is the counterexample
+  the frozen proposal asked for, reported here and not fixed: the smallest change would be an order for the members of
+  a category (`sequenceNum` on `CategoryObject`, or a group of objects with places), so that an axis points at a
+  category and its objects in order. A decision for the user.
+
+### Still open in R2
+
+The mesh cases of R022–R029 (standalone and through a model, shuffled ids, triangle, tetrahedron, wrong dimension,
+foreign cell, a cell replaced, frames, two meshes, memory, sparse), and the decision on axes over records of Moqui.
+
 ## Delivery B, part 1 · the meaning of rows and columns (R2 §3.2, 27 December 2026)
 
 No new entity, field or enumeration; MatrixBases.md stays frozen. Witness: `test/math/named_axes.math` (golden
@@ -299,6 +411,5 @@ records (the result's axes as the inputs have them), the second a choice of what
 
 ### Still open in R2
 
-R014–R015 (the Euclidean groups, reordered and tied sequences), the duplicate labels with different ids of §3.2 item 2,
-R022–R029 (mesh and graph provenance, frames, memory, sparse).
+R014–R015 and the duplicate labels were done in part 2 (above); R022–R029 remain.
 

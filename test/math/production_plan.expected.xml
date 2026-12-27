@@ -41,7 +41,7 @@
     <moqui.math.TensorAxis tensorId="ProductionPlanning_x" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_J" label="J"/>
     <moqui.math.Vector vectorId="ProductionPlanning_DecisionVars" name="Decision Variables" dimension="1"/>
     <moqui.math.VectorComponent vectorComponentId="ProductionPlanning_DecisionVars_0" vectorId="ProductionPlanning_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
-    <moqui.math.Matrix matrixId="ProductionPlanning_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="ProductionPlanning_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular"/>
     <moqui.math.MatrixComponent matrixComponentId="ProductionPlanning_VarBounds_0_0" matrixId="ProductionPlanning_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="−∞"/>
     <moqui.math.MatrixComponent matrixComponentId="ProductionPlanning_VarBounds_1_0" matrixId="ProductionPlanning_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
     <!-- 0 ≤ x ≤ u: a chain is TtAnd of its two relations -->

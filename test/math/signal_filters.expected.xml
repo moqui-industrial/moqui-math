@@ -4,7 +4,7 @@
     <moqui.math.MathModelDef mathModelDefId="SignalFilters" modelName="A band of a signal" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucAnalysis"/>
     <moqui.math.Vector vectorId="SignalFilters_x" symbol="x" dimension="40"/>
     <!-- the filter: two sections in rows of 6; its kind is said though the text leaves it out -->
-    <moqui.math.Matrix matrixId="SignalFilters_s" rows="2" cols="6" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace" symbol="s" purposeEnumId="MpOutput"/>
+    <moqui.math.Matrix matrixId="SignalFilters_s" rows="2" cols="6" matrixTypeEnumId="MtDense" symbol="s" purposeEnumId="MpOutput"/>
     <moqui.math.Transformation transformationId="SignalFilters_s" symbol="s" transformationTypeEnumId="TtButterworth" resultMatrixId="SignalFilters_s"/>
     <moqui.math.Parameter parameterId="SignalFilters_s_Op_0" parameterDefId="PdGenericDecimal" numericValue="2"/>
     <moqui.math.TransformationOperand transformationId="SignalFilters_s" operandIndex="0" operandTypeEnumId="TotSingle" operandParameterId="SignalFilters_s_Op_0"/>

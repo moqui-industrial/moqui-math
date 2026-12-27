@@ -27,7 +27,7 @@
     <moqui.math.TensorAxis tensorId="PremiumFloor_x" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="PremiumFloor_J" label="J"/>
     <moqui.math.Vector vectorId="PremiumFloor_DecisionVars" name="Decision Variables" dimension="1"/>
     <moqui.math.VectorComponent vectorComponentId="PremiumFloor_DecisionVars_0" vectorId="PremiumFloor_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
-    <moqui.math.Matrix matrixId="PremiumFloor_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="PremiumFloor_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular"/>
     <moqui.math.MatrixComponent matrixComponentId="PremiumFloor_VarBounds_0_0" matrixId="PremiumFloor_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="−∞"/>
     <moqui.math.MatrixComponent matrixComponentId="PremiumFloor_VarBounds_1_0" matrixId="PremiumFloor_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
     <moqui.math.Transformation transformationId="PremiumFloor_x_bounds" purposeEnumId="TpConstraint" transformationTypeEnumId="TtAnd"/>

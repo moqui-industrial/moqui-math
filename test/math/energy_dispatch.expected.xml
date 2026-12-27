@@ -16,7 +16,7 @@
     <moqui.math.Vector vectorId="QuadraticEnergyDispatch_DecisionVars" name="Decision Variables" dimension="2"/>
     <moqui.math.VectorComponent vectorComponentId="QuadraticEnergyDispatch_DecisionVars_0" vectorId="QuadraticEnergyDispatch_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="p"/>
     <moqui.math.VectorComponent vectorComponentId="QuadraticEnergyDispatch_DecisionVars_1" vectorId="QuadraticEnergyDispatch_DecisionVars" dimensionIndex="1" componentTypeEnumId="VctSymbolic" symbolicValue="e"/>
-    <moqui.math.Matrix matrixId="QuadraticEnergyDispatch_VarBounds" name="Variable Bounds" rows="2" cols="2" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="QuadraticEnergyDispatch_VarBounds" name="Variable Bounds" rows="2" cols="2" matrixTypeEnumId="MtRectangular"/>
     <moqui.math.MatrixComponent matrixComponentId="QuadraticEnergyDispatch_VarBounds_0_0" matrixId="QuadraticEnergyDispatch_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
     <moqui.math.MatrixComponent matrixComponentId="QuadraticEnergyDispatch_VarBounds_0_1" matrixId="QuadraticEnergyDispatch_VarBounds" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="0"/>
     <moqui.math.MatrixComponent matrixComponentId="QuadraticEnergyDispatch_VarBounds_1_0" matrixId="QuadraticEnergyDispatch_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctCanonical" realValue="5"/>

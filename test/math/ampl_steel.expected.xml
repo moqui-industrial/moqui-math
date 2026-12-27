@@ -30,7 +30,7 @@
     <moqui.math.TensorAxis tensorId="AmplSteel_Make" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplSteel_PROD" label="PROD"/>
     <moqui.math.Vector vectorId="AmplSteel_DecisionVars" name="Decision Variables" dimension="1"/>
     <moqui.math.VectorComponent vectorComponentId="AmplSteel_DecisionVars_0" vectorId="AmplSteel_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="Make"/>
-    <moqui.math.Matrix matrixId="AmplSteel_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="AmplSteel_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular"/>
     <moqui.math.MatrixComponent matrixComponentId="AmplSteel_VarBounds_0_0" matrixId="AmplSteel_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="−∞"/>
     <moqui.math.MatrixComponent matrixComponentId="AmplSteel_VarBounds_1_0" matrixId="AmplSteel_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
     <moqui.math.Transformation transformationId="AmplSteel_Make_bounds" purposeEnumId="TpConstraint" transformationTypeEnumId="TtAnd"/>

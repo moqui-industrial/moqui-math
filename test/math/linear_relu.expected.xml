@@ -11,20 +11,20 @@
     <moqui.math.MathModelDef mathModelDefId="NeuralNetworkLayer" modelName="Linear followed by ReLU activation" modelTypeEnumId="MmtDlModel" usageContextEnumId="MmucInference"/>
 
     <!-- let x ∈ ℝ^{1×4}, W ∈ ℝ^{4×8}, b ∈ ℝ^{8}: inputs without value -->
-    <moqui.math.Matrix matrixId="NeuralNetworkLayer_x" rows="1" cols="4" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="x" purposeEnumId="MpInput"/>
-    <moqui.math.Matrix matrixId="NeuralNetworkLayer_W" rows="4" cols="8" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="W" purposeEnumId="MpInput"/>
+    <moqui.math.Matrix matrixId="NeuralNetworkLayer_x" rows="1" cols="4" matrixTypeEnumId="MtDense" symbol="x" purposeEnumId="MpInput"/>
+    <moqui.math.Matrix matrixId="NeuralNetworkLayer_W" rows="4" cols="8" matrixTypeEnumId="MtDense" symbol="W" purposeEnumId="MpInput"/>
     <moqui.math.Vector vectorId="NeuralNetworkLayer_b" symbol="b" dimension="8"/>
 
     <!-- h ≔ x W + b  "Linear layer 1": the catalog pattern x W + b is TtAffine (plan, Appendix B) with roles
          input (TotSingle), weight (TotKernelMatrix) and bias (TotBiasVector); the string is the transformation name -->
-    <moqui.math.Matrix matrixId="NeuralNetworkLayer_h" rows="1" cols="8" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="h" purposeEnumId="MpOutput"/>
+    <moqui.math.Matrix matrixId="NeuralNetworkLayer_h" rows="1" cols="8" matrixTypeEnumId="MtDense" symbol="h" purposeEnumId="MpOutput"/>
     <moqui.math.Transformation transformationId="NeuralNetworkLayer_h" symbol="h" transformationTypeEnumId="TtAffine" name="Linear layer 1" resultMatrixId="NeuralNetworkLayer_h"/>
     <moqui.math.TransformationOperand transformationId="NeuralNetworkLayer_h" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="NeuralNetworkLayer_x"/>
     <moqui.math.TransformationOperand transformationId="NeuralNetworkLayer_h" operandIndex="1" operandTypeEnumId="TotKernelMatrix" operandMatrixId="NeuralNetworkLayer_W"/>
     <moqui.math.TransformationOperand transformationId="NeuralNetworkLayer_h" operandIndex="2" operandTypeEnumId="TotBiasVector" operandVectorId="NeuralNetworkLayer_b"/>
 
     <!-- y ≔ ReLU(h)  "ReLU activation 1": ReLU is TtTensorReLu; h is used through its transformation -->
-    <moqui.math.Matrix matrixId="NeuralNetworkLayer_y" rows="1" cols="8" matrixTypeEnumId="MtDense" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace" symbol="y" purposeEnumId="MpOutput"/>
+    <moqui.math.Matrix matrixId="NeuralNetworkLayer_y" rows="1" cols="8" matrixTypeEnumId="MtDense" symbol="y" purposeEnumId="MpOutput"/>
     <moqui.math.Transformation transformationId="NeuralNetworkLayer_y" symbol="y" transformationTypeEnumId="TtTensorReLu" name="ReLU activation 1" resultMatrixId="NeuralNetworkLayer_y"/>
     <moqui.math.TransformationOperand transformationId="NeuralNetworkLayer_y" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="NeuralNetworkLayer_h"/>
 

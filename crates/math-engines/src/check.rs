@@ -482,8 +482,65 @@ fn roles_of(view: &ModelView<'_>) -> Result<(), MathError> {
 
 /// The structure of the records `view` runs (Language.md 10): `E011`, `E018`, `E017`, `E010` and `E012`, before
 /// the engine.
+/// The order of the members of a set as the records keep it (Language.md 8.6, `E006`): each member of a model's group, and
+/// each member a definition fixes, has its own place and its own name. Two at one place, one with no place in a model's
+/// group, or one name twice under two ids, is refused rather than ordered by its code.
+fn stored_orders(view: &ModelView<'_>) -> Result<(), MathError> {
+    let code = |e: &str| {
+        view.record("moqui.basic.Enumeration", e).and_then(|a| a.get("enumCode")).cloned().unwrap_or_else(|| e.to_string())
+    };
+    let refuse = |set: &str, problem: Text, at: &str| {
+        Err(MathError::coded("E006", text!("${set}: ${problem}", set = &view.set_name(set), problem = @problem), at))
+    };
+    let check = |set: &str, members: Vec<(Option<i64>, String, String)>, at: &str| -> Result<(), MathError> {
+        let mut places: BTreeMap<i64, &str> = BTreeMap::new();
+        let mut names: BTreeMap<&str, &str> = BTreeMap::new();
+        for (place, name, id) in &members {
+            let Some(place) = place else {
+                return refuse(set, text!("${member} has no place in the stored order", member = name), at);
+            };
+            if let Some(other) = places.insert(*place, name) {
+                return refuse(set, text!("${a} and ${b} are both at place ${n}", a = other, b = name, n = *place), at);
+            }
+            if let Some(other) = names.insert(name, id) {
+                return refuse(set, text!("${member} repeated, as ${a} and ${b}", member = name, a = other, b = id), at);
+            }
+        }
+        Ok(())
+    };
+    for v in view.linked("MmdpIndexSet", "vectorId") {
+        let Some(g) = view.record("moqui.math.Vector", &v).and_then(|a| a.get("vectorSpaceEnumId")) else { continue };
+        let set = view.set_type(g);
+        if &set == g {
+            continue;
+        }
+        let members = records(view, "moqui.basic.EnumGroupMember")
+            .filter(|(_, a)| a.get("enumGroupEnumId") == Some(g))
+            .map(|(_, a)| {
+                let id = a.get("enumId").cloned().unwrap_or_default();
+                (a.get("sequenceNum").and_then(|s| s.parse().ok()), code(&id), id)
+            })
+            .collect();
+        check(&set, members, g)?;
+    }
+    // the members a definition fixes are those with a place; the others are the universe of the set (8.3)
+    let mut fixed: BTreeMap<&str, Vec<(Option<i64>, String, String)>> = BTreeMap::new();
+    for (id, a) in records(view, "moqui.basic.Enumeration") {
+        if let (Some(t), Some(n)) = (a.get("enumTypeId"), a.get("sequenceNum").and_then(|s| s.parse().ok())) {
+            if view.record("moqui.basic.EnumerationType", t).is_some() && view.owns_record("moqui.basic.EnumerationType", t) {
+                fixed.entry(t).or_default().push((Some(n), code(id), id.clone()));
+            }
+        }
+    }
+    for (set, members) in fixed {
+        check(set, members, set)?;
+    }
+    Ok(())
+}
+
 pub fn structure(view: &ModelView<'_>) -> Result<(), MathError> {
     formals(view)?;
+    stored_orders(view)?;
     dangling(view)?;
     computed_once(view)?;
     roles_of(view)?;

@@ -1212,17 +1212,18 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.Enumeration description="Entropy Dimension" enumId="DimEntropy" enumCode="S" enumTypeId="ThermodynamicDimension"/>
     <moqui.basic.Enumeration description="Relative Humidity Dimension" enumId="DimRelativeHumidity" enumCode="RH" enumTypeId="ThermodynamicDimension"/>
             
-    <!-- 3D Euclidean Space -->
+    <!-- 3D Euclidean Space. The axes have their places, x, y, z (and t for space-time): an order is said by
+         sequenceNum, never left to the order of the ids (Language.md 8.6). -->
     <moqui.basic.Enumeration description="3D Euclidean Space" enumId="Eng3DEuclideanSpace" enumCode="R3" enumTypeId="EnumGroup"/>
-    <moqui.basic.EnumGroupMember enumId="DimX" enumGroupEnumId="Eng3DEuclideanSpace"/>
-    <moqui.basic.EnumGroupMember enumId="DimY" enumGroupEnumId="Eng3DEuclideanSpace"/>
-    <moqui.basic.EnumGroupMember enumId="DimZ" enumGroupEnumId="Eng3DEuclideanSpace"/>
+    <moqui.basic.EnumGroupMember enumId="DimX" enumGroupEnumId="Eng3DEuclideanSpace" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumId="DimY" enumGroupEnumId="Eng3DEuclideanSpace" sequenceNum="2"/>
+    <moqui.basic.EnumGroupMember enumId="DimZ" enumGroupEnumId="Eng3DEuclideanSpace" sequenceNum="3"/>
     <!-- Space Time -->
     <moqui.basic.Enumeration description="Space Time" enumId="EngSpaceTime" enumTypeId="EnumGroup"/>
-    <moqui.basic.EnumGroupMember enumId="DimX" enumGroupEnumId="EngSpaceTime"/>
-    <moqui.basic.EnumGroupMember enumId="DimY" enumGroupEnumId="EngSpaceTime"/>
-    <moqui.basic.EnumGroupMember enumId="DimZ" enumGroupEnumId="EngSpaceTime"/>
-    <moqui.basic.EnumGroupMember enumId="DimTime" enumGroupEnumId="EngSpaceTime"/>
+    <moqui.basic.EnumGroupMember enumId="DimX" enumGroupEnumId="EngSpaceTime" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumId="DimY" enumGroupEnumId="EngSpaceTime" sequenceNum="2"/>
+    <moqui.basic.EnumGroupMember enumId="DimZ" enumGroupEnumId="EngSpaceTime" sequenceNum="3"/>
+    <moqui.basic.EnumGroupMember enumId="DimTime" enumGroupEnumId="EngSpaceTime" sequenceNum="4"/>
 
     <!-- Math Model Type: linear algebra as a model category in its own right, alongside
          MmtLinearEqSystem. Referenced by MathModelDef.modelTypeEnumId. -->
@@ -1232,16 +1233,16 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Matrix Type: the counterpart of MtSparse, which was the only one of the pair declared. -->
     <moqui.basic.Enumeration description="Dense Matrix" enumId="MtDense" enumCode="DENSE" enumTypeId="MatrixType"/>
 
-    <!-- 2D Euclidean Space: the planar counterpart of Eng3DEuclideanSpace below. Matrix
+    <!-- 2D Euclidean Space: the planar counterpart of Eng3DEuclideanSpace. Matrix
          domainSpaceEnumId / codomainSpaceEnumId take an enum-group id, so a plane needs a group
-         of its own rather than a bare literal. -->
+         of its own rather than a bare literal; a matrix has one only when it changes coordinates. -->
     <moqui.basic.Enumeration description="2D Euclidean Space" enumId="Eng2DEuclideanSpace" enumCode="R2" enumTypeId="EnumGroup"/>
-    <moqui.basic.EnumGroupMember enumId="DimX" enumGroupEnumId="Eng2DEuclideanSpace"/>
-    <moqui.basic.EnumGroupMember enumId="DimY" enumGroupEnumId="Eng2DEuclideanSpace"/>
+    <moqui.basic.EnumGroupMember enumId="DimX" enumGroupEnumId="Eng2DEuclideanSpace" sequenceNum="1"/>
+    <moqui.basic.EnumGroupMember enumId="DimY" enumGroupEnumId="Eng2DEuclideanSpace" sequenceNum="2"/>
 
-    <!-- N-dimensional Euclidean space: the group for a matrix side whose size is neither 2 nor 3
-         (a 5×7 weight, the 2×N bounds of N unknowns). Its dimension is the matrix rows or cols;
-         the group has no members because the axes are not named. -->
+    <!-- N-dimensional Euclidean space: the space of a coordinate system, or of a mesh, of neither 2 nor 3
+         axes. A matrix gets a space only when it changes coordinates: its size alone says none
+         (Language.md 8.3). The group has no members because the axes are not named. -->
     <moqui.basic.Enumeration description="N-dimensional Euclidean Space" enumId="EngNDEuclideanSpace" enumCode="RN" enumTypeId="EnumGroup"/>
 
     <!-- Tensor Data Type: the scalar type of a single element. The codes are the names the

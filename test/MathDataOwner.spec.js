@@ -74,3 +74,39 @@ feature("the links a stored text writes have one owner each, and a run writes it
         bad == 0
     }
 })
+
+feature("in one transaction a link of one owner and a refused one leave nothing; with the entity rules off a link of two owners is written, and its model is refused when read", {
+    when() {
+        login("john.doe")
+        call(S + "load#Math", { text: TEXT, persist: true, replace: true })
+        const make = (fields) => ec.entity.makeValue("moqui.math.MathModelData")
+            .setAll(Object.assign({ dataTypeEnumId: "MmdtIndexType", indexEnumTypeId: "NamedAxes_I" }, fields)).create()
+        // MathModelData is use="nontransactional", which names a use, not a datasource: its rows go with the transaction
+        const together = failure(() => ec.transaction.runRequireNew(10, "a good link and a bad one", () => {
+            make({ mathModelDataId: "owner_tx_good", mathModelDefId: "NamedAxes" })
+            make({ mathModelDataId: "owner_tx_bad", mathModelDefId: "NamedAxes", mathModelId: "first_order" })
+        }))
+        const afterRollback = ["owner_tx_good", "owner_tx_bad"].filter(there)
+        // the rule runs in the entity rules: code that turns them off is not stopped where it writes
+        const wasOff = ec.artifactExecution.disableEntityEca()
+        let written
+        try {
+            make({ mathModelDataId: "owner_off", mathModelDefId: "NamedAxes", mathModelId: "first_order" })
+            written = there("owner_off")
+        } finally {
+            if (!wasOff) ec.artifactExecution.enableEntityEca()
+        }
+        // the reading of the model is the second guard
+        const read = failure(() => call(S + "run#MathModel", { mathModelId: "first_order", outputs: ["P"] }))
+        ec.entity.find("moqui.math.MathModelData").condition("mathModelDataId", "owner_off").deleteAll()
+        const again = call(S + "run#MathModel", { mathModelId: "first_order", outputs: ["P"] })
+        return { together, afterRollback, written, read, again }
+    },
+    then({ together, afterRollback, written, read, again }) {
+        String(together).includes("E038")
+        afterRollback.length == 0
+        written == true
+        String(read).includes("owner_off") && String(read).includes("exactly one owner")
+        again.results.P != null
+    }
+})

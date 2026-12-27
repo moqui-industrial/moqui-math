@@ -97,8 +97,19 @@ direction counts twice in A and in D and is a 2 in B; one with a direction count
 in B. So every row of L adds up to 0, and L is symmetric when no edge has a direction.
 
 `persist=true` writes the matrix as a `Matrix` with all its components and names it in the graph (`adjacencyMatrixId`,
-`incidenceMatrixId`, `degreeMatrixId`, `laplacianMatrixId`). When the graph already names one, that record takes the new
-values: it is the matrix of the graph, wherever else it is used. The matrix does not follow later changes of the graph.
+`incidenceMatrixId`, `degreeMatrixId`, `laplacianMatrixId`). The matrix does not follow later changes of the graph. It
+has no `domainSpaceEnumId` or `codomainSpaceEnumId`: its rows and columns are vertices and edges, not the axes of a
+Euclidean space, and `rowVertices` and `columnVertices` or `columnEdges` say which.
+
+When the graph already names one, that record is never overwritten silently:
+
+- it takes the new values when it is this matrix: the symbol (`A`, `B`, `D`, `L`), dense, its values as components,
+  and square for A, D and L. Its size can change with the graph;
+- a record that is not this matrix is refused with `E044`, and nothing is written: another symbol, another storage
+  (a `MatrixContent` file, a `componentArray`, `MtSparse`), or not square for A, D or L. Another component may use the
+  field for a matrix of its own; it is not taken for the graph's;
+- a record that a `MathModelData` links (the data of a definition or a model, the result of a run) is history: it stays
+  as it is, a new `Matrix` is written and named in the graph, and the answer gives the old one as `previousMatrixId`.
 The matrix is dense and cannot be larger than the setting `max-tensor-bytes`.
 
 The incidence B is the boundary ∂₁ of the graph read as a mesh of dimension 1, with the same sign: `get#MeshMatrix`

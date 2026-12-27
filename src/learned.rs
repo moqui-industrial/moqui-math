@@ -172,20 +172,29 @@ pub(crate) fn other_members(then: Members<'_>, now: Members<'_>) -> Option<Text>
 
 /// [`other_members`]; with `known_only`, an axis whose members one side does not know yet (a set the run derives, or
 /// one the caller gives later), or with a set on one side only, is left to the run instead of refused.
-pub(crate) fn other_members_known(then: Members<'_>, now: Members<'_>, known_only: bool) -> Option<Text> {
-    // for each axis: none without a set, else the set and its members, none when they are not known
-    let sets = |(view, given, symbol): Members<'_>| -> Vec<Option<(String, Option<Vec<String>>)>> {
-        let Some(s) = view.symbol(symbol).filter(|s| s.entity == "moqui.math.Tensor") else {
-            return Vec::new();
-        };
-        let members = |set: String| {
-            let name = view.set_name(&set);
-            let members = given.get(&name).cloned().or_else(|| view.set_members(&set));
-            (name, members)
-        };
-        view.axis_sets(&s.record).into_iter().map(|a| a.map(members)).collect()
+/// For each axis of a symbol: none without a set, else the set and its members, none when they are not known.
+fn axis_members((view, given, symbol): Members<'_>) -> Vec<Option<(String, Option<Vec<String>>)>> {
+    let Some(s) = view.symbol(symbol).filter(|s| s.entity == "moqui.math.Tensor") else {
+        return Vec::new();
     };
-    sets(then).into_iter().zip(sets(now)).find_map(|(then, now)| {
+    let members = |set: String| {
+        let name = view.set_name(&set);
+        let members = given.get(&name).cloned().or_else(|| view.set_members(&set));
+        (name, members)
+    };
+    view.axis_sets(&s.record).into_iter().map(|a| a.map(members)).collect()
+}
+
+/// One word for each of the `count` axes of a connection (Language.md 11.7): `named` when both sides know the members
+/// of a set on it, which `other_members_known` compared, `positional` when only its place was.
+pub(crate) fn axis_words(then: Members<'_>, now: Members<'_>, count: usize) -> Vec<&'static str> {
+    let (then, now) = (axis_members(then), axis_members(now));
+    let known = |axes: &[Option<(String, Option<Vec<String>>)>], k: usize| matches!(axes.get(k), Some(Some((_, Some(_)))));
+    (0..count).map(|k| if known(&then, k) && known(&now, k) { "named" } else { "positional" }).collect()
+}
+
+pub(crate) fn other_members_known(then: Members<'_>, now: Members<'_>, known_only: bool) -> Option<Text> {
+    axis_members(then).into_iter().zip(axis_members(now)).find_map(|(then, now)| {
         // an axis with a set on one side only, or whose members one side does not know, is not the same axis
         let (then, set, now) = match (then, now) {
             (None, None) => return None,

@@ -25,8 +25,7 @@
     <moqui.math.Vector vectorId="LpModel_DecisionVars" name="Decision Variables" dimension="2"/>
     <moqui.math.VectorComponent vectorComponentId="LpModel_DecisionVars_0" vectorId="LpModel_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
     <moqui.math.VectorComponent vectorComponentId="LpModel_DecisionVars_1" vectorId="LpModel_DecisionVars" dimensionIndex="1" componentTypeEnumId="VctSymbolic" symbolicValue="y"/>
-    <moqui.math.Matrix matrixId="LpModel_VarBounds" name="Variable Bounds" rows="2" cols="2" matrixTypeEnumId="MtRectangular"
-        domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="LpModel_VarBounds" name="Variable Bounds" rows="2" cols="2" matrixTypeEnumId="MtRectangular"/>
     <moqui.math.MatrixComponent matrixComponentId="LpModel_VarBounds_0_0" matrixId="LpModel_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
     <moqui.math.MatrixComponent matrixComponentId="LpModel_VarBounds_0_1" matrixId="LpModel_VarBounds" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="0"/>
     <moqui.math.MatrixComponent matrixComponentId="LpModel_VarBounds_1_0" matrixId="LpModel_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>

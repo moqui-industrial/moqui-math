@@ -696,6 +696,42 @@ pub(crate) fn run_event(ec: &ExecutionContext, run_id: &str, seq: i64, event: &s
     Ok(())
 }
 
+/// The `TensorAxis` of a run's result `record` (Language.md 11.1): over the frozen order of its set's members, or
+/// positional.
+fn write_axes(ec: &ExecutionContext, record: &str, what: &Declared, t: &math_engines::tensor::TensorData) -> Result<(), LibError> {
+    let _authz = ec.disable_authz();
+    let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
+    let tx = facade.transactions_for("moqui.basic.Enumeration")?.scope(None)?;
+    let mut stride: usize = t.shape.iter().product();
+    for (k, size) in t.shape.iter().enumerate() {
+        stride /= (*size).max(1);
+        let mut fields = vec![
+            ("tensorId", Value::string(record)),
+            ("axisIndex", Value::I64(k as i64)),
+            ("axisSize", Value::I64(*size as i64)),
+            ("axisStride", Value::I64(stride as i64)),
+            ("axisTypeEnumId", Value::string("TatDense")),
+        ];
+        match what.set_axis(t, k) {
+            Some(axis) => {
+                let group = crate::frozen::order(&facade, &axis.set_type, &axis.label, &axis.members)?;
+                fields.push(("purposeEnumId", Value::string("TapIndexSet")));
+                fields.push(("refEntityName", Value::string("moqui.basic.Enumeration")));
+                fields.push(("refPkPrimaryValue", Value::string(group)));
+                fields.push(("label", Value::string(&axis.label)));
+            }
+            None => fields.push(("purposeEnumId", Value::string("TapFeature"))),
+        }
+        let mut row = facade.make_value("moqui.math.TensorAxis")?;
+        for (f, v) in fields {
+            row.set(f, v);
+        }
+        row.create(&facade)?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
 /// The fields of `MathModelPerf` that an engine measures, and whether each is a whole number.
 const PERFORMANCE: &[(&str, bool)] =
     &[("epochs", true), ("totalBatches", true), ("trainLossFinal", false), ("paramCount", true)];
@@ -1475,6 +1511,10 @@ pub(crate) fn run(
             false => Ok(()),
         };
         write(kind.entity, &what.record(&record, name, t))?;
+        // the axes of a result over sets, each over the frozen order of the members the run used (Language.md 11.1)
+        if recorded && what.parent.is_some() && kind.entity == "moqui.math.Tensor" {
+            write_axes(ec, &record, &what, t)?;
+        }
         if inline {
             if let Some((entity, key)) = kind.components {
                 for i in 0..t.numel() {

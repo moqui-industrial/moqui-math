@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The frozen order of the members of a set that run results were stored with (Language.md 11.1) is never changed:
+     a MathSet_ group and its members are written once, by the run that first needs them, and only created. The
+     condition keeps the script off every other Enumeration a load updates. -->
+<eecas xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-entity-eca.xsd">
+    <eeca id="MathFrozenOrderMember" entity="moqui.basic.EnumGroupMember" on-update="true" on-delete="true" run-before="true">
+        <condition><expression>String(enumGroupEnumId).startsWith('MathSet_')</expression></condition>
+        <actions>
+            <script>ec.resource.script('component://moqui-math/service/moqui/math/FrozenOrder.js').check(enumGroupEnumId)</script>
+        </actions>
+    </eeca>
+    <eeca id="MathFrozenOrderGroup" entity="moqui.basic.Enumeration" on-update="true" on-delete="true" run-before="true">
+        <condition><expression>String(enumId).startsWith('MathSet_')</expression></condition>
+        <actions>
+            <script>ec.resource.script('component://moqui-math/service/moqui/math/FrozenOrder.js').check(enumId)</script>
+        </actions>
+    </eeca>
+</eecas>

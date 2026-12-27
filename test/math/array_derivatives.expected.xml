@@ -39,7 +39,7 @@
     <moqui.math.Transformation transformationId="ArrayDerivatives_J" symbol="J" transformationTypeEnumId="TtJacobian" resultVectorId="ArrayDerivatives_J"/>
     <moqui.math.TransformationOperand transformationId="ArrayDerivatives_J" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArrayDerivatives_f"/>
     <moqui.math.TransformationOperand transformationId="ArrayDerivatives_J" operandIndex="1" operandTypeEnumId="TotVariable" operandVectorId="ArrayDerivatives_x"/>
-    <moqui.math.Matrix matrixId="ArrayDerivatives_H" symbol="H" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="ArrayDerivatives_H" symbol="H" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput"/>
     <moqui.math.Transformation transformationId="ArrayDerivatives_H" symbol="H" transformationTypeEnumId="TtHessian" resultMatrixId="ArrayDerivatives_H"/>
     <moqui.math.TransformationOperand transformationId="ArrayDerivatives_H" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="ArrayDerivatives_f"/>
     <moqui.math.TransformationOperand transformationId="ArrayDerivatives_H" operandIndex="1" operandTypeEnumId="TotVariable" operandVectorId="ArrayDerivatives_x"/>

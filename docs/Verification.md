@@ -1159,7 +1159,8 @@ hand and by an independent enumeration of every pair and triple.
 
 ## The meaning of rows and columns (AuditPlan.md R2 §3.2, 27 December 2026)
 
-The work log is [Audit.md](Audit.md), Delivery B part 1; the statuses are rows R016–R021 of `release-checks.csv`.
+The work log is [Audit.md](Audit.md), Delivery B parts 1 and 2; the statuses are rows R014–R021 and R024 of
+`release-checks.csv`.
 
 | Requirement | Check | Result |
 |---|---|---|
@@ -1169,6 +1170,14 @@ The work log is [Audit.md](Audit.md), Delivery B part 1; the statuses are rows R
 | Stored and run from the `mathModelId` alone: the names from the stored groups give the same values | `test/MathNamedAxes.spec.js` | PASS |
 | A connection with the same members runs (2 P); another order of K or other members is `E027` with the first member that differs | the same | PASS |
 | A `MathModelData` of two owners, of none, or a result owned by a definition is `E038` by the entity facade, an update and a seed; nothing written; the links of a stored text and a run have one owner | `test/MathDataOwner.spec.js` | PASS |
+| A stored result over sets keeps its run's order after the model is written again in another order: by member the two runs agree on all of T and P; equal orders share one frozen group (R020) | `test/MathResultAxes.spec.js` "a stored result keeps the order…" | PASS |
+| A frozen order: update and delete `E039`; a member added makes the next run `E039` with nothing stored | "a frozen order is never changed…" | PASS |
+| No space from the size: a declared 3 × 3 and a stored 3 × 2 result have none; the matrix of a change of coordinates has its spaces | "a matrix gets no space…", `matrix_decompositions.expected.xml` | PASS |
+| A connection answers `named` or `positional` for each axis, in the response and in the call's `parameters` | "a connection says which axes…" | PASS |
+| `get#GraphMatrix` refuses another component's matrix (`E044`, nothing changed), keeps one a model links (new matrix, `previousMatrixId`), writes over its own | "get#GraphMatrix never overwrites…" | PASS |
+| A stored order with a tie, a member without place or one name under two ids is `E006` before the run | `tests/named_axes.rs` "a stored order that does not say one order…", "a stored order with a member without place…" | PASS |
+| The Euclidean groups of the seed have places that a second load keeps and a load gives back (R014–R015) | "the Euclidean groups of the seed…" | PASS |
+| In one transaction a good link and a refused one leave nothing; with the entity rules off a bad link is written and its model is refused when read (R021) | `test/MathDataOwner.spec.js` "in one transaction…" | PASS |
 
 ## Whole numbers exact or refused (Language.md 2.3; AuditPlan.md R1, 26 December 2026)
 

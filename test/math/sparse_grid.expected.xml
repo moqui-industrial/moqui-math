@@ -11,21 +11,21 @@
     <moqui.math.TensorAxis tensorId="SparseGrid_K" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="SparseGrid_E" label="E"/>
     <moqui.math.Tensor tensorId="SparseGrid_b" symbol="b" rank="1" shape="[V]" dataTypeEnumId="DtFloat64"/>
     <moqui.math.TensorAxis tensorId="SparseGrid_b" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="SparseGrid_V" label="V"/>
-    <moqui.math.Matrix matrixId="SparseGrid_S" symbol="S" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpInput" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="SparseGrid_S" symbol="S" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpInput"/>
     <moqui.math.Tensor tensorId="SparseGrid_x" symbol="x" rank="1" shape="[V]" dataTypeEnumId="DtFloat64"/>
     <moqui.math.TensorAxis tensorId="SparseGrid_x" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="SparseGrid_V" label="V"/>
     <moqui.math.Transformation transformationId="SparseGrid_x" symbol="x" transformationTypeEnumId="TtTensorSolve" resultTensorId="SparseGrid_x"/>
     <moqui.math.TransformationOperand transformationId="SparseGrid_x" operandIndex="0" operandTypeEnumId="TotLeftTensor" operandTensorId="SparseGrid_K"/>
     <moqui.math.TransformationOperand transformationId="SparseGrid_x" operandIndex="1" operandTypeEnumId="TotRightTensor" operandTensorId="SparseGrid_b"/>
     <moqui.math.TransformationOperand transformationId="SparseGrid_x" operandIndex="2" operandTypeEnumId="TotIndex" operandTensorId="SparseGrid_E"/>
-    <moqui.math.Matrix matrixId="SparseGrid_Q" symbol="Q" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpQrQ" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
-    <moqui.math.Matrix matrixId="SparseGrid_R" symbol="R" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpQrR" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
-    <moqui.math.Matrix matrixId="SparseGrid_P" symbol="P" rows="2" cols="2" matrixTypeEnumId="MtPermutation" purposeEnumId="MpQrP" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="SparseGrid_Q" symbol="Q" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpQrQ"/>
+    <moqui.math.Matrix matrixId="SparseGrid_R" symbol="R" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpQrR"/>
+    <moqui.math.Matrix matrixId="SparseGrid_P" symbol="P" rows="2" cols="2" matrixTypeEnumId="MtPermutation" purposeEnumId="MpQrP"/>
     <moqui.math.Transformation transformationId="SparseGrid_Q_R_P" symbol="Q R P" transformationTypeEnumId="TtQrPivotDecomp"/>
     <moqui.math.TransformationOperand transformationId="SparseGrid_Q_R_P" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="SparseGrid_S"/>
     <moqui.math.MatrixDecomposition transformationId="SparseGrid_Q_R_P" leftMatrixId="SparseGrid_Q" diagMatrixId="SparseGrid_R" rightMatrixId="SparseGrid_P"/>
-    <moqui.math.Matrix matrixId="SparseGrid_L" symbol="L" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpLdlL" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
-    <moqui.math.Matrix matrixId="SparseGrid_D" symbol="D" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpLdlD" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="SparseGrid_L" symbol="L" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpLdlL"/>
+    <moqui.math.Matrix matrixId="SparseGrid_D" symbol="D" rows="2" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpLdlD"/>
     <moqui.math.Transformation transformationId="SparseGrid_L_D" symbol="L D" transformationTypeEnumId="TtLDLPivotDecomp"/>
     <moqui.math.TransformationOperand transformationId="SparseGrid_L_D" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="SparseGrid_S"/>
     <moqui.math.MatrixDecomposition transformationId="SparseGrid_L_D" leftMatrixId="SparseGrid_L" diagMatrixId="SparseGrid_D"/>

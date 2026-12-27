@@ -33,6 +33,9 @@ pub(crate) struct Connection {
 /// The connections of each model, by `mathModelId`.
 type Connections = BTreeMap<String, Vec<Connection>>;
 
+/// For each connection, by the reading model and its input, a word for each axis: `named` or `positional` (11.7).
+type Axes = HashMap<(String, String), Vec<&'static str>>;
+
 /// The connections `last` needs, through any number of models; a model without one has an empty list.
 fn connections(ec: &ExecutionContext, last: &str) -> Result<Connections, LibError> {
     let _authz = ec.disable_authz();
@@ -324,7 +327,8 @@ fn planned(
     conf: &MathConf,
     connections: &Connections,
     inputs: &ValueMap,
-) -> Result<HashMap<String, Planned>, LibError> {
+) -> Result<(HashMap<String, Planned>, Axes), LibError> {
+    let mut axes = Axes::new();
     let registry = crate::engines::registry_for(conf);
     let mut models: HashMap<String, Planned> = HashMap::new();
     for id in connections.keys() {
@@ -375,6 +379,18 @@ fn planned(
                     misfit(ec, views, &models[&c.source].engine, c, false)
                 }
             };
+            if problem.is_none() {
+                let (reader, reads) = (&given[id.as_str()], &given[c.source.as_str()]);
+                let none = HashMap::new();
+                let count = match reader.symbol(&c.input).or_else(|| stored[id.as_str()].symbol(&c.input)) {
+                    Some(s) if s.entity != "moqui.math.Parameter" => {
+                        reader.shape(&s.entity, &s.record).map_or(0, |shape| shape.len())
+                    }
+                    _ => 0,
+                };
+                let words = crate::learned::axis_words((reads, &none, &c.symbol), (reader, &none, &c.input), count);
+                axes.insert((id.clone(), c.input.clone()), words);
+            }
             if let Some(problem) = problem {
                 let text = text!(
                     "${model}.${input} ← ${source}.${symbol}: ${problem}",
@@ -389,7 +405,7 @@ fn planned(
         }
     }
     drop((stored, given));
-    Ok(models)
+    Ok((models, axes))
 }
 
 /// The parameters of `run#MathModel` for one model of the plan.
@@ -480,15 +496,19 @@ pub fn run_connected_math_models(
     }
     let order = ordered(&connections, &last).map_err(|e| fail(coded(&e)))?;
     // dropped here: each model is read again by its own run
-    planned(ec, &conf, &connections, &inputs)?;
+    let (_, axes) = planned(ec, &conf, &connections, &inputs)?;
 
     let started = Instant::now();
     let summary = format!("{} connected models", order.len());
     let used: Vec<serde_json::Value> = connections
         .iter()
         .flat_map(|(id, list)| list.iter().map(move |c| (id, c)))
-        .map(|(id, c)| serde_json::json!({ "mathModelId": id, "inputSymbol": c.input, "sourceModelId": c.source, "sourceSymbol": c.symbol }))
+        .map(|(id, c)| {
+            let words = axes.get(&(id.clone(), c.input.clone())).cloned().unwrap_or_default();
+            serde_json::json!({ "mathModelId": id, "inputSymbol": c.input, "sourceModelId": c.source, "sourceSymbol": c.symbol, "axes": words })
+        })
         .collect();
+    let answered = moqui_lib::json::from_json(&serde_json::json!(used));
     let recorded = serde_json::json!({
         "source": { "mathModelId": &last },
         "order": &order,
@@ -587,6 +607,7 @@ pub fn run_connected_math_models(
             let runs = runs.into_iter().map(|(m, r)| (m, Value::String(r))).collect();
             result.insert("mathModelRunId".to_string(), Value::string(&call));
             result.insert("runs".to_string(), Value::Map(runs));
+            result.insert("connections".to_string(), answered);
             Ok(result)
         }
         Err(e) => {

@@ -65,6 +65,21 @@ pub(crate) struct Declared {
     tensor: bool,
     element: Option<String>,
     uom: Option<String>,
+    /// The `Tensor` that declares it. Not the result's `parentTensorId`: a key on a record of the definition would stop
+    /// a `replace` (Language.md 11.1, 11.3); the result names it by its symbol and its model.
+    pub parent: Option<String>,
+    /// Each declared axis: its set and the members the run has, or none for a positional axis.
+    pub axes: Vec<Option<SetAxis>>,
+}
+
+/// An axis over a set, as the run has it.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct SetAxis {
+    /// The set's `EnumerationType`.
+    pub set_type: String,
+    /// The set's symbol, the axis' `label`.
+    pub label: String,
+    pub members: Vec<String>,
 }
 
 impl Declared {
@@ -74,11 +89,26 @@ impl Declared {
             return Self::default();
         };
         let field = |name: &str| view.record(&s.entity, &s.record).and_then(|a| a.get(name)).cloned();
+        let tensor = s.entity == TENSOR.entity;
+        // an axis over a set of members (not a set of tuples), whose members the run knows
+        let axis = |set: String| {
+            view.record("moqui.basic.EnumerationType", &set)?;
+            Some(SetAxis { label: view.set_name(&set), members: view.set_members(&set)?, set_type: set })
+        };
         Self {
-            tensor: s.entity == TENSOR.entity,
-            element: (s.entity == TENSOR.entity).then(|| field("dataTypeEnumId")).flatten(),
+            tensor,
+            element: tensor.then(|| field("dataTypeEnumId")).flatten(),
             uom: field("parameterUomId"),
+            parent: tensor.then(|| s.record.clone()),
+            axes: if tensor { view.axis_sets(&s.record).into_iter().map(|a| a.and_then(axis)).collect() } else { Vec::new() },
         }
+    }
+
+    /// The set of axis `k` of `value`, when the run's array has as many places on it as the set has members: an axis
+    /// that the run added (the time) or whose length is another is positional.
+    pub fn set_axis(&self, value: &TensorData, k: usize) -> Option<&SetAxis> {
+        let axis = self.axes.get(k)?.as_ref()?;
+        (value.shape.len() == self.axes.len() && value.shape.get(k) == Some(&axis.members.len())).then_some(axis)
     }
 
     /// The points of a chart, a table.
@@ -127,17 +157,10 @@ impl Declared {
         if *kind == VECTOR {
             fields.push(("dimension", size(value.shape[0])));
         } else if *kind == MATRIX {
-            let space = |n| match n {
-                2 => "Eng2DEuclideanSpace",
-                3 => "Eng3DEuclideanSpace",
-                _ => "EngNDEuclideanSpace",
-            };
-            let (rows, cols) = (value.shape[0], value.shape[1]);
-            fields.push(("rows", size(rows)));
-            fields.push(("cols", size(cols)));
+            // no space from the size (Language.md 8.3): a result's rows are not a Euclidean space because there are 3
+            fields.push(("rows", size(value.shape[0])));
+            fields.push(("cols", size(value.shape[1])));
             fields.push(("matrixTypeEnumId", Value::string("MtDense")));
-            fields.push(("domainSpaceEnumId", Value::string(space(cols))));
-            fields.push(("codomainSpaceEnumId", Value::string(space(rows))));
         } else {
             let axes: Vec<String> = value.shape.iter().map(ToString::to_string).collect();
             let element = self.element_type(value);
@@ -190,11 +213,22 @@ mod tests {
     }
 
     #[test]
+    fn an_axis_is_over_its_set_only_when_the_run_has_as_many_places_as_members() {
+        let axis = SetAxis { set_type: "D_J".into(), label: "J".into(), members: vec!["a".into(), "b".into(), "c".into()] };
+        let d = Declared { tensor: true, axes: vec![None, Some(axis.clone())], ..Declared::default() };
+        assert_eq!(d.set_axis(&value(&[2, 3]), 1), Some(&axis));
+        assert_eq!(d.set_axis(&value(&[2, 3]), 0), None);
+        // another length, or an axis the run added (the time), is positional
+        assert_eq!(d.set_axis(&value(&[2, 4]), 1), None);
+        assert_eq!(d.set_axis(&value(&[5, 2, 3]), 1), None);
+    }
+
+    #[test]
     fn a_boolean_keeps_its_element_type() {
         let d = Declared {
             tensor: true,
             element: Some("DtBool".into()),
-            uom: None,
+            ..Declared::default()
         };
         let fields = d.record("r", "p", &value(&[8193]));
         let element = fields.into_iter().find(|(f, _)| *f == "dataTypeEnumId").unwrap().1;

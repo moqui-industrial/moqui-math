@@ -43,7 +43,7 @@
     <moqui.math.Vector vectorId="AmplMultMip1_DecisionVars" name="Decision Variables" dimension="2"/>
     <moqui.math.VectorComponent vectorComponentId="AmplMultMip1_DecisionVars_0" vectorId="AmplMultMip1_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="Trans"/>
     <moqui.math.VectorComponent vectorComponentId="AmplMultMip1_DecisionVars_1" vectorId="AmplMultMip1_DecisionVars" dimensionIndex="1" componentTypeEnumId="VctSymbolic" symbolicValue="Use"/>
-    <moqui.math.Matrix matrixId="AmplMultMip1_VarBounds" name="Variable Bounds" rows="2" cols="2" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="AmplMultMip1_VarBounds" name="Variable Bounds" rows="2" cols="2" matrixTypeEnumId="MtRectangular"/>
     <moqui.math.MatrixComponent matrixComponentId="AmplMultMip1_VarBounds_0_0" matrixId="AmplMultMip1_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
     <moqui.math.MatrixComponent matrixComponentId="AmplMultMip1_VarBounds_0_1" matrixId="AmplMultMip1_VarBounds" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="0"/>
     <moqui.math.MatrixComponent matrixComponentId="AmplMultMip1_VarBounds_1_0" matrixId="AmplMultMip1_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>

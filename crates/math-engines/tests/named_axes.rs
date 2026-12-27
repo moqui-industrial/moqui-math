@@ -117,3 +117,49 @@ fn each_array_is_a_tensor_whose_axes_name_their_sets() {
     let first = ModelView::new(&ir, Some("first_order")).unwrap();
     assert_eq!(first.set_members("NamedAxes_J").unwrap(), ["pressure", "temperature", "flow"]);
 }
+
+/// The stored order of a set is what its records say (Language.md 8.6, `E006`): a member of the model's group at the
+/// place of another, without a place, or one name under two ids is refused before the run, never ordered by code.
+#[test]
+fn a_stored_order_that_does_not_say_one_order_is_refused() {
+    let ir = ir_of(FILE);
+    let group = "first_order_J";
+    let member = |ir: &math_ir::MathIr, enum_id: &str| {
+        ir.entities["moqui.basic.EnumGroupMember"]
+            .iter()
+            .find(|(_, a)| a.get("enumGroupEnumId").map(String::as_str) == Some(group) && a.get("enumId").map(String::as_str) == Some(enum_id))
+            .map(|(k, _)| k.clone())
+            .unwrap_or_else(|| panic!("{enum_id} in {group}"))
+    };
+    let refused = |ir: &math_ir::MathIr| {
+        let view = ModelView::new(ir, Some("first_order")).unwrap();
+        math_engines::check::structure(&view).err().map(|e| format!("{} {}", e.code.unwrap_or_default(), e.message))
+    };
+    assert_eq!(refused(&ir), None);
+    let flow = member(&ir, "NamedAxes_J_flow");
+    let mut tie = ir.clone();
+    tie.entities.get_mut("moqui.basic.EnumGroupMember").unwrap().get_mut(&flow).unwrap().insert("sequenceNum".into(), "2".into());
+    let message = refused(&tie).unwrap();
+    assert!(message.starts_with("E006") && message.contains("flow and temperature are both at place 2"), "{message}");
+    let mut none = ir.clone();
+    none.entities.get_mut("moqui.basic.EnumGroupMember").unwrap().get_mut(&flow).unwrap().remove("sequenceNum");
+    let message = refused(&none).unwrap();
+    assert!(message.contains("flow has no place in the stored order"), "{message}");
+    let mut twice = ir.clone();
+    twice.entities.get_mut("moqui.basic.Enumeration").unwrap().insert(
+        "NamedAxes_J_flow_again".into(),
+        [("enumId", "NamedAxes_J_flow_again"), ("enumTypeId", "NamedAxes_J"), ("enumCode", "flow")]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+    );
+    twice.entities.get_mut("moqui.basic.EnumGroupMember").unwrap().insert(
+        "again".into(),
+        [("enumGroupEnumId", group), ("enumId", "NamedAxes_J_flow_again"), ("sequenceNum", "4")]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+    );
+    let message = refused(&twice).unwrap();
+    assert!(message.contains("flow repeated, as NamedAxes_J_flow_again and NamedAxes_J_flow"), "{message}");
+}

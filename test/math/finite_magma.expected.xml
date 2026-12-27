@@ -28,7 +28,7 @@
     <moqui.math.TransformationOperand transformationId="FiniteMagma_p_Op_0_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_p_Op_0_Op_0_Op_0"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_p_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_p_Op_0_Op_0"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_p" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_p_Op_0"/>
-    <moqui.math.Matrix matrixId="FiniteMagma_open_pairs" symbol="open_pairs" rows="-1" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="FiniteMagma_open_pairs" symbol="open_pairs" rows="-1" cols="2" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput"/>
     <moqui.math.Transformation transformationId="FiniteMagma_open_pairs" symbol="open_pairs" transformationTypeEnumId="TtTensorNonzero" resultMatrixId="FiniteMagma_open_pairs"/>
     <moqui.math.Transformation transformationId="FiniteMagma_open_pairs_Op_0" parentTransformationId="FiniteMagma_open_pairs" transformationTypeEnumId="TtTensorLogicalOr"/>
     <moqui.math.Transformation transformationId="FiniteMagma_open_pairs_Op_0_Op_0" parentTransformationId="FiniteMagma_open_pairs_Op_0" transformationTypeEnumId="TtTensorLt"/>
@@ -166,7 +166,7 @@
     <moqui.math.TransformationOperand transformationId="FiniteMagma_associative_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_associative_Op_1_Op_0"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_associative" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_closed"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_associative" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_associative_Op_1"/>
-    <moqui.math.Matrix matrixId="FiniteMagma_counterexamples" symbol="counterexamples" rows="-1" cols="3" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput" domainSpaceEnumId="Eng3DEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="FiniteMagma_counterexamples" symbol="counterexamples" rows="-1" cols="3" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput"/>
     <moqui.math.Transformation transformationId="FiniteMagma_counterexamples" symbol="counterexamples" transformationTypeEnumId="TtTensorNonzero" resultMatrixId="FiniteMagma_counterexamples"/>
     <moqui.math.Transformation transformationId="FiniteMagma_counterexamples_Op_0" parentTransformationId="FiniteMagma_counterexamples" transformationTypeEnumId="TtTensorNe"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_counterexamples_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_L"/>

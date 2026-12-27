@@ -567,9 +567,13 @@ solving methods of `MoquiConf.xml` (8.6).
   definition (`x_{premium}`, 8.4) or by a model is an `Enumeration` `<Def>_J_<item>` of it without `sequenceNum`,
   written once.
 - **Array with numeric shape** over ℝ: rank 1 is a `Vector` (`dimension`), rank 2 a `Matrix` (`rows`, `cols`,
-  `matrixTypeEnumId="MtDense"`). A matrix side of size 2 is `Eng2DEuclideanSpace`, of size 3
-  `Eng3DEuclideanSpace`, any other size `EngNDEuclideanSpace`; `domainSpaceEnumId` is the space of the columns,
-  `codomainSpaceEnumId` that of the rows. A matrix has `purposeEnumId` `MpInput` when declared without value,
+  `matrixTypeEnumId="MtDense"`). Its size says how many rows and columns it has, not the space they are in: a 3 × 3
+  can be a rotation, the adjacency of three vertices, a confusion table. So a matrix has `domainSpaceEnumId` (the
+  space of the columns) and `codomainSpaceEnumId` (that of the rows) only when the space is declared or follows from
+  the mathematics: the matrix of a change of coordinates (`T_{a→b} ≔ A`, below) is between the spaces of its coordinate
+  systems. Without
+  them the space is not said, and no member stands for "unknown"; the meaning of the rows and the columns, when they
+  have one, is the set of each axis, which makes the array a `Tensor` (below). A matrix has `purposeEnumId` `MpInput` when declared without value,
   `MpOriginal` with value, `MpOutput` as the result of `≔`; vectors and tensors have none (their purpose types
   have no input or output value). A dimension may be a constant declared with `let N = …`. An array declared
   without value and computed by `≔` in the same definition (`let v ∈ ℝ^2 m`, then `v ≔ A b`) is that output alone:
@@ -592,7 +596,10 @@ solving methods of `MoquiConf.xml` (8.6).
   `TensorElement` with `TctDense`, row-major `linearIndex` and `indicesJson`) with 0-based indices (D12,
   `lower::index_base`). A component that names a symbol is `MctSymbolic`/`VctSymbolic` with `symbolicValue`.
 - `let a, b be coordinate systems` is a `CoordinateSystem` per name (`name`, `symbol`, `CstCartesian`); its
-  `vectorSpaceEnumId` is the space of the matrix that relates it to another (`T_{a→b} ≔ A`).
+  `vectorSpaceEnumId` is the Cartesian space of as many axes as the matrix that relates it to another has rows
+  (`T_{a→b} ≔ A`: `Eng2DEuclideanSpace` for 2, `Eng3DEuclideanSpace` for 3, `EngNDEuclideanSpace` else). A coordinate
+  system is a frame of a Euclidean space, so here the size does say the space, and the matrix `A` gets the spaces of
+  its columns and rows the same way, as its `domainSpaceEnumId` and `codomainSpaceEnumId`.
 - `f : D → C implemented by "file" (Type)` is a `MathModelDefContent` `<Def>_f` of that type, with
   `contentLocation` the file and `description` the signature.
 
@@ -1607,6 +1614,10 @@ solving methods of `MoquiConf.xml` (8.6).
   definition members; a set without members has a group only when the model's `where J = {a, b}` gives them
   (the members it adds to the type are written as in 8.3). The axes of the model's own tensors (`<model>_<s>`)
   have the model's sizes and point at the group (`refEntityName="moqui.basic.Enumeration"`).
+  The order is what the records say, never guessed: before a run, a member of the model's group without
+  `sequenceNum`, two members at the same place, or one name under two `Enumeration` ids is `E006`; the same for two
+  members a definition fixes at one place, or with one name. A group edited by hand is so refused rather than ordered
+  by code; the members of a set's type without `sequenceNum` are its universe (8.3), not members of the set.
 - `where s = v` on a scalar is the `Parameter` `<model>.<code>` with `mathModelId`, the definition's
   `parameterDefId`, `parameterAlias`, `numericValue` and unit. On an array it is a new object `<model>_<s>` with
   `parentVectorId`/`parentMatrixId`/`parentTensorId` = the definition's object, its shape fields (no `symbol`
@@ -2419,7 +2430,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E003` | Data of a size other than the members of their set (also the `where`'s data when the `inputs` give other members) | `E003 c has 2 values but J has 3 members (standard, premium, deluxe)` |
 | `E004` | Data by member name whose names are not the members | `E004 c: deluxe is missing; premiun is not a member of J` |
 | `E005` | An element `x_{m}` at a member the run's set does not have | `E005 x_{premium}: premium is not a member of J (standard, deluxe)` |
-| `E006` | A member repeated in the `inputs`, or given as a number past 2⁵³, which is not exact | `E006 J: standard repeated` |
+| `E006` | A member repeated in the `inputs`, or given as a number past 2⁵³, which is not exact; in the stored order of a set (8.6), a member without a place, two members at one place, or one name under two ids | `E006 J: standard repeated`, `E006 J: pressure and flow are both at place 2` |
 | `E007` | The members given to a set with a block `∀` (8.7) that are not whole numbers that increase | `E007 L: the members of a block ∀ are whole numbers that increase, not 2, 1` |
 | `E010` | A role the operation's type needs is missing (table below), or the parameter it reads by `ParameterDef` (`PowExponent`) | `E010 Transformation MatrixAlgebra_C (TtMatrixProduct): the role TotRight… is missing` |
 | `E011` | An operand, or a link of the model's `MathModelData`, names a record that is not there | `E011 TransformationOperand MatrixAlgebra_C/1: the Matrix X does not exist` |
@@ -2450,6 +2461,8 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E036` | A component of the database (11.11) replaced or deleted between the translation and the write of the composite that uses it | `E036 the component Norm changed while the text was translated: translate it again` |
 | `E037` | The object of a role (11.17) that cannot be read: no object given, an input for a role, no such `CategoryObject`, a source that does not admit its entity or the projection, a user without the source's permission, no record, a projection of other than one field, or not a finite number for a numeric projection; the value is never named | `E037 Converted.c: the CategoryObject CoInchToCm cannot be read through Factor: the user has no permission MATH_MODEL_RUN` |
 | `E038` | A `MathModelData` link without exactly one owner (8.6): both a definition and a model, neither, or a run's result owned by a definition | `E038 MathModelData bad_1: it has both mathModelDefId NamedAxes and mathModelId first_order: a link has exactly one owner` |
+| `E039` | A frozen order of members (11.1) changed: an update or a delete of a `MathSet_` group or of one of its members, or a run that finds its order with other members | `E039 MathSet_5c1e0d2a9b7f4e3a8c61: it is the order of members that results were stored with, and is never changed` |
+| `E044` | `get#GraphMatrix` with `persist=true` on a graph that names a `Matrix` that is not this matrix: another symbol, values not as components, not square for an adjacency, degree or Laplacian (docs/Graphs.md) | `E044 Graph G: its adjacencyMatrixId names the Matrix G, which is not its adjacency: it has no symbol A` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed
@@ -2605,6 +2618,36 @@ A result is stored as what it is, and its `MathModelData` says which:
 | what the model declares as a `Tensor` (data on sets, a boolean), an array of more axes, the points of a chart | `Tensor` with `TensorElement`s | `MmdtTensor`, `tensorId` |
 
 A state over the time of a run has one axis more than its declaration: a number gives a `Vector`, a vector a `Matrix`.
+
+**The axes of a result.** A result declared as a `Tensor` over sets keeps what its rows and columns are when the model
+changes afterwards. Its `Tensor` has one `TensorAxis` per axis (as in 8.3: `axisSize`, row-major `axisStride`,
+`TatDense`). It names its declaration by its `symbol` and the model of its `MathModelData`, not by `parentTensorId`:
+that is a foreign key, and a key from a result to a record of the definition would stop every later `replace` of the
+text (11.3), which deletes and writes again the records of the definition. An axis over a set has `purposeEnumId="TapIndexSet"`,
+`label` the set symbol, and `refEntityName="moqui.basic.Enumeration"`, `refPkPrimaryValue` = the **frozen order** of
+the members the run used:
+
+- an `Enumeration` of type `EnumGroup` whose id is `MathSet_` and the first 20 hex digits of the SHA-256 of the JSON
+  array of the set's type and of the member codes in order (`["NamedAxes_J","pressure","temperature","flow"]`); its
+  `enumCode` is the set's type, as text;
+- members of its own: an `EnumerationType` of the same id, and for each member an `Enumeration` `<id>_<k>` of it
+  (`enumCode` and `description` the member, `sequenceNum` k) with its `EnumGroupMember`, `sequenceNum` k, from 1.
+  None of these records points at the definition: its set can change, or go with a `replace` (11.3), and nothing is
+  added to it, so the `modelHash` of its model stays the same, also when the call gives members the model does not
+  have;
+- runs with the same members in the same order share the order; another order, or another member, is another one, with
+  its members written again;
+- a frozen order is never changed: an `EnumGroupMember` of a `MathSet_` group, the group itself or one of its own
+  members (their ids begin with `MathSet_` too) cannot be updated or deleted (`E039`). A run that finds its order with other members than its own fails with `E039`, and
+  none of its results is written (the transaction below).
+
+So the order of the model can be rewritten, the model replaced or its text lost: a result still names its members as
+its run had them, and two results can be compared member by member. What the model has now is its own group (8.6),
+and a learned array read with another order is still refused (`E031`, 11.8). An axis is positional, a `TapFeature`
+axis without a reference, when it has no set, when its set is derived by the run (the frequencies of a spectrum) or
+its members are not known to the run, and when its length is not the number of members. Runs recorded before this rule
+have results without axes: their meaning comes from the model as it is now, and a changed model is told (`E031`), not
+undone.
 Above `inline-result-bytes` (64 KiB by default, measured in the engine’s f64 buffer), the values are a `.npy` file named by a `VectorContent`, `MatrixContent` or `TensorContent`. These records are
 the run's own (`<runId>_Out_<n>`): no record of the model names them, nor do they name one that a `replace` deletes.
 `MathModelRun.results` has for each symbol that field with the id, and the `shape`. Runs recorded before this rule have a
@@ -2830,7 +2873,9 @@ with the `mathModelId` of the last model runs that model and every model it need
      three members, is `E027` with the first member that differs, as an input from a run (11.8, `E031`). The members
      compared are those known before the run, from the models and the call; an axis without a set on one side (the
      frequencies of a spectrum, a `Matrix` of numbered rows) is positional, as before, and a set whose members a run
-     derives is not compared here;
+     derives is not compared here. A positional axis is never a checked meaning: the answer of the call and the
+     `parameters` of its `MathModelRun` give, for each connection, `axes`, one word per axis: `named` when its members
+     were compared by name, `positional` when only its place was. A number has no axes;
    - the input has no value of its own, from the model, its files or samples;
    - the caller gives no value for an input that has a connection: which one it takes would not be said.
 2. The models run one after the other, each after those it reads, each once also when several read it. The `inputs` of

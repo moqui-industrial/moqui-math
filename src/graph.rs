@@ -523,45 +523,97 @@ pub fn matrix(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameter
         }
         let _authz = ec.disable_authz();
         let limit = Duration::from_secs(conf.transformation_write_seconds);
-        let id = facade
+        let (id, previous) = facade
             .default_transactions()?
             .run(TransactionAttribute::UseOrBegin, Some(limit), || {
-                write(&facade, &graph, field, symbol, &value)
+                write(&facade, &graph, (kind, field, symbol), &value)
             })?;
         out.insert("matrixId".into(), Value::string(id));
+        if let Some(previous) = previous {
+            out.insert("previousMatrixId".into(), Value::string(previous));
+        }
     }
     Ok(out)
 }
 
-/// Writes a matrix of the graph as the one its record names, whose values it replaces, or a new one.
+/// Writes a matrix of the graph (docs/Graphs.md, Matrices): over the one its record names when that is this matrix and
+/// nothing else uses it, else as a new one, keeping the record that a `MathModelData` links (the second value). A
+/// record that is not this matrix is refused with `E044`, nothing written.
 fn write(
     facade: &EntityFacade,
     graph: &Stored,
-    field: &str,
-    symbol: &str,
+    (matrix, field, symbol): (MatrixKind, &str, &str),
     value: &TensorData,
-) -> Result<String, LibError> {
+) -> Result<(String, Option<String>), LibError> {
     let kind = kind_of("moqui.math.Matrix");
     let (Some((components, _)), Some((content, _))) = (kind.components, kind.content) else {
-        return Ok(String::new());
+        return Ok((String::new(), None));
     };
     let before = text_of(&graph.header, field);
+    let of_record = |entity: &str, id: &str| -> Result<_, LibError> {
+        Ok(facade
+            .find(entity)?
+            .condition(Condition::equals(kind.id, Value::string(id)))
+            .use_cache(false))
+    };
+    // the record the graph names: this matrix, history that stays, or another component's that is refused
+    let mut previous = None;
+    let mut over = None;
+    if let Some(id) = before {
+        if let Some(found) = of_record(kind.entity, id)?.list()?.into_values().into_iter().next() {
+            let text = |f: &str| found.get(f).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
+            let number = |f: &str| found.get(f).and_then(|v| crate::services::stored_f64(v));
+            let word = match matrix {
+                MatrixKind::Adjacency => text!("adjacency"),
+                MatrixKind::Incidence => text!("incidence"),
+                MatrixKind::Degree => text!("degree"),
+                MatrixKind::Laplacian => text!("Laplacian"),
+            };
+            let reason = if text("symbol").as_deref() != Some(symbol) {
+                Some(text!("it has no symbol ${symbol}", symbol))
+            } else if text("matrixTypeEnumId").is_some_and(|t| t != "MtDense") {
+                Some(text!("it is not dense"))
+            } else if text("componentArray").is_some() || !of_record(content, id)?.list()?.is_empty() {
+                Some(text!("its values are not components"))
+            } else if matrix != MatrixKind::Incidence && number("rows") != number("cols") {
+                Some(text!("it is not square"))
+            } else {
+                None
+            };
+            if let Some(reason) = reason {
+                return Err(fail(crate::services::coded(&math_engines::MathError::coded_free(
+                    "E044",
+                    text!(
+                        "Graph ${graph}: its ${field} names the Matrix ${id}, which is not its ${matrix}: ${reason}",
+                        graph = &graph.id,
+                        field,
+                        id,
+                        matrix = @word,
+                        reason = @reason
+                    ),
+                ))));
+            }
+            let linked = facade
+                .find("moqui.math.MathModelData")?
+                .condition(Condition::equals("matrixId", Value::string(id)))
+                .use_cache(false)
+                .list()?;
+            if linked.is_empty() {
+                over = Some(id.to_string());
+            } else {
+                previous = Some(id.to_string());
+            }
+        } else {
+            over = Some(id.to_string());
+        }
+    }
     let mut row = facade.make_value(kind.entity)?;
-    for (f, v) in Declared::default().record(before.unwrap_or_default(), symbol, value) {
+    for (f, v) in Declared::default().record(over.as_deref().unwrap_or_default(), symbol, value) {
         row.set(f, v);
     }
-    let id = if let Some(id) = before {
-        let of_record = |entity: &str| -> Result<_, LibError> {
-            Ok(facade
-                .find(entity)?
-                .condition(Condition::equals(kind.id, Value::string(id)))
-                .use_cache(false))
-        };
-        if !of_record(content)?.list()?.is_empty() {
-            return Err(graph.refused(text!("the values of its Matrix ${id} are in a data file", id)));
-        }
-        of_record(components)?.delete_all()?;
-        id.to_string()
+    let id = if let Some(id) = over {
+        of_record(components, &id)?.delete_all()?;
+        id
     } else {
         row.set_sequenced_id_primary(facade)?;
         row.get(kind.id).and_then(Value::as_str).unwrap_or_default().to_string()
@@ -579,5 +631,5 @@ fn write(
         row.set_sequenced_id_primary(facade)?;
         row.create(facade)?;
     }
-    Ok(id)
+    Ok((id, previous))
 }

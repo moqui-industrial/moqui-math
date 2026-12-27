@@ -4,8 +4,8 @@
      form (xmllint c14n: comments and attribute order do not count).
 
      C ≔ A B is a TtMatrixProduct whose result is the Matrix C, with A in role TotLeftMatrix and
-     B in role TotRightMatrix (as groovy-math's MatrixProductPrototypeTest). Matrix spaces are
-     enum groups: a rows×cols matrix maps the cols-space (domain) to the rows-space (codomain).
+     B in role TotRightMatrix (as groovy-math's MatrixProductPrototypeTest). A matrix has no
+     domain or codomain space: its size does not say one (Language.md 8.3).
      The model reaches the definition's objects through MathModelData. Enum ids are the seed's
      (LinearAlgebra → MmtLinearAlgebra, Inference → MmucInference); statusId and sourceEnumId are
      not written because the .math text does not declare them. -->
@@ -16,11 +16,11 @@
 
     <!-- let A ∈ ℝ^{2×3}: input, no values in the definition -->
     <moqui.math.Matrix matrixId="MatrixAlgebra_A" symbol="A" rows="2" cols="3" matrixTypeEnumId="MtDense"
-        purposeEnumId="MpInput" domainSpaceEnumId="Eng3DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+        purposeEnumId="MpInput"/>
 
     <!-- let B = [7 8; 9 10; 11 12]: indices base 0 in the DB (D12) -->
     <moqui.math.Matrix matrixId="MatrixAlgebra_B" symbol="B" rows="3" cols="2" matrixTypeEnumId="MtDense"
-        purposeEnumId="MpOriginal" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng3DEuclideanSpace"/>
+        purposeEnumId="MpOriginal"/>
     <moqui.math.MatrixComponent matrixComponentId="MatrixAlgebra_B_0_0" matrixId="MatrixAlgebra_B" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="7"/>
     <moqui.math.MatrixComponent matrixComponentId="MatrixAlgebra_B_0_1" matrixId="MatrixAlgebra_B" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="8"/>
     <moqui.math.MatrixComponent matrixComponentId="MatrixAlgebra_B_1_0" matrixId="MatrixAlgebra_B" rowIndex="1" colIndex="0" componentTypeEnumId="MctCanonical" realValue="9"/>
@@ -30,7 +30,7 @@
 
     <!-- C ≔ A B: (2×3)(3×2) = 2×2; C is computed, so it has no components -->
     <moqui.math.Matrix matrixId="MatrixAlgebra_C" symbol="C" rows="2" cols="2" matrixTypeEnumId="MtDense"
-        purposeEnumId="MpOutput" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+        purposeEnumId="MpOutput"/>
     <moqui.math.Transformation transformationId="MatrixAlgebra_C" symbol="C" transformationTypeEnumId="TtMatrixProduct"
         resultMatrixId="MatrixAlgebra_C"/>
     <moqui.math.TransformationOperand transformationId="MatrixAlgebra_C" operandIndex="0" operandTypeEnumId="TotLeftMatrix" operandMatrixId="MatrixAlgebra_A"/>

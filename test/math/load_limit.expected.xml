@@ -17,7 +17,7 @@
     <moqui.math.Parameter parameterId="LoadLimit_x" parameterDefId="OptimizationVariable" parameterAlias="x" sequenceNum="1"/>
     <moqui.math.Vector vectorId="LoadLimit_DecisionVars" name="Decision Variables" dimension="1"/>
     <moqui.math.VectorComponent vectorComponentId="LoadLimit_DecisionVars_0" vectorId="LoadLimit_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
-    <moqui.math.Matrix matrixId="LoadLimit_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="LoadLimit_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular"/>
     <moqui.math.MatrixComponent matrixComponentId="LoadLimit_VarBounds_0_0" matrixId="LoadLimit_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="0"/>
     <moqui.math.MatrixComponent matrixComponentId="LoadLimit_VarBounds_1_0" matrixId="LoadLimit_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
     <moqui.math.Transformation transformationId="LoadLimit_objective" transformationTypeEnumId="TtMaximize"/>

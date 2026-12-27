@@ -48,7 +48,7 @@
     <moqui.math.TensorAxis tensorId="AmplDiet_Buy" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
     <moqui.math.Vector vectorId="AmplDiet_DecisionVars" name="Decision Variables" dimension="1"/>
     <moqui.math.VectorComponent vectorComponentId="AmplDiet_DecisionVars_0" vectorId="AmplDiet_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="Buy"/>
-    <moqui.math.Matrix matrixId="AmplDiet_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular" domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="AmplDiet_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular"/>
     <moqui.math.MatrixComponent matrixComponentId="AmplDiet_VarBounds_0_0" matrixId="AmplDiet_VarBounds" rowIndex="0" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="−∞"/>
     <moqui.math.MatrixComponent matrixComponentId="AmplDiet_VarBounds_1_0" matrixId="AmplDiet_VarBounds" rowIndex="1" colIndex="0" componentTypeEnumId="MctSymbolic" symbolicValue="+∞"/>
     <moqui.math.Transformation transformationId="AmplDiet_Buy_bounds" purposeEnumId="TpConstraint" transformationTypeEnumId="TtAnd"/>

@@ -201,7 +201,7 @@
     <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_distributive_b91ceb8e" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="BinaryPlane_D2r"/>
     <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_distributive_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_scalar_distributive_b91ceb8e"/>
     <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_distributive" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="BinaryPlane_scalar_distributive_Op_0"/>
-    <moqui.math.Matrix matrixId="BinaryPlane_scalar_counterexamples" symbol="scalar_counterexamples" rows="-1" cols="3" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput" domainSpaceEnumId="Eng3DEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="BinaryPlane_scalar_counterexamples" symbol="scalar_counterexamples" rows="-1" cols="3" matrixTypeEnumId="MtDense" purposeEnumId="MpOutput"/>
     <moqui.math.Transformation transformationId="BinaryPlane_scalar_counterexamples" symbol="scalar_counterexamples" transformationTypeEnumId="TtTensorNonzero" resultMatrixId="BinaryPlane_scalar_counterexamples"/>
     <moqui.math.Transformation transformationId="BinaryPlane_scalar_counterexamples_Op_0" parentTransformationId="BinaryPlane_scalar_counterexamples" transformationTypeEnumId="TtTensorNe"/>
     <moqui.math.TransformationOperand transformationId="BinaryPlane_scalar_counterexamples_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="BinaryPlane_D2l"/>

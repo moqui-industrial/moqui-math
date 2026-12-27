@@ -150,6 +150,9 @@
             <parameter name="engine"><description>The engine of the last model.</description></parameter>
             <parameter name="status"><description>The solver status of the last model.</description></parameter>
             <parameter name="diagnostics" type="List"><description>Empty.</description></parameter>
+            <parameter name="connections" type="List"><description>Each connection (mathModelId, inputSymbol,
+                sourceModelId, sourceSymbol) with axes, a word for each axis: named when its members were compared by
+                name, positional when only its place was (Language.md 11.7).</description></parameter>
         </out-parameters>
     </service>
 
@@ -640,7 +643,9 @@
         <in-parameters>
             <parameter name="matrix"><description>adjacency, also without it, incidence, degree or laplacian.</description></parameter>
             <parameter name="persist" type="Boolean" default-value="false"><description>Write it as the Matrix that the graph
-                names, in place of its values if there is one. Needs MATH_MODEL_EDIT.</description></parameter>
+                names, in place of its values when that is this matrix and nothing links it; a new one when a
+                MathModelData links it (history, kept); refused with E044 when it is not this matrix (docs/Graphs.md).
+                Needs MATH_MODEL_EDIT.</description></parameter>
         </in-parameters>
         <out-parameters>
             <parameter name="values" type="List"><description>The rows.</description></parameter>
@@ -649,6 +654,8 @@
             <parameter name="columnEdges" type="List"><description>The graphEdgeId of each column of the incidence
                 matrix.</description></parameter>
             <parameter name="matrixId"><description>The Matrix written, with persist=true.</description></parameter>
+            <parameter name="previousMatrixId"><description>The Matrix the graph named before, kept because a MathModelData
+                links it, when a new one was written.</description></parameter>
         </out-parameters>
     </service>
 

@@ -510,8 +510,11 @@ along with this software (see the LICENSE.md file). If not, see
             <description>The matrix from which the current matrix is derived. For example, for approximated matrices the original matrix from which it is computed.</description></field>
         <field name="matrixTypeEnumId" type="id"/>
         <field name="purposeEnumId" type="id"/>
-        <field name="domainSpaceEnumId" type="id" not-null="true"/><!-- Reference to enumeration with enumTypeId="EnumGroup" -->
-        <field name="codomainSpaceEnumId" type="id" not-null="true"/><!-- Reference to enumeration with enumTypeId="EnumGroup" -->
+        <field name="domainSpaceEnumId" type="id"><!-- Reference to enumeration with enumTypeId="EnumGroup" -->
+            <description>The space of the columns, only when it is declared or follows from the mathematics (the matrix of a change
+                of coordinates): the size of a matrix does not say its space. Empty when the space is not said.</description></field>
+        <field name="codomainSpaceEnumId" type="id"><!-- Reference to enumeration with enumTypeId="EnumGroup" -->
+            <description>The space of the rows, as domainSpaceEnumId.</description></field>
         <field name="coordinateSystemId" type="id">
             <description>Coordinate system in which the matrix is expressed.</description></field>
         <field name="approximationMethodEnumId" type="id"/>
