@@ -162,11 +162,17 @@ fn other_axes(view: &ModelView<'_>, symbol: &str, axes: usize) -> Option<String>
     (wanted != axes).then_some(shape)
 }
 
-type Members<'a> = (&'a ModelView<'a>, &'a HashMap<String, Vec<String>>, &'a str);
+pub(crate) type Members<'a> = (&'a ModelView<'a>, &'a HashMap<String, Vec<String>>, &'a str);
 
 /// The first set of an axis whose members, or their order, are not the same at the run and now: a coefficient would
 /// go to another feature.
-fn other_members(then: Members<'_>, now: Members<'_>) -> Option<Text> {
+pub(crate) fn other_members(then: Members<'_>, now: Members<'_>) -> Option<Text> {
+    other_members_known(then, now, false)
+}
+
+/// [`other_members`]; with `known_only`, an axis whose members one side does not know yet (a set the run derives, or
+/// one the caller gives later), or with a set on one side only, is left to the run instead of refused.
+pub(crate) fn other_members_known(then: Members<'_>, now: Members<'_>, known_only: bool) -> Option<Text> {
     // for each axis: none without a set, else the set and its members, none when they are not known
     let sets = |(view, given, symbol): Members<'_>| -> Vec<Option<(String, Option<Vec<String>>)>> {
         let Some(s) = view.symbol(symbol).filter(|s| s.entity == "moqui.math.Tensor") else {
@@ -184,6 +190,8 @@ fn other_members(then: Members<'_>, now: Members<'_>) -> Option<Text> {
         let (then, set, now) = match (then, now) {
             (None, None) => return None,
             (Some((_, Some(then))), Some((set, Some(now)))) => (then, set, now),
+            // an axis whose members one side does not know yet, or that has no set on one side (positional), is the run's
+            (Some((_, None)) | None, _) | (_, Some((_, None)) | None) if known_only => return None,
             (then, now) => {
                 let set = then.or(now).map(|(s, _)| s).unwrap_or_default();
                 return Some(text!(

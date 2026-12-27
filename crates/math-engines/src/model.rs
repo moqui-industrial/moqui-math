@@ -687,6 +687,14 @@ impl<'a> ModelView<'a> {
             // a given array is its own record; a computed one has its shape on the record of its result
             let (entity, record) = match sym.kind {
                 SymbolKind::Array => (sym.entity.clone(), sym.record.clone()),
+                // an array computed by a transformation: its own record (the symbol of the result) is checked when
+                // the run computes it, whatever its id and the transformation's
+                SymbolKind::Computed if sym.entity != "moqui.math.Transformation" => {
+                    match self.computed_by(&sym.entity, &sym.record) {
+                        Some(t) if needed.contains(&t) => (sym.entity.clone(), sym.record.clone()),
+                        _ => continue,
+                    }
+                }
                 SymbolKind::Computed if needed.contains(&sym.record) => {
                     let Some(t) = self.record("moqui.math.Transformation", &sym.record) else { continue };
                     let Some((entity, id)) = [

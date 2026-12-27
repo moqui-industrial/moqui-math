@@ -1,0 +1,23 @@
+% AuditPlan.md R2 §3.2: the meaning of the rows and columns of a matrix kept by the sets of its axes, through the
+% records alone. I = (east, west), J = (pressure, temperature, flow), K = (low, high); A B = [12 7; 45 16] whatever
+% the order of J, when A and B are given in that order; T[i, j, k] = 100 i + 10 j + k, i, j, k the zero-based places
+% in the first order, so T[west, flow, high] = 121 in both models (by hand).
+definition NamedAxes "rows and columns named by the members of their sets" : LinearAlgebra, Analysis
+  let I, J, K be ordered sets
+  let v ∈ ℝ^I
+  let A ∈ ℝ^{I×J}
+  let B ∈ ℝ^{J×K}
+  let t ∈ ℝ^{12}
+  let T ∈ ℝ^{I×J×K}
+  T ≔ reshape(t)
+  P ≔ A B
+
+model first_order ≔ NamedAxes solved by Direct
+  where I = (east, west), J = (pressure, temperature, flow), K = (low, high),
+        v = (1, 2), A = [1 2 3; 4 5 6], B = [10 0; 1 2; 0 1],
+        t = (0, 1, 10, 11, 20, 21, 100, 101, 110, 111, 120, 121)
+
+model second_order ≔ NamedAxes solved by Direct
+  where I = (east, west), J = (flow, pressure, temperature), K = (low, high),
+        v = (1, 2), A = [3 1 2; 6 4 5], B = [0 1; 10 0; 1 2],
+        t = (20, 21, 0, 1, 10, 11, 120, 121, 100, 101, 110, 111)

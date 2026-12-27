@@ -1593,6 +1593,10 @@ solving methods of `MoquiConf.xml` (8.6).
   declared arrays, transformations, result objects and optimization records. Each model sees these links.
   Its own `mathModelId` links select set members, values of `where` and initial conditions.
   Generated links belong to an instance and carry `generatedByRunId`. Each owner's sequence is local.
+  The rule is kept where a link is written, by the service, the entity facade or a seed loaded with its rules on
+  (`entity/MathModelData.eecas.xml`, before the record is written): a link with both `mathModelDefId` and
+  `mathModelId`, with neither, or with `generatedByRunId` and no `mathModelId` is refused with `E038`, naming the
+  link, and nothing is written. A seed loaded with the entity rules turned off is not checked there.
 - **Sets of a model (S3)**. Each set of the model is linked through a `Vector`
   `<model>_<J>` of the space it indexes: `symbol` the set, no components, `dimension` = |J|,
   `vectorSpaceEnumId` = the model's group of the members, linked by a `MathModelData` with
@@ -2445,6 +2449,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E035` | A `MathModelDefComposition` (11.9) that breaks a rule: a definition that is not there or is the same one, a pattern used as a component or a component used as a pattern, a cycle of components, two components of one definition with the same role at the same time | `E035 cycle of definitions: Siamese → Encoder → Siamese` |
 | `E036` | A component of the database (11.11) replaced or deleted between the translation and the write of the composite that uses it | `E036 the component Norm changed while the text was translated: translate it again` |
 | `E037` | The object of a role (11.17) that cannot be read: no object given, an input for a role, no such `CategoryObject`, a source that does not admit its entity or the projection, a user without the source's permission, no record, a projection of other than one field, or not a finite number for a numeric projection; the value is never named | `E037 Converted.c: the CategoryObject CoInchToCm cannot be read through Factor: the user has no permission MATH_MODEL_RUN` |
+| `E038` | A `MathModelData` link without exactly one owner (8.6): both a definition and a model, neither, or a run's result owned by a definition | `E038 MathModelData bad_1: it has both mathModelDefId NamedAxes and mathModelId first_order: a link has exactly one owner` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed
@@ -2819,6 +2824,13 @@ with the `mathModelId` of the last model runs that model and every model it need
    - the **sizes**, when the sets of the call and the definitions give both: another number of axes, or another size,
      is `E027`. The others, with those of a source on MmsmDiffsol or MmsmPumpkin (a state over the time, a list of
      solutions), are checked by the model that reads them, when it runs (`E003`, `E014`);
+   - the **members**: an axis over a set, on both sides, has the same members in the same order, compared by their
+     names. A position is a member: a value is never realigned, by name, by a sort or by the size, so `A` over
+     J = (pressure, temperature, flow) into an input over J = (flow, pressure, temperature), or over another set of
+     three members, is `E027` with the first member that differs, as an input from a run (11.8, `E031`). The members
+     compared are those known before the run, from the models and the call; an axis without a set on one side (the
+     frequencies of a spectrum, a `Matrix` of numbered rows) is positional, as before, and a set whose members a run
+     derives is not compared here;
    - the input has no value of its own, from the model, its files or samples;
    - the caller gives no value for an input that has a connection: which one it takes would not be said.
 2. The models run one after the other, each after those it reads, each once also when several read it. The `inputs` of

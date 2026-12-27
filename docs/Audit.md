@@ -234,3 +234,71 @@ waits for the decision on the notation.
 - R032: a counterexample search with `find` on a CP engine not tried.
 - R040: classification in the catalog not run with these definitions.
 - R041 in the other engines (argmin, diffsol, Clarabel, Pumpkin, LibTorch): no check before computing yet.
+
+## Delivery B, part 1 · the meaning of rows and columns (R2 §3.2, 27 December 2026)
+
+No new entity, field or enumeration; MatrixBases.md stays frozen. Witness: `test/math/named_axes.math` (golden
+`named_axes.expected.xml`), I = (east, west), J = (pressure, temperature, flow), K = (low, high), two models that give J
+in two orders with A and B in that order.
+
+### What the records hold (R016)
+
+| Symbol | Record | Where its rows and columns get their meaning |
+|---|---|---|
+| v over I, A over I×J, B over J×K, T over I×J×K, P = A B | `Tensor` (not `Matrix`), `shape` `[I,J]`… | one `TensorAxis` per axis, `purposeEnumId` `TapIndexSet`, `refPkPrimaryValue` the set's `EnumerationType` |
+| the same in a model | `Tensor` with `parentTensorId` and numeric `shape` | `TensorAxis` pointing at the model's group (`Enumeration` of type `EnumGroup`, `relatedEnumTypeId` the set) |
+| the members and their order | `EnumGroupMember` of the model's group | `sequenceNum` 1…n; the group linked by `MathModelData` `MmdpIndexSet` through a `Vector` `<model>_<set>` |
+
+Two axes of equal size (I and K) are told apart by their sets, never by their size. A `Matrix` is only what has numbered
+rows (`ℝ^{2×3}`): it has no set and is positional.
+
+### Results (R017–R019), by hand and on the reference engine, Candle and Faer
+
+- A B by names is (east, low) 12, (east, high) 7, (west, low) 45, (west, high) 16 in both models; T at (west, flow,
+  high) is 121 in both, and every element is 100 i + 10 j + k by the places of the first order.
+- A of the second order with B of the first (the labels unchanged): the first row is (31, 4). No check of labels can
+  see it; the independent oracle does.
+- Stored, then each model run from its `mathModelId` alone: the names read from the stored groups give the same values
+  (`test/MathNamedAxes.spec.js`).
+
+### Defect found and fixed: a connection realigned nothing and checked nothing (R019)
+
+A `MathModelConnection` compared the units, the types and the sizes only, so P over K = (low, high) went positionally
+into an input over K = (high, low), or over K = (cold, hot): another meaning, silently. It now compares the members of
+each axis by name and order, with the check that an input from a run already had (11.8, `E031`): another order or
+other members are `E027` with the first member that differs, the same order runs (Y = 2 P by names). An axis
+without a set on one side stays positional, and the members compared are those known before the run: a set whose
+members a run derives (the frequencies of the vibration pipeline) is not compared at the plan, a limit to lift with a
+check when the values pass (Language.md 11.7). Nothing is ever realigned by name, sort or size.
+
+### The one-owner rule kept where a link is written (R021)
+
+The rule of 8.6 was a description only: the entity facade and a seed accepted a link of two owners, of none, or a run's
+result owned by a definition. `entity/MathModelData.eecas.xml` now refuses them before the write, with `E038` naming the
+link (create, update, and a seed loaded with its rules on); nothing is written. Every link a stored text and a run
+write has one owner. Not checked: a seed loaded with the entity rules turned off, and how a refused link inside a
+larger transaction behaves given `use="nontransactional"` on the entity.
+
+### Where the meaning stops (R020)
+
+A result stored by a run (`<run>_Out_n`) is a `Tensor` or `Matrix` with numeric shape only: no `parentTensorId` to the
+definition's record and no `TensorAxis` to the model's groups, which the model's inputs have. Its meaning comes back
+through `MathModelData` (`mathModelId`, `generatedByRunId`) and the symbol, read with the model's records as they are
+now: if the model is replaced with its members in another order, an input that names the run is refused (`E031`, a
+model changed after the run), so the change is detected, not reconstructed. A stored result `Matrix` also gets
+`domainSpaceEnumId`/`codomainSpaceEnumId` `Eng2DEuclideanSpace`/`Eng3DEuclideanSpace` from its size alone, which says
+nothing true about a table of 2 rows. Both are findings for a decision, not fixed here: the first needs only existing
+records (the result's axes as the inputs have them), the second a choice of what a result matrix's spaces mean.
+
+### Also seen
+
+- `ModelView::stored_members` orders a group by (`sequenceNum`, code): two members with one `sequenceNum` are ordered by
+  their code, and a missing one counts as 0 (R015, not yet run).
+- The size check before computing (R041) found a computed array through a transformation of the same id; it now
+  follows the result record (`computed_by`), whatever the ids.
+
+### Still open in R2
+
+R014–R015 (the Euclidean groups, reordered and tied sequences), the duplicate labels with different ids of §3.2 item 2,
+R022–R029 (mesh and graph provenance, frames, memory, sparse).
+

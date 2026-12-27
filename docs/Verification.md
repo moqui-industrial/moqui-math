@@ -1157,6 +1157,19 @@ hand and by an independent enumeration of every pair and triple.
 | A declared shape contradicted by its right side is `M004` | `test/math/errors/declared_shape.math` | PASS |
 | `i128::MAX`, whose binary64 value 2¹²⁷ saturates back, refused by the compiler and the run alike | `exact_whole` unit test, the lexer and run tests | PASS |
 
+## The meaning of rows and columns (AuditPlan.md R2 §3.2, 27 December 2026)
+
+The work log is [Audit.md](Audit.md), Delivery B part 1; the statuses are rows R016–R021 of `release-checks.csv`.
+
+| Requirement | Check | Result |
+|---|---|---|
+| v, A, B, T, P are `Tensor` records whose `TensorAxis` name their sets; I and K of equal size told apart by their sets; each model's order of J from its group | `crates/math-engines/tests/named_axes.rs` "each array is a tensor…" | PASS |
+| A B = [12 7; 45 16] by names in both orders of J; T at (west, flow, high) 121 and every element by the oracle; reference, Candle, Faer | "the meaning of rows and columns comes back…" | PASS |
+| A permuted under a fixed B: first row (31, 4), seen by the oracle only | "a table permuted without its labels…" | PASS |
+| Stored and run from the `mathModelId` alone: the names from the stored groups give the same values | `test/MathNamedAxes.spec.js` | PASS |
+| A connection with the same members runs (2 P); another order of K or other members is `E027` with the first member that differs | the same | PASS |
+| A `MathModelData` of two owners, of none, or a result owned by a definition is `E038` by the entity facade, an update and a seed; nothing written; the links of a stored text and a run have one owner | `test/MathDataOwner.spec.js` | PASS |
+
 ## Whole numbers exact or refused (Language.md 2.3; AuditPlan.md R1, 26 December 2026)
 
 The work log is [Audit.md](Audit.md), Delivery A; the statuses are rows R001–R013 of `release-checks.csv`.

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A MathModelData link has exactly one owner (Language.md 8.6): refused before it is written, whoever writes it. -->
+<eecas xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-entity-eca.xsd">
+    <eeca id="MathModelDataOneOwner" entity="moqui.math.MathModelData" on-create="true" on-update="true"
+            run-before="true" get-entire-entity="true">
+        <actions>
+            <script>ec.resource.script('component://moqui-math/service/moqui/math/DataOwner.js').check(
+                {mathModelDataId, mathModelDefId, mathModelId, generatedByRunId})</script>
+        </actions>
+    </eeca>
+</eecas>

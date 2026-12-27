@@ -53,7 +53,7 @@ feature("converted derivatives load twice without duplicates and keep abscissa, 
     }
 })
 
-feature("a MathModelData has one owner, the model or the definition: a link of both is refused when it is read, one of neither is of no model", {
+feature("a MathModelData has one owner, the model or the definition: a link of both or of neither is refused when it is written (E038, Language.md 8.6)", {
     when() {
         const link = owners => `<entity-facade-xml type="seed">
             <moqui.math.MathModelDef mathModelDefId="OWN_DEF" modelName="OWN_DEF"/>
@@ -75,7 +75,8 @@ feature("a MathModelData has one owner, the model or the definition: a link of b
         return { both, neither, definition: outcome('mathModelDefId="OWN_DEF"') }
     },
     then({ both, neither, definition }) {
-        both.includes("exactly one owner")
-        neither == definition && !neither.includes("exactly one owner")
+        both.includes("E038") && both.includes("exactly one owner")
+        neither.includes("E038") && neither.includes("exactly one owner")
+        definition == "read"
     }
 })

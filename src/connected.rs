@@ -310,7 +310,11 @@ pub(crate) fn misfit(
             from = format!("{from:?}"),
             to = format!("{to:?}")
         )),
-        _ => None,
+        // the same size is not the same meaning: an axis over a set has the same members in the same order (11.7)
+        _ => {
+            let none = std::collections::HashMap::new();
+            crate::learned::other_members_known((reads, &none, &c.symbol), (shapes, &none, &c.input), true)
+        }
     }
 }
 
