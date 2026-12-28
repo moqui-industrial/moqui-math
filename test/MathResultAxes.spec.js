@@ -207,13 +207,66 @@ feature("a description written again leaves a run's results usable; a value chan
         call(S + "load#Math", { text: DESCRIBED.replace("u = (1, 2)", "u = (1, 3)"), persist: true, replace: true })
         const changed = failure(again)
         const parameters = (runId) => JSON.parse(one("moqui.math.MathModelRun", "mathModelRunId", runId).parameters)
-        return { first: parameters(first), described: parameters(described.mathModelRunId), w: described.results.w, changed }
+        // the version of a run's hash as the run wrote it, then as a later or a broken writer would have: only its
+        // absence means version 1, any other value that is not 1 or 2 is refused
+        call(S + "load#Math", { text: DESCRIBED, persist: true, replace: true })
+        const latest = call(S + "run#MathModel", { mathModelId: "described_probe", outputs: ["w"] }).mathModelRunId
+        const written = parameters(latest)
+        const reuse = (version) => {
+            const p = Object.assign({}, written)
+            if (version === undefined) delete p.modelHashVersion; else p.modelHashVersion = version
+            ec.entity.find("moqui.math.MathModelRun").condition("mathModelRunId", latest).one().set("parameters", JSON.stringify(p)).update()
+            return failure(() => call(S + "run#MathModel", { mathModelId: "described_probe", outputs: ["w"], inputs: { u: { mathModelRunId: latest, symbol: "w" } } }))
+        }
+        const versions = { two: reuse(2), later: reuse(3), text: reuse("2"), absent: reuse(undefined) }
+        return { first: parameters(first), described: parameters(described.mathModelRunId), w: described.results.w, changed, versions }
     },
-    then({ first, described, w, changed }) {
+    then({ first, described, w, changed, versions }) {
         first.modelHashVersion == 2 && Boolean(/^sha256:[0-9a-f]{64}$/.test(first.modelHash))
         described.modelHash == first.modelHash
         JSON.stringify(w) == JSON.stringify([4, 8])
         String(changed).includes("E031") && String(changed).includes("was changed after the run")
+        versions.two == null
+        String(versions.later).includes("modelHashVersion 3 is not known")
+        String(versions.text).includes("is not known")
+        // read as version 1, the whole canonical form, which is not the hash this run wrote by version 2
+        String(versions.absent).includes("was changed after the run")
+    }
+})
+
+const SHARED = `definition SharedProbe "a set over two arrays" : LinearAlgebra, Analysis
+  let S be an ordered set
+  let u ∈ ℝ^S
+  let k ∈ ℝ^S
+  w ≔ 2 · u
+
+model shared_probe ≔ SharedProbe solved by Direct
+  where S = (x, y), u = (1, 2), k = (0, 0)
+`
+
+feature("an indexing system that an array outside the model names is not deleted by its replace (CS05)", {
+    when() {
+        login("john.doe")
+        ec.entity.find("moqui.math.Tensor").condition("tensorId", "SharedOther").deleteAll()
+        call(S + "load#Math", { text: SHARED, persist: true, replace: true })
+        // the model's array u, over the model's group of S
+        const system = one("moqui.math.Tensor", "tensorId", "shared_probe_u").coordinateSystemId
+        // another array, outside the model, read over the same system
+        ec.entity.makeValue("moqui.math.Tensor").setAll({ tensorId: "SharedOther", rank: 1, shape: "[2]", dataTypeEnumId: "DtFloat64", coordinateSystemId: system }).create()
+        // the model written again: u no longer over S, so the model no longer needs the system
+        const replaced = failure(() => call(S + "load#Math", { text: SHARED.replace("let u ∈ ℝ^S", "let u ∈ ℝ^{2}"), persist: true, replace: true }))
+        const w = call(S + "run#MathModel", { mathModelId: "shared_probe", outputs: ["w"] }).results.w
+        const axes = all("moqui.math.CoordinateSystemAxis", "coordinateSystemId", system, "axisIndex")
+        const kept = one("moqui.math.CoordinateSystem", "coordinateSystemId", system)
+        ec.entity.find("moqui.math.Tensor").condition("tensorId", "SharedOther").deleteAll()
+        return { system, replaced, w, axes, kept }
+    },
+    then({ system, replaced, w, axes, kept }) {
+        system != null
+        replaced == null
+        JSON.stringify(w) == JSON.stringify([2, 4])
+        kept != null && kept.coordinateSystemTypeEnumId == "CstIndexed"
+        axes.length == 1 && axes[0].axisTypeEnumId == "CsatSet" && axes[0].indexEnumTypeId == "SharedProbe_S" && axes[0].indexEnumGroupId == "shared_probe_S"
     }
 })
 

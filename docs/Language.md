@@ -2721,7 +2721,7 @@ their canonical form (11.5) without the fields that are documentation only, each
 a chart. A field is listed only once no reader of the language or of an engine is found to read it; never by its name
 alone: `EnumerationType.description` is the symbol of a set and `Enumeration.description` a member's name when it has
 no `enumCode`, and both stay in. A run without a version (before 28 December 2026) has version 1, the digest of the
-whole canonical form, and is checked by that way, its hash never written again. The hash lets a run made before a `replace`, or before a record was changed by hand,
+whole canonical form, and is checked by that way, its hash never written again. Only the absence of the field means version 1: a version that is there but is neither the number 1 nor the number 2 (a later one, a text, a fraction) is refused when a result of the run is reused (`the run's modelHashVersion … is not known`), never read as the current one. The hash lets a run made before a `replace`, or before a record was changed by hand,
 say which model it ran. They are the records of that model alone, its closure (11.3), the same for a run from
 the text and from the database: another model of the same text does not change it. A run from `text` or `location` also records the hash of that text
 (`"sourceHash": "sha256:…"`).
@@ -2771,7 +2771,9 @@ part of a closure, even when a field names them. Every record the translator wri
 - A coordinate system is shared: devices, vectors and other models name it. A model reads it whole (11.2, rule 4), and
   `replace=true` never deletes the base vectors, the metric, the origin or the parent of one. It deletes a system only
   when the old text made it, the new text does not, and it has none of these, which a text cannot write. A system that
-  the new text makes again keeps its record and its geometry.
+  the new text makes again keeps its record and its geometry. An indexing system (8.3) that an array outside the
+  model names (a vector, a matrix or a tensor of another model or written by hand) is shared the same way: the
+  `replace` keeps it with its axes, also when the new text no longer needs it.
 - `replace=true` (a parameter of `load#Math` and `run#MathModel`) deletes the closure of each definition and model of the text
   that is in the database, **except its `MathModel` and `MathModelDef` records**, which keep their ids (runs point at
   the first, the first at the second) and are rewritten; then writes the new translation, in the same transaction.

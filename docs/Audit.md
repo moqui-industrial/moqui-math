@@ -43,6 +43,12 @@ rows F01–F49.
   one without it is checked by version 1, its hash never written again. No better place for a set's symbol was
   found among the existing fields of `EnumerationType` (`enumTypeId`, `parentTypeId`, `hasTable`, `description`):
   it stays in `description`, inside the identity.
+- **CS05, F16.** A `replace` deleted an indexing system of its closure, axes and all, also when an array outside
+  the model named it (the database key then refused the replace). `persist.rs` now keeps such a system and its
+  axes (`indexing_systems_named_outside`), as it keeps a frame with geometry. Witness: a `Tensor` written by hand over
+  the system of a model's array; the model written again without that array's set still runs, and the hand-written
+  tensor's system keeps its `CsatSet` axis over S and the model's group. With the protection taken out, the replace
+  is refused (mutation). No automatic deduplication: one system per array, shared only when something names it.
 - **B5 (F36, F38).** The feature over 10 000 members takes 0.28 s again, with no `Enumeration` written for a result.
 
 ## CoordinateSystemAxis plan · A4–A5: the writers and readers of indexing systems (28 December 2026)

@@ -98,9 +98,19 @@ pub(crate) fn value(
     // what the symbol means is in the records of its model: they are to be the ones that ran
     let model = text_of(&run, "mathModelId").unwrap_or_default();
     let ir = stored_model(ec, model)?;
-    // by the way the run computed it: a run before modelHashVersion has the whole canonical form
-    let version = parameters.get("modelHashVersion").and_then(|v| v.as_i64()).unwrap_or(1);
-    let hash = crate::services::model_hash(&ir, version);
+    // by the way the run computed it: only a run without modelHashVersion, written before it, has the whole canonical
+    // form; a version that is there but not known is refused, never read as the current one
+    let version = match parameters.get("modelHashVersion") {
+        None => Some(1),
+        Some(v) => v.as_i64(),
+    };
+    let Some(hash) = version.and_then(|v| crate::services::model_hash(&ir, v)) else {
+        let version = parameters.get("modelHashVersion").map(|v| v.to_string()).unwrap_or_default();
+        return Err(refused(text!(
+            "the run's modelHashVersion ${version} is not known: its model cannot be checked",
+            version
+        )));
+    };
     if parameters.get("modelHash").and_then(|h| h.as_str()) != Some(&hash) {
         return Err(refused(text!("the model ${model} was changed after the run", model)));
     }

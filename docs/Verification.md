@@ -1358,3 +1358,7 @@ seed XML, with ids that sort against the order of the members.
 | The old features, asserting `MathSet_` groups and `E039`, are replaced: they would fail on the new code by construction (no group is a `MathSet_` one, nothing gives `E039`) | — | replaced |
 | A description and the name of a definition left out of the computational identity; a size and a set's symbol not (F26) | `the_computational_identity_leaves_out_documentation_only` (math-ir) | PASS |
 | The header's text written again: the same `modelHash`, the earlier result read as an input ([4, 8]); a value changed: `E031` (F26) | `test/MathResultAxes.spec.js`, "a description written again…" | PASS |
+| An indexing system named by an array outside the model kept, with its axes, by the model's `replace` (CS05, F16) | `test/MathResultAxes.spec.js`, "an indexing system that an array outside the model names…" | PASS |
+| Mutation: the protection taken out | same | FAIL as expected (`replaced == null`), then restored |
+| A run's `modelHashVersion` 2 reused; 3 and the text "2" refused as not known; the field taken out read as version 1, whose hash differs (F26, orchestrator review of eb48956) | `test/MathResultAxes.spec.js`, "a description written again…"; full3.sh: moqui-math 254 passed, 0 failed, 1 skipped, 155.7 s of feature time | PASS |
+| Full suite at the frozen removal, within 165 s (F39) | `full3.sh` at 1e4ee2d: moqui-math 253 passed, 0 failed, 1 skipped, 53.2 s of feature time | PASS |

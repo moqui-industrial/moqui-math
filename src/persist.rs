@@ -486,6 +486,45 @@ pub fn write_translation<T>(
     })
 }
 
+/// The indexing systems of the closures `all` that an array outside them names (Language.md 8.3, CS05), with their
+/// axes, as (entity, key): a system is shared, and a `replace` deletes only what nothing else reads.
+fn indexing_systems_named_outside(facade: &EntityFacade, all: &MathIr) -> Result<Vec<(String, String)>, LibError> {
+    let Some(systems) = all.entities.get("moqui.math.CoordinateSystem") else { return Ok(Vec::new()) };
+    let indexed: Vec<String> = systems
+        .iter()
+        .filter(|(_, a)| a.get("coordinateSystemTypeEnumId").map(String::as_str) == Some("CstIndexed"))
+        .map(|(id, _)| id.clone())
+        .collect();
+    if indexed.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut shared = BTreeSet::new();
+    for (entity, key) in [("moqui.math.Vector", "vectorId"), ("moqui.math.Matrix", "matrixId"), ("moqui.math.Tensor", "tensorId")] {
+        let own = all.entities.get(entity);
+        let found = facade
+            .find(entity)?
+            .condition(Condition::is_in("coordinateSystemId", indexed.iter().map(Value::string).collect()))
+            .use_cache(false)
+            .list()?;
+        for row in found.iter() {
+            let text = |f: &str| row.get(f).and_then(Value::as_str).unwrap_or_default().to_string();
+            if !own.is_some_and(|r| r.contains_key(&text(key))) {
+                shared.insert(text("coordinateSystemId"));
+            }
+        }
+    }
+    let mut kept: Vec<(String, String)> =
+        shared.iter().map(|cs| ("moqui.math.CoordinateSystem".to_string(), cs.clone())).collect();
+    if let Some(axes) = all.entities.get("moqui.math.CoordinateSystemAxis") {
+        kept.extend(
+            axes.iter()
+                .filter(|(_, a)| a.get("coordinateSystemId").is_some_and(|cs| shared.contains(cs)))
+                .map(|(k, _)| ("moqui.math.CoordinateSystemAxis".to_string(), k.clone())),
+        );
+    }
+    Ok(kept)
+}
+
 /// The coordinate systems of `frames` that have what no text writes (an origin, a parent, base vectors, a metric), as
 /// (entity, key): they are not the text's to delete (Language.md 11.3).
 fn frames_with_geometry(
@@ -577,6 +616,7 @@ fn delete_closures(
         facade,
         all.entities.get("moqui.math.CoordinateSystem"),
     )?);
+    protected.extend(indexing_systems_named_outside(facade, &all)?);
     for entity in DELETE_ORDER.iter().chain(["moqui.math.MathModelDefContent"].iter()) {
         let Some(recs) = all.entities.get(*entity) else {
             continue;

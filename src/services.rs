@@ -651,13 +651,19 @@ fn npy_bytes(t: &TensorData) -> Vec<u8> {
 pub(crate) const MODEL_HASH_VERSION: i64 = 2;
 
 /// The `modelHash` of a model's records by the way `version` computes it: a run's hash is checked by its own way,
-/// never written again.
-pub(crate) fn model_hash(ir: &math_ir::MathIr, version: i64) -> String {
+/// never written again. `None` for a version that is not known (a later one, or one written wrong).
+pub(crate) fn model_hash(ir: &math_ir::MathIr, version: i64) -> Option<String> {
     let form = match version {
         1 => ir.canonical_json(),
-        _ => ir.computational_json(),
+        2 => ir.computational_json(),
+        _ => return None,
     };
-    format!("sha256:{}", sha256_hex(form.as_bytes()))
+    Some(format!("sha256:{}", sha256_hex(form.as_bytes())))
+}
+
+/// The `modelHash` a run writes now, by [`MODEL_HASH_VERSION`].
+pub(crate) fn current_model_hash(ir: &math_ir::MathIr) -> String {
+    format!("sha256:{}", sha256_hex(ir.computational_json().as_bytes()))
 }
 
 pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
@@ -1188,7 +1194,7 @@ pub(crate) fn run(
     let model_id = view.model_id.clone();
     drop(view);
     // the model alone, as the database keeps it (Language.md 11.5): the other models of its text are not part of it
-    let model_hash = model_hash(&stored_ir, MODEL_HASH_VERSION);
+    let model_hash = current_model_hash(&stored_ir);
     drop(stored_ir);
     // the blocks over a set whose members come with the run (Language.md 8.7): from here on the model has their
     // iterations, whose errors have the place of the block
