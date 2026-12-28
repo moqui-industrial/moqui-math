@@ -98,8 +98,8 @@ in B. So every row of L adds up to 0, and L is symmetric when no edge has a dire
 
 `persist=true` writes the matrix as a `Matrix` with all its components and names it in the graph (`adjacencyMatrixId`,
 `incidenceMatrixId`, `degreeMatrixId`, `laplacianMatrixId`). The matrix does not follow later changes of the graph
-(Validity, below). It
-has no `domainSpaceEnumId` or `codomainSpaceEnumId`: its rows and columns are vertices and edges, not the axes of a
+(Validity, below). It has no `vectorSpaceEnumId`, and no transformation gives it spaces: its rows and columns are
+vertices and edges, not the axes of a
 Euclidean space, and `rowVertices` and `columnVertices` or `columnEdges` say which.
 
 When the graph already names one, that record is never overwritten silently:

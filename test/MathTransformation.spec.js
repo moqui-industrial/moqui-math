@@ -28,8 +28,7 @@ const alone = (transformationId, extra) =>
 
 // y = A x + b, A = [1 2; 3 4], x = (5, 6), b = (1, 1): y = (18, 40)
 const EXPRESSION = `<entity-facade-xml type="seed">
-    <moqui.math.Matrix matrixId="88601" symbol="A" rows="2" cols="2" matrixTypeEnumId="MtDense"
-        domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="88601" symbol="A" rows="2" cols="2" matrixTypeEnumId="MtDense"/>
     <moqui.math.MatrixComponent matrixComponentId="88001" matrixId="88601" rowIndex="0" colIndex="0" realValue="1"/>
     <moqui.math.MatrixComponent matrixComponentId="88002" matrixId="88601" rowIndex="0" colIndex="1" realValue="2"/>
     <moqui.math.MatrixComponent matrixComponentId="88003" matrixId="88601" rowIndex="1" colIndex="0" realValue="3"/>
@@ -59,16 +58,13 @@ const MODEL = `<entity-facade-xml type="seed">
 
 // the eigenvalues of S = [2 1; 1 2] are 1 and 3
 const EIGEN = `<entity-facade-xml type="seed">
-    <moqui.math.Matrix matrixId="88610" symbol="S" rows="2" cols="2" matrixTypeEnumId="MtDense"
-        domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="88610" symbol="S" rows="2" cols="2" matrixTypeEnumId="MtDense"/>
     <moqui.math.MatrixComponent matrixComponentId="88011" matrixId="88610" rowIndex="0" colIndex="0" realValue="2"/>
     <moqui.math.MatrixComponent matrixComponentId="88012" matrixId="88610" rowIndex="0" colIndex="1" realValue="1"/>
     <moqui.math.MatrixComponent matrixComponentId="88013" matrixId="88610" rowIndex="1" colIndex="0" realValue="1"/>
     <moqui.math.MatrixComponent matrixComponentId="88014" matrixId="88610" rowIndex="1" colIndex="1" realValue="2"/>
-    <moqui.math.Matrix matrixId="88611" symbol="V" rows="2" cols="2" matrixTypeEnumId="MtDense"
-        domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
-    <moqui.math.Matrix matrixId="88612" symbol="L" rows="2" cols="2" matrixTypeEnumId="MtDense"
-        domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="88611" symbol="V" rows="2" cols="2" matrixTypeEnumId="MtDense"/>
+    <moqui.math.Matrix matrixId="88612" symbol="L" rows="2" cols="2" matrixTypeEnumId="MtDense"/>
     <moqui.math.Transformation transformationId="88710" transformationTypeEnumId="TtEigh"/>
     <moqui.math.TransformationOperand transformationId="88710" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="88610"/>
     <moqui.math.MatrixDecomposition transformationId="88710" leftMatrixId="88611" diagMatrixId="88612"/>

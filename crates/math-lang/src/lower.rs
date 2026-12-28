@@ -2983,12 +2983,15 @@ impl<'a> Lowerer<'a> {
                 self.set_attr(record, "vectorSpaceEnumId", vspace.into());
             }
         }
-        // the matrix of a change of coordinates is between Euclidean spaces: the one case where the size says the space
-        if let Some(i) = self.out.iter().position(|r| r.entity == "moqui.math.Matrix" && r.id == sm.id) {
-            let side = |k: usize| space(sm.shape.get(k).map_or(0, Dim::size));
-            self.set_attr(i, "domainSpaceEnumId", side(1).into());
-            self.set_attr(i, "codomainSpaceEnumId", side(0).into());
-        }
+        // the spaces of a change of coordinates are those of its two coordinate systems, never the size of its matrix;
+        // they are the transformation's, not the matrix's (Language.md 8.3)
+        let system_space = |s: &Sym| match s.kind {
+            Kind::Coord { record } => {
+                self.out[record].attrs.iter().find(|(k, _)| k == "vectorSpaceEnumId").map(|(_, v)| v.clone())
+            }
+            _ => None,
+        };
+        let (domain, codomain) = (system_space(&sa), system_space(&sb));
         self.push(
             "moqui.math.Transformation",
             id,
@@ -2997,7 +3000,11 @@ impl<'a> Lowerer<'a> {
                 ("symbol", name.into()),
                 ("purposeEnumId", "TpCoordTransform".into()),
                 ("transformationTypeEnumId", "TtLinearMap".into()),
-            ],
+            ]
+            .into_iter()
+            .chain(domain.map(|v| ("domainSpaceEnumId", v)))
+            .chain(codomain.map(|v| ("codomainSpaceEnumId", v)))
+            .collect(),
         );
         self.operand_record(id, 0, "TotSingle", &Opd::Matrix(sm.id.clone()));
         self.push(
@@ -8725,26 +8732,12 @@ impl<'a> Lowerer<'a> {
                         }
                         Kind::Matrix => {
                             let (r, c) = (sym.shape[0].size(), sym.shape[1].size());
-                            // the spaces of its definition's matrix, when it has them (Language.md 8.3), never from the size
-                            let spaces: Vec<(&str, String)> = self
-                                .out
-                                .iter()
-                                .find(|o| o.entity == "moqui.math.Matrix" && o.id == sym.id)
-                                .map(|o| {
-                                    o.attrs
-                                        .iter()
-                                        .filter(|(k, _)| k == "domainSpaceEnumId" || k == "codomainSpaceEnumId")
-                                        .map(|(k, v)| (if k == "domainSpaceEnumId" { "domainSpaceEnumId" } else { "codomainSpaceEnumId" }, v.clone()))
-                                        .collect()
-                                })
-                                .unwrap_or_default();
                             let mut a: Attrs = vec![
                                 ("matrixId", oid.clone()),
                                 ("rows", r.to_string()),
                                 ("cols", c.to_string()),
                                 ("matrixTypeEnumId", "MtDense".into()),
                             ];
-                            a.extend(spaces);
                             a.push(("parentMatrixId", sym.id.clone()));
                             self.push("moqui.math.Matrix", &oid, a);
                             if let Value::Array(xs) = v {

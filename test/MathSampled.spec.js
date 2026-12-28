@@ -27,11 +27,11 @@ const point = (id, n, ms, value, reference) => value + `<moqui.math.Approximated
     <moqui.math.ParametricPathPoint approximatedFunctionId="${id}" approximatedFunctionSampleId="P${n}"/>
     <moqui.math.TrajectoryPoint approximatedFunctionId="${id}" approximatedFunctionSampleId="P${n}" pointTimeOffsetMillis="${ms}"/>`
 const matrix = (id, values) => `<moqui.math.Matrix matrixId="${id}" rows="2" cols="2" matrixTypeEnumId="MtDense"
-    domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>` + values.map((v, i) =>
+    vectorSpaceEnumId="Eng2DEuclideanSpace"/>` + values.map((v, i) =>
     `<moqui.math.MatrixComponent matrixComponentId="${id}_${i}" matrixId="${id}" rowIndex="${Math.floor(i / 2)}" colIndex="${i % 2}" realValue="${v}"/>`).join("")
 
 const square = (id, n, values, space) => `<moqui.math.Matrix matrixId="${id}" rows="${n}" cols="${n}" matrixTypeEnumId="MtDense"
-    domainSpaceEnumId="${space}" codomainSpaceEnumId="${space}"/>` + values.map((v, i) =>
+    vectorSpaceEnumId="${space}"/>` + values.map((v, i) =>
     `<moqui.math.MatrixComponent matrixComponentId="${id}_${i}" matrixId="${id}" rowIndex="${Math.floor(i / n)}" colIndex="${i % n}" realValue="${v}"/>`).join("")
 // x³ at spacings that differ, alone and in each element of a 4 × 4 matrix, (k + 1) x³
 const CUBE = [0, 0.1, 0.45, 1.2, 2]
@@ -374,7 +374,7 @@ feature("samples that contradict each other are refused, none is chosen or compl
         both.includes("which ones are its samples is not said")
         twice.includes("the abscissas must increase")
         partial.includes("no pointTimeOffsetMillis")
-        spaces.includes("between other spaces than the first")
+        spaces.includes("in another space than the first")
         out.includes("a component outside its 2 × 2")
         missing.includes("has 3 components, not 2 × 2")
         gap.includes("are not at 0, 1, 2")

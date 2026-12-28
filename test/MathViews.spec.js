@@ -33,8 +33,6 @@ spec({
             create("moqui.math.Matrix", {
                 matrixId: MATRIX,
                 matrixTypeEnumId: "MtSquare",
-                domainSpaceEnumId: "DimX",
-                codomainSpaceEnumId: "DimY",
                 rows: 2,
                 cols: 2
             })

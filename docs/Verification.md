@@ -1379,3 +1379,13 @@ seed XML, with ids that sort against the order of the members.
 | No reader of the six fields on the production path: sizes, sets, tuples and scalars come from the indexing system (F43, AX36) | `model.rs` `axis_refs`, `stored.rs`, `compose.rs`, `closure.rs` | PASS |
 | The worker image built before B8 read the sets from the retired fields: 8 features of MathHighs and MathTraining failed with "the size of … is not given". The image is rebuilt in every full verification from now on | `podman/build-worker.sh`; the 4 specs again | fixed, 27 of 27 |
 | Full verification of B4 and B8 | `full3.sh`, the worker image rebuilt: crates 642/0/5; moqui-math 261 passed, 0 failed, 1 skipped, 85.0 s of feature time (budget 165 s); mantle-compliance 20/20; ComputePrep 11/13, the known nvidia-smi and fencing-token failures | PASS |
+
+## The spaces of a matrix and of a map, additive (Language.md 8.3; orchestrator B7A, 28 December 2026)
+
+| Check | Test | Result |
+|---|---|---|
+| The spaces of a change of coordinates on its `Transformation`, from its two coordinate systems; its matrix with none; the golden changes by that alone (AX34, AX35) | `positive_corpus_matches_goldens` (matrix_decompositions) | PASS |
+| Point tables and matrix samples of a sampled function in one `vectorSpaceEnumId`; another space refused ("in another space than the first") | `test/MathSampled.spec.js` | PASS |
+| Specs that write matrices by hand (views, frames, transformations, trajectory, result axes) on the new fields | MathViews, MathFrames, MathTransformation, MathTrajectoryFrame, MathResultAxes, MathSampled: 32 features | PASS |
+| `Matrix.domainSpaceEnumId` and `codomainSpaceEnumId` kept, deprecated: moqui-math neither writes nor reads them; mantle-compliance, which still writes them, unchanged | mantle-compliance ApplicabilityMath, NormProjectReadiness, CategoryObjectScope, ApplicabilityMatrixF4: 20 of 20 | PASS |
+| Full verification | `full3.sh`, worker image rebuilt: crates 642/0/5; moqui-math 261 passed, 0 failed, 1 skipped, 57.0 s of feature time; compliance 20/20; ComputePrep 11/13, the known two | PASS |

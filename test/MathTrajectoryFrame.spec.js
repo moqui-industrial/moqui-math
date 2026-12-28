@@ -29,7 +29,7 @@ ${vector("TF_E1", [0, 1, 0], "TF_WORLD")}${vector("TF_E2", [-1, 0, 0], "TF_WORLD
     name="robot base, turned 90° about z" parentSystemId="TF_WORLD" originVectorId="TF_O"/>
 ${[["TF_E1", 0], ["TF_E2", 1], ["TF_E3", 2]].map(([v, k]) =>
     `<moqui.math.CoordinateSystemBaseVector coordinateSystemId="TF_ROBOT" vectorId="${v}" baseIndex="${k}"/>`).join("")}
-<moqui.math.Matrix matrixId="TF_G" rows="3" cols="3" matrixTypeEnumId="MtDense" domainSpaceEnumId="Eng3DEuclideanSpace" codomainSpaceEnumId="Eng3DEuclideanSpace"/>
+<moqui.math.Matrix matrixId="TF_G" rows="3" cols="3" matrixTypeEnumId="MtDense"/>
 ${[0, 1, 2].map(i => `<moqui.math.MatrixComponent matrixComponentId="TF_G_${i}" matrixId="TF_G" rowIndex="${i}" colIndex="${i}" realValue="1"/>`).join("")}
 <moqui.math.CoordinateSystemMetric coordinateSystemId="TF_ROBOT" gramMatrixId="TF_G"/>
 ${vector("TF_OTHER", [5, 6, 7], "TF_ROBOT")}

@@ -43,8 +43,8 @@ struct Curve {
     samples: Sampled,
     /// The shape of a value: `[]` a number, `[n]` a vector, `[r, c]` a matrix.
     shape: Vec<usize>,
-    /// The spaces of a matrix value, from domain to codomain.
-    spaces: Option<(Value, Value)>,
+    /// The space a matrix value belongs to (`Matrix.vectorSpaceEnumId`), the same for every sample.
+    spaces: Option<Value>,
 }
 
 pub(crate) fn text_of<'a>(row: &'a Row, field: &str) -> Option<&'a str> {
@@ -230,7 +230,7 @@ fn read(ec: &ExecutionContext, facade: &EntityFacade, conf: &MathConf, id: &str)
     })
 }
 
-type Points = (Vec<f64>, Vec<Vec<f64>>, Vec<usize>, Option<(Value, Value)>);
+type Points = (Vec<f64>, Vec<Vec<f64>>, Vec<usize>, Option<Value>);
 
 /// The abscissa and the value of each sample: the time of a trajectory's points, in seconds, with the whole sample as
 /// value, or the first component of the sample's vector with the rest of it, or its matrix, as value.
@@ -283,7 +283,7 @@ fn points(
         "moqui.math.Matrix",
         "matrixId",
         &matrix_ids,
-        &["matrixId", "rows", "cols", "domainSpaceEnumId", "codomainSpaceEnumId"],
+        &["matrixId", "rows", "cols", "vectorSpaceEnumId"],
     )?
     .into_iter()
     .filter_map(|m| Some((text_of(&m, "matrixId")?.to_string(), m)))
@@ -356,10 +356,10 @@ fn points(
                     )));
                 }
                 let of = |f: &str| record.get(f).cloned().unwrap_or(Value::Null);
-                let own = (of("domainSpaceEnumId"), of("codomainSpaceEnumId"));
+                let own = of("vectorSpaceEnumId");
                 if *spaces.get_or_insert_with(|| own.clone()) != own {
                     return Err(at(text!(
-                        "the Matrix ${id} is between other spaces than the first",
+                        "the Matrix ${id} is in another space than the first",
                         id = m
                     )));
                 }
@@ -817,13 +817,12 @@ fn made_by(
                     create("moqui.math.Vector", dimension("y"), Some("vectorId"))?,
                 ),
                 [width] => {
-                    let space = curve.header.get("vectorSpaceEnumId").cloned().unwrap_or(Value::Null);
+                    // a table of points: its rows are vectors of the function's space, the matrix itself is in none
+                    // that is declared (Language.md 8.3)
                     let record = vec![
                         ("rows", whole_number(count)),
                         ("cols", whole_number(width)),
                         ("symbol", Value::string("y")),
-                        ("domainSpaceEnumId", space.clone()),
-                        ("codomainSpaceEnumId", space),
                     ];
                     (
                         "operandMatrixId",
@@ -976,12 +975,11 @@ fn write(
         ];
         if let [rows, cols] = curve.shape[..] {
             let of = kind_of("moqui.math.Matrix");
-            let (domain, codomain) = curve.spaces.clone().unwrap_or((Value::Null, Value::Null));
+            let space = curve.spaces.clone().unwrap_or(Value::Null);
             let record = vec![
                 ("rows", whole_number(rows)),
                 ("cols", whole_number(cols)),
-                ("domainSpaceEnumId", domain),
-                ("codomainSpaceEnumId", codomain),
+                ("vectorSpaceEnumId", space),
             ];
             let matrix = create(of.entity, record, Some("matrixId"))?;
             let value = TensorData {

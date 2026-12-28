@@ -49,6 +49,15 @@ rows F01–F49.
   the system of a model's array; the model written again without that array's set still runs, and the hand-written
   tensor's system keeps its `CsatSet` axis over S and the model's group. With the protection taken out, the replace
   is refused (mutation). No automatic deduplication: one system per array, shared only when something names it.
+- **B7A (orchestrator, 28 December 2026).** `Matrix` gets `vectorSpaceEnumId`, the vector space the matrix itself
+  belongs to (a space of matrices, only when a declaration says it: never the space of its rows or columns).
+  `Transformation` gets `domainSpaceEnumId` and `codomainSpaceEnumId` with their relationships. The change of
+  coordinates `T_{a→b} ≔ A` puts its spaces on its `Transformation`, taken from its two coordinate systems, never from
+  the size of the matrix; a sampled function's point table gets no space. `Matrix.domainSpaceEnumId` and
+  `codomainSpaceEnumId` stay, with their relationships and index, as deprecated fields: moqui-math writes and reads
+  them no more and copies nothing between old and new fields, because mantle-compliance (`Applicability.js`) still
+  writes them. **B7B**, the removal, waits for its C4.1. Open: a coordinate system still takes its space from the
+  rows of the matrix that relates it to another, since `.math` cannot declare it yet (next step: `in ℝ³`).
 - **B4, the matrices of a graph (orchestrator's decision of 28 December).** No rule of the entity engine, no entity, no
   later collection: whoever changes the vertices or the edges of a graph (also in bulk, also by the passing of a
   `thruDate`) takes its matrices away or writes them again (docs/Graphs.md, Validity). An EECA design on `GraphVertex`

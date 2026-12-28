@@ -49,8 +49,7 @@ function geometry(frame) {
     store("Vector", { vectorId: "FrameTestO", symbol: "o", dimension: 2 })
     store("Vector", { vectorId: "FrameTestE1", symbol: "v", dimension: 2 })
     store("Vector", { vectorId: "FrameTestE2", symbol: "y", dimension: 2 })
-    store("Matrix", { matrixId: "FrameTestG", symbol: "A", rows: 2, cols: 2,
-        domainSpaceEnumId: "EngNDEuclideanSpace", codomainSpaceEnumId: "EngNDEuclideanSpace" })
+    store("Matrix", { matrixId: "FrameTestG", symbol: "A", rows: 2, cols: 2 })
     store("MatrixComponent", { matrixComponentId: "FrameTestG11", matrixId: "FrameTestG", rowIndex: 0, colIndex: 0, realValue: 4 })
     store("MatrixComponent", { matrixComponentId: "FrameTestG22", matrixId: "FrameTestG", rowIndex: 1, colIndex: 1, realValue: 1 })
     store("CoordinateSystem", { coordinateSystemId: frame, name: frame, vectorSpaceEnumId: "EngNDEuclideanSpace", originVectorId: "FrameTestO" })

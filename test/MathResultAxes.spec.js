@@ -293,8 +293,8 @@ feature("a matrix gets no space from its size: neither the declared one nor a st
         return { declared: one("moqui.math.Matrix", "matrixId", "PlainProduct_A"), result, C: run.results.C }
     },
     then({ declared, result, C }) {
-        declared.domainSpaceEnumId == null && declared.codomainSpaceEnumId == null && Number(declared.rows) == 3
-        result.domainSpaceEnumId == null && result.codomainSpaceEnumId == null && Number(result.rows) == 3 && Number(result.cols) == 2
+        declared.vectorSpaceEnumId == null && Number(declared.rows) == 3
+        result.vectorSpaceEnumId == null && Number(result.rows) == 3 && Number(result.cols) == 2
         JSON.stringify(C) == JSON.stringify([[1, 2], [6, 8], [15, 18]])
     }
 })
@@ -383,7 +383,7 @@ feature("get#GraphMatrix never overwrites a matrix that is not the graph's, nor 
         // used by a model: it stays, with its values, and the graph names a new one
         next.matrixId != own.matrixId && next.previousMatrixId == own.matrixId
         kept == 9 && keptAfter == 9 && namedAfter == next.matrixId
-        written.symbol == "A" && written.domainSpaceEnumId == null && written.codomainSpaceEnumId == null
+        written.symbol == "A" && written.vectorSpaceEnumId == null
         JSON.stringify(next.values) == JSON.stringify([[0, 1, 0], [0, 0, 2], [0, 0, 0]])
     }
 })

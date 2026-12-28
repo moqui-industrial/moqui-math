@@ -15,8 +15,7 @@
     <moqui.math.MathModelDef mathModelDefId="MatrixDecompositions" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucAnalysis"/>
 
     <!-- let A = [4 1 0 0; 1 4 1 0; 0 1 4 1; 0 0 1 4] -->
-    <moqui.math.Matrix matrixId="MatrixDecompositions_A" rows="4" cols="4" matrixTypeEnumId="MtDense" symbol="A" purposeEnumId="MpOriginal"
-        domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="MatrixDecompositions_A" rows="4" cols="4" matrixTypeEnumId="MtDense" symbol="A" purposeEnumId="MpOriginal"/>
     <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_0_0" matrixId="MatrixDecompositions_A" rowIndex="0" colIndex="0" componentTypeEnumId="MctCanonical" realValue="4"/>
     <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_0_1" matrixId="MatrixDecompositions_A" rowIndex="0" colIndex="1" componentTypeEnumId="MctCanonical" realValue="1"/>
     <moqui.math.MatrixComponent matrixComponentId="MatrixDecompositions_A_0_2" matrixId="MatrixDecompositions_A" rowIndex="0" colIndex="2" componentTypeEnumId="MctCanonical" realValue="0"/>
@@ -95,7 +94,8 @@
     <!-- let world, tcp be coordinate systems; T_{world→tcp} ≔ A -->
     <moqui.math.CoordinateSystem coordinateSystemId="MatrixDecompositions_world" name="world" symbol="world" vectorSpaceEnumId="EngNDEuclideanSpace" coordinateSystemTypeEnumId="CstCartesian"/>
     <moqui.math.CoordinateSystem coordinateSystemId="MatrixDecompositions_tcp" name="tcp" symbol="tcp" vectorSpaceEnumId="EngNDEuclideanSpace" coordinateSystemTypeEnumId="CstCartesian"/>
-    <moqui.math.Transformation transformationId="MatrixDecompositions_T_world_to_tcp" symbol="T_{world→tcp}" purposeEnumId="TpCoordTransform" transformationTypeEnumId="TtLinearMap"/>
+    <moqui.math.Transformation transformationId="MatrixDecompositions_T_world_to_tcp" symbol="T_{world→tcp}" purposeEnumId="TpCoordTransform" transformationTypeEnumId="TtLinearMap"
+        domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace"/>
     <moqui.math.TransformationOperand transformationId="MatrixDecompositions_T_world_to_tcp" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="MatrixDecompositions_A"/>
     <moqui.math.CoordinateSystemTransformation transformationId="MatrixDecompositions_T_world_to_tcp" sourceCoordinateSystemId="MatrixDecompositions_world" targetCoordinateSystemId="MatrixDecompositions_tcp" matrixId="MatrixDecompositions_A"/>
 

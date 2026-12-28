@@ -448,7 +448,7 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 | `𝓣 = triangles(Ω; …)`, `Γ = {… ∈ ∂Ω : …}`, `V = P₂(𝓣)`, `u ∈ V`, `∫_Ω e`, `u = g on Γ` (8.15) | `moqui.math.Mesh`, `moqui.math.MeshGroup`, `moqui.math.Transformation`, `moqui.math.MathModelData` | `meshId`, `topology`, `boundingBoxMinVectorId`, `boundingBoxMaxVectorId`; `meshGroupId`, `groupName`; `transformationTypeEnumId`, `purposeEnumId`; `transformationId`, `meshGroupId`, `purposeEnumId` |
 | `let J = {a, b}`, `let L = (0, 1)` | `moqui.basic.EnumerationType`, `moqui.basic.Enumeration` | `enumTypeId`, `description`; `enumId`, `enumTypeId`, `enumCode`, `sequenceNum`, `description` |
 | `let v ∈ ℝ^3` | `moqui.math.Vector` / `VectorComponent` | `vectorId`, `symbol`, `dimension`; `vectorComponentId`, `vectorId`, `dimensionIndex`, `realValue` |
-| `let A ∈ ℝ^{2×3}` / `B = [...]` | `moqui.math.Matrix` / `MatrixComponent` | `matrixId`, `symbol`, `rows`, `cols`, `matrixTypeEnumId`, `purposeEnumId`, `domainSpaceEnumId`, `codomainSpaceEnumId`; `matrixComponentId`, `matrixId`, `rowIndex`, `colIndex`, `componentTypeEnumId`, `realValue` |
+| `let A ∈ ℝ^{2×3}` / `B = [...]` | `moqui.math.Matrix` / `MatrixComponent` | `matrixId`, `symbol`, `rows`, `cols`, `matrixTypeEnumId`, `purposeEnumId`, `vectorSpaceEnumId`; `matrixComponentId`, `matrixId`, `rowIndex`, `colIndex`, `componentTypeEnumId`, `realValue` |
 | `let 𝒯 ∈ ℝ^{10×10×10}`, `let c ∈ ℝ^J` | `moqui.math.Tensor` / `TensorAxis` / `TensorElement` | `tensorId`, `symbol`, `rank`, `shape`, `dataTypeEnumId`, `parentTensorId`; `tensorId`, `axisIndex`, `axisSize`, `axisStride`, `axisTypeEnumId`, `purposeEnumId`, `label`; `tensorElementId`, `tensorId`, `linearIndex`, `realValue` |
 | `W_te ← "wte.npy"` | `moqui.math.TensorContent` | `tensorContentId`, `tensorId`, `contentLocation`, `manifestLocation`, `contentTypeEnumId` |
 | `W ← "model.safetensors"["wte.weight"]` | `moqui.math.TensorContent` | `tensorContentId`, `tensorId`, `contentLocation`, `contentKey`, `manifestLocation`, `contentTypeEnumId` |
@@ -568,10 +568,14 @@ solving methods of `MoquiConf.xml` (8.6).
   written once.
 - **Array with numeric shape** over ℝ: rank 1 is a `Vector` (`dimension`), rank 2 a `Matrix` (`rows`, `cols`,
   `matrixTypeEnumId="MtDense"`). Its size says how many rows and columns it has, not the space they are in: a 3 × 3
-  can be a rotation, the adjacency of three vertices, a confusion table. So a matrix has `domainSpaceEnumId` (the
-  space of the columns) and `codomainSpaceEnumId` (that of the rows) only when the space is declared or follows from
-  the mathematics: the matrix of a change of coordinates (`T_{a→b} ≔ A`, below) is between the spaces of its coordinate
-  systems. Without
+  can be a rotation, the adjacency of three vertices, a confusion table. The spaces a matrix maps between are those
+  of the `Transformation` that uses it (`domainSpaceEnumId`, `codomainSpaceEnumId`), only when they are declared or
+  follow from the mathematics: the change of coordinates `T_{a→b} ≔ A` (below) maps between the spaces of its
+  coordinate systems. A matrix itself has only `vectorSpaceEnumId`, the vector space the matrix belongs to, as for a
+  vector and a tensor: an m × n matrix is a vector of a space of matrices of dimension mn, not of the space of its
+  rows or columns (a table of points in the plane is not a matrix of the plane), so it is written only when a
+  declaration says it. `Matrix.domainSpaceEnumId` and `Matrix.codomainSpaceEnumId` are deprecated: moqui-math neither
+  writes nor reads them, nothing copies them into the new fields, and they go once no component writes them. Without
   them the space is not said, and no member stands for "unknown"; the meaning of the rows and the columns, when they
   have one, is the set of each axis, which makes the array a `Tensor` (below). A matrix has `purposeEnumId` `MpInput` when declared without value,
   `MpOriginal` with value, `MpOutput` as the result of `≔`; vectors and tensors have none (their purpose types
@@ -597,9 +601,10 @@ solving methods of `MoquiConf.xml` (8.6).
   `lower::index_base`). A component that names a symbol is `MctSymbolic`/`VctSymbolic` with `symbolicValue`.
 - `let a, b be coordinate systems` is a `CoordinateSystem` per name (`name`, `symbol`, `CstCartesian`); its
   `vectorSpaceEnumId` is the Cartesian space of as many axes as the matrix that relates it to another has rows
-  (`T_{a→b} ≔ A`: `Eng2DEuclideanSpace` for 2, `Eng3DEuclideanSpace` for 3, `EngNDEuclideanSpace` else). A coordinate
-  system is a frame of a Euclidean space, so here the size does say the space, and the matrix `A` gets the spaces of
-  its columns and rows the same way, as its `domainSpaceEnumId` and `codomainSpaceEnumId`.
+  (`T_{a→b} ≔ A`: `Eng2DEuclideanSpace` for 2, `Eng3DEuclideanSpace` for 3, `EngNDEuclideanSpace` else), because
+  `.math` has no declaration of a system's space yet (an open point, Audit.md). The transformation `T_{a→b}` takes
+  its `domainSpaceEnumId` and `codomainSpaceEnumId` from the two coordinate systems, `a` and `b`, never from the size
+  of `A`; `A` stays without space.
 - **Indexing systems** (CoordinateSystemAxisPlan.md). Which set, tuple set or scalar stands on each axis of an
   array is a property of the array's coordinates, not of a model's use of it and not of its layout: it is an
   **indexing system**, a `CoordinateSystem` with `coordinateSystemTypeEnumId="CstIndexed"` that the array names by its

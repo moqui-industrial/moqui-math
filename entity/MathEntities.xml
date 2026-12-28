@@ -510,11 +510,19 @@ along with this software (see the LICENSE.md file). If not, see
             <description>The matrix from which the current matrix is derived. For example, for approximated matrices the original matrix from which it is computed.</description></field>
         <field name="matrixTypeEnumId" type="id"/>
         <field name="purposeEnumId" type="id"/>
+        <field name="vectorSpaceEnumId" type="id"><!-- Reference to enumeration with enumTypeId="EnumGroup" -->
+            <description>The vector space the matrix itself belongs to, as Vector.vectorSpaceEnumId and
+                Tensor.vectorSpaceEnumId: an m × n matrix is a vector of a space of matrices of dimension mn, not of the
+                space of its rows or of its columns. Only with a mathematical declaration that says it: the size of a
+                matrix does not say its space. Empty when the space is not said. The spaces between which a matrix maps
+                are those of the Transformation that uses it (domainSpaceEnumId, codomainSpaceEnumId).</description></field>
         <field name="domainSpaceEnumId" type="id"><!-- Reference to enumeration with enumTypeId="EnumGroup" -->
-            <description>The space of the columns, only when it is declared or follows from the mathematics (the matrix of a change
-                of coordinates): the size of a matrix does not say its space. Empty when the space is not said.</description></field>
+            <description>Deprecated: kept only until mantle-compliance stops writing it (B7B, after its C4.1); moqui-math
+                neither writes nor reads it. The space a map goes from is Transformation.domainSpaceEnumId; the space the
+                matrix itself belongs to is vectorSpaceEnumId. Not synchronized with either.</description></field>
         <field name="codomainSpaceEnumId" type="id"><!-- Reference to enumeration with enumTypeId="EnumGroup" -->
-            <description>The space of the rows, as domainSpaceEnumId.</description></field>
+            <description>Deprecated, as domainSpaceEnumId: the space a map goes to is
+                Transformation.codomainSpaceEnumId.</description></field>
         <field name="coordinateSystemId" type="id">
             <description>Coordinate system in which the matrix is expressed.</description></field>
         <field name="approximationMethodEnumId" type="id"/>
@@ -551,6 +559,8 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="matrixTypeEnumId"/></relationship>
         <relationship type="one" title="MatrixPurpose" related="moqui.basic.Enumeration" short-alias="purpose">
             <key-map field-name="purposeEnumId"/></relationship>
+        <relationship type="one" title="VectorSpace" related="moqui.basic.Enumeration" short-alias="vectorSpace">
+            <key-map field-name="vectorSpaceEnumId" related="enumId"/></relationship>
         <relationship type="one" title="DomainVectorSpace" related="moqui.basic.Enumeration" short-alias="domainVectorSpace">
             <key-map field-name="domainSpaceEnumId" related="enumId"/>
         </relationship>
@@ -1231,6 +1241,11 @@ along with this software (see the LICENSE.md file). If not, see
             <description>Type of the transformation (e.g., affine, matrix inversion, eigen decomposition).</description></field>
         <field name="purposeEnumId" type="id">
             <description>Semantic purpose or usage context of the transformation (e.g., coordinate frame conversion, geometric modeling, symbolic simplification).</description></field>
+        <field name="domainSpaceEnumId" type="id"><!-- Reference to enumeration with enumTypeId="EnumGroup" -->
+            <description>The space the transformation maps from, only when it is declared or follows from the mathematics (a
+                change of coordinates between two systems): never from the size of a matrix. Empty when it is not said.</description></field>
+        <field name="codomainSpaceEnumId" type="id"><!-- Reference to enumeration with enumTypeId="EnumGroup" -->
+            <description>The space the transformation maps to, as domainSpaceEnumId.</description></field>
         <field name="name" type="text-short">
             <description>Human-readable name or label for the transformation (e.g., "World to Robot Base").</description></field>
         <field name="symbol" type="text-short"/>
@@ -1247,6 +1262,10 @@ along with this software (see the LICENSE.md file). If not, see
             <description>Content that implements an opaque function (TtOpaqueFunction), such as an .onnx file
                 declared with `implemented by`.</description></field>
 
+        <relationship type="one" title="DomainSpace" related="moqui.basic.Enumeration" short-alias="domainSpace">
+            <key-map field-name="domainSpaceEnumId" related="enumId"/></relationship>
+        <relationship type="one" title="CodomainSpace" related="moqui.basic.Enumeration" short-alias="codomainSpace">
+            <key-map field-name="codomainSpaceEnumId" related="enumId"/></relationship>
         <relationship type="one" title="Parent" related="moqui.math.Transformation" short-alias="parent">
             <key-map field-name="parentTransformationId" related="transformationId"/></relationship>
         <relationship type="one" title="TransformationType" related="moqui.basic.Enumeration" short-alias="type">

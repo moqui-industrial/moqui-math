@@ -1233,9 +1233,11 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Matrix Type: the counterpart of MtSparse, which was the only one of the pair declared. -->
     <moqui.basic.Enumeration description="Dense Matrix" enumId="MtDense" enumCode="DENSE" enumTypeId="MatrixType"/>
 
-    <!-- 2D Euclidean Space: the planar counterpart of Eng3DEuclideanSpace. Matrix
-         domainSpaceEnumId / codomainSpaceEnumId take an enum-group id, so a plane needs a group
-         of its own rather than a bare literal; a matrix has one only when it changes coordinates. -->
+    <!-- 2D Euclidean Space: the planar counterpart of Eng3DEuclideanSpace. Transformation
+         domainSpaceEnumId / codomainSpaceEnumId and Matrix vectorSpaceEnumId take an enum-group id, so a
+         plane needs a group of its own rather than a bare literal; a transformation has spaces only when it
+         changes coordinates (the spaces of its two coordinate systems), a matrix one only when a declaration says the space
+         of matrices it belongs to. -->
     <moqui.basic.Enumeration description="2D Euclidean Space" enumId="Eng2DEuclideanSpace" enumCode="R2" enumTypeId="EnumGroup"/>
     <moqui.basic.EnumGroupMember enumId="DimX" enumGroupEnumId="Eng2DEuclideanSpace" sequenceNum="1"/>
     <moqui.basic.EnumGroupMember enumId="DimY" enumGroupEnumId="Eng2DEuclideanSpace" sequenceNum="2"/>
