@@ -271,6 +271,8 @@ enum Kind {
     },
     Coord {
         record: usize,
+        /// The n of `in ℝ^n` (Language.md 8.3); `None` for a scalar without value.
+        dim: Option<i64>,
     },
     Opaque {
         content_id: String,
@@ -839,7 +841,7 @@ impl<'a> Lowerer<'a> {
                     }
                 }
             }
-            StmtAst::LetBe { names, kind, span } => {
+            StmtAst::LetBe { names, kind, space: declared_space, span } => {
                 self.span = *span;
                 if let Some(BeKind::Set { ordered }) = BeKind::of(kind) {
                     // the set exists, its members are data of each model or run (Language.md 3.1)
@@ -874,6 +876,37 @@ impl<'a> Lowerer<'a> {
                         }
                     }
                 } else if BeKind::of(kind) == Some(BeKind::Coordinates) {
+                    // the space is declared, never taken from a matrix (Language.md 8.3, M046)
+                    let listed = names.iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ");
+                    let dim: Option<Option<i64>> = match declared_space {
+                        None => {
+                            self.error(
+                                codes::COORDINATE_SPACE,
+                                format!("the coordinate systems {listed} need their space: write `in ℝ²`, `in ℝ³` or `in ℝ^n`"),
+                            );
+                            None
+                        }
+                        Some(d) if matches!(d.kind, DomainKind::Real) && d.shape.len() == 1 => {
+                            match self.dims(&d.shape).first() {
+                                Some(Dim::N(n)) if *n >= 1 => Some(Some(*n)),
+                                Some(Dim::P { .. }) => Some(None),
+                                _ => {
+                                    self.error(
+                                        codes::COORDINATE_SPACE,
+                                        format!("the space of {listed} must be ℝⁿ with n a whole number of 1 or more or a scalar"),
+                                    );
+                                    None
+                                }
+                            }
+                        }
+                        Some(_) => {
+                            self.error(
+                                codes::COORDINATE_SPACE,
+                                format!("the space of {listed} must be ℝⁿ: `in ℝ²`, `in ℝ³` or `in ℝ^n`"),
+                            );
+                            None
+                        }
+                    };
                     for n in names {
                         let id = self.obj_id(n);
                         let rec = self.push(
@@ -884,9 +917,12 @@ impl<'a> Lowerer<'a> {
                                 ("name", n.clone()),
                                 ("symbol", n.clone()),
                                 ("coordinateSystemTypeEnumId", "CstCartesian".into()),
-                            ],
+                            ]
+                            .into_iter()
+                            .chain(dim.map(|d| ("vectorSpaceEnumId", space(d.unwrap_or(0)).to_string())))
+                            .collect(),
                         );
-                        self.add_sym(n, Sym::new(Kind::Coord { record: rec }, id));
+                        self.add_sym(n, Sym::new(Kind::Coord { record: rec, dim: dim.flatten() }, id));
                     }
                 }
             }
@@ -2977,21 +3013,51 @@ impl<'a> Lowerer<'a> {
             );
             return;
         };
-        let vspace = space(sm.shape.first().map_or(0, Dim::size));
-        for s in [&sa, &sb] {
-            if let Kind::Coord { record } = s.kind {
-                self.set_attr(record, "vectorSpaceEnumId", vspace.into());
-            }
-        }
         // the spaces of a change of coordinates are those of its two coordinate systems, never the size of its matrix;
         // they are the transformation's, not the matrix's (Language.md 8.3)
-        let system_space = |s: &Sym| match s.kind {
-            Kind::Coord { record } => {
-                self.out[record].attrs.iter().find(|(k, _)| k == "vectorSpaceEnumId").map(|(_, v)| v.clone())
-            }
+        let system = |s: &Sym| match s.kind {
+            Kind::Coord { record, dim } => Some((
+                self.out[record].attrs.iter().find(|(k, _)| k == "vectorSpaceEnumId").map(|(_, v)| v.clone()),
+                dim,
+            )),
             _ => None,
         };
-        let (domain, codomain) = (system_space(&sa), system_space(&sb));
+        let (Some((domain, da)), Some((codomain, db))) = (system(&sa), system(&sb)) else {
+            self.error(
+                codes::UNDECLARED_SYMBOL,
+                format!("`{name}` needs two coordinate systems and a matrix"),
+            );
+            return;
+        };
+        if domain != codomain || (da.is_some() && db.is_some() && da != db) {
+            let shown = |d: Option<i64>| d.map_or("ℝⁿ".to_string(), |n| format!("ℝ{}", superscript(n)));
+            self.error(
+                codes::COORDINATE_SPACE,
+                format!(
+                    "`{name}` changes coordinates between `{a}` in {} and `{b}` in {}: they must be in the same space",
+                    shown(da),
+                    shown(db)
+                ),
+            );
+        }
+        // n × n is a linear map, (n + 1) × (n + 1) the homogeneous form of an affine one, linear on the homogeneous
+        // coordinates: the size against the space tells which; a size not known is not checked
+        let (r, c) = (sm.shape.first().map_or(-1, Dim::size), sm.shape.get(1).map_or(-1, Dim::size));
+        if let Some(n) = da.or(db)
+            && r >= 0
+            && c >= 0
+            && !(r == c && (r == n || r == n + 1))
+        {
+            self.error(
+                codes::COORDINATE_SPACE,
+                format!(
+                    "`{name}`: `{m}` is {r} × {c}; between systems in ℝ{} it must be {n} × {n} or {} × {}",
+                    superscript(n),
+                    n + 1,
+                    n + 1
+                ),
+            );
+        }
         self.push(
             "moqui.math.Transformation",
             id,

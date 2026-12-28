@@ -871,10 +871,13 @@ impl<'a> Parser<'a> {
                 }
                 self.advance();
             }
+            // `be coordinate systems in ℝ³`: the space of the systems (Language.md 8.3)
+            let space = self.eat(&TokenKind::In).then(|| self.parse_domain());
             self.sync_to_newline();
             return Some(StmtAst::LetBe {
                 names,
                 kind: words.join(" "),
+                space,
                 span: sp,
             });
         }

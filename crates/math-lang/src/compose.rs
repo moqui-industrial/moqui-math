@@ -724,7 +724,7 @@ impl Composer<'_> {
         let mut applied: HashMap<String, usize> = HashMap::new();
         for s in body {
             match s {
-                StmtAst::LetBe { names, kind, span } => {
+                StmtAst::LetBe { names, kind, space, span } => {
                     let new: Vec<String> = names
                         .iter()
                         .filter_map(|n| match &map[n] {
@@ -737,6 +737,7 @@ impl Composer<'_> {
                         out.push(StmtAst::LetBe {
                             names: new,
                             kind: kind.clone(),
+                            space: space.clone(),
                             span: *span,
                         });
                     }
@@ -2155,7 +2156,7 @@ fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
     }
     let mut body = Vec::new();
     if !sets.is_empty() {
-        body.push(StmtAst::LetBe { names: sets, kind: "sets".to_string(), span });
+        body.push(StmtAst::LetBe { names: sets, kind: "sets".to_string(), space: None, span });
     }
     for mut s in stmts {
         if let StmtAst::Stored { names: n, .. } = &mut s {

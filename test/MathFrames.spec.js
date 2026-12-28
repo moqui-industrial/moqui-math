@@ -30,7 +30,7 @@ function text(def, model, frames) {
         "definition " + def + " \"A displacement in an oblique frame\" : LinearAlgebra, Analysis",
         "  let v = (3, 4)",
         "  let A = [1 0; 0 1]",
-        frames ? "  let world, tcp be coordinate systems" : "",
+        frames ? "  let world, tcp be coordinate systems in ℝ²" : "",
         frames ? "  T_{world→tcp} ≔ A" : "",
         "  y ≔ 2 v",
         "model " + model + " ≔ " + def + " solved by Direct",
@@ -112,6 +112,36 @@ feature("a replace deletes the frames the text no longer has, but not one that w
         before.join(",") == "1,1"
         again == "1,2,1,2,1"
         after.join(" ") == "0 1,2,1,2,1 0"
+    }
+})
+
+feature("the space of two systems is declared, stays in the records, and is read back from them without its text", {
+    when() {
+        login("john.doe")
+        load(text("FrameSpace", "frame_space", true))
+        const one = (entity, field, id) => ec.entity.find("moqui.math." + entity).condition(field, id).useCache(false).one()
+        const systems = ["FrameSpace_world", "FrameSpace_tcp"].map(id => one("CoordinateSystem", "coordinateSystemId", id).vectorSpaceEnumId)
+        const map = one("Transformation", "transformationId", "FrameSpace_T_world_to_tcp")
+        const matrix = one("Matrix", "matrixId", "FrameSpace_A")
+        // from the records alone: the model's id, no text. No engine runs a change of coordinates (TtLinearMap,
+        // OpenWork.md), so the model is read back, not run
+        const canonical = JSON.parse(call("moqui.math.MathServices.read#MathModel", { mathModelId: "frame_space" }).canonical)
+        const without = failure(() => load(text("FrameSpace", "frame_space", true).replace(" in ℝ²", "")))
+        return { systems, map, matrix, canonical, without }
+    },
+    then({ systems, map, matrix, canonical, without }) {
+        systems.join(",") == "Eng2DEuclideanSpace,Eng2DEuclideanSpace"
+        map.domainSpaceEnumId == "Eng2DEuclideanSpace"
+        map.codomainSpaceEnumId == "Eng2DEuclideanSpace"
+        map.transformationTypeEnumId == "TtLinearMap"
+        // the matrix has no space of its own, new or deprecated
+        matrix.vectorSpaceEnumId == null
+        matrix.domainSpaceEnumId == null
+        canonical["moqui.math.Transformation"].FrameSpace_T_world_to_tcp.domainSpaceEnumId == "Eng2DEuclideanSpace"
+        canonical["moqui.math.CoordinateSystem"].FrameSpace_world.vectorSpaceEnumId == "Eng2DEuclideanSpace"
+        // no space, no system: the text is refused and the stored model is as it was
+        without.includes("M046")
+        without.includes("in ℝ³")
     }
 })
 

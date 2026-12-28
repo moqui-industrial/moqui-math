@@ -460,7 +460,7 @@ fn check_stmt(stmt: &StmtAst, scope: &mut Scope, file: &str, vocab: &dyn Vocabul
                 }
             }
         }
-        StmtAst::LetBe { names, kind, span } => match BeKind::of(kind) {
+        StmtAst::LetBe { names, kind, span, .. } => match BeKind::of(kind) {
             Some(BeKind::Coordinates) => {
                 for n in names {
                     scope.symbols.insert(n.clone(), MathType::CoordSys);

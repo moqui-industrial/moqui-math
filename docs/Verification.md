@@ -1389,3 +1389,18 @@ seed XML, with ids that sort against the order of the members.
 | Specs that write matrices by hand (views, frames, transformations, trajectory, result axes) on the new fields | MathViews, MathFrames, MathTransformation, MathTrajectoryFrame, MathResultAxes, MathSampled: 32 features | PASS |
 | `Matrix.domainSpaceEnumId` and `codomainSpaceEnumId` kept, deprecated: moqui-math neither writes nor reads them; mantle-compliance, which still writes them, unchanged | mantle-compliance ApplicabilityMath, NormProjectReadiness, CategoryObjectScope, ApplicabilityMatrixF4: 20 of 20 | PASS |
 | Full verification | `full3.sh`, worker image rebuilt: crates 642/0/5; moqui-math 261 passed, 0 failed, 1 skipped, 57.0 s of feature time; compliance 20/20; ComputePrep 11/13, the known two | PASS |
+
+## The space of a coordinate system declared (Language.md 8.3, M046; orchestrator §C, 28 December 2026)
+
+| Check | Test | Result |
+|---|---|---|
+| 2D rotation: systems in `Eng2DEuclideanSpace`, the map `TtLinearMap` with both spaces, the matrix without space | `frame_tests.rs` `a_rotation_of_the_plane_is_a_linear_map_of_r2` | PASS |
+| 3D rotation: `Eng3DEuclideanSpace` | `a_rotation_of_space_is_a_linear_map_of_r3` | PASS |
+| Homogeneous 4 × 4 between systems in ℝ³: spaces `Eng3DEuclideanSpace`, `TtLinearMap` (linear on homogeneous coordinates) | `a_four_by_four_between_systems_of_r3_is_the_homogeneous_form_of_an_affine_map_of_r3`; `matrix_decompositions` golden | PASS |
+| A 4 × 4 that no change of coordinates uses: no coordinate system, no space on any matrix | `a_four_by_four_that_no_change_of_coordinates_uses_has_no_space` | PASS |
+| ℝ^n with n = 5: `EngNDEuclideanSpace`; 5 × 5 and 6 × 6 accepted, 4 × 4 `M046` with its size | `r_n_takes_the_n_dimensional_group_and_checks_n` | PASS |
+| Systems of two spaces, a matrix of the wrong size, no `in`, a space that is not ℝⁿ: `M046` | four tests in `frame_tests.rs` | PASS |
+| A point table without declared space gets none | `test/MathSampled.spec.js` (B7A) | PASS |
+| Persisted: the systems' and the map's spaces in the database; read back from the records alone; the text without `in` refused, the stored model unchanged | `test/MathFrames.spec.js`, "the space of two systems is declared…" | PASS |
+| Run without the text | — | not possible: no engine runs a change of coordinates (`E013`), before and after this change; OpenWork.md D9 |
+| Full verification | `full3.sh`: crates 651/0/5; moqui-math 262 passed, 0 failed, 1 skipped, 51.0 s of feature time; compliance 20/20; ComputePrep 11/13, the known two | PASS |

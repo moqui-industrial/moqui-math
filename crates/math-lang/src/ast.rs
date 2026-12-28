@@ -159,6 +159,8 @@ pub enum StmtAst {
     LetBe {
         names: Vec<String>,
         kind: String,
+        /// `in ℝ³` after `be coordinate systems`: the space the systems are in (Language.md 8.3).
+        space: Option<DomainAst>,
         span: Span,
     },
     Define {

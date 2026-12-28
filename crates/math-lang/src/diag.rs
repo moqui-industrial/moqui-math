@@ -124,4 +124,7 @@ pub mod codes {
     pub const OBJECT_INPUT: &str = "M043";
     /// An optimisation problem against its form (Language.md 8.5).
     pub const PROBLEM_FORM: &str = "M045";
+    /// A coordinate system without its space, or a change of coordinates against the spaces of its systems
+    /// (Language.md 8.3).
+    pub const COORDINATE_SPACE: &str = "M046";
 }

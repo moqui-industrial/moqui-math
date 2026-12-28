@@ -380,6 +380,7 @@ From lowest to highest precedence:
 | `M042` | A design pattern in a `uses` (11.16) that no implementation fits, or that more than one fits: the names of the implementations, so that the text names the one wanted |
 | `M043` | A record of Moqui as an input (11.17) against its rules: a role (`let c be an object`) outside a projection, a projection of a symbol that is not a role or with other than one argument, a text projection inside an expression, or a text symbol used in one |
 | `M045` | An optimisation problem against its form (8.5): a second `min` or `max` in a definition, an unknown that nothing reads, bounds known in the text whose lower is above the upper |
+| `M046` | A coordinate system (8.3) without its space (`let a, b be coordinate systems` without `in ℝ²`, `in ℝ³`, `in ℝ^n`), a space that is not ℝⁿ, a change of coordinates `T_{a→b} ≔ A` between systems of two spaces, or with a matrix neither n × n nor (n + 1) × (n + 1) for systems in ℝⁿ |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -459,7 +460,7 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 | `L U ≔ lu(A)`, `Q R ≔ qr(A)`, `L ≔ chol(A)`, `L D ≔ ldl(A)`, `Q R P ≔ qrp(A)`, `L D ≔ ldlp(A)`, `Λ V ≔ eigh(A)` | `moqui.math.MatrixDecomposition` | `transformationId`, `leftMatrixId`, `diagMatrixId`, `rightMatrixId` |
 | `(𝒢; U⁽⁰⁾, …) ≔ tucker(𝒯)` | `moqui.math.TensorDecomposition` / `TensorDecompositionFactor` | `transformationId`, `decompositionMethodEnumId`, `coreTensorId`, `sourceTensorId`; `transformationId`, `modeIndex`, `factorMatrixId` |
 | `diag(A)`, `triu(A)`, `band_{−1,1}(A)`, `A[1:2, 1:2]` | `moqui.math.DiagonalExtraction`, `TriangularExtraction`, `BandExtraction`, `BlockMatrixExtraction` | `transformationId`, `axisOffset`; `transformationId`, `extractionTypeEnumId`; `transformationId`, `lowerBand`, `upperBand`; `transformationId`, `startRowBlock`, `endRowBlock`, `startColBlock`, `endColBlock` |
-| `let world, tcp be coordinate systems`, `T_{world→tcp} ≔ A` | `moqui.math.CoordinateSystem`, `moqui.math.CoordinateSystemTransformation` | `coordinateSystemId`, `name`, `symbol`, `vectorSpaceEnumId`, `coordinateSystemTypeEnumId`; `transformationId`, `sourceCoordinateSystemId`, `targetCoordinateSystemId`, `matrixId` |
+| `let world, tcp be coordinate systems in ℝ³`, `T_{world→tcp} ≔ A` | `moqui.math.CoordinateSystem`, `moqui.math.CoordinateSystemTransformation` | `coordinateSystemId`, `name`, `symbol`, `vectorSpaceEnumId`, `coordinateSystemTypeEnumId`; `transformationId`, `sourceCoordinateSystemId`, `targetCoordinateSystemId`, `matrixId` |
 | `Mesh.` section, `Γ_lid`, `u = … on Γ_lid` | `moqui.math.Graph`, `moqui.math.Mesh`, `moqui.math.MeshGroup`, `moqui.math.MathModelData` | `graphId`; `meshId`, `graphId`, `meshTypeEnumId`, `name`; `meshGroupId`, `meshId`, `groupName`; `purposeEnumId`, `meshGroupId`, `transformationId` |
 | `graph G` / `V` / `u —r:w→ v`, `u —r:w— v` / `a(v) = "…"` | `moqui.math.Graph`, `GraphVertex`, `GraphEdge`, `moqui.math.Parameter` | `graphId`, `name`, `graphTypeEnumId`, `isWeighted`; `graphVertexId`, `graphId`, `label`; `graphEdgeId`, `graphId`, `fromVertexId`, `toVertexId`, `label`, `isDirected`, `weight`; `parameterId`, `parameterDefId`, `graphVertexId`, `textValue` |
 | `category C : Small` | `moqui.math.ct.Category`, `CategoryObject`, `Morphism`, `UniversalConstruction`, `MorphismComposition`, `MorphismCompositionComponent` | `categoryId`, `categoryName`, `categoryTypeEnumId`; `categoryObjectId`, `categoryId`, `objectName`, `objectSymbol`, `description`; `morphismId`, `categoryId`, `sourceObjectId`, `targetObjectId`, `morphismName`, `serviceName`; `universalConstructionId`, `constructionTypeEnumId`, `universalObjectId`; `morphismId`, `compositionTypeEnumId`; `componentSeqId`, `componentMorphismId`, `sequenceNum` |
@@ -599,12 +600,21 @@ solving methods of `MoquiConf.xml` (8.6).
 - Values are written as components (`MatrixComponent`, `VectorComponent` with `MctCanonical`/`VctCanonical`;
   `TensorElement` with `TctDense`, row-major `linearIndex` and `indicesJson`) with 0-based indices (D12,
   `lower::index_base`). A component that names a symbol is `MctSymbolic`/`VctSymbolic` with `symbolicValue`.
-- `let a, b be coordinate systems` is a `CoordinateSystem` per name (`name`, `symbol`, `CstCartesian`); its
-  `vectorSpaceEnumId` is the Cartesian space of as many axes as the matrix that relates it to another has rows
-  (`T_{a→b} ≔ A`: `Eng2DEuclideanSpace` for 2, `Eng3DEuclideanSpace` for 3, `EngNDEuclideanSpace` else), because
-  `.math` has no declaration of a system's space yet (an open point, Audit.md). The transformation `T_{a→b}` takes
-  its `domainSpaceEnumId` and `codomainSpaceEnumId` from the two coordinate systems, `a` and `b`, never from the size
-  of `A`; `A` stays without space.
+- `let a, b be coordinate systems in ℝ³` is a `CoordinateSystem` per name (`name`, `symbol`, `CstCartesian`) whose
+  `vectorSpaceEnumId` is the declared space: `in ℝ²` `Eng2DEuclideanSpace`, `in ℝ³` `Eng3DEuclideanSpace`, `in ℝ^n`
+  (a whole number of 4 or more, or a scalar) `EngNDEuclideanSpace`, the existing group without members; the compiler
+  keeps `n` to check the maps, the records do not repeat it. The space is the vector space the frame's coordinates
+  are in; the frame is a point of view on it (an origin and a base), not the space itself, and an indexing system
+  (below) is neither. `let a, b be coordinate systems` without `in` is refused (`M046`): a system's space is never
+  taken from a matrix, so a 4 × 4 is never read as ℝ⁴ when it moves points of ℝ³.
+- `T_{a→b} ≔ A` is a change of coordinates: a `Transformation` with `purposeEnumId` `TpCoordTransform`, whose
+  `domainSpaceEnumId` and `codomainSpaceEnumId` are the spaces of `a` and `b`, never taken from the size of `A`; `A`
+  stays without space. `a` and `b` are in the same space, else `M046` names both. With `a` and `b` in ℝⁿ, `A` is
+  n × n, a linear map, or (n + 1) × (n + 1), the homogeneous form of an affine map, rotation and translation
+  together; any other size is `M046` with the sizes. Both are `TtLinearMap`: the homogeneous form is linear on the
+  homogeneous coordinates, and its size against the space of the systems says which form it is (`TtAffine` is
+  x W + b, with a kernel and a bias). A size not yet known (a set without members) is not checked by the compiler.
+  A 4 × 4 matrix that no change of coordinates uses has no space and no geometric meaning.
 - **Indexing systems** (CoordinateSystemAxisPlan.md). Which set, tuple set or scalar stands on each axis of an
   array is a property of the array's coordinates, not of a model's use of it and not of its layout: it is an
   **indexing system**, a `CoordinateSystem` with `coordinateSystemTypeEnumId="CstIndexed"` that the array names by its

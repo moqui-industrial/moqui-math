@@ -56,8 +56,17 @@ rows F01–F49.
   the size of the matrix; a sampled function's point table gets no space. `Matrix.domainSpaceEnumId` and
   `codomainSpaceEnumId` stay, with their relationships and index, as deprecated fields: moqui-math writes and reads
   them no more and copies nothing between old and new fields, because mantle-compliance (`Applicability.js`) still
-  writes them. **B7B**, the removal, waits for its C4.1. Open: a coordinate system still takes its space from the
-  rows of the matrix that relates it to another, since `.math` cannot declare it yet (next step: `in ℝ³`).
+  writes them. **B7B**, the removal, waits for its C4.1.
+- **The space of a coordinate system (orchestrator §C; Igor's choices of 28 December 2026).** `let a, b be coordinate
+  systems in ℝ³` (`in ℝ²`, `in ℝ^n`) declares the space: `Eng2DEuclideanSpace`, `Eng3DEuclideanSpace`, else the existing
+  `EngNDEuclideanSpace`, whose n the compiler keeps for its checks. The form without `in` is refused (`M046`): no space
+  is taken from a matrix any more. A change of coordinates is between systems of one space, its matrix n × n or
+  (n + 1) × (n + 1), the homogeneous form, both `TtLinearMap` (`TtAffine` is x W + b with a kernel and a bias, another
+  contract). Census of the spaces in the seed: the `EnumGroup` spaces (`Eng2DEuclideanSpace`, `Eng3DEuclideanSpace`,
+  `EngNDEuclideanSpace`, `EngSpaceTime`) are what `vectorSpaceEnumId` names; the `AlgebraicStructureType` members
+  (`AsRn3`, `EuclideanSpace2D`, …) classify structures and are not used as spaces. A frame is `CstCartesian` with a
+  space; an indexing system `CstIndexed` without one; an affine space has no record of its own: its points are the
+  origin vector of a frame plus vectors of the space. No entity, field or enumeration added.
 - **B4, the matrices of a graph (orchestrator's decision of 28 December).** No rule of the entity engine, no entity, no
   later collection: whoever changes the vertices or the edges of a graph (also in bulk, also by the passing of a
   `thruDate`) takes its matrices away or writes them again (docs/Graphs.md, Validity). An EECA design on `GraphVertex`

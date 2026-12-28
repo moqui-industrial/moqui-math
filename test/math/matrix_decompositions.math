@@ -14,7 +14,7 @@ definition MatrixDecompositions : LinearAlgebra, Analysis
   let 𝒯 ∈ ℝ^{10×10×10}
   (𝒢; U⁽⁰⁾, U⁽¹⁾, U⁽²⁾) ≔ tucker(𝒯)
 
-  let world, tcp be coordinate systems
+  let world, tcp be coordinate systems in ℝ³
   T_{world→tcp} ≔ A
 
 model matrix_decomposition_plan ≔ MatrixDecompositions
