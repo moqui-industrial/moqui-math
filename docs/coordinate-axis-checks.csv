@@ -22,7 +22,7 @@ AX20,A4,R042,Read stored reusable component without source text,Same result and 
 AX21,A5,R020,Swap ordered inputs consistently in named_axes,"P equals [[12,7],[45,16]] and named T element equals 121",PASS,,moq test moqui-math --spec MathResultAxes,"P = [[12,7],[45,16]] and T(west, flow, high) = 121 in both orders of J, results read from their indexing systems",test/MathResultAxes.spec.js
 AX22,A5,R020,Permute only A values,"Hand oracle detects [31,4] first row",NOT RUN,,,,
 AX23,A5,R020,Rewrite model after a stored run,Old order and bytes remain readable,SUPERSEDED,,moq test moqui-math --spec MathResultAxes,"Superseded by FrozenRemovalPlan.md: an old order is no longer kept; replaced by F20, F23, F25",test/MathResultAxes.spec.js; src/services.rs write_axes
-AX24,A5,R020,Feed incompatible historical input,E031 retained for incompatible reuse,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,reuse of a result of a changed model E031 (was changed after the run),MathResultAxes feature 1
+AX24,A5,R020,Feed incompatible historical input,E031 retained for incompatible reuse,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,reuse of a result of a changed model E031 (was changed after the run),MathResultAxes feature 1
 AX25,A5,R020,Reuse identical frozen groups from concurrent runs,"One complete interpretation, no mixed membership",SUPERSEDED,,,Superseded by FrozenRemovalPlan.md: no frozen groups; replaced by F15,
 AX26,A5,R020,"Append, change or remove frozen member",Reject invalid group before accepting numerical result,SUPERSEDED,,,Superseded by FrozenRemovalPlan.md: no frozen groups; replaced by F20-F23,
 AX27,A5,R021,Fail after partial result write,No orphan bindings or partial run output,NOT RUN,,,,
@@ -66,33 +66,33 @@ CS15,A6,CoordinateSystemAxis,Explicit spaces with no destination or contradictor
 CS16,A6,CoordinateSystemAxis,Compare new DB and upgraded DB with old NOT NULL constraints,"Physical and logical schemas aligned, conditional validation confirmed",NOT RUN,,,,
 CS17,A6,CoordinateSystemAxis,External writer still sets Matrix domain fields,"Contract test detects it, no destructive removal or edits to compliance",NOT RUN,,,,
 CS18,A7,CoordinateSystemAxis,"Run published corpus, check fixture changes and compare historical fingerprints","No unexplained behavioral change, serialized version differences documented",NOT RUN,,,,
-F01,B0,FrozenRemoval,Inventory of frozen dependencies,All direct and indirect uses found,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,"frozen.rs, write_axes, lib.rs mod, FrozenOrder.eecas.xml, FrozenOrder.js, E039, 2 l10n rows, 2 features, Language 8.3/11.1/E039; no skill",Audit.md Frozen orders removed
-F02,B0,FrozenRemoval,Entities made only for freezing,Listed,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,"none: records of EnumerationType, Enumeration, EnumGroupMember",Audit.md
-F03,B0,FrozenRemoval,EECAs protecting frozen orders,Listed,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,"MathFrozenOrderMember, MathFrozenOrderGroup",Audit.md
-F04,B0,FrozenRemoval,Features that stay,Documented,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,"modelHash, E031 (learned.rs, connected.rs), checksums, E006, E038",Audit.md
-F05,B0,FrozenRemoval,10 000-member test before removal,Times and records measured,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,20 002 records per run for one axis; 40-77 s (0.3 s before R020),Verification.md
-F06,B1,FrozenRemoval,No MathSet_ groups from a run,None,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,no Enumeration like MathSet_% after runs,MathResultAxes feature 1
-F07,B1,FrozenRemoval,No copy of domain Enumerations,None,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,runs name the model group; group count unchanged by a second run,MathResultAxes feature 1
-F08,B1,FrozenRemoval,No EnumGroupMember written for results,None,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,"write_axes writes CoordinateSystem, CoordinateSystemAxis, TensorAxis only",src/services.rs
-F09,B1,FrozenRemoval,No substitute entity or content,None,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,"no entity, field or content added",git diff
-F10,B1,FrozenRemoval,Same numerical results,Unchanged,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,"P = [12 7; 45 16], T[west,flow,high] = 121; full suite",Verification.md
-F11,B1,FrozenRemoval,Integrity checks independent of frozen work,Working,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,"checksum E031 of a learned file (MathLearning), E006, E038","MathLearning, MathResultAxes"
-F12,B2,FrozenRemoval,A x B propagates I x K,Result over I and K,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,"P read by member names east|low = 12, west|high = 16 over the model groups of I and K",MathResultAxes feature 1
+F01,B0,FrozenRemoval,Inventory of frozen dependencies,All direct and indirect uses found,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,"frozen.rs, write_axes, lib.rs mod, FrozenOrder.eecas.xml, FrozenOrder.js, E039, 2 l10n rows, 2 features, Language 8.3/11.1/E039; no skill",Audit.md Frozen orders removed
+F02,B0,FrozenRemoval,Entities made only for freezing,Listed,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,"none: records of EnumerationType, Enumeration, EnumGroupMember",Audit.md
+F03,B0,FrozenRemoval,EECAs protecting frozen orders,Listed,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,"MathFrozenOrderMember, MathFrozenOrderGroup",Audit.md
+F04,B0,FrozenRemoval,Features that stay,Documented,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,"modelHash, E031 (learned.rs, connected.rs), checksums, E006, E038",Audit.md
+F05,B0,FrozenRemoval,10 000-member test before removal,Times and records measured,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,20 002 records per run for one axis; 40-77 s (0.3 s before R020),Verification.md
+F06,B1,FrozenRemoval,No MathSet_ groups from a run,None,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,no Enumeration like MathSet_% after runs,MathResultAxes feature 1
+F07,B1,FrozenRemoval,No copy of domain Enumerations,None,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,runs name the model group; group count unchanged by a second run,MathResultAxes feature 1
+F08,B1,FrozenRemoval,No EnumGroupMember written for results,None,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,"write_axes writes CoordinateSystem, CoordinateSystemAxis, TensorAxis only",src/services.rs
+F09,B1,FrozenRemoval,No substitute entity or content,None,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,"no entity, field or content added",git diff
+F10,B1,FrozenRemoval,Same numerical results,Unchanged,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,"P = [12 7; 45 16], T[west,flow,high] = 121; full suite",Verification.md
+F11,B1,FrozenRemoval,Integrity checks independent of frozen work,Working,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,"checksum E031 of a learned file (MathLearning), E006, E038","MathLearning, MathResultAxes"
+F12,B2,FrozenRemoval,A x B propagates I x K,Result over I and K,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,"P read by member names east|low = 12, west|high = 16 over the model groups of I and K",MathResultAxes feature 1
 F13,B2,FrozenRemoval,Transpose swaps axes,Axes swapped,NOT RUN,,,,
 F14,B2,FrozenRemoval,Reduction drops reduced axes only,Remaining axes kept,NOT RUN,,,,
-F15,B2,FrozenRemoval,Two runs do not duplicate sets,Same groups,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,second run names the same groups; EnumGroup count equal,MathResultAxes feature 1
+F15,B2,FrozenRemoval,Two runs do not duplicate sets,Same groups,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,second run names the same groups; EnumGroup count equal,MathResultAxes feature 1
 F16,B2,FrozenRemoval,One system shared by containers,Shared,NOT RUN,,,with CS05,
-F17,B2,FrozenRemoval,persist=false leaves no records,None,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,CoordinateSystem count equal after a run from text,MathResultAxes feature 1
-F18,B2,FrozenRemoval,Dynamic inputs make no historical copies,None,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,"given members: CsatSet with type only, no group written",MathResultAxes feature 2
-F19,B2,FrozenRemoval,Unavailable source gives no false compatibility,Refused,PARTIAL,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,"reuse checks read modelHash and recorded inputs, not result axes; not probed with a removed source",
-F20,B3,FrozenRemoval,Permutation at equal size detected,Incompatible,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,modelHash differs; reuse E031 was changed after the run,MathResultAxes feature 1
+F17,B2,FrozenRemoval,persist=false leaves no records,None,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,CoordinateSystem count equal after a run from text,MathResultAxes feature 1
+F18,B2,FrozenRemoval,Dynamic inputs make no historical copies,None,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,"given members: CsatSet with type only, no group written",MathResultAxes feature 2
+F19,B2,FrozenRemoval,Unavailable source gives no false compatibility,Refused,PARTIAL,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,"reuse checks read modelHash and recorded inputs, not result axes; not probed with a removed source",
+F20,B3,FrozenRemoval,Permutation at equal size detected,Incompatible,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,modelHash differs; reuse E031 was changed after the run,MathResultAxes feature 1
 F21,B3,FrozenRemoval,Member substituted detected,Incompatible,NOT RUN,,,"same mechanism, not probed",
 F22,B3,FrozenRemoval,Size change detected,Incompatible,NOT RUN,,,,
-F23,B3,FrozenRemoval,Incompatible results not reused,E031,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,"E031 inputs.P <- run, the model first_order was changed after the run",MathResultAxes feature 1
+F23,B3,FrozenRemoval,Incompatible results not reused,E031,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,"E031 inputs.P <- run, the model first_order was changed after the run",MathResultAxes feature 1
 F24,B3,FrozenRemoval,Valid results of independent revisions kept,Kept,NOT RUN,,,,
-F25,B3,FrozenRemoval,No implicit realignment,None,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,"old result refused, never read in the new order",MathResultAxes feature 1
-F26,B3,FrozenRemoval,No invalidation by descriptions alone,Valid,PASS,(next commit),cargo test (math-ir); suites.sh moqui-math MathResultAxes,"description fields of moqui-math entities and MathModelDef.modelName left out (DOCUMENTARY, modelHashVersion 2); a size and a set symbol change the hash; header text changed keeps the result usable, a value changed E031",math-ir test; MathResultAxes feature 3
-F27,B3,FrozenRemoval,Rollback when replace fails,Nothing changed,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,replace dropping a set named by a result refused by the CoordinateSystemAxis key; model runs as before,MathResultAxes feature 2
+F25,B3,FrozenRemoval,No implicit realignment,None,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,"old result refused, never read in the new order",MathResultAxes feature 1
+F26,B3,FrozenRemoval,No invalidation by descriptions alone,Valid,PASS,1e4ee2d,cargo test (math-ir); suites.sh moqui-math MathResultAxes,"description fields of moqui-math entities and MathModelDef.modelName left out (DOCUMENTARY, modelHashVersion 2); a size and a set symbol change the hash; header text changed keeps the result usable, a value changed E031",math-ir test; MathResultAxes feature 3
+F27,B3,FrozenRemoval,Rollback when replace fails,Nothing changed,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,replace dropping a set named by a result refused by the CoordinateSystemAxis key; model runs as before,MathResultAxes feature 2
 F28,B3,FrozenRemoval,"After restart, no cache",Same,NOT RUN,,,,
 F29,B4,FrozenRemoval,"Same graph, same matrix",Equal,NOT RUN,,,,
 F30,B4,FrozenRemoval,Physical record order irrelevant,Equal,NOT RUN,,,,
@@ -101,12 +101,12 @@ F32,B4,FrozenRemoval,Regeneration correct,Correct,NOT RUN,,,,
 F33,B4,FrozenRemoval,Composite primary keys,Supported,NOT RUN,,,,
 F34,B4,FrozenRemoval,Authorization and partial visibility,Checked,NOT RUN,,,,
 F35,B4,FrozenRemoval,No entity for historical orders,None,NOT RUN,,,,
-F36,B5,FrozenRemoval,No Enumeration growth from orders,None,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,no Enumeration written for a result,"MathResultAxes feature 1, MathLearning"
+F36,B5,FrozenRemoval,No Enumeration growth from orders,None,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,no Enumeration written for a result,"MathResultAxes feature 1, MathLearning"
 F37,B5,FrozenRemoval,No N+1 queries from axes,None,NOT RUN,,,,
-F38,B5,FrozenRemoval,Compare with 0.3 s historical,Back near 0.3 s,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,0.28 s,MathLearning
+F38,B5,FrozenRemoval,Compare with 0.3 s historical,Back near 0.3 s,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,0.28 s,MathLearning
 F39,B5,FrozenRemoval,Full suite within 165 s,Within budget,NOT RUN,,,full verification pending,
-F40,B5,FrozenRemoval,No coverage reduced for the budget,None,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,no test removed for time; the frozen features were replaced by features of the new rule,
-F41,B5,FrozenRemoval,.npy integrity checks kept,Kept,PASS,(next commit),suites.sh moqui-math MathResultAxes / MathLearning,changed checksum still E031,MathLearning feature 4
+F40,B5,FrozenRemoval,No coverage reduced for the budget,None,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,no test removed for time; the frozen features were replaced by features of the new rule,
+F41,B5,FrozenRemoval,.npy integrity checks kept,Kept,PASS,1e4ee2d,suites.sh moqui-math MathResultAxes / MathLearning,changed checksum still E031,MathLearning feature 4
 F42,B8,FrozenRemoval,TensorAxis has seven fields,Seven fields,NOT RUN,,,,
 F43,B8,FrozenRemoval,No legacy reader in production path,None,NOT RUN,,,,
 F44,B8,FrozenRemoval,No dependency left on frozen,None,NOT RUN,,,,
