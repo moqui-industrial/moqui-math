@@ -299,12 +299,11 @@ fn records_of_a_collection_the_server_does_not_read_are_refused() {
     }
 }
 
-/// CS11, the counterexample: a trajectory P ∈ ℝ^{T×3} sampled in time and written in a rotated Cartesian frame. The
-/// array has one `coordinateSystemId`: naming the frame leaves the time axis with no set; naming an indexing system
-/// leaves the frame unreachable, since no axis kind names a frame and an indexing system names no space (two frames of
-/// one space are not the same frame anyway). Blocked until the delta of Audit.md is decided.
+/// CS11: an array names one system. Alone, a matrix of points in a frame has no time axis, and one in an indexing
+/// system reaches no frame. A trajectory needs neither: its frame is on its ParametricPath, its order on its samples and
+/// its time on its TrajectoryPoint (test/MathTrajectoryFrame.spec.js), so no axis kind names a frame.
 #[test]
-fn a_trajectory_in_a_frame_has_no_place_for_both_its_time_and_its_frame() {
+fn an_array_names_one_system_and_a_trajectory_keeps_its_frame_on_its_path() {
     let frame = r#"<moqui.math.CoordinateSystem coordinateSystemId="Robot" coordinateSystemTypeEnumId="CstCartesian" vectorSpaceEnumId="Eng3DEuclideanSpace" name="rotated" parentSystemId="World"/>
 <moqui.math.CoordinateSystem coordinateSystemId="World" coordinateSystemTypeEnumId="CstCartesian" vectorSpaceEnumId="Eng3DEuclideanSpace" name="world"/>"#;
     let t = r#"<moqui.basic.EnumerationType enumTypeId="T"/>

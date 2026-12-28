@@ -4,7 +4,7 @@ The evidence record of [AuditPlan.md](AuditPlan.md), read after [SemanticFoundat
 delivery says what was checked, on which revision, what changed and what is still open. The fresh statuses are in
 [release-checks.csv](release-checks.csv), column `ReleaseStatus`; the historical columns are left as they came.
 
-## CoordinateSystemAxis plan · the review of 9009df8, CS06–CS09 and CS11 (27 December 2026)
+## CoordinateSystemAxis plan · the review of 9009df8, CS06–CS09 and CS11 (27–28 December 2026)
 
 The orchestrator's review of stage 1, with a check that fails before each correction (the old reader gave an order to
 the cases below; each correction is also undone once to see its test fail, then restored).
@@ -32,14 +32,18 @@ the cases below; each correction is also undone once to see its test fail, then 
 - **CS08** (NOT RUN): keys of more than two fields are kept as written (`refPkRestCombinedValue`, the framework's
   form); parsing them belongs to the read of a collection, which CS07 blocks. The codec exists in
   `service/moqui/math/CategoryObjectQuery.js` (`restPkOf`, `parseRestPk`) and is to be reused.
-- **CS11** (BLOCKED, counterexample `a_trajectory_in_a_frame_has_no_place_for_both_its_time_and_its_frame`): a
-  trajectory P ∈ ℝ^{T×3} in a rotated Cartesian frame has one `coordinateSystemId`. Naming the frame leaves T with no
-  set; naming an indexing system leaves the frame unreachable. Lifting the exclusion between `CstIndexed` and
-  `vectorSpaceEnumId` would not help: it gives the space, not the frame (two frames of one space are different
-  frames: origin, base, metric, transformation to World). The smallest delta: a sixth axis kind `CsatFrame` with a
-  field `frameSystemId` on `CoordinateSystemAxis` (a system that is not `CstIndexed`, with its space), whose length is
-  the dimension of that space; P would name an indexing system with axis 0 `CsatSet` T and axis 1 `CsatFrame` Robot.
-  No new entity. Not applied: it is a schema change for review.
+- **CS11** (PASS, `test/MathTrajectoryFrame.spec.js`; corrected on 28 December). The first reading took a bare array of
+  points as the trajectory and found that one `coordinateSystemId` cannot name both the time set and the frame; it
+  proposed an axis kind `CsatFrame` with a field `frameSystemId`. That proposal is withdrawn: the data model already
+  has the entities of a trajectory, and they keep the two apart. The frame (with its parent, origin, basis and metric)
+  is on `ParametricPath.coordinateSystemId`, the order on `ApproximatedFunctionSample.sequenceNum`, the time on
+  `TrajectoryPoint.pointTimeOffsetMillis`, the points on the samples' vectors. The test stores a frame turned 90°
+  about z at origin (1, 2, 0), with a Gram matrix I, and three points at 0, 0.5 and 1 s under ids that sort against
+  their order; it reads the order and the times back, evaluates the trajectory at 0.25 s ((0.5, 0, 0), the existing
+  `evaluate#ApproximatedFunction`), and maps the points to World from the frame's records alone, (1, 2, 0), (1, 3, 0),
+  (0, 4, 0), all by hand; the frame and another vector in it are unchanged. Swapping two base vectors makes it fail.
+  The Rust test `an_array_names_one_system_and_a_trajectory_keeps_its_frame_on_its_path` keeps the limit of a bare
+  array. No schema change.
 
 ## CoordinateSystemAxis plan · stage 1: the additive schema and the reader, proved on records (27 December 2026)
 
