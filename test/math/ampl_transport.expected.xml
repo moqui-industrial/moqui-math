@@ -28,25 +28,25 @@
     <moqui.math.CoordinateSystem coordinateSystemId="AmplTransport_supply_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of AmplTransport_supply"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplTransport_supply_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplTransport_ORIG"/>
     <moqui.math.Tensor tensorId="AmplTransport_supply" symbol="supply" rank="1" shape="[3]" dataTypeEnumId="DtFloat64" coordinateSystemId="AmplTransport_supply_ix"/>
-    <moqui.math.TensorAxis tensorId="AmplTransport_supply" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_ORIG" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="AmplTransport_supply" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
     <moqui.math.CoordinateSystem coordinateSystemId="AmplTransport_demand_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of AmplTransport_demand"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplTransport_demand_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplTransport_DEST"/>
     <moqui.math.Tensor tensorId="AmplTransport_demand" symbol="demand" rank="1" shape="[7]" dataTypeEnumId="DtFloat64" coordinateSystemId="AmplTransport_demand_ix"/>
-    <moqui.math.TensorAxis tensorId="AmplTransport_demand" axisIndex="0" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_DEST" label="DEST"/>
+    <moqui.math.TensorAxis tensorId="AmplTransport_demand" axisIndex="0" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
     <moqui.math.CoordinateSystem coordinateSystemId="AmplTransport_cost_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of AmplTransport_cost"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplTransport_cost_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplTransport_ORIG"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplTransport_cost_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplTransport_DEST"/>
     <moqui.math.Tensor tensorId="AmplTransport_cost" symbol="cost" rank="2" shape="[3,7]" dataTypeEnumId="DtFloat64" coordinateSystemId="AmplTransport_cost_ix"/>
-    <moqui.math.TensorAxis tensorId="AmplTransport_cost" axisIndex="0" axisSize="3" axisStride="7" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_ORIG" label="ORIG"/>
-    <moqui.math.TensorAxis tensorId="AmplTransport_cost" axisIndex="1" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_DEST" label="DEST"/>
+    <moqui.math.TensorAxis tensorId="AmplTransport_cost" axisIndex="0" axisSize="3" axisStride="7" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="AmplTransport_cost" axisIndex="1" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
 
     <!-- min_{x ∈ ℝ₊^{ORIG×DEST}} -->
     <moqui.math.CoordinateSystem coordinateSystemId="AmplTransport_x_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of AmplTransport_x"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplTransport_x_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplTransport_ORIG"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplTransport_x_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplTransport_DEST"/>
     <moqui.math.Tensor tensorId="AmplTransport_x" symbol="x" rank="2" shape="[3,7]" dataTypeEnumId="DtFloat64" coordinateSystemId="AmplTransport_x_ix"/>
-    <moqui.math.TensorAxis tensorId="AmplTransport_x" axisIndex="0" axisSize="3" axisStride="7" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_ORIG" label="ORIG"/>
-    <moqui.math.TensorAxis tensorId="AmplTransport_x" axisIndex="1" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplTransport_DEST" label="DEST"/>
+    <moqui.math.TensorAxis tensorId="AmplTransport_x" axisIndex="0" axisSize="3" axisStride="7" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="AmplTransport_x" axisIndex="1" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
     <moqui.math.Vector vectorId="AmplTransport_DecisionVars" name="Decision Variables" dimension="1"/>
     <moqui.math.VectorComponent vectorComponentId="AmplTransport_DecisionVars_0" vectorId="AmplTransport_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
     <moqui.math.Matrix matrixId="AmplTransport_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular"/>
@@ -102,14 +102,14 @@
     <moqui.math.CoordinateSystem coordinateSystemId="ampl_transport_supply_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ampl_transport_supply"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_transport_supply_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplTransport_ORIG" indexEnumGroupId="ampl_transport_ORIG"/>
     <moqui.math.Tensor tensorId="ampl_transport_supply" parentTensorId="AmplTransport_supply" rank="1" shape="[3]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_transport_supply_ix"/>
-    <moqui.math.TensorAxis tensorId="ampl_transport_supply" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="ampl_transport_ORIG" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="ampl_transport_supply" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
     <moqui.math.TensorElement tensorElementId="ampl_transport_supply_0" tensorId="ampl_transport_supply" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1400"/>
     <moqui.math.TensorElement tensorElementId="ampl_transport_supply_1" tensorId="ampl_transport_supply" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2600"/>
     <moqui.math.TensorElement tensorElementId="ampl_transport_supply_2" tensorId="ampl_transport_supply" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="2900"/>
     <moqui.math.CoordinateSystem coordinateSystemId="ampl_transport_demand_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ampl_transport_demand"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_transport_demand_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplTransport_DEST" indexEnumGroupId="ampl_transport_DEST"/>
     <moqui.math.Tensor tensorId="ampl_transport_demand" parentTensorId="AmplTransport_demand" rank="1" shape="[7]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_transport_demand_ix"/>
-    <moqui.math.TensorAxis tensorId="ampl_transport_demand" axisIndex="0" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="ampl_transport_DEST" label="DEST"/>
+    <moqui.math.TensorAxis tensorId="ampl_transport_demand" axisIndex="0" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
     <moqui.math.TensorElement tensorElementId="ampl_transport_demand_0" tensorId="ampl_transport_demand" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="900"/>
     <moqui.math.TensorElement tensorElementId="ampl_transport_demand_1" tensorId="ampl_transport_demand" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="1200"/>
     <moqui.math.TensorElement tensorElementId="ampl_transport_demand_2" tensorId="ampl_transport_demand" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="600"/>
@@ -121,8 +121,8 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_transport_cost_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplTransport_ORIG" indexEnumGroupId="ampl_transport_ORIG"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_transport_cost_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplTransport_DEST" indexEnumGroupId="ampl_transport_DEST"/>
     <moqui.math.Tensor tensorId="ampl_transport_cost" parentTensorId="AmplTransport_cost" rank="2" shape="[3,7]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_transport_cost_ix"/>
-    <moqui.math.TensorAxis tensorId="ampl_transport_cost" axisIndex="0" axisSize="3" axisStride="7" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="ampl_transport_ORIG" label="ORIG"/>
-    <moqui.math.TensorAxis tensorId="ampl_transport_cost" axisIndex="1" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="ampl_transport_DEST" label="DEST"/>
+    <moqui.math.TensorAxis tensorId="ampl_transport_cost" axisIndex="0" axisSize="3" axisStride="7" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
+    <moqui.math.TensorAxis tensorId="ampl_transport_cost" axisIndex="1" axisSize="7" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
     <moqui.math.TensorElement tensorElementId="ampl_transport_cost_0" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="39"/>
     <moqui.math.TensorElement tensorElementId="ampl_transport_cost_1" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="14"/>
     <moqui.math.TensorElement tensorElementId="ampl_transport_cost_2" tensorId="ampl_transport_cost" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="11"/>

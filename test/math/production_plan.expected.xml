@@ -28,28 +28,28 @@
     <moqui.math.CoordinateSystem coordinateSystemId="ProductionPlanning_c_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ProductionPlanning_c"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ProductionPlanning_c_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="ProductionPlanning_J"/>
     <moqui.math.Tensor tensorId="ProductionPlanning_c" symbol="c" rank="1" shape="[J]" dataTypeEnumId="DtFloat64" coordinateSystemId="ProductionPlanning_c_ix"/>
-    <moqui.math.TensorAxis tensorId="ProductionPlanning_c" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_J" label="J"/>
+    <moqui.math.TensorAxis tensorId="ProductionPlanning_c" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="J"/>
     <moqui.math.CoordinateSystem coordinateSystemId="ProductionPlanning_u_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ProductionPlanning_u"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ProductionPlanning_u_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="ProductionPlanning_J"/>
     <moqui.math.Tensor tensorId="ProductionPlanning_u" symbol="u" rank="1" shape="[J]" dataTypeEnumId="DtFloat64" coordinateSystemId="ProductionPlanning_u_ix"/>
-    <moqui.math.TensorAxis tensorId="ProductionPlanning_u" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_J" label="J"/>
+    <moqui.math.TensorAxis tensorId="ProductionPlanning_u" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="J"/>
     <!-- a: the stride of axis I is |J|, unknown too -->
     <moqui.math.CoordinateSystem coordinateSystemId="ProductionPlanning_a_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ProductionPlanning_a"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ProductionPlanning_a_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="ProductionPlanning_I"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ProductionPlanning_a_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="ProductionPlanning_J"/>
     <moqui.math.Tensor tensorId="ProductionPlanning_a" symbol="a" rank="2" shape="[I,J]" dataTypeEnumId="DtFloat64" coordinateSystemId="ProductionPlanning_a_ix"/>
-    <moqui.math.TensorAxis tensorId="ProductionPlanning_a" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_I" label="I"/>
-    <moqui.math.TensorAxis tensorId="ProductionPlanning_a" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_J" label="J"/>
+    <moqui.math.TensorAxis tensorId="ProductionPlanning_a" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="I"/>
+    <moqui.math.TensorAxis tensorId="ProductionPlanning_a" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="J"/>
     <moqui.math.CoordinateSystem coordinateSystemId="ProductionPlanning_b_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ProductionPlanning_b"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ProductionPlanning_b_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="ProductionPlanning_I"/>
     <moqui.math.Tensor tensorId="ProductionPlanning_b" symbol="b" rank="1" shape="[I]" dataTypeEnumId="DtFloat64" coordinateSystemId="ProductionPlanning_b_ix"/>
-    <moqui.math.TensorAxis tensorId="ProductionPlanning_b" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_I" label="I"/>
+    <moqui.math.TensorAxis tensorId="ProductionPlanning_b" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="I"/>
 
     <!-- max_{x ∈ ℝ^J, 0 ≤ x ≤ u}: the unknown x is a tensor over J, of free size as well; domain ℝ, explicit bound 0 ≤ x ≤ u -->
     <moqui.math.CoordinateSystem coordinateSystemId="ProductionPlanning_x_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ProductionPlanning_x"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ProductionPlanning_x_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="ProductionPlanning_J"/>
     <moqui.math.Tensor tensorId="ProductionPlanning_x" symbol="x" rank="1" shape="[J]" dataTypeEnumId="DtFloat64" coordinateSystemId="ProductionPlanning_x_ix"/>
-    <moqui.math.TensorAxis tensorId="ProductionPlanning_x" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ProductionPlanning_J" label="J"/>
+    <moqui.math.TensorAxis tensorId="ProductionPlanning_x" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="J"/>
     <moqui.math.Vector vectorId="ProductionPlanning_DecisionVars" name="Decision Variables" dimension="1"/>
     <moqui.math.VectorComponent vectorComponentId="ProductionPlanning_DecisionVars_0" vectorId="ProductionPlanning_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
     <moqui.math.Matrix matrixId="ProductionPlanning_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular"/>
@@ -105,21 +105,21 @@
     <moqui.math.CoordinateSystem coordinateSystemId="production_plan_c_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of production_plan_c"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="production_plan_c_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="ProductionPlanning_J" indexEnumGroupId="production_plan_J"/>
     <moqui.math.Tensor tensorId="production_plan_c" parentTensorId="ProductionPlanning_c" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="production_plan_c_ix"/>
-    <moqui.math.TensorAxis tensorId="production_plan_c" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="production_plan_J" label="J"/>
+    <moqui.math.TensorAxis tensorId="production_plan_c" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="J"/>
     <moqui.math.TensorElement tensorElementId="production_plan_c_0" tensorId="production_plan_c" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="40"/>
     <moqui.math.TensorElement tensorElementId="production_plan_c_1" tensorId="production_plan_c" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="30"/>
     <moqui.math.CoordinateSystem coordinateSystemId="production_plan_u_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of production_plan_u"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="production_plan_u_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="ProductionPlanning_J" indexEnumGroupId="production_plan_J"/>
     <moqui.math.Tensor tensorId="production_plan_u" parentTensorId="ProductionPlanning_u" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="production_plan_u_ix"/>
-    <moqui.math.TensorAxis tensorId="production_plan_u" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="production_plan_J" label="J"/>
+    <moqui.math.TensorAxis tensorId="production_plan_u" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="J"/>
     <moqui.math.TensorElement tensorElementId="production_plan_u_0" tensorId="production_plan_u" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="40"/>
     <moqui.math.TensorElement tensorElementId="production_plan_u_1" tensorId="production_plan_u" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="50"/>
     <moqui.math.CoordinateSystem coordinateSystemId="production_plan_a_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of production_plan_a"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="production_plan_a_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="ProductionPlanning_I" indexEnumGroupId="production_plan_I"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="production_plan_a_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="ProductionPlanning_J" indexEnumGroupId="production_plan_J"/>
     <moqui.math.Tensor tensorId="production_plan_a" parentTensorId="ProductionPlanning_a" rank="2" shape="[2,2]" dataTypeEnumId="DtFloat64" coordinateSystemId="production_plan_a_ix"/>
-    <moqui.math.TensorAxis tensorId="production_plan_a" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="production_plan_I" label="I"/>
-    <moqui.math.TensorAxis tensorId="production_plan_a" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="production_plan_J" label="J"/>
+    <moqui.math.TensorAxis tensorId="production_plan_a" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="I"/>
+    <moqui.math.TensorAxis tensorId="production_plan_a" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="J"/>
     <moqui.math.TensorElement tensorElementId="production_plan_a_0" tensorId="production_plan_a" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="2"/>
     <moqui.math.TensorElement tensorElementId="production_plan_a_1" tensorId="production_plan_a" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="production_plan_a_2" tensorId="production_plan_a" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="1"/>
@@ -127,7 +127,7 @@
     <moqui.math.CoordinateSystem coordinateSystemId="production_plan_b_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of production_plan_b"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="production_plan_b_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="ProductionPlanning_I" indexEnumGroupId="production_plan_I"/>
     <moqui.math.Tensor tensorId="production_plan_b" parentTensorId="ProductionPlanning_b" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="production_plan_b_ix"/>
-    <moqui.math.TensorAxis tensorId="production_plan_b" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="production_plan_I" label="I"/>
+    <moqui.math.TensorAxis tensorId="production_plan_b" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="I"/>
     <moqui.math.TensorElement tensorElementId="production_plan_b_0" tensorId="production_plan_b" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="100"/>
     <moqui.math.TensorElement tensorElementId="production_plan_b_1" tensorId="production_plan_b" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="80"/>
 

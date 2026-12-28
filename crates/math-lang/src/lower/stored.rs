@@ -102,31 +102,12 @@ impl<'a> Reader<'a> {
         if let Some(dims) = self.indexed_shape(tensor) {
             return dims;
         }
-        let mut out = Vec::new();
-        for x in self.of("moqui.math.TensorAxis", "tensorId", tensor, "axisIndex") {
-            let size = int(x, "axisSize").unwrap_or(-1);
-            let label = get(x, "label").unwrap_or_default().to_string();
-            let id = get(x, "refPkPrimaryValue").unwrap_or_default().to_string();
-            out.push(match get(x, "refEntityName") {
-                Some("moqui.basic.EnumerationType") => Dim::S {
-                    label,
-                    type_id: id,
-                    size,
-                    group: None,
-                },
-                Some("moqui.math.Tensor") => Dim::T {
-                    label,
-                    arity: self
-                        .one("moqui.math.Tensor", "tensorId", &id)
-                        .and_then(|t| int(t, "rank"))
-                        .unwrap_or(1) as usize,
-                    tensor_id: id,
-                    size,
-                },
-                Some("moqui.math.Parameter") => Dim::P { param_id: id, label },
-                _ => Dim::N(size),
-            });
-        }
+        // without an indexing system every axis has its size alone: the sets, tuples and scalars are the system's (8.3)
+        let out = self
+            .of("moqui.math.TensorAxis", "tensorId", tensor, "axisIndex")
+            .into_iter()
+            .map(|x| Dim::N(int(x, "axisSize").unwrap_or(-1)))
+            .collect();
         out
     }
 

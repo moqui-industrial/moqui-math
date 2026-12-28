@@ -1362,3 +1362,20 @@ seed XML, with ids that sort against the order of the members.
 | Mutation: the protection taken out | same | FAIL as expected (`replaced == null`), then restored |
 | A run's `modelHashVersion` 2 reused; 3 and the text "2" refused as not known; the field taken out read as version 1, whose hash differs (F26, orchestrator review of eb48956) | `test/MathResultAxes.spec.js`, "a description written again…"; full3.sh: moqui-math 254 passed, 0 failed, 1 skipped, 155.7 s of feature time | PASS |
 | Full suite at the frozen removal, within 165 s (F39) | `full3.sh` at 1e4ee2d: moqui-math 253 passed, 0 failed, 1 skipped, 53.2 s of feature time | PASS |
+
+## Graph matrices invalidated by who changes the graph; TensorAxis of seven fields (Graphs.md, Validity; Language.md 8.3; FrozenRemovalPlan.md B4, B8, 28 December 2026)
+
+| Check | Test | Result |
+|---|---|---|
+| `invalidate#GraphMatrices` empties the four matrix fields of the Graph, or the ones it is given, and keeps the `Matrix` records (F31, F32) | `test/MathGraphValidity.spec.js` | PASS |
+| An unknown word in `matrices` refused with the words it may be | same | PASS |
+| A graph that names no matrix is not written | same | PASS |
+| `get#GraphMatrix` with `persist`: the lock on the Graph row, the computation and the write in one transaction; a rollback leaves neither the matrix nor the field | same | PASS |
+| A vertex or an edge written without the service leaves the field as it was: the contract is the writer's, not an automatism (no EECA) | same | PASS |
+| Cost: the invalidation 3 ms; the Laplacian of 2000 vertices computed again in 615 ms | same, logged | recorded |
+| No caller of `invalidate#GraphMatrices` outside its spec, mantle-compliance included, before its C4.1 | `grep` over the components | PASS |
+| `TensorAxis` has the seven fields; the six retired ones, the two indexes and the relation to `Uom` gone (F42, AX32, AX33) | `entity/MathEntities.xml`; `axis_tests.rs` `no_tensor_axis_carries_a_retired_field` | PASS |
+| No writer of the six fields: the compiler, the run's results, the corpus goldens (AX05) | same; the 14 goldens | PASS |
+| No reader of the six fields on the production path: sizes, sets, tuples and scalars come from the indexing system (F43, AX36) | `model.rs` `axis_refs`, `stored.rs`, `compose.rs`, `closure.rs` | PASS |
+| The worker image built before B8 read the sets from the retired fields: 8 features of MathHighs and MathTraining failed with "the size of … is not given". The image is rebuilt in every full verification from now on | `podman/build-worker.sh`; the 4 specs again | fixed, 27 of 27 |
+| Full verification of B4 and B8 | `full3.sh`, the worker image rebuilt: crates 642/0/5; moqui-math 261 passed, 0 failed, 1 skipped, 85.0 s of feature time (budget 165 s); mantle-compliance 20/20; ComputePrep 11/13, the known nvidia-smi and fencing-token failures | PASS |

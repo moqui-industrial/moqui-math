@@ -49,6 +49,27 @@ rows F01–F49.
   the system of a model's array; the model written again without that array's set still runs, and the hand-written
   tensor's system keeps its `CsatSet` axis over S and the model's group. With the protection taken out, the replace
   is refused (mutation). No automatic deduplication: one system per array, shared only when something names it.
+- **B4, the matrices of a graph (orchestrator's decision of 28 December).** No rule of the entity engine, no entity, no
+  later collection: whoever changes the vertices or the edges of a graph (also in bulk, also by the passing of a
+  `thruDate`) takes its matrices away or writes them again (docs/Graphs.md, Validity). An EECA design on `GraphVertex`
+  and `GraphEdge` was drafted, never published, and dropped. New service `invalidate#GraphMatrices` (`graphId`,
+  `matrices`): empties the fields named, keeps the `Matrix` records, writes the graph only when it named one, under a
+  lock on the `Graph` row. `get#GraphMatrix` still computes from the graph as it is; with `persist` it now reads and
+  writes under the same lock (`SELECT … FOR UPDATE` on the `Graph` row, then the computation, in one transaction), so
+  a matrix and an invalidation of two transactions are ordered by the lock and the last to commit is what the graph
+  names. The four fields stay on `Graph`. Witness: `test/MathGraphValidity.spec.js` (7 features: an edge written
+  changes no matrix of its own; the matrices named alone; refusals; rollback; computing from the graph as it is; a
+  matrix and its invalidation in one transaction; the cost of one invalidation against computing a Laplacian of 2000
+  vertices again). The lock is shown in one transaction only: two concurrent transactions are not driven by the specs.
+- **B8, TensorAxis at seven fields.** `refEntityName`, `refPkPrimaryValue`, `refPkSecondaryValue`, `domainMin`,
+  `domainMax`, `uomId`, the indexes `TENSAXIS_ENTPKPR`, `TENSAXIS_PKPRIM` and the relation to `Uom` are gone;
+  `TENSAXIS_AXISPURP` stays. Writers changed: the translator (`lower.rs`) and a stored result (`services.rs`
+  `write_axes`) write `purposeEnumId` and `label` only. Readers changed: `stored.rs` and `compose.rs` read a tensor
+  without an indexing system as sizes alone, `model.rs` `axis_refs` gives no set without one, `closure.rs` lost the
+  `TensorAxis` branch of rule 5 (the sets, tuples and scalars are reached through the indexing system's
+  `CoordinateSystemAxis`), `numeric_fields` lost `domainMin` and `domainMax`. The 14 goldens lost the six attributes and
+  nothing else. New test `no_tensor_axis_carries_a_retired_field`. No migration (existing databases do not matter,
+  only the seed): Moqui drops no column, so an existing database keeps the old values in columns no one reads.
 - **B5 (F36, F38).** The feature over 10 000 members takes 0.28 s again, with no `Enumeration` written for a result.
 
 ## CoordinateSystemAxis plan · A4–A5: the writers and readers of indexing systems (28 December 2026)

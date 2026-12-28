@@ -2,7 +2,7 @@
 //! values once (`7.0` → `7`), and leaves every other field as it is written. The test
 //! `the_numeric_fields_are_those_of_the_entities` reads them again from the XML.
 
-pub const NUMERIC_FIELDS: [(&str, &str); 310] = [
+pub const NUMERIC_FIELDS: [(&str, &str); 308] = [
     ("moqui.math.ApproximatedFunction", "derivativeOrder"),
     ("moqui.math.ApproximatedFunction", "maxRelativeError"),
     ("moqui.math.ApproximatedFunction", "parametrizationDegree"),
@@ -125,8 +125,6 @@ pub const NUMERIC_FIELDS: [(&str, &str); 310] = [
     ("moqui.math.TensorAxis", "axisIndex"),
     ("moqui.math.TensorAxis", "axisSize"),
     ("moqui.math.TensorAxis", "axisStride"),
-    ("moqui.math.TensorAxis", "domainMax"),
-    ("moqui.math.TensorAxis", "domainMin"),
     ("moqui.math.TensorDecomposition", "explainedVariance"),
     ("moqui.math.TensorDecomposition", "fitError"),
     ("moqui.math.TensorDecomposition", "targetRank"),

@@ -1893,12 +1893,8 @@ fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
                     .map(|(_, x)| x)
                     .collect();
                 axes.sort_by_key(|x| int(x, "axisIndex").unwrap_or(0));
-                axes.iter()
-                    .map(|x| match (get(x, "refEntityName").as_deref(), get(x, "label")) {
-                        (Some("moqui.basic.EnumerationType"), Some(l)) => l,
-                        _ => int(x, "axisSize").unwrap_or(-1).to_string(),
-                    })
-                    .collect()
+                // without an indexing system every axis has its size alone (8.3)
+                axes.iter().map(|x| int(x, "axisSize").unwrap_or(-1).to_string()).collect()
             }
             "Vector" => vec![int(a, "dimension").unwrap_or(-1).to_string()],
             "Matrix" => vec![int(a, "rows").unwrap_or(-1).to_string(), int(a, "cols").unwrap_or(-1).to_string()],

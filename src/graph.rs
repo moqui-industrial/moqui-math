@@ -26,6 +26,7 @@ pub(crate) const PATH: &str = moqui_core::service_location!(path);
 pub(crate) const DISTANCES: &str = moqui_core::service_location!(distances);
 pub(crate) const FOREST: &str = moqui_core::service_location!(forest);
 pub(crate) const MATRIX: &str = moqui_core::service_location!(matrix);
+pub(crate) const INVALIDATE: &str = moqui_core::service_location!(invalidate);
 
 const GRAPH: &str = "moqui.math.Graph";
 const WITHDRAWN: &str = "MesWithdrawn";
@@ -482,6 +483,33 @@ pub fn forest(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameter
 
 pub fn matrix(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameters) -> Result<Parameters, LibError> {
     let (persist, _) = writing(parameters)?;
+    if !persist {
+        return graph_matrix(ec, parameters, false);
+    }
+    // a write reads the graph and names its matrix under a lock on the graph row: an invalidate#GraphMatrices meanwhile
+    // waits for it, and two writes of the same graph do not cross (docs/Graphs.md, Validity)
+    require_permission("MATH_MODEL_RUN")?;
+    let conf = MathConf::load(ec).map_err(fail)?;
+    let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
+    let id = string(parameters, "graphId").ok_or_else(|| LibError::new("graphId is required"))?;
+    let limit = Duration::from_secs(conf.transformation_write_seconds);
+    facade
+        .default_transactions()?
+        .run(TransactionAttribute::UseOrBegin, Some(limit), || {
+            let _authz = ec.disable_authz();
+            facade
+                .find(GRAPH)?
+                .condition(Condition::equals("graphId", Value::string(id)))
+                .for_update(true)
+                .use_cache(false)
+                .list()?;
+            drop(_authz);
+            graph_matrix(ec, parameters, true)
+        })
+}
+
+/// A matrix of the graph, and with `persist` its record, inside the caller's transaction.
+fn graph_matrix(ec: &ExecutionContext, parameters: &Parameters, persist: bool) -> Result<Parameters, LibError> {
     let (facade, conf, graph) = open(ec, parameters)?;
     let words = [
         ("adjacency", (MatrixKind::Adjacency, "adjacencyMatrixId", "A")),
@@ -522,12 +550,7 @@ pub fn matrix(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameter
             return Err(graph.refused(text!("the matrix has no elements, and a Matrix has at least one")));
         }
         let _authz = ec.disable_authz();
-        let limit = Duration::from_secs(conf.transformation_write_seconds);
-        let (id, previous) = facade
-            .default_transactions()?
-            .run(TransactionAttribute::UseOrBegin, Some(limit), || {
-                write(&facade, &graph, (kind, field, symbol), &value)
-            })?;
+        let (id, previous) = write(&facade, &graph, (kind, field, symbol), &value)?;
         out.insert("matrixId".into(), Value::string(id));
         if let Some(previous) = previous {
             out.insert("previousMatrixId".into(), Value::string(previous));
@@ -632,4 +655,70 @@ fn write(
         row.create(facade)?;
     }
     Ok((id, previous))
+}
+
+/// Takes the graph's matrices away from it (docs/Graphs.md, Validity): the service or the model that changes the
+/// vertices or edges of a graph calls it, for the matrices it names or all four. The `Matrix` records stay; a graph
+/// that names none of them is not written. Under the same lock as `get#GraphMatrix` with `persist`.
+pub fn invalidate(ec: &ExecutionContext, _: &ServiceInfo<'_>, parameters: &Parameters) -> Result<Parameters, LibError> {
+    require_permission("MATH_MODEL_EDIT")?;
+    let id = string(parameters, "graphId").ok_or_else(|| LibError::new("graphId is required"))?;
+    let fields = ["adjacencyMatrixId", "incidenceMatrixId", "degreeMatrixId", "laplacianMatrixId"];
+    let asked: Vec<&str> = match parameters.get("matrices") {
+        Some(Value::List(words)) if !words.is_empty() => {
+            let mut asked = Vec::new();
+            for w in words {
+                let word = w.as_str().unwrap_or_default();
+                let at = ["adjacency", "incidence", "degree", "laplacian"].iter().position(|k| *k == word);
+                let Some(at) = at else {
+                    return Err(fail(text!(
+                        "${name} is ${value}: it must be one of ${values}",
+                        name = "matrices",
+                        value = word,
+                        values = "adjacency, incidence, degree, laplacian"
+                    )));
+                };
+                asked.push(fields[at]);
+            }
+            asked
+        }
+        _ => fields.to_vec(),
+    };
+    let conf = MathConf::load(ec).map_err(fail)?;
+    let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
+    let limit = Duration::from_secs(conf.transformation_write_seconds);
+    let cleared = facade
+        .default_transactions()?
+        .run(TransactionAttribute::UseOrBegin, Some(limit), || {
+            let _authz = ec.disable_authz();
+            let found = facade
+                .find(GRAPH)?
+                .condition(Condition::equals("graphId", Value::string(id)))
+                .for_update(true)
+                .use_cache(false)
+                .list()?;
+            let Some(graph) = found.into_values().into_iter().next() else {
+                return Err(fail(text!("graphId ${id} not found", id)));
+            };
+            let named: Vec<&str> = asked
+                .iter()
+                .copied()
+                .filter(|f| graph.get(*f).and_then(Value::as_str).is_some_and(|s| !s.is_empty()))
+                .collect();
+            if !named.is_empty() {
+                let mut header = facade.make_value(GRAPH)?;
+                header.set("graphId", Value::string(id));
+                for f in &named {
+                    header.set(*f, Value::Null);
+                }
+                header.update(&facade)?;
+            }
+            Ok(named)
+        })?;
+    let mut out = Parameters::new();
+    out.insert(
+        "cleared".into(),
+        Value::List(cleared.into_iter().map(Value::string).collect()),
+    );
+    Ok(out)
 }

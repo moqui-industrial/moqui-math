@@ -80,3 +80,24 @@ Modello dati 90% · linguaggio fondamentale 85–90% · provider 80–85% · per
 8. Riprendere il porting delle architetture Hugging Face.
 
 Nessun nuovo fronte architetturale: il rischio maggiore è perfezionare indefinitamente il modello matematico.
+
+## 7. Ordine aggiornato (orchestratore, 28 dicembre 2026)
+
+Sostituisce la sezione 6. mantle-compliance non ferma moqui-math, salvo le incompatibilità di schema effettive.
+
+| Fase | Attività | Dipendenza da mantle-compliance |
+|---|---|---|
+| 1 | B4 e B8 | Nessuna |
+| 2 | B7A: `Matrix.vectorSpaceEnumId`, dominio e codominio su `Transformation`; i due campi di `Matrix` restano, deprecati, mai più scritti da moqui-math | Nessuna (la suite di compliance fa parte della verifica) |
+| 3 | Spazio dichiarato dei sistemi di riferimento: `let world, tcp be coordinate systems in ℝ³` | Nessuna |
+| 4 | R6, riuso dei metadati XML/XSD di MR Moqui (MetadataReusePlan.md) | Nessuna |
+| 5 | Graph e Mesh (R022–R029) | Parziale: l'invalidazione di `adjacencyMatrixId` sui grafi di compliance dopo C4.1 |
+| 6 | Strutture algebriche e quantificatori finiti | Nessuna |
+| 7 | Affidabilità e riproducibilità delle engine | Nessuna |
+| 8 | Controllo, statistica, apprendimento | Nessuna |
+| 9 | Composizione categoriale e pattern | Nessuna per il nucleo matematico |
+| 10 | B7B: rimozione dei due campi deprecati di `Matrix` e delle loro relazioni | C4.1 pubblicato e verificato |
+| 11 | Verifica definitiva della release | Integrazione finale |
+
+Prestazioni: gli scenari lenti restano nella suite finché il confronto con la revisione da 53,2 s (almeno tre
+esecuzioni per revisione, stesse condizioni) non dice da dove viene il tempo in più. Il budget di 165 s non si alza.

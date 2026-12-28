@@ -659,6 +659,20 @@
         </out-parameters>
     </service>
 
+    <service verb="invalidate" noun="GraphMatrices" type="rust" location="moqui_math::graph::invalidate">
+        <description>Takes the graph's matrices away from it, for the service or the model that changed its vertices or
+            edges (docs/Graphs.md, Validity): the fields empty, the Matrix records kept, the graph not written when it names
+            none of them. Locks the graph as get#GraphMatrix with persist does. Refuses callers without MATH_MODEL_EDIT.</description>
+        <in-parameters>
+            <parameter name="graphId" required="true"/>
+            <parameter name="matrices" type="List"><description>Of adjacency, incidence, degree, laplacian; all four without
+                it.</description></parameter>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="cleared" type="List"><description>The fields that named a matrix and were emptied.</description></parameter>
+        </out-parameters>
+    </service>
+
     <service verb="get" noun="MeshMatrix" type="rust" location="moqui_math::mesh::matrix">
         <description>The oriented incidence of a mesh between its k-cells and its (k−1)-cells, from its MeshKCell and
             MeshKCellIncidence records (Language.md 8.16, docs/Meshes.md): orientation Y is +1, N is −1, and an incidence

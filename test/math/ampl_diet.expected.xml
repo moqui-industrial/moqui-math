@@ -32,35 +32,35 @@
     <moqui.math.CoordinateSystem coordinateSystemId="AmplDiet_cost_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of AmplDiet_cost"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplDiet_cost_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_FOOD"/>
     <moqui.math.Tensor tensorId="AmplDiet_cost" symbol="cost" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="AmplDiet_cost_ix"/>
-    <moqui.math.TensorAxis tensorId="AmplDiet_cost" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_cost" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
     <moqui.math.CoordinateSystem coordinateSystemId="AmplDiet_f_min_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of AmplDiet_f_min"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplDiet_f_min_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_FOOD"/>
     <moqui.math.Tensor tensorId="AmplDiet_f_min" symbol="f_min" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="AmplDiet_f_min_ix"/>
-    <moqui.math.TensorAxis tensorId="AmplDiet_f_min" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_f_min" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
     <moqui.math.CoordinateSystem coordinateSystemId="AmplDiet_f_max_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of AmplDiet_f_max"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplDiet_f_max_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_FOOD"/>
     <moqui.math.Tensor tensorId="AmplDiet_f_max" symbol="f_max" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="AmplDiet_f_max_ix"/>
-    <moqui.math.TensorAxis tensorId="AmplDiet_f_max" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_f_max" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
     <moqui.math.CoordinateSystem coordinateSystemId="AmplDiet_n_min_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of AmplDiet_n_min"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplDiet_n_min_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_NUTR"/>
     <moqui.math.Tensor tensorId="AmplDiet_n_min" symbol="n_min" rank="1" shape="[4]" dataTypeEnumId="DtFloat64" coordinateSystemId="AmplDiet_n_min_ix"/>
-    <moqui.math.TensorAxis tensorId="AmplDiet_n_min" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_NUTR" label="NUTR"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_n_min" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="NUTR"/>
     <moqui.math.CoordinateSystem coordinateSystemId="AmplDiet_n_max_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of AmplDiet_n_max"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplDiet_n_max_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_NUTR"/>
     <moqui.math.Tensor tensorId="AmplDiet_n_max" symbol="n_max" rank="1" shape="[4]" dataTypeEnumId="DtFloat64" coordinateSystemId="AmplDiet_n_max_ix"/>
-    <moqui.math.TensorAxis tensorId="AmplDiet_n_max" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_NUTR" label="NUTR"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_n_max" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="NUTR"/>
     <moqui.math.CoordinateSystem coordinateSystemId="AmplDiet_amt_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of AmplDiet_amt"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplDiet_amt_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_NUTR"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplDiet_amt_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_FOOD"/>
     <moqui.math.Tensor tensorId="AmplDiet_amt" symbol="amt" rank="2" shape="[4,8]" dataTypeEnumId="DtFloat64" coordinateSystemId="AmplDiet_amt_ix"/>
-    <moqui.math.TensorAxis tensorId="AmplDiet_amt" axisIndex="0" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_NUTR" label="NUTR"/>
-    <moqui.math.TensorAxis tensorId="AmplDiet_amt" axisIndex="1" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_amt" axisIndex="0" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="NUTR"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_amt" axisIndex="1" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
 
     <!-- min_{Buy ∈ ℝ^FOOD, f_min ≤ Buy ≤ f_max} -->
     <moqui.math.CoordinateSystem coordinateSystemId="AmplDiet_Buy_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of AmplDiet_Buy"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="AmplDiet_Buy_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_FOOD"/>
     <moqui.math.Tensor tensorId="AmplDiet_Buy" symbol="Buy" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="AmplDiet_Buy_ix"/>
-    <moqui.math.TensorAxis tensorId="AmplDiet_Buy" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="AmplDiet_FOOD" label="FOOD"/>
+    <moqui.math.TensorAxis tensorId="AmplDiet_Buy" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
     <moqui.math.Vector vectorId="AmplDiet_DecisionVars" name="Decision Variables" dimension="1"/>
     <moqui.math.VectorComponent vectorComponentId="AmplDiet_DecisionVars_0" vectorId="AmplDiet_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="Buy"/>
     <moqui.math.Matrix matrixId="AmplDiet_VarBounds" name="Variable Bounds" rows="2" cols="1" matrixTypeEnumId="MtRectangular"/>
@@ -119,7 +119,7 @@
     <moqui.math.CoordinateSystem coordinateSystemId="ampl_diet_cost_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ampl_diet_cost"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_diet_cost_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_FOOD" indexEnumGroupId="ampl_diet_FOOD"/>
     <moqui.math.Tensor tensorId="ampl_diet_cost" parentTensorId="AmplDiet_cost" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_diet_cost_ix"/>
-    <moqui.math.TensorAxis tensorId="ampl_diet_cost" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="ampl_diet_FOOD" label="FOOD"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_cost" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_cost_0" tensorId="ampl_diet_cost" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="3.19"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_cost_1" tensorId="ampl_diet_cost" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2.59"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_cost_2" tensorId="ampl_diet_cost" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="2.29"/>
@@ -131,7 +131,7 @@
     <moqui.math.CoordinateSystem coordinateSystemId="ampl_diet_f_min_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ampl_diet_f_min"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_diet_f_min_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_FOOD" indexEnumGroupId="ampl_diet_FOOD"/>
     <moqui.math.Tensor tensorId="ampl_diet_f_min" parentTensorId="AmplDiet_f_min" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_diet_f_min_ix"/>
-    <moqui.math.TensorAxis tensorId="ampl_diet_f_min" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="ampl_diet_FOOD" label="FOOD"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_f_min" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_f_min_0" tensorId="ampl_diet_f_min" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="0"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_f_min_1" tensorId="ampl_diet_f_min" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="0"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_f_min_2" tensorId="ampl_diet_f_min" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="0"/>
@@ -143,7 +143,7 @@
     <moqui.math.CoordinateSystem coordinateSystemId="ampl_diet_f_max_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ampl_diet_f_max"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_diet_f_max_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_FOOD" indexEnumGroupId="ampl_diet_FOOD"/>
     <moqui.math.Tensor tensorId="ampl_diet_f_max" parentTensorId="AmplDiet_f_max" rank="1" shape="[8]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_diet_f_max_ix"/>
-    <moqui.math.TensorAxis tensorId="ampl_diet_f_max" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="ampl_diet_FOOD" label="FOOD"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_f_max" axisIndex="0" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_f_max_0" tensorId="ampl_diet_f_max" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="100"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_f_max_1" tensorId="ampl_diet_f_max" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="100"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_f_max_2" tensorId="ampl_diet_f_max" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="100"/>
@@ -155,7 +155,7 @@
     <moqui.math.CoordinateSystem coordinateSystemId="ampl_diet_n_min_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ampl_diet_n_min"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_diet_n_min_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_NUTR" indexEnumGroupId="ampl_diet_NUTR"/>
     <moqui.math.Tensor tensorId="ampl_diet_n_min" parentTensorId="AmplDiet_n_min" rank="1" shape="[4]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_diet_n_min_ix"/>
-    <moqui.math.TensorAxis tensorId="ampl_diet_n_min" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="ampl_diet_NUTR" label="NUTR"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_n_min" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="NUTR"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_n_min_0" tensorId="ampl_diet_n_min" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="700"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_n_min_1" tensorId="ampl_diet_n_min" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="700"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_n_min_2" tensorId="ampl_diet_n_min" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="700"/>
@@ -163,7 +163,7 @@
     <moqui.math.CoordinateSystem coordinateSystemId="ampl_diet_n_max_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ampl_diet_n_max"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_diet_n_max_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_NUTR" indexEnumGroupId="ampl_diet_NUTR"/>
     <moqui.math.Tensor tensorId="ampl_diet_n_max" parentTensorId="AmplDiet_n_max" rank="1" shape="[4]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_diet_n_max_ix"/>
-    <moqui.math.TensorAxis tensorId="ampl_diet_n_max" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="ampl_diet_NUTR" label="NUTR"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_n_max" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="NUTR"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_n_max_0" tensorId="ampl_diet_n_max" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="10000"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_n_max_1" tensorId="ampl_diet_n_max" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="10000"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_n_max_2" tensorId="ampl_diet_n_max" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="10000"/>
@@ -172,8 +172,8 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_diet_amt_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_NUTR" indexEnumGroupId="ampl_diet_NUTR"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_diet_amt_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplDiet_FOOD" indexEnumGroupId="ampl_diet_FOOD"/>
     <moqui.math.Tensor tensorId="ampl_diet_amt" parentTensorId="AmplDiet_amt" rank="2" shape="[4,8]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_diet_amt_ix"/>
-    <moqui.math.TensorAxis tensorId="ampl_diet_amt" axisIndex="0" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="ampl_diet_NUTR" label="NUTR"/>
-    <moqui.math.TensorAxis tensorId="ampl_diet_amt" axisIndex="1" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="ampl_diet_FOOD" label="FOOD"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_amt" axisIndex="0" axisSize="4" axisStride="8" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="NUTR"/>
+    <moqui.math.TensorAxis tensorId="ampl_diet_amt" axisIndex="1" axisSize="8" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="FOOD"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_amt_0" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="60"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_amt_1" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="8"/>
     <moqui.math.TensorElement tensorElementId="ampl_diet_amt_2" tensorId="ampl_diet_amt" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="8"/>

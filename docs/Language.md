@@ -449,7 +449,7 @@ Every entity and field below exists in `entity/MathEntities.xml` (checked by the
 | `let J = {a, b}`, `let L = (0, 1)` | `moqui.basic.EnumerationType`, `moqui.basic.Enumeration` | `enumTypeId`, `description`; `enumId`, `enumTypeId`, `enumCode`, `sequenceNum`, `description` |
 | `let v ∈ ℝ^3` | `moqui.math.Vector` / `VectorComponent` | `vectorId`, `symbol`, `dimension`; `vectorComponentId`, `vectorId`, `dimensionIndex`, `realValue` |
 | `let A ∈ ℝ^{2×3}` / `B = [...]` | `moqui.math.Matrix` / `MatrixComponent` | `matrixId`, `symbol`, `rows`, `cols`, `matrixTypeEnumId`, `purposeEnumId`, `domainSpaceEnumId`, `codomainSpaceEnumId`; `matrixComponentId`, `matrixId`, `rowIndex`, `colIndex`, `componentTypeEnumId`, `realValue` |
-| `let 𝒯 ∈ ℝ^{10×10×10}`, `let c ∈ ℝ^J` | `moqui.math.Tensor` / `TensorAxis` / `TensorElement` | `tensorId`, `symbol`, `rank`, `shape`, `dataTypeEnumId`, `parentTensorId`; `tensorId`, `axisIndex`, `axisSize`, `axisStride`, `axisTypeEnumId`, `purposeEnumId`, `refEntityName`, `refPkPrimaryValue`, `label`; `tensorElementId`, `tensorId`, `linearIndex`, `realValue` |
+| `let 𝒯 ∈ ℝ^{10×10×10}`, `let c ∈ ℝ^J` | `moqui.math.Tensor` / `TensorAxis` / `TensorElement` | `tensorId`, `symbol`, `rank`, `shape`, `dataTypeEnumId`, `parentTensorId`; `tensorId`, `axisIndex`, `axisSize`, `axisStride`, `axisTypeEnumId`, `purposeEnumId`, `label`; `tensorElementId`, `tensorId`, `linearIndex`, `realValue` |
 | `W_te ← "wte.npy"` | `moqui.math.TensorContent` | `tensorContentId`, `tensorId`, `contentLocation`, `manifestLocation`, `contentTypeEnumId` |
 | `W ← "model.safetensors"["wte.weight"]` | `moqui.math.TensorContent` | `tensorContentId`, `tensorId`, `contentLocation`, `contentKey`, `manifestLocation`, `contentTypeEnumId` |
 | `C ≔ A B`, `ReLU(h)`, `max_{…} f`, `c₀: …` | `moqui.math.Transformation` | `transformationId`, `parentTransformationId`, `transformationTypeEnumId`, `purposeEnumId`, `name`, `symbol`, `resultVectorId`, `resultMatrixId`, `resultTensorId`, `resultFunctionId`, `resultParameterId` |
@@ -580,12 +580,12 @@ solving methods of `MoquiConf.xml` (8.6).
   the record and the link of its `≔`, with the unit of its `let`, and no input record or link of its own.
 - **Tensor**: rank ≥ 3, or an element domain ℤ, ℕ, 𝔹, ℂ, or any axis given by a set or by a scalar without value.
   `rank`, `shape` (`[2,3]`, `[1,n]`), `dataTypeEnumId` (`DtFloat64`, `DtInt64`, `DtBool`, `DtComplex128`). One `TensorAxis` per
-  axis, row-major `axisStride`, `axisTypeEnumId="TatDense"`; an axis given by a set has `purposeEnumId="TapIndexSet"`,
-  `refEntityName="moqui.basic.EnumerationType"`, `refPkPrimaryValue` = the set's type and `label` = the set symbol
-  (T1.2); a set without members gives the axis `axisSize="-1"`, the axes before it `axisStride="-1"` and the
+  axis, row-major `axisStride`, `axisTypeEnumId="TatDense"`; an axis given by a set has `purposeEnumId="TapIndexSet"`
+  and `label` = the set symbol, shown only (T1.2): which set it is says the array's indexing system (below); a set
+  without members gives the axis `axisSize="-1"`, the axes before it `axisStride="-1"` and the
   set symbol in `shape` (`[J]`, `[I,J]`) (S1); an axis given by a scalar without value has `axisSize="-1"` (dynamic, as in ONNX),
-  `purposeEnumId="TapParameter"`, `refEntityName="moqui.math.Parameter"`, `refPkPrimaryValue` = the parameter,
-  and every stride that depends on it is −1; a numeric axis has `purposeEnumId="TapFeature"`.
+  `purposeEnumId="TapParameter"`, `label` = the scalar (the scalar itself is the indexing system's), and every
+  stride that depends on it is −1; a numeric axis has `purposeEnumId="TapFeature"`.
 - The element domain ℝ₊ of an array has no field and is checked, not stored. The unit of an array is the
   `uomId` of the `MathModelData` that links it.
 - A vector has `vectorSpaceEnumId` only when it lives in the space of the definition's mesh: the corners of
@@ -626,9 +626,9 @@ solving methods of `MoquiConf.xml` (8.6).
   result over sets gets one too, `<result>_ix`, its set axes naming the sets' types (11.1) and the others
   positional. The systems belong to the array: they are in its model's or definition's closure (11.3), deleted and
   written again with it, and a copy of a stored component (11.11) copies the systems of the arrays it copies and not
-  of those it leaves out. Until TensorAxisPlan.md A6 the `TensorAxis` rows still carry the old references
-  (`refEntityName`, `refPkPrimaryValue`, `label`); no reader uses them for an array that has a system, and the symbol
-  of a set is read from its `EnumerationType`, never from a label. The same numbers read over I × K
+  of those it leaves out. A `TensorAxis` has seven fields (`tensorId`, `axisIndex`, `axisSize`, `axisStride`,
+  `axisTypeEnumId`, `purposeEnumId`, `label`) and no reference: the references, the unit and the bounds it had are gone
+  (FrozenRemovalPlan.md B8); the symbol of a set is read from its `EnumerationType`, never from a label. The same numbers read over I × K
   and over K × I are two arrays with two systems: the system is never chosen by the model that uses the array. A
   system is not changed once an array names it. A system that breaks a rule is `E045`, checked by the reader of the
   run, so it holds with the entity rules off: a geometric system without its space, an axis missing, twice or past
@@ -1651,7 +1651,7 @@ solving methods of `MoquiConf.xml` (8.6).
   order aligns the data to the members, also for sets that are not ordered). A fixed set's group selects all its
   definition members; a set without members has a group only when the model's `where J = {a, b}` gives them
   (the members it adds to the type are written as in 8.3). The axes of the model's own tensors (`<model>_<s>`)
-  have the model's sizes and point at the group (`refEntityName="moqui.basic.Enumeration"`).
+  have the model's sizes, and their indexing systems name the group (`CsatSet` with `indexEnumGroupId`, 8.3).
   The order is what the records say, never guessed: before a run, a member of the model's group without
   `sequenceNum`, two members at the same place, or one name under two `Enumeration` ids is `E006`; the same for two
   members a definition fixes at one place, or with one name. A group edited by hand is so refused rather than ordered
@@ -1941,8 +1941,8 @@ definition Grid "A network of conductances" : LinearAlgebra, Analysis
 - A model's tuples, those of its `where` or the definition's fixed ones, are a `Tensor` `<model>_E` with
   `parentTensorId` the definition's, linked by a `MathModelData` `MmdpIndexSet` after its other sets (8.6). When a run gives other members to a set, the stored tuples are read by
   the names of their members, not by their positions.
-- An array over `E` is a `Tensor` with one axis for it: `TapIndexSet`, `refEntityName="moqui.math.Tensor"`,
-  `refPkPrimaryValue="<Def>_E"`, `label="E"`; in the arrays of a model, `<model>_E`, as for the sets.
+- An array over `E` is a `Tensor` with one axis for it: `TapIndexSet`, `label="E"`, and in its indexing system a
+  `CsatTuples` axis with `tupleTensorId="<Def>_E"`; in the arrays of a model, `<model>_E`, as for the sets.
 - `Σ_{(i, j) ∈ E}` is `TtVectorDot` or `TtTensorSum` as for any set (8.4). `Σ_{j : (i, j) ∈ E} e` is `TtTupleSum`, new in
   the seed: `e` as `TotSingle`, the tuple set as `TotIndex`, and one `TotParameter` `TupleAxis` per index that stays,
   in the order of the result's axes, 0-based. Data over the sets read at the tuples (`u_i`) are `TtTupleSelect`, with the
@@ -3268,7 +3268,7 @@ written.
   component's prefix when it has one, the whole old id otherwise. The text of an id is not read for anything else:
   the copy keeps an explicit map from each old id to its new one (or to the composite's record it stands for), and
   rewrites every field of every copied record that points at a record (`TransformationOperand.operandTensorId`,
-  `Transformation.resultTensorId`, `TensorAxis.refPkPrimaryValue`, …: the reference fields of the closure, 11.4)
+  `Transformation.resultTensorId`, `CoordinateSystemAxis.tupleTensorId`, …: the reference fields of the closure, 11.4)
   through that map. A component whose ids are sequence numbers (`100001`) is copied as one whose ids name it.
 - *The symbols.* A copied record's `symbol` becomes `o.symbol`; a `symbolicValue` that names an input bound to a
   number takes the number (`eps = e` with `e = 1e-12`), one bound to a name takes the name; a `TensorAxis.label`

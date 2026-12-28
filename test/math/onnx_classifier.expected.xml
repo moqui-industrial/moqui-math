@@ -24,7 +24,7 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="OnnxClassifier_x_ix" axisIndex="1" axisTypeEnumId="CsatParameter" parameterId="OnnxClassifier_n"/>
     <moqui.math.Tensor tensorId="OnnxClassifier_x" symbol="x" rank="2" shape="[1,n]" dataTypeEnumId="DtFloat64" coordinateSystemId="OnnxClassifier_x_ix"/>
     <moqui.math.TensorAxis tensorId="OnnxClassifier_x" axisIndex="0" axisSize="1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
-    <moqui.math.TensorAxis tensorId="OnnxClassifier_x" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapParameter" refEntityName="moqui.math.Parameter" refPkPrimaryValue="OnnxClassifier_n" label="n"/>
+    <moqui.math.TensorAxis tensorId="OnnxClassifier_x" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapParameter" label="n"/>
 
     <!-- f : ℝ^{1×n} → ℝ^{k} implemented by "onnx/classifier.onnx" (Onnx) -->
     <moqui.math.MathModelDefContent mathModelDefContentId="OnnxClassifier_f" mathModelDefId="OnnxClassifier" contentTypeEnumId="MmCntOnnx" contentLocation="onnx/classifier.onnx" description="f : ℝ^{1×n} → ℝ^{k}"/>
@@ -33,7 +33,7 @@
     <moqui.math.CoordinateSystem coordinateSystemId="OnnxClassifier_y_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of OnnxClassifier_y"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="OnnxClassifier_y_ix" axisIndex="0" axisTypeEnumId="CsatParameter" parameterId="OnnxClassifier_k"/>
     <moqui.math.Tensor tensorId="OnnxClassifier_y" symbol="y" rank="1" shape="[k]" dataTypeEnumId="DtFloat64" coordinateSystemId="OnnxClassifier_y_ix"/>
-    <moqui.math.TensorAxis tensorId="OnnxClassifier_y" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapParameter" refEntityName="moqui.math.Parameter" refPkPrimaryValue="OnnxClassifier_k" label="k"/>
+    <moqui.math.TensorAxis tensorId="OnnxClassifier_y" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapParameter" label="k"/>
     <moqui.math.Transformation transformationId="OnnxClassifier_y" symbol="y" transformationTypeEnumId="TtOpaqueFunction" name="f" mathModelDefContentId="OnnxClassifier_f" resultTensorId="OnnxClassifier_y"/>
     <moqui.math.TransformationOperand transformationId="OnnxClassifier_y" operandIndex="0" operandTypeEnumId="TotSingle" operandTensorId="OnnxClassifier_x"/>
 

@@ -76,3 +76,19 @@ fn without_the_axis_references_i_by_k_and_k_by_i_are_told_apart_by_their_indexin
     assert_eq!(axes("I×K"), ["Swap_I", "Swap_K"]);
     assert_eq!(axes("K×I"), ["Swap_K", "Swap_I"]);
 }
+
+/// FrozenRemovalPlan.md B8: the translator writes none of the six retired fields on a `TensorAxis`, over a set, over
+/// sizes, in a definition and in its model.
+#[test]
+fn no_tensor_axis_carries_a_retired_field() {
+    let src = "definition Mixed : LinearAlgebra\n  let I, K be ordered sets\n  \
+        let A ∈ ℝ^{I×K}\n  let B ∈ ℝ^{4×3×2}\n  s ≔ A\n\n\
+        model m ≔ Mixed solved by Direct\n  where I = (a, b), K = (c, d), A = [1 2; 3 4]\n";
+    let t = translate(src, "axes.math", &vocab(), &Options::default()).unwrap_or_else(|d| panic!("{d:?}"));
+    let axes: Vec<_> = t.records.iter().filter(|r| r.entity == "moqui.math.TensorAxis").collect();
+    assert!(!axes.is_empty());
+    for r in axes {
+        let found: Vec<&str> = r.attrs.iter().map(|(k, _)| k.as_str()).filter(|k| RETIRING.contains(k)).collect();
+        assert!(found.is_empty(), "{:?} carries {found:?}", r.attrs);
+    }
+}

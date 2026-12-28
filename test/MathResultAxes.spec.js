@@ -71,9 +71,7 @@ const stored = (runId, symbol) => {
         return {
             purpose: a.purposeEnumId, kind: x && x.axisTypeEnumId, size: Number(a.axisSize), group,
             label: x && x.indexEnumTypeId ? one("moqui.basic.EnumerationType", "enumTypeId", x.indexEnumTypeId).description : null,
-            members: group ? ordered(group) : null, named: x ? x.indexEnumGroupId : null, type: x ? x.indexEnumTypeId : null,
-            // the reference TensorAxis still carries until TensorAxisPlan.md A6, to be the same
-            legacy: a.refPkPrimaryValue || null
+            members: group ? ordered(group) : null, named: x ? x.indexEnumGroupId : null, type: x ? x.indexEnumTypeId : null
         }
     })
     const shape = axes.map((a) => a.size)
@@ -130,7 +128,7 @@ feature("a stored result names its model's sets and groups, never a copy; a mode
     then({ old, oldP, sameRun, now, nowP, groupsBefore, groupsAgain, systems, systemsAfter, reused, refused, fresh, hashes, copies }) {
         // the axes name the model's own sets and groups: no copy of a set is made, by this run or another
         copies == 0
-        old.axes.every((a) => a.purpose == "TapIndexSet" && a.kind == "CsatSet" && a.named == null && a.type == a.legacy && a.group != null)
+        old.axes.every((a) => a.purpose == "TapIndexSet" && a.kind == "CsatSet" && a.named == null && a.group != null)
         JSON.stringify(old.axes.map((a) => a.label)) == JSON.stringify(["I", "J", "K"])
         JSON.stringify(old.axes.map((a) => a.members)) == JSON.stringify([["east", "west"], ["pressure", "temperature", "flow"], ["low", "high"]])
         old.tensor.coordinateSystemId == old.tensor.tensorId + "_ix"

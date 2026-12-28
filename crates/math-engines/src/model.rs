@@ -259,8 +259,8 @@ impl<'a> ModelView<'a> {
     }
 
     /// The record each axis of a tensor is over: the group of a set (or the set, before it has members), or a tuple
-    /// set; `None` for an axis of a fixed size or a scalar. From the tensor's indexing system (Language.md 8.3), else
-    /// from its `TensorAxis` records, until they lose their references (TensorAxisPlan.md A6).
+    /// set; `None` for an axis of a fixed size or a scalar. From the tensor's indexing system (Language.md 8.3); a
+    /// tensor without one has no axis over a set.
     pub fn axis_refs(&self, id: &str) -> Vec<Option<String>> {
         use crate::indexing::Domain;
         if let Ok(Some(domains)) = crate::indexing::axes(self.ir, "moqui.math.Tensor", id) {
@@ -273,19 +273,11 @@ impl<'a> ModelView<'a> {
                 })
                 .collect();
         }
-        let mut axes: Vec<(i64, Option<String>)> = records(self.ir, "moqui.math.TensorAxis")
+        // without an indexing system no axis is over a set (8.3)
+        let rank = records(self.ir, "moqui.math.TensorAxis")
             .filter(|(_, x)| x.get("tensorId").map(String::as_str) == Some(id))
-            .map(|(_, x)| {
-                (
-                    x.get("axisIndex").and_then(|v| v.parse().ok()).unwrap_or(0),
-                    x.get("refPkPrimaryValue")
-                        .filter(|_| x.get("purposeEnumId").map(String::as_str) == Some("TapIndexSet"))
-                        .cloned(),
-                )
-            })
-            .collect();
-        axes.sort_by_key(|(i, _)| *i);
-        axes.into_iter().map(|(_, s)| s).collect()
+            .count();
+        vec![None; rank]
     }
 
     /// Whether the record is of the definition or the model: reached from them by its links, whatever its id.

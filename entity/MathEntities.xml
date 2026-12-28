@@ -939,25 +939,16 @@ along with this software (see the LICENSE.md file). If not, see
             <description>Row-major stride = Product of all sizes of the subsequent axes.</description></field>
         <field name="axisTypeEnumId" type="id" not-null="true"/>
         <field name="purposeEnumId" type="id" not-null="true"/>
-
-        <field name="refEntityName" type="text-medium">
-            <description>The entity name this axis maps to,
-                e.g. moqui.math.ParameterLog, moqui.math.Parameter, etc.</description></field>
-        <field name="refPkPrimaryValue"  type="text-medium"/>
-        <field name="refPkSecondaryValue" type="text-medium"/>
-        <field name="label" type="text-short"/>
-        <field name="domainMin" type="number-float"/>
-        <field name="domainMax" type="number-float"/>
-        <field name="uomId" type="id"/>
+        <field name="label" type="text-short">
+            <description>The symbol of the axis, to show only: which set, tuples, scalar or records the axis runs over,
+                its unit and its bounds belong to the tensor's indexing system and to the model (CoordinateSystem,
+                CoordinateSystemAxis, MathModelData), never to the layout of the tensor (Language.md 8.3).</description></field>
 
         <relationship type="one" related="moqui.math.Tensor" short-alias="tensor"/>
         <relationship type="one" title="TensorAxisType" related="moqui.basic.Enumeration" short-alias="type">
             <key-map field-name="axisTypeEnumId"/></relationship>
         <relationship type="one" title="TensorAxisPurpose" related="moqui.basic.Enumeration" short-alias="purpose">
             <key-map field-name="purposeEnumId"/></relationship>
-        <relationship type="one" related="moqui.basic.Uom" short-alias="uom"/>
-        <index name="TENSAXIS_ENTPKPR"><index-field name="refEntityName"/><index-field name="refPkPrimaryValue"/></index>
-        <index name="TENSAXIS_PKPRIM"><index-field name="refPkPrimaryValue"/></index>
         <index name="TENSAXIS_AXISPURP"><index-field name="purposeEnumId"/></index>
         <seed-data>
             <!-- Tensor Axis Type -->

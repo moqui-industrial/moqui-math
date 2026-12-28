@@ -47,6 +47,7 @@ pub(crate) fn register(registry: &mut NativeRegistry) -> Result<(), Error> {
         registry.service_function(crate::graph::DISTANCES, crate::graph::distances)?;
         registry.service_function(crate::graph::FOREST, crate::graph::forest)?;
         registry.service_function(crate::graph::MATRIX, crate::graph::matrix)?;
+        registry.service_function(crate::graph::INVALIDATE, crate::graph::invalidate)?;
     }
     registry.service_function(
         moqui_core::service_location!(get_provider_status),
@@ -766,10 +767,9 @@ fn write_axes(ec: &ExecutionContext, record: &str, what: &Declared, t: &math_eng
             ("axisTypeEnumId", Value::string("TatDense")),
         ];
         match &sets[k] {
-            Some((set_type, label)) => {
+            Some((_, label)) => {
+                // the set is said by the indexing system; the axis keeps the symbol to show
                 fields.push(("purposeEnumId", Value::string("TapIndexSet")));
-                fields.push(("refEntityName", Value::string("moqui.basic.EnumerationType")));
-                fields.push(("refPkPrimaryValue", Value::string(set_type)));
                 fields.push(("label", Value::string(label)));
             }
             None => fields.push(("purposeEnumId", Value::string("TapFeature"))),

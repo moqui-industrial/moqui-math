@@ -1932,32 +1932,18 @@ impl<'a> Lowerer<'a> {
             ];
             match dim {
                 Dim::N(_) => a.push(("purposeEnumId", "TapFeature".into())),
-                Dim::S {
-                    label, type_id, group, ..
-                } => {
+                Dim::S { label, .. } => {
+                    // which set, tuples or scalar is the array's indexing system's (8.3); the axis keeps its layout,
+                    // its purpose and the symbol to show
                     a.push(("purposeEnumId", "TapIndexSet".into()));
-                    match group {
-                        Some(g) => {
-                            a.push(("refEntityName", "moqui.basic.Enumeration".into()));
-                            a.push(("refPkPrimaryValue", g.clone()));
-                        }
-                        None => {
-                            a.push(("refEntityName", "moqui.basic.EnumerationType".into()));
-                            a.push(("refPkPrimaryValue", type_id.clone()));
-                        }
-                    }
                     a.push(("label", label.clone()));
                 }
-                Dim::T { label, tensor_id, .. } => {
+                Dim::T { label, .. } => {
                     a.push(("purposeEnumId", "TapIndexSet".into()));
-                    a.push(("refEntityName", "moqui.math.Tensor".into()));
-                    a.push(("refPkPrimaryValue", tensor_id.clone()));
                     a.push(("label", label.clone()));
                 }
-                Dim::P { param_id, label } => {
+                Dim::P { label, .. } => {
                     a.push(("purposeEnumId", "TapParameter".into()));
-                    a.push(("refEntityName", "moqui.math.Parameter".into()));
-                    a.push(("refPkPrimaryValue", param_id.clone()));
                     a.push(("label", label.clone()));
                 }
             }

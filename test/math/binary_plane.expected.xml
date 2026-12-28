@@ -13,34 +13,34 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="BinaryPlane_Ka_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="BinaryPlane_Ka_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K"/>
     <moqui.math.Tensor tensorId="BinaryPlane_Ka" symbol="Ka" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64" coordinateSystemId="BinaryPlane_Ka_ix"/>
-    <moqui.math.TensorAxis tensorId="BinaryPlane_Ka" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
-    <moqui.math.TensorAxis tensorId="BinaryPlane_Ka" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_Ka" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_Ka" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
     <moqui.math.CoordinateSystem coordinateSystemId="BinaryPlane_Km_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of BinaryPlane_Km"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="BinaryPlane_Km_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="BinaryPlane_Km_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K"/>
     <moqui.math.Tensor tensorId="BinaryPlane_Km" symbol="Km" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64" coordinateSystemId="BinaryPlane_Km_ix"/>
-    <moqui.math.TensorAxis tensorId="BinaryPlane_Km" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
-    <moqui.math.TensorAxis tensorId="BinaryPlane_Km" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_Km" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_Km" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
     <moqui.math.CoordinateSystem coordinateSystemId="BinaryPlane_A_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of BinaryPlane_A"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="BinaryPlane_A_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_V"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="BinaryPlane_A_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_V"/>
     <moqui.math.Tensor tensorId="BinaryPlane_A" symbol="A" rank="2" shape="[4,4]" dataTypeEnumId="DtInt64" coordinateSystemId="BinaryPlane_A_ix"/>
-    <moqui.math.TensorAxis tensorId="BinaryPlane_A" axisIndex="0" axisSize="4" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_V" label="V"/>
-    <moqui.math.TensorAxis tensorId="BinaryPlane_A" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_A" axisIndex="0" axisSize="4" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_A" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
     <moqui.math.CoordinateSystem coordinateSystemId="BinaryPlane_S_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of BinaryPlane_S"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="BinaryPlane_S_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="BinaryPlane_S_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_V"/>
     <moqui.math.Tensor tensorId="BinaryPlane_S" symbol="S" rank="2" shape="[2,4]" dataTypeEnumId="DtInt64" coordinateSystemId="BinaryPlane_S_ix"/>
-    <moqui.math.TensorAxis tensorId="BinaryPlane_S" axisIndex="0" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
-    <moqui.math.TensorAxis tensorId="BinaryPlane_S" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_S" axisIndex="0" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_S" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
     <moqui.math.CoordinateSystem coordinateSystemId="BinaryPlane_pK_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of BinaryPlane_pK"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="BinaryPlane_pK_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K"/>
     <moqui.math.Tensor tensorId="BinaryPlane_pK" symbol="pK" rank="1" shape="[2]" dataTypeEnumId="DtInt64" coordinateSystemId="BinaryPlane_pK_ix"/>
-    <moqui.math.TensorAxis tensorId="BinaryPlane_pK" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_pK" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
     <moqui.math.CoordinateSystem coordinateSystemId="BinaryPlane_pV_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of BinaryPlane_pV"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="BinaryPlane_pV_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_V"/>
     <moqui.math.Tensor tensorId="BinaryPlane_pV" symbol="pV" rank="1" shape="[4]" dataTypeEnumId="DtInt64" coordinateSystemId="BinaryPlane_pV_ix"/>
-    <moqui.math.TensorAxis tensorId="BinaryPlane_pV" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_pV" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
     <moqui.math.Tensor tensorId="BinaryPlane_zero" symbol="zero" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
     <moqui.math.TensorAxis tensorId="BinaryPlane_zero" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.Tensor tensorId="BinaryPlane_one" symbol="one" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
@@ -308,7 +308,7 @@
     <moqui.math.CoordinateSystem coordinateSystemId="BinaryPlane_ident_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of BinaryPlane_ident"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="BinaryPlane_ident_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_V"/>
     <moqui.math.Tensor tensorId="BinaryPlane_ident" symbol="ident" rank="1" shape="[4]" dataTypeEnumId="DtFloat64" coordinateSystemId="BinaryPlane_ident_ix"/>
-    <moqui.math.TensorAxis tensorId="BinaryPlane_ident" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_ident" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
     <moqui.math.Transformation transformationId="BinaryPlane_ident" symbol="ident" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_ident"/>
     <moqui.math.Transformation transformationId="BinaryPlane_ident_Op_0" parentTransformationId="BinaryPlane_ident" transformationTypeEnumId="TtTensorIndexSelect"/>
     <moqui.math.Parameter parameterId="BinaryPlane_ident_Op_0_Op_1" parameterDefId="IndexDim" numericValue="0"/>
@@ -427,7 +427,7 @@
     <moqui.math.CoordinateSystem coordinateSystemId="BinaryPlane_u_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of BinaryPlane_u"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="BinaryPlane_u_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K"/>
     <moqui.math.Tensor tensorId="BinaryPlane_u" symbol="u" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="BinaryPlane_u_ix"/>
-    <moqui.math.TensorAxis tensorId="BinaryPlane_u" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_u" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
     <moqui.math.Transformation transformationId="BinaryPlane_u" symbol="u" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_u"/>
     <moqui.math.Transformation transformationId="BinaryPlane_u_Op_0" parentTransformationId="BinaryPlane_u" transformationTypeEnumId="TtTensorIndexSelect"/>
     <moqui.math.Parameter parameterId="BinaryPlane_u_Op_0_Op_1" parameterDefId="IndexDim" numericValue="1"/>
@@ -438,7 +438,7 @@
     <moqui.math.CoordinateSystem coordinateSystemId="BinaryPlane_w_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of BinaryPlane_w"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="BinaryPlane_w_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K"/>
     <moqui.math.Tensor tensorId="BinaryPlane_w" symbol="w" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="BinaryPlane_w_ix"/>
-    <moqui.math.TensorAxis tensorId="BinaryPlane_w" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="BinaryPlane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="BinaryPlane_w" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
     <moqui.math.Transformation transformationId="BinaryPlane_w" symbol="w" transformationTypeEnumId="TtTensorReshape" resultTensorId="BinaryPlane_w"/>
     <moqui.math.Transformation transformationId="BinaryPlane_w_Op_0" parentTransformationId="BinaryPlane_w" transformationTypeEnumId="TtTensorIndexSelect"/>
     <moqui.math.Parameter parameterId="BinaryPlane_w_Op_0_Op_1" parameterDefId="IndexDim" numericValue="1"/>
@@ -579,8 +579,8 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_Ka_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K" indexEnumGroupId="plane_K"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_Ka_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K" indexEnumGroupId="plane_K"/>
     <moqui.math.Tensor tensorId="plane_Ka" parentTensorId="BinaryPlane_Ka" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64" coordinateSystemId="plane_Ka_ix"/>
-    <moqui.math.TensorAxis tensorId="plane_Ka" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_K" label="K"/>
-    <moqui.math.TensorAxis tensorId="plane_Ka" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_Ka" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_Ka" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
     <moqui.math.TensorElement tensorElementId="plane_Ka_0" tensorId="plane_Ka" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_Ka_1" tensorId="plane_Ka" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
     <moqui.math.TensorElement tensorElementId="plane_Ka_2" tensorId="plane_Ka" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="2"/>
@@ -589,8 +589,8 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_Km_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K" indexEnumGroupId="plane_K"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_Km_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K" indexEnumGroupId="plane_K"/>
     <moqui.math.Tensor tensorId="plane_Km" parentTensorId="BinaryPlane_Km" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64" coordinateSystemId="plane_Km_ix"/>
-    <moqui.math.TensorAxis tensorId="plane_Km" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_K" label="K"/>
-    <moqui.math.TensorAxis tensorId="plane_Km" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_Km" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_Km" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
     <moqui.math.TensorElement tensorElementId="plane_Km_0" tensorId="plane_Km" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_Km_1" tensorId="plane_Km" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_Km_2" tensorId="plane_Km" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="1"/>
@@ -599,8 +599,8 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_A_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_V" indexEnumGroupId="plane_V"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_A_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_V" indexEnumGroupId="plane_V"/>
     <moqui.math.Tensor tensorId="plane_A" parentTensorId="BinaryPlane_A" rank="2" shape="[4,4]" dataTypeEnumId="DtInt64" coordinateSystemId="plane_A_ix"/>
-    <moqui.math.TensorAxis tensorId="plane_A" axisIndex="0" axisSize="4" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_V" label="V"/>
-    <moqui.math.TensorAxis tensorId="plane_A" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="plane_A" axisIndex="0" axisSize="4" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
+    <moqui.math.TensorAxis tensorId="plane_A" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
     <moqui.math.TensorElement tensorElementId="plane_A_0" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_A_1" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
     <moqui.math.TensorElement tensorElementId="plane_A_2" tensorId="plane_A" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="3"/>
@@ -621,8 +621,8 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_S_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K" indexEnumGroupId="plane_K"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_S_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_V" indexEnumGroupId="plane_V"/>
     <moqui.math.Tensor tensorId="plane_S" parentTensorId="BinaryPlane_S" rank="2" shape="[2,4]" dataTypeEnumId="DtInt64" coordinateSystemId="plane_S_ix"/>
-    <moqui.math.TensorAxis tensorId="plane_S" axisIndex="0" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_K" label="K"/>
-    <moqui.math.TensorAxis tensorId="plane_S" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="plane_S" axisIndex="0" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_S" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
     <moqui.math.TensorElement tensorElementId="plane_S_0" tensorId="plane_S" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_S_1" tensorId="plane_S" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_S_2" tensorId="plane_S" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="1"/>
@@ -634,13 +634,13 @@
     <moqui.math.CoordinateSystem coordinateSystemId="plane_pK_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plane_pK"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_pK_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K" indexEnumGroupId="plane_K"/>
     <moqui.math.Tensor tensorId="plane_pK" parentTensorId="BinaryPlane_pK" rank="1" shape="[2]" dataTypeEnumId="DtInt64" coordinateSystemId="plane_pK_ix"/>
-    <moqui.math.TensorAxis tensorId="plane_pK" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_pK" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
     <moqui.math.TensorElement tensorElementId="plane_pK_0" tensorId="plane_pK" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_pK_1" tensorId="plane_pK" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
     <moqui.math.CoordinateSystem coordinateSystemId="plane_pV_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plane_pV"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_pV_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_V" indexEnumGroupId="plane_V"/>
     <moqui.math.Tensor tensorId="plane_pV" parentTensorId="BinaryPlane_pV" rank="1" shape="[4]" dataTypeEnumId="DtInt64" coordinateSystemId="plane_pV_ix"/>
-    <moqui.math.TensorAxis tensorId="plane_pV" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="plane_pV" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
     <moqui.math.TensorElement tensorElementId="plane_pV_0" tensorId="plane_pV" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_pV_1" tensorId="plane_pV" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
     <moqui.math.TensorElement tensorElementId="plane_pV_2" tensorId="plane_pV" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="3"/>
@@ -684,8 +684,8 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_defective_Ka_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K" indexEnumGroupId="plane_defective_K"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_defective_Ka_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K" indexEnumGroupId="plane_defective_K"/>
     <moqui.math.Tensor tensorId="plane_defective_Ka" parentTensorId="BinaryPlane_Ka" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64" coordinateSystemId="plane_defective_Ka_ix"/>
-    <moqui.math.TensorAxis tensorId="plane_defective_Ka" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_K" label="K"/>
-    <moqui.math.TensorAxis tensorId="plane_defective_Ka" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_Ka" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_Ka" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_Ka_0" tensorId="plane_defective_Ka" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_Ka_1" tensorId="plane_defective_Ka" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_Ka_2" tensorId="plane_defective_Ka" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="2"/>
@@ -694,8 +694,8 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_defective_Km_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K" indexEnumGroupId="plane_defective_K"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_defective_Km_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K" indexEnumGroupId="plane_defective_K"/>
     <moqui.math.Tensor tensorId="plane_defective_Km" parentTensorId="BinaryPlane_Km" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64" coordinateSystemId="plane_defective_Km_ix"/>
-    <moqui.math.TensorAxis tensorId="plane_defective_Km" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_K" label="K"/>
-    <moqui.math.TensorAxis tensorId="plane_defective_Km" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_Km" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_Km" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_Km_0" tensorId="plane_defective_Km" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_Km_1" tensorId="plane_defective_Km" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_Km_2" tensorId="plane_defective_Km" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="1"/>
@@ -704,8 +704,8 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_defective_A_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_V" indexEnumGroupId="plane_defective_V"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_defective_A_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_V" indexEnumGroupId="plane_defective_V"/>
     <moqui.math.Tensor tensorId="plane_defective_A" parentTensorId="BinaryPlane_A" rank="2" shape="[4,4]" dataTypeEnumId="DtInt64" coordinateSystemId="plane_defective_A_ix"/>
-    <moqui.math.TensorAxis tensorId="plane_defective_A" axisIndex="0" axisSize="4" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_V" label="V"/>
-    <moqui.math.TensorAxis tensorId="plane_defective_A" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_A" axisIndex="0" axisSize="4" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_A" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_A_0" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_A_1" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_A_2" tensorId="plane_defective_A" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="3"/>
@@ -726,8 +726,8 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_defective_S_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K" indexEnumGroupId="plane_defective_K"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_defective_S_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_V" indexEnumGroupId="plane_defective_V"/>
     <moqui.math.Tensor tensorId="plane_defective_S" parentTensorId="BinaryPlane_S" rank="2" shape="[2,4]" dataTypeEnumId="DtInt64" coordinateSystemId="plane_defective_S_ix"/>
-    <moqui.math.TensorAxis tensorId="plane_defective_S" axisIndex="0" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_K" label="K"/>
-    <moqui.math.TensorAxis tensorId="plane_defective_S" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_S" axisIndex="0" axisSize="2" axisStride="4" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_S" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_S_0" tensorId="plane_defective_S" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_S_1" tensorId="plane_defective_S" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_S_2" tensorId="plane_defective_S" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="3"/>
@@ -739,13 +739,13 @@
     <moqui.math.CoordinateSystem coordinateSystemId="plane_defective_pK_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plane_defective_pK"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_defective_pK_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_K" indexEnumGroupId="plane_defective_K"/>
     <moqui.math.Tensor tensorId="plane_defective_pK" parentTensorId="BinaryPlane_pK" rank="1" shape="[2]" dataTypeEnumId="DtInt64" coordinateSystemId="plane_defective_pK_ix"/>
-    <moqui.math.TensorAxis tensorId="plane_defective_pK" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_K" label="K"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_pK" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_pK_0" tensorId="plane_defective_pK" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_pK_1" tensorId="plane_defective_pK" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
     <moqui.math.CoordinateSystem coordinateSystemId="plane_defective_pV_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of plane_defective_pV"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="plane_defective_pV_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="BinaryPlane_V" indexEnumGroupId="plane_defective_V"/>
     <moqui.math.Tensor tensorId="plane_defective_pV" parentTensorId="BinaryPlane_pV" rank="1" shape="[4]" dataTypeEnumId="DtInt64" coordinateSystemId="plane_defective_pV_ix"/>
-    <moqui.math.TensorAxis tensorId="plane_defective_pV" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="plane_defective_V" label="V"/>
+    <moqui.math.TensorAxis tensorId="plane_defective_pV" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_pV_0" tensorId="plane_defective_pV" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_pV_1" tensorId="plane_defective_pV" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
     <moqui.math.TensorElement tensorElementId="plane_defective_pV_2" tensorId="plane_defective_pV" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="3"/>

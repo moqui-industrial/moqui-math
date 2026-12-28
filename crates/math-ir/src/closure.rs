@@ -301,16 +301,6 @@ fn reached(root: &'static str, id: &str, src: &dyn RecordSource, all_read: bool)
                         by_id("Enumeration", g, Keep::All);
                     }
                 }
-                "TensorAxis" => match (
-                    attrs.get("refEntityName").map(String::as_str),
-                    attrs.get("refPkPrimaryValue"),
-                ) {
-                    (Some("moqui.basic.EnumerationType"), Some(id)) => by_id("EnumerationType", id, Keep::All),
-                    (Some("moqui.basic.Enumeration"), Some(id)) => by_id("Enumeration", id, Keep::All),
-                    (Some("moqui.math.Parameter"), Some(id)) => by_id("Parameter", id, Keep::All),
-                    (Some("moqui.math.Tensor"), Some(id)) => by_id("Tensor", id, Keep::All),
-                    _ => {}
-                },
                 "Vector" => {
                     if let Some(g) = attrs.get("vectorSpaceEnumId") {
                         by_id("Enumeration", g, Keep::Groups);

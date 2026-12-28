@@ -97,7 +97,8 @@ direction counts twice in A and in D and is a 2 in B; one with a direction count
 in B. So every row of L adds up to 0, and L is symmetric when no edge has a direction.
 
 `persist=true` writes the matrix as a `Matrix` with all its components and names it in the graph (`adjacencyMatrixId`,
-`incidenceMatrixId`, `degreeMatrixId`, `laplacianMatrixId`). The matrix does not follow later changes of the graph. It
+`incidenceMatrixId`, `degreeMatrixId`, `laplacianMatrixId`). The matrix does not follow later changes of the graph
+(Validity, below). It
 has no `domainSpaceEnumId` or `codomainSpaceEnumId`: its rows and columns are vertices and edges, not the axes of a
 Euclidean space, and `rowVertices` and `columnVertices` or `columnEdges` say which.
 
@@ -114,6 +115,29 @@ The matrix is dense and cannot be larger than the setting `max-tensor-bytes`.
 
 The incidence B is the boundary ∂₁ of the graph read as a mesh of dimension 1, with the same sign: `get#MeshMatrix`
 (docs/Meshes.md) gives it from `MeshKCellIncidence` records, also as its elements alone for a large mesh.
+
+### Validity
+
+A matrix of a graph is valid for the vertices and edges it was computed from. **Whoever changes them is responsible
+for the matrices**: the service or the application model that creates, deletes or changes a vertex or an edge in a way
+`get#GraphMatrix` reads (a vertex's `graphId`, `statusId`, `fromDate`, `thruDate`; an edge's ends, `isDirected`,
+`edgeTypeEnumId`, `weight`, `length` too), and the one that loads many of them at once, takes the graph's matrices away,
+or writes them again, in the same transaction. No rule of the entity engine does it for them, and no process runs
+later: a write that is not followed by it leaves a matrix named that no longer is the graph's.
+
+- `invalidate#GraphMatrices` (`graphId`, `matrices`: adjacency, incidence, degree, laplacian, all four without it)
+  empties the fields of the matrices named and returns them in `cleared`. The `Matrix` records stay: a
+  `MathModelData` may link one as history, another record may name it; none is deleted, here or later. A graph that
+  names none of them is not written, so a load can call it once at its end.
+- `get#GraphMatrix` computes from the graph as it is, whatever matrix the graph still names; with `persist` it names
+  the new one.
+- Both lock the `Graph` row for their transaction (`get#GraphMatrix` only with `persist`): a matrix written and an
+  invalidation by another transaction wait for each other, so the last one to commit is what the graph names.
+- Time is the writer's too: a vertex or an edge whose `thruDate` passes changes the graph at that date without any
+  write. A reader that needs the matrix of a date computes it (`get#GraphMatrix` with `validDate`, without `persist`);
+  a model that keeps matrices across such dates invalidates them when they pass.
+- `adjacencyMatrixId` is one of the four like the others. mantle-compliance keeps its applicability matrix there until
+  its plan C4.1, and calls no invalidation of it.
 
 ## The engine
 
