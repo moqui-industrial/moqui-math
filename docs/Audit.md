@@ -4,6 +4,30 @@ The evidence record of [AuditPlan.md](AuditPlan.md), read after [SemanticFoundat
 delivery says what was checked, on which revision, what changed and what is still open. The fresh statuses are in
 [release-checks.csv](release-checks.csv), column `ReleaseStatus`; the historical columns are left as they came.
 
+## CoordinateSystemAxis plan · A4–A5: the writers and readers of indexing systems (28 December 2026)
+
+The old `TensorAxis` references (`refEntityName`, `refPkPrimaryValue`, `label`) are still written, and no reader of
+an array with a system uses them; they go at A6.
+
+- **The translation** (`lower.rs`, `indexing_system`) writes one `CstIndexed` system `<array>_ix` for each array
+  with an axis over a set, a tuple set or a scalar, before the array, with `CsatSet` (type, and group in a model's
+  array), `CsatTuples`, `CsatParameter` or `CsatPositional` axes. One system per array: a model that is replaced
+  deletes only its own (CS05 does not share systems). 14 goldens gain exactly these records and the arrays'
+  `coordinateSystemId`; a script checked that no other record changed before adding them.
+- **The closure** (`math-ir`) follows an array's indexing system even where it leaves a frame out (`Keep::Indexing`),
+  with its axes and their groups; the key of a `CoordinateSystemAxis` is its system and index. **The delete order**
+  of a reload deletes the axes before the arrays, scalars and tuple sets they name, by system.
+- **The copy of a stored component** copies the systems of the arrays it copies, not of those it leaves out (an
+  interface array bound to the using model).
+- **The readers**: the engines (`axis_refs`, under `axis_sets`, the stored tuple order and the shape) read the set
+  of each axis from the system; `stored.rs` and `compose.rs` read the symbol of a set from its `EnumerationType`,
+  not from a label. A model's arrays have their systems checked once when its view opens (`E045`).
+- **A run's stored result over sets** gets `<result>_ix`, its set axes over the frozen groups of 11.1.
+- **Proof that the readers use the new records**: with the compiler writing no old reference, every crate test
+  passes but the golden comparison, whose files hold them. Server readers are checked again at A6.
+- `MathResultAxes.spec.js` reads a historical result from its indexing system, and checks that it agrees with the old
+  references (AX21, AX23).
+
 ## CoordinateSystemAxis plan · the review of 9009df8, CS06–CS09 and CS11 (27–28 December 2026)
 
 The orchestrator's review of stage 1, with a check that fails before each correction (the old reader gave an order to

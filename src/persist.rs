@@ -271,7 +271,7 @@ pub fn verify_used_alone(
 }
 
 /// The order in which a closure is deleted: what points at a record goes before it.
-const DELETE_ORDER: [&str; 35] = [
+const DELETE_ORDER: [&str; 36] = [
     "moqui.math.TransformationOperand",
     "moqui.math.MatrixDecomposition",
     "moqui.math.TensorDecompositionFactor",
@@ -292,6 +292,8 @@ const DELETE_ORDER: [&str; 35] = [
     "moqui.math.TensorElement",
     "moqui.math.TensorContent",
     "moqui.math.TensorAxis",
+    // before the arrays, scalars and tuple sets its axes name, and before its system
+    "moqui.math.CoordinateSystemAxis",
     "moqui.math.Transformation",
     "moqui.math.Tensor",
     "moqui.math.Parameter",
@@ -357,6 +359,7 @@ fn delete_field(entity: &str) -> &'static str {
         | "TensorSlice"
         | "CoordinateSystemTransformation" => "transformationId",
         "TensorAxis" => "tensorId",
+        "CoordinateSystemAxis" => "coordinateSystemId",
         "TensorElementIndex" => "tensorElementId",
         "EnumGroupMember" => "enumGroupEnumId",
         "Enumeration" => "enumId",

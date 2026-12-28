@@ -702,6 +702,48 @@ fn write_axes(ec: &ExecutionContext, record: &str, what: &Declared, t: &math_eng
     let _authz = ec.disable_authz();
     let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
     let tx = facade.transactions_for("moqui.basic.Enumeration")?.scope(None)?;
+    // each set axis over the frozen order of the members the run used
+    let mut sets: Vec<Option<(String, String, String)>> = Vec::new();
+    for k in 0..t.shape.len() {
+        sets.push(match what.set_axis(t, k) {
+            Some(axis) => {
+                let group = crate::frozen::order(&facade, &axis.set_type, &axis.label, &axis.members)?;
+                Some((axis.set_type.clone(), group, axis.label.clone()))
+            }
+            None => None,
+        });
+    }
+    // the result's indexing system (Language.md 8.3), written before the tensor names it
+    if sets.iter().any(Option::is_some) {
+        let system = math_lang::ids::fit_moqui_id(&format!("{record}_ix"));
+        let mut cs = facade.make_value("moqui.math.CoordinateSystem")?;
+        for (f, v) in [
+            ("coordinateSystemId", Value::string(&system)),
+            ("coordinateSystemTypeEnumId", Value::string("CstIndexed")),
+            ("name", Value::string(format!("axes of {record}"))),
+        ] {
+            cs.set(f, v);
+        }
+        cs.create(&facade)?;
+        for (k, set) in sets.iter().enumerate() {
+            let mut axis = facade.make_value("moqui.math.CoordinateSystemAxis")?;
+            axis.set("coordinateSystemId", Value::string(&system));
+            axis.set("axisIndex", Value::I64(k as i64));
+            match set {
+                Some((set_type, group, _)) => {
+                    axis.set("axisTypeEnumId", Value::string("CsatSet"));
+                    axis.set("indexEnumTypeId", Value::string(set_type));
+                    axis.set("indexEnumGroupId", Value::string(group));
+                }
+                None => axis.set("axisTypeEnumId", Value::string("CsatPositional")),
+            }
+            axis.create(&facade)?;
+        }
+        let mut tensor = facade.make_value("moqui.math.Tensor")?;
+        tensor.set("tensorId", Value::string(record));
+        tensor.set("coordinateSystemId", Value::string(&system));
+        tensor.update(&facade)?;
+    }
     let mut stride: usize = t.shape.iter().product();
     for (k, size) in t.shape.iter().enumerate() {
         stride /= (*size).max(1);
@@ -712,13 +754,12 @@ fn write_axes(ec: &ExecutionContext, record: &str, what: &Declared, t: &math_eng
             ("axisStride", Value::I64(stride as i64)),
             ("axisTypeEnumId", Value::string("TatDense")),
         ];
-        match what.set_axis(t, k) {
-            Some(axis) => {
-                let group = crate::frozen::order(&facade, &axis.set_type, &axis.label, &axis.members)?;
+        match &sets[k] {
+            Some((_, group, label)) => {
                 fields.push(("purposeEnumId", Value::string("TapIndexSet")));
                 fields.push(("refEntityName", Value::string("moqui.basic.Enumeration")));
                 fields.push(("refPkPrimaryValue", Value::string(group)));
-                fields.push(("label", Value::string(&axis.label)));
+                fields.push(("label", Value::string(label)));
             }
             None => fields.push(("purposeEnumId", Value::string("TapFeature"))),
         }

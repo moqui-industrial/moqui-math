@@ -5,13 +5,21 @@
     <moqui.basic.EnumerationType enumTypeId="ShiftAssignment_JOB" description="JOB"/>
     <moqui.basic.EnumerationType enumTypeId="ShiftAssignment_MACHINE" description="MACHINE"/>
     <moqui.basic.EnumerationType enumTypeId="ShiftAssignment_SHIFT" description="SHIFT"/>
-    <moqui.math.Tensor tensorId="ShiftAssignment_A" purposeEnumId="TpTupleSet" symbol="A" rank="3" shape="[JOB,MACHINE,SHIFT]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="ShiftAssignment_A_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ShiftAssignment_A"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="ShiftAssignment_A_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="ShiftAssignment_JOB"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="ShiftAssignment_A_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="ShiftAssignment_MACHINE"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="ShiftAssignment_A_ix" axisIndex="2" axisTypeEnumId="CsatSet" indexEnumTypeId="ShiftAssignment_SHIFT"/>
+    <moqui.math.Tensor tensorId="ShiftAssignment_A" purposeEnumId="TpTupleSet" symbol="A" rank="3" shape="[JOB,MACHINE,SHIFT]" dataTypeEnumId="DtInt64" coordinateSystemId="ShiftAssignment_A_ix"/>
     <moqui.math.TensorAxis tensorId="ShiftAssignment_A" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ShiftAssignment_JOB" label="JOB"/>
     <moqui.math.TensorAxis tensorId="ShiftAssignment_A" axisIndex="1" axisSize="-1" axisStride="-1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ShiftAssignment_MACHINE" label="MACHINE"/>
     <moqui.math.TensorAxis tensorId="ShiftAssignment_A" axisIndex="2" axisSize="-1" axisStride="1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="ShiftAssignment_SHIFT" label="SHIFT"/>
-    <moqui.math.Tensor tensorId="ShiftAssignment_c" symbol="c" rank="1" shape="[A]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="ShiftAssignment_c_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ShiftAssignment_c"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="ShiftAssignment_c_ix" axisIndex="0" axisTypeEnumId="CsatTuples" tupleTensorId="ShiftAssignment_A"/>
+    <moqui.math.Tensor tensorId="ShiftAssignment_c" symbol="c" rank="1" shape="[A]" dataTypeEnumId="DtFloat64" coordinateSystemId="ShiftAssignment_c_ix"/>
     <moqui.math.TensorAxis tensorId="ShiftAssignment_c" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="ShiftAssignment_A" label="A"/>
-    <moqui.math.Tensor tensorId="ShiftAssignment_x" symbol="x" rank="1" shape="[A]" dataTypeEnumId="DtBool"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="ShiftAssignment_x_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ShiftAssignment_x"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="ShiftAssignment_x_ix" axisIndex="0" axisTypeEnumId="CsatTuples" tupleTensorId="ShiftAssignment_A"/>
+    <moqui.math.Tensor tensorId="ShiftAssignment_x" symbol="x" rank="1" shape="[A]" dataTypeEnumId="DtBool" coordinateSystemId="ShiftAssignment_x_ix"/>
     <moqui.math.TensorAxis tensorId="ShiftAssignment_x" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="ShiftAssignment_A" label="A"/>
     <moqui.math.Vector vectorId="ShiftAssignment_DecisionVars" name="Decision Variables" dimension="1"/>
     <moqui.math.VectorComponent vectorComponentId="ShiftAssignment_DecisionVars_0" vectorId="ShiftAssignment_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
@@ -67,7 +75,11 @@
     <moqui.basic.EnumGroupMember enumGroupEnumId="two_machines_SHIFT" enumId="ShiftAssignment_SHIFT_night" sequenceNum="2"/>
     <moqui.math.Vector vectorId="two_machines_SHIFT" symbol="SHIFT" dimension="2" vectorSpaceEnumId="two_machines_SHIFT"/>
     <!-- (j1,m1,day), (j1,m2,night), (j2,m1,day), (j2,m1,night), (j3,m2,night), (j3,m2,day) -->
-    <moqui.math.Tensor tensorId="two_machines_A" parentTensorId="ShiftAssignment_A" purposeEnumId="TpTupleSet" rank="3" shape="[3,2,2]" dataTypeEnumId="DtInt64" nnz="6"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="two_machines_A_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of two_machines_A"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="two_machines_A_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="ShiftAssignment_JOB" indexEnumGroupId="two_machines_JOB"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="two_machines_A_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="ShiftAssignment_MACHINE" indexEnumGroupId="two_machines_MACHINE"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="two_machines_A_ix" axisIndex="2" axisTypeEnumId="CsatSet" indexEnumTypeId="ShiftAssignment_SHIFT" indexEnumGroupId="two_machines_SHIFT"/>
+    <moqui.math.Tensor tensorId="two_machines_A" parentTensorId="ShiftAssignment_A" purposeEnumId="TpTupleSet" rank="3" shape="[3,2,2]" dataTypeEnumId="DtInt64" nnz="6" coordinateSystemId="two_machines_A_ix"/>
     <moqui.math.TensorAxis tensorId="two_machines_A" axisIndex="0" axisSize="3" axisStride="4" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="two_machines_JOB" label="JOB"/>
     <moqui.math.TensorAxis tensorId="two_machines_A" axisIndex="1" axisSize="2" axisStride="2" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="two_machines_MACHINE" label="MACHINE"/>
     <moqui.math.TensorAxis tensorId="two_machines_A" axisIndex="2" axisSize="2" axisStride="1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="two_machines_SHIFT" label="SHIFT"/>
@@ -95,7 +107,9 @@
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_10" axisIndex="0" dimensionValue="2"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_10" axisIndex="1" dimensionValue="1"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_10" axisIndex="2" dimensionValue="0"/>
-    <moqui.math.Tensor tensorId="two_machines_c" parentTensorId="ShiftAssignment_c" rank="1" shape="[6]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="two_machines_c_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of two_machines_c"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="two_machines_c_ix" axisIndex="0" axisTypeEnumId="CsatTuples" tupleTensorId="two_machines_A"/>
+    <moqui.math.Tensor tensorId="two_machines_c" parentTensorId="ShiftAssignment_c" rank="1" shape="[6]" dataTypeEnumId="DtFloat64" coordinateSystemId="two_machines_c_ix"/>
     <moqui.math.TensorAxis tensorId="two_machines_c" axisIndex="0" axisSize="6" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.math.Tensor" refPkPrimaryValue="two_machines_A" label="A"/>
     <moqui.math.TensorElement tensorElementId="two_machines_c_0" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="10"/>
     <moqui.math.TensorElement tensorElementId="two_machines_c_1" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="6"/>

@@ -7,8 +7,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 type Fields = BTreeMap<String, String>;
 
 /// The records that only describe a record and have no id of their own: they follow their record.
-const CHILDREN: [(&str, &str); 8] = [
+const CHILDREN: [(&str, &str); 9] = [
     ("moqui.math.TensorAxis", "tensorId"),
+    ("moqui.math.CoordinateSystemAxis", "coordinateSystemId"),
     ("moqui.math.TensorElement", "tensorId"),
     ("moqui.math.TensorContent", "tensorId"),
     ("moqui.math.VectorComponent", "vectorId"),
@@ -308,6 +309,21 @@ impl Lowerer<'_> {
                 kept_out.insert(("moqui.math.Parameter".to_string(), p.to_string()));
             }
         }
+        // the indexing system of an array that is not copied is not either (Language.md 8.3): one per array
+        let indexing: Vec<(String, String)> = records
+            .iter()
+            .filter(|(e, a)| {
+                matches!(e.as_str(), "moqui.math.Tensor" | "moqui.math.Vector" | "moqui.math.Matrix")
+                    && key_field(e, a).and_then(|k| get(a, &k)).is_some_and(|id| kept_out.contains(&(e.clone(), id.to_string())))
+            })
+            .filter_map(|(_, a)| get(a, "coordinateSystemId"))
+            .filter(|cs| {
+                of("moqui.math.CoordinateSystem", "coordinateSystemId", cs)
+                    .is_some_and(|c| get(c, "coordinateSystemTypeEnumId") == Some("CstIndexed"))
+            })
+            .map(|cs| ("moqui.math.CoordinateSystem".to_string(), cs.to_string()))
+            .collect();
+        kept_out.extend(indexing);
         let dropped = |t: &str| kept_out.contains(&("moqui.math.Transformation".to_string(), t.to_string()));
         // the definitions of scalars the copy does not have
         let skipped_defs: HashSet<String> = records
@@ -319,6 +335,7 @@ impl Lowerer<'_> {
             .collect();
         let parent_entity = |field: &str| match field {
             "tensorId" => "moqui.math.Tensor",
+            "coordinateSystemId" => "moqui.math.CoordinateSystem",
             "vectorId" => "moqui.math.Vector",
             "matrixId" => "moqui.math.Matrix",
             _ => "moqui.basic.Enumeration",

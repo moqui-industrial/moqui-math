@@ -620,7 +620,15 @@ solving methods of `MoquiConf.xml` (8.6).
     `CsapGraphEdges`; any other entity or role is `E045`. The language does not write this kind yet, and the order of
     the records is refused (`E045`) while no stored order of them exists: a graph changes, and its order today is not
     the order a stored array was computed in.
-  An array with no `coordinateSystemId` has positional axes only and needs no system. The same numbers read over I × K
+  An array with no `coordinateSystemId` has positional axes only and needs no system. The translation writes one
+  indexing system for each array with an axis over a set, a tuple set or a scalar, `<array>_ix` (fitted to 40
+  characters as every id), before the array that names it; an array of fixed sizes only gets none. A run's stored
+  result over sets gets one too, `<result>_ix`, its set axes over the frozen groups of 11.1 and the others
+  positional. The systems belong to the array: they are in its model's or definition's closure (11.3), deleted and
+  written again with it, and a copy of a stored component (11.11) copies the systems of the arrays it copies and not
+  of those it leaves out. Until TensorAxisPlan.md A6 the `TensorAxis` rows still carry the old references
+  (`refEntityName`, `refPkPrimaryValue`, `label`); no reader uses them for an array that has a system, and the symbol
+  of a set is read from its `EnumerationType`, never from a label. The same numbers read over I × K
   and over K × I are two arrays with two systems: the system is never chosen by the model that uses the array. A
   system is not changed once an array names it. A system that breaks a rule is `E045`, checked by the reader of the
   run, so it holds with the entity rules off: a geometric system without its space, an axis missing, twice or past

@@ -45,7 +45,63 @@ impl<'a> Reader<'a> {
         self.all(entity).find(|a| get(a, field) == Some(id))
     }
 
+    /// The axes of a tensor from its indexing system (Language.md 8.3): each set by its record, its symbol from the
+    /// set's `EnumerationType`, never from a label; `None` when the tensor has no indexing system.
+    fn indexed_shape(&self, tensor: &str) -> Option<Vec<Dim>> {
+        let cs = self.one("moqui.math.Tensor", "tensorId", tensor).and_then(|t| get(t, "coordinateSystemId"))?;
+        self.one("moqui.math.CoordinateSystem", "coordinateSystemId", cs)
+            .filter(|c| get(c, "coordinateSystemTypeEnumId") == Some("CstIndexed"))?;
+        let sizes: Vec<i64> = self
+            .of("moqui.math.TensorAxis", "tensorId", tensor, "axisIndex")
+            .into_iter()
+            .map(|x| int(x, "axisSize").unwrap_or(-1))
+            .collect();
+        let axes = self.of("moqui.math.CoordinateSystemAxis", "coordinateSystemId", cs, "axisIndex");
+        Some(
+            axes.into_iter()
+                .enumerate()
+                .map(|(k, x)| {
+                    let size = sizes.get(k).copied().unwrap_or(-1);
+                    match get(x, "axisTypeEnumId") {
+                        Some("CsatSet") => {
+                            let type_id = get(x, "indexEnumTypeId").unwrap_or_default().to_string();
+                            let label = self
+                                .one("moqui.basic.EnumerationType", "enumTypeId", &type_id)
+                                .and_then(|t| get(t, "description"))
+                                .unwrap_or(&type_id)
+                                .to_string();
+                            Dim::S { label, type_id, size, group: get(x, "indexEnumGroupId").map(str::to_string) }
+                        }
+                        Some("CsatTuples") => {
+                            let id = get(x, "tupleTensorId").unwrap_or_default().to_string();
+                            let t = self.one("moqui.math.Tensor", "tensorId", &id);
+                            Dim::T {
+                                label: t.and_then(|t| get(t, "symbol")).unwrap_or(&id).to_string(),
+                                arity: t.and_then(|t| int(t, "rank")).unwrap_or(1) as usize,
+                                tensor_id: id,
+                                size,
+                            }
+                        }
+                        Some("CsatParameter") => {
+                            let id = get(x, "parameterId").unwrap_or_default().to_string();
+                            let label = self
+                                .one("moqui.math.Parameter", "parameterId", &id)
+                                .and_then(|p| get(p, "parameterAlias"))
+                                .unwrap_or(&id)
+                                .to_string();
+                            Dim::P { param_id: id, label }
+                        }
+                        _ => Dim::N(size),
+                    }
+                })
+                .collect(),
+        )
+    }
+
     fn shape(&self, tensor: &str) -> Vec<Dim> {
+        if let Some(dims) = self.indexed_shape(tensor) {
+            return dims;
+        }
         let mut out = Vec::new();
         for x in self.of("moqui.math.TensorAxis", "tensorId", tensor, "axisIndex") {
             let size = int(x, "axisSize").unwrap_or(-1);

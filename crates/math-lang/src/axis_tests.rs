@@ -42,22 +42,37 @@ fn text(axes: &str) -> String {
     )
 }
 
-/// The counterexample of TensorAxisPlan.md §4: the same 2 × 2 payload declared over I × K and over K × I. Today
-/// the axes tell them apart only by `refPkPrimaryValue`; without it, and without labels and shape text, the
-/// records of the two texts are the same, yet A[0, 1] is (a, d) in the first and (c, b) in the second.
+/// The counterexample of TensorAxisPlan.md §4, closed by the indexing systems (CoordinateSystemAxisPlan.md, AX08):
+/// the same 2 × 2 payload declared over I × K and over K × I. Without the retiring fields, the labels and the shape
+/// text, the records of the two texts still differ, and only by the axes of the array's indexing system, which name
+/// the sets by their records: A[0, 1] is (a, d) in the first and (c, b) in the second.
 #[test]
-fn without_the_axis_references_i_by_k_and_k_by_i_leave_the_same_records() {
+fn without_the_axis_references_i_by_k_and_k_by_i_are_told_apart_by_their_indexing_system() {
     let (ik, ki) = (projected(&text("I×K")), projected(&text("K×I")));
-    assert_eq!(ik, ki, "the retained fields would tell the two declarations apart");
-    // and with today's fields they differ, by the axis references alone
-    let full = |axes| {
+    let differing: BTreeSet<&String> = ik.symmetric_difference(&ki).collect();
+    assert!(!differing.is_empty(), "the indexing system tells the two declarations apart");
+    assert!(
+        differing.iter().all(|r| r.starts_with("moqui.math.CoordinateSystemAxis ")),
+        "only the axes differ: {differing:?}"
+    );
+    let axes = |axes| {
         let t = translate(&text(axes), "axes.math", &vocab(), &Options::default()).unwrap();
-        t.records
-            .into_iter()
-            .filter(|r| r.entity == "moqui.math.TensorAxis" && r.attrs.iter().any(|(k, v)| k == "tensorId" && v == "Swap_A"))
-            .map(|r| r.attrs.into_iter().find(|(k, _)| k == "refPkPrimaryValue").map(|(_, v)| v))
-            .collect::<Vec<_>>()
+        let system = t
+            .records
+            .iter()
+            .find(|r| r.entity == "moqui.math.Tensor" && r.attrs.iter().any(|(k, v)| k == "tensorId" && v == "Swap_A"))
+            .and_then(|r| r.attrs.iter().find(|(k, _)| k == "coordinateSystemId").map(|(_, v)| v.clone()))
+            .expect("A names an indexing system");
+        let field = |r: &crate::emit::Record, f: &str| r.attrs.iter().find(|(k, _)| k == f).map(|(_, v)| v.clone());
+        let mut by_axis: Vec<(String, String)> = t
+            .records
+            .iter()
+            .filter(|r| r.entity == "moqui.math.CoordinateSystemAxis" && field(*r, "coordinateSystemId").as_ref() == Some(&system))
+            .map(|r| (field(r, "axisIndex").unwrap(), field(r, "indexEnumTypeId").unwrap()))
+            .collect();
+        by_axis.sort();
+        by_axis.into_iter().map(|(_, t)| t).collect::<Vec<_>>()
     };
-    assert_eq!(full("I×K"), [Some("Swap_I".to_string()), Some("Swap_K".to_string())]);
-    assert_eq!(full("K×I"), [Some("Swap_K".to_string()), Some("Swap_I".to_string())]);
+    assert_eq!(axes("I×K"), ["Swap_I", "Swap_K"]);
+    assert_eq!(axes("K×I"), ["Swap_K", "Swap_I"]);
 }

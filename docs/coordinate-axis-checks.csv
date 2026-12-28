@@ -5,8 +5,8 @@ AX03,A0,R055,Classify all field uses and consumers,"Field ledger includes dynami
 AX04,A1,R042,Remove references from old IR in isolation,Evidence of failure or silent semantic downgrade in prior path,PASS,9990dd3,cargo test --release --lib axis_tests (crates/math-lang),without the references I×K and K×I leave identical records,crates/math-lang/src/axis_tests.rs
 AX05,A2,R020,Assert six keys absent while preserving semantics,Test fails on old writer and passes after cutover,NOT RUN,,,,
 AX06,A2,R019,Remove a required domain binding,Explicit error without positional fallback,NOT RUN,,,,
-AX07,A3,R014–R020,Trace every Dim variant through a cold DB read,"Typed resolution N, S unbound and bound, T and P",PARTIAL,,cargo test --release --lib indexing (crates/math-engines),"S unbound, S bound, T, P read by kind from seed XML; no cold DB read until the writers",crates/math-engines/src/indexing/tests.rs
-AX08,A3,R020,"Same numeric payload with distinct systems IK and KI, separate value IDs allowed",All four positions recover the correct ordered key pairs after reload,PARTIAL,,cargo test --release --lib indexing (crates/math-engines),"four places of IK and KI as the oracle, from records read back; DB reload comes with the writers",crates/math-engines/src/indexing/tests.rs
+AX07,A3,R014–R020,Trace every Dim variant through a cold DB read,"Typed resolution N, S unbound and bound, T and P",PARTIAL,,"cargo test --release --locked (math-lang, math-engines)","the compiler writes N as positional, S, T, P as CsatSet, CsatTuples, CsatParameter; stored.rs and the engines read them back with the old TensorAxis references removed (all crate tests but the goldens pass); P is not yet read back by a server run",crates/math-lang/src/lower.rs indexing_system; docs/Audit.md
+AX08,A3,R020,"Same numeric payload with distinct systems IK and KI, separate value IDs allowed",All four positions recover the correct ordered key pairs after reload,PARTIAL,,cargo test --release --lib indexing (crates/math-engines),"I×K and K×I differ only by their CoordinateSystemAxis records, which name Swap_I, Swap_K in order; not yet after a database reload",crates/math-lang/src/axis_tests.rs
 AX09,A3,R020,Repeat I×I and mix I×3×J,Repeated domain and positional gap preserved,PASS,,cargo test --release --lib indexing (crates/math-engines),I×I one domain twice; I×3×K positional axis 1 kept,crates/math-engines/src/indexing/tests.rs
 AX10,A3,R020,Remove label and randomize nonsemantic record order,Domain identity unchanged,PASS,,cargo test --release --lib indexing (crates/math-engines),"other ids, another record order, no label: same places",crates/math-engines/src/indexing/tests.rs
 AX11,A3,R020,Use two nested occurrences and shared parameters,Each occurrence resolves its own declaration,NOT RUN,,,,
@@ -18,10 +18,10 @@ AX16,A4,R019,Connection with different named members or order,E027 before numeri
 AX17,A4,R019,Connect numeric axes and unresolved dynamic axes,No false claim of verified names,NOT RUN,,,,
 AX18,A4,R020,Contradict new binding with legacy binding during import,"Abort with owner, symbol and axis",NOT RUN,,,,
 AX19,A4,R020,"Transpose, reduce, contract and reshape",Derived bindings match operator semantics,NOT RUN,,,,
-AX20,A4,R042,Read stored reusable component without source text,Same result and domain signature,NOT RUN,,,,
-AX21,A5,R020,Swap ordered inputs consistently in named_axes,"P equals [[12,7],[45,16]] and named T element equals 121",NOT RUN,,,,
+AX20,A4,R042,Read stored reusable component without source text,Same result and domain signature,PASS,,cargo test --release --locked stored_tests (crates/math-lang),"a stored component, read from the closure of its records without its text, gives the records of the text with it, indexing systems included; the systems of arrays it leaves out are not copied",crates/math-lang/src/stored_tests.rs; src/lower/copy.rs
+AX21,A5,R020,Swap ordered inputs consistently in named_axes,"P equals [[12,7],[45,16]] and named T element equals 121",PASS,,moq test moqui-math --spec MathResultAxes,"P = [[12,7],[45,16]] and T(west, flow, high) = 121 in both orders of J, results read from their indexing systems",test/MathResultAxes.spec.js
 AX22,A5,R020,Permute only A values,"Hand oracle detects [31,4] first row",NOT RUN,,,,
-AX23,A5,R020,Rewrite model after a stored run,Old order and bytes remain readable,NOT RUN,,,,
+AX23,A5,R020,Rewrite model after a stored run,Old order and bytes remain readable,PASS,,moq test moqui-math --spec MathResultAxes,"the run before the rewrite names its result system <result>_ix, whose CsatSet axes give the frozen groups and the old member order; they equal the TensorAxis references",test/MathResultAxes.spec.js; src/services.rs write_axes
 AX24,A5,R020,Feed incompatible historical input,E031 retained for incompatible reuse,NOT RUN,,,,
 AX25,A5,R020,Reuse identical frozen groups from concurrent runs,"One complete interpretation, no mixed membership",NOT RUN,,,,
 AX26,A5,R020,"Append, change or remove frozen member",Reject invalid group before accepting numerical result,NOT RUN,,,,
@@ -34,7 +34,7 @@ AX32,A6,R055,Inspect active TensorAxis metadata,Exactly seven fields and origina
 AX33,A6,R055,"Check retired indexes, Uom relation, retained purpose index and seeds",Only retired dependencies removed,NOT RUN,,,,
 AX34,A6,R026,Check geometry and explicit Matrix space transfer,"Vector and Tensor references preserved, Matrix spaces moved only to proven maps",NOT RUN,,,,
 AX35,A6,R055,Compare XML outside TensorAxis,"Only documented coordinate and space changes, no new fact bridge",NOT RUN,,,,
-AX36,A6,R055,Read with legacy columns unavailable,Normal runtime does not consult old keys,NOT RUN,,,,
+AX36,A6,R055,Read with legacy columns unavailable,Normal runtime does not consult old keys,PARTIAL,,compiler with the old references removed; cargo test --release --locked per crate,"no crate reader needs refEntityName, refPkPrimaryValue or label (only the goldens, which hold them, fail); the server readers are checked at A6",docs/Audit.md
 AX37,A6,R055,Fresh installation and isolated upgraded schema,"DDL verified separately, no hidden old reader",NOT RUN,,,,
 AX38,A6,R055,Rehearse rollback and restore old data,"Original records, values, relations and historical paths recover",NOT RUN,,,,
 AX39,A7,R014–R021,"Reference, Candle, Faer and cold run by ID",Actual provider and independently checked results,NOT RUN,,,,

@@ -1333,5 +1333,10 @@ seed XML, with ids that sort against the order of the members.
 | G in the order (v3, v1, v2), (e2, e1): B = [[1,0],[0,−1],[−1,1]], B·(5,2) = (5,−2,−3), columns sum to 0; an axis over its vertices has no stored order, `E045` (CS06, CS07) | `the_incidence_of_a_graph_in_a_given_order_is_the_one_by_hand` | PASS |
 | Records of a role or entity the server does not read, or with no role, are `E045` (CS09) | `records_of_a_collection_the_server_does_not_read_are_refused` | PASS |
 | A bare array names one system: in a frame it has no time axis, in an indexing system no frame (CS11) | `an_array_names_one_system_and_a_trajectory_keeps_its_frame_on_its_path` | PASS (the limit holds) |
+| I × K and K × I differ only by their indexing systems, whose axes name I, K and K, I in order (AX08) | `without_the_axis_references_i_by_k_and_k_by_i_are_told_apart_by_their_indexing_system` | PASS |
+| A stored component copies the systems of the arrays it copies, no other (AX20) | `stored_tests` (9 tests) | PASS |
+| 14 goldens: only the new systems and the arrays' `coordinateSystemId` added | `positive_corpus_matches_goldens` | PASS |
+| The compiler without the old `TensorAxis` references: every crate test but the goldens passes | per crate, `cargo test --release --locked` | PASS (mutation, then restored) |
+| A historical result read from its indexing system: frozen groups, members, set symbols from their types (AX21, AX23) | `test/MathResultAxes.spec.js` | PASS |
 | A trajectory keeps its frame on its `ParametricPath` and its time on its `TrajectoryPoint`: order (c, b, a) by `sequenceNum`, times 0, 500, 1000 ms, value (0.5, 0, 0) at 0.25 s, World points (1, 2, 0), (1, 3, 0), (0, 4, 0), Gram I, frame unchanged (CS11) | `test/MathTrajectoryFrame.spec.js` | PASS; with two base vectors swapped, FAIL as expected |
 | Mutations: the old defaults of place and rank, the collection check removed | the tests above | FAIL as expected, then restored |

@@ -217,7 +217,8 @@ impl<'a> ModelView<'a> {
             // a function the model reads brings the records it was made with, whose symbols are not the model's
             || records(ir, "moqui.math.MathModelData").any(|(_, a)| a.contains_key("approximatedFunctionId"))
             // and a coordinate system its origin, base vectors and metric
-            || records(ir, "moqui.math.CoordinateSystem").next().is_some()
+            || records(ir, "moqui.math.CoordinateSystem")
+                .any(|(_, a)| a.get("coordinateSystemTypeEnumId").map(String::as_str) != Some("CstIndexed"))
         {
             math_ir::closure::owned_closure(&model_id, ir).map_err(MathError::new)?
         } else {
@@ -246,7 +247,45 @@ impl<'a> ModelView<'a> {
             conditions: Mutex::default(),
         };
         view.collect_symbols();
+        // the indexing systems of the model's arrays, checked once (Language.md 8.3, E045)
+        for entity in ["moqui.math.Vector", "moqui.math.Matrix", "moqui.math.Tensor"] {
+            for (id, a) in records(ir, entity) {
+                if a.contains_key("coordinateSystemId") && view.owns(entity, id) {
+                    crate::indexing::axes(ir, entity, id)?;
+                }
+            }
+        }
         Ok(view)
+    }
+
+    /// The record each axis of a tensor is over: the group of a set (or the set, before it has members), or a tuple
+    /// set; `None` for an axis of a fixed size or a scalar. From the tensor's indexing system (Language.md 8.3), else
+    /// from its `TensorAxis` records, until they lose their references (TensorAxisPlan.md A6).
+    pub fn axis_refs(&self, id: &str) -> Vec<Option<String>> {
+        use crate::indexing::Domain;
+        if let Ok(Some(domains)) = crate::indexing::axes(self.ir, "moqui.math.Tensor", id) {
+            return domains
+                .into_iter()
+                .map(|d| match d {
+                    Domain::Set { type_id, group } => group.or(type_id),
+                    Domain::Tuples(t) => Some(t),
+                    _ => None,
+                })
+                .collect();
+        }
+        let mut axes: Vec<(i64, Option<String>)> = records(self.ir, "moqui.math.TensorAxis")
+            .filter(|(_, x)| x.get("tensorId").map(String::as_str) == Some(id))
+            .map(|(_, x)| {
+                (
+                    x.get("axisIndex").and_then(|v| v.parse().ok()).unwrap_or(0),
+                    x.get("refPkPrimaryValue")
+                        .filter(|_| x.get("purposeEnumId").map(String::as_str) == Some("TapIndexSet"))
+                        .cloned(),
+                )
+            })
+            .collect();
+        axes.sort_by_key(|(i, _)| *i);
+        axes.into_iter().map(|(_, s)| s).collect()
     }
 
     /// Whether the record is of the definition or the model: reached from them by its links, whatever its id.
@@ -943,19 +982,7 @@ impl<'a> ModelView<'a> {
 
     /// The set of each axis of an array record (its `EnumerationType`), `None` for an axis not indexed by a set.
     pub fn axis_sets(&self, id: &str) -> Vec<Option<String>> {
-        let mut axes: Vec<(i64, Option<String>)> = records(self.ir, "moqui.math.TensorAxis")
-            .filter(|(_, x)| x.get("tensorId").map(String::as_str) == Some(id))
-            .map(|(_, x)| {
-                (
-                    x.get("axisIndex").and_then(|v| v.parse().ok()).unwrap_or(0),
-                    x.get("refPkPrimaryValue")
-                        .filter(|_| x.get("purposeEnumId").map(String::as_str) == Some("TapIndexSet"))
-                        .map(|s| self.set_type(s)),
-                )
-            })
-            .collect();
-        axes.sort_by_key(|(i, _)| *i);
-        axes.into_iter().map(|(_, s)| s).collect()
+        self.axis_refs(id).into_iter().map(|r| r.map(|s| self.set_type(&s))).collect()
     }
 
     /// The set an axis points at: its `EnumerationType`, through the group when it is a model's group (S3).
@@ -1104,14 +1131,11 @@ impl<'a> ModelView<'a> {
         }
         elements.sort();
         // the sets as they were when the tuples were stored: a run's members can be others
-        let mut axes: Vec<(i64, String)> = records(self.ir, "moqui.math.TensorAxis")
-            .filter(|(_, a)| a.get("tensorId") == Some(&source))
-            .filter_map(|(_, a)| Some((a.get("axisIndex")?.parse().ok()?, a.get("refPkPrimaryValue")?.clone())))
-            .collect();
-        axes.sort();
-        let sets: Vec<Vec<String>> = axes
-            .iter()
-            .map(|(_, s)| self.stored_members(s).unwrap_or_default())
+        let sets: Vec<Vec<String>> = self
+            .axis_refs(&source)
+            .into_iter()
+            .flatten()
+            .map(|s| self.stored_members(&s).unwrap_or_default())
             .collect();
         let mut at: HashMap<&String, Vec<usize>> = HashMap::new();
         for (_, a) in records(self.ir, "moqui.math.TensorElementIndex") {
@@ -1587,11 +1611,11 @@ impl<'a> ModelView<'a> {
                         })
                         .collect();
                 }
+                let refs = self.axis_refs(id);
                 axes.iter()
-                    .map(|(_, x)| {
-                        if x.get("purposeEnumId").map(String::as_str) == Some("TapIndexSet")
-                            && let Some(set) = x.get("refPkPrimaryValue")
-                        {
+                    .enumerate()
+                    .map(|(k, (_, x))| {
+                        if let Some(Some(set)) = refs.get(k) {
                             if self.is_tuples(set) {
                                 return self.tuple_positions(set).map(|t| t.len());
                             }

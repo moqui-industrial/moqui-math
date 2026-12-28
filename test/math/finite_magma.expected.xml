@@ -2,18 +2,29 @@
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="FiniteMagma" modelName="the laws of a finite operation, checked on its table" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucAnalysis"/>
     <moqui.basic.EnumerationType enumTypeId="FiniteMagma_G" description="G"/>
-    <moqui.math.Tensor tensorId="FiniteMagma_M" symbol="M" rank="2" shape="[G,G]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="FiniteMagma_M_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of FiniteMagma_M"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_M_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_M_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_M" symbol="M" rank="2" shape="[G,G]" dataTypeEnumId="DtInt64" coordinateSystemId="FiniteMagma_M_ix"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_M" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_M" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.Tensor tensorId="FiniteMagma_e" symbol="e" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_e" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
-    <moqui.math.Tensor tensorId="FiniteMagma_v" symbol="v" rank="2" shape="[G,1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="FiniteMagma_v_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of FiniteMagma_v"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_v_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_v_ix" axisIndex="1" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_v" symbol="v" rank="2" shape="[G,1]" dataTypeEnumId="DtInt64" coordinateSystemId="FiniteMagma_v_ix"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_v" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_v" axisIndex="1" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
-    <moqui.math.Tensor tensorId="FiniteMagma_w" symbol="w" rank="2" shape="[1,G]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="FiniteMagma_w_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of FiniteMagma_w"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_w_ix" axisIndex="0" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_w_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_w" symbol="w" rank="2" shape="[1,G]" dataTypeEnumId="DtInt64" coordinateSystemId="FiniteMagma_w_ix"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_w" axisIndex="0" axisSize="1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_w" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
-    <moqui.math.Tensor tensorId="FiniteMagma_p" symbol="p" rank="1" shape="[G]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="FiniteMagma_p_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of FiniteMagma_p"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_p_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_p" symbol="p" rank="1" shape="[G]" dataTypeEnumId="DtFloat64" coordinateSystemId="FiniteMagma_p_ix"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_p" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.Transformation transformationId="FiniteMagma_p" symbol="p" transformationTypeEnumId="TtTensorCumSum" resultTensorId="FiniteMagma_p"/>
     <moqui.math.Transformation transformationId="FiniteMagma_p_Op_0" parentTransformationId="FiniteMagma_p" transformationTypeEnumId="TtTensorIndicator"/>
@@ -68,7 +79,10 @@
     <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_closed_Op_0_Op_0_Op_1"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_closed_Op_0" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_closed_Op_0_Op_0"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_closed" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_closed_Op_0"/>
-    <moqui.math.Tensor tensorId="FiniteMagma_N" symbol="N" rank="2" shape="[G,G]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="FiniteMagma_N_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of FiniteMagma_N"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_N_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_N_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_N" symbol="N" rank="2" shape="[G,G]" dataTypeEnumId="DtFloat64" coordinateSystemId="FiniteMagma_N_ix"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_N" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_N" axisIndex="1" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.Transformation transformationId="FiniteMagma_N" symbol="N" transformationTypeEnumId="TtTensorMinimum" resultTensorId="FiniteMagma_N"/>
@@ -80,7 +94,11 @@
     <moqui.math.TransformationOperand transformationId="FiniteMagma_N_Op_1" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_p"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_N" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_N_Op_0"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_N" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_N_Op_1"/>
-    <moqui.math.Tensor tensorId="FiniteMagma_Z" symbol="Z" rank="3" shape="[G,G,G]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="FiniteMagma_Z_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of FiniteMagma_Z"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_Z_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_Z_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_Z_ix" axisIndex="2" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_Z" symbol="Z" rank="3" shape="[G,G,G]" dataTypeEnumId="DtFloat64" coordinateSystemId="FiniteMagma_Z_ix"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_Z" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_Z" axisIndex="1" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_Z" axisIndex="2" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
@@ -99,7 +117,11 @@
     <moqui.math.Parameter parameterId="FiniteMagma_Z_Op_0" parameterDefId="PdGenericDecimal" numericValue="0"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_Z" operandIndex="0" operandTypeEnumId="TotLeft" operandParameterId="FiniteMagma_Z_Op_0"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_Z" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_Z_Op_1"/>
-    <moqui.math.Tensor tensorId="FiniteMagma_X" symbol="X" rank="3" shape="[G,G,G]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="FiniteMagma_X_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of FiniteMagma_X"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_X_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_X_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_X_ix" axisIndex="2" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_X" symbol="X" rank="3" shape="[G,G,G]" dataTypeEnumId="DtFloat64" coordinateSystemId="FiniteMagma_X_ix"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_X" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_X" axisIndex="1" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_X" axisIndex="2" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
@@ -110,7 +132,11 @@
     <moqui.math.TransformationOperand transformationId="FiniteMagma_X_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_X_Op_0_Op_1"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_X" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_X_Op_0"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_X" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_Z"/>
-    <moqui.math.Tensor tensorId="FiniteMagma_L" symbol="L" rank="3" shape="[G,G,G]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="FiniteMagma_L_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of FiniteMagma_L"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_L_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_L_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_L_ix" axisIndex="2" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_L" symbol="L" rank="3" shape="[G,G,G]" dataTypeEnumId="DtFloat64" coordinateSystemId="FiniteMagma_L_ix"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_L" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_L" axisIndex="1" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_L" axisIndex="2" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
@@ -126,7 +152,11 @@
     <moqui.math.TransformationOperand transformationId="FiniteMagma_L" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_X"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_L" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_L_Op_1"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_L" operandIndex="2" operandTypeEnumId="TotIndex" operandTransformationId="FiniteMagma_L_Op_2"/>
-    <moqui.math.Tensor tensorId="FiniteMagma_R" symbol="R" rank="3" shape="[G,G,G]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="FiniteMagma_R_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of FiniteMagma_R"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_R_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_R_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_R_ix" axisIndex="2" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_R" symbol="R" rank="3" shape="[G,G,G]" dataTypeEnumId="DtFloat64" coordinateSystemId="FiniteMagma_R_ix"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_R" axisIndex="0" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_R" axisIndex="1" axisSize="-1" axisStride="-1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_R" axisIndex="2" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
@@ -172,7 +202,9 @@
     <moqui.math.TransformationOperand transformationId="FiniteMagma_counterexamples_Op_0" operandIndex="0" operandTypeEnumId="TotLeft" operandTransformationId="FiniteMagma_L"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_counterexamples_Op_0" operandIndex="1" operandTypeEnumId="TotRight" operandTransformationId="FiniteMagma_R"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_counterexamples" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_counterexamples_Op_0"/>
-    <moqui.math.Tensor tensorId="FiniteMagma_r" symbol="r" rank="1" shape="[G]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="FiniteMagma_r_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of FiniteMagma_r"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_r_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_r" symbol="r" rank="1" shape="[G]" dataTypeEnumId="DtFloat64" coordinateSystemId="FiniteMagma_r_ix"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_r" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.Transformation transformationId="FiniteMagma_r" symbol="r" transformationTypeEnumId="TtTensorReshape" resultTensorId="FiniteMagma_r"/>
     <moqui.math.Transformation transformationId="FiniteMagma_r_Op_0" parentTransformationId="FiniteMagma_r" transformationTypeEnumId="TtTensorIndexSelect"/>
@@ -181,7 +213,9 @@
     <moqui.math.TransformationOperand transformationId="FiniteMagma_r_Op_0" operandIndex="1" operandTypeEnumId="TotParameter" operandParameterId="FiniteMagma_r_Op_0_Op_1"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_r_Op_0" operandIndex="2" operandTypeEnumId="TotIndex" operandTensorId="FiniteMagma_e"/>
     <moqui.math.TransformationOperand transformationId="FiniteMagma_r" operandIndex="0" operandTypeEnumId="TotSingle" operandTransformationId="FiniteMagma_r_Op_0"/>
-    <moqui.math.Tensor tensorId="FiniteMagma_c" symbol="c" rank="1" shape="[G]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="FiniteMagma_c_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of FiniteMagma_c"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="FiniteMagma_c_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G"/>
+    <moqui.math.Tensor tensorId="FiniteMagma_c" symbol="c" rank="1" shape="[G]" dataTypeEnumId="DtFloat64" coordinateSystemId="FiniteMagma_c_ix"/>
     <moqui.math.TensorAxis tensorId="FiniteMagma_c" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="FiniteMagma_G" label="G"/>
     <moqui.math.Transformation transformationId="FiniteMagma_c" symbol="c" transformationTypeEnumId="TtTensorReshape" resultTensorId="FiniteMagma_c"/>
     <moqui.math.Transformation transformationId="FiniteMagma_c_Op_0" parentTransformationId="FiniteMagma_c" transformationTypeEnumId="TtTensorIndexSelect"/>
@@ -326,7 +360,10 @@
     <moqui.basic.EnumGroupMember enumGroupEnumId="z3_G" enumId="FiniteMagma_G_z1" sequenceNum="2"/>
     <moqui.basic.EnumGroupMember enumGroupEnumId="z3_G" enumId="FiniteMagma_G_z2" sequenceNum="3"/>
     <moqui.math.Vector vectorId="z3_G" symbol="G" dimension="3" vectorSpaceEnumId="z3_G"/>
-    <moqui.math.Tensor tensorId="z3_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="z3_M_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of z3_M"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_M_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_M_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_G"/>
+    <moqui.math.Tensor tensorId="z3_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64" coordinateSystemId="z3_M_ix"/>
     <moqui.math.TensorAxis tensorId="z3_M" axisIndex="0" axisSize="3" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_G" label="G"/>
     <moqui.math.TensorAxis tensorId="z3_M" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_G" label="G"/>
     <moqui.math.TensorElement tensorElementId="z3_M_0" tensorId="z3_M" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
@@ -341,13 +378,19 @@
     <moqui.math.Tensor tensorId="z3_e" parentTensorId="FiniteMagma_e" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
     <moqui.math.TensorAxis tensorId="z3_e" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorElement tensorElementId="z3_e_0" tensorId="z3_e" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
-    <moqui.math.Tensor tensorId="z3_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="z3_v_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of z3_v"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_v_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_v_ix" axisIndex="1" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.Tensor tensorId="z3_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64" coordinateSystemId="z3_v_ix"/>
     <moqui.math.TensorAxis tensorId="z3_v" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_G" label="G"/>
     <moqui.math.TensorAxis tensorId="z3_v" axisIndex="1" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorElement tensorElementId="z3_v_0" tensorId="z3_v" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="z3_v_1" tensorId="z3_v" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1,0]" realValue="3"/>
     <moqui.math.TensorElement tensorElementId="z3_v_2" tensorId="z3_v" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2,0]" realValue="2"/>
-    <moqui.math.Tensor tensorId="z3_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="z3_w_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of z3_w"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_w_ix" axisIndex="0" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_w_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_G"/>
+    <moqui.math.Tensor tensorId="z3_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64" coordinateSystemId="z3_w_ix"/>
     <moqui.math.TensorAxis tensorId="z3_w" axisIndex="0" axisSize="1" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorAxis tensorId="z3_w" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_G" label="G"/>
     <moqui.math.TensorElement tensorElementId="z3_w_0" tensorId="z3_w" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
@@ -364,7 +407,10 @@
     <moqui.basic.EnumGroupMember enumGroupEnumId="z3_broken_G" enumId="FiniteMagma_G_z1" sequenceNum="2"/>
     <moqui.basic.EnumGroupMember enumGroupEnumId="z3_broken_G" enumId="FiniteMagma_G_z2" sequenceNum="3"/>
     <moqui.math.Vector vectorId="z3_broken_G" symbol="G" dimension="3" vectorSpaceEnumId="z3_broken_G"/>
-    <moqui.math.Tensor tensorId="z3_broken_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="z3_broken_M_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of z3_broken_M"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_broken_M_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_broken_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_broken_M_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_broken_G"/>
+    <moqui.math.Tensor tensorId="z3_broken_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64" coordinateSystemId="z3_broken_M_ix"/>
     <moqui.math.TensorAxis tensorId="z3_broken_M" axisIndex="0" axisSize="3" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_broken_G" label="G"/>
     <moqui.math.TensorAxis tensorId="z3_broken_M" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_broken_G" label="G"/>
     <moqui.math.TensorElement tensorElementId="z3_broken_M_0" tensorId="z3_broken_M" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
@@ -379,13 +425,19 @@
     <moqui.math.Tensor tensorId="z3_broken_e" parentTensorId="FiniteMagma_e" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
     <moqui.math.TensorAxis tensorId="z3_broken_e" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorElement tensorElementId="z3_broken_e_0" tensorId="z3_broken_e" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
-    <moqui.math.Tensor tensorId="z3_broken_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="z3_broken_v_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of z3_broken_v"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_broken_v_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_broken_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_broken_v_ix" axisIndex="1" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.Tensor tensorId="z3_broken_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64" coordinateSystemId="z3_broken_v_ix"/>
     <moqui.math.TensorAxis tensorId="z3_broken_v" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_broken_G" label="G"/>
     <moqui.math.TensorAxis tensorId="z3_broken_v" axisIndex="1" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorElement tensorElementId="z3_broken_v_0" tensorId="z3_broken_v" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="z3_broken_v_1" tensorId="z3_broken_v" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1,0]" realValue="3"/>
     <moqui.math.TensorElement tensorElementId="z3_broken_v_2" tensorId="z3_broken_v" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2,0]" realValue="2"/>
-    <moqui.math.Tensor tensorId="z3_broken_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="z3_broken_w_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of z3_broken_w"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_broken_w_ix" axisIndex="0" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_broken_w_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_broken_G"/>
+    <moqui.math.Tensor tensorId="z3_broken_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64" coordinateSystemId="z3_broken_w_ix"/>
     <moqui.math.TensorAxis tensorId="z3_broken_w" axisIndex="0" axisSize="1" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorAxis tensorId="z3_broken_w" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_broken_G" label="G"/>
     <moqui.math.TensorElement tensorElementId="z3_broken_w_0" tensorId="z3_broken_w" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
@@ -402,7 +454,10 @@
     <moqui.basic.EnumGroupMember enumGroupEnumId="left_projection_G" enumId="FiniteMagma_G_z1" sequenceNum="2"/>
     <moqui.basic.EnumGroupMember enumGroupEnumId="left_projection_G" enumId="FiniteMagma_G_z2" sequenceNum="3"/>
     <moqui.math.Vector vectorId="left_projection_G" symbol="G" dimension="3" vectorSpaceEnumId="left_projection_G"/>
-    <moqui.math.Tensor tensorId="left_projection_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="left_projection_M_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of left_projection_M"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="left_projection_M_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="left_projection_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="left_projection_M_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="left_projection_G"/>
+    <moqui.math.Tensor tensorId="left_projection_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64" coordinateSystemId="left_projection_M_ix"/>
     <moqui.math.TensorAxis tensorId="left_projection_M" axisIndex="0" axisSize="3" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="left_projection_G" label="G"/>
     <moqui.math.TensorAxis tensorId="left_projection_M" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="left_projection_G" label="G"/>
     <moqui.math.TensorElement tensorElementId="left_projection_M_0" tensorId="left_projection_M" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
@@ -417,13 +472,19 @@
     <moqui.math.Tensor tensorId="left_projection_e" parentTensorId="FiniteMagma_e" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
     <moqui.math.TensorAxis tensorId="left_projection_e" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorElement tensorElementId="left_projection_e_0" tensorId="left_projection_e" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
-    <moqui.math.Tensor tensorId="left_projection_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="left_projection_v_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of left_projection_v"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="left_projection_v_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="left_projection_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="left_projection_v_ix" axisIndex="1" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.Tensor tensorId="left_projection_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64" coordinateSystemId="left_projection_v_ix"/>
     <moqui.math.TensorAxis tensorId="left_projection_v" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="left_projection_G" label="G"/>
     <moqui.math.TensorAxis tensorId="left_projection_v" axisIndex="1" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorElement tensorElementId="left_projection_v_0" tensorId="left_projection_v" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="left_projection_v_1" tensorId="left_projection_v" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1,0]" realValue="3"/>
     <moqui.math.TensorElement tensorElementId="left_projection_v_2" tensorId="left_projection_v" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2,0]" realValue="2"/>
-    <moqui.math.Tensor tensorId="left_projection_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="left_projection_w_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of left_projection_w"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="left_projection_w_ix" axisIndex="0" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="left_projection_w_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="left_projection_G"/>
+    <moqui.math.Tensor tensorId="left_projection_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64" coordinateSystemId="left_projection_w_ix"/>
     <moqui.math.TensorAxis tensorId="left_projection_w" axisIndex="0" axisSize="1" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorAxis tensorId="left_projection_w" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="left_projection_G" label="G"/>
     <moqui.math.TensorElement tensorElementId="left_projection_w_0" tensorId="left_projection_w" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
@@ -440,7 +501,10 @@
     <moqui.basic.EnumGroupMember enumGroupEnumId="z3_permuted_G" enumId="FiniteMagma_G_z0" sequenceNum="2"/>
     <moqui.basic.EnumGroupMember enumGroupEnumId="z3_permuted_G" enumId="FiniteMagma_G_z1" sequenceNum="3"/>
     <moqui.math.Vector vectorId="z3_permuted_G" symbol="G" dimension="3" vectorSpaceEnumId="z3_permuted_G"/>
-    <moqui.math.Tensor tensorId="z3_permuted_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="z3_permuted_M_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of z3_permuted_M"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_permuted_M_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_permuted_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_permuted_M_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_permuted_G"/>
+    <moqui.math.Tensor tensorId="z3_permuted_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64" coordinateSystemId="z3_permuted_M_ix"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_M" axisIndex="0" axisSize="3" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_permuted_G" label="G"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_M" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_permuted_G" label="G"/>
     <moqui.math.TensorElement tensorElementId="z3_permuted_M_0" tensorId="z3_permuted_M" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="3"/>
@@ -455,13 +519,19 @@
     <moqui.math.Tensor tensorId="z3_permuted_e" parentTensorId="FiniteMagma_e" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_e" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorElement tensorElementId="z3_permuted_e_0" tensorId="z3_permuted_e" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="2"/>
-    <moqui.math.Tensor tensorId="z3_permuted_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="z3_permuted_v_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of z3_permuted_v"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_permuted_v_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_permuted_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_permuted_v_ix" axisIndex="1" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.Tensor tensorId="z3_permuted_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64" coordinateSystemId="z3_permuted_v_ix"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_v" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_permuted_G" label="G"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_v" axisIndex="1" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorElement tensorElementId="z3_permuted_v_0" tensorId="z3_permuted_v" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="3"/>
     <moqui.math.TensorElement tensorElementId="z3_permuted_v_1" tensorId="z3_permuted_v" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1,0]" realValue="2"/>
     <moqui.math.TensorElement tensorElementId="z3_permuted_v_2" tensorId="z3_permuted_v" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2,0]" realValue="1"/>
-    <moqui.math.Tensor tensorId="z3_permuted_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="z3_permuted_w_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of z3_permuted_w"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_permuted_w_ix" axisIndex="0" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_permuted_w_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_permuted_G"/>
+    <moqui.math.Tensor tensorId="z3_permuted_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64" coordinateSystemId="z3_permuted_w_ix"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_w" axisIndex="0" axisSize="1" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_w" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_permuted_G" label="G"/>
     <moqui.math.TensorElement tensorElementId="z3_permuted_w_0" tensorId="z3_permuted_w" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="3"/>
@@ -478,7 +548,10 @@
     <moqui.basic.EnumGroupMember enumGroupEnumId="z3_permuted_broken_G" enumId="FiniteMagma_G_z0" sequenceNum="2"/>
     <moqui.basic.EnumGroupMember enumGroupEnumId="z3_permuted_broken_G" enumId="FiniteMagma_G_z1" sequenceNum="3"/>
     <moqui.math.Vector vectorId="z3_permuted_broken_G" symbol="G" dimension="3" vectorSpaceEnumId="z3_permuted_broken_G"/>
-    <moqui.math.Tensor tensorId="z3_permuted_broken_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="z3_permuted_broken_M_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of z3_permuted_broken_M"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_permuted_broken_M_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_permuted_broken_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_permuted_broken_M_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_permuted_broken_G"/>
+    <moqui.math.Tensor tensorId="z3_permuted_broken_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64" coordinateSystemId="z3_permuted_broken_M_ix"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_broken_M" axisIndex="0" axisSize="3" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_permuted_broken_G" label="G"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_broken_M" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_permuted_broken_G" label="G"/>
     <moqui.math.TensorElement tensorElementId="z3_permuted_broken_M_0" tensorId="z3_permuted_broken_M" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="3"/>
@@ -493,13 +566,19 @@
     <moqui.math.Tensor tensorId="z3_permuted_broken_e" parentTensorId="FiniteMagma_e" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_broken_e" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorElement tensorElementId="z3_permuted_broken_e_0" tensorId="z3_permuted_broken_e" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="2"/>
-    <moqui.math.Tensor tensorId="z3_permuted_broken_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="z3_permuted_broken_v_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of z3_permuted_broken_v"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_permuted_broken_v_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_permuted_broken_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_permuted_broken_v_ix" axisIndex="1" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.Tensor tensorId="z3_permuted_broken_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64" coordinateSystemId="z3_permuted_broken_v_ix"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_broken_v" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_permuted_broken_G" label="G"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_broken_v" axisIndex="1" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorElement tensorElementId="z3_permuted_broken_v_0" tensorId="z3_permuted_broken_v" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="3"/>
     <moqui.math.TensorElement tensorElementId="z3_permuted_broken_v_1" tensorId="z3_permuted_broken_v" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1,0]" realValue="2"/>
     <moqui.math.TensorElement tensorElementId="z3_permuted_broken_v_2" tensorId="z3_permuted_broken_v" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2,0]" realValue="1"/>
-    <moqui.math.Tensor tensorId="z3_permuted_broken_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="z3_permuted_broken_w_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of z3_permuted_broken_w"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_permuted_broken_w_ix" axisIndex="0" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="z3_permuted_broken_w_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="z3_permuted_broken_G"/>
+    <moqui.math.Tensor tensorId="z3_permuted_broken_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64" coordinateSystemId="z3_permuted_broken_w_ix"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_broken_w" axisIndex="0" axisSize="1" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorAxis tensorId="z3_permuted_broken_w" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="z3_permuted_broken_G" label="G"/>
     <moqui.math.TensorElement tensorElementId="z3_permuted_broken_w_0" tensorId="z3_permuted_broken_w" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="3"/>
@@ -519,7 +598,10 @@
     <moqui.basic.EnumGroupMember enumGroupEnumId="constant_G" enumId="FiniteMagma_G_b" sequenceNum="2"/>
     <moqui.basic.EnumGroupMember enumGroupEnumId="constant_G" enumId="FiniteMagma_G_c" sequenceNum="3"/>
     <moqui.math.Vector vectorId="constant_G" symbol="G" dimension="3" vectorSpaceEnumId="constant_G"/>
-    <moqui.math.Tensor tensorId="constant_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="constant_M_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of constant_M"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="constant_M_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="constant_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="constant_M_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="constant_G"/>
+    <moqui.math.Tensor tensorId="constant_M" parentTensorId="FiniteMagma_M" rank="2" shape="[3,3]" dataTypeEnumId="DtInt64" coordinateSystemId="constant_M_ix"/>
     <moqui.math.TensorAxis tensorId="constant_M" axisIndex="0" axisSize="3" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="constant_G" label="G"/>
     <moqui.math.TensorAxis tensorId="constant_M" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="constant_G" label="G"/>
     <moqui.math.TensorElement tensorElementId="constant_M_0" tensorId="constant_M" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
@@ -534,13 +616,19 @@
     <moqui.math.Tensor tensorId="constant_e" parentTensorId="FiniteMagma_e" rank="1" shape="[1]" dataTypeEnumId="DtInt64"/>
     <moqui.math.TensorAxis tensorId="constant_e" axisIndex="0" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorElement tensorElementId="constant_e_0" tensorId="constant_e" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
-    <moqui.math.Tensor tensorId="constant_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="constant_v_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of constant_v"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="constant_v_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="constant_G"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="constant_v_ix" axisIndex="1" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.Tensor tensorId="constant_v" parentTensorId="FiniteMagma_v" rank="2" shape="[3,1]" dataTypeEnumId="DtInt64" coordinateSystemId="constant_v_ix"/>
     <moqui.math.TensorAxis tensorId="constant_v" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="constant_G" label="G"/>
     <moqui.math.TensorAxis tensorId="constant_v" axisIndex="1" axisSize="1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorElement tensorElementId="constant_v_0" tensorId="constant_v" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="constant_v_1" tensorId="constant_v" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1,0]" realValue="1"/>
     <moqui.math.TensorElement tensorElementId="constant_v_2" tensorId="constant_v" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2,0]" realValue="1"/>
-    <moqui.math.Tensor tensorId="constant_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="constant_w_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of constant_w"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="constant_w_ix" axisIndex="0" axisTypeEnumId="CsatPositional"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="constant_w_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="FiniteMagma_G" indexEnumGroupId="constant_G"/>
+    <moqui.math.Tensor tensorId="constant_w" parentTensorId="FiniteMagma_w" rank="2" shape="[1,3]" dataTypeEnumId="DtInt64" coordinateSystemId="constant_w_ix"/>
     <moqui.math.TensorAxis tensorId="constant_w" axisIndex="0" axisSize="1" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorAxis tensorId="constant_w" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="constant_G" label="G"/>
     <moqui.math.TensorElement tensorElementId="constant_w_0" tensorId="constant_w" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>

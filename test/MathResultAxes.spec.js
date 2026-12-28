@@ -49,10 +49,20 @@ const stored = (runId, symbol) => {
     const run = one("moqui.math.MathModelRun", "mathModelRunId", runId)
     const id = JSON.parse(run.results)[symbol].tensorId
     const tensor = one("moqui.math.Tensor", "tensorId", id)
-    const axes = all("moqui.math.TensorAxis", "tensorId", id, "axisIndex").map((a) => ({
-        purpose: a.purposeEnumId, label: a.label, group: a.refPkPrimaryValue, size: Number(a.axisSize),
-        members: a.refPkPrimaryValue ? ordered(a.refPkPrimaryValue) : null
-    }))
+    // the sets of its axes from its indexing system (Language.md 8.3), the symbol from the set's type, never a label
+    const system = tensor.coordinateSystemId ? one("moqui.math.CoordinateSystem", "coordinateSystemId", tensor.coordinateSystemId) : null
+    const indexed = system ? all("moqui.math.CoordinateSystemAxis", "coordinateSystemId", system.coordinateSystemId, "axisIndex") : []
+    const axes = all("moqui.math.TensorAxis", "tensorId", id, "axisIndex").map((a, k) => {
+        const x = indexed[k]
+        const group = x && x.indexEnumGroupId
+        return {
+            purpose: a.purposeEnumId, kind: x && x.axisTypeEnumId, size: Number(a.axisSize), group,
+            label: x && x.indexEnumTypeId ? one("moqui.basic.EnumerationType", "enumTypeId", x.indexEnumTypeId).description : null,
+            members: group ? ordered(group) : null,
+            // the reference TensorAxis still carries until TensorAxisPlan.md A6, to be the same
+            legacy: a.refPkPrimaryValue || null
+        }
+    })
     const shape = axes.map((a) => a.size)
     const values = {}
     for (const e of all("moqui.math.TensorElement", "tensorId", id, "linearIndex")) {
@@ -85,6 +95,9 @@ feature("a stored result keeps the order of its run's members after its model is
         JSON.stringify(old.axes.map((a) => a.members)) == JSON.stringify([["east", "west"], ["pressure", "temperature", "flow"], ["low", "high"]])
         JSON.stringify(now.axes[1].members) == JSON.stringify(["flow", "pressure", "temperature"])
         old.axes.every((a) => a.purpose == "TapIndexSet" && a.group.startsWith("MathSet_"))
+        old.tensor.coordinateSystemId == old.tensor.tensorId + "_ix"
+        old.axes.every((a) => a.kind == "CsatSet" && a.group == a.legacy)
+        now.axes.every((a) => a.kind == "CsatSet" && a.group == a.legacy)
         JSON.stringify(old.axes.map((a) => a.label)) == JSON.stringify(["I", "J", "K"])
         // another order is another group; the same order is the same group; I and K did not change
         old.axes[1].group != now.axes[1].group && again.axes[1].group == now.axes[1].group

@@ -1703,6 +1703,7 @@ impl<'a> Lowerer<'a> {
             }
             .into(),
         ));
+        a.extend(self.indexing_system(id, shape).map(|cs| ("coordinateSystemId", cs)));
         self.push("moqui.math.Tensor", id, a);
         self.axis_records(id, shape, "TatDense");
     }
@@ -1879,6 +1880,7 @@ impl<'a> Lowerer<'a> {
         ));
         a.push(("dataTypeEnumId", "DtInt64".into()));
         a.extend(tuples.map(|t| ("nnz", t.len().to_string())));
+        a.extend(self.indexing_system(id, shape).map(|cs| ("coordinateSystemId", cs)));
         self.push("moqui.math.Tensor", id, a);
         self.axis_records(id, shape, "TatSparse");
         for (n, at) in tuples.unwrap_or_default().iter().enumerate() {
@@ -1961,6 +1963,46 @@ impl<'a> Lowerer<'a> {
             }
             self.push("moqui.math.TensorAxis", &format!("{id}#{k}"), a);
         }
+    }
+
+    /// The indexing system of an array with an axis over a set, tuples or a scalar (Language.md 8.3): one per array,
+    /// `CstIndexed`, with one `CoordinateSystemAxis` per axis, written before the array that names it; an array of
+    /// fixed sizes only has none.
+    fn indexing_system(&mut self, id: &str, shape: &[Dim]) -> Option<String> {
+        if shape.iter().all(|d| matches!(d, Dim::N(_))) {
+            return None;
+        }
+        let cs = crate::ids::fit_moqui_id(&format!("{id}_ix"));
+        self.push(
+            "moqui.math.CoordinateSystem",
+            &cs,
+            vec![
+                ("coordinateSystemId", cs.clone()),
+                ("coordinateSystemTypeEnumId", "CstIndexed".into()),
+                ("name", format!("axes of {id}")),
+            ],
+        );
+        for (k, dim) in shape.iter().enumerate() {
+            let mut a: Attrs = vec![("coordinateSystemId", cs.clone()), ("axisIndex", k.to_string())];
+            match dim {
+                Dim::N(_) => a.push(("axisTypeEnumId", "CsatPositional".into())),
+                Dim::S { type_id, group, .. } => {
+                    a.push(("axisTypeEnumId", "CsatSet".into()));
+                    a.push(("indexEnumTypeId", type_id.clone()));
+                    a.extend(group.as_ref().map(|g| ("indexEnumGroupId", g.clone())));
+                }
+                Dim::T { tensor_id, .. } => {
+                    a.push(("axisTypeEnumId", "CsatTuples".into()));
+                    a.push(("tupleTensorId", tensor_id.clone()));
+                }
+                Dim::P { param_id, .. } => {
+                    a.push(("axisTypeEnumId", "CsatParameter".into()));
+                    a.push(("parameterId", param_id.clone()));
+                }
+            }
+            self.push("moqui.math.CoordinateSystemAxis", &format!("{cs}#{k}"), a);
+        }
+        Some(cs)
     }
 
     fn tensor_elements(&mut self, id: &str, shape: &[Dim], flat: &[f64]) {

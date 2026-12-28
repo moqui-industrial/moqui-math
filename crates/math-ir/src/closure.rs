@@ -188,6 +188,7 @@ pub fn children(short: &str) -> &'static [(&'static str, &'static str)] {
         "CoordinateSystem" => &[
             ("CoordinateSystemBaseVector", "coordinateSystemId"),
             ("CoordinateSystemMetric", "coordinateSystemId"),
+            ("CoordinateSystemAxis", "coordinateSystemId"),
         ],
         "Mesh" => &[("MeshGroup", "meshId")],
         "Graph" => &[("GraphVertex", "graphId"), ("GraphEdge", "graphId")],
@@ -204,6 +205,8 @@ enum Keep {
     NotGenerated,
     /// an `Enumeration` that is a group
     Groups,
+    /// a `CoordinateSystem` that is an indexing system (Language.md 8.3): the array's own, not a frame it is in
+    Indexing,
 }
 
 type Requests = BTreeMap<(&'static str, String, Keep), BTreeSet<String>>;
@@ -284,8 +287,20 @@ fn reached(root: &'static str, id: &str, src: &dyn RecordSource, all_read: bool)
                     by_id(kind, value, Keep::All);
                 }
             }
+            // the indexing system of an array is its own even when a frame is not (Language.md 8.3)
+            if !all_read
+                && matches!(short, "Vector" | "Matrix" | "Tensor")
+                && let Some(cs) = attrs.get("coordinateSystemId").filter(|v| !v.is_empty())
+            {
+                by_id("CoordinateSystem", cs, Keep::Indexing);
+            }
             // rule 5
             match short {
+                "CoordinateSystemAxis" => {
+                    if let Some(g) = attrs.get("indexEnumGroupId").filter(|v| !v.is_empty()) {
+                        by_id("Enumeration", g, Keep::All);
+                    }
+                }
                 "TensorAxis" => match (
                     attrs.get("refEntityName").map(String::as_str),
                     attrs.get("refPkPrimaryValue"),
@@ -333,7 +348,12 @@ fn reached(root: &'static str, id: &str, src: &dyn RecordSource, all_read: bool)
                 if root == "Transformation" && *kind == "ApproximatedFunction" {
                     continue;
                 }
-                if short == "CoordinateSystem" && !all_read {
+                // a frame's geometry is shared; an indexing system and its axes are the array's own
+                if short == "CoordinateSystem"
+                    && !all_read
+                    && (attrs.get("coordinateSystemTypeEnumId").map(String::as_str) != Some("CstIndexed")
+                        || *kind != "CoordinateSystemAxis")
+                {
                     continue;
                 }
                 by_field(kind, field, Keep::All);
@@ -360,6 +380,7 @@ fn reached(root: &'static str, id: &str, src: &dyn RecordSource, all_read: bool)
                     Keep::All => true,
                     Keep::NotGenerated => !a.contains_key("generatedByRunId"),
                     Keep::Groups => a.get("enumTypeId").map(String::as_str) == Some("EnumGroup"),
+                    Keep::Indexing => a.get("coordinateSystemTypeEnumId").map(String::as_str) == Some("CstIndexed"),
                 };
                 if kept {
                     next.push((kind, a));

@@ -17,13 +17,19 @@
     <moqui.basic.EnumerationType enumTypeId="PremiumFloor_J" description="J"/>
 
     <!-- let c, u ∈ ℝ^J: free size -->
-    <moqui.math.Tensor tensorId="PremiumFloor_c" symbol="c" rank="1" shape="[J]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PremiumFloor_c_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PremiumFloor_c"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PremiumFloor_c_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PremiumFloor_J"/>
+    <moqui.math.Tensor tensorId="PremiumFloor_c" symbol="c" rank="1" shape="[J]" dataTypeEnumId="DtFloat64" coordinateSystemId="PremiumFloor_c_ix"/>
     <moqui.math.TensorAxis tensorId="PremiumFloor_c" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="PremiumFloor_J" label="J"/>
-    <moqui.math.Tensor tensorId="PremiumFloor_u" symbol="u" rank="1" shape="[J]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PremiumFloor_u_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PremiumFloor_u"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PremiumFloor_u_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PremiumFloor_J"/>
+    <moqui.math.Tensor tensorId="PremiumFloor_u" symbol="u" rank="1" shape="[J]" dataTypeEnumId="DtFloat64" coordinateSystemId="PremiumFloor_u_ix"/>
     <moqui.math.TensorAxis tensorId="PremiumFloor_u" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="PremiumFloor_J" label="J"/>
 
     <!-- max_{x ∈ ℝ^J, 0 ≤ x ≤ u} -->
-    <moqui.math.Tensor tensorId="PremiumFloor_x" symbol="x" rank="1" shape="[J]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="PremiumFloor_x_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of PremiumFloor_x"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="PremiumFloor_x_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PremiumFloor_J"/>
+    <moqui.math.Tensor tensorId="PremiumFloor_x" symbol="x" rank="1" shape="[J]" dataTypeEnumId="DtFloat64" coordinateSystemId="PremiumFloor_x_ix"/>
     <moqui.math.TensorAxis tensorId="PremiumFloor_x" axisIndex="0" axisSize="-1" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.EnumerationType" refPkPrimaryValue="PremiumFloor_J" label="J"/>
     <moqui.math.Vector vectorId="PremiumFloor_DecisionVars" name="Decision Variables" dimension="1"/>
     <moqui.math.VectorComponent vectorComponentId="PremiumFloor_DecisionVars_0" vectorId="PremiumFloor_DecisionVars" dimensionIndex="0" componentTypeEnumId="VctSymbolic" symbolicValue="x"/>
@@ -69,11 +75,15 @@
     <moqui.math.Vector vectorId="premium_floor_J" symbol="J" dimension="2" vectorSpaceEnumId="premium_floor_J"/>
 
     <!-- where c, u -->
-    <moqui.math.Tensor tensorId="premium_floor_c" parentTensorId="PremiumFloor_c" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="premium_floor_c_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of premium_floor_c"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="premium_floor_c_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PremiumFloor_J" indexEnumGroupId="premium_floor_J"/>
+    <moqui.math.Tensor tensorId="premium_floor_c" parentTensorId="PremiumFloor_c" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="premium_floor_c_ix"/>
     <moqui.math.TensorAxis tensorId="premium_floor_c" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="premium_floor_J" label="J"/>
     <moqui.math.TensorElement tensorElementId="premium_floor_c_0" tensorId="premium_floor_c" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="40"/>
     <moqui.math.TensorElement tensorElementId="premium_floor_c_1" tensorId="premium_floor_c" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="30"/>
-    <moqui.math.Tensor tensorId="premium_floor_u" parentTensorId="PremiumFloor_u" rank="1" shape="[2]" dataTypeEnumId="DtFloat64"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="premium_floor_u_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of premium_floor_u"/>
+    <moqui.math.CoordinateSystemAxis coordinateSystemId="premium_floor_u_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PremiumFloor_J" indexEnumGroupId="premium_floor_J"/>
+    <moqui.math.Tensor tensorId="premium_floor_u" parentTensorId="PremiumFloor_u" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="premium_floor_u_ix"/>
     <moqui.math.TensorAxis tensorId="premium_floor_u" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" refEntityName="moqui.basic.Enumeration" refPkPrimaryValue="premium_floor_J" label="J"/>
     <moqui.math.TensorElement tensorElementId="premium_floor_u_0" tensorId="premium_floor_u" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="40"/>
     <moqui.math.TensorElement tensorElementId="premium_floor_u_1" tensorId="premium_floor_u" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="50"/>

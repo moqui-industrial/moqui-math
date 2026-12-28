@@ -1856,6 +1856,35 @@ fn interface(st: &StoredDefinition) -> Vec<StmtAst> {
         let key = short[..1].to_ascii_lowercase() + &short[1..] + "Id";
         let a = one(entity, &key, id)?;
         let shape = match short {
+            // the sets of an indexing system by their records, each named by its EnumerationType (Language.md 8.3)
+            "Tensor" if get(a, "coordinateSystemId").is_some_and(|cs| {
+                one("moqui.math.CoordinateSystem", "coordinateSystemId", &cs)
+                    .is_some_and(|c| get(c, "coordinateSystemTypeEnumId").as_deref() == Some("CstIndexed"))
+            }) =>
+            {
+                let cs = get(a, "coordinateSystemId").unwrap_or_default();
+                let of = |entity: &str, field: &str, value: &str| -> Vec<&Fields> {
+                    let mut v: Vec<&Fields> = st
+                        .records
+                        .iter()
+                        .filter(|(e, x)| e == entity && x.get(field).map(String::as_str) == Some(value))
+                        .map(|(_, x)| x)
+                        .collect();
+                    v.sort_by_key(|x| int(x, "axisIndex").unwrap_or(0));
+                    v
+                };
+                let sizes = of("moqui.math.TensorAxis", "tensorId", id);
+                of("moqui.math.CoordinateSystemAxis", "coordinateSystemId", &cs)
+                    .iter()
+                    .enumerate()
+                    .map(|(k, x)| match (get(x, "axisTypeEnumId").as_deref(), get(x, "indexEnumTypeId")) {
+                        (Some("CsatSet"), Some(t)) => one("moqui.basic.EnumerationType", "enumTypeId", &t)
+                            .and_then(|r| get(r, "description"))
+                            .unwrap_or(t),
+                        _ => sizes.get(k).and_then(|s| int(s, "axisSize")).unwrap_or(-1).to_string(),
+                    })
+                    .collect()
+            }
             "Tensor" => {
                 let mut axes: Vec<&Fields> = st
                     .records
