@@ -98,7 +98,9 @@ pub(crate) fn value(
     // what the symbol means is in the records of its model: they are to be the ones that ran
     let model = text_of(&run, "mathModelId").unwrap_or_default();
     let ir = stored_model(ec, model)?;
-    let hash = format!("sha256:{}", sha256_hex(ir.canonical_json().as_bytes()));
+    // by the way the run computed it: a run before modelHashVersion has the whole canonical form
+    let version = parameters.get("modelHashVersion").and_then(|v| v.as_i64()).unwrap_or(1);
+    let hash = crate::services::model_hash(&ir, version);
     if parameters.get("modelHash").and_then(|h| h.as_str()) != Some(&hash) {
         return Err(refused(text!("the model ${model} was changed after the run", model)));
     }

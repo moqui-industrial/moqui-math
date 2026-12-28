@@ -4,6 +4,47 @@ The evidence record of [AuditPlan.md](AuditPlan.md), read after [SemanticFoundat
 delivery says what was checked, on which revision, what changed and what is still open. The fresh statuses are in
 [release-checks.csv](release-checks.csv), column `ReleaseStatus`; the historical columns are left as they came.
 
+## Frozen orders removed · FrozenRemovalPlan.md B0–B2, B5 (28 December 2026)
+
+The orchestrator withdrew the frozen orders of R020: a result is valid for the model it was computed with, and its
+reproducibility belongs to the model's lifecycle, not to a copy of its sets. Register: `coordinate-axis-checks.csv`,
+rows F01–F49.
+
+- **B0, inventory (F01–F05).** The frozen orders were `src/frozen.rs` (called only by `write_axes` in
+  `src/services.rs`), its `mod` in `src/lib.rs`, `entity/FrozenOrder.eecas.xml` with two EECAs on `EnumGroupMember`
+  and `Enumeration` (`MathFrozenOrderMember`, `MathFrozenOrderGroup`), `service/moqui/math/FrozenOrder.js`, error
+  `E039`, two Italian rows in mr-l10n, two features of `MathResultAxes.spec.js` and the texts of Language.md 8.3,
+  11.1 and E039. No entity or field was made for them: they wrote records of existing entities (one
+  `EnumerationType`, one `EnumGroup` `Enumeration`, an `Enumeration` and an `EnumGroupMember` per member). The checks
+  of reuse do not read them: `E031` (`learned.rs`, `connected.rs`) compares the run's `modelHash` and its recorded
+  inputs with the model now, and that stays, with the content checksums, `E006` and the one-owner rule `E038`. No
+  skill names them. Before the removal, one run of `learn_scale` over 10 000 members wrote 20 002 records for the
+  order of one axis, and the feature took 40 to 77 s (it took 0.3 s before R020).
+- **B1, removal (F06–F11).** Those files, EECAs, messages and features are gone; `E039` is retired, never given
+  another meaning.
+- **B2, the axes of a result.** `write_axes` names the set's `EnumerationType` only. A first version also named the
+  model's group: the full verification then failed one feature (`MathRun`, E001–E006), a model written again
+  without its `where` after a run, whose group the database key kept from being deleted. A result valid only while
+  its run's `modelHash` is its model's needs no group: its members are the model's group's, or the run's recorded
+  inputs. Runs of a model write no set record; each result keeps its own indexing system `<result>_ix`, which the
+  plan allows.
+- **B3, a changed model.** The model written again with J in another order has another `modelHash`; its earlier
+  result, used as an input, is `E031` (`the model first_order was changed after the run`), and it is never read in
+  the new order. A `replace` whose new definition drops a set that a stored result names is refused by the foreign key of
+  `CoordinateSystemAxis.indexEnumTypeId`, naming the records, and the model stays as it was (F27); a model written
+  again without its `where` is not (its group is named by no result).
+- **F26, the computational identity.** The orchestrator approved leaving out the fields proven documentation only,
+  each by entity and field. Census of the reads of `description`: the language and the engines read
+  `EnumerationType.description` (the symbol of a set: `model.rs`, `transformation.rs`, `compose.rs`, `stored.rs`,
+  `copy.rs`) and `Enumeration.description` (a member's name without `enumCode`, `stored.rs`), and no other;
+  `MathModelDef.modelName`, where a header's quoted text goes, only titles a chart (`viz.rs`). `math_ir::DOCUMENTARY`
+  lists the 38 `description` fields of moqui-math entities and `MathModelDef.modelName`;
+  `MathIr::computational_json` leaves them out, `canonical_json` is unchanged. A run records `modelHashVersion` 2;
+  one without it is checked by version 1, its hash never written again. No better place for a set's symbol was
+  found among the existing fields of `EnumerationType` (`enumTypeId`, `parentTypeId`, `hasTable`, `description`):
+  it stays in `description`, inside the identity.
+- **B5 (F36, F38).** The feature over 10 000 members takes 0.28 s again, with no `Enumeration` written for a result.
+
 ## CoordinateSystemAxis plan · A4–A5: the writers and readers of indexing systems (28 December 2026)
 
 The old `TensorAxis` references (`refEntityName`, `refPkPrimaryValue`, `label`) are still written, and no reader of
@@ -22,7 +63,8 @@ an array with a system uses them; they go at A6.
 - **The readers**: the engines (`axis_refs`, under `axis_sets`, the stored tuple order and the shape) read the set
   of each axis from the system; `stored.rs` and `compose.rs` read the symbol of a set from its `EnumerationType`,
   not from a label. A model's arrays have their systems checked once when its view opens (`E045`).
-- **A run's stored result over sets** gets `<result>_ix`, its set axes over the frozen groups of 11.1.
+- **A run's stored result over sets** gets `<result>_ix`, its set axes over the model's sets and groups (11.1;
+  the frozen groups this line named first were removed, FrozenRemovalPlan.md).
 - **Proof that the readers use the new records**: with the compiler writing no old reference, every crate test
   passes but the golden comparison, whose files hold them. Server readers are checked again at A6.
 - `MathResultAxes.spec.js` reads a historical result from its indexing system, and checks that it agrees with the old
@@ -417,7 +459,10 @@ say which axes a connection checked by name, to protect the matrices `get#GraphM
 ordered-set checks and R021, and to find out whether axes over Moqui records (vertices, edges, cells, `CategoryObject`)
 need one `Enumeration` per record. `MatrixBases.md` stays frozen.
 
-### The axes of a stored result (R020)
+### The axes of a stored result (R020) — superseded
+
+Superseded on 28 December 2026 by FrozenRemovalPlan.md: the frozen orders below were removed (section "Frozen orders
+removed" above). The text stays as the record of what was done.
 
 A result declared as a `Tensor` over sets now has one `TensorAxis` per axis. An axis over a set points at a **frozen
 order** (Language.md 11.1): an `EnumGroup` `MathSet_<20 hex digits>`, the digits those of the SHA-256 of the JSON array of

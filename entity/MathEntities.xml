@@ -1132,7 +1132,7 @@ along with this software (see the LICENSE.md file). If not, see
             <description>CsatSet: the set's EnumerationType.</description></field>
         <field name="indexEnumGroupId" type="id">
             <description>CsatSet: the group of members in their order (an Enumeration of type EnumGroup whose
-                relatedEnumTypeId is indexEnumTypeId): a model's group or a frozen order.</description></field>
+                relatedEnumTypeId is indexEnumTypeId): the model's group. A stored result names none.</description></field>
         <field name="tupleTensorId" type="id">
             <description>CsatTuples: the Tensor of the tuple set.</description></field>
         <field name="parameterId" type="id">

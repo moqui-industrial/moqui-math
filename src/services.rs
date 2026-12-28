@@ -646,6 +646,20 @@ fn npy_bytes(t: &TensorData) -> Vec<u8> {
     math_engines::tensor::write_npy(t)
 }
 
+/// The way a run's `modelHash` is computed now (Language.md 11.2): 2, the computational identity of its model's records,
+/// without what is documentation only. A run that records no version has 1, their whole canonical form.
+pub(crate) const MODEL_HASH_VERSION: i64 = 2;
+
+/// The `modelHash` of a model's records by the way `version` computes it: a run's hash is checked by its own way,
+/// never written again.
+pub(crate) fn model_hash(ir: &math_ir::MathIr, version: i64) -> String {
+    let form = match version {
+        1 => ir.canonical_json(),
+        _ => ir.computational_json(),
+    };
+    format!("sha256:{}", sha256_hex(form.as_bytes()))
+}
+
 pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::Digest;
     let digest = sha2::Sha256::digest(bytes);
@@ -696,23 +710,15 @@ pub(crate) fn run_event(ec: &ExecutionContext, run_id: &str, seq: i64, event: &s
     Ok(())
 }
 
-/// The `TensorAxis` of a run's result `record` (Language.md 11.1): over the frozen order of its set's members, or
-/// positional.
+/// The `TensorAxis` of a run's result `record` (Language.md 11.1), and its indexing system: an axis over a set names
+/// the set's type only, never a group: the members are the model's while the run's `modelHash` is its model's, and a
+/// model written again without them is not held by its past results. The others are positional.
 fn write_axes(ec: &ExecutionContext, record: &str, what: &Declared, t: &math_engines::tensor::TensorData) -> Result<(), LibError> {
     let _authz = ec.disable_authz();
     let facade = ec.factory().entity().ok_or_else(|| LibError::new("no entity facade"))?;
-    let tx = facade.transactions_for("moqui.basic.Enumeration")?.scope(None)?;
-    // each set axis over the frozen order of the members the run used
-    let mut sets: Vec<Option<(String, String, String)>> = Vec::new();
-    for k in 0..t.shape.len() {
-        sets.push(match what.set_axis(t, k) {
-            Some(axis) => {
-                let group = crate::frozen::order(&facade, &axis.set_type, &axis.label, &axis.members)?;
-                Some((axis.set_type.clone(), group, axis.label.clone()))
-            }
-            None => None,
-        });
-    }
+    let tx = facade.transactions_for("moqui.math.CoordinateSystem")?.scope(None)?;
+    let sets: Vec<Option<(String, String)>> =
+        (0..t.shape.len()).map(|k| what.set_axis(t, k).map(|axis| (axis.set_type.clone(), axis.label.clone()))).collect();
     // the result's indexing system (Language.md 8.3), written before the tensor names it
     if sets.iter().any(Option::is_some) {
         let system = math_lang::ids::fit_moqui_id(&format!("{record}_ix"));
@@ -730,10 +736,9 @@ fn write_axes(ec: &ExecutionContext, record: &str, what: &Declared, t: &math_eng
             axis.set("coordinateSystemId", Value::string(&system));
             axis.set("axisIndex", Value::I64(k as i64));
             match set {
-                Some((set_type, group, _)) => {
+                Some((set_type, _)) => {
                     axis.set("axisTypeEnumId", Value::string("CsatSet"));
                     axis.set("indexEnumTypeId", Value::string(set_type));
-                    axis.set("indexEnumGroupId", Value::string(group));
                 }
                 None => axis.set("axisTypeEnumId", Value::string("CsatPositional")),
             }
@@ -755,10 +760,10 @@ fn write_axes(ec: &ExecutionContext, record: &str, what: &Declared, t: &math_eng
             ("axisTypeEnumId", Value::string("TatDense")),
         ];
         match &sets[k] {
-            Some((_, group, label)) => {
+            Some((set_type, label)) => {
                 fields.push(("purposeEnumId", Value::string("TapIndexSet")));
-                fields.push(("refEntityName", Value::string("moqui.basic.Enumeration")));
-                fields.push(("refPkPrimaryValue", Value::string(group)));
+                fields.push(("refEntityName", Value::string("moqui.basic.EnumerationType")));
+                fields.push(("refPkPrimaryValue", Value::string(set_type)));
                 fields.push(("label", Value::string(label)));
             }
             None => fields.push(("purposeEnumId", Value::string("TapFeature"))),
@@ -1183,7 +1188,7 @@ pub(crate) fn run(
     let model_id = view.model_id.clone();
     drop(view);
     // the model alone, as the database keeps it (Language.md 11.5): the other models of its text are not part of it
-    let model_hash = format!("sha256:{}", sha256_hex(stored_ir.canonical_json().as_bytes()));
+    let model_hash = model_hash(&stored_ir, MODEL_HASH_VERSION);
     drop(stored_ir);
     // the blocks over a set whose members come with the run (Language.md 8.7): from here on the model has their
     // iterations, whose errors have the place of the block
@@ -1263,6 +1268,7 @@ pub(crate) fn run(
         "modelName": model_name,
         // the records it ran, also after a replace (Language.md 11.1)
         "modelHash": model_hash,
+        "modelHashVersion": MODEL_HASH_VERSION,
         // the defaults of the vocabulary it was given (Language.md 8.0)
         "defaultsHash": crate::binding::defaults_hash(&vocab),
     });
@@ -1552,7 +1558,7 @@ pub(crate) fn run(
             false => Ok(()),
         };
         write(kind.entity, &what.record(&record, name, t))?;
-        // the axes of a result over sets, each over the frozen order of the members the run used (Language.md 11.1)
+        // the axes of a result over sets, each naming its set's type (Language.md 11.1)
         if recorded && what.parent.is_some() && kind.entity == "moqui.math.Tensor" {
             write_axes(ec, &record, &what, t)?;
         }

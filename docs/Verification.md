@@ -1341,3 +1341,20 @@ seed XML, with ids that sort against the order of the members.
 | Full verification of A4–A5: crates 641 passed, 0 failed (5 ignored); worker ok; moqui-math 252 passed, 0 failed, 1 skipped; compliance 20/20; ComputePrep 11/13 (the two known failures) | `full3.sh` | PASS, but the moqui-math feature time is 175.7 s over the budget of 165 s: one feature of `MathLearning` (a learned array in a file, a set of 10 000 members) takes 40–77 s since the frozen orders of R020 (0.3 s before), whatever this step does; not raised, to be fixed |
 | A trajectory keeps its frame on its `ParametricPath` and its time on its `TrajectoryPoint`: order (c, b, a) by `sequenceNum`, times 0, 500, 1000 ms, value (0.5, 0, 0) at 0.25 s, World points (1, 2, 0), (1, 3, 0), (0, 4, 0), Gram I, frame unchanged (CS11) | `test/MathTrajectoryFrame.spec.js` | PASS; with two base vectors swapped, FAIL as expected |
 | Mutations: the old defaults of place and rank, the collection check removed | the tests above | FAIL as expected, then restored |
+
+## The frozen orders removed; a result valid for its model (Language.md 11.1; FrozenRemovalPlan.md B0–B3, B5, 28 December 2026)
+
+| Check | Test | Result |
+|---|---|---|
+| Before the removal: one run of `learn_scale` over 10 000 members writes 20 002 records for the order of one axis, the feature 40–77 s (F05) | `test/MathLearning.spec.js`, measured on 27–28 December | recorded |
+| No `MathSet_` group, no copied member; a result's set axes name the set's type only, no group; a second run writes no `EnumGroup` (F06–F08, F15, F36) | `test/MathResultAxes.spec.js`, feature 1 | PASS |
+| A run from text without persist writes no indexing system (F17) | same | PASS |
+| `P = A B` read back by member names, its axes naming I and K, the members from the model's groups: east·low 12, east·high 7, west·low 45, west·high 16 (F12) | same | PASS |
+| The model written again with J in another order: another `modelHash`, its earlier `P` as an input is `E031 … was changed after the run`, never read in the new order; the new run's `P` read again gives [[24, 14], [90, 32]] (F20, F23, F25, AX24) | same | PASS |
+| A `replace` whose definition drops a set that a stored result names is refused by the database key, naming it; the model runs as before (F27) | feature 2 | PASS |
+| The model written again without its `where` after a run is not refused (its group is named by no result) | feature 2; `MathRun`, E001–E006 | PASS |
+| Members given to the run: the result's axis names the same type, no group (F18) | feature 2 | PASS |
+| The feature over 10 000 members (F38) | `test/MathLearning.spec.js` | PASS, 0.28 s |
+| The old features, asserting `MathSet_` groups and `E039`, are replaced: they would fail on the new code by construction (no group is a `MathSet_` one, nothing gives `E039`) | — | replaced |
+| A description and the name of a definition left out of the computational identity; a size and a set's symbol not (F26) | `the_computational_identity_leaves_out_documentation_only` (math-ir) | PASS |
+| The header's text written again: the same `modelHash`, the earlier result read as an input ([4, 8]); a value changed: `E031` (F26) | `test/MathResultAxes.spec.js`, "a description written again…" | PASS |

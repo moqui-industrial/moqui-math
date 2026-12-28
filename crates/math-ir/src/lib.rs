@@ -120,6 +120,17 @@ impl MathIr {
     ///
     /// The header fields (`math_model_id`, …) are not part of it: they follow from the records.
     pub fn canonical_json(&self) -> String {
+        self.canonical_without(&[])
+    }
+
+    /// The computational identity of the records (Language.md 11.2, `modelHashVersion` 2): [`Self::canonical_json`]
+    /// without the fields that are documentation only ([`DOCUMENTARY`]), so that a description changed, written
+    /// better or translated, leaves a run's results usable, and anything the computation reads changes it.
+    pub fn computational_json(&self) -> String {
+        self.canonical_without(&DOCUMENTARY)
+    }
+
+    fn canonical_without(&self, documentary: &[(&str, &str)]) -> String {
         let mut entities: BTreeMap<&str, BTreeMap<String, BTreeMap<String, String>>> = BTreeMap::new();
         for (entity, records) in &self.entities {
             let out = entities.entry(entity.as_str()).or_default();
@@ -127,6 +138,7 @@ impl MathIr {
                 let kept: BTreeMap<String, String> = attrs
                     .iter()
                     .filter(|(k, v)| !left_out(entity, k, v))
+                    .filter(|(k, _)| !documentary.iter().any(|(e, f)| e == entity && f == k))
                     // a number only in a field that holds numbers: a name or a code (`007`) stays as it is written
                     .map(|(k, v)| match numeric_fields::NUMERIC_FIELDS.binary_search(&(entity.as_str(), k.as_str())) {
                         Ok(_) => (k.clone(), canonical_number(v).unwrap_or_else(|| v.clone())),
@@ -140,6 +152,54 @@ impl MathIr {
         serde_json::to_string(&entities).unwrap_or_default()
     }
 }
+
+/// The fields that are documentation only, by entity, left out of the computational identity
+/// ([`MathIr::computational_json`]): each `description` of an entity of moqui-math that no reader of the language or of
+/// an engine reads, and the name of a definition (`MathModelDef.modelName`, the quoted text of its header), which only
+/// titles a chart. Not `moqui.basic.EnumerationType.description`, the symbol of a set, nor
+/// `moqui.basic.Enumeration.description`, a member's name when it has no `enumCode`: both are read.
+pub const DOCUMENTARY: [(&str, &str); 40] = [
+    ("moqui.math.ApproximatedFunction", "description"),
+    ("moqui.math.CoordinateSystem", "description"),
+    ("moqui.math.Graph", "description"),
+    ("moqui.math.GraphContent", "description"),
+    ("moqui.math.MathModel", "description"),
+    ("moqui.math.MathModelDef", "description"),
+    ("moqui.math.MathModelDef", "modelName"),
+    ("moqui.math.MathModelDefCategory", "description"),
+    ("moqui.math.MathModelDefComposition", "description"),
+    ("moqui.math.MathModelDefContent", "description"),
+    ("moqui.math.MathModelDefIdentification", "description"),
+    ("moqui.math.Matrix", "description"),
+    ("moqui.math.MatrixContent", "description"),
+    ("moqui.math.Mesh", "description"),
+    ("moqui.math.MeshContent", "description"),
+    ("moqui.math.MeshGroup", "description"),
+    ("moqui.math.MeshGroupMember", "description"),
+    ("moqui.math.MeshKCell", "description"),
+    ("moqui.math.MeshKCellQuality", "description"),
+    ("moqui.math.MeshQuality", "description"),
+    ("moqui.math.ParameterDef", "description"),
+    ("moqui.math.ParametricPathContent", "description"),
+    ("moqui.math.Tensor", "description"),
+    ("moqui.math.TensorContent", "description"),
+    ("moqui.math.TensorDecomposition", "description"),
+    ("moqui.math.TrajectoryStats", "description"),
+    ("moqui.math.Transformation", "description"),
+    ("moqui.math.Vector", "description"),
+    ("moqui.math.VectorContent", "description"),
+    ("moqui.math.ct.Adjunction", "description"),
+    ("moqui.math.ct.Category", "description"),
+    ("moqui.math.ct.CategoryConstruction", "description"),
+    ("moqui.math.ct.CategoryObject", "description"),
+    ("moqui.math.ct.Functor", "description"),
+    ("moqui.math.ct.Morphism", "description"),
+    ("moqui.math.ct.MorphismCompositionComponent", "description"),
+    ("moqui.math.ct.MorphismEquation", "description"),
+    ("moqui.math.ct.MorphismParameterBinding", "description"),
+    ("moqui.math.ct.NaturalTransformation", "description"),
+    ("moqui.math.ct.UniversalConstruction", "description"),
+];
 
 /// Fields the database fills at the write (`default="ec.user.…"` in entity/MathEntities.xml), by entity; `*` for
 /// the stamps the entity facade writes on every entity.
@@ -420,6 +480,27 @@ mod tests {
             tables.insert(format!("{e} {f} {d}"));
         }
         assert_eq!(tables, found);
+    }
+
+    #[test]
+    fn the_computational_identity_leaves_out_documentation_only() {
+        let ir = |matrix: &str, rows: &str, set: &str| {
+            MathIr::from_seed_xml(&format!(
+                r#"<entity-facade-xml><moqui.math.MathModelDef mathModelDefId="D" description="{matrix}"/>
+                <moqui.math.Matrix matrixId="D_A" rows="{rows}" cols="3" description="{matrix}"/>
+                <moqui.basic.EnumerationType enumTypeId="D_J" description="{set}"/></entity-facade-xml>"#
+            ))
+            .unwrap()
+        };
+        let reactor = ir("Reactor dynamics", "3", "J");
+        // a description written better: the same computation, another record
+        let chemical = ir("Dynamics of the chemical reactor", "3", "J");
+        assert_eq!(reactor.computational_json(), chemical.computational_json());
+        assert_ne!(reactor.canonical_json(), chemical.canonical_json());
+        // a size: another computation
+        assert_ne!(reactor.computational_json(), ir("Reactor dynamics", "4", "J").computational_json());
+        // the symbol of a set is read: never left out
+        assert_ne!(reactor.computational_json(), ir("Reactor dynamics", "3", "K").computational_json());
     }
 
     #[test]

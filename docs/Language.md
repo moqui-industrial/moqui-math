@@ -610,8 +610,8 @@ solving methods of `MoquiConf.xml` (8.6).
   kind, `axisTypeEnumId`, and holds that kind's fields only:
   - `CsatPositional`: an axis of numbers 0 … n − 1, with no reference; its length is the array's;
   - `CsatSet`: an ordered set: `indexEnumTypeId` its `EnumerationType` (in a definition, the members not known), and
-    in a model's array or a stored result also `indexEnumGroupId`, the group of members in their order (the model's
-    group, or the frozen order of 11.1), whose `relatedEnumTypeId` is that type;
+    in a model's array also `indexEnumGroupId`, the group of members in their order (the model's group, 8.6), whose
+    `relatedEnumTypeId` is that type; a stored result names the type only (11.1);
   - `CsatTuples`: a tuple set (8.10), `tupleTensorId` its `Tensor`, never the array itself;
   - `CsatParameter`: a size given by a scalar without value, `parameterId`;
   - `CsatRecords`: records of Moqui, `refEntityName` and the primary key split as `CategoryObject` splits it
@@ -623,7 +623,7 @@ solving methods of `MoquiConf.xml` (8.6).
   An array with no `coordinateSystemId` has positional axes only and needs no system. The translation writes one
   indexing system for each array with an axis over a set, a tuple set or a scalar, `<array>_ix` (fitted to 40
   characters as every id), before the array that names it; an array of fixed sizes only gets none. A run's stored
-  result over sets gets one too, `<result>_ix`, its set axes over the frozen groups of 11.1 and the others
+  result over sets gets one too, `<result>_ix`, its set axes naming the sets' types (11.1) and the others
   positional. The systems belong to the array: they are in its model's or definition's closure (11.3), deleted and
   written again with it, and a copy of a stored component (11.11) copies the systems of the arrays it copies and not
   of those it leaves out. Until TensorAxisPlan.md A6 the `TensorAxis` rows still carry the old references
@@ -2499,7 +2499,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E036` | A component of the database (11.11) replaced or deleted between the translation and the write of the composite that uses it | `E036 the component Norm changed while the text was translated: translate it again` |
 | `E037` | The object of a role (11.17) that cannot be read: no object given, an input for a role, no such `CategoryObject`, a source that does not admit its entity or the projection, a user without the source's permission, no record, a projection of other than one field, or not a finite number for a numeric projection; the value is never named | `E037 Converted.c: the CategoryObject CoInchToCm cannot be read through Factor: the user has no permission MATH_MODEL_RUN` |
 | `E038` | A `MathModelData` link without exactly one owner (8.6): both a definition and a model, neither, or a run's result owned by a definition | `E038 MathModelData bad_1: it has both mathModelDefId NamedAxes and mathModelId first_order: a link has exactly one owner` |
-| `E039` | A frozen order of members (11.1) changed: an update or a delete of a `MathSet_` group or of one of its members, or a run that finds its order with other members | `E039 MathSet_5c1e0d2a9b7f4e3a8c61: it is the order of members that results were stored with, and is never changed` |
+| `E039` | Retired with the frozen orders of members (FrozenRemovalPlan.md): no longer given, and never given another meaning | — |
 | `E044` | `get#GraphMatrix` with `persist=true` on a graph that names a `Matrix` that is not this matrix: another symbol, values not as components, not square for an adjacency, degree or Laplacian (docs/Graphs.md) | `E044 Graph G: its adjacencyMatrixId names the Matrix G, which is not its adjacency: it has no symbol A` |
 | `E045` | An indexing system (8.3) that breaks a rule: a system that is not `CstIndexed` without `vectorSpaceEnumId`, an axis missing, repeated past the rank of its array, with fields not of its kind or of more than one kind, a group that is not an `EnumGroup` of the axis's type, a tuple set that is the array itself, records of a collection the server does not read or with no stored order; a `Tensor` rank missing, not a whole number to 64, or not that of its shape or of its `TensorAxis` | `E045 CoordinateSystem first_order_A_Axes: axis 1 is missing; the array A has rank 2` |
 
@@ -2658,35 +2658,45 @@ A result is stored as what it is, and its `MathModelData` says which:
 
 A state over the time of a run has one axis more than its declaration: a number gives a `Vector`, a vector a `Matrix`.
 
-**The axes of a result.** A result declared as a `Tensor` over sets keeps what its rows and columns are when the model
-changes afterwards. Its `Tensor` has one `TensorAxis` per axis (as in 8.3: `axisSize`, row-major `axisStride`,
-`TatDense`). It names its declaration by its `symbol` and the model of its `MathModelData`, not by `parentTensorId`:
-that is a foreign key, and a key from a result to a record of the definition would stop every later `replace` of the
-text (11.3), which deletes and writes again the records of the definition. An axis over a set has `purposeEnumId="TapIndexSet"`,
-`label` the set symbol, and `refEntityName="moqui.basic.Enumeration"`, `refPkPrimaryValue` = the **frozen order** of
-the members the run used:
+**The axes of a result.** A result declared as a `Tensor` over sets names the sets of its rows and columns. Its
+`Tensor` has one `TensorAxis` per axis (as in 8.3: `axisSize`, row-major `axisStride`, `TatDense`) and an indexing
+system `<result>_ix` (8.3). It names its declaration by its `symbol` and the model of its `MathModelData`, not by
+`parentTensorId`. An axis over a set is a `CsatSet` axis of that system, with `purposeEnumId="TapIndexSet"` and
+`label` the set symbol on its `TensorAxis`:
 
-- an `Enumeration` of type `EnumGroup` whose id is `MathSet_` and the first 20 hex digits of the SHA-256 of the JSON
-  array of the set's type and of the member codes in order (`["NamedAxes_J","pressure","temperature","flow"]`); its
-  `enumCode` is the set's type, as text;
-- members of its own: an `EnumerationType` of the same id, and for each member an `Enumeration` `<id>_<k>` of it
-  (`enumCode` and `description` the member, `sequenceNum` k) with its `EnumGroupMember`, `sequenceNum` k, from 1.
-  None of these records points at the definition: its set can change, or go with a `replace` (11.3), and nothing is
-  added to it, so the `modelHash` of its model stays the same, also when the call gives members the model does not
-  have;
-- runs with the same members in the same order share the order; another order, or another member, is another one, with
-  its members written again;
-- a frozen order is never changed: an `EnumGroupMember` of a `MathSet_` group, the group itself or one of its own
-  members (their ids begin with `MathSet_` too) cannot be updated or deleted (`E039`). A run that finds its order with other members than its own fails with `E039`, and
-  none of its results is written (the transaction below).
+- `indexEnumTypeId` is the set's `EnumerationType`, and the axis names no group: while the run's `modelHash` is its
+  model's, the members are those of the model's own group (8.6); members the run was given (an input, 11.8) are
+  those of its recorded inputs (`MathModelRun.parameters`). No set, member or order is copied for a result, and the
+  result promises nothing more;
+- a model written again without its members (its `where` taken out, a member less) is not held by its past results,
+  which name no group: they only become unusable (below).
 
-So the order of the model can be rewritten, the model replaced or its text lost: a result still names its members as
-its run had them, and two results can be compared member by member. What the model has now is its own group (8.6),
-and a learned array read with another order is still refused (`E031`, 11.8). An axis is positional, a `TapFeature`
-axis without a reference, when it has no set, when its set is derived by the run (the frequencies of a spectrum) or
-its members are not known to the run, and when its length is not the number of members. Runs recorded before this rule
-have results without axes: their meaning comes from the model as it is now, and a changed model is told (`E031`), not
-undone.
+An axis is positional (`CsatPositional`, a `TapFeature` `TensorAxis`) when it has no set, when its set is derived by
+the run (the frequencies of a spectrum) or its members are not known to the run, and when its length is not the number
+of members.
+
+**Mathematical data, model evolution and result validity.** Moqui Math treats mathematical models as versioned
+engineering assets. A numerical result is meaningful within the mathematical definitions, input data, indexing
+conventions and coordinate systems under which it was computed. Changing those dependencies may invalidate
+previously computed results; historical reproducibility requires retaining the corresponding model revision and its
+relevant inputs. Moqui Math does not automatically duplicate mathematical sets, domain records or coordinate systems
+to preserve the validity of results after their originating definitions have changed: model lifecycle management,
+explicit revision control and dependency validation provide the foundation for reproducibility, and numerical
+containers remain lightweight and reusable. In practice:
+
+- every run records the `modelHash` of its model (above). The model written again with the members in another order,
+  with a member more or less, with other sizes or another algorithm has another hash;
+- a result of a run whose model changed afterwards is refused wherever it would be used again (`E031`, 11.8:
+  `the model … was changed after the run`), and it is never read in the new order: the model's group, rewritten in
+  place by the `replace`, has the new order, and the earlier result stays as its run wrote it, unusable;
+- to keep a result reproducible, keep its model: a released definition is never replaced (11.3), and a change is
+  another definition, whose `parentModelDefId` names the released one;
+- a `replace` whose new definition no longer has a set that stored results name is refused by the database's keys,
+  naming those records, and nothing changes (11.3). The results are deleted, or the model kept, by a choice of
+  whoever owns them, never by the replace.
+
+A description written better, or the name of a definition (the quoted text of its header), is not part of the
+computation: changing it alone leaves the earlier results usable (`modelHashVersion` 2, 11.2).
 Above `inline-result-bytes` (64 KiB by default, measured in the engine’s f64 buffer), the values are a `.npy` file named by a `VectorContent`, `MatrixContent` or `TensorContent`. These records are
 the run's own (`<runId>_Out_<n>`): no record of the model names them, nor do they name one that a `replace` deletes.
 `MathModelRun.results` has for each symbol that field with the id, and the `shape`. Runs recorded before this rule have a
@@ -2704,9 +2714,15 @@ as in section 10 without `run <runId>: `.
 Writing needs `MATH_MODEL_EDIT` besides `MATH_MODEL_RUN`, as on `load#Math`: `persist=true` asks for it on both
 services. `replace=true` without `persist=true` is an error (there is nothing to replace in a call that writes nothing).
 
-Every `MathModelRun` records in its `parameters` the `modelHash` of the records it ran (`"modelHash": "sha256:…"`, the
-digest of their canonical form, 11.5), so that a run made before a `replace`, or before a record was changed by hand,
-still says which model it ran. They are the records of that model alone, its closure (11.3), the same for a run from
+Every `MathModelRun` records in its `parameters` the `modelHash` of the records it ran (`"modelHash": "sha256:…"`)
+and the way it was computed (`"modelHashVersion": 2`). Version 2 is the digest of their **computational identity**:
+their canonical form (11.5) without the fields that are documentation only, each listed by entity and field
+(`math_ir::DOCUMENTARY`): the `description` of every moqui-math entity, and `MathModelDef.modelName`, which only titles
+a chart. A field is listed only once no reader of the language or of an engine is found to read it; never by its name
+alone: `EnumerationType.description` is the symbol of a set and `Enumeration.description` a member's name when it has
+no `enumCode`, and both stay in. A run without a version (before 28 December 2026) has version 1, the digest of the
+whole canonical form, and is checked by that way, its hash never written again. The hash lets a run made before a `replace`, or before a record was changed by hand,
+say which model it ran. They are the records of that model alone, its closure (11.3), the same for a run from
 the text and from the database: another model of the same text does not change it. A run from `text` or `location` also records the hash of that text
 (`"sourceHash": "sha256:…"`).
 
