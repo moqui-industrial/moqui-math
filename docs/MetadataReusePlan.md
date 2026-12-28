@@ -110,3 +110,40 @@ seed-xml`). 3. Libreria Rust embedded.
 
 **L'opportunità è rendere il modello dati dichiarativo di Moqui un linguaggio universale di rappresentazione della
 matematica computazionale, indipendente dal server che lo esegue.**
+
+## 6. Census (passi 1–2, 28 dicembre 2026)
+
+### Structural metadata written by hand in Rust
+
+| Where | What | In the definitions as | Kind |
+|---|---|---|---|
+| `math-ir/src/lib.rs` `primary_id_for` | the own-id rule (`<entity>Id`), 13 composite keys (`TransformationOperand`, `TensorAxis`, `CoordinateSystemAxis`, `TensorElementIndex`, `TensorDecompositionFactor`, `FunctorObjectMapping`, `MorphismCompositionComponent`, the 8 extractions keyed by `transformationId`), the keys of samples within their function | `is-pk="true"` | structural |
+| `math-ir/src/numeric_fields.rs` | 308 (entity, field) pairs that hold numbers | `type="number-*"` | structural, already checked by a test against `MathEntities.xml` |
+| `math-ir/src/lib.rs` `DB_FILLED`, `LITERAL_DEFAULTS` | defaults the database fills | `default="…"` | structural, checked by a test |
+| `math-ir/src/closure.rs` `own_field`, `target_of` | the field that is a record's id; about 25 rules from a field name to the entity it names | `is-pk`; `<relationship type="one">` with `<key-map>` | structural |
+| `math-ir/src/closure.rs` `children` | which records belong to which (rule 4) | `<relationship type="many">` gives the candidates | **semantic**: a foreign key does not say that the child belongs to the parent's model |
+| `math-lang/src/lib.rs` | about 25 (field → entity) pairs for the rewriting of ids | `<relationship type="one">` | structural |
+| `math-lang/src/lower/copy.rs` `CHILDREN`, `OWN` | 9 child records copied with their record; 7 entities never copied | relationships; — | `CHILDREN` structural, `OWN` semantic |
+| `src/persist.rs` `DELETE_ORDER`, child key fields | the order of 36 entities for a delete; the field a child points back by | the foreign-key graph, its topological order | structural |
+| `math-ir/src/complex.rs` and the operand contracts of `math-engines/src/check.rs` | which transformations take complex numbers, which operands each one has | — | **mathematical**: stays in Rust |
+| tests in `math-ir/src/lib.rs` | three ad-hoc readers of `MathEntities.xml` (split on `<`) to check the tables above | — | to be replaced by the one reader |
+
+### Reusable framework crates
+
+`moqui-db` has the reader of the definitions (`EntityModel::load_paths`, `EntityDefinition`, `FieldDefinition`,
+relationships, `extend-entity`), with no database driver in its own dependencies. It depends on `moqui-lib`, which
+brings tokio, reqwest, rustls, html5ever and about 35 more crates: right for the server, wrong for a standalone
+`math-ir` (today `quick-xml`, `serde`, `serde_json`). `moqui-entity` and `moqui-core` are heavier still.
+
+### Proposal for the next steps
+
+- **Standalone**: a `build.rs` in `math-ir` reads `entity/MathEntities.xml` with `quick-xml`, already a
+  dependency, and generates the primary keys, the numeric fields, the defaults and the one-relationships (field →
+  entity) as Rust tables. The tables written by hand go one at a time, each behind its test. The few `moqui.basic`
+  entities the IR needs (`Enumeration`, `EnumerationType`, `EnumGroupMember`) are read from the framework's
+  definitions when the checkout has them, else from a small copy of their keys in the component.
+- **Integrated**: the server keeps reading the definitions through the EntityFacade (already the case for the
+  vocabulary). A test checks that the generated tables match what the EntityFacade has, other components'
+  `extend-entity` included.
+- The semantic rules (`children`, `OWN`, the operand contracts, `complex.rs`) stay written in Rust, named as such.
+- No second Entity Engine: generated tables only, no runtime model of entities in moqui-math.

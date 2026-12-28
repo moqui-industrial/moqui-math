@@ -1404,3 +1404,26 @@ seed XML, with ids that sort against the order of the members.
 | Persisted: the systems' and the map's spaces in the database; read back from the records alone; the text without `in` refused, the stored model unchanged | `test/MathFrames.spec.js`, "the space of two systems is declared…" | PASS |
 | Run without the text | — | not possible: no engine runs a change of coordinates (`E013`), before and after this change; OpenWork.md D9 |
 | Full verification | `full3.sh`: crates 651/0/5; moqui-math 262 passed, 0 failed, 1 skipped, 51.0 s of feature time; compliance 20/20; ComputePrep 11/13, the known two | PASS |
+
+## Feature time of moqui-math, measured without a build running (orchestrator §D, 28 December 2026)
+
+Three runs of the whole suite at `ff41d7c`, back to back, no compilation, the same database setup: 50.3 s, 48.8 s,
+49.1 s of feature time (budget 165 s). The reference `1e4ee2d` measured 53.2 s. The 125–156 s reported before were
+taken while crates and the server compiled on the same machine: no regression. No scenario is moved to
+`test/acceptance/`. The ten slowest features (median of the three runs):
+
+| Median | Runs | Feature |
+|---|---|---|
+| 3.35 s | 3.35, 3.89, 3.23 | MathFromDb: every model of the corpus, loaded with persist, reads back from the database |
+| 1.80 s | 2.58, 1.80, 1.77 | MathPipeline: every value between, on two observations with windows of different number and length |
+| 1.37 s | 1.37, 1.59, 1.15 | MathBlocks: one stored model runs at any depth, also at once |
+| 1.19 s | 1.08, 1.19, 1.42 | MathRobot: the closed inverse of a spherical wrist gives every solution |
+| 1.13 s | 1.13, 1.00, 1.37 | MathCases: the large reactor has three steady states |
+| 0.94 s | 0.94, 0.92, 0.98 | MathStoredComponents: a component replaced while a text that uses it is written |
+| 0.82 s | 0.82, 0.69, 0.84 | MathGraphValidity: the cost left to the writer |
+| 0.80 s | 0.76, 0.80, 0.93 | MathLearning: what was learned on the rows that train predicts new rows |
+| 0.79 s | 0.69, 0.79, 0.81 | MathPipeline: records made from the seed alone give the same digits |
+| 0.78 s | 0.70, 0.78, 0.78 | MathLearning: a learned value that does not fit stops the model |
+
+Not done: three runs of `1e4ee2d` (it needs the component checked out at that revision, over an uncommitted change
+of the working tree), and the count of database operations (the suite log does not have it).
