@@ -380,7 +380,8 @@ From lowest to highest precedence:
 | `M042` | A design pattern in a `uses` (11.16) that no implementation fits, or that more than one fits: the names of the implementations, so that the text names the one wanted |
 | `M043` | A record of Moqui as an input (11.17) against its rules: a role (`let c be an object`) outside a projection, a projection of a symbol that is not a role or with other than one argument, a text projection inside an expression, or a text symbol used in one |
 | `M045` | An optimisation problem against its form (8.5): a second `min` or `max` in a definition, an unknown that nothing reads, bounds known in the text whose lower is above the upper |
-| `M046` | A coordinate system (8.3) without its space (`let a, b be coordinate systems` without `in ℝ²`, `in ℝ³`, `in ℝ^n`), a space that is not ℝⁿ, a change of coordinates `T_{a→b} ≔ A` between systems of two spaces, or with a matrix neither n × n nor (n + 1) × (n + 1) for systems in ℝⁿ; a homogeneous matrix whose last row is not (0 … 0 1); an inverse or composition whose systems do not chain to those of the left side, or that mixes a linear and a homogeneous form; a change of coordinates applied with other than one argument |
+| `M046` | A coordinate system (8.3) without its space (`let a, b be coordinate systems` without `in ℝ²`, `in ℝ³`, `in ℝ^n`), a space that is not ℝⁿ, a change of coordinates `T_{a→b} ≔ A` between systems of two spaces, or with a matrix neither n × n nor (n + 1) × (n + 1) for systems in ℝⁿ; a homogeneous matrix whose last row is not (0 … 0 1); an inverse or composition whose systems do not chain to those of the left side, or that mixes a linear and a homogeneous form; a change of coordinates applied with other than one argument; a change of coordinates whose n or matrix size is not known in the text, or whose linear part is singular with its values in the text |
+| `M047` | A dimension that is not a whole number of 0 or more below 2⁵³: `let n = 3.7` (or a negative, infinite or too large `n`) used in `ℝ^n`, `ℝ^{n×m}`, a tensor's shape or a coordinate space; never cut to a whole number |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -590,6 +591,10 @@ solving methods of `MoquiConf.xml` (8.6).
   set symbol in `shape` (`[J]`, `[I,J]`) (S1); an axis given by a scalar without value has `axisSize="-1"` (dynamic, as in ONNX),
   `purposeEnumId="TapParameter"`, `label` = the scalar (the scalar itself is the indexing system's), and every
   stride that depends on it is −1; a numeric axis has `purposeEnumId="TapFeature"`.
+- **A dimension is a whole number** (A6): a literal or a scalar with a value, of 0 or more and below 2⁵³. A scalar
+  `let n = 3.7` used as a dimension is `M047`, never cut to 3; so are a negative, an infinite and a too large one.
+  0 is an empty axis, allowed where the construct allows it (an axis of an array); a coordinate space needs 1 or more
+  (`M046`).
 - The element domain ℝ₊ of an array has no field and is checked, not stored. The unit of an array is the
   `uomId` of the `MathModelData` that links it.
 - A vector has `vectorSpaceEnumId` only when it lives in the space of the definition's mesh: the corners of
@@ -610,10 +615,22 @@ solving methods of `MoquiConf.xml` (8.6).
   `domainSpaceEnumId` and `codomainSpaceEnumId` are the spaces of `a` and `b`, never taken from the size of `A`; `A`
   stays without space. `a` and `b` are in the same space, else `M046` names both. With `a` and `b` in ℝⁿ, `A` is
   n × n, a linear map, or (n + 1) × (n + 1), the homogeneous form of an affine map, rotation and translation
-  together; any other size is `M046` with the sizes. Both are `TtLinearMap`: the homogeneous form is linear on the
-  homogeneous coordinates, and its size against the space of the systems says which form it is (`TtAffine` is
-  x W + b, with a kernel and a bias). A size not yet known (a set without members) is not checked by the compiler.
+  together; any other size is `M046` with the sizes. The first is `TtLinearMap`, the second `TtHomogeneousMap`
+  (below): the homogeneous form is linear on the homogeneous coordinates, and its size against the space of the
+  systems says which form it is (`TtAffine` is x W + b, with a kernel and a bias, and no change of coordinates).
   A 4 × 4 matrix that no change of coordinates uses has no space and no geometric meaning.
+- **The size must be known** (A5). The same 5 × 5 is the homogeneous form of a map of ℝ⁴, a linear map of ℝ⁵ and an
+  error in ℝ⁶, so the compiler chooses the form only when it knows both n and the size of the matrix. Systems
+  `in ℝ^n` with `n` a scalar without value are declared, but a change of coordinates between them is `M046` until
+  `n` has a value in the text; the same for a matrix whose size is not known in the text (a set without members, a
+  scalar without value). Nothing is guessed: before the specialization of a component gives n, a change of
+  coordinates is not translated.
+- **A change of coordinates can be undone** (A7). A frame change between two frames of one space is invertible: its
+  linear part, the matrix of a linear map or R of the homogeneous form [R t; 0 1], is not singular. With the values
+  in the text the compiler checks it (`M046`); with values given by a model or a run, the run checks it before
+  anything uses the change (`E046`). The test is an LU with partial pivoting: a pivot of at most n · ε · the
+  largest |entry| is zero. A linear map that is no change of coordinates, a product `A x` with a singular `A`, stays
+  valid: only `T_{a→b}` is held to it. Nothing asks the base to be orthonormal: a frame may be oblique.
 - **Which form a change of coordinates is** (D9). The size of the matrix tells the form only against the space of the
   systems, and the records of `ℝⁿ` for n ≥ 4 do not repeat n (`EngNDEuclideanSpace`, above). So a 5 × 5 between
   systems in ℝ⁴ (homogeneous) and a 5 × 5 between systems in ℝ⁵ (linear) gave the same records, and a model read back
@@ -632,7 +649,7 @@ solving methods of `MoquiConf.xml` (8.6).
   (`TtBlockMatrixExtr`) and `t_{a→b}` the last column without its last element: the block `τ_{a→b}` =
   `H[1:n, n+1:n+1]` reshaped to ℝⁿ. The blocks are cut from the change of coordinates, not from its matrix, so whatever
   uses them runs the change of coordinates and its check of the last row; the three names are the model's, for
-  reading and for output. A computed change (below) names its matrix `M_{a→b}`. Every application is then a matrix-vector product and a sum, the operators every engine already has. An argument
+  reading and for output. A computed change (below) names its matrix `M_{a→b}`. A linear map is its own linear part: its application reads the map, not its matrix, so the check below runs whatever outputs a run asks for (A7). Every application is then a matrix-vector product and a sum, the operators every engine already has. An argument
   that is not in ℝⁿ is `M004`; a change of coordinates applied with two arguments is `M046`.
 - **Inverse and composition** (D9). `T_{b→a} ≔ T_{a→b}⁻¹` and `T_{a→c} ≔ T_{b→c} T_{a→b}` (also `T_{b→c} ∘ T_{a→b}`)
   are changes of coordinates whose matrix is computed: the inverse matrix, the product. Both forms compose and invert
@@ -2545,7 +2562,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E039` | Retired with the frozen orders of members (FrozenRemovalPlan.md): no longer given, and never given another meaning | — |
 | `E044` | `get#GraphMatrix` with `persist=true` on a graph that names a `Matrix` that is not this matrix: another symbol, values not as components, not square for an adjacency, degree or Laplacian (docs/Graphs.md) | `E044 Graph G: its adjacencyMatrixId names the Matrix G, which is not its adjacency: it has no symbol A` |
 | `E045` | An indexing system (8.3) that breaks a rule: a system that is not `CstIndexed` without `vectorSpaceEnumId`, an axis missing, repeated past the rank of its array, with fields not of its kind or of more than one kind, a group that is not an `EnumGroup` of the axis's type, a tuple set that is the array itself, records of a collection the server does not read or with no stored order; a `Tensor` rank missing, not a whole number to 64, or not that of its shape or of its `TensorAxis` | `E045 CoordinateSystem first_order_A_Axes: axis 1 is missing; the array A has rank 2` |
-| `E046` | A homogeneous change of coordinates (`TtHomogeneousMap`, 8.3) whose matrix, given by a model or a run, does not end with the row (0 … 0 1) | `E046 Frames_T_a_to_b: the last row of the homogeneous matrix is (0, 0, 0.5), not (0, 0, 1)` |
+| `E046` | A change of coordinates (`TtLinearMap`, `TtHomogeneousMap`, 8.3) whose matrix, given by a model or a run, has a singular linear part, or, for the homogeneous form, does not end with the row (0 … 0 1) | `E046 Frames_T_a_to_b: the last row of the homogeneous matrix is (0, 0, 0.5), not (0, 0, 1)`; `E046 Frames_T_a_to_b: the linear part of the change of coordinates is singular, it cannot be undone` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed

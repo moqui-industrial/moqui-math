@@ -201,3 +201,77 @@ fn a_change_of_coordinates_is_applied_to_one_argument() {
     let ds = refused(&applied("  q ≔ T_{a→b}(p, v)\n"));
     assert!(ds.iter().any(|(c, m)| c == "M046" && m.contains("not to 2")), "{ds:?}");
 }
+
+/// A5: the same 5 × 5 between systems of ℝⁿ is homogeneous for n = 4, linear for n = 5 and wrong for n = 6; with n
+/// or the size not known in the text nothing is guessed.
+fn sized(n: &str, matrix: &str) -> String {
+    text(&format!("{n}  let a, b be coordinate systems in ℝ^n\n  let M = [1 0; 0 1]\n  let R ∈ {matrix}\n"), "  T_{a→b} ≔ R\n")
+}
+
+#[test]
+fn the_same_five_by_five_is_homogeneous_linear_or_wrong_by_the_value_of_n() {
+    let form = |n: i64| attr(&sized(&format!("  let n = {n}\n"), "ℝ^{5×5}"), "moqui.math.Transformation", T, "transformationTypeEnumId");
+    assert_eq!(form(4).as_deref(), Some("TtHomogeneousMap"));
+    assert_eq!(form(5).as_deref(), Some("TtLinearMap"));
+    let six = refused(&sized("  let n = 6\n", "ℝ^{5×5}"));
+    assert!(six.iter().any(|(c, m)| c == "M046" && m.contains("5 × 5") && m.contains("6 × 6")), "{six:?}");
+}
+
+#[test]
+fn a_change_of_coordinates_between_systems_of_an_n_without_value_is_refused() {
+    let ds = refused(&sized("  let n ∈ ℝ\n", "ℝ^{5×5}"));
+    assert!(ds.iter().any(|(c, m)| c == "M046" && m.contains("must have a value")), "{ds:?}");
+    // the systems alone, with no change of coordinates between them, are fine
+    let alone = text("  let n ∈ ℝ\n  let a, b be coordinate systems in ℝ^n\n  let M = [1 0; 0 1]\n", "");
+    assert_eq!(attr(&alone, "moqui.math.CoordinateSystem", "Frames_a", "vectorSpaceEnumId").as_deref(), Some("EngNDEuclideanSpace"));
+}
+
+#[test]
+fn a_change_of_coordinates_whose_matrix_size_is_not_known_is_refused() {
+    let ds = refused(&sized("  let n = 3\n  let J be a set\n", "ℝ^{J×J}"));
+    assert!(ds.iter().any(|(c, m)| c == "M046" && m.contains("size of `R` must be known")), "{ds:?}");
+}
+
+/// A7: a change of coordinates can be undone; a singular linear map is no change of coordinates.
+#[test]
+fn a_change_of_coordinates_with_a_singular_linear_part_is_refused_and_an_oblique_one_is_not() {
+    let singular = refused(&change("ℝ²", "ℝ²", "[1 2; 2 4]"));
+    assert!(singular.iter().any(|(c, m)| c == "M046" && m.contains("singular")), "{singular:?}");
+    // R of the homogeneous form singular: the translation does not save it
+    let homogeneous = refused(&change("ℝ²", "ℝ²", "[1 2 5; 2 4 6; 0 0 1]"));
+    assert!(homogeneous.iter().any(|(c, m)| c == "M046" && m.contains("singular")), "{homogeneous:?}");
+    // an oblique base is a frame: not orthonormal, still invertible
+    assert_eq!(attr(&change("ℝ²", "ℝ²", "[1 1; 0 1]"), "moqui.math.Transformation", T, "transformationTypeEnumId").as_deref(), Some("TtLinearMap"));
+    // the same singular matrix as a plain product stays valid
+    let product = "definition P : LinearAlgebra\n  let A = [1 2; 2 4]\n  let x ∈ ℝ^2\n  y ≔ A x\n\nmodel m ≔ P solved by Direct\n";
+    assert!(translate(product, "p.math", &vocab(), &Options::default()).is_ok());
+}
+
+/// A6: a dimension is a whole number of 0 or more below 2⁵³, never cut.
+#[test]
+fn a_dimension_that_is_not_a_whole_number_is_refused_not_cut() {
+    for n in ["3.7", "-2", "10000000000000000"] {
+        let src = format!("definition D : LinearAlgebra\n  let n = {n}\n  let x ∈ ℝ^n\n  y ≔ 2 x\n\nmodel m ≔ D solved by Direct\n");
+        let ds = refused(&src);
+        assert!(ds.iter().any(|(c, m)| c == "M047" && m.contains("`n`")), "{n}: {ds:?}");
+        let matrix = src.replace("ℝ^n", "ℝ^{n×2}");
+        assert!(refused(&matrix).iter().any(|(c, _)| c == "M047"), "{n} in a matrix");
+        let space = text(&format!("  let n = {n}\n  let a, b be coordinate systems in ℝ^n\n  let M = [1 0; 0 1]\n"), "");
+        assert!(refused(&space).iter().any(|(c, _)| c == "M047" || c == "M046"), "{n} as a coordinate space");
+    }
+    // 3.0 is the whole number 3
+    let three = "definition D : LinearAlgebra\n  let n = 3.0\n  let x ∈ ℝ^n\n  y ≔ 2 x\n\nmodel m ≔ D solved by Direct\n";
+    assert_eq!(attr(three, "moqui.math.Vector", "D_x", "dimension").as_deref(), Some("3"));
+}
+
+/// A7: applying a linear map reads the map, not its matrix, so its check runs whatever outputs the run asks for.
+#[test]
+fn applying_a_linear_map_reads_the_map_not_its_matrix() {
+    let src = text("  let a, b be coordinate systems in ℝ²\n  let M = [1 0; 0 1]\n  let R = [0 -1; 1 0]\n  let p ∈ ℝ^2\n  let q ∈ ℝ^2\n",
+        "  T_{a→b} ≔ R\n  q ≔ T_{a→b}(p)\n");
+    let recs = records(&src);
+    let get = |r: &crate::emit::Record, k: &str| r.attrs.iter().find(|(f, _)| f == k).map(|(_, v)| v.clone());
+    let operands: Vec<_> = recs.iter().filter(|r| r.entity == "moqui.math.TransformationOperand" && get(r, "transformationId").as_deref() == Some("Frames_q")).collect();
+    assert!(operands.iter().any(|r| get(r, "operandTransformationId").as_deref() == Some(T)), "{operands:?}");
+    assert!(!operands.iter().any(|r| get(r, "operandMatrixId").as_deref() == Some("Frames_R")), "{operands:?}");
+}

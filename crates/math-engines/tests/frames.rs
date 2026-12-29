@@ -164,22 +164,48 @@ fn a_homogeneous_matrix_given_by_the_run_ends_with_0_0_0_1_or_the_run_stops() {
     }
 }
 
+/// A7: a singular matrix given by the run is no change of coordinates: the run stops before anything uses it, on every
+/// engine, before an inverse is tried (a singular matrix in the text is `M046`, math-lang frame_tests).
 #[test]
-fn a_singular_matrix_has_no_inverse() {
-    let src = "definition Singular : LinearAlgebra\n  let a, b be coordinate systems in ℝ²\n  let R = [1 2; 2 4]\n  let p ∈ ℝ^2\n  \
-               let q ∈ ℝ^2\n  T_{a→b} ≔ R\n  T_{b→a} ≔ T_{a→b}⁻¹\n  q ≔ T_{b→a}(p)\n\nmodel singular ≔ Singular solved by Direct\n";
+fn a_singular_matrix_given_by_the_run_is_no_change_of_coordinates() {
+    let src = "definition Singular : LinearAlgebra\n  let a, b be coordinate systems in ℝ²\n  let R ∈ ℝ^{2×2}\n  let p ∈ ℝ^2\n  \
+               let q ∈ ℝ^2\n  T_{a→b} ≔ R\n  q ≔ T_{a→b}(p)\n\nmodel singular ≔ Singular solved by Direct\n";
     let ir = ir_of(src);
     let seed = SeedVocabulary::load_from_component_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
     let request = PlanRequest { defaults: seed.parameter_defaults(), choices: seed.parameter_choices(), ..Default::default() };
-    let mut inputs = Inputs::default();
-    inputs.tensors.insert("p".into(), TensorData::new(vec![2], vec![1., 0.]).unwrap());
-    let e = ProviderRegistry::with_builtin_pure_rust()
-        .get("MmsmFaer")
-        .unwrap()
-        .compile(&ir, &request)
-        .and_then(|mut plan| plan.execute(&inputs, &RunBudget::new(60, 1 << 30)))
-        .expect_err("a singular matrix");
-    assert_eq!(e.code, Some("E023"), "{}", e.message);
+    let run = |engine: &str, r: [f64; 4]| {
+        let mut inputs = Inputs::default();
+        inputs.tensors.insert("p".into(), TensorData::new(vec![2], vec![1., 0.]).unwrap());
+        inputs.tensors.insert("R".into(), TensorData::new(vec![2, 2], r.to_vec()).unwrap());
+        ProviderRegistry::with_builtin_pure_rust()
+            .get(engine)
+            .unwrap()
+            .compile(&ir, &request)
+            .and_then(|mut plan| plan.execute(&inputs, &RunBudget::new(60, 1 << 30)))
+    };
+    for engine in ENGINES {
+        let e = run(engine, [1., 2., 2., 4.]).expect_err(engine);
+        assert_eq!(e.code, Some("E046"), "{engine}: {}", e.message);
+        assert!(e.message.contains("cannot be undone"), "{engine}: {}", e.message);
+        // an oblique frame runs: (1, 0) ↦ (1, 0) with R = [1 1; 0 1]
+        let out = run(engine, [1., 1., 0., 1.]).unwrap_or_else(|e| panic!("{engine}: {}", e.message));
+        assert!(near(&values(&out, "q"), &[1., 0.]), "{engine}");
+    }
+}
+
+/// A8: a model without an inverse, read back from its records alone, runs the same on all three engines.
+#[test]
+fn a_model_read_back_without_its_text_runs_the_same_on_every_engine() {
+    let ir = ir_of(&space(H, APPLIED));
+    let stored = MathIr::from_seed_xml(&ir.to_seed_xml()).expect("the seed of the records alone");
+    for engine in ENGINES {
+        let a = run_ir(engine, &ir, [1., 2., 3.], [-1., 0., 2.]).unwrap_or_else(|e| panic!("{engine}: {}", e.message));
+        let b = run_ir(engine, &stored, [1., 2., 3.], [-1., 0., 2.]).unwrap_or_else(|e| panic!("{engine}: {}", e.message));
+        for name in ["q", "w", "both", "twice"] {
+            assert!(near(&values(&a, name), &values(&b, name)), "{engine}: {name}");
+        }
+        assert!(near(&values(&b, "q"), &[8., 21., 33.]), "{engine}: {:?}", values(&b, "q"));
+    }
 }
 
 #[test]

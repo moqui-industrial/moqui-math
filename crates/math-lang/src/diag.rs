@@ -127,4 +127,6 @@ pub mod codes {
     /// A coordinate system without its space, or a change of coordinates against the spaces of its systems
     /// (Language.md 8.3).
     pub const COORDINATE_SPACE: &str = "M046";
+    /// A dimension that is not a whole number of 0 or more below 2⁵³ (Language.md 8.3): never cut to one.
+    pub const DIMENSION: &str = "M047";
 }

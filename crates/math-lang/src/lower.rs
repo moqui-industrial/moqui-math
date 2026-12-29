@@ -1400,11 +1400,28 @@ impl<'a> Lowerer<'a> {
         Vec::new()
     }
 
+    /// A dimension is a whole number of 0 or more below 2⁵³, never cut to one (Language.md 8.3, A6): `M047`.
+    fn whole_dim(&mut self, label: &str, v: f64) -> Dim {
+        const LIMIT: f64 = 9_007_199_254_740_992.0;
+        if v.is_finite() && v.fract() == 0.0 && (0.0..LIMIT).contains(&v) {
+            return Dim::N(v as i64);
+        }
+        self.error(
+            codes::DIMENSION,
+            format!("the dimension `{label}` is {}: a dimension is a whole number of 0 or more below 2⁵³", fmt_num(v)),
+        );
+        Dim::N(0)
+    }
+
     fn dims(&mut self, shape: &[String]) -> Vec<Dim> {
         let mut out = Vec::new();
         for s in shape {
             if let Ok(n) = s.parse::<i64>() {
-                out.push(Dim::N(n));
+                out.push(self.whole_dim(s, n as f64));
+                continue;
+            }
+            if let Ok(v) = s.parse::<f64>() {
+                out.push(self.whole_dim(s, v));
                 continue;
             }
             let sym = self.d().syms.get(s).cloned();
@@ -1424,7 +1441,7 @@ impl<'a> Lowerer<'a> {
                     kind: Kind::Scalar,
                     value: Some(v),
                     ..
-                }) => out.push(Dim::N(v as i64)),
+                }) => out.push(self.whole_dim(s, v)),
                 Some(Sym {
                     kind: Kind::Scalar, id, ..
                 }) => out.push(Dim::P {
@@ -3068,9 +3085,42 @@ impl<'a> Lowerer<'a> {
             );
         }
         // the form is written, so that the records alone give n again (D9): rows for a linear map, rows − 1 for the
-        // homogeneous form; with n or the size not known the map is linear
+        // homogeneous form; with n or the size not known nothing is guessed (A5): the same 5 × 5 is homogeneous in
+        // ℝ⁴, linear in ℝ⁵ and wrong in ℝ⁶
         let n = da.or(db);
+        if domain.is_some() && n.is_none() {
+            self.error(
+                codes::COORDINATE_SPACE,
+                format!(
+                    "`{name}`: the n of ℝⁿ of `{a}` and `{b}` must have a value in the text: without it `{m}` could be \
+                     a linear map of ℝⁿ or the homogeneous form of one of ℝⁿ⁻¹"
+                ),
+            );
+            return;
+        }
+        if n.is_some() && (r < 0 || c < 0) {
+            self.error(
+                codes::COORDINATE_SPACE,
+                format!("`{name}`: the size of `{m}` must be known in the text to tell a linear map from a homogeneous form"),
+            );
+            return;
+        }
         let homogeneous = n.is_some_and(|n| r == n + 1 && c == n + 1);
+        // a change of coordinates can be undone: its linear part is not singular (A7); with its values in the text
+        if r == c
+            && r >= 1
+            && let Some(values) = self.literal_values(&sm.id, r, c)
+            && math_ir::frames::linear_part(&values, r as usize, homogeneous)
+                .is_some_and(|(part, k)| math_ir::frames::is_singular(&part, k))
+        {
+            self.error(
+                codes::COORDINATE_SPACE,
+                format!(
+                    "`{name}`: the linear part of `{m}` is singular, so it cannot change coordinates (it cannot be undone); \
+                     a singular linear map is written as a product, not as `T_{{a→b}}`"
+                ),
+            );
+        }
         if homogeneous && let Some(row) = self.literal_last_row(&sm.id, r, c) {
             let unit = (0..c).map(|k| if k == c - 1 { 1.0 } else { 0.0 });
             if row.iter().zip(unit).any(|(x, u)| (*x - u).abs() > 0.0) {
@@ -3163,6 +3213,14 @@ impl<'a> Lowerer<'a> {
             };
             self.define_single(&translation, &reshaped, None, "MpOutput");
             (frame.linear, frame.translation) = (linear, Some(translation));
+        } else {
+            // a linear map is its own linear part: `T⃗_{a→b}` names the map, so an application reads the map and not
+            // its matrix, and runs its check (E046), also with the outputs of the run narrowed (A7)
+            let linear = format!("T\u{20D7}_{}", &name["T_".len()..]);
+            let mut alias = sm.clone();
+            alias.trans = Some(id.into());
+            self.add_sym(&linear, alias);
+            frame.linear = linear;
         }
         self.dm().frames.insert(name.into(), frame);
     }
@@ -3231,6 +3289,22 @@ impl<'a> Lowerer<'a> {
     }
 
     /// The last row of a matrix whose values the text gives, all of them numbers; `None` otherwise.
+    /// Every value of a matrix written in the text, row-major, when all are there (components are 0-based, D12).
+    fn literal_values(&self, matrix: &str, rows: i64, cols: i64) -> Option<Vec<f64>> {
+        if rows < 1 || cols < 1 {
+            return None;
+        }
+        let mut values = vec![None; (rows * cols) as usize];
+        for r in self.out.iter().filter(|r| r.entity == "moqui.math.MatrixComponent" && r.get("matrixId") == Some(matrix)) {
+            let (i, j): (i64, i64) = (r.get("rowIndex")?.parse().ok()?, r.get("colIndex")?.parse().ok()?);
+            if i < 0 || j < 0 || i >= rows || j >= cols {
+                return None;
+            }
+            values[(i * cols + j) as usize] = Some(r.get("realValue")?.parse::<f64>().ok()?);
+        }
+        values.into_iter().collect()
+    }
+
     fn literal_last_row(&self, matrix: &str, rows: i64, cols: i64) -> Option<Vec<f64>> {
         if rows < 1 || cols < 1 {
             return None;

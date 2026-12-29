@@ -87,3 +87,38 @@ feature("times are whole microseconds, signed, with a mean and a sum of squares 
         out.beyond != null && out.stray == 0
     }
 })
+
+feature("pauses, latencies and jitter are whole microseconds too, their means and squares in float fields", {
+    when() {
+        // TM18 the pause of a point and the planned and actual pause of a run, with a signed deviation
+        ec.entity.find(P + "TrajectoryPoint").condition("approximatedFunctionId", "TMF_PATH")
+            .condition("approximatedFunctionSampleId", "TMF_S1").one().set("breakDurationMicros", 2500000).update()
+        ec.entity.makeValue(P + "TrajectoryPointRun").setAll(device({ trajectoryPointRunId: "TMF_PR2", approximatedFunctionId: "TMF_PATH",
+            approximatedFunctionSampleId: "TMF_S1", plannedBreakDurationMicros: 2500000, actualBreakDurationMicros: 2499000,
+            breakDeviationMicros: -1000 })).create()
+        // TM19 latencies of 1 µs and 2 µs: mean 1.5, squares 5 µs²; jitter the same way
+        ec.entity.makeValue(P + "TrajectoryStats").setAll({ trajectoryStatsId: "TMF_ST2", approximatedFunctionId: "TMF_PATH",
+            minLatencyMicros: 1, maxLatencyMicros: 2, avgLatencyMicros: 1.5, sumSquaredLatencyMicros2: 5,
+            minJitterMicros: 3, maxJitterMicros: 4, avgJitterMicros: 3.5 }).create()
+        const point = one("TrajectoryPoint", "approximatedFunctionSampleId", "TMF_S1")
+        const pr = one("TrajectoryPointRun", "trajectoryPointRunId", "TMF_PR2")
+        const st = one("TrajectoryStats", "trajectoryStatsId", "TMF_ST2")
+        const has = (entity, field) => ec.entity.getEntityDefinition(P + entity).isField(field)
+        return {
+            pause: String(point.breakDurationMicros), planned: String(pr.plannedBreakDurationMicros),
+            deviation: Number(pr.breakDeviationMicros),
+            latency: [st.minLatencyMicros, st.maxLatencyMicros, st.avgLatencyMicros, st.sumSquaredLatencyMicros2].map(Number),
+            jitter: [st.minJitterMicros, st.maxJitterMicros, st.avgJitterMicros].map(Number),
+            // the fields of no unit are gone
+            gone: [["TrajectoryPoint", "breakDuration"], ["TrajectoryPointRun", "plannedBreakDuration"],
+                ["TrajectoryPointRun", "breakDeviation"], ["TrajectoryStats", "minLatency"], ["TrajectoryStats", "avgJitter"]]
+                .every(([e, f]) => !has(e, f))
+        }
+    },
+    then(out) {
+        out.pause == "2500000" && out.planned == "2500000" && out.deviation == -1000
+        out.latency.join(",") == "1,2,1.5,5"
+        out.jitter.join(",") == "3,4,3.5"
+        out.gone
+    }
+})

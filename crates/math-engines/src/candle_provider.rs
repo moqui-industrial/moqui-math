@@ -375,6 +375,7 @@ pub const HOST_STEPS: &[&str] = &[
     "TtGridSample",
     "TtGumbelSoftmax",
     "TtHomogeneousMap",
+    "TtLinearMap",
     "TtLossCrossEntropy",
     "TtLossNll",
     "TtMaxPool1d",
@@ -1934,13 +1935,14 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                 let b = self.operand(&need(right.clone(), "TotRight")?)?;
                 a.broadcast_mul(&b).and_then(|m| m.sum_all()).map_err(|e| ce(e, id))
             }
-            // a change of coordinates is its matrix, the homogeneous form checked on the host (Language.md 8.3)
+            // a change of coordinates is its matrix, checked on the host: invertible, and the homogeneous form (Language.md 8.3)
             "TtLinearMap" | "TtHomogeneousMap" => {
                 let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                let host = from_candle(&x, id)?;
                 if ty == "TtHomogeneousMap" {
-                    let host = from_candle(&x, id)?;
                     crate::frames::homogeneous_last_row(id, &host.shape, &host.data)?;
                 }
+                crate::frames::invertible(id, &host.shape, &host.data, ty == "TtHomogeneousMap")?;
                 Ok(x)
             }
             "TtMatrixTranspose" => {

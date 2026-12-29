@@ -9,6 +9,7 @@
 pub mod closure;
 pub mod complex;
 pub mod entity_meta;
+pub mod frames;
 
 use quick_xml::Reader;
 use quick_xml::events::Event;

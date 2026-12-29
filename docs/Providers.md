@@ -411,10 +411,10 @@ computed there (`asin`, `acos`, `atan`, `asinh`, `acosh`, `atanh`, `expm1`, `log
 scatters and index operations, `embedding`, `embedding_bag`, `one_hot`, element subscripting, `grid_sample`, the
 largest of a window in the poolings of 1 and 3 axes and the adaptive ones, `topk`, `argsort`, a `full` of a known
 number), or a check of the values (the classes of `cross_entropy` and `nll`, the whole numbers of a conversion of
-type, a `norm` scaled by its largest element, the last row of a homogeneous change of coordinates (8.3), `random` and
+type, a `norm` scaled by its largest element, a change of coordinates, whose linear part must be invertible and whose homogeneous form must end with (0 … 0 1) (8.3), `random` and
 `gumbel_softmax`, whose draws are made on the host). On the CPU it costs
 nothing more; on a GPU each read is a copy to the host and, when the result goes on, one back. The list is
-`HOST_STEPS` in `candle_provider.rs`, 46 operations.
+`HOST_STEPS` in `candle_provider.rs`, 47 operations.
 
 - **Named in every run on an accelerator.** A run on `cuda`, `metal` or `vulkan` that read values on the host ends
   with the message `host steps: <transformation> <operation> ×<reads> (<elements> elements), …`, one entry per

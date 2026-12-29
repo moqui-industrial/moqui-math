@@ -1465,10 +1465,43 @@ of the working tree), and the count of database operations (the suite log does n
 | D9 the type tells ℝ⁴ homogeneous 5 × 5 from ℝ⁵ linear 5 × 5; point, free vector, keyboard form; identity, rotations, translation, composition, inverse; malformed (M046, E046 on Reference, Faer, Candle), singular (E023), incompatible systems; ℝ⁴; reload without source; parity | release-checks D901–D911: `frame_tests.rs` 16, `tests/frames.rs` 9, `tests/candle.rs` (coverage and host steps) | PASS |
 | Mutations | the blocks read from the matrix instead of the map: the run accepted a last row (0, 0, 0.5, 1) on Reference (the test failed, then passed with the fix); the arrow rule without the names on both sides: `lim_{k→∞}` of the formulas of books read as a name (the test failed, then passed) | PASS |
 | Found on the way | `pub mod frames` placed under `#[cfg(feature = "argmin")]` broke the worker image (its build has no argmin); `matrix_decompositions.math` related two systems of ℝ³ by a 4 × 4 that is no homogeneous form: now declared in ℝ⁴; the device spec's refusals kept the errors of the call before | fixed |
-| Full verification | crates 680/0/5; worker image and worker tests; moqui-math 263 of 267 and, after the fix of the three new features, `MathIdentification` 3/3 and `MathTimeFields` 1/1; mantle-compliance 110/110; moqui-device 53 of 61 with 5 ignored, `Device` 9/9 after the fix, ComputePrep the known two | PASS |
+| Full verification | crates 680/0/5; worker image and worker tests; moqui-math 263 of 267 and, after the fix of the three new features, `MathIdentification` 3/3 and `MathTimeFields` 1/1; mantle-compliance 110/110; moqui-device 53 of 61 with 5 ignored, `Device` 9/9 after the fix, ComputePrep the known two | PARTIAL: reruns of the fixed specs alone do not exclude a regression in the others; the whole run on one revision is in the next section (review of 29 December) |
 | Entity lint | `moqui lint --entities`: no error on moqui-math; moqui-device `date-in-key` on `DeviceMathModel.fromDate` (its owner's) | PASS for moqui-math |
 | Script lint | `moqui lint --scripts`: the new rule `script-lib-copy` in moqui-device `Compute.js`, `DevicesApp.js` and the catalog's `CatalogTime.js`, none written in this block | reported to the owners |
 
 TM16 with the native ONNX planner (debug build with the `onnx` feature, `trajectory_native_test`, ONNX Runtime 1.31): the last
 point lands at the asked duration, 1 s by default and 2.5 s, the inference latency measured apart; `Device` 10 passed, the
 three OpenVLA features ignored (they need the HTTP fixture). moqui-device `21f4a95`.
+
+## Review of M4 and D9: block A (29 December 2026)
+
+The orchestrator's review of `b291a01`, `2d04fdf` and moqui-device `21f4a95`; every result below is from one revision
+of the code, the specs fixed after the whole run were run again whole.
+
+| Check | Test | Result |
+|---|---|---|
+| A1 the planner numbers its samples 1 … N, as moqui-math (`services.rs`, `sampled.rs`) and the recipe export do; code and name follow (WP0001) | RV01: a trajectory of the native ONNX planner, linked to a DeviceConfig and exported untouched | PASS |
+| A2 `breakDuration`, planned/actual pause, latency and jitter in whole microseconds (no reader used them); settling, rise and peak times documented in seconds; the PLC protocol has no pause field (OpenWork D12) | TM18, TM19 `MathTimeFields.spec.js` | PASS |
+| A3 waypoint times in whole numbers, floor((2kD + m)/2m) with BigInt; `trajectory-waypoint-max` (100000) before the list | TM20, TM21 `Device.spec.js` | PASS |
+| A4 ID10: two simultaneous PostgreSQL transactions (testkit `parallel`, own connections), one committed and one rolled back | `MathIdentification.spec.js` | PASS |
+| A5 a change of coordinates needs n and the size known in the text (M046) | D912 `frame_tests.rs` | PASS |
+| A6 a dimension is a whole number of 0 or more below 2⁵³ (new `M047`) | D913 `frame_tests.rs` | PASS |
+| A7 the linear part of a change of coordinates is invertible: M046 in the text, E046 at the run on three engines; an oblique frame and a singular product stay valid | D914 `frame_tests.rs`, `tests/frames.rs`, math-ir `frames` | PASS |
+| A8 the stored D9 example run by id from its records on Reference, Faer and Candle | D915 `MathFrames.spec.js`, `tests/frames.rs` | PASS |
+| A9 Language.md 8.3 without the contradiction; the `TtBinaryLin` parent against `TotSingle` left to the catalog review (OpenWork D11) | D916 | PASS (decision recorded) |
+| Mutations | the compiler changes of A5–A7 removed: the four new tests fail, and pass with them | PASS |
+| Found on the way | applying a linear map read its matrix, not the map, so its check ran only when the run asked for the map itself: it now reads the map (`T⃗_{a→b}` names a linear map too), as D9 did for the homogeneous form | fixed |
+| Crates | 689 passed, 0 failed, 5 ignored; `--locked` | PASS |
+| Worker | image rebuilt, worker tests | PASS |
+| `moqui check` | rc 0 | PASS |
+| Entity lint | nothing on moqui-math; moqui-device `date-in-key` on `DeviceMathModel.fromDate` (its owner's) | PASS for moqui-math |
+| Script lint | on moqui-math only `CatalogTime.js` (the catalog agent's); moqui-device `Compute.js`, `DevicesApp.js` | reported to the owners |
+| moqui-math | 270 features: 270 passed, 0 failed, 0 ignored, 0 skipped (the fake worker built, so `MathWorker` runs) | PASS |
+| mantle-compliance | 120 features: 120 passed | PASS |
+| moqui-device | 63 features: 55 passed, 2 failed, 6 ignored, 0 skipped. Failed: ComputePrep nvidia-smi without an NVIDIA device, ComputePrep fencing token, the known baseline (OpenWork D8). Ignored: the three OpenVLA features (HTTP fixture), the two native ONNX features, the SFTP export | PASS but the known two |
+| moqui-device native ONNX | 15 features: 12 passed, 3 ignored (OpenVLA) | PASS |
+| Not ours | every suite reports `mr-boss/data/demo/80Marketing.xml` not loaded (a call ECA of mr-boss), which makes the runner's exit code 1 with no failed feature | noted |
+
+Three of my new specs failed in the first whole run and were fixed before the reruns: the half-rounding case asked 3
+waypoints in 1 µs, which the service rightly refuses (now 3 in 3 µs: 0, 2, 3); `list().toArray()` is not in the MR
+entity list; an evaluation has no solver status, so `status == "Solved"` was the wrong expectation.

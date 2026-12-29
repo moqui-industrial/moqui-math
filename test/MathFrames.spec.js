@@ -123,8 +123,7 @@ feature("the space of two systems is declared, stays in the records, and is read
         const systems = ["FrameSpace_world", "FrameSpace_tcp"].map(id => one("CoordinateSystem", "coordinateSystemId", id).vectorSpaceEnumId)
         const map = one("Transformation", "transformationId", "FrameSpace_T_world_to_tcp")
         const matrix = one("Matrix", "matrixId", "FrameSpace_A")
-        // from the records alone: the model's id, no text. No engine runs a change of coordinates (TtLinearMap,
-        // OpenWork.md), so the model is read back, not run
+        // from the records alone: the model's id, no text (the run is the next feature)
         const canonical = JSON.parse(call("moqui.math.MathServices.read#MathModel", { mathModelId: "frame_space" }).canonical)
         const without = failure(() => load(text("FrameSpace", "frame_space", true).replace(" in ℝ²", "")))
         return { systems, map, matrix, canonical, without }
@@ -142,6 +141,52 @@ feature("the space of two systems is declared, stays in the records, and is read
         // no space, no system: the text is refused and the stored model is as it was
         without.includes("M046")
         without.includes("in ℝ³")
+    }
+})
+
+// A8 the D9 example stored in the database, read back by the entity engine without its text and run as a service, on
+// each engine: H = [0 −1 0 10; 1 0 0 20; 0 0 1 30; 0 0 0 1], p = (1, 2, 3), v = (−1, 0, 2)
+const applied = (def, engine) => [
+    "definition " + def + " : LinearAlgebra",
+    "  let a, b, c be coordinate systems in ℝ³",
+    "  let H = [0 -1 0 10; 1 0 0 20; 0 0 1 30; 0 0 0 1]",
+    "  let p ∈ ℝ^3",
+    "  let v ∈ ℝ^3",
+    "  let q ∈ ℝ^3",
+    "  let w ∈ ℝ^3",
+    "  let twice ∈ ℝ^3",
+    "  T_{a→b} ≔ H",
+    "  q ≔ T_{a→b}(p)",
+    "  w ≔ T⃗_{a→b}(v)",
+    "  T_{b→c} ≔ H",
+    "  T_{a→c} ≔ T_{b→c} ∘ T_{a→b}",
+    "  twice ≔ T_{a→c}(p)",
+    "model " + def.toLowerCase() + " ≔ " + def + " solved by " + engine,
+    ""
+].join("\n")
+
+feature("a change of coordinates stored in the database runs from its records alone on every engine", {
+    when() {
+        login("john.doe")
+        const engines = { FrameRunRef: "Reference", FrameRunFaer: "Faer", FrameRunCandle: "Candle" }
+        return Object.fromEntries(Object.entries(engines).map(([def, engine]) => {
+            load(applied(def, engine))
+            // the model's id alone: the records the entity engine reads, no text
+            const r = call("moqui.math.MathServices.run#MathModel", { mathModelId: def.toLowerCase(),
+                inputs: { p: [1, 2, 3], v: [-1, 0, 2] }, outputs: ["q", "w", "twice"] })
+            const form = ec.entity.find("moqui.math.Transformation").condition("transformationId", def + "_T_a_to_b")
+                .useCache(false).one().transformationTypeEnumId
+            return [engine, { engine: r.engine, status: r.status, results: r.results, form }]
+        }))
+    },
+    then(out) {
+        // an evaluation has no solver status: the run answers with its results
+        out.Reference.engine == "MmsmReference" && out.Faer.engine == "MmsmFaer" && out.Candle.engine == "MmsmCandle"
+        ["Reference", "Faer", "Candle"].every(e => out[e].form == "TtHomogeneousMap")
+        // R p + t = (−2, 1, 3) + (10, 20, 30); R v = (0, −1, 2); T∘T moves (1, 2, 3) to (−10 − 1, 30 − 2, 60 + 3)
+        ["Reference", "Faer", "Candle"].every(e => out[e].results.q.join(",") == "8,21,33")
+        ["Reference", "Faer", "Candle"].every(e => out[e].results.w.join(",") == "0,-1,2")
+        ["Reference", "Faer", "Candle"].every(e => out[e].results.twice.join(",") == "-11,28,63")
     }
 })
 

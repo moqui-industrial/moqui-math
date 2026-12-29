@@ -136,3 +136,45 @@ feature("rows created at once each get their own id", {
         out.made == 20 && out.distinct == 20
     }
 })
+
+feature("two transactions open at the same time get distinct ids, and a rolled back one leaves nothing", {
+    when() {
+        // ID10 two threads, each with its own connection and transaction: each writes ten identifications, then holds
+        // its transaction open long enough for the other to write too, then commits (thread 0) or rolls back (thread 1)
+        const outcomes = parallel(2, (n, a) => {
+            login("john.doe")
+            ec.artifactExecution.disableAuthz()
+            const began = ec.transaction.begin(60)
+            const ids = []
+            for (let i = 0; i < 10; i++) {
+                const v = ec.entity.makeValue(a.entity).setAll({ mathModelDefId: "IdentDef", externalSystemEnumId: "MmesMlflow",
+                    fromDate: ec.l10n.parseTimestamp("2026-01-01 00:00:00", "yyyy-MM-dd HH:mm:ss"), externalId: `t${n}/run-${i}` })
+                v.create()
+                // the id the database gave, read back in this transaction
+                ids.push(String(ec.entity.find(a.entity).condition("mathModelDefId", "IdentDef")
+                    .condition("externalId", `t${n}/run-${i}`).useCache(false).one().mathModelDefIdentificationId))
+            }
+            const written = Date.now()
+            sleep(1500)
+            const ending = Date.now()
+            if (n === 0) ec.transaction.commit(began)
+            else ec.transaction.rollback(began, "ID10 the second transaction rolls back", null)
+            return { ids, written, ending }
+        }, { entity: E }, { transaction: false })
+        const kept = ec.entity.find(E).condition("mathModelDefId", "IdentDef").condition("externalSystemEnumId", "MmesMlflow")
+            .useCache(false).list().map(r => ({ id: String(r.mathModelDefIdentificationId), externalId: r.externalId }))
+        const audited = ec.entity.find("moqui.entity.EntityAuditLog").condition("changedEntityName", E)
+            .condition("pkPrimaryValue", "in", outcomes[1].ids).useCache(false).count()
+        return { outcomes, kept, audited }
+    },
+    then({ outcomes, kept, audited }) {
+        // both transactions were open together: each wrote all its rows before the other ended
+        Math.max(outcomes[0].written, outcomes[1].written) < Math.min(outcomes[0].ending, outcomes[1].ending)
+        // twenty ids handed out, none twice, even across the two transactions
+        new Set(outcomes[0].ids.concat(outcomes[1].ids)).size == 20
+        // the committed ten stay, the rolled back ten are gone, with no audit left of them
+        kept.length == 10 && kept.every(k => k.externalId.startsWith("t0/"))
+        kept.map(k => k.id).sort().join() == outcomes[0].ids.slice().sort().join()
+        audited == 0
+    }
+})

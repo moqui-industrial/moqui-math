@@ -4624,8 +4624,8 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- Break specific fields. -->
         <field name="isBreakPoint" type="text-indicator">
             <description>Indicates if this point represents a break period.</description></field>
-        <field name="breakDuration" type="number-float">
-            <description>Duration of the break at this point (in seconds or milliseconds).</description></field>
+        <field name="breakDurationMicros" type="number-integer">
+            <description>Planned pause at this point, in whole microseconds.</description></field>
         <field name="breakReason" type="text-short">
             <description>Optional description for why the break is required (e.g., cooling, safety check).</description></field>
         <field name="blendingEnumId" type="id">
@@ -4684,10 +4684,10 @@ along with this software (see the LICENSE.md file). If not, see
             <description>actualTimeOffsetMicros minus estimatedTimeOffsetMicros; negative when the point was reached early.</description></field>
 
         <!-- For trajectories including scheduled breaks. -->
-        <field name="plannedBreakDuration" type="number-float"/>
-        <field name="actualBreakDuration" type="number-float"/>
-        <field name="breakDeviation" type="number-float">
-            <description>Difference between planned and actual break time.</description></field>
+        <field name="plannedBreakDurationMicros" type="number-integer"/>
+        <field name="actualBreakDurationMicros" type="number-integer"/>
+        <field name="breakDeviationMicros" type="number-integer">
+            <description>actualBreakDurationMicros minus plannedBreakDurationMicros; negative when the pause was shorter.</description></field>
 
         <!-- Absolute Errors -->
         <field name="positionError" type="number-float">
@@ -4818,11 +4818,12 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!--  Time-Based Control Performance Indices. -->
         <field name="settlingTime" type="number-float">
-            <description>Time taken for the system to remain within a predefined error margin around the target value.</description></field>
+            <description>Time, in seconds, taken for the system to remain within a predefined error margin around the target
+                value. A control index read off a sampled signal, so a real number of seconds and not whole microseconds.</description></field>
         <field name="riseTime" type="number-float">
-            <description>Time taken for the trajectory to rise from 10% to 90% of its final target value.</description></field>
+            <description>Time, in seconds, taken for the trajectory to rise from 10% to 90% of its final target value.</description></field>
         <field name="peakTime" type="number-float">
-            <description>Time to reach the maximum value during the trajectory execution.</description></field>
+            <description>Time, in seconds, to reach the maximum value during the trajectory execution.</description></field>
         <field name="steadyStateError" type="number-float">
             <description>Persistent error between the desired and actual values once the system has settled.</description></field>
         <field name="overshootPercentage" type="number-float">
@@ -4919,15 +4920,16 @@ along with this software (see the LICENSE.md file). If not, see
             <description>Mean duration in microseconds; a mean of integers is not an integer (1 and 2 give 1.5).</description></field>
         <field name="sumSquaredDurationMicros2" type="number-float">
             <description>Sum of the squared durations, in µs², for the incremental standard deviation.</description></field>
-        <field name="minLatency" type="number-float"/>
-        <field name="maxLatency" type="number-float"/>
-        <field name="avgLatency" type="number-float"/>
-        <field name="totalSquaredLatency" type="number-float">
-            <description>Sum of squared latencies for incremental std. dev.</description></field>
+        <field name="minLatencyMicros" type="number-integer"/>
+        <field name="maxLatencyMicros" type="number-integer"/>
+        <field name="avgLatencyMicros" type="number-float">
+            <description>Mean latency in microseconds; a mean of integers is not an integer.</description></field>
+        <field name="sumSquaredLatencyMicros2" type="number-float">
+            <description>Sum of the squared latencies, in µs², for the incremental standard deviation.</description></field>
         <!-- Jitter is the deviation from true periodicity for a periodic or cyclical trajectory. -->
-        <field name="minJitter" type="number-float"/>
-        <field name="maxJitter" type="number-float"/>
-        <field name="avgJitter" type="number-float"/>
+        <field name="minJitterMicros" type="number-integer"/>
+        <field name="maxJitterMicros" type="number-integer"/>
+        <field name="avgJitterMicros" type="number-float"/>
         <field name="totalSquaredJitter" type="number-float">
             <description>Sum of squared jitters for incremental std. dev.</description></field>
         <field name="minTotalDisplacement" type="number-float"/>
