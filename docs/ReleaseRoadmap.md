@@ -101,3 +101,54 @@ Sostituisce la sezione 6. mantle-compliance non ferma moqui-math, salvo le incom
 
 Prestazioni: gli scenari lenti restano nella suite finché il confronto con la revisione da 53,2 s (almeno tre
 esecuzioni per revisione, stesse condizioni) non dice da dove viene il tempo in più. Il budget di 165 s non si alza.
+
+## 8. Piano finale di consolidamento (orchestratore, 29 dicembre 2026)
+
+Sostituisce le sezioni 6 e 7 per quanto resta. Ordine: §1 baseline e perimetro → M4.1 campi temporali →
+M4.2 `MathModelDefIdentification` → M4.3 `TensorElement.indicesJson` → D9 cambi di coordinate eseguibili →
+notazione (insiemi, ∅, quantificatori finiti, strutture algebriche) → portabilità di `math-ir`.
+
+### 8.1 Baseline (29 dicembre 2026)
+
+| Repository | Ramo | SHA |
+|---|---|---|
+| moqui-math | `mr-moqui` | `7476b60` (in sospeso solo lo spostamento del blocco `MatrixContent`, dell'utente) |
+| moqui-device | `mr-moqui` | `0aa40d3` |
+| moqui-device-gateway | `mr-moqui` | `ca3fab2` (copia di sola lettura) |
+| mantle-compliance | `mr-moqui` | `bf73307` |
+| moqui-agent-skills | `mr-moqui` | `9b5a8d5` |
+| MR Moqui | `codex-workbench` | `9e8453fd8` |
+| MR Mantle | `main` | `4830d301b` |
+| mr-l10n | `main` | `8f9808b` |
+
+### 8.2 Controlli ancora aperti, contati una volta
+
+Ogni registro ha ora la colonna `Class`: `RELEASE` (obbligatorio per la prima release), `NEXT` (release successiva:
+controllo, statistica, matrici sparse, cataloghi), `FUTURE` (Transformers, Diffusers, tokenizzatori reali),
+`EXTERNAL` (solutori esterni, persone, componenti di altri agenti), `SUPERSEDED`. Le righe `MC` e `N` di
+`release-checks.csv` erano copie di `composition-verification.csv` e `notation-verification.csv` e divergevano
+dagli originali: sono `SUPERSEDED` con il rimando. Le sonde AX/CS uguali a una riga R sono `SUPERSEDED` con il
+rimando alla riga R; CS17 è superata da B7B.
+
+| Registro | RELEASE | NEXT | FUTURE | EXTERNAL |
+|---|---:|---:|---:|---:|
+| `release-checks.csv` (R001–R055) | 28 | 7 | 0 | 0 |
+| `coordinate-axis-checks.csv` | 35 | 1 | 0 | 0 |
+| `notation-verification.csv` | 9 | 7 | 4 | 6 |
+| `composition-verification.csv` | 17 | 4 | 8 | 6 |
+| **Totale** | **89** | **19** | **12** | **12** |
+
+`axis-checks.csv` non ha righe aperte. I controlli nuovi del piano finale (TM01–TM17, ID01–ID13, D9, notazione)
+si aggiungono al totale RELEASE quando le rispettive fasi li scrivono nel registro.
+
+### 8.3 Versioni (proposta, nulla è cambiato)
+
+Oggi: `component.xml` dichiara `1.1.0-SNAPSHOT`; il crate radice `moqui-math` `1.1.0` (`publish = false`); i sei
+crate interni e il worker `0.1.0`; nessun tag Git. La numerazione 0.1.0 / 0.2.0 / 0.3.0 dell'orchestratore non
+coincide con `1.1.0`.
+
+Proposta: un solo numero per il componente, uguale in `component.xml` e nel crate radice, ed è quello dei tag
+`moqui-math-vX.Y.Z` sul ramo `mr-moqui`. I crate interni seguono lo stesso numero finché non vengono pubblicati
+separatamente (oggi nessuno lo è). Il protocollo worker (`math-worker-proto`) ha una versione propria, che cambia
+solo quando cambia il formato dei messaggi. La scelta fra rinumerare a `0.1.0` (prima release consolidata) o
+tenere `1.1.0` resta all'utente.

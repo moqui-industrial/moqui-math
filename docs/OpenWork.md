@@ -13,6 +13,10 @@ State of the structural revision: B0–B3, B5 published (`1e4ee2d`, `eb48956`); 
 (`7c002c0`); B4 (contract, `invalidate#GraphMatrices`, lock) and B8 (TensorAxis at seven fields) in their full
 verification at the time of writing; B7 held on the local branch `b7-held` (`c811b68`) until mantle-compliance C4.1.
 
+Update, 29 December 2026: the final consolidation plan is in `ReleaseRoadmap.md` §8. Every register now has a
+`Class` column (RELEASE, NEXT, FUTURE, EXTERNAL, SUPERSEDED); counted once, 89 RELEASE checks are open, 19 NEXT,
+12 FUTURE, 12 EXTERNAL. B7B (`a515743`) and R6 (`7476b60`) are published; the B7 hold below is over.
+
 ## 1. Functional and semantic defects
 
 | ID | What | Priority | Depends on | Acceptance | Why |
