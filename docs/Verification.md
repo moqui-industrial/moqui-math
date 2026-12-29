@@ -1459,7 +1459,7 @@ of the working tree), and the count of database operations (the suite log does n
 
 | Check | Test | Result |
 |---|---|---|
-| M4.1 times and durations in whole microseconds (`number-integer`, BIGINT); means and sums of squares in float fields; waypoint times t_i = round(i·D/(N−1)), the gateway's `timeOffsetMs` written as exact text | release-checks TM01–TM17: moqui-device `Device.spec.js` (2, 61, 1001, 2001, 8001 waypoints; refusals), `MathTimeFields.spec.js`, `MathSampled.spec.js`, root `a_duration_is_stored_in_whole_microseconds`, converter 11/11 | PASS, TM16 PARTIAL |
+| M4.1 times and durations in whole microseconds (`number-integer`, BIGINT); means and sums of squares in float fields; waypoint times t_i = round(i·D/(N−1)), the gateway's `timeOffsetMs` written as exact text | release-checks TM01–TM17: moqui-device `Device.spec.js` (2, 61, 1001, 2001, 8001 waypoints; refusals), `MathTimeFields.spec.js`, `MathSampled.spec.js`, root `a_duration_is_stored_in_whole_microseconds`, converter 11/11 | PASS |
 | M4.2 `MathModelDefIdentification` with a sequenced id per period (K1): seed reload, corrected fromDate, contiguous, future, expired and returning periods, revisions, two registries, audit with its identity, twenty ids at once; round trip and not in a closure | release-checks ID01–ID13: `MathIdentification.spec.js` 3/3; math-ir `an_identification_round_trips_and_stays_out_of_the_closure` | PASS, ID10 PARTIAL |
 | M4.3 `TensorElement.indicesJson` removed: no reader; 434 attributes out of goldens and fixtures | every corpus, engine and suite test on the coordinates alone | PASS |
 | D9 the type tells ℝ⁴ homogeneous 5 × 5 from ℝ⁵ linear 5 × 5; point, free vector, keyboard form; identity, rotations, translation, composition, inverse; malformed (M046, E046 on Reference, Faer, Candle), singular (E023), incompatible systems; ℝ⁴; reload without source; parity | release-checks D901–D911: `frame_tests.rs` 16, `tests/frames.rs` 9, `tests/candle.rs` (coverage and host steps) | PASS |
@@ -1469,4 +1469,6 @@ of the working tree), and the count of database operations (the suite log does n
 | Entity lint | `moqui lint --entities`: no error on moqui-math; moqui-device `date-in-key` on `DeviceMathModel.fromDate` (its owner's) | PASS for moqui-math |
 | Script lint | `moqui lint --scripts`: the new rule `script-lib-copy` in moqui-device `Compute.js`, `DevicesApp.js` and the catalog's `CatalogTime.js`, none written in this block | reported to the owners |
 
-TM16 needs the ONNX planner feature, which runs only with `trajectory_native_test` and a build with the `onnx` feature.
+TM16 with the native ONNX planner (debug build with the `onnx` feature, `trajectory_native_test`, ONNX Runtime 1.31): the last
+point lands at the asked duration, 1 s by default and 2.5 s, the inference latency measured apart; `Device` 10 passed, the
+three OpenVLA features ignored (they need the HTTP fixture). moqui-device `21f4a95`.
