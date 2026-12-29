@@ -1078,6 +1078,41 @@ model m_max ≔ MaxQuad solved by CandleTraining with EngineOptimizer = Sgd, Eng
         );
     }
 
+    // changes of coordinates (Language.md 8.3, D9): the map is its matrix, the homogeneous form checked on the host;
+    // the oracle is the acceptance example, worked by hand
+    let frames = r#"
+definition FrameOps : LinearAlgebra
+  let a, b be coordinate systems in ℝ³
+  let c, d be coordinate systems in ℝ²
+  let H = [0 -1 0 10; 1 0 0 20; 0 0 1 30; 0 0 0 1]
+  let R = [0 -1; 1 0]
+  let p ∈ ℝ^3, u ∈ ℝ^2
+  T_{a→b} ≔ H
+  T_{c→d} ≔ R
+  q ≔ T_{a→b}(p)
+  w ≔ T⃗_{a→b}(p)
+  z ≔ T_{c→d}(u)
+model m_frames ≔ FrameOps
+"#;
+    let (ir_fr, plan_fr) = compile_math(frames, Some("m_frames"));
+    let mut frame_inputs = Inputs::default();
+    frame_inputs.tensors.insert("p".into(), TensorData::new(vec![3], vec![1., 0., 0.]).unwrap());
+    frame_inputs.tensors.insert("u".into(), TensorData::new(vec![2], vec![1., 0.]).unwrap());
+    let out_fr = CandleProvider::default()
+        .compile(&ir_fr, &plan_fr)
+        .unwrap()
+        .execute(&frame_inputs, &RunBudget::new(30, 1 << 24))
+        .unwrap();
+    for (name, want) in [("q", vec![10., 21., 30.]), ("w", vec![0., 1., 0.]), ("z", vec![0., 1.])] {
+        let got = &out_fr.tensors[name].data;
+        assert!(got.iter().zip(&want).all(|(g, w)| (g - w).abs() < 1e-12) && got.len() == want.len(), "{name}: {got:?}");
+    }
+    executed.extend(
+        ir_fr.entities["moqui.math.Transformation"]
+            .values()
+            .filter_map(|a| a.get("transformationTypeEnumId").cloned()),
+    );
+
     // the operations that read values on the host are the table that the check before a run on an accelerator
     // reads (G0.3): none missing from it, none listed that no test sees reading
     let host: BTreeSet<String> = math_engines::candle_host::take_recorded().into_iter().map(|r| r.kind).collect();

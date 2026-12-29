@@ -41,7 +41,11 @@ fn stmts_of(d: &mut DefinitionAst) -> Vec<&mut StmtAst> {
 
 /// A formula that defines an arrow: a composition, or a product of two sides that are not values (Language.md 11.14).
 fn is_arrow_formula(s: &StmtAst, values: &HashSet<String>) -> bool {
-    let StmtAst::Define { lhs: DefineLhs::Single(_), expr, .. } = s else { return false };
+    let StmtAst::Define { lhs: DefineLhs::Single(name), expr, .. } = s else { return false };
+    // `T_{a→c} ≔ T_{b→c} ∘ T_{a→b}` composes changes of coordinates: the product of their matrices (Language.md 8.3)
+    if crate::parser::is_frame_application(name) {
+        return false;
+    }
     fn arrowish(e: &ExprAst, values: &HashSet<String>) -> bool {
         match e {
             ExprAst::Ident { name, .. } => !values.contains(name),
@@ -75,7 +79,8 @@ fn values_of(d: &mut DefinitionAst) -> HashSet<String> {
             }
             StmtAst::LetBe { names, .. } => values.extend(names.iter().cloned()),
             StmtAst::Define { lhs: DefineLhs::Single(n), expr, .. }
-                if !matches!(expr, ExprAst::Binary { op: BinOp::Compose | BinOp::Cross, .. }) =>
+                if !matches!(expr, ExprAst::Binary { op: BinOp::Compose | BinOp::Cross, .. })
+                    || crate::parser::is_frame_application(n) =>
             {
                 values.insert(n.clone());
             }

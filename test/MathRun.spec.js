@@ -59,7 +59,7 @@ feature("matrix-product: C = A B with A from inputs, exact, recorded with persis
         run.mathModelId == "matrix_product"
         run.hasError == "N"
         run.endDate != null
-        run.runningTimeMillis >= 0
+        run.runningTimeMicros >= 0
         run.messages.includes("engine MmsmFaer, method MmsmDirect")
         JSON.parse(run.parameters).engine == "MmsmFaer"
         Boolean(/^sha256:[0-9a-f]{64}$/.test(JSON.parse(run.parameters).modelHash))

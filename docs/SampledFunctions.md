@@ -31,7 +31,7 @@ never used as an abscissa.
 
 | The samples | Abscissa | Value |
 | --- | --- | --- |
-| Points of a trajectory, with `TrajectoryPoint.pointTimeOffsetMillis` | That time, **in seconds** | The whole sample: its `Vector`, `Matrix` or `Parameter` |
+| Points of a trajectory, with `TrajectoryPoint.pointTimeOffsetMicros` | That time, **in seconds** | The whole sample: its `Vector`, `Matrix` or `Parameter` |
 | A `Vector` of two components or more | Its first component | The other components |
 | A `Vector` of one component, with a `Matrix` or a `Parameter` | That component | The `Matrix` or the `Parameter` |
 | No sample rows, and a `sampleTensorId` of shape `[N, 1 + D]` | The first column | The other columns |

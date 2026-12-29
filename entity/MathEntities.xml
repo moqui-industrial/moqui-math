@@ -976,9 +976,6 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="elementTypeEnumId" type="id"/>
         <field name="linearIndex" type="number-integer" not-null="true">
             <description>Flattened index computed with row-major stride formula.</description></field>
-        <field name="indicesJson" type="text-long">
-            <description>Optional readable indices. JSON array with explicit coordinate, useful for debugging.
-                Matches Google TensorStore schema.</description></field>
 
         <field name="realValue" type="number-float"/>
         <field name="imaginaryValue" type="number-float"/>
@@ -1393,6 +1390,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- Affine and linear tranformation -->
             <moqui.basic.Enumeration description="Affine Map (y = A·x + b)" enumId="TtAffine" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType"/>
             <moqui.basic.Enumeration description="Linear Map (y = A·x)" enumId="TtLinearMap" parentEnumId="TtBinaryLin" enumTypeId="TransformationType"/>
+            <moqui.basic.Enumeration description="Affine Map in Homogeneous Coordinates (y = R·x + t, H = [R t; 0 1])" enumId="TtHomogeneousMap" parentEnumId="TtBinaryLin" enumTypeId="TransformationType"/>
 
             <!-- N-ary transformation -->
             <moqui.basic.Enumeration description="N-ary Transformation" enumId="TtNaryLin" parentEnumId="TtLinear" enumTypeId="TransformationType"/>
@@ -2114,12 +2112,18 @@ along with this software (see the LICENSE.md file). If not, see
         proper FK to a governed MathModelDef and resolving registry-specific identifiers through this entity.
     -->
     <entity entity-name="MathModelDefIdentification" package="moqui.math" use="configuration" cache="true" enable-audit-log="true">
-        <description>External-system identifier for a MathModelDef (Hugging Face, OpenAI, MLflow, etc.).</description>
-        <field name="mathModelDefId" type="id" is-pk="true"/>
-        <field name="externalSystemEnumId" type="id" is-pk="true">
+        <description>External-system identifier for a MathModelDef (Hugging Face, OpenAI, MLflow, etc.), one row per
+            period (plans/archive/Data-Model-Review.md K1, as ProductIdentification and ProductAssoc): the row has its own
+            sequenced id, fromDate and thruDate are ordinary audited fields, the period is [fromDate, thruDate) with an open
+            end when thruDate is empty. Correcting a date keeps the id; a return after a gap is another row; a future row can
+            stand beside the current one.</description>
+        <field name="mathModelDefIdentificationId" type="id" is-pk="true"
+                default="ec.entity.sequencedIdPrimary('moqui.math.MathModelDefIdentification')"/>
+        <field name="mathModelDefId" type="id" not-null="true" create-only="true" audit-identity="true"/>
+        <field name="externalSystemEnumId" type="id" not-null="true" create-only="true" audit-identity="true">
             <description>The external registry / provider this identification refers to.
                 See MathModelExternalSystem enumeration.</description></field>
-        <field name="fromDate" type="date-time" is-pk="true" default="ec.user.nowTimestamp"/>
+        <field name="fromDate" type="date-time" not-null="true" default="ec.user.nowTimestamp" audit-identity="true"/>
         <field name="thruDate" type="date-time"/>
         <field name="externalId" type="text-medium" not-null="true">
             <description>Identifier of the model in the external system.
@@ -2471,7 +2475,8 @@ along with this software (see the LICENSE.md file). If not, see
                 is the run of one model.</description></field>
         <field name="startTime" type="date-time" default="ec.user.nowTimestamp"/>
         <field name="endDate" type="date-time"/>
-        <field name="runningTimeMillis" type="number-float"/>
+        <field name="runningTimeMicros" type="number-integer">
+            <description>Wall-clock time of the run, in microseconds.</description></field>
         <field name="isSlowHit" type="text-indicator"/>
         <field name="parameters" type="text-long"/>
         <field name="results" type="text-very-long"/>
@@ -2523,7 +2528,8 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="mathModelPerfId" type="id" is-pk="true"/>
         <field name="mathModelRunId" type="id" not-null="true"/>
         <field name="totalDurationSec" type="number-float"/>
-        <field name="inferenceLatencyMs" type="number-float"/>
+        <field name="inferenceLatencyMicros" type="number-integer">
+            <description>Time of the inference call alone, in microseconds; not the duration of any movement it plans.</description></field>
         <field name="cpuSeconds" type="number-float"/>
         <field name="gpuSeconds" type="number-float"/>
         <field name="memoryPeakMb" type="number-float"/>
@@ -4627,8 +4633,8 @@ along with this software (see the LICENSE.md file). If not, see
                 If set, overrides ParametricPath.compositionMethodEnumId for the transition into this point.
                 isBreakPoint=Y takes priority (always an exact stop regardless of this field).
                 For PpcmPlcTMCornerDist the blend radius comes from ParametricPathPoint.tolerance.</description></field> 
-       <field name="pointTimeOffsetMillis" type="number-float">
-            <description>Planned time offset (millis) for reaching this point. The time, relative to the origin of time axis,
+        <field name="pointTimeOffsetMicros" type="number-integer">
+            <description>Planned time offset, in microseconds, for reaching this point. The time, relative to the origin of time axis,
                 to which the trajectory should interpolate or approximate this point during execution.
                 Each point in a trajectory will correspond to a particular timestamp and the corresponding point vector.</description></field>
         <!-- The time derivatives of a generic point are often referred to by specific names based on the order of differentiation. 
@@ -4656,7 +4662,7 @@ along with this software (see the LICENSE.md file). If not, see
         <relationship type="one" title="TrajectoryPointBlending" related="moqui.basic.Enumeration" short-alias="blending">
             <key-map field-name="blendingEnumId"/></relationship>
         <index name="TRJPOINT_BY_TIME"><index-field name="approximatedFunctionId"/>
-            <index-field name="pointTimeOffsetMillis"/></index>
+            <index-field name="pointTimeOffsetMicros"/></index>
     </entity>
     <!-- Trajectory Statistics -->
     <!-- To use Elastic/OpenSearch for the TrajectoryPointRun, TrajectoryRun and TrajectoryStats entities add them to logging group (group="logging") which is configured by default to use the 'default' cluster via ElasticFacade -->
@@ -4672,9 +4678,10 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="actualPointVectorId" type="id">
             <description>Vector representing the actual position reached during execution, for deviation analysis.</description></field>
 
-        <field name="estimatedTimeOffsetMillis" type="number-float"/>
-        <field name="actualTimeOffsetMillis" type="number-float"/>
-        <field name="timeDeviationMillis" type="number-float"/>
+        <field name="estimatedTimeOffsetMicros" type="number-integer"/>
+        <field name="actualTimeOffsetMicros" type="number-integer"/>
+        <field name="timeDeviationMicros" type="number-integer">
+            <description>actualTimeOffsetMicros minus estimatedTimeOffsetMicros; negative when the point was reached early.</description></field>
 
         <!-- For trajectories including scheduled breaks. -->
         <field name="plannedBreakDuration" type="number-float"/>
@@ -4757,11 +4764,11 @@ along with this software (see the LICENSE.md file). If not, see
 
         <field name="estimatedStartDateTime" type="date-time"/>
         <field name="estimatedCompletionDateTime" type="date-time"/>
-        <field name="estimatedDurationMillis" type="number-float"/>
-        <field name="totalTimeMillisAllowed" type="number-float"/>
+        <field name="estimatedDurationMicros" type="number-integer"/>
+        <field name="allowedDurationMicros" type="number-integer"/>
         <field name="actualStartDateTime" type="date-time"/>
         <field name="actualCompletionDateTime" type="date-time"/>
-        <field name="actualDurationMillis" type="number-float"/>
+        <field name="actualDurationMicros" type="number-integer"/>
         <field name="latency" type="number-float"/>
         <field name="jitter" type="number-float">
             <description>Only for period or cyclical trajectories.</description></field>
@@ -4906,11 +4913,12 @@ along with this software (see the LICENSE.md file). If not, see
         <field name="description" type="text-medium"/>
 
         <!-- min/max/avg times across multiple runs. -->
-        <field name="minDurationMillis" type="number-float"/>
-        <field name="maxDurationMillis" type="number-float"/>
-        <field name="avgDurationMillis" type="number-float"/>
-        <field name="totalSquaredDurationMillis" type="number-float">
-            <description>Sum of squared durations for incremental std. dev calc.</description></field>
+        <field name="minDurationMicros" type="number-integer"/>
+        <field name="maxDurationMicros" type="number-integer"/>
+        <field name="avgDurationMicros" type="number-float">
+            <description>Mean duration in microseconds; a mean of integers is not an integer (1 and 2 give 1.5).</description></field>
+        <field name="sumSquaredDurationMicros2" type="number-float">
+            <description>Sum of the squared durations, in µs², for the incremental standard deviation.</description></field>
         <field name="minLatency" type="number-float"/>
         <field name="maxLatency" type="number-float"/>
         <field name="avgLatency" type="number-float"/>

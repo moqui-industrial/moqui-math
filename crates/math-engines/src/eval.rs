@@ -1985,6 +1985,8 @@ pub const REFERENCE_OPERATIONS: &[&str] = &[
     "TtTensorSum",
     "TtTensorOuter",
     "TtAffine",
+    "TtLinearMap",
+    "TtHomogeneousMap",
     "TtNorm",
     "TtDiagExtract",
     "TtMatrixUpperTriang",
@@ -5481,6 +5483,16 @@ impl<'v, 'a, T: Elem> Eval<'v, 'a, T> {
                     shape: [a.shape.clone(), b.shape.clone()].concat(),
                     data,
                 })
+            }
+            // a change of coordinates is a definition: its value is its matrix, checked for its form (Language.md 8.3)
+            "TtLinearMap" | "TtHomogeneousMap" => {
+                let m = self.operand(&need(single, "TotSingle")?)?;
+                if ttype == "TtHomogeneousMap"
+                    && let Some(values) = m.data.iter().map(Elem::as_constant).collect::<Option<Vec<f64>>>()
+                {
+                    crate::frames::homogeneous_last_row(id, &m.shape, &values)?;
+                }
+                Ok(m)
             }
             "TtAffine" => {
                 let x = self.operand(&need(single, "TotSingle")?)?;

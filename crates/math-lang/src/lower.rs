@@ -409,6 +409,20 @@ struct DefInfo {
     /// The `Enumeration` of each member a definition of the database has, by set type and member: its id is free
     /// (Language.md 11.5).
     member_ids: HashMap<(String, String), String>,
+    /// The changes of coordinates of the definition by name, `T_{a→b}` (Language.md 8.3, D9).
+    frames: HashMap<String, Frame>,
+}
+
+/// A change of coordinates `T_{a→b}`: its systems, its form and the symbols an application uses (Language.md 8.3).
+#[derive(Debug, Clone)]
+struct Frame {
+    source: String,
+    target: String,
+    homogeneous: bool,
+    /// The linear part `T⃗_{a→b}` (the matrix itself for a linear map) and, for the homogeneous form, the translation
+    /// `t_{a→b}` ∈ ℝⁿ.
+    linear: String,
+    translation: Option<String>,
 }
 
 /// A value given by a model.
@@ -1930,10 +1944,6 @@ impl<'a> Lowerer<'a> {
                     ("tensorId", id.into()),
                     ("elementTypeEnumId", "TctSparse".into()),
                     ("linearIndex", li.to_string()),
-                    (
-                        "indicesJson",
-                        format!("[{}]", at.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(",")),
-                    ),
                     ("realValue", (n + 1).to_string()),
                 ],
             );
@@ -2046,10 +2056,6 @@ impl<'a> Lowerer<'a> {
                     ("tensorId", id.into()),
                     ("elementTypeEnumId", "TctDense".into()),
                     ("linearIndex", li.to_string()),
-                    (
-                        "indicesJson",
-                        format!("[{}]", idx.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(",")),
-                    ),
                     ("realValue", fmt_num(*v)),
                 ],
             );
@@ -2376,6 +2382,8 @@ impl<'a> Lowerer<'a> {
     // ----------------------------------------------------------------- ≔
 
     fn define(&mut self, lhs: &DefineLhs, expr: &ExprAst, label: Option<&str>, purpose: &str) {
+        let applied = self.apply_frames(expr);
+        let expr = &applied;
         // the indices that its sums bind are those of the axes; a free one is of the elements that the line defines
         let before = self.diags.len();
         self.check_indices(expr, None, &Text::from(""));
@@ -2830,11 +2838,12 @@ impl<'a> Lowerer<'a> {
 
     fn define_single(&mut self, name: &str, expr: &ExprAst, label: Option<&str>, purpose: &str) {
         let id = self.obj_id(name);
-        // T_{a→b} ≔ A
-        if let Some((a, b)) = coord_pair(name)
-            && let ExprAst::Ident { name: m, .. } = expr
-        {
-            self.coord_transform(&id, name, &a, &b, m);
+        // T_{a→b} ≔ A; T_{b→a} ≔ T_{a→b}⁻¹, T_{a→c} ≔ T_{b→c} T_{a→b}: a matrix computed first (Language.md 8.3)
+        if let Some((a, b)) = coord_pair(name) {
+            match expr {
+                ExprAst::Ident { name: m, .. } if !self.d().frames.contains_key(m) => self.coord_transform(&id, name, &a, &b, m),
+                _ => self.computed_coord_transform(&id, name, &a, &b, expr, label, purpose),
+            }
             return;
         }
         // Structured results and extractions: their records are real matrices
@@ -3058,6 +3067,23 @@ impl<'a> Lowerer<'a> {
                 ),
             );
         }
+        // the form is written, so that the records alone give n again (D9): rows for a linear map, rows − 1 for the
+        // homogeneous form; with n or the size not known the map is linear
+        let n = da.or(db);
+        let homogeneous = n.is_some_and(|n| r == n + 1 && c == n + 1);
+        if homogeneous && let Some(row) = self.literal_last_row(&sm.id, r, c) {
+            let unit = (0..c).map(|k| if k == c - 1 { 1.0 } else { 0.0 });
+            if row.iter().zip(unit).any(|(x, u)| (*x - u).abs() > 0.0) {
+                self.error(
+                    codes::COORDINATE_SPACE,
+                    format!(
+                        "`{name}`: `{m}` is the homogeneous form of a map of ℝ{}, its last row must be (0, …, 0, 1), not ({})",
+                        superscript(n.unwrap_or_default()),
+                        row.iter().map(|x| fmt_num(*x)).collect::<Vec<_>>().join(", ")
+                    ),
+                );
+            }
+        }
         self.push(
             "moqui.math.Transformation",
             id,
@@ -3065,7 +3091,7 @@ impl<'a> Lowerer<'a> {
                 ("transformationId", id.into()),
                 ("symbol", name.into()),
                 ("purposeEnumId", "TpCoordTransform".into()),
-                ("transformationTypeEnumId", "TtLinearMap".into()),
+                ("transformationTypeEnumId", if homogeneous { "TtHomogeneousMap" } else { "TtLinearMap" }.into()),
             ]
             .into_iter()
             .chain(domain.map(|v| ("domainSpaceEnumId", v)))
@@ -3083,11 +3109,192 @@ impl<'a> Lowerer<'a> {
                 ("matrixId", sm.id.clone()),
             ],
         );
-        let mut sym = Sym::new(Kind::Matrix, id.into());
-        sym.trans = Some(id.into());
-        sym.shape = sm.shape.clone();
-        self.add_sym(name, sym);
+        // in a formula `T_{a→b}` is its matrix (an inverse, a product); applied to a point or a vector it is the map
+        self.add_sym(name, sm.clone());
         self.dm().links.push(Link::trans(id, None));
+        let mut frame = Frame {
+            source: a.into(),
+            target: b.into(),
+            homogeneous,
+            linear: m.into(),
+            translation: None,
+        };
+        if homogeneous && let Some(n) = n {
+            // H = [R t; 0 1] split once: T⃗ = H[1:n, 1:n], τ = H[1:n, n+1:n+1] and t = τ as a vector of ℝⁿ
+            let systems = &name["T_".len()..];
+            let (linear, column, translation) = (
+                format!("T\u{20D7}_{systems}"),
+                format!("τ_{systems}"),
+                format!("t_{systems}"),
+            );
+            let span = self.span;
+            let num = |v: i64| ExprAst::Number { value: v as f64, unit: None, span };
+            let block = |rows: (i64, i64), cols: (i64, i64)| ExprAst::Index {
+                target: Box::new(ExprAst::Ident { name: m.into(), span }),
+                indices: vec![
+                    IndexSlice { start: num(rows.0), end: Some(num(rows.1)), whole: false },
+                    IndexSlice { start: num(cols.0), end: Some(num(cols.1)), whole: false },
+                ],
+                span,
+            };
+            let (linear_block, column_block) = (block((1, n), (1, n)), block((1, n), (n + 1, n + 1)));
+            let start = self.out.len();
+            self.define_single(&linear, &linear_block, None, "MpOutput");
+            self.define_single(&column, &column_block, None, "MpOutput");
+            // the two blocks are cut from the map, not from its matrix: whatever uses them runs the map, and so its
+            // check of the last row (E046), also on a matrix given by the run
+            for r in &mut self.out[start..] {
+                if r.entity == "moqui.math.TransformationOperand" {
+                    for (k, v) in &mut r.attrs {
+                        if k == "operandMatrixId" && *v == sm.id {
+                            (*k, *v) = ("operandTransformationId".into(), id.into());
+                        }
+                    }
+                }
+            }
+            self.dm().computed.insert(translation.clone());
+            self.array_decl(&translation, vec![Dim::N(n)], Elem::Real, None, None, None, false);
+            let reshaped = ExprAst::Call {
+                callee: "reshape".into(),
+                subscript: None,
+                data_args: vec![CallArg { name: None, value: ExprAst::Ident { name: column, span }, span }],
+                role_args: Vec::new(),
+                span,
+            };
+            self.define_single(&translation, &reshaped, None, "MpOutput");
+            (frame.linear, frame.translation) = (linear, Some(translation));
+        }
+        self.dm().frames.insert(name.into(), frame);
+    }
+
+    /// `T_{b→a} ≔ T_{a→b}⁻¹`, `T_{a→c} ≔ T_{b→c} T_{a→b}`: the systems of the right side chain to those of the left,
+    /// in one form; the matrix `M_{a→b}` is computed as any other, and the change of coordinates names it (8.3).
+    #[allow(clippy::too_many_arguments)]
+    fn computed_coord_transform(&mut self, id: &str, name: &str, a: &str, b: &str, expr: &ExprAst, label: Option<&str>, purpose: &str) {
+        let chained = self.frame_chain(expr);
+        match chained {
+            Ok((from, to, _)) if from == a && to == b => {}
+            Ok((from, to, _)) => {
+                self.error(
+                    codes::COORDINATE_SPACE,
+                    format!("`{name}` changes `{a}` into `{b}`, and its right side changes `{from}` into `{to}`"),
+                );
+                return;
+            }
+            Err(problem) => {
+                self.error(codes::COORDINATE_SPACE, format!("`{name}`: {problem}"));
+                return;
+            }
+        }
+        let matrix = format!("M_{}", &name["T_".len()..]);
+        // `∘` of two changes of coordinates is the product of their matrices
+        fn as_products(e: &mut ExprAst) {
+            if let ExprAst::Binary { op: op @ BinOp::Compose, .. } = e {
+                *op = BinOp::Mul;
+            }
+            for child in crate::derivative::children(e) {
+                as_products(child);
+            }
+        }
+        let mut product = expr.clone();
+        as_products(&mut product);
+        self.define_single(&matrix, &product, label, purpose);
+        self.coord_transform(id, name, a, b, &matrix);
+    }
+
+    /// The systems a formula of changes of coordinates goes between, and its form: a change, its inverse, a product
+    /// (or `∘`) of changes whose systems chain.
+    fn frame_chain(&self, e: &ExprAst) -> Result<(String, String, bool), String> {
+        match e {
+            ExprAst::Ident { name, .. } => self
+                .d()
+                .frames
+                .get(name)
+                .map(|f| (f.source.clone(), f.target.clone(), f.homogeneous))
+                .ok_or_else(|| format!("`{name}` is not a change of coordinates")),
+            ExprAst::Postfix { op: PostfixOp::Inverse, expr, .. } => {
+                self.frame_chain(expr).map(|(from, to, h)| (to, from, h))
+            }
+            ExprAst::Binary { op: BinOp::Mul | BinOp::Compose, left, right, .. } => {
+                let (x, y, h1) = self.frame_chain(right)?;
+                let (y2, z, h2) = self.frame_chain(left)?;
+                if y != y2 {
+                    return Err(format!("the change after the one into `{y}` starts from `{y2}`"));
+                }
+                if h1 != h2 {
+                    return Err("a linear map and a homogeneous form do not compose".to_string());
+                }
+                Ok((x, z, h1))
+            }
+            _ => Err("its right side is a change of coordinates, its inverse or a product of them".to_string()),
+        }
+    }
+
+    /// The last row of a matrix whose values the text gives, all of them numbers; `None` otherwise.
+    fn literal_last_row(&self, matrix: &str, rows: i64, cols: i64) -> Option<Vec<f64>> {
+        if rows < 1 || cols < 1 {
+            return None;
+        }
+        // components are stored 0-based (D12)
+        let last = (rows - 1).to_string();
+        let mut row = vec![None; cols as usize];
+        for r in self.out.iter().filter(|r| r.entity == "moqui.math.MatrixComponent" && r.get("matrixId") == Some(matrix)) {
+            if r.get("rowIndex") != Some(last.as_str()) {
+                continue;
+            }
+            let col: usize = r.get("colIndex")?.parse().ok()?;
+            *row.get_mut(col)? = Some(r.get("realValue")?.parse::<f64>().ok()?);
+        }
+        row.into_iter().collect()
+    }
+
+    /// `T_{a→b}(p)`, `T⃗_{a→b}(v)` (and `lin(T_{a→b})(v)`) written with the products and sums they are: `H p`, or
+    /// `T⃗ p + t` for the homogeneous form; `T⃗ v` (Language.md 8.3, D9).
+    fn apply_frames(&mut self, e: &ExprAst) -> ExprAst {
+        if self.d().frames.is_empty() {
+            return e.clone();
+        }
+        let mut out = e.clone();
+        self.rewrite_applications(&mut out);
+        out
+    }
+
+    fn rewrite_applications(&mut self, e: &mut ExprAst) {
+        let span = self.span;
+        if let ExprAst::Call { callee, data_args, role_args, .. } = e {
+            let (frame, linear_only) = match self.d().frames.get(callee.as_str()) {
+                Some(f) => (Some(f.clone()), false),
+                None => (
+                    self.d()
+                        .frames
+                        .iter()
+                        .find(|(name, _)| crate::parser::linear_part_name(name).as_deref() == Some(callee.as_str()))
+                        .map(|(_, f)| f.clone()),
+                    true,
+                ),
+            };
+            if let Some(frame) = frame {
+                if data_args.len() != 1 || !role_args.is_empty() {
+                    self.error(
+                        codes::COORDINATE_SPACE,
+                        format!("`{callee}` is applied to one point or vector, not to {}", data_args.len() + role_args.len()),
+                    );
+                    return;
+                }
+                let mut arg = data_args.remove(0).value;
+                self.rewrite_applications(&mut arg);
+                let ident = |name: &str| Box::new(ExprAst::Ident { name: name.to_string(), span });
+                let product = ExprAst::Binary { op: BinOp::Mul, left: ident(&frame.linear), right: Box::new(arg), span };
+                *e = match (&frame.translation, linear_only) {
+                    (Some(t), false) => ExprAst::Binary { op: BinOp::Add, left: Box::new(product), right: ident(t), span },
+                    _ => product,
+                };
+                return;
+            }
+        }
+        for child in crate::derivative::children(e) {
+            self.rewrite_applications(child);
+        }
     }
 
     /// `diag`, `triu`, `band`, `A[r₁:r₂, c₁:c₂]`, `‖A‖`: extractions with their own record.
@@ -4557,7 +4764,7 @@ impl<'a> Lowerer<'a> {
                 data_args,
                 role_args,
                 span,
-            } if role_args.is_empty() && self.vocab.transformation(callee).is_none() => {
+            } if role_args.is_empty() && self.vocab.transformation(callee).is_none() && !crate::parser::is_frame_application(callee) => {
                 let [only] = data_args.as_slice() else { return None };
                 if only.name.is_some() {
                     return None;

@@ -240,18 +240,18 @@
     <moqui.math.Tensor tensorId="nanogpt_pos" parentTensorId="NanoGpt_pos" rank="2" shape="[2,6]" dataTypeEnumId="DtInt64"/>
     <moqui.math.TensorAxis tensorId="nanogpt_pos" axisIndex="0" axisSize="2" axisStride="6" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
     <moqui.math.TensorAxis tensorId="nanogpt_pos" axisIndex="1" axisSize="6" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapFeature"/>
-    <moqui.math.TensorElement tensorElementId="nanogpt_pos_0" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="0"/>
-    <moqui.math.TensorElement tensorElementId="nanogpt_pos_1" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
-    <moqui.math.TensorElement tensorElementId="nanogpt_pos_2" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="2"/>
-    <moqui.math.TensorElement tensorElementId="nanogpt_pos_3" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[0,3]" realValue="3"/>
-    <moqui.math.TensorElement tensorElementId="nanogpt_pos_4" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[0,4]" realValue="4"/>
-    <moqui.math.TensorElement tensorElementId="nanogpt_pos_5" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[0,5]" realValue="5"/>
-    <moqui.math.TensorElement tensorElementId="nanogpt_pos_6" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="6" indicesJson="[1,0]" realValue="0"/>
-    <moqui.math.TensorElement tensorElementId="nanogpt_pos_7" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="7" indicesJson="[1,1]" realValue="1"/>
-    <moqui.math.TensorElement tensorElementId="nanogpt_pos_8" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="8" indicesJson="[1,2]" realValue="2"/>
-    <moqui.math.TensorElement tensorElementId="nanogpt_pos_9" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="9" indicesJson="[1,3]" realValue="3"/>
-    <moqui.math.TensorElement tensorElementId="nanogpt_pos_10" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="10" indicesJson="[1,4]" realValue="4"/>
-    <moqui.math.TensorElement tensorElementId="nanogpt_pos_11" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="11" indicesJson="[1,5]" realValue="5"/>
+    <moqui.math.TensorElement tensorElementId="nanogpt_pos_0" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="0" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="nanogpt_pos_1" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="1" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="nanogpt_pos_2" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="2" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="nanogpt_pos_3" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="3" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="nanogpt_pos_4" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="4" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="nanogpt_pos_5" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="5" realValue="5"/>
+    <moqui.math.TensorElement tensorElementId="nanogpt_pos_6" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="6" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="nanogpt_pos_7" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="7" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="nanogpt_pos_8" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="8" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="nanogpt_pos_9" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="9" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="nanogpt_pos_10" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="10" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="nanogpt_pos_11" tensorId="nanogpt_pos" elementTypeEnumId="TctDense" linearIndex="11" realValue="5"/>
 
     <!-- where in "models/decoders/gpt_small/" verified by "config.json": each load is a new object of the model with the definition one as
          parent and a content record (TCntNpy); manifestLocation names the manifest, arrayChecksum is filled and checked by the

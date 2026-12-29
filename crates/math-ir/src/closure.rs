@@ -494,3 +494,38 @@ mod target_tests {
         assert_eq!(own_id_field("moqui.security.UserPermission").as_deref(), Some("userPermissionId"));
     }
 }
+
+#[cfg(test)]
+mod identification_tests {
+    use super::*;
+
+    /// ID12, ID13 (M4.2): an identification in an external registry goes through the IR as it is, and it is not part
+    /// of a model's closure, so adding or correcting one leaves the model's computational identity as it was.
+    #[test]
+    fn an_identification_round_trips_and_stays_out_of_the_closure() {
+        let seed = |thru: &str| {
+            format!(
+                r#"<entity-facade-xml type="seed">
+    <moqui.math.MathModelDef mathModelDefId="D" modelName="d" modelTypeEnumId="MmtDlFeedforward" versionNumber="1"/>
+    <moqui.math.MathModel mathModelId="M" mathModelDefId="D"/>
+    <moqui.math.MathModelDefIdentification mathModelDefIdentificationId="I1" mathModelDefId="D" externalSystemEnumId="MmesHfHub"
+        fromDate="2026-01-01 00:00:00" thruDate="{thru}" externalId="org/model" externalVersion="a1b2"/>
+</entity-facade-xml>"#
+            )
+        };
+        let ir = MathIr::from_seed_xml(&seed("2026-07-01 00:00:00")).unwrap();
+        let again = MathIr::from_seed_xml(&ir.to_seed_xml()).unwrap();
+        assert_eq!(ir.canonical_json(), again.canonical_json());
+        let row = &again.entities["moqui.math.MathModelDefIdentification"];
+        assert_eq!(row.len(), 1);
+        let row = row.values().next().unwrap();
+        assert_eq!(row.get("mathModelDefIdentificationId").map(String::as_str), Some("I1"));
+        assert_eq!(row.get("externalVersion").map(String::as_str), Some("a1b2"));
+
+        let closed = closure("M", &ir).unwrap().unwrap();
+        assert!(!closed.entities.contains_key("moqui.math.MathModelDefIdentification"));
+        let moved = MathIr::from_seed_xml(&seed("2026-08-01 00:00:00")).unwrap();
+        let closed_moved = closure("M", &moved).unwrap().unwrap();
+        assert_eq!(closed.computational_json(), closed_moved.computational_json());
+    }
+}

@@ -92,28 +92,28 @@
     <moqui.math.Tensor tensorId="sparse_grid_E" parentTensorId="SparseGrid_E" purposeEnumId="TpTupleSet" rank="2" shape="[2,2]" dataTypeEnumId="DtInt64" nnz="3" coordinateSystemId="sparse_grid_E_ix"/>
     <moqui.math.TensorAxis tensorId="sparse_grid_E" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" label="V"/>
     <moqui.math.TensorAxis tensorId="sparse_grid_E" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" label="V"/>
-    <moqui.math.TensorElement tensorElementId="sparse_grid_E_3" tensorId="sparse_grid_E" elementTypeEnumId="TctSparse" linearIndex="3" indicesJson="[1,1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_E_3" tensorId="sparse_grid_E" elementTypeEnumId="TctSparse" linearIndex="3" realValue="1"/>
     <moqui.math.TensorElementIndex tensorElementId="sparse_grid_E_3" axisIndex="0" dimensionValue="1"/>
     <moqui.math.TensorElementIndex tensorElementId="sparse_grid_E_3" axisIndex="1" dimensionValue="1"/>
-    <moqui.math.TensorElement tensorElementId="sparse_grid_E_0" tensorId="sparse_grid_E" elementTypeEnumId="TctSparse" linearIndex="0" indicesJson="[0,0]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_E_0" tensorId="sparse_grid_E" elementTypeEnumId="TctSparse" linearIndex="0" realValue="2"/>
     <moqui.math.TensorElementIndex tensorElementId="sparse_grid_E_0" axisIndex="0" dimensionValue="0"/>
     <moqui.math.TensorElementIndex tensorElementId="sparse_grid_E_0" axisIndex="1" dimensionValue="0"/>
-    <moqui.math.TensorElement tensorElementId="sparse_grid_E_1" tensorId="sparse_grid_E" elementTypeEnumId="TctSparse" linearIndex="1" indicesJson="[0,1]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_E_1" tensorId="sparse_grid_E" elementTypeEnumId="TctSparse" linearIndex="1" realValue="3"/>
     <moqui.math.TensorElementIndex tensorElementId="sparse_grid_E_1" axisIndex="0" dimensionValue="0"/>
     <moqui.math.TensorElementIndex tensorElementId="sparse_grid_E_1" axisIndex="1" dimensionValue="1"/>
     <moqui.math.CoordinateSystem coordinateSystemId="sparse_grid_K_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of sparse_grid_K"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="sparse_grid_K_ix" axisIndex="0" axisTypeEnumId="CsatTuples" tupleTensorId="sparse_grid_E"/>
     <moqui.math.Tensor tensorId="sparse_grid_K" parentTensorId="SparseGrid_K" rank="1" shape="[3]" dataTypeEnumId="DtFloat64" coordinateSystemId="sparse_grid_K_ix"/>
     <moqui.math.TensorAxis tensorId="sparse_grid_K" axisIndex="0" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="E"/>
-    <moqui.math.TensorElement tensorElementId="sparse_grid_K_0" tensorId="sparse_grid_K" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="4"/>
-    <moqui.math.TensorElement tensorElementId="sparse_grid_K_1" tensorId="sparse_grid_K" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
-    <moqui.math.TensorElement tensorElementId="sparse_grid_K_2" tensorId="sparse_grid_K" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_K_0" tensorId="sparse_grid_K" elementTypeEnumId="TctDense" linearIndex="0" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_K_1" tensorId="sparse_grid_K" elementTypeEnumId="TctDense" linearIndex="1" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_K_2" tensorId="sparse_grid_K" elementTypeEnumId="TctDense" linearIndex="2" realValue="1"/>
     <moqui.math.CoordinateSystem coordinateSystemId="sparse_grid_b_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of sparse_grid_b"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="sparse_grid_b_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="SparseGrid_V" indexEnumGroupId="sparse_grid_V"/>
     <moqui.math.Tensor tensorId="sparse_grid_b" parentTensorId="SparseGrid_b" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="sparse_grid_b_ix"/>
     <moqui.math.TensorAxis tensorId="sparse_grid_b" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
-    <moqui.math.TensorElement tensorElementId="sparse_grid_b_0" tensorId="sparse_grid_b" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="4"/>
-    <moqui.math.TensorElement tensorElementId="sparse_grid_b_1" tensorId="sparse_grid_b" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="8"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_b_0" tensorId="sparse_grid_b" elementTypeEnumId="TctDense" linearIndex="0" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="sparse_grid_b_1" tensorId="sparse_grid_b" elementTypeEnumId="TctDense" linearIndex="1" realValue="8"/>
     <moqui.math.MathModelData mathModelDataId="sparse_grid_Data_1" mathModelId="sparse_grid" sequenceNum="1" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpIndexSet" vectorId="sparse_grid_V"/>
     <moqui.math.MathModelData mathModelDataId="sparse_grid_Data_2" mathModelId="sparse_grid" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpIndexSet" tensorId="sparse_grid_E"/>
     <moqui.math.MathModelData mathModelDataId="sparse_grid_Data_3" mathModelId="sparse_grid" sequenceNum="3" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelParams" tensorId="sparse_grid_K"/>

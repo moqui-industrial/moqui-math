@@ -79,14 +79,14 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="premium_floor_c_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PremiumFloor_J" indexEnumGroupId="premium_floor_J"/>
     <moqui.math.Tensor tensorId="premium_floor_c" parentTensorId="PremiumFloor_c" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="premium_floor_c_ix"/>
     <moqui.math.TensorAxis tensorId="premium_floor_c" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="J"/>
-    <moqui.math.TensorElement tensorElementId="premium_floor_c_0" tensorId="premium_floor_c" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="40"/>
-    <moqui.math.TensorElement tensorElementId="premium_floor_c_1" tensorId="premium_floor_c" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="30"/>
+    <moqui.math.TensorElement tensorElementId="premium_floor_c_0" tensorId="premium_floor_c" elementTypeEnumId="TctDense" linearIndex="0" realValue="40"/>
+    <moqui.math.TensorElement tensorElementId="premium_floor_c_1" tensorId="premium_floor_c" elementTypeEnumId="TctDense" linearIndex="1" realValue="30"/>
     <moqui.math.CoordinateSystem coordinateSystemId="premium_floor_u_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of premium_floor_u"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="premium_floor_u_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="PremiumFloor_J" indexEnumGroupId="premium_floor_J"/>
     <moqui.math.Tensor tensorId="premium_floor_u" parentTensorId="PremiumFloor_u" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="premium_floor_u_ix"/>
     <moqui.math.TensorAxis tensorId="premium_floor_u" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="J"/>
-    <moqui.math.TensorElement tensorElementId="premium_floor_u_0" tensorId="premium_floor_u" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="40"/>
-    <moqui.math.TensorElement tensorElementId="premium_floor_u_1" tensorId="premium_floor_u" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="50"/>
+    <moqui.math.TensorElement tensorElementId="premium_floor_u_0" tensorId="premium_floor_u" elementTypeEnumId="TctDense" linearIndex="0" realValue="40"/>
+    <moqui.math.TensorElement tensorElementId="premium_floor_u_1" tensorId="premium_floor_u" elementTypeEnumId="TctDense" linearIndex="1" realValue="50"/>
 
     <!-- Owned definition and instance links -->
     <moqui.math.MathModelData mathModelDataId="PremiumFloor_DefData_1" mathModelDefId="PremiumFloor" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="PremiumFloor_c"/>

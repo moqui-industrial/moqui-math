@@ -3111,6 +3111,7 @@ impl<'a> Parser<'a> {
                                 TokenKind::Number(_, r) => sub.push_str(&r),
                                 TokenKind::Minus => sub.push('-'),
                                 TokenKind::Comma => sub.push(','),
+                                TokenKind::RightArrow => sub.push('→'),
                                 _ => {}
                             }
                         }
@@ -3144,8 +3145,24 @@ impl<'a> Parser<'a> {
                         span: sp,
                     };
                 }
+                // `T_{a→b}`, `T⃗_{a→b}`: a change of coordinates is one name, as declared (Language.md 8.3)
+                let (name, subscript) = match subscript {
+                    Some(sub) if systems_subscript(&sub) => (format!("{name}_{{{sub}}}"), None),
+                    other => (name, other),
+                };
                 if self.eat(&TokenKind::LParen) {
                     let (data_args, role_args) = self.parse_call_args();
+                    // `lin(T_{a→b})(v)`: the keyboard form of `T⃗_{a→b}(v)`, the linear part applied to v
+                    if name == "lin"
+                        && subscript.is_none()
+                        && role_args.is_empty()
+                        && let [CallArg { value: ExprAst::Ident { name: map, .. }, .. }] = data_args.as_slice()
+                        && let Some(arrow) = linear_part_name(map)
+                        && self.eat(&TokenKind::LParen)
+                    {
+                        let (data_args, role_args) = self.parse_call_args();
+                        return ExprAst::Call { callee: arrow, subscript: None, data_args, role_args, span: sp };
+                    }
                     ExprAst::Call {
                         callee: name,
                         subscript,
@@ -3202,6 +3219,23 @@ pub(crate) fn call_of(callee: &str, args: Vec<ExprAst>, span: Span) -> ExprAst {
         role_args: Vec::new(),
         span,
     }
+}
+
+/// `a→b`, two names of coordinate systems: the subscript of a change of coordinates, not `k→∞` of a limit.
+fn systems_subscript(sub: &str) -> bool {
+    let name = |s: &str| s.chars().next().is_some_and(char::is_alphabetic) && s.chars().all(|c| c.is_alphanumeric() || c == '_');
+    sub.split_once('→').is_some_and(|(a, b)| name(a) && name(b))
+}
+
+/// `T_{a→b}` or `T⃗_{a→b}` applied to a point or a vector: a change of coordinates, never a product (Language.md 8.3).
+pub(crate) fn is_frame_application(callee: &str) -> bool {
+    callee.split_once("_{").is_some_and(|(_, systems)| systems.contains('→'))
+}
+
+/// `T_{a→b}` → `T⃗_{a→b}`: the name of the linear part of a change of coordinates, the arrow (U+20D7) above its letter.
+pub(crate) fn linear_part_name(map: &str) -> Option<String> {
+    let (letter, systems) = map.split_once("_{")?;
+    (systems.contains('→') && !letter.contains('\u{20D7}')).then(|| format!("{letter}\u{20D7}_{{{systems}"))
 }
 
 /// `ẋ`, `ẏ₁`, `ẍ` (precomposed, or a letter with a combining dot above U+0307 or diaeresis U+0308): the time

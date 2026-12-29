@@ -47,6 +47,12 @@ class Conversion(unittest.TestCase):
         self.assertEqual(self.report['rows']['LEG_D2'], self.report['rows']['LEG_D2B'])
         self.assertIn('LEN_m', self.groups['LEG_JOINTS']['unit'])
 
+    def test_an_export_in_microseconds_gives_the_same_times(self):
+        micros = re.sub(r'pointTimeOffsetMillis="(\d+)"', lambda m: f'pointTimeOffsetMicros="{int(m.group(1)) * 1000}"', LEGACY)
+        self.assertNotIn('pointTimeOffsetMillis', micros)
+        records, report = c.convert(micros, KINDS)
+        self.assertEqual(report, self.report)
+
     def test_matrices_stay_matrices_with_their_meaning(self):
         header, samples = self.of('LEG_POSE')
         self.assertEqual(samples, [(1, [0], 'LEG_T1'), (2, [1], 'LEG_T2'), (3, [2], 'LEG_T3')])

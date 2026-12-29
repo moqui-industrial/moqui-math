@@ -25,7 +25,7 @@ const curve = (id, rows, extra) => header(id, "AfctScalar", extra) + rows.map((r
 const point = (id, n, ms, value, reference) => value + `<moqui.math.ApproximatedFunctionSample approximatedFunctionId="${id}"
     approximatedFunctionSampleId="P${n}" sampleCode="P${n}" sequenceNum="${n}" ${reference}/>
     <moqui.math.ParametricPathPoint approximatedFunctionId="${id}" approximatedFunctionSampleId="P${n}"/>
-    <moqui.math.TrajectoryPoint approximatedFunctionId="${id}" approximatedFunctionSampleId="P${n}" pointTimeOffsetMillis="${ms}"/>`
+    <moqui.math.TrajectoryPoint approximatedFunctionId="${id}" approximatedFunctionSampleId="P${n}" pointTimeOffsetMicros="${ms * 1000}"/>`
 const matrix = (id, values) => `<moqui.math.Matrix matrixId="${id}" rows="2" cols="2" matrixTypeEnumId="MtDense"
     vectorSpaceEnumId="Eng2DEuclideanSpace"/>` + values.map((v, i) =>
     `<moqui.math.MatrixComponent matrixComponentId="${id}_${i}" matrixId="${id}" rowIndex="${Math.floor(i / 2)}" colIndex="${i % 2}" realValue="${v}"/>`).join("")
@@ -48,7 +48,7 @@ ${header("SF_JOINTS", "AfctVector")}
 <moqui.math.ParametricPath approximatedFunctionId="SF_JOINTS"/><moqui.math.Trajectory approximatedFunctionId="SF_JOINTS"/>
 ${TIMES.map((ms, i) => sample("SF_JOINTS", i + 1, [ms * ms / 1e6, 1 - ms / 1000]) + `
 <moqui.math.ParametricPathPoint approximatedFunctionId="SF_JOINTS" approximatedFunctionSampleId="P${i + 1}"/>
-<moqui.math.TrajectoryPoint approximatedFunctionId="SF_JOINTS" approximatedFunctionSampleId="P${i + 1}" pointTimeOffsetMillis="${ms}"/>`).join("")}
+<moqui.math.TrajectoryPoint approximatedFunctionId="SF_JOINTS" approximatedFunctionSampleId="P${i + 1}" pointTimeOffsetMicros="${ms * 1000}"/>`).join("")}
 ${["SF_ONE", "SF_NUMBER"].map(id => `${header(id, "AfctVector")}
 <moqui.math.ParametricPath approximatedFunctionId="${id}"/><moqui.math.Trajectory approximatedFunctionId="${id}"/>`).join("")}
 ${TIMES.map((ms, i) => point("SF_ONE", i + 1, ms, vector(`SF_ONE_${i + 1}`, [ms * ms / 1e6]), `sampleVectorId="SF_ONE_${i + 1}"`) +
@@ -373,7 +373,7 @@ feature("samples that contradict each other are refused, none is chosen or compl
     then({ both, twice, partial, spaces, out, missing, gap, value, part, size }) {
         both.includes("which ones are its samples is not said")
         twice.includes("the abscissas must increase")
-        partial.includes("no pointTimeOffsetMillis")
+        partial.includes("no pointTimeOffsetMicros")
         spaces.includes("in another space than the first")
         out.includes("a component outside its 2 × 2")
         missing.includes("has 3 components, not 2 × 2")

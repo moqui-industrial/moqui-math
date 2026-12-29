@@ -226,7 +226,9 @@ fn left_out(entity: &str, field: &str, value: &str) -> bool {
     if STAMPS.contains(&field) {
         return true;
     }
-    let Some(default) = entity_meta::entity(entity).and_then(|e| e.field(field)).and_then(|f| f.default) else {
+    // a key the database sequences (`ec.entity.sequencedIdPrimary(…)`) is still the record's identity
+    let Some(default) = entity_meta::entity(entity).and_then(|e| e.field(field)).filter(|f| !f.is_pk).and_then(|f| f.default)
+    else {
         return false;
     };
     match literal_default(default) {
@@ -374,7 +376,8 @@ mod tests {
 
     /// The defaults come from the XML (R6): the 24 the database computes and the 11 literal ones of
     /// entity/MathEntities.xml, the same the hand-written lists had, and two more copies of another field: the pseudo
-    /// id, which was listed, and `TrajectoryRun`'s, a run record that no model closure holds.
+    /// id, which was listed, and `TrajectoryRun`'s, a run record that no model closure holds; and the sequenced key of
+    /// `MathModelDefIdentification` (M4.2), which the canonical form keeps, being the key.
     #[test]
     fn the_canonical_defaults_are_those_of_the_entities() {
         let (mut computed, mut literal) = (Vec::new(), Vec::new());
@@ -387,7 +390,9 @@ mod tests {
                 }
             }
         }
-        assert_eq!((computed.len(), literal.len()), (26, 11));
+        assert_eq!((computed.len(), literal.len()), (27, 11));
+        assert!(!left_out("moqui.math.MathModelDefIdentification", "mathModelDefIdentificationId", "X"));
+        assert!(left_out("moqui.math.MathModelDefIdentification", "fromDate", "2026-01-01 00:00:00"));
         assert!(literal.contains(&"moqui.math.GraphVertex.isCutVertex N".to_string()));
         assert!(literal.contains(&"moqui.math.DiagonalExtraction.axis2 1".to_string()));
         assert!(left_out("moqui.math.MathModelRun", "userId", "john.doe"));

@@ -65,8 +65,10 @@ class Export:
         self.by_id = {n: {r[k]: r for r in records[n]} for n, k in
                       [('ApproximatedFunction', 'approximatedFunctionId'), ('Vector', 'vectorId'), ('Matrix', 'matrixId'), ('Tensor', 'tensorId')]}
         self.samples = {(r['approximatedFunctionId'], r['approximatedFunctionSampleId']): r for r in records['ApproximatedFunctionSample']}
-        self.times = {(r['approximatedFunctionId'], r['approximatedFunctionSampleId']): r['pointTimeOffsetMillis']
-                      for r in records['TrajectoryPoint'] if r.get('pointTimeOffsetMillis')}
+        # (value, units per second): pointTimeOffsetMicros since 29 December 2026, pointTimeOffsetMillis in older exports.
+        self.times = {(r['approximatedFunctionId'], r['approximatedFunctionSampleId']):
+                      (r['pointTimeOffsetMicros'], 1e6) if r.get('pointTimeOffsetMicros') else (r['pointTimeOffsetMillis'], 1e3)
+                      for r in records['TrajectoryPoint'] if r.get('pointTimeOffsetMicros') or r.get('pointTimeOffsetMillis')}
         self.parts = defaultdict(list)
         for entity, (component, key, _) in COMPONENTS.items():
             for r in records[component]:
@@ -98,7 +100,8 @@ class Export:
     def abscissa(self, function, sample):
         """The time of a trajectory's point in seconds, else the first component of the sample's vector."""
         if (function, sample) in self.times:
-            return number(self.times[function, sample], f'the time of {function} {sample}') / 1000
+            value, per_second = self.times[function, sample]
+            return number(value, f'the time of {function} {sample}') / per_second
         row = self.samples[function, sample]
         if any(f == function for f, _ in self.times):
             raise Refused(f'sample {sample} has no time, which other points have')

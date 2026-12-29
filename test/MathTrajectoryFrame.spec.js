@@ -39,7 +39,7 @@ ${vector("TF_OTHER", [5, 6, 7], "TF_ROBOT")}
 ${SAMPLES.map(([id, n, ms, p]) => vector(id + "_v", p, "TF_ROBOT") + `
 <moqui.math.ApproximatedFunctionSample approximatedFunctionId="TF_PATH" approximatedFunctionSampleId="${id}" sampleCode="${id}" sequenceNum="${n}" sampleVectorId="${id}_v"/>
 <moqui.math.ParametricPathPoint approximatedFunctionId="TF_PATH" approximatedFunctionSampleId="${id}"/>
-<moqui.math.TrajectoryPoint approximatedFunctionId="TF_PATH" approximatedFunctionSampleId="${id}" pointTimeOffsetMillis="${ms}"/>`).join("")}
+<moqui.math.TrajectoryPoint approximatedFunctionId="TF_PATH" approximatedFunctionSampleId="${id}" pointTimeOffsetMicros="${ms * 1000}"/>`).join("")}
 </entity-facade-xml>`
 
 const S = "moqui.math.MathServices."
@@ -68,7 +68,7 @@ feature("a trajectory keeps its time on its points and its frame on its path, an
         const before = frameRecords()
         const path = one("ParametricPath", "approximatedFunctionId", "TF_PATH")
         const order = find("ApproximatedFunctionSample", "approximatedFunctionId", "TF_PATH").orderBy("sequenceNum").list()
-        const times = order.map(s => Number(one("TrajectoryPoint", "approximatedFunctionSampleId", s.approximatedFunctionSampleId).pointTimeOffsetMillis))
+        const times = order.map(s => Number(one("TrajectoryPoint", "approximatedFunctionSampleId", s.approximatedFunctionSampleId).pointTimeOffsetMicros))
         const inFrame = order.map(s => components(s.sampleVectorId))
         const evaluated = call(S + "evaluate#ApproximatedFunction", { approximatedFunctionId: "TF_PATH", points: [0, 0.25, 0.5, 1] }).values
         const basis = find("CoordinateSystemBaseVector", "coordinateSystemId", path.coordinateSystemId).orderBy("baseIndex").list()
@@ -85,7 +85,7 @@ feature("a trajectory keeps its time on its points and its frame on its path, an
         path.coordinateSystemId == "TF_ROBOT"
         frame.parentSystemId == "TF_WORLD" && frame.vectorSpaceEnumId == "Eng3DEuclideanSpace"
         order.join(",") == "TF_c,TF_b,TF_a"
-        times.join(",") == "0,500,1000"
+        times.join(",") == "0,500000,1000000"
         near(inFrame.flat(), [0, 0, 0, 1, 0, 0, 2, 1, 0])
         near(evaluated.flat(), [0, 0, 0, 0.5, 0, 0, 1, 0, 0, 2, 1, 0])
         near(world.flat(), [1, 2, 0, 1, 3, 0, 0, 4, 0])

@@ -380,7 +380,7 @@ From lowest to highest precedence:
 | `M042` | A design pattern in a `uses` (11.16) that no implementation fits, or that more than one fits: the names of the implementations, so that the text names the one wanted |
 | `M043` | A record of Moqui as an input (11.17) against its rules: a role (`let c be an object`) outside a projection, a projection of a symbol that is not a role or with other than one argument, a text projection inside an expression, or a text symbol used in one |
 | `M045` | An optimisation problem against its form (8.5): a second `min` or `max` in a definition, an unknown that nothing reads, bounds known in the text whose lower is above the upper |
-| `M046` | A coordinate system (8.3) without its space (`let a, b be coordinate systems` without `in ℝ²`, `in ℝ³`, `in ℝ^n`), a space that is not ℝⁿ, a change of coordinates `T_{a→b} ≔ A` between systems of two spaces, or with a matrix neither n × n nor (n + 1) × (n + 1) for systems in ℝⁿ |
+| `M046` | A coordinate system (8.3) without its space (`let a, b be coordinate systems` without `in ℝ²`, `in ℝ³`, `in ℝ^n`), a space that is not ℝⁿ, a change of coordinates `T_{a→b} ≔ A` between systems of two spaces, or with a matrix neither n × n nor (n + 1) × (n + 1) for systems in ℝⁿ; a homogeneous matrix whose last row is not (0 … 0 1); an inverse or composition whose systems do not chain to those of the left side, or that mixes a linear and a homogeneous form; a change of coordinates applied with other than one argument |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
 ### 6.1 Messages and their language
@@ -597,7 +597,7 @@ solving methods of `MoquiConf.xml` (8.6).
   (decision variables, weights) have none.
 - A number is written as a plain decimal, without exponent or trailing zeros (`10⁻⁶` → `0.000001`, `4.0` → `4`).
 - Values are written as components (`MatrixComponent`, `VectorComponent` with `MctCanonical`/`VctCanonical`;
-  `TensorElement` with `TctDense`, row-major `linearIndex` and `indicesJson`) with 0-based indices (D12,
+  `TensorElement` with `TctDense` and row-major `linearIndex`; a sparse element also has one `TensorElementIndex` per axis) with 0-based indices (D12,
   `lower::index_base`). A component that names a symbol is `MctSymbolic`/`VctSymbolic` with `symbolicValue`.
 - `let a, b be coordinate systems in ℝ³` is a `CoordinateSystem` per name (`name`, `symbol`, `CstCartesian`) whose
   `vectorSpaceEnumId` is the declared space: `in ℝ²` `Eng2DEuclideanSpace`, `in ℝ³` `Eng3DEuclideanSpace`, `in ℝ^n`
@@ -614,6 +614,35 @@ solving methods of `MoquiConf.xml` (8.6).
   homogeneous coordinates, and its size against the space of the systems says which form it is (`TtAffine` is
   x W + b, with a kernel and a bias). A size not yet known (a set without members) is not checked by the compiler.
   A 4 × 4 matrix that no change of coordinates uses has no space and no geometric meaning.
+- **Which form a change of coordinates is** (D9). The size of the matrix tells the form only against the space of the
+  systems, and the records of `ℝⁿ` for n ≥ 4 do not repeat n (`EngNDEuclideanSpace`, above). So a 5 × 5 between
+  systems in ℝ⁴ (homogeneous) and a 5 × 5 between systems in ℝ⁵ (linear) gave the same records, and a model read back
+  without its text could no longer say whether the last row must be (0 … 0 1). The form is therefore written on the
+  transformation: n × n is `TtLinearMap`, (n + 1) × (n + 1) is `TtHomogeneousMap`; from the form and the size the
+  records give n again (rows, or rows − 1).
+- **Applying a change of coordinates** (D9). A frame change moves a **point** and a **free vector** differently, as
+  in any book of affine geometry: with `a`, `b` in ℝⁿ and `p`, `v` in ℝⁿ (the coordinates in `a`),
+  - `T_{a→b}(p)` is the point in the coordinates of `b`: `H p` for a linear map, `R p + t` for the homogeneous form
+    H = [R t; 0 1] (R n × n, t ∈ ℝⁿ);
+  - `T⃗_{a→b}(v)` (the arrow above the letter, as for the linear part of an affine map; on a keyboard
+    `lin(T_{a→b})(v)`) is the free vector in the coordinates of `b`: `H v` for a linear map, `R v` for the
+    homogeneous form, never moved by t;
+  - so `T_{a→b}(p + v) = T_{a→b}(p) + T⃗_{a→b}(v)`, and for a linear map `T` and `T⃗` are the same.
+  The homogeneous form is split once, where it is defined: `T⃗_{a→b}` is the block `H[1:n, 1:n]`
+  (`TtBlockMatrixExtr`) and `t_{a→b}` the last column without its last element: the block `τ_{a→b}` =
+  `H[1:n, n+1:n+1]` reshaped to ℝⁿ. The blocks are cut from the change of coordinates, not from its matrix, so whatever
+  uses them runs the change of coordinates and its check of the last row; the three names are the model's, for
+  reading and for output. A computed change (below) names its matrix `M_{a→b}`. Every application is then a matrix-vector product and a sum, the operators every engine already has. An argument
+  that is not in ℝⁿ is `M004`; a change of coordinates applied with two arguments is `M046`.
+- **Inverse and composition** (D9). `T_{b→a} ≔ T_{a→b}⁻¹` and `T_{a→c} ≔ T_{b→c} T_{a→b}` (also `T_{b→c} ∘ T_{a→b}`)
+  are changes of coordinates whose matrix is computed: the inverse matrix, the product. Both forms compose and invert
+  within themselves (the inverse of [R t; 0 1] is [R⁻¹ −R⁻¹t; 0 1], the product of two homogeneous forms is one);
+  mixing a linear and a homogeneous form, chaining `T_{b→c}` after a `T_{x→y}` whose `y` is not `b`, or an inverse or
+  product whose systems are not those of the left side, is `M046`. A singular matrix has no inverse (`E023` at the run).
+- **A homogeneous matrix** has the last row (0 … 0 1): with values in the text the compiler checks it (`M046`, the
+  row it found); with values given by a model or a run, the run checks it before anything uses the change of
+  coordinates (`E046`). A change of coordinates is a definition: it is translated, stored and run even when nothing applies
+  it, and its matrix and the blocks of its homogeneous form are computed by the run.
 - **Indexing systems** (CoordinateSystemAxisPlan.md). Which set, tuple set or scalar stands on each axis of an
   array is a property of the array's coordinates, not of a model's use of it and not of its layout: it is an
   **indexing system**, a `CoordinateSystem` with `coordinateSystemTypeEnumId="CstIndexed"` that the array names by its
@@ -1460,8 +1489,8 @@ solving methods of `MoquiConf.xml` (8.6).
   and one `TensorDecompositionFactor` per mode; `diag`, `triu`, `band_{−l,u}`, `A[r₁:r₂, c₁:c₂]` are
   `TtDiagExtract`/`DiagonalExtraction`, `TtMatrixUpperTriang`/`TriangularExtraction` (`TetUpper`),
   `TtMatrixBandExtract`/`BandExtraction` (`lowerBand` = l, `upperBand` = u), `TtBlockMatrixExtr`/
-  `BlockMatrixExtraction` (0-based, ends inclusive). `T_{a→b} ≔ A` is `TtLinearMap` (`TpCoordTransform`) with a
-  `CoordinateSystemTransformation`. A call of a function declared `implemented by` is `TtOpaqueFunction` with
+  `BlockMatrixExtraction` (0-based, ends inclusive). `T_{a→b} ≔ A` is `TtLinearMap`, or `TtHomogeneousMap` for the
+  homogeneous form (`TpCoordTransform`), with a `CoordinateSystemTransformation` (8.3). A call of a function declared `implemented by` is `TtOpaqueFunction` with
   `mathModelDefContentId` = its content and `name` = the function; its arguments are `TotSingle` in their order.
 - **Matrix decompositions** (phase 3, 2-ter c) are written the same way, the results on the left in the order below,
   each a new matrix with its `MatrixPurpose`, linked to the transformation by its `MatrixDecomposition`; for an
@@ -2516,6 +2545,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E039` | Retired with the frozen orders of members (FrozenRemovalPlan.md): no longer given, and never given another meaning | — |
 | `E044` | `get#GraphMatrix` with `persist=true` on a graph that names a `Matrix` that is not this matrix: another symbol, values not as components, not square for an adjacency, degree or Laplacian (docs/Graphs.md) | `E044 Graph G: its adjacencyMatrixId names the Matrix G, which is not its adjacency: it has no symbol A` |
 | `E045` | An indexing system (8.3) that breaks a rule: a system that is not `CstIndexed` without `vectorSpaceEnumId`, an axis missing, repeated past the rank of its array, with fields not of its kind or of more than one kind, a group that is not an `EnumGroup` of the axis's type, a tuple set that is the array itself, records of a collection the server does not read or with no stored order; a `Tensor` rank missing, not a whole number to 64, or not that of its shape or of its `TensorAxis` | `E045 CoordinateSystem first_order_A_Axes: axis 1 is missing; the array A has rank 2` |
+| `E046` | A homogeneous change of coordinates (`TtHomogeneousMap`, 8.3) whose matrix, given by a model or a run, does not end with the row (0 … 0 1) | `E046 Frames_T_a_to_b: the last row of the homogeneous matrix is (0, 0, 0.5), not (0, 0, 1)` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed

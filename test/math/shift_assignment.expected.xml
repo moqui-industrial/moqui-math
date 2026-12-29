@@ -83,27 +83,27 @@
     <moqui.math.TensorAxis tensorId="two_machines_A" axisIndex="0" axisSize="3" axisStride="4" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" label="JOB"/>
     <moqui.math.TensorAxis tensorId="two_machines_A" axisIndex="1" axisSize="2" axisStride="2" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" label="MACHINE"/>
     <moqui.math.TensorAxis tensorId="two_machines_A" axisIndex="2" axisSize="2" axisStride="1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" label="SHIFT"/>
-    <moqui.math.TensorElement tensorElementId="two_machines_A_0" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="0" indicesJson="[0,0,0]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_A_0" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="0" realValue="1"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_0" axisIndex="0" dimensionValue="0"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_0" axisIndex="1" dimensionValue="0"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_0" axisIndex="2" dimensionValue="0"/>
-    <moqui.math.TensorElement tensorElementId="two_machines_A_3" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="3" indicesJson="[0,1,1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_A_3" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="3" realValue="2"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_3" axisIndex="0" dimensionValue="0"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_3" axisIndex="1" dimensionValue="1"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_3" axisIndex="2" dimensionValue="1"/>
-    <moqui.math.TensorElement tensorElementId="two_machines_A_4" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="4" indicesJson="[1,0,0]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_A_4" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="4" realValue="3"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_4" axisIndex="0" dimensionValue="1"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_4" axisIndex="1" dimensionValue="0"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_4" axisIndex="2" dimensionValue="0"/>
-    <moqui.math.TensorElement tensorElementId="two_machines_A_5" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="5" indicesJson="[1,0,1]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_A_5" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="5" realValue="4"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_5" axisIndex="0" dimensionValue="1"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_5" axisIndex="1" dimensionValue="0"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_5" axisIndex="2" dimensionValue="1"/>
-    <moqui.math.TensorElement tensorElementId="two_machines_A_11" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="11" indicesJson="[2,1,1]" realValue="5"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_A_11" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="11" realValue="5"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_11" axisIndex="0" dimensionValue="2"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_11" axisIndex="1" dimensionValue="1"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_11" axisIndex="2" dimensionValue="1"/>
-    <moqui.math.TensorElement tensorElementId="two_machines_A_10" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="10" indicesJson="[2,1,0]" realValue="6"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_A_10" tensorId="two_machines_A" elementTypeEnumId="TctSparse" linearIndex="10" realValue="6"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_10" axisIndex="0" dimensionValue="2"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_10" axisIndex="1" dimensionValue="1"/>
     <moqui.math.TensorElementIndex tensorElementId="two_machines_A_10" axisIndex="2" dimensionValue="0"/>
@@ -111,12 +111,12 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="two_machines_c_ix" axisIndex="0" axisTypeEnumId="CsatTuples" tupleTensorId="two_machines_A"/>
     <moqui.math.Tensor tensorId="two_machines_c" parentTensorId="ShiftAssignment_c" rank="1" shape="[6]" dataTypeEnumId="DtFloat64" coordinateSystemId="two_machines_c_ix"/>
     <moqui.math.TensorAxis tensorId="two_machines_c" axisIndex="0" axisSize="6" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="A"/>
-    <moqui.math.TensorElement tensorElementId="two_machines_c_0" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="10"/>
-    <moqui.math.TensorElement tensorElementId="two_machines_c_1" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="6"/>
-    <moqui.math.TensorElement tensorElementId="two_machines_c_2" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="7"/>
-    <moqui.math.TensorElement tensorElementId="two_machines_c_3" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="9"/>
-    <moqui.math.TensorElement tensorElementId="two_machines_c_4" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[4]" realValue="5"/>
-    <moqui.math.TensorElement tensorElementId="two_machines_c_5" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[5]" realValue="8"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_c_0" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="0" realValue="10"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_c_1" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="1" realValue="6"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_c_2" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="2" realValue="7"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_c_3" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="3" realValue="9"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_c_4" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="4" realValue="5"/>
+    <moqui.math.TensorElement tensorElementId="two_machines_c_5" tensorId="two_machines_c" elementTypeEnumId="TctDense" linearIndex="5" realValue="8"/>
     <!-- Owned definition and instance links -->
     <moqui.math.MathModelData mathModelDataId="ShiftAssignment_DefData_1" mathModelDefId="ShiftAssignment" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ShiftAssignment_c"/>
     <moqui.math.MathModelData mathModelDataId="ShiftAssignment_DefData_2" mathModelDefId="ShiftAssignment" sequenceNum="2" dataTypeEnumId="MmdtVector" purposeEnumId="MmdpDecisionVars" vectorId="ShiftAssignment_DecisionVars"/>

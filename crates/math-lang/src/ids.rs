@@ -39,6 +39,7 @@ pub fn transliterate_ascii(sym: &str) -> String {
             '\u{0304}' | '\u{0305}' => out.push_str("_bar"),
             '\u{0307}' => out.push_str("_dot"),
             '\u{0308}' => out.push_str("_ddot"),
+            '\u{20D7}' => out.push_str("_vec"),
             '₀'..='₉' => out.push((b'0' + (ch as u32 - '₀' as u32) as u8) as char),
             '⁰' => out.push('0'),
             '¹' => out.push('1'),

@@ -707,7 +707,7 @@ fn as_product(expr: &ExprAst, scope: &Scope, vocab: &dyn Vocabulary) -> Option<(
         return None;
     };
     let [only] = data_args.as_slice() else { return None };
-    if !role_args.is_empty() || only.name.is_some() || vocab.transformation(callee).is_some() {
+    if !role_args.is_empty() || only.name.is_some() || vocab.transformation(callee).is_some() || crate::parser::is_frame_application(callee) {
         return None;
     }
     let name = match subscript {
@@ -898,6 +898,13 @@ fn infer_expr(
                 .iter()
                 .map(|a| infer_expr(&a.value, scope, file, vocab, diags))
                 .collect();
+            // `T_{a→b}(p)`, `T⃗_{a→b}(v)`: a point or a vector of the same space; the lowering checks the rest (8.3)
+            if crate::parser::is_frame_application(callee) {
+                return match types.as_slice() {
+                    [one] => one.clone(),
+                    _ => MathType::Unknown,
+                };
+            }
             // `integral(e, x, a, b)`: a limit has the unit of the variable (Language.md 8.12)
             if let ("integral", [_, variable, limits @ ..]) = (callee.as_str(), types.as_slice()) {
                 for (a, limit) in data_args[2..].iter().zip(limits) {

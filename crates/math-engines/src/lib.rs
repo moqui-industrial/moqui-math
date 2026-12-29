@@ -35,6 +35,7 @@ pub mod clarabel_provider;
 pub mod cones;
 pub mod decomp;
 pub mod eval;
+pub mod frames;
 #[cfg(feature = "faer")]
 pub mod faer_provider;
 #[cfg(feature = "fem")]

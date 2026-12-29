@@ -1454,3 +1454,19 @@ of the working tree), and the count of database operations (the suite log does n
 | The worker image, whose build context now carries `entity/MathEntities.xml` | `podman/build-worker.sh`, `podman/test-worker.sh` | PASS |
 | Full verification | crates 662/0/5; moqui-math 262 passed, 0 failed, 1 skipped (48.9 s of feature time, with the rebuilt image); mantle-compliance 110/110; ComputePrep 11/13, the known two | PASS |
 | Entity lint of the checkout | `moqui lint --entities`: 67 errors in all components, 13 of moqui-math (millisecond fields, a date in a key, an unbounded JSON) and one seed text of moqui-device, all from before R6 | open, M4 in OpenWork.md |
+
+## M4 and D9: microseconds, dated identifications, changes of coordinates that run (final plan §2–§5, 29 December 2026)
+
+| Check | Test | Result |
+|---|---|---|
+| M4.1 times and durations in whole microseconds (`number-integer`, BIGINT); means and sums of squares in float fields; waypoint times t_i = round(i·D/(N−1)), the gateway's `timeOffsetMs` written as exact text | release-checks TM01–TM17: moqui-device `Device.spec.js` (2, 61, 1001, 2001, 8001 waypoints; refusals), `MathTimeFields.spec.js`, `MathSampled.spec.js`, root `a_duration_is_stored_in_whole_microseconds`, converter 11/11 | PASS, TM16 PARTIAL |
+| M4.2 `MathModelDefIdentification` with a sequenced id per period (K1): seed reload, corrected fromDate, contiguous, future, expired and returning periods, revisions, two registries, audit with its identity, twenty ids at once; round trip and not in a closure | release-checks ID01–ID13: `MathIdentification.spec.js` 3/3; math-ir `an_identification_round_trips_and_stays_out_of_the_closure` | PASS, ID10 PARTIAL |
+| M4.3 `TensorElement.indicesJson` removed: no reader; 434 attributes out of goldens and fixtures | every corpus, engine and suite test on the coordinates alone | PASS |
+| D9 the type tells ℝ⁴ homogeneous 5 × 5 from ℝ⁵ linear 5 × 5; point, free vector, keyboard form; identity, rotations, translation, composition, inverse; malformed (M046, E046 on Reference, Faer, Candle), singular (E023), incompatible systems; ℝ⁴; reload without source; parity | release-checks D901–D911: `frame_tests.rs` 16, `tests/frames.rs` 9, `tests/candle.rs` (coverage and host steps) | PASS |
+| Mutations | the blocks read from the matrix instead of the map: the run accepted a last row (0, 0, 0.5, 1) on Reference (the test failed, then passed with the fix); the arrow rule without the names on both sides: `lim_{k→∞}` of the formulas of books read as a name (the test failed, then passed) | PASS |
+| Found on the way | `pub mod frames` placed under `#[cfg(feature = "argmin")]` broke the worker image (its build has no argmin); `matrix_decompositions.math` related two systems of ℝ³ by a 4 × 4 that is no homogeneous form: now declared in ℝ⁴; the device spec's refusals kept the errors of the call before | fixed |
+| Full verification | crates 680/0/5; worker image and worker tests; moqui-math 263 of 267 and, after the fix of the three new features, `MathIdentification` 3/3 and `MathTimeFields` 1/1; mantle-compliance 110/110; moqui-device 53 of 61 with 5 ignored, `Device` 9/9 after the fix, ComputePrep the known two | PASS |
+| Entity lint | `moqui lint --entities`: no error on moqui-math; moqui-device `date-in-key` on `DeviceMathModel.fromDate` (its owner's) | PASS for moqui-math |
+| Script lint | `moqui lint --scripts`: the new rule `script-lib-copy` in moqui-device `Compute.js`, `DevicesApp.js` and the catalog's `CatalogTime.js`, none written in this block | reported to the owners |
+
+TM16 needs the ONNX planner feature, which runs only with `trajectory_native_test` and a build with the `onnx` feature.

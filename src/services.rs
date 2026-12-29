@@ -677,6 +677,12 @@ pub(crate) fn now() -> Value {
     Value::Timestamp(jiff::Timestamp::now())
 }
 
+/// A duration in whole microseconds, the unit of every `…Micros` field; a duration past `i64::MAX` µs (about 292 000
+/// years) is stored as `i64::MAX`.
+pub(crate) fn micros(d: std::time::Duration) -> i64 {
+    i64::try_from(d.as_micros()).unwrap_or(i64::MAX)
+}
+
 /// One committed write: the run's records stay when the run fails.
 pub(crate) fn write_value(ec: &ExecutionContext, entity: &str, fields: &[(&str, Value)], sequenced: bool) -> Result<String, LibError> {
     let _authz = ec.disable_authz();
@@ -873,7 +879,7 @@ pub(crate) fn finish_run(
     let mut fields = vec![
         ("mathModelRunId", Value::string(run_id)),
         ("endDate", now()),
-        ("runningTimeMillis", Value::F64(started.elapsed().as_secs_f64() * 1000.0)),
+        ("runningTimeMicros", Value::I64(micros(started.elapsed()))),
         ("hasError", Value::string(if error.is_some() { "Y" } else { "N" })),
         ("messages", Value::string(messages)),
     ];
@@ -1743,6 +1749,15 @@ pub fn get_provider_status(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_duration_is_stored_in_whole_microseconds() {
+        use std::time::Duration;
+        assert_eq!(super::micros(Duration::from_nanos(1_999)), 1);
+        assert_eq!(super::micros(Duration::from_millis(2)), 2_000);
+        assert_eq!(super::micros(Duration::from_secs(i64::MAX as u64 / 1_000_000 + 1)), i64::MAX);
+        assert_eq!(super::micros(Duration::MAX), i64::MAX);
+    }
+
     use super::*;
 
     /// Language.md 2.3: a whole number of the caller is exact or refused, however it comes; a float or an exponent

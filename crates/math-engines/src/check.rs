@@ -270,6 +270,7 @@ fn roles(ty: &str) -> Option<(&'static [Slot], &'static [Slot])> {
         | "TtDivergence"
         | "TtLaplacian"
         | "TtLinearMap"
+        | "TtHomogeneousMap"
         | "TtOpaqueFunction"
         | "TtGaussianBlur"
         | "TtSobel" => (&[SINGLE], &[PARAMETER]),

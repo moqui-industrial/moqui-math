@@ -80,7 +80,7 @@ feature("the points reached by two runs of one trajectory are told apart", {
     <moqui.math.Trajectory approximatedFunctionId="TwoRuns"/>
     <moqui.math.ApproximatedFunctionSample approximatedFunctionId="TwoRuns" approximatedFunctionSampleId="P1" sampleCode="P1" sequenceNum="1"/>
     <moqui.math.ParametricPathPoint approximatedFunctionId="TwoRuns" approximatedFunctionSampleId="P1"/>
-    <moqui.math.TrajectoryPoint approximatedFunctionId="TwoRuns" approximatedFunctionSampleId="P1" pointTimeOffsetMillis="0"/>
+    <moqui.math.TrajectoryPoint approximatedFunctionId="TwoRuns" approximatedFunctionSampleId="P1" pointTimeOffsetMicros="0"/>
     <moqui.math.TrajectoryRun trajectoryRunId="TwoRuns_1" approximatedFunctionId="TwoRuns" ${device}/>
     <moqui.math.TrajectoryRun trajectoryRunId="TwoRuns_2" approximatedFunctionId="TwoRuns" ${device}/>
     <moqui.math.TrajectoryPointRun trajectoryPointRunId="TwoRuns_1_P1" trajectoryRunId="TwoRuns_1" approximatedFunctionId="TwoRuns"

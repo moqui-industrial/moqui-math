@@ -76,32 +76,32 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="first_order_v_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="NamedAxes_I" indexEnumGroupId="first_order_I"/>
     <moqui.math.Tensor tensorId="first_order_v" parentTensorId="NamedAxes_v" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="first_order_v_ix"/>
     <moqui.math.TensorAxis tensorId="first_order_v" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="I"/>
-    <moqui.math.TensorElement tensorElementId="first_order_v_0" tensorId="first_order_v" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
-    <moqui.math.TensorElement tensorElementId="first_order_v_1" tensorId="first_order_v" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="first_order_v_0" tensorId="first_order_v" elementTypeEnumId="TctDense" linearIndex="0" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="first_order_v_1" tensorId="first_order_v" elementTypeEnumId="TctDense" linearIndex="1" realValue="2"/>
     <moqui.math.CoordinateSystem coordinateSystemId="first_order_A_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of first_order_A"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="first_order_A_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="NamedAxes_I" indexEnumGroupId="first_order_I"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="first_order_A_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="NamedAxes_J" indexEnumGroupId="first_order_J"/>
     <moqui.math.Tensor tensorId="first_order_A" parentTensorId="NamedAxes_A" rank="2" shape="[2,3]" dataTypeEnumId="DtFloat64" coordinateSystemId="first_order_A_ix"/>
     <moqui.math.TensorAxis tensorId="first_order_A" axisIndex="0" axisSize="2" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="I"/>
     <moqui.math.TensorAxis tensorId="first_order_A" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="J"/>
-    <moqui.math.TensorElement tensorElementId="first_order_A_0" tensorId="first_order_A" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="1"/>
-    <moqui.math.TensorElement tensorElementId="first_order_A_1" tensorId="first_order_A" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="2"/>
-    <moqui.math.TensorElement tensorElementId="first_order_A_2" tensorId="first_order_A" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="3"/>
-    <moqui.math.TensorElement tensorElementId="first_order_A_3" tensorId="first_order_A" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,0]" realValue="4"/>
-    <moqui.math.TensorElement tensorElementId="first_order_A_4" tensorId="first_order_A" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[1,1]" realValue="5"/>
-    <moqui.math.TensorElement tensorElementId="first_order_A_5" tensorId="first_order_A" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[1,2]" realValue="6"/>
+    <moqui.math.TensorElement tensorElementId="first_order_A_0" tensorId="first_order_A" elementTypeEnumId="TctDense" linearIndex="0" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="first_order_A_1" tensorId="first_order_A" elementTypeEnumId="TctDense" linearIndex="1" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="first_order_A_2" tensorId="first_order_A" elementTypeEnumId="TctDense" linearIndex="2" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="first_order_A_3" tensorId="first_order_A" elementTypeEnumId="TctDense" linearIndex="3" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="first_order_A_4" tensorId="first_order_A" elementTypeEnumId="TctDense" linearIndex="4" realValue="5"/>
+    <moqui.math.TensorElement tensorElementId="first_order_A_5" tensorId="first_order_A" elementTypeEnumId="TctDense" linearIndex="5" realValue="6"/>
     <moqui.math.CoordinateSystem coordinateSystemId="first_order_B_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of first_order_B"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="first_order_B_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="NamedAxes_J" indexEnumGroupId="first_order_J"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="first_order_B_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="NamedAxes_K" indexEnumGroupId="first_order_K"/>
     <moqui.math.Tensor tensorId="first_order_B" parentTensorId="NamedAxes_B" rank="2" shape="[3,2]" dataTypeEnumId="DtFloat64" coordinateSystemId="first_order_B_ix"/>
     <moqui.math.TensorAxis tensorId="first_order_B" axisIndex="0" axisSize="3" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="J"/>
     <moqui.math.TensorAxis tensorId="first_order_B" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
-    <moqui.math.TensorElement tensorElementId="first_order_B_0" tensorId="first_order_B" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="10"/>
-    <moqui.math.TensorElement tensorElementId="first_order_B_1" tensorId="first_order_B" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="0"/>
-    <moqui.math.TensorElement tensorElementId="first_order_B_2" tensorId="first_order_B" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="1"/>
-    <moqui.math.TensorElement tensorElementId="first_order_B_3" tensorId="first_order_B" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,1]" realValue="2"/>
-    <moqui.math.TensorElement tensorElementId="first_order_B_4" tensorId="first_order_B" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[2,0]" realValue="0"/>
-    <moqui.math.TensorElement tensorElementId="first_order_B_5" tensorId="first_order_B" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[2,1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="first_order_B_0" tensorId="first_order_B" elementTypeEnumId="TctDense" linearIndex="0" realValue="10"/>
+    <moqui.math.TensorElement tensorElementId="first_order_B_1" tensorId="first_order_B" elementTypeEnumId="TctDense" linearIndex="1" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="first_order_B_2" tensorId="first_order_B" elementTypeEnumId="TctDense" linearIndex="2" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="first_order_B_3" tensorId="first_order_B" elementTypeEnumId="TctDense" linearIndex="3" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="first_order_B_4" tensorId="first_order_B" elementTypeEnumId="TctDense" linearIndex="4" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="first_order_B_5" tensorId="first_order_B" elementTypeEnumId="TctDense" linearIndex="5" realValue="1"/>
     <moqui.math.Vector vectorId="first_order_t" parentVectorId="NamedAxes_t" dimension="12"/>
     <moqui.math.VectorComponent vectorComponentId="first_order_t_0" vectorId="first_order_t" dimensionIndex="0" componentTypeEnumId="VctCanonical" realValue="0"/>
     <moqui.math.VectorComponent vectorComponentId="first_order_t_1" vectorId="first_order_t" dimensionIndex="1" componentTypeEnumId="VctCanonical" realValue="1"/>
@@ -140,32 +140,32 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="second_order_v_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="NamedAxes_I" indexEnumGroupId="second_order_I"/>
     <moqui.math.Tensor tensorId="second_order_v" parentTensorId="NamedAxes_v" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="second_order_v_ix"/>
     <moqui.math.TensorAxis tensorId="second_order_v" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="I"/>
-    <moqui.math.TensorElement tensorElementId="second_order_v_0" tensorId="second_order_v" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
-    <moqui.math.TensorElement tensorElementId="second_order_v_1" tensorId="second_order_v" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="second_order_v_0" tensorId="second_order_v" elementTypeEnumId="TctDense" linearIndex="0" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="second_order_v_1" tensorId="second_order_v" elementTypeEnumId="TctDense" linearIndex="1" realValue="2"/>
     <moqui.math.CoordinateSystem coordinateSystemId="second_order_A_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of second_order_A"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="second_order_A_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="NamedAxes_I" indexEnumGroupId="second_order_I"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="second_order_A_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="NamedAxes_J" indexEnumGroupId="second_order_J"/>
     <moqui.math.Tensor tensorId="second_order_A" parentTensorId="NamedAxes_A" rank="2" shape="[2,3]" dataTypeEnumId="DtFloat64" coordinateSystemId="second_order_A_ix"/>
     <moqui.math.TensorAxis tensorId="second_order_A" axisIndex="0" axisSize="2" axisStride="3" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="I"/>
     <moqui.math.TensorAxis tensorId="second_order_A" axisIndex="1" axisSize="3" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="J"/>
-    <moqui.math.TensorElement tensorElementId="second_order_A_0" tensorId="second_order_A" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="3"/>
-    <moqui.math.TensorElement tensorElementId="second_order_A_1" tensorId="second_order_A" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
-    <moqui.math.TensorElement tensorElementId="second_order_A_2" tensorId="second_order_A" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[0,2]" realValue="2"/>
-    <moqui.math.TensorElement tensorElementId="second_order_A_3" tensorId="second_order_A" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,0]" realValue="6"/>
-    <moqui.math.TensorElement tensorElementId="second_order_A_4" tensorId="second_order_A" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[1,1]" realValue="4"/>
-    <moqui.math.TensorElement tensorElementId="second_order_A_5" tensorId="second_order_A" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[1,2]" realValue="5"/>
+    <moqui.math.TensorElement tensorElementId="second_order_A_0" tensorId="second_order_A" elementTypeEnumId="TctDense" linearIndex="0" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="second_order_A_1" tensorId="second_order_A" elementTypeEnumId="TctDense" linearIndex="1" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="second_order_A_2" tensorId="second_order_A" elementTypeEnumId="TctDense" linearIndex="2" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="second_order_A_3" tensorId="second_order_A" elementTypeEnumId="TctDense" linearIndex="3" realValue="6"/>
+    <moqui.math.TensorElement tensorElementId="second_order_A_4" tensorId="second_order_A" elementTypeEnumId="TctDense" linearIndex="4" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="second_order_A_5" tensorId="second_order_A" elementTypeEnumId="TctDense" linearIndex="5" realValue="5"/>
     <moqui.math.CoordinateSystem coordinateSystemId="second_order_B_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of second_order_B"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="second_order_B_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="NamedAxes_J" indexEnumGroupId="second_order_J"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="second_order_B_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="NamedAxes_K" indexEnumGroupId="second_order_K"/>
     <moqui.math.Tensor tensorId="second_order_B" parentTensorId="NamedAxes_B" rank="2" shape="[3,2]" dataTypeEnumId="DtFloat64" coordinateSystemId="second_order_B_ix"/>
     <moqui.math.TensorAxis tensorId="second_order_B" axisIndex="0" axisSize="3" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="J"/>
     <moqui.math.TensorAxis tensorId="second_order_B" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="K"/>
-    <moqui.math.TensorElement tensorElementId="second_order_B_0" tensorId="second_order_B" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="0"/>
-    <moqui.math.TensorElement tensorElementId="second_order_B_1" tensorId="second_order_B" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
-    <moqui.math.TensorElement tensorElementId="second_order_B_2" tensorId="second_order_B" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="10"/>
-    <moqui.math.TensorElement tensorElementId="second_order_B_3" tensorId="second_order_B" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,1]" realValue="0"/>
-    <moqui.math.TensorElement tensorElementId="second_order_B_4" tensorId="second_order_B" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[2,0]" realValue="1"/>
-    <moqui.math.TensorElement tensorElementId="second_order_B_5" tensorId="second_order_B" elementTypeEnumId="TctDense" linearIndex="5" indicesJson="[2,1]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="second_order_B_0" tensorId="second_order_B" elementTypeEnumId="TctDense" linearIndex="0" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="second_order_B_1" tensorId="second_order_B" elementTypeEnumId="TctDense" linearIndex="1" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="second_order_B_2" tensorId="second_order_B" elementTypeEnumId="TctDense" linearIndex="2" realValue="10"/>
+    <moqui.math.TensorElement tensorElementId="second_order_B_3" tensorId="second_order_B" elementTypeEnumId="TctDense" linearIndex="3" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="second_order_B_4" tensorId="second_order_B" elementTypeEnumId="TctDense" linearIndex="4" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="second_order_B_5" tensorId="second_order_B" elementTypeEnumId="TctDense" linearIndex="5" realValue="2"/>
     <moqui.math.Vector vectorId="second_order_t" parentVectorId="NamedAxes_t" dimension="12"/>
     <moqui.math.VectorComponent vectorComponentId="second_order_t_0" vectorId="second_order_t" dimensionIndex="0" componentTypeEnumId="VctCanonical" realValue="20"/>
     <moqui.math.VectorComponent vectorComponentId="second_order_t_1" vectorId="second_order_t" dimensionIndex="1" componentTypeEnumId="VctCanonical" realValue="21"/>

@@ -18,7 +18,8 @@ spec({
         ec.artifactExecution.disableAuthz()
         login("john.doe")
         // an upgraded database: the old records, without the rows of the entity that is gone
-        load(text("function_derivatives.xml").replace(/<moqui\.math\.ApproximatedFunctionDerivative [^>]*>/g, ""))
+        load(text("function_derivatives.xml").replace(/<moqui\.math\.ApproximatedFunctionDerivative [^>]*>/g, "")
+            .replace(/pointTimeOffsetMillis="(\d+)"/g, (_, ms) => `pointTimeOffsetMicros="${ms * 1000}"`))
     },
     cleanup() {
         ec.artifactExecution.enableAuthz()

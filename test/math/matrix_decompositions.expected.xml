@@ -8,8 +8,8 @@
      (U Σ Vᵀ, 𝒢; U⁽⁰⁾…) has the id of its targets joined with "_"; its results are in MatrixDecomposition /
      TensorDecomposition. Script letters keep a "cal" prefix (𝒯 → calT) so they never meet the plain letter.
      A scalar result (ν) is not linked by MathModelData, which has no parameter field: its transformation is.
-     Coordinate systems take the space of the matrix that relates them (4 → EngNDEuclideanSpace), Cartesian,
-     and that matrix A has the same spaces: the one matrix of the text whose size says its space (Language.md 8.3).
+     Coordinate systems take the space they are declared in (ℝ⁴ → EngNDEuclideanSpace), Cartesian; the change of
+     coordinates has the same spaces, never the size of its matrix, and A, 4 × 4 in ℝ⁴, is a linear map (Language.md 8.3).
 -->
 <entity-facade-xml type="seed">
     <moqui.math.MathModelDef mathModelDefId="MatrixDecompositions" modelTypeEnumId="MmtLinearAlgebra" usageContextEnumId="MmucAnalysis"/>
@@ -91,11 +91,11 @@
     <moqui.math.TensorDecompositionFactor transformationId="MatrixDecompositions_calG_U0_U1_U2" modeIndex="1" factorMatrixId="MatrixDecompositions_U1"/>
     <moqui.math.TensorDecompositionFactor transformationId="MatrixDecompositions_calG_U0_U1_U2" modeIndex="2" factorMatrixId="MatrixDecompositions_U2"/>
 
-    <!-- let world, tcp be coordinate systems in ℝ³; T_{world→tcp} ≔ A: A is 4 × 4, the homogeneous form of an affine map of ℝ³, linear on the homogeneous coordinates -->
-    <moqui.math.CoordinateSystem coordinateSystemId="MatrixDecompositions_world" name="world" symbol="world" vectorSpaceEnumId="Eng3DEuclideanSpace" coordinateSystemTypeEnumId="CstCartesian"/>
-    <moqui.math.CoordinateSystem coordinateSystemId="MatrixDecompositions_tcp" name="tcp" symbol="tcp" vectorSpaceEnumId="Eng3DEuclideanSpace" coordinateSystemTypeEnumId="CstCartesian"/>
+    <!-- let world, tcp be coordinate systems in ℝ⁴; T_{world→tcp} ≔ A: A is 4 × 4, a linear map of ℝ⁴ -->
+    <moqui.math.CoordinateSystem coordinateSystemId="MatrixDecompositions_world" name="world" symbol="world" vectorSpaceEnumId="EngNDEuclideanSpace" coordinateSystemTypeEnumId="CstCartesian"/>
+    <moqui.math.CoordinateSystem coordinateSystemId="MatrixDecompositions_tcp" name="tcp" symbol="tcp" vectorSpaceEnumId="EngNDEuclideanSpace" coordinateSystemTypeEnumId="CstCartesian"/>
     <moqui.math.Transformation transformationId="MatrixDecompositions_T_world_to_tcp" symbol="T_{world→tcp}" purposeEnumId="TpCoordTransform" transformationTypeEnumId="TtLinearMap"
-        domainSpaceEnumId="Eng3DEuclideanSpace" codomainSpaceEnumId="Eng3DEuclideanSpace"/>
+        domainSpaceEnumId="EngNDEuclideanSpace" codomainSpaceEnumId="EngNDEuclideanSpace"/>
     <moqui.math.TransformationOperand transformationId="MatrixDecompositions_T_world_to_tcp" operandIndex="0" operandTypeEnumId="TotSingle" operandMatrixId="MatrixDecompositions_A"/>
     <moqui.math.CoordinateSystemTransformation transformationId="MatrixDecompositions_T_world_to_tcp" sourceCoordinateSystemId="MatrixDecompositions_world" targetCoordinateSystemId="MatrixDecompositions_tcp" matrixId="MatrixDecompositions_A"/>
 

@@ -206,6 +206,8 @@ pub const OPERATIONS: &[&str] = &[
     "TtVectorDot",
     "TtTensorElement",
     "TtMatrixTranspose",
+    "TtLinearMap",
+    "TtHomogeneousMap",
     "TtTensorSum",
     "TtTensorOuter",
     "TtAffine",
@@ -372,6 +374,7 @@ pub const HOST_STEPS: &[&str] = &[
     "TtEmbeddingBag",
     "TtGridSample",
     "TtGumbelSoftmax",
+    "TtHomogeneousMap",
     "TtLossCrossEntropy",
     "TtLossNll",
     "TtMaxPool1d",
@@ -1930,6 +1933,15 @@ impl<'v, 'a> CandleEval<'v, 'a> {
                 let a = self.operand(&need(left.clone(), "TotLeft")?)?;
                 let b = self.operand(&need(right.clone(), "TotRight")?)?;
                 a.broadcast_mul(&b).and_then(|m| m.sum_all()).map_err(|e| ce(e, id))
+            }
+            // a change of coordinates is its matrix, the homogeneous form checked on the host (Language.md 8.3)
+            "TtLinearMap" | "TtHomogeneousMap" => {
+                let x = self.operand(&need(single.clone(), "TotSingle")?)?;
+                if ty == "TtHomogeneousMap" {
+                    let host = from_candle(&x, id)?;
+                    crate::frames::homogeneous_last_row(id, &host.shape, &host.data)?;
+                }
+                Ok(x)
             }
             "TtMatrixTranspose" => {
                 let x = self.operand(&need(single.clone(), "TotSingle")?)?;

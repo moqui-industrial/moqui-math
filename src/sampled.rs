@@ -248,12 +248,12 @@ fn points(
         "moqui.math.TrajectoryPoint",
         "approximatedFunctionId",
         function,
-        &["approximatedFunctionSampleId", "pointTimeOffsetMillis"],
+        &["approximatedFunctionSampleId", "pointTimeOffsetMicros"],
     )?
     .iter()
     .filter_map(|p| {
-        let time = p.get("pointTimeOffsetMillis").and_then(stored_f64)?;
-        Some((text_of(p, "approximatedFunctionSampleId")?.to_string(), time / 1000.0))
+        let time = p.get("pointTimeOffsetMicros").and_then(stored_f64)?;
+        Some((text_of(p, "approximatedFunctionSampleId")?.to_string(), time / 1_000_000.0))
     })
     .collect();
     let ids = |field: &str| -> Vec<String> {
@@ -315,7 +315,7 @@ fn points(
             .and_then(|i| times.get(i))
             .copied();
         if time.is_none() && !times.is_empty() {
-            return Err(at(text!("no pointTimeOffsetMillis, which other points have")));
+            return Err(at(text!("no pointTimeOffsetMicros, which other points have")));
         }
         let vector: Option<Vec<f64>> = match text_of(s, "sampleVectorId") {
             Some(v) => {
@@ -384,7 +384,7 @@ fn points(
             (None, Some(v), None, Some(p)) if v.len() == 1 => (v[0], Vec::new(), vec![p]),
             (None, ..) => {
                 return Err(at(text!(
-                    "no abscissa: a trajectory's point has its pointTimeOffsetMillis, any other sample a vector whose first component is the abscissa"
+                    "no abscissa: a trajectory's point has its pointTimeOffsetMicros, any other sample a vector whose first component is the abscissa"
                 )));
             }
             (Some(_), ..) => return Err(at(text!("its value is one of a Vector, a Matrix and a Parameter"))),

@@ -160,7 +160,7 @@ the cases below; each correction is also undone once to see its test fail, then 
   proposed an axis kind `CsatFrame` with a field `frameSystemId`. That proposal is withdrawn: the data model already
   has the entities of a trajectory, and they keep the two apart. The frame (with its parent, origin, basis and metric)
   is on `ParametricPath.coordinateSystemId`, the order on `ApproximatedFunctionSample.sequenceNum`, the time on
-  `TrajectoryPoint.pointTimeOffsetMillis`, the points on the samples' vectors. The test stores a frame turned 90°
+  `TrajectoryPoint.pointTimeOffsetMicros`, the points on the samples' vectors. The test stores a frame turned 90°
   about z at origin (1, 2, 0), with a Gram matrix I, and three points at 0, 0.5 and 1 s under ids that sort against
   their order; it reads the order and the times back, evaluates the trajectory at 0.25 s ((0.5, 0, 0), the existing
   `evaluate#ApproximatedFunction`), and maps the points to World from the frame's records alone, (1, 2, 0), (1, 3, 0),

@@ -6,7 +6,7 @@
 
      Indexed arrays are tensors whose axes reference the set's EnumerationType (T1.2). The element domain ℝ₊ of
      a data array has no field on Tensor and is checked, not stored. A where value on an array is a new tensor
-     with parentTensorId = the declared one and every element (row-major linearIndex, 0-based indicesJson).
+     with parentTensorId = the declared one and every element (row-major linearIndex).
      Index notation: Σ over two rank-1 operands is TtVectorDot, Σ_j a_ij x_j with j last is TtMatrixProduct,
      a product of operands with the same indices is element-wise TtTensorMul, any other Σ is TtTensorSum with
      ReductionDim; ∀ keeps the relation element-wise and adds no record.
@@ -126,44 +126,44 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_multmip1_supply_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplMultMip1_ORIG" indexEnumGroupId="ampl_multmip1_ORIG"/>
     <moqui.math.Tensor tensorId="ampl_multmip1_supply" parentTensorId="AmplMultMip1_supply" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_multmip1_supply_ix"/>
     <moqui.math.TensorAxis tensorId="ampl_multmip1_supply" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_supply_0" tensorId="ampl_multmip1_supply" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="4"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_supply_1" tensorId="ampl_multmip1_supply" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_supply_0" tensorId="ampl_multmip1_supply" elementTypeEnumId="TctDense" linearIndex="0" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_supply_1" tensorId="ampl_multmip1_supply" elementTypeEnumId="TctDense" linearIndex="1" realValue="4"/>
     <moqui.math.CoordinateSystem coordinateSystemId="ampl_multmip1_demand_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ampl_multmip1_demand"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_multmip1_demand_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplMultMip1_DEST" indexEnumGroupId="ampl_multmip1_DEST"/>
     <moqui.math.Tensor tensorId="ampl_multmip1_demand" parentTensorId="AmplMultMip1_demand" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_multmip1_demand_ix"/>
     <moqui.math.TensorAxis tensorId="ampl_multmip1_demand" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_demand_0" tensorId="ampl_multmip1_demand" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="4"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_demand_1" tensorId="ampl_multmip1_demand" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_demand_0" tensorId="ampl_multmip1_demand" elementTypeEnumId="TctDense" linearIndex="0" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_demand_1" tensorId="ampl_multmip1_demand" elementTypeEnumId="TctDense" linearIndex="1" realValue="4"/>
     <moqui.math.CoordinateSystem coordinateSystemId="ampl_multmip1_vcost_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ampl_multmip1_vcost"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_multmip1_vcost_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplMultMip1_ORIG" indexEnumGroupId="ampl_multmip1_ORIG"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_multmip1_vcost_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplMultMip1_DEST" indexEnumGroupId="ampl_multmip1_DEST"/>
     <moqui.math.Tensor tensorId="ampl_multmip1_vcost" parentTensorId="AmplMultMip1_vcost" rank="2" shape="[2,2]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_multmip1_vcost_ix"/>
     <moqui.math.TensorAxis tensorId="ampl_multmip1_vcost" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
     <moqui.math.TensorAxis tensorId="ampl_multmip1_vcost" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_vcost_0" tensorId="ampl_multmip1_vcost" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="20"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_vcost_1" tensorId="ampl_multmip1_vcost" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="50"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_vcost_2" tensorId="ampl_multmip1_vcost" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="60"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_vcost_3" tensorId="ampl_multmip1_vcost" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,1]" realValue="30"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_vcost_0" tensorId="ampl_multmip1_vcost" elementTypeEnumId="TctDense" linearIndex="0" realValue="20"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_vcost_1" tensorId="ampl_multmip1_vcost" elementTypeEnumId="TctDense" linearIndex="1" realValue="50"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_vcost_2" tensorId="ampl_multmip1_vcost" elementTypeEnumId="TctDense" linearIndex="2" realValue="60"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_vcost_3" tensorId="ampl_multmip1_vcost" elementTypeEnumId="TctDense" linearIndex="3" realValue="30"/>
     <moqui.math.CoordinateSystem coordinateSystemId="ampl_multmip1_fcost_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ampl_multmip1_fcost"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_multmip1_fcost_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplMultMip1_ORIG" indexEnumGroupId="ampl_multmip1_ORIG"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_multmip1_fcost_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplMultMip1_DEST" indexEnumGroupId="ampl_multmip1_DEST"/>
     <moqui.math.Tensor tensorId="ampl_multmip1_fcost" parentTensorId="AmplMultMip1_fcost" rank="2" shape="[2,2]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_multmip1_fcost_ix"/>
     <moqui.math.TensorAxis tensorId="ampl_multmip1_fcost" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
     <moqui.math.TensorAxis tensorId="ampl_multmip1_fcost" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_fcost_0" tensorId="ampl_multmip1_fcost" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="100"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_fcost_1" tensorId="ampl_multmip1_fcost" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="100"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_fcost_2" tensorId="ampl_multmip1_fcost" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="100"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_fcost_3" tensorId="ampl_multmip1_fcost" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,1]" realValue="120"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_fcost_0" tensorId="ampl_multmip1_fcost" elementTypeEnumId="TctDense" linearIndex="0" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_fcost_1" tensorId="ampl_multmip1_fcost" elementTypeEnumId="TctDense" linearIndex="1" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_fcost_2" tensorId="ampl_multmip1_fcost" elementTypeEnumId="TctDense" linearIndex="2" realValue="100"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_fcost_3" tensorId="ampl_multmip1_fcost" elementTypeEnumId="TctDense" linearIndex="3" realValue="120"/>
     <moqui.math.CoordinateSystem coordinateSystemId="ampl_multmip1_limit_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ampl_multmip1_limit"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_multmip1_limit_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplMultMip1_ORIG" indexEnumGroupId="ampl_multmip1_ORIG"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_multmip1_limit_ix" axisIndex="1" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplMultMip1_DEST" indexEnumGroupId="ampl_multmip1_DEST"/>
     <moqui.math.Tensor tensorId="ampl_multmip1_limit" parentTensorId="AmplMultMip1_limit" rank="2" shape="[2,2]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_multmip1_limit_ix"/>
     <moqui.math.TensorAxis tensorId="ampl_multmip1_limit" axisIndex="0" axisSize="2" axisStride="2" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="ORIG"/>
     <moqui.math.TensorAxis tensorId="ampl_multmip1_limit" axisIndex="1" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="DEST"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_limit_0" tensorId="ampl_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0,0]" realValue="4"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_limit_1" tensorId="ampl_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[0,1]" realValue="4"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_limit_2" tensorId="ampl_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[1,0]" realValue="4"/>
-    <moqui.math.TensorElement tensorElementId="ampl_multmip1_limit_3" tensorId="ampl_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[1,1]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_limit_0" tensorId="ampl_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="0" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_limit_1" tensorId="ampl_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="1" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_limit_2" tensorId="ampl_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="2" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="ampl_multmip1_limit_3" tensorId="ampl_multmip1_limit" elementTypeEnumId="TctDense" linearIndex="3" realValue="4"/>
     <!-- Owned definition and instance links -->
     <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_1" mathModelDefId="AmplMultMip1" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplMultMip1_supply"/>
     <moqui.math.MathModelData mathModelDataId="AmplMultMip1_DefData_2" mathModelDefId="AmplMultMip1" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplMultMip1_demand"/>

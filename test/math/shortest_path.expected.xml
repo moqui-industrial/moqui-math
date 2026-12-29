@@ -66,38 +66,38 @@
     <moqui.math.Tensor tensorId="small_town_E" parentTensorId="ShortestPath_E" purposeEnumId="TpTupleSet" rank="2" shape="[4,4]" dataTypeEnumId="DtInt64" nnz="5" coordinateSystemId="small_town_E_ix"/>
     <moqui.math.TensorAxis tensorId="small_town_E" axisIndex="0" axisSize="4" axisStride="4" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" label="V"/>
     <moqui.math.TensorAxis tensorId="small_town_E" axisIndex="1" axisSize="4" axisStride="1" axisTypeEnumId="TatSparse" purposeEnumId="TapIndexSet" label="V"/>
-    <moqui.math.TensorElement tensorElementId="small_town_E_1" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="1" indicesJson="[0,1]" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="small_town_E_1" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="1" realValue="1"/>
     <moqui.math.TensorElementIndex tensorElementId="small_town_E_1" axisIndex="0" dimensionValue="0"/>
     <moqui.math.TensorElementIndex tensorElementId="small_town_E_1" axisIndex="1" dimensionValue="1"/>
-    <moqui.math.TensorElement tensorElementId="small_town_E_2" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="2" indicesJson="[0,2]" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="small_town_E_2" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="2" realValue="2"/>
     <moqui.math.TensorElementIndex tensorElementId="small_town_E_2" axisIndex="0" dimensionValue="0"/>
     <moqui.math.TensorElementIndex tensorElementId="small_town_E_2" axisIndex="1" dimensionValue="2"/>
-    <moqui.math.TensorElement tensorElementId="small_town_E_9" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="9" indicesJson="[2,1]" realValue="3"/>
+    <moqui.math.TensorElement tensorElementId="small_town_E_9" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="9" realValue="3"/>
     <moqui.math.TensorElementIndex tensorElementId="small_town_E_9" axisIndex="0" dimensionValue="2"/>
     <moqui.math.TensorElementIndex tensorElementId="small_town_E_9" axisIndex="1" dimensionValue="1"/>
-    <moqui.math.TensorElement tensorElementId="small_town_E_7" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="7" indicesJson="[1,3]" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="small_town_E_7" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="7" realValue="4"/>
     <moqui.math.TensorElementIndex tensorElementId="small_town_E_7" axisIndex="0" dimensionValue="1"/>
     <moqui.math.TensorElementIndex tensorElementId="small_town_E_7" axisIndex="1" dimensionValue="3"/>
-    <moqui.math.TensorElement tensorElementId="small_town_E_11" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="11" indicesJson="[2,3]" realValue="5"/>
+    <moqui.math.TensorElement tensorElementId="small_town_E_11" tensorId="small_town_E" elementTypeEnumId="TctSparse" linearIndex="11" realValue="5"/>
     <moqui.math.TensorElementIndex tensorElementId="small_town_E_11" axisIndex="0" dimensionValue="2"/>
     <moqui.math.TensorElementIndex tensorElementId="small_town_E_11" axisIndex="1" dimensionValue="3"/>
     <moqui.math.CoordinateSystem coordinateSystemId="small_town_c_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of small_town_c"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="small_town_c_ix" axisIndex="0" axisTypeEnumId="CsatTuples" tupleTensorId="small_town_E"/>
     <moqui.math.Tensor tensorId="small_town_c" parentTensorId="ShortestPath_c" rank="1" shape="[5]" dataTypeEnumId="DtFloat64" coordinateSystemId="small_town_c_ix"/>
     <moqui.math.TensorAxis tensorId="small_town_c" axisIndex="0" axisSize="5" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="E"/>
-    <moqui.math.TensorElement tensorElementId="small_town_c_0" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="4"/>
-    <moqui.math.TensorElement tensorElementId="small_town_c_1" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="1"/>
-    <moqui.math.TensorElement tensorElementId="small_town_c_2" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="2"/>
-    <moqui.math.TensorElement tensorElementId="small_town_c_3" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="5"/>
-    <moqui.math.TensorElement tensorElementId="small_town_c_4" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="4" indicesJson="[4]" realValue="8"/>
+    <moqui.math.TensorElement tensorElementId="small_town_c_0" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="0" realValue="4"/>
+    <moqui.math.TensorElement tensorElementId="small_town_c_1" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="1" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="small_town_c_2" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="2" realValue="2"/>
+    <moqui.math.TensorElement tensorElementId="small_town_c_3" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="3" realValue="5"/>
+    <moqui.math.TensorElement tensorElementId="small_town_c_4" tensorId="small_town_c" elementTypeEnumId="TctDense" linearIndex="4" realValue="8"/>
     <moqui.math.CoordinateSystem coordinateSystemId="small_town_b_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of small_town_b"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="small_town_b_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="ShortestPath_V" indexEnumGroupId="small_town_V"/>
     <moqui.math.Tensor tensorId="small_town_b" parentTensorId="ShortestPath_b" rank="1" shape="[4]" dataTypeEnumId="DtFloat64" coordinateSystemId="small_town_b_ix"/>
     <moqui.math.TensorAxis tensorId="small_town_b" axisIndex="0" axisSize="4" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="V"/>
-    <moqui.math.TensorElement tensorElementId="small_town_b_0" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="1"/>
-    <moqui.math.TensorElement tensorElementId="small_town_b_1" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="0"/>
-    <moqui.math.TensorElement tensorElementId="small_town_b_2" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="2" indicesJson="[2]" realValue="0"/>
-    <moqui.math.TensorElement tensorElementId="small_town_b_3" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="3" indicesJson="[3]" realValue="-1"/>
+    <moqui.math.TensorElement tensorElementId="small_town_b_0" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="0" realValue="1"/>
+    <moqui.math.TensorElement tensorElementId="small_town_b_1" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="1" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="small_town_b_2" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="2" realValue="0"/>
+    <moqui.math.TensorElement tensorElementId="small_town_b_3" tensorId="small_town_b" elementTypeEnumId="TctDense" linearIndex="3" realValue="-1"/>
     <!-- Owned definition and instance links -->
     <moqui.math.MathModelData mathModelDataId="ShortestPath_DefData_1" mathModelDefId="ShortestPath" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ShortestPath_c"/>
     <moqui.math.MathModelData mathModelDataId="ShortestPath_DefData_2" mathModelDefId="ShortestPath" sequenceNum="2" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="ShortestPath_b"/>

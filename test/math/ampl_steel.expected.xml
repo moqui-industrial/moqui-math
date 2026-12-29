@@ -6,7 +6,7 @@
 
      Indexed arrays are tensors whose axes reference the set's EnumerationType (T1.2). The element domain ℝ₊ of
      a data array has no field on Tensor and is checked, not stored. A where value on an array is a new tensor
-     with parentTensorId = the declared one and every element (row-major linearIndex, 0-based indicesJson).
+     with parentTensorId = the declared one and every element (row-major linearIndex).
      Index notation: Σ over two rank-1 operands is TtVectorDot, Σ_j a_ij x_j with j last is TtMatrixProduct,
      a product of operands with the same indices is element-wise TtTensorMul, any other Σ is TtTensorSum with
      ReductionDim; ∀ keeps the relation element-wise and adds no record.
@@ -78,20 +78,20 @@
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_steel_rate_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplSteel_PROD" indexEnumGroupId="ampl_steel_PROD"/>
     <moqui.math.Tensor tensorId="ampl_steel_rate" parentTensorId="AmplSteel_rate" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_steel_rate_ix"/>
     <moqui.math.TensorAxis tensorId="ampl_steel_rate" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="PROD"/>
-    <moqui.math.TensorElement tensorElementId="ampl_steel_rate_0" tensorId="ampl_steel_rate" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="200"/>
-    <moqui.math.TensorElement tensorElementId="ampl_steel_rate_1" tensorId="ampl_steel_rate" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="140"/>
+    <moqui.math.TensorElement tensorElementId="ampl_steel_rate_0" tensorId="ampl_steel_rate" elementTypeEnumId="TctDense" linearIndex="0" realValue="200"/>
+    <moqui.math.TensorElement tensorElementId="ampl_steel_rate_1" tensorId="ampl_steel_rate" elementTypeEnumId="TctDense" linearIndex="1" realValue="140"/>
     <moqui.math.CoordinateSystem coordinateSystemId="ampl_steel_profit_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ampl_steel_profit"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_steel_profit_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplSteel_PROD" indexEnumGroupId="ampl_steel_PROD"/>
     <moqui.math.Tensor tensorId="ampl_steel_profit" parentTensorId="AmplSteel_profit" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_steel_profit_ix"/>
     <moqui.math.TensorAxis tensorId="ampl_steel_profit" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="PROD"/>
-    <moqui.math.TensorElement tensorElementId="ampl_steel_profit_0" tensorId="ampl_steel_profit" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="25"/>
-    <moqui.math.TensorElement tensorElementId="ampl_steel_profit_1" tensorId="ampl_steel_profit" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="30"/>
+    <moqui.math.TensorElement tensorElementId="ampl_steel_profit_0" tensorId="ampl_steel_profit" elementTypeEnumId="TctDense" linearIndex="0" realValue="25"/>
+    <moqui.math.TensorElement tensorElementId="ampl_steel_profit_1" tensorId="ampl_steel_profit" elementTypeEnumId="TctDense" linearIndex="1" realValue="30"/>
     <moqui.math.CoordinateSystem coordinateSystemId="ampl_steel_market_ix" coordinateSystemTypeEnumId="CstIndexed" name="axes of ampl_steel_market"/>
     <moqui.math.CoordinateSystemAxis coordinateSystemId="ampl_steel_market_ix" axisIndex="0" axisTypeEnumId="CsatSet" indexEnumTypeId="AmplSteel_PROD" indexEnumGroupId="ampl_steel_PROD"/>
     <moqui.math.Tensor tensorId="ampl_steel_market" parentTensorId="AmplSteel_market" rank="1" shape="[2]" dataTypeEnumId="DtFloat64" coordinateSystemId="ampl_steel_market_ix"/>
     <moqui.math.TensorAxis tensorId="ampl_steel_market" axisIndex="0" axisSize="2" axisStride="1" axisTypeEnumId="TatDense" purposeEnumId="TapIndexSet" label="PROD"/>
-    <moqui.math.TensorElement tensorElementId="ampl_steel_market_0" tensorId="ampl_steel_market" elementTypeEnumId="TctDense" linearIndex="0" indicesJson="[0]" realValue="6000"/>
-    <moqui.math.TensorElement tensorElementId="ampl_steel_market_1" tensorId="ampl_steel_market" elementTypeEnumId="TctDense" linearIndex="1" indicesJson="[1]" realValue="4000"/>
+    <moqui.math.TensorElement tensorElementId="ampl_steel_market_0" tensorId="ampl_steel_market" elementTypeEnumId="TctDense" linearIndex="0" realValue="6000"/>
+    <moqui.math.TensorElement tensorElementId="ampl_steel_market_1" tensorId="ampl_steel_market" elementTypeEnumId="TctDense" linearIndex="1" realValue="4000"/>
     <moqui.math.Parameter parameterId="ampl_steel.avail" parameterDefId="AmplSteel_avail" parameterAlias="avail" mathModelId="ampl_steel" numericValue="40"/>
     <!-- Owned definition and instance links -->
     <moqui.math.MathModelData mathModelDataId="AmplSteel_DefData_1" mathModelDefId="AmplSteel" sequenceNum="1" dataTypeEnumId="MmdtTensor" purposeEnumId="MmdpModelInputs" tensorId="AmplSteel_rate"/>
