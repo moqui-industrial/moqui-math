@@ -624,6 +624,33 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration enumTypeId="MatrixConditionNorm" enumId="McnFro" description="||·||_F (Frobenius)"/>
         </seed-data>
     </entity>
+    <entity entity-name="MatrixContent" package="moqui.math" cache="never">
+        <description>Links a matrix to one or more content records (NPY, MatrixMarket, raw binary blob, etc.).
+            Either the matrix has components, an inline blob/array, or a content record.
+            The optional contentKey field identifies an individual matrix within a multi-matrix container file.</description>
+        <field name="matrixContentId" type="id" is-pk="true"/>
+        <field name="matrixId" type="id" not-null="true"/>
+        <field name="contentLocation" type="text-medium"/>
+        <field name="contentKey" type="text-medium"/>
+        <field name="manifestLocation" type="text-medium">
+            <description>The manifest under data-root that gives the sha256 of the file at contentLocation, a JSON
+                object of sha256 by file name (Language.md 8.6).</description></field>
+        <field name="contentTypeEnumId" type="id"/>
+        <field name="arrayChecksum" type="text-medium">
+            <description>Checksum of the array bytes as algorithm:hex (sha256:… needs 71 characters). Filled and checked
+                by the server from the model's manifest before a run.</description></field>
+        <field name="arrayEncodingEnumId" type="id"/>
+        <field name="contentDate" type="date-time" default="ec.user.nowTimestamp"/>
+        <field name="description" type="text-long"/>
+        <field name="userId" type="id" default="ec.user.userId"/>
+
+        <relationship type="one" related="moqui.math.Matrix" short-alias="matrix"/>
+        <relationship type="one" title="TensorContentType" related="moqui.basic.Enumeration" short-alias="type">
+            <key-map field-name="contentTypeEnumId"/></relationship>
+        <relationship type="one" title="TensorArrayEncoding" related="moqui.basic.Enumeration" short-alias="arrayEncoding">
+            <key-map field-name="arrayEncodingEnumId"/></relationship>
+        <relationship type="one" related="moqui.security.UserAccount"/>
+    </entity>
     <!-- Matrix Component -->
     <entity entity-name="MatrixComponent" package="moqui.math" use="configuration" cache="true">
         <description>Stores matrix components, either in canonical form or expressed in coordinate systems.
@@ -660,33 +687,6 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration description="Sparse Matrix Component" enumId="MctSparse" enumTypeId="MatrixComponentType"/>
             <moqui.basic.Enumeration description="Symbolic Matrix Component" enumId="MctSymbolic" enumTypeId="MatrixComponentType"/>
         </seed-data>
-    </entity>
-    <entity entity-name="MatrixContent" package="moqui.math" cache="never">
-        <description>Links a matrix to one or more content records (NPY, MatrixMarket, raw binary blob, etc.).
-            Either the matrix has components, an inline blob/array, or a content record.
-            The optional contentKey field identifies an individual matrix within a multi-matrix container file.</description>
-        <field name="matrixContentId" type="id" is-pk="true"/>
-        <field name="matrixId" type="id" not-null="true"/>
-        <field name="contentLocation" type="text-medium"/>
-        <field name="contentKey" type="text-medium"/>
-        <field name="manifestLocation" type="text-medium">
-            <description>The manifest under data-root that gives the sha256 of the file at contentLocation, a JSON
-                object of sha256 by file name (Language.md 8.6).</description></field>
-        <field name="contentTypeEnumId" type="id"/>
-        <field name="arrayChecksum" type="text-medium">
-            <description>Checksum of the array bytes as algorithm:hex (sha256:… needs 71 characters). Filled and checked
-                by the server from the model's manifest before a run.</description></field>
-        <field name="arrayEncodingEnumId" type="id"/>
-        <field name="contentDate" type="date-time" default="ec.user.nowTimestamp"/>
-        <field name="description" type="text-long"/>
-        <field name="userId" type="id" default="ec.user.userId"/>
-
-        <relationship type="one" related="moqui.math.Matrix" short-alias="matrix"/>
-        <relationship type="one" title="TensorContentType" related="moqui.basic.Enumeration" short-alias="type">
-            <key-map field-name="contentTypeEnumId"/></relationship>
-        <relationship type="one" title="TensorArrayEncoding" related="moqui.basic.Enumeration" short-alias="arrayEncoding">
-            <key-map field-name="arrayEncodingEnumId"/></relationship>
-        <relationship type="one" related="moqui.security.UserAccount"/>
     </entity>
 
     <!-- ========== Tensor ========== --> 
