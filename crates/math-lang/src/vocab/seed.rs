@@ -549,9 +549,11 @@ impl SeedVocabulary {
 /// UomType enumerations and the units, Language.md 8.3), then `data/*.xml` by file name. Only the four entities of
 /// [`SeedVocabulary::from_rows`] are kept.
 pub fn seed_rows(component_dir: &Path) -> Result<Vec<(String, HashMap<String, String>)>, String> {
-    let mut files = vec![component_dir.join("entity/MathEntities.xml")];
-    let framework = component_dir.join("../../base/framework");
-    files.extend(["entity/BasicEntities.xml", "data/UnitData.xml"].map(|rel| framework.join(rel)));
+    let mut rows = Vec::new();
+    let keep = |r: &(String, HashMap<String, String>)| VOCABULARY_ENTITIES.contains(&r.0.as_str());
+    rows.extend(xml_rows(&component_dir.join("entity/MathEntities.xml"))?.into_iter().filter(keep));
+    rows.extend(framework_rows(component_dir)?);
+    let mut files = Vec::new();
     let data_dir = component_dir.join("data");
     if data_dir.is_dir() {
         let mut entries: Vec<_> = fs::read_dir(&data_dir)
@@ -563,11 +565,32 @@ pub fn seed_rows(component_dir: &Path) -> Result<Vec<(String, HashMap<String, St
         entries.sort();
         files.extend(entries);
     }
-    let mut rows = Vec::new();
     for path in files.iter().filter(|p| p.exists()) {
-        rows.extend(xml_rows(path)?.into_iter().filter(|(name, _)| VOCABULARY_ENTITIES.contains(&name.as_str())));
+        rows.extend(xml_rows(path)?.into_iter().filter(keep));
     }
     Ok(rows)
+}
+
+/// The framework's files that the vocabulary reads, relative to `runtime/components/base/framework`.
+const FRAMEWORK_FILES: [&str; 2] = ["entity/BasicEntities.xml", "data/UnitData.xml"];
+
+/// Their vocabulary rows, copied in meta/FrameworkVocabulary.xml (CC0 1.0, as MR Moqui) so that the language works
+/// without an MR Moqui checkout; the test `the_framework_vocabulary_is_the_framework_s` compares the copy with them.
+const FRAMEWORK_VOCABULARY: &str = include_str!("../../meta/FrameworkVocabulary.xml");
+
+/// The vocabulary rows of the framework: its files when the component is in an MR Moqui checkout, else the copy.
+fn framework_rows(component_dir: &Path) -> Result<Vec<(String, HashMap<String, String>)>, String> {
+    let framework = component_dir.join("../../base/framework");
+    let keep = |r: &(String, HashMap<String, String>)| VOCABULARY_ENTITIES.contains(&r.0.as_str());
+    if FRAMEWORK_FILES.iter().all(|f| framework.join(f).exists()) {
+        let mut rows = Vec::new();
+        for f in FRAMEWORK_FILES {
+            rows.extend(xml_rows(&framework.join(f))?.into_iter().filter(keep));
+        }
+        Ok(rows)
+    } else {
+        Ok(xml_rows_of(FRAMEWORK_VOCABULARY, "meta/FrameworkVocabulary.xml")?.into_iter().filter(keep).collect())
+    }
 }
 
 /// The entities the vocabulary is made of.
@@ -577,7 +600,12 @@ pub const VOCABULARY_ENTITIES: [&str; 4] =
 /// Every element of an XML file with its attributes, in document order.
 fn xml_rows(path: &Path) -> Result<Vec<(String, HashMap<String, String>)>, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
-    let mut reader = Reader::from_str(&text);
+    xml_rows_of(&text, &path.display().to_string())
+}
+
+/// Every element of an XML text with its attributes, in document order; `name` names the text in an error.
+fn xml_rows_of(text: &str, name: &str) -> Result<Vec<(String, HashMap<String, String>)>, String> {
+    let mut reader = Reader::from_str(text);
     reader.config_mut().trim_text(true);
     let mut buf = Vec::new();
     let mut rows = Vec::new();
@@ -597,7 +625,7 @@ fn xml_rows(path: &Path) -> Result<Vec<(String, HashMap<String, String>)>, Strin
                 rows.push((name, attrs));
             }
             Ok(Event::Eof) => break,
-            Err(e) => return Err(format!("XML parse error in {}: {e}", path.display())),
+            Err(e) => return Err(format!("XML parse error in {name}: {e}")),
             _ => {}
         }
         buf.clear();
@@ -863,5 +891,55 @@ mod tests {
                 buf.clear();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod framework_copy_tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    fn sorted(rows: Vec<(String, HashMap<String, String>)>) -> Vec<(String, BTreeMap<String, String>)> {
+        rows.into_iter().map(|(e, a)| (e, a.into_iter().collect())).collect()
+    }
+
+    fn escape(v: &str) -> String {
+        v.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    }
+
+    /// meta/FrameworkVocabulary.xml holds the vocabulary rows of the framework's files, in their order. When the
+    /// framework is there, they must be the same; `MATH_LANG_BLESS=1` writes them again.
+    #[test]
+    fn the_framework_vocabulary_is_the_framework_s() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let framework = dir.join("../../../../base/framework");
+        if !FRAMEWORK_FILES.iter().all(|f| framework.join(f).exists()) {
+            eprintln!("no framework at {}: the copy is not compared", framework.display());
+            return;
+        }
+        let keep = |r: &(String, HashMap<String, String>)| VOCABULARY_ENTITIES.contains(&r.0.as_str());
+        let mut original = Vec::new();
+        for f in FRAMEWORK_FILES {
+            original.extend(xml_rows(&framework.join(f)).unwrap().into_iter().filter(keep));
+        }
+        let original = sorted(original);
+        if std::env::var_os("MATH_LANG_BLESS").is_some() {
+            let mut out = String::from(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- The rows of moqui.basic.Enumeration, EnumGroupMember and Uom that the moqui-math vocabulary reads\n     from the framework's entity/BasicEntities.xml and data/UnitData.xml (CC0 1.0, as MR Moqui), in their order, so that\n     the language works without an MR Moqui checkout. Do not edit: the test the_framework_vocabulary_is_the_framework_s\n     compares them with the framework's files when they are there, and MATH_LANG_BLESS=1 writes them again. -->\n<entity-facade-xml>\n",
+            );
+            for (e, a) in &original {
+                out.push_str(&format!("    <{e}"));
+                for (k, v) in a {
+                    out.push_str(&format!(" {k}=\"{}\"", escape(v)));
+                }
+                out.push_str("/>\n");
+            }
+            out.push_str("</entity-facade-xml>\n");
+            std::fs::write(dir.join("meta/FrameworkVocabulary.xml"), out).unwrap();
+            return;
+        }
+        let copy = sorted(xml_rows_of(FRAMEWORK_VOCABULARY, "copy").unwrap().into_iter().filter(keep).collect());
+        assert_eq!(copy.len(), original.len(), "meta/FrameworkVocabulary.xml: MATH_LANG_BLESS=1 writes it again");
+        assert_eq!(copy, original, "meta/FrameworkVocabulary.xml differs from the framework's files: MATH_LANG_BLESS=1 writes it again");
     }
 }

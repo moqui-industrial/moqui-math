@@ -36,6 +36,9 @@ for dir in crates/math-engines crates/math-ir crates/math-lang crates/math-text 
     mkdir -p "$context/$dir"
     tar -C "$component/$dir" --exclude=target -cf - . | tar -C "$context/$dir" -xf -
 done
+# math-ir's build.rs reads the entity definitions (docs/MetadataReusePlan.md §7)
+mkdir -p "$context/entity"
+cp "$component/entity/MathEntities.xml" "$context/entity/"
 
 build() {
     "$engine" build -f "$component/podman/Containerfile.worker" --target "$1" \

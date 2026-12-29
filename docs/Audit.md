@@ -64,6 +64,11 @@ rows F01–F49.
   (`scripts/convert_function_derivatives.py`) no longer gives its error table spaces, and the two legacy fixtures lose
   the fields. The fixtures of the transformers proof (`crates/math-engines/tests/fixtures/transformers/seed`) keep them:
   they are the orchestrator's files with their checksums, and nothing loads them into a database. No migration.
+- **R6 (29 December 2026).** math-ir generates its structural metadata from `MathEntities.xml` and a verbatim copy
+  of the four basic definitions (`build.rs`, `entity_meta`): keys, numeric fields, defaults, relationships. The tables
+  written by hand are gone; `DELETE_ORDER`, `children`, `OWN` and the operand contracts stay in Rust as model rules.
+  One latent error found on the way: rule 3 followed the nine `ct` fields `…NaturalTransformationId` as if they named a
+  `Transformation`. Details and proofs in MetadataReusePlan.md §7 and Verification.md.
 - **The space of a coordinate system (orchestrator §C; Igor's choices of 28 December 2026).** `let a, b be coordinate
   systems in ℝ³` (`in ℝ²`, `in ℝ^n`) declares the space: `Eng2DEuclideanSpace`, `Eng3DEuclideanSpace`, else the existing
   `EngNDEuclideanSpace`, whose n the compiler keeps for its checks. The form without `in` is refused (`M046`): no space

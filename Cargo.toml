@@ -42,3 +42,6 @@ candle-cutile = ["candle-cuda", "math-engines/candle-cutile"]
 candle-metal = ["candle", "math-engines/candle-metal"]
 candle-vulkan = ["candle", "math-engines/candle-vulkan"]
 candle-accelerate = ["candle", "math-engines/candle-accelerate"]
+
+[dev-dependencies]
+moqui-db = { path = "../../../../crates/moqui-db" }

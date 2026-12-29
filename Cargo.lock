@@ -3293,6 +3293,7 @@ dependencies = [
  "math-text",
  "math-worker-proto",
  "moqui-core",
+ "moqui-db",
  "moqui-lib",
  "serde",
  "serde_json",

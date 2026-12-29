@@ -22,31 +22,75 @@ pub trait RecordSource {
     fn is_seed(&self, entity: &str, id: &str) -> bool;
 }
 
-/// The full entity name of a short one.
-fn full(short: &str) -> String {
-    match short {
-        "Enumeration" | "EnumerationType" | "EnumGroupMember" => format!("moqui.basic.{short}"),
-        _ => format!("moqui.math.{short}"),
-    }
+/// The full entity name of a short one (`Matrix` → `moqui.math.Matrix`, `Enumeration` → `moqui.basic.Enumeration`),
+/// from the entities of the XML, whose short names are unique.
+pub fn entity_name(short: &str) -> String {
+    crate::entity_meta::ENTITIES
+        .iter()
+        .find(|e| e.name.rsplit('.').next() == Some(short))
+        .map_or_else(|| format!("moqui.math.{short}"), |e| e.name.to_string())
 }
 
-/// The field that holds a record's own id (`matrixId` for `Matrix`).
-fn own_field(short: &str) -> String {
-    match short {
-        "Enumeration" => "enumId".into(),
-        "EnumerationType" => "enumTypeId".into(),
-        _ => {
-            let mut s = short.to_string();
-            if let Some(f) = s.get_mut(0..1) {
-                f.make_ascii_lowercase();
-            }
-            s + "Id"
+/// The field that holds a record's own id (`matrixId` for `Matrix`, `enumId` for `Enumeration`): its single primary
+/// key in the XML.
+pub fn own_field(short: &str) -> String {
+    crate::entity_meta::entity(&entity_name(short))
+        .filter(|e| e.pk.len() == 1)
+        .map_or_else(|| format!("{}{}Id", short[..1].to_ascii_lowercase(), &short[1..]), |e| e.pk[0].to_string())
+}
+
+/// The field of a record of `entity` (full name) that holds an id of its own: its single primary key, unless that key
+/// is the one of the record it extends (`MatrixDecomposition.transformationId`) or the key is composite
+/// (`TensorAxis`). An entity outside the base schema: the entity facade's naming convention, `<entity>Id`.
+pub fn own_id_field(entity: &str) -> Option<String> {
+    let Some(e) = crate::entity_meta::entity(entity) else {
+        let short = entity.rsplit('.').next()?;
+        return Some(format!("{}{}Id", short[..1].to_ascii_lowercase(), &short[1..]));
+    };
+    let [pk] = e.pk else { return None };
+    let extends = e.relationships.iter().any(|r| r.kind == "one" && r.keys.is_some_and(|k| k.len() == 1 && k[0].0 == *pk));
+    (!extends).then(|| pk.to_string())
+}
+
+/// The kind of record that the field `field` of a record of `entity` names, the ones a closure follows (Language.md
+/// 11.2, rule 3). Which fields those are is the language's rule, by their names ([`named_kind`]); what a field names is
+/// the XML's ([`crate::entity_meta`]): when a relationship of the entity on that single field names another kind, the
+/// field is not followed (`Monad.unitNaturalTransformationId` names a `ct.NaturalTransformation`, not a
+/// `Transformation`). An entity that shares its key with the one it specializes is that kind (`Trajectory` →
+/// `ParametricPath` → `ApproximatedFunction`), also through its own key. A field without such a relationship (one
+/// field of a composite key) keeps the kind of its name.
+pub fn target_of(entity: &str, field: &str) -> Option<&'static str> {
+    use crate::entity_meta::{Entity, entity as meta};
+    let kind = named_kind(field)?;
+    let Some(this) = meta(entity) else { return Some(kind) };
+    let single = |e: &Entity| (e.pk.len() == 1).then(|| e.pk[0]);
+    let to = |e: &Entity, field: &str, of: &[&str]| {
+        e.relationships
+            .iter()
+            .filter(|r| of.contains(&r.kind))
+            .find(|r| r.keys.is_some_and(|k| k.len() == 1 && k[0].0 == field))
+            .map(|r| r.related)
+    };
+    let mut related = if single(this) == Some(field) {
+        this.name
+    } else {
+        match to(this, field, &["one"]).or_else(|| to(this, field, &["one-nofk"])) {
+            Some(related) => related,
+            None => return Some(kind),
         }
+    };
+    // the base of a specialization: the one-relationship on its own single key
+    while let Some(e) = meta(related)
+        && let Some(pk) = single(e)
+        && let Some(base) = to(e, pk, &["one"])
+    {
+        related = base;
     }
+    (related == entity_name(kind)).then_some(kind)
 }
 
-/// The kind of record a field names (rule 3).
-pub fn target_of(field: &str) -> Option<&'static str> {
+/// The kind of record a field names by its name (rule 3).
+fn named_kind(field: &str) -> Option<&'static str> {
     let is = |suffix: &str| field == suffix || field.ends_with(&capitalized(suffix));
     Some(if field == "indexEnumTypeId" {
         "EnumerationType"
@@ -95,8 +139,8 @@ fn capitalized(s: &str) -> String {
 
 /// The kind of record that a field names when records are loaded: [`target_of`], and the fields that the closure follows
 /// by itself.
-fn loaded_before(field: &str) -> Option<&'static str> {
-    target_of(field).or_else(|| {
+fn loaded_before(entity: &str, field: &str) -> Option<&'static str> {
+    target_of(entity, field).or_else(|| {
         if field == "mathModelId" {
             Some("MathModel")
         } else if field == "enumTypeId" || field.ends_with("EnumTypeId") {
@@ -120,7 +164,7 @@ pub fn load_order(ir: &MathIr) -> Vec<(&str, &Attrs)> {
             // no foreign key: what a system names by these names the system, and comes after it
             .filter(|(field, _)| !matches!(field.as_str(), "originVectorId" | "transformationToParentSystemId"))
             .filter_map(|(field, id)| {
-                let (found, records) = ir.entities.get_key_value(&full(loaded_before(field)?))?;
+                let (found, records) = ir.entities.get_key_value(&entity_name(loaded_before(entity, field)?))?;
                 let (key, _) = records.get_key_value(id)?;
                 (found != entity || *field != own_field(entity.rsplit('.').next()?))
                     .then_some((found.as_str(), key.as_str()))
@@ -245,7 +289,7 @@ pub fn transformation_closure(id: &str, src: &dyn RecordSource) -> Result<Option
 fn reached(root: &'static str, id: &str, src: &dyn RecordSource, all_read: bool) -> Result<Option<MathIr>, String> {
     let mut ir = MathIr::new();
     let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
-    let first = src.find(&full(root), &own_field(root), id)?;
+    let first = src.find(&entity_name(root), &own_field(root), id)?;
     if first.is_empty() {
         return Ok(None);
     }
@@ -254,7 +298,7 @@ fn reached(root: &'static str, id: &str, src: &dyn RecordSource, all_read: bool)
         let mut req: Requests = BTreeMap::new();
         let mut next: Vec<(&'static str, Attrs)> = Vec::new();
         for (short, attrs) in level {
-            let entity = full(short);
+            let entity = entity_name(short);
             if short == "MathModelData" && attrs.contains_key("mathModelId") == attrs.contains_key("mathModelDefId") {
                 return Err(format!(
                     "MathModelData {:?}: exactly one owner required",
@@ -266,7 +310,7 @@ fn reached(root: &'static str, id: &str, src: &dyn RecordSource, all_read: bool)
                 continue;
             }
             let mut by_id = |kind: &'static str, id: &str, keep: Keep| {
-                if !src.is_seed(&full(kind), id) {
+                if !src.is_seed(&entity_name(kind), id) {
                     req.entry((kind, own_field(kind), keep))
                         .or_default()
                         .insert(id.to_string());
@@ -279,7 +323,7 @@ fn reached(root: &'static str, id: &str, src: &dyn RecordSource, all_read: bool)
                     && !value.is_empty()
                     && (root != "Transformation" || field != "parentTransformationId")
                     && (all_read || short != "MathModelData" || field != "approximatedFunctionId")
-                    && let Some(kind) = target_of(field)
+                    && let Some(kind) = target_of(&entity, field)
                     && (all_read
                         || short != "CoordinateSystem"
                             && (kind != "CoordinateSystem" || short == "CoordinateSystemTransformation"))
@@ -365,7 +409,7 @@ fn reached(root: &'static str, id: &str, src: &dyn RecordSource, all_read: bool)
         }
         for ((kind, field, keep), values) in req {
             let values: Vec<String> = values.into_iter().collect();
-            for a in src.find_in(&full(kind), &field, &values)? {
+            for a in src.find_in(&entity_name(kind), &field, &values)? {
                 let kept = match keep {
                     Keep::All => true,
                     Keep::NotGenerated => !a.contains_key("generatedByRunId"),
@@ -412,5 +456,41 @@ impl RecordSource for MathIr {
 
     fn is_seed(&self, _entity: &str, _id: &str) -> bool {
         false
+    }
+}
+
+#[cfg(test)]
+mod target_tests {
+    use super::*;
+
+    /// Rule 3 by the names, checked against the XML (R6): every field of every entity names the kind its name says,
+    /// except the nine `…NaturalTransformationId` and `parentTransformationId` of moqui.math.ct, which name a
+    /// `ct.NaturalTransformation` and that a closure does not follow.
+    #[test]
+    fn a_field_names_what_its_relationship_names() {
+        let mut differ = Vec::new();
+        for e in crate::entity_meta::ENTITIES {
+            for f in e.fields {
+                if target_of(e.name, f.name) != named_kind(f.name) {
+                    assert_eq!(target_of(e.name, f.name), None, "{}.{}", e.name, f.name);
+                    differ.push(format!("{}.{}", e.name.rsplit('.').next().unwrap(), f.name));
+                }
+            }
+        }
+        assert_eq!(differ.len(), 9, "{differ:?}");
+        assert!(differ.iter().all(|f| f.contains("Transformation") && !f.starts_with("Transformation")));
+        assert_eq!(target_of("moqui.math.Trajectory", "approximatedFunctionId"), Some("ApproximatedFunction"));
+        assert_eq!(target_of("moqui.math.TrajectoryPoint", "approximatedFunctionId"), Some("ApproximatedFunction"));
+        assert_eq!(target_of("moqui.math.TensorDecompositionFactor", "transformationId"), Some("Transformation"));
+        assert_eq!(target_of("moqui.math.MathModelDef", "parentModelDefId"), None, "rule 3 does not follow it");
+        assert_eq!(entity_name("Enumeration"), "moqui.basic.Enumeration");
+        assert_eq!(entity_name("Monad"), "moqui.math.ct.Monad");
+        assert_eq!(own_field("Enumeration"), "enumId");
+        assert_eq!(own_field("Matrix"), "matrixId");
+        assert_eq!(own_id_field("moqui.math.Matrix").as_deref(), Some("matrixId"));
+        assert_eq!(own_id_field("moqui.math.MatrixDecomposition"), None, "it extends a Transformation");
+        assert_eq!(own_id_field("moqui.math.TensorAxis"), None, "a composite key");
+        assert_eq!(own_id_field("moqui.basic.EnumerationType").as_deref(), Some("enumTypeId"));
+        assert_eq!(own_id_field("moqui.security.UserPermission").as_deref(), Some("userPermissionId"));
     }
 }

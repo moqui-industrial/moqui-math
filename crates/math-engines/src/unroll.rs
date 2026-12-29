@@ -4,7 +4,7 @@
 use crate::model::{Attrs, ModelView, SymbolKind};
 use crate::tensor::TensorData;
 use crate::{Inputs, MathError, text};
-use math_ir::closure::{children, target_of};
+use math_ir::closure::{children, entity_name, own_field, own_id_field, target_of};
 use math_ir::{MathIr, primary_id_for};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -22,21 +22,6 @@ pub struct Unrolled {
 
 /// A record by its kind (`Tensor`) and id.
 type Key = (&'static str, String);
-
-fn entity_of(kind: &str) -> String {
-    match kind {
-        "EnumerationType" | "Enumeration" | "EnumGroupMember" => format!("moqui.basic.{kind}"),
-        _ => format!("moqui.math.{kind}"),
-    }
-}
-
-fn id_field(kind: &str) -> String {
-    let mut s = kind.to_string();
-    if let Some(f) = s.get_mut(0..1) {
-        f.make_ascii_lowercase();
-    }
-    s + "Id"
-}
 
 fn symbol_field(kind: &str) -> &'static str {
     if kind == "Parameter" {
@@ -102,7 +87,7 @@ pub fn unroll(
             {
                 sets.entry(set.clone()).or_default().blocks.insert(t.clone());
             }
-        } else if let Some((kind, id)) = OBJECTS.iter().find_map(|k| Some((*k, row.get(&id_field(k))?))) {
+        } else if let Some((kind, id)) = OBJECTS.iter().find_map(|k| Some((*k, row.get(&own_field(k))?))) {
             sets.entry(set.clone()).or_default().objects.push((kind, id.clone()));
         }
     }
@@ -169,7 +154,7 @@ pub fn unroll(
         made: HashMap::new(),
     };
     for s in view.symbols() {
-        if let Some(kind) = OBJECTS.iter().find(|k| entity_of(k) == s.entity)
+        if let Some(kind) = OBJECTS.iter().find(|k| entity_name(k) == s.entity)
             && !s.name.contains("⁽ˡ")
         {
             work.by_symbol.insert(s.name.clone(), (*kind, s.record.clone()));
@@ -178,7 +163,7 @@ pub fn unroll(
     for (set, repeated) in &sets {
         for (kind, id) in &repeated.objects {
             let symbol = view
-                .record(&entity_of(kind), id)
+                .record(&entity_name(kind), id)
                 .and_then(|a| a.get(symbol_field(kind)))
                 .cloned();
             work.template
@@ -311,7 +296,7 @@ struct Work {
 
 impl Work {
     fn insert(&mut self, kind: &str, template: &str, attrs: Attrs) {
-        let entity = entity_of(kind);
+        let entity = entity_name(kind);
         let key = primary_id_for(&entity, &attrs);
         self.origin.insert(key.clone(), template.to_string());
         self.ir.insert_record(entity, key, attrs);
@@ -324,11 +309,11 @@ impl Work {
         if self.by_symbol.contains_key(&symbol) {
             return;
         }
-        let Some(mut attrs) = self.ir.entities.get(&entity_of(kind)).and_then(|m| m.get(id)).cloned() else {
+        let Some(mut attrs) = self.ir.entities.get(&entity_name(kind)).and_then(|m| m.get(id)).cloned() else {
             return;
         };
         let new = format!("{id}.{v}");
-        attrs.insert(id_field(kind), new.clone());
+        attrs.insert(own_field(kind), new.clone());
         attrs.insert(symbol_field(kind).to_string(), symbol.clone());
         self.insert(kind, id, attrs);
         self.by_symbol.insert(symbol, (kind, new.clone()));
@@ -343,17 +328,17 @@ impl Work {
         if let Some(s) = attrs.get_mut("symbol") {
             *s = at(s, v);
         }
-        attrs = self.read_at(&attrs, v)?;
+        attrs = self.read_at("moqui.math.Transformation", &attrs, v)?;
         attrs.insert("transformationId".into(), format!("{id}.{v}"));
         self.insert("Transformation", id, attrs);
         Ok(())
     }
 
     /// `attrs` with what it names of the blocks and families at member `v`.
-    fn read_at(&self, attrs: &Attrs, v: i64) -> Result<Attrs, MathError> {
+    fn read_at(&self, entity: &str, attrs: &Attrs, v: i64) -> Result<Attrs, MathError> {
         let mut out = Attrs::new();
         for (field, value) in attrs {
-            let kind = target_of(field);
+            let kind = target_of(entity, field);
             let Some((kind, (_, symbol))) = kind.and_then(|k| Some((k, self.template.get(&(k, value.clone()))?)))
             else {
                 out.insert(field.clone(), value.clone());
@@ -397,7 +382,7 @@ impl Work {
                 .iter()
                 .filter(|(c, _)| *c != "Transformation" && *c != "ApproximatedFunction")
             {
-                let entity = entity_of(child);
+                let entity = entity_name(child);
                 let by_owner = index.entry((child, field)).or_insert_with(|| {
                     let mut found: HashMap<&String, Vec<(&String, &Attrs)>> = HashMap::new();
                     for (key, a) in ir.entities.get(&entity).into_iter().flatten() {
@@ -407,15 +392,17 @@ impl Work {
                     }
                     found
                 });
-                let own = id_field(child);
+                // a record that extends its owner (`MatrixDecomposition`) has no id of its own: `read_at` gives the
+                // owner's key the member's
+                let own = own_id_field(&entity);
                 for (key, attrs) in by_owner.get(&id).cloned().unwrap_or_default() {
                     for v in members {
                         // a step whose value another record has: the start keeps its own axes
                         if root.0 != "Transformation" && !self.made.contains_key(&(root.clone(), *v)) {
                             continue;
                         }
-                        let mut new = self.read_at(attrs, *v)?;
-                        if let Some(own_id) = new.get_mut(&own) {
+                        let mut new = self.read_at(&entity, attrs, *v)?;
+                        if let Some(own_id) = own.as_ref().and_then(|own| new.get_mut(own)) {
                             *own_id = format!("{own_id}.{v}");
                         }
                         if kind != root.0 {
@@ -423,8 +410,8 @@ impl Work {
                         }
                         self.insert(child, key, new);
                     }
-                    if attrs.contains_key(&own) {
-                        owners.push((child, attrs[&own].clone(), Some(root.clone())));
+                    if let Some(own_id) = own.as_ref().and_then(|own| attrs.get(own)) {
+                        owners.push((child, own_id.clone(), Some(root.clone())));
                     }
                     gone.push((entity.clone(), key.clone()));
                 }
@@ -441,7 +428,7 @@ impl Work {
         let repeated = &sets[&attrs["indexEnumTypeId"]];
         let object = OBJECTS
             .iter()
-            .find_map(|k| Some((*k, attrs.get(&id_field(k))?.clone())));
+            .find_map(|k| Some((*k, attrs.get(&own_field(k))?.clone())));
         let block = attrs
             .get("transformationId")
             .is_some_and(|t| repeated.blocks.contains(t));
@@ -455,7 +442,7 @@ impl Work {
             {
                 continue;
             }
-            let mut new = self.read_at(attrs, *v)?;
+            let mut new = self.read_at("moqui.math.MathModelData", attrs, *v)?;
             new.remove("indexEnumTypeId");
             new.insert("mathModelDataId".into(), format!("{row}.{v}"));
             self.insert("MathModelData", row, new);
@@ -471,7 +458,7 @@ impl Work {
     /// Takes the blocks and families away: what stays names their last value.
     fn outside(&mut self, sets: &BTreeMap<String, Repeated>) -> Result<(), MathError> {
         for (kind, id) in self.template.keys() {
-            if let Some(m) = self.ir.entities.get_mut(&entity_of(kind)) {
+            if let Some(m) = self.ir.entities.get_mut(&entity_name(kind)) {
                 m.remove(id);
             }
         }
@@ -479,11 +466,11 @@ impl Work {
         for (entity, records) in &self.ir.entities {
             for (key, attrs) in records {
                 let last = attrs.iter().find_map(|(field, value)| {
-                    let (set, _) = self.template.get(&(target_of(field)?, value.clone()))?;
+                    let (set, _) = self.template.get(&(target_of(entity, field)?, value.clone()))?;
                     sets[set].members.last()
                 });
                 if let Some(v) = last {
-                    changed.push((entity.clone(), key.clone(), self.read_at(attrs, *v)?));
+                    changed.push((entity.clone(), key.clone(), self.read_at(entity, attrs, *v)?));
                 }
             }
         }

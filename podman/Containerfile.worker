@@ -56,6 +56,8 @@ ENV LIBTORCH=/opt/libtorch LD_LIBRARY_PATH=/opt/libtorch/lib:/opt/scip/lib SCIPO
 
 FROM toolchain AS build
 WORKDIR /src
+# math-ir generates its structural metadata from the entity definitions at build time (docs/MetadataReusePlan.md §7)
+COPY entity/MathEntities.xml entity/MathEntities.xml
 COPY crates/math-engines crates/math-engines
 COPY crates/math-ir crates/math-ir
 COPY crates/math-lang crates/math-lang

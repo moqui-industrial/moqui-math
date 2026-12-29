@@ -34,20 +34,14 @@ fn get<'a>(a: &'a Fields, field: &str) -> Option<&'a str> {
     a.get(field).map(String::as_str).filter(|v| !v.is_empty())
 }
 
-/// The field that holds a record's own id, when it has one.
+/// The field that holds a record's own id, when it has one ([`math_ir::closure::own_id_field`]).
 fn key_field(entity: &str, a: &Fields) -> Option<String> {
-    let short = entity.rsplit('.').next().unwrap_or_default();
-    let key = match short {
-        "Enumeration" => "enumId".to_string(),
-        "EnumerationType" => "enumTypeId".to_string(),
-        _ => short[..1].to_ascii_lowercase() + &short[1..] + "Id",
-    };
-    a.contains_key(&key).then_some(key)
+    math_ir::closure::own_id_field(entity).filter(|k| a.contains_key(k))
 }
 
 /// A field that names a record (Language.md 11.4): through it the copy follows and rewrites.
-fn points(field: &str) -> bool {
-    math_ir::closure::target_of(field).is_some() || field == "refPkPrimaryValue"
+fn points(entity: &str, field: &str) -> bool {
+    math_ir::closure::target_of(entity, field).is_some() || field == "refPkPrimaryValue"
 }
 
 impl Lowerer<'_> {
@@ -103,7 +97,7 @@ impl Lowerer<'_> {
         let mut needs = vec![0usize; part.len()];
         for (i, r) in part.iter().enumerate() {
             for (k, v) in &r.attrs {
-                let Some(kind) = math_ir::closure::target_of(k) else { continue };
+                let Some(kind) = math_ir::closure::target_of(&r.entity, k) else { continue };
                 if let Some(&j) = at.get(&(kind.to_string(), v.as_str()))
                     && j != i
                 {
@@ -420,7 +414,7 @@ impl Lowerer<'_> {
                 continue;
             }
             for (k, v) in a.iter_mut() {
-                if points(k)
+                if points(&entity, k)
                     && let Some(new) = map.get(v.as_str())
                 {
                     *v = new.clone();

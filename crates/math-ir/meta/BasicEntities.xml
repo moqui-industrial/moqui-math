@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The moqui.basic entities that moqui-math writes, copied verbatim from the framework's
+     runtime/components/base/framework/entity/BasicEntities.xml (CC0 1.0, as MR Moqui), so that math-ir builds without
+     an MR Moqui checkout. Do not edit: the test basic_entities_are_the_framework_s compares them with the framework's
+     file when it is there, and MATH_IR_BLESS=1 copies them again. -->
+<entities>
+    <entity entity-name="Enumeration" package="moqui.basic" use="configuration" short-alias="enums" cache="true">
+        <field name="enumId" type="id" is-pk="true"/>
+        <field name="enumTypeId" type="id"/>
+        <field name="parentEnumId" type="id"/>
+        <field name="enumCode" type="text-medium"/>
+        <field name="sequenceNum" type="number-integer"/>
+        <field name="description" type="text-medium" enable-localization="true"/>
+        <field name="optionValue" type="text-medium"><description>Usage depends on enum type such as an ID format/mask</description></field>
+        <field name="optionIndicator" type="text-indicator"><description>Indicator flag with meaning depending on enum type</description></field>
+        <field name="relatedEnumId" type="id"/>
+        <field name="relatedEnumTypeId" type="id"/>
+        <field name="statusFlowId" type="id"/>
+        <relationship type="one" related="moqui.basic.EnumerationType" short-alias="type"/>
+        <relationship type="one-nofk" title="Parent" related="moqui.basic.Enumeration" short-alias="parent">
+            <key-map field-name="parentEnumId"/></relationship>
+        <relationship type="one-nofk" title="Related" related="moqui.basic.Enumeration" short-alias="related">
+            <key-map field-name="relatedEnumId"/></relationship>
+        <relationship type="one-nofk" title="Related" related="moqui.basic.EnumerationType" short-alias="relatedType">
+            <key-map field-name="relatedEnumTypeId"/></relationship>
+        <relationship type="one" related="moqui.basic.StatusFlow" short-alias="statusFlow"/>
+        <relationship type="many" related="moqui.basic.EnumGroupMember" short-alias="groupMembers">
+            <key-map field-name="enumId" related="enumGroupEnumId"/></relationship>
+        <seed-data>
+            <moqui.basic.EnumerationType enumTypeId="_NA_" description="Not Applicable"/>
+            <moqui.basic.Enumeration enumId="_NA_" enumTypeId="_NA_" description="Not Applicable"/>
+
+            <moqui.basic.EnumerationType description="Boolean (Yes/No)" enumTypeId="BooleanYN"/>
+            <moqui.basic.Enumeration description="Yes" enumId="BlY" enumTypeId="BooleanYN"/>
+            <moqui.basic.Enumeration description="No" enumId="BlN" enumTypeId="BooleanYN"/>
+
+            <!-- NOTE: It is very important that these remain in the sequence order (1-Monday through 7-Sunday)
+                 so that ZDT calculations (which return ISO8601 values for the day of the week) work properly. -->
+            <moqui.basic.EnumerationType description="Day of Week" enumTypeId="DayOfWeek"/>
+            <moqui.basic.Enumeration description="Monday" enumId="DowMonday" sequenceNum="1" enumCode="MONDAY" enumTypeId="DayOfWeek"/>
+            <moqui.basic.Enumeration description="Tuesday" enumId="DowTuesday" sequenceNum="2" enumCode="TUESDAY" enumTypeId="DayOfWeek"/>
+            <moqui.basic.Enumeration description="Wednesday" enumId="DowWednesday" sequenceNum="3" enumCode="WEDNESDAY" enumTypeId="DayOfWeek"/>
+            <moqui.basic.Enumeration description="Thursday" enumId="DowThursday" sequenceNum="4" enumCode="THURSDAY" enumTypeId="DayOfWeek"/>
+            <moqui.basic.Enumeration description="Friday" enumId="DowFriday" sequenceNum="5" enumCode="FRIDAY" enumTypeId="DayOfWeek"/>
+            <moqui.basic.Enumeration description="Saturday" enumId="DowSaturday" sequenceNum="6" enumCode="SATURDAY" enumTypeId="DayOfWeek"/>
+            <moqui.basic.Enumeration description="Sunday" enumId="DowSunday" sequenceNum="7" enumCode="SUNDAY" enumTypeId="DayOfWeek"/>
+        </seed-data>
+        <master><detail relationship="type"/><detail relationship="parent"/><detail relationship="related"/></master>
+    </entity>
+    <entity entity-name="EnumerationType" package="moqui.basic" use="configuration" short-alias="enumerationTypes" cache="true">
+        <field name="enumTypeId" type="id" is-pk="true"/>
+        <field name="description" type="text-medium" enable-localization="true"/>
+
+        <relationship type="many" related="moqui.basic.Enumeration" short-alias="enums">
+            <key-map field-name="enumTypeId"/></relationship>
+    </entity>
+    <entity entity-name="EnumGroupMember" package="moqui.basic" use="configuration" cache="true">
+        <field name="enumGroupEnumId" type="id" is-pk="true"/>
+        <field name="enumId" type="id" is-pk="true"/>
+        <field name="sequenceNum" type="number-integer"/>
+        <field name="memberInfo" type="text-short"><description>General info about the member, usage is specific to the enum group</description></field>
+        <relationship type="one" title="EnumGroup" related="moqui.basic.Enumeration">
+            <key-map field-name="enumGroupEnumId"/></relationship>
+        <relationship type="one" related="moqui.basic.Enumeration"/>
+        <seed-data>
+            <moqui.basic.EnumerationType description="Enumeration Group" enumTypeId="EnumGroup"/>
+        </seed-data>
+    </entity>
+    <entity entity-name="Uom" package="moqui.basic" use="configuration" short-alias="uoms" cache="true">
+        <field name="uomId" type="id" is-pk="true"/>
+        <field name="uomTypeEnumId" type="id"/>
+        <field name="abbreviation" type="text-short"/>
+        <field name="description" type="text-medium" enable-localization="true"/>
+        <field name="fractionDigits" type="number-integer"/>
+        <field name="symbol" type="text-short" enable-localization="true"/>
+        <relationship type="one" title="UomType" related="moqui.basic.Enumeration" short-alias="type">
+            <key-map field-name="uomTypeEnumId"/></relationship>
+        <relationship type="many" related="moqui.basic.UomConversion" short-alias="conversions">
+            <key-map field-name="uomId"/></relationship>
+        <relationship type="many" related="moqui.basic.UomConversion" short-alias="toConversions">
+            <key-map field-name="uomId" related="toUomId"/></relationship>
+        <seed-data>
+            <!-- =========================== UOM Type Data ============================ -->
+            <moqui.basic.EnumerationType description="UOM Type" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Currency" enumId="UT_CURRENCY_MEASURE" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Data Size" enumId="UT_DATA_MEASURE" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Data Speed" enumId="UT_DATASPD_MEASURE" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Time/Frequency" enumId="UT_TIME_FREQ_MEASURE" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Length" enumId="UT_LENGTH_MEASURE" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Velocity" enumId="UT_VELOCITY_MEASURE" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Area" enumId="UT_AREA_MEASURE" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Liquid Volume" enumId="UT_VOLUME_LIQ_MEAS" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Dry Volume" enumId="UT_VOLUME_DRY_MEAS" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Density" enumId="UT_DENSITY_MEAS" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Weight" enumId="UT_WEIGHT_MEASURE" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Energy" enumId="UT_ENERGY_MEASURE" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Power" enumId="UT_POWER_MEASURE" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Pressure" enumId="UT_PRESSURE_MEASURE" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Temperature" enumId="UT_TEMP_MEASURE" enumTypeId="UomType"/>
+            <moqui.basic.Enumeration description="Other" enumId="UT_OTHER_MEASURE" enumTypeId="UomType"/>
+
+            <!-- see additional seed data in UnitData.xml -->
+        </seed-data>
+        <master>
+            <detail relationship="type"/>
+            <detail relationship="conversions"><detail relationship="toUom"/></detail>
+            <detail relationship="toConversions"><detail relationship="uom"/></detail>
+        </master>
+    </entity>
+</entities>

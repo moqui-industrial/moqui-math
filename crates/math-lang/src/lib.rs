@@ -472,56 +472,17 @@ mod tests {
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
-    /// Fields that point to another record of the same file, which must come earlier (seed load
-    /// order).
-    const REFERENCES: &[(&str, &str)] = &[
-        ("parentTransformationId", "moqui.math.Transformation"),
-        ("operandTransformationId", "moqui.math.Transformation"),
-        ("operandParameterId", "moqui.math.Parameter"),
-        ("operandMatrixId", "moqui.math.Matrix"),
-        ("operandVectorId", "moqui.math.Vector"),
-        ("operandTensorId", "moqui.math.Tensor"),
-        ("resultMatrixId", "moqui.math.Matrix"),
-        ("resultVectorId", "moqui.math.Vector"),
-        ("resultTensorId", "moqui.math.Tensor"),
-        ("resultParameterId", "moqui.math.Parameter"),
-        ("resultFunctionId", "moqui.math.ApproximatedFunction"),
-        ("modeledTransformationId", "moqui.math.Transformation"),
-        ("parentMatrixId", "moqui.math.Matrix"),
-        ("parentVectorId", "moqui.math.Vector"),
-        ("parentTensorId", "moqui.math.Tensor"),
-        ("matrixId", "moqui.math.Matrix"),
-        ("vectorId", "moqui.math.Vector"),
-        ("tensorId", "moqui.math.Tensor"),
-        ("transformationId", "moqui.math.Transformation"),
-        ("parameterDefId", "moqui.math.ParameterDef"),
-        ("mathModelDefId", "moqui.math.MathModelDef"),
-        ("mathModelId", "moqui.math.MathModel"),
-        ("mathModelDefContentId", "moqui.math.MathModelDefContent"),
-        ("meshId", "moqui.math.Mesh"),
-        ("meshGroupId", "moqui.math.MeshGroup"),
-        ("graphId", "moqui.math.Graph"),
-        ("graphVertexId", "moqui.math.GraphVertex"),
-        ("enumTypeId", "moqui.basic.EnumerationType"),
-        ("categoryId", "moqui.math.ct.Category"),
-        ("functorId", "moqui.math.ct.Functor"),
-        ("morphismId", "moqui.math.ct.Morphism"),
-        ("componentMorphismId", "moqui.math.ct.Morphism"),
-        ("sourceObjectId", "moqui.math.ct.CategoryObject"),
-        ("targetObjectId", "moqui.math.ct.CategoryObject"),
-        ("boundingBoxMinVectorId", "moqui.math.Vector"),
-        ("boundingBoxMaxVectorId", "moqui.math.Vector"),
-        ("leftMatrixId", "moqui.math.Matrix"),
-        ("diagMatrixId", "moqui.math.Matrix"),
-        ("rightMatrixId", "moqui.math.Matrix"),
-        ("coreTensorId", "moqui.math.Tensor"),
-        ("sourceTensorId", "moqui.math.Tensor"),
-        ("factorMatrixId", "moqui.math.Matrix"),
-        ("sourceCoordinateSystemId", "moqui.math.CoordinateSystem"),
-        ("targetCoordinateSystemId", "moqui.math.CoordinateSystem"),
-    ];
+    /// The record that the field `field` of a record of `entity` points to through a foreign key (a relationship of
+    /// type `one` on that single field, in entity/MathEntities.xml), which a database loading the seed needs earlier.
+    fn foreign_key(entity: &str, field: &str) -> Option<&'static str> {
+        math_ir::entity_meta::entity(entity)?
+            .relationships
+            .iter()
+            .find(|r| r.kind == "one" && r.keys.is_some_and(|k| k.len() == 1 && k[0].0 == field))
+            .map(|r| r.related)
+    }
 
-    /// The output is the same twice, and every record comes after the records it points to.
+    /// The output is the same twice, and every record comes after the records it points to by a foreign key.
     #[test]
     fn output_is_deterministic_and_parents_come_first() {
         let dir = component_dir();
@@ -555,7 +516,7 @@ mod tests {
             }
             for (i, r) in ir.records.iter().enumerate() {
                 for (k, v) in r.attrs.iter().skip(1) {
-                    let Some((_, target)) = REFERENCES.iter().find(|(f, _)| f == k) else {
+                    let Some(target) = foreign_key(&r.entity, k) else {
                         continue;
                     };
                     if let Some(at) = defined.get(&(target.to_string(), v.clone())) {
@@ -859,10 +820,11 @@ mod tests {
         let dir = component_dir();
         let mut entities: std::collections::HashSet<String> = Default::default();
         let mut fields: std::collections::HashSet<String> = Default::default();
-        for f in [
-            dir.join("entity/MathEntities.xml"),
-            dir.join("../../base/framework/entity/BasicEntities.xml"),
-        ] {
+        // the framework's basic entities, or their copy in math-ir without an MR Moqui checkout
+        let basic = Some(dir.join("../../base/framework/entity/BasicEntities.xml"))
+            .filter(|f| f.exists())
+            .unwrap_or_else(|| dir.join("crates/math-ir/meta/BasicEntities.xml"));
+        for f in [dir.join("entity/MathEntities.xml"), basic] {
             let text = fs::read_to_string(&f).unwrap();
             let mut reader = Reader::from_str(&text);
             let mut buf = Vec::new();

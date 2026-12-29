@@ -1436,3 +1436,21 @@ of the working tree), and the count of database operations (the suite log does n
 | Baseline before the removal: the whole mantle-compliance suite | `suites.sh mantle-compliance`: 110 of 110 | PASS |
 | The two fields, their relationships and the index removed; the converter of the old derivative rows and the two legacy fixtures without them | `entity/MathEntities.xml`; `scripts/tests/test_convert_function_derivatives.py` 10/10; `test/MathLegacy.spec.js` | PASS |
 | Full verification against the final schema | `full3.sh`: crates 651/0/5; moqui-math 262 passed, 0 failed, 1 skipped (89.6 s of feature time, load of the machine during the run not known); mantle-compliance, the whole suite with the C4.1 specs, 110/110; ComputePrep 11/13, the known two | PASS |
+
+## R6, structural metadata from the entity definitions (29 December 2026)
+
+| Check | Test | Result |
+|---|---|---|
+| Primary keys from the XML: the same key as the hand-written function on every record of the seeds | temporary comparison over the 6771 records of `data/`, `test/` and the fixtures; then `the_key_of_a_record_is_its_primary_key_from_the_xml` | PASS |
+| Numeric fields and defaults from the XML: 308 numeric fields of moqui-math as the list had; 26 computed and 11 literal defaults | `the_numeric_fields_are_those_of_the_entities`, `the_canonical_defaults_are_those_of_the_entities` | PASS |
+| What a field names: rule 3 by name, checked against the relationships; only the nine `ct` `…NaturalTransformationId` change (no longer followed as a `Transformation`) | `a_field_names_what_its_relationship_names` | PASS |
+| The order of deletion against the foreign keys: five exceptions, each explained | `the_order_of_deletion_follows_the_foreign_keys` | PASS |
+| Effective definitions of the server (framework and every component, MR Moqui's `EntityModel`) against the generated ones: 100 entities, same keys, fields and resolved key maps; the extensions of other components only add | `tests/entity_metadata.rs` | PASS |
+| The copies of the framework's basic definitions and vocabulary rows equal the originals | `basic_entities_are_the_framework_s`, `the_framework_vocabulary_is_the_framework_s` | PASS |
+| XSD: `MathEntities.xml`, `MathViewEntities.xml` and the copy validate against `mr-entity-definition.xsd`; field and relationship types are the XSD's | `xmllint --noout --schema`; `the_base_schema_follows_the_mr_moqui_xsd` | PASS |
+| Standalone: the repository alone, outside MR Moqui, `--locked --offline` | math-ir, math-lang, math-text 114/0/1; math-engines 498/0/2; worker 6/0/0 | PASS |
+| A field added to `MathEntities.xml` is in the generated metadata at the next build | a probe field `r6ProbeField` in the standalone copy, rebuilt in 1.2 s | PASS |
+| Round trip `.math → seed XML → MathIr → seed XML` on the whole corpus | `corpus_round_trips_through_math_ir`, in the checkout and standalone | PASS |
+| The worker image, whose build context now carries `entity/MathEntities.xml` | `podman/build-worker.sh`, `podman/test-worker.sh` | PASS |
+| Full verification | crates 662/0/5; moqui-math 262 passed, 0 failed, 1 skipped (48.9 s of feature time, with the rebuilt image); mantle-compliance 110/110; ComputePrep 11/13, the known two | PASS |
+| Entity lint of the checkout | `moqui lint --entities`: 67 errors in all components, 13 of moqui-math (millisecond fields, a date in a key, an unbounded JSON) and one seed text of moqui-device, all from before R6 | open, M4 in OpenWork.md |

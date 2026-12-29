@@ -151,7 +151,7 @@ fn numbered(st: &StoredDefinition, start: u64) -> (StoredDefinition, HashMap<Str
             let a = a
                 .iter()
                 .map(|(k, v)| {
-                    let refers = math_ir::closure::target_of(k).is_some() || k == "refPkPrimaryValue" || k.ends_with("Id");
+                    let refers = math_ir::closure::target_of(e, k).is_some() || k == "refPkPrimaryValue" || k.ends_with("Id");
                     let v = if refers { map.get(v).cloned().unwrap_or_else(|| v.clone()) } else { v.clone() };
                     (k.clone(), v)
                 })
@@ -353,7 +353,7 @@ fn the_records_of_a_composite_come_after_the_records_they_name() {
         for (e, a) in &recs {
             let own = a.get(&key(e)).map(|id| (short(e), id.clone()));
             for (k, v) in a {
-                let Some(kind) = math_ir::closure::target_of(k) else { continue };
+                let Some(kind) = math_ir::closure::target_of(e, k) else { continue };
                 let target = (kind.to_string(), v.clone());
                 if written.contains(&target) && Some(&target) != own.as_ref() {
                     assert!(seen.contains(&target), "{model}: {e} names {kind} {v} before it is written");

@@ -8,7 +8,7 @@
 
 pub mod closure;
 pub mod complex;
-pub mod numeric_fields;
+pub mod entity_meta;
 
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -110,10 +110,11 @@ impl MathIr {
     /// closure read back from the database. It normalizes what the database adds or keeps in its own way, and
     /// nothing else:
     /// - the entity facade's `lastUpdatedStamp` and `createdStamp`, left out;
-    /// - the fields whose default the database fills at the write ([`DB_FILLED`]: `userId`, `contentDate`,
+    /// - the fields whose default the database computes at the write (`default="ec.user.…"` or another field, in the
+    ///   XML read by [`entity_meta`]: `userId`, `contentDate`,
     ///   `fromDate`, `startTime`, `eventTimestamp`, `observedDate`), left out;
-    /// - a field equal to its entity's literal default ([`LITERAL_DEFAULTS`]), left out as if absent;
-    /// - numbers written once, in the fields that hold numbers ([`numeric_fields::NUMERIC_FIELDS`]): `7`, `7.0` and
+    /// - a field equal to its entity's literal default (`default="0"`, `default="'N'"`), left out as if absent;
+    /// - numbers written once, in the fields that hold numbers (`number-…` in the XML, [`entity_meta`]): `7`, `7.0` and
     ///   `7.000` are `7`; a name or a code (`Enumeration.enumCode` `007`) stays as it is written;
     /// - the order of records and fields, which the maps keep sorted; a record without an id of its own is keyed
     ///   again on its normalized fields.
@@ -140,9 +141,9 @@ impl MathIr {
                     .filter(|(k, v)| !left_out(entity, k, v))
                     .filter(|(k, _)| !documentary.iter().any(|(e, f)| e == entity && f == k))
                     // a number only in a field that holds numbers: a name or a code (`007`) stays as it is written
-                    .map(|(k, v)| match numeric_fields::NUMERIC_FIELDS.binary_search(&(entity.as_str(), k.as_str())) {
-                        Ok(_) => (k.clone(), canonical_number(v).unwrap_or_else(|| v.clone())),
-                        Err(_) => (k.clone(), v.clone()),
+                    .map(|(k, v)| match is_numeric(entity, k) {
+                        true => (k.clone(), canonical_number(v).unwrap_or_else(|| v.clone())),
+                        false => (k.clone(), v.clone()),
                     })
                     .collect();
                 let key = primary_id_for(entity, &kept);
@@ -201,58 +202,37 @@ pub const DOCUMENTARY: [(&str, &str); 40] = [
     ("moqui.math.ct.UniversalConstruction", "description"),
 ];
 
-/// Fields the database fills at the write (`default="ec.user.…"` in entity/MathEntities.xml), by entity; `*` for
-/// the stamps the entity facade writes on every entity.
-pub const DB_FILLED: [(&str, &str); 27] = [
-    ("*", "lastUpdatedStamp"),
-    ("*", "createdStamp"),
-    ("moqui.math.ParameterDef", "userId"),
-    ("moqui.math.ParameterLog", "observedDate"),
-    ("moqui.math.VectorContent", "contentDate"),
-    ("moqui.math.VectorContent", "userId"),
-    ("moqui.math.MatrixContent", "contentDate"),
-    ("moqui.math.MatrixContent", "userId"),
-    ("moqui.math.TensorContent", "contentDate"),
-    ("moqui.math.TensorContent", "userId"),
-    ("moqui.math.MathModelDefIdentification", "fromDate"),
-    ("moqui.math.MathModelDefContent", "contentDate"),
-    ("moqui.math.MathModelDefContent", "userId"),
-    ("moqui.math.MathModelRun", "startTime"),
-    ("moqui.math.MathModelRun", "userId"),
-    ("moqui.math.MathModelEvent", "eventTimestamp"),
-    ("moqui.math.MathModelData", "fromDate"),
-    ("moqui.math.MathModelDefComposition", "fromDate"),
-    ("moqui.math.MathModelDefCategory", "pseudoId"),
-    ("moqui.math.MathModelDefCategoryRollup", "fromDate"),
-    ("moqui.math.MathModelDefCategoryMember", "fromDate"),
-    ("moqui.math.GraphContent", "contentDate"),
-    ("moqui.math.GraphContent", "userId"),
-    ("moqui.math.MeshContent", "contentDate"),
-    ("moqui.math.MeshContent", "userId"),
-    ("moqui.math.ParametricPathContent", "contentDate"),
-    ("moqui.math.ParametricPathContent", "userId"),
-];
+/// The stamps the entity facade writes on every entity.
+const STAMPS: [&str; 2] = ["lastUpdatedStamp", "createdStamp"];
 
-/// Literal defaults of entity/MathEntities.xml (`default="0"`, `default="'N'"`), by entity and field.
-pub const LITERAL_DEFAULTS: [(&str, &str, &str); 11] = [
-    ("moqui.math.DiagonalExtraction", "axis1", "0"),
-    ("moqui.math.DiagonalExtraction", "axis2", "1"),
-    ("moqui.math.DiagonalExtraction", "axisOffset", "0"),
-    ("moqui.math.TriangularExtraction", "extractionOffset", "0"),
-    ("moqui.math.BandExtraction", "lowerBand", "0"),
-    ("moqui.math.BandExtraction", "upperBand", "0"),
-    ("moqui.math.NormResult", "keepDimensions", "N"),
-    ("moqui.math.GraphVertex", "isCutVertex", "N"),
-    ("moqui.math.GraphVertex", "notBelongToEdge", "N"),
-    ("moqui.math.MeshKCellVertex", "sequenceNum", "1"),
-    ("moqui.math.MeshKCellVertex", "isUniqueReference", "N"),
-];
+/// The value a literal default stands for (`0`, `'N'` → `N`), or `None` for a default the database computes at the
+/// write: an expression (`ec.user.userId`, `ec.user.nowTimestamp`) or another field of the record
+/// (`default="mathModelDefCategoryId"` for a pseudo id).
+fn literal_default(default: &str) -> Option<&str> {
+    match default.strip_prefix('\'').and_then(|d| d.strip_suffix('\'')) {
+        Some(quoted) => Some(quoted),
+        None => canonical_number(default).is_some().then_some(default),
+    }
+}
 
+/// A field that holds a number, by its type in the entity's XML (`number-integer`, `number-decimal`, …).
+fn is_numeric(entity: &str, field: &str) -> bool {
+    entity_meta::entity(entity).and_then(|e| e.field(field)).is_some_and(|f| f.is_numeric())
+}
+
+/// A field the canonical form leaves out: a stamp, a field whose default the database computes, or a field equal to
+/// its literal default, as if absent. The defaults are those of the XML ([`entity_meta`]).
 fn left_out(entity: &str, field: &str, value: &str) -> bool {
-    DB_FILLED.iter().any(|(e, f)| (*e == "*" || *e == entity) && *f == field)
-        || LITERAL_DEFAULTS.iter().any(|(e, f, d)| {
-            *e == entity && *f == field && (value == *d || canonical_number(value).is_some_and(|v| v == *d))
-        })
+    if STAMPS.contains(&field) {
+        return true;
+    }
+    let Some(default) = entity_meta::entity(entity).and_then(|e| e.field(field)).and_then(|f| f.default) else {
+        return false;
+    };
+    match literal_default(default) {
+        Some(d) => value == d || canonical_number(value).is_some_and(|v| v == d),
+        None => true,
+    }
 }
 
 /// A number written once (`7.0` and `007` → `7`), or `None` for a value that is not a number. A decimal is
@@ -288,66 +268,26 @@ impl Default for MathIr {
     }
 }
 
-/// The key of a record: its own id field (`matrixComponentId` for `MatrixComponent`), else the fields
-/// of its composite primary key, else every attribute. No two records of one entity share a key, so
-/// the IR keeps every record of the seed.
+/// The key of a record: the fields of its entity's primary key, in the order of the XML and joined by `|`, as
+/// [`entity_meta`] gives it from entity/MathEntities.xml (`MatrixComponent` → its `matrixComponentId`,
+/// `TensorAxis` → `tensorId|axisIndex`). An entity outside the base schema is keyed by `<entity>Id`, the entity
+/// facade's naming convention; a record without its key, by every attribute. No two records of one entity share a
+/// key, so the IR keeps every record of the seed.
 pub fn primary_id_for(entity: &str, attrs: &BTreeMap<String, String>) -> String {
-    let short = entity.rsplit('.').next().unwrap_or(entity);
-    // a sample's id is its own only within its function: two functions may each have a P1
-    let of_function: &[&str] = match short {
-        "ApproximatedFunctionSample" | "ParametricPathPoint" | "TrajectoryPoint" => {
-            &["approximatedFunctionId", "approximatedFunctionSampleId"]
+    if let Some(meta) = entity_meta::entity(entity) {
+        if meta.pk.iter().all(|k| attrs.contains_key(*k)) {
+            return meta.pk.iter().map(|k| attrs[*k].as_str()).collect::<Vec<_>>().join("|");
         }
-        "ParametricPath" | "Trajectory" => &["approximatedFunctionId"],
-        _ => &[],
-    };
-    if !of_function.is_empty() && of_function.iter().all(|k| attrs.contains_key(*k)) {
-        return of_function.iter().map(|k| attrs[*k].as_str()).collect::<Vec<_>>().join("|");
+    } else {
+        // an entity outside the base schema (moqui.security.…, a retired one in an old file): the entity facade's
+        // naming convention, `<entity>Id`
+        let short = entity.rsplit('.').next().unwrap_or(entity);
+        let own = format!("{}{}Id", short[..1].to_ascii_lowercase(), &short[1..]);
+        if let Some(v) = attrs.get(&own) {
+            return v.clone();
+        }
     }
-    let mut own = short.to_string();
-    if let Some(first) = own.get_mut(0..1) {
-        first.make_ascii_lowercase();
-    }
-    own.push_str("Id");
-    if let Some(v) = attrs.get(&own) {
-        return v.clone();
-    }
-    let composite: &[&str] = match short {
-        "TransformationOperand" => &["transformationId", "operandIndex"],
-        "TensorAxis" => &["tensorId", "axisIndex"],
-        "CoordinateSystemAxis" => &["coordinateSystemId", "axisIndex"],
-        "TensorElementIndex" => &["tensorElementId", "axisIndex"],
-        "TensorDecompositionFactor" => &["transformationId", "modeIndex"],
-        "FunctorObjectMapping" => &["functorId", "sourceObjectId"],
-        "MorphismCompositionComponent" => &["morphismId", "componentSeqId"],
-        "MatrixDecomposition"
-        | "TensorDecomposition"
-        | "DiagonalExtraction"
-        | "TriangularExtraction"
-        | "BandExtraction"
-        | "BlockMatrixExtraction"
-        | "TensorSlice"
-        | "CoordinateSystemTransformation" => &["transformationId"],
-        "CoordinateSystemBaseVector" => &["coordinateSystemId", "vectorId"],
-        "CoordinateSystemMetric" => &["coordinateSystemId"],
-        "MorphismComposition" => &["morphismId"],
-        "Enumeration" => &["enumId"],
-        "EnumGroupMember" => &["enumGroupEnumId", "enumId"],
-        "EnumerationType" => &["enumTypeId"],
-        _ => &[],
-    };
-    if !composite.is_empty() && composite.iter().all(|k| attrs.contains_key(*k)) {
-        return composite
-            .iter()
-            .map(|k| attrs[*k].as_str())
-            .collect::<Vec<_>>()
-            .join("|");
-    }
-    attrs
-        .iter()
-        .map(|(k, v)| format!("{k}={v}"))
-        .collect::<Vec<_>>()
-        .join(";")
+    attrs.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(";")
 }
 
 impl MathIr {
@@ -400,30 +340,21 @@ mod tests {
         assert_eq!(ir1.math_model_id.as_deref(), Some("matrix_product"));
     }
 
-    /// [`numeric_fields::NUMERIC_FIELDS`] are the fields of entity/MathEntities.xml that hold numbers, all of them,
-    /// in the order that a binary search takes.
+    /// The fields that hold numbers are those of type `number-…` in entity/MathEntities.xml and the basic entities,
+    /// read by build.rs (R6): 308 of moqui-math, as the hand-written list had, and the three of moqui.basic.
     #[test]
     fn the_numeric_fields_are_those_of_the_entities() {
-        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let xml = std::fs::read_to_string(dir.join("entity/MathEntities.xml")).unwrap();
-        let mut found = Vec::new();
-        let mut entity = String::new();
-        for part in xml.split('<') {
-            let attr = |name: &str| {
-                part.split(&format!(" {name}=\"")).nth(1).and_then(|r| r.split('"').next()).map(str::to_string)
-            };
-            if part.starts_with("entity ") || part.starts_with("extend-entity ") {
-                entity = format!("{}.{}", attr("package").unwrap(), attr("entity-name").unwrap());
-            } else if part.starts_with("field ") && attr("type").is_some_and(|t| t.starts_with("number-")) {
-                found.push((entity.clone(), attr("name").unwrap()));
-            }
-        }
-        found.sort();
-        found.dedup();
-        let table: Vec<(String, String)> =
-            numeric_fields::NUMERIC_FIELDS.iter().map(|(e, f)| (e.to_string(), f.to_string())).collect();
-        assert_eq!(table, found);
-        assert!(numeric_fields::NUMERIC_FIELDS.windows(2).all(|w| w[0] < w[1]));
+        let numeric = |prefix: &str| {
+            entity_meta::ENTITIES
+                .iter()
+                .filter(|e| e.name.starts_with(prefix))
+                .flat_map(|e| e.fields.iter().filter(|f| f.is_numeric()).map(move |f| (e.name, f.name)))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(numeric("moqui.math.").len(), 308);
+        assert_eq!(numeric("moqui.basic."), [("moqui.basic.EnumGroupMember", "sequenceNum"), ("moqui.basic.Enumeration", "sequenceNum"), ("moqui.basic.Uom", "fractionDigits")]);
+        assert!(is_numeric("moqui.math.Parameter", "numericValue"));
+        assert!(!is_numeric("moqui.basic.Enumeration", "enumCode"));
     }
 
     /// A number is written once in a field that holds numbers, and a code that reads as a number is a code.
@@ -441,45 +372,30 @@ mod tests {
         assert_ne!(one("1.50", "7"), one("1.5", "7"));
     }
 
-    /// [`DB_FILLED`] and [`LITERAL_DEFAULTS`] are the defaults of entity/MathEntities.xml, all of them (but
-    /// `TrajectoryRun.lastSuccessfulTrajectoryPointId`, whose default is another field).
+    /// The defaults come from the XML (R6): the 24 the database computes and the 11 literal ones of
+    /// entity/MathEntities.xml, the same the hand-written lists had, and two more copies of another field: the pseudo
+    /// id, which was listed, and `TrajectoryRun`'s, a run record that no model closure holds.
     #[test]
     fn the_canonical_defaults_are_those_of_the_entities() {
-        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let xml = std::fs::read_to_string(dir.join("entity/MathEntities.xml")).unwrap();
-        let mut found = std::collections::BTreeSet::new();
-        let mut entity = String::new();
-        for part in xml.split('<') {
-            let attr = |name: &str| {
-                part.split(&format!("{name}=\"")).nth(1).and_then(|r| r.split('"').next()).map(str::to_string)
-            };
-            if part.starts_with("entity ") {
-                entity = format!("{}.{}", attr("package").unwrap(), attr("entity-name").unwrap());
-            } else if part.starts_with("field ")
-                && let Some(d) = attr("default")
-                && entity != "moqui.math.TrajectoryRun"
-            {
-                found.insert(format!("{entity} {} {}", attr("name").unwrap(), d.trim_matches('\'')));
+        let (mut computed, mut literal) = (Vec::new(), Vec::new());
+        for e in entity_meta::ENTITIES {
+            for f in e.fields {
+                match f.default.map(literal_default) {
+                    Some(Some(d)) => literal.push(format!("{}.{} {d}", e.name, f.name)),
+                    Some(None) => computed.push(format!("{}.{}", e.name, f.name)),
+                    None => {}
+                }
             }
         }
-        let mut tables = std::collections::BTreeSet::new();
-        for (e, f) in DB_FILLED.iter().filter(|(e, _)| *e != "*") {
-            // a pseudo id is the record's own id until one is given (`default="mathModelDefCategoryId"`)
-            let own_id = |e: &str| {
-                let name = e.rsplit('.').next().unwrap();
-                format!("{}{}Id", name[..1].to_lowercase(), &name[1..])
-            };
-            let d = match *f {
-                f if f.ends_with("userId") => "ec.user.userId".to_string(),
-                "pseudoId" => own_id(e),
-                _ => "ec.user.nowTimestamp".to_string(),
-            };
-            tables.insert(format!("{e} {f} {d}"));
-        }
-        for (e, f, d) in LITERAL_DEFAULTS {
-            tables.insert(format!("{e} {f} {d}"));
-        }
-        assert_eq!(tables, found);
+        assert_eq!((computed.len(), literal.len()), (26, 11));
+        assert!(literal.contains(&"moqui.math.GraphVertex.isCutVertex N".to_string()));
+        assert!(literal.contains(&"moqui.math.DiagonalExtraction.axis2 1".to_string()));
+        assert!(left_out("moqui.math.MathModelRun", "userId", "john.doe"));
+        assert!(left_out("moqui.math.MathModelDefCategory", "pseudoId", "C1"));
+        assert!(left_out("moqui.math.BandExtraction", "lowerBand", "0.0"));
+        assert!(!left_out("moqui.math.BandExtraction", "lowerBand", "2"));
+        assert!(left_out("moqui.basic.Enumeration", "lastUpdatedStamp", "2026-12-29"));
+        assert!(!left_out("moqui.basic.Enumeration", "description", "x"));
     }
 
     #[test]
@@ -829,4 +745,20 @@ mod tests {
         let invalid = xml.replace("parameterId=\"47\"/>","mathModelId=\"instance\" parameterId=\"47\"/>");
         assert!(closure::definition_closure("Plan",&MathIr::from_seed_xml(&invalid).unwrap()).is_err());
     }
+
+    /// The key of a record is its primary key as entity/MathEntities.xml declares it, also for the composite keys
+    /// that no hand-written list named (R6): `MeshKCellIncidence` is keyed by its two cells.
+    #[test]
+    fn the_key_of_a_record_is_its_primary_key_from_the_xml() {
+        let a = |kv: &[(&str, &str)]| kv.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<BTreeMap<_, _>>();
+        assert_eq!(primary_id_for("moqui.math.TensorAxis", &a(&[("tensorId", "T"), ("axisIndex", "1"), ("axisSize", "3")])), "T|1");
+        assert_eq!(primary_id_for("moqui.math.MeshKCellIncidence", &a(&[("lowerCellId", "e1"), ("higherCellId", "f1"), ("orientation", "-1")])), "f1|e1");
+        assert_eq!(primary_id_for("moqui.math.TrajectoryPoint", &a(&[("approximatedFunctionId", "J"), ("approximatedFunctionSampleId", "P1")])), "J|P1");
+        assert_eq!(primary_id_for("moqui.basic.EnumGroupMember", &a(&[("enumGroupEnumId", "G"), ("enumId", "e")])), "G|e");
+        // outside the base schema: the naming convention
+        assert_eq!(primary_id_for("moqui.security.UserPermission", &a(&[("userPermissionId", "P"), ("description", "d")])), "P");
+        // a record without its key: every attribute
+        assert_eq!(primary_id_for("moqui.math.TensorAxis", &a(&[("axisSize", "3")])), "axisSize=3");
+    }
+
 }

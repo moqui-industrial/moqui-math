@@ -334,38 +334,11 @@ fn dependents_first(records: &BTreeMap<String, Attrs>) -> Vec<Vec<&String>> {
 }
 
 /// `matrixId` for `moqui.math.Matrix`.
-fn own_id_field(entity: &str) -> String {
-    let short = entity.rsplit('.').next().unwrap_or(entity);
-    let mut f = short.to_string();
-    if let Some(c) = f.get_mut(0..1) {
-        c.make_ascii_lowercase();
-    }
-    f + "Id"
-}
-
-/// The field a record is deleted by: its own id, or the first field of its key (`transformationId` of an operand:
-/// all the operands of a transformation of the closure are in it).
-fn delete_field(entity: &str) -> &'static str {
-    let short = entity.rsplit('.').next().unwrap_or(entity);
-    match short {
-        "TransformationOperand"
-        | "TensorDecompositionFactor"
-        | "MatrixDecomposition"
-        | "TensorDecomposition"
-        | "DiagonalExtraction"
-        | "TriangularExtraction"
-        | "BandExtraction"
-        | "BlockMatrixExtraction"
-        | "TensorSlice"
-        | "CoordinateSystemTransformation" => "transformationId",
-        "TensorAxis" => "tensorId",
-        "CoordinateSystemAxis" => "coordinateSystemId",
-        "TensorElementIndex" => "tensorElementId",
-        "EnumGroupMember" => "enumGroupEnumId",
-        "Enumeration" => "enumId",
-        "EnumerationType" => "enumTypeId",
-        _ => "",
-    }
+/// The field a record is deleted by: the first field of its primary key in entity/MathEntities.xml, its own id or
+/// the record it belongs to (`transformationId` of an operand: all the operands of a transformation of the closure
+/// are in it).
+fn delete_field(entity: &str) -> String {
+    math_ir::entity_meta::entity(entity).map_or_else(|| "id".into(), |e| e.pk[0].to_string())
 }
 
 fn ids_of(facade: &EntityFacade, entity: &str, field: &str, ids: &[String]) -> Result<Vec<String>, LibError> {
@@ -621,10 +594,7 @@ fn delete_closures(
         let Some(recs) = all.entities.get(*entity) else {
             continue;
         };
-        let field = match delete_field(entity) {
-            "" => own_id_field(entity),
-            f => f.to_string(),
-        };
+        let field = delete_field(entity);
         let again = |k: &String| {
             protected.contains(&(entity.to_string(), k.clone()))
                 || stored.entities.get(*entity).is_some_and(|r| r.contains_key(k))
@@ -659,4 +629,41 @@ fn delete_closures(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The order of deletion is the model's, not the XML's: the foreign keys of these entities make cycles
+    /// (`Transformation.resultFunctionId` and `ApproximatedFunction.modeledTransformationId`). Checked against the
+    /// XML (R6): a record is deleted before what its foreign keys point at, except a function, which a `replace`
+    /// leaves (Language.md 11.3), and a content, whose enumerations are the seed's.
+    #[test]
+    fn the_order_of_deletion_follows_the_foreign_keys() {
+        let order: Vec<&str> = DELETE_ORDER.iter().chain(["moqui.math.MathModelDefContent"].iter()).copied().collect();
+        let mut against = Vec::new();
+        for (i, a) in order.iter().enumerate() {
+            for b in &order[..i] {
+                for r in math_ir::entity_meta::entity(a).unwrap().relationships.iter() {
+                    if r.kind == "one" && r.related == *b {
+                        against.push(format!("{}.{}", a.rsplit('.').next().unwrap(), r.keys.unwrap()[0].0));
+                    }
+                }
+            }
+        }
+        assert_eq!(
+            against,
+            [
+                "ApproximatedFunction.modeledTransformationId",
+                "ApproximatedFunction.sampleTensorId",
+                "ApproximatedFunction.errorMatrixId",
+                "MathModelDefContent.contentTypeEnumId",
+                "MathModelDefContent.purposeEnumId",
+            ]
+        );
+        assert_eq!(delete_field("moqui.math.TransformationOperand"), "transformationId");
+        assert_eq!(delete_field("moqui.basic.EnumGroupMember"), "enumGroupEnumId");
+        assert_eq!(delete_field("moqui.math.Matrix"), "matrixId");
+    }
 }

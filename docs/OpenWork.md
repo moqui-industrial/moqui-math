@@ -42,9 +42,10 @@ verification at the time of writing; B7 held on the local branch `b7-held` (`c81
 
 | ID | What | Priority | Depends on | Acceptance | Why |
 |---|---|---|---|---|---|
-| M1 | B7 (held, D1) | P0 | compliance C4.1 | as D1 | — |
+| M1 | **Done**: B7A and B7B (D1) | — | — | as D1 | — |
 | M2 | Nothing else is planned. `MatrixBases.md` stays frozen; no `CoordinateSystemElement`, no `IndexSet`; the four matrix fields stay on `Graph`; `TensorAxis` keeps seven fields | — | — | the schema freeze after M1 and R6 (§5) | the orchestrator closed the structural revision; new structures only with an executable counterexample |
-| M3 | Header of `MathEntities.xml` still names `http://moqui.org/xsd/entity-definition-3.xsd` | P1 | R6 step 3 | the MR Moqui XSDs named and validated, no entity changed | part of R6, not a model change |
+| M3 | **Done** (R6): `MathEntities.xml` and `MathViewEntities.xml` name `mr-entity-definition.xsd` and validate | — | — | `xmllint --schema`, test `the_base_schema_follows_the_mr_moqui_xsd` | part of R6, not a model change |
+| M4 | `moqui lint --entities` reports 13 errors on moqui-math entities, all older than R6: 11 `millis-type` (`MathModelRun.runningTimeMillis`, the trajectory durations and offsets), `date-in-key` (`MathModelDefIdentification.fromDate`), `bounded-json` (`TensorElement.indicesJson`); one `seed-text-too-long` in moqui-device's `TrajectoryPlannerData.xml` | P2 | a decision: each is a schema change | the lint clean for moqui-math, or each rule recorded as accepted | the framework's conventions; the freeze should not keep known lint errors |
 
 ## 4. Migrations of existing databases
 
@@ -60,12 +61,12 @@ From `MetadataReusePlan.md`. Before the schema freeze; no repository split.
 
 | Step | What | Priority | Depends on | Acceptance | Why |
 |---|---|---|---|---|---|
-| R6.1 | Census of entity knowledge duplicated in Rust (`primary_id_for` composite keys, `numeric_fields.rs`, dependency order, hand-written FK lists) | P1 | none | a list in the plan, each with its source in `MathEntities.xml` | one source of truth |
-| R6.2 | Which MR Moqui crates read and resolve entity definitions on their own | P1 | R6.1 | a crate that parses `mr-entity-definition.xsd` entities without a server, or a documented absence | do not build a second Entity Engine |
-| R6.3 | XSD alignment (M3) | P1 | R6.2 | header changed, `moqui check` clean | the files say which language they are written in |
-| R6.4 | Metadata from the XML: `build.rs` generation or an `EntityMetadataProvider` (`XmlMetadataProvider` standalone, `MoquiMetadataProvider` integrated) | P1 | R6.2 | the manual PK and numeric tables removed; the existing tests unchanged | extensions of other components are seen; no drift |
-| R6.5 | Structural dependencies from declared relationships; mathematical ownership rules kept apart | P1 | R6.4 | closure and load order equal to today's on the corpus | an FK does not say a lifecycle |
-| R6.6 | Parity standalone vs integrated; round trip `.math → seed XML → MathIr → seed XML`; build and run without a full MR Moqui checkout; licences of any Moqui artefact in a standalone package | P1 | R6.4 | identical canonical JSON both ways; a CLI run of a corpus file outside the server | the data model as a portable representation of computational mathematics |
+| R6.1 | **Done** (MetadataReusePlan.md §6–7) — Census of entity knowledge duplicated in Rust (`primary_id_for` composite keys, `numeric_fields.rs`, dependency order, hand-written FK lists) | P1 | none | a list in the plan, each with its source in `MathEntities.xml` | one source of truth |
+| R6.2 | **Done** (MetadataReusePlan.md §6–7) — Which MR Moqui crates read and resolve entity definitions on their own | P1 | R6.1 | a crate that parses `mr-entity-definition.xsd` entities without a server, or a documented absence | do not build a second Entity Engine |
+| R6.3 | **Done** (MetadataReusePlan.md §6–7) — XSD alignment (M3) | P1 | R6.2 | header changed, `moqui check` clean | the files say which language they are written in |
+| R6.4 | **Done** (MetadataReusePlan.md §6–7) — Metadata from the XML: `build.rs` generation or an `EntityMetadataProvider` (`XmlMetadataProvider` standalone, `MoquiMetadataProvider` integrated) | P1 | R6.2 | the manual PK and numeric tables removed; the existing tests unchanged | extensions of other components are seen; no drift |
+| R6.5 | **Done** (MetadataReusePlan.md §6–7) — Structural dependencies from declared relationships; mathematical ownership rules kept apart | P1 | R6.4 | closure and load order equal to today's on the corpus | an FK does not say a lifecycle |
+| R6.6 | **Done** (MetadataReusePlan.md §6–7) — Parity standalone vs integrated; round trip `.math → seed XML → MathIr → seed XML`; build and run without a full MR Moqui checkout; licences of any Moqui artefact in a standalone package | P1 | R6.4 | identical canonical JSON both ways; a CLI run of a corpus file outside the server | the data model as a portable representation of computational mathematics |
 
 ## 6. Completing the mathematical language
 

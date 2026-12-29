@@ -147,3 +147,38 @@ brings tokio, reqwest, rustls, html5ever and about 35 more crates: right for the
   `extend-entity` included.
 - The semantic rules (`children`, `OWN`, the operand contracts, `complex.rs`) stay written in Rust, named as such.
 - No second Entity Engine: generated tables only, no runtime model of entities in moqui-math.
+
+## 7. Done (steps 3–6, 29 December 2026)
+
+The structural metadata of math-ir come from the entity definitions; the tables written by hand are gone, one at a
+time, each compared with the new source on the whole seed corpus before it went.
+
+| What | Source now | Proof |
+|---|---|---|
+| Primary keys (`primary_id_for`) | `crates/math-ir/build.rs` reads `entity/MathEntities.xml` and `crates/math-ir/meta/BasicEntities.xml` with `quick-xml` and generates `entity_meta` (keys, fields with type, default and not-null, relationships with the key map resolved as `moqui_db::model::expand_key_map` does) | the same key on all 6771 records of the seeds; 15 composite keys that no list named now keyed by their primary key (none enters a model closure, so no `modelHash` changes) |
+| Numeric fields (`numeric_fields.rs`, 308 pairs) | `type="number-…"` | 308 of moqui-math, plus 3 of `moqui.basic` |
+| Defaults (`DB_FILLED`, `LITERAL_DEFAULTS`) | `default="…"`: an expression or another field is filled by the database, a literal is left out when equal | 26 computed, 11 literal: the lists' plus `TrajectoryRun`'s copy of a field, a run record outside any closure |
+| Field → kind (`target_of`), own id (`own_field`, `key_field`, `id_field`), full name (`full`, `entity_of`) | the relationships and single primary keys | rule 3 still chooses by name (Language.md 11.2, a rule of the language); the XML says what a field names. It corrected nine `ct` fields `…NaturalTransformationId`, which named a `Transformation` |
+| Load order test (`REFERENCES`) | every `one` relationship | all corpus files |
+| Delete field (`delete_field`) | the first field of the primary key | — |
+| Delete order (`DELETE_ORDER`) | stays in Rust: the foreign keys of these entities make cycles | a test lists the five foreign keys the order goes against, each explained |
+| `children`, `OWN`, operand contracts, `complex.rs` | stay in Rust: mathematical or ownership rules | — |
+
+The four `moqui.basic` definitions and the vocabulary rows of the framework (`BasicEntities.xml` seed data and
+`UnitData.xml`: UomType enumerations and units, 284 rows) are copied verbatim, CC0 1.0 as MR Moqui, in
+`crates/math-ir/meta/BasicEntities.xml` and `crates/math-lang/meta/FrameworkVocabulary.xml`. The framework's files are
+read when the checkout has them; the copies are used otherwise, and two tests compare them with the originals
+(`MATH_IR_BLESS=1`, `MATH_LANG_BLESS=1` copy them again).
+
+- **Integrated**: `tests/entity_metadata.rs` loads the definitions of the framework and of every component with MR
+  Moqui's own reader (`moqui_db::model::EntityModel`, a dev-dependency) and checks, for the 100 entities, the same
+  primary key, fields and resolved key maps. The effective model only adds: `GraphVertex.agreementItemSeqId` of
+  mantle-compliance, `Enumeration.thruDate` of mr-mantle, which the standalone tools do not see.
+- **XSD**: `MathEntities.xml` and `MathViewEntities.xml` name `mr-entity-definition.xsd` and validate against it
+  (`xmllint --schema`), as the copy does; a test checks every field type and relationship type against it.
+- **Standalone**: the moqui-math repository alone, outside MR Moqui, builds and passes math-ir, math-lang, math-text,
+  math-engines and the worker (`--locked --offline`). A field added to `MathEntities.xml` is in the generated metadata
+  at the next build.
+- **Round trip** `.math → seed XML → MathIr → seed XML`: `corpus_round_trips_through_math_ir`, on the whole corpus,
+  in the checkout and standalone.
+- No second Entity Engine: generated tables, read only; no query, no persistence.

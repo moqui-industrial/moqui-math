@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The rows of moqui.basic.Enumeration, EnumGroupMember and Uom that the moqui-math vocabulary reads
+     from the framework's entity/BasicEntities.xml and data/UnitData.xml (CC0 1.0, as MR Moqui), in their order, so that
+     the language works without an MR Moqui checkout. Do not edit: the test the_framework_vocabulary_is_the_framework_s
+     compares them with the framework's files when they are there, and MATH_LANG_BLESS=1 writes them again. -->
+<entity-facade-xml>
+    <moqui.basic.Enumeration description="Purchased Data" enumId="DST_PURCHASED_DATA" enumTypeId="DataSourceType"/>
+    <moqui.basic.Enumeration description="Customer Data Entry" enumId="DST_CUSTOMER_ENTRY" enumTypeId="DataSourceType"/>
+    <moqui.basic.Enumeration description="Internal Data Entry (employees, etc)" enumId="DST_INTERNAL_ENTRY" enumTypeId="DataSourceType"/>
+    <moqui.basic.Enumeration description="Mailing List Sign-up" enumId="DST_MAILING_SIGNUP" enumTypeId="DataSourceType"/>
+    <moqui.basic.Enumeration description="Geographic Data Set" enumId="DST_GEO_DATA_SET" enumTypeId="DataSourceType"/>
+    <moqui.basic.Enumeration description="Not Applicable" enumId="_NA_" enumTypeId="_NA_"/>
+    <moqui.basic.Enumeration description="Yes" enumId="BlY" enumTypeId="BooleanYN"/>
+    <moqui.basic.Enumeration description="No" enumId="BlN" enumTypeId="BooleanYN"/>
+    <moqui.basic.Enumeration description="Monday" enumCode="MONDAY" enumId="DowMonday" enumTypeId="DayOfWeek" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="Tuesday" enumCode="TUESDAY" enumId="DowTuesday" enumTypeId="DayOfWeek" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="Wednesday" enumCode="WEDNESDAY" enumId="DowWednesday" enumTypeId="DayOfWeek" sequenceNum="3"/>
+    <moqui.basic.Enumeration description="Thursday" enumCode="THURSDAY" enumId="DowThursday" enumTypeId="DayOfWeek" sequenceNum="4"/>
+    <moqui.basic.Enumeration description="Friday" enumCode="FRIDAY" enumId="DowFriday" enumTypeId="DayOfWeek" sequenceNum="5"/>
+    <moqui.basic.Enumeration description="Saturday" enumCode="SATURDAY" enumId="DowSaturday" enumTypeId="DayOfWeek" sequenceNum="6"/>
+    <moqui.basic.Enumeration description="Sunday" enumCode="SUNDAY" enumId="DowSunday" enumTypeId="DayOfWeek" sequenceNum="7"/>
+    <moqui.basic.Enumeration description="Group" enumId="GEOT_GROUP" enumTypeId="GeoType"/>
+    <moqui.basic.Enumeration description="Region" enumId="GEOT_REGION" enumTypeId="GeoType"/>
+    <moqui.basic.Enumeration description="Sales Region" enumId="GEOT_SALES_REGION" enumTypeId="GeoType"/>
+    <moqui.basic.Enumeration description="Service Region" enumId="GEOT_SERVICE_REGION" enumTypeId="GeoType"/>
+    <moqui.basic.Enumeration description="City" enumId="GEOT_CITY" enumTypeId="GeoType"/>
+    <moqui.basic.Enumeration description="State" enumId="GEOT_STATE" enumTypeId="GeoType"/>
+    <moqui.basic.Enumeration description="Postal Code" enumId="GEOT_POSTAL_CODE" enumTypeId="GeoType"/>
+    <moqui.basic.Enumeration description="Country" enumId="GEOT_COUNTRY" enumTypeId="GeoType"/>
+    <moqui.basic.Enumeration description="County" enumId="GEOT_COUNTY" enumTypeId="GeoType"/>
+    <moqui.basic.Enumeration description="County-City" enumId="GEOT_COUNTY_CITY" enumTypeId="GeoType"/>
+    <moqui.basic.Enumeration description="Municipality" enumId="GEOT_MUNICIPALITY" enumTypeId="GeoType"/>
+    <moqui.basic.Enumeration description="Province" enumId="GEOT_PROVINCE" enumTypeId="GeoType"/>
+    <moqui.basic.Enumeration description="Territory" enumId="GEOT_TERRITORY" enumTypeId="GeoType"/>
+    <moqui.basic.Enumeration description="Geo Group Member" enumId="GAT_GROUP_MEMBER" enumTypeId="GeoAssocType"/>
+    <moqui.basic.Enumeration description="Region of a Larger Geo" enumId="GAT_REGIONS" enumTypeId="GeoAssocType"/>
+    <moqui.basic.Enumeration description="Administrative City" enumId="GAT_COUNTY_SEAT" enumTypeId="GeoAssocType"/>
+    <moqui.basic.Enumeration description="Reference point of a Geo (from a Geo data set)" enumId="GPT_GEO_REFERENCE" enumTypeId="GeoPointType" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="A record's own location (an address, facility or asset)" enumId="GPT_RECORD_LOCATION" enumTypeId="GeoPointType" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="Full code" enumId="GPG_FULL" enumTypeId="PostalCodeGranularity" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="Prefix or outward code" enumId="GPG_PREFIX" enumTypeId="PostalCodeGranularity" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="Representative point" enumId="GPR_REPRESENTATIVE" enumTypeId="GeoPointRole" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="Centroid" enumId="GPR_CENTROID" enumTypeId="GeoPointRole" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="User-confirmed point" enumId="GPP_USER_CONFIRMED" enumTypeId="GeoPointPrecision" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="Address match" enumId="GPP_ADDRESS_MATCH" enumTypeId="GeoPointPrecision" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="Street-range interpolation" enumId="GPP_STREET_RANGE" enumTypeId="GeoPointPrecision" sequenceNum="3"/>
+    <moqui.basic.Enumeration description="Postal-area representative point" enumId="GPP_POSTAL_AREA" enumTypeId="GeoPointPrecision" sequenceNum="4"/>
+    <moqui.basic.Enumeration description="Place estimate" enumId="GPP_PLACE_ESTIMATE" enumTypeId="GeoPointPrecision" sequenceNum="5"/>
+    <moqui.basic.Enumeration description="Currency" enumId="UT_CURRENCY_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Data Size" enumId="UT_DATA_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Data Speed" enumId="UT_DATASPD_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Time/Frequency" enumId="UT_TIME_FREQ_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Length" enumId="UT_LENGTH_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Velocity" enumId="UT_VELOCITY_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Area" enumId="UT_AREA_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Liquid Volume" enumId="UT_VOLUME_LIQ_MEAS" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Dry Volume" enumId="UT_VOLUME_DRY_MEAS" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Density" enumId="UT_DENSITY_MEAS" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Weight" enumId="UT_WEIGHT_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Energy" enumId="UT_ENERGY_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Power" enumId="UT_POWER_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Pressure" enumId="UT_PRESSURE_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Temperature" enumId="UT_TEMP_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Other" enumId="UT_OTHER_MEASURE" enumTypeId="UomType"/>
+    <moqui.basic.Enumeration description="Product" enumId="UdtgProduct" enumTypeId="UomDimTypeGroup"/>
+    <moqui.basic.Enumeration description="Party" enumId="UdtgParty" enumTypeId="UomDimTypeGroup"/>
+    <moqui.basic.Enumeration description="Person" enumId="UdtgPerson" enumTypeId="UomDimTypeGroup" parentEnumId="UdtgParty"/>
+    <moqui.basic.Enumeration description="Organization" enumId="UdtgOrg" enumTypeId="UomDimTypeGroup" parentEnumId="UdtgParty"/>
+    <moqui.basic.Enumeration description="System" enumId="EMT_SYSTEM" enumTypeId="EmailType"/>
+    <moqui.basic.Enumeration description="Password Reset" enumId="EMT_PWD_RESET" enumTypeId="EmailType" parentEnumId="EMT_SYSTEM"/>
+    <moqui.basic.Enumeration description="Single Use Code" enumId="EMT_SINGLE_USE_CODE" enumTypeId="EmailType" parentEnumId="EMT_SYSTEM"/>
+    <moqui.basic.Enumeration description="Added Email Authentication Type" enumId="EMT_ADDED_EMAIL_AUTHC_FACTOR" enumTypeId="EmailType" parentEnumId="EMT_SYSTEM"/>
+    <moqui.basic.Enumeration description="Email Authentication Code Sent" enumId="EMT_EMAIL_AUTHC_FACTOR_SENT" enumTypeId="EmailType" parentEnumId="EMT_SYSTEM"/>
+    <moqui.basic.Enumeration description="Notification" enumId="EMT_NOTIFICATION" enumTypeId="EmailType" parentEnumId="EMT_SYSTEM"/>
+    <moqui.basic.Enumeration description="Notification Digest" enumId="EMT_NOTIFICATION_DIGEST" enumTypeId="EmailType" parentEnumId="EMT_SYSTEM"/>
+    <moqui.basic.Enumeration description="Screen Render" enumId="EMT_SCREEN_RENDER" enumTypeId="EmailType" parentEnumId="EMT_SYSTEM"/>
+    <moqui.basic.Enumeration description="Registration Confirmation" enumId="EMT_REG_CONFIRM" enumTypeId="EmailType"/>
+    <moqui.basic.Enumeration description="Update Personal Info Confirmation" enumId="EMT_UPD_INFO_CONFIRM" enumTypeId="EmailType"/>
+    <moqui.basic.Enumeration description="Email Address Verification" enumId="EMT_EMAIL_VERIFY" enumTypeId="EmailType"/>
+    <moqui.basic.Enumeration description="Account Invitation" enumId="EMT_ACCOUNT_INVITE" enumTypeId="EmailType"/>
+    <moqui.basic.Enumeration description="Password" enumId="EatPassword" enumTypeId="EmailAuthType" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="OAuth 2.0" enumId="EatOAuth2" enumTypeId="EmailAuthType" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="Google" enumId="EopGoogle" enumTypeId="EmailOAuthProvider" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="Microsoft 365" enumId="EopMicrosoft" enumTypeId="EmailOAuthProvider" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="Internal" enumId="EakInternal" enumTypeId="EmailAccountKind" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="Hosted" enumId="EakHosted" enumTypeId="EmailAccountKind" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="External" enumId="EakExternal" enumTypeId="EmailAccountKind" sequenceNum="3"/>
+    <moqui.basic.Enumeration description="Shared" enumId="EakShared" enumTypeId="EmailAccountKind" sequenceNum="4"/>
+    <moqui.basic.Enumeration description="File every party match" enumId="ErfAllMatches" enumTypeId="EmailRecordFiling" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="File only what is linked" enumId="ErfLinkedOnly" enumTypeId="EmailRecordFiling" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="Read" enumId="EapRead" enumTypeId="EmailAccountPermission" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="Send" enumId="EapSend" enumTypeId="EmailAccountPermission" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="Manage" enumId="EapManage" enumTypeId="EmailAccountPermission" sequenceNum="3"/>
+    <moqui.basic.Enumeration description="Below the quote" enumId="EspBelowQuote" enumTypeId="EmailSignaturePlacement" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="Above the quote" enumId="EspAboveQuote" enumTypeId="EmailSignaturePlacement" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="Inbox" enumId="EfkInbox" enumTypeId="EmailFolderKind" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="Drafts" enumId="EfkDrafts" enumTypeId="EmailFolderKind" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="Sent" enumId="EfkSent" enumTypeId="EmailFolderKind" sequenceNum="3"/>
+    <moqui.basic.Enumeration description="Archive" enumId="EfkArchive" enumTypeId="EmailFolderKind" sequenceNum="4"/>
+    <moqui.basic.Enumeration description="Junk" enumId="EfkJunk" enumTypeId="EmailFolderKind" sequenceNum="5"/>
+    <moqui.basic.Enumeration description="Trash" enumId="EfkTrash" enumTypeId="EmailFolderKind" sequenceNum="6"/>
+    <moqui.basic.Enumeration description="Other" enumId="EfkOther" enumTypeId="EmailFolderKind" sequenceNum="9"/>
+    <moqui.basic.Enumeration description="All conditions" enumId="ErmAll" enumTypeId="EmailRuleMatch" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="Any condition" enumId="ErmAny" enumTypeId="EmailRuleMatch" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="Everyone" enumId="EraEveryone" enumTypeId="EmailReplyAudience" sequenceNum="1"/>
+    <moqui.basic.Enumeration description="My contacts" enumId="EraContacts" enumTypeId="EmailReplyAudience" sequenceNum="2"/>
+    <moqui.basic.Enumeration description="Internal only" enumId="EraInternal" enumTypeId="EmailReplyAudience" sequenceNum="3"/>
+    <moqui.basic.Uom abbreviation="b" description="Bit" uomId="DATA_b" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Kb" description="Kilobit" uomId="DATA_Kb" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Mb" description="Megabit" uomId="DATA_Mb" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Gb" description="Gigabit" uomId="DATA_Gb" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Tb" description="Terabit" uomId="DATA_Tb" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="B" description="Byte" uomId="DATA_B" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="KB" description="Kilobyte" uomId="DATA_KB" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="MB" description="Megabyte" uomId="DATA_MB" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="GB" description="Gigabyte" uomId="DATA_GB" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="TB" description="Terabyte" uomId="DATA_TB" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="PB" description="Petabyte" uomId="DATA_PB" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Kib" description="Kibit" uomId="DATA_Kib" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Mib" description="Mibit" uomId="DATA_Mib" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Gib" description="Gibit" uomId="DATA_Gib" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Tib" description="Tibit" uomId="DATA_Tib" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Pib" description="Pibit" uomId="DATA_Pib" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="KiB" description="Kibibyte" uomId="DATA_KiB" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="MiB" description="Mebibyte" uomId="DATA_MiB" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="GiB" description="Gibibyte" uomId="DATA_GiB" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="TiB" description="Tebibyte" uomId="DATA_TiB" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="PiB" description="Pebibyte" uomId="DATA_PiB" uomTypeEnumId="UT_DATA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="bps" description="Bit-per-second" uomId="DATASPD_bps" uomTypeEnumId="UT_DATASPD_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Kbps" description="Kilobit-per-second" uomId="DATASPD_Kbps" uomTypeEnumId="UT_DATASPD_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Mbps" description="Megabit-per-second" uomId="DATASPD_Mbps" uomTypeEnumId="UT_DATASPD_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Gbps" description="Gigabit-per-second" uomId="DATASPD_Gbps" uomTypeEnumId="UT_DATASPD_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Tbps" description="Terabit-per-second" uomId="DATASPD_Tbps" uomTypeEnumId="UT_DATASPD_MEASURE"/>
+    <moqui.basic.Uom abbreviation="ms" description="Milli-Second" uomId="TF_ms" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.basic.Uom abbreviation="s" description="Second" uomId="TF_s" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.basic.Uom abbreviation="min" description="Minute" uomId="TF_min" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.basic.Uom abbreviation="hr" description="Hour" uomId="TF_hr" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.basic.Uom abbreviation="day" description="Day" uomId="TF_day" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.basic.Uom abbreviation="wk" description="Week" uomId="TF_wk" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mon" description="Month" uomId="TF_mon" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.basic.Uom abbreviation="yr" description="Year" uomId="TF_yr" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.basic.Uom abbreviation="decade" description="Decade" uomId="TF_decade" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.basic.Uom abbreviation="score" description="Score" uomId="TF_score" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.basic.Uom abbreviation="century" description="Century" uomId="TF_century" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.basic.Uom abbreviation="millenium" description="Millenium" uomId="TF_millenium" uomTypeEnumId="UT_TIME_FREQ_MEASURE"/>
+    <moqui.basic.Uom abbreviation="A" description="Angstrom" uomId="LEN_A" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="cb" description="Cable" uomId="LEN_cb" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="cm" description="Centimeter" uomId="LEN_cm" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="chG" description="Chain (Gunter's/surveyor's)" uomId="LEN_chG" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="chR" description="Chain (Ramden's/engineer's)" uomId="LEN_chR" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="dm" description="Decimeter" uomId="LEN_dm" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="dam" description="Dekameter" uomId="LEN_dam" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="fm" description="Fathom" uomId="LEN_fm" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="ft" description="Foot" uomId="LEN_ft" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="fur" description="Furlong" uomId="LEN_fur" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="hand" description="Hand (horse's height)" uomId="LEN_hand" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="in" description="Inch" uomId="LEN_in" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="km" description="Kilometer" uomId="LEN_km" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="league" description="League" uomId="LEN_league" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="lnG" description="Link (Gunter's)" uomId="LEN_lnG" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="lnR" description="Link (Ramden's)" uomId="LEN_lnR" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="m" description="Meter" uomId="LEN_m" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="u" description="Micrometer (Micron)" uomId="LEN_u" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mi" description="Mile (statute/land)" uomId="LEN_mi" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="nmi" description="Mile (nautical/sea)" uomId="LEN_nmi" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mm" description="Millimeter" uomId="LEN_mm" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mil" description="Mil (Milli-inch)" uomId="LEN_mil" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="point" description="Point (type size)" uomId="LEN_point" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="pica" description="Pica (type size)" uomId="LEN_pica" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="rd" description="Rod" uomId="LEN_rd" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="yd" description="Yard" uomId="LEN_yd" uomTypeEnumId="UT_LENGTH_MEASURE"/>
+    <moqui.basic.Uom abbreviation="m/h" description="Meters per hour" uomId="VEL_m_hr" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="m/min" description="Meters per minute" uomId="VEL_m_min" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="m/s" description="Meters per second" uomId="VEL_m_s" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="ft/hr" description="Feet per hour" uomId="VEL_ft_hr" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="ft/min" description="Feet per minute" uomId="VEL_ft_min" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="ft/s" description="Feet per second" uomId="VEL_ft_s" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="fur/hr" description="Furlongs per hour" uomId="VEL_fur_hr" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="fur/min" description="Furlongs per minute" uomId="VEL_fur_min" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="fur/s" description="Furlongs per second" uomId="VEL_fur_s" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="in/hr" description="Inches per hour" uomId="VEL_in_hr" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="in/min" description="Inches per minute" uomId="VEL_in_min" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="in/s" description="Inches per second" uomId="VEL_in_s" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="kn" description="Knots" uomId="VEL_kn" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="M" description="Mach" uomId="VEL_M" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="MPH" description="Miles per hour" uomId="VEL_MPH" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mi/min" description="Miles per minute" uomId="VEL_mi_min" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mi/s" description="Miles per second" uomId="VEL_mi_s" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="KPH" description="Kilometers per hour" uomId="VEL_KPH" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="km/min" description="Kilometers per minute" uomId="VEL_km_min" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="km/s" description="Kilometers per second" uomId="VEL_km_s" uomTypeEnumId="UT_VELOCITY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="A" description="Acre" uomId="AREA_A" uomTypeEnumId="UT_AREA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="a" description="Are" uomId="AREA_a" uomTypeEnumId="UT_AREA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="ha" description="Hectare" uomId="AREA_ha" uomTypeEnumId="UT_AREA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="cm2" description="Square Centimeter" uomId="AREA_cm2" uomTypeEnumId="UT_AREA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="ft2" description="Square Foot" uomId="AREA_ft2" uomTypeEnumId="UT_AREA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="in2" description="Square Inch" uomId="AREA_in2" uomTypeEnumId="UT_AREA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="km2" description="Square Kilometer" uomId="AREA_km2" uomTypeEnumId="UT_AREA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="m2" description="Square Meter" uomId="AREA_m2" uomTypeEnumId="UT_AREA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mi2" description="Square Mile" uomId="AREA_mi2" uomTypeEnumId="UT_AREA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mm2" description="Square Millimeter" uomId="AREA_mm2" uomTypeEnumId="UT_AREA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="rd2" description="Square Rod" uomId="AREA_rd2" uomTypeEnumId="UT_AREA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="yd2" description="Square Yard" uomId="AREA_yd2" uomTypeEnumId="UT_AREA_MEASURE"/>
+    <moqui.basic.Uom abbreviation="bbl" description="Barrel (US)" uomId="VLIQ_bbl" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="cup" description="Cup" uomId="VLIQ_cup" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="dr" description="Dram (US)" uomId="VLIQ_dr" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="gi" description="Gill (1/4 UK pint)" uomId="VLIQ_gi" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="gal" description="Gallon (UK)" uomId="VLIQ_galUK" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="gal" description="Gallon (US)" uomId="VLIQ_galUS" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="L" description="Liter" uomId="VLIQ_L" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="ml" description="Milliliter" uomId="VLIQ_ml" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="fl. oz (UK)" description="Ounce, fluid (UK)" uomId="VLIQ_ozUK" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="fl. oz (US)" description="Ounce, fluid (US)" uomId="VLIQ_ozUS" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="pt (UK)" description="Pint (UK)" uomId="VLIQ_ptUK" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="pt (US)" description="Pint (US)" uomId="VLIQ_ptUS" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="qt" description="Quart" uomId="VLIQ_qt" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="Tbs" description="Tablespoon" uomId="VLIQ_Tbs" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="tsp" description="Teaspoon" uomId="VLIQ_tsp" uomTypeEnumId="UT_VOLUME_LIQ_MEAS"/>
+    <moqui.basic.Uom abbreviation="cm3" description="Cubic centimeter" uomId="VDRY_cm3" uomTypeEnumId="UT_VOLUME_DRY_MEAS"/>
+    <moqui.basic.Uom abbreviation="ft3" description="Cubic foot" uomId="VDRY_ft3" uomTypeEnumId="UT_VOLUME_DRY_MEAS"/>
+    <moqui.basic.Uom abbreviation="in3" description="Cubic inch" uomId="VDRY_in3" uomTypeEnumId="UT_VOLUME_DRY_MEAS"/>
+    <moqui.basic.Uom abbreviation="m3" description="Cubic meter" uomId="VDRY_m3" uomTypeEnumId="UT_VOLUME_DRY_MEAS"/>
+    <moqui.basic.Uom abbreviation="mm3" description="Cubic millimeter" uomId="VDRY_mm3" uomTypeEnumId="UT_VOLUME_DRY_MEAS"/>
+    <moqui.basic.Uom abbreviation="ST" description="Stere (cubic meter)" uomId="VDRY_ST" uomTypeEnumId="UT_VOLUME_DRY_MEAS"/>
+    <moqui.basic.Uom abbreviation="yd3" description="Cubic yard" uomId="VDRY_yd3" uomTypeEnumId="UT_VOLUME_DRY_MEAS"/>
+    <moqui.basic.Uom abbreviation="kg/m3" description="Kilogram per cubic meter" uomId="DENS_kg_m3" uomTypeEnumId="UT_DENSITY_MEAS"/>
+    <moqui.basic.Uom abbreviation="g/cm3" description="Gram per cubic centimeter " uomId="DENS_g_cm3" uomTypeEnumId="UT_DENSITY_MEAS"/>
+    <moqui.basic.Uom abbreviation="oz/in3" description="Ounce per cubic inch " uomId="DENS_oz_in3" uomTypeEnumId="UT_DENSITY_MEAS"/>
+    <moqui.basic.Uom abbreviation="oz/gal (UK)" description="Ounce per gallon (UK)" uomId="DENS_oz_galUK" uomTypeEnumId="UT_DENSITY_MEAS"/>
+    <moqui.basic.Uom abbreviation="oz/gal (US)" description="Ounce per gallon (US)" uomId="DENS_oz_galUS" uomTypeEnumId="UT_DENSITY_MEAS"/>
+    <moqui.basic.Uom abbreviation="lb/ft3" description="Pound per cubic foot" uomId="DENS_lb_ft3" uomTypeEnumId="UT_DENSITY_MEAS"/>
+    <moqui.basic.Uom abbreviation="lb/in3" description="Pound per cubic inch" uomId="DENS_lb_in3" uomTypeEnumId="UT_DENSITY_MEAS"/>
+    <moqui.basic.Uom abbreviation="lb/yd3" description="Pound per cubic yard" uomId="DENS_lb_yd3" uomTypeEnumId="UT_DENSITY_MEAS"/>
+    <moqui.basic.Uom abbreviation="lb/gal (UK)" description="Pound per gallon (UK)" uomId="DENS_lb_galUK" uomTypeEnumId="UT_DENSITY_MEAS"/>
+    <moqui.basic.Uom abbreviation="lb/gal (US)" description="Pound per gallon (US)" uomId="DENS_lb_galUS" uomTypeEnumId="UT_DENSITY_MEAS"/>
+    <moqui.basic.Uom abbreviation="ton/yd3" description="Ton, long, per cubic yard" uomId="DENS_ton_yd3" uomTypeEnumId="UT_DENSITY_MEAS"/>
+    <moqui.basic.Uom abbreviation="dr avdp" description="Dram (avdp)" uomId="WT_dr_avdp" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="gr" description="Grain" uomId="WT_gr" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="g" description="Gram" uomId="WT_g" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="kg" description="Kilogram" uomId="WT_kg" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mg" description="Milligram" uomId="WT_mg" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mcg" description="Microgram" uomId="WT_mcg" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="oz" description="Ounce (avdp)" uomId="WT_oz" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="oz tr" description="Ounce (troy)" uomId="WT_oz_tr" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="dwt" description="Pennyweight" uomId="WT_dwt" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="lb" description="Pound (avdp)" uomId="WT_lb" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="st" description="Stone" uomId="WT_st" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="lt" description="Ton (long or British)" uomId="WT_lt" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mt" description="Ton (metric)" uomId="WT_mt" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="sh t" description="Ton (short)" uomId="WT_sh_t" uomTypeEnumId="UT_WEIGHT_MEASURE"/>
+    <moqui.basic.Uom abbreviation="kw" description="Kilowatt" uomId="PW_kw" uomTypeEnumId="UT_POWER_MEASURE"/>
+    <moqui.basic.Uom abbreviation="w" description="Watt" uomId="PW_w" uomTypeEnumId="UT_POWER_MEASURE"/>
+    <moqui.basic.Uom abbreviation="hp" description="Horsepower (mechanical)" uomId="PW_hp" uomTypeEnumId="UT_POWER_MEASURE"/>
+    <moqui.basic.Uom abbreviation="BTU/hr" description="BTU per hour" uomId="PW_BTU_hr" uomTypeEnumId="UT_POWER_MEASURE"/>
+    <moqui.basic.Uom abbreviation="cal/sec" description="Calorie per second" uomId="PW_cal_sec" uomTypeEnumId="UT_POWER_MEASURE"/>
+    <moqui.basic.Uom abbreviation="bhp" description="Boiler horsepower" uomId="PW_bhp" uomTypeEnumId="UT_POWER_MEASURE"/>
+    <moqui.basic.Uom abbreviation="J" description="Joule (absolute)" uomId="EN_J" uomTypeEnumId="UT_ENERGY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="cal" description="Calorie IT" uomId="EN_cal" uomTypeEnumId="UT_ENERGY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="kcal" description="Kilocalorie" uomId="EN_kcal" uomTypeEnumId="UT_ENERGY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="BTU" description="British Thermal Unit" uomId="EN_BTU" uomTypeEnumId="UT_ENERGY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="hp*h" description="Horsepower-hour" uomId="EN_hp_h" uomTypeEnumId="UT_ENERGY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="kw*h" description="Kilowatt-hour" uomId="EN_kw_h" uomTypeEnumId="UT_ENERGY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="ft*lbf" description="Foot-pound(force)" uomId="EN_ft_lbf" uomTypeEnumId="UT_ENERGY_MEASURE"/>
+    <moqui.basic.Uom abbreviation="atm" description="Atmosphere" uomId="PRES_atm" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="at" description="Atmosphere (Technical)" uomId="PRES_at" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="bar" description="Bar" uomId="PRES_bar" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mbar" description="Millibar" uomId="PRES_mbar" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="hPa" description="Hectopascal" uomId="PRES_hPa" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="inHg" description="Inch of mercury" uomId="PRES_inHg" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mmHg" description="Millimeter of mercury" uomId="PRES_mmHg" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="kg/cm2" description="Kilogram per square centimeter" uomId="PRES_kg_cm2" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="kg/m2" description="Kilogram per square meter" uomId="PRES_kg_m2" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="kPa" description="Kilopascal" uomId="PRES_kPa" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="Pa" description="Pascal" uomId="PRES_Pa" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="psf" description="Pound per square foot" uomId="PRES_psf" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="psi" description="Pound per square inch" uomId="PRES_psi" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="torr" description="Torr" uomId="PRES_torr" uomTypeEnumId="UT_PRESSURE_MEASURE"/>
+    <moqui.basic.Uom abbreviation="K" description="Kelvin" uomId="TEMP_K" uomTypeEnumId="UT_TEMP_MEASURE"/>
+    <moqui.basic.Uom abbreviation="C" description="Degrees Celsius" uomId="TEMP_C" uomTypeEnumId="UT_TEMP_MEASURE"/>
+    <moqui.basic.Uom abbreviation="F" description="Degrees Fahrenheit" uomId="TEMP_F" uomTypeEnumId="UT_TEMP_MEASURE"/>
+    <moqui.basic.Uom abbreviation="A" description="Ampere - Electric current" uomId="OTH_A" uomTypeEnumId="UT_OTHER_MEASURE"/>
+    <moqui.basic.Uom abbreviation="cd" description="Candela - Luminosity (intensity of light)" uomId="OTH_cd" uomTypeEnumId="UT_OTHER_MEASURE"/>
+    <moqui.basic.Uom abbreviation="mol" description="Mole - Substance (molecule)" uomId="OTH_mol" uomTypeEnumId="UT_OTHER_MEASURE"/>
+    <moqui.basic.Uom abbreviation="RPM" description="Revolutions Per Minute" uomId="OTH_RPM" uomTypeEnumId="UT_OTHER_MEASURE"/>
+    <moqui.basic.Uom abbreviation="ct" description="Count" uomId="OTH_ct" uomTypeEnumId="UT_OTHER_MEASURE"/>
+    <moqui.basic.Uom abbreviation="ea" description="Each/Piece" uomId="OTH_ea" uomTypeEnumId="UT_OTHER_MEASURE"/>
+    <moqui.basic.Uom abbreviation="pp" description="Per Person" uomId="OTH_pp" uomTypeEnumId="UT_OTHER_MEASURE"/>
+    <moqui.basic.Uom abbreviation="pct" description="Percent" uomId="OTH_pct" uomTypeEnumId="UT_OTHER_MEASURE"/>
+</entity-facade-xml>

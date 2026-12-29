@@ -90,7 +90,7 @@ Sostituisce la sezione 6. mantle-compliance non ferma moqui-math, salvo le incom
 | 1 | B4 e B8 | Nessuna |
 | 2 | B7A: `Matrix.vectorSpaceEnumId`, dominio e codominio su `Transformation`; i due campi di `Matrix` restano, deprecati, mai più scritti da moqui-math | Nessuna (la suite di compliance fa parte della verifica) |
 | 3 | Spazio dichiarato dei sistemi di riferimento: `let world, tcp be coordinate systems in ℝ³` | Nessuna |
-| 4 | R6, riuso dei metadati XML/XSD di MR Moqui (MetadataReusePlan.md) | Nessuna |
+| 4 | R6, riuso dei metadati XML/XSD di MR Moqui (MetadataReusePlan.md §7) — **fatto** (29 dicembre 2026) | Nessuna |
 | 5 | Graph e Mesh (R022–R029) | Parziale: l'invalidazione di `adjacencyMatrixId` sui grafi di compliance dopo C4.1 |
 | 6 | Strutture algebriche e quantificatori finiti | Nessuna |
 | 7 | Affidabilità e riproducibilità delle engine | Nessuna |

@@ -2757,7 +2757,10 @@ The records of a model are those reached from its `MathModel` by these links, an
 3. from any record reached, each field that names a record of the model's kinds: `…VectorId`, `…MatrixId`,
    `…TensorId`, `…TransformationId`, `…ParameterId`, `parameterDefId`, `meshId`, `meshGroupId`, `graphId`,
    `…VertexId`, `graphEdgeId`, `approximatedFunctionId`, `parentFunctionId`, `parentPathId`,
-   `…CoordinateSystemId`, `parentSystemId`;
+   `…CoordinateSystemId`, `parentSystemId`. The name chooses the field; what it names is the entity
+   definitions': a field whose relationship names another kind is not followed (`Monad.unitNaturalTransformationId`
+   names a `ct.NaturalTransformation`, not a `Transformation`), and one that names a specialization sharing its key
+   names its base (`Trajectory` → `ApproximatedFunction`, `TensorDecomposition` → `Transformation`);
 4. the records that belong to one reached: the components and contents of a `Vector` or `Matrix`; the axes,
    elements and content of a `Tensor`; the operands, child transformations and decomposition or extraction
    records of a `Transformation` and, in a model, the `ApproximatedFunction`s that approximate it (`modeledTransformationId`);
