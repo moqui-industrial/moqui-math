@@ -3066,10 +3066,25 @@ impl<'a> Lowerer<'a> {
                 ),
             );
         }
+        // both n must have a value (A11): one system in ℝ⁵ says nothing of the n of the other in ℝⁿ, though both are
+        // in EngNDEuclideanSpace; equal values were checked above, so the two n are one
+        let unknown: Vec<&str> = [(a, da), (b, db)].into_iter().filter(|(_, d)| d.is_none()).map(|(s, _)| s).collect();
+        if domain.is_some() && !unknown.is_empty() {
+            self.error(
+                codes::COORDINATE_SPACE,
+                format!(
+                    "`{name}`: the n of ℝⁿ of `{}` must have a value in the text: without it `{m}` could be a linear map \
+                     of ℝⁿ or the homogeneous form of one of ℝⁿ⁻¹, and `{a}` and `{b}` might not be in the same space",
+                    unknown.join("` and `")
+                ),
+            );
+            return;
+        }
+        let n = if da == db { da } else { None };
         // n × n is a linear map, (n + 1) × (n + 1) the homogeneous form of an affine one, linear on the homogeneous
         // coordinates: the size against the space tells which; a size not known is not checked
         let (r, c) = (sm.shape.first().map_or(-1, Dim::size), sm.shape.get(1).map_or(-1, Dim::size));
-        if let Some(n) = da.or(db)
+        if let Some(n) = n
             && r >= 0
             && c >= 0
             && !(r == c && (r == n || r == n + 1))
@@ -3087,17 +3102,6 @@ impl<'a> Lowerer<'a> {
         // the form is written, so that the records alone give n again (D9): rows for a linear map, rows − 1 for the
         // homogeneous form; with n or the size not known nothing is guessed (A5): the same 5 × 5 is homogeneous in
         // ℝ⁴, linear in ℝ⁵ and wrong in ℝ⁶
-        let n = da.or(db);
-        if domain.is_some() && n.is_none() {
-            self.error(
-                codes::COORDINATE_SPACE,
-                format!(
-                    "`{name}`: the n of ℝⁿ of `{a}` and `{b}` must have a value in the text: without it `{m}` could be \
-                     a linear map of ℝⁿ or the homogeneous form of one of ℝⁿ⁻¹"
-                ),
-            );
-            return;
-        }
         if n.is_some() && (r < 0 || c < 0) {
             self.error(
                 codes::COORDINATE_SPACE,
@@ -3106,20 +3110,29 @@ impl<'a> Lowerer<'a> {
             return;
         }
         let homogeneous = n.is_some_and(|n| r == n + 1 && c == n + 1);
-        // a change of coordinates can be undone: its linear part is not singular (A7); with its values in the text
+        // a change of coordinates can be undone: its linear part is not singular (A7); with its values in the text.
+        // Singular and singular at the working precision are told apart (A13); a value is always finite here
         if r == c
             && r >= 1
             && let Some(values) = self.literal_values(&sm.id, r, c)
-            && math_ir::frames::linear_part(&values, r as usize, homogeneous)
-                .is_some_and(|(part, k)| math_ir::frames::is_singular(&part, k))
+            && let Some((part, k)) = math_ir::frames::linear_part(&values, r as usize, homogeneous)
         {
-            self.error(
-                codes::COORDINATE_SPACE,
-                format!(
-                    "`{name}`: the linear part of `{m}` is singular, so it cannot change coordinates (it cannot be undone); \
-                     a singular linear map is written as a product, not as `T_{{a→b}}`"
-                ),
-            );
+            use math_ir::frames::Invertibility;
+            let why = match math_ir::frames::invertibility(&part, k) {
+                Invertibility::Invertible => None,
+                Invertibility::NumericallySingular => Some("singular at the working precision (binary64), its inverse cannot be trusted"),
+                Invertibility::NotFinite => Some("not finite"),
+                Invertibility::Singular | Invertibility::Shape => Some("singular"),
+            };
+            if let Some(why) = why {
+                self.error(
+                    codes::COORDINATE_SPACE,
+                    format!(
+                        "`{name}`: the linear part of `{m}` is {why}, so it cannot change coordinates (it cannot be undone); \
+                         a singular linear map is written as a product, not as `T_{{a→b}}`"
+                    ),
+                );
+            }
         }
         if homogeneous && let Some(row) = self.literal_last_row(&sm.id, r, c) {
             let unit = (0..c).map(|k| if k == c - 1 { 1.0 } else { 0.0 });
@@ -3288,36 +3301,51 @@ impl<'a> Lowerer<'a> {
         }
     }
 
-    /// The last row of a matrix whose values the text gives, all of them numbers; `None` otherwise.
-    /// Every value of a matrix written in the text, row-major, when all are there (components are 0-based, D12).
+    /// The components of a matrix written in the text, as (row, column, value), 0-based (D12); `None` when one of
+    /// them is not a whole index or a number. Only records the text made are read: nothing is allocated by the size.
+    fn literal_components(&self, matrix: &str) -> Option<Vec<(u64, u64, f64)>> {
+        self.out
+            .iter()
+            .filter(|r| r.entity == "moqui.math.MatrixComponent" && r.get("matrixId") == Some(matrix))
+            .map(|r| Some((r.get("rowIndex")?.parse().ok()?, r.get("colIndex")?.parse().ok()?, r.get("realValue")?.parse().ok()?)))
+            .collect()
+    }
+
+    /// Every value of a matrix written in the text, row-major, when all are there and the matrix is small enough for
+    /// the compile-time check (A12): the components are counted before anything of `rows × cols` is made, so a matrix
+    /// only declared, however large, costs nothing here; past FRAME_CHECK_MAX the check is left to the engines.
     fn literal_values(&self, matrix: &str, rows: i64, cols: i64) -> Option<Vec<f64>> {
-        if rows < 1 || cols < 1 {
+        let (rows, cols) = (u64::try_from(rows).ok().filter(|r| *r >= 1)?, u64::try_from(cols).ok().filter(|c| *c >= 1)?);
+        if rows.max(cols) > FRAME_CHECK_MAX {
             return None;
         }
-        let mut values = vec![None; (rows * cols) as usize];
-        for r in self.out.iter().filter(|r| r.entity == "moqui.math.MatrixComponent" && r.get("matrixId") == Some(matrix)) {
-            let (i, j): (i64, i64) = (r.get("rowIndex")?.parse().ok()?, r.get("colIndex")?.parse().ok()?);
-            if i < 0 || j < 0 || i >= rows || j >= cols {
+        let components = self.literal_components(matrix)?;
+        let total = usize::try_from(rows.checked_mul(cols)?).ok()?;
+        if components.len() != total {
+            return None;
+        }
+        let mut values = vec![None; total];
+        for (i, j, v) in components {
+            if i >= rows || j >= cols {
                 return None;
             }
-            values[(i * cols + j) as usize] = Some(r.get("realValue")?.parse::<f64>().ok()?);
+            values[usize::try_from(i * cols + j).ok()?] = Some(v);
         }
         values.into_iter().collect()
     }
 
+    /// The last row of a matrix whose values the text gives, all of them numbers; `None` otherwise. Its components
+    /// are found first, so a declared size is never allocated (A12).
     fn literal_last_row(&self, matrix: &str, rows: i64, cols: i64) -> Option<Vec<f64>> {
-        if rows < 1 || cols < 1 {
+        let (rows, cols) = (u64::try_from(rows).ok().filter(|r| *r >= 1)?, u64::try_from(cols).ok().filter(|c| *c >= 1)?);
+        let last: Vec<(u64, f64)> =
+            self.literal_components(matrix)?.into_iter().filter(|(i, _, _)| *i == rows - 1).map(|(_, j, v)| (j, v)).collect();
+        if u64::try_from(last.len()).ok()? != cols {
             return None;
         }
-        // components are stored 0-based (D12)
-        let last = (rows - 1).to_string();
-        let mut row = vec![None; cols as usize];
-        for r in self.out.iter().filter(|r| r.entity == "moqui.math.MatrixComponent" && r.get("matrixId") == Some(matrix)) {
-            if r.get("rowIndex") != Some(last.as_str()) {
-                continue;
-            }
-            let col: usize = r.get("colIndex")?.parse().ok()?;
-            *row.get_mut(col)? = Some(r.get("realValue")?.parse::<f64>().ok()?);
+        let mut row = vec![None; last.len()];
+        for (j, v) in last {
+            *row.get_mut(usize::try_from(j).ok()?)? = Some(v);
         }
         row.into_iter().collect()
     }
@@ -10037,6 +10065,10 @@ fn spatial_rule(
 pub(crate) const DISTRIBUTED: [&str; 4] = ["TtProbabilityDensity", "TtCumulativeProbability", "TtInverseProbability", "TtRandom"];
 
 /// The distributions as they are written, with their parameters (Language.md 8.4, M4).
+/// The largest side of a matrix written in the text whose linear part is checked for singularity while translating
+/// (A12): the LU is O(n³), so past this side the check is the engines' at run time (E046), never skipped there.
+const FRAME_CHECK_MAX: u64 = 512;
+
 const DISTRIBUTIONS: &[(&str, &str, &[&str])] = &[
     ("normal", "DkNormal", &["μ", "σ"]),
     ("lognormal", "DkLognormal", &["μ", "σ"]),

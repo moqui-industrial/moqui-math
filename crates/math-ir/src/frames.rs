@@ -10,22 +10,50 @@ pub fn linear_part(values: &[f64], rows: usize, homogeneous: bool) -> Option<(Ve
     Some(((0..n).flat_map(|i| values[i * rows..i * rows + n].iter().copied()).collect(), n))
 }
 
-/// Whether the n × n matrix `a` (row-major) is singular: an LU with partial pivoting finds a pivot of at most
-/// n · ε · the largest |entry| (a matrix of zeros, or with a value that is not finite, is singular).
-pub fn is_singular(a: &[f64], n: usize) -> bool {
-    if n == 0 || a.len() != n * n || a.iter().any(|x| !x.is_finite()) {
-        return true;
+/// What the check of a linear part found (A13). A matrix is singular in mathematics when its determinant is 0; in
+/// binary64 the check can only tell a pivot that is exactly 0 from one that is too small to trust.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Invertibility {
+    /// Every pivot is above n · ε (of the matrix divided by its largest |entry|).
+    Invertible,
+    /// A pivot is exactly 0 in the elimination: the rows are dependent ([1 2; 2 4]), or the matrix is all zeros.
+    Singular,
+    /// A pivot is not 0 but at most n · ε: invertible in exact arithmetic, perhaps (diag(1, 10⁻¹⁸) is), but its
+    /// inverse cannot be trusted at the working precision, so it is no change of coordinates either.
+    NumericallySingular,
+    /// An entry is NaN or infinite.
+    NotFinite,
+    /// Not n × n with n ≥ 1, or the values are not n · n.
+    Shape,
+}
+
+/// The check of the n × n matrix `a` (row-major): an LU with partial pivoting of `a` divided by its largest |entry|,
+/// so the answer does not change with the scale and no finite matrix overflows in the elimination (with partial
+/// pivoting an entry grows at most 2ⁿ⁻¹ times, and the entries start at 1 or less).
+pub fn invertibility(a: &[f64], n: usize) -> Invertibility {
+    if n == 0 || n.checked_mul(n) != Some(a.len()) {
+        return Invertibility::Shape;
+    }
+    if a.iter().any(|x| !x.is_finite()) {
+        return Invertibility::NotFinite;
     }
     let scale = a.iter().fold(0.0f64, |m, x| m.max(x.abs()));
     if scale == 0.0 {
-        return true;
+        return Invertibility::Singular;
     }
-    let tol = n as f64 * f64::EPSILON * scale;
-    let mut m = a.to_vec();
+    let tol = n as f64 * f64::EPSILON;
+    let mut m: Vec<f64> = a.iter().map(|x| x / scale).collect();
     for k in 0..n {
         let p = (k..n).max_by(|&i, &j| m[i * n + k].abs().total_cmp(&m[j * n + k].abs())).unwrap_or(k);
-        if m[p * n + k].abs() <= tol {
-            return true;
+        let pivot = m[p * n + k].abs();
+        if !pivot.is_finite() {
+            return Invertibility::NotFinite;
+        }
+        if pivot == 0.0 {
+            return Invertibility::Singular;
+        }
+        if pivot <= tol {
+            return Invertibility::NumericallySingular;
         }
         if p != k {
             for c in 0..n {
@@ -39,12 +67,17 @@ pub fn is_singular(a: &[f64], n: usize) -> bool {
             }
         }
     }
-    false
+    Invertibility::Invertible
+}
+
+/// Whether the n × n matrix `a` (row-major) cannot be a change of coordinates: anything but [`Invertibility::Invertible`].
+pub fn is_singular(a: &[f64], n: usize) -> bool {
+    invertibility(a, n) != Invertibility::Invertible
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{is_singular, linear_part};
+    use super::{Invertibility, invertibility, is_singular, linear_part};
 
     #[test]
     fn a_change_of_coordinates_is_held_to_an_invertible_linear_part() {
@@ -67,5 +100,34 @@ mod tests {
         let (whole, n) = linear_part(&[1., 2., 2., 4.], 2, false).unwrap();
         assert!(n == 2 && is_singular(&whole, n));
         assert!(linear_part(&[1.; 5], 2, false).is_none(), "values of another size");
+    }
+
+    /// A13: dependent rows, too small a pivot, a value that is not finite and a wrong size are told apart; the
+    /// scale changes nothing, and a finite matrix near the largest binary64 does not overflow in the check.
+    #[test]
+    fn the_four_answers_of_the_check_are_told_apart() {
+        assert_eq!(invertibility(&[1., 2., 2., 4.], 2), Invertibility::Singular);
+        assert_eq!(invertibility(&[0.; 4], 2), Invertibility::Singular);
+        // invertible in exact arithmetic, its determinant 10⁻¹⁸, but not at the working precision
+        assert_eq!(invertibility(&[1., 0., 0., 1e-18], 2), Invertibility::NumericallySingular);
+        // ill-conditioned but still above n · ε: kept
+        assert_eq!(invertibility(&[1., 0., 0., 1e-12], 2), Invertibility::Invertible);
+        // a nearly dependent pair: 1 and 1 + 10⁻¹⁷ are the same binary64, so exactly singular in the arithmetic
+        assert_eq!(invertibility(&[1., 1., 1., 1. + 1e-17], 2), Invertibility::Singular);
+        // 1 + ε, the next binary64: a pivot of ε, under n · ε = 2ε; 1 + 10⁻¹⁵ leaves about 4.5ε, above it
+        assert_eq!(invertibility(&[1., 1., 1., 1. + f64::EPSILON], 2), Invertibility::NumericallySingular);
+        assert_eq!(invertibility(&[1., 1., 1., 1. + 1e-15], 2), Invertibility::Invertible);
+        assert_eq!(invertibility(&[1., f64::INFINITY, 0., 1.], 2), Invertibility::NotFinite);
+        assert_eq!(invertibility(&[1., 0., 0., f64::NAN], 2), Invertibility::NotFinite);
+        assert_eq!(invertibility(&[1.; 5], 2), Invertibility::Shape);
+        assert_eq!(invertibility(&[], 0), Invertibility::Shape);
+        // the same matrix scaled by 10³⁰⁰ or 10⁻³⁰⁰ gets the same answer
+        for s in [1e300, 1e-300] {
+            assert_eq!(invertibility(&[s, 2. * s, 3. * s, 4. * s], 2), Invertibility::Invertible, "{s}");
+            assert_eq!(invertibility(&[s, 0., 0., 1e-18 * s], 2), Invertibility::NumericallySingular, "{s}");
+        }
+        // without the division by the largest entry, 1e308 + 1e308 would be ∞ in the elimination
+        let big = f64::MAX / 2.;
+        assert_eq!(invertibility(&[big, big, -big, big], 2), Invertibility::Invertible);
     }
 }

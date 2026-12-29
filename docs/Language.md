@@ -380,7 +380,7 @@ From lowest to highest precedence:
 | `M042` | A design pattern in a `uses` (11.16) that no implementation fits, or that more than one fits: the names of the implementations, so that the text names the one wanted |
 | `M043` | A record of Moqui as an input (11.17) against its rules: a role (`let c be an object`) outside a projection, a projection of a symbol that is not a role or with other than one argument, a text projection inside an expression, or a text symbol used in one |
 | `M045` | An optimisation problem against its form (8.5): a second `min` or `max` in a definition, an unknown that nothing reads, bounds known in the text whose lower is above the upper |
-| `M046` | A coordinate system (8.3) without its space (`let a, b be coordinate systems` without `in ℝ²`, `in ℝ³`, `in ℝ^n`), a space that is not ℝⁿ, a change of coordinates `T_{a→b} ≔ A` between systems of two spaces, or with a matrix neither n × n nor (n + 1) × (n + 1) for systems in ℝⁿ; a homogeneous matrix whose last row is not (0 … 0 1); an inverse or composition whose systems do not chain to those of the left side, or that mixes a linear and a homogeneous form; a change of coordinates applied with other than one argument; a change of coordinates whose n or matrix size is not known in the text, or whose linear part is singular with its values in the text |
+| `M046` | A coordinate system (8.3) without its space (`let a, b be coordinate systems` without `in ℝ²`, `in ℝ³`, `in ℝ^n`), a space that is not ℝⁿ, a change of coordinates `T_{a→b} ≔ A` between systems of two spaces, or with a matrix neither n × n nor (n + 1) × (n + 1) for systems in ℝⁿ; a homogeneous matrix whose last row is not (0 … 0 1); an inverse or composition whose systems do not chain to those of the left side, or that mixes a linear and a homogeneous form; a change of coordinates applied with other than one argument; a change of coordinates whose n (of either system) or matrix size is not known in the text, or whose linear part is singular, or singular at the working precision, with its values in the text |
 | `M047` | A dimension that is not a whole number of 0 or more below 2⁵³: `let n = 3.7` (or a negative, infinite or too large `n`) used in `ℝ^n`, `ℝ^{n×m}`, a tensor's shape or a coordinate space; never cut to a whole number |
 | `M035` | A complex number where a real one is wanted (8.4): an order (`z < 1`), an operation that does not take it, an objective, a bound |
 
@@ -624,19 +624,37 @@ solving methods of `MoquiConf.xml` (8.6).
   `in ℝ^n` with `n` a scalar without value are declared, but a change of coordinates between them is `M046` until
   `n` has a value in the text; the same for a matrix whose size is not known in the text (a set without members, a
   scalar without value). Nothing is guessed: before the specialization of a component gives n, a change of
-  coordinates is not translated.
+  coordinates is not translated. **Both n are needed** (A11): `a` in ℝⁿ with `n` without value and `b` in ℝ⁵ are
+  both `EngNDEuclideanSpace`, but one known n says nothing of the other, so the change is `M046` naming the system
+  whose n has no value, in either direction; with `n = 5` it is a change of ℝ⁵, with `n = 4` two spaces.
+- **A matrix only declared costs nothing** (A12). To check a matrix written in the text the compiler counts its
+  components first and makes a list of rows × cols values only when they are all there, with the product checked;
+  a matrix only declared (`let R ∈ ℝ^{N×N}`) is described by its size, however large, and no value list is made.
+  The singularity check is an LU, O(n³): it runs at translation for a side of at most 512 and is left to the run
+  above that (`E046`), never skipped there.
 - **A change of coordinates can be undone** (A7). A frame change between two frames of one space is invertible: its
   linear part, the matrix of a linear map or R of the homogeneous form [R t; 0 1], is not singular. With the values
   in the text the compiler checks it (`M046`); with values given by a model or a run, the run checks it before
-  anything uses the change (`E046`). The test is an LU with partial pivoting: a pivot of at most n · ε · the
-  largest |entry| is zero. A linear map that is no change of coordinates, a product `A x` with a singular `A`, stays
-  valid: only `T_{a→b}` is held to it. Nothing asks the base to be orthonormal: a frame may be oblique.
+  anything uses the change (`E046`). A linear map that is no change of coordinates, a product `A x` with a singular
+  `A`, stays valid: only `T_{a→b}` is held to it. Nothing asks the base to be orthonormal: a frame may be oblique.
+- **Singular in mathematics, singular in binary64** (A13). A matrix is singular when its determinant is 0, a fact
+  about real numbers; a run has binary64 numbers, where it can only see pivots. The check divides the matrix by its
+  largest |entry| (so the answer is the same at any scale and a finite matrix cannot overflow in the elimination),
+  then runs an LU with partial pivoting, and tells four answers apart, each with its own message: **singular**, a
+  pivot exactly 0 (dependent rows, [1 2; 2 4], or all zeros); **singular at the working precision**, a pivot not 0
+  but at most n · ε (diag(1, 10⁻¹⁸) has an inverse in exact arithmetic, but not one a run can trust, so it is no
+  change of coordinates either; diag(1, 10⁻¹²) is above n · ε and is kept); **not finite**, a NaN or an infinity
+  given by a model or a run; **not square** of the size of its space. The check is in `math-ir` (`frames.rs`), shared
+  by the compiler and the engines: a small deterministic test, not a linear-algebra library.
 - **Which form a change of coordinates is** (D9). The size of the matrix tells the form only against the space of the
   systems, and the records of `ℝⁿ` for n ≥ 4 do not repeat n (`EngNDEuclideanSpace`, above). So a 5 × 5 between
   systems in ℝ⁴ (homogeneous) and a 5 × 5 between systems in ℝ⁵ (linear) gave the same records, and a model read back
   without its text could no longer say whether the last row must be (0 … 0 1). The form is therefore written on the
   transformation: n × n is `TtLinearMap`, (n + 1) × (n + 1) is `TtHomogeneousMap`; from the form and the size the
-  records give n again (rows, or rows − 1).
+  records give n again (rows, or rows − 1). Both are children of `TtUnaryLin` (D11): a change of coordinates is one
+  operator, fixed by its matrix and applied to one operand (`TotSingle`), so it is unary; the homogeneous form is
+  linear on the homogeneous coordinates and affine in the original space. `TtMatrixApply` and `TtMatrixProduct`, the
+  product of two operands that may both vary (`A x` with `A` an unknown), stay under `TtBinaryLin`.
 - **Applying a change of coordinates** (D9). A frame change moves a **point** and a **free vector** differently, as
   in any book of affine geometry: with `a`, `b` in ℝⁿ and `p`, `v` in ℝⁿ (the coordinates in `a`),
   - `T_{a→b}(p)` is the point in the coordinates of `b`: `H p` for a linear map, `R p + t` for the homogeneous form
@@ -2499,6 +2517,85 @@ the same one problem of 8.5, with no word of its own.
   equations above are what it would expand to, and it waits for examples that need it. Equations that are not
   linear in the unknowns: the same text, on an engine for them. Laws in time: 8.6 (`ẋ = …` with algebraic equations).
 
+### 8.18 Finite sets, predicates and quantifiers (block B, review of 6ad12d3)
+
+On paper a law of a finite structure is one line, `∀ a, b, c ∈ G: (a ⊕ b) ⊕ c = a ⊕ (b ⊕ c)`; in `finite_magma.math`
+it is five lines of `unsqueeze`, `gather` and `¬any`. This section is how the line of the paper is read, and what
+it becomes. Nothing here is a new record: every construct is translated to the arrays over sets (8.3, indexing
+systems) and the operators every engine already runs (`TtAnd`, `TtOr`, `TtNot`, comparisons, `TtTensorAny`, sums,
+gathers). The source line is kept as the `description` of the transformation that gives its value, so a model read
+back says which law a value is; the records alone run it (no source is read again).
+
+**The one idea: a subset is its characteristic function.** A subset B of a finite carrier A is the function
+χ_B : A → 𝔹, true on the members of B: an array `𝔹^A` (a `Vector` over the indexing system of A). Every operation
+of this section is then an operation on such arrays:
+
+| Paper | Meaning | Array over the carrier |
+|---|---|---|
+| `B = {x ∈ A \| P(x)}` | comprehension over a finite domain | χ_B = P evaluated on every member of A |
+| `x ∈ B`, `x ∉ B` (x bound in A) | membership | χ_B(x), ¬χ_B(x) |
+| `B ∪ C`, `B ∩ C`, `B ∖ C` | union, intersection, difference | χ_B ∨ χ_C, χ_B ∧ χ_C, χ_B ∧ ¬χ_C |
+| `B ⊆ C`, `B ⊂ C`, `B = C` | inclusion, strict, extensional equality | ¬any(χ_B ∧ ¬χ_C); and any(χ_C ∧ ¬χ_B); ¬any(χ_B ≠ χ_C) |
+| `\|B\|` | cardinality | Σ 𝟙(χ_B) |
+| `∀ x ∈ B: P(x)` | universal | ¬any(χ_B ∧ ¬P) |
+| `∃ x ∈ B: P(x)` | existential | any(χ_B ∧ P) |
+| `∃! x ∈ B: P(x)` | exactly one | Σ 𝟙(χ_B ∧ P) = 1 |
+| `A × B`, `∀ a ∈ A, b ∈ B` | product, nested quantifiers | one axis per bound variable, the predicate broadcast over them |
+| `P ⇒ Q`, `P ⇔ Q` | implication, equivalence | ¬P ∨ Q, P = Q (booleans) |
+
+The quantifier over the whole carrier is the same with χ_A all true, and is written without the mask.
+
+**1. The empty set is declared, not missing.** `let J = ∅` (ASCII `let J = {}`) is a set with fixed members, none:
+its `EnumerationType` and an `EnumGroup` of that type without members, which says "declared with no members". A
+set declared with `let J be a set` has no group: its members come with each model (`where J = (…)`, the model's
+group), and a model that gives none is an error at the run, not an empty set; `where J = ∅` gives the model's group
+with no members. `{∅}` and `{0}` have one member each. So: declared empty, cardinality 0; declared without members,
+unknown until the model; undeclared, `M003`; `{0}` and `{∅}`, cardinality 1. On the empty set, as in every book,
+`∀ x ∈ ∅: P(x)` is true, `∃ x ∈ ∅: P(x)` false, `|∅| = 0`, `Σ_{x∈∅} f(x) = 0` and `Π_{x∈∅} f(x) = 1`, whatever P
+and f are (an array over an axis of size 0, reduced: any of nothing is false, a sum 0, a product 1).
+
+**2. What a bound variable can be used for.** `x` bound by a quantifier or a comprehension over A is a member of A:
+it indexes the data over A (`v_x`, `M_{x,y}`), and it is compared and computed with as a number when the members of
+A are numbers fixed in the text (`A = {1, 2, 3, 4}`: `x mod 2 = 0`, `x > 0`), the vector of those numbers being a
+constant of the translation. A member of a set whose members come with the model is not a number: using it as one
+is an error. A value of a table over G that is a position in G indexes G again: with `M ∈ ℤ^{G×G}` the table of ⊕ by
+positions (as in `finite_magma.math`), `M_{M_{a,b},c}` is (a ⊕ b) ⊕ c, a gather, and a position outside 1..|G| is the
+closure failure of that file (`E014` at the lookup, `closed` false), never read as another member.
+
+**3. Witnesses and counterexamples.** `witnesses(x ∈ A: P(x))` is the set of members where P holds, as positions
+(`nonzero(P)`, 1-based), and `counterexamples(a, b, c ∈ G: L = R)` the tuples where the law fails: the
+`counterexamples` output of `finite_magma.math`, from the line of the law. A quantifier that is false names its
+first counterexample in the run's message only when asked by the output; the value of a law is the boolean.
+
+**4. Sums and products indexed by a set.** `Σ_{x∈B} f(x)` over a subset is `Σ_{x∈A} 𝟙(χ_B(x)) f(x)`, and
+`Π_{x∈B} f(x)` is `Π_{x∈A} (if χ_B(x) then f(x) else 1)`; over ∅ they are 0 and 1 (item 1).
+
+**5. Composition of transformations.** `∘` of changes of coordinates is 8.3; a linear map and a homogeneous form
+compose by the lift `[A 0; 0 1]` of the linear one, so a chain of rotations and moves is one homogeneous matrix.
+
+**What it costs.** A quantifier over k sets visits |A₁| · … · |A_k| combinations: the broadcast array has that many
+elements, and nothing is written as records but the operators (the pairs of a causal mask
+`C = {(i, j) ∈ I × I | j ≤ i}` are an array of booleans the run computes from the positions, never one record per
+pair). Before the array is made, its size is checked against the run's budget for enumerations (R041) and refused
+past it. A quantifier is not shortcut: ∀ over a million combinations evaluates them all.
+
+**Examples (expected values).** With A = {1, 2, 3, 4}, B = {3, 4, 5}: A ∩ B = {3, 4}, A ∪ B = {1, 2, 3, 4, 5},
+A ∖ B = {1, 2}, |A ∩ B| = 2; `∀ x ∈ A: x > 0` true, `∃ x ∈ A: x mod 2 = 0` true, `{x ∈ A | x mod 2 = 0}` = {2, 4}.
+G = {0, 1, 2} with a ⊕ b = (a + b) mod 3: associative, commutative, 0 the identity; with 1 ⊕ 1 = 0 associativity
+fails on 4 of the 27 triples, and `(1 ⊕ 1) ⊕ 2 = 2 ≠ 1 = 1 ⊕ (1 ⊕ 2)` is one of them (the oracle of
+`finite_magma.math`). F₂² has its laws on the same tables. In compliance, `Applicable(h) ≔ {r ∈ R | applies(r, h)}`
+is a column of the applicability relation `applies ∈ 𝔹^{R×H}`, and `Candidates(P) ≔ ⋃_{h ∈ Hooks(P)} Applicable(h)` is
+`any` over the hooks of P of that relation: χ(r) = ∃ h ∈ Hooks(P): applies(r, h).
+
+**Order of the work.** B1 the empty set, ∈ ∉ on bound members, and the quantifiers ∀ ∃ ∃! over sets with fixed
+members and over carriers of a model (the arrays above); B2 comprehension, ∪ ∩ ∖ ⊆ ⊂ = and |·| on subsets of one
+carrier; B3 products, nested quantifiers and tables by positions (`M_{M_{a,b},c}`); B4 ⇒ ⇔, witnesses and
+counterexamples; B5 indexed sums and products over subsets and the composition of linear and affine maps. Each
+part with the paper form, the `.math`, the records, the AST and the expected value in a test; standalone, stored in
+PostgreSQL and run again from the model id alone. Set operations between subsets of two different carriers, a set
+of sets, and a quantifier over a set that is not finite (ℝ, ℤ) are not in this version: the first two are
+refused with the reading to write the carrier, the third is a statement for a prover, not a computation.
+
 ## 9. Performance
 
 - **T3.8 (`bench_10k_lines_under_one_second`, release)**: A generated 10,000-line `.math` file (`definition BigModel` with 9,998 assignments) translates in **0.06s** (< 1.0s budget).
@@ -2562,7 +2659,7 @@ an error without a code is stored as its text. A test checks the format for ever
 | `E039` | Retired with the frozen orders of members (FrozenRemovalPlan.md): no longer given, and never given another meaning | — |
 | `E044` | `get#GraphMatrix` with `persist=true` on a graph that names a `Matrix` that is not this matrix: another symbol, values not as components, not square for an adjacency, degree or Laplacian (docs/Graphs.md) | `E044 Graph G: its adjacencyMatrixId names the Matrix G, which is not its adjacency: it has no symbol A` |
 | `E045` | An indexing system (8.3) that breaks a rule: a system that is not `CstIndexed` without `vectorSpaceEnumId`, an axis missing, repeated past the rank of its array, with fields not of its kind or of more than one kind, a group that is not an `EnumGroup` of the axis's type, a tuple set that is the array itself, records of a collection the server does not read or with no stored order; a `Tensor` rank missing, not a whole number to 64, or not that of its shape or of its `TensorAxis` | `E045 CoordinateSystem first_order_A_Axes: axis 1 is missing; the array A has rank 2` |
-| `E046` | A change of coordinates (`TtLinearMap`, `TtHomogeneousMap`, 8.3) whose matrix, given by a model or a run, has a singular linear part, or, for the homogeneous form, does not end with the row (0 … 0 1) | `E046 Frames_T_a_to_b: the last row of the homogeneous matrix is (0, 0, 0.5), not (0, 0, 1)`; `E046 Frames_T_a_to_b: the linear part of the change of coordinates is singular, it cannot be undone` |
+| `E046` | A change of coordinates (`TtLinearMap`, `TtHomogeneousMap`, 8.3) whose matrix, given by a model or a run, has a singular linear part, or, for the homogeneous form, does not end with the row (0 … 0 1) | `E046 Frames_T_a_to_b: the last row of the homogeneous matrix is (0, 0, 0.5), not (0, 0, 1)`; `E046 Frames_T_a_to_b: the linear part of the change of coordinates is singular, it cannot be undone`; `… is singular at the working precision, its inverse cannot be trusted`; `… has a value that is not finite`; `… is not square of the size of its space` |
 
 **The model's structure (`E010`–`E018`).** Before the engine, every run checks the records it runs, from text and
 from the database alike, in this order: operands and links that name a record not there (`E011`), a record computed

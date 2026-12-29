@@ -1389,8 +1389,10 @@ along with this software (see the LICENSE.md file). If not, see
             <moqui.basic.Enumeration description="Tensor Min Reduction" enumId="TtTensorMin" parentEnumId="TtUnaryNonLin" enumTypeId="TransformationType"/>
             <!-- Affine and linear tranformation -->
             <moqui.basic.Enumeration description="Affine Map (y = A·x + b)" enumId="TtAffine" parentEnumId="TtBinaryNonLin" enumTypeId="TransformationType"/>
-            <moqui.basic.Enumeration description="Linear Map (y = A·x)" enumId="TtLinearMap" parentEnumId="TtBinaryLin" enumTypeId="TransformationType"/>
-            <moqui.basic.Enumeration description="Affine Map in Homogeneous Coordinates (y = R·x + t, H = [R t; 0 1])" enumId="TtHomogeneousMap" parentEnumId="TtBinaryLin" enumTypeId="TransformationType"/>
+            <!-- D11: a change of coordinates is one operator, fixed by its matrix and applied to one operand (TotSingle), so it
+                 is unary; TtMatrixApply and TtMatrixProduct, the product of two operands, stay binary -->
+            <moqui.basic.Enumeration description="Linear Map (y = A·x, the operator fixed by A)" enumId="TtLinearMap" parentEnumId="TtUnaryLin" enumTypeId="TransformationType"/>
+            <moqui.basic.Enumeration description="Affine Map in Homogeneous Coordinates (H = [R t; 0 1]: linear on the homogeneous coordinates, affine y = R·x + t in the original space)" enumId="TtHomogeneousMap" parentEnumId="TtUnaryLin" enumTypeId="TransformationType"/>
 
             <!-- N-ary transformation -->
             <moqui.basic.Enumeration description="N-ary Transformation" enumId="TtNaryLin" parentEnumId="TtLinear" enumTypeId="TransformationType"/>

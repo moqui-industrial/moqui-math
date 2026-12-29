@@ -226,6 +226,34 @@ fn a_change_of_coordinates_between_systems_of_an_n_without_value_is_refused() {
     assert_eq!(attr(&alone, "moqui.math.CoordinateSystem", "Frames_a", "vectorSpaceEnumId").as_deref(), Some("EngNDEuclideanSpace"));
 }
 
+/// A11: one n known says nothing of the other; both n must have a value and be equal, though ℝⁿ for n ≥ 4 and an
+/// unresolved ℝⁿ are both EngNDEuclideanSpace.
+#[test]
+fn a_change_of_coordinates_needs_both_n_known_and_equal() {
+    let two = |n: &str, space_a: &str, space_b: &str| {
+        text(
+            &format!("{n}  let a be coordinate systems in {space_a}\n  let b be coordinate systems in {space_b}\n  let M = [1 0; 0 1]\n  let R ∈ ℝ^{{5×5}}\n"),
+            "  T_{a→b} ≔ R\n",
+        )
+    };
+    let form = |src: &str| attr(src, "moqui.math.Transformation", T, "transformationTypeEnumId");
+    let same = |ds: &[(String, String)]| ds.iter().any(|(c, m)| c == "M046" && m.contains("same space"));
+    let unknown = |ds: &[(String, String)], s: &str| ds.iter().any(|(c, m)| c == "M046" && m.contains(&format!("ℝⁿ of `{s}` must have a value")));
+    // ℝ⁴ against ℝ⁵: refused
+    assert!(same(&refused(&two("", "ℝ^4", "ℝ^5"))));
+    // ℝ⁵ against ℝ⁵: a linear map of ℝ⁵
+    assert_eq!(form(&two("", "ℝ^5", "ℝ^5")).as_deref(), Some("TtLinearMap"));
+    // ℝⁿ without value against ℝ⁵, both ways: refused, the unknown one named
+    let ab = refused(&two("  let n ∈ ℝ\n", "ℝ^n", "ℝ^5"));
+    assert!(unknown(&ab, "a"), "{ab:?}");
+    let ba = refused(&two("  let n ∈ ℝ\n", "ℝ^5", "ℝ^n"));
+    assert!(unknown(&ba, "b"), "{ba:?}");
+    // ℝⁿ with n = 5 against ℝ⁵: the same space
+    assert_eq!(form(&two("  let n = 5\n", "ℝ^n", "ℝ^5")).as_deref(), Some("TtLinearMap"));
+    // ℝⁿ with n = 4 against ℝ⁵: refused
+    assert!(same(&refused(&two("  let n = 4\n", "ℝ^n", "ℝ^5"))));
+}
+
 #[test]
 fn a_change_of_coordinates_whose_matrix_size_is_not_known_is_refused() {
     let ds = refused(&sized("  let n = 3\n  let J be a set\n", "ℝ^{J×J}"));
@@ -245,6 +273,30 @@ fn a_change_of_coordinates_with_a_singular_linear_part_is_refused_and_an_oblique
     // the same singular matrix as a plain product stays valid
     let product = "definition P : LinearAlgebra\n  let A = [1 2; 2 4]\n  let x ∈ ℝ^2\n  y ≔ A x\n\nmodel m ≔ P solved by Direct\n";
     assert!(translate(product, "p.math", &vocab(), &Options::default()).is_ok());
+}
+
+/// A13: a matrix invertible in exact arithmetic but not at the working precision is refused with its own words, the
+/// same at any scale; an ill-conditioned one above n · ε is kept.
+#[test]
+fn a_change_of_coordinates_singular_at_the_working_precision_is_refused_with_its_own_words() {
+    let tiny = refused(&change("ℝ²", "ℝ²", "[1 0; 0 1e-18]"));
+    assert!(tiny.iter().any(|(c, m)| c == "M046" && m.contains("working precision")), "{tiny:?}");
+    let scaled = refused(&change("ℝ²", "ℝ²", "[1e200 0; 0 1e182]"));
+    assert!(scaled.iter().any(|(c, m)| c == "M046" && m.contains("working precision")), "{scaled:?}");
+    assert_eq!(attr(&change("ℝ²", "ℝ²", "[1 0; 0 1e-12]"), "moqui.math.Transformation", T, "transformationTypeEnumId").as_deref(), Some("TtLinearMap"));
+    let dependent = refused(&change("ℝ²", "ℝ²", "[1 2; 2 4]"));
+    assert!(dependent.iter().any(|(c, m)| c == "M046" && m.contains("is singular, so")), "{dependent:?}");
+}
+
+/// A12: a matrix only declared is described without making its rows × cols values, however large: the homogeneous
+/// form of a map of ℝⁿ with n = 2⁵² − 1 used to allocate its last row (2⁵² values) before finding no value in it.
+#[test]
+fn a_huge_declared_matrix_is_not_allocated_to_be_checked() {
+    let src = text(
+        "  let n = 4503599627370495\n  let a, b be coordinate systems in ℝ^n\n  let M = [1 0; 0 1]\n  let R ∈ ℝ^{4503599627370496×4503599627370496}\n",
+        "  T_{a→b} ≔ R\n",
+    );
+    assert_eq!(attr(&src, "moqui.math.Transformation", T, "transformationTypeEnumId").as_deref(), Some("TtHomogeneousMap"));
 }
 
 /// A6: a dimension is a whole number of 0 or more below 2⁵³, never cut.

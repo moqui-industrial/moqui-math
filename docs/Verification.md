@@ -1505,3 +1505,38 @@ of the code, the specs fixed after the whole run were run again whole.
 Three of my new specs failed in the first whole run and were fixed before the reruns: the half-rounding case asked 3
 waypoints in 1 µs, which the service rightly refuses (now 3 in 3 µs: 0, 2, 3); `list().toArray()` is not in the MR
 entity list; an evaluation has no solver status, so `status == "Solved"` was the wrong expectation.
+
+## Review of 6ad12d3: A10–A13, D11, D12 (29 December 2026)
+
+The orchestrator's review of moqui-math `6ad12d3` and moqui-device `9e1a40a`. Every result below is from one run on
+one revision of the code (the changes of this section on those two commits); nothing was changed after the run.
+
+| Check | Test | Result |
+|---|---|---|
+| A10 `trajectory-waypoint-max` from MoquiConf.xml only: missing, not a number, fractional, zero or negative refused; the `\|\| 100000` default removed (with `"bad"` the limit was off: `NaN` compares false) | TM22 `Device.spec.js`, `withConf` | PASS |
+| A11 a change of coordinates needs the n of both systems and their equality: `da.or(db)` took the n of one for both, so ℝⁿ without value against ℝ⁵ was a change of ℝ⁵ | D917 `frame_tests.rs`, the six cases | PASS |
+| A12 the literal values of a matrix are counted before any list of rows × cols; checked product; the LU at translation up to side 512, above it the run's E046 | D918 `frame_tests.rs` | PASS |
+| A13 four answers of the check, each with its message: singular, singular at the working precision, not finite, not square; the matrix divided by its largest entry first | D919 math-ir, math-lang, math-engines | PASS |
+| D11 `TtLinearMap`, `TtHomogeneousMap` under `TtUnaryLin`; nothing reads those parents | D920 | PASS |
+| D12 a timed pause (`breakDurationMicros` ≠ 0) refused by the recipe export, naming point and duration; protocol unchanged | TM23 `Device.spec.js` | PASS |
+| Mutations | A11: the old `lower.rs` translates ℝⁿ unknown against ℝ⁵ (the test fails); A12: the old `literal_last_row` aborts the test process allocating 72 PB | PASS |
+| Found on the way | A12 was worse than an allocation: a text declaring the homogeneous form of a map of ℝ^{2⁵²−1} aborted the process that translated it, the server included | fixed |
+| Crates | 693 passed, 0 failed, 5 ignored; `--locked` | PASS |
+| Worker | fake worker built, image rebuilt, worker tests rc 0 | PASS |
+| Server build, `moqui check` | rc 0 | PASS |
+| Entity lint | nothing on moqui-math | PASS |
+| Script lint | on moqui-math only `CatalogTime.js:5` (`script-lib-copy`, the catalog agent's file): to be resolved before the release by its owner | open, reported |
+| moqui-math | features 270: 270 passed, 0 failed, 0 ignored, 0 skipped; runner exit code 1 (below) | PASS (features) |
+| mantle-compliance | features 120: 120 passed; runner exit code 1 (below) | PASS (features) |
+| moqui-device | features 65: 57 passed, 2 failed, 6 ignored; runner exit code 1. Failed: ComputePrep nvidia-smi without an NVIDIA device and ComputePrep fencing token, the known baseline (OpenWork D8): ComputePrep stays FAIL | FAIL (2 known) |
+| moqui-device native ONNX | features 17: 14 passed, 0 failed, 3 ignored (OpenVLA); planner → recipe with the new A10 and D12 features | PASS |
+
+**The runner's exit code.** Every suite ends with exit code 1 and no failed feature of its own (moqui-device has its
+two known ones). The cause is the demo data, not a test: `mr-boss/data/demo/80Marketing.xml` is not loaded because
+storing `TaxAuthorityParty BOSS_SAL_TAX_RETAIL` calls `CallServices.create#CallLink`, whose pre-service ECA
+`CallLinkAtHome` (mr-mantle `service/LinkHousehold.secas.xml`) reads
+`component://framework/service/org/moqui/agent/AccountPolicy.js`, and that script is not in the framework checkout.
+Reproduced on the baseline: the file is in upstream `moqui/mr-moqui` master and not in `moqui-industrial/mr-moqui`
+`codex-workbench` (`a132897d6`, also not at its newer `e704df84c`), while mr-mantle main (`cb5a547bc`) already uses it
+(`HouseholdShares.js`, `CalendarServices.xml`). Nothing of moqui-math, mantle-compliance or moqui-device is involved;
+no external component was changed. It ends when codex-workbench takes the upstream script.
