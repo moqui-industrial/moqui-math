@@ -24,7 +24,7 @@
     <moqui.math.VectorComponent vectorComponentId="AFVdff950b2add0125049620770225b27" vectorId="AFV694cab0bf41ca23c56ed81198d5977" dimensionIndex="1" realValue="8"/>
     <moqui.math.VectorComponent vectorComponentId="AFVdd64b80105b312da9917d180f06ee1" vectorId="AFVbf50b4bce0626ce4da22498e7f4a2d" dimensionIndex="0" realValue="1.0"/>
     <moqui.math.VectorComponent vectorComponentId="AFVa0f638321a8f20561f1bf38dcecee0" vectorId="AFVbf50b4bce0626ce4da22498e7f4a2d" dimensionIndex="1" realValue="9"/>
-    <moqui.math.Matrix matrixId="AFEfd22b3db4083e289a3e9f8373f6391" rows="3" cols="2" name="errors, a row per sample" domainSpaceEnumId="Eng2DEuclideanSpace" codomainSpaceEnumId="Eng2DEuclideanSpace"/>
+    <moqui.math.Matrix matrixId="AFEfd22b3db4083e289a3e9f8373f6391" rows="3" cols="2" name="errors, a row per sample"/>
     <moqui.math.MatrixComponent matrixComponentId="AFE266ebf5978453093eddad8618bcf25" matrixId="AFEfd22b3db4083e289a3e9f8373f6391" rowIndex="0" colIndex="0" realValue="0.001"/>
     <moqui.math.MatrixComponent matrixComponentId="AFEda79bc53c2ea36b119790e954ad951" matrixId="AFEfd22b3db4083e289a3e9f8373f6391" rowIndex="0" colIndex="1" realValue="0.0"/>
     <moqui.math.MatrixComponent matrixComponentId="AFEc1e4c1080fce8df9032b34acedf193" matrixId="AFEfd22b3db4083e289a3e9f8373f6391" rowIndex="1" colIndex="0" realValue="0.002"/>

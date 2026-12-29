@@ -1427,3 +1427,12 @@ taken while crates and the server compiled on the same machine: no regression. N
 
 Not done: three runs of `1e4ee2d` (it needs the component checked out at that revision, over an uncommitted change
 of the working tree), and the count of database operations (the suite log does not have it).
+
+## B7B, the deprecated spaces of a matrix removed (29 December 2026)
+
+| Check | Test | Result |
+|---|---|---|
+| mantle-compliance at `bf73307` (C4.1) writes neither `Matrix.domainSpaceEnumId` nor `codomainSpaceEnumId` and guards its reads with `isField`; its applicability matrix is no longer in `Graph.adjacencyMatrixId` | read on GitHub and in the checkout, fast-forwarded | PASS |
+| Baseline before the removal: the whole mantle-compliance suite | `suites.sh mantle-compliance`: 110 of 110 | PASS |
+| The two fields, their relationships and the index removed; the converter of the old derivative rows and the two legacy fixtures without them | `entity/MathEntities.xml`; `scripts/tests/test_convert_function_derivatives.py` 10/10; `test/MathLegacy.spec.js` | PASS |
+| Full verification against the final schema | `full3.sh`: crates 651/0/5; moqui-math 262 passed, 0 failed, 1 skipped (89.6 s of feature time, load of the machine during the run not known); mantle-compliance, the whole suite with the C4.1 specs, 110/110; ComputePrep 11/13, the known two | PASS |

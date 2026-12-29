@@ -516,13 +516,6 @@ along with this software (see the LICENSE.md file). If not, see
                 space of its rows or of its columns. Only with a mathematical declaration that says it: the size of a
                 matrix does not say its space. Empty when the space is not said. The spaces between which a matrix maps
                 are those of the Transformation that uses it (domainSpaceEnumId, codomainSpaceEnumId).</description></field>
-        <field name="domainSpaceEnumId" type="id"><!-- Reference to enumeration with enumTypeId="EnumGroup" -->
-            <description>Deprecated: kept only until mantle-compliance stops writing it (B7B, after its C4.1); moqui-math
-                neither writes nor reads it. The space a map goes from is Transformation.domainSpaceEnumId; the space the
-                matrix itself belongs to is vectorSpaceEnumId. Not synchronized with either.</description></field>
-        <field name="codomainSpaceEnumId" type="id"><!-- Reference to enumeration with enumTypeId="EnumGroup" -->
-            <description>Deprecated, as domainSpaceEnumId: the space a map goes to is
-                Transformation.codomainSpaceEnumId.</description></field>
         <field name="coordinateSystemId" type="id">
             <description>Coordinate system in which the matrix is expressed.</description></field>
         <field name="approximationMethodEnumId" type="id"/>
@@ -561,12 +554,6 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="purposeEnumId"/></relationship>
         <relationship type="one" title="VectorSpace" related="moqui.basic.Enumeration" short-alias="vectorSpace">
             <key-map field-name="vectorSpaceEnumId" related="enumId"/></relationship>
-        <relationship type="one" title="DomainVectorSpace" related="moqui.basic.Enumeration" short-alias="domainVectorSpace">
-            <key-map field-name="domainSpaceEnumId" related="enumId"/>
-        </relationship>
-        <relationship type="one" title="CodomainVectorSpace" related="moqui.basic.Enumeration" short-alias="codomainVectorSpace">
-            <key-map field-name="codomainSpaceEnumId" related="enumId"/>
-        </relationship>
 
         <relationship type="one" related="moqui.math.CoordinateSystem" short-alias="coordSystem"/>
         <relationship type="one" title="MatrixApproximationMethod" related="moqui.basic.Enumeration" short-alias="approximationMethod">
@@ -577,8 +564,6 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="matrixId"/></relationship>
         <relationship type="many" related="moqui.math.MatrixContent" short-alias="contents">
             <key-map field-name="matrixId"/></relationship>
-        <index name="MATRIX_DOM_COD"><index-field name="domainSpaceEnumId"/>
-            <index-field name="codomainSpaceEnumId"/></index>
         <seed-data>
             <!-- =========================== Matrix Type Data ============================ -->
             <moqui.basic.EnumerationType description="Matrix Type" enumTypeId="MatrixType"/>

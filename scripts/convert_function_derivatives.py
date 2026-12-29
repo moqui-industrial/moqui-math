@@ -217,10 +217,8 @@ def series(x, function, order, purpose, rows, kinds):
         'description': f'From the point derivatives of {function}' + (f', {purpose}' if purpose else '')})]
     if errors[0] is not None:
         mid = new_id('AFE', *key)
-        spaces = next((w[3] for _, w in ordered if w[3]), {})
-        space = original['vectorSpaceEnumId']
-        made.insert(0, ('Matrix', {'matrixId': mid, 'rows': str(len(errors)), 'cols': str(len(errors[0])), 'name': 'errors, a row per sample',
-                                   'domainSpaceEnumId': spaces.get('domainSpaceEnumId', space), 'codomainSpaceEnumId': spaces.get('codomainSpaceEnumId', space)}))
+        # a table of errors, a row per sample: no space (Language.md 8.3)
+        made.insert(0, ('Matrix', {'matrixId': mid, 'rows': str(len(errors)), 'cols': str(len(errors[0])), 'name': 'errors, a row per sample'}))
         made[1:1] = [('MatrixComponent', {'matrixComponentId': new_id('AFE', mid, i, j), 'matrixId': mid, 'rowIndex': str(i), 'colIndex': str(j), 'realValue': repr(e)})
                      for i, (_, w) in enumerate(ordered) for j, e in enumerate(w[0][2])]
         next(r for n, r in made if n == 'ApproximatedFunction')['errorMatrixId'] = mid

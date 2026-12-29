@@ -575,8 +575,7 @@ solving methods of `MoquiConf.xml` (8.6).
   coordinate systems. A matrix itself has only `vectorSpaceEnumId`, the vector space the matrix belongs to, as for a
   vector and a tensor: an m × n matrix is a vector of a space of matrices of dimension mn, not of the space of its
   rows or columns (a table of points in the plane is not a matrix of the plane), so it is written only when a
-  declaration says it. `Matrix.domainSpaceEnumId` and `Matrix.codomainSpaceEnumId` are deprecated: moqui-math neither
-  writes nor reads them, nothing copies them into the new fields, and they go once no component writes them. Without
+  declaration says it. `Matrix` has no `domainSpaceEnumId` or `codomainSpaceEnumId` (removed with B7B). Without
   them the space is not said, and no member stands for "unknown"; the meaning of the rows and the columns, when they
   have one, is the set of each axis, which makes the array a `Tensor` (below). A matrix has `purposeEnumId` `MpInput` when declared without value,
   `MpOriginal` with value, `MpOutput` as the result of `≔`; vectors and tensors have none (their purpose types

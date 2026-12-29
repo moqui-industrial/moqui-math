@@ -57,6 +57,13 @@ rows F01–F49.
   `codomainSpaceEnumId` stay, with their relationships and index, as deprecated fields: moqui-math writes and reads
   them no more and copies nothing between old and new fields, because mantle-compliance (`Applicability.js`) still
   writes them. **B7B**, the removal, waits for its C4.1.
+- **B7B (29 December 2026).** mantle-compliance published C4.1 (`bf73307`): it writes neither field any more and
+  checks `isField` before reading them, and its applicability matrix no longer sits in `Graph.adjacencyMatrixId`.
+  `Matrix.domainSpaceEnumId`, `codomainSpaceEnumId`, the relationships `DomainVectorSpace` and `CodomainVectorSpace`
+  and the index `MATRIX_DOM_COD` are removed. The converter of the old derivative rows
+  (`scripts/convert_function_derivatives.py`) no longer gives its error table spaces, and the two legacy fixtures lose
+  the fields. The fixtures of the transformers proof (`crates/math-engines/tests/fixtures/transformers/seed`) keep them:
+  they are the orchestrator's files with their checksums, and nothing loads them into a database. No migration.
 - **The space of a coordinate system (orchestrator §C; Igor's choices of 28 December 2026).** `let a, b be coordinate
   systems in ℝ³` (`in ℝ²`, `in ℝ^n`) declares the space: `Eng2DEuclideanSpace`, `Eng3DEuclideanSpace`, else the existing
   `EngNDEuclideanSpace`, whose n the compiler keeps for its checks. The form without `in` is refused (`M046`): no space
