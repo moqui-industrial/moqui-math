@@ -96,7 +96,7 @@ Sostituisce la sezione 6. mantle-compliance non ferma moqui-math, salvo le incom
 | 7 | Affidabilità e riproducibilità delle engine | Nessuna |
 | 8 | Controllo, statistica, apprendimento | Nessuna |
 | 9 | Composizione categoriale e pattern | Nessuna per il nucleo matematico |
-| 10 | B7B: rimozione dei due campi deprecati di `Matrix` e delle loro relazioni | C4.1 pubblicato e verificato |
+| 10 | B7B: rimozione dei due campi deprecati di `Matrix` e delle loro relazioni — **fatto** (`a515743`, 29 dicembre 2026) | C4.1 pubblicato (`bf73307`) e verificato con tutta la suite di mantle-compliance, 110/110 |
 | 11 | Verifica definitiva della release | Integrazione finale |
 
 Prestazioni: gli scenari lenti restano nella suite finché il confronto con la revisione da 53,2 s (almeno tre
