@@ -1,8 +1,9 @@
 # Content architecture (BM0 survey, BM6 study)
 
-Where the bytes of a mathematical object live, and which records point to them. Status: **survey and alternatives;
-no decision, no change of entities.** The choice among the alternatives of section 4 is the user's, shared with
-mantle-compliance (CB3).
+Where the bytes of a mathematical object live, and which records point to them. Status: **decided on 30 December 2026: nothing changes.**
+The seven content entities stay as they are, as mr-mantle keeps `ProductContent`, `OrderContent`, `WorkEffortContent`
+and the others beside `RecordContent`; moqui-math does not adopt `RecordContent`. The study of section 4 is kept as the
+record of why.
 
 ## 1. Three levels
 
@@ -59,14 +60,13 @@ entity by name, so no foreign key holds it to the object.
 | **B** | Replace them with `RecordContent` | one attachment model across the ERP | moqui-math would depend on mr-mantle (it declares none, and `math-ir` is standalone); the array fields (`contentKey`, `manifestLocation`, `arrayEncodingEnumId`) have no place; no foreign key to the object |
 | **C** | `RecordContent` for generic attachments of mathematical objects (documents, images, reports); the specialized entities for computational arrays | each record where its meaning is | two ways to attach, a rule needed for which is which |
 
-A first reading favours **A**, with **C** for attachments that are not arrays. Before any decision, BM6 checks on a
-running server: owner keys and referential integrity, content types, checksums and manifests, `contentKey` and
-encodings, versions, partial reads of large arrays, authorization, collection of unused blobs, and the standalone
-build. No entity is removed before the decision.
+**Decision: no change.** The seven entities stay; bytes keep going through `ResourceFacade` as today. The checks
+that BM6 had planned on a running server (owner keys, content types, checksums and manifests, `contentKey`, partial
+reads, authorization, collection of unused blobs) are not needed for it.
 
 ## 5. The boolean buffers
 
-Until the decision, a boolean array in the form of docs/BooleanBufferContract.md is a `VectorContent`,
+A boolean array in the form of docs/BooleanBufferContract.md is a `VectorContent`,
 `MatrixContent` or `TensorContent` like any other: `contentLocation` the payload, `manifestLocation` the manifest,
 `arrayChecksum` the payload's SHA-256, `arrayEncodingEnumId` a value for the packed boolean encoding (BM5, to add to
 `TensorArrayEncoding`).

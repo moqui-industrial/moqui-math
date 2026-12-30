@@ -148,5 +148,5 @@ Candle keeps its booleans as numbers on its device.
 - **The boolean product in the language.** `.math` has no operator for R ⊙ S yet; the Transformation type and its
   notation are decided in Language.md before the code (BM3, B3 relations).
 - **Persistence.** A boolean Vector, Matrix or Tensor content written in the contract's form needs an
-  `arrayEncodingEnumId` value for it (BM5); where the bytes live is the study of docs/ContentArchitecture.md (BM6).
+  `arrayEncodingEnumId` value for it (BM5); the content entities stay as they are (docs/ContentArchitecture.md, decided).
 - **Benchmarks** through the server (docs/BooleanBenchmarks.md, measure 7).
