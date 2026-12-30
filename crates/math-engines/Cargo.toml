@@ -64,6 +64,8 @@ rand_xoshiro = { version = "0.6", optional = true }
 rustfft = { version = "6.4", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# the checksums and member digests of the boolean buffer contract (src/boolean)
+sha2 = "0.11"
 smartcore = { version = "=0.9.1", features = ["serde"], optional = true }
 # the points of a mesh, and so the order of the values of a field, are theirs: another version may refine otherwise
 spade = { version = "=2.15.1", optional = true }
@@ -73,7 +75,6 @@ statrs = { version = "0.19", default-features = false, features = ["std"], optio
 # the Vega-Lite schema of test/fixtures (no remote references, no network)
 jsonschema = { version = "0.66", default-features = false }
 proptest = "1.12"
-sha2 = "0.11"
 math-lang = { path = "../math-lang" }
 
 [[test]]

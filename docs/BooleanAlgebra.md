@@ -1,0 +1,132 @@
+# Boolean algebra in the engines (BM0, BM2–BM4)
+
+How moqui-math computes with finite sets, predicates and relations as bits, without changing the language. The
+mathematician writes sets, quantifiers and relations (Language.md 8.18); the compiler writes the same Transformation
+records as before; an engine may choose a packed boolean representation to evaluate them. This document is the
+survey of what exists (BM0), the choices made and excluded, and the kernel of `crates/math-engines/src/boolean`.
+
+## 1. The principle
+
+For a finite set U, the subsets of U and the boolean functions on U are the same thing:
+
+  𝒫(U) ≅ 𝔹^U,  S ↦ χ_S,  χ_S(u) = 1 ⇔ u ∈ S.
+
+A relation R ⊆ A × B is a boolean matrix, an n-ary relation a boolean tensor, a graph G = (V, E) a relation on V.
+The operations of sets are then operations on bits, many elements at a time:
+
+| Mathematics | Bits | |
+|---|---|---|
+| S ∪ T, S ∩ T, S ∖ T, S △ T | `a \| b`, `a & b`, `a & !b`, `a ^ b` | a word at a time |
+| U ∖ S | `!a`, the bits after the last member cleared | |
+| \|S\| | the count of ones | `count_ones`, the POPCNT instruction where the processor has it |
+| ∃ u ∈ U: χ(u), ∀, ∃! | some word non-zero, the count equal to \|U\|, the count equal to 1 | |
+| S ⊆ T, S ∩ T = ∅ | `a & !b == 0`, `a & b == 0` for every word | |
+| (R ⊙ S)ᵢⱼ = ⋁ₖ Rᵢₖ ∧ Sₖⱼ | each row of the result the union of the rows of S that row i of R selects | |
+| R⁺, R* = I ∪ R⁺ | Warshall's algorithm on packed rows; a breadth-first search by frontiers | |
+
+**Same set, never same length.** Two characteristic functions combine only when they are drawn from the same set: the
+same members in the same order (Language.md 8.18, BM1). Two masks of equal length over different sets, or over the same
+members in another order, are refused, never aligned silently. The identity of a set is the digest of its members'
+ids, the one the boolean buffer contract writes as `memberDigest` (docs/BooleanBufferContract.md); a set without ids
+(the positions 0 … n − 1) equals only another such set of its size.
+
+**The boolean product is not the numeric one.** `TtMatrixProduct` keeps its meaning (sums of products of numbers).
+The product of the boolean semiring (∨, ∧), the composition of relations, is another operation; the language will name
+it (section 6), never infer it from the element type of its operands.
+
+## 2. What already exists (BM0 survey, at 7a9f801)
+
+### 2.1 In the language and the seed
+
+| Kind | Records |
+|---|---|
+| Element-wise logic | `TtTensorLogicalAnd`, `…Or`, `…Xor`, `…Not`; `TtTensorBitwiseAnd`, `…Or`, `…Xor`, `…Not` (integers or booleans) |
+| Comparison to boolean | `TtTensorEq`, `…Ne`, `…Lt`, `…Le`, `…Gt`, `…Ge`; `TtTensorIsNan`, `TtTensorIsInf` |
+| Boolean to number, selection | `TtTensorIndicator` (𝟙), `TtTensorWhere`, `TtTensorNonzero`, `TtTensorIndexSelect`, `TtTensorIndexFill` |
+| Reductions | `TtTensorAny` (of all or along an axis); `TtForAll`; ∃! as a count equal to 1 (B1) |
+| Sets | `TtMembership`; computed subsets as boolean tensors with purpose `TpSubset` (B2); the quantifiers over finite sets (B1) |
+| Constraints | `TtAllDifferent` and the relations of the constraint solvers |
+| Element type | `DtBool` (`TensorDataType`) |
+| Graphs | `Graph` with its adjacency, incidence and Laplacian matrices (`graph.rs`, `MatrixKind`), searches, components, paths |
+
+### 2.2 In the engines
+
+- **Reference** (`eval.rs`): a boolean is a number 0 or 1 in a `TensorData` of `f64`; the logical operations,
+  `TtTensorAny` and the comparisons work element by element on those numbers. A boolean of n elements takes 8n bytes.
+- **Faer**: the same `TensorData`, the linear algebra its own.
+- **Candle** (`candle_provider.rs`): booleans as tensors of numbers; ∧ as a product, ∨ as a maximum, ¬ as the comparison with zero.
+- **Graphs** (`graph.rs`, feature `graph`): searches on adjacency lists (petgraph); matrices as `TensorData`.
+
+No engine had a packed representation: no bitset crate is a dependency, and every boolean is a number in memory.
+
+### 2.3 Around the engines
+
+- Binary contents: `TensorContentType` (Npy, Zarr, Safetensors, ArrowIpc, CBOR, Manifest), `TensorArrayEncoding`
+  (JSON, CBOR, MessagePack); `src/contents.rs` reads `.npy` and `.safetensors` checked by SHA-256 (docs/ContentArchitecture.md).
+- mantle-compliance packs its yes/no planes into `Uint32` words and writes them as hex strings in the JSON of
+  `Matrix.componentArray` (`Applicability.js`): the first consumer of the boolean buffer contract (CB1, CB3).
+- Dependencies at hand: `sha2` and `serde_json` (now direct dependencies of math-engines), `petgraph` (optional).
+
+## 3. Choices
+
+| Technique | Decision | Why |
+|---|---|---|
+| Words of 64 bits, native Rust | **Adopted** (BM2) | the operations above are a line each; no dependency; the compiler vectorizes loops over words |
+| `count_ones` for \|S\| and ∃! | **Adopted** | it is POPCNT where the processor has it |
+| Row-OR product of the boolean semiring | **Adopted** (BM3) | O(nnz(R) · ⌈\|C\| / 64⌉): sparse rows of R cost little, dense rows of S a word at a time |
+| Warshall on packed rows | **Adopted** (BM4) | O(n² · ⌈n / 64⌉), the reference closure; one pass, no allocation per step |
+| Breadth-first search by frontiers | **Adopted** (BM4) | the reach of a few vertices without the whole closure |
+| GraphBLAS (SuiteSparse) | **Reference, not a dependency** | its semiring formulation is the model of section 1; a C library to build and link is justified only if BM7 shows sparse graphs the kernel cannot serve |
+| `fixedbitset`, `bitvec` | **Benchmark only** (BM7) | equivalent to the kernel's words; adopted only if measurably faster |
+| `roaring` | **Benchmark only** (BM7) | compressed sparse sets; a candidate for very sparse sets of millions of members |
+| Apache Arrow | **Bit order only** | rows use Arrow's LSB0 order; the buffer is not an Arrow array (contract, section 1) |
+| SIMD by hand, AVX | **Excluded for now** | the compiler's vectorization first; measured in BM7 before any unsafe code |
+| BDDs, tropical semirings (min-plus, max-plus) | **Later** (P2) | the semiring is a parameter of the product to come (section 6); no use yet |
+
+## 4. The kernel (`crates/math-engines/src/boolean`)
+
+| Type | Is | Operations |
+|---|---|---|
+| `Universe` | a finite set: its size, and the digest of its members' ids when they have ids | `of(members)` (a member twice refused), `indices(n)`, `member_digest()` |
+| `Subset` | S ⊆ U as χ_S in words | `empty`, `full`, `of`, `from_bools`; `union`, `intersection`, `difference`, `symmetric_difference`, `complement`; `contains`, `is_subset`, `is_disjoint`; `cardinality`, `any`, `all`, `exactly_one`; `positions` |
+| `Relation` | R ⊆ A × B as rows of words | `empty`, `identity`, `of`, `from_bools`; `union`, `intersection`, `difference`, `transpose`; `product` (⊙); `closure` (R⁺), `star` (R*), `reach`; `row`, `cardinality`; `bytes_for` |
+| `BoolArray` | χ : A₀ × … × Aₙ₋₁ → 𝔹 of any rank | `get`, `set`, `to_bools`; `encode` and `decode` by the boolean buffer contract; to and from `Subset` and `Relation` |
+
+Invariants and refusals:
+
+- The bits after the last member of every row are zero; a complement never creates elements outside the set.
+- Operands drawn from different sets are refused with a message; a relation that is not on one set has no closure.
+- Sizes are counted with checked arithmetic and memory is reserved before it is used: a size that cannot be counted or
+  reserved is a refusal, never an abort. `Relation::bytes_for` gives a caller the bytes to compare with its budget
+  (`RunBudget.max_tensor_bytes`) before it builds one.
+- `BoolArray::decode` checks a buffer in the contract's order (BB001 … BB008) and allocates nothing for the bits
+  before the size is within the reader's limit; the bits are used only after the checksum.
+
+The layout in memory is the kernel's own (words of 64 bits, rows word-aligned); the persistent layout is the
+contract's (bytes, rows byte-aligned). `encode` writes the same bytes on every machine (`to_le_bytes`).
+
+## 5. Verification
+
+`crates/math-engines/tests/boolean_kernel.rs` checks the kernel against oracles that share none of its code:
+
+| Check | Oracle |
+|---|---|
+| Every operation on the 32 × 32 pairs of subsets of a set of five; De Morgan | `BTreeSet` |
+| Associativity, distributivity, absorption on the 32³ triples | the laws |
+| Sizes 0, 1, 7, 8, 9, 31, 32, 33, 63, 64, 65, 127 … 513: complement, cardinality, padding of the bytes written | counts |
+| Different sets of equal size, the same members in another order, positions against members | refusals |
+| The boolean product of rectangular relations with sizes 0 … 130, identity, transposition, associativity, distributivity | the product by its definition |
+| R⁺, R* and reach on ten graphs (empty, one vertex, a loop, isolated vertices, a path past a word, a cycle, disconnected, directed, undirected, parallel edges) and a renumbering | a breadth-first search on adjacency lists |
+| Sizes past the machine | refusals before allocation |
+| Every frozen fixture of the contract read, and written back to the same bytes and manifest; every invalid case refused with its code | `test/fixtures/boolean` |
+
+## 6. Not yet done
+
+- **The engines do not use the kernel yet.** The Reference engine still evaluates the logical operations, the
+  quantifiers and `TpSubset` on numbers 0 and 1. Routing them through the kernel, where an operand is a characteristic
+  function over a named set, is the next step; the records and the language do not change.
+- **The boolean product in the language.** `.math` has no operator for R ⊙ S yet; the Transformation type and its
+  notation are decided in Language.md before the code (BM3, B3 relations).
+- **Persistence.** A boolean Vector, Matrix or Tensor content written in the contract's form needs an
+  `arrayEncodingEnumId` value for it (BM5); where the bytes live is the study of docs/ContentArchitecture.md (BM6).
+- **Benchmarks** (docs/BooleanBenchmarks.md, BM7).

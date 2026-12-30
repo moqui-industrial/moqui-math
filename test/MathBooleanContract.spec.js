@@ -33,10 +33,11 @@ function read(m, payload, maxBytes, members) {
     if (m.payloadChecksum !== sha256(payload)) return { code: "BB005" }
     for (let r = 0; r < rows; r++)
         for (let j = last; j < stride * 8; j++) if ((payload[r * stride + (j >> 3)] >> (j & 7)) & 1) return { code: "BB004" }
+    if (m.axes !== undefined && (!Array.isArray(m.axes) || m.axes.length !== shape.length || m.axes.some((a, k) => a.size !== shape[k]))) return { code: "BB006" }
     if (members)
         for (let k = 0; k < m.axes.length; k++) {
             const d = m.axes[k].memberDigest
-            if (d && d !== "sha256:" + ec.resource.digestText(members[k].join("\n"))) return { code: "BB006" }
+            if (d !== "sha256:" + ec.resource.digestText(members[k].join("\n"))) return { code: "BB006" }
         }
     const out = []
     for (let r = 0; r < rows; r++) {

@@ -3002,6 +3002,7 @@ dependencies = [
  "rustfft",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "smartcore",
  "spade",
  "statrs 0.19.1",

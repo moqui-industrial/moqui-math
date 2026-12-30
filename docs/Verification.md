@@ -1613,3 +1613,33 @@ BB001–BB008 in a fixed order. Fixtures written once and frozen in `test/fixtur
 | 8 fixtures (∅, vectors of 8, 9, 65, matrices 3×5, 4×4, 5×139 with members, two planes 2×3×5): bytes, rows and checksums of `expected.json`; `4D` and `15 06 1F` as in the orchestrator's text | `boolean_contract.rs` (Rust decoder), `MathBooleanContract.spec.js` (the server's JavaScript, another decoder) | PASS, 2 + 2 |
 | 13 invalid cases refused with their codes in both: version, rank 0, negative, fractional size, stride, product past 2^53, past the reader's limit, truncated, a byte too many, padding bit, checksum, members of another revision, bit order | same | PASS |
 | BM17–BM21 at the level of the contract; the engines' codec comes with BM2 and BM5 | register | PARTIAL |
+
+## BM0 and BM2–BM4: the survey and the boolean kernel
+
+[BooleanAlgebra.md](BooleanAlgebra.md) surveys what the language, the seed and the engines already had for booleans,
+sets and relations (every boolean a number 0 or 1, no packed representation), records the choices made and excluded,
+and describes the kernel of `crates/math-engines/src/boolean`: `Universe`, `Subset`, `Relation`, `BoolArray`.
+[BooleanBenchmarks.md](BooleanBenchmarks.md) fixes the method of BM7; [ContentArchitecture.md](ContentArchitecture.md)
+surveys the content entities, `ContentBlob` and `RecordContent` (present in mr-mantle) and states the alternatives of
+BM6 without deciding. No entity, seed or language change.
+
+| Check | Test | Result |
+|---|---|---|
+| Every operation on the 32 × 32 pairs of subsets of a set of five, De Morgan; the laws on the 32³ triples | `boolean_kernel.rs` against `BTreeSet` | PASS |
+| Sizes 0 … 513 at the edges of bytes and words: complement, cardinality, quantifiers, padding of the bytes written | same | PASS |
+| Different sets of equal size, the same members in another order: refused | same | PASS |
+| The boolean product against its definition, rectangular, sizes 0 … 130; identity, (AB)ᵀ = BᵀAᵀ, associativity, distributivity | same | PASS |
+| R⁺, R* and reach on ten graphs and a renumbering, against a breadth-first search on adjacency lists | same | PASS |
+| Every frozen fixture read by the kernel and written back to the same bytes and manifest; every invalid case refused with its code | same, `test/fixtures/boolean` | PASS |
+| Sizes past the machine refused before allocation | same | PASS |
+| Contract, a clarification: the axes' sizes and the presence of `memberDigest` where the reader expects members are checked under BB006, after the checksum (the frozen BB008 case changes the shape and not the axes). Both independent readers follow it | `boolean_contract.rs`, `MathBooleanContract.spec.js` | PASS |
+| Not yet: the engines evaluate booleans on numbers still; persistence through the server (BM16, BM22), dense against sparse (BM23), the JavaScript writer (BM17) | register | PARTIAL / NOT RUN |
+| Standalone: math-engines with no optional feature builds the kernel | `cargo check --no-default-features --lib` | PASS |
+| Moving `sha2` to the dependencies of math-engines adds one line to the locks of the root crate and of the worker (`--locked` refused the first run) | `Cargo.lock`, `worker/Cargo.lock` | fixed |
+| Crates | math-engines 532, math-lang 115, root 49, math-ir 26, worker-proto 2, math-text 1: 0 failed; `--locked` | PASS |
+| Worker, server, `moqui check` | fake worker, image rebuilt, worker tests, server build, check: rc 0 | PASS |
+| Lints | `CatalogTime.js:5` (catalog agent), entity names of mr-mantle: as before | open, reported |
+| moqui-math | 276 features: 276 passed | PASS |
+| mantle-compliance | 123 features: 123 passed | PASS |
+| moqui-device | 65 features: 57 passed, 2 failed (ComputePrep, the known baseline), 6 ignored; ONNX 14 passed, 3 ignored | FAIL (2 known) |
+| Italian messages | the kernel's 32 in mr-l10n; untranslated back to the baseline of 20 | PASS |

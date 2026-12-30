@@ -100,7 +100,7 @@ A reader checks, in this order, and stops at the first failure with its code:
 | `BB003` | the payload has exactly `rows · rowStrideBytes` bytes (truncated or longer: refused) |
 | `BB005` | the payload's SHA-256 is `payloadChecksum`, before the bits are used |
 | `BB004` | every padding bit is zero |
-| `BB006` | each `memberDigest` is the one of the members the reader expects, when it expects some |
+| `BB006` | `axes`, when present, has one entry for each size, with that `size`; on each axis where the reader expects members, the axis has a `memberDigest` and it is the one of those members: an axis without a digest is a size alone and never stands for a set of members |
 
 A failure is a refusal with its code and the buffer's name, never a buffer read in part.
 

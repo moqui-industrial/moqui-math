@@ -68,12 +68,24 @@ fn read(
             }
         }
     }
+    if let Some(axes) = manifest.get("axes") {
+        let sizes: Option<Vec<u64>> = axes.as_array().map(|a| {
+            a.iter()
+                .map(|x| x.get("size").and_then(Value::as_u64).unwrap_or(u64::MAX))
+                .collect()
+        });
+        if sizes
+            .as_deref()
+            .map(|s| s.iter().map(|d| *d as f64).collect::<Vec<_>>())
+            != Some(shape.clone())
+        {
+            return Err("BB006");
+        }
+    }
     if let Some(members) = members {
         let axes = manifest.get("axes").and_then(Value::as_array).ok_or("BB006")?;
         for (axis, ms) in axes.iter().zip(members) {
-            if let Some(d) = axis.get("memberDigest").and_then(Value::as_str)
-                && d != sha256(ms.join("\n").as_bytes())
-            {
+            if axis.get("memberDigest").and_then(Value::as_str) != Some(sha256(ms.join("\n").as_bytes()).as_str()) {
                 return Err("BB006");
             }
         }
@@ -96,7 +108,13 @@ fn read(
 fn members_of(e: &Value) -> Option<Vec<Vec<String>>> {
     e.get("members").and_then(Value::as_array).map(|axes| {
         axes.iter()
-            .map(|a| a.as_array().unwrap().iter().map(|m| m.as_str().unwrap().to_string()).collect())
+            .map(|a| {
+                a.as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|m| m.as_str().unwrap().to_string())
+                    .collect()
+            })
             .collect()
     })
 }
@@ -111,7 +129,8 @@ fn every_fixture_has_the_bits_and_the_checksum_of_expected_json() {
         let payload = std::fs::read(fixtures().join(m["file"].as_str().unwrap())).unwrap();
         let hex: Vec<String> = payload.iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(hex.join(" "), e["hex"].as_str().unwrap(), "{name}: payload");
-        let rows = read(m.as_object().unwrap(), &payload, u64::MAX, members_of(e).as_ref()).unwrap_or_else(|c| panic!("{name}: {c}"));
+        let rows = read(m.as_object().unwrap(), &payload, u64::MAX, members_of(e).as_ref())
+            .unwrap_or_else(|c| panic!("{name}: {c}"));
         let want: Vec<String> = e["rows"]
             .as_array()
             .unwrap()
@@ -123,7 +142,10 @@ fn every_fixture_has_the_bits_and_the_checksum_of_expected_json() {
     }
     // the values of the contract's text
     assert_eq!(std::fs::read(fixtures().join("vector-8.bin")).unwrap(), vec![0x4D]);
-    assert_eq!(std::fs::read(fixtures().join("matrix-3x5.bin")).unwrap(), vec![0x15, 0x06, 0x1F]);
+    assert_eq!(
+        std::fs::read(fixtures().join("matrix-3x5.bin")).unwrap(),
+        vec![0x15, 0x06, 0x1F]
+    );
 }
 
 #[test]
@@ -153,7 +175,8 @@ fn every_invalid_case_is_refused_with_its_code() {
         }
         if let Some(s) = case.get("members") {
             let (axis, swap) = (s["axis"].as_u64().unwrap() as usize, s["swap"].as_array().unwrap());
-            members.as_mut().unwrap()[axis].swap(swap[0].as_u64().unwrap() as usize, swap[1].as_u64().unwrap() as usize);
+            members.as_mut().unwrap()[axis]
+                .swap(swap[0].as_u64().unwrap() as usize, swap[1].as_u64().unwrap() as usize);
         }
         let max = case.get("readerMaxBytes").and_then(Value::as_u64).unwrap_or(u64::MAX);
         let got = read(&m, &payload, max, members.as_ref());

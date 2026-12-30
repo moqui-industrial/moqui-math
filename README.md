@@ -566,6 +566,9 @@ ordinary moqui-device use need neither ONNX Runtime nor Mantle. See
 - [Algorithms on graphs](docs/Graphs.md)
 - [Calculus on sampled functions](docs/SampledFunctions.md)
 - [Boolean buffer contract: the persistent form of sets and boolean matrices](docs/BooleanBufferContract.md)
+- [Boolean algebra in the engines: sets, relations and closures as bits](docs/BooleanAlgebra.md)
+- [Boolean benchmarks: the method](docs/BooleanBenchmarks.md)
+- [Content architecture: where the bytes of an object live](docs/ContentArchitecture.md)
 - [Verification: each requirement, its test and its result](docs/Verification.md)
 - Plans for neural architectures: [Hugging Face guide](docs/HuggingFace.md), [plan](docs/HuggingFacePlan.md), [higher-order composition](docs/HigherOrderPlan.md), [reuse of Candle's models](docs/CandleReusePlan.md) and [its inventory](docs/CandleModels.md)
 

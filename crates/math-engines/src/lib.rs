@@ -41,6 +41,7 @@ pub mod faer_provider;
 #[cfg(feature = "fem")]
 pub mod fem;
 pub mod gradient;
+pub mod boolean;
 #[cfg(feature = "graph")]
 pub mod graph;
 pub mod indexing;
